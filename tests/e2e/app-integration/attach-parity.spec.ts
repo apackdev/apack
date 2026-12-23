@@ -52,10 +52,9 @@ test.describe('a connected page and a launched one', () => {
     app = await launchApp({ userDataDir: dataDir, environment: 'development', args: ['--remote-debugging-port=0'] });
     launched = app.page;
     await waitForAppReady(launched);
-    // Attached once the splash has gone. The app closes it after the main window shows, and a connection made while
+    // Attached once the splash has gone. The app closes it after the main window opens, and a connection made while
     // it is being destroyed fails: Playwright's runner sets up every page of a new CDP context, and that one closes
-    // under it ("Target page, context or browser has been closed"), which a busy machine makes likely. Only a launch
-    // under Playwright hides the splash, and this app is launched as development, so it is shown
+    // under it ("Target page, context or browser has been closed"), which a busy machine makes likely
     await Promise.all(
       app.app
         .windows()

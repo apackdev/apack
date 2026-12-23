@@ -3,7 +3,15 @@ import { rollupBundledPackages } from '@apackdev/host/build/bundled-packages';
 import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
 import { delimiter, dirname, resolve } from 'node:path';
-import { defineConfig, defaultClientConditions, defaultServerConditions, type Plugin, type Rollup, type ViteDevServer } from 'vite';
+import {
+  defineConfig,
+  defaultClientConditions,
+  defaultServerConditions,
+  normalizePath,
+  type Plugin,
+  type Rollup,
+  type ViteDevServer,
+} from 'vite';
 import vue from '@vitejs/plugin-vue';
 import vueDevTools from 'vite-plugin-vue-devtools';
 import { sharedFeModules } from '@apackdev/host/build/shared-deps';
@@ -43,6 +51,9 @@ function devPackFrontendsPlugin(serving: boolean): Plugin {
   return {
     name: 'dev-pack-frontends',
     enforce: 'pre',
+    // The dev server reads these before it starts, and prepares the packages they import. One it first hears of from an
+    // open window reloads that window.
+    config: () => ({ optimizeDeps: { entries: ['index.html', ...packs.map((pack) => normalizePath(pack.feEntry))] } }),
     async resolveId(source, importer) {
       if (source === VIRTUAL_ID) return RESOLVED_VIRTUAL;
 
@@ -335,48 +346,13 @@ export default defineConfig(({ command }) => ({
   },
   ssr: { resolve: { conditions: ['@apackdev/source', ...defaultServerConditions] } },
   optimizeDeps: {
+    // What the dev server can't find by reading the page and the packs (`devPackFrontendsPlugin`): ProseMirror's modules
+    // are named by the import map, and TypeScript's by a worker
     include: [
       ...SHARED_ENTRIES.filter((module) => module.startsWith('prosemirror-')),
-      'monaco-editor',
       'monaco-editor/esm/vs/common/initialize.js',
       'monaco-editor/esm/vs/language/typescript/tsWorker.js',
       'monaco-editor/esm/vs/language/typescript/lib/typescriptServices.js',
-      'lucide-vue-next',
-      'reka-ui',
-      '@vue-flow/core',
-      '@vue-flow/background',
-      'elkjs/lib/elk.bundled.js',
-      '@tiptap/core',
-      '@tiptap/vue-3',
-      '@tiptap/vue-3/menus',
-      '@tiptap/starter-kit',
-      '@tiptap/pm/state',
-      '@tiptap/pm/view',
-      '@tiptap/pm/commands',
-      '@tiptap/extension-code',
-      '@tiptap/extension-link',
-      '@tiptap/extension-table',
-      '@tiptap/extension-table-row',
-      '@tiptap/extension-table-cell',
-      '@tiptap/extension-table-header',
-      '@tiptap/extension-task-list',
-      '@tiptap/extension-task-item',
-      '@tiptap/extension-placeholder',
-      '@tiptap/extension-color',
-      '@tiptap/extension-highlight',
-      '@tiptap/extension-image',
-      '@tiptap/extension-code-block',
-      '@tiptap/extension-blockquote',
-      '@tiptap/extension-paragraph',
-      '@tiptap/extension-horizontal-rule',
-      '@tiptap/extension-details',
-      'tiptap-markdown',
-      'lowlight',
-      'vue-arrange',
-      '@leeoniya/ufuzzy',
-      'vidstack/player',
-      'vidstack/player/layouts/default',
-      'vidstack/player/ui',
     ],
   },
 }));

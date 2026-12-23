@@ -69,7 +69,7 @@ the app, so each one transitively depends on nearly the whole repo, and nothing 
 or cached. This goal gives every check a declared tier, separates the checks that need a built app from
 the ones that don't, and then makes the chain a graph that caches on those declarations.
 
-**This absorbs [`goal-pipeline-graph.md`](goal-pipeline-graph.md)** (session
+**This absorbs `goal-pipeline-graph.md`** (session
 `00e10b0f-0852-4401-8b3c-7df01734a7eb`), which planned the graph and the caching while this one planned the
 tiers. They are one goal: caching by fingerprint — which that plan insists on, refusing heuristic skips —
 cannot pay while a step's honest input set is the whole repo, and only the tier split makes it narrow. Its
@@ -671,7 +671,7 @@ hang fails at its tier budget rather than at two minutes.
   slowest 25 tests are all 1–1.6s, spread across `facade-gate`, `scaffold`, `add-extensions`,
   `component-contracts`, `release` and `db`, and every one spawns a real `tsc`, `apack build` or node
   subprocess. So the lever is fewer subprocesses, which is a project rather than a fix:
-  [`goal-cli-suite-spawns.md`](goal-cli-suite-spawns.md) has it, with the per-file totals and the finding that
+  `goal-cli-suite-spawns.md` has it, with the per-file totals and the finding that
   both levers — the TypeScript API in-process, and one shared fixture per `beforeAll` — already exist in that
   suite and are applied unevenly. Its 249s figure here was measured under contention; idle it is 182.6s. **It
   can run in a worktree alongside this goal** — the two share only `apack-cli/tests/build/`, and different

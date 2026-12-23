@@ -1,5 +1,4 @@
 import type { BrowserWindow } from 'electron';
-import type { AppModule } from '../../AppModule.ts';
 import { onAsk, tellWindow } from '../../ipc.ts';
 import type { SpeechEvent } from './protocol.ts';
 import { SpeechHelperProcess } from './SpeechHelperProcess.ts';
@@ -11,7 +10,7 @@ import { SpeechHelperProcess } from './SpeechHelperProcess.ts';
  * after it has said that it stopped, and nothing in them says whose they are: from one helper for every window, what
  * was said into one would be typed into the next. Only one records at a time, so a window's start stops the others.
  */
-export function createSpeechRecognition(): AppModule {
+export function installSpeechRecognition(): void {
   const dictations = new Map<BrowserWindow, Dictation>();
 
   /** Follows the page of `window`, whose going ends its helper: nothing records for a page that isn't there */
@@ -35,16 +34,12 @@ export function createSpeechRecognition(): AppModule {
     return dictation;
   }
 
-  return {
-    enable() {
-      onAsk('speech:is-available', () => ({ available: SpeechHelperProcess.isAvailable() }));
-      onAsk('speech:start', (window, lang) => {
-        for (const [other, dictation] of dictations) if (other !== window) dictation.stop();
-        return (dictations.get(window) ?? begin(window)).start(lang);
-      });
-      onAsk('speech:stop', (window) => dictations.get(window)?.stop());
-    },
-  };
+  onAsk('speech:is-available', () => ({ available: SpeechHelperProcess.isAvailable() }));
+  onAsk('speech:start', (window, lang) => {
+    for (const [other, dictation] of dictations) if (other !== window) dictation.stop();
+    return (dictations.get(window) ?? begin(window)).start(lang);
+  });
+  onAsk('speech:stop', (window) => dictations.get(window)?.stop());
 }
 
 /** What one window dictates, told as the recogniser hears it */

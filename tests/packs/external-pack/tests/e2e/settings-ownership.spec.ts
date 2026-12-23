@@ -1,10 +1,8 @@
 import { fileURLToPath } from 'node:url';
-import { execFile, execFileSync } from 'node:child_process';
-import { promisify } from 'node:util';
+import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import type { SettingsSnapshot } from '@apackdev/sdk/types';
 import { resolveAppEnvironment } from '@apackdev/sdk/env';
 import { test, expect } from '@apackdev/testing';
 import { acceptedRuntime, frontendAccepted } from './_support/pack-frontend.ts';
@@ -32,7 +30,7 @@ test('backup import restores all settings owners and updates an open window', as
   const backupResult = () =>
     appPage.evaluate(() => (window as any).applicationState.readSurface('default-setup/database').data.backupResult);
   try {
-    await app.send('host/packs', { type: 'INSTALL_PACK', packSlug: companion, sourceKind: 'local' });
+    await app.ask('host/packs', { type: 'install', packSlug: companion, sourceKind: 'local' });
     await app.waitForSurface('bundled-ui-fixture/scribbles');
     const original = await change('Saved');
     const companionRuntime = await acceptedRuntime(appPage, 'bundled-ui-fixture');
@@ -118,7 +116,7 @@ test('backup import restores all settings owners and updates an open window', as
     await expect(appPage.getByLabel('Fixture assistant name', { exact: true })).toHaveValue(
       JSON.parse(original).packs['e2e-fixture'].assistant.name,
     );
-    await app.send('host/packs', { type: 'UNINSTALL_PACK', packId: 'bundled-ui-fixture' });
+    await app.ask('host/packs', { type: 'uninstall', packId: 'bundled-ui-fixture' });
     await expect(appPage.getByText('bundled-ui-fixture/assistant', { exact: true })).toHaveCount(0);
   } finally {
     await second?.close();
@@ -127,7 +125,7 @@ test('backup import restores all settings owners and updates an open window', as
 });
 
 test('two external assistant groups survive independent edits, disable, reset and reinstall', async ({ app, appPage }) => {
-  const install = () => app.send('host/packs', { type: 'INSTALL_PACK', packSlug: companion, sourceKind: 'local' });
+  const install = () => app.ask('host/packs', { type: 'install', packSlug: companion, sourceKind: 'local' });
   await install();
   await app.waitForSurface('bundled-ui-fixture/scribbles');
   await app.navigate('host/settings');
@@ -175,7 +173,7 @@ test('two external assistant groups survive independent edits, disable, reset an
   await scribbles.fill('Restored Sydney');
   await scribbles.blur();
   await expect(appPage.getByText('Settings saved', { exact: true })).toBeVisible();
-  await app.send('host/packs', { type: 'UNINSTALL_PACK', packId: 'bundled-ui-fixture' });
+  await app.ask('host/packs', { type: 'uninstall', packId: 'bundled-ui-fixture' });
   await expect(appPage.getByText('bundled-ui-fixture/assistant', { exact: true })).toHaveCount(0);
   await install();
   await app.waitForSurface('bundled-ui-fixture/scribbles');
@@ -183,159 +181,4 @@ test('two external assistant groups survive independent edits, disable, reset an
   await expect(scribbles).toHaveValue('Restored Sydney');
   await select('e2e-fixture');
   await expect(memo).toHaveValue('Morgan');
-});
-
-test('accepted dependency credentials enforce shared, owner-only and reload boundaries', async ({ appPage, app, connection }, testInfo) => {
-  // One cold backend build (180s), typecheck (20s), then credential/lifecycle checks (40s).
-  test.setTimeout(240_000);
-  const root = fileURLToPath(new URL('../../../../../', import.meta.url));
-  const dependent = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-settings-dependent-'));
-  const id = 'settings-dependent';
-  let installed = false;
-  // This case's own client, apart from the window: the settings access it is issued, and refused, is its own
-  const loaded = () => connection.loadedPacks();
-  const credential = async (packId: string) => connection.openPackSettings((await loaded()).find((pack) => pack.id === packId)!);
-  const ask = (settingsCredential: string, event: Record<string, unknown> & { type: string }) =>
-    connection.ask('host/settings', event, { settingsCredential });
-  // The packs system broadcasts how an install or a toggle ended, failed ones included; the case waits for that
-  // event, however long the operation takes on this machine, rather than for a clock
-  const nextEvent = (match: (event: Record<string, unknown>) => boolean) => connection.next(match);
-  const target = (groupId: string) => ({ kind: 'pack', packId: 'bundled-ui-fixture', groupId });
-  const toggle = () =>
-    appPage.evaluate((packId) => (window as any).applicationState.sendToSurface('host/packs', { type: 'UI.TOGGLE_ENABLED', packId }), id);
-  try {
-    await app.send('host/packs', { type: 'INSTALL_PACK', packSlug: companion, sourceKind: 'local' });
-    await app.waitForSurface('bundled-ui-fixture/scribbles');
-    fs.symlinkSync(path.join(root, 'node_modules'), path.join(dependent, 'node_modules'), 'dir');
-    fs.writeFileSync(path.join(dependent, 'package.json'), JSON.stringify({ name: id, type: 'module' }));
-    fs.writeFileSync(
-      path.join(dependent, 'apack.json'),
-      JSON.stringify({
-        id,
-        name: 'Settings dependent',
-        version: '1.0.0',
-        hostVersion: '>=0.3.0',
-        data: { entities: {}, relations: {} },
-        features: {},
-        dependencies: { 'bundled-ui-fixture': `file:${companion}` },
-      }),
-    );
-    // Neither child takes a timeout: the test's own is the bound, and a build on a busy machine is slow, not stuck
-    await promisify(execFile)(process.execPath, [path.join(root, 'packages/apack-cli/bin/apack.mjs'), 'pack', 'build'], {
-      cwd: dependent,
-      env: { ...process.env, APACK_HOST: root },
-    });
-    fs.copyFileSync(path.join(companion, 'tsconfig.json'), path.join(dependent, 'tsconfig.json'));
-    fs.mkdirSync(path.join(dependent, 'tests'));
-    fs.writeFileSync(
-      path.join(dependent, 'tests/settings-types.ts'),
-      `
-import { packSettings } from '#generated/settings.ts';
-const shared = packSettings.forGroup('bundled-ui-fixture/assistant');
-shared.set({ path: ['name'], value: 'Typed' });
-shared.reset();
-const restricted = packSettings.forGroup('bundled-ui-fixture/restricted');
-const count: number = restricted.get().count;
-void count;
-// @ts-expect-error Owner-only dependency handles cannot mutate.
-restricted.set({ path: ['count'], value: 2 });
-// @ts-expect-error Owner-only dependency handles cannot reset.
-restricted.reset();
-// @ts-expect-error A schema-derived string field does not accept numbers.
-shared.set({ path: ['name'], value: 2 });
-`,
-    );
-    await promisify(execFile)(process.execPath, [path.join(root, 'node_modules/typescript/bin/tsc'), '--noEmit', '-p', dependent], {
-      cwd: dependent,
-    });
-    const outcome = await app.ask('host/packs', { type: 'INSTALL_PACK', packSlug: dependent, sourceKind: 'local' });
-    expect(outcome).toMatchObject({ type: 'ASK_ANSWERED', answer: { packId: id } });
-    expect((await loaded()).map((pack) => pack.id)).toContain(id);
-    installed = true;
-    const owner = await credential('bundled-ui-fixture');
-    const access = await credential(id);
-    expect(await ask(owner, { type: 'UPDATE_SETTINGS', target: target('restricted'), path: ['count'], value: 3 })).toMatchObject({
-      type: 'ASK_ANSWERED',
-    });
-    const before = ((await ask(access, { type: 'GET_SETTINGS' })).answer as { snapshot: SettingsSnapshot }).snapshot;
-    const messageStart = connection.messages.length;
-    expect(before.values.packs['bundled-ui-fixture'].restricted).toEqual({ count: 3 });
-    for (const event of [
-      { type: 'UPDATE_SETTINGS', target: target('restricted'), path: ['count'], value: 4, caller: 'bundled-ui-fixture' },
-      { type: 'RESET_SETTINGS', target: target('restricted') },
-    ]) {
-      expect(await ask(access, event)).toMatchObject({
-        type: 'ASK_FAILED',
-        failure: { kind: 'refused', problems: [expect.stringContaining('Only pack "bundled-ui-fixture"')] },
-      });
-    }
-    for (const event of [{ type: 'RESET_ALL_SETTINGS' }, { type: 'REPLACE_SETTINGS', data: before.values }]) {
-      expect(await ask(access, event)).toMatchObject({
-        type: 'ASK_FAILED',
-        failure: { kind: 'refused', problems: [expect.stringContaining('host settings administration')] },
-      });
-    }
-    const unchanged = ((await ask(access, { type: 'GET_SETTINGS' })).answer as { snapshot: SettingsSnapshot }).snapshot;
-    try {
-      expect(unchanged.values).toEqual(before.values);
-      expect(unchanged.revision).toBe(before.revision);
-    } catch (error) {
-      await testInfo.attach('settings-during-refusals', {
-        contentType: 'application/json',
-        body: JSON.stringify(
-          {
-            before: { revision: before.revision, values: before.values },
-            after: { revision: unchanged.revision, values: unchanged.values },
-            updates: connection.messages
-              .slice(messageStart)
-              .filter((message) => message.event.type === 'SETTINGS_UPDATED')
-              .map((message) => {
-                const snapshot = message.event.snapshot as SettingsSnapshot;
-                return { revision: snapshot.revision, values: snapshot.values };
-              }),
-          },
-          null,
-          2,
-        ),
-      });
-      throw error;
-    }
-    expect(
-      await ask(access, { type: 'UPDATE_SETTINGS', target: target('assistant'), path: ['name'], value: 'Dependency edit' }),
-    ).toMatchObject({ type: 'ASK_ANSWERED' });
-    await app.navigate('host/settings');
-    await appPage.locator('[data-onboarding-id="settings-packs-tab"]').click();
-    await appPage.getByText('bundled-ui-fixture/assistant', { exact: true }).click();
-    await expect(appPage.getByLabel('Scribbles assistant name', { exact: true })).toHaveValue('Dependency edit');
-    expect(await ask(access, { type: 'RESET_SETTINGS', target: target('assistant') })).toMatchObject({ type: 'ASK_ANSWERED' });
-    await expect(appPage.getByLabel('Scribbles assistant name', { exact: true })).toHaveValue('Scribbles helper');
-    const previousRuntime = (await loaded()).find((pack) => pack.id === id)!;
-    const toggled = () => nextEvent((event) => event.type === 'PACK_ENABLED_CHANGED' && event.packId === id);
-    const disabled = toggled();
-    await toggle();
-    expect(await disabled).toMatchObject({ enabled: false });
-    // Disabled as the toggle answers; registered until its teardown, which runs in the API, ends
-    await expect.poll(async () => (await loaded()).map((pack) => pack.id)).not.toContain(id);
-    await expect(ask(access, { type: 'UPDATE_SETTINGS', target: target('assistant'), path: ['name'], value: 'Stale' })).rejects.toThrow(
-      'Settings access is unavailable',
-    );
-    const enabled = toggled();
-    await toggle();
-    // The toggle answers once its activation, which runs within it, has registered the pack, or failed to
-    expect(await enabled).toMatchObject({ enabled: true });
-    expect((await loaded()).map((pack) => pack.id)).toContain(id);
-    const replacementRuntime = (await loaded()).find((pack) => pack.id === id)!;
-    expect(replacementRuntime.buildRevision).toBe(previousRuntime.buildRevision);
-    expect(replacementRuntime.registrationId).not.toBe(previousRuntime.registrationId);
-    await expect(connection.openPackSettings(previousRuntime)).rejects.toThrow('Settings access is unavailable');
-    const fresh = await credential(id);
-    expect(await ask(fresh, { type: 'UPDATE_SETTINGS', target: target('assistant'), path: ['name'], value: 'Fresh' })).toMatchObject({
-      type: 'ASK_ANSWERED',
-    });
-    await expect(appPage.getByLabel('Scribbles assistant name', { exact: true })).toHaveValue('Fresh');
-    expect(await ask(owner, { type: 'RESET_SETTINGS', target: target('restricted') })).toMatchObject({ type: 'ASK_ANSWERED' });
-  } finally {
-    if (installed) await app.send('host/packs', { type: 'UNINSTALL_PACK', packId: id });
-    fs.rmSync(dependent, { recursive: true, force: true });
-  }
 });

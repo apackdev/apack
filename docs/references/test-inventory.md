@@ -16,9 +16,9 @@ fails a directory under `tests/` that names no directory or module under `src/`.
 - **Support directories carry a `_` prefix**: `_support/` for helpers and fixtures. The prefix is what tells a reader,
   and the guard, that it is not claiming to mirror anything.
 - **A spec covering several modules mirrors the entry point it drives**, not a new directory for things that span two.
-- **No package colocates.** No config includes a spec under `src/`, so one there would never run;
-  `specFiles` ([`scripts/lib/spec-halves.ts`](../../scripts/lib/spec-halves.ts)) walks `src/` all the same, so that
-  `spec:dry` lists it.
+- **No package colocates.** No config includes a spec under `src/`, so one there would never run, and
+  [`spec-placement.integration.spec.ts`](../../packages/internal-repo-checks/tests/spec-placement.integration.spec.ts)
+  fails for a spec that no suite finds.
 
 **Which half a spec is in is a decision, declared by its filename**, never derived from a measured cost: the same spec
 reads differently in each half's pool.
@@ -29,13 +29,9 @@ reads differently in each half's pool.
 | `.integration.spec.ts` | integration | real builds, installs and child processes |
 | `.native.spec.ts` | native | a captured compiler runtime or a live filesystem watcher, which needs a disposable runner |
 
-A half exists where a package has its config (`CONFIG_BY_HALF`), and gives each test a larger CPU budget than the one
-before it (`SIZE_MS`, [`scripts/lib/unit-suites.ts`](../../scripts/lib/unit-suites.ts)). Slowness is reported rather
-than adjudicated: vitest prints any test over its threshold under its file, the chain prints each step's slowest tests,
-and each unit pool ranks its slowest files per half
-([`scripts/lib/spec-durations.ts`](../../scripts/lib/spec-durations.ts)). A spec whose header carries
-`// @slow: <reason>` is held to still being in its half's slow tail, the one direction load cannot fabricate, since it
-inflates a duration and never shortens one.
+A half exists where a package has its config, which [`scripts/lib/steps.ts`](../../scripts/lib/steps.ts) makes a step
+of, and gives each test a larger CPU budget than the one before it (`apack.testCpuMs` in that config). Slowness decides
+nothing: vitest prints any test over its threshold under its file.
 
 ## Categories
 

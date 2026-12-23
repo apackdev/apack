@@ -1,9 +1,7 @@
 // `notify`, `confirm` and `ask` as a pack calls them, over what the window draws for them
-import '../../../../apack-ui/tests/_support/browser.ts';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ask, confirm, notify } from '@apackdev/sdk/fe';
-import { startFeTestRuntime } from '@apackdev/sdk/testing/fe';
-import { byRole, mount, press, settle, unmountAll } from '../../../../apack-ui/tests/_support/mount.ts';
+import { byRole, mount, press, settle, startFeTestRuntime, unmountAll } from '@apackdev/sdk/testing/fe';
 import { windowPrompts } from '@/runtime/prompts';
 import ShellPrompts from '@/views/prompts/ShellPrompts.vue';
 

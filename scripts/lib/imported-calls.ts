@@ -1,21 +1,8 @@
 /**
  * Which imported functions a file actually calls, read from its syntax tree.
  *
- * **"The name appears in the text" is not "the code calls it", and both directions bite.** A check over
- * `chain-table.spec.ts`'s step runners asked whether a runner's source *mentioned* one of four stamp-reading
- * functions. That is a false positive for any module which merely imports something that mentions one —
- * `scripts/bounded.ts` importing the step table put three steps in the answer, each then needing an
- * exception saying the name was "in its reach without being in its behaviour" — and a false negative for a
- * stamp reader nobody put on the list.
- *
- * `process-spawns.ts` had already been through this once, from the other end: a check that read a call's
- * argument text and its callee against a hand-written list "reported three spawning specs where there are
- * twelve". What fixed it was asking the tree, which is what this does, generalised so the two checks share
- * one walk rather than one of them keeping a private copy.
- *
  * **A binding, never a bare name.** A call only counts where the name was imported in that file, so a local
- * helper that happens to share a name with a stamp reader is not one. That is also what makes an import
- * with no call the honest zero: importing a module is not using it.
+ * helper that happens to share it is not one, and an import with no call is none.
  *
  * Three things it does not see, all cheaper to record than to detect: `require()`, a dynamic
  * `await import()`, and a re-export, whose caller binds the name from somewhere else.
@@ -32,14 +19,6 @@ export interface CallQuery {
    * is the whole question, and no name has to be listed.
    */
   readonly fromModules?: ReadonlySet<string>;
-  /**
-   * Only these names, whatever module they came from.
-   *
-   * For a module where only some exports are the thing being looked for, which is the stamp readers: three
-   * of `packages-built.ts`'s exports read a stamp store and the rest do not, so the population cannot come
-   * from the specifier and is declared beside the functions instead (`STAMP_READERS`).
-   */
-  readonly names?: ReadonlySet<string>;
 }
 
 /** What a file bound from the modules in scope: names callable directly, and namespaces callable through */
@@ -68,23 +47,13 @@ export function importedCallsIn(absFile: string, query: CallQuery = {}): string[
   const source = ts.createSourceFile(absFile, fs.readFileSync(absFile, 'utf-8'), ts.ScriptTarget.Latest, true);
   const { names, namespaces } = boundFrom(source, query.fromModules);
   if (names.size === 0 && namespaces.size === 0) return [];
-  // A namespace import is matched on the property, since that is the export being called: `wanted` asks
-  // about `unitStaleReason`, and `pb.unitStaleReason()` is a call of it however the namespace is spelled
-  const wanted = (name: string): boolean => query.names === undefined || query.names.has(name);
-
   const calls: string[] = [];
   const visit = (node: ts.Node): void => {
     if (ts.isCallExpression(node)) {
       const callee = node.expression;
-      if (ts.isIdentifier(callee) && names.has(callee.text) && wanted(callee.text)) calls.push(callee.text);
-      else if (
-        ts.isPropertyAccessExpression(callee)
-        && ts.isIdentifier(callee.expression)
-        && namespaces.has(callee.expression.text)
-        && wanted(callee.name.text)
-      ) {
+      if (ts.isIdentifier(callee) && names.has(callee.text)) calls.push(callee.text);
+      else if (ts.isPropertyAccessExpression(callee) && ts.isIdentifier(callee.expression) && namespaces.has(callee.expression.text))
         calls.push(`${callee.expression.text}.${callee.name.text}`);
-      }
     }
     ts.forEachChild(node, visit);
   };

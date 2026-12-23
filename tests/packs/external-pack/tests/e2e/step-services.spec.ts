@@ -9,7 +9,8 @@ test('the running brain gives an external step its own service scope', async ({ 
     type: 'IMPORT_DSL',
     dsl: { 'Stamp On Entry': [entry([stamp('step-owner service reached')])] },
   });
-  const [flowId] = (imported as unknown as { answer: { flowIds: string[] } }).answer.flowIds;
+  if (!imported.ok) throw new Error(imported.failure.message);
+  const [flowId] = (imported.value as { flowIds: string[] }).flowIds;
   if (!flowId) throw new Error('The flows system made no flow of the one imported');
   const originalRoot = await appPage.evaluate(
     () => (window as any).applicationState.readSurface('default-setup/flows').data.rootFlowId as string | undefined,

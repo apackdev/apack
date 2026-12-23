@@ -24,7 +24,7 @@ Tests live in `tests/`, mirroring `src/`, as in every other package.
 
 It runs in this order:
 
-1. `installGlobalErrorHandling()` (`src/boot/errors.ts`): the Monaco error filter, then this window's `window.error` / `unhandledrejection` reporters (`electronAPI.rendererLog.write`, `fatal: true`). One call, because the filter only works when it is registered first. Reads `?popout=surface&surfaceId=…` (set by main's `surface:popout`).
+1. `installGlobalErrorHandling()` (`src/boot/errors.ts`): the Monaco error filter, then this window's `window.error` / `unhandledrejection` reporters (`electronAPI.rendererLog.write`, `fatal: true`). One call, because the filter only works when it is registered first. Reads `?popout=surface&surfaceId=…` (set by main's `surface:popout`): a popout closes on Cmd/Ctrl+W, once everything in it has had the key and left it (`closeOnItsKey()`, `src/boot/close-key.ts`), so a surface with something of its own to close calls `preventDefault()` on it.
 2. Sets `window.appVersion` (`__APP_VERSION__`, the root `package.json` version) and runs `runWindowStorageMigrations(localStorage, __APP_VERSION__)` (`@apackdev/host/fe`), which moves what this window keeps in its storage forward before the shell reads those keys. The migrations are the host's (`src/fe/window-storage/`); the window only says where its storage is and which version it is.
 3. The host's own frontend: `fePacks.registerPackFE({ kind: 'native', declaration: hostDeclaration }, hostFrontend)`, native rather than an installed pack's, so it can't be unregistered. **No pack's frontend is registered here** — every one, the app's own included, is loaded by the shell once the bus says which packs are running. `fePacks` (`src/runtime/packs.ts`) is this window's registered pack frontends, `createFePackRegistry()` from `@apackdev/host/fe`: the pack loader registers each pack's in it, `App.vue` reads the `welcome` app extension from it, and the SDK's frontend registries (steps, designations, text editor extensions, DSL types) read it once bound.
 4. Binds the SDK's frontend port, `bindRendererHost(() => …system)` (`src/runtime/index.ts`, over `bindFeHost`), before the shell exists, since creating the shell builds its surfaces' state. The shell's `@apackdev/state` system is handed over as a function, which throws until step 5 has run:
@@ -42,7 +42,7 @@ It runs in this order:
    - `window.__disableOnboardingUI()` sends `ONBOARDING_COMPLETE`.
    - `window.__e2eSystems` is the E2E suite's door to the backend's systems (`src/transport/e2e-door.ts`), which `app.send` and `app.ask` (`@apackdev/testing`) call and specs never touch: `send` over this window's connection, rejecting with the API's refusal, and `ask`, which resolves with the system's answer as the event an asker receives (`ASK_ANSWERED` or `ASK_FAILED`). The link pairs the two, so it claims no name.
 7. Subscribes to `protocolAction`: `apack://install?pack=…&sourceKind=…&sha256=…` → `installFromProtocol` (`@apackdev/host/fe`), which opens the Packs surface on what the link asks for. `views/packs/InstallLink.vue` puts the question to the user (`InstallReview.vue`), and only a yes sends `INSTALL_PACK`. It is mounted by `WebApp.vue`, not by the Packs surface, which isn't drawn during onboarding: there the question comes once the welcome letter is closed, and what went wrong is said in a notice.
-8. Provides the shell's state system to the components (`provideHostState`), sets a Vue `errorHandler`, mounts `views/App.vue`, then calls `electronAPI.rendererReady()`, which tells main to show the window.
+8. Provides the shell's state system to the components (`provideHostState`), sets a Vue `errorHandler`, mounts `views/App.vue`, then calls `electronAPI.rendererReady()`, which tells main to show the window. The error page calls it too, for an app that failed before it got here.
 9. `loadMonacoWhenIdle()` (`src/boot/monaco.ts`), a few seconds later (see [Monaco](#monaco)).
 
 `App.vue` renders `SurfacePopoutApp.vue` (one surface, `PopoutTitlebar`) for popouts, else `WebApp.vue` (toolbar, canvas and chat areas, inspection panel), plus the `welcome` app extension while the shell is at `onboarding.letter`, and an overlay while it is at `running.connecting`. Stored settings the catalog refuses draw `SettingsRecovery.vue` in place of all of it. `ShellPrompts.vue` is drawn over each of them. The error page is `index.html`'s own markup and `public/error-page.js`, a script of its own that runs before the app and loads nothing, so it can say that the app didn't load: `window.__showErrorPage(title, detail)`, and buttons that call `electronAPI.apiStatus.reload/relaunch/openLogFile`.
@@ -85,7 +85,11 @@ It runs in this order:
   the one a built app loads in the development environment (`apack pack dev`). `tests/e2e/smoke/window-sandbox.spec.ts`
   holds the policy in a real window, and fails if opening any surface asks for what it refuses.
 - **Resolution:** conditions include `@apackdev/source`.
-- `base: './'` (loaded from `file://` in builds), `modulePreload: false`, and a long `optimizeDeps.include` list (Monaco, tiptap, vidstack, …) for the dev server: a package it first hears of while the window is open reloads the window.
+- `base: './'` (loaded from `file://` in builds) and `modulePreload: false`.
+- **The packages the dev server prepares** (`optimizeDeps`) are found by reading the page and each local pack's frontend
+  entry as it starts. One it first hears of from an open window reloads that window, so what neither names is listed in
+  `include`: ProseMirror's modules, which only the import map names, and TypeScript's, which only a worker does.
+  `tests/dev-pack-hmr.integration.spec.ts` holds that nothing is found late.
 - `tsconfig.app.json` includes `../apack-sdk/src/fe/**/*` (the `Window.electronAPI` declaration, see `packages/preload/CLAUDE.md`) and maps `@/*` → `src/*`.
 
 ## Window transport (`src/transport/index.ts`)

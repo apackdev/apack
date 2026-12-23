@@ -1,15 +1,16 @@
-// The Packs surface's state: what the Packs view shows and what it asks the `host/packs` system for. It runs in
-// the renderer, which pairs it with the view's components, and lives here beside that system and the shell for the
-// same reason the system doesn't live in the API — it decides things, and deciding isn't rendering.
-import type { Value } from '@apackdev/state';
+// The Packs surface's state: what the Packs view shows, and what it asks of the packs. The renderer pairs it with the
+// view's components.
+import type { Outcome, Value } from '@apackdev/state';
 import type { SurfaceChrome } from '@apackdev/sdk/fe';
+import { createLogger } from '@apackdev/sdk/logger';
 import { hostState } from '../../../state.ts';
 import type { AppPackSourceSummary, InstalledPackSummary } from '../../../packs/registry.ts';
-import type { OutgoingPacksEvents } from '../../event-contracts.ts';
-import type { PacksAsks } from '../be/types.ts';
+import type { PacksAsks } from '../asks.ts';
 import type { PackInstallRequest } from './install-url.ts';
 
 export type { AppPackSourceSummary, InstalledPackSummary };
+
+const logger = createLogger('host/packs');
 
 export interface PacksContext {
   packs: InstalledPackSummary[];
@@ -25,8 +26,6 @@ export interface PacksContext {
 }
 
 type PacksEvent =
-  | OutgoingPacksEvents
-  | { type: 'CLIENT_CONNECTED' }
   | { type: 'UI.INSTALL'; packSlug: string; sourceKind?: string }
   | { type: 'UI.REVIEW_INSTALL'; request: PackInstallRequest }
   | { type: 'UI.CONFIRM_INSTALL' }
@@ -45,30 +44,37 @@ type PacksEvent =
   | { type: 'UI.UPDATE'; packId: string }
   | { type: 'UI.UPDATE_APP'; packId: string; sourceRevision: string }
   | { type: 'UI.CHECK_UPDATES' }
-  /**
-   * The three ways the view resolves one content offer, each passed straight to the `packs` system: the view
-   * decides nothing about them, and the system is where the user's data is written.
-   */
+  /** The three ways the view resolves one content offer */
   | { type: 'UI.RESTORE_CONTENT'; packId: string; key: string }
   | { type: 'UI.DISMISS_OFFER'; packId: string; key: string }
   | { type: 'UI.DELETE_CONTENT'; packId: string; key: string };
 
+type Args<K extends keyof PacksAsks> = PacksAsks[K]['args'];
+
 type PacksShape = {
   data: PacksContext;
   calls: {
-    install: { readonly single: PacksAsks['INSTALL_PACK']['args'] };
-    replace: { readonly single: PacksAsks['REPLACE_PACK']['args'] };
-    restore: { readonly single: PacksAsks['RESTORE_PACK']['args'] };
-    uninstall: { readonly single: PacksAsks['UNINSTALL_PACK']['args'] };
-    update: { readonly single: PacksAsks['UPDATE_PACK']['args'] };
-    updateApp: { readonly single: PacksAsks['UPDATE_APP_PACK']['args'] };
-    toggleEnabled: { readonly many: PacksAsks['TOGGLE_PACK_ENABLED']['args'] };
+    install: { readonly single: Args<'install'> };
+    replace: { readonly single: Args<'replace'> };
+    restore: { readonly single: Args<'restore'> };
+    uninstall: { readonly single: Args<'uninstall'> };
+    update: { readonly single: Args<'update'> };
+    updateFromApp: { readonly single: Args<'updateFromApp'> };
+    toggleEnabled: { readonly many: Args<'toggleEnabled'> };
+    refresh: 'single';
+    checkForUpdates: 'single';
+    restoreContentItem: { readonly many: Args<'restoreContentItem'> };
+    dismissContentOffer: { readonly many: Args<'dismissContentOffer'> };
+    deleteContentItem: { readonly many: Args<'deleteContentItem'> };
   };
 };
 
 export const packsChrome: SurfaceChrome<Value<PacksShape>> = {
   default: { label: 'Packs', target: 'idle' },
 };
+
+/** What the view shows of an operation once it has ended: why it was refused, if it was */
+const problemOf = (outcome: Outcome<unknown, { message: string }>) => (outcome.ok ? {} : { error: outcome.failure.message });
 
 const packsState = hostState<PacksShape, PacksEvent>()({
   data: {
@@ -82,71 +88,29 @@ const packsState = hostState<PacksShape, PacksEvent>()({
     updatingPackId: null,
     error: null,
   },
-  calls: ({ single, many }) => ({
-    install: single('packs', 'INSTALL_PACK', {
-      args: (input) => input,
-      done: (outcome) => ({
-        data: outcome.ok ? { installing: null } : { installing: null, error: outcome.failure.message },
-      }),
-    }),
-    replace: single('packs', 'REPLACE_PACK', {
-      args: (input) => input,
-      done: (outcome) => ({
-        data: outcome.ok ? { installing: null } : { installing: null, error: outcome.failure.message },
-      }),
-    }),
-    restore: single('packs', 'RESTORE_PACK', {
-      args: (input) => input,
-      done: (outcome) => ({
-        data: outcome.ok ? { installing: null } : { installing: null, error: outcome.failure.message },
-      }),
-    }),
-    uninstall: single('packs', 'UNINSTALL_PACK', {
-      args: (input) => input,
-      done: (outcome) => ({
-        data: outcome.ok ? { confirmingUninstall: null } : { confirmingUninstall: null, error: outcome.failure.message },
-      }),
-    }),
-    update: single('packs', 'UPDATE_PACK', {
-      args: (input) => input,
-      done: (outcome) => ({
-        data: outcome.ok ? { updatingPackId: null } : { updatingPackId: null, error: outcome.failure.message },
-      }),
-    }),
-    updateApp: single('packs', 'UPDATE_APP_PACK', {
-      args: (input) => input,
-      done: (outcome) => ({
-        data: outcome.ok ? { updatingPackId: null } : { updatingPackId: null, error: outcome.failure.message },
-      }),
-    }),
-    toggleEnabled: many('packs', 'TOGGLE_PACK_ENABLED', {
-      args: (input) => input,
-      done: () => {},
+  follows: (follow) => ({
+    list: follow('packs', 'list', {
+      updated: (update) => {
+        if (update.ok) return { data: update.value };
+        logger.error(`The packs can't be shown: ${update.failure.message}`);
+      },
     }),
   }),
+  calls: ({ single, many }) => ({
+    install: single('packs', 'install', { done: (outcome) => ({ data: { installing: null, ...problemOf(outcome) } }) }),
+    replace: single('packs', 'replace', { done: (outcome) => ({ data: { installing: null, ...problemOf(outcome) } }) }),
+    restore: single('packs', 'restore', { done: (outcome) => ({ data: { installing: null, ...problemOf(outcome) } }) }),
+    uninstall: single('packs', 'uninstall', { done: (outcome) => ({ data: { confirmingUninstall: null, ...problemOf(outcome) } }) }),
+    update: single('packs', 'update', { done: (outcome) => ({ data: { updatingPackId: null, ...problemOf(outcome) } }) }),
+    updateFromApp: single('packs', 'updateFromApp', { done: (outcome) => ({ data: { updatingPackId: null, ...problemOf(outcome) } }) }),
+    toggleEnabled: many('packs', 'toggleEnabled', { done: (outcome) => ({ data: problemOf(outcome) }) }),
+    refresh: single('packs', 'refresh', { done: (outcome) => ({ data: problemOf(outcome) }) }),
+    checkForUpdates: single('packs', 'checkForUpdates', { done: (outcome) => ({ data: problemOf(outcome) }) }),
+    restoreContentItem: many('packs', 'restoreContentItem', { done: (outcome) => ({ data: problemOf(outcome) }) }),
+    dismissContentOffer: many('packs', 'dismissContentOffer', { done: (outcome) => ({ data: problemOf(outcome) }) }),
+    deleteContentItem: many('packs', 'deleteContentItem', { done: (outcome) => ({ data: problemOf(outcome) }) }),
+  }),
   on: {
-    CLIENT_CONNECTED: () => {},
-    PACKS_LIST: (event) => ({
-      data: {
-        packs: event.packs,
-        appPackSources: event.appPackSources,
-        appPackSourceProblems: event.appPackSourceProblems,
-      },
-    }),
-    PACK_ENABLED_CHANGED: (event, { data }) => ({
-      data: {
-        packs: data.packs.map((p) => (p.id === event.packId ? { ...p, enabled: event.enabled } : p)),
-      },
-    }),
-    // The application actor owns pack frontend loading — it loads the packs it hasn't yet, this one
-    // included, and reports a failure the same way wherever the load was asked for
-    PACK_ACTIVATED: (_event, { tell }) => {
-      tell({ peer: 'shell' }, { type: 'LOAD_PACK_FRONTENDS' });
-    },
-    // The shell owns pack frontends: it unloads this one's and drops its surfaces, as it loads them on activation
-    PACK_DEACTIVATED: (event, { tell }) => {
-      tell({ peer: 'shell' }, { type: 'PACK_SURFACES_UNLOADED', packId: event.packId });
-    },
     'UI.INSTALL': (event, { call, snapshot }) => {
       if (snapshot.pending.install || snapshot.pending.replace || snapshot.pending.restore) return;
       call('install', { packSlug: event.packSlug, sourceKind: event.sourceKind });
@@ -208,30 +172,30 @@ const packsState = hostState<PacksShape, PacksEvent>()({
     'UI.DISMISS_ERROR': () => ({
       data: { error: null },
     }),
-    'UI.REFRESH': (_event, { tell }) => {
-      tell('packs', { type: 'GET_INSTALLED_PACKS' });
+    'UI.REFRESH': (_event, { call }) => {
+      call('refresh');
     },
     'UI.UPDATE_APP': (event, { call, snapshot }) => {
-      if (snapshot.pending.update || snapshot.pending.updateApp) return;
-      call('updateApp', { packId: event.packId, sourceRevision: event.sourceRevision });
+      if (snapshot.pending.update || snapshot.pending.updateFromApp) return;
+      call('updateFromApp', { packId: event.packId, sourceRevision: event.sourceRevision });
       return { data: { updatingPackId: event.packId, error: null } };
     },
     'UI.UPDATE': (event, { call, snapshot }) => {
-      if (snapshot.pending.update || snapshot.pending.updateApp) return;
+      if (snapshot.pending.update || snapshot.pending.updateFromApp) return;
       call('update', { packId: event.packId });
       return { data: { updatingPackId: event.packId, error: null } };
     },
-    'UI.CHECK_UPDATES': (_event, { tell }) => {
-      tell('packs', { type: 'CHECK_FOR_UPDATES' });
+    'UI.CHECK_UPDATES': (_event, { call }) => {
+      call('checkForUpdates');
     },
-    'UI.RESTORE_CONTENT': (event, { tell }) => {
-      tell('packs', { type: 'RESTORE_CONTENT_ITEM', packId: event.packId, key: event.key });
+    'UI.RESTORE_CONTENT': (event, { call }) => {
+      call('restoreContentItem', { packId: event.packId, key: event.key });
     },
-    'UI.DISMISS_OFFER': (event, { tell }) => {
-      tell('packs', { type: 'DISMISS_CONTENT_OFFER', packId: event.packId, key: event.key });
+    'UI.DISMISS_OFFER': (event, { call }) => {
+      call('dismissContentOffer', { packId: event.packId, key: event.key });
     },
-    'UI.DELETE_CONTENT': (event, { tell }) => {
-      tell('packs', { type: 'DELETE_CONTENT_ITEM', packId: event.packId, key: event.key });
+    'UI.DELETE_CONTENT': (event, { call }) => {
+      call('deleteContentItem', { packId: event.packId, key: event.key });
     },
   },
 });

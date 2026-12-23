@@ -1,14 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing/fe';
+import { byRole, mount, press, startFeTestRuntime, stopFeTestRuntime, unmountAll } from '@apackdev/sdk/testing/fe';
 import RunNodeListItem from '../../src/components/RunNodeListItem.vue';
-import { byRole, mount, press, unmountAll } from '../_support/mount.ts';
 
 beforeEach(() => {
   startFeTestRuntime({
     catalog: {
       status: () => 'ready',
-      problem: () => undefined,
       frontend: () => [],
       references: () => [],
       steps: () => [],

@@ -1,14 +1,13 @@
 /**
- * A pack's start — its `onInit`, its pack-line migrations and its content apply — is one unit of data: when
- * it fails, the step the packs system commits it in keeps none of what it wrote. The failure is the apply
- * throwing after it really applied, so every one of the three has written by the time it does.
+ * A pack's start — its `onInit`, its pack-line migrations and its content apply — is one unit of data: when it fails,
+ * none of what it wrote is kept. The failure is the apply throwing after it really applied, so every one of the three has
+ * written by the time it does.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { _declarationRevision, PACK_SNAPSHOT_FORMAT } from '@apackdev/pack-format';
-import { boundEars } from '@apackdev/sdk/ears';
 import { _appDirOf } from '@apackdev/sdk/env';
 import { resetTestData } from '@apackdev/sdk/testing';
 import { eventContractsFixture, sealBuild } from './build-fixture.ts';
@@ -29,7 +28,7 @@ vi.mock('../../../src/packs/runtime/apply.ts', async (importOriginal) => {
 
 const { appState, appliedContent } = await import('../../../src/app-state/index.ts');
 const { installPackFromLocal } = await import('../../../src/packs/installer.ts');
-const { acceptInstalledPack, activatePack, runPackCommit } = await import('../../../src/packs/runtime/lifecycle.ts');
+const { acceptInstalledPack, activatePack } = await import('../../../src/packs/runtime/lifecycle.ts');
 
 const PACK_ID = 'atomic-pack';
 const INIT_MARK = 'written-by-onInit';
@@ -114,7 +113,7 @@ const written = () => ({
   applied: appliedContent.get(PACK_ID).revision || undefined,
 });
 
-/** Accept an install as the packs system does, then start it in a step's unit as `COMMIT_INSTALL` does */
+/** Installs the pack as an ask does: accepted while its files are being placed, started once they are */
 async function installAndStart(): Promise<boolean> {
   let start!: () => boolean;
   await installPackFromLocal(writeSource(), packsDir(), {
@@ -122,7 +121,7 @@ async function installAndStart(): Promise<boolean> {
       start = acceptInstalledPack(registry, candidate.id, bus);
     },
   });
-  return boundEars().transact(() => runPackCommit(bus, () => start()));
+  return start();
 }
 
 describe("a pack's start is one unit", () => {
@@ -142,7 +141,7 @@ describe("a pack's start is one unit", () => {
   it('an enable whose start fails leaves none of its rows either', async () => {
     await installPackFromLocal(writeSource(), packsDir());
     failing.apply = true;
-    expect(boundEars().transact(() => runPackCommit(bus, (b) => activatePack(registry, PACK_ID, b)))).toBe(false);
+    expect(activatePack(registry, PACK_ID, bus)).toBe(false);
     expect(written()).toEqual({ init: false, migrated: undefined, applied: undefined });
   });
 });

@@ -5,6 +5,8 @@
 // the types is also what keeps this module in the emitted declarations — without a re-export of some kind,
 // every pack importing `@apackdev/sdk/fe` loses the global with nothing to say so.
 export type { _ApiStatusEvent, _BackendPortTransport, _HostBridge } from './electron-api.ts';
+// What the bridge's `browser` says of the in-app browser's pages, for the feature that has them
+export type { BrowserDownload, BrowserKey, BrowserPage, BrowserPageAction, BrowserPagePlace, BrowserPageTab } from './browser-pages.ts';
 // The event type that global's `speech.onEvent` hands back. Exported by name because two host packages need
 // it too — they reached it through a `types/speech.d.ts` at the repo root until 2026-10-02, which no
 // manifest could describe, so nothing could derive that they compile this file
@@ -45,7 +47,7 @@ export type { ViewRequest, ViewUpdate } from '../framework/views.ts';
 export { useShell, type Shell, type HostShellEvent, type HostShellState, type ShellPanelSizes } from './shell.ts';
 export { ask, confirm, notify, type Confirmation, type Notice, type Question, type ShellPrompts } from './prompts.ts';
 export { isAnyMenuOpen, onMenuOpenChange, useTrackedMenuOpen } from './menu-state.ts';
-export { getDslDeclaration, getDslDeclarations, onDslDeclarationsChanged, useDslDeclarations } from './dsl-reader.ts';
+export { useDslDeclarations } from './dsl-reader.ts';
 export {
   EXTRA_BLOCK_ITEMS_KEY,
   textEditorExtensionsRegistry,
@@ -80,12 +82,10 @@ export {
 export type { TrailClickEvent } from './route-trailer.ts';
 export { getDesignated, hasDesignation } from '../designations/index.ts';
 
-export { secretsClient, type SecretsClient, type SecretsSnapshot } from './secrets-client.ts';
 export { hostClock, onHostDispose, type FeClock } from './clock.ts';
 export { terminalViews, type TerminalViewStream } from './terminal-views.ts';
 export { useSavedSetting, useSettingsDraft } from './settings-draft.ts';
 export {
-  _createFeSettings,
   untypedUseSettings,
   useFeatureSettings,
   useSettingsSave,

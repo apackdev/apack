@@ -46,7 +46,6 @@ beforeEach(() => {
   startFeTestRuntime({
     catalog: {
       status: () => 'ready',
-      problem: () => undefined,
       references: () => [],
       frontend: () => [],
       steps: () => [],

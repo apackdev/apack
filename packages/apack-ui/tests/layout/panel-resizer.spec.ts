@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 // Moving a panel's edge without a mouse
 import { afterEach, expect, it, vi } from 'vitest';
+import { byRole, mount, press, unmountAll } from '@apackdev/sdk/testing/fe';
 import PanelResizer from '../../src/layout/panel-resizer.vue';
-import { byRole, mount, press, unmountAll } from '../_support/mount.ts';
 
 afterEach(unmountAll);
 

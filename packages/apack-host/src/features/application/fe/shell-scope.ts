@@ -50,11 +50,11 @@ export interface ShellRuntimeBridge {
 /** The surfaces a window has: which are registered, and which of their packs' frontends this window accepted */
 type AcceptedSurfaces = Read<Pick<ShellContext, 'surfaceIds' | 'acceptedPackRuntimes'>>;
 
-/** Whether a pack frontend may still add surfaces: the loaded packs not read yet, or a load running or queued */
+/** Whether a pack frontend may still add surfaces: none loaded yet, or a load running or queued */
 export function packFrontendsPending(
-  context: Readonly<Pick<ShellContext, 'loadedPacksRead' | 'packLoadRunning' | 'packLoadQueued'>>,
+  context: Readonly<Pick<ShellContext, 'packFrontendsLoaded' | 'packLoadRunning' | 'packLoadQueued'>>,
 ): boolean {
-  return !context.loadedPacksRead || context.packLoadRunning || context.packLoadQueued;
+  return !context.packFrontendsLoaded || context.packLoadRunning || context.packLoadQueued;
 }
 
 export type ShellScope = ReturnType<typeof createShellScope>;

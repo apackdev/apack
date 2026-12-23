@@ -8,7 +8,7 @@ vi.mock('../src/modules/api-server/logger.ts', () => ({
   logInfo: vi.fn(),
   logError: vi.fn(),
   logWarn: vi.fn(),
-  getLogger: vi.fn(),
+  logPaths: vi.fn(),
   logStartupBanner: vi.fn(),
 }));
 
@@ -22,14 +22,13 @@ function application() {
   const attempts: { preventDefault: ReturnType<typeof vi.fn> }[] = [];
   const app = Object.assign(events, {
     isPackaged: false,
-    whenReady: () => new Promise<void>(() => {}),
     quit: vi.fn(() => {
       const event = { preventDefault: vi.fn() };
       attempts.push(event);
       events.emit('before-quit', event);
     }),
   });
-  new ApiServer().enable({ app: app as unknown as Electron.App });
+  new ApiServer().start(app as unknown as Electron.App);
   return { app, attempts };
 }
 
@@ -55,8 +54,8 @@ it('defers quit until API exit and lets the resumed quit proceed', async () => {
 /**
  * A quit that was asked for finishes. Its cancellation is a wait for the API, and a wait that fails must not
  * become a refusal: nothing asks again — not a test harness, which asks once, and not a quit the OS sent — so the
- * app would stay up, idle, with no window to quit it from. An API left running is ended by the next launch,
- * which kills an orphaned one before it starts its own.
+ * app would stay up, idle, with no window to quit it from. An API left running is a utility process, which ends
+ * itself once the app that started it is gone.
  */
 it('finishes the quit, saying so, when stopping the API fails', async () => {
   const stop = vi.spyOn(ProcessManager.prototype, 'stop').mockRejectedValue(new Error('API still alive'));

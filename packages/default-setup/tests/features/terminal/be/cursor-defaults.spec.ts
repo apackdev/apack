@@ -62,16 +62,12 @@ describe('the cursor default a terminal is given', () => {
 
   it('reaches a terminal that is already open when the setting changes', async () => {
     const broker = recordingBroker({ pidBase: 4242 });
-    const app = await startApp({ systems: ['terminal', 'code', 'host/settings'] });
+    const app = await startApp({ systems: ['terminal', 'code'] });
     await app.connect();
     await openATerminal(app);
     const before = broker.cursors.length;
 
-    await app.send(
-      'host/settings',
-      { type: 'UPDATE_SETTINGS', target: { kind: 'feature', featureRef: CODE }, path: ['cursorStyle'], value: 'block' },
-      { settingsAccess: { kind: 'host', service: getTestSettings() } },
-    );
+    getTestSettings().set({ kind: 'feature', featureRef: CODE }, ['cursorStyle'], 'block');
     await app.settle();
 
     expect(broker.cursors.slice(before), 'the open terminal was sent the new style').toContainEqual({

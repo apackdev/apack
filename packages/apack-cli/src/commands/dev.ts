@@ -43,8 +43,7 @@ import { resolveAppEnvironment } from '@apackdev/sdk/env';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { describeRefusal, processWork, watchWork } from '@apackdev/sdk/progress';
 import type { AppEnv } from '@apackdev/sdk/env';
-import { readApiRuntime } from '@apackdev/host/transport/tool-client';
-import { runtimeFilePath } from '@apackdev/host/transport/tool-socket';
+import { readApiRuntimeFile, runtimeFilePath } from '@apackdev/host/transport/tool-socket';
 import { withoutSourceCondition } from '@apackdev/host/build/source-resolution';
 import { installPackFromLocal, PACK_LAYOUT, readHostCompatibility } from '@apackdev/host/packs';
 import { removeDevServerMarker, writeDevServerMarker, DEV_SERVER_HOST } from '@apackdev/host/packs/dev-server';
@@ -243,7 +242,7 @@ export function idleVerdict(lastAttachedMs: number, nowMs: number, idleMs: numbe
  * both — no child and no API — is.
  */
 function apiIsLive(appDir: string): boolean {
-  return readApiRuntime(appDir) !== undefined;
+  return readApiRuntimeFile(appDir) !== undefined;
 }
 
 async function waitForApi(appDir: string, child: ChildProcess): Promise<'ours' | 'other'> {
@@ -479,7 +478,7 @@ async function session(args: string[], hooks: SessionHooks, target: 'app' | 'pac
   /**
    * **Reclaiming an app a tool started, which is what makes `--spawn` safe to point at this data dir.**
    *
-   * One app per data dir, and `SingleInstanceApp` exits on the second — so without this a spawned one-shot
+   * One app per data dir, and the second one ends itself (`requireSingleInstance`) — so without this a spawned one-shot
    * would hold the development dir and the developer's own `apack pack dev` or `npm run dev` would refuse, with the
    * blame landing on the command they just ran. The rule is narrow by construction: it takes what a tool
    * started *for itself* (`startedBy: 'drive'`) and nothing else, because a person's app is not a tool's to

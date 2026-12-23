@@ -2,10 +2,10 @@
 // `services`, since pack frontends get this module from the host (the `sdkEvents` global).
 import { _boundBackendHost, _isBackendHostBound } from '../runtime/backend-port.ts';
 import { _isFeHostBound, boundFeHost } from '../runtime/fe-host.ts';
-import { getDesignated } from '../designations/index.ts';
+import { getDesignated, hasDesignation } from '../designations/index.ts';
+import { afterCommit } from '../ears/index.ts';
 import { resolveName, splitRef, type FeatureRef } from '../ids/refs.ts';
 import { randomId } from '../utils/random-id.ts';
-import type { ApplicationHotkeys } from '../types/index.ts';
 import { eventTypes } from './event-types.ts';
 import { _currentDelivery, type _Delivery } from './delivery.ts';
 import {
@@ -22,6 +22,7 @@ import {
   type AskPayload,
   type NormalizeAsks,
   type SystemAskMap,
+  type UntypedAskOutcome,
 } from './ask.ts';
 import type { ContractIncoming, ContractOutgoing, SystemEvents } from '../framework/define-system.ts';
 
@@ -33,6 +34,7 @@ export {
   isAskAnswer,
   _answered,
   _askFailureOf,
+  _askOver,
   _failedAnswer,
   _progressed,
   _refuse,
@@ -60,6 +62,7 @@ export {
   type AsksEvents,
   type ProgressEventOf,
   type ProgressPayload,
+  type UntypedAskOutcome,
 } from './ask.ts';
 export { _currentDelivery, _runDelivery, type _Delivery, type _Asker, type _AskDelivery } from './delivery.ts';
 export { packSends } from './pack-sends.ts';
@@ -217,9 +220,9 @@ export const newCall = (): string => `c-${PROCESS_TAG}-${++minted}`;
  * The call a delivered event belongs to, or nothing for one that belongs to none.
  *
  * **Why the event and not a handed member.** A correlation is read in a transition guard, and a guard is
- * handed `{ context, event }` and nothing else — `defineHandlers` wraps a machine's *actions*, not its
- * guards. Context cannot be written before a guard runs, so the event is the only channel to one, and a
- * reserved key on it is how a call reaches a guard without every machine declaring a field for it.
+ * handed `{ context, event }` and nothing else. Context cannot be written before a guard runs, so the event
+ * is the only channel to one, and a reserved key on it is how a call reaches a guard without every machine
+ * declaring a field for it.
  *
  * The key is `_call` and the delivery doors inject it. It holds the message's `answering`, so it is present
  * on an answer and absent on anything else — a request's own call is on the envelope for `reply` to echo and
@@ -427,7 +430,6 @@ export type HostSurfaceEvents = {
     // The app's own send after each client connection (`ApplicationConnectedEvent`, @apackdev/host/bus): whether
     // the user onboarded, which surfaces' tabs show, and the surface the user last had open
     | { type: 'CLIENT_CONNECTED'; hasOnboarded: boolean; surfaceVisibility: Record<string, boolean>; lastActiveSurface?: string }
-    | { type: 'APPLICATION_HOTKEYS'; hotkeys: ApplicationHotkeys }
     // The app's own send when a surface's tab is shown or hidden, or a pack's defaults change
     | { type: 'SURFACE_VISIBILITY_UPDATED'; surfaceVisibility: Record<string, boolean> }
     // The app's own send when the chat's slash commands change: the feature playing the `commands` designation came,
@@ -481,7 +483,6 @@ export const HOST_SYSTEM_EVENT_TYPES = {
 export const HOST_SURFACE_EVENT_TYPES = {
   'host/application': eventTypes<HostSurfaceEvents['host/application']>()(
     'CLIENT_CONNECTED',
-    'APPLICATION_HOTKEYS',
     'SURFACE_VISIBILITY_UPDATED',
     'COMMANDS_UPDATED',
     'ONBOARDING_COMPLETE',
@@ -542,6 +543,11 @@ function deliverInWindow(message: Message): void {
     },
   );
 }
+
+/** The role (`designation`) of the feature that runs the user's flows */
+const FLOWS_ROLE = 'flows';
+/** What the feature with that role is sent when something happened that flows can start on */
+export type FlowEventSent = { type: 'FLOW_EVENT'; name: string; payload: object };
 
 /** What binds a set of sends: how a name becomes a ref, and the pack making them. */
 export interface SendBinding {
@@ -668,6 +674,17 @@ export function createSends({ resolve = (name: string) => name, from, via }: Sen
       return call;
     },
 
+    /** Says that something happened, for the flows that start on it, once the write it is said in is committed */
+    emitFlowEvent(name: string, payload: object = {}): void {
+      if (!name) throw new Error('What happened needs a name, which is what flows start on');
+      afterCommit(() => {
+        // An app without flows has nobody to tell
+        if (!hasDesignation(FLOWS_ROLE)) return;
+        const event = { type: 'FLOW_EVENT', name, payload } satisfies FlowEventSent;
+        sendIncoming({ to: getDesignated(FLOWS_ROLE), event, call: newCall(), ...labels });
+      });
+    },
+
     /**
      * Asks a system one of the asks its contract declares, and answers with how it ended: the answer, or why it was
      * not done. It never rejects for the ask — a failure is a value — and rejects only when `signal` aborts.
@@ -688,9 +705,6 @@ export interface AskOptions<P = unknown> {
   /** Called with each thing the handler tells its asker before the answer (`progress`) */
   heard?: (update: P) => void;
 }
-
-/** How an ask ended, where nothing types it */
-export type UntypedAskOutcome = { readonly ok: true; readonly value: unknown } | { readonly ok: false; readonly failure: AskFailure };
 
 /**
  * The asks this process is waiting on, by the call each was sent under: settled by the answer that names the call
@@ -969,8 +983,8 @@ export type Reply<E extends { type: string } = { type: string; [key: string]: un
  *
  * The host is resolved on each call rather than at binding, so building one costs nothing and needs no app.
  *
- * @internal The SDK builds these for handlers (`defineHandlers`, `@apackdev/sdk/framework`); pack code receives
- * one rather than making it, which is what replaced an exported `reply()` that read the scope itself.
+ * @internal The bus builds one as it hands an ask over (`@apackdev/host/bus`) and sends what the handler
+ * returns or throws through it, so no pack code answers by itself.
  */
 export function _replyTo(delivery: _Delivery | undefined): Reply | undefined {
   if (delivery?.asker === undefined) return undefined;
@@ -1024,8 +1038,7 @@ export function _replyTo(delivery: _Delivery | undefined): Reply | undefined {
  * it was serving. A system knows no other window — nothing holds a registry of them — so this is the whole
  * of what `sendToWindow` can address.
  *
- * @internal The SDK hands these to handlers (`defineHandlers`, `@apackdev/sdk/framework`); pack code receives
- * one rather than asking for it.
+ * @internal Pack code asks `currentClient()`, which reads the delivery being handled.
  */
 export function _clientOf(delivery: _Delivery | undefined): string | undefined {
   const asker = delivery?.asker;

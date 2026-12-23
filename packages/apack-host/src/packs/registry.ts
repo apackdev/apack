@@ -24,7 +24,6 @@ import {
 import { HOST_SYSTEM_EVENT_TYPES } from '@apackdev/sdk/events';
 import { HOST_PACK_ID, type FeatureRef } from '@apackdev/sdk/ids';
 import type { PackRegistryView } from '@apackdev/sdk/runtime';
-import type { SettingsService } from '@apackdev/sdk/services';
 import type { ContentApplier, ContentOffer } from '@apackdev/sdk/utils';
 import { appSettingsDefinition } from '../features/settings/be/app-definition.ts';
 import type { AppMigrationTarget, PackMigrationTarget } from '../migrations/index.ts';
@@ -294,8 +293,6 @@ export interface PackRegistryOptions {
   installedPacksDir?: () => string;
   /** Available app defaults remain separate from installed/active contributions. */
   appPackSourcesDir?: () => string | undefined;
-  /** Composition supplies scoped authority; registrations cannot choose a caller identity. */
-  settingsForPack?: (packId: string) => SettingsService;
   /** Host-owned test doubles replace selected implementations, never declaration ownership or settings policy. */
   serviceOverrides?: ReadonlyMap<string, unknown>;
 }
@@ -304,7 +301,6 @@ export interface PackRegistryOptions {
 export function createPackRegistry({
   installedPacksDir,
   appPackSourcesDir,
-  settingsForPack,
   serviceOverrides,
   nativeDeclarations = [],
 }: PackRegistryOptions = {}): PackRegistry {
@@ -520,13 +516,11 @@ export function createPackRegistry({
     const nextTables = buildContributionTables(candidate.values());
     try {
       if (registration.bindServices) {
-        if (!settingsForPack) throw new Error(`Pack "${registration.id}" needs a host settings service binding`);
         if (!selection || !serviceOwner) throw new Error(`Pack "${registration.id}" needs accepted service declarations`);
         const accepted = candidate.get(registration.id)!;
         binding = createPackServiceBinding({
           caller: registration.id,
           selection,
-          settings: settingsForPack(registration.id),
           overrides: serviceOverrides,
           bind: registration.bindServices,
           provider: (id, name) => {
@@ -710,6 +704,14 @@ export function createPackRegistry({
     getPackRegistration: (packId) => registrations.get(packId) ?? null,
     scripts: shipped((pack) => pack.scripts),
     flows: shipped((pack) => pack.flows),
+    flowEvents: derived(
+      () =>
+        new Map(
+          [...registrations.values()].flatMap(({ features }) =>
+            Object.values(features ?? {}).flatMap(({ flowEvents }) => Object.entries(flowEvents ?? {})),
+          ),
+        ),
+    ),
     projections: () =>
       [...registrations.entries()].flatMap(([packId, pack]) =>
         Object.entries(pack.features ?? {}).flatMap(([featureId, feature]) =>
