@@ -52,7 +52,7 @@ const MARKS = [
   { name: 'underline', label: 'Underline', icon: Underline, shortcut: 'cmd+u' },
   { name: 'strike', label: 'Strikethrough', icon: Strikethrough, shortcut: 'cmd+shift+s' },
   { name: 'code', label: 'Inline code', icon: Code, shortcut: 'cmd+e' },
-];
+] as const;
 
 // What a text may have is another matter in a page and in a message
 const { schema } = props.editor;
