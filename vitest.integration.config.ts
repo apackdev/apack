@@ -1,5 +1,6 @@
 import { defineConfig } from 'vitest/config';
 import { defaultServerConditions } from 'vite';
+import { projects as cliProjects } from './packages/apack-cli/vitest.integration.config.ts';
 
 // Vitest's own defaults: Vite's server conditions without 'module'
 const conditions = ['@apackdev/source', ...defaultServerConditions.filter((c) => c !== 'module')];
@@ -27,7 +28,7 @@ export default defineConfig({
      * `check:specifiers` reads this file as text and cannot read a computed list. `chain-inputs.spec.ts`
      * asserts it is exactly the suites with a second config, so it cannot drift.
      */
-    projects: ['packages/apack-cli/vitest.integration.config.ts', 'packages/internal-repo-checks/vitest.integration.config.ts'],
+    projects: [...cliProjects, 'packages/internal-repo-checks/vitest.integration.config.ts'],
     /**
      * Half the cores, because half is **faster** than all of them.
      *

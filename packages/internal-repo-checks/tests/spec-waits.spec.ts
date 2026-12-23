@@ -73,7 +73,7 @@ const BARE_WAIT_BY_DESIGN: Record<string, string> = {
  * awaited event when somebody reads it.
  */
 const NOT_CONVERTED_YET: readonly string[] = [
-  'packages/apack-cli/tests/commands/db.integration.spec.ts > writerDuring',
+  'packages/apack-cli/tests/default-pack/db.integration.spec.ts > writerDuring',
   'packages/internal-repo-checks/tests/chain-schedule.spec.ts > done',
 ];
 

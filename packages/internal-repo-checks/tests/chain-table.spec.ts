@@ -192,7 +192,7 @@ describe('a pool step and its projects cache on the same inputs', () => {
 // derived, and it moved from the script's `-w` flags to the pool's projects when the three runs became one.
 describe('the integration step runs every suite that has an expensive half', () => {
   it('names them all in the pooled config', async () => {
-    const named = (await projectsOf('vitest.integration.config.ts')).map((project) => /packages\/([\w-]+)\//.exec(project)?.[1] ?? project);
+    const named = (await projectsOf('vitest.integration.config.ts')).map((project) => /packages\/([\w-]+)/.exec(project)?.[1] ?? project);
     expect(named.sort()).toEqual(INTEGRATION_SUITES.map((suite) => suite.dir).sort());
   });
 
@@ -211,10 +211,10 @@ describe('the integration step runs every suite that has an expensive half', () 
     expect(run?.args ?? [], 'the pooled run must name the config whose projects were just checked').toEqual(
       expect.arrayContaining(['--config', 'vitest.integration.config.ts']),
     );
-    expect(
-      (run?.args ?? []).filter((arg) => arg === '--project'),
-      'one --project per stale suite',
-    ).toHaveLength(INTEGRATION_SUITES.length);
+    const asked = (run?.args ?? []).filter((_, index, args) => args[index - 1] === '--project');
+    expect(asked, "each stale suite's own project, and the ones it is split into").toEqual(
+      INTEGRATION_SUITES.flatMap(({ workspace }) => [workspace, `${workspace}:*`]),
+    );
 
     expect(ROOT_SCRIPTS['test:integration'], 'and the step has to be that pool rather than its own vitest').toContain(
       'test-unit-pool.ts integration',
@@ -360,11 +360,13 @@ describe('every pool runs at the width core-budget.ts says it does', () => {
   });
 
   it('carries no per-project copy, which would be read by nobody', async () => {
-    for (const project of await projectsOf('vitest.integration.config.ts')) {
+    for (const project of await projectEntriesOf('vitest.integration.config.ts')) {
+      const inline = typeof project !== 'string';
       expect(
-        (await resolvedConfig(project)).test?.maxWorkers,
-        `${project} declares maxWorkers, which is ` + 'process-wide and set at the root: this one is inert and reads as protection',
-      ).toBeUndefined();
+        (inline ? project : await resolvedConfig(project)).test,
+        `${inline ? project.test?.name : project} declares maxWorkers, which is `
+          + 'process-wide and set at the root: this one is inert and reads as protection',
+      ).not.toHaveProperty('maxWorkers');
     }
   });
 });

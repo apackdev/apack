@@ -308,7 +308,7 @@ export function orderedSteps(given: readonly ChainStep[] = CHAIN_STEPS): readonl
 }
 
 /**
- * In dependency order. `build:default-setup` builds the built-in pack before `build:runtime` reads its outputs.
+ * In dependency order.
  *
  * `test:external-pack` is split: its contract half runs here, before `build:runtime`, because validating,
  * building and typechecking a pack and running its harness specs needs no app — proved by running it with

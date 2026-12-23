@@ -54,7 +54,7 @@ const INVENTORY: Record<string, { calls: number; why: string }> = {
     calls: 1,
     why: 'macOS ditto creates real release-style ZIPs so installation verifies native extraction, executable permissions and bundle symlinks',
   },
-  'packages/apack-cli/tests/commands/db.integration.spec.ts': {
+  'packages/apack-cli/tests/default-pack/db.integration.spec.ts': {
     calls: 5,
     why:
       "the CLI's db command against a data dir: it opens LMDB and exits, and neither survives being run in the worker; "

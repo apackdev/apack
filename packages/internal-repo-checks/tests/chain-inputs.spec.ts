@@ -390,7 +390,7 @@ describe('a step that drives the app fixture declares the bundle it drives', () 
  * that never held the change (measured 2026-10-07).
  *
  * A pack's backend is loaded at run time from its own `dist/runtime/index.cjs` and its frontend is fetched
- * over `pack://`, so the app's build reads a pack's `dist` and never its source. What would reopen the hole
+ * over `pack://`, so the app's build reads nothing of a pack. What would reopen the hole
  * is a bundler config here reaching into a pack's `src` again: `build:runtime`'s own declaration comment and
  * `scripts/build-runtime.ts`'s header both say so, and `coverageOf` above still holds every path a step's script
  * names.

@@ -12,9 +12,8 @@ import { sealBuildSession } from '../build/build-metadata.ts';
  * bundler at a time. Measured 2026-10-06 on a ten-core box: **26.9s serially (median of 3, 26.8-27.8s)**
  * against a floor of 16.0s, which is `@app/renderer`'s vite build and what the run is now bounded by.
  *
- * It is worth doing because of *where* the step sits rather than what it costs: `build:runtime` is on the
- * chain's critical path (`packages:ensure -> build:default-setup -> build:runtime`, then what drives the app) and is the
- * whole cost of a one-package edit.
+ * It is worth doing because of *where* the step sits rather than what it costs: everything that drives the app
+ * waits for `build:runtime`, and it is the whole cost of a one-package edit.
  *
  * WHAT THE FOUR BUILDS OWE EACH OTHER: NOTHING
  *
@@ -23,13 +22,11 @@ import { sealBuildSession } from '../build/build-metadata.ts';
  * reads another's `dist`. Their outputs are the four disjoint directories `APP_OUTPUTS` names, and the one
  * directory two of them share (`node_modules/.cache/tsbuildinfo/`) takes a distinct filename each.
  *
- * **None of the four reads a pack's sources, and that is what keeps this step's inputs its own.** No pack is
+ * **None of the four reads anything of a pack, and that is what keeps this step's inputs its own.** No pack is
  * compiled into the app: a pack's backend is loaded at run time from the `dist/runtime/index.cjs` its own
- * `apack pack build` wrote, and its frontend is fetched over `pack://` from the bundle beside it. So the app's
- * build reads the app's four workspaces and the built packs' `dist`, and an edit to a pack's `src` reaches
- * this step only through `build:default-setup`, which the chain orders ahead of it. A bundler config here that reached
- * into a pack's `src` again would make this step's real inputs the whole repo, which is the thing four
- * attempts at a cheaper chain each failed on.
+ * `apack pack build` wrote, and its frontend is fetched over `pack://` from the bundle beside it. So the app can be
+ * built before the pack it ships, beside it, or without it. A bundler config here that reached into a pack would make
+ * this step's real inputs the whole repo, which is the thing four attempts at a cheaper chain each failed on.
  *
  * WHAT THIS OWES THE CHECKS THAT READ IT
  *
@@ -71,8 +68,7 @@ interface Outcome {
 const done = new Map<string, Outcome>();
 
 const result = await schedule({
-  // No edges: the four are independent, and the one ordering constraint they share is the chain's, which
-  // put `build:default-setup` ahead of this whole step. `lib/runtime-build-legs.ts` has the evidence for both halves.
+  // No edges: the four are independent (`lib/runtime-build-legs.ts`)
   steps: RUNTIME_BUILD_LEGS.map((leg) => ({ ...leg, dependsOn: [] })),
   budget: budgetFrom(parseFlags(process.argv.slice(2), { values: ['cores'], booleans: [] }).values.cores),
   skip: () => false,

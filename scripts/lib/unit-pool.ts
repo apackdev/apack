@@ -130,12 +130,11 @@ export async function recordRun(
   await stampedRunAll(units, run);
 }
 
-const projectArgs = (suites: readonly UnitSuite[]): string[] => suites.flatMap((suite) => ['--project', suite.workspace]);
-
-// Host suites may split into named subprojects (`<workspace>:pure`, `<workspace>:isolated`) so pure specs
-// run with `isolate: false` while global-mutating specs stay isolated; selecting both the workspace name
-// and `<workspace>:*` covers single-project and split-project suites identically.
-const hostProjectArgs = (suites: readonly UnitSuite[]): string[] =>
+// A suite may split into named subprojects: `<workspace>:pure` and `<workspace>:isolated`, so pure specs run with
+// `isolate: false` while global-mutating specs stay isolated, or `<workspace>:default-pack`, whose specs read the shipped
+// pack's build. Selecting both the workspace name and `<workspace>:*` covers single-project and split-project suites
+// identically.
+const projectArgs = (suites: readonly UnitSuite[]): string[] =>
   suites.flatMap((suite) => ['--project', suite.workspace, '--project', `${suite.workspace}:*`]);
 
 /**
@@ -191,7 +190,7 @@ export const POOLS = {
       {
         suites: stale,
         command: 'node',
-        args: ['scripts/with-source.mjs', 'npx', 'vitest', 'run', ...hostProjectArgs(stale), ...workerArgs(workers), ...reporterArgs()],
+        args: ['scripts/with-source.mjs', 'npx', 'vitest', 'run', ...projectArgs(stale), ...workerArgs(workers), ...reporterArgs()],
       },
     ],
   },

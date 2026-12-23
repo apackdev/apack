@@ -1,10 +1,13 @@
-import { defineConfig } from 'vitest/config';
+import * as path from 'node:path';
+import { defineConfig, type TestProjectConfiguration } from 'vitest/config';
 import { defaultServerConditions } from 'vite';
 
+const root = import.meta.dirname;
 // Vitest's own defaults: Vite's server conditions without 'module'
 const conditions = ['@apackdev/source', ...defaultServerConditions.filter((c) => c !== 'module')];
 
-export default defineConfig({
+const shared = {
+  root,
   // Workspace @apackdev/* packages resolve to source (see their package.json exports)
   resolve: { conditions },
   ssr: { resolve: { conditions } },
@@ -17,12 +20,39 @@ export default defineConfig({
     testTimeout: 0,
     hookTimeout: 0,
     setupFiles: [
-      '../apack-testing/src/vitest-exit-with-parent.ts',
-      '../apack-testing/src/vitest-progress-guard.ts',
-      '../apack-testing/src/vitest-git-config.ts',
-      './tests/_support/turn-event-loop.ts',
+      path.resolve(root, '../apack-testing/src/vitest-exit-with-parent.ts'),
+      path.resolve(root, '../apack-testing/src/vitest-progress-guard.ts'),
+      path.resolve(root, '../apack-testing/src/vitest-git-config.ts'),
+      path.resolve(root, 'tests/_support/turn-event-loop.ts'),
     ],
-    include: ['tests/**/*.integration.spec.ts'],
-    exclude: ['**/node_modules/**'],
   },
+};
+
+/** The specs over the pack the app ships, which read its build. No other spec here does (`tests/shipped-pack-reads.spec.ts`) */
+const DEFAULT_PACK = 'tests/default-pack/**/*.integration.spec.ts';
+
+/**
+ * Two projects because they read different things: the first needs only the packages built, so nothing in the shipped
+ * pack is a reason to run it again.
+ */
+export const projects: TestProjectConfiguration[] = [
+  {
+    ...shared,
+    test: {
+      ...shared.test,
+      name: '@apackdev/cli',
+      include: ['tests/**/*.integration.spec.ts'],
+      exclude: ['**/node_modules/**', DEFAULT_PACK],
+    },
+  },
+  {
+    ...shared,
+    test: { ...shared.test, name: '@apackdev/cli:default-pack', include: [DEFAULT_PACK], exclude: ['**/node_modules/**'] },
+  },
+];
+
+export default defineConfig({
+  resolve: { conditions },
+  ssr: { resolve: { conditions } },
+  test: { projects },
 });
