@@ -10,6 +10,7 @@ import { services } from '#generated/services.ts';
 import type {
   ProgramStatusRecord,
   TerminalCellSize,
+  TerminalColors,
   TerminalCursorBlink,
   TerminalCursorStyle,
   TerminalEvent,
@@ -17,7 +18,8 @@ import type {
   TerminalSessionSummary,
 } from '@apackdev/sdk/services';
 import { resolveAppEnvironment } from '@apackdev/sdk/env';
-import { TERMINAL_COLORS } from '../terminal-colors.ts';
+import type { AppSettings } from '@apackdev/sdk/types';
+import { TERMINAL_PALETTES, terminalColors } from '../terminal-colors.ts';
 import { directoryToStart, shellToStart } from './known-shells.ts';
 import { cwdAsReported } from '../utils/osc-cwd.ts';
 import { toldStatuses } from '../utils/terminal-status.ts';
@@ -272,6 +274,15 @@ export async function arrangeIntegration(shell: string, settings = featureSettin
   return arrangement;
 }
 
+/**
+ * What a new session is told it is drawn in. A window that follows the machine's own theme is the only one that knows
+ * which that is, and a session outlives it, so for that setting a program is told the dark palette.
+ */
+function colorsToTell(): TerminalColors {
+  const { appearance } = services.settings.get<AppSettings>({ kind: 'app' });
+  return terminalColors(TERMINAL_PALETTES[appearance === 'light' ? 'light' : 'dark']);
+}
+
 /** Starts a terminal's shell on this machine (with integration + recording) or on a named target. */
 export async function openTerminalSession(
   id: string,
@@ -282,7 +293,7 @@ export async function openTerminalSession(
 ): Promise<TerminalSession> {
   const { shell, cwd, cols, rows, target } = where;
   const session = target
-    ? await services.terminal.at({ command: target.command }).open({ cols, rows, colors: TERMINAL_COLORS, images: true }, listeners)
+    ? await services.terminal.at({ command: target.command }).open({ cols, rows, colors: colorsToTell(), images: true }, listeners)
     : await (async () => {
         const integration = await arrangeIntegration(shell, settings);
         const marksKey = integration?.keyed ? randomBytes(16).toString('hex') : undefined;
@@ -293,7 +304,7 @@ export async function openTerminalSession(
             shell,
             cwd,
             args: integration?.args,
-            colors: TERMINAL_COLORS,
+            colors: colorsToTell(),
             env: marksKey ? { ...integration?.env, [MARKS_KEY_VARIABLE]: marksKey } : integration?.env,
             ...(marksKey && { marksKey }),
             ...drawnOptions(id, settings, restore),

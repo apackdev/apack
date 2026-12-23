@@ -11,9 +11,9 @@ import { importFlows, startApp } from '@apackdev/testing/harness';
 import { entry, keepAlive, on } from '#generated/flow-helpers.ts';
 import { untypedQuery } from '@apackdev/sdk/ears';
 
-const notes = () => untypedQuery('SearchIndex').pickAll() as Array<Record<string, unknown>>;
+const artifacts = () => untypedQuery('Artifact').pickAll() as Array<Record<string, unknown>>;
 
-/** One create step, whose `content` is mapped from `source` with `fallback` to fall back on */
+/** One create step, whose `title`, the one field the row may lack, is mapped from `source` with `fallback` to fall back on */
 async function runWithMapping(source: string, fallback?: unknown) {
   importFlows({
     Outer: {
@@ -24,9 +24,10 @@ async function runWithMapping(source: string, fallback?: unknown) {
           [
             {
               type: 'create',
-              entity: 'SearchIndex',
+              entity: 'Artifact',
               label: 'mk',
-              map: { content: fallback === undefined ? source : { source, default: fallback } },
+              params: { artifactType: 'markdown', content: '' },
+              map: { title: fallback === undefined ? source : { source, default: fallback } },
             },
           ],
         ]),
@@ -43,13 +44,13 @@ describe('a mapping with a fallback', () => {
   it('writes the fallback when the source resolves to nothing', async () => {
     await runWithMapping('$.event.data.payload.absent', 'the fallback');
 
-    expect(notes().at(-1)!.content).toBe('the fallback');
+    expect(artifacts().at(-1)!.title).toBe('the fallback');
   });
 
   it('writes the source when it does resolve, leaving the fallback alone', async () => {
     await runWithMapping('$.event.data.payload.present', 'the fallback');
 
-    expect(notes().at(-1)!.content).toBe('from the event');
+    expect(artifacts().at(-1)!.title).toBe('from the event');
   });
 
   // The case the fallback exists for: without one, a source that resolves to nothing writes nothing, and the
@@ -57,6 +58,6 @@ describe('a mapping with a fallback', () => {
   it('writes nothing when the source misses and no fallback is given', async () => {
     await runWithMapping('$.event.data.payload.absent');
 
-    expect(notes().at(-1)!.content).toBeUndefined();
+    expect(artifacts().at(-1)!.title).toBeUndefined();
   });
 });

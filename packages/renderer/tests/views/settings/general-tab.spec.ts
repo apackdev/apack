@@ -13,7 +13,7 @@ vi.mock('@/views/settings/save', () => ({ useSettingsSaveStatus: () => ({ saveSt
 vi.mock('@apackdev/host/fe', () => ({ useHostState: () => ({ state: ref(nav.state), send: vi.fn() }) }));
 vi.mock('@apackdev/sdk/fe', async (original) => ({
   ...(await original<object>()),
-  useAppSettings: () => ref({ projects: [], personal: {}, hotkeys: {} }),
+  useAppSettings: () => ref({ appearance: 'dark', projects: [], personal: {}, hotkeys: {} }),
 }));
 /** A form that saves `value` as it closes */
 function form(value: string) {

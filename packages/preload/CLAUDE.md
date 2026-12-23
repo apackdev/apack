@@ -81,10 +81,9 @@ the bridge just called — every assertion reads an empty map.
 | `protocolAction.onAction(cb)` | `protocol-action` | on | `ProtocolHandler` (`apack://<action>?…` deep links) |
 | `backendPort.connect(onPort)` (host-only) | `api:request-port` out, `api:port` and `api:port-closed` in | send, then on | `api-server`'s `PortBroker`: a `MessagePort` straight to the API process, and a fresh one each time the API is replaced |
 | `terminal.views(target?)` | `terminal:views` | a message with a port | `terminal-views`: joins the port to the broker's socket, once the broker has answered its greeting |
-| `performance.start` / `stop` (host-only) | `performance:renderer:start` / `performance:renderer:stop` | invoke | `performance` (dev/test, calling window and lease only) |
 | `rendererReady()` | `renderer:ready` | send | `window-manager`: shows the main window and closes the splash (15 s fallback) |
 
-Every `on*` subscription returns an unsubscribe function. Main also broadcasts `api:starting` and `api:log` (dev stdout/stderr), which nothing here subscribes to.
+Every `on*` subscription returns an unsubscribe function.
 
 ## The type contract lives in the SDK
 
@@ -98,7 +97,7 @@ The declaration marks `electronAPI` optional, because it is missing outside Elec
 
 **The surface and the declaration are one thing, and the compiler holds them to each other.** `_HostBridge` (`apack-sdk/src/fe/electron-api.ts`) is the whole bridge; `src/index.ts` asserts its exposed object `satisfies` it, so a member exposed and not declared is an excess property and one declared and not exposed is missing. **Each group asserts its own slice too** (`satisfies _HostBridge['shell']`, and so on), because the groups are consts: assigning one into the final literal is an ordinary assignment, so an excess property *inside* a group passes the outer check alone.
 
-`window.electronAPI` is declared as `PackFacingBridge`, which is `_HostBridge` minus the host-only members selected by its `Omit`s: the backend port, recording control and `apiStatus.openLogFile`. The `Omit`s are the only place that list is written; a parallel array of member names beside them would be the same declaration twice.
+`window.electronAPI` is declared as `PackFacingBridge`, which is `_HostBridge` minus the host-only members selected by its `Omit`s: the backend port and `apiStatus.openLogFile`. The `Omit`s are the only place that list is written; a parallel array of member names beside them would be the same declaration twice.
 
 **Which side of the `Omit`s a member goes on is who calls it.** One a pack needs is pack-facing, as `fileUtils.getPathForFile` is for a pack's drop targets; one only the app calls is host-only, as `apiStatus.openLogFile` is for the error page; one nothing calls is removed with its handler in main.
 

@@ -1,0 +1,142 @@
+/*
+ * The app's colours, each written once and named by its role. The classes of `tailwind-preset.ts` read them, and so does
+ * what needs plain values (`theme.ts`: Monaco, the terminal). The window defines them for the packs too: a pack's
+ * stylesheet names the variables and never sets one, so a pack follows the theme its window is in.
+ *
+ * A value is red, green and blue, so a class can take an opacity (`bg-danger/10`). A tone has two shades, because one
+ * colour can't be both what white text sits on and what reads as text on a panel: `--danger` fills and `--danger-text`
+ * is written with. `tests/tokens.spec.ts` holds every text colour to a contrast of 4.5:1.
+ */
+:root {
+  color-scheme: dark;
+
+  /* Grounds: the window's frame, what it shows, what stands out from it, what opens over it, what is let into it */
+  --base: 23 23 23;
+  --surface: 27 27 27;
+  --raised: 38 38 38;
+  --overlay: 32 32 32;
+  --sunken: 18 18 18;
+  --hover: 44 44 44;
+  --selected: 56 56 56;
+
+  --line: 42 42 42;
+  --line-strong: 66 66 66;
+
+  /* Text. On `--selected`, the quietest that reads is `--fg-muted` */
+  --fg: 236 236 236;
+  --fg-muted: 176 176 176;
+  --fg-subtle: 148 148 148;
+  --fg-on-accent: 255 255 255;
+
+  --accent: 30 111 217;
+  --accent-text: 96 165 250;
+  --success: 21 128 61;
+  --success-text: 74 222 128;
+  --warning: 180 83 9;
+  --warning-text: 251 191 36;
+  --danger: 220 38 38;
+  --danger-text: 248 113 113;
+  --info: 14 116 172;
+  --info-text: 56 189 248;
+
+  /* Colours a person picks to tell things apart, in the order they are offered: blue, orange, purple, green, red, teal,
+     yellow, pink, gray */
+  --tag-1: 96 165 250;
+  --tag-2: 251 146 60;
+  --tag-3: 192 132 252;
+  --tag-4: 74 222 128;
+  --tag-5: 248 113 113;
+  --tag-6: 45 212 191;
+  --tag-7: 250 204 21;
+  --tag-8: 244 114 182;
+  --tag-9: 163 163 163;
+
+  /* Code, in Monaco, in a message and in a page */
+  --syntax-comment: 122 160 101;
+  --syntax-keyword: 97 164 219;
+  --syntax-string: 206 145 120;
+  --syntax-number: 181 206 168;
+  --syntax-type: 78 201 176;
+  --syntax-function: 220 220 170;
+  --syntax-variable: 156 220 254;
+  --syntax-meta: 197 134 192;
+
+  --shadow: 0 0 0;
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+
+  --base: 245 245 247;
+  --surface: 255 255 255;
+  --raised: 241 241 244;
+  --overlay: 255 255 255;
+  --sunken: 236 236 240;
+  --hover: 234 234 238;
+  --selected: 221 225 233;
+
+  --line: 226 226 231;
+  --line-strong: 199 199 207;
+
+  --fg: 29 29 33;
+  --fg-muted: 82 82 91;
+  --fg-subtle: 98 98 108;
+  --fg-on-accent: 255 255 255;
+
+  --accent: 30 111 217;
+  --accent-text: 26 91 180;
+  --success: 21 128 61;
+  --success-text: 20 97 48;
+  --warning: 180 83 9;
+  --warning-text: 137 59 10;
+  --danger: 220 38 38;
+  --danger-text: 173 24 24;
+  --info: 14 116 172;
+  --info-text: 7 89 133;
+
+  --tag-1: 29 78 216;
+  --tag-2: 154 52 18;
+  --tag-3: 126 34 206;
+  --tag-4: 22 101 52;
+  --tag-5: 173 24 24;
+  --tag-6: 17 94 89;
+  --tag-7: 133 77 14;
+  --tag-8: 157 23 77;
+  --tag-9: 82 82 91;
+
+  --syntax-comment: 84 112 65;
+  --syntax-keyword: 26 91 180;
+  --syntax-string: 158 58 22;
+  --syntax-number: 9 105 76;
+  --syntax-type: 28 100 118;
+  --syntax-function: 118 87 22;
+  --syntax-variable: 30 64 110;
+  --syntax-meta: 134 45 134;
+
+  --shadow: 60 60 80;
+}
+
+/*
+ * The one place that answers a person who asked for less motion. Durations stay above zero, since what waits for a
+ * transition or an animation to end waits for its event. A spinner says that work goes on, so it fades instead of turning.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .animate-spin {
+    animation: reduced-motion-fade 2s ease-in-out infinite !important;
+  }
+}
+
+@keyframes reduced-motion-fade {
+  50% {
+    opacity: 0.35;
+  }
+}

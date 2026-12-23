@@ -21,7 +21,6 @@ afterEach(() => vi.unstubAllEnvs());
 
 describe('resolveCliPath', () => {
   it.each([
-    ['copilot', 'copilot'],
     ['claude-code', 'claude'],
     ['codex', 'codex'],
   ] as const)('falls back to the %s executable name', async (provider, executable) => {

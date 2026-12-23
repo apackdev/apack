@@ -1000,3 +1000,37 @@ describe('the shared renderer clock', () => {
     expect(secondListeners.size).toBe(1);
   });
 });
+
+describe("the window's theme", () => {
+  const root = document.documentElement;
+  /** A theme change is told on a microtask, as a `MutationObserver` tells it */
+  const setTheme = async (theme: string) => {
+    root.dataset.theme = theme;
+    await Promise.resolve();
+  };
+  afterEach(() => delete root.dataset.theme);
+
+  it('draws a terminal in the colours of the theme it is made in', () => {
+    terminalPool.ensure(terminal());
+    expect(lastView().themes.at(-1)).toMatchObject({ background: 0x1b1b1b });
+    expect(lastView().themes.at(-1), "a dark terminal keeps a program's own colours").not.toHaveProperty('minimumContrast');
+
+    root.dataset.theme = 'light';
+    terminalPool.ensure(terminal());
+    expect(lastView().themes.at(-1)).toMatchObject({ background: 0xffffff, minimumContrast: 4.5 });
+  });
+
+  it('draws every terminal again as the theme changes, and none once they have gone', async () => {
+    const infos = [terminal(), terminal()];
+    for (const info of infos) terminalPool.ensure(info);
+    await setTheme('light');
+    expect(views.map((view) => view.themes.map(({ background }) => background))).toEqual([
+      [0x1b1b1b, 0xffffff],
+      [0x1b1b1b, 0xffffff],
+    ]);
+
+    for (const { id } of infos) terminalPool.dispose(id);
+    await setTheme('dark');
+    expect(views.map((view) => view.themes.length)).toEqual([2, 2]);
+  });
+});

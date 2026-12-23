@@ -4,7 +4,7 @@ import { repository } from '#generated/repository.ts';
 import { services } from '#generated/services.ts';
 import { createStreamWriter } from '../../../../src/content/actions/claude-code/_helpers/stream-writer.ts';
 import { createToolActivityWriter } from '../../../../src/content/actions/claude-code/_helpers/tool-activity-writer.ts';
-import { enforceWriterUnits, measureStorage, recordStorageWork } from '../../../storage-work.ts';
+import { enforceWriterUnits, measureStorage } from '../../../storage-work.ts';
 
 function reply() {
   const threadId = repository.threadCommands.create({ topic: 'Writer', instructions: '' }).id;
@@ -30,10 +30,8 @@ it.each([10, 50, 100])('keeps %i tools in order through a permission pause and a
   for (const tool of tools) writer.append({ ...tool, status: 'running', details: { input: input(tool.summary) } });
 
   const measure = (phase: string, run: () => void, budget: Budget) => {
-    const name = `writer.${phase}-${size}`;
     const { work } = measureStorage(run);
-    checkWork(name, work, budget);
-    recordStorageWork(name, work);
+    checkWork(`writer.${phase}-${size}`, work, budget);
   };
   // The writer mutates running entries at finalisation. Derive expectations from the original
   // summaries and fresh input objects, and check the hover separately from the visible rows.
@@ -112,10 +110,8 @@ it('folds the 32nd append and makes the last segment searchable at finalisation'
       writer.push(part);
       vi.advanceTimersByTime(1);
     });
-    const name = `text.append-${i}`;
-    checkWork(name, work, i === 32 ? fold : append);
+    checkWork(`text.append-${i}`, work, i === 32 ? fold : append);
     if (i < 31) continue;
-    recordStorageWork(name, work);
     expect(repository.chatQueries.messageById(id)?.text).toBe(expected);
     expect(segments()).toHaveLength(i % 32);
   }
@@ -123,10 +119,8 @@ it('folds the 32nd append and makes the last segment searchable at finalisation'
   const completedAt = Date.now();
   const final = measure(() => writer.finalize());
   checkWork('text.finalise', final, { readCalls: 6, readOps: 9, units: 1, writeOps: 3 });
-  recordStorageWork('text.finalise', final);
   // The same turn, excluding all verification reads. A cheaper fold must not hide cost on other appends.
   checkWork('text.turn', turn, { readCalls: 206, readOps: 307, units: 34, writeOps: 134 });
-  recordStorageWork('text.turn', turn);
   expect(segments()).toEqual([]);
   expect(query.ids(id).outEdges(EARS.RelKind.HAS_MESSAGE_TEXT, EARS.Entity.MessageText)).toEqual([]);
   expect(query.ids(id).pickOne(['text', 'responseTimestamp'] as const)).toMatchObject({ text: expected, responseTimestamp: completedAt });

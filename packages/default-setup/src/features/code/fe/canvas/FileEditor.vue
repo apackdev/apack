@@ -70,7 +70,11 @@
         </div>
 
         <!-- Unsupported video format fallback -->
-        <div v-show="isVideoFile(activeFile) && !isNativeVideo" class="h-full flex items-center justify-center" style="background: #1e1e1e">
+        <div
+          v-show="isVideoFile(activeFile) && !isNativeVideo"
+          class="h-full flex items-center justify-center"
+          style="background: rgb(var(--surface))"
+        >
           <div v-if="isVideoFile(activeFile) && !isNativeVideo" class="text-center">
             <VideoIcon class="w-12 h-12 mx-auto mb-3 text-neutral-600" />
             <p class="text-neutral-400 text-sm">This video format is not supported for in-app playback</p>
@@ -85,7 +89,7 @@
         </div>
 
         <!-- Image diff side-by-side view -->
-        <div v-show="isImageDiff" class="h-full flex" style="background: #1e1e1e">
+        <div v-show="isImageDiff" class="h-full flex" style="background: rgb(var(--surface))">
           <div v-if="isImageDiff" class="flex-1 min-w-0 flex flex-col border-r border-neutral-700">
             <div class="text-neutral-500 text-xs px-3 py-1.5 border-b border-neutral-800 shrink-0">Original</div>
             <div class="flex-1 min-h-0 overflow-auto flex items-center justify-center p-6">
@@ -118,7 +122,7 @@
         </div>
 
         <!-- Binary file info -->
-        <div v-else-if="isBinaryFile" class="h-full flex items-center justify-center" style="background: #1e1e1e">
+        <div v-else-if="isBinaryFile" class="h-full flex items-center justify-center" style="background: rgb(var(--surface))">
           <div class="text-center">
             <FileWarning class="w-12 h-12 mx-auto mb-3 text-neutral-600" />
             <p class="text-neutral-400 text-sm">This is a binary file and cannot be displayed</p>
@@ -127,7 +131,7 @@
         </div>
 
         <!-- Rich text editor for markdown files -->
-        <div v-show="isRichText(activeFile)" class="h-full overflow-auto file-rich-text" style="background: #1e1e1e">
+        <div v-show="isRichText(activeFile)" class="h-full overflow-auto file-rich-text" style="background: rgb(var(--surface))">
           <TiptapEditor
             ref="tiptapEditorRef"
             v-if="isRichText(activeFile)"
@@ -187,7 +191,6 @@
               :model-value="activeFile.content"
               @update:model-value="handleContentChange"
               :file-path="activeFilePath || undefined"
-              theme="vs-dark"
               :diff-mode="isDiffFile"
               :original-content="diffOriginalContent"
               :modified-content="diffModifiedContent"

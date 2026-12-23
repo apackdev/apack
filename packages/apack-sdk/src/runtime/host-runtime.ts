@@ -1,4 +1,3 @@
-import type { PerformanceExecution } from './performance.ts';
 // The one port between the SDK and the app it runs in: the resources a running app owns, bound once per
 // process. Behaviour over them (sends, logging, error reports, `services`) is SDK code.
 import type { CallReport, Ears } from '@elmdb/ears';
@@ -66,8 +65,6 @@ export interface HostCallCounting {
 
 /** What a development app offers for measuring its own work; no other runtime has it */
 export interface HostDiagnostics {
-  /** Opt-in execution context; recording policy belongs to the application composition root. */
-  performance?: PerformanceExecution;
   calls: HostCallCounting;
 }
 
@@ -106,9 +103,6 @@ export function bindHost(runtime: HostRuntime): void {
     },
     get packs() {
       return runtime.packs;
-    },
-    get diagnostics() {
-      return runtime.diagnostics;
     },
     get runHistory() {
       return runtime.services?.runHistory;

@@ -1,11 +1,9 @@
-// [SEARCH_INDEX_FF] The search index is dormant: ./search-index/README.md lists its call sites and how to turn it on
 import { answered, Cancelled, type Answered } from '@apackdev/state';
 import { afterCommit } from '@apackdev/sdk/ears';
 import { state } from '#generated/state.ts';
 import type { ContractAsks, IncomingOnlyEventsOf, NormalizeAsks } from '@apackdev/sdk/events';
 import type { HostLifecycleEvents } from '@apackdev/sdk/framework';
 import type { Contract } from './contract.ts';
-// [SEARCH_INDEX_FF] import type { SearchIndex } from './search-index/types/search-index'
 import { repository } from '#generated/repository.ts';
 import * as path from 'path';
 import * as os from 'os';
@@ -247,9 +245,6 @@ export const librarySystem = state<
       }
       updateDbDocument({ id: args.id, name: args.name, content: args.content, tags: args.tags });
     },
-    DELETE_DOCUMENT: (args) => {
-      repository.libraryCommands.deleteDocument(args.id);
-    },
     GET_DOCUMENT: (args, { refuse }) =>
       withDiskRefusal(refuse, async () => {
         const document = await libraryService.find(args.id);
@@ -269,15 +264,6 @@ export const librarySystem = state<
       }
       // Only the window that asked names it; every window's folder shows it through the folder view
       return { collection: repository.libraryCommands.createCollection(args.name, args.description, args.parentId) };
-    },
-    UPDATE_COLLECTION: (args) => {
-      repository.libraryCommands.updateCollection(args.id, args.name, args.description);
-    },
-    DELETE_COLLECTION: (args) => {
-      repository.libraryCommands.deleteCollection(args.id);
-    },
-    MOVE_DOCUMENT: (args) => {
-      repository.libraryCommands.moveDocument(args.documentId, args.collectionId);
     },
     // File browser
     GET_FOLDER_CONTENTS: (args, { refuse }) => withDiskRefusal(refuse, () => repository.libraryQueries.getFolderContents(args.folderId)),

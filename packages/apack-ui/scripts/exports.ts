@@ -3,7 +3,8 @@
 // Public modules are the .ts files, except specs and tests (*.spec.ts, *.test.ts) and modules under
 // an internal/ directory. A component is public through its entry module (design/button.ts
 // re-exporting ./button.vue), so its export resolves to a TypeScript file in the monorepo too;
-// SFCs without one are internal.
+// SFCs without one are internal. A stylesheet at the root of src is public too, for the window to load; one beside a
+// component is that component's.
 //
 //   npm run exports:update -w @apackdev/ui   (writes the exports map)
 //   npm run exports:check -w @apackdev/ui    (--check: fails on a stale map or a component without an entry)
@@ -50,11 +51,20 @@ export function computeEntries(src = srcDir): Record<string, string> {
   return entries;
 }
 
+/** The public stylesheets, relative to src. The build copies them to dist as they are. */
+export function publicStylesheets(src = srcDir): string[] {
+  return fs
+    .readdirSync(src)
+    .filter((name) => name.endsWith('.css'))
+    .sort();
+}
+
 export function computeExports(src = srcDir): Record<string, unknown> {
   const exportsMap: Record<string, unknown> = { './package.json': './package.json' };
   for (const [name, source] of Object.entries(computeEntries(src))) {
     exportsMap[`./${name}`] = { [SOURCE_CONDITION]: `./${source}`, types: `./dist/${name}.d.ts`, default: `./dist/${name}.js` };
   }
+  for (const name of publicStylesheets(src)) exportsMap[`./${name}`] = { [SOURCE_CONDITION]: `./src/${name}`, default: `./dist/${name}` };
   return exportsMap;
 }
 

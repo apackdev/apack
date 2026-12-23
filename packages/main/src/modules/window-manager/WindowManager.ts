@@ -12,7 +12,6 @@ import fs from 'node:fs/promises';
 import crypto from 'node:crypto';
 import { getMediaBasePath } from '../media-protocol/paths.ts';
 import { logRenderer, logRendererFatal } from '../api-server/logger.ts';
-import { performanceStartupQuery } from '../performance/startup.ts';
 import { splitRef } from '@apackdev/sdk/ids';
 import { openExternalUrl, openFilePath } from '../shell-access.ts';
 import { registerClipboardHandler } from '../clipboard-access.ts';
@@ -484,14 +483,8 @@ class WindowManager implements AppModule {
     this.attachRendererDiagnostics(browserWindow);
 
     try {
-      const query = performanceStartupQuery();
-      if (this.#renderer instanceof URL) {
-        const url = new URL(this.#renderer.href);
-        for (const [key, value] of Object.entries(query ?? {})) url.searchParams.set(key, value);
-        await browserWindow.loadURL(url.href);
-      } else {
-        await browserWindow.loadFile(this.#renderer.path, { query });
-      }
+      if (this.#renderer instanceof URL) await browserWindow.loadURL(this.#renderer.href);
+      else await browserWindow.loadFile(this.#renderer.path);
     } catch (error) {
       console.error('[MAIN] Failed to load renderer:', error);
       await this.closeSplashWithDelay();

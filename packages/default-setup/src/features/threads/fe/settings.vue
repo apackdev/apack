@@ -256,18 +256,6 @@
             />
             <p class="mt-1.5 text-xs text-neutral-600"> Convert agent responses to speech (currently a stub feature) </p>
           </div>
-
-          <div class="group">
-            <KeyboardShortcutInput
-              v-model="hotkeys.switchMode"
-              id="switch-mode"
-              label="Switch Mode"
-              container-class="flex-1"
-              :show-reset-button="true"
-              @change="saveHotkey('switchMode')"
-            />
-            <p class="mt-1.5 text-xs text-neutral-600"> Cycle through available chat modes </p>
-          </div>
         </div>
       </CollapsibleSection>
     </div>
