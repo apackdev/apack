@@ -21,6 +21,7 @@
 
   <!-- A press here isn't one beside the dialog or the menu that is open, and leaves the focus where the person is writing -->
   <div
+    ref="corner"
     role="presentation"
     class="pointer-events-none fixed bottom-4 right-4 z-toast w-[360px] max-w-[calc(100vw-32px)]"
     @pointerdown.stop
@@ -44,7 +45,8 @@
 
 <script setup lang="ts">
 // Draws what `notify`, `confirm` and `ask` (`@apackdev/sdk/fe`) say and ask in this window, a popout's included
-import { ref, shallowRef, watch } from 'vue';
+import { onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { _setNoticesCorner } from '@apackdev/sdk/fe';
 import Button from '@apackdev/ui/design/Button';
 import Dialog from '@apackdev/ui/design/Dialog';
 import { windowPrompts, type AskedPrompt } from '@/runtime/prompts';
@@ -73,6 +75,20 @@ function doInstead({ settle, instead }: Extract<AskedPrompt, { kind: 'confirm' }
 
 const isPointed = ref(false);
 const isFocused = ref(false);
+
+const corner = useTemplateRef('corner');
+/** Above the notices, as between two of them */
+const GAP = 8;
+const sizes = new ResizeObserver(() => {
+  if (!corner.value) return;
+  const { left, top, height } = corner.value.getBoundingClientRect();
+  _setNoticesCorner(height > 0 ? { width: innerWidth - left, height: innerHeight - top + GAP } : undefined);
+});
+onMounted(() => corner.value && sizes.observe(corner.value));
+onBeforeUnmount(() => {
+  sizes.disconnect();
+  _setNoticesCorner(undefined);
+});
 
 /** Where the person was when the first of these was asked. A later one opens when that dialog is gone, and with it the focus */
 let before: Element | null = null;
