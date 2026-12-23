@@ -19,6 +19,7 @@ import * as fs from 'node:fs';
 import { createRequire } from 'node:module';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import type { HotPayload } from 'vite';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { packFixture } from '@apackdev/sdk/testing/pack-fixture';
 import { settles } from '@apackdev/sdk/testing/waiting';
@@ -136,7 +137,10 @@ const SAVES = {
 it('tells the window of every save, wherever the file is and however it was saved', async () => {
   const sent = vi.spyOn(server.environments.client.hot, 'send');
   // What the window acts on. Vue's plugin sends a notice of its own beside each
-  const told = () => sent.mock.calls.filter(([message]) => typeof message === 'object' && message.type !== 'custom');
+  const told = () =>
+    sent.mock.calls.filter(
+      ([message]: readonly [string | HotPayload, ...unknown[]]) => typeof message === 'object' && message.type !== 'custom',
+    );
   const urls = [`${origin}/runtime/fe.js`, `${origin}/@fs/${linked.split(path.sep).join('/').replace(/^\//, '')}`];
   // In this order: a file outside the root is served once something that was served imports it
   const load = async () => {
