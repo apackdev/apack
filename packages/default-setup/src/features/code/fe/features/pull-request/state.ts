@@ -4,7 +4,7 @@ import type { GitHubApiFailure, PRListState } from '#features/pullRequests/be/gi
 import type { GitDiff } from '#features/sourceControl/be/types.ts';
 import type { OpenFile } from '../../contract.ts';
 import type { PanelType } from '../../inbox.ts';
-import type { GhPullRequest, GhPRComment, GhReviewThread, PRDetails, PRFileDiffWhere } from '#generated/types.ts';
+import type { GhPullRequest, GhPRComment, GhReviewThread, PRDetails, PRFileDiffWhere } from '#features/pullRequests/be/types.ts';
 import { state, type PackNet } from '#generated/state.ts';
 import { freshKey, openSettings } from '@apackdev/sdk/fe';
 import { folderOf, inFolder, type OverFolder } from '../../utils/in-folder.ts';

@@ -4,7 +4,8 @@ import { state } from '#generated/state.ts';
 import type { IncomingOnlyEventsOf } from '@apackdev/sdk/events';
 import type { Contract } from './contract.ts';
 import { secretsChanged } from './sign-in.ts';
+import type { SystemOf } from '@apackdev/sdk/define';
 
-export default state<{}, IncomingOnlyEventsOf<Contract>>()({
+export const pullRequestsSystem: SystemOf<Contract> = state<{}, IncomingOnlyEventsOf<Contract>>()({
   on: { SECRETS_CHANGED: () => secretsChanged() },
 });

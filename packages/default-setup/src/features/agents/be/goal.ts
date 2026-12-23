@@ -1,9 +1,10 @@
 // A goal: what an agent works towards turn after turn, without the user, until it says it is there. Stopping a turn, or
 // one that fails, leaves the goal as it is, and the next turn that is done goes on with it.
-import { EARS, query } from '#generated/ears.ts';
+import { query } from '#generated/ears.ts';
 import { chatService as chat } from '#features/threads/be/services/chat.ts';
 import { addTurn, changeSession, queuedTurnsOf, sessionById } from './repository.ts';
-import type { AgentGoal, Turn } from './types.ts';
+import type { AgentGoal } from './types.ts';
+import type { Turn } from '../entities.ts';
 
 /** Past which it is not getting there, whatever it says */
 export const MAX_GOAL_TURNS = 50;
@@ -28,7 +29,7 @@ export function goalPrompt({ text, turns }: Pick<AgentGoal, 'text' | 'turns'>): 
 export function goOnWithGoal({ session: sessionId, thread, reply }: Turn): void {
   const goal = sessionById(sessionId)?.goal;
   if (goal?.state !== 'active') return;
-  const said = reply && query.ids(reply).ofType(EARS.Entity.Message).pickOne(['text'])?.text;
+  const said = reply && query.ids(reply).ofType('Message').pickOne(['text'])?.text;
   if (said && REACHED.test(said)) {
     changeSession(sessionId, { goal: { ...goal, state: 'reached' } });
     chat.sendSystemMessage({ threadId: thread, text: `Goal reached: ${goal.text}` });

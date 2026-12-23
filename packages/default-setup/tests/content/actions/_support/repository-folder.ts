@@ -4,8 +4,8 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
-import { EARS, query } from '#generated/ears.ts';
-import type { EntityId } from '#generated/services.ts';
+import { query } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
 import type { DiffArtifactContent } from '#features/threads/be/types.ts';
 
 export interface RepositoryFolder {
@@ -45,13 +45,13 @@ export async function repositoryFolder(): Promise<RepositoryFolder> {
 }
 
 /** The thread's diff artifacts, oldest first */
-export const diffsOf = (threadId: EntityId): { id: EntityId; content: DiffArtifactContent }[] =>
+export const diffsOf = (threadId: IdOf): { id: IdOf; content: DiffArtifactContent }[] =>
   query
     .ids(threadId)
-    .out(EARS.RelKind.HAS, EARS.Entity.Artifact)
+    .out('has', 'Artifact')
     .pick(['artifactType', 'content'] as const)
     .filter(({ artifactType }) => artifactType === 'diff')
-    .map(({ id, content }) => ({ id: id as EntityId, content: content as DiffArtifactContent }));
+    .map(({ id, content }) => ({ id: id as IdOf, content: content as DiffArtifactContent }));
 
 /** What each file's patch adds and takes away, by the file's path */
 export const linesOf = ({ files }: DiffArtifactContent) =>

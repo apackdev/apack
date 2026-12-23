@@ -1,28 +1,24 @@
 import type { Contract } from './contract.ts';
 import { state } from '#generated/state.ts';
 import type { ContractAsks, IncomingOnlyEventsOf, NormalizeAsks } from '@apackdev/sdk/events';
-import type { HostLifecycleEvents, StateMatchesContract } from '@apackdev/sdk/framework';
+import type { HostLifecycleEvents } from '@apackdev/sdk/framework';
 
-import { repository } from '#generated/repository.ts';
+import { memoQueries, memoCommands } from './repository.ts';
 import { countWords } from './word-count.ts';
+import type { SystemOf } from '@apackdev/sdk/define';
 
 type MemosEvent = IncomingOnlyEventsOf<Contract> | Extract<HostLifecycleEvents, { type: 'SEND_STATE' }>;
 
-export const memosSystem = state<{}, MemosEvent, NormalizeAsks<ContractAsks<Contract>>>()({
+export const memosSystem: SystemOf<Contract> = state<{}, MemosEvent, NormalizeAsks<ContractAsks<Contract>>>()({
   on: {
     SEND_STATE: (_event, { broadcast }) => {
-      broadcast('memos', { type: 'MEMOS_CONNECTED', memos: repository.memoQueries.all() });
+      broadcast('memos', { type: 'MEMOS_CONNECTED', memos: memoQueries.all() });
     },
     ADD_MEMO: ({ text }, { broadcast }) => {
-      broadcast('memos', { type: 'MEMO_ADDED', memo: repository.memoCommands.add(text) });
+      broadcast('memos', { type: 'MEMO_ADDED', memo: memoCommands.add(text) });
     },
   },
   answers: {
     COUNT_WORDS: async ({ text }) => ({ words: await countWords(text) }),
   },
 });
-
-const _contractMatches: StateMatchesContract<typeof memosSystem, Contract> = true;
-void _contractMatches;
-
-export default memosSystem;

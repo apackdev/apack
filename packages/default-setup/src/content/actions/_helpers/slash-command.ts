@@ -1,6 +1,6 @@
 /** What the chat and a slash command's action hand each other */
 
-import type { EntityId } from '#generated/services.ts';
+import type { EntityId } from '../../../replaced/services.ts';
 import type { BlockConfig } from '#features/threads/be/types.ts';
 
 /** What the action is run with: the command's full name (`cc-resume`), what was typed after it, and its thread */

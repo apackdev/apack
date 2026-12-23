@@ -2,8 +2,10 @@
 // the user is asked, and what the brain is told when it is over
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { mockService } from '@apackdev/testing/harness';
-import { services, type EntityId, type Services } from '#generated/services.ts';
-import { repository } from '#generated/repository.ts';
+import { services } from '../../../../_support/script-services.ts';
+import type { IdOf } from '@apackdev/sdk/define';
+import type { Services } from '../../../../../src/replaced/services.ts';
+import { chatQueries } from '#features/threads/be/repository/index.ts';
 import { cliService } from '#features/code/be/services/cli.ts';
 import { killTurn } from '../../../../../src/content/actions/claude-code/_helpers/thread-context.ts';
 import { action as pauseTurn } from '../../../../../src/content/actions/claude-code/pause-turn.ts';
@@ -30,8 +32,8 @@ const asks = (tool_name: string | undefined, input: object = {}, request_id = 'r
 });
 const STARTS_MESSAGE = { type: 'stream_event', event: { type: 'message_start' } };
 
-const replies = (threadId: EntityId) =>
-  repository.chatQueries.threadData(threadId)!.messages!.filter((message: any) => message.sender !== 'user') as any[];
+const replies = (threadId: IdOf) =>
+  chatQueries.threadData(threadId)!.messages!.filter((message: any) => message.sender !== 'user') as any[];
 const block = (message: any, type: string) => message.blocks?.find((candidate: any) => candidate.type === type);
 const tools = (message: any) => block(message, 'tool-activity')?.props;
 
@@ -369,7 +371,7 @@ describe('a permission', () => {
     // The turn's own message is closed once all it was doing is done
     await vi.waitFor(() => expect(replies(threadId)[0].responseTimestamp).toBeDefined());
     expect(replies(threadId)).toHaveLength(1);
-    expect(repository.chatQueries.threadData(threadId)!.artifacts!.filter((artifact: any) => artifact.type === 'plan')).toEqual([]);
+    expect(chatQueries.threadData(threadId)!.artifacts!.filter((artifact: any) => artifact.type === 'plan')).toEqual([]);
     expect(claudeState(threadId).pendingControlRequest).toBeUndefined();
     expect(turn.responses).toEqual([]);
   });
@@ -381,7 +383,7 @@ describe('a permission', () => {
 
     await vi.waitFor(() => expect(claudeState(threadId).pendingControlRequest).toBeDefined());
 
-    const plan = repository.chatQueries.threadData(threadId)!.artifacts!.find((artifact: any) => artifact.type === 'plan') as any;
+    const plan = chatQueries.threadData(threadId)!.artifacts!.find((artifact: any) => artifact.type === 'plan') as any;
     expect(plan.content).toMatchObject({ status: 'draft', notes: '# The plan' });
     await over(claude, turn);
   });
@@ -389,7 +391,7 @@ describe('a permission', () => {
 
 describe('when the turn is over', () => {
   const context = (percent: number) => `**Model:** a-model\n**Tokens:** ${percent * 2}k / 200k (${percent}%)`;
-  const notes = (threadId: EntityId) => replies(threadId).filter((message) => block(message, 'note'));
+  const notes = (threadId: IdOf) => replies(threadId).filter((message) => block(message, 'note'));
 
   it('keeps how full the context is, and says so once for each mark it passes', async () => {
     const claude = standInClaude({ context: context(76) });

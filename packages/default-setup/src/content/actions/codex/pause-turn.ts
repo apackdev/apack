@@ -1,7 +1,7 @@
 /** CDX: Pause Turn — interrupts the running Codex turn on user pause. */
 
 import type { ActionMeta } from '@apackdev/sdk/build';
-import type { Services, EntityId } from '#generated/services.ts';
+import type { Services, EntityId } from '../../../replaced/services.ts';
 import { getCodexState, killTurn, requestTurnInterrupt, updateChatState } from './_helpers/thread-context.ts';
 
 export const meta: ActionMeta = {

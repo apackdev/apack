@@ -3,7 +3,7 @@ import { afterEach, expect, it } from 'vitest';
 import { getCurrentInstance, h, nextTick } from 'vue';
 import { state, system, type AnyEvent } from '@apackdev/state';
 import { byRole, mount, settle, unmountAll } from '@apackdev/sdk/testing/fe';
-import { provide } from '#generated/state-fe.ts';
+import { provide } from '#generated/fe.ts';
 import type { CodeGitHubData } from '#features/code/fe/features/github/state.ts';
 import GitHubAccount from '#features/code/fe/features/github/GitHubAccount.vue';
 

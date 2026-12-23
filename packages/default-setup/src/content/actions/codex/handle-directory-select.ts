@@ -1,7 +1,7 @@
 /** CDX: Handle Directory Select — saves chosen directory and retries the blocked chat query. */
 
 import type { ActionMeta } from '@apackdev/sdk/build';
-import type { EntityId, Services } from '#generated/services.ts';
+import type { EntityId, Services } from '../../../replaced/services.ts';
 import type { BlockResponse } from '#features/threads/be/types.ts';
 import { persistCodexState, type CodexThreadState } from './_helpers/thread-context.ts';
 

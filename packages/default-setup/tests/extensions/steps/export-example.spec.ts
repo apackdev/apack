@@ -17,14 +17,15 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { exportFlowsToDSL } from '@apackdev/sdk/build';
-import { EARS } from '#generated/ears.ts';
 import { importFlows } from '@apackdev/testing/harness';
 import { population } from '@apackdev/sdk/testing';
 import { startTestRuntime } from '@apackdev/sdk/testing';
-import { steps as registeredSteps } from '#generated/steps-build.ts';
+import { steps } from '#extensions/steps/steps.ts';
 import { EVERY_STEP_FLOW } from '../../_support/every-step-flow.ts';
 
 startTestRuntime();
+
+const registeredSteps = Object.entries(steps).map(([type, step]) => ({ type, ...step }));
 
 const GOLDEN = path.join(import.meta.dirname, '__golden__', 'exported-flows.json');
 const UPDATE = process.env.UPDATE_FLOW_EXAMPLE === '1';
@@ -38,7 +39,7 @@ afterAll(() => {
 function exported(): unknown {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'export-example-'));
   dirs.push(dir);
-  const { filePath, flowCount } = exportFlowsToDSL(dir, { rootFlowRole: EARS.RoleKind.ROOT_FLOW }, false);
+  const { filePath, flowCount } = exportFlowsToDSL(dir, { rootFlowRole: 'root_flow' }, false);
   expect(flowCount, 'nothing was exported, so the golden would record an empty file').toBeGreaterThan(0);
   return JSON.parse(fs.readFileSync(filePath, 'utf-8'));
 }
@@ -87,11 +88,11 @@ describe('the flow DSL export example', () => {
     // Before the branch below, so an example missing a step cannot be *recorded*
     const shown = shownBy(actual as Record<string, unknown>);
     const expectedSteps = registeredSteps
-      .filter((step) => step.kind !== 'trigger')
+      .filter((step) => !step.trigger)
       .map((step) => step.type)
       .sort();
     const expectedTriggers = registeredSteps
-      .filter((step) => step.kind === 'trigger')
+      .filter((step) => step.trigger)
       .map((step) => step.type)
       .sort();
     population('the step types to expect', expectedSteps, { atLeast: 5 });

@@ -2,8 +2,7 @@
 import { createLogger } from '@apackdev/sdk/logger';
 import type { CommandScope } from '@apackdev/sdk/framework';
 import { broadcast } from '#generated/events.ts';
-import { services } from '#generated/services.ts';
-import { GitHubSignInError, type GitHubAccount, type GitHubSignInFailure } from '../github.ts';
+import { GitHubSignInError, type GitHubAccount, type GitHubSignInFailure, githubService } from '../github.ts';
 import { forgetSignIn, keepSignIn, storedSignIn } from '../sign-in.ts';
 import type { SignInCode } from '../types.ts';
 
@@ -24,10 +23,10 @@ export async function signIn(
   { signal, progress, refuse }: CommandScope<GitHubSignInFailure, SignInCode>,
 ): Promise<GitHubAccount> {
   try {
-    const code = await services.github.fetchDeviceCode(signal);
+    const code = await githubService.fetchDeviceCode(signal);
     progress({ userCode: code.userCode, verificationUri: code.verificationUri, expiresAt: code.expiresAt });
-    const { token, scopes } = await services.github.pollForToken(code, signal);
-    const account = await services.github.fetchAccount(token, signal);
+    const { token, scopes } = await githubService.pollForToken(code, signal);
+    const account = await githubService.fetchAccount(token, signal);
     keepSignIn({ token, scopes, account });
     logger.info(`Signed in to GitHub as ${account.login}`);
     broadcast('code', { type: 'github.ACCOUNT_CHANGED', account });

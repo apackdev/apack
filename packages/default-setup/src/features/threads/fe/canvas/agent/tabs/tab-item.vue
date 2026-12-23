@@ -124,9 +124,9 @@ import { ref, computed, nextTick } from 'vue';
 import { X, SquarePen, Pin } from 'lucide-vue-next';
 import { ContextMenuRoot, ContextMenuTrigger, ContextMenuItem, ContextMenuSeparator } from 'reka-ui';
 import ThreadContextMenu from '#features/threads/fe/canvas/components/thread-context-menu.vue';
-import type { Tab } from '#generated/types.ts';
+import type { Tab } from '../../../../be/types.ts';
 import type { TabGroup } from '@apackdev/sdk/fe';
-import { useState } from '#generated/state-fe.ts';
+import { useState } from '#generated/fe.ts';
 
 const props = defineProps<{
   tab: Tab;

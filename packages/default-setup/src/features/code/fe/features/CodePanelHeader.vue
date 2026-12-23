@@ -95,7 +95,7 @@ import { computed } from 'vue';
 import { isAnyMenuOpen } from '@apackdev/sdk/fe';
 import type { PanelType } from '#features/code/fe/inbox.ts';
 import { within } from '@apackdev/state';
-import { useState } from '#generated/state-fe.ts';
+import { useState } from '#generated/fe.ts';
 import BaseDirectoryMenu from '#features/code/fe/features/explorer/components/BaseDirectoryMenu.vue';
 import { FolderOpen, Search, GitCommitVertical, GitPullRequest, Play, Sparkle } from 'lucide-vue-next';
 

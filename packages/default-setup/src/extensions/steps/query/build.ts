@@ -5,14 +5,13 @@ import type {
   StepCompileContext,
   StepDecompileContext,
 } from '@apackdev/sdk/steps';
-import { EARS } from '@apackdev/sdk';
 import { isModelId } from '@apackdev/sdk/models';
 
 export function compile(node: Record<string, unknown>, nodeId: string, ts: number, _ctx: StepCompileContext): StepCompileResult {
   return {
     entity: {
       id: nodeId,
-      entityType: EARS.Entity.Node,
+      entityType: 'Node',
       createdAt: ts,
       nodeType: 'query',
       label: (node.label as string) || 'Query',

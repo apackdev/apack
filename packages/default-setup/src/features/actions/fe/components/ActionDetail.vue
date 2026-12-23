@@ -104,15 +104,14 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import type { Category } from '#generated/types.ts';
+import type { Category } from '../../be/types.ts';
 import { ExternalLink } from 'lucide-vue-next';
 import NameSaveHeader from '@apackdev/ui/design/NameSaveHeader';
 import CollapsibleSection from '@apackdev/ui/design/CollapsibleSection';
 import ActionParametersEditor from './ActionParametersEditor.vue';
 import ActionFunctionEditor from './ActionFunctionEditor.vue';
 import JsonSchemaEditor from '@apackdev/ui/components/JsonSchemaEditor';
-import { openSurface } from '#generated/fe.ts';
-import { useState } from '#generated/state-fe.ts';
+import { openSurface, useState } from '#generated/fe.ts';
 import type { ActionEntity } from '@apackdev/sdk';
 import type { ActionParameter } from '@apackdev/sdk';
 

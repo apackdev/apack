@@ -5,7 +5,7 @@ import type { AppGitRepository } from '#features/sourceControl/be/app-git-reposi
 import { failureOf } from '#features/sourceControl/be/failures.ts';
 import { withRepository } from '#features/sourceControl/be/repositories.ts';
 import type { GitFailure } from '#features/sourceControl/be/types.ts';
-import { services } from '#generated/services.ts';
+import { githubService } from './github.ts';
 import { createGitHubApi, GitHubApiError, sameRepo, type GitHubApi, type GitHubApiFailure, type GitHubRepo } from './github-api.ts';
 import { storedSignIn } from './sign-in.ts';
 import { gitHubRepoOf } from './ssh-host.ts';
@@ -67,7 +67,7 @@ function parentOf(repository: AppGitRepository, api: GitHubApi, token: string): 
  * GitHub and an app that is not signed in
  */
 export async function gitHubOf(repository: AppGitRepository): Promise<GitHubOfCheckout> {
-  const { endpoints } = services.github;
+  const { endpoints } = githubService;
   const remote = await repository.readRemote();
   const head = remote ? await gitHubRepoOf(remote.url, endpoints.web) : undefined;
   if (!remote || !head) throw new GitHubApiError('not-github', 'This repository has no remote on github.com.');
@@ -86,7 +86,7 @@ export async function gitHubOf(repository: AppGitRepository): Promise<GitHubOfCh
 /** GitHub's API for the pull requests of a checkout (`gitHubOf`), or of `named` where the caller names a repository */
 export async function gitHubApiFor(repository: AppGitRepository, named?: GitHubRepo): Promise<GitHubApi> {
   if (!named) return (await gitHubOf(repository)).github;
-  return createGitHubApi({ endpoints: services.github.endpoints, token: signedInToken(), repo: named, head: named });
+  return createGitHubApi({ endpoints: githubService.endpoints, token: signedInToken(), repo: named, head: named });
 }
 
 /** The refusal that says what failed, in GitHub's words or in git's */

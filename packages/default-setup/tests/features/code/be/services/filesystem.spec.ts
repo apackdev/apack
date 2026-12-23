@@ -6,7 +6,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { resetTestData } from '@apackdev/testing/harness';
-import { featureSettings } from '#generated/settings.ts';
+import { settingsOf } from '#generated/settings.ts';
 import { FileSystemRepository } from '#features/code/be/services/filesystem.ts';
 
 let dir: string;
@@ -150,7 +150,7 @@ describe('getAllFiles', () => {
     write('.gitignore', 'ignored.txt\n');
     write('ignored.txt', '');
     const program = await nameAProgram();
-    featureSettings.forFeature('code').set({ path: ['trustedRepositories'], value: [at('.git')] });
+    settingsOf('code').set({ path: ['trustedRepositories'], value: [at('.git')] });
     try {
       expect(await listed()).toEqual(['.gitignore']);
     } finally {

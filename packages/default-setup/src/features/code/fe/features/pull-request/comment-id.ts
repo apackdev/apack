@@ -1,4 +1,4 @@
-import type { GhPRComment } from '#generated/types.ts';
+import type { GhPRComment } from '#features/pullRequests/be/types.ts';
 
 /**
  * Extract the numeric GitHub "database id" from an issue comment by parsing its URL.

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { system, type System } from '@apackdev/state';
+import { system, type System, type AsksOf, type EventsOf, type State } from '@apackdev/state';
 import { manualClock } from '@apackdev/state/testing';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { resetTestData } from '@apackdev/testing/harness';
@@ -12,8 +12,11 @@ import browserState from '#features/browser/fe/state.ts';
 import flowsState from '#features/flows/fe/state.ts';
 import { explorerState } from '#features/code/fe/features/explorer/state.ts';
 import codeState from '#features/code/fe/state.ts';
-import codeSystem from '#features/code/be/system.ts';
+import { codeSystem as code, type CodeShape } from '#features/code/be/system.ts';
 import sourceControlSystem from '#features/sourceControl/be/system.ts';
+
+// A machine that starts others leaves what it holds out of its type
+const codeSystem = code as unknown as State<CodeShape, EventsOf<typeof code>, AsksOf<typeof code>>;
 
 function assertPlainData(value: unknown, trail = 'root'): void {
   if (value === null || value === undefined) return;

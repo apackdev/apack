@@ -6,7 +6,8 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { query } from '#generated/ears.ts';
-import { repository } from '#generated/repository.ts';
+import { noteCommands } from '#features/notes/be/repository/index.ts';
+import { libraryCommands } from '#features/library/be/repository/index.ts';
 import { apply as importContent, applyContent, compileContent, resetDatabase, snapshot } from './harness.ts';
 import type { ApplyRecord } from '@apackdev/sdk/utils';
 // No local row type: a typed query already returns the entity with its branded id and declared fields, and a
@@ -16,12 +17,12 @@ const note = (title: string) => query('Note').where('title', title).pickAll()[0]
 const document = (name: string) => query('Document').where('name', name).pickAll()[0];
 
 const EDITS = {
-  "a note's content": () => repository.noteCommands.update(note('Welcome').id, { content: 'My own words' }),
+  "a note's content": () => noteCommands.update(note('Welcome').id, { content: 'My own words' }),
   "a document's content": () => {
     const doc = document('Getting Started');
-    repository.libraryCommands.updateDocument(doc.id, doc.name, [{ type: 'text', content: 'My own words' }] as never, doc.tags ?? []);
+    libraryCommands.updateDocument(doc.id, doc.name, [{ type: 'text', content: 'My own words' }] as never, doc.tags ?? []);
   },
-  "a document's tags": () => repository.libraryCommands.updateDocumentTags(document('Getting Started').id, ['mine']),
+  "a document's tags": () => libraryCommands.updateDocumentTags(document('Getting Started').id, ['mine']),
 };
 
 const dirs: string[] = [];
@@ -90,7 +91,7 @@ describe('re-applying edited rows', () => {
     reset();
     apply(v1);
     // The Welcome record sets favorite, not hideCompletedChildren or completed, so the apply doesn't own those
-    repository.noteCommands.update(note('Welcome').id, { hideCompletedChildren: true, completed: true });
+    noteCommands.update(note('Welcome').id, { hideCompletedChildren: true, completed: true });
     apply(v2, { mode: 'replace-on-collision' });
     expect(snapshot().rows['Note:Welcome']).toMatchObject({
       hideCompletedChildren: true,
@@ -114,7 +115,7 @@ describe('re-applying edited rows', () => {
     reset();
     apply(v1);
     // The Task Two record never sets favorite: the user's favorite isn't the apply's to reset
-    repository.noteCommands.update(note('Task Two').id, { favorite: true });
+    noteCommands.update(note('Task Two').id, { favorite: true });
     const v3 = withNote(withNote(withNote(v1, 'Welcome', { icon: undefined }), 'task one', { completed: undefined }), 'Task Two', {
       content: 'Still open.',
     });
@@ -124,7 +125,7 @@ describe('re-applying edited rows', () => {
     expect(rows['Note:Projects/task one']).toMatchObject({ completed: false });
     expect(rows['Note:Projects/Task Two']).toMatchObject({ favorite: true, content: 'Still open.' });
     // The reset fields aren't written any more: the user's value for them survives the next change
-    repository.noteCommands.update(note('task one').id, { completed: true });
+    noteCommands.update(note('task one').id, { completed: true });
     expect(apply(withNote(v3, 'task one', { content: 'Done, really.' }), { mode: 'replace-on-collision' }).notes).toMatchObject({
       updated: 1,
     });
@@ -170,9 +171,9 @@ describe('re-applying edited rows', () => {
   it('finds renamed rows instead of applying a copy, and leaves them as renamed', () => {
     reset();
     apply(v1);
-    repository.noteCommands.update(note('Welcome').id, { title: 'My welcome' });
-    repository.noteCommands.update(note('Projects').id, { title: 'My projects' });
-    repository.libraryCommands.renameItem(document('Getting Started').id, 'My guide', 'document');
+    noteCommands.update(note('Welcome').id, { title: 'My welcome' });
+    noteCommands.update(note('Projects').id, { title: 'My projects' });
+    libraryCommands.renameItem(document('Getting Started').id, 'My guide', 'document');
     const before = snapshot();
     const counts = apply(v2, { mode: 'replace-on-collision' });
     const after = snapshot();
@@ -201,9 +202,9 @@ describe('re-applying edited rows', () => {
   it("doesn't take another written item for one renamed to its name", () => {
     reset();
     apply(v1);
-    repository.libraryCommands.deleteDocument(document('2024').id);
+    libraryCommands.deleteDocument(document('2024').id);
     const renamed = document('Getting Started').id;
-    repository.libraryCommands.renameItem(renamed, '2024', 'document');
+    libraryCommands.renameItem(renamed, '2024', 'document');
 
     apply(v2, { mode: 'replace-on-collision' });
 

@@ -1,4 +1,4 @@
-import { featureSettings } from '#generated/settings.ts';
+import { settingsOf } from '#generated/settings.ts';
 // Testing a CLI provider belongs to the code feature: `resolve-cli` is its own, and so are the stored paths
 // (`features['default-setup/code'].cliPaths`). The Settings view asks for it and is told the result, which is why
 // the settings surface declares it in its inbox (`accepts`, beside the surface). It lived in the settings system until settings
@@ -10,7 +10,7 @@ import { featureSettings } from '#generated/settings.ts';
 import { describe, expect, it } from 'vitest';
 import { startApp } from '@apackdev/testing/harness';
 
-const cliPaths = () => featureSettings.forFeature('code').get().cliPaths ?? {};
+const cliPaths = () => settingsOf('code').get().cliPaths ?? {};
 
 describe('TEST_CLI_PROVIDER', () => {
   // A name no CLI answers to is the user's to fix, so it is answered rather than reported as a system error
@@ -33,7 +33,7 @@ describe('TEST_CLI_PROVIDER', () => {
   it('tests a known provider at its stored path, answers the settings surface and keeps the path', async () => {
     const app = await startApp({ systems: ['code'] });
     await app.connect();
-    featureSettings.forFeature('code').set({ path: ['cliPaths', 'codex'], value: process.execPath });
+    settingsOf('code').set({ path: ['cliPaths', 'codex'], value: process.execPath });
 
     await app.send('code', { type: 'TEST_CLI_PROVIDER', provider: 'codex' });
 

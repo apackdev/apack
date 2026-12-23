@@ -1,5 +1,5 @@
 import { watch, nextTick, type Ref } from 'vue';
-import { useState } from '#generated/state-fe.ts';
+import { useState } from '#generated/fe.ts';
 import type TiptapEditor from '@apackdev/ui/components/tiptap/TiptapEditor';
 
 export function useNoteFocus(titleRef: Ref<HTMLInputElement | null>, editorRef: Ref<InstanceType<typeof TiptapEditor> | null>) {

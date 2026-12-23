@@ -1,7 +1,7 @@
 /** CDX: Start Server — spawns the codex app-server on flow entry. */
 
 import type { ActionMeta } from '@apackdev/sdk/build';
-import type { Services } from '#generated/services.ts';
+import type { Services } from '../../../replaced/services.ts';
 import { messageOf } from '../_helpers/error-message.ts';
 
 export const meta: ActionMeta = {

@@ -8,7 +8,7 @@
  */
 
 import type { ActionMeta } from '@apackdev/sdk/build';
-import type { Services, EntityId } from '#generated/services.ts';
+import type { Services, EntityId } from '../../../replaced/services.ts';
 import { getClaudeState, persistClaudeState, ensureSessionMarker, forgetTurn, updateChatState } from './_helpers/thread-context.ts';
 import { resolvePlanDraft, type PlanArtifactContent } from './_helpers/plan-artifact.ts';
 

@@ -2,7 +2,7 @@
 // read from where they parted.
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import type { AppGitRepository } from '#features/sourceControl/be/app-git-repository.ts';
-import { services } from '#generated/services.ts';
+import { githubService } from './github.ts';
 import { gitHubOf } from './on-github.ts';
 
 /** What is compared: `prNumber` reads the head from what GitHub keeps of that pull request, which outlives its branch */
@@ -80,7 +80,7 @@ export async function baseRemoteOf(repository: AppGitRepository, remotes: { base
   const { github } = await gitHubOf(repository);
   const parent = `${github.repo.owner}/${github.repo.name}`;
   throw new Error(
-    `This checkout is of a fork of ${parent}, and no remote here names ${parent}: add one (git remote add upstream ${services.github.endpoints.web}/${parent}.git) to read its pull requests' changes.`,
+    `This checkout is of a fork of ${parent}, and no remote here names ${parent}: add one (git remote add upstream ${githubService.endpoints.web}/${parent}.git) to read its pull requests' changes.`,
   );
 }
 

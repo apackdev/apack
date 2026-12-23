@@ -6,7 +6,8 @@ import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { agentChildEnvironment } from '#features/code/be/services/shell-environment.ts';
 import { resolveGitPath } from '#features/code/be/utils/resolve-cli.ts';
-import { services } from '#generated/services.ts';
+import { ownSecrets } from '#generated/settings.ts';
+import { githubService } from './github.ts';
 import type { GitHubAccount } from './github.ts';
 
 const logger = createLogger('github');
@@ -34,7 +35,7 @@ let isUnreadable = false;
 export function storedSignIn(): StoredSignIn | null {
   if (isUnreadable) return null;
   try {
-    const stored = services.secrets.own.get(SECRET);
+    const stored = ownSecrets.get(SECRET);
     return stored === undefined ? null : (JSON.parse(stored) as StoredSignIn);
   } catch (error) {
     isUnreadable = true;
@@ -49,15 +50,15 @@ export function secretsChanged(): void {
 }
 
 export function keepSignIn(signIn: StoredSignIn): void {
-  services.secrets.own.set(SECRET, JSON.stringify(signIn));
+  ownSecrets.set(SECRET, JSON.stringify(signIn));
   isUnreadable = false;
 }
 
 /** Forgets the sign-in, here and in git's credential helpers. It stays valid at GitHub until the user revokes it there, which Settings says */
 export function forgetSignIn(): void {
   const signIn = storedSignIn();
-  services.secrets.own.delete(SECRET);
-  if (signIn) void forgetInGit(signIn.token, services.github.endpoints.web, agentChildEnvironment(process.env));
+  ownSecrets.delete(SECRET);
+  if (signIn) void forgetInGit(signIn.token, githubService.endpoints.web, agentChildEnvironment(process.env));
 }
 
 /**

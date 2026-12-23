@@ -8,8 +8,8 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { mockService, resetTestData, startApp } from '@apackdev/testing/harness';
-import { services } from '#generated/services.ts';
-import { createGitHubSignIn } from '#features/pullRequests/be/github.ts';
+import { ownSecrets } from '#generated/settings.ts';
+import { signInWith } from './_support/github-sign-in.ts';
 import { pullRequestNode, startGitHubApiStandIn, type StandInRoutes } from './_support/github-api-stand-in.ts';
 
 const asWindow = { client: 'c-main' };
@@ -55,9 +55,9 @@ async function pullRequestsOf(
   await git(directory, 'checkout', '--quiet', '-b', 'feature/thing');
   await git(directory, 'remote', 'add', 'origin', remote(standIn.endpoints.web));
   await prepare?.(directory);
-  mockService('github', createGitHubSignIn({ endpoints: standIn.endpoints, clientId: 'client-1' }));
+  signInWith({ endpoints: standIn.endpoints, clientId: 'client-1' });
   if (signedIn)
-    services.secrets.own.set('github', JSON.stringify({ token: 'gho_token', scopes: ['repo', 'workflow'], account: { login: 'octocat' } }));
+    ownSecrets.set('github', JSON.stringify({ token: 'gho_token', scopes: ['repo', 'workflow'], account: { login: 'octocat' } }));
   app = await startApp({ systems: ['pullRequests', 'sourceControl'] });
   await app.connect();
   await app.send('sourceControl', { type: 'FOLDER_SHOWN', directory });
@@ -375,7 +375,7 @@ it('asks what a repository is a fork of once while its checkout is shown, again 
   for (let i = 0; i < 2; i++) expect(await access(running)).toEqual({ access: 'ok' });
   expect(asked(), 'the ask that failed, and one that did not').toBe(2);
 
-  services.secrets.own.set('github', JSON.stringify({ token: 'gho_other', scopes: ['repo'], account: { login: 'hubot' } }));
+  ownSecrets.set('github', JSON.stringify({ token: 'gho_other', scopes: ['repo'], account: { login: 'hubot' } }));
   for (let i = 0; i < 2; i++) expect(await access(running)).toEqual({ access: 'ok' });
   expect(asked(), 'another account may be told something else').toBe(3);
 });

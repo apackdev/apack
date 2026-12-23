@@ -8,9 +8,9 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
-import { mockService, resetTestData, startApp } from '@apackdev/testing/harness';
-import { services } from '#generated/services.ts';
-import { createGitHubSignIn } from '#features/pullRequests/be/github.ts';
+import { resetTestData, startApp } from '@apackdev/testing/harness';
+import { ownSecrets } from '#generated/settings.ts';
+import { signInWith } from './_support/github-sign-in.ts';
 import { startGitHubApiStandIn } from './_support/github-api-stand-in.ts';
 import { startSmartHttpRemote } from './_support/smart-http-remote.ts';
 
@@ -67,8 +67,8 @@ it('fetches the base a merge moved, and tells every window the repository change
     },
   });
   stops.push(api.close);
-  mockService('github', createGitHubSignIn({ endpoints: { web: remote.web, api: api.endpoints.api }, clientId: 'client-1' }));
-  services.secrets.own.set('github', JSON.stringify({ token: TOKEN, scopes: ['repo'], account: { login: 'octocat' } }));
+  signInWith({ endpoints: { web: remote.web, api: api.endpoints.api }, clientId: 'client-1' });
+  ownSecrets.set('github', JSON.stringify({ token: TOKEN, scopes: ['repo'], account: { login: 'octocat' } }));
   app = await startApp({ systems: ['pullRequests', 'sourceControl'] });
   await app.connect();
   await app.send('sourceControl', { type: 'FOLDER_SHOWN', directory: checkout });

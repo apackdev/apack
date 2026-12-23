@@ -182,7 +182,7 @@ import { ArrangeableList, type MovingItem } from 'vue-arrange';
 import { moved } from '@apackdev/ui/composables/useMoveKeys';
 import ReorderHandle from '@apackdev/ui/design/ReorderHandle';
 import type { SettingsWriteResult } from '@apackdev/sdk/types';
-import type { QuickPrompt } from '#generated/types.ts';
+import type { QuickPrompt } from '../../be/types.ts';
 import { pasteIntoElement, useSavedSetting } from '@apackdev/sdk/fe';
 
 const props = defineProps<{

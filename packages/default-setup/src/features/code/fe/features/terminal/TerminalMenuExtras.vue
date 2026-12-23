@@ -39,7 +39,7 @@ import { ContextMenuItem, ContextMenuSeparator } from 'reka-ui';
 import { ClipboardCopy, History, Pin, PinOff, Search } from 'lucide-vue-next';
 import { MENU_ITEM_CLASS, MENU_SEPARATOR_CLASS } from '#features/code/fe/features/explorer/constants.ts';
 import type { TerminalAttachment } from '#features/code/fe/utils/terminal-pool.ts';
-import { useState } from '#generated/state-fe.ts';
+import { useState } from '#generated/fe.ts';
 
 const props = defineProps<{
   terminalId: string;

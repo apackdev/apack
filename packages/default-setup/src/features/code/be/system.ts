@@ -1,4 +1,4 @@
-import { featureSettings } from '#generated/settings.ts';
+import { settingsOf } from '#generated/settings.ts';
 /**
  * Directory State Management:
  *
@@ -16,10 +16,10 @@ import { featureSettings } from '#generated/settings.ts';
  */
 import type { Contract } from './contract.ts';
 import type { AppSettings } from '@apackdev/sdk/types';
-import { services } from '#generated/services.ts';
+import { services } from '@apackdev/sdk/services';
 import { state, type PackNet } from '#generated/state.ts';
 import type { ContractAsks, IncomingOnlyEventsOf, NormalizeAsks } from '@apackdev/sdk/events';
-import type { HostLifecycleEvents, StateMatchesContract } from '@apackdev/sdk/framework';
+import type { HostLifecycleEvents } from '@apackdev/sdk/framework';
 import { answered, type Answered, type AskScope, type Outcome, type Read } from '@apackdev/state';
 import { clearCliPathCache, isCliName, testCli, type CliName } from './utils/resolve-cli.ts';
 import { createLogger } from '@apackdev/sdk/logger';
@@ -30,6 +30,7 @@ import { searchSystem } from './features/search.ts';
 import { actionsSystem } from './features/actions.ts';
 import { promptsSystem } from './features/prompts.ts';
 import type { CodeSettings, CodeSystemContext } from './types.ts';
+import type { SystemOf } from '@apackdev/sdk/define';
 
 const cliLogger = createLogger('code');
 
@@ -70,7 +71,7 @@ type TestCliCallInput = {
   readonly configuredPath?: string;
 };
 
-type CodeShape = {
+export type CodeShape = {
   data: CodeSystemContext;
   states: {
     booting: {};
@@ -156,7 +157,7 @@ const DELEGATED_CHILD_ASKS: DelegatedAskHandlers = {
     answered(unwrapChildOutcome(await ask(child('codePrompts'), 'codePrompts.SAVE_PROMPT', args), refuse), { data: () => {} }),
 };
 
-export const codeSystem = state<CodeShape, CodeEvent, CodeNormalizedAsks>()({
+export const codeSystem: SystemOf<Contract> = state<CodeShape, CodeEvent, CodeNormalizedAsks>()({
   data: {
     baseDirectory: null,
     defaultBaseDirectory: null,
@@ -166,7 +167,7 @@ export const codeSystem = state<CodeShape, CodeEvent, CodeNormalizedAsks>()({
   states: {
     booting: {
       run: () => {
-        const codeSettings = featureSettings.forFeature('code').get();
+        const codeSettings = settingsOf('code').get();
         const projects = services.settings.get<AppSettings>({ kind: 'app' }).projects;
         const baseDirectory = resolveInitialDirectory(codeSettings, projects);
         return {
@@ -197,7 +198,7 @@ export const codeSystem = state<CodeShape, CodeEvent, CodeNormalizedAsks>()({
           done: (outcome, { input, broadcast }) => {
             if (outcome.ok) {
               if (outcome.value.success) {
-                featureSettings.forFeature('code').set({ path: ['cliPaths', input.provider], value: outcome.value.resolvedPath });
+                settingsOf('code').set({ path: ['cliPaths', input.provider], value: outcome.value.resolvedPath });
               } else {
                 cliLogger.error(`CLI test failed for "${input.provider}"`, { error: outcome.value.error });
               }
@@ -225,7 +226,7 @@ export const codeSystem = state<CodeShape, CodeEvent, CodeNormalizedAsks>()({
             });
             return;
           }
-          const configuredPath = featureSettings.forFeature('code').get().cliPaths[provider];
+          const configuredPath = settingsOf('code').get().cliPaths[provider];
           call('testCli', provider, { provider, configuredPath });
         },
 
@@ -267,7 +268,7 @@ export const codeSystem = state<CodeShape, CodeEvent, CodeNormalizedAsks>()({
 
         SET_BASE_DIRECTORY: (event, { data, tell, child, broadcast }) => {
           if (event.fromUserNavigation !== false) {
-            featureSettings.forFeature('code').set({ path: ['baseDirectory'], value: event.path });
+            settingsOf('code').set({ path: ['baseDirectory'], value: event.path });
           }
           if (event.path === data.baseDirectory) return;
 
@@ -300,15 +301,12 @@ export const codeSystem = state<CodeShape, CodeEvent, CodeNormalizedAsks>()({
         GET_CODE_START: (_args, { data }) => ({
           baseDirectory: data.baseDirectory,
           openedDirectory: data.openedDirectory,
-          settings: featureSettings.forFeature('code').get(),
+          settings: settingsOf('code').get(),
         }),
         ...DELEGATED_CHILD_ASKS,
       },
     },
   },
 });
-
-const _contractMatches: StateMatchesContract<typeof codeSystem, Contract> = true;
-void _contractMatches;
 
 export default codeSystem;

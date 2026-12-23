@@ -5,7 +5,7 @@ import { nextTick, shallowReactive } from 'vue';
 import { startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import type { OpenFile } from '#features/code/fe/contract.ts';
 import { diffTab } from '#features/code/fe/utils/diff-tabs.ts';
-import { provide as providePackState } from '#generated/state-fe.ts';
+import { provide as providePackState } from '#generated/fe.ts';
 import { fake } from '../../../../_support/monaco.ts';
 import { mount, unmountAll } from '../../../../_support/page.ts';
 import { startMachine } from '../_support/asks.ts';

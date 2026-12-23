@@ -3,7 +3,7 @@
  */
 
 import type { ActionMeta } from '@apackdev/sdk/build';
-import type { EntityId, Services } from '#generated/services.ts';
+import type { EntityId, Services } from '../../../replaced/services.ts';
 import type { CodexAccountStatus } from '#features/code/be/services/codex/types.ts';
 import { allowPendingTools, getCodexState, persistCodexState, type CodexThreadState } from './_helpers/thread-context.ts';
 import { threadFolder } from '../_helpers/working-folder.ts';

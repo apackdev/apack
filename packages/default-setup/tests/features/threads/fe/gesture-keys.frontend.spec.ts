@@ -8,7 +8,7 @@ import QuickPromptsPopup from '#features/threads/fe/chat/QuickPromptsPopup.vue';
 import Kanban from '#features/threads/fe/canvas/kanban.vue';
 import ThreadList from '#features/threads/fe/canvas/list.vue';
 import threadsState from '#features/threads/fe/state.ts';
-import { provide } from '#generated/state-fe.ts';
+import { provide } from '#generated/fe.ts';
 import { announced, button, focused, mount, press, pressMenuKey, unmountAll } from '../../../_support/page.ts';
 
 let sys: ReturnType<typeof system>;

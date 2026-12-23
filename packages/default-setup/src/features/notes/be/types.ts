@@ -1,25 +1,6 @@
+import type { Held } from '@apackdev/sdk/define';
+import type { settings } from '../settings.ts';
 export type * from './export-types.ts';
-import { type BaseEntity, EARS } from '#generated/ears.ts';
-
-export interface NoteEntity extends BaseEntity {
-  entityType: EARS.Entity.Note;
-  title: string;
-  content: string;
-  icon: string | null;
-  noteType: 'document' | 'tasklist' | 'task';
-  completed: boolean;
-  hideCompletedChildren: boolean;
-  displayOrder: number;
-  savedDisplayOrder?: number;
-  createdAt: number;
-  updatedAt: number;
-  lastSeen: number;
-  favorite?: boolean;
-  /** Hash of the content source at the last apply. Absent on user-created notes. */
-  contentHash?: string;
-  /** Every note id the content's links name, derived from it (`syncReferences`); absent when it links to none */
-  linkTargets?: string[];
-}
 
 export interface NoteDTO {
   id: string;
@@ -52,7 +33,7 @@ export type RecentNote = Pick<NoteDTO, 'id' | 'title' | 'icon' | 'noteType' | 'u
 
 // ── This feature's settings ───────────────────────────────────────────────
 // Its own shape, which the app stores without knowing: the app owns the document, each feature its slice.
-export type NotesSettings = import('#generated/settings.ts').SettingsOf<'notes'>;
+export type NotesSettings = Held<typeof settings>;
 
 /**
  * A window's writes to its notes, each answered once: the surface applies its own edits at once and buffers `follows`

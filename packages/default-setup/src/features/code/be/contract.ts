@@ -1,6 +1,6 @@
 // The code system's contract: what it receives, what its own children send it, what it sends its surface,
-// and its context. Its own module, not the feature's types barrel: `#generated/types` star-exports that,
-// and one `Contract` per feature would collide there. Codegen reads this without running anything.
+// and its context. It imports no machine: `#generated/state` takes it from here, and the type of every machine is
+// worked out from that.
 import type { ActionEntity, PromptEntity } from '@apackdev/sdk';
 import type {
   CodeConnectedData,
@@ -15,9 +15,8 @@ import type {
 import type { FileChangeInfo } from './services/open-file-watcher.ts';
 
 // ── The child actors' events ─────────────────────────────────────────────────────────────────────
-// They live here rather than beside each child because this module is the contract leaf: codegen reads it as a
-// declared type, and `#generated/events` imports it — so anything it reaches must not import `#generated/events`
-// back, which every child does for `broadcast`. Each child imports its own two from here.
+// They live here rather than beside each child because `#generated/events` is made of this contract: nothing it
+// reaches may import `#generated/events` back, which every child does for `broadcast`. Each child imports its own two from here.
 // ── explorer ─────────────────────────────────────────────────────────
 export type IncomingExplorerEvents =
   /** The editor stopped showing the file: a change to it on disk is no one's to hear of */

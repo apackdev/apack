@@ -2,12 +2,11 @@
 // Its track field is `pulse`, which is neither `event` nor `schedule` — the two the shipped pack declares —
 // so this is what holds the generated track builder to working for a field the SDK cannot know in advance.
 import type { TriggerFacet } from '@apackdev/sdk/steps';
-import { EARS } from '#generated/ears.ts';
 
 export const compile: TriggerFacet['compile'] = (track, trackId, ts, trackKey) => {
   return {
     id: trackId,
-    entityType: EARS.Entity.Node,
+    entityType: 'Node',
     createdAt: ts,
     nodeType: 'pulse',
     label: typeof track.label === 'string' ? track.label : 'Pulse',
