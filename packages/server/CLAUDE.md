@@ -62,7 +62,7 @@ Importing `runtime/index.ts` opens and binds nothing. `openAppStore()` creates t
 
 ## Boot (`runtime/index.ts`)
 
-`setupBackend()` first calls `initializeLogCapture()` and `openAppStore()`, then, outside Electron's runtime, `assertSourceResolution()` (a checkout must resolve workspace `@apackdev/*` source, not `dist`). The rest of the order (`prepareHostDataDirs`, `forwardSecretsChanges` (`@apackdev/host/secrets`), installing the packs the app ships, the settings check, the host's own registration, pack loading, shutdown hooks, the boot reading (the database's size on disk and the heap), each pack's `onInit`, migrations and content (`startPacks`), the bus) is listed step by step in [the pack runtime's CLAUDE.md](../apack-host/src/packs/runtime/CLAUDE.md#boot-sequence-in-the-apis-setupbackendts). Stored settings the catalog refuses start the app in recovery: the host's systems alone, and no pack.
+`setupBackend()` first calls `initializeLogCapture()` and `openAppStore()`, then, outside Electron's runtime, `assertSourceResolution()` (a checkout must resolve workspace `@apackdev/*` source, not `dist`). The rest of the order (`prepareHostDataDirs`, `forwardSecretsChanges` (`@apackdev/host/secrets`), installing the packs the app ships, the settings check, the host's own registration, pack loading, shutdown hooks, the boot reading (the database's size on disk and the heap), each pack's `onInit`, migrations and content (`startPacks`), the bus) is listed step by step in [the pack runtime's CLAUDE.md](../apack-host/src/packs/runtime/CLAUDE.md#boot-sequence-in-the-apis-runtimeindexts). Stored settings the catalog refuses start the app in recovery: the host's systems alone, and no pack.
 
 ## Host transport (`transport/tool-server.ts`)
 
