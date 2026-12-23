@@ -21,11 +21,11 @@ export interface KeyboardShortcut {
 }
 export interface AppAttention {
   /**
-   * While you are in another app, one for each thing. Click it to go there
+   * While you are in another app, one for each thing. Click it to go there.
    */
   notifications: boolean;
   /**
-   * How many things wait for you. macOS shows it only if the app may send notifications; Windows never does
+   * How many things wait for you. macOS shows it only if the app may send notifications; Windows never does.
    */
   dockBadge: boolean;
 }
