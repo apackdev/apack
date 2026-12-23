@@ -1,3 +1,4 @@
+import { _settingsParts } from '@apackdev/sdk/framework';
 import type {
   DeclarationData,
   PackManifest,
@@ -49,6 +50,8 @@ const SURFACE_KEYS = {
 const TIPTAP_KEYS = { extensions: true, popups: true, isSuggestionActive: true } satisfies Record<keyof TextEditorExtensions, true>;
 const optionalKeys = (actual: unknown, keys: string[]) => sameKeys(actual === undefined ? {} : actual, keys);
 const isComponent = (value: unknown) => typeof value === 'function' || isPlainObject(value);
+const areComponents = (actual: unknown, names: string[]) =>
+  optionalKeys(actual, names) && Object.values((actual ?? {}) as Record<string, unknown>).every(isComponent);
 const isSurfaceState = (value: unknown) => isState(value);
 
 /** Compare a bound surface to its data without executing its views or predicates. */
@@ -194,7 +197,8 @@ export function frontendBindingProblem(
   if (registration.bindSettings !== undefined && typeof registration.bindSettings !== 'function') return problem('bindSettings');
   const declared = Object.fromEntries(
     Object.entries(manifest.features ?? {}).filter(
-      ([, feature]) => feature.surface || feature.designation || feature.settings?.form || feature.references,
+      ([, feature]) =>
+        feature.surface || feature.designation || feature.settings?.form || _settingsParts(feature.settings).length || feature.references,
     ),
   );
   const features = registration.features === undefined ? {} : registration.features;
@@ -219,16 +223,22 @@ export function frontendBindingProblem(
       || (expected.settings?.form && !isComponent(feature.settingsForm))
     )
       return problem(`features.${id}.settingsForm`);
+    if (!areComponents(feature.settingsParts, _settingsParts(expected.settings))) return problem(`features.${id}.settingsParts`);
   }
-  const groups = Object.entries(manifest.extensions?.settings ?? {})
-    .filter(([, definition]) => definition.form)
-    .map(([id]) => id);
-  if (!optionalKeys(registration.settingsForms, groups)) return problem('settingsForms');
+  const groups = Object.entries(manifest.extensions?.settings ?? {});
+  const formGroups = groups.filter(([, definition]) => definition.form).map(([id]) => id);
+  if (!areComponents(registration.settingsForms, formGroups)) return problem('settingsForms');
+  const partGroups = groups.map(([id, definition]) => [id, _settingsParts(definition)] as const).filter(([, parts]) => parts.length);
   if (
-    registration.settingsForms !== undefined
-    && Object.values(registration.settingsForms as Record<string, unknown>).some((form) => !isComponent(form))
+    !optionalKeys(
+      registration.settingsParts,
+      partGroups.map(([id]) => id),
+    )
   )
-    return problem('settingsForms');
+    return problem('settingsParts');
+  for (const [id, parts] of partGroups) {
+    if (!areComponents((registration.settingsParts as Record<string, unknown>)[id], parts)) return problem(`settingsParts.${id}`);
+  }
   const extensions = manifest.extensions;
   const stepDeclarations = Object.entries(extensions?.steps ?? {});
   const steps = namedBindings(

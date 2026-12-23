@@ -216,7 +216,7 @@ export const settingsSystem = hostState<SettingsShape, SettingsEvent, NormalizeA
       }),
     RESET_SETTINGS: (args, { snapshot, refuse }) =>
       change("The settings weren't reset", busyReason(snapshot.at), refuse, () => {
-        settingsRequestAccess(args).service.reset(args.target);
+        settingsRequestAccess(args).service.reset(args.target, args.path);
         return stored();
       }),
     RESET_ALL_SETTINGS: (args, { snapshot, refuse }) =>

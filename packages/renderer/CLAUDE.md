@@ -43,6 +43,7 @@ It runs in this order:
    - `window.__e2eSystems` is the E2E suite's door to the backend's systems (`src/transport/e2e-door.ts`), which `app.send` and `app.ask` (`@apackdev/testing`) call and specs never touch: `send` over this window's connection, rejecting with the API's refusal, and `ask`, which resolves with the system's answer as the event an asker receives (`ASK_ANSWERED` or `ASK_FAILED`). The link pairs the two, so it claims no name.
 7. Subscribes to `protocolAction`: `apack://install?pack=…&sourceKind=…&sha256=…` → `installFromProtocol` (`@apackdev/host/fe`), which opens the Packs surface on what the link asks for. `views/packs/InstallLink.vue` puts the question to the user (`InstallReview.vue`), and only a yes sends `INSTALL_PACK`. It is mounted by `WebApp.vue`, not by the Packs surface, which isn't drawn during onboarding: there the question comes once the welcome letter is closed, and what went wrong is said in a notice.
 8. Provides the shell's state system to the components (`provideHostState`), sets a Vue `errorHandler`, mounts `views/App.vue`, then calls `electronAPI.rendererReady()`, which tells main to show the window.
+9. `loadMonacoWhenIdle()` (`src/boot/monaco.ts`), a few seconds later (see [Monaco](#monaco)).
 
 `App.vue` renders `SurfacePopoutApp.vue` (one surface, `PopoutTitlebar`) for popouts, else `WebApp.vue` (toolbar, canvas and chat areas, inspection panel), plus the `welcome` app extension while the shell is at `onboarding.letter`, and an overlay while it is at `running.connecting`. Stored settings the catalog refuses draw `SettingsRecovery.vue` in place of all of it. `ShellPrompts.vue` is drawn over each of them. The error page is `index.html`'s own markup and `public/error-page.js`, a script of its own that runs before the app and loads nothing, so it can say that the app didn't load: `window.__showErrorPage(title, detail)`, and buttons that call `electronAPI.apiStatus.reload/relaunch/openLogFile`.
 
@@ -66,10 +67,15 @@ It runs in this order:
     hands back the URLs Vite serves each module at, which cannot be derived (measured 2026-10-08, this app's
     deps carried four different `?v=` hashes at once, and a URL differing by one is a second copy of the module).
 
+  **A shared module is served whole**, since any pack may use any part of it, and a window reads all of it once a pack
+  names it. A library of many parts that hold nothing between them, the icons for one, is bundled by whoever uses it.
+
   The pack FE bundler leaves those same specifiers external. The two cannot drift because
   `sharedFeModules()` is *derived* from the three lists the bundler checks against rather than written
   beside them — and `fe-bundler-externals.spec.ts` asks the question directly, that every specifier a
   bundle leaves bare is one this map names.
+- **`loadedOnDemand(name)`** (`scripts/start-graph.ts`) fails the build when a window would load that package as it
+  starts, and names the modules it comes through. It holds Monaco and the languages that colour code in a text.
 - **`pagePolicyPlugin`** gives the page its content security policy. `content-security-policy.ts` is the policy, with what
   needs each entry beside it: what no entry allows is refused, so **a feature that loads something new from somewhere new
   adds it there**. The built page is a file, so its policy is a `<meta>`; the dev server's is a response header. No script
@@ -79,7 +85,7 @@ It runs in this order:
   the one a built app loads in the development environment (`apack pack dev`). `tests/e2e/smoke/window-sandbox.spec.ts`
   holds the policy in a real window, and fails if opening any surface asks for what it refuses.
 - **Resolution:** conditions include `@apackdev/source`.
-- `base: './'` (loaded from `file://` in builds), `modulePreload: false`, and a long `optimizeDeps.include` list (Monaco, the terminal emulator, tiptap, vidstack, …) for the dev server.
+- `base: './'` (loaded from `file://` in builds), `modulePreload: false`, and a long `optimizeDeps.include` list (Monaco, tiptap, vidstack, …) for the dev server: a package it first hears of while the window is open reloads the window.
 - `tsconfig.app.json` includes `../apack-sdk/src/fe/**/*` (the `Window.electronAPI` declaration, see `packages/preload/CLAUDE.md`) and maps `@/*` → `src/*`.
 
 ## Window transport (`src/transport/index.ts`)
@@ -146,12 +152,20 @@ the store stored it.
   - The shell's specs, the Packs machine's and the pack-frontend loader's live with them, in `packages/apack-host/tests/features/` and `packages/apack-host/tests/fe/`.
 - `npm run typecheck:renderer` (root) runs `vue-tsc --app`. `npm run build -w @app/renderer` type-checks and runs `vite build` in parallel. The root's `npm run lint:check` lints it with the rest of the repo.
 
+## Monaco
 
-## Local editor assets
+`loadMonaco()` (`@apackdev/ui/monaco/load`) loads it, once, for whoever asks first: the first editor to open, or
+`loadMonacoWhenIdle()`, which has it ready some seconds after the window is up. Nothing a window starts with may import
+it: the build refuses that here (`loadedOnDemand`), and a pack's build refuses it in a pack.
 
-`src/boot/monaco.ts` configures the shared Vue editor loader with the bundled Monaco instance and
-Vite-built editor/JSON/CSS/HTML/TypeScript workers before any editor mounts. The renderer supplies
-`window.monaco` for the existing editor components. No editor or worker CDN request is needed.
-Vite gives Monaco its own vendor chunk so recoverable cancellation can be attributed to its origin
-frame; application errors called through Monaco still reach the fatal error reporter. The external
-settings JSON test blocks non-local HTTP and exercises real schema completion, validation and saving.
+**A file that failed to load has no second try in a page**: Chromium keeps what became of a module, so `import()` answers
+with the same failure for as long as the page lives (measured in Electron 44, for a missing file, a missing import of it and
+a throw alike). An editor that can't be loaded says so in its place and offers the window loaded again, through
+`electronAPI.apiStatus.reload`, and so does the shell for a pack's page.
+
+`src/boot/monaco.ts` gives it its workers, which Vite builds and the app serves itself, by the language they are for. The
+TypeScript one is the app's own (`typescript.worker.ts`): it also reads the text of a function's body, which is what a
+script of a pack is (`typescript-scripts.ts`).
+
+The chunks that hold it are named `monaco-…`, which is how the errors it makes by cancelling its own work are told from
+the app's (`@apackdev/ui/monaco/errors`). An error of the app that only passed through it still reaches the reporter.

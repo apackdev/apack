@@ -33,6 +33,11 @@
       "types": "./dist/define/index.d.ts",
       "default": "./dist/define/index.js"
     },
+    "./generated": {
+      "@apackdev/source": "./src/generated/index.ts",
+      "types": "./dist/generated/index.d.ts",
+      "default": "./dist/generated/index.js"
+    },
     "./commands": {
       "@apackdev/source": "./src/commands/index.ts",
       "types": "./dist/commands/index.d.ts",

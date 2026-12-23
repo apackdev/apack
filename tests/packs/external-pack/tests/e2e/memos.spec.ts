@@ -23,9 +23,7 @@ test('advanced settings JSON provides offline declared completion, descriptions 
     data.features['e2e-fixture/memos'].listTitle = 123;
     model.setValue(JSON.stringify(data, null, 2));
   });
-  const save = appPage.getByRole('button', { name: 'Save', exact: true });
-  await expect(save).toBeDisabled();
-  await expect(appPage.getByText(/features\/e2e-fixture\/memos.*string/)).toBeVisible();
+  // What a declaration doesn't allow is marked in the text. The host refuses to save it, and the page says why
   await expect
     .poll(async () =>
       settings.handle.evaluate(async ({ model, worker }) => {
@@ -34,6 +32,13 @@ test('advanced settings JSON provides offline declared completion, descriptions 
       }),
     )
     .toContain('Incorrect type. Expected "string".');
+  const save = appPage.getByRole('button', { name: 'Save', exact: true });
+  const refused = async (problem: RegExp) => {
+    await save.click();
+    await expect(appPage.getByText(problem)).toBeVisible();
+    await expect(save).toBeDisabled();
+  };
+  await refused(/features\/e2e-fixture\/memos listTitle: must be string/);
   const assistance = await settings.handle.evaluate(async ({ model, worker }, text) => {
     model.setValue(text);
     const json = await worker();
@@ -57,7 +62,7 @@ test('advanced settings JSON provides offline declared completion, descriptions 
   expect(assistance.validDiagnostics).toEqual([]);
   expect(assistance.hover).toContain('Heading shown above the memo list');
   expect(assistance.completions).toContain('listTitle');
-  await expect(save).toBeDisabled();
+  await refused(/features\/e2e-fixture\/memos .*required property 'listTitle'/);
   await settings.handle.evaluate(({ model }, text) => {
     const data = JSON.parse(text);
     data.features['e2e-fixture/memos'].listTitle = 'Saved through JSON';

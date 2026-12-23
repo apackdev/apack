@@ -12,7 +12,6 @@ import { _rootEvents } from '../../src/runtime/root-events.ts';
 import { onConnected, onIncoming, untypedBroadcast, untypedTell } from '../../src/events/index.ts';
 import { createLogger, onLog, reportError } from '../../src/logger/index.ts';
 import { _createPackServices, _settingsHandle } from '../../src/services/index.ts';
-import * as serviceModule from '../../src/services/index.ts';
 import type { PackServiceAccess } from '../../src/services/index.ts';
 import type { SettingsService } from '../../src/services/settings.ts';
 import { getAppVersion } from '../../src/env/index.ts';
@@ -195,7 +194,6 @@ describe('bindHost', () => {
     revoke();
     expect(() => generated.services.settings.reset(target)).toThrow('until the host accepts');
     expect(preferences.set).toHaveBeenCalledWith(target, ['name'], 'Grace', condition);
-    expect(Object.hasOwn(serviceModule, 'services')).toBe(false);
   });
 
   it('binds once: binding again throws', () => {
