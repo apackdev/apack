@@ -7,7 +7,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { getTestSettings, startApp } from '@apackdev/testing/harness';
-import { repositoryOf, watcherOf } from '../../../../src/features/code/be/services/app-git-repository.ts';
+import { repositoryOf, watcherOf } from '../../../../src/features/sourceControl/be/app-git-repository.ts';
 import type { RepositoryHandle, WatcherHandle } from '../../../../src/features/code/be/types.ts';
 
 const dirs: string[] = [];

@@ -6,7 +6,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { getTestSettings, resetTestData, startApp } from '@apackdev/testing/harness';
-import { watcherOf } from '../../../../src/features/code/be/services/app-git-repository.ts';
+import { watcherOf } from '../../../../src/features/sourceControl/be/app-git-repository.ts';
 import type { WatcherHandle } from '../../../../src/features/code/be/types.ts';
 import { recordingBroker } from '../../terminal/be/_support/recording-broker.ts';
 

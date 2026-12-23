@@ -18,7 +18,7 @@ import codeState from '#features/code/fe/state.ts';
 import codeSystem from '#features/code/be/system.ts';
 import { pullRequestSystem, type PullRequestReport } from '#features/code/be/features/pull-request.ts';
 import { createGitHubSignIn } from '#features/code/be/services/github.ts';
-import { registerRepository, unregisterRepository, type AppGitRepository } from '#features/code/be/services/app-git-repository.ts';
+import { registerRepository, unregisterRepository, type AppGitRepository } from '#features/sourceControl/be/app-git-repository.ts';
 import { startGitHubApiStandIn } from './_support/github-api-stand-in.ts';
 
 function assertPlainData(value: unknown, trail = 'root'): void {

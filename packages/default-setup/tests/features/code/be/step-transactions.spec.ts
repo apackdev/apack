@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resetTestData } from '@apackdev/testing/harness';
 import { commitSystem } from '#features/code/be/features/commit.ts';
-import { registerRepository, unregisterRepository, type AppGitRepository } from '#features/code/be/services/app-git-repository.ts';
+import { registerRepository, unregisterRepository, type AppGitRepository } from '#features/sourceControl/be/app-git-repository.ts';
 import { featureSettings } from '#generated/settings.ts';
 import { startInstrumentedSystem } from '../../../_support/instrumented-system.ts';
 

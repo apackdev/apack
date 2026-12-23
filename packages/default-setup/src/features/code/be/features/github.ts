@@ -10,7 +10,7 @@ import { createLogger } from '@apackdev/sdk/logger';
 import { GitHubSignInError, type GitHubAccount } from '../services/github.ts';
 import { createGitHubApi, GitHubApiError, sameRepo, type GitHubApi, type GitHubRepo } from '../services/github-api.ts';
 import { gitHubRepoOf } from '../services/ssh-host.ts';
-import type { AppGitRepository } from '../services/app-git-repository.ts';
+import type { AppGitRepository } from '#features/sourceControl/be/app-git-repository.ts';
 import { agentChildEnvironment } from '../services/shell-environment.ts';
 import { resolveGitPath } from '../utils/resolve-cli.ts';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
