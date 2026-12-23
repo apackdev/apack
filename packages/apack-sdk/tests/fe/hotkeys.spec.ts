@@ -3,7 +3,14 @@
 // Cmd+P and the rest could never match off a Mac, where the accelerator is Control. The two exceptions are
 // written with `ctrl` on purpose — Ctrl+` opens a terminal on every platform — so `ctrl` must not move.
 import { describe, expect, it } from 'vitest';
-import { matchesHotkey, processHotkeys, type HotkeyEvent, type KeyboardShortcut } from '../../src/fe/hotkeys.ts';
+import {
+  hotkeyOf,
+  matchesHotkey,
+  processHotkeys,
+  shortcutOfHotkey,
+  type HotkeyEvent,
+  type KeyboardShortcut,
+} from '../../src/fe/hotkeys.ts';
 
 const ON_A_MAC = true;
 const OFF_A_MAC = false;
@@ -38,6 +45,29 @@ describe('a hotkey written with cmd', () => {
     expect(matchesHotkey(pressed('w', { metaKey: true }), CMD_W, OFF_A_MAC)).toBe(false);
     expect(matchesHotkey(pressed('w'), CMD_W, OFF_A_MAC)).toBe(false);
   });
+});
+
+it('is matched by the key that is pressed, whatever Shift or Alt makes it type', () => {
+  const previousPanel = { key: '[', modifiers: ['cmd', 'shift'] };
+  expect(matchesHotkey({ ...pressed('{', { ctrlKey: true, shiftKey: true }), code: 'BracketLeft' }, previousPanel, OFF_A_MAC)).toBe(true);
+  expect(matchesHotkey({ ...pressed('[', { metaKey: true, shiftKey: true }), code: 'BracketLeft' }, previousPanel, ON_A_MAC)).toBe(true);
+  expect(matchesHotkey({ ...pressed('[', { ctrlKey: true }), code: 'BracketLeft' }, previousPanel, OFF_A_MAC)).toBe(false);
+});
+
+it.each([
+  [{ key: 'ArrowUp', modifiers: ['cmd', 'option'] }, 'cmd+alt+up', { key: 'ArrowUp', modifiers: ['cmd', 'alt'] }],
+  [{ key: 'Enter', modifiers: ['cmd'] }, 'cmd+enter', { key: 'Enter', modifiers: ['cmd'] }],
+  [{ key: ' ', modifiers: ['ctrl'] }, 'ctrl+space', { key: 'Space', modifiers: ['ctrl'] }],
+  [{ key: '+', modifiers: ['cmd'] }, 'cmd++', { key: '+', modifiers: ['cmd'] }],
+  [{ key: 'P', modifiers: ['shift', 'cmd'] }, 'cmd+shift+p', { key: 'p', modifiers: ['cmd', 'shift'] }],
+] as const)('what a setting holds (%j) is the shortcut %s, and back', (hotkey, shortcut, written) => {
+  expect(shortcutOfHotkey({ ...hotkey, modifiers: [...hotkey.modifiers] })).toBe(shortcut);
+  expect(hotkeyOf(shortcut)).toEqual(written);
+});
+
+it('is none for a key no keyboard has', () => {
+  expect(shortcutOfHotkey({ key: 'Unidentified', modifiers: ['cmd'] })).toBeUndefined();
+  expect(matchesHotkey(pressed('Unidentified', { metaKey: true }), { key: 'Unidentified', modifiers: ['cmd'] }, ON_A_MAC)).toBe(false);
 });
 
 describe('a hotkey written with ctrl', () => {

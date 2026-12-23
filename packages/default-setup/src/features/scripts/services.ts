@@ -21,8 +21,10 @@ export const data = {
   remove(id: string): void {
     transact(() => untypedWrite(id as IdOf).destroy());
   },
-  /** What else can be written of a row, its links for one. Only within a `transact` */
-  write: (id: string) => untypedWrite(id as IdOf),
+  /** Writes what else there is of a row, its links for one: `services.data.write(id, (row) => row.link('part_of', list))` */
+  write(id: string, change: (row: ReturnType<typeof untypedWrite>) => void): void {
+    transact(() => change(untypedWrite(id as IdOf)));
+  },
   transact,
 };
 

@@ -1,13 +1,12 @@
 // Unit tests for a pack without the app, on the pack's own @apackdev/sdk (registrations are the ones
-// the pack's code sees). Two tiers:
-// - data: the pack's content, repositories and content writers against an in-memory EARS;
-// - runtime (with `registration`): also its systems, services and steps, run under the app's bus core with `startApp`.
+// the pack's code sees): its data, views, commands and content against an in-memory EARS, and its systems, services and
+// steps, run under the app's bus core with `startApp`. A pack that is declared by an `apack.json` gives its
+// `contentRuntime`, which is its data and content alone, and with its `registration` the rest.
 //
 //   // tests/setup.ts (vitest setupFiles, after isolatedDataDir's)
-//   import { contentRuntime } from '#generated/content-runtime';
-//   import { registration } from '#generated/pack-entry';
 //   import { setupPackTests } from '@apackdev/testing/harness';
-//   await setupPackTests({ contentRuntime, registration });
+//   import pack from '../pack.ts';
+//   await setupPackTests({ pack });
 import { assertCheckoutPackagesFresh } from './checkout-freshness.ts';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -25,8 +24,8 @@ import {
 import type { PackRegistryView } from '@apackdev/sdk/runtime';
 import { _settingsAdmin, type SettingsAdmin } from '@apackdev/sdk/services';
 import type { FeatureRef } from '@apackdev/sdk/ids';
-import { _parseEventContracts, type PackEventContracts, type PackRegistration } from '@apackdev/sdk/framework';
-import { GENERATED_EVENT_CONTRACTS_FILE } from '@apackdev/pack-build';
+import type { PackRegistration } from '@apackdev/sdk/framework';
+import type { Pack } from '@apackdev/sdk/define';
 import { createPackRegistry, readPackBuild, type PackOrigin } from '@apackdev/host/packs';
 import {
   APPLICATION_SYSTEM_EVENTS,
@@ -38,24 +37,18 @@ import {
   hostDeclaration,
 } from '@apackdev/host/features';
 import { HOST_ENTITY_TYPES } from '@apackdev/host/app-state';
-import { createSettingsStore, settingsDeclarationDiagnostics } from '@apackdev/host/settings';
+import { createSettingsStore } from '@apackdev/host/settings';
 import { getSettingsCatalog, onPackCatalogChanged, type ContentRuntime } from '@apackdev/sdk/framework';
 import { sendToRunningApps, setAppPacks, stopRunningApps } from './app.ts';
 import { startShell as startShellFor, stopRunningShells, type StartShellOptions, type TestShell } from './shell.ts';
 import { PROJECT_ROOT_KEY } from './vitest-teardown.ts';
 import { compileFlowDSL, type FlowDSL } from '@apackdev/sdk/build';
-import { compilePack, compileHelp, resolveContentSources } from '@apackdev/pack-build';
-import {
-  parseContentIndex,
-  CONTENT_INDEX_FILE,
-  ManifestSchema,
-  _declarationRevision,
-  type PackManifest,
-  type PackSnapshot,
-} from '@apackdev/pack-format';
+import { compilePack, compileHelp } from '@apackdev/pack-build';
+import { parseContentIndex, CONTENT_INDEX_FILE, PACK_FILE, type PackManifest, type PackSnapshot } from '@apackdev/pack-format';
+import { declaredPack, definedPack, type DeclaredPack, type PackUnderTest } from './pack-under-test.ts';
 import { actionRepository, flowRepository, promptRepository } from '@apackdev/sdk/repositories';
 import { boundEars, untypedQuery, type EarsClock } from '@apackdev/sdk/ears';
-import { _getMediaPath, importCompiledContent, type ImportMode, type ImportResult, type ContentApplier } from '@apackdev/sdk/utils';
+import { _getMediaPath, importCompiledContent, type ImportMode, type ImportResult } from '@apackdev/sdk/utils';
 
 export { takeSystemErrors, addTestSecret, type ContentRuntime };
 
@@ -189,31 +182,24 @@ export function mockInference(...args: Parameters<typeof fakeInference>): FakeIn
   return inference;
 }
 
-export interface PackTestOptions {
-  /** The pack's own content runtime: `import { contentRuntime } from '#generated/content-runtime'` */
-  contentRuntime: ContentRuntime;
+export type PackTestOptions = (
+  | {
+      /** The pack its `pack.ts` exports: `import pack from '../pack.ts'` */
+      pack: Pack;
+    }
+  | DeclaredPack
+) & {
   /**
-   * The pack's runtime registration, `import { registration } from '#generated/pack-entry'`: registers
-   * its systems, services, steps and designations, for `startApp`.
-   */
-  registration?: PackRegistration;
-  /**
-   * Without `registration`, the pack's appliers, `import { appliers } from '#generated/appliers'`, which `importContent` runs
-   * (a registration carries its own)
-   */
-  appliers?: ContentApplier[];
-  /**
-   * The pack root (with apack.json); defaults to the nearest one at or above the vitest project's root (`--root`,
-   * `test.root`, a workspace project's dir), given by isolatedDataDir's globalSetup, else the working directory
+   * The pack root (with `pack.ts` or `apack.json`); defaults to the nearest one at or above the vitest project's root
+   * (`--root`, `test.root`, a workspace project's dir), given by isolatedDataDir's globalSetup, else the working directory
    */
   packDir?: string;
   /** Clock for EARS timestamps, ids, recency queries and watches (matches `@apackdev/clock`'s `controller.clock`). */
   clock?: EarsClock;
-}
+};
 
-interface PackContext {
+interface PackContext extends Pick<PackUnderTest, 'manifest' | 'declarationRevision' | 'content'> {
   packDir: string;
-  manifest: PackManifest;
   entityDestinations?: PackSnapshot['entityDestinations'];
 }
 
@@ -254,20 +240,20 @@ function projectRoot(): string | undefined {
 
 function findPackDir(from: string): string {
   for (let dir = path.resolve(from); ; dir = path.dirname(dir)) {
-    if (fs.existsSync(path.join(dir, 'apack.json'))) return dir;
-    if (path.dirname(dir) === dir) throw new Error(`No apack.json in ${from} or above it; pass packDir to setupPackTests`);
+    if ([PACK_FILE, 'apack.json'].some((file) => fs.existsSync(path.join(dir, file)))) return dir;
+    if (path.dirname(dir) === dir) throw new Error(`No ${PACK_FILE} in ${from} or above it; pass packDir to setupPackTests`);
   }
 }
 
 /** Where a pack came from, as the app records it */
-function originOf(manifest: PackManifest, dir: string, eventContracts?: Readonly<PackEventContracts>): PackOrigin {
+function originOf({ manifest, dir, declarationRevision, eventContracts }: PackUnderTest): PackOrigin {
   // `shipped` is about the app having installed this copy, which a test app never did — and nothing a pack's
   // own tests exercise reads it
   return {
     id: manifest.id,
     name: manifest.name,
     version: manifest.version,
-    declarationRevision: _declarationRevision(manifest),
+    declarationRevision,
     dir,
     manifest,
     ...(eventContracts && { eventContracts }),
@@ -292,29 +278,13 @@ export async function setupPackTests(options: PackTestOptions): Promise<void> {
     throw new Error('APACK_USER_DATA_DIR is unset: use isolatedDataDir() from @apackdev/testing/vitest in vitest.config.ts');
   }
   const packDir = options.packDir ?? findPackDir(projectRoot() ?? process.cwd());
-  const parsed = ManifestSchema.safeParse(JSON.parse(fs.readFileSync(path.join(packDir, 'apack.json'), 'utf-8')));
-  if (!parsed.success) throw new Error(`Invalid source pack manifest: ${parsed.error.issues.map((issue) => issue.message).join('; ')}`);
-  const manifest = parsed.data;
-  const manifestSettingsDiagnostics = settingsDeclarationDiagnostics(manifest, { source: path.join(packDir, 'apack.json') });
-  if (manifestSettingsDiagnostics.length)
-    throw new Error(`Invalid source pack manifest: ${manifestSettingsDiagnostics.map((issue) => issue.message).join('; ')}`);
-  const revision = _declarationRevision(manifest);
-  if (
-    options.contentRuntime.id !== manifest.id
-    || options.contentRuntime.declarationRevision !== revision
-    || (options.registration && (options.registration.id !== manifest.id || options.registration.declarationRevision !== revision))
-  ) {
-    throw new Error(`Pack "${manifest.id}" generated declarations are stale. Run apack pack build --codegen before testing.`);
-  }
-  // The source entry and this data are one codegen output; runtime tests need no compiled app bundle.
-  const eventContracts = options.registration
-    ? _parseEventContracts(JSON.parse(fs.readFileSync(path.join(packDir, GENERATED_EVENT_CONTRACTS_FILE), 'utf8')), manifest.features)
-    : undefined;
+  const tested = 'pack' in options ? definedPack(packDir, options.pack) : declaredPack(packDir, options);
+  const { manifest, declarationRevision, registration, eventContracts } = tested;
   registry.catalog.setSources([
     {
       manifest,
-      dir: packDir,
-      declarationRevision: revision,
+      dir: tested.dir,
+      declarationRevision,
       ...(eventContracts && { eventContracts }),
       ...(manifest.extensions?.help && { help: compileHelp(packDir, manifest) }),
     },
@@ -330,24 +300,25 @@ export async function setupPackTests(options: PackTestOptions): Promise<void> {
     // The app's own settings store, so a test writes and reads settings the way the app does rather than a fake
     settings: createSettingsStore({ ears: boundEars, catalog: getSettingsCatalog, onCatalogChanged: onPackCatalogChanged }),
   });
-  const ears = options.registration ? options.registration.ears : options.contentRuntime;
+  const ears = registration ? registration.ears : 'contentRuntime' in options ? options.contentRuntime : undefined;
   startTestRuntime({
     entityTypes: Object.values(ears?.entities ?? {}),
     relationKinds: Object.values(ears?.relKinds ?? {}),
     roles: Object.values(ears?.roles ?? {}),
     rowRules: ears?.rowRules,
-    rowDefaults: options.registration?.ears?.defaults,
+    rowDefaults: registration?.ears?.defaults,
     relationRules: ears?.relationRules,
     ranks: ears?.ranks,
   });
-  if (options.registration) registry.registerPack(options.registration, originOf(manifest, packDir, eventContracts));
-  else {
-    registry.registerContentRuntime(options.contentRuntime, originOf(manifest, packDir), options.appliers);
+  if (registration) registry.registerPack(registration, originOf(tested));
+  else if ('contentRuntime' in options) {
+    registry.registerContentRuntime(options.contentRuntime, originOf(tested), options.appliers);
     declareFeatures(manifest);
   }
   setAppPacks(registry, manifest.id);
 
-  context = { packDir, manifest };
+  const { content, entityDestinations } = tested;
+  context = { packDir, manifest, declarationRevision, content, entityDestinations };
   beforeEach(({ task }) => {
     if (task.concurrent && runsAlongsideAnother(task)) {
       throw new Error(
@@ -389,7 +360,7 @@ export async function startShell(options: StartShellOptions): Promise<TestShell>
   if (!context) throw new Error('startShell() runs in a test: call setupPackTests() from a vitest setup file first');
   if (!context.entityDestinations) {
     const { snapshot } = readPackBuild(path.join(context.packDir, 'dist'));
-    if (snapshot.declarationRevision !== _declarationRevision(context.manifest)) {
+    if (snapshot.declarationRevision !== context.declarationRevision) {
       throw new Error('The built declarations differ from the test pack manifest. Run `apack pack build` before starting a shell.');
     }
     context.entityDestinations = snapshot.entityDestinations;
@@ -409,15 +380,17 @@ export interface ImportContentOptions {
  */
 export async function importContent(options: ImportContentOptions = {}): Promise<Record<string, ImportResult>> {
   if (!context) throw new Error('Call setupPackTests() from a vitest setup file before importContent()');
-  const { packDir, manifest } = context;
-  const resolved = resolveContentSources(manifest, packDir);
+  const {
+    packDir,
+    content: { name, sources: resolved },
+  } = context;
   const keys =
     options.keys
     ?? Object.entries(resolved)
       .filter(([, source]) => source.kind === 'format' && !source.applier)
       .map(([key]) => key);
   const unknown = keys.filter((key) => !(key in resolved));
-  if (unknown.length > 0) throw new Error(`No content sources ${unknown.join(', ')} in apack.json`);
+  if (unknown.length > 0) throw new Error(`The pack has no content ${unknown.join(', ')}`);
 
   const outputDir = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-pack-content-'));
   const { register, tsImport } = await import('tsx/esm/api');
@@ -427,7 +400,7 @@ export async function importContent(options: ImportContentOptions = {}): Promise
     await compilePack({
       packDir,
       outputDir,
-      packConfig: { name: manifest.id, sources: Object.fromEntries(keys.map((key) => [key, resolved[key]])) },
+      packConfig: { name, sources: Object.fromEntries(keys.map((key) => [key, resolved[key]])) },
       // Flows validate against the registered steps
       definitions: { steps: registry.steps(), artifacts: registry.artifacts(), blocks: registry.blocks() },
       importModule: (file) => tsImport(file, import.meta.url) as Promise<Record<string, unknown>>,

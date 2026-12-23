@@ -170,7 +170,7 @@ function stagedFileHashes(integrity: PackIntegrity): Record<string, string> {
 /** Capture a verified source declaration and its published files without executing or staging it. */
 export function readBuiltPackSource(packRoot: string): { snapshot: PackSnapshot; files: Record<string, string>; sourceRevision: string } {
   const dist = builtPackDirectory(packRoot);
-  const manifest = JSON.parse(fs.readFileSync(packManifestFile(packRoot)!, 'utf8'));
+  const manifest = readPackDeclarations(packRoot);
   const build = readPackBuild(dist);
   if (sha256(JSON.stringify(manifest, null, 2) + '\n') !== build.integrity.files[PACK_LAYOUT.manifest]) {
     throw new Error('Source declarations do not match the sealed build; rebuild the complete pack');
@@ -193,6 +193,13 @@ export function shippedPackRevision(files: Readonly<Record<string, string>>): st
   );
 }
 
+/** What the pack at `packRoot` declares, for its build to be held against */
+function readPackDeclarations(packRoot: string): PackManifest {
+  const file = packManifestFile(packRoot);
+  if (!file) throw new Error(`The build of the pack at ${packRoot} has no ${PACK_LAYOUT.manifest}. Run "apack pack build --force".`);
+  return JSON.parse(fs.readFileSync(file, 'utf8'));
+}
+
 function builtPackDirectory(packRoot: string): string {
   if (!hasBuiltPackSections(packRoot)) {
     throw new Error(
@@ -204,7 +211,7 @@ function builtPackDirectory(packRoot: string): string {
 
 function readBuiltPackIntegrity(packRoot: string, packFormat?: number): PackIntegrity {
   const dist = builtPackDirectory(packRoot);
-  const manifest: PackManifest = JSON.parse(fs.readFileSync(packManifestFile(packRoot)!, 'utf8'));
+  const manifest = readPackDeclarations(packRoot);
   const { bytes, data } = readSnapshotFile(dist);
   // A foreign format remains opaque: its matching host owns the grammar.
   if (packFormat !== undefined) {
@@ -397,8 +404,17 @@ export function packBuildProblem(
   }
 }
 
-/** Write <outDir>/<id>-<version>.tgz (entries prefixed with <id>/) and its .sha256 file. */
-export async function createPackArchive(stageDir: string, outDir: string): Promise<{ file: string; sha256: string; checksumFile: string }> {
+export interface PackArchive {
+  readonly file: string;
+  readonly sha256: string;
+  /** `<archive>.sha256`, which an install from a release holds the archive to */
+  readonly checksumFile: string;
+  /** `<archive>.integrity.json`: what the archive is, for whoever asks before downloading it */
+  readonly integrityFile: string;
+}
+
+/** Writes <outDir>/<id>-<version>.tgz (entries prefixed with <id>/), and beside it the two files a release attaches with it */
+export async function createPackArchive(stageDir: string, outDir: string): Promise<PackArchive> {
   const integrity = readPackIntegrity(stageDir);
   fs.mkdirSync(outDir, { recursive: true });
   const file = path.join(outDir, `${integrity.id}-${integrity.version}.tgz`);
@@ -410,7 +426,9 @@ export async function createPackArchive(stageDir: string, outDir: string): Promi
   const sha256 = sha256File(file);
   const checksumFile = `${file}.sha256`;
   fs.writeFileSync(checksumFile, `${sha256}  ${path.basename(file)}\n`);
-  return { file, sha256, checksumFile };
+  const integrityFile = `${file}.integrity.json`;
+  fs.copyFileSync(path.join(stageDir, PACK_LAYOUT.integrity), integrityFile);
+  return { file, sha256, checksumFile, integrityFile };
 }
 
 /** Fail unless `file` hashes to `expected` — the checksum published with an archive, or one the caller knows. */

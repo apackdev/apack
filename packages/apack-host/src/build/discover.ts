@@ -67,8 +67,12 @@ export function discoverDevPackFrontends(
   return found;
 }
 
-/** The pack a generated frontend entry is of, which it says on a line of its own (`FRONTEND_ENTRY`, `@apackdev/pack-build`) */
-const idInEntry = (feEntry: string): string | undefined => /^ {2}id: '([^']+)',$/m.exec(fs.readFileSync(feEntry, 'utf8'))?.[1];
+/**
+ * The pack a generated frontend entry is of, which is the first thing it exports (`frontendModules`,
+ * `@apackdev/pack-build`). `pack.ts` says it too, and reading that takes TypeScript, which every start of a dev server
+ * would then load.
+ */
+const idInEntry = (feEntry: string): string | undefined => /export default \{\s*id: '([^']+)'/.exec(fs.readFileSync(feEntry, 'utf8'))?.[1];
 
 /**
  * The module a dev server's renderer imports to get those frontends: one loader per pack, each a dynamic

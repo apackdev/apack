@@ -1575,10 +1575,12 @@ export const chatCommands = {
     return { messageId, updatedAt: now, updates };
   },
 
+  /** Adds a summary, which hides what it takes the place of: all that was said by then, or what was said from a message on */
   createMarkerMessage: (params: {
     threadId: EARS.EntityId;
     text: string;
     turn?: EARS.EntityId;
+    from?: EARS.EntityId;
   }): {
     id: EARS.EntityId;
     threadId: EARS.EntityId;
@@ -1587,16 +1589,20 @@ export const chatCommands = {
     timestamp: number;
     compactedMessageIds: EARS.EntityId[];
   } => {
-    const { threadId, text, turn } = params;
+    const { threadId, text, turn, from } = params;
 
     const thread = query.ids(threadId).first();
     if (!thread) {
       throw new RepositoryError(`Thread ${threadId} not found`, RepositoryErrorCode.NOT_FOUND);
     }
 
-    // Collect eligible messages: exclude markers, already-compacted messages, and one that has yet to be sent
+    // Collect eligible messages: exclude already-compacted messages, and one that has yet to be sent. An earlier summary
+    // stays in sight, but for one of what this one is of as well
     const allMessages = threadQueries.messages(threadId);
-    const eligible = allMessages.filter((m) => m.sender !== 'marker' && !m.compacted && m.status !== 'queued' && m.id);
+    const first = from ? allMessages.findIndex(({ id }) => id === from) : 0;
+    const eligible = (first < 0 ? [] : allMessages.slice(first)).filter(
+      (m) => (from || m.sender !== 'marker') && !m.compacted && m.status !== 'queued' && m.id,
+    );
 
     const timestamp = Date.now();
     const markerTx = create(EARS.Entity.Message, { text: text.trim(), timestamp, sender: 'marker', createdAt: timestamp });

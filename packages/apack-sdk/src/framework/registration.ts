@@ -5,7 +5,7 @@ import type { StepDefinition } from '../steps/types.ts';
 import type { FeatureManifest, PackManifest, SettingsManifest } from './pack-manifest.ts';
 import type { SettingsDefinition } from './settings-definition.ts';
 import type { PackEARS, PackFeature, PackMigration, PackRegistration } from './pack-registration.ts';
-import { systemTakes } from './system-takes.ts';
+import { systemAnswers, systemTakes } from './system-takes.ts';
 
 /**
  * Throws, naming the place, when the two don't hold the same names: a manifest is what the app was told of the pack before
@@ -103,7 +103,13 @@ function featureRegistration(feature: AnyFeature['definition'], declared: Featur
   if (attention) views.push(['attention', attention]);
   return {
     ...(declared.designation && { designation: declared.designation }),
-    ...(system && { system: { machine: system, receives: systemTakes(system) } }),
+    ...(system && {
+      system: {
+        machine: system,
+        receives: systemTakes(system),
+        asks: Object.fromEntries(systemAnswers(system).map((name) => [name, []])),
+      },
+    }),
     // Each command as its author wrote it: whether it is `async` says how it writes
     ...(commands.length > 0 && { commands: Object.fromEntries(commands.map(([name, run]) => [name, { run }])) }),
     ...(declared.surface && { surface: { receives: [] } }),

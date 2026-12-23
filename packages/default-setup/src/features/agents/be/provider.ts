@@ -38,13 +38,10 @@ export interface AgentProvider {
   /** Has it shorten the session to a summary, which is the turn's text where it says it. `words` say what to keep */
   compact(session: SessionAt & { words?: string }, sink: TurnSink): Promise<RunningTurn>;
 
-  /**
-   * A session of its own that holds what `cut` keeps: what the next turn goes on with it by. Nothing where the agent has
-   * none of what is kept, and is to be told it instead
-   */
-  fork(session: SessionAt, cut: SessionCut): Promise<string | undefined>;
+  /** A session of its own that holds what `cut` keeps. Nothing where the agent has none of that, and is to be told it instead */
+  fork(session: SessionAt, cut: SessionCut): Promise<SessionLeft | undefined>;
   /** The session itself without the turns `cut` drops, answered as `fork` is */
-  rollBack(session: SessionAt, cut: SessionCut): Promise<string | undefined>;
+  rollBack(session: SessionAt, cut: SessionCut): Promise<SessionLeft | undefined>;
   /** Puts the files back as they were before the turn it calls `turnRef`, for one that can. Rejects with why it could not */
   rewindFiles?(session: SessionAt, turnRef: string): Promise<void>;
 
@@ -89,6 +86,14 @@ export interface SessionInput {
 }
 
 export type SessionAt = SessionInput & { ref: string };
+
+/** What is left of a session that was cut */
+export interface SessionLeft {
+  /** What the next turn goes on with it by */
+  ref: string;
+  /** The turns it has of those it was to keep. The others are to be told it again */
+  kept: string[];
+}
 
 export interface TurnInput extends SessionInput {
   /** What the user said, with the text of what they attached */

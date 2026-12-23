@@ -76,6 +76,7 @@ export function listenHotkeys(target: EventTarget | undefined, send: (event: She
     const hotkeyEvent: HotkeyEvent = {
       type: 'HOTKEY_PRESSED',
       key: e.key,
+      code: e.code,
       metaKey: current.has('meta'),
       ctrlKey: current.has('control'),
       altKey: current.has('alt'),

@@ -51,6 +51,11 @@
       "types": "./dist/components/RunNodeListItem.d.ts",
       "default": "./dist/components/RunNodeListItem.js"
     },
+    "./components/SchemaForm": {
+      "@apackdev/source": "./src/components/SchemaForm.ts",
+      "types": "./dist/components/SchemaForm.d.ts",
+      "default": "./dist/components/SchemaForm.js"
+    },
     "./components/TipSection": {
       "@apackdev/source": "./src/components/TipSection.ts",
       "types": "./dist/components/TipSection.d.ts",
@@ -316,6 +321,11 @@
       "types": "./dist/design/DiffEditor.d.ts",
       "default": "./dist/design/DiffEditor.js"
     },
+    "./design/DirectoryField": {
+      "@apackdev/source": "./src/design/DirectoryField.ts",
+      "types": "./dist/design/DirectoryField.d.ts",
+      "default": "./dist/design/DirectoryField.js"
+    },
     "./design/DirectorySelect": {
       "@apackdev/source": "./src/design/DirectorySelect.ts",
       "types": "./dist/design/DirectorySelect.d.ts",
@@ -386,6 +396,11 @@
       "types": "./dist/design/ReorderHandle.d.ts",
       "default": "./dist/design/ReorderHandle.js"
     },
+    "./design/ReorderList": {
+      "@apackdev/source": "./src/design/ReorderList.ts",
+      "types": "./dist/design/ReorderList.d.ts",
+      "default": "./dist/design/ReorderList.js"
+    },
     "./design/RowButton": {
       "@apackdev/source": "./src/design/RowButton.ts",
       "types": "./dist/design/RowButton.d.ts",
@@ -410,6 +425,11 @@
       "@apackdev/source": "./src/design/Select.ts",
       "types": "./dist/design/Select.d.ts",
       "default": "./dist/design/Select.js"
+    },
+    "./design/ShortcutField": {
+      "@apackdev/source": "./src/design/ShortcutField.ts",
+      "types": "./dist/design/ShortcutField.d.ts",
+      "default": "./dist/design/ShortcutField.js"
     },
     "./design/Slider": {
       "@apackdev/source": "./src/design/Slider.ts",

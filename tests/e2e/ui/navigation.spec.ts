@@ -28,7 +28,7 @@ test("opens every surface, and every surface's settings, without a renderer erro
   for (const featureId of featureIds) {
     await choices.filter({ hasText: featureId }).click();
     await expect(choices.filter({ hasText: featureId })).toHaveAttribute('data-active', 'true');
-    await expect(appPage.getByTitle('Reset to defaults')).toBeVisible();
+    await expect(appPage.getByRole('button', { name: 'Reset to defaults' })).toBeVisible();
   }
 
   await app.navigate(first);
@@ -47,7 +47,7 @@ test('an open feature form follows its settings being reset', async ({ app, appP
   await expect(restoreTerminals).toBeChecked();
   await restoreTerminals.uncheck();
   await expect(appPage.getByText('Settings saved', { exact: true })).toBeVisible();
-  await appPage.getByTitle('Reset to defaults').click();
+  await appPage.getByRole('button', { name: 'Reset to defaults' }).click();
   await appPage.getByRole('button', { name: 'Reset', exact: true }).click();
   await expect(restoreTerminals).toBeChecked();
 });

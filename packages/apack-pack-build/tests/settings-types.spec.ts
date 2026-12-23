@@ -80,6 +80,8 @@ const extra: GeneratedSettings = {...valid, extra:true};
         title: { type: 'string', default: 'title' },
         cursor: { type: 'string', enum: ['block', 'title'] },
         rows: { type: 'array', items: { $ref: '#/definitions/title' } },
+        first: { $ref: '#/definitions/title' },
+        last: { $ref: '#/definitions/title' },
       },
       definitions: { title: { type: 'object', additionalProperties: false, properties: { title: { type: 'string' } } } },
     };
@@ -87,6 +89,8 @@ const extra: GeneratedSettings = {...valid, extra:true};
     Object.assign(shown.properties.title, { title: 'Name of the note', 'x-placeholder': 'Groceries' });
     Object.assign(shown.properties.cursor, { title: 'Cursor shape', 'x-labels': { block: 'Block', title: 'Title' } });
     Object.assign(shown.properties.rows, { title: 'Rows of the note', 'x-control': 'tags' });
+    Object.assign(shown.properties.first, { title: 'First row', description: 'Above the others' });
+    Object.assign(shown.properties.last, { title: 'Last row', description: 'Below the others' });
     Object.assign(shown.definitions.title, { title: 'One row' });
     const typesOf = (schema: Record<string, unknown>) =>
       generateSettingsTypes({ defaults: { title: '', cursor: 'block' }, schema }, 'Settings');
