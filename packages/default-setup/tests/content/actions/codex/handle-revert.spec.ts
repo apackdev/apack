@@ -17,7 +17,7 @@ function slowRollback() {
   return { codex: standInCodex({ rollback }), rollback, done, fail };
 }
 
-const params = (threadId: EntityId) => ({ threadId, messageId: 'ChatMessage-1', deletedUserMessageCount: 1 });
+const params = (threadId: EntityId) => ({ threadId, messageId: 'ChatMessage-1', deletedTurnCount: 1 });
 
 describe.each([['reverting', revert], ['reverting, where files are not', revertWithoutFiles]])('a message sent while %s', (_what, action) => {
   it('waits for the conversation to be turned back, and then runs', async () => {

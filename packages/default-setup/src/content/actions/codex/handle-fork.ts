@@ -14,7 +14,7 @@ export const meta: ActionMeta = {
     sourceThreadId: { type: 'string', required: true },
     sourceMessageId: { type: 'string', required: false },
     newThreadId: { type: 'string', required: true },
-    sourceUserMessagesAfterFork: { type: 'number', required: false },
+    sourceTurnsAfterFork: { type: 'number', required: false },
   },
 };
 
@@ -22,11 +22,11 @@ interface HandleForkParams {
   sourceThreadId: EntityId;
   sourceMessageId?: string;
   newThreadId: EntityId;
-  sourceUserMessagesAfterFork?: number;
+  sourceTurnsAfterFork?: number;
 }
 
 export async function action(params: HandleForkParams, services: Services) {
-  const { sourceThreadId, newThreadId, sourceUserMessagesAfterFork } = params;
+  const { sourceThreadId, newThreadId, sourceTurnsAfterFork } = params;
   if (!sourceThreadId || !newThreadId) {
     if (newThreadId) {
       persistCodexState(services, newThreadId, { forkPending: undefined });
@@ -54,7 +54,7 @@ export async function action(params: HandleForkParams, services: Services) {
       approvalsReviewer: sourceState.approvalMode ?? 'user',
     });
     const forkedCodexThreadId = fork.threadId;
-    const rollbackTurns = Math.max(0, sourceUserMessagesAfterFork ?? 0);
+    const rollbackTurns = Math.max(0, sourceTurnsAfterFork ?? 0);
 
     if (forkedCodexThreadId && rollbackTurns > 0) {
       await services.codex.rollbackThread({ threadId: forkedCodexThreadId, numTurns: rollbackTurns });

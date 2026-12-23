@@ -11,10 +11,11 @@ export interface PopupKeys {
     // (undocumented)
     isOpen: () => boolean;
     menu?: () => HTMLElement | null | undefined;
+    popup?: () => HTMLElement | null | undefined;
 }
 
 // @public
-export function usePopupKeys(popup: PopupKeys): void;
+export function usePopupKeys(keys: PopupKeys): void;
 
 // (No @packageDocumentation comment for this package)
 

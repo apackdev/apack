@@ -96,11 +96,12 @@ export function useBlockHandle(getEditor: () => Editor) {
   // The keyboard reaches the handle without hovering a block, so it acts on the one the cursor is in
   function pointAtSelection() {
     if (buttonVisible.value) return
-    const { view, state } = getEditor()
-    const block = resolveBlock(view.domAtPos(state.selection.from).node, view.dom)
-    if (!block) return
+    const { view, state: { selection } } = getEditor()
+    // A block selected whole, an image or a rule, holds no cursor to look around
+    const at = selection instanceof NodeSelection ? view.nodeDOM(selection.from) : view.domAtPos(selection.from).node
+    const block = at && resolveBlock(at, view.dom)
     hoveredBlockEl.value = block
-    updateButtonPosition(block)
+    if (block) updateButtonPosition(block)
   }
 
   /** Swaps the block with the one above (-1) or below (1) it */

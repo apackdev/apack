@@ -26,6 +26,13 @@ function stopActiveThreadTurns(threadId: string): void {
   try { services.codex?.endTurn?.(threadId); } catch { /* already gone */ }
 }
 
+/**
+ * How many turns of the app server's thread these messages are of. A user's message is not one turn each: one stopped as
+ * it was starting or cancelled while it waited has none, and carrying out a plan is a turn nobody wrote a message for
+ */
+const codexTurnsIn = (messages: { context?: Record<string, unknown> }[]) =>
+  messages.filter(({ context }) => context?.agent === 'Codex' && context.startedTurn).length;
+
 function reportThreadOperationError(
   operation: 'create' | 'update' | 'delete' | 'archive' | 'unarchive' | 'pin' | 'unpin' | 'status' | 'parent',
   error: unknown,
@@ -67,20 +74,18 @@ function reported<T>(refused: (error: unknown) => void, run: () => T): T {
 
 /**
  * What deleting a thread's last messages took with it, by agent: each agent's flow leaves a revert alone when none of
- * its own messages went, and Codex, which has no id for a message, is told how many of the user's to roll back
+ * its own messages went, and Codex, which has no id for a message, is told how many of its turns to roll back
  */
 function deletedTurns(before: ReadonlyArray<Partial<MessageEntity>>, deletedIds: readonly string[]) {
   const ids = new Set(deletedIds);
   const deleted = before.filter(({ id }) => id !== undefined && ids.has(id));
-  const fromUser = deleted.filter(({ sender }) => sender === 'user');
-  const toCodex = ({ context }: Partial<MessageEntity>) => context?.agent === 'Codex';
   return {
-    deletedUserMessageCount: fromUser.length,
+    deletedUserMessageCount: deleted.filter(({ sender }) => sender === 'user').length,
     agents: {
       claudeCode: deleted.some(({ context }) => Boolean(context?.cliUuid) || context?.agent === 'Claude Code'),
-      codex: deleted.some(toCodex),
+      codex: deleted.some(({ context }) => context?.agent === 'Codex'),
     },
-    codexDeletedUserMessageCount: fromUser.filter(toCodex).length,
+    codexDeletedTurnCount: codexTurnsIn(deleted),
   };
 }
 
@@ -429,9 +434,7 @@ export const threadsSystem = state<
       try {
         const sourceMessages = repository.chatQueries.threadData(threadId as EARS.EntityId)?.messages ?? [];
         const sourceIndex = sourceMessages.findIndex((m) => m.id === messageId);
-        const sourceUserMessagesAfterFork = sourceIndex >= 0
-          ? sourceMessages.slice(sourceIndex + 1).filter((m) => m.sender === 'user').length
-          : 0;
+        const codexTurnsAfterFork = sourceIndex >= 0 ? codexTurnsIn(sourceMessages.slice(sourceIndex + 1)) : 0;
         const originalTopic = threadTopic || 'Untitled';
 
         const forkCount = repository.threadCommands.forkCount(threadId as EARS.EntityId);
@@ -473,7 +476,7 @@ export const threadsSystem = state<
             sourceThreadId: threadId,
             sourceMessageId: messageId,
             newThreadId: created.id,
-            sourceUserMessagesAfterFork,
+            codexTurnsAfterFork,
           },
         });
         return { threadId: created.id };

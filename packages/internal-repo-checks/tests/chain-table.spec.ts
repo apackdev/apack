@@ -457,9 +457,8 @@ describe('a step whose runner reads stamps declares forceArgs', () => {
  * `reachableText` from `scripts/lib/npm-scripts.ts`, which `check:tiers` uses for its own question — one
  * follower, so the two cannot disagree about what a step reaches.
  *
- * A check counts as run when its own `<workspace>:<name>` is invoked **or** the bare `<name>` is: root
- * `lint:check` fans out with `-ws`, which no `-w <name>` pattern can follow, and a recorded file's exception is
- * about the recorded file rather than about each workspace the root script delegates to.
+ * A check counts as run when its own `<workspace>:<name>` is invoked **or** the bare `<name>` is: a recorded file's
+ * exception is about the recorded file rather than about each workspace a root script of that name covers.
  */
 /**
  * A recorded file has both halves.

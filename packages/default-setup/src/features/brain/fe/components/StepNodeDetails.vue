@@ -9,6 +9,7 @@
   >
     <div
       v-if="node"
+      ref="panel"
       data-onboarding-id="brain-step-details"
       class="absolute inset-y-0 right-0 z-20 flex w-96 flex-col border-l border-neutral-800/50 bg-neutral-900 shadow-2xl"
       @click.stop
@@ -136,6 +137,7 @@ const emit = defineEmits<{
   close: [];
 }>();
 
+const panel = ref<HTMLElement | null>(null);
 const closeButton = ref<HTMLButtonElement | null>(null);
 
 // Opened from the keyboard, the panel takes the focus, and gives it back to the node it was opened from
@@ -146,7 +148,9 @@ watch(() => props.node, (node, previous) => {
     openedFrom = focused?.matches('.vue-flow__node:focus-visible') ? focused : null;
     if (openedFrom) nextTick(() => closeButton.value?.focus());
   } else if (!node) {
-    openedFrom?.focus();
+    // The panel also closes when its node goes, while the user may be typing somewhere else
+    const active = document.activeElement;
+    if (active === document.body || panel.value?.contains(active)) openedFrom?.focus();
     openedFrom = null;
   }
 });

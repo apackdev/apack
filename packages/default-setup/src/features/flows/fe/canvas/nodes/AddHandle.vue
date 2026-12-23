@@ -103,10 +103,15 @@ const extraMenuItems = computed<ExtraMenuItem[]>(() => {
 const showDropdown = ref(false)
 const addButton = ref<HTMLButtonElement | null>(null)
 
-// The menu's own trigger only places it, so the button that opened the menu takes the focus back
+// The menu's own trigger only places it, so the button that opened the menu takes the focus back, unless the user has
+// put it somewhere else
 function handleMenuOpenChange(open: boolean) {
   showDropdown.value = open
-  if (!open) nextTick(() => addButton.value?.focus())
+  if (open) return
+  nextTick(() => {
+    const active = document.activeElement
+    if (active === document.body || active?.closest('[role="menu"]')) addButton.value?.focus()
+  })
 }
 
 const hasCustomOffset = computed(() => props.offsetY !== undefined || props.offsetPercent !== undefined)

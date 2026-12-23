@@ -82,8 +82,8 @@
           type="text"
           :aria-label="renamingBranch ? `New name for ${renamingBranch}` : 'New branch name'"
           data-testid="branch-name-input"
-          @keyup.enter="confirmCreateBranch"
-          @keyup.escape="cancelCreateBranch"
+          @keydown.enter="confirmBranchByKey"
+          @keydown.escape="cancelCreateBranch"
           :placeholder="renamingBranch ? `Rename ${renamingBranch} to...` : 'New branch name...'"
           class="flex-1 min-w-0 px-3 py-1.5 text-xs bg-neutral-900 border border-neutral-700 rounded text-neutral-100 placeholder-neutral-500 focus:outline-none focus:border-neutral-600"
         />
@@ -220,7 +220,7 @@
                 @mousedown.stop.prevent
                 @click="startRenameBranch(branch)"
                 :title="`Rename ${branch}`"
-                class="p-0.5 hover:bg-neutral-700 rounded opacity-0 group-hover:opacity-100"
+                class="p-0.5 hover:bg-neutral-700 rounded opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
               ><Pencil :size="12" class="text-neutral-400" /></button>
               <CheckCircle :size="12" class="text-green-500" role="img" aria-label="Checked out" />
             </span>
@@ -1586,6 +1586,13 @@ const confirmCreateBranch = () => {
   cancelCreateBranch()
 }
 
+/** Enter in the branch name box, but not the one still held down that opened it, nor one that picks a word being composed */
+const confirmBranchByKey = (event: KeyboardEvent) => {
+  if (event.repeat || event.isComposing) return
+  event.preventDefault()
+  confirmCreateBranch()
+}
+
 /** Puts the branch name box away, which leaves the focus on the button beside the branches */
 const cancelCreateBranch = () => {
   isCreatingBranch.value = false
@@ -1600,7 +1607,10 @@ const startRenameBranch = (branch: string) => {
   showBranchDropdown.value = false
   renamingBranch.value = branch
   newBranchName.value = branch
-  nextTick(() => newBranchInput.value?.select())
+  nextTick(() => {
+    newBranchInput.value?.focus()
+    newBranchInput.value?.select()
+  })
 }
 
 /** The submodule being brought to the commit this repository records for it, which holds the others back until it is */

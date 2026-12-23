@@ -66,6 +66,20 @@ it('goes on from the row that has the focus, wherever the arrows left the highli
   expect(document.activeElement).toBe(button('Three'));
 });
 
+it('focuses the thread it highlights once the list has another order', async () => {
+  const props = reactive({ recentThreads: threads, currentThread: { id: 'Thread-Two', topic: 'Two' } });
+  await mount(RecentThreads, props, (app) => provide(app, sys));
+  button('Recent\u00a0Threads').focus();
+  await press('Enter');
+  props.recentThreads = [{ id: 'Thread-New', topic: 'New', timestamp: 0 }, threads[2]!, threads[0]!, threads[1]!];
+  await nextTick();
+
+  for (const topic of ['New', 'Three', 'One']) {
+    await press('ArrowDown');
+    expect(document.activeElement?.textContent?.trim()).toBe(topic);
+  }
+});
+
 it("presses a row's own button on Enter, and not the row that was highlighted before it", async () => {
   const { opened, detailed } = await recentThreads();
   await press('ArrowDown');

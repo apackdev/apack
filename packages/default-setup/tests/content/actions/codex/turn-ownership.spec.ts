@@ -5,7 +5,7 @@ import * as turns from '#features/code/be/services/codex/handle-store.ts';
 import { action as pauseTurn } from '../../../../src/content/actions/codex/pause-turn.ts';
 import { repository } from '#generated/repository.ts';
 import { killTurn } from '../../../../src/content/actions/codex/_helpers/thread-context.ts';
-import { codexThread, sendToCodex, standInCodex } from '../_support/stand-in-codex.ts';
+import { codexState, codexThread, sendToCodex, standInCodex } from '../_support/stand-in-codex.ts';
 
 it('keeps a message sent while a turn is being started until that turn is over', async () => {
   const codex = standInCodex();
@@ -54,6 +54,32 @@ it('starts nothing for a turn stopped while it was being started', async () => {
 
   expect(codex.started).toEqual([]);
   expect(turns.hasTurn(threadId)).toBe(false);
+});
+
+it.each([
+  ['stopped as it was starting', async (codex: ReturnType<typeof standInCodex>, threadId: ReturnType<typeof codexThread>) => {
+    codex.hold();
+    const first = sendToCodex(threadId, 'first');
+    await pauseTurn({ threadId }, services);
+    codex.launch();
+    await first;
+  }],
+  ['refused by the app server', async (codex: ReturnType<typeof standInCodex>, threadId: ReturnType<typeof codexThread>) => {
+    codex.refuseTurn(new Error('the server is busy'));
+    await sendToCodex(threadId, 'first');
+  }],
+])('tells the app server of the conversation with the next message when the first turn was %s', async (_how, first) => {
+  const codex = standInCodex();
+  const threadId = codexThread();
+  repository.chatCommands.addMessage({ threadId, sender: 'user', text: 'what was said before Codex' });
+  await first(codex, threadId);
+  expect(codexState(threadId).threadId, 'the thread opened for it was told nothing').toBeUndefined();
+
+  await sendToCodex(threadId, 'second');
+
+  expect(codex.started.at(-1)!.text).toContain('what was said before Codex');
+  expect(codexState(threadId).threadId).toBe('codex-1');
+  turns.endTurn(threadId);
 });
 
 it('stops a turn the user stopped before the app server said it had started', async () => {

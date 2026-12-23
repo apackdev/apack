@@ -140,6 +140,8 @@ async function startTurn(params: ChatParams, services: Services, claim: TurnClai
   let activeThreadId: string | undefined;
   /** What the app server runs the thread on, which a collaboration mode has to name */
   let running: { model?: string; reasoningEffort?: string | null } = {};
+  /** What the thread keeps of an app server thread opened for this turn, which knows nothing of the conversation yet */
+  let opened: { threadId: string; cwd?: string } | undefined;
 
   /** The turn's message, closed with nothing said: whoever ended the turn has seen to the thread */
   const endedWhileStarting = () => {
@@ -178,7 +180,7 @@ async function startTurn(params: ChatParams, services: Services, claim: TurnClai
         });
         activeThreadId = result.threadId;
         running = result;
-        persistCodexState(services, threadId, { threadId: activeThreadId, cwd: result.cwd || sessionCwd, approvalMode, sandbox });
+        opened = { threadId: result.threadId, cwd: result.cwd || sessionCwd };
       }
     } else {
       const result = await codex.startThread({
@@ -189,7 +191,7 @@ async function startTurn(params: ChatParams, services: Services, claim: TurnClai
       });
       activeThreadId = result.threadId;
       running = result;
-      persistCodexState(services, threadId, { threadId: activeThreadId, cwd: result.cwd || sessionCwd, approvalMode, sandbox });
+      opened = { threadId: result.threadId, cwd: result.cwd || sessionCwd };
     }
 
     const startedOn = activeThreadId;
@@ -209,7 +211,7 @@ async function startTurn(params: ChatParams, services: Services, claim: TurnClai
     // Attached notes, documents, threads and files go before the text, as Claude Code's chat does
     const resolved = await services.chat.resolveReferences(references);
     const fullText = resolved.textPrefix ? `${resolved.textPrefix}\n\n${text}` : text;
-    let turnText = !codexThreadId
+    let turnText = opened
       ? buildSessionBootstrapPrompt(services, {
         threadId,
         currentMessageId: userMessageId,
@@ -235,6 +237,10 @@ async function startTurn(params: ChatParams, services: Services, claim: TurnClai
     // Stopped while it was being started: nothing is started for it
     if (!services.codex.holdsTurn(claim) || getCodexState(services, threadId)?.stopRequested) return endedWhileStarting();
 
+    // Kept from here on, as this turn tells it of the conversation. One kept for a turn that was then stopped would
+    // have the next message sent to it alone
+    if (opened) persistCodexState(services, threadId, { ...opened, approvalMode, sandbox });
+
     // Create stream consumer + register, before the turn whose notifications it is for
     const { handlers } = createStreamConsumer(
       { services, threadId, claim, turnStart, codexThreadId: startedOn, text, phase },
@@ -242,7 +248,9 @@ async function startTurn(params: ChatParams, services: Services, claim: TurnClai
     );
     codex.registerConsumer(startedOn, handlers);
 
-    // Start turn
+    // Start turn. Its message says so, for as many turns to be taken off the app server's thread as messages of theirs
+    // are taken off this one
+    services.chat.updateMessageState(currentMessageId, { context: { agent: 'Codex', startedTurn: true } });
     const turnResult = await codex.startTurn({
       threadId: startedOn,
       input: [{ type: 'text', text: turnText }],
@@ -273,6 +281,9 @@ async function startTurn(params: ChatParams, services: Services, claim: TurnClai
     if (activeThreadId) {
       try { codex.unregisterConsumer(activeThreadId); } catch { /* may not exist */ }
     }
+    // No turn told the new thread of the conversation, nor is there one to take off it
+    if (opened) persistCodexState(services, threadId, { threadId: undefined });
+    services.chat.updateMessageState(currentMessageId, { context: { agent: 'Codex' } });
     updateChatState(services, threadId, 'idle');
     return { success: false, error: message, messageId: currentMessageId };
   }

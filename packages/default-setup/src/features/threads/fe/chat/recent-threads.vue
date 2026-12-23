@@ -20,6 +20,7 @@
         <!-- A click anywhere on the row opens the thread, as pressing its name does -->
         <div
           ref="threadRowRefs"
+          :data-thread-id="thread.id"
           role="presentation"
           class="group flex items-center gap-3 w-full px-3 py-2 rounded-md cursor-pointer transition-colors"
           :class="[
@@ -389,7 +390,8 @@ function isNonChatInputFocused() {
 /** Gives a row's name the focus, once the list is drawn as it now stands */
 async function focusRow(index: number) {
   await nextTick()
-  const row = threadRowRefs.value[index]
+  // By its thread: the rows are kept in the order they were first drawn in, which is not the list's once it changes
+  const row = threadRowRefs.value.find(({ dataset }) => dataset.threadId === recentThreads.value[index]?.id)
   row?.scrollIntoView?.({ block: 'nearest' })
   row?.querySelector('button')?.focus({ preventScroll: true })
 }
@@ -417,7 +419,8 @@ const handleKeydown = (e: KeyboardEvent) => {
 
   const currentIdx = recentThreads.value.findIndex(t => t.id === props.currentThread?.id)
   // The arrows go on from the row whose button has the focus, and Enter presses that button
-  const focusedIdx = threadRowRefs.value.findIndex(row => row.contains(document.activeElement))
+  const focusedRow = threadRowRefs.value.find(row => row.contains(document.activeElement))
+  const focusedIdx = focusedRow ? recentThreads.value.findIndex(t => t.id === focusedRow.dataset.threadId) : -1
   const from = focusedIdx >= 0 ? focusedIdx : selectedIndex.value
 
   switch (e.key) {
