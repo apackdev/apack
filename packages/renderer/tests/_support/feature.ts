@@ -13,15 +13,15 @@ type Commands<Asks extends AskTypes> = {
 /** What a command ends with instead of an answer, when it is thrown */
 export class Refusal extends Error {
   readonly failure: AskFailure;
-  constructor(kind: string, message: string) {
+  constructor(kind: string, message: string, detail: object = {}) {
     super(message);
-    this.failure = { kind, message } as AskFailure;
+    this.failure = { ...detail, kind, message } as AskFailure;
   }
 }
 
 export function fakeFeature<V, Asks extends AskTypes>({ views, commands = {} }: { views: Views<V>; commands?: Commands<Asks> }) {
   type Update = Parameters<Parameters<FeClient['watchView']>[1]>[0];
-  const followed = new Map<object, () => void>();
+  const followed = new Map<{ view: string }, () => void>();
   let commit = 0;
   /** What was asked, in order: the command's name and its arguments */
   const asked: [name: string, args: object][] = [];
@@ -42,9 +42,10 @@ export function fakeFeature<V, Asks extends AskTypes>({ views, commands = {} }: 
         }
         deliver(found);
       };
-      followed.set(update, update);
-      queueMicrotask(() => followed.get(update)?.());
-      return () => void followed.delete(update);
+      const following = { view };
+      followed.set(following, update);
+      queueMicrotask(() => followed.get(following)?.());
+      return () => void followed.delete(following);
     },
     send({ event, call }) {
       const { type, ...args } = event;
@@ -68,10 +69,10 @@ export function fakeFeature<V, Asks extends AskTypes>({ views, commands = {} }: 
     client,
     asked,
     read,
-    /** Something changed in the database: what is followed is read again */
-    changed() {
+    /** Something changed: what is followed is read again, or the one view it changed */
+    changed(only?: keyof V & string) {
       commit += 1;
-      for (const update of followed.values()) update();
+      for (const [{ view }, update] of followed) if (!only || view === only) update();
     },
   };
 }

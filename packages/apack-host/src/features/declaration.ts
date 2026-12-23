@@ -18,7 +18,7 @@ export const hostSurfaceDeclarations = {
     label: 'Settings',
     icon: 'Settings',
     isPinned: true,
-    state: '@apackdev/host/fe#createSettingsMachine',
+    state: '@apackdev/host/fe#settingsMachine',
     chrome: '@apackdev/host/fe#settingsChrome',
     canvas: 'packages/renderer/src/views/settings/canvas.vue',
   },

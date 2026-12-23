@@ -1,6 +1,6 @@
 // What is at each path a step could read, from what the event carries and what the steps before it answer.
 import type { FlowDocument, FlowStep, ParamSchema } from '@apackdev/sdk/define';
-import { kindOf, labelOf, type ParamKind } from '#features/scripts/model/params.ts';
+import { labelOf } from '#features/scripts/model/params.ts';
 import { typeOf } from '#features/scripts/model/type-of.ts';
 import { payloadOf, scriptOf, stepInWords, triggerInWords, type FlowCatalog } from './catalog.ts';
 import { findStep, stepsBefore, type EarlierStep } from './document.ts';
@@ -29,7 +29,8 @@ export interface PathOption {
   label: string;
   /** Where it comes from: the event, or a step by its name */
   from: string;
-  kind: ParamKind;
+  /** What is known of the value. `{}` is anything */
+  schema: ParamSchema;
   description?: string;
   /** The step it is from is in a branch, and may not have run */
   isUnsure?: true;
@@ -59,7 +60,7 @@ export function pathsFor(document: FlowDocument, catalog: FlowCatalog, id: strin
             path: '$.last',
             label: 'The result before',
             from: last.steps.length === 1 ? stepInWords(catalog, last.steps[0]!) : 'Whichever step ran last',
-            kind: last.steps.length === 1 ? kindOf(resultOf(catalog, last.steps[0]!)) : ('any' as const),
+            schema: last.steps.length === 1 ? resultOf(catalog, last.steps[0]!) : {},
             ...(!last.isCertain && { isUnsure: true as const }),
           },
         ]
@@ -75,9 +76,9 @@ function lastBefore(before: readonly EarlierStep[]): { steps: FlowStep[]; isCert
 }
 
 /** A value and what is in it */
-function within(keys: PathKeys, schema: ParamSchema, about: Omit<PathOption, 'path' | 'kind'>, depth = 0): PathOption[] {
+function within(keys: PathKeys, schema: ParamSchema, about: Omit<PathOption, 'path' | 'schema'>, depth = 0): PathOption[] {
   const { description } = schema;
-  const own: PathOption = { path: formatPath(keys), kind: kindOf(schema), ...about, ...(description && { description }) };
+  const own: PathOption = { path: formatPath(keys), schema, ...about, ...(description && { description }) };
   if (depth >= DEPTH) return [own];
   const parts = Object.entries(schema.properties ?? {}).flatMap(([name, part]) =>
     within([...keys, name], part, { ...about, label: labelOf(name, part) }, depth + 1),

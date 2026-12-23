@@ -12,7 +12,11 @@
     @submit="open.settle(true)"
     @update:open="open.settle(false)"
     @close-auto-focus="giveFocusBack"
-  />
+  >
+    <template v-if="open.instead" #aside>
+      <Button @click="doInstead(open)">{{ open.instead.label }}</Button>
+    </template>
+  </Dialog>
   <QuestionDialog v-else-if="open" :key="open.key" :question="open" @close-auto-focus="giveFocusBack" />
 
   <!-- A press here isn't one beside the dialog or the menu that is open, and leaves the focus where the person is writing -->
@@ -41,6 +45,7 @@
 <script setup lang="ts">
 // Draws what `notify`, `confirm` and `ask` (`@apackdev/sdk/fe`) say and ask in this window, a popout's included
 import { ref, shallowRef, watch } from 'vue';
+import Button from '@apackdev/ui/design/Button';
 import Dialog from '@apackdev/ui/design/Dialog';
 import { windowPrompts, type AskedPrompt } from '@/runtime/prompts';
 import NoticeCard from './NoticeCard.vue';
@@ -60,6 +65,11 @@ watch(
   },
   { immediate: true, flush: 'sync' },
 );
+
+function doInstead({ settle, instead }: Extract<AskedPrompt, { kind: 'confirm' }>) {
+  settle(false);
+  instead?.run();
+}
 
 const isPointed = ref(false);
 const isFocused = ref(false);

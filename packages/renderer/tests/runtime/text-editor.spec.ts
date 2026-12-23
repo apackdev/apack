@@ -116,7 +116,7 @@ it('adopts changed extensions in an open editor without losing pending edits or 
   first.commands.insertContent(' pending');
   first.commands.insertContent({ type: 'subDocumentLink', attrs: { noteId: 'child-note', title: 'Child', icon: null } });
   const subDocumentCount = subDocuments.mock.calls.length;
-  first.view.dom.focus();
+  first.view.focus();
   expect(first.isFocused).toBe(true);
   const document = first.getJSON();
   const selection = first.state.selection.toJSON();

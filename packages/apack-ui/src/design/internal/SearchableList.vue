@@ -3,10 +3,15 @@
     <PopoverTrigger as-child><slot /></PopoverTrigger>
     <PopoverPortal>
       <PopoverContent
-        align="start"
+        :align="wide ? 'center' : 'start'"
         :side-offset="4"
         :collision-padding="8"
-        :class="[LIST, 'max-h-[min(360px,var(--reka-popover-content-available-height))] w-[max(var(--reka-popover-trigger-width),220px)]']"
+        :class="[
+          LIST,
+          'max-h-[min(360px,var(--reka-popover-content-available-height))]',
+          wide ? 'w-[320px]' : 'w-[max(var(--reka-popover-trigger-width),220px)]',
+        ]"
+        @close-auto-focus="emit('closed')"
       >
         <ListboxRoot :model-value="chosen" highlight-on-hover class="flex min-h-0 flex-1 flex-col" @update:model-value="choose">
           <div class="flex shrink-0 items-center gap-2 border-b border-line px-3">
@@ -47,12 +52,30 @@ import {
   PopoverTrigger,
 } from 'reka-ui';
 import { Search } from 'lucide-vue-next';
-import { LIST, LIST_ROW, type SelectRow } from './select-options.ts';
+import { LIST, LIST_ROW, type SelectRow, type ShownOption } from './select-options.ts';
 import SelectRowContent from './SelectRowContent.vue';
 
-/** The list of a select with so many options that it takes a search */
-const props = defineProps<{ open: boolean; rows: readonly SelectRow[]; chosen: string | undefined; label: string }>();
-const emit = defineEmits<{ 'update:open': [open: boolean]; choose: [key: string] }>();
+/** A list of so many options that it takes a search, under the button in its slot */
+const props = defineProps<{
+  open: boolean;
+  rows: readonly SelectRow[];
+  chosen: string | undefined;
+  label: string;
+  /** What the words of a search are themselves an option for, if they are, which is then the last */
+  other?: (words: string) => ShownOption | undefined;
+  /** Its button is too small to say how wide it is */
+  wide?: boolean;
+}>();
+const emit = defineEmits<{
+  'update:open': [open: boolean];
+  'choose': [key: string];
+  'choose-other': [words: string];
+  /** It is gone, and its button is about to have the focus */
+  'closed': [];
+}>();
+
+/** The key of the option that a search is itself */
+const OTHER = 'other';
 
 const query = ref('');
 watch(
@@ -71,13 +94,18 @@ const found = computed(() => {
     return words.every((word) => text.includes(word));
   };
   const rows = props.rows.filter(matches);
-  // A heading stands over what follows it, so one that is left with nothing goes
-  return rows.filter((row, index) => !('heading' in row) || (rows[index + 1] && !('heading' in rows[index + 1])));
+  const other = props.other?.(query.value.trim());
+  return [
+    // A heading stands over what follows it, so one that is left with nothing goes
+    ...rows.filter((row, index) => !('heading' in row) || (rows[index + 1] && !('heading' in rows[index + 1]))),
+    ...(other ? [{ key: OTHER, option: other }] : []),
+  ];
 });
 
 function choose(key: unknown) {
+  if (key === OTHER) emit('choose-other', query.value.trim());
   // The one chosen already is chosen again as nothing
-  if (typeof key === 'string') emit('choose', key);
+  else if (typeof key === 'string') emit('choose', key);
   emit('update:open', false);
 }
 </script>

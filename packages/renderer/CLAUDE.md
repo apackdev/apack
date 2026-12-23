@@ -135,7 +135,7 @@ the pack `host` registers.
 
 ## Settings view (`src/views/settings/`)
 
-One list of pages with a search, over the host's `createSettingsMachine` (`@apackdev/host/fe`), which holds the page
+One list of pages with a search, over the host's `settingsMachine` (`@apackdev/host/fe`), which holds the page
 that is open and what is searched for. The settings themselves are the app's
 (`packages/apack-host/src/features/settings/`) — this is only what draws them.
 
@@ -150,6 +150,9 @@ that is open and what is searched for. The settings themselves are the app's
 - `pages/Packs.vue` shows the installed packs (`PackRow.vue`, and `PackDetails.vue` once one is open) and what the app
   ships that isn't installed. What it changes is asked of `host/packs` through `changePack` (`src/runtime/pack-changes.ts`),
   which keeps what is under way when the page is closed.
+- `pages/data/YourData.vue` backs the app's data up, restores a backup and resets the app. What goes on and how it ended is
+  the app's to keep (`dataWork`, the host's `features/settings/be/data.ts`), so it is there for a page that was left or a
+  window that was loaded again; an end that no page shows is told in a notice.
 
 ## Tests and checks
 

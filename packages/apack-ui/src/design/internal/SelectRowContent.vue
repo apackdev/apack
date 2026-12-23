@@ -9,7 +9,7 @@
 
 <script setup lang="ts">
 import { Check } from 'lucide-vue-next';
-import type { SelectOption } from './select-options.ts';
+import type { ShownOption } from './select-options.ts';
 
-defineProps<{ option: Omit<SelectOption<unknown>, 'value'>; isChosen: boolean }>();
+defineProps<{ option: ShownOption; isChosen: boolean }>();
 </script>

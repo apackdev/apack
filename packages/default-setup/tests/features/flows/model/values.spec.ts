@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formatPath, parsePath, readPath, type FlowData } from '#features/flows/model/paths.ts';
-import { pathsIn, resolveParams, resolveValue } from '#features/flows/model/values.ts';
+import { inShort, pathsIn, resolveParams, resolveValue } from '#features/flows/model/values.ts';
 
 const data: FlowData = {
   event: { title: 'Broken build', tags: ['ci', 'red'], count: 3, none: null, by: { 'first name': 'Ada' }, off: false },
@@ -68,6 +68,13 @@ describe('a value', () => {
     const odd = { ...data, event: { price: "$& and $'" } };
     expect(resolveValue('It costs {{ $.event.price }}', odd)).toBe("It costs $& and $'");
   });
+});
+
+it('a value in short is one line, with each path by the name it ends on', () => {
+  expect(inShort('Hello {{ $.event.title }},\n\n  and {{$.steps.ask.text}}')).toBe('Hello {title}, and {text}');
+  expect(inShort(' $.event.by["first name"] ')).toBe('{first name}');
+  expect(inShort({ to: ['$.event.by', 5], body: 'As {{ $.last }}' })).toBe('{ "to": [ "{by}", 5 ], "body": "As {last}" }');
+  expect([inShort(undefined), inShort(null), inShort(false), inShort('$5 each')]).toEqual(['', '', 'false', '$5 each']);
 });
 
 describe('the params of a step', () => {

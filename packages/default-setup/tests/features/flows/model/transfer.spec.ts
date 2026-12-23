@@ -24,6 +24,7 @@ const flow: FlowDefinition = {
             { when: { code: 'event.tags.length > 2' }, steps: [] },
           ],
           else: [says('e1'), { id: 'inner', type: 'branch', branches: [{ when: { code: 'true' }, steps: [says('deep')] }] }],
+          elseLabel: 'Short',
         },
         {
           id: 'after',

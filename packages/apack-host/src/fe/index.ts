@@ -6,7 +6,7 @@
 import { vueBinding } from '@apackdev/state/vue';
 import { HOST_PACK_ID, resolveName } from '@apackdev/sdk/ids';
 import type { ShellState } from '../features/application/fe/machine.ts';
-import type { createSettingsMachine as createSettingsMachineRef } from '../features/settings/fe/machine.ts';
+import type settingsMachineRef from '../features/settings/fe/machine.ts';
 
 export type { Surface } from '@apackdev/sdk/fe';
 export { createFePackRegistry, type FePackRegistry, type PreparedFrontend } from './pack-store.ts';
@@ -63,14 +63,13 @@ export {
 
 // The Settings view's machine, as the renderer pairs it with the view's components (`features/settings/fe/`)
 export {
-  createSettingsMachine,
+  default as settingsMachine,
   settingsChrome,
   type SettingsContext,
   type SettingsEvents,
-  type SettingsIO,
   type SettingsState,
 } from '../features/settings/fe/machine.ts';
-export type { SettingsFeature } from '../features/settings/asks.ts';
+export type { DataEnd, DataWork, SettingsFeature } from '../features/settings/asks.ts';
 
 // The Developer page: what it asks and follows, and what it makes of rows, code and log lines (`features/developer/`)
 export type { DeveloperFeature } from '../features/developer/asks.ts';
@@ -94,7 +93,7 @@ export { LOG_FIELDS, LOG_LEVELS, type LogLine, type LogName, type LogPage, type 
 
 export type HostSurfaces = {
   application: ShellState;
-  settings: ReturnType<typeof createSettingsMachineRef>;
+  settings: typeof settingsMachineRef;
 };
 
 const hostBinding = /*#__PURE__*/ vueBinding<HostSurfaces>((name) => resolveName(name, HOST_PACK_ID));

@@ -38,6 +38,12 @@ describe("the packaged app's policy", () => {
     }
   });
 
+  it('lets a picture be read from wherever one may be drawn, which copying, saving and attaching it takes', () => {
+    const drawn = packaged.get('img-src')!.filter((source) => source !== "'self'");
+    expect(drawn).toContain('http:');
+    for (const source of drawn) expect(packaged.get('connect-src')).toContain(source);
+  });
+
   it('names no dev server: on a user’s machine anything may be listening', () => {
     expect(builtPagePolicy(IMPORT_MAP)).not.toMatch(/127\.0\.0\.1|localhost|ws:|\*/);
   });
