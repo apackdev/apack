@@ -34,7 +34,8 @@ export const NOT_ON_THE_KIT: Readonly<Record<string, readonly string[]>> = {
     'packages/default-setup/src/extensions/steps/**',
     'packages/default-setup/src/features/actions/**',
     'packages/default-setup/src/features/brain/**',
-    'packages/default-setup/src/features/flows/**',
+    'packages/default-setup/src/features/flows/fe/canvas/**',
+    'packages/default-setup/src/features/flows/fe/settings.vue',
     'packages/default-setup/src/features/prompts/**',
   ],
   'rework/kit': [

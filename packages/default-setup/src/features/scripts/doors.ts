@@ -23,7 +23,7 @@ export interface PackFeatures {
   flows: (typeof import('../flows/next/feature.ts'))['flows'];
   scripts: (typeof import('./feature.ts'))['scripts'];
 }
-interface FeatureSettings {
+export interface FeatureSettings {
   flows: SettingsIn<typeof import('../flows/next/settings.ts')>;
   scripts: SettingsIn<typeof import('./settings.ts')>;
 }
