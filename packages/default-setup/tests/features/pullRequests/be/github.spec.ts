@@ -2,8 +2,8 @@
 // GitHub gives, the asks for the token at the interval GitHub sets, and each way the asking ends. The wait between
 // asks is recorded rather than slept, so what is asserted is the interval asked for, not how long a run took.
 import { afterEach, expect, it } from 'vitest';
-import { createGitHubSignIn, GitHubSignInError, GITHUB_SCOPES, type Wait } from '#features/code/be/services/github.ts';
-import { startGitHubStandIn, STAND_IN_TOKEN, type TokenAnswer } from '../_support/github-stand-in.ts';
+import { createGitHubSignIn, GitHubSignInError, GITHUB_SCOPES, type Wait } from '#features/pullRequests/be/github.ts';
+import { startGitHubStandIn, STAND_IN_TOKEN, type TokenAnswer } from './_support/github-stand-in.ts';
 
 const stops: Array<() => Promise<void>> = [];
 afterEach(async () => {

@@ -1,7 +1,6 @@
 import { defineFeature } from '@apackdev/sdk/define';
 import { cliService } from './be/services/cli.ts';
 import { codexService } from './be/services/codex/index.ts';
-import { githubService } from './be/services/github.ts';
 import { codeSystem } from './be/system.ts';
 import { settings } from './settings.ts';
 
@@ -52,5 +51,5 @@ export const code = defineFeature({
       { action: 'focusSearch', global: false },
     ],
   },
-  services: { cli: cliService, codex: codexService, github: githubService },
+  services: { cli: cliService, codex: codexService },
 });

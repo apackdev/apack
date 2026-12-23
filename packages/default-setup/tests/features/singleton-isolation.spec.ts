@@ -1,20 +1,15 @@
-// PR 10 isolation & restart invariants across the 4 retired module singletons:
+// PR 10 isolation & restart invariants across the 3 retired module singletons:
 // 1. Terminal (`terminalSystem` — terminals, signalCount, openings, rewinds, sessions)
-// 2. GitHub (`githubSystem` / `codeSystem` — scoped heldSignIn + bounded LRU `parents`, no token in `data`)
-// 3. Threads (`threadsSystem` — explicit synchronous handle teardown without `thread-teardown.ts`)
-// 4. Brain Scheduler (`flowState` `arms` — per-instance schedule isolation, >24.8-day chunking, no double-fire)
+// 2. Threads (`threadsSystem` — explicit synchronous handle teardown without `thread-teardown.ts`)
+// 3. Brain Scheduler (`flowState` `arms` — per-instance schedule isolation, >24.8-day chunking, no double-fire)
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { system, within, type AsksOf, type EventsOf, type State } from '@apackdev/state';
 import { stepRegistry } from '@apackdev/sdk/steps';
 import { importFlows, manualClock, resetTestData, startApp } from '@apackdev/testing/harness';
 import { threadCommands, chatCommands } from '#features/threads/be/repository/index.ts';
-import { ownSecrets, settingsOf } from '#generated/settings.ts';
+import { settingsOf } from '#generated/settings.ts';
 import { schedule, transform } from '#extensions/steps/flow-helpers.ts';
-import { codeSystem as code, type CodeShape } from '#features/code/be/system.ts';
 import { terminalSystem } from '#features/terminal/be/system.ts';
-import { createGitHubRuntime, destroyGitHubRuntime, gitHubOf, MAX_PARENT_CACHE_ENTRIES } from '#features/code/be/features/github.ts';
-import { signInWith } from './code/be/_support/github-sign-in.ts';
-import type { AppGitRepository } from '#features/sourceControl/be/app-git-repository.ts';
 import { threadsSystem } from '#features/threads/be/system.ts';
 import { brainSystem as brain, type BrainShape } from '#features/brain/be/system.ts';
 import { MAX_ARM_DELAY_MS } from '#features/brain/be/services/scheduler.ts';
@@ -33,10 +28,8 @@ import {
 import type { TerminalInfo } from '#features/terminal/be/types.ts';
 import { recordingBroker } from './terminal/be/_support/recording-broker.ts';
 import { answered } from '../_support/answered.ts';
-import { startGitHubApiStandIn } from './code/be/_support/github-api-stand-in.ts';
 
 // A machine that starts others leaves what it holds out of its type
-const codeSystem = code as unknown as State<CodeShape, EventsOf<typeof code>, AsksOf<typeof code>>;
 const brainSystem = brain as unknown as State<BrainShape, EventsOf<typeof brain>, AsksOf<typeof brain>>;
 
 function assertPlainJson(value: unknown, path = 'root'): void {
@@ -190,161 +183,6 @@ describe('PR 10 singleton isolation: terminal', () => {
     } finally {
       a.sys.stop();
       b.sys.stop();
-    }
-  });
-});
-
-describe('PR 10 singleton isolation: GitHub runtime & bounded parent LRU', () => {
-  it('isolates cached sign-in and fork-parent lookups across restarts and concurrent codeSystem instances without leaking token into snapshot data', async () => {
-    let parentOwner = 'upstream-one';
-    let parentQueries = 0;
-    const standIn = await startGitHubApiStandIn({
-      graphql: [
-        [
-          'parent',
-          () => {
-            parentQueries++;
-            return {
-              body: {
-                data: {
-                  repository: {
-                    isFork: true,
-                    parent: { name: 'repo', owner: { login: parentOwner } },
-                  },
-                },
-              },
-            };
-          },
-        ],
-      ],
-    });
-    try {
-      const secretToken = 'gho_super_secret_token_never_in_snapshot';
-      signInWith({ endpoints: standIn.endpoints, clientId: 'client-1' });
-      ownSecrets.set('github', JSON.stringify({ token: secretToken, scopes: ['repo'], account: { login: 'octocat' } }));
-
-      const fakeForkRepo = {
-        readRemote: async () => ({ name: 'origin', url: `${standIn.endpoints.web}/someone/repo.git` }),
-        readRemotes: async () => [
-          { name: 'origin', url: `${standIn.endpoints.web}/someone/repo.git` },
-          { name: 'upstream', url: `${standIn.endpoints.web}/upstream-one/repo.git` },
-        ],
-      } as unknown as AppGitRepository;
-
-      // Two concurrent codeSystem instances get distinct githubRuntime ids
-      const sysA = createStandaloneSystem();
-      const sysB = createStandaloneSystem();
-      const handleA = sysA.sys.start('default-setup/code', codeSystem);
-      const handleB = sysB.sys.start('default-setup/code', codeSystem);
-      try {
-        const snapA = sysA.sys.read(handleA)!;
-        const snapB = sysB.sys.read(handleB)!;
-        expect(snapA.at).toBe('ready');
-        expect(snapB.at).toBe('ready');
-        if (snapA.at !== 'ready' || snapB.at !== 'ready') throw new Error('expected ready');
-        const runtimeA = snapA.data.githubRuntime;
-        const runtimeB = snapB.data.githubRuntime;
-        expect(runtimeA).toBeTruthy();
-        expect(runtimeB).toBeTruthy();
-        expect(runtimeA).not.toBe(runtimeB);
-
-        // Neither codeSystem nor githubSystem snapshot contains the OAuth token
-        const githubSnapA = sysA.sys.read(sysA.sys.child(handleA, 'github'))!;
-        assertPlainJson(githubSnapA.data, 'githubA.data');
-        expect(JSON.stringify(githubSnapA.data)).not.toContain(secretToken);
-        expect(JSON.stringify(snapA.data)).not.toContain(secretToken);
-
-        // Resolve fork in A (caches 'upstream-one') and in B (independent cache)
-        const firstA = await gitHubOf(fakeForkRepo, runtimeA);
-        expect(firstA.github.repo.owner).toBe('upstream-one');
-        expect(parentQueries).toBe(1);
-        // Second lookup in A hits A's cache
-        expect((await gitHubOf(fakeForkRepo, runtimeA)).github.repo.owner).toBe('upstream-one');
-        expect(parentQueries).toBe(1);
-
-        // Lookup in B misses A's cache and queries independently
-        const firstB = await gitHubOf(fakeForkRepo, runtimeB);
-        expect(firstB.github.repo.owner).toBe('upstream-one');
-        expect(parentQueries).toBe(2);
-
-        // Change upstream answer; sign out in A clears A's cache without clearing B's cached sign-in/parents
-        parentOwner = 'upstream-two';
-        sysA.sys.send(handleA, { type: 'github.SIGN_OUT' });
-        // Instance B STILL resolves from its own cached sign-in & parent cache
-        expect((await gitHubOf(fakeForkRepo, runtimeB)).github.repo.owner).toBe('upstream-one');
-        expect(parentQueries).toBe(2);
-
-        // Stopping B and starting a fresh runtime re-queries and sees the updated parent ('upstream-two')
-        sysB.sys.stop();
-        ownSecrets.set('github', JSON.stringify({ token: secretToken, scopes: ['repo'], account: { login: 'octocat' } }));
-        const sysC = createStandaloneSystem();
-        const handleC = sysC.sys.start('default-setup/code', codeSystem);
-        try {
-          const snapC = sysC.sys.read(handleC)!;
-          if (snapC.at !== 'ready') throw new Error('expected ready');
-          const runtimeC = snapC.data.githubRuntime;
-          expect((await gitHubOf(fakeForkRepo, runtimeC)).github.repo.owner).toBe('upstream-two');
-          expect(parentQueries).toBe(3);
-        } finally {
-          sysC.sys.stop();
-        }
-      } finally {
-        sysA.sys.stop();
-        sysB.sys.stop();
-      }
-    } finally {
-      await standIn.close();
-    }
-  });
-
-  it('evicts the least-recently-used fork parent entry once MAX_PARENT_CACHE_ENTRIES is exceeded', async () => {
-    let queries = 0;
-    const standIn = await startGitHubApiStandIn({
-      graphql: [
-        [
-          'parent',
-          () => {
-            queries++;
-            return { body: { data: { repository: { parent: null } } } };
-          },
-        ],
-      ],
-    });
-    const runtimeId = createGitHubRuntime();
-    try {
-      signInWith({ endpoints: standIn.endpoints, clientId: 'client-1' });
-      ownSecrets.set('github', JSON.stringify({ token: 'gho_lru', scopes: ['repo'], account: { login: 'octocat' } }));
-
-      const repoNamed = (name: string) =>
-        ({
-          readRemote: async () => ({ name: 'origin', url: `${standIn.endpoints.web}/octo/${name}.git` }),
-          readRemotes: async () => [{ name: 'origin', url: `${standIn.endpoints.web}/octo/${name}.git` }],
-        }) as unknown as AppGitRepository;
-
-      // Fill cache to capacity (0 .. MAX-1)
-      for (let i = 0; i < MAX_PARENT_CACHE_ENTRIES; i++) {
-        await gitHubOf(repoNamed(`repo-${i}`), runtimeId);
-      }
-      expect(queries).toBe(MAX_PARENT_CACHE_ENTRIES);
-
-      // Refresh repo-0 so repo-1 becomes the oldest entry
-      await gitHubOf(repoNamed('repo-0'), runtimeId);
-      expect(queries).toBe(MAX_PARENT_CACHE_ENTRIES);
-
-      // Insert one more entry -> evicts repo-1, keeps repo-0
-      await gitHubOf(repoNamed('repo-overflow'), runtimeId);
-      expect(queries).toBe(MAX_PARENT_CACHE_ENTRIES + 1);
-
-      // repo-0 is still cached
-      await gitHubOf(repoNamed('repo-0'), runtimeId);
-      expect(queries).toBe(MAX_PARENT_CACHE_ENTRIES + 1);
-
-      // repo-1 was evicted -> must re-query
-      await gitHubOf(repoNamed('repo-1'), runtimeId);
-      expect(queries).toBe(MAX_PARENT_CACHE_ENTRIES + 2);
-    } finally {
-      destroyGitHubRuntime(runtimeId);
-      await standIn.close();
     }
   });
 });

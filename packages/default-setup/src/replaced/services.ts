@@ -17,13 +17,14 @@ import type { Contract as BrainSystem } from '#features/brain/be/contract.ts';
 import type { Contract as CodeSystem } from '#features/code/be/contract.ts';
 import type { cliService } from '#features/code/be/services/cli.ts';
 import type { codexService } from '#features/code/be/services/codex/index.ts';
-import type { githubService } from '#features/code/be/services/github.ts';
 import type { Contract as FlowsSystem } from '#features/flows/be/contract.ts';
 import type { Contract as LibrarySystem } from '#features/library/be/contract.ts';
 import type { libraryService } from '#features/library/be/services/library.ts';
 import type { Contract as NotesSystem } from '#features/notes/be/contract.ts';
 import type { Contract as PromptsSystem } from '#features/prompts/be/contract.ts';
 import type { promptService } from '#features/prompts/be/services/prompt.ts';
+import type { Contract as PullRequestsSystem } from '#features/pullRequests/be/contract.ts';
+import type { githubService } from '#features/pullRequests/be/github.ts';
 import type { Contract as SourceControlSystem } from '#features/sourceControl/be/contract.ts';
 import type { Contract as TerminalSystem } from '#features/terminal/be/contract.ts';
 import type { Contract as ThreadsSystem } from '#features/threads/be/contract.ts';
@@ -42,6 +43,7 @@ interface Systems {
   threads: ThreadsSystem;
   code: CodeSystem;
   sourceControl: SourceControlSystem;
+  pullRequests: PullRequestsSystem;
   terminal: TerminalSystem;
   notes: NotesSystem;
   library: LibrarySystem;
@@ -58,6 +60,7 @@ interface Asked {
   threads: 'SELECT_ARTIFACT' | 'OPEN_THREAD_CHAT' | 'VIEW_THREAD' | 'SELECT_THREAD' | 'VIEW_DASHBOARD';
   code:
     | 'repository.CHANGED'
+    | 'github.ACCOUNT_CHANGED'
     | 'terminal.CREATED'
     | 'terminal.CLIPBOARD'
     | 'terminal.BELL'

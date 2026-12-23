@@ -1,4 +1,4 @@
-// GitHub's API for one repository, called with the app's own sign-in (`features/github.ts`): the pull requests the
+// GitHub's API for one repository, called with the app's own sign-in (`sign-in.ts`): the pull requests the
 // panel lists, opens, creates, merges and comments on, and their review threads. Reads go through GraphQL, whose
 // field names are the shapes the panel takes (`GhPullRequest`, `GhPRComment`, `GhReviewThread`); writes go through
 // REST where GitHub has one and GraphQL where only it does (draft state, resolving a thread).
@@ -6,7 +6,7 @@
 // A failure is a `GitHubApiError` whose `reason` is what the panel can do something about: sign in, sign in again
 // with the access it lacks, authorise the sign-in for an organisation's single sign-on, wait for the rate limit to
 // reset, look again at a pull request whose head moved since it was shown, or nothing (not found).
-import type { GhPullRequest, GhPRComment, GhReviewComment, GhReviewThread } from '../types.ts';
+import type { GhPullRequest, GhPRComment, GhReviewComment, GhReviewThread } from './types.ts';
 import type { GitHubEndpoints } from './github.ts';
 
 /** A repository on GitHub, as its address names it */

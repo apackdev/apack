@@ -3,6 +3,7 @@
 //
 // Beside the contract rather than in it, which may name no other feature's types itself.
 import type { IdOf } from '@apackdev/sdk/define';
+import type { PullRequestNews } from '#features/pullRequests/be/types.ts';
 import type { SourceControlNews } from '#features/sourceControl/be/types.ts';
 import type { TerminalNews } from '#features/terminal/be/types.ts';
 
@@ -10,6 +11,7 @@ export type PanelType = 'explorer' | 'search' | 'commit' | 'pr' | 'actions' | 'p
 
 export type CodeInboxEvent =
   | SourceControlNews
+  | PullRequestNews
   | TerminalNews
   | { type: 'SELECT_PANEL'; panel: PanelType }
   /**

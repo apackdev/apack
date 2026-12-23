@@ -1,6 +1,5 @@
 // A pull request's file diff in a partial clone: the version the clone was not given is said to be missing rather
-// than fetched, and fetched when the window asks for it. Driven through the code system as a window drives it,
-// over a real clone of a folder remote.
+// than fetched, and fetched when the window asks for it. Asked as a window asks it, over a real clone of a folder remote.
 import { afterEach, expect, it } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -35,10 +34,8 @@ async function partialClone() {
   await git(remote, 'commit', '--quiet', '-am', 'two');
   const root = path.join(parent, 'clone');
   await git(parent, 'clone', '--quiet', '--filter=blob:none', `file://${remote.replaceAll('\\', '/')}`, root);
-  app = await startApp({ systems: ['code'] });
+  app = await startApp({ systems: ['pullRequests'] });
   await app.connect();
-  await app.send('code', { type: 'SET_BASE_DIRECTORY', path: root });
-  await app.settle();
   return root;
 }
 
@@ -76,9 +73,9 @@ const refusesToFetch = await (async () => {
 })();
 
 it.runIf(refusesToFetch)('says a file diff needs a version the clone was not given, and fetches nothing', async () => {
-  await partialClone();
+  const directory = await partialClone();
 
-  const asked = await app!.ask('code', { type: 'pr.GET_BRANCH_FILE_DIFF', path: 'a.txt', baseBranch: 'HEAD~1' }, asWindow);
+  const asked = await app!.ask('pullRequests', { type: 'readFileDiff', directory, path: 'a.txt', baseBranch: 'HEAD~1' }, asWindow);
 
   expect(asked).toEqual({
     ok: false,
@@ -87,11 +84,11 @@ it.runIf(refusesToFetch)('says a file diff needs a version the clone was not giv
 });
 
 it('fetches the version a file diff needs when the window asks it to', async () => {
-  await partialClone();
+  const directory = await partialClone();
 
   const asked = await app!.ask(
-    'code',
-    { type: 'pr.GET_BRANCH_FILE_DIFF', path: 'a.txt', baseBranch: 'HEAD~1', fetchMissing: true },
+    'pullRequests',
+    { type: 'readFileDiff', directory, path: 'a.txt', baseBranch: 'HEAD~1', fetchMissing: true },
     asWindow,
   );
 

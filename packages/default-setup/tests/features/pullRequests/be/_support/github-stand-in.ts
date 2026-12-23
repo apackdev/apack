@@ -3,7 +3,7 @@
 // with its form fields, so a case can say what was asked and when.
 import * as http from 'node:http';
 import type { AddressInfo } from 'node:net';
-import type { GitHubEndpoints } from '#features/code/be/services/github.ts';
+import type { GitHubEndpoints } from '#features/pullRequests/be/github.ts';
 
 /** What the token endpoint answers to one ask: a pending, a slow-down (with GitHub's new interval or without), an error, or the token */
 export type TokenAnswer =

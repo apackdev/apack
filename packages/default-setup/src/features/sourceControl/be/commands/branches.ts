@@ -1,6 +1,6 @@
 // The branches and tags of a repository: checked out, made, brought together, and exchanged with the remote.
 import type { MergePreview, OperationMove } from '@apackdev/git';
-import { storedSignIn } from '#features/code/be/features/github.ts';
+import { storedSignIn } from '#features/pullRequests/be/sign-in.ts';
 import { tell } from '#generated/events.ts';
 import { failureOf, SettledFailure } from '../failures.ts';
 import { repositoryOf } from '../repositories.ts';

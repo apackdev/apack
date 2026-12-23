@@ -69,12 +69,12 @@ it('fetches the base a merge moved, and tells every window the repository change
   stops.push(api.close);
   signInWith({ endpoints: { web: remote.web, api: api.endpoints.api }, clientId: 'client-1' });
   ownSecrets.set('github', JSON.stringify({ token: TOKEN, scopes: ['repo'], account: { login: 'octocat' } }));
-  app = await startApp({ systems: ['code', 'sourceControl'] });
+  app = await startApp({ systems: ['pullRequests', 'sourceControl'] });
   await app.connect();
-  await app.send('code', { type: 'SET_BASE_DIRECTORY', path: checkout });
+  await app.send('sourceControl', { type: 'FOLDER_SHOWN', directory: checkout });
   await app.settle();
 
-  expect(await app.ask('code', { type: 'pr.MERGE_PR', number: 7 }, asWindow)).toEqual({ ok: true, value: { number: 7 } });
+  expect(await app.ask('pullRequests', { type: 'merge', directory: checkout, number: 7 }, asWindow)).toMatchObject({ ok: true });
 
   // Each announcement is a change the windows are told of; the one that matters is the fetch's
   do await app.nextEmit('code', 'repository.CHANGED');

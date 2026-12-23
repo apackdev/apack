@@ -294,9 +294,10 @@ the engine's [`failures.spec.ts`](https://github.com/spankyed/apack-git/blob/mas
   (`withGitHubSignIn`, `app-git-repository.ts`): a credential helper named through `GIT_CONFIG_COUNT`, answering
   from a variable only that git run sees, and asked after the user's own helpers, so a user whose git already signs
   in keeps that. Git hands a sign-in that worked to every helper to keep, so signing out has git forget the token
-  too (`git credential reject`, `features/github.ts`).
-- **The pull request panel calls GitHub's API with that sign-in** (`github-api.ts`, through `gitHubApiFor`): GraphQL
-  for reads, in the shapes the panel takes, and REST for most writes. A refusal comes back as the reason the
+  too (`git credential reject`, `pullRequests/be/sign-in.ts`).
+- **What is asked of GitHub is a command too, and names the checkout it is for** (`pullRequests/be/commands.ts`). It
+  calls GitHub's API with that sign-in (`github-api.ts`, through `gitHubOf` in `on-github.ts`): GraphQL for reads, in
+  the shapes the panel takes, and REST for most writes. A refusal comes back as the reason the
   panel acts on (`GitHubApiFailure`), never as GitHub's prose to match.
 
 **A surface asks through its machine, which matches the answer to the ask.** A `loads` entry asks from the data it
@@ -337,7 +338,7 @@ Reset removes an override; an explicit value equal to a default remains a choice
 The pack uses owner-bound handles from `#generated/settings.ts`; app-wide replacement and backup
 coordination belong to host services. Forms receive correlated save/refusal results; the host settings system
 publishes feature change notifications after accepted writes. Onboarding completion is lifecycle
-state accessed through `services.onboarding.isComplete()`/`complete()`, not an assistant preference. Which tabs show and the surface last open are the host's, in `AppState`. A flow run is not an entity: the brain records it in `services.runHistory`. API keys aren't entities: Settings → Providers manages them through the host's `secrets` procedures and `services.secrets`, and the code feature keeps its GitHub sign-in as this pack's own secret (`services.secrets.own`, `features/code/be/features/github.ts`), and CLI path overrides live in the code surface's settings (`features['default-setup/code'].cliPaths`), which the code feature's CLI resolution reads (`features/code/be/utils/resolve-cli.ts`: `resolveForService`, `testCli`).
+state accessed through `services.onboarding.isComplete()`/`complete()`, not an assistant preference. Which tabs show and the surface last open are the host's, in `AppState`. A flow run is not an entity: the brain records it in `services.runHistory`. API keys aren't entities: Settings → Providers manages them through the host's `secrets` procedures and `services.secrets`, and the sign-in to GitHub is this pack's own secret (`services.secrets.own`, `features/pullRequests/be/sign-in.ts`), and CLI path overrides live in the code surface's settings (`features['default-setup/code'].cliPaths`), which the code feature's CLI resolution reads (`features/code/be/utils/resolve-cli.ts`: `resolveForService`, `testCli`).
 
 An entity type, a relation kind and a role are written as the text they are (`'Thread'`, `'has_block'`), which the typed operations check. An id is `IdOf<'Thread'>`, or `IdOf` for one of any type (`@apackdev/sdk/define`), and a row's type is what `entities.ts` exports under the entity's name.
 
