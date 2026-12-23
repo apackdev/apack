@@ -70,11 +70,6 @@ export const settings = {
     help: 'While the app is in the background.',
     default: false,
   }),
-  terminalStatusNotification: bool({
-    label: 'Notify me when a program needs me',
-    help: 'While the app is in the background, when a program such as Codex or Claude Code is waiting for you, has finished or has failed. Once for a terminal until you look at it.',
-    default: true,
-  }),
   defaultBaseDirectory: nullable(
     text({
       label: 'Default base directory',

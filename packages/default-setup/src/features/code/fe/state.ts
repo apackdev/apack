@@ -23,12 +23,12 @@ import type { CodeSettings } from '../be/types.ts';
 import type { OutgoingCodeEvents } from '#features/code/be/contract.ts';
 import type { ActionTab, CodeContext, OpenFile, PromptTab, TerminalTab } from './contract.ts';
 import type { CodeInboxEvent, PanelType } from './inbox.ts';
+import { terminalNameFor } from '#features/terminal/terminal-name.ts';
 export type { OpenFile, TerminalTab, QuickOpenResult, CodeContext } from './contract.ts';
 export type { PanelType } from './inbox.ts';
 export type { TabGroupColor, TabGroup };
 
 import { saveOpenTabs, loadPersistedTabs, sortTabsByPinned } from './utils/persisted-tabs.ts';
-import { terminalNameFor } from './utils/terminal-name.ts';
 import { loadRecentFiles, addRecentFile } from './utils/recent-files.ts';
 import { pushTabViewHistory, nextActiveFromHistory, removeTabs, reorderTabs } from './utils/tab-management.ts';
 import { diffTab, diffTabPath, refreshedDiffTab } from './utils/diff-tabs.ts';
@@ -1512,6 +1512,17 @@ const codeState = state<CodeShape, CodeEvent>()({
     OPEN_TERMINAL_TAB: (_event, { data, tell, child }) => {
       tell(child('terminal'), { type: 'terminal.CREATE', cwd: data.baseDirectory, target: 'tab' });
       saveTabs(data);
+    },
+    SHOW_TERMINAL: ({ terminalId }, { data, raise, tell }) => {
+      const tab = data.openFiles.find((file) => 'isTerminal' in file && file.terminalInfo.id === terminalId);
+      if (tab) {
+        raise({ type: 'SELECT_TAB', path: tab.path });
+        return;
+      }
+      const patch = { panelTerminalId: terminalId, panelTerminalExpanded: true };
+      saveTabs({ ...data, ...patch });
+      tell('host/application', { type: 'SHOW_SIDE_PANEL' });
+      return { data: patch };
     },
     SELECT_PANEL_TERMINAL: ({ terminalId }, { data }) => {
       saveTabs({ ...data, panelTerminalId: terminalId });

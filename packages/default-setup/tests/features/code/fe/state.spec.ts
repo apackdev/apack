@@ -186,6 +186,36 @@ describe('settling a restore that did not finish', () => {
   });
 });
 
+describe('showing a terminal that needs the person', () => {
+  const askedOfTheShell = (h: ReturnType<typeof started>) => h.tellsOf('SHOW_SIDE_PANEL').map(({ to }) => to);
+
+  it('goes to its tab, where it has one', () => {
+    const h = started();
+    h.send({
+      type: 'ADD_TAB',
+      tab: { path: 'terminal:t-1', isTerminal: true, terminalInfo: { id: 't-1', title: 't-1', cwd: '/tmp' } } as never,
+    });
+    h.send({ type: 'ADD_TAB', tab: { path: '/src/b.ts', content: '', originalContent: '', modified: false } as OpenFile });
+
+    h.send({ type: 'SHOW_TERMINAL', terminalId: 't-1' });
+
+    expect(dataOf(h)).toMatchObject({ activeFilePath: 'terminal:t-1', panelTerminalId: null });
+    expect(askedOfTheShell(h)).toEqual([]);
+  });
+
+  it('opens the panel on it otherwise, whichever terminal was there, and the side panel that is in', () => {
+    const h = started();
+    h.send({ type: 'SELECT_PANEL_TERMINAL', terminalId: 't-1' });
+
+    h.send({ type: 'SHOW_TERMINAL', terminalId: 't-2' });
+    expect(dataOf(h)).toMatchObject({ panelTerminalId: 't-2', panelTerminalExpanded: true });
+    expect(askedOfTheShell(h)).toEqual(['host/application']);
+
+    h.send({ type: 'SHOW_TERMINAL', terminalId: 't-2' });
+    expect(dataOf(h).panelTerminalExpanded, 'asked again, it stays open').toBe(true);
+  });
+});
+
 describe('moving a terminal from a tab into the panel', () => {
   it('prunes the group it emptied', () => {
     const h = started();

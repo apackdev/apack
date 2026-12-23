@@ -27,8 +27,8 @@ export const code = defineFeature({
       fields: ['cursorStyle', 'cursorInactiveStyle', 'cursorBlink', 'linkPreview', 'copyOnSelect', 'terminalClipboardWrite'],
     },
     {
-      title: 'Bell and notifications',
-      fields: ['bellFlash', 'bellNotification', 'terminalStatusNotification'],
+      title: 'Bell',
+      fields: ['bellFlash', 'bellNotification'],
     },
     { title: 'Scripts and targets', fields: ['terminalScripts', 'terminalTargets'] },
     { fields: ['hotkeys'] },

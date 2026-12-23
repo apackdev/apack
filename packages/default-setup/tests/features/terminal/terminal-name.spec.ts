@@ -4,7 +4,7 @@
 // whole, so a tab would show `C:\Users\someone\project` where every other tab shows a word; and `/` has no last
 // part, so a terminal there would have no name.
 import { describe, expect, it } from 'vitest';
-import { terminalNameFor } from '#features/code/fe/utils/terminal-name.ts';
+import { terminalNameFor } from '#features/terminal/terminal-name.ts';
 
 describe('what a terminal is called', () => {
   it('takes the last part of a POSIX path', () => {

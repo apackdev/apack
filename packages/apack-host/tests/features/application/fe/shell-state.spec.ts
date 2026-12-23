@@ -36,6 +36,19 @@ it('opens on its first surface, then on the one last open once the host says whi
   expect(context().activeSurfaceId).toBe('default-setup/threads');
 });
 
+it('shows the side panel for a surface that has something in it, as wide as it was, and leaves one that shows', () => {
+  const width = () => context().panelSizes.inspectionWidth;
+  const show = () => app.send({ type: 'SHOW_SIDE_PANEL' });
+  app.send({ type: 'RESIZE_PANEL', panel: 'inspection', size: 500 });
+  show();
+  expect(width()).toBe(500);
+
+  app.send({ type: 'TOGGLE_INSPECTION_PANEL' });
+  expect(width()).toBe(0);
+  show();
+  expect(width()).toBe(500);
+});
+
 it('stays where it is when the surface last open is not one it has', () => {
   connect({ lastActiveSurface: 'memo-pack/memos' });
 
