@@ -52,6 +52,15 @@ it('declares the names of a DSL type and the parameters a script is given, and f
   expect(libs.value.scope).not.toContain('title');
 });
 
+it('has the types of the names as soon as the window was sent them', () => {
+  declared = [{ ...memo, definitions: undefined }];
+  const libs = scope.run(() => useDslLibs('memo'))!;
+  expect(libs.value).toEqual({ scope: expect.stringContaining('const item: _dsl.Item;'), modules: {} });
+  declared = [memo];
+  publish();
+  expect(libs.value.modules).toEqual({ '@app/defs/memo': memo.definitions });
+});
+
 it('declares no name that nothing declares', () => {
   declared = [];
   expect(scope.run(() => useDslLibs('memo'))!.value).toEqual({ scope: expect.not.stringContaining('const '), modules: {} });

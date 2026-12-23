@@ -14,53 +14,53 @@ describe('topLevelState', () => {
 });
 
 describe('computeTrail', () => {
-  describe('single-state and root-chrome surfaces (database pattern)', () => {
-    const viewHistory: ContextMenuItem = { label: 'View Run History', event: { type: 'VIEW_MODE.TOGGLE' } };
-    const backupRestore: ContextMenuItem = {
+  describe('a surface of one state, whose chrome is said once for all of it', () => {
+    const toggleView: ContextMenuItem = { label: 'Show as a list', event: { type: 'VIEW_MODE.TOGGLE' } };
+    const emptyTrash: ContextMenuItem = {
       separator: true,
-      label: 'Backup & Restore',
-      event: { type: 'VIEW_BACKUP' },
+      label: 'Empty the trash',
+      event: { type: 'TRASH.EMPTY' },
     };
 
     it('resolves root breadcrumb and root menu when state has no `at` path', () => {
       const chrome: SurfaceChrome = {
-        breadcrumb: { label: 'Database Explorer', target: 'explorer' },
-        menu: [viewHistory, backupRestore],
+        breadcrumb: { label: 'Shelf', target: 'shelf' },
+        menu: [toggleView, emptyTrash],
       };
 
-      const trail = computeTrail(chrome, { data: { mode: 'sql' } });
+      const trail = computeTrail(chrome, { data: { mode: 'grid' } });
 
       expect(trail).toEqual({
-        breadcrumbs: [{ label: 'Database Explorer', target: 'explorer' }],
-        contextMenu: [viewHistory, backupRestore],
-        target: 'explorer',
+        breadcrumbs: [{ label: 'Shelf', target: 'shelf' }],
+        contextMenu: [toggleView, emptyTrash],
+        target: 'shelf',
       });
     });
 
     it('uses `default` as sole crumb on the default view and prepends it on sub-views alongside root menu', () => {
       const chrome: SurfaceChrome = {
-        default: { label: 'Database Explorer', target: 'explorer' },
-        menu: [viewHistory, backupRestore],
+        default: { label: 'Shelf', target: 'shelf' },
+        menu: [toggleView, emptyTrash],
         states: {
-          backup: {
-            breadcrumb: { label: 'Backup & Restore', target: 'backup' },
+          trash: {
+            breadcrumb: { label: 'Trash', target: 'trash' },
           },
         },
       };
 
-      expect(computeTrail(chrome, { at: 'explorer', data: {} })).toEqual({
-        breadcrumbs: [{ label: 'Database Explorer', target: 'explorer' }],
-        contextMenu: [viewHistory, backupRestore],
-        target: 'explorer',
+      expect(computeTrail(chrome, { at: 'shelf', data: {} })).toEqual({
+        breadcrumbs: [{ label: 'Shelf', target: 'shelf' }],
+        contextMenu: [toggleView, emptyTrash],
+        target: 'shelf',
       });
 
-      expect(computeTrail(chrome, { at: 'backup', data: {} })).toEqual({
+      expect(computeTrail(chrome, { at: 'trash', data: {} })).toEqual({
         breadcrumbs: [
-          { label: 'Database Explorer', target: 'explorer' },
-          { label: 'Backup & Restore', target: 'backup' },
+          { label: 'Shelf', target: 'shelf' },
+          { label: 'Trash', target: 'trash' },
         ],
-        contextMenu: [viewHistory, backupRestore],
-        target: 'backup',
+        contextMenu: [toggleView, emptyTrash],
+        target: 'trash',
       });
     });
   });

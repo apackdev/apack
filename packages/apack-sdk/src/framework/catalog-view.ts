@@ -59,12 +59,13 @@ export interface BlockCatalogEntry {
   readonly enabled?: boolean;
 }
 
-/** Type data can be discovered before activation; source declarations may not have compiled definitions. */
+/** Type data can be discovered before activation. */
 export interface DslCatalogEntry {
   readonly type: string;
   readonly packId: string;
   readonly origin: 'native' | 'installed' | 'source';
   readonly declaration: DeclarationData<DslDeclaration>;
+  /** The built text of its types. A pack that was not built has none, and a window has none until it was sent them */
   readonly definitions?: string;
   readonly declarationRevision?: string;
   readonly buildRevision?: string;
@@ -92,6 +93,7 @@ export interface PackCatalogView {
   steps(): readonly StepCatalogEntry[];
   artifacts(): readonly ArtifactCatalogEntry[];
   blocks(): readonly BlockCatalogEntry[];
+  /** The first call has a window sent the definitions, which are most of what the packs declare and of use only to an editor */
   dsl(): readonly DslCatalogEntry[];
   /** Static endpoint contracts, independently of runtime binding availability. */
   events(): readonly FeatureEventCatalogEntry[];
