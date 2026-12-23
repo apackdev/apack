@@ -28,13 +28,13 @@ export const diffTab = (diff: GitDiff, checkoutOf: string): OpenFile => ({
  * settle when they save, as it is in any other tab. Read from another folder than the tab was, the diff may be of
  * another file by the same name, and says nothing of the one the text was typed into.
  */
-export function refreshedDiffTab(tab: OpenFile, diff: GitDiff, checkoutOf: string, now: number): OpenFile {
+export function refreshedDiffTab(tab: OpenFile, diff: GitDiff, checkoutOf: string): OpenFile {
   if (diff.staged || !tab.modified) return { ...tab, ...shown(diff), checkoutOf };
   if (tab.checkoutOf !== checkoutOf) return tab;
   const changedOnDisk = diff.modifiedContent !== tab.originalContent;
   return {
     ...tab,
     gitDiff: diff,
-    ...(changedOnDisk && { externallyModified: true, externalModificationTime: new Date(now), pendingSaveConflict: true }),
+    ...(changedOnDisk && { externallyModified: true, pendingSaveConflict: true }),
   };
 }

@@ -1,4 +1,5 @@
 import { defineFeature } from '@apackdev/sdk/define';
+import { codeCommands } from './be/commands.ts';
 import { cliService } from './be/services/cli.ts';
 import { codexService } from './be/services/codex/index.ts';
 import { codeSystem } from './be/system.ts';
@@ -33,6 +34,7 @@ export const code = defineFeature({
     { title: 'Scripts and targets', fields: ['terminalScripts', 'terminalTargets'] },
     { fields: ['hotkeys'] },
   ],
+  commands: codeCommands,
   system: codeSystem,
   surface: {
     label: 'Code',

@@ -1,38 +1,12 @@
+// The explorer's part of the Code surface: the tree of its folder, and the files its tabs show, read, written, and read
+// again once something else wrote them.
 import { given } from '@apackdev/state';
 import { state, type PackNet } from '#generated/state.ts';
-import type { FileContent as BeFileContent, QuickOpenResult } from '#features/code/be/types.ts';
+import type { FileContent, FileInfo } from '#features/code/be/types.ts';
+import type { QuickOpenResult } from '#features/code/fe/contract.ts';
+import { isAtOrUnder } from '#features/code/fe/utils/file-paths.ts';
 
 type CodeAsks = PackNet['systems']['code']['asks'];
-
-// File types
-export interface FileInfo {
-  name: string;
-  path: string;
-  type: 'file' | 'directory';
-  size?: number;
-  modifiedAt?: Date;
-  extension?: string;
-}
-
-export interface DirectoryContent {
-  path: string;
-  files: FileInfo[];
-}
-
-export interface FileContent {
-  path: string;
-  content: string;
-  encoding: string;
-}
-
-// File watching types
-export interface FileChangeInfo {
-  path: string;
-  modifiedAt: Date;
-  changeType: 'add' | 'change' | 'unlink';
-}
-
-export type { QuickOpenResult };
 
 /** Derive parent directory path from a file/folder path */
 function getParentDir(filePath: string): string {
@@ -53,6 +27,8 @@ export interface CodeExplorerData {
   openings: number;
   /** The number of the newest opening that has arrived: one asked for before it does not take over from it */
   newestOpened: number;
+  /** Of each open file, by its path, the newest version of it that is known: another one is what is waited for */
+  versions: Record<string, string>;
 }
 
 /**
@@ -62,7 +38,7 @@ export interface CodeExplorerData {
  */
 export type FileReadReason = 'open' | 'reload' | 'refresh' | 'restore';
 
-type ReadInput = CodeAsks['explorer.READ_FILE']['args'] & {
+type ReadInput = CodeAsks['readFile']['args'] & {
   reason: FileReadReason;
   editorMode?: 'richText' | 'plainText';
   /** Which opening this is (`openings`), for one that takes the front when it arrives */
@@ -70,9 +46,9 @@ type ReadInput = CodeAsks['explorer.READ_FILE']['args'] & {
 };
 
 /** `tab` is the tab whose text is being written, which a diff's is not named by the file's path */
-type WriteInput = CodeAsks['explorer.WRITE_FILE']['args'] & { tab: string };
+type WriteInput = CodeAsks['writeFile']['args'] & { tab: string };
 
-function emptyTreeState(baseDirectory: string): Omit<CodeExplorerData, 'openings' | 'newestOpened'> {
+function emptyTreeState(baseDirectory: string): Omit<CodeExplorerData, 'openings' | 'newestOpened' | 'versions'> {
   return {
     baseDirectory,
     rootFiles: [],
@@ -88,7 +64,9 @@ export type CodeExplorerReport =
   | { type: 'EXPLORER_LOADING' }
   | { type: 'EXPLORER_LISTED' }
   /** `superseded` is an opening that arrived after one asked for later, which stays in front of it */
-  | { type: 'EXPLORER_FILE_READ'; file: BeFileContent; reason: FileReadReason; editorMode?: 'richText' | 'plainText'; superseded?: true }
+  | { type: 'EXPLORER_FILE_READ'; file: FileContent; reason: FileReadReason; editorMode?: 'richText' | 'plainText'; superseded?: true }
+  /** Something wrote an open file, its own tab perhaps. It is read again, and `EXPLORER_FILE_READ` follows */
+  | { type: 'EXPLORER_FILE_CHANGED'; path: string }
   /** `content` is what was written, which the tab may have moved on from */
   | { type: 'EXPLORER_FILE_SAVED'; tab: string; content: string }
   | { type: 'EXPLORER_FILE_SAVE_FAILED'; tab: string; message: string }
@@ -136,15 +114,17 @@ type CodeExplorerShape = {
   data: CodeExplorerData;
   reports: CodeExplorerReport;
   calls: {
-    list: { readonly each: CodeAsks['explorer.LIST_FILES']['args'] };
+    list: 'each';
     read: { readonly many: ReadInput };
+    /** By the file's path, for as long as it is open: given the version that is known, and ended by another */
+    change: { readonly each: string };
     write: { readonly many: WriteInput };
-    copyPath: { readonly many: CodeAsks['explorer.RESOLVE_PATH']['args'] };
-    delete: { readonly many: CodeAsks['explorer.DELETE_FILE']['args'] };
-    rename: { readonly many: CodeAsks['explorer.RENAME_FILE']['args'] };
-    mkdir: { readonly many: CodeAsks['explorer.CREATE_DIRECTORY']['args'] };
-    move: { readonly many: CodeAsks['explorer.MOVE_FILES']['args'] };
-    copy: { readonly many: CodeAsks['explorer.COPY_FILES']['args'] };
+    copyPath: { readonly many: CodeAsks['resolvePath']['args'] };
+    delete: { readonly many: CodeAsks['deleteFile']['args'] };
+    rename: { readonly many: CodeAsks['renameFile']['args'] };
+    createFolder: { readonly many: CodeAsks['createFolder']['args'] };
+    move: { readonly many: CodeAsks['moveFiles']['args'] };
+    copy: { readonly many: CodeAsks['copyFiles']['args'] };
   };
   states: {
     idle: {};
@@ -157,6 +137,12 @@ type CodeExplorerShape = {
   };
 };
 
+/** A file as quick open lists it, named from the folder it was found under */
+function quickOpenResult(path: string, folder: string): QuickOpenResult {
+  const relativePath = path.slice(folder.length).replace(/^[\\/]/, '');
+  return { path, relativePath, name: relativePath.split(/[\\/]/).at(-1)! };
+}
+
 function reportFailure(
   failure: { kind: string; message: string; code?: string; path?: string },
   report: (event: CodeExplorerReport) => void,
@@ -167,42 +153,34 @@ function reportFailure(
 
 export const explorerState = state<CodeExplorerShape, CodeExplorerEvent>()({
   initial: 'idle',
-  data: { ...emptyTreeState(''), openings: 0, newestOpened: 0 },
+  data: { ...emptyTreeState(''), openings: 0, newestOpened: 0, versions: {} },
   calls: ({ each, many }) => ({
-    list: each('code', 'explorer.LIST_FILES', {
-      args: (_key, input) => input,
-      done: (outcome, { key, data, report }) => {
-        const { [key]: _done, ...loadingDirs } = data.loadingDirs;
-
+    list: each('code', 'listFolder', {
+      whenPending: 'restart',
+      args: (path) => ({ path }),
+      done: (outcome, { key: path, data, report }) => {
+        const { [path]: _done, ...loadingDirs } = data.loadingDirs;
         if (!outcome.ok) {
           reportFailure(outcome.failure, report);
           return { data: { loadingDirs } };
         }
-
-        const listed = outcome.value;
         report({ type: 'EXPLORER_LISTED' });
-
-        if (listed.path === data.baseDirectory) {
-          return {
-            data: {
-              rootFiles: listed.files,
-              dirContents: { ...data.dirContents, [listed.path]: listed.files },
-              loadingDirs,
-            },
-          };
-        }
         return {
           data: {
-            dirContents: { ...data.dirContents, [listed.path]: listed.files },
             loadingDirs,
+            dirContents: { ...data.dirContents, [path]: outcome.value },
+            ...(path === data.baseDirectory && { rootFiles: outcome.value }),
           },
         };
       },
     }),
-    read: many('code', 'explorer.READ_FILE', {
+    read: many('code', 'readFile', {
       args: ({ path, checkoutOf }) => ({ path, ...(checkoutOf !== undefined && { checkoutOf }) }),
-      done: (outcome, { input: { reason, editorMode, opening }, data, report, raise }) => {
+      done: (outcome, { input: { path, reason, editorMode, opening }, data, report, raise, call }) => {
         if (!outcome.ok) {
+          // An open file that can't be read as it is now may be again once it has been written
+          const version = data.versions[path];
+          if (version !== undefined) call('change', path, version);
           reportFailure(outcome.failure, report);
           return;
         }
@@ -216,145 +194,118 @@ export const explorerState = state<CodeExplorerShape, CodeExplorerEvent>()({
           ...(superseded && { superseded }),
         });
         if (reason !== 'refresh' && !superseded) raise({ type: 'explorer.REVEAL_IN_TREE', path: file.path });
-        if (opening !== undefined && !superseded) return { data: { newestOpened: opening } };
+        call('change', file.path, file.version);
+        return {
+          data: {
+            versions: { ...data.versions, [file.path]: file.version },
+            ...(opening !== undefined && !superseded && { newestOpened: opening }),
+          },
+        };
       },
     }),
-    write: many('code', 'explorer.WRITE_FILE', {
+    change: each('code', 'waitForChange', {
+      whenPending: 'restart',
+      args: (path, version) => ({ path, version }),
+      done: (outcome, { key: path, data, report, call }) => {
+        // It ends without another version when the connection does, and is made again with the next one (`CODE_STARTED`)
+        if (!outcome.ok) return;
+        report({ type: 'EXPLORER_FILE_CHANGED', path });
+        call('read', { path, reason: 'refresh' });
+        return { data: { versions: { ...data.versions, [path]: outcome.value } } };
+      },
+    }),
+    write: many('code', 'writeFile', {
       args: ({ path, checkoutOf, content }) => ({ path, content, ...(checkoutOf !== undefined && { checkoutOf }) }),
       done: (outcome, { input: { tab, content }, report }) => {
         if (outcome.ok) report({ type: 'EXPLORER_FILE_SAVED', tab, content });
         else report({ type: 'EXPLORER_FILE_SAVE_FAILED', tab, message: outcome.failure.message });
       },
     }),
-    copyPath: many('code', 'explorer.RESOLVE_PATH', {
+    copyPath: many('code', 'resolvePath', {
       done: (outcome, { report }) => {
-        if (outcome.ok) void window.electronAPI?.clipboard.writeText(outcome.value.path);
+        if (outcome.ok) void window.electronAPI?.clipboard.writeText(outcome.value);
         else reportFailure(outcome.failure, report);
       },
     }),
-    delete: many('code', 'explorer.DELETE_FILE', {
-      done: (outcome, { cancel, call, report }) => {
+    delete: many('code', 'deleteFile', {
+      done: (outcome, { input: { path }, call, report }) => {
         if (!outcome.ok) {
           reportFailure(outcome.failure, report);
           return;
         }
-        const parentDir = getParentDir(outcome.value.path);
-        cancel('list', parentDir);
-        call('list', parentDir, { path: parentDir });
-        report({ type: 'EXPLORER_FILE_DELETED', path: outcome.value.path });
+        call('list', getParentDir(path));
+        report({ type: 'EXPLORER_FILE_DELETED', path });
       },
     }),
-    rename: many('code', 'explorer.RENAME_FILE', {
-      done: (outcome, { cancel, call, report }) => {
+    rename: many('code', 'renameFile', {
+      done: (outcome, { input: { path, to }, call, report }) => {
         if (!outcome.ok) {
           reportFailure(outcome.failure, report);
           return;
         }
-        const { oldPath, newPath } = outcome.value;
-        const parentDir = getParentDir(oldPath);
-        cancel('list', parentDir);
-        call('list', parentDir, { path: parentDir });
-        const newParentDir = getParentDir(newPath);
-        if (newParentDir !== parentDir) {
-          cancel('list', newParentDir);
-          call('list', newParentDir, { path: newParentDir });
-        }
-        report({ type: 'EXPLORER_FILES_MOVED', moved: [{ from: oldPath, to: newPath }] });
+        for (const folder of new Set([path, to].map(getParentDir))) call('list', folder);
+        report({ type: 'EXPLORER_FILES_MOVED', moved: [{ from: path, to }] });
       },
     }),
-    mkdir: many('code', 'explorer.CREATE_DIRECTORY', {
-      done: (outcome, { data, cancel, call, report }) => {
+    createFolder: many('code', 'createFolder', {
+      done: (outcome, { input: { path }, data, call, report }) => {
         if (!outcome.ok) {
           reportFailure(outcome.failure, report);
           return;
         }
-        const parentDir = getParentDir(outcome.value.path);
-        cancel('list', parentDir);
-        call('list', parentDir, { path: parentDir });
-        return {
-          data: {
-            expandedDirs: { ...data.expandedDirs, [parentDir]: true as const },
-            selectedPaths: [outcome.value.path],
-          },
-        };
+        const parentDir = getParentDir(path);
+        call('list', parentDir);
+        return { data: { expandedDirs: { ...data.expandedDirs, [parentDir]: true as const }, selectedPaths: [path] } };
       },
     }),
-    move: many('code', 'explorer.MOVE_FILES', {
-      done: (outcome, { cancel, call, report }) => {
+    move: many('code', 'moveFiles', {
+      done: (outcome, { input: { folder }, call, report }) => {
         if (!outcome.ok) {
           reportFailure(outcome.failure, report);
           return;
         }
-        const moved = outcome.value;
-        cancel('list', moved.targetDir);
-        call('list', moved.targetDir, { path: moved.targetDir });
-        const sourceParentDirs = new Set(moved.sourcePaths.map(getParentDir));
-        for (const dir of sourceParentDirs) {
-          cancel('list', dir);
-          call('list', dir, { path: dir });
-        }
-        report({ type: 'EXPLORER_FILES_MOVED', moved: moved.sourcePaths.map((from, index) => ({ from, to: moved.movedPaths[index]! })) });
+        for (const changed of new Set([folder, ...outcome.value.map(({ from }) => getParentDir(from))])) call('list', changed);
+        report({ type: 'EXPLORER_FILES_MOVED', moved: outcome.value });
         return { data: { selectedPaths: [] } };
       },
     }),
-    copy: many('code', 'explorer.COPY_FILES', {
-      done: (outcome, { cancel, call, report }) => {
+    copy: many('code', 'copyFiles', {
+      done: (outcome, { input: { folder }, call, report }) => {
         if (!outcome.ok) {
           reportFailure(outcome.failure, report);
           return;
         }
-        const targetDir = outcome.value.targetDir;
-        cancel('list', targetDir);
-        call('list', targetDir, { path: targetDir });
+        call('list', folder);
         return { data: { selectedPaths: [] } };
       },
     }),
   }),
   on: {
-    CODE_STARTED: ({ data: started }, { cancel, call }) => {
+    CODE_STARTED: ({ data: started }, { data, call }) => {
       const baseDirectory = started.baseDirectory ?? '';
-      if (baseDirectory) {
-        cancel('list', baseDirectory);
-        call('list', baseDirectory, { path: baseDirectory });
-      }
+      if (baseDirectory) call('list', baseDirectory);
+      // A window that was connected before waits for its files again
+      for (const [path, version] of Object.entries(data.versions)) call('change', path, version);
       return { data: emptyTreeState(baseDirectory) };
     },
-    'explorer.REFRESH_TREE': (_event, { data, cancel, call }) => {
-      const baseDirectory = data.baseDirectory;
+    'explorer.REFRESH_TREE': (_event, { data: { baseDirectory, expandedDirs }, call }) => {
       if (!baseDirectory) return;
-
-      cancel('list', baseDirectory);
-      call('list', baseDirectory, { path: baseDirectory });
-
-      for (const dir of Object.keys(data.expandedDirs)) {
-        if (dir !== baseDirectory) {
-          cancel('list', dir);
-          call('list', dir, { path: dir });
-        }
-      }
-
-      const loadingDirs: Record<string, true> = { ...data.expandedDirs, [baseDirectory]: true };
-
-      return {
-        data: {
-          dirContents: {},
-          loadingDirs,
-        },
-      };
+      const loadingDirs: Record<string, true> = { ...expandedDirs, [baseDirectory]: true };
+      for (const folder of Object.keys(loadingDirs)) call('list', folder);
+      return { data: { dirContents: {}, loadingDirs } };
     },
-    'explorer.LIST_FILES': ({ path }, { cancel, call, report }) => {
+    'explorer.LIST_FILES': ({ path }, { call, report }) => {
       report({ type: 'EXPLORER_LOADING' });
-      cancel('list', path);
-      call('list', path, { path });
+      call('list', path);
     },
     'explorer.DELETE_FILE': ({ path }, { call }) => {
       call('delete', { path });
     },
     'explorer.CREATE_DIRECTORY': ({ path }, { call }) => {
-      call('mkdir', { path });
+      call('createFolder', { path });
     },
     'explorer.RENAME_FILE': ({ oldPath, newPath }, { call }) => {
-      call('rename', { oldPath, newPath });
+      call('rename', { path: oldPath, to: newPath });
     },
     'explorer.OPEN_FILE': ({ path, checkoutOf, editorMode }, { data, call }) => {
       const opening = data.openings + 1;
@@ -379,18 +330,15 @@ export const explorerState = state<CodeExplorerShape, CodeExplorerEvent>()({
       report({ type: 'EXPLORER_BASE_DIRECTORY_SET', path });
       return { data: emptyTreeState(path) };
     },
-    'explorer.EXPAND_DIRECTORY': ({ path }, { data, cancel, call }) => {
+    'explorer.EXPAND_DIRECTORY': ({ path }, { data, call }) => {
       const expandedDirs: Record<string, true> = { ...data.expandedDirs, [path]: true };
 
       if (data.dirContents[path]) {
         return { data: { expandedDirs } };
       }
 
-      const loadingDirs: Record<string, true> = { ...data.loadingDirs, [path]: true };
-      cancel('list', path);
-      call('list', path, { path });
-
-      return { data: { expandedDirs, loadingDirs } };
+      call('list', path);
+      return { data: { expandedDirs, loadingDirs: { ...data.loadingDirs, [path]: true as const } } };
     },
     'explorer.COLLAPSE_DIRECTORY': ({ path }, { data }) => {
       const { [path]: _collapsed, ...expandedDirs } = data.expandedDirs;
@@ -398,10 +346,10 @@ export const explorerState = state<CodeExplorerShape, CodeExplorerEvent>()({
     },
     'explorer.SELECT_ITEMS': ({ paths }) => ({ data: { selectedPaths: paths } }),
     'explorer.MOVE_ITEMS': ({ sourcePaths, targetDir }, { call }) => {
-      call('move', { sourcePaths, targetDir });
+      call('move', { paths: sourcePaths, folder: targetDir });
     },
     'explorer.COPY_FILES': ({ sourcePaths, targetDir }, { call }) => {
-      call('copy', { sourcePaths, targetDir });
+      call('copy', { paths: sourcePaths, folder: targetDir });
     },
     'explorer.WRITE_FILE': ({ tab, path, checkoutOf, content }, { call }) => {
       call('write', { tab, path, checkoutOf, content });
@@ -409,35 +357,30 @@ export const explorerState = state<CodeExplorerShape, CodeExplorerEvent>()({
     'explorer.COPY_PATH': ({ path, checkoutOf }, { call }) => {
       call('copyPath', { path, checkoutOf });
     },
-    'explorer.CLOSE_FILE': ({ path }, { tell }) => {
-      tell('code', { type: 'explorer.CLOSE_FILE', path });
+    'explorer.CLOSE_FILE': ({ path }, { data, cancel }) => {
+      cancel('change', path);
+      const { [path]: _closed, ...versions } = data.versions;
+      return { data: { versions } };
     },
     // Entering `findingFiles` again stops the listing under way and starts this one
     'explorer.QUICK_OPEN_SEARCH': ({ baseDirectory }) => ({
       at: 'findingFiles',
       data: { quickOpenDir: baseDirectory },
     }),
-    'explorer.REVEAL_IN_TREE': ({ path }, { data, cancel, call }) => {
-      const baseDirectory = data.baseDirectory;
-
-      const ancestors: string[] = [];
-      let current = getParentDir(path);
-      while (current.length >= baseDirectory.length && current !== '') {
-        ancestors.push(current);
-        if (current === baseDirectory) break;
-        current = getParentDir(current);
-      }
+    'explorer.REVEAL_IN_TREE': ({ path }, { data, call }) => {
+      const { baseDirectory } = data;
+      // What is outside the folder that is open, or opened with none, has no place in its tree
+      if (!baseDirectory || !isAtOrUnder(path, baseDirectory)) return { data: { selectedPaths: [] } };
 
       const expandedDirs: Record<string, true> = { ...data.expandedDirs };
       const loadingDirs: Record<string, true> = { ...data.loadingDirs };
-
-      for (const dir of ancestors) {
-        expandedDirs[dir] = true;
-        if (!data.dirContents[dir]) {
-          loadingDirs[dir] = true;
-          cancel('list', dir);
-          call('list', dir, { path: dir });
+      for (let folder = getParentDir(path); isAtOrUnder(folder, baseDirectory); folder = getParentDir(folder)) {
+        expandedDirs[folder] = true;
+        if (!data.dirContents[folder]) {
+          loadingDirs[folder] = true;
+          call('list', folder);
         }
+        if (folder === baseDirectory) break;
       }
 
       return {
@@ -457,11 +400,11 @@ export const explorerState = state<CodeExplorerShape, CodeExplorerEvent>()({
     findingFiles: {
       data: { quickOpenDir: given },
       calls: ({ single }) => ({
-        findFiles: single('code', 'explorer.QUICK_OPEN_SEARCH', {
-          args: (data) => ({ baseDirectory: data.quickOpenDir }),
-          done: (outcome, { report }) => {
+        findFiles: single('code', 'findFiles', {
+          args: ({ quickOpenDir }) => ({ folder: quickOpenDir }),
+          done: (outcome, { data: { quickOpenDir }, report }) => {
             if (outcome.ok) {
-              report({ type: 'EXPLORER_QUICK_OPEN_RESULTS', results: outcome.value });
+              report({ type: 'EXPLORER_QUICK_OPEN_RESULTS', results: outcome.value.map((path) => quickOpenResult(path, quickOpenDir)) });
             } else {
               report({ type: 'EXPLORER_QUICK_OPEN_ERROR', message: outcome.failure.message });
             }

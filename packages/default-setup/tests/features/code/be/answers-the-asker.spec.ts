@@ -21,18 +21,16 @@ it('answers a file read to the window that asked, and to no other', async () => 
   fs.writeFileSync(file, 'hello');
   const app = await startApp({ systems: ['code'] });
   await app.connect();
-  await app.send('code', { type: 'SET_BASE_DIRECTORY', path: dir });
-  await app.settle();
 
   const sent: Array<{ type: string; client?: string }> = [];
   const stopSurface = testRootEvents.onSurfaceSend((message) => {
     if (message.event.type === 'ASK_ANSWERED') sent.push({ type: message.event.type, client: message.client });
   });
   const stopOutgoing = testRootEvents.onOutgoing((message) => {
-    if (message.event.type === 'explorer.FILE_CHANGED_EXTERNALLY') sent.push({ type: message.event.type, client: message.client });
+    if (message.to === CODE) sent.push({ type: message.event.type, client: message.client });
   });
   try {
-    expect(await app.ask('code', { type: 'explorer.READ_FILE', path: file }, { client: MAIN })).toMatchObject({
+    expect(await app.ask('code', { type: 'readFile', path: file }, { client: MAIN })).toMatchObject({
       ok: true,
       value: expect.objectContaining({ content: 'hello' }),
     });

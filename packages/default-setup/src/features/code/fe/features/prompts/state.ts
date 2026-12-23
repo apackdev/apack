@@ -32,21 +32,21 @@ export type CodePromptsEvent =
 type CodePromptsShape = {
   reports: CodePromptsReport;
   calls: {
-    open: { readonly many: CodeAsks['codePrompts.OPEN_PROMPT']['args'] };
-    save: { readonly many: CodeAsks['codePrompts.SAVE_PROMPT']['args'] };
+    open: { readonly many: CodeAsks['openPrompt']['args'] };
+    save: { readonly many: CodeAsks['savePrompt']['args'] };
   };
 };
 
 export const promptsState = state<CodePromptsShape, CodePromptsEvent>()({
   calls: ({ many }) => ({
     // The asks about a prompt's template. Several run at once, one per tab opening or saving.
-    open: many('code', 'codePrompts.OPEN_PROMPT', {
+    open: many('code', 'openPrompt', {
       done: (outcome, { report }) => {
         if (!outcome.ok) return;
         const prompt = outcome.value;
         const tab: PromptTab = {
           path: `prompt:${prompt.id}`,
-          content: prompt.templateFnContent || prompt.templateFn || '',
+          content: prompt.templateFn || '',
           modified: false,
           isPrompt: true,
           promptEntity: prompt,
@@ -54,7 +54,7 @@ export const promptsState = state<CodePromptsShape, CodePromptsEvent>()({
         report({ type: 'CODE_PROMPTS_SHOW_TAB', tab });
       },
     }),
-    save: many('code', 'codePrompts.SAVE_PROMPT', {
+    save: many('code', 'savePrompt', {
       done: (outcome, { input: { promptId, templateFn }, report }) => {
         if (outcome.ok) report({ type: 'CODE_PROMPTS_PROMPT_SAVED', prompt: outcome.value, content: templateFn });
         else report({ type: 'CODE_PROMPTS_SAVE_FAILED', promptId, message: outcome.failure.message });

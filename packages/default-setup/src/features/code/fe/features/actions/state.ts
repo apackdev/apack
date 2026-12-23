@@ -32,21 +32,21 @@ export type CodeActionsEvent =
 type CodeActionsShape = {
   reports: CodeActionsReport;
   calls: {
-    open: { readonly many: CodeAsks['codeActions.OPEN_ACTION']['args'] };
-    save: { readonly many: CodeAsks['codeActions.SAVE_ACTION']['args'] };
+    open: { readonly many: CodeAsks['openAction']['args'] };
+    save: { readonly many: CodeAsks['saveAction']['args'] };
   };
 };
 
 export const actionsState = state<CodeActionsShape, CodeActionsEvent>()({
   calls: ({ many }) => ({
     // The asks about an action's code. Several run at once, one per tab opening or saving.
-    open: many('code', 'codeActions.OPEN_ACTION', {
+    open: many('code', 'openAction', {
       done: (outcome, { report }) => {
         if (!outcome.ok) return;
         const action = outcome.value;
         const tab: ActionTab = {
           path: `action:${action.id}`,
-          content: action.actionFnContent || action.actionFn || '',
+          content: action.actionFn || '',
           modified: false,
           isAction: true,
           actionEntity: action,
@@ -54,7 +54,7 @@ export const actionsState = state<CodeActionsShape, CodeActionsEvent>()({
         report({ type: 'CODE_ACTIONS_SHOW_TAB', tab });
       },
     }),
-    save: many('code', 'codeActions.SAVE_ACTION', {
+    save: many('code', 'saveAction', {
       done: (outcome, { input: { actionId, actionFn }, report }) => {
         if (outcome.ok) report({ type: 'CODE_ACTIONS_ACTION_SAVED', action: outcome.value, content: actionFn });
         else report({ type: 'CODE_ACTIONS_SAVE_FAILED', actionId, message: outcome.failure.message });

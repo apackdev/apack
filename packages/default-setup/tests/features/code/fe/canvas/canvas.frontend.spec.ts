@@ -285,16 +285,16 @@ describe('closing a tab with text nobody saved', () => {
     await choose("Don't save");
 
     expect(paths()).toEqual(['/work/b.ts']);
-    expect(h.asksOf('explorer.WRITE_FILE')).toEqual([]);
+    expect(h.asksOf('writeFile')).toEqual([]);
   });
 
   it('closes it once the text is written', async () => {
     await choose('Save');
     expect(paths()).toContain('/work/a.ts');
-    const write = h.latestAsk('explorer.WRITE_FILE');
+    const write = h.latestAsk('writeFile');
     expect(write.event).toMatchObject({ path: '/work/a.ts', content: 'typed, not saved\n' });
 
-    await write.answer({ path: '/work/a.ts', modifiedAt: new Date(0) });
+    await write.answer('/work/a.ts');
     await settle();
 
     expect(paths()).toEqual(['/work/b.ts']);
@@ -302,7 +302,7 @@ describe('closing a tab with text nobody saved', () => {
 
   it('stays open and says why when the write is refused', async () => {
     await choose('Save');
-    await h.latestAsk('explorer.WRITE_FILE').refuse('The disk is full', { kind: 'file', code: 'UNKNOWN', path: '/work/a.ts' });
+    await h.latestAsk('writeFile').refuse('The disk is full', { kind: 'file', code: 'UNKNOWN', path: '/work/a.ts' });
     await settle();
 
     expect(document.querySelector('[role="alert"]')?.textContent).toContain('The disk is full');
@@ -315,9 +315,7 @@ describe('quick open', () => {
     const before = document.body.appendChild(document.createElement('button'));
     before.focus();
     h.send({ type: 'SHOW_QUICK_OPEN' });
-    await h
-      .latestAsk('explorer.QUICK_OPEN_SEARCH')
-      .answer(['a.ts', 'b.ts'].map((name) => ({ name, path: `/work/${name}`, relativePath: name, type: 'file', extension: 'ts' })));
+    await h.latestAsk('findFiles').answer(['/work/a.ts', '/work/b.ts']);
     await settle();
     const field = document.querySelector<HTMLInputElement>('[role="combobox"][aria-label="Search files by name"]')!;
     const current = () => document.getElementById(field.getAttribute('aria-activedescendant') ?? '')?.textContent?.trim();

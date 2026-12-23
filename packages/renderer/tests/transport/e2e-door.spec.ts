@@ -9,13 +9,13 @@ Object.assign(window, { electronAPI: main.bridge });
 it('asks what the driver names with what else its event holds, and hands on how it ended', async () => {
   const backend = main.connect();
   const [answered, refused] = [
-    e2eSystems.ask('default-setup/code', { type: 'explorer.READ_FILE', path: '/a' }),
-    e2eSystems.ask('default-setup/code', { type: 'explorer.READ_FILE', path: '/b' }),
+    e2eSystems.ask('default-setup/code', { type: 'readFile', path: '/a' }),
+    e2eSystems.ask('default-setup/code', { type: 'readFile', path: '/b' }),
   ];
   await arrived();
   expect(backend.asked).toMatchObject([
-    { to: 'default-setup/code', name: 'explorer.READ_FILE', args: { path: '/a' } },
-    { to: 'default-setup/code', name: 'explorer.READ_FILE', args: { path: '/b' } },
+    { to: 'default-setup/code', name: 'readFile', args: { path: '/a' } },
+    { to: 'default-setup/code', name: 'readFile', args: { path: '/b' } },
   ]);
   const outcomes = [
     { ok: true, value: { content: 'hello' } },
