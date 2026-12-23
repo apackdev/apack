@@ -103,33 +103,22 @@ it('does what is chosen, of a command that works everywhere, wherever the person
   expect(heard).toEqual([['STOP', 'mine/board', 'mine/notes']]);
 });
 
-it.each<[string, PaletteChoice]>([
-  [
-    'what was found',
-    {
-      kind: 'hit',
-      source: { ref: 'mine/cards', label: 'Cards' },
-      hit: { id: '1', title: 'A card', surface: 'board', open: { type: 'SHOW', id: '1' } },
-    },
-  ],
-  [
-    'what needs the person',
-    {
-      kind: 'attention',
-      item: {
-        key: 'mine/board/1',
-        from: 'mine/board',
-        id: '1',
-        reason: 'question',
-        title: 'A card',
-        since: 0,
-        open: { type: 'SHOW', id: '1' },
-      },
-    },
-  ],
-])('shows %s in the surface it is of, by the name its pack has for it', (_what, choice) => {
+it('shows what was found in the surface it is of, by the name its pack has for it', () => {
   open();
-  choose(choice);
+  choose({
+    kind: 'hit',
+    source: { ref: 'mine/cards', label: 'Cards' },
+    hit: { id: '1', title: 'A card', surface: 'board', open: { type: 'SHOW', id: '1' } },
+  });
+  gone();
+  expect(heard).toEqual([['SHOW', 'mine/board', 'mine/board']]);
+});
+
+it('goes to what needs the person', () => {
+  open();
+  const value = [{ id: '1', reason: 'question', title: 'A card', since: 0, open: { type: 'SHOW', id: '1' } }] as const;
+  app.send({ type: 'ATTENTION_LISTED', from: 'mine/board', label: 'Board', update: { ok: true, value, commit: 0 } });
+  choose({ kind: 'attention', item: shown().attention[0] });
   gone();
   expect(heard).toEqual([['SHOW', 'mine/board', 'mine/board']]);
 });

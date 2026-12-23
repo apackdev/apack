@@ -1,7 +1,7 @@
 // The surfaces beside the window: opened, shown and hidden, and each one's own menu
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { h, reactive } from 'vue';
-import { HOST, type SurfaceNavigationItem } from '@apackdev/host/fe';
+import { HOST, type SurfaceNavigationItem, type WindowAttention } from '@apackdev/host/fe';
 import { resolveName } from '@apackdev/sdk/ids';
 import { byRole, mount, press, settle, unmountAll } from '@apackdev/sdk/testing/fe';
 import { useGestureKeys } from '@apackdev/ui/composables/useGestureKeys';
@@ -30,6 +30,16 @@ const surface = (id: string, more: Partial<SurfaceNavigationItem> = {}): Surface
   ...more,
 });
 
+const WAITS: WindowAttention = {
+  id: '1',
+  key: 'fixture/notes/1',
+  from: 'fixture/notes',
+  reason: 'question',
+  title: 'The plan',
+  since: Date.now(),
+  open: { type: 'SHOW' },
+};
+
 /** The toolbar in a window that does what it asks, and what it asked */
 async function draw(...surfaces: SurfaceNavigationItem[]) {
   const shown = reactive(surfaces);
@@ -41,8 +51,11 @@ async function draw(...surfaces: SurfaceNavigationItem[]) {
         h(Toolbar, {
           surfaces: shown,
           activeSurface: surface('notes'),
+          attention: [WAITS],
+          attentionProblems: [],
           searchShortcut: 'cmd+k',
           onSearch: () => asked.push(['search']),
+          onOpenAttention: (key: string) => asked.push(['open attention', key]),
           onSelectSurface: (id: string) => asked.push(['select', id]),
           onOpenSurface: (id: string) => asked.push(['open', id]),
           onSetVisible(id: string, visible: boolean) {
@@ -80,6 +93,15 @@ it('has the search across everything over the surfaces, with the keys that do th
   expect(search.getAttribute('aria-keyshortcuts')).toBe('Meta+K');
   search.click();
   expect(asked).toEqual([['search']]);
+});
+
+it('has what needs the person beside it, whichever surface is open', async () => {
+  const asked = await draw(surface('notes'));
+  byRole('button', 'Needs you: 1 waiting').click();
+  await settle();
+  document.querySelector<HTMLElement>('[role="dialog"] li button')!.click();
+  await settle();
+  expect(asked).toEqual([['open attention', WAITS.key]]);
 });
 
 it('pops a surface out, and hides it, from the keyboard', async () => {
