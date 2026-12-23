@@ -25,7 +25,10 @@
 <script setup lang="ts">
 import { watch } from 'vue';
 import { EditorContent, type Editor } from '@tiptap/vue-3';
+import { createDocument } from '@tiptap/core';
+import type { Node } from '@tiptap/pm/model';
 import { Selection } from '@tiptap/pm/state';
+import { keepSpelling } from '@apackdev/sdk/utils/pure';
 import { createExtensions, type TiptapMode, type TiptapVariant } from './extensions.ts';
 import { getEditorConfig } from './editor-config.ts';
 import { useContributedEditor } from './internal/use-contributed-editor.ts';
@@ -116,17 +119,18 @@ const { suppressNodeDeletionEvents, onTransaction: subDocOnTransaction } = useSu
 });
 
 /**
- * The text as it was given, with what the editor writes it as: it has one spelling for what Markdown has several, and
- * keeps an empty last line of its own. Text that is as it was given is answered as it was given
+ * The text as it was given, with what the editor writes it as: it has one spelling for what Markdown has several. What
+ * nobody edited is answered as it was given
  */
 let given: { source: string; written: string } | undefined;
 /** The text as whoever holds it has it: what was last given, or last emitted */
 let held = props.modelValue;
-// Track values we've emitted to recognize echoes from parent (debounced round-trip)
-const emittedValues = new Set<string>();
+/** What was emitted and hasn't come back yet: a holder may give it back late, or only the last of it */
+let emitted: string[] = [];
 
+/** What the editor writes for its text. Empty lines at the end aren't part of it: the editor keeps one there itself */
 function getMarkdown(e: Pick<Editor, 'storage'> = editor.value!): string {
-  return e.storage.markdown.getMarkdown();
+  return e.storage.markdown.getMarkdown().replace(/(?:(?:^|\n+)&nbsp;)+$/, '');
 }
 
 function take(source: string, written: string) {
@@ -160,6 +164,36 @@ function resetContent(content: string, resetSelection = false) {
   suppressNodeDeletionEvents.value = true;
   editor.value.chain().setMeta('addToHistory', false).setContent(content).run();
   if (resetSelection) selectStart(editor.value);
+  take(content, getMarkdown());
+  suppressNodeDeletionEvents.value = false;
+}
+
+/** How many empty lines a document ends with, after its first */
+function emptyLinesAtEnd(doc: Node): number {
+  let count = 0;
+  for (let at = doc.childCount - 1; at > 0 && doc.child(at).type.name === 'paragraph' && doc.child(at).childCount === 0; at--) count++;
+  return count;
+}
+
+/**
+ * Shows a text that changed elsewhere, by what is different in it, so whoever reads or writes in another part of it stays
+ * where they are. It isn't theirs to undo.
+ */
+function showChange(content: string) {
+  const { state, view, schema, storage } = editor.value!;
+  let next = createDocument(storage.markdown.parser.parse(content), schema);
+  // The empty lines at the end stay, and the cursor in them
+  for (let missing = emptyLinesAtEnd(state.doc) - emptyLinesAtEnd(next); missing > 0; missing--) {
+    next = next.copy(next.content.addToEnd(state.doc.lastChild!));
+  }
+  const start = state.doc.content.findDiffStart(next.content);
+  const end = state.doc.content.findDiffEnd(next.content);
+  suppressNodeDeletionEvents.value = true;
+  if (start !== null && end) {
+    // Beside something alike, what is the same from the start and what is from the end share a part
+    const shared = Math.max(0, start - Math.min(end.a, end.b));
+    view.dispatch(state.tr.replace(start, end.a + shared, next.slice(start, end.b + shared)).setMeta('addToHistory', false));
+  }
   take(content, getMarkdown());
   suppressNodeDeletionEvents.value = false;
 }
@@ -246,10 +280,10 @@ const { editor, groups, generation, problem, resetDocument } = useContributedEdi
   onUpdate: () => {
     if (suppressNodeDeletionEvents.value) return;
     const written = getMarkdown();
-    const md = written === given?.written ? given.source : written;
+    const md = given && given.source !== given.written ? keepSpelling(given.source, given.written, written) : written;
     if (md === held) return;
     held = md;
-    emittedValues.add(md);
+    emitted.push(md);
     emit('update:modelValue', md);
   },
   ...(cfg.subDocumentTracking && { onTransaction: subDocOnTransaction }),
@@ -262,7 +296,9 @@ const { editor, groups, generation, problem, resetDocument } = useContributedEdi
 watch(
   () => props.modelValue,
   (newVal) => {
-    if (emittedValues.delete(newVal)) return;
+    const at = newVal === held ? emitted.length : emitted.indexOf(newVal);
+    emitted = at < 0 ? [] : emitted.slice(at + 1);
+    if (at >= 0) return;
     if (!editor.value) {
       held = newVal;
       resetDocument();
@@ -274,7 +310,7 @@ watch(
     }
     const written = getMarkdown();
     if (newVal === written) take(newVal, written);
-    else resetContent(newVal);
+    else showChange(newVal);
   },
 );
 
@@ -282,7 +318,7 @@ watch(
 watch(
   () => props.entityId,
   () => {
-    emittedValues.clear();
+    emitted = [];
     resetContent(props.modelValue, true);
   },
 );
