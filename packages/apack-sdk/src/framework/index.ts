@@ -24,7 +24,7 @@ export type { CommandAsk, CommandScope, FeatureCommand, FeatureCommands, Refusal
 export { describePack, frontendModulesOf, iconsOf, type FrontendModule, type PackPackage } from './describe.ts';
 export type { PackManifest as BuiltPackManifest, ScriptManifest, SettingsManifest } from './pack-manifest.ts';
 export { registrationOf } from './registration.ts';
-export { getShippedFlows, getShippedScripts } from './shipped.ts';
+export { getFlowEvents, getShippedFlows, getShippedScripts } from './shipped.ts';
 export { systemTakes } from './system-takes.ts';
 export type { ContentRuntime } from './content-runtime.ts';
 export { defineProjections, type ProjectionDefinition, type ProjectionDefinitions } from './projections.ts';
@@ -39,6 +39,7 @@ export {
   type ViewRequest,
   type ViewResult,
   type ViewUpdate,
+  type WatchedElsewhere,
 } from './views.ts';
 export { _surfaceTargets, _entityDestinationsProblem, type SurfaceDeclaration, type ComponentTarget } from './surface-declaration.ts';
 export { getPackHelp, type HelpDocument, type HelpArticle, type HelpProblem, type HelpCatalog, type HelpTarget } from './pack-help.ts';

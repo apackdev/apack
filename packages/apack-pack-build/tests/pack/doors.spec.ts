@@ -42,6 +42,7 @@ describe('the listing a door is written from', () => {
   it('is of the folders that hold a feature, with the modules of its that a door reads', () => {
     write('src/features/notes/feature.ts');
     write('src/features/notes/entities.ts');
+    write('src/features/notes/flow-events.ts');
     write('src/features/notes/be/contract.ts');
     write('src/features/boards/feature.ts');
     write('src/features/shared/format.ts');
@@ -49,8 +50,8 @@ describe('the listing a door is written from', () => {
       id: 'my-pack',
       settingsGroups: false,
       features: [
-        { id: 'boards', entities: false, settings: false, systemContract: false, surfaceContract: false },
-        { id: 'notes', entities: true, settings: false, systemContract: true, surfaceContract: false },
+        { id: 'boards', entities: false, settings: false, flowEvents: false, systemContract: false, surfaceContract: false },
+        { id: 'notes', entities: true, settings: false, flowEvents: true, systemContract: true, surfaceContract: false },
       ],
     });
   });

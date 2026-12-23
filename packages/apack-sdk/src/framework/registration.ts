@@ -99,6 +99,7 @@ function featureRegistration(feature: AnyFeature['definition'], declared: Featur
     ...(declared.settings && { settings: settingsOf(declared.settings) }),
     ...(views.length > 0 && { views: Object.fromEntries(views) }),
     ...(projections.length > 0 && { projections: Object.fromEntries(projections) }),
+    ...(declared.flowEvents && { flowEvents: declared.flowEvents }),
   };
 }
 

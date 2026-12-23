@@ -54,6 +54,7 @@ const runtime: HostRuntime = {
       findRuns: unused,
       stopActive: unused,
       prune: unused,
+      watch: unused,
     },
     inference: {
       generateText: unused,

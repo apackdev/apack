@@ -20,16 +20,22 @@ export interface RunNodeBase {
   parentId?: RunNodeId;
   /** The session's root, which the whole tree is pruned with */
   rootId: RunNodeId;
-  /** The flow whose nodes this run walks */
+  /** The flow it is a run of, a shipped one's `<pack>/<id>` too */
   flowId?: EARS.EntityId;
   /** The step, trigger or subflow node this one ran */
   nodeId?: EARS.EntityId;
   final?: boolean;
+  /** Why it failed */
+  error?: string;
 }
 
 /** A flow run: a session's root, or a subflow a step started */
 export interface FlowRunNode extends RunNodeBase {
   kind: 'flow';
+  /** Which of the flow's triggers fired */
+  triggerId?: string;
+  /** What happened, with what that carried as recorded: bounded */
+  event?: { name: string; payload?: unknown };
   /** `subflow` for a flow a step started */
   stepNodeType?: string;
   /** What the subflow step was given (its settings, with its mappings applied), as recorded: bounded */
@@ -59,7 +65,12 @@ export interface EventRunNode extends RunNodeBase {
 /** A step a track ran */
 export interface StepRunNode extends RunNodeBase {
   kind: 'step';
-  stepNodeType: string;
+  /** Which step of its flow, and of what type */
+  stepId?: string;
+  type?: string;
+  /** What it last said of how far it is */
+  progress?: string;
+  stepNodeType?: string;
   /** What the step was given (its settings, with its mappings applied), as recorded: bounded */
   input?: Record<string, unknown>;
   /** What the step returned, or `{ error }` when it failed */
@@ -89,6 +100,7 @@ export interface RunNodePatch {
   label?: string;
   input?: Record<string, unknown>;
   payload?: unknown;
+  progress?: string;
   result?: unknown;
 }
 
@@ -113,8 +125,8 @@ export interface RunHistory {
    * whose parent isn't in the history is returned but not recorded, and logged: a tree has no orphans.
    */
   start(node: RunNodeStart): RunNode;
-  /** Ends a node now, completed or failed; an id with no node is ignored */
-  finish(id: RunNodeId, status: 'completed' | 'failed'): void;
+  /** Ends a node now, with what it answered or why it failed; one that ended before, or an id with no node, is ignored */
+  finish(id: RunNodeId, status: Exclude<RunStatus, 'active'>, details?: { result?: unknown; error?: string }): void;
   /** Records a node's details: its label, attributes or result; an id with no node is ignored */
   update(id: RunNodeId, patch: RunNodePatch): void;
   get(id: RunNodeId): RunNode | undefined;
@@ -122,12 +134,14 @@ export interface RunHistory {
   findChildren(id: RunNodeId, page?: RunPage): RunNode[];
   /** A node and every node under it, or undefined */
   tree(id: RunNodeId): RunTree | undefined;
-  /** Flow nodes at any depth, newest first, of one flow when `flowId` is given */
-  findRuns(options?: { flowId?: EARS.EntityId; limit?: number; cursor?: RunNodeId }): RunNode[];
+  /** Flow nodes at any depth, newest first, of one flow when `flowId` is given. With `roots`, only those no other node ran */
+  findRuns(options?: { flowId?: EARS.EntityId; roots?: boolean; limit?: number; cursor?: RunNodeId }): RunNode[];
   /** Marks every node still `active` as `stopped`: what is left of runs a kill, a restart or the app closing ended */
   stopActive(): void;
   /** Removes whole runs: every session tree whose root is not active and ended before `before`. Returns how many */
   prune(options: { before: number }): number;
+  /** Runs a read of the history now, and again after a write that changes what it answers */
+  watch: Ears['watch'];
 }
 
 const logger = createLogger('run-history');
@@ -137,12 +151,13 @@ const logger = createLogger('run-history');
  * written, and bounding it again would wrap its marker in another. Storable is JSON's: what a run records is for
  * display, so a value JSON doesn't hold (`undefined`, a number that isn't finite) is left as JSON leaves it
  */
-function bounded<T extends RunNodePatch>(fields: T): T {
+function bounded<T extends RunNodePatch & { event?: FlowRunNode['event'] }>(fields: T): T {
   const json = (value: unknown) => (value === undefined ? undefined : (JSON.parse(JSON.stringify(value)) as unknown));
   return json({
     ...fields,
     ...(fields.input !== undefined && { input: truncateResult(fields.input) as Record<string, unknown> }),
     ...(fields.payload !== undefined && { payload: truncateResult(fields.payload) }),
+    ...(fields.event !== undefined && { event: { ...fields.event, payload: truncateResult(fields.event.payload) } }),
     ...(fields.result !== undefined && { result: truncateResult(fields.result) }),
   }) as T;
 }
@@ -221,10 +236,10 @@ export function _createRunHistory(runs: Ears): RunHistory {
       }
       return started;
     },
-    finish(id, status) {
+    finish(id, status, details = {}) {
       const existing = node(id);
       if (!existing || existing.status !== 'active') return;
-      runs.write(id as unknown as EARS.EntityId).setMany({ status, completedAt: runs.now() });
+      runs.write(id as unknown as EARS.EntityId).setMany({ ...bounded(details), status, completedAt: runs.now() });
     },
     update(id, patch) {
       const existing = node(id);
@@ -253,12 +268,20 @@ export function _createRunHistory(runs: Ears): RunHistory {
       const grow = (parent: RunNode): RunTree => ({ ...parent, children: (childrenOf.get(parent.id) ?? []).map(grow) });
       return grow(root);
     },
-    findRuns: ({ flowId, limit, cursor } = {}) => {
+    findRuns: ({ flowId, roots = false, limit, cursor } = {}) => {
       const flows =
         flowId === undefined
           ? where('kind', 'flow')
           : (runs.query('RunNode').where('flowId', flowId).where('kind', 'flow').ids() as unknown as RunNodeId[]);
-      return rows(paged(flows, { reverse: true, limit, cursor }));
+      if (!roots) return rows(paged(flows, { reverse: true, limit, cursor }));
+      // Read a page at a time until enough are roots: the whole history for the newest few would cost what it holds
+      const ids = paged(flows, { reverse: true, cursor });
+      const found: RunNode[] = [];
+      const page = limit ?? ids.length;
+      for (let from = 0; from < ids.length && found.length < page; from += page) {
+        found.push(...rows(ids.slice(from, from + page)).filter(({ parentId }) => parentId === undefined));
+      }
+      return found.slice(0, page);
     },
     stopActive() {
       const now = runs.now();
@@ -280,6 +303,7 @@ export function _createRunHistory(runs: Ears): RunHistory {
       });
       return removed;
     },
+    watch: (...watching) => runs.watch(...watching),
   };
   return history;
 }

@@ -5,7 +5,7 @@ import type { Entity } from '../define/entity.ts';
 import type { AnyFeature, Artifact, Block, MachineSurface, References, SettingsPart, Step } from '../define/feature.ts';
 import type { ContentSource, Pack, SettingsGroup } from '../define/pack.ts';
 import { scriptText } from '../define/script-text.ts';
-import { outputSchema, paramsSchema, type ScriptDefinition } from '../define/script.ts';
+import { outputSchema, paramsSchema, type ParamSchema, type ScriptDefinition } from '../define/script.ts';
 import type { FilePath } from '../define/source.ts';
 import { manifestProblems } from './manifest-problems.ts';
 import { systemAnswers } from './system-takes.ts';
@@ -141,6 +141,7 @@ function describeFeature({ definition, file }: AnyFeature, at: string[], takeFro
     surface: definition.surface && describeSurface(definition.surface, [...at, 'surface'], take),
     services: namesOf(definition.services),
     projections: namesOf(definition.projections),
+    flowEvents: each(definition.flowEvents, ({ schema }) => schema as ParamSchema),
     references: definition.references && describeReferences(definition.references, [...at, 'references'], take),
     steps: each(definition.steps, (step, type) => describeStep(step, [...at, 'steps', type], takeFrom(step.file ?? file))),
     artifacts: each(definition.artifacts, ({ icon, fe, file: from }: Artifact, type) => ({
