@@ -6,7 +6,7 @@ import type { ShellHandlers, ShellScope } from './shell-scope.ts';
 export const hotkeyHandlers = ({ packs, settings }: ShellScope) =>
   ({
     PROCESS_GLOBAL_HOTKEY: (event, { data, raise }) => {
-      if (data.hotkeysDisabled) return;
+      if (data.hotkeysDisabled || data.palette.isOpen) return;
       const { hotkeyEvent, originalEvent } = event;
       const actionType = processHotkeys(hotkeyEvent, settings.port.get<AppSettings>({ kind: 'app' })?.hotkeys ?? {}, {
         toggleInspectionPanel: 'TOGGLE_INSPECTION_PANEL',

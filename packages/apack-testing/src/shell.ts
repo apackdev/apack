@@ -214,6 +214,7 @@ export async function startShell(
         subscribe: () => () => {},
         // The test's surfaces are registered up front: there are no pack frontends to load
         running: () => [],
+        offers: () => [],
         surfaces: () =>
           [...packs.surfaceBindings()].map(([featureRef, accepted]) => ({
             featureRef: featureRef as FeatureRef,

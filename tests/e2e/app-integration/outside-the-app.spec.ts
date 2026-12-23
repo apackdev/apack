@@ -19,7 +19,7 @@ test('the app launched again brings back the window it has', async ({ appPage, e
   await electronApp.evaluate(({ app }, link) => {
     app.emit('second-instance', {}, ['apack', link], '');
   }, LINK);
-  const question = appPage.getByRole('dialog', { name: 'Install memos?' });
+  const question = appPage.getByRole('alertdialog', { name: 'Install memos?' });
   await expect(question).toBeVisible();
 
   expect(await windowCount(electronApp)).toBe(before);
@@ -27,18 +27,21 @@ test('the app launched again brings back the window it has', async ({ appPage, e
   await expect(question).toBeHidden();
 });
 
-test('an install link asks before anything is fetched or installed', async ({ appPage, electronApp }) => {
+test('an install link asks before anything is fetched or installed', async ({ app, appPage, electronApp }) => {
   await electronApp.evaluate(({ app: electron }, link) => {
     electron.emit('open-url', { preventDefault() {} }, link);
   }, LINK);
 
-  const question = appPage.getByRole('dialog', { name: 'Install memos?' });
+  const question = appPage.getByRole('alertdialog', { name: 'Install memos?' });
   await expect(question).toContainText('github.com/acme/memos');
   await expect(question).toContainText('v1.0.0');
-  expect(await appPage.evaluate(() => (window as any).applicationState.system.read({ ref: 'host/packs' }).data.installing)).toBeNull();
 
   await question.getByRole('button', { name: 'Cancel' }).click();
   await expect(question).toBeHidden();
+  // An install would be listed here while it goes on, and say in a notice how it ended
+  await app.openSettings('packs');
+  await expect(appPage.getByRole('group', { name: 'Default Setup', exact: true })).toBeVisible();
+  await expect(appPage.getByText(/acme\/memos|install memos/)).toHaveCount(0);
 });
 
 test("a site in the in-app browser can't read the clipboard", async ({ app, electronApp }) => {

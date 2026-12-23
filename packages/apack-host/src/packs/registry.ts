@@ -48,7 +48,7 @@ import { captureStepBinding } from './step-bindings.ts';
 
 export type { PackRegistration, PackLifecycleHooks, PackEARS, PackMigration };
 
-/** What the app lists of a pack's feature (the Packs surface shows it) */
+/** What the app lists of a pack's feature (Settings shows it with the pack) */
 export interface PackFeatureSummary {
   id: string;
   description: string;
@@ -129,7 +129,7 @@ export interface InstalledPackSummary extends PackExtensions {
 }
 
 /**
- * One decision about one content item, as the Packs view draws it: what the item is, which parts moved, and
+ * One decision about one content item, as Settings draws it: what the item is, which parts moved, and
  * which kind of decision it is (`ContentOffer`).
  *
  * `label` is the item rendered from its own key (`describeContentKey`), because the key already holds the

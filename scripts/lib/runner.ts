@@ -84,7 +84,13 @@ export const withBinariesOf = (root: string): NodeJS.ProcessEnv => ({
 const git = (root: string, args: readonly string[], input?: string) =>
   execFileSync('git', ['--no-optional-locks', ...args], { cwd: root, input, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
 
-/** Every file of the working tree that git does not ignore, untracked ones too. Only a changed file is read */
+/** The path of every file of the working tree that git does not ignore, untracked ones too. No file is read */
+export const treePaths = (root: string): string[] =>
+  git(root, ['ls-files', '--cached', '--others', '--exclude-standard', '-z'])
+    .split('\0')
+    .filter((file) => file !== '' && fs.existsSync(path.join(root, file)));
+
+/** Those files, each with the id of its content. Only a changed file is read */
 export function treeFiles(root: string): Files {
   const files = new Map<string, string>();
   for (const entry of git(root, ['ls-files', '--stage', '-z']).split('\0')) {
@@ -252,13 +258,14 @@ export class Runner {
       '(version 1) (allow default)',
       rule('deny', 'subpath', ['.']),
       rule('allow', 'literal', above),
-      '(allow file-read-data (regex #"/(node_modules|\\.git|\\.apack)(/|$)"))',
+      // What is installed, and what a build and a test make for themselves
+      '(allow file-read-data (regex #"/(node_modules|\\.git|\\.apack|\\.temp)(/|$)"))',
       rule('allow', 'subpath', step.inputs),
       rule('deny', 'subpath', outputs),
       rule('allow', 'subpath', built),
       rule('deny', 'literal', leftOut),
-      // What reads the processes is refused inside a sandbox, being another user's program
-      '(allow process-exec* (literal "/bin/ps") (with no-sandbox))',
+      // Neither works inside a sandbox: what reads the processes is another user's program, and no sandbox makes another
+      '(allow process-exec* (literal "/bin/ps") (literal "/usr/bin/sandbox-exec") (with no-sandbox))',
     ].join('\n');
   }
 

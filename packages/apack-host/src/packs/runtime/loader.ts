@@ -55,12 +55,12 @@ export interface PackRuntimeModule {
   setCompiledDir?: (dir: string) => void;
 }
 
-/** Why the loader didn't load an installed pack, said as the Packs view shows it after "Failed to load:" */
+/** Why the loader didn't load an installed pack, said as Settings shows it after "It doesn't run:" */
 export interface PackLoadProblem {
   problem: string;
 }
 
-/** Where the loader records why it skipped a pack: the app's registry, which the Packs view reads it from */
+/** Where the loader records why it skipped a pack: the app's registry, which the list of packs reads it from */
 export type LoadProblemSink = Pick<PackRegistry, 'recordLoadProblem'>;
 
 function skipped(id: string, problem: string): PackLoadProblem {
