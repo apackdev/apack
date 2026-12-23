@@ -1,8 +1,8 @@
 import { connect } from 'node:net';
-import { ipcMain, type MessagePortMain } from 'electron';
+import type { MessagePortMain } from 'electron';
 import { terminalViewEndpoint } from '@apackdev/host/services';
 import { createPortBytes } from '@app/preload/port-bytes';
-import { appWindowOf } from '../app-window.ts';
+import { onPort } from '../ipc.ts';
 
 /** The longest answer to the greeting a broker is given to send before the connection is taken to be something else */
 const GREETING_BYTES = 4096;
@@ -81,19 +81,6 @@ export function joinTerminalBroker(port: MessagePortMain, endpoint: ReturnType<t
 
 /** Connects a window to the terminal broker when it asks, over the port it asks with */
 export function connectTerminalViews(): void {
-  ipcMain.on('terminal:views', (event, target?: unknown) => {
-    const [port] = event.ports;
-    if (!port) return;
-    if (!appWindowOf(event)) {
-      console.warn('[terminal] refused a connection to the broker asked for by something other than an app window');
-      return port.close();
-    }
-    try {
-      // A target is the key of one of this app's own sockets, which the host checks it is
-      joinTerminalBroker(port, terminalViewEndpoint(typeof target === 'string' ? target : undefined));
-    } catch (error) {
-      console.warn('[terminal] no broker for a window to draw from', error);
-      port.close();
-    }
-  });
+  // A target is the key of one of this app's own sockets, which the host checks it is
+  onPort('terminal:views', (_window, port, target) => joinTerminalBroker(port, terminalViewEndpoint(target)));
 }

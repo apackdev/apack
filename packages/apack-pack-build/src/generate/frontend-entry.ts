@@ -1,6 +1,7 @@
 /**
  * `pack-entry-fe.ts`: what the pack registers in a window.
  */
+import { _settingsParts, type SettingsDefinition } from '@apackdev/sdk/framework';
 import { _declarationRevision, packFeatures } from '@apackdev/pack-format';
 import { dataLiteral, propertyKey } from '../code-literals.ts';
 import { HEADER, surfaceBinding, toImportPath } from './output.ts';
@@ -12,12 +13,18 @@ export function generateFrontendEntry(context: GenerationContext): string {
   const { manifest, root } = context;
   const features = packFeatures(manifest);
   const surfaceFeatures = features.filter((f) => f.surface);
-  const featureForms = features.filter((f) => f.settings?.form);
-  const groupForms = Object.entries(manifest.extensions?.settings ?? {}).filter(([, definition]) => definition.form);
-  const formImports = [
-    ...featureForms.map((f) => `import __settingsFeature_${f.id} from '${toImportPath(root, f.settings!.form!)}';`),
-    ...groupForms.map(([id, definition]) => `import __settingsGroup_${id} from '${toImportPath(root, definition.form!)}';`),
-  ];
+  const groups = Object.entries(manifest.extensions?.settings ?? {});
+  const settingsComponents = new Map<string, string>();
+  const settingsComponent = (path: string) => {
+    const local = settingsComponents.get(path) ?? `__settings_${settingsComponents.size}`;
+    settingsComponents.set(path, local);
+    return local;
+  };
+  const settingsForm = ({ form }: SettingsDefinition) => (typeof form === 'string' ? settingsComponent(form) : undefined);
+  const settingsParts = (definition: SettingsDefinition) => {
+    const parts = _settingsParts(definition).map((path) => `${dataLiteral(path)}: ${settingsComponent(path)}`);
+    return parts.length ? `{ ${parts.join(', ')} }` : undefined;
+  };
 
   const surfaceImports: string[] = [];
   const surfaceDefinitions: string[] = [];
@@ -56,12 +63,15 @@ export function generateFrontendEntry(context: GenerationContext): string {
   const defaultFeature = surfaceFeatures.find((f) => f.surface?.default);
   // A designated feature with no surface is listed for its role, so a frontend send to that role resolves
   const featureEntries = features
-    .filter((f) => f.surface || f.designation || f.settings?.form || f.references)
+    .filter((f) => f.surface || f.designation || f.settings?.form || _settingsParts(f.settings).length || f.references)
     .map((f) => {
       const parts = f.surface ? [`surface: ${surfaceBinding(f.id)}`] : [];
       if (f.designation) parts.push(`designation: '${f.designation}'`);
       if (f === defaultFeature) parts.push('default: true');
-      if (f.settings?.form) parts.push(`settingsForm: __settingsFeature_${f.id}`);
+      const form = f.settings && settingsForm(f.settings);
+      if (form) parts.push(`settingsForm: ${form}`);
+      const formParts = f.settings && settingsParts(f.settings);
+      if (formParts) parts.push(`settingsParts: ${formParts}`);
       if (f.references) parts.push(`references: FEATURE_REFERENCES[${dataLiteral(f.id)}]!`);
       return `    '${f.id}': { ${parts.join(', ')} },\n`;
     })
@@ -114,7 +124,16 @@ export function generateFrontendEntry(context: GenerationContext): string {
   }
 
   const regProps: string[] = [];
-  if (groupForms.length) regProps.push(`  settingsForms: { ${groupForms.map(([id]) => `'${id}': __settingsGroup_${id}`).join(', ')} },`);
+  for (const [field, of] of [
+    ['settingsForms', settingsForm],
+    ['settingsParts', settingsParts],
+  ] as const) {
+    const entries = groups.flatMap(([id, definition]) => {
+      const value = of(definition);
+      return value ? [`'${id}': ${value}`] : [];
+    });
+    if (entries.length) regProps.push(`  ${field}: { ${entries.join(', ')} },`);
+  }
   if (steps.literal) regProps.push(`  steps: ${steps.literal},`);
   if (contributions.length) regProps.push(`  textEditor: { ${contributions.join(', ')} },`);
   if (appExt.length) {
@@ -124,9 +143,11 @@ export function generateFrontendEntry(context: GenerationContext): string {
   if (artifacts.literal) regProps.push(`  artifacts: ${artifacts.literal},`);
   if (blocks.literal) regProps.push(`  blocks: ${blocks.literal},`);
 
+  const settingsImports = [...settingsComponents].map(([path, local]) => `import ${local} from '${toImportPath(root, path)}';`);
+
   return `${HEADER}
 import type { PackFERegistration${surfaceFeatures.length ? ', SurfaceDefinition' : ''} } from '@apackdev/sdk/fe';
-${[...new Set([...surfaceImports, ...formImports, ...extraImports])].join('\n')}
+${[...new Set([...surfaceImports, ...settingsImports, ...extraImports])].join('\n')}
 ${surfaceDefinitions.join('\n')}
 
 export default {

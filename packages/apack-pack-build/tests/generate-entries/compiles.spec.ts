@@ -301,6 +301,55 @@ describe('generated views compile', () => {
   });
 });
 
+describe('generated commands compile', () => {
+  it('types ask by what each command takes, answers and may refuse as, for a feature with no system', async () => {
+    write(
+      'src/features/tags/be/commands.ts',
+      [
+        "import type { FeatureCommands } from '@apackdev/sdk/framework';",
+        'export const tagCommands = {',
+        "  rename: { refuses: ['taken'], run: ({ from }: { from: string; to: string }) => ({ was: from }) },",
+        '  count: { run: async () => 3 },',
+        '} satisfies FeatureCommands;',
+      ].join('\n'),
+    );
+    const files = await generatePackFiles(
+      manifest({ features: [{ id: 'tags', commands: 'src/features/tags/be/commands.ts#tagCommands' }] }),
+      { packRoot: root },
+    );
+    expect(files['src/__generated__/pack-entry.ts']).toContain('      commands: __commands_tags');
+    write(
+      'src/probe.ts',
+      [
+        "import { ask } from './__generated__/events.ts';",
+        "import { state } from './__generated__/state.ts';",
+        'export async function probe() {',
+        "  const renamed = await ask('tags', { type: 'rename', from: 'a', to: 'b' });",
+        '  if (renamed.ok) { const was: string = renamed.value.was; void was; }',
+        "  else if (renamed.failure.kind === 'taken') return;",
+        "  const counted = await ask('tags', { type: 'count' });",
+        '  if (counted.ok) { const count: number = counted.value; void count; }',
+        '  // @ts-expect-error a command takes what its run does',
+        "  void ask('tags', { type: 'rename', from: 1 });",
+        '  // @ts-expect-error a command the feature does not have',
+        "  void ask('tags', { type: 'remove' });",
+        '}',
+        'void state;',
+      ].join('\n'),
+    );
+    expect(typecheck(files, ['src/probe.ts', 'src/__generated__/pack-entry.ts'])).toEqual([]);
+  });
+
+  it('refuses a commands export that is no object', async () => {
+    write('src/features/tags/be/commands.ts', 'export function tagCommands() { return {}; }\n');
+    await expect(
+      generatePackFiles(manifest({ features: [{ id: 'tags', commands: 'src/features/tags/be/commands.ts#tagCommands' }] }), {
+        packRoot: root,
+      }),
+    ).rejects.toThrow('Feature "tags": commands: "tagCommands" in src/features/tags/be/commands.ts must export an object of commands');
+  });
+});
+
 describe('generated #generated/state compiles', () => {
   it('binds PackNet with bare own refs, qualified dependency/host refs, normalized asks, and Vue-free PackViews', async () => {
     write(

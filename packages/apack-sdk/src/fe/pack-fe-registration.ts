@@ -16,6 +16,8 @@ export interface PackFEFeature {
   references?: ReferenceBindings;
   /** Custom presentation for this feature's declared preferences, independent of its surface. */
   settingsForm?: Component;
+  /** The components its settings page has parts from, by the path the page's `layout` names each by */
+  settingsParts?: Readonly<Record<string, Component>>;
   /** The role the feature plays (apack.json `features[].designation`) */
   designation?: string;
   /** This pack's surface to open when the app starts; only a feature with a surface claims it */
@@ -32,6 +34,8 @@ export interface PackFERegistration {
   features?: Record<string, PackFEFeature>;
   /** Pack settings group id → its declared custom form. */
   settingsForms?: Record<string, Component>;
+  /** Pack settings group id → the components its page has parts from, as a feature's `settingsParts` */
+  settingsParts?: Record<string, Readonly<Record<string, Component>>>;
   steps?: StepDefinition[];
   textEditor?: Record<string, TextEditorExtensions>;
   appExtensions?: Record<string, Component>;

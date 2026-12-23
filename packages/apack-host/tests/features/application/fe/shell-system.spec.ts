@@ -546,7 +546,7 @@ describe('frontend @apackdev/state shell system', () => {
     const probeRef = `${PACK_ID}/probe` as FeatureRef;
     const probeSurface: Surface = { id: probeRef, label: 'Probe', state: probeState, canvas: {} };
 
-    const { fake, shell } = startFakeShell([emptySurface('host/packs')]);
+    const { fake } = startFakeShell([emptySurface('host/packs')]);
     fake.client.connect();
     await settle();
 

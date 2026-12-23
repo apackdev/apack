@@ -8,6 +8,7 @@ import {
   _stepFrontendTargets,
   _surfaceTargets,
   type PackManifest,
+  type SettingsDefinition,
 } from '@apackdev/sdk/framework';
 import { packFeatures } from '@apackdev/pack-format';
 
@@ -33,6 +34,13 @@ export function _packModuleTargets(manifest: Partial<PackManifest>): ModuleTarge
   ) => {
     if (target !== undefined) targets.push({ path, target, kind, reference, label, conventionalExport });
   };
+  const settingsPage = (prefix: string[], label: string, { form, layout = [] }: Partial<SettingsDefinition> = {}) => {
+    if (typeof form === 'string') add([...prefix, 'form'], form, 'component', 'module', `${label}form`);
+    for (const [index, part] of layout.entries()) {
+      if ('component' in part)
+        add([...prefix, 'layout', String(index), 'component'], part.component, 'component', 'module', `${label}layout[${index}]`);
+    }
+  };
   for (const feature of packFeatures(manifest)) {
     const prefix = ['features', feature.id];
     const field = (
@@ -41,7 +49,7 @@ export function _packModuleTargets(manifest: Partial<PackManifest>): ModuleTarge
       kind: ModuleTarget['kind'] = 'script',
       reference: ModuleTarget['reference'] = 'named',
     ) => add([...prefix, ...name.split('.')], target, kind, reference, `Feature "${feature.id}": ${name}`);
-    field('settings.form', feature.settings?.form, 'component', 'module');
+    settingsPage([...prefix, 'settings'], `Feature "${feature.id}": settings.`, feature.settings);
     for (const [name, target] of feature.references ? _referenceTargets(feature.references) : []) {
       const icon = name.endsWith('.icon');
       field(`references.${name}`, target, icon ? 'component' : 'script', icon ? 'default' : 'named');
@@ -52,6 +60,7 @@ export function _packModuleTargets(manifest: Partial<PackManifest>): ModuleTarge
     for (const [name, target] of Object.entries(feature.services ?? {})) field(`services.${name}`, target);
     for (const [name, target] of Object.entries(feature.repositories ?? {})) field(`repositories.${name}`, target);
     field('views', feature.views);
+    field('commands', feature.commands);
     field('projections', feature.projections);
     for (const [name, target] of feature.surface ? _surfaceTargets(feature.surface) : []) {
       field(
@@ -64,7 +73,7 @@ export function _packModuleTargets(manifest: Partial<PackManifest>): ModuleTarge
     field('types', feature.types, 'types', 'module');
   }
   for (const [name, definition] of Object.entries(manifest.extensions?.settings ?? {})) {
-    add(['extensions', 'settings', name, 'form'], definition.form, 'component', 'module', `Settings group "${name}": form`);
+    settingsPage(['extensions', 'settings', name], `Settings group "${name}": `, definition);
   }
   for (const { name, owner, shape } of _packEntities(manifest)) {
     if (shape !== null) add([...owner.split('.'), 'entities', name], shape, 'type', 'named', `Entity shape "${name}"`);

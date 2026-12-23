@@ -46,6 +46,20 @@ export type StandardFailureKind = 'failed' | 'unavailable';
 export type ContractAsks<C> = C extends { asks: infer Asks } ? Asks : {};
 
 /**
+ * A feature's commands (`FeatureCommands`) as asks: each takes what its `run` does, answers with what that returns or
+ * resolves to, and is refused as the kinds it lists
+ */
+export type CommandAsks<Commands> = {
+  [K in keyof Commands & string]: Commands[K] extends { run: (args: infer Args, ...scope: never[]) => infer Answer }
+    ? { args: unknown extends Args ? {} : Args; answer: Awaited<Answer> } & (Commands[K] extends {
+        refuses: readonly (infer Kind extends string)[];
+      }
+        ? { refuses: Record<Kind, {}> }
+        : {})
+    : never;
+};
+
+/**
  * One `AskDeclaration` normalized to `@apackdev/state`'s `AskShape`: `args` defaults to `{}`,
  * `answer` defaults to `void`, and `refuses` / `progress` are carried through when declared.
  */

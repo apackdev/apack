@@ -56,6 +56,14 @@ function parseSymlinkId(itemId: string): { rootId: string; relPath: string } | n
   return slashIdx === -1 ? { rootId: rest, relPath: '' } : { rootId: rest.slice(0, slashIdx), relPath: rest.slice(slashIdx + 1) };
 }
 
+/** A name for a new file that nothing shown in its folder has, in another case included, since a disk may tell none apart */
+function newFileName(items: readonly Read<LibraryItem>[]): string {
+  const taken = new Set(items.map((item) => item.name.toLowerCase()));
+  let name = 'New Document.txt';
+  for (let n = 2; taken.has(name.toLowerCase()); n++) name = `New Document ${n}.txt`;
+  return name;
+}
+
 function findItemById(
   items: readonly Read<LibraryItem>[],
   expandedFolderChildren: Read<Record<EARS.EntityId, LibraryItem[]>>,
@@ -665,7 +673,7 @@ export const librarySystem = state<LibraryShape, LibraryEvents>()({
           if (data.isInSymlinkContext) {
             if (data.currentFolderId) {
               call('createDocument', {
-                name: 'New Document.txt',
+                name: newFileName(data.items),
                 content: [],
                 tags: [],
                 collectionId: data.currentFolderId,

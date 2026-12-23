@@ -4,7 +4,20 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { emit, fileIn, note, oneShotAnswer, questionIn, readLines, released, scriptIn, stepsIn, wordsOf, writeFile } from './script.mjs';
+import {
+  emit,
+  fileIn,
+  note,
+  oneShotAnswer,
+  questionIn,
+  readLines,
+  released,
+  scriptIn,
+  sightOf,
+  stepsIn,
+  wordsOf,
+  writeFile,
+} from './script.mjs';
 
 const args = process.argv.slice(2);
 const has = (flag) => args.includes(flag);
@@ -12,6 +25,13 @@ const option = (flag) => (has(flag) ? args[args.indexOf(flag) + 1] : undefined);
 const print = (text, code = 0) => process.stdout.write(`${text}\n`, () => process.exit(code));
 
 note({ agent: 'claude-code', args, cwd: process.cwd(), env: { CLAUDE_CONFIG_DIR: process.env.CLAUDE_CONFIG_DIR } });
+
+// The git worktree it makes for itself, and goes on in; a folder is as much of one as anything here looks at
+if (has('--worktree')) {
+  const worktree = path.join(process.cwd(), '.claude', 'worktrees', 'its-own');
+  fs.mkdirSync(worktree, { recursive: true });
+  process.chdir(worktree);
+}
 
 // ─── Sessions, one file of lines each, where the CLI keeps them ──────────────
 
@@ -28,9 +48,24 @@ const readSession = (id) =>
         .map((line) => JSON.parse(line))
     : undefined;
 
+/** How full it says a session is */
+const CONTEXT_REPORT = `## Context Usage
+
+**Model:** fake-claude
+**Tokens:** 12k / 200k (6%)
+
+### Estimated usage by category
+
+| Category | Tokens | Percentage |
+|---|---|---|
+| Messages | 12k | 6.0% |
+| Free space | 188k | 94.0% |
+`;
+
 if (has('--version')) print('2.1.0 (Claude Code)');
 else if (args[0] === 'auth') print(JSON.stringify({ loggedIn: true, authMethod: 'claude.ai', email: 'user@example.com' }));
 else if (has('--rewind-files')) rewindFiles(option('--resume'), option('--rewind-files'));
+else if (option('-p') === '/context') print(CONTEXT_REPORT);
 else if (has('-p')) print(oneShotAnswer());
 else if (has('--print')) converse();
 else print(`The fake Claude Code does not answer ${args.join(' ')}`, 2);
@@ -119,8 +154,8 @@ function converse() {
     }
   }
 
-  /** Asks the app whether a tool may be used, and gives its answer */
-  function permission(tool, input, toolUseId) {
+  /** Asks the app whether a tool may be used, and gives its answer; none where the turn is stopped, or `takenBack` aborts */
+  function permission(tool, input, toolUseId, takenBack) {
     const requestId = randomUUID();
     emit({
       type: 'control_request',
@@ -129,7 +164,7 @@ function converse() {
     });
     return new Promise((resolve) => {
       asked.set(requestId, resolve);
-      stop.signal.addEventListener('abort', () => {
+      AbortSignal.any([stop.signal, ...(takenBack ? [takenBack] : [])]).addEventListener('abort', () => {
         emit({ type: 'control_cancel_request', request_id: requestId });
         resolve(undefined);
       });
@@ -173,9 +208,7 @@ function converse() {
       return;
     }
     if (text.trim() === '/context') {
-      const report =
-        '## Context Usage\n\n**Model:** fake-claude\n**Tokens:** 12k / 200k (6%)\n\n| Category | Tokens | Percentage |\n|---|---|---|\n| Messages | 12k | 6.0% |\n';
-      result({ subtype: 'success', result: report, total_cost_usd: 0 });
+      result({ subtype: 'success', result: CONTEXT_REPORT, total_cost_usd: 0 });
       return;
     }
     if (text.startsWith('/compact')) {
@@ -226,14 +259,14 @@ function converse() {
       if (written) assistant({ type: kind, [kind]: written });
     }
     /** Uses a tool: asks first unless it may, does it, and gives back what it answered */
-    async function use(tool, input, act) {
+    async function use(tool, input, act, { asks = !mayUse(tool), takenBack } = {}) {
       begin();
       const toolUseId = `toolu_${randomUUID()}`;
       stream({ type: 'content_block_start', index: 0, content_block: { type: 'tool_use', id: toolUseId, name: tool, input: {} } });
       stream({ type: 'content_block_stop', index: 0 });
       assistant({ type: 'tool_use', id: toolUseId, name: tool, input });
       end();
-      const verdict = mayUse(tool) ? { behavior: 'allow', updatedInput: input } : await permission(tool, input, toolUseId);
+      const verdict = asks ? await permission(tool, input, toolUseId, takenBack) : { behavior: 'allow', updatedInput: input };
       if (!verdict) return undefined;
       const answered = (output, isError) => {
         const block = { type: 'tool_result', tool_use_id: toolUseId, content: output, ...(isError && { is_error: true }) };
@@ -241,13 +274,13 @@ function converse() {
         keep(line);
         emit({ ...line, session_id: id });
       };
-      if (verdict.behavior !== 'allow') answered(verdict.message, true);
+      if (verdict.behavior !== 'allow') answered(`<tool_use_error>${verdict.message}</tool_use_error>`, true);
       else answered(act(verdict.updatedInput));
       return verdict;
     }
 
-    try {
-      for (const { verb, words: said } of stepsIn(text)) {
+    async function act(steps) {
+      for (const { verb, words: said } of steps) {
         if (signal.aborted) break;
         switch (verb) {
           case 'say':
@@ -270,34 +303,52 @@ function converse() {
             });
             break;
           }
+          case 'make': {
+            const { file, content: written } = fileIn(said, process.cwd());
+            await use(
+              'Bash',
+              { command: `echo ${written.trim()}`, description: 'A command' },
+              () => {
+                writeFile({ file, content: written });
+                return '';
+              },
+              { asks: false },
+            );
+            break;
+          }
           case 'ask': {
-            const { question, options } = questionIn(said);
-            const input = {
-              questions: [
-                {
-                  question,
-                  header: 'A choice',
-                  multiSelect: false,
-                  options: options.map((label) => ({ label, description: `Take ${label}` })),
-                },
-              ],
-            };
+            const { question } = questionIn(said);
             let chosen;
-            await use('AskUserQuestion', input, ({ answers }) => {
+            await use('AskUserQuestion', questionsOf(said), ({ answers }) => {
               chosen = answers?.[question];
               return `User has answered your questions: ${JSON.stringify(answers)}`;
             });
             if (chosen) await write('text', `You chose ${chosen}.`);
             break;
           }
-          case 'plan':
-            await use('ExitPlanMode', { plan: said }, () => 'User has approved your plan. You can now start coding.');
+          case 'wonder': {
+            const takenBack = new AbortController();
+            void released('wonder', signal).then(() => takenBack.abort());
+            await use('AskUserQuestion', questionsOf(said), () => 'User has answered your questions', { takenBack: takenBack.signal });
             break;
+          }
+          case 'plan': {
+            const verdict = await use('ExitPlanMode', { plan: said }, () => 'User has approved your plan. You can now start coding.');
+            // What the user wants of the plan instead is done in the place of the rest
+            if (verdict?.behavior === 'deny') return act(stepsIn(verdict.message));
+            break;
+          }
           case 'wait':
             await released(said, signal);
             break;
           case 'recall':
             await write('text', `I was told: ${told(lines).join(' | ')}`);
+            break;
+          case 'look':
+            await write('text', sightOf(imagesIn(content)));
+            break;
+          case 'rules':
+            await write('text', `My rules: ${option('--append-system-prompt') ?? 'none'}`);
             break;
           case 'fail':
             throw new TurnFailed(said);
@@ -306,6 +357,10 @@ function converse() {
             process.exit(3);
         }
       }
+    }
+
+    try {
+      await act(stepsIn(text));
       end();
       if (signal.aborted) result({ subtype: 'error_during_execution', is_error: true, errors: ['Request was aborted.'] });
       else result({ subtype: 'success', is_error: false, result: answer });
@@ -315,6 +370,18 @@ function converse() {
       result({ subtype: 'error_during_execution', is_error: true, errors: [error.message] });
     }
   }
+}
+
+const imagesIn = (content) =>
+  typeof content === 'string'
+    ? []
+    : content.filter((b) => b.type === 'image').map(({ source }) => ({ mimeType: source.media_type, data: source.data }));
+
+/** What its question tool is called with, to ask what a step says */
+function questionsOf(words) {
+  const { question, options } = questionIn(words);
+  const choices = options.map((label) => ({ label, description: `Take ${label}` }));
+  return { questions: [{ question, header: 'A choice', multiSelect: false, options: choices }] };
 }
 
 /** The messages of the user's a session holds, a tool's answers aside */

@@ -20,7 +20,11 @@ export type {
   PackMigration,
   PackMigrations,
 } from './pack-registration.ts';
-export type { CommandScope, FeatureCommand, FeatureCommands } from './commands.ts';
+export type { CommandScope, FeatureCommand, FeatureCommands, Refusals } from './commands.ts';
+export { describePack, frontendModulesOf, type FrontendModule, type PackPackage } from './describe.ts';
+export type { SettingsManifest } from './pack-manifest.ts';
+export { registrationOf } from './registration.ts';
+export { systemTakes } from './system-takes.ts';
 export type { ContentRuntime } from './content-runtime.ts';
 export { defineProjections, type ProjectionDefinition, type ProjectionDefinitions } from './projections.ts';
 export {
@@ -92,7 +96,7 @@ export type {
   StepTriggerDeclaration,
 } from './declaration-types.ts';
 export type { PackContentPreview, PackContentPreviewItem } from './preview-types.ts';
-export { _assertSettingsDefinitionStructure, _settingsJsonProblems } from './settings-json.ts';
+export { _assertSettingsDefinitionStructure, _settingsJsonProblems, _settingsParts } from './settings-json.ts';
 export { onPackCatalogChanged, type NativePackDeclaration } from './pack-catalog.ts';
 export {
   _eventContractsProblem,

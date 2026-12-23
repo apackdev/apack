@@ -1,12 +1,12 @@
 # @app/main
 
-The Electron main process. It decides the app environment, spawns the API server as a child process, owns every window, registers the custom protocols and answers the renderer's IPC calls. It holds no app logic: pack systems run in the API process (`packages/server`), surfaces in the renderer. The root `CLAUDE.md` covers environment inference in brief, and `docs/public-facing/architecture.md` covers the data dir layout and the `pack://` protocol from a pack author's side.
+The Electron main process. It decides the app environment, spawns the API server as a child process, owns every window, registers the custom protocols and answers the renderer's IPC calls. It holds no app logic: pack systems run in the API process (`packages/server`), surfaces in the renderer. The root `CLAUDE.md` covers environment inference in brief, and `packages/apack-host/CLAUDE.md` what the data dir holds.
 
 ## Entry
 
-`packages/entry-point.mjs` (the app's `main`) imports main's built `dist/index.js` and calls `initApp({ renderer, preload })` (`src/index.ts`, typed by `src/AppInitConfig.ts`). The entry point passes where the renderer and the preload are; what main imports of `@app/preload` is only what the two share (`port-bytes`):
+`packages/entry-point.mjs` (the app's `main`) imports main's built `dist/index.js` and calls `initApp({ renderer, preload })` (`src/index.ts`, typed by `src/AppInitConfig.ts`). The entry point passes where the renderer and the preload are; what main imports of `@app/preload` is only what the two share (`ipc`, `port-bytes`):
 
-- `renderer`: `new URL(VITE_DEV_SERVER_URL)` when `MODE=development` and that variable is set (`npm run dev`), else `{ path: renderer/dist/index.html }`.
+- `renderer`: `new URL(VITE_DEV_SERVER_URL)` when `MODE=development` and that variable is set (`npm run dev`), else `{ directory: renderer/dist/ }`. `loadAppPage` (`src/app-page.ts`) loads the page from it: `index.html`, or `index.development.html` in the development environment, whose policy lets a pack's dev server in (`packages/renderer/CLAUDE.md`, Vite).
 - `preload`: `preload/dist/index.cjs`.
 
 The entry point also installs crash handling: `showAndExit` on uncaught errors in development, Playwright and CI, and `electron-log`'s `errorHandler` otherwise (EPIPE ignored). It still starts after the app context exists: `entry-point.mjs` imports `initApp` statically, and evaluating that bundle runs `logger.ts`, which asks for the context.
@@ -26,21 +26,44 @@ Modules, in order (`src/modules/`):
 | `disallowMultipleAppInstance` | `SingleInstanceApp.ts` | `requestSingleInstanceLock()`, **scoped by the data dir**, so dev, beta, test and production run side by side — they have different ones — and two apps on one dir cannot; exits if the lock is taken |
 | `createProtocolHandler` | `ProtocolHandler.ts` | Registers the app as handler for `urlScheme` (`apack`, or `apack-beta`); `open-url`, `second-instance` and the app's own launch arguments go to the main window as `protocol-action` `{ action: hostname, params }`, once its page is listening |
 | `createPrivilegedSchemes` | `privileged-schemes/` | The one list of custom schemes' privileges; Electron keeps only the last registration, so nothing else registers |
-| `createMediaProtocol` | `media-protocol/` | `media://` and `local-file://` (see Protocols) |
+| `createMediaProtocol` | `media-protocol/` | `media://` and `local-file://` (see Protocols), and the pictures a window adds (`add-picture.ts`) |
 | `createPackProtocol` | `pack-protocol/` | `pack://` (see Protocols) |
 | `splashScreen` | `splash-screen/` | Frameless 400×400 splash, shown on `ready-to-show` with the version; fades out on `close()` |
 | `holdTerminalSessionsForTheApp` | `terminal-sessions.ts` | Holds every terminal session open for as long as the app runs, so a shell outlives an API restart and dies with the app; and joins a window that asks to the broker (see The terminal broker). Before the API server, so the hold exists before anything can ask for a session |
 | `apiServer` | `api-server/` | Spawns and supervises the API (see API server) |
 | `createDevApiReloader` | `api-server/dev-reloader.ts` | Under `npm run dev`, replaces the API when its bundle is rebuilt (see API server) |
-| `createSpeechRecognition` | `speech-recognition/` | `speech:*` IPC; spawns the native helper (`native/speech/…`) on first `speech:start` |
-| `createWindowManagerModule` | `window-manager/` | Main and popout windows, most IPC handlers (see Windows) |
+| `createSpeechRecognition` | `speech-recognition/` | `speech:*`: a native helper (`native/speech/…`) for each window that dictates, from its first `speech:start` until its page goes. One window records at a time |
+| `createWindowManagerModule` | `window-manager/` | Main and popout windows (see Windows), and what a window asks (`window-requests.ts`) |
 | `terminateAppOnLastWindowClose` | `ApplicationTerminatorOnLastWindowClose.ts` | Quits on `window-all-closed` except on macOS |
-| `createBrowserModule` | `browser/` | The browser surface's tabs: `WebContentsView`s in the `persist:browser` session, driven by `browser:*` IPC (`BrowserTabManager.ts`). What a site may do unasked is `site-permissions.ts`; reading the clipboard isn't in it |
+| `installBrowser` | `browser/` | The browser surface's tabs: `WebContentsView`s in the `persist:browser` session, driven by `browser:*` (`BrowserManager.ts`, over `BrowserTabManager.ts`). What a site may do unasked is `site-permissions.ts`; reading the clipboard isn't in it |
 | `createAppMenu` | `app-menu.ts` | The application menu, per platform (`appMenuTemplate`, a function of the platform so it is testable from any of them). macOS: the whole menu bar — Cmd+Q hides, Cmd+Shift+Q quits; packaged builds add "Install 'apack' command in PATH" (`cli-command.ts`, symlinks `Resources/cli/apack` into `/usr/local/bin`, `apack-beta` for beta, via `osascript` on EACCES). Everywhere else no menu bar is drawn (every window is `frame: false`), so the menu is only its global accelerators and it carries the two that are not a shell's keys — devtools and fullscreen. Installing *something* is the point: nothing installed means Electron's default, whose Ctrl+R, Ctrl+W and Ctrl+C fire wherever focus is, including a terminal |
-| `allowInternalOrigins` | `BlockNotAllowedOrigins.ts` | Blocks `will-navigate` to origins other than the dev server's |
-| `allowExternalUrls` | `ExternalUrls.ts` | `setWindowOpenHandler` always denies, and sends the URL to the system browser through `shell-access.ts` (see Shell access) |
 
-`allowInternalOrigins` is populated only when `renderer` is a URL (dev server); from a file build the set is empty, so a window navigates nowhere. The last two skip `persist:browser` web contents. The app doesn't update itself.
+The app doesn't update itself.
+
+## What a window asks (`src/ipc.ts`)
+
+Every message between a window and this process goes through one module, by the tables of `@app/preload/ipc`, which type
+the channel, what is said on it and what is answered. No other file imports `ipcMain`, and the one that sends to a page
+itself is the port broker, by the same tables.
+
+- `onAsk` answers, `onTell` hears, `onPort` takes a port; `tellWindow` and `tellWindows` speak.
+- **A handler is given the window that sent the message, and acts on that one.** The window that has the focus is not
+  necessarily the one that asked, so nothing here reads `BrowserWindow.getFocusedWindow()`.
+- **Only the page of an app window is heard** (`appWindowOf`): a frame in the page, a tab of the in-app browser and a page
+  that has gone are refused, so no handler checks who it was.
+- **What a page sends can't end this process.** A handler that throws fails the ask, or is logged where nobody asked, and
+  a port it could not take is closed. The types are the compiler's, not a check: a handler checks what it hands to the
+  system or makes part of a path.
+- `window-requests.ts` answers what a page asks for the person using it: its window's buttons, dialogs, file reads, and
+  the `shell:*`, `clipboard:*` and `notify:*` doors whose rules are in modules of their own.
+
+## What a page may do (`src/modules/page-guards.ts`)
+
+`guardAppPages(app, origin)` runs before anything makes a window, and holds every page made after it, popouts and the splash screen included, except the in-app browser's tabs (the `persist:browser` session, whose own rules are `browser/site-permissions.ts`):
+
+- It goes nowhere: `will-navigate` is refused, unless it is to the dev server the page came from.
+- It opens no window: what asks for one is a link, so `setWindowOpenHandler` denies it and sends the URL to the user's browser through `shell-access.ts` (see Shell access).
+- It has the permissions listed there, each beside what uses it, and is refused the rest. **A feature that needs another, a camera say, adds it to that list.**
 
 ## Shell access (`src/modules/shell-access.ts`)
 
@@ -52,14 +75,14 @@ is untrusted whoever asked, and the two rules live in one module rather than at 
 - `externalUrlProblem(url)` / `openExternalUrl(url)`: the URL must parse, its scheme must be `http:` or `https:`
   (`http:` stays, because the terminal links what a dev server prints), and it may carry no credentials —
   `https://apple.com@evil.example` is a link to evil.example that reads as one to apple.com. Both doors go through it:
-  the `shell:openExternal` IPC and `setWindowOpenHandler` (`ExternalUrls.ts`), which still opens no window.
+  the `shell:open-external` channel and `setWindowOpenHandler` (`page-guards.ts`), which still opens no window.
 - `openablePathProblem(path)` / `openFilePath(path)`: the file must exist, and neither its extension nor that of the file
   a link leads to may be one a system runs rather than opens (`RUNS_ON_OPEN`, for every system at once); a file with no
-  extension must not be executable, since macOS runs that in Terminal. Behind the `shell:openPath` IPC.
+  extension must not be executable, since macOS runs that in Terminal. Behind the `shell:open-path` channel.
 - A refusal is logged with the URL's origin and path (never its query, which may carry a token) or the file's path,
-  in every environment, and nothing is opened. `shell:showItemInFolder` reveals rather than opens, so it takes the
+  in every environment, and nothing is opened. `shell:show-item-in-folder` reveals rather than opens, so it takes the
   path as given.
-- A terminal's links take their own door, `shell:openTerminalLink` (`src/modules/terminal-link-access.ts`), because a program's output is less trusted than what the user typed: `http:`, `https:` and `mailto:` open directly; `file:` is refused; `javascript:`, `data:` and `vbscript:` are refused outright; any other scheme is asked about first, in a dialog from this process with Cancel as the default. The shared `externalUrlProblem` above is unchanged, so no other door gains `mailto:`.
+- A terminal's links take their own door, `shell:open-terminal-link` (`src/modules/terminal-link-access.ts`), because a program's output is less trusted than what the user typed: `http:`, `https:` and `mailto:` open directly; `file:` is refused; `javascript:`, `data:` and `vbscript:` are refused outright; any other scheme is asked about first, in a dialog from this process with Cancel as the default. The shared `externalUrlProblem` above is unchanged, so no other door gains `mailto:`.
 - There is no list of approved sites: the app opens links the user wrote, in notes, chats, terminals and packs' UIs,
   so a list would either block what people open or grow until it approves everything. `tests/shell-access.spec.ts`
   covers both rules, with the app's own links among the accepted ones.
@@ -74,15 +97,15 @@ is untrusted whoever asked, and the two rules live in one module rather than at 
 
 ## API server (`src/modules/api-server/`)
 
-- **Windows reach the API over `MessagePort`s this process brokers, and no port is opened** (`port-broker.ts`, `PortBroker`). A window's preload asks with `api:request-port`; main mints a `MessageChannelMain`, sends one end to the API and the other to the window (`api:port`), and never forwards a frame itself. Only the top frame of one of the app's own windows is answered, so the in-app browser's tabs and any subframe are refused. Every window that asked is told when the API goes (`api:port-closed`) and is handed a fresh channel, with the next `generation`, once its successor is ready; the API is told when a window goes (`window-gone`).
+- **Windows reach the API over `MessagePort`s this process brokers, and no port is opened** (`port-broker.ts`, `PortBroker`). A window's preload asks with `api:request-port`; main mints a `MessageChannelMain`, sends one end to the API and the other to the window (`api:port`), and never forwards a frame itself. Every window that asked is told when the API goes (`api:port-closed`) and is handed a fresh channel, with the next `generation`, once its successor is ready; the API is told when a window goes (`window-gone`).
 - `ApiServer.enable` registers IPC (`api:request-port`, `api:get-status`, `api:open-log-file`, `app:reload`, `app:relaunch`), forwards the machine's suspend and resume to the API, and starts the server on `app.whenReady()`.
 - `startApiServer` forks it via Electron's `utilityProcess.fork`, whose process ends itself once the app that started it is gone, so a launch never finds an earlier one left running:
   - `getApiPaths()`: `<appPath>/packages/server` from source, `<resources>/app/packages/server` packaged (no ASAR).
   - `getUtilityExecArgv()`: passes `['--inspect=127.0.0.1:0']` when `!app.isPackaged && ELECTRON_INSPECT === 'true'`; otherwise `[]`.
   - `getEnvironment()`: the variables the app sets on the process it starts, as one record typed by `AppProcessEnv` — `APP_PROCESS_ENV_VARS` (`@apackdev/sdk/env`) is the declaration, so one set here and not named there, or named there and not set here, fails the typecheck. `NODE_ENV`, `SHIPPED_PACKS_DIR` (`packages/`), `APACK_STARTUP_ID`, `APACK_LOG_DIR`, `APACK_ENV`, `APACK_APP_MANIFEST`, `APACK_USER_DATA_DIR`, and `ELECTRON_RUN_AS_NODE` unset (not needed by `utilityProcess.fork`); from source it appends `--conditions=@apackdev/source --enable-source-maps` to `NODE_OPTIONS` (Electron's `utilityProcess.fork` ignores `--conditions` in `execArgv`); packaged builds append Homebrew, `/usr/local/bin` and nvm dirs to `PATH`. `withoutAppProcessEnv` strips both `APP_PROCESS_ENV_VARS` and `NODE_OPTIONS` from user shells and agent children.
-- `ProcessManager` (`process-manager.ts`) pipes stdout/stderr to the log. The API says it is ready with `{ type: 'ready', socket? }` over `utilityProcess`'s `parentPort`, `socket` being the local tool socket's path when it opened one. Stderr is line-buffered so `{"__fatal":` JSON lines split across pipe chunks are reassembled (and flushed on `end`/`exit`) before being collected and broadcast as `api:fatal`.
-- On exit it broadcasts `api:stopped` (`{ error, restarting }`) and restarts after 2 s, up to 3 attempts (`API_CONFIG` in `config.ts`); the count resets once a launch has run for 5 s. After the last attempt it broadcasts `api:error` and rejects `waitForReady()`.
-- `broadcastEvent` sends each event whole on the channel its `type` names (`_ApiStatusEvent`, `@apackdev/sdk/fe`): `api:started` (`{ startupId }`), `api:restarting` and the events above to every window. They are what a window tells the user; what reconnects it is the fresh port (see `packages/renderer/CLAUDE.md`).
+- `ProcessManager` (`process-manager.ts`) pipes stdout/stderr to the log. The API says it is ready with `{ type: 'ready', socket? }` over `utilityProcess`'s `parentPort`, `socket` being the local tool socket's path when it opened one. Stderr is line-buffered so `{"__fatal":` JSON lines split across pipe chunks are reassembled (and flushed on `end`/`exit`) before being collected and told to every window as `api:fatal`.
+- On exit it tells every window `api:stopped` (`{ error, restarting }`) and restarts after 2 s, up to 3 attempts (`API_CONFIG` in `config.ts`); the count resets once a launch has run for 5 s. After the last attempt it tells them `api:error` and rejects `waitForReady()`.
+- These, `api:started` (`{ startupId }`) and `api:restarting` are the `_ApiStatusEvent`s (`@apackdev/sdk/fe`), which every window hears on `api:status`. They are what a window tells the user; what reconnects it is the fresh port (see `packages/renderer/CLAUDE.md`).
 - **`reloadApiServer()` is the one public way to replace the API, and it is deliberately not the path above.** It tells the windows their port is gone, awaits `ProcessManager.stop()`, then calls `startApiServer()`. Two properties it has to keep: it **waits for the exit**, because the departing process holds the database the next one is about to open; and it **never reaches `handleProcessExit`**, because `stop()` removes the handlers before signalling. That second one is not tidiness — every exit there costs one of three restart attempts, forgiven only 5 s after a launch, so a handful of quick edits would land on `api:stopped { restarting: false }`, the shell's terminal `error` state, and main refusing to start the API again. Calls coalesce, and the `api:started` that follows carries `reloaded: true`.
 - **`dev-reloader.ts` is what calls it**: a module that watches `dist/server.js` and reloads when it moves, armed only when the build is `development` **and** the launcher said so (`APACK_DEV_RELOAD`, set by `npm run dev`). Both halves are deliberate — `development` alone is true of `apack pack dev` and of a bare `electron .`, and the variable alone must not arm a packaged or `test` app. It is the only file watcher in main. `packages/server/CLAUDE.md` has the loop and its measured cost.
 - Shutdown: `before-quit` cancels termination while awaiting `ProcessManager.stop()`; repeated quit requests join that wait. On actual API exit it resumes `app.quit()`. `stop()` posts `{ type: 'shutdown' }` over `utilityProcess`'s parent port (graceful shutdown across macOS, Linux, and Windows) and escalates to an unignorable kill (`SIGKILL` by PID on POSIX, `child.kill()` on Windows or before spawn) after 5 s; the wait after the force-kill is never timed out, and a slow kill is logged a second on and waited for. A stop that fails anyway is logged and the quit finishes regardless, since nothing asks for it again. Relaunch and startup-error quit use this same boundary. The application terminator handles last-window closure off macOS.
@@ -90,7 +113,7 @@ is untrusted whoever asked, and the two rules live in one module rather than at 
 
 ## The terminal broker (`src/modules/terminal-views.ts`)
 
-A window draws and types at a terminal over a connection of its own to the broker (`electronAPI.terminal.views()`). The socket is this process's, since a sandboxed window can open none: the window makes a `MessageChannel` and sends one end with `terminal:views`, and main joins that port to the broker's socket for as long as both are there. Only the page of an app window is answered (`appWindowOf`, `src/app-window.ts`).
+A window draws and types at a terminal over a connection of its own to the broker (`electronAPI.terminal.views()`). The socket is this process's, since a sandboxed window can open none: the window makes a `MessageChannel` and sends one end with `terminal:views`, and main joins that port to the broker's socket for as long as both are there.
 
 - **Main greets the broker and reads its answer, and nothing after it.** `terminalViewEndpoint` (`@apackdev/host/services`) gives the socket, the line to send, and the proof the answer has to carry, since on Windows another account can hold the address. What the window sent before the answer is held. A refusal, a wrong proof or an answer that is not one ends the connection, with nothing passed either way.
 - **Neither side is sent more than it takes in.** A port keeps what its other end has not read, in memory and without limit, so each end says how much it has taken in (`packages/preload/src/port-bytes.ts`, which both ends are): main stops reading the socket while a window is a megabyte behind, and a window holds its own bytes while the broker is.
@@ -100,13 +123,12 @@ A window draws and types at a terminal over a connection of its own to the broke
 ## Windows (`src/modules/window-manager/`)
 
 - `WindowManager.enable` waits for `apiServer.waitForReady()`, for as long as the API process is working: it fails when the restarts run out, or when a launch that is alive does nothing (`answerWhileWorking`). On failure it shows a Relaunch/Quit dialog and exits.
-- `restoreOrCreateWindow` creates the main window, which it holds in a field (a page can rename its window, so no lookup finds it), and waits for the renderer's `renderer:ready` IPC (15 s timeout) before showing it and closing the splash. Everyone who asks while one is opening gets that one. `second-instance` and macOS `activate` restore or recreate it, and `openMainWindow` does the same for a link, waiting for the backend when the link launched the app.
+- `restoreOrCreateWindow` creates the main window, which it holds in a field (a page can rename its window, so no lookup finds it), and waits until that window's own page says `renderer:ready` (15 s at most) before showing it and closing the splash. Everyone who asks while one is opening gets that one. `second-instance` and macOS `activate` restore or recreate it, and `openMainWindow` does the same for a link, waiting for the backend when the link launched the app.
 - Every window's page runs in Chromium's sandbox with `contextIsolation` and without Node, and reaches the app only through the preload (`#webPreferences`); `app.enableSandbox()` holds the first of those for any page this process will ever show. The additional argument `--startup-id=<id>` is the preload's to read.
 - `surface:popout` opens one popout per surface id (`apack-Popout-<id>`), loading the renderer with `?popout=surface&surfaceId=…&title=…`; Cmd/Ctrl+W closes it.
 - Size: 1400×900 in a dev build, 1920×1200 otherwise (`constants.ts`, `import.meta.env.DEV`).
 - Under Playwright, windows are never shown or focused unless `PLAYWRIGHT_VISIBLE=1`; the same check guards the splash and protocol handler.
 - `attachRendererDiagnostics` logs console messages, crashes, hangs, load and preload failures to the renderer log; `logLostChildProcesses` logs the app's other processes that died (the GPU's, the network service's), which Electron reports on `app` and never on a window. `getWindowIcon()` (`helpers.ts`) uses `build/resources/icon-dev.png` from source.
-- The window manager also registers window controls, dialogs, file reads, `shell:*`, `clipboard:write-text` (`clipboard-access.ts`), `notify:show` (`notify-access.ts`), `media:*`, `zoom:changed` and `renderer-log:write`. The channel list is in `packages/preload/CLAUDE.md`.
 
 ## Protocols
 
@@ -114,7 +136,7 @@ A window draws and types at a terminal over a connection of its own to the broke
   - The owner is a pack ID and the revision is the accepted receipt identity. Relative module imports, styles and fonts retain that revision in their URL base.
   - Serves only the installed copy. The receipt must still match the requested revision, and the exact returned bytes must match its listed checksum. Missing/changed files and symlinks fail; there is no shipped or development fallback.
   - Development is separate: the API advertises a live local Vite base URL only in the development environment. The renderer imports that source graph directly; monorepo source frontends use the renderer's Vite graph. Neither is an installed asset request.
-- **`media://<entityId>/<file>`** (`media-protocol/`) serves `getMediaBasePath()/<entityId>/<file>`, which `media:upload` writes to (PNG/JPEG/GIF/WebP, 10 MB max). That is the folder the SDK's `_getMediaPath()` gives the API (`media-protocol/paths.ts`): `<data dir>/apack/media`. Branching on `app.isPackaged` here would put the layout rule in both main and the API, where a mismatch serves every image a 404. Privileged `supportFetchAPI` and `corsEnabled`, for copying an image.
+- **`media://<entityId>/<file>`** (`media-protocol/`) serves `getMediaBasePath()/<entityId>/<file>`, which `media:upload` writes to (`add-picture.ts`: PNG/JPEG/GIF/WebP, 10 MB max). That is the folder the SDK's `_getMediaPath()` gives the API (`media-protocol/paths.ts`): `<data dir>/apack/media`. Branching on `app.isPackaged` here would put the layout rule in both main and the API, where a mismatch serves every image a 404. Privileged `supportFetchAPI` and `corsEnabled`, for copying an image.
 - **`local-file://?path=<abs>`** serves any existing local file for video playback. It uses the deprecated `registerFileProtocol`, and has no privileges: a video element needs none, and seeks.
 
 ## Build and dev
@@ -125,4 +147,4 @@ A window draws and types at a terminal over a connection of its own to the broke
 
 ## Tests
 
-`npm test -w @app/main` (vitest, `tests/**/*.spec.ts`), in the root `test:unit` chain. `tests/electron-stub.ts` stands in for Electron's `app` and records what a module asked it to do; `vitest.config.ts` aliases `electron` to it. A test must take the stub from the same fresh registry as the module under test (`load()` in `tests/app-environment.spec.ts`), because `vi.resetModules()` gives the module a new one.
+`npm test -w @app/main` (vitest, `tests/**/*.spec.ts`), in the root `test:unit` chain. `tests/electron-stub.ts` stands in for Electron's `app` and records what a module asked it to do; `vitest.config.ts` aliases `electron` to it. `tests/app-window.ts` opens a window of the app under that stub, whose page asks, tells and hears by the channels. A test must take the stub from the same fresh registry as the module under test (`load()` in `tests/app-environment.spec.ts`), because `vi.resetModules()` gives the module a new one.

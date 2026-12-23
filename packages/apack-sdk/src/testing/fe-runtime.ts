@@ -5,6 +5,7 @@ import type { System } from '@apackdev/state';
 import { bindFeHost, unbindFeHost, type FeClient, type FeHostRuntime, type FePackRegistryView } from '../runtime/fe-host.ts';
 import type { PackCatalogView } from '../framework/catalog-view.ts';
 import type { SettingsPort } from '../fe/settings.ts';
+import { fakePrompts } from './prompts.ts';
 
 /** A frontend with nothing registered: what a test sees before its own pack's frontend is bound */
 const noFrontends: FePackRegistryView = {
@@ -89,6 +90,7 @@ export function startFeTestRuntime(options: FeTestRuntimeOptions = {}): () => vo
     catalog: options.catalog ?? noCatalog,
     stateSystem: options.stateSystem ?? noStateSystem,
     settings: options.settings ?? noSettings,
+    prompts: options.prompts ?? fakePrompts(),
     client: options.client ? partClient(options.client) : noClient,
     packs: options.packs ?? noFrontends,
     ...(options.terminalViews && { terminalViews: options.terminalViews }),

@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { editor } from 'monaco-editor';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { followAppTheme, MONACO_THEME } from '../src/components/monaco-theme.ts';
+import { followAppTheme } from '../src/monaco/internal/theme.ts';
 import { currentTheme, onThemeChange, tokenColor } from '../src/theme.ts';
 
 /** The window's colours as values, and Monaco drawn in them */
@@ -61,10 +61,13 @@ describe('a change of theme', () => {
 });
 
 describe("Monaco's theme", () => {
-  const defined: editor.IStandaloneThemeData[] = [];
+  const defined: (editor.IStandaloneThemeData & { name: string })[] = [];
   const setMonacoTheme = vi.fn();
   const monaco = {
-    editor: { defineTheme: (_name: string, theme: editor.IStandaloneThemeData) => defined.push(theme), setTheme: setMonacoTheme },
+    editor: {
+      defineTheme: (name: string, theme: editor.IStandaloneThemeData) => defined.push({ ...theme, name }),
+      setTheme: setMonacoTheme,
+    },
   } as unknown as typeof import('monaco-editor');
   let stop: (() => void) | undefined;
   beforeEach(() => {
@@ -74,7 +77,7 @@ describe("Monaco's theme", () => {
   afterEach(() => stop?.());
 
   it("is the window's, and follows it", async () => {
-    expect(setMonacoTheme).toHaveBeenLastCalledWith(MONACO_THEME);
+    expect(setMonacoTheme).toHaveBeenLastCalledWith(defined.at(-1)!.name);
     expect(defined.at(-1)).toMatchObject({ base: 'vs-dark', colors: { 'editor.background': '#1b1b1b' } });
     await setTheme('light');
     expect(defined.at(-1)).toMatchObject({ base: 'vs', colors: { 'editor.background': '#ffffff' } });

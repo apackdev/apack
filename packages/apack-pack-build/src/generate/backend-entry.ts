@@ -10,6 +10,8 @@ import { contentWriterEntries } from './content.ts';
 import {
   artifactDefinitions,
   blockDefinitions,
+  commandEntries,
+  commandsBinding,
   migrationEntries,
   projectionEntries,
   projectionsBinding,
@@ -54,6 +56,12 @@ export function generateBackendEntry(context: GenerationContext): string {
       ({ featureId, source, exportName }) => `import { ${exportName} as ${viewsBinding(featureId)} } from '${toImportPath(root, source)}';`,
     )
     .join('\n');
+  const commandsImport = commandEntries(context)
+    .map(
+      ({ featureId, source, exportName }) =>
+        `import { ${exportName} as ${commandsBinding(featureId)} } from '${toImportPath(root, source)}';`,
+    )
+    .join('\n');
   const projectionsImport = projectionEntries(context)
     .map(
       ({ featureId, source, exportName }) =>
@@ -75,6 +83,7 @@ export function generateBackendEntry(context: GenerationContext): string {
       // JSON.parse preserves own __proto__ keys, which an object literal would treat as a prototype setter.
       if (f.settings) parts.push(`      settings: JSON.parse(${dataLiteral(JSON.stringify(f.settings))})`);
       if (f.views) parts.push(`      views: ${viewsBinding(f.id)}`);
+      if (f.commands) parts.push(`      commands: ${commandsBinding(f.id)}`);
       if (f.projections) parts.push(`      projections: ${projectionsBinding(f.id)}`);
       return `    '${f.id}': {\n${parts.join(',\n')},\n    }`;
     })
@@ -110,6 +119,7 @@ ${systemImports}
 import { featureServices, bindServices } from './services.ts';
 ${hooksImport}
 ${viewsImport}
+${commandsImport}
 ${projectionsImport}
 ${writerEntries.map(([, path, exportName], i) => `import { ${exportName} as __contentWriter_${i} } from '${path}';`).join('\n')}
 ${migrations.imports.join('\n')}

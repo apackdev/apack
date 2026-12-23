@@ -18,7 +18,7 @@
         <div class="space-y-3">
           <div
             v-for="(condition, displayIndex) in regularConditions"
-            :key="getConditionIndex(condition)"
+            :key="`${removals}:${getConditionIndex(condition)}`"
             role="group"
             :aria-label="`Branch ${displayIndex + 1}`"
             class="p-3 border rounded-md bg-neutral-800/30 border-neutral-700"
@@ -89,17 +89,13 @@
               <!-- Code Editor -->
               <div>
                 <div class="block mb-1.5 text-xs font-medium text-neutral-400"> Code <span class="text-red-500">*</span> </div>
-                <div class="overflow-hidden border rounded-md border-neutral-700" style="height: 150px">
-                  <SimpleMonacoEditor
-                    :model-value="condition.code || ''"
-                    language="typescript"
-                    :function-body="true"
-                    dsl-type="action"
-                    :dsl-params="getCodeDslParams(condition)"
-                    :options="codeEditorOptions"
-                    @update:model-value="updateBranchCode(getConditionIndex(condition), $event)"
-                  />
-                </div>
+                <ScriptField
+                  :value="condition.code ?? ''"
+                  :params="getPredicateObject(condition.predicate)?.key ? { value: { type: 'any' } } : RUN_SO_FAR"
+                  :label="`Code of branch ${displayIndex + 1}`"
+                  height="150px"
+                  @update:value="updateBranchCode(getConditionIndex(condition), $event)"
+                />
                 <p class="mt-1 text-[11px] text-neutral-500">
                   Must return a boolean. Example: <code class="text-neutral-400">return params.value === 'admin'</code>
                 </p>
@@ -194,11 +190,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, shallowRef, useId, watch } from 'vue';
+import { computed, ref, shallowRef, useId, watch } from 'vue';
 import { Plus, Trash2, Code } from 'lucide-vue-next';
 import BaseForm from '@apackdev/ui/components/BaseForm';
 import TipSection from '@apackdev/ui/components/TipSection';
-import SimpleMonacoEditor from '@apackdev/ui/components/SimpleMonacoEditor';
+import ScriptField from '../script-field.vue';
+import { RUN_SO_FAR } from '../script-params.ts';
 import type { NodeEntity } from '#generated/types.ts';
 import type { SwitchNode, Condition, Predicate } from '#extensions/steps/switch/types.ts';
 import type { BinaryOperator } from '@apackdev/sdk/utils';
@@ -208,26 +205,6 @@ function getPredicateObject(predicate?: Predicate): { key: string; operator: Bin
   if (!predicate || typeof predicate === 'function') return undefined;
   return predicate;
 }
-
-function getCodeDslParams(condition: Condition): Record<string, { type: string }> {
-  const predObj = getPredicateObject(condition.predicate);
-  if (predObj?.key) {
-    return { value: { type: 'any' } };
-  }
-  return {
-    event: { type: 'ExecutionEvent' },
-    steps: { type: 'StepRun[]' },
-    lastStep: { type: 'Omit<StepRun, "timestamp">' },
-  };
-}
-
-const codeEditorOptions = {
-  lineNumbers: 'off' as const,
-  glyphMargin: false,
-  folding: false,
-  lineDecorationsWidth: 8,
-  lineNumbersMinChars: 0,
-};
 
 const props = defineProps<{
   node: NodeEntity;
@@ -307,8 +284,12 @@ function addBranch() {
   emit('reindex-branches', { type: 'inserted', index: insertedAt });
 }
 
+/** Told in each branch's key: once a branch goes, those after it take its place, and their fields are not the ones it had */
+const removals = ref(0);
+
 function removeBranch(index: number) {
   if (localConditions.value[index]?.predicate === undefined) return;
+  removals.value++;
   localConditions.value = localConditions.value.filter((_, i) => i !== index);
   emit('update-node', { conditions: localConditions.value });
   emit('reindex-branches', { type: 'removed', index });

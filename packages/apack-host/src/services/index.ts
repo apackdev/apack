@@ -72,7 +72,7 @@ export function createHostRuntime({
   leaveTerminals(): Promise<void>;
 } {
   // Enforce that every runtime row mutation runs inside a `@apackdev/state` step or explicit Category B/C `transact()`.
-  const engine = _guardBareWrites(rawEngine, { enforced: true });
+  const engine = _guardBareWrites(rawEngine, { enforced: true, rows: { rulesOf: packs.getRowRules, defaultsOf: packs.getRowDefaults } });
   const terminal = createTerminalService();
   const settings = createSettingsStore({
     ears: () => engine,

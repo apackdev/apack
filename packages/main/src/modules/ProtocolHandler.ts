@@ -3,6 +3,7 @@ import type { AppModule } from '../AppModule.ts';
 import type { MainModuleScope } from '../MainModuleScope.ts';
 
 import { getAppEnvironment } from '../app-environment.ts';
+import { tellWindow } from '../ipc.ts';
 
 interface ProtocolHandlerOptions {
   /** The main window, once its page is listening, opened if there is none */
@@ -52,8 +53,7 @@ class ProtocolHandler implements AppModule {
 
       console.log(`[ProtocolHandler] ${action}`, params);
 
-      const window = await this.#openMainWindow();
-      if (!window.isDestroyed()) window.webContents.send('protocol-action', { action, params });
+      tellWindow(await this.#openMainWindow(), 'protocol-action', { action, params });
     } catch (e) {
       console.error('[ProtocolHandler] Failed to open URL:', url, e);
     }

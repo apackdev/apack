@@ -16,7 +16,8 @@ type Refusable = { answer: void; refuses: { refused: { problems: string[] } } };
 /** A change is answered once the windows following the settings have been shown it, so its answer carries no settings */
 export type SettingsAsks = {
   update: { args: { target: SettingsTarget; path: readonly string[]; value: unknown; condition?: SettingsWriteCondition } } & Refusable;
-  reset: { args: { target: SettingsTarget } } & Refusable;
+  /** One setting, by its `path` in the target, or everything the target holds */
+  reset: { args: { target: SettingsTarget; path?: readonly string[] } } & Refusable;
   resetAll: { args: {} } & Refusable;
   /** Every setting at once, as the JSON editor saves them */
   replace: { args: { data: unknown; condition?: SettingsWriteCondition } } & Refusable;

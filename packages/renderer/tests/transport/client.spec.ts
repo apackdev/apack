@@ -1,274 +1,170 @@
-// The window's client, over `windowTransport` (`muxTransport` → `@apackdev/link` + Control Lane) and Electron's API status.
+// The app shell's client: when it says the shell is connected, and what becomes of what the shell sends, asks and follows.
 import { afterEach, expect, it, vi } from 'vitest';
-import type { Message } from '@apackdev/sdk/events';
-import type { PackCatalogFrame } from '@apackdev/host/fe';
-import type { ViewUpdate } from '@apackdev/sdk/framework';
+import type { ShellConnection } from '@apackdev/host/fe';
+import { feClient } from '@/transport/client';
+import { windowCatalog } from '@/runtime/catalog';
+import { windowPrompts } from '@/runtime/prompts';
+import { windowSettings } from '@/runtime/settings';
+import { arrived, mainProcess } from './main-process.ts';
 
-type Subscriber = {
-  onConnected(): void;
-  onDisconnected(): void;
-  onMessage(message: Message): void;
+const main = mainProcess();
+const logged = vi.fn<(entry: { level: string; source: string; message: string }) => Promise<void>>(async () => {});
+Object.assign(window, { electronAPI: { ...main.bridge, rendererLog: { write: logged } } });
+
+let backend: ReturnType<typeof main.connect> | undefined;
+const connect = async () => {
+  backend = main.connect();
+  await arrived();
+  return backend;
 };
-
-const linkSend = vi.fn<(message: Message) => Promise<void>>();
-const linkAsk =
-  vi.fn<
-    (
-      to: string,
-      name: string,
-      args: unknown,
-      options?: { signal?: AbortSignal },
-    ) => Promise<{ ok: true; value: unknown } | { ok: false; failure: { kind: string; message: string } }>
-  >();
-const linkFollow = vi.fn<
-  (feature: string, view: string, args: unknown, handlers: { onUpdate(u: ViewUpdate): void; onError(e: Error): void }) => { stop(): void }
->(() => ({ stop: vi.fn() }));
-const subscribeTransport = vi.fn((_handlers: Subscriber) => () => {});
-const controlCall = vi.fn<(method: string, input?: unknown) => Promise<unknown>>(async (method) => {
-  if (method === 'settings.openHost') return { credential: 'host-access' };
-  return undefined;
-});
-const controlSubscribe = vi.fn(
-  (_method: string, _input: unknown, _handlers: { onData(frame: PackCatalogFrame): void; onEnd?(error?: unknown): void }) => ({
-    unsubscribe: vi.fn(),
-    closed: false,
-  }),
-);
-
-vi.mock('@/transport', () => ({
-  windowTransport: {
-    subscribe: subscribeTransport,
-    controlCall,
-    tryControlCall: controlCall,
-    controlSubscribe,
-    linkSend,
-    linkAsk,
-    linkFollow,
-  },
-}));
-vi.mock('@/adapters/toast', () => ({ globalToast: { error: vi.fn() } }));
-
-const { feClient } = await import('@/transport/client');
-const { globalToast } = await import('@/adapters/toast');
-const { disconnectWindowSettings } = await import('@/runtime/settings');
-
+const undo = new Set<() => void>();
 afterEach(async () => {
-  disconnectWindowSettings();
-  await Promise.resolve();
-  delete (window as unknown as { electronAPI?: unknown }).electronAPI;
-  vi.mocked(globalToast.error).mockClear();
-  linkSend.mockReset();
-  linkAsk.mockReset();
-  linkFollow.mockClear();
-  subscribeTransport.mockClear();
-  controlCall.mockClear();
-  controlSubscribe.mockClear();
+  for (const stop of undo) stop();
+  undo.clear();
+  backend?.end();
+  await arrived();
+  for (const notice of windowPrompts.notices.slice()) windowPrompts.dismiss(notice);
+  vi.restoreAllMocks();
+  logged.mockClear();
 });
 
-it('announces a connected shell only after a fresh validated settings snapshot on each connection', async () => {
-  linkSend.mockResolvedValue();
-  const onConnected = vi.fn();
-  const onDisconnected = vi.fn();
-  const stop = feClient.subscribe({ onConnected, onDisconnected, onMessage() {}, onFailed: vi.fn() });
-  try {
-    const handlers = subscribeTransport.mock.calls[0][0];
-    for (const runId of ['first', 'second']) {
-      const before = linkSend.mock.calls.length;
-      handlers.onConnected();
-      await vi.waitFor(() => expect(linkSend.mock.calls.length).toBeGreaterThan(before));
-      expect(onConnected).toHaveBeenCalledTimes(runId === 'first' ? 0 : 1);
-      const message = linkSend.mock.calls.at(-1)![0];
-      expect(message.event.type).toBe('GET_SETTINGS');
-      handlers.onMessage({
-        to: 'host/settings',
-        answering: message.call,
-        event: {
-          type: 'ASK_ANSWERED',
-          asked: 'GET_SETTINGS',
-          answer: {
-            snapshot: {
-              runId,
-              revision: 0,
-              status: 'ready',
-              values: { app: { appearance: 'dark', hotkeys: {}, personal: {}, projects: [] }, packs: {}, features: {} },
-              catalog: { revision: 0, app: { schema: { type: 'object' }, defaults: {} }, packs: {}, features: {}, dependencies: {} },
-            },
-          },
-        },
-      });
-      await vi.waitFor(() => expect(onConnected).toHaveBeenCalledTimes(runId === 'first' ? 1 : 2));
-      if (runId === 'first') {
-        handlers.onDisconnected();
-        expect(onDisconnected).toHaveBeenCalledOnce();
-      }
-    }
-    expect(controlCall.mock.calls.filter(([method]) => method === 'settings.openHost')).toHaveLength(2);
-  } finally {
-    stop();
-  }
-});
-
-it('toasts a send that fails, because someone asked for it', async () => {
-  linkSend.mockRejectedValue(new Error('Unknown event "NOPE" for system "pack/feature"'));
-
-  feClient.send({ to: 'pack/feature', event: { type: 'NOPE' } });
-  await vi.waitFor(() => expect(globalToast.error).toHaveBeenCalled());
-
-  expect(vi.mocked(globalToast.error).mock.calls[0]?.[0]).toContain("Couldn't send NOPE to pack/feature");
-});
-
-it('does not toast an answer that fails, but still logs it', async () => {
-  const write = vi.fn((_entry: { level: string; source: string; message: string }) => Promise.resolve());
-  (window as unknown as { electronAPI: unknown }).electronAPI = { rendererLog: { write } };
-  linkSend.mockRejectedValue(new Error('Unknown event "ANSWER" for system "pack/asker"'));
-
-  feClient.send({ to: 'pack/asker', event: { type: 'ANSWER' }, answering: 'c-asked' });
-  await vi.waitFor(() => expect(write).toHaveBeenCalled());
-
-  expect(globalToast.error, 'nobody is waiting on an answer to be told').not.toHaveBeenCalled();
-  expect(write.mock.calls[0]?.[0], 'and the diagnostic still reaches the log').toMatchObject({
-    source: 'fe-client',
-    level: 'error',
-  });
-});
-
-it('reports a backend that already gave up with the error main recorded, not its string', async () => {
-  const error = { message: 'Max restart attempts reached', stack: 'Error: Max restart attempts reached\n    at ApiServer' };
-  (window as unknown as { electronAPI: unknown }).electronAPI = {
-    apiStatus: {
-      getStatus: () => Promise.resolve({ running: false, error, restartAttempts: 3 }),
-      onEvent: () => () => {},
-    },
+/** What the shell hears of its connection, in order */
+function shell() {
+  const heard: unknown[] = [];
+  const connection: ShellConnection = {
+    onConnected: () => heard.push('connected'),
+    onDisconnected: () => heard.push('disconnected'),
+    onFailed: (why) => heard.push(['failed', why]),
+    onMessage: (message) => heard.push(message),
   };
-  const onFailed = vi.fn();
+  const stop = feClient.subscribe(connection);
+  undo.add(stop);
+  return { heard, stop };
+}
 
-  const stop = feClient.subscribe({ onConnected: () => {}, onDisconnected: () => {}, onMessage: () => {}, onFailed });
-  await vi.waitFor(() => expect(onFailed).toHaveBeenCalled());
-  stop();
-
-  expect(onFailed).toHaveBeenCalledWith(error);
+const PACKS = 'host/packs catalog';
+const SETTINGS = 'host/settings snapshot';
+const shown = (value: object) => ({ ok: true, value, commit: 0 });
+const packs = shown({ native: [], packs: [], problems: [], sourcePacks: [], running: [] });
+const settings = shown({
+  snapshot: {
+    runId: 'run',
+    revision: 0,
+    status: 'ready',
+    values: { app: { appearance: 'dark', hotkeys: {}, personal: {}, projects: [] }, packs: {}, features: {} },
+    catalog: { revision: 0, app: { schema: { type: 'object' }, defaults: {} }, packs: {}, features: {}, dependencies: {} },
+  },
 });
 
-it('reports an API process that stopped, message and stack apart', async () => {
-  let report: ((event: { type: string; error?: unknown }) => void) | undefined;
-  (window as unknown as { electronAPI: unknown }).electronAPI = {
-    apiStatus: {
-      getStatus: () => Promise.resolve({ running: true, restartAttempts: 0 }),
-      onEvent: (callback: typeof report) => {
-        report = callback;
-        return () => {};
-      },
-    },
-  };
-  const onFailed = vi.fn();
-
-  const stop = feClient.subscribe({ onConnected: () => {}, onDisconnected: () => {}, onMessage: () => {}, onFailed });
-  report!({ type: 'api:stopped', error: { message: 'Backend process exited unexpectedly (code 1)', stack: 'at api' } });
-  stop();
-
-  expect(onFailed).toHaveBeenCalledWith({ message: 'Backend process exited unexpectedly (code 1)', stack: 'at api' });
-});
-
-it('acknowledges the accepted frontend lifetime rather than its pack name alone', async () => {
-  await feClient.packClientReady('example', 'accepted-runtime');
-  expect(controlCall).toHaveBeenCalledWith('packs.clientReady', { packId: 'example', registrationId: 'accepted-runtime' });
-});
-
-it('queries ENTITY_EXISTS over @apackdev/link with AbortSignal propagation', async () => {
-  const controller = new AbortController();
-  linkAsk.mockResolvedValueOnce({ ok: true, value: { exists: true } });
-  await expect(feClient.entityExists('Note-1' as never, controller.signal)).resolves.toBe(true);
-  expect(linkAsk).toHaveBeenCalledWith('host/application', 'ENTITY_EXISTS', { id: 'Note-1' }, { signal: controller.signal });
-});
-
-it('ignores callbacks from a stopped bus lifetime and closes its catalog subscription', async () => {
-  linkSend.mockResolvedValue();
-  const onDisconnected = vi.fn();
-  const onFailed = vi.fn();
-  const onMessage = vi.fn();
-  const stop = feClient.subscribe({ onConnected: vi.fn(), onDisconnected, onMessage, onFailed });
-  const handlers = subscribeTransport.mock.calls[0][0];
-  handlers.onConnected();
-  expect(controlSubscribe).toHaveBeenCalledOnce();
-  const catalogSubscription = controlSubscribe.mock.results[0].value;
-  stop();
-  handlers.onConnected();
-  handlers.onDisconnected();
-  handlers.onMessage({ to: 'host/settings', event: { type: 'OLD' } });
-  expect(controlSubscribe).toHaveBeenCalledOnce();
-  expect(catalogSubscription.unsubscribe).toHaveBeenCalledOnce();
-  expect(onDisconnected).not.toHaveBeenCalled();
-  expect(onFailed).not.toHaveBeenCalled();
-  expect(onMessage).not.toHaveBeenCalled();
-});
-
-it('feeds declaration data to the real window resource independently of settings bootstrap', async () => {
-  linkSend.mockResolvedValue();
-  const { windowCatalog } = await import('@/runtime/catalog');
-  const onConnected = vi.fn();
-  const stop = feClient.subscribe({ onConnected, onDisconnected: vi.fn(), onMessage() {}, onFailed: vi.fn() });
-  try {
-    subscribeTransport.mock.calls[0][0].onConnected();
-    controlSubscribe.mock.calls[0][2].onData({
-      runId: 'catalog-run',
-      snapshot: {
-        revision: 1,
-        appSettings: { schema: { type: 'object' }, defaults: {} },
-        packs: [],
-        problems: [],
-        sourcePacks: [],
-        appPackSources: [],
-        appPackSourceProblems: [],
-        native: [
-          {
-            id: 'cold-pack',
-            features: { view: { description: 'Exercise cold metadata.', surface: { label: 'Cold metadata', state: 'never-load.ts' } } },
-          },
-        ],
-      },
-    });
-    expect(windowCatalog.status()).toBe('ready');
-    expect(windowCatalog.getSnapshot()?.native[0].features?.view.surface?.label).toBe('Cold metadata');
-    expect(onConnected).not.toHaveBeenCalled();
-  } finally {
-    stop();
+it('says the shell is connected once the packs and the settings have come, on each connection', async () => {
+  const { heard, stop } = shell();
+  for (const before of [[], ['connected', 'disconnected']]) {
+    const backend = await connect();
+    backend.show(SETTINGS, settings);
+    await arrived();
+    expect(heard).toEqual(before);
+    backend.show(PACKS, packs);
+    await arrived();
+    expect(heard).toEqual([...before, 'connected']);
+    if (before.length) continue;
+    backend.end();
+    await arrived();
+    expect([windowCatalog.status(), windowSettings.port.status()]).toEqual(['disconnected', 'disconnected']);
   }
-  expect(windowCatalog.status()).toBe('disconnected');
+  // The window closes the shell: it hears nothing more, and nothing is followed for it
+  stop();
+  await arrived();
+  expect(backend!.followed.map(({ stopped }) => stopped)).toEqual([true, true]);
+  backend!.end();
+  await connect();
+  expect(heard).toEqual(['connected', 'disconnected', 'connected']);
 });
 
-it('preserves view results and ignores deliveries after a subscription has stopped', () => {
+it('does not say so of a connection lost while they were on their way', async () => {
+  const { heard } = shell();
+  const lost = await connect();
+  lost.show(SETTINGS, settings);
+  lost.end();
+  await arrived();
+  const next = await connect();
+  next.show(PACKS, packs);
+  await arrived();
+  expect(heard).toEqual(['disconnected']);
+  next.show(SETTINGS, settings);
+  await arrived();
+  expect(heard).toEqual(['disconnected', 'connected']);
+});
+
+it('says why the shell cannot start when the backend has not what it starts from', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  const { heard } = shell();
+  const backend = await connect();
+  backend.show(SETTINGS, settings);
+  backend.show(PACKS, { ok: false, error: 'The declarations could not be read', commit: 0 });
+  await arrived();
+  expect(heard).toEqual([['failed', 'The declarations could not be read']]);
+});
+
+it('tells the person and the log of a send that is refused, and whoever sent it, but nobody of an answer that is', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  const refused = vi.fn();
+  feClient.send({ to: 'pack/feature', event: { type: 'NOPE', body: 'the text' } }, refused);
+  feClient.send({ to: 'pack/asker', event: { type: 'ANSWER' }, answering: 'c-asked' }, refused);
+  const backend = await connect();
+  for (const { answer } of backend.asked) answer({ ok: false, failure: { kind: 'BAD_REQUEST', message: 'Unknown event' } });
+  await arrived();
+  const report = "Couldn't send NOPE to pack/feature: Unknown event";
+  expect(windowPrompts.notices).toMatchObject([{ kind: 'error', title: report }]);
+  expect(logged.mock.calls.map(([entry]) => entry)).toMatchObject([
+    { level: 'error', source: 'fe-client', message: report },
+    { message: "Couldn't send ANSWER to pack/asker: Unknown event" },
+  ]);
+  expect(refused).toHaveBeenCalledTimes(2);
+});
+
+it('says which frontend is loaded, and asks whether an entity is there until nobody waits for it', async () => {
+  const ready = feClient.packClientReady('example', 'accepted-runtime');
+  const exists = feClient.entityExists('Note-1' as never, new AbortController().signal);
+  const leaving = new AbortController();
+  const left = feClient.entityExists('Note-2' as never, leaving.signal);
+  const backend = await connect();
+  expect(backend.asked).toMatchObject([
+    { to: 'host/packs', name: 'clientReady', args: { packId: 'example', registrationId: 'accepted-runtime' } },
+    { to: 'host/application', name: 'entityExists', args: { id: 'Note-1' } },
+    { to: 'host/application', name: 'entityExists', args: { id: 'Note-2' } },
+  ]);
+  leaving.abort(new Error('The page closed'));
+  await expect(left).rejects.toThrow('The page closed');
+  await arrived();
+  expect(backend.asked[2]!.left).toBe(true);
+
+  backend.asked[0]!.answer({ ok: false, failure: { kind: 'failed', message: 'The frontend belongs to an unavailable pack runtime.' } });
+  backend.asked[1]!.answer({ ok: true, value: true });
+  await expect(ready).rejects.toThrow('unavailable pack runtime');
+  await expect(exists).resolves.toBe(true);
+});
+
+it('shows a view what the backend shows until it is stopped', async () => {
   const observer = vi.fn();
   const stop = feClient.watchView({ ref: 'pack/feature', view: 'page', args: { id: 'one' } }, observer);
-  const callbacks = linkFollow.mock.calls[0][3];
-  const update = { ok: true as const, value: ['one'], commit: 4 };
-  callbacks.onUpdate(update);
-  expect(observer).toHaveBeenCalledWith(update);
+  undo.add(feClient.watchView({ ref: 'pack/feature', view: 'other' }, observer));
+  const backend = await connect();
+  const update = { ok: true, value: ['one'], commit: 4 };
+  backend.show('pack/feature page', update);
+  await arrived();
+  expect(observer.mock.calls).toEqual([[update]]);
   stop();
-  callbacks.onUpdate({ ok: true, value: ['late'], commit: 5 });
-  callbacks.onError(Error('late error'));
-  expect(observer).toHaveBeenCalledTimes(1);
+  await arrived();
+  expect(backend.followed.map(({ view, stopped }) => [view, stopped])).toEqual([
+    ['pack/feature page', true],
+    ['pack/feature other', false],
+  ]);
 });
 
-it('drops old view callbacks when a reconnected transport session starts a new subscription generation', () => {
-  linkSend.mockResolvedValue();
+it('shows a view why there will be none', () => {
   const observer = vi.fn();
-  const stopBus = feClient.subscribe({ onConnected() {}, onDisconnected() {}, onFailed() {}, onMessage() {} });
-  const handlers = subscribeTransport.mock.calls[0][0];
-  handlers.onConnected();
-  const stopView = feClient.watchView({ ref: 'pack/feature', view: 'page' }, observer);
-  try {
-    const old = linkFollow.mock.calls[0][3];
-    // Backend restarts and hands over a fresh port generation
-    handlers.onDisconnected();
-    handlers.onConnected();
-    expect(linkFollow).toHaveBeenCalledTimes(2);
-    old.onUpdate({ ok: true, value: 'stale', commit: 1 });
-    old.onError(Error('stale error'));
-    expect(observer).not.toHaveBeenCalled();
-    linkFollow.mock.calls[1][3].onUpdate({ ok: true, value: 'current', commit: 1 });
-    expect(observer).toHaveBeenCalledWith({ ok: true, value: 'current', commit: 1 });
-  } finally {
-    stopView();
-    stopBus();
-  }
+  feClient.watchView({ ref: 'pack/feature', view: 'page' }, observer);
+  main.status({ type: 'api:error', error: 'Max restart attempts reached' });
+  expect(observer.mock.calls).toEqual([[{ ok: false, error: 'Max restart attempts reached', commit: 0 }]]);
+  main.status({ type: 'api:started', startupId: 'next' });
 });

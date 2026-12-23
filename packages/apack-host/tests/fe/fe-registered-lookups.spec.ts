@@ -19,6 +19,7 @@ bindFeHost({
   catalog: {} as never,
   stateSystem: {} as never,
   settings: {} as never,
+  prompts: {} as never,
   client: {} as never,
   packs: registry,
 });

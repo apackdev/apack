@@ -19,15 +19,15 @@ export interface Followed<T> {
 
 export function createFollowed<T>(name: string, follow: FollowView<T>): Followed<T> {
   const logger = createLogger(name);
-  const listeners = new Set<() => void>();
+  /** Never changed in place, so one that subscribes or leaves while the others are told does so for the next change */
+  let listeners: readonly (() => void)[] = [];
   let value: T | undefined;
   let status: ReturnType<Followed<T>['status']> = 'loading';
   let leave: (() => void) | undefined;
 
   const become = (next: typeof status) => {
     status = next;
-    // A copy: one that subscribes while the others are told waits for the next change
-    for (const listener of [...listeners]) {
+    for (const listener of listeners) {
       try {
         listener();
       } catch (error) {
@@ -40,9 +40,9 @@ export function createFollowed<T>(name: string, follow: FollowView<T>): Followed
     value: () => value,
     status: () => status,
     subscribe(listener) {
-      listeners.add(listener);
+      listeners = [...listeners, listener];
       return () => {
-        listeners.delete(listener);
+        listeners = listeners.filter((each) => each !== listener);
       };
     },
     connect() {

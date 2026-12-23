@@ -432,14 +432,35 @@ const JsonObjectSchema = z
   })
   .transform((value) => structuredClone(value));
 
+const PartTitle = z.string().min(1).describe('The heading over this part of the settings page.').optional();
+
 const SettingsDefinitionShape = {
   schema: declarationRecord(z.unknown()).describe(
     'JSON Schema draft-07 for the effective settings object; references stay within this schema.',
   ),
   defaults: JsonObjectSchema.describe('Complete explicit baseline values, validated without coercion or schema default population.'),
   title: z.string().min(1).describe('Display title for this preference group; falls back to its group ID or feature label.').optional(),
-  description: z.string().describe("Explanatory text shown above this group's custom settings form.").optional(),
-  form: ModulePathSchema.describe('Source path of the custom settings form; its default export is a component.').optional(),
+  description: z.string().describe('Explanatory text shown at the top of the settings page.').optional(),
+  layout: z
+    .array(
+      z.union([
+        z
+          .object({
+            title: PartTitle,
+            fields: z.array(z.string()).min(1).readonly().describe('The settings of this part, by name, in this order.'),
+          })
+          .strict(),
+        z.object({ title: PartTitle, component: ModulePathSchema.describe('Source path of the component that draws this part.') }).strict(),
+      ]),
+    )
+    .readonly()
+    .describe(
+      'The settings page in parts, in this order: some of the settings by name, or a component for what the schema cannot say. A setting in no part comes last.',
+    )
+    .optional(),
+  form: ModulePathSchema.describe(
+    'Source path of a component that draws the whole settings page, in place of the one drawn from the schema.',
+  ).optional(),
   access: z.enum(['shared', 'owner']).describe('Shared with declared dependents by default; owner restricts writes and resets.').optional(),
 } satisfies Record<keyof SettingsDefinition, z.ZodTypeAny>;
 
@@ -1202,9 +1223,8 @@ export const BlockEntrySchema = z
 
 /**
  * One artifact type: the icon the chat lists it under, and the viewer that opens it. `icon` is the name of
- * a `lucide-vue-next` export, which is the icon set the host provides every pack's frontend
- * (`SHARED_DEPS`), so a pack names one rather than shipping a component; a name lucide does not export
- * fails the pack's own typecheck on the generated frontend entry.
+ * a `lucide-vue-next` export, which the generated frontend entry imports; a name lucide does not export
+ * fails the pack's own typecheck there.
  */
 export const ArtifactEntrySchema = z
   .object({
@@ -1322,6 +1342,9 @@ export const FeatureEntrySchema = z
       .optional(),
     views: ExportTargetSchema.describe(
       'The feature\'s views: "path#exportName" of the object `defineViews` returns, from @apackdev/sdk/framework. A window subscribes to one with `useView` from #generated/fe; each is a pure read of the engine, run again after every commit that could change its result.',
+    ).optional(),
+    commands: ExportTargetSchema.describe(
+      'The feature\'s commands: "path#exportName" of an object of them by name, each `{ run, refuses? }` (`FeatureCommands`, from @apackdev/sdk/framework). `ask` from #generated/events asks for one as `{ type: <name>, …args }`.',
     ).optional(),
     projections: ExportTargetSchema.describe(
       'The feature\'s projections: "path#exportName" of the object `defineProjections` returns, from @apackdev/sdk/framework.',

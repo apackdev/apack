@@ -16,7 +16,14 @@ let settings: FakeSettings;
 
 beforeEach(() => {
   settings = fakeSettings({ app: { projects: ['one'] }, features: { [CODE]: { mdEditorDefault: true } } });
-  bindFeHost({ catalog: {} as never, stateSystem: {} as never, settings, client: {} as never, packs: {} as never });
+  bindFeHost({
+    catalog: {} as never,
+    stateSystem: {} as never,
+    settings,
+    prompts: {} as never,
+    client: {} as never,
+    packs: {} as never,
+  });
 });
 afterEach(() => unbindFeHost());
 

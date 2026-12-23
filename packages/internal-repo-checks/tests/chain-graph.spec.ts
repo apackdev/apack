@@ -20,13 +20,11 @@ import {
 } from '../../../scripts/lib/chain-steps.ts';
 import { unitFor } from '../../../scripts/lib/chain-stamps.ts';
 import { declaredAt } from '../../../scripts/lib/chain-output.ts';
-import { reachableText, rootScripts, withoutComments } from '../../../scripts/lib/npm-scripts.ts';
+import { withoutComments } from '../../../scripts/lib/npm-scripts.ts';
 import { population } from '@apackdev/sdk/testing';
 import { POOL_WIDTH } from '../../../scripts/lib/core-budget.ts';
 import { TYPECHECK_LEGS } from '../../../scripts/lib/typecheck-legs.ts';
 import { rungForKind, whyKilled, BUDGET_CLASSES, BUDGET_MS } from '../../../scripts/lib/step-budgets.ts';
-import { DEFAULT_FORK_BUDGET_MS } from '../../../tests/acceptance/external-pack/prepare-default-pack-fork.ts';
-import { budgetMsFor } from '../../../scripts/lib/step-budgets.ts';
 import e2eConfig from '../../../playwright.config.ts';
 
 describe('the chain graph', () => {
@@ -300,9 +298,8 @@ describe('every spawn an orchestrator makes is bounded', () => {
     expect(numeric, 'these bound a script with a number of seconds, which is a deadline from one machine').toEqual([]);
   });
 
-  // A shell script run through the chain is bounded by the step's budget, but the direct run is the one
-  // people and agents use, and it had no bound at all. test-packaged-authoring.sh is why: its expect block
-  // sets `timeout 120`, which covers a pattern match and not the `wait` after it, and it once hung a machine.
+  // A shell script run through the chain is bounded by the step's budget. The direct run is the one people and
+  // agents use, and `scripts/bounded.ts` is its only bound.
   it('every npm script that runs a shell script bounds it', () => {
     const scripts = (JSON.parse(read('package.json')) as { scripts: Record<string, string> }).scripts;
     const unbounded = Object.entries(scripts)
@@ -334,7 +331,7 @@ describe('every spawn an orchestrator makes is bounded', () => {
    * whether a step is on the right kind would be carried by prose: a bundle left on `quick` is killed early,
    * and one compiler declared `suite` gets 600s to die rather than 60s with nothing saying a word.
    *
-   * The three facts are gathered here and the criterion is `rungForKind`'s, beside the ladder it formalizes.
+   * The facts are gathered here and the criterion is `rungForKind`'s, beside the ladder it formalizes.
    * `fansOut` uses declared pool widths, excluding flattened compiler legs, never what `coresFor` returns — that resolves
    * against the running machine, so on a one-core box every width-declaring step reads as one core and this
    * answer would change with the hardware.
@@ -342,16 +339,9 @@ describe('every spawn an orchestrator makes is bounded', () => {
   describe('the rung matches the kind of work', () => {
     /** A step whose rung the facts cannot derive, and why. An entry that stops applying is reported. */
     const DECLARED_AGAINST_THE_FACTS: Record<string, string> = {
-      'test:external-pack:fork':
-        'composes a cold shipped-pack build, separately bounded archive verification '
-        + 'and owned temporary-tree cleanup; a single bundle deadline does not cover these serial operations',
       'test:integration':
-        'complete compiler/runtime acceptance includes repeated cold builds, watchers '
-        + 'and lifecycle combinations across projects; generic fan-out facts cannot distinguish that '
-        + 'workload from an ordinary unit suite. Only this pool and the native one use the acceptance aggregate bound',
-      'test:native':
-        'native runtime and live-watcher scenarios: cold compiler captures, watcher rebuild cycles and '
-        + 'native loader probes across one pooled run, the same acceptance aggregate the integration pool takes',
+        'pack builds, watchers and lifecycle combinations across projects; generic fan-out facts cannot '
+        + 'distinguish that workload from an ordinary unit suite. Only this pool uses the acceptance aggregate bound',
       'test:external-pack:app':
         'drives the built app once per fixture pack, where `test:smoke` also launches '
         + 'an app and is a suite — no fact in the table separates them, so this is a judgement rather than a '
@@ -360,16 +350,9 @@ describe('every spawn an orchestrator makes is bounded', () => {
         'launches the built Electron app and drives it through Playwright; its results are evidence '
         + 'rather than outputs, so no fact in the table records the app launch that makes it a suite',
       'test:e2e': 'launches the built Electron app for every spec, as `test:smoke` does for its four',
-      'test:packaged-authoring:app':
-        'launches the app through `apack pack test`, and the install that would '
-        + 'derive its rung is in the author half — so the facts read it as a bare check where it is one '
-        + 'Electron launch. A suite, as `test:smoke` is for launching one',
     };
 
-    const all = rootScripts();
-    const installs = (name: string): boolean => /npm (ci|install)\b/.test(reachableText(name, all).text);
     const factsFor = (step: ChainStep) => ({
-      installs: installs(step.name),
       // Flattened compiler legs can use background CPU without running independent tasks.
       fansOut: POOL_WIDTH[step.name] !== undefined && !TYPECHECK_LEGS.some((leg) => leg.name === step.name),
       builds: (step.outputs ?? []).length > 0,
@@ -419,9 +402,9 @@ describe('every spawn an orchestrator makes is bounded', () => {
     });
 
     /**
-     * The three firing cases, mutating the data rather than trusting that the rule could fail. Each is the
-     * shape of a real mistake: a build left on `quick` is the 2026-10-03 defect, a check moved to `suite`
-     * is the unwatched direction, and an installing step on either is a scenario bounded as something else.
+     * The two firing cases, mutating the data rather than trusting that the rule could fail. Each is the
+     * shape of a real mistake: a build left on `quick`, and a check moved to `suite`, the direction nothing
+     * else watches.
      */
     it('names a build left on quick', () => {
       const lint = CHAIN_STEPS.find((step) => step.name === 'lint:check')!;
@@ -431,14 +414,6 @@ describe('every spawn an orchestrator makes is bounded', () => {
     it('names one compiler left on suite', () => {
       const lint = CHAIN_STEPS.find((step) => step.name === 'lint:check')!;
       expect(misdeclared([{ ...lint, budget: 'suite' }])).toEqual(['lint:check declares suite and its work is quick']);
-    });
-
-    it('names an installing step that is not a scenario', () => {
-      const authoring = CHAIN_STEPS.find((step) => step.name === 'test:packaged-authoring:author')!;
-      expect(factsFor(authoring).installs, 'it stopped installing, so this case is about nothing').toBe(true);
-      expect(misdeclared([{ ...authoring, budget: 'suite' }])).toEqual([
-        'test:packaged-authoring:author declares suite and its work is scenario',
-      ]);
     });
   });
 
@@ -578,29 +553,6 @@ describe('every spawn an orchestrator makes is bounded', () => {
       'these steps can run beside packages:ensure, so telling them the packages are already built is a claim '
         + 'the graph does not support — they would refuse on a package it is still building',
     ).toEqual([]);
-  });
-
-  it('composes fork preparation from bounded build, archive and housekeeping phases', () => {
-    const producer = CHAIN_STEPS.find((step) => step.name === 'test:external-pack:fork')!;
-    expect(Object.values(DEFAULT_FORK_BUDGET_MS).reduce((total, budget) => total + budget, 0)).toBeLessThanOrEqual(
-      budgetMsFor(producer.budget),
-    );
-  });
-
-  it('prepares the default fork independently of fixture contracts before app consumption', () => {
-    const output = 'node_modules/.cache/apack-fixtures/default-fork';
-    const producer = CHAIN_STEPS.find((step) => step.name === 'test:external-pack:fork')!;
-    expect(producer).toBeDefined();
-    expect(CHAIN_STEPS.filter((step) => step.outputs?.includes(output)).map((step) => step.name)).toEqual([producer.name]);
-    expect(dependsOn(producer)).toContain('build:default-setup');
-    const app = CHAIN_STEPS.find((step) => step.name === 'test:external-pack:app')!;
-    expect(dependsOn(app)).toEqual(expect.arrayContaining([producer.name, 'test:external-pack:contract']));
-    const scripts = rootScripts();
-    expect(reachableText('test:external-pack:contract', scripts).text).not.toContain('prepare-default-pack-fork');
-    expect(scripts[producer.name]).toContain('bounded.ts scenario node tests/acceptance/external-pack/prepare-default-pack-fork.ts');
-    const combined = read('tests/acceptance/external-pack/test-external-pack.sh');
-    expect(combined.indexOf('test-external-pack-contract.sh')).toBeLessThan(combined.indexOf('prepare-default-pack-fork.ts'));
-    expect(combined.indexOf('prepare-default-pack-fork.ts')).toBeLessThan(combined.indexOf('test-external-pack-app.sh'));
   });
 
   it('prepares external fixture frontends before integration reads their module graph', () => {

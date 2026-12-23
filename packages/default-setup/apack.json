@@ -501,11 +501,26 @@
         "chrome": "src/features/threads/fe/state.ts#threadsChrome",
         "canvas": {
           "routes": {
-            "list": "src/features/threads/fe/canvas/list.vue",
-            "kanban": "src/features/threads/fe/canvas/kanban.vue",
-            "create": "src/features/threads/fe/canvas/ThreadDetail.vue",
-            "view": "src/features/threads/fe/canvas/ThreadDetail.vue",
-            "dashboard": "src/features/threads/fe/canvas/agent/canvas.vue"
+            "list": {
+              "entry": "src/features/threads/fe/canvas/list.vue",
+              "load": "lazy"
+            },
+            "kanban": {
+              "entry": "src/features/threads/fe/canvas/kanban.vue",
+              "load": "lazy"
+            },
+            "create": {
+              "entry": "src/features/threads/fe/canvas/ThreadDetail.vue",
+              "load": "lazy"
+            },
+            "view": {
+              "entry": "src/features/threads/fe/canvas/ThreadDetail.vue",
+              "load": "lazy"
+            },
+            "dashboard": {
+              "entry": "src/features/threads/fe/canvas/agent/canvas.vue",
+              "load": "lazy"
+            }
           }
         },
         "chat": "src/features/threads/fe/chat/chat.vue",
@@ -569,6 +584,52 @@
             "icon": "History",
             "useItems": "src/features/threads/fe/references.ts#useItems"
           }
+        }
+      }
+    },
+    "agents": {
+      "description": "Coding agents: starting them, their sessions and turns, and what they ask.",
+      "entities": {
+        "AgentSession": { "shape": "src/features/agents/be/types.ts#AgentSession", "indexes": ["thread"] },
+        "Turn": { "shape": "src/features/agents/be/types.ts#Turn", "indexes": ["thread", "session", "state"] }
+      },
+      "settings": {
+        "title": "Agents",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "agents": {
+              "type": "object",
+              "title": "Agents",
+              "description": "What was changed of each agent, by its id",
+              "additionalProperties": {
+                "type": "object",
+                "properties": {
+                  "program": {
+                    "type": "string",
+                    "title": "Program",
+                    "description": "Where its program is. One that is not set is looked for where its installers put it"
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "oneOffAgent": {
+              "type": "string",
+              "title": "Short answers",
+              "description": "The agent that writes commit messages, database queries and recaps"
+            }
+          },
+          "required": [
+            "agents",
+            "oneOffAgent"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "defaults": {
+          "agents": {},
+          "oneOffAgent": "claude-code"
         }
       }
     },
@@ -1014,8 +1075,14 @@
         "icon": "NotebookText",
         "state": "src/features/notes/fe/state.ts",
         "chrome": "src/features/notes/fe/state.ts#notesChrome",
-        "canvas": "src/features/notes/fe/canvas.vue",
-        "panel": "src/features/notes/fe/panel.vue"
+        "canvas": {
+          "entry": "src/features/notes/fe/canvas.vue",
+          "load": "lazy"
+        },
+        "panel": {
+          "entry": "src/features/notes/fe/panel.vue",
+          "load": "lazy"
+        }
       },
       "services": {},
       "repositories": {
@@ -1193,7 +1260,10 @@
         "label": "Browser",
         "icon": "Globe",
         "state": "src/features/browser/fe/state.ts",
-        "canvas": "src/features/browser/fe/canvas.vue",
+        "canvas": {
+          "entry": "src/features/browser/fe/canvas.vue",
+          "load": "lazy"
+        },
         "isPinned": false
       },
       "repositories": {
@@ -1275,8 +1345,14 @@
         "icon": "Library",
         "state": "src/features/library/fe/state.ts#librarySystem",
         "chrome": "src/features/library/fe/state.ts#libraryChrome",
-        "canvas": "src/features/library/fe/canvas.vue",
-        "panel": "src/features/library/fe/panel.vue",
+        "canvas": {
+          "entry": "src/features/library/fe/canvas.vue",
+          "load": "lazy"
+        },
+        "panel": {
+          "entry": "src/features/library/fe/panel.vue",
+          "load": "lazy"
+        },
         "isPinned": true
       },
       "services": {
@@ -1460,7 +1536,10 @@
         "icon": "Play",
         "state": "src/features/actions/fe/state.ts",
         "chrome": "src/features/actions/fe/state.ts#actionsChrome",
-        "canvas": "src/features/actions/fe/canvas.vue",
+        "canvas": {
+          "entry": "src/features/actions/fe/canvas.vue",
+          "load": "lazy"
+        },
         "isPinned": true,
         "options": {}
       },
@@ -1544,7 +1623,10 @@
         "icon": "Sparkle",
         "state": "src/features/prompts/fe/state.ts",
         "chrome": "src/features/prompts/fe/state.ts#promptsChrome",
-        "canvas": "src/features/prompts/fe/canvas.vue",
+        "canvas": {
+          "entry": "src/features/prompts/fe/canvas.vue",
+          "load": "lazy"
+        },
         "isPinned": true,
         "options": {}
       },
@@ -1684,7 +1766,10 @@
         "icon": "Database",
         "state": "src/features/database/fe/state.ts",
         "chrome": "src/features/database/fe/state.ts#databaseChrome",
-        "canvas": "src/features/database/fe/canvas.vue",
+        "canvas": {
+          "entry": "src/features/database/fe/canvas.vue",
+          "load": "lazy"
+        },
         "isPinned": true
       },
       "services": {
@@ -1740,7 +1825,10 @@
         "label": "Logs",
         "icon": "Bug",
         "state": "src/features/logs/fe/state.ts",
-        "canvas": "src/features/logs/fe/canvas.vue",
+        "canvas": {
+          "entry": "src/features/logs/fe/canvas.vue",
+          "load": "lazy"
+        },
         "isPinned": true
       }
     }

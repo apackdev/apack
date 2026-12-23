@@ -1,79 +1,92 @@
-// `apack pack init` in-process: the scaffold it writes, including the generated entries. Codegen is real work, a
-// few seconds on a fast machine and several times that on a loaded small runner, so it runs in this half with its
-// 60s budget rather than in the per-change loop's 15s.
+// `apack pack init`: the pack it scaffolds, and the test setup it gives a pack that has none. That what it scaffolds
+// builds, typechecks and passes its own tests is `scaffold.integration.spec.ts`.
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, expect, it } from 'vitest';
+import { packFixture } from '@apackdev/sdk/testing/pack-fixture';
+import { callCli } from '../_support/pack-builds.ts';
 
-let tmpDir: string;
-let previousEnvironment: { channel?: string; userDataDir?: string; hostRoot?: string; hostExecutable?: string };
-
-beforeEach(() => {
-  tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pack-init-test-'));
-  previousEnvironment = {
-    channel: process.env.APACK_CLI_CHANNEL,
-    userDataDir: process.env.APACK_USER_DATA_DIR,
-    hostRoot: process.env.APACK_HOST_ROOT,
-    hostExecutable: process.env.APACK_HOST_EXECUTABLE,
-  };
-  process.env.APACK_CLI_CHANNEL = 'test';
-  process.env.APACK_USER_DATA_DIR = path.join(tmpDir, 'app-data');
-  process.env.APACK_HOST_ROOT = path.join(tmpDir, 'host');
-  delete process.env.APACK_HOST_EXECUTABLE;
-  fs.mkdirSync(path.join(tmpDir, 'host', 'packages'), { recursive: true });
+let parent: string;
+beforeAll(() => {
+  parent = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'apack-init-')));
 });
+afterAll(() => fs.rmSync(parent, { recursive: true, force: true }));
 
-afterEach(() => {
-  for (const [key, value] of [
-    ['APACK_CLI_CHANNEL', previousEnvironment.channel],
-    ['APACK_USER_DATA_DIR', previousEnvironment.userDataDir],
-    ['APACK_HOST_ROOT', previousEnvironment.hostRoot],
-    ['APACK_HOST_EXECUTABLE', previousEnvironment.hostExecutable],
-  ] as const) {
-    if (value === undefined) delete process.env[key];
-    else process.env[key] = value;
-  }
-  fs.rmSync(tmpDir, { recursive: true, force: true });
-});
+const TEST_SETUP = ['vitest.config.ts', 'tests/setup.ts', 'playwright.config.ts', 'tests/e2e/smoke.spec.ts'];
 
-describe('pack CLI: init', () => {
-  it('scaffolds a valid pack directory structure', async () => {
-    const { init } = await import('../../src/commands/init');
+const read = (root: string, file: string) => fs.readFileSync(path.join(root, file), 'utf8');
+const missing = (root: string, files: readonly string[]) => files.filter((file) => !fs.existsSync(path.join(root, file)));
 
-    const packName = 'test-pack';
-    const packDir = path.join(tmpDir, packName);
+async function init(cwd: string, ...args: string[]): Promise<string> {
+  const { code, output } = await callCli(cwd, 'init', args);
+  expect(code, output).toBe(0);
+  return output;
+}
 
-    // init uses process.cwd() to resolve paths and readline for prompts,
-    // so we call it with a pre-set name arg and override cwd
-    const origCwd = process.cwd();
-    process.chdir(tmpDir);
-    try {
-      await init([packName]);
-    } finally {
-      process.chdir(origCwd);
-    }
-
-    expect(fs.existsSync(packDir)).toBe(true);
-    expect(fs.existsSync(path.join(packDir, 'apack.json'))).toBe(true);
-    expect(fs.existsSync(path.join(packDir, 'package.json'))).toBe(true);
-    expect(fs.existsSync(path.join(packDir, 'tsconfig.json'))).toBe(true);
-    expect(fs.existsSync(path.join(packDir, '.gitignore'))).toBe(true);
-    expect(fs.existsSync(path.join(packDir, 'src', 'content', 'actions'))).toBe(true);
-    expect(fs.existsSync(path.join(packDir, 'src', 'content', 'flows'))).toBe(true);
-    // Features come from `apack pack add feature`; the pack id (kebab-case) is not a valid feature id
-    expect(fs.existsSync(path.join(packDir, '.github', 'workflows', 'release.yml'))).toBe(true);
-    expect(fs.existsSync(path.join(packDir, 'src', '__generated__', 'pack-entry-fe.ts'))).toBe(true);
-    expect(fs.existsSync(path.join(packDir, 'vitest.config.ts'))).toBe(true);
-    expect(fs.existsSync(path.join(packDir, 'tests', `${packName}.spec.ts`))).toBe(true);
-
-    // Verify manifest content
-    const manifest = JSON.parse(fs.readFileSync(path.join(packDir, 'apack.json'), 'utf-8'));
-    expect(manifest.id).toBe('test-pack');
-    expect(manifest.name).toBe('Test Pack');
-    expect(manifest.version).toBe('0.1.0');
-    expect(manifest.content?.sources).toBeDefined();
-    expect(manifest.content.sources.actions).toBe('src/content/actions');
-    expect(manifest.content.sources.flows).toBe('src/content/flows');
+it('scaffolds a pack with its generated modules, before anything is installed', async () => {
+  const output = await init(parent, 'test-pack');
+  const pack = path.join(parent, 'test-pack');
+  expect(
+    missing(pack, [
+      'package.json',
+      'tsconfig.json',
+      '.gitignore',
+      'README.md',
+      '.github/workflows/ci.yml',
+      'src/env.d.ts',
+      'src/content/actions',
+      'src/content/flows',
+      'src/content/examples/hello.md',
+      'src/__generated__/pack-entry-fe.ts',
+      'tests/test-pack.spec.ts',
+      ...TEST_SETUP,
+    ]),
+  ).toEqual([]);
+  expect(JSON.parse(read(pack, 'apack.json'))).toMatchObject({
+    id: 'test-pack',
+    name: 'Test Pack',
+    version: '0.1.0',
+    features: {},
+    content: { sources: { actions: 'src/content/actions', flows: 'src/content/flows' } },
   });
+  expect(output).toContain('Created pack "test-pack" at ./test-pack/');
+
+  const again = await callCli(parent, 'init', ['test-pack']);
+  expect(again.code).toBe(1);
+  expect(again.output).toContain('Directory "test-pack" already exists');
+});
+
+it('gives a pack the part of the test setup it lacks, once', async () => {
+  const pack = packFixture({
+    at: path.join(parent, 'untested'),
+    files: {
+      'playwright.config.ts': '// the pack has its own\n',
+      'package.json': JSON.stringify({ name: 'untested', dependencies: { '@apackdev/testing': '^9.9.9' }, devDependencies: { own: '1' } }),
+    },
+  });
+  const manifest = read(pack, 'apack.json');
+
+  // From a folder inside it, as any command that works on a pack
+  const output = await init(path.join(pack, 'src'));
+  expect(missing(pack, TEST_SETUP)).toEqual([]);
+  expect(read(pack, 'playwright.config.ts')).toBe('// the pack has its own\n');
+  expect(output).not.toContain('Wrote playwright.config.ts');
+  const { dependencies, devDependencies } = JSON.parse(read(pack, 'package.json'));
+  expect(dependencies).toEqual({ '@apackdev/testing': '^9.9.9' });
+  expect(Object.keys(devDependencies)).toEqual(['own', '@playwright/test', 'playwright-core', 'vitest']);
+  expect(output).toContain('Added @playwright/test, playwright-core, vitest to devDependencies. Run: npm install');
+  expect(read(pack, 'apack.json')).toBe(manifest);
+
+  const written = read(pack, 'package.json');
+  expect(await init(pack)).toBe('This pack has its test setup. Give a name to write a new pack.\n');
+  expect(read(pack, 'package.json')).toBe(written);
+});
+
+it('leaves a pack its own vitest config, and says what the setup needs of it', async () => {
+  const pack = packFixture({ at: path.join(parent, 'configured'), files: { 'vite.config.mts': 'export default {};\n' } });
+  const output = await init(pack);
+  expect(missing(pack, TEST_SETUP)).toEqual(['vitest.config.ts']);
+  expect(read(pack, 'vite.config.mts')).toBe('export default {};\n');
+  expect(output).toMatch(/vite\.config\.mts is the pack's own: what definePackTestConfig .* sets has to be in it/);
 });

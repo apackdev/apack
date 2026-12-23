@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { _assertSettingsDefinitionStructure, type SettingsDefinition } from '@apackdev/sdk/framework';
+import { _assertSettingsDefinitionStructure, describePack, type SettingsDefinition } from '@apackdev/sdk/framework';
 import { generateSettingsTypes } from '@apackdev/pack-build';
+import { bool, choice, defineFeature, definePack, list, nullable, number, object, optional, record, text } from '@apackdev/sdk/define';
 import { compileSettingsDefinition, settingsDeclarationDiagnostics } from '../../../src/features/settings/compile.ts';
 
 const definition: SettingsDefinition = {
@@ -52,6 +53,32 @@ describe('settings data contract', () => {
     expect(value).toEqual(before);
   });
 
+  it('takes what a feature says of its settings with the field builders, whatever each says to the settings page', () => {
+    const feature = defineFeature({
+      description: 'Every kind of setting',
+      settings: {
+        name: text({ default: '', label: 'Name', help: 'Shown to others', placeholder: 'Ada', multiline: true }),
+        folder: nullable(text({ control: 'directory' }), { default: null }),
+        volume: number({ default: 0.3, min: 0, max: 1, step: 0.1, unit: 'dB', control: 'slider' }),
+        sort: choice({ options: { created: 'Newest first', visited: 'Last opened' }, default: 'created', control: 'segmented' }),
+        size: nullable(choice({ options: ['s', 'l'] }), { default: null }),
+        tags: list(text(), { default: [], control: 'tags' }),
+        shortcut: nullable(object({ key: text(), global: optional(bool()) }), { default: null }),
+        paths: record(text(), { default: {} }),
+      },
+      settingsLayout: [{ title: 'All', fields: ['name', 'folder'] }],
+      settingsForm: './settings.vue',
+    });
+    const manifest = describePack(definePack({ id: 'x', name: 'X', features: { feature } }), { version: '1.0.0' });
+    const settings = manifest.features.feature!.settings!;
+    const validator = compileSettingsDefinition(settings);
+    const changed = { ...settings.defaults, folder: '/tmp', volume: 0.7, size: 'l', shortcut: { key: 'k' }, paths: { shell: '/bin/zsh' } };
+    expect(validator.validate(changed)).toEqual([]);
+    for (const wrong of [{ volume: 0.35 }, { volume: 1.1 }, { size: 'm' }, { sort: null }, { shortcut: {} }, { paths: { shell: 1 } }]) {
+      expect(validator.validate({ ...settings.defaults, ...wrong }), JSON.stringify(wrong)).not.toEqual([]);
+    }
+  });
+
   it('reports required, unexpected and JSON Pointer escaped keys at their exact paths', () => {
     const validator = compileSettingsDefinition({
       defaults: { 'a/b~c': { value: '' } },
@@ -98,13 +125,34 @@ describe('settings data contract', () => {
     );
   });
 
+  it.each([
+    [[{ fields: ['limit', 'order'] }, { title: 'Again', fields: ['limit'] }], 'The settings layout has "limit" twice'],
+    [[{ fields: ['limits'] }], 'The settings layout names "limits", which is no setting. There are: optional, directory, order, limit,'],
+  ])('refuses a layout that names a setting twice or one there is not: %j', (layout, problem) => {
+    expect(() => compileSettingsDefinition({ ...definition, layout })).toThrow(problem);
+    expect(settingsDeclarationDiagnostics({ id: 'x', extensions: { settings: { general: { ...definition, layout } } } })).toMatchObject([
+      { path: ['extensions', 'settings', 'general', 'schema'], message: expect.stringContaining(problem) },
+    ]);
+  });
+
+  it('takes a layout that leaves settings out and has parts of its own', () => {
+    const layout = [
+      { title: 'Limits', fields: ['limit', 'order'] },
+      { title: 'Cache', component: 'src/Cache.vue' },
+    ];
+    expect(compileSettingsDefinition({ ...definition, layout }).validate(definition.defaults)).toEqual([]);
+  });
+
   it('keeps annotation data and property names separate from schema references', () => {
     expect(() =>
       compileSettingsDefinition({
         defaults: { $id: '', $ref: '' },
         schema: {
           type: 'object',
-          properties: { $id: { type: 'string' }, $ref: { type: 'string' } },
+          properties: {
+            $id: { type: 'string', enum: ['', '$ref'], 'x-labels': { $ref: 'By reference', $id: 'By identifier' } },
+            $ref: { type: 'string' },
+          },
           default: { $id: 'data', $ref: 'https://example.invalid/data' },
         },
       }),

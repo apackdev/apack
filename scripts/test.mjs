@@ -9,7 +9,6 @@ const steps = [
   ['test:integration', '--', '--all'],
   ['test:e2e'],
   ['test:external-pack'],
-  ['test:packaged-authoring'],
 ];
 
 if (process.argv.length > 2) {

@@ -1,74 +1,15 @@
 // This window's connection to the backend: what waits for one, what ends with one, and what the window hears when there
-// will be none. The backend is the other end of a link in memory, which records what reaches it.
+// will be none.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { join, listen, memoryPair, type Outcome, type Port } from '@apackdev/link';
-import type { _ApiStatusEvent, _BackendPortTransport } from '@apackdev/sdk/fe';
+import type { Outcome, Port } from '@apackdev/link';
+import type { _ApiStatusEvent } from '@apackdev/sdk/fe';
 import { createWindowTransport, type TransportSubscriber } from '../../src/transport/index.ts';
+import { arrived, mainProcess } from './main-process.ts';
 
-type Asked = { name: string; args: unknown; answer(outcome: Outcome): void; left: boolean };
-type Followed = { view: string; show(value: unknown): void; stopped: boolean };
-
-/** Lets everything sent over the link in memory arrive */
-const arrived = () => new Promise((resolve) => setTimeout(resolve, 0));
-
-/** The main process, which gives the window its ports and says how the backend is */
-function mainProcess(
-  status: { running: boolean; error?: { message: string }; restartAttempts: number } = { running: false, restartAttempts: 0 },
-) {
-  let give!: (over: _BackendPortTransport, info: { generation: number }) => void;
-  let tell!: (event: _ApiStatusEvent) => void;
-  let generation = 0;
-  const bridge = {
-    backendPort: {
-      connect(taken: typeof give) {
-        give = taken;
-        return () => {};
-      },
-    },
-    apiStatus: {
-      getStatus: async () => ({ startupId: '', logPath: '', rendererLogPath: '', appEventsLogPath: '', ...status }),
-      onEvent(heard: typeof tell) {
-        tell = heard;
-        return () => {};
-      },
-    },
-  };
-  return {
-    transport: createWindowTransport(() => bridge),
-    status: (event: _ApiStatusEvent) => tell(event),
-    /** Gives the window a port, with a backend at its other end */
-    connect() {
-      const [window, over] = memoryPair();
-      const heard: string[] = [];
-      const asked: Asked[] = [];
-      const followed: Followed[] = [];
-      const system: Port = {
-        tell: (to, event) => void heard.push(`tell ${to} ${(event as { type: string }).type}`),
-        ask(to, name, args, _heard, answer) {
-          const ask: Asked = { name, args, answer, left: false };
-          heard.push(`ask ${to} ${name}`);
-          asked.push(ask);
-          return () => {
-            ask.left = true;
-          };
-        },
-        follow(feature, view, _args, show) {
-          const following: Followed = { view, show, stopped: false };
-          heard.push(`follow ${feature} ${view}`);
-          followed.push(following);
-          return {
-            stop: () => {
-              following.stopped = true;
-            },
-            caughtUp: (then) => then(),
-          };
-        },
-      };
-      const window2 = join(listen(over), system);
-      give(window as _BackendPortTransport, { generation: ++generation });
-      return { heard, asked, followed, tell: (to: string, event: unknown) => window2.tell(to, event), end: () => over.close() };
-    },
-  };
+/** A main process, and the transport of a window of it */
+function windowOf(...status: Parameters<typeof mainProcess>) {
+  const main = mainProcess(...status);
+  return { ...main, transport: createWindowTransport(() => main.bridge) };
 }
 
 const FATAL: _ApiStatusEvent = { type: 'api:fatal', source: 'backend', message: 'db corrupt', stack: 'at open' };
@@ -109,7 +50,7 @@ function following(transport: Port, view: string) {
 
 describe('what is made before there is a connection', () => {
   it('goes over the first, in the order it was made', async () => {
-    const main = mainProcess();
+    const main = windowOf();
     main.transport.tell('ext/notes', { type: 'FIRST' });
     const ask = asking(main.transport, 'second', { of: 4 });
     const view = following(main.transport, 'third');
@@ -126,7 +67,7 @@ describe('what is made before there is a connection', () => {
   });
 
   it('never goes when it was taken back first', async () => {
-    const main = mainProcess();
+    const main = windowOf();
     const ask = asking(main.transport, 'left');
     const view = following(main.transport, 'stopped');
     asking(main.transport, 'kept');
@@ -139,7 +80,7 @@ describe('what is made before there is a connection', () => {
   });
 
   it('is told why when the link cannot carry it, and what was made after it still goes', async () => {
-    const main = mainProcess();
+    const main = windowOf();
     const { on, heard } = subscriber();
     main.transport.subscribe(on);
     const first = asking(main.transport, 'first');
@@ -161,7 +102,7 @@ describe('what is made before there is a connection', () => {
   });
 
   it('may be too much for the connection, which is then not said to be there', () => {
-    const main = mainProcess();
+    const main = windowOf();
     const { on, heard } = subscriber();
     main.transport.subscribe(on);
     for (let i = 0; i < 20_000; i++) main.transport.tell('ext/notes', { type: 'MORE' });
@@ -172,7 +113,7 @@ describe('what is made before there is a connection', () => {
 
 describe('a connection that ends', () => {
   it('ends what was asked over it, and its views are followed again over the next', async () => {
-    const main = mainProcess();
+    const main = windowOf();
     const { on, heard } = subscriber();
     main.transport.subscribe(on);
     const first = main.connect();
@@ -198,7 +139,7 @@ describe('a connection that ends', () => {
   });
 
   it('is followed by the next without a view stopped while it lasted or since', async () => {
-    const main = mainProcess();
+    const main = windowOf();
     const first = main.connect();
     const during = following(main.transport, 'during');
     const since = following(main.transport, 'since');
@@ -206,8 +147,8 @@ describe('a connection that ends', () => {
     during.stop();
     await arrived();
     expect(first.followed.map(({ view, stopped }) => [view, stopped])).toEqual([
-      ['during', true],
-      ['since', false],
+      ['ext/notes during', true],
+      ['ext/notes since', false],
     ]);
     first.end();
     await arrived();
@@ -218,7 +159,7 @@ describe('a connection that ends', () => {
   });
 
   it('may be the one a new port takes the place of', async () => {
-    const main = mainProcess();
+    const main = windowOf();
     const { on, heard } = subscriber();
     main.transport.subscribe(on);
     const first = main.connect();
@@ -240,7 +181,7 @@ describe('a backend that failed for good', () => {
     [{ type: 'api:stopped', error: { message: 'exited with 1', stack: 'at boot' }, restarting: false }, 'exited with 1', 'at boot'],
     [{ type: 'api:error', error: 'Max restart attempts reached' }, 'Max restart attempts reached', undefined],
   ])('ends what waits, and says why: %j', (event, message, stack) => {
-    const main = mainProcess();
+    const main = windowOf();
     const { on, heard } = subscriber();
     main.transport.subscribe(on);
     const ask = asking(main.transport, 'waiting');
@@ -254,7 +195,7 @@ describe('a backend that failed for good', () => {
   });
 
   it('may have done so before the window began to listen', async () => {
-    const main = mainProcess({ running: false, error: { message: 'Max restart attempts reached' }, restartAttempts: 3 });
+    const main = windowOf({ running: false, error: { message: 'Max restart attempts reached' }, restartAttempts: 3 });
     const ask = asking(main.transport, 'waiting');
     await arrived();
     expect(ask.ended).toHaveBeenCalledExactlyOnceWith({
@@ -264,7 +205,7 @@ describe('a backend that failed for good', () => {
   });
 
   it('is waited for again once it is being started, and not given up on while it is', async () => {
-    const main = mainProcess();
+    const main = windowOf();
     const { on, heard } = subscriber();
     main.transport.subscribe(on);
     main.status({ type: 'api:stopped', error: { message: 'exited with 1' }, restarting: true });
@@ -281,7 +222,7 @@ describe('a backend that failed for good', () => {
 
 describe('a subscriber', () => {
   it('that comes late is told how the connection stands, once', async () => {
-    const main = mainProcess();
+    const main = windowOf();
     main.connect();
     const late = subscriber();
     main.transport.subscribe(late.on);
@@ -290,7 +231,7 @@ describe('a subscriber', () => {
     await arrived();
     expect([late.heard, gone.heard]).toEqual([['connected'], []]);
 
-    const failed = mainProcess();
+    const failed = windowOf();
     failed.status(FATAL);
     const after = subscriber();
     failed.transport.subscribe(after.on);
@@ -299,7 +240,7 @@ describe('a subscriber', () => {
   });
 
   it('hears what a system tells a surface', async () => {
-    const main = mainProcess();
+    const main = windowOf();
     const { on, heard } = subscriber();
     main.transport.subscribe(on);
     const backend = main.connect();

@@ -6,18 +6,8 @@
     <!-- Search / New Prompt toolbar -->
     <div class="flex-shrink-0 p-3 border-b border-neutral-800/50">
       <div v-if="!isSearchMode" class="flex gap-2">
-        <Button
-          variant="transparent"
-          class="!p-2 !h-auto text-neutral-300 hover:text-white hover:bg-white/[0.03]"
-          @click="handleSearchClick"
-          title="Search prompts"
-        >
-          <Search class="w-4 h-4" />
-        </Button>
-        <Button
-          class="flex-1 !text-[0.8125rem] !font-medium !py-2 !px-3 text-center flex items-center justify-center"
-          @click="createPromptInline()"
-        >
+        <IconButton :icon="Search" label="Search prompts" @click="handleSearchClick" />
+        <Button variant="solid" tone="accent" class="flex-1" @click="createPromptInline()">
           <span>New Prompt</span>
         </Button>
       </div>
@@ -275,7 +265,8 @@ import type { PromptEntity } from '@apackdev/sdk';
 import { ContextMenuRoot, ContextMenuTrigger, ContextMenuContent, ContextMenuItem, ContextMenuPortal } from 'reka-ui';
 import { MENU_CONTENT_CLASS, MENU_ITEM_CLASS } from '../explorer/constants.ts';
 import { useInfiniteScroll } from '@apackdev/ui/composables/useInfiniteScroll';
-import Button from '@apackdev/ui/design/button';
+import Button from '@apackdev/ui/design/Button';
+import IconButton from '@apackdev/ui/design/IconButton';
 import uFuzzy from '@leeoniya/ufuzzy';
 
 // The code surface's codePrompts child for tab management
@@ -297,7 +288,6 @@ const error = ref<string | null>(null);
 const isSearchMode = ref(false);
 const searchQuery = ref('');
 const searchInput = ref<HTMLInputElement | null>(null);
-const pendingRename = ref(false);
 
 const fuzzy = new uFuzzy({ intraMode: 1, interLft: 2, intraSub: 1, intraTrn: 1, intraDel: 1, intraIns: 1 });
 
@@ -322,13 +312,13 @@ const filteredPrompts = computed(() => {
   return order.map((i) => prompts.value[matchedIndexes[i]]);
 });
 
-// Auto-rename after inline creation
-watch(prompts, (newVal, oldVal) => {
-  if (pendingRename.value && newVal.length > oldVal.length) {
-    pendingRename.value = false;
-    const created = newVal[newVal.length - 1];
-    nextTick(() => startEditName(created));
-  }
+/** How many prompts there were when a new one was asked for, until the new one's row is there to be named */
+let countBefore: number | undefined;
+watch(prompts, (now) => {
+  if (countBefore === undefined || now.length <= countBefore) return;
+  countBefore = undefined;
+  const created = now[now.length - 1];
+  nextTick(() => startEditName(created));
 });
 
 // State for adding/editing parameters
@@ -507,8 +497,10 @@ const goToPrompt = (prompt: PromptEntity) => {
 };
 
 const createPromptInline = () => {
-  const defaultLabel = `Prompt ${prompts.value.length + 1}`;
-  pendingRename.value = true;
+  countBefore = list.data?.totalCount ?? 0;
+  const defaultLabel = `Prompt ${countBefore + 1}`;
+  // They are listed as they were made, so the new one's row comes after every other
+  limit.value = null;
   sendCodePrompts({
     type: 'codePrompts.CREATE_INLINE',
     label: defaultLabel,

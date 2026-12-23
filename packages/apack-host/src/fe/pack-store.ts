@@ -31,9 +31,15 @@ type OwnedReferenceBindings = {
   categories: Record<string, ReferenceBinding<ReferenceBindings['categories'][string]>>;
 };
 
-type SettingsForm = NonNullable<PackFERegistration['settingsForms']>[string];
+type PackComponent = NonNullable<PackFERegistration['settingsForms']>[string];
 
-const formKey = (target: SettingsTarget): string => settingsTargetPath(target).join('/');
+/** What a pack's frontend has for one settings page: a component that draws it all, or one for a part, by its path */
+interface SettingsPageComponents {
+  readonly form?: PackComponent;
+  readonly parts: Readonly<Record<string, PackComponent>>;
+}
+
+const pageKey = (target: SettingsTarget): string => settingsTargetPath(target).join('/');
 
 /** The renderer's registered pack frontends */
 export interface FePackRegistry extends FePackRegistryView {
@@ -56,7 +62,9 @@ export interface FePackRegistry extends FePackRegistryView {
   ): Readonly<Pick<AcceptedFrontendAdmission, 'declarationRevision' | 'registrationId' | 'buildRevision'>> | undefined;
   getAppExtension(slot: string): ReturnType<FePackRegistryView['appExtension']>;
   /** Lookup of an accepted form; installed declarations remain separate from executable availability. */
-  settingsForm(target: SettingsTarget): SettingsForm | undefined;
+  settingsForm(target: SettingsTarget): PackComponent | undefined;
+  /** The component a part of that settings page names by `path` */
+  settingsPart(target: SettingsTarget, path: string): PackComponent | undefined;
 }
 
 /**
@@ -126,12 +134,12 @@ interface FrontendContributions {
   addressed: AddressedRegistration['addressed'];
   surfaceBindings: SurfaceFrontendBinding[];
   roles: Record<string, FeatureRef>;
-  forms: Array<readonly [string, SettingsForm]>;
+  settingsPages: Array<readonly [string, SettingsPageComponents]>;
   steps: Array<DefinitionEntry<StepFrontendBinding>>;
   artifacts: Array<DefinitionEntry<ArtifactFrontendBinding>>;
   blocks: Array<DefinitionEntry<BlockFrontendBinding>>;
   textEditor: Array<[string, TextEditorExtensions]>;
-  appExtensions: Array<readonly [string, SettingsForm]>;
+  appExtensions: Array<readonly [string, PackComponent]>;
   references: OwnedReferenceBindings[];
 }
 
@@ -144,6 +152,9 @@ function captureReferenceType(type: ReferenceTypeConfig): ReferenceTypeConfig {
   return Object.freeze({ ...type, svgElements: Object.freeze(svgElements) });
 }
 
+const settingsPage = (target: SettingsTarget, form: PackComponent | undefined, parts: SettingsPageComponents['parts'] = {}) =>
+  [pageKey(target), Object.freeze({ form, parts })] as const;
+
 function capture(registration: PackFERegistration, identity: AcceptedFrontendAdmission): FrontendContributions {
   const reg = addressed({ ...registration });
   const revisions = {
@@ -152,7 +163,8 @@ function capture(registration: PackFERegistration, identity: AcceptedFrontendAdm
     ...(identity.buildRevision !== undefined && { buildRevision: identity.buildRevision }),
   };
   checkFeatureIds(reg.id, Object.keys(reg.features ?? {}));
-  checkFeatureIds(reg.id, Object.keys(reg.settingsForms ?? {}));
+  const groups = [...new Set([reg.settingsForms, reg.settingsParts].flatMap((byGroup) => Object.keys(byGroup ?? {})))];
+  checkFeatureIds(reg.id, groups);
   return {
     id: reg.id,
     identity: Object.freeze(revisions),
@@ -173,12 +185,12 @@ function capture(registration: PackFERegistration, identity: AcceptedFrontendAdm
         binding: surface,
       }),
     ),
-    forms: [
-      ...Object.entries(reg.features ?? {}).flatMap(([id, feature]) =>
-        feature.settingsForm ? [[formKey({ kind: 'feature', featureRef: resolveName(id, reg.id) }), feature.settingsForm] as const] : [],
+    settingsPages: [
+      ...Object.entries(reg.features ?? {}).map(([id, { settingsForm, settingsParts }]) =>
+        settingsPage({ kind: 'feature', featureRef: resolveName(id, reg.id) }, settingsForm, settingsParts),
       ),
-      ...Object.entries(reg.settingsForms ?? {}).map(
-        ([id, component]) => [formKey({ kind: 'pack', packId: reg.id, groupId: id }), component] as const,
+      ...groups.map((groupId) =>
+        settingsPage({ kind: 'pack', packId: reg.id, groupId }, reg.settingsForms?.[groupId], reg.settingsParts?.[groupId]),
       ),
     ],
     references: Object.entries(reg.features ?? {}).flatMap(([id, feature]) => {
@@ -231,8 +243,8 @@ function buildTables(packs: Iterable<FrontendContributions>) {
   const steps = createOwnedStepStore<StepFrontendBinding>();
   const artifacts = new Map<string, ArtifactFrontendBinding>();
   const blocks = new Map<string, BlockFrontendBinding>();
-  const appExtensions = new Map<string, SettingsForm>();
-  const forms = new Map<string, SettingsForm>();
+  const appExtensions = new Map<string, PackComponent>();
+  const settingsPages = new Map<string, SettingsPageComponents>();
   const textEditor: TextEditorExtensionsBinding[] = [];
   const editorOwners = new Map<string, string>();
   const referenceTypes = new Map<string, ReferenceBinding<ReferenceTypeConfig>>();
@@ -257,7 +269,7 @@ function buildTables(packs: Iterable<FrontendContributions>) {
     designations.register(pack.roles);
     surfaces.push(...pack.addressed.map(({ surface }) => surface));
     for (const binding of pack.surfaceBindings) surfaceBindings.set(binding.binding.id, binding);
-    for (const [key, value] of pack.forms) forms.set(key, value);
+    for (const [key, value] of pack.settingsPages) settingsPages.set(key, value);
     for (const [key, value] of pack.steps) {
       steps.set(key, value, pack.id);
     }
@@ -282,7 +294,7 @@ function buildTables(packs: Iterable<FrontendContributions>) {
     artifacts,
     blocks,
     appExtensions,
-    forms,
+    settingsPages,
     textEditor,
     referenceTypes,
     referenceCategories,
@@ -376,7 +388,8 @@ export function createFePackRegistry(): FePackRegistry {
     unregisterPackFE,
     getRegisteredSurfaces: () => [...tables.surfaces],
     getAppExtension: (key) => tables.appExtensions.get(key),
-    settingsForm: (target) => tables.forms.get(formKey(target)),
+    settingsForm: (target) => tables.settingsPages.get(pageKey(target))?.form,
+    settingsPart: (target, path) => tables.settingsPages.get(pageKey(target))?.parts[path],
     onChanged(listener) {
       listeners.add(listener);
       return () => {

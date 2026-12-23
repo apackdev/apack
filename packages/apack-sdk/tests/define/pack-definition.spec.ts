@@ -1,0 +1,391 @@
+// A pack's definition, read as data and as code. The manifest says everything of a pack that the app shows before any of
+// the pack's code runs, and a registration is that same manifest with the code it speaks of.
+import { state } from '@apackdev/state';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  defineAction,
+  defineArtifacts,
+  defineBlocks,
+  defineFeature,
+  defineFlow,
+  definePack,
+  definePrompt,
+  defineStep,
+  entity,
+  optional,
+  relation,
+  text,
+} from '../../src/define/index.ts';
+import { _withDefinitionFiles } from '../../src/define/source.ts';
+import { describePack, frontendModulesOf } from '../../src/framework/describe.ts';
+import { registrationOf } from '../../src/framework/registration.ts';
+import { systemTakes } from '../../src/framework/system-takes.ts';
+
+const Note = entity({ title: text({ default: 'Untitled' }), body: optional(text()) }, { indexed: ['title'], shortCode: 'NTE' });
+const byId = ({ id }: { id: string }) => id;
+const rename = async ({ title }: { title: string }) => title;
+const stamp = defineStep({
+  node: { label: 'Stamp', defaults: { count: 1 } },
+  build: { compile: () => ({ entity: {}, relations: [] }), validate: () => [], getLabel: () => 'Stamp' },
+  runtime: { handler: () => {} },
+  fe: {
+    nodeConfig: { icon: 'Stamp', category: 'action', connectionRules: { inputs: 1, outputs: 1 } },
+    components: { form: './StampForm.vue' },
+    layout: './layout.ts',
+  },
+});
+
+const notes = defineFeature({
+  description: 'Notes',
+  entities: { Note },
+  relations: { contains: relation({ acyclic: true }) },
+  roles: ['daily'],
+  settings: { greeting: text({ default: 'Hello', label: 'Greeting' }) },
+  settingsLayout: [{ title: 'Words', fields: ['greeting'] }, { component: './Preview.vue' }],
+  views: { byId },
+  commands: { rename },
+  surface: { label: 'Notes', icon: 'Notebook', page: './page.vue', opens: ['Note'], default: true },
+  services: { count: () => 1 },
+  steps: { stamp },
+  artifacts: defineArtifacts({ page: { icon: 'File', fe: './PageArtifact.vue' }, plain: { icon: 'File' } }),
+  blocks: defineBlocks({ ask: { kind: 'input', fe: './Ask.vue' }, aside: { generateAsideText: () => 'aside' } }),
+});
+const machine = state<{ data: { n: number } }, { type: 'RUN' }>()({ data: { n: 0 }, on: { RUN: () => undefined } });
+const board = defineFeature({
+  description: 'A board',
+  system: machine,
+  surface: {
+    label: 'Board',
+    icon: 'Kanban',
+    state: './fe/state.ts',
+    canvas: { list: './fe/list.vue', card: './fe/card.vue' },
+    chrome: './fe/chrome.ts',
+    fallbackPanel: { label: 'Inspect', toggle: { type: 'TOGGLE' }, isShown: './fe/is-shown.ts' },
+  },
+  designation: 'board',
+});
+const onInit = vi.fn();
+const notify = defineAction({ id: 'notify', label: 'Notify', description: 'Shows a notice', params: { title: text() }, run: () => {} });
+const summary = definePrompt({ id: 'summary', label: 'Summary', run: () => 'Summarise this' });
+const greet = defineFlow({ id: 'greet', label: 'Greet', triggers: [{ id: 'start', on: { event: 'app.started' }, steps: [] }] });
+const pack = definePack({
+  id: 'mine',
+  name: 'Mine',
+  features: { notes, board },
+  settings: { shared: { title: 'Shared', fields: { name: text({ default: '' }) }, form: './shared.vue' } },
+  scripts: [notify, summary],
+  flows: [greet],
+  content: {
+    actions: './content/actions',
+    pages: {
+      path: './content/pages',
+      onUserEdit: 'offer',
+      format: { format: 'markdown-tree', entity: 'Note', identity: ['title'], tree: { relKind: 'contains' } },
+    },
+  },
+  migrations: { pack: { '1.2.0': { description: 'Titles the untitled', up: () => {} } } },
+  onInit,
+});
+const manifest = describePack(pack, { version: '1.2.0', license: 'MIT' });
+
+describe('describePack', () => {
+  it('says everything the pack has, with names where there is code', () => {
+    expect(manifest).toEqual({
+      id: 'mine',
+      name: 'Mine',
+      version: '1.2.0',
+      license: 'MIT',
+      features: {
+        notes: {
+          description: 'Notes',
+          entities: {
+            Note: {
+              required: ['title'],
+              shortCode: 'NTE',
+              indexes: ['title'],
+              fields: { title: { type: 'string' }, body: { type: 'string', optional: true } },
+              defaults: { title: 'Untitled' },
+            },
+          },
+          relations: { contains: { acyclic: true } },
+          roles: ['daily'],
+          settings: {
+            schema: {
+              type: 'object',
+              required: ['greeting'],
+              additionalProperties: false,
+              properties: { greeting: { type: 'string', title: 'Greeting' } },
+            },
+            defaults: { greeting: 'Hello' },
+            layout: [{ title: 'Words', fields: ['greeting'] }, { component: './Preview.vue' }],
+          },
+          views: ['byId'],
+          commands: ['rename'],
+          surface: { label: 'Notes', icon: 'Notebook', default: true, opens: ['Note'], page: true },
+          services: ['count'],
+          steps: {
+            stamp: {
+              node: { label: 'Stamp', defaults: { count: 1 } },
+              build: { compile: true, validate: true, getLabel: true },
+              runtime: { handler: true },
+              fe: {
+                nodeConfig: { icon: 'Stamp', category: 'action', connectionRules: { inputs: 1, outputs: 1 } },
+                components: { form: true },
+                layout: true,
+              },
+            },
+          },
+          artifacts: { page: { icon: 'File', fe: true }, plain: { icon: 'File' } },
+          blocks: { ask: { kind: 'input', fe: true }, aside: { generateAsideText: true } },
+        },
+        board: {
+          description: 'A board',
+          designation: 'board',
+          system: true,
+          surface: {
+            label: 'Board',
+            icon: 'Kanban',
+            canvas: ['list', 'card'],
+            chrome: true,
+            fallbackPanel: { label: 'Inspect', toggle: { type: 'TOGGLE' } },
+          },
+        },
+      },
+      settings: {
+        shared: {
+          title: 'Shared',
+          schema: { type: 'object', required: ['name'], additionalProperties: false, properties: { name: { type: 'string' } } },
+          defaults: { name: '' },
+          form: true,
+        },
+      },
+      scripts: [
+        { id: 'notify', kind: 'action', label: 'Notify', description: 'Shows a notice' },
+        { id: 'summary', kind: 'prompt', label: 'Summary' },
+      ],
+      flows: [{ id: 'greet', label: 'Greet' }],
+      content: { actions: {}, pages: { onUserEdit: 'offer', entities: ['Note'], identity: ['title'], relKind: 'contains' } },
+      migrations: { pack: { '1.2.0': 'Titles the untitled' } },
+    });
+  });
+
+  it('is plain data: what is read back from a file is what was written', () => {
+    expect(JSON.parse(JSON.stringify(manifest))).toEqual(manifest);
+  });
+
+  it('refuses two scripts or flows with one id, naming both: asked for by that id, one would never be found', () => {
+    const twice = definePack({
+      id: 'mine',
+      name: 'Mine',
+      features: {},
+      scripts: [notify, summary, { ...summary, id: 'notify', label: 'Tell me' }],
+      flows: [greet, { ...greet, label: 'Greet again' }],
+    });
+    expect(() => describePack(twice, { version: '1.0.0' })).toThrow(
+      [
+        'Pack "mine" is not right yet:',
+        '  The script "notify" is declared twice: scripts[0] ("Notify"), scripts[2] ("Tell me")',
+        '  The flow "greet" is declared twice: flows[0] ("Greet"), flows[1] ("Greet again")',
+      ].join('\n'),
+    );
+  });
+
+  it('refuses whatever else the parts of a pack share one set of names for', () => {
+    const palette = [
+      { id: 'new', title: 'New note', event: { type: 'NEW' } },
+      { id: 'new', title: 'New list', event: { type: 'NEW_LIST' } },
+    ];
+    const extensions = { extensions: { mention: './mention.ts' } } as const;
+    const twin = defineFeature({
+      ...notes.definition,
+      settingsLayout: [{ fields: ['greeting'] }, { title: 'Again', fields: ['greeting'] }],
+      surface: { label: 'Twin', icon: 'Notebook', page: './page.vue', opens: ['Note'], default: true, palette },
+    });
+    const answering = state<{}, never, { rename: { args: {}; answer: void } }>()({ answers: { rename: () => undefined } });
+    const clashing = definePack({
+      id: 'mine',
+      name: 'Mine',
+      features: {
+        notes,
+        twin,
+        board,
+        other: defineFeature({ description: 'x', designation: 'board', system: answering, commands: { rename } }),
+      },
+      textEditor: { first: extensions, second: extensions },
+    });
+    const problems = () => {
+      try {
+        return describePack(clashing, { version: '1.0.0' });
+      } catch (error) {
+        return (error as Error).message.split('\n').slice(1);
+      }
+    };
+    // Every one of them and nothing else: "greeting" is a setting of both features, and each has its own
+    expect(problems()).toEqual(
+      [
+        'The entity "Note" is declared twice: features.notes.entities, features.twin.entities',
+        'The relation "contains" is declared twice: features.notes.relations, features.twin.relations',
+        'The role "daily" is declared twice: features.notes.roles, features.twin.roles',
+        'The service "count" is declared twice: features.notes.services, features.twin.services',
+        'The step "stamp" is declared twice: features.notes.steps, features.twin.steps',
+        'The artifact "page" is declared twice: features.notes.artifacts, features.twin.artifacts',
+        'The artifact "plain" is declared twice: features.notes.artifacts, features.twin.artifacts',
+        'The block "ask" is declared twice: features.notes.blocks, features.twin.blocks',
+        'The block "aside" is declared twice: features.notes.blocks, features.twin.blocks',
+        'The surface that opens first is declared twice: features.notes, features.twin',
+        'The surface that opens a Note is declared twice: features.notes, features.twin',
+        'The palette entry "new" of twin is declared twice: features.twin.surface.palette[0] ("New note"), features.twin.surface.palette[1] ("New list")',
+        'The setting "greeting" of twin is shown twice: features.twin.settingsLayout[0], features.twin.settingsLayout[1]',
+        'The designation "board" is declared twice: features.board, features.other',
+        'The text editor\'s extension "mention" is declared twice: textEditor.first.extensions, textEditor.second.extensions',
+        'The ask "rename" of other is answered twice: features.other.commands, features.other.system',
+      ].map((line) => `  ${line}`),
+    );
+  });
+});
+
+describe('frontendModulesOf', () => {
+  it('lists every module by where it is named', () => {
+    expect(frontendModulesOf(pack).map(({ at, path }) => [at.join('.'), path])).toEqual([
+      ['features.notes.settings.parts../Preview.vue', './Preview.vue'],
+      ['features.notes.surface.page', './page.vue'],
+      ['features.notes.steps.stamp.components.form', './StampForm.vue'],
+      ['features.notes.steps.stamp.layout', './layout.ts'],
+      ['features.notes.artifacts.page', './PageArtifact.vue'],
+      ['features.notes.blocks.ask', './Ask.vue'],
+      ['features.board.surface.state', './fe/state.ts'],
+      ['features.board.surface.canvas.list', './fe/list.vue'],
+      ['features.board.surface.canvas.card', './fe/card.vue'],
+      ['features.board.surface.chrome', './fe/chrome.ts'],
+      ['features.board.surface.fallbackPanel.isShown', './fe/is-shown.ts'],
+      ['settings.shared.form', './shared.vue'],
+    ]);
+  });
+
+  it('has a window load what it draws when it draws it, but for what it draws as it starts', () => {
+    const chat = defineFeature({
+      description: 'A chat',
+      settings: { name: text({ default: '' }) },
+      settingsForm: './settings.vue',
+      surface: {
+        label: 'Chat',
+        icon: 'X',
+        state: './state.ts',
+        chrome: './chrome.ts',
+        canvas: { list: './list.vue' },
+        panel: './panel.vue',
+        chat: './chat.vue',
+      },
+      steps: { stamp: defineStep({ ...stamp, fe: { ...stamp.fe, components: { node: './Node.vue', form: './Form.vue' } } }) },
+      artifacts: defineArtifacts({ page: { icon: 'File', fe: './Artifact.vue' } }),
+      blocks: defineBlocks({ ask: { fe: './Block.vue' } }),
+    });
+    const drawn = definePack({
+      id: 'x',
+      name: 'X',
+      features: { chat, notes: defineFeature({ description: 'x', surface: { label: 'X', icon: 'X', page: './page.vue' } }) },
+      textEditor: { mentions: { extensions: { mention: './mention.ts' }, popups: { list: './popup.vue' } } },
+      appExtensions: { welcome: './Welcome.vue' },
+    });
+    const byLoad = Map.groupBy(frontendModulesOf(drawn), ({ onDemand }) => onDemand);
+    const paths = (onDemand: boolean) => (byLoad.get(onDemand) ?? []).map(({ path }) => path).sort();
+    expect(paths(true)).toEqual(
+      ['./Artifact.vue', './Form.vue', './Node.vue', './Welcome.vue', './list.vue', './page.vue', './panel.vue', './settings.vue'].sort(),
+    );
+    expect(paths(false)).toEqual(
+      ['./Block.vue', './chat.vue', './chrome.ts', './layout.ts', './mention.ts', './popup.vue', './state.ts'].sort(),
+    );
+  });
+
+  it('says which file each path is from, while a build reads the definition', () => {
+    let file = '/pack/steps/stamp.ts';
+    const read = _withDefinitionFiles(
+      () => file,
+      () => {
+        const step = defineStep({ ...stamp, fe: { ...stamp.fe, components: { form: './Form.vue' } } });
+        file = '/pack/features/x/feature.ts';
+        const feature = defineFeature({ description: 'x', steps: { step }, surface: { label: 'X', icon: 'X', page: './page.vue' } });
+        file = '/pack/pack.ts';
+        return definePack({ id: 'x', name: 'X', features: { x: feature }, appExtensions: { welcome: './Welcome.vue' } });
+      },
+    );
+    expect(frontendModulesOf(read).map(({ path, file }) => [path, file])).toEqual([
+      ['./page.vue', '/pack/features/x/feature.ts'],
+      ['./Form.vue', '/pack/steps/stamp.ts'],
+      ['./layout.ts', '/pack/steps/stamp.ts'],
+      ['./Welcome.vue', '/pack/pack.ts'],
+    ]);
+  });
+});
+
+describe('registrationOf', () => {
+  it('registers what the manifest says with the code of the definition', () => {
+    const registration = registrationOf(pack, manifest);
+    expect(registration.scripts).toEqual([notify, summary]);
+    expect(registration.flows).toEqual([greet]);
+    expect(registration).toMatchObject({
+      id: 'mine',
+      ears: {
+        entities: { Note: 'Note' },
+        relKinds: { contains: 'contains' },
+        roles: { daily: 'daily' },
+        rowRules: { Note: { required: ['title'], shortCode: 'NTE' } },
+        relationRules: { contains: { acyclic: true } },
+        defaults: { Note: { title: 'Untitled' } },
+      },
+      artifacts: [{ type: 'page' }, { type: 'plain' }],
+      blocks: [
+        { type: 'ask', kind: 'input' },
+        { type: 'aside', kind: 'display' },
+      ],
+      steps: [{ type: 'stamp', kind: 'step' }],
+      migrations: { pack: [{ target: '1.2.0', description: 'Titles the untitled' }], app: [] },
+    });
+    expect(registration.ears?.rowRules?.Note, 'a rule of the database is no place for what a row starts as').not.toHaveProperty('defaults');
+    expect(registration.features?.board).toMatchObject({ designation: 'board', system: { machine } });
+    expect(registration.lifecycle?.onInit).toBe(onInit);
+    const { title, schema, defaults } = manifest.settings!.shared!;
+    expect(registration.settings, "how its page looks is the window's to read").toEqual({ shared: { title, schema, defaults } });
+  });
+
+  it('hands over the functions an author wrote as they are: a command that is `async` is run as one', () => {
+    const { features } = registrationOf(pack, manifest);
+    expect(features?.notes?.commands?.rename?.run).toBe(rename);
+    expect(features?.notes?.views?.byId).toBe(byId);
+  });
+
+  it('refuses code that came with the manifest of another build, naming what one has and the other has not', () => {
+    const without = { ...manifest, features: { ...manifest.features, notes: { ...manifest.features.notes!, commands: undefined } } };
+    expect(() => registrationOf(pack, without)).toThrow("has features.notes.commands.rename, and doesn't say so");
+    const withMore = { ...manifest, features: { ...manifest.features, notes: { ...manifest.features.notes!, views: ['byId', 'all'] } } };
+    expect(() => registrationOf(pack, withMore)).toThrow("says it has features.notes.views.all, and its code doesn't");
+    expect(() => registrationOf(pack, { ...manifest, id: 'other' })).toThrow('"mine" came with the manifest of "other"');
+  });
+});
+
+describe('systemTakes', () => {
+  it('reads what a machine takes from others out of every state it can be in', () => {
+    type Asks = { stop: { args: {}; answer: void } };
+    const nested = state<
+      { data: { n: number }; states: { idle: {}; busy: { states: { deep: {} } } } },
+      { type: 'START' } | { type: 'PAUSE' } | { type: 'DEEP' },
+      Asks
+    >()({
+      data: { n: 0 },
+      initial: 'idle',
+      states: {
+        idle: { on: { START: () => ({ at: 'busy' }) } },
+        busy: {
+          initial: 'deep',
+          on: { PAUSE: () => ({ at: 'idle' }) },
+          answers: { stop: () => undefined },
+          states: { deep: { on: { DEEP: () => undefined } } },
+        },
+      },
+    });
+    const taken = systemTakes(nested);
+    expect(taken).toEqual(expect.arrayContaining(['START', 'PAUSE', 'DEEP', 'stop']));
+    // What the app tells every system isn't something each has to say it hears
+    expect(taken).toContain('SEND_STATE');
+  });
+});

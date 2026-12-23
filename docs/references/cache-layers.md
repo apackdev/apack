@@ -48,9 +48,8 @@ only after the work it records succeeded, so an interrupted or failed run reads 
 ## What the pack build records beside its cache
 
 `dist/build-inputs.json` is not a cache: it is the completed record of what the compiler read, sealed with
-the output by `dist/integrity.json`. Reuse of a phase checks it first, and the chain's `facade:check` replays
-it (`--from-build`) to prove a build is current without rebuilding. Where a compiler read a file's
-modification time, the record holds that file's content hash, so it replays on a checkout whose times
+the output by `dist/integrity.json`. Reuse of a phase checks it first. Where a compiler read a file's
+modification time, the record holds that file's content hash, so it holds on a checkout whose times
 differ.
 
 ## Readings, which are not caches

@@ -108,10 +108,10 @@ export function fakeShell(start: { surfaces: Surface[]; defaultSurface?: Surface
     },
   };
   const publishCatalog = () => {
-    for (const listener of [...catalogListeners]) listener();
+    for (const listener of catalogListeners) listener();
   };
   const settings = fakeSettings();
-  const settingsListeners = new Set<(ref: string, value: unknown) => void>();
+  const settingsListeners = new Set<(ref: FeatureRef, value: unknown) => void>();
   const options: ShellOptions = {
     packs: {
       getRegisteredSurfaces: () => start.surfaces,
@@ -170,7 +170,7 @@ export function fakeShell(start: { surfaces: Surface[]; defaultSurface?: Surface
     settings,
     /** The settings of the feature at `ref` changed */
     changeFeature(ref: string, value: unknown) {
-      for (const listener of settingsListeners) listener(ref, value);
+      for (const listener of settingsListeners) listener(ref as FeatureRef, value);
     },
     packFrontends,
     notify,

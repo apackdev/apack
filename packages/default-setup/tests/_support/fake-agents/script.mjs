@@ -8,10 +8,14 @@
 //   read <file>                      uses a tool that needs nobody's permission
 //   run <command>                    asks to run a command, and says it ran; nothing is run
 //   write <file> <words>             writes the file with its tool, asking first where its settings say to
+//   make <file> <words>              has a command write the file, which says nothing of what it wrote
 //   ask <question>? <option>, …      asks the user, and says what they chose
+//   wonder <question>? <option>, …   asks the user, and goes on without an answer at `release('wonder')`
 //   plan <words>                     hands over a plan; what follows is done once it is approved
 //   wait <name>                      goes on once the spec says so (`release`)
 //   recall                           says every message its session holds, which a fork or a revert has cut
+//   look                             says what images the message came with
+//   rules                            says what instructions it was given beside its own
 //   fail <words>                     ends the turn as one that failed
 //   die                              ends its process with the turn unfinished
 import * as fs from 'node:fs';
@@ -21,7 +25,7 @@ import { fileURLToPath } from 'node:url';
 /** The folder the fakes were installed in: their journal, and the files `release` leaves */
 export const HOME = path.dirname(fileURLToPath(import.meta.url));
 
-const VERBS = new Set(['say', 'think', 'read', 'run', 'write', 'ask', 'plan', 'wait', 'recall', 'fail', 'die']);
+const VERBS = new Set('say think read run write make ask wonder plan wait recall look rules fail die'.split(' '));
 
 /** Between two words of a reply: long enough for them to arrive apart, short enough for nobody to wait on */
 const WORD_MS = 5;
@@ -60,6 +64,12 @@ export function questionIn(words) {
       .map((o) => o.trim())
       .filter(Boolean),
   };
+}
+
+/** What `look` says of the images a message came with, each by its kind and its bytes */
+export function sightOf(images) {
+  const seen = images.map(({ mimeType, data }) => `${mimeType} of ${Buffer.from(data, 'base64').length} bytes`);
+  return `I was shown: ${seen.join(', ') || 'nothing'}`;
 }
 
 export function note(entry) {

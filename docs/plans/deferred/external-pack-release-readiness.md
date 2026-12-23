@@ -40,10 +40,7 @@ local build/output record; it does not require uploading a public release.
 - [Release integration tests](../../../packages/apack-cli/tests/commands/release.integration.spec.ts)
   include injected Git commands, a build stand-in, verified archives and mocked GitHub API calls.
   Their evidence must distinguish those seams from an actual compiler or remote release execution.
-- [Packaged authoring](../../../tests/acceptance/packaged-authoring/test-packaged-authoring-author.sh) installs real local npm
-  tarballs outside the monorepo, scaffolds a pack and exercises release dry-run/archive installation.
-  [Its app half](../../../tests/acceptance/packaged-authoring/test-packaged-authoring-app.sh) runs the exact archive against an
-  isolated built host and compares installed integrity metadata.
+- No check scaffolds, builds, archives or installs a pack from npm tarballs outside the monorepo.
 
 These are source observations, not newly executed acceptance. Reinspect current code before each
 implementation checkpoint. No public release, external repository or distribution credential is
@@ -85,8 +82,8 @@ the workflow; do not assume a workflow YAML file establishes a usable release sy
 - Keep dependency/provider selection explainable across preparation, workflow build and installation.
   Reuse existing provenance and version checks. Introduce no frozen-resolution mechanism without a
   demonstrated distribution requirement.
-- Verify the current `facade:check`, typecheck, test, build/archive and attestation steps on the pack
-  produced by the scaffold. If a required baseline is absent, the author must receive an actionable
+- Verify the current typecheck, test, build/archive and attestation steps on the pack produced by the
+  scaffold. If a required baseline is absent, the author must receive an actionable
   setup step instead of discovering it after pushing a tag.
 - Declare supported release platforms. Verify Windows process invocation (`npm`/`npx`, command shims
   and shell assumptions) if Windows release preparation is supported; do not infer it from macOS

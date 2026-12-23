@@ -7,7 +7,6 @@ import {
   APP_ONLY_EXPORTS,
   SHARED_DEPS,
   SHARED_INSTANCE_PACKAGES,
-  THROUGH_SDK,
   getSharedBeDeps,
   getSharedFeDeps,
   getSdkFeModules,
@@ -18,7 +17,6 @@ import {
   sharedInstanceExports,
 } from '../../src/build/shared-deps.ts';
 import { createRequire } from 'node:module';
-import { readPackageManifest } from '../../src/build/package-identity.ts';
 import { packageName } from '../../src/build/specifiers.ts';
 import { appBridgedSpecifiers } from '../../src/build/render-sdk-modules.ts';
 
@@ -28,9 +26,8 @@ describe('APP_ONLY_EXPORTS', () => {
   it('names exports their packages have', () => {
     for (const specifier of Object.keys(APP_ONLY_EXPORTS)) {
       const pkg = packageName(specifier);
-      const exported = readPackageManifest(path.dirname(createRequire(import.meta.filename).resolve(`${pkg}/package.json`))) as {
-        exports?: Record<string, unknown>;
-      };
+      const manifest = createRequire(import.meta.filename).resolve(`${pkg}/package.json`);
+      const exported = JSON.parse(fs.readFileSync(manifest, 'utf8')) as { exports?: Record<string, unknown> };
       expect(Object.keys(exported.exports ?? {})).toContain(`.${specifier.slice(pkg.length)}`);
     }
   });
@@ -43,15 +40,13 @@ describe('APP_ONLY_EXPORTS', () => {
 
 describe('SHARED_INSTANCE_PACKAGES', () => {
   // A pack reaches EARS only through the SDK, so sharing the SDK shares the EARS it loads: EARS on the list would be a
-  // second route to it, which is what the `ears-imports` pack rule and the facade's rewrite take away.
+  // second route to it, which is what the `ears-imports` pack rule takes away.
   // `@apackdev/state` is bridged alongside the SDK so host and CJS pack runtimes share one ESM instance (including
   // `ANSWERED` and `given` Symbol singletons).
-  it('shares the SDK and @apackdev/state, and every package a pack reaches through the SDK is reached through one of its entries', () => {
+  it('shares the SDK and @apackdev/state, and EARS by the SDK alone', () => {
     expect([...SHARED_INSTANCE_PACKAGES]).toEqual(['@apackdev/sdk', '@apackdev/state']);
-    for (const [pkg, entry] of Object.entries(THROUGH_SDK)) {
-      expect(sharedInstancePackage(pkg), pkg).toBeUndefined();
-      expect(sharedInstancePackage(entry), entry).toBe('@apackdev/sdk');
-    }
+    expect(sharedInstancePackage('@elmdb/ears')).toBeUndefined();
+    expect(sharedInstancePackage('@apackdev/sdk/ears')).toBe('@apackdev/sdk');
   });
 });
 
@@ -165,7 +160,7 @@ describe('sharedFeModules', () => {
     expect(modules['@apackdev/state']).toBe('@apackdev/state');
     expect(modules['@apackdev/state/vue']).toBe('@apackdev/state/vue');
     expect(modules['@apackdev/sdk/fe']).toBe('@apackdev/sdk/fe');
-    expect(modules['@apackdev/ui/design/button']).toBe('@apackdev/ui/design/button');
+    expect(modules['@apackdev/ui/design/Button']).toBe('@apackdev/ui/design/Button');
   });
 
   // The mutation: from a directory with none of the packages installed, the subpaths resolve to nothing, so
@@ -178,7 +173,7 @@ describe('sharedFeModules', () => {
 
       expect(modules).not.toHaveProperty(['prosemirror-model']);
       expect(modules).not.toHaveProperty(['@tiptap/pm/model']);
-      expect(modules).not.toHaveProperty(['@apackdev/ui/design/button']);
+      expect(modules).not.toHaveProperty(['@apackdev/ui/design/Button']);
       // What survives is the list that needs no install to be read
       expect(modules['vue']).toBe('vue');
     } finally {

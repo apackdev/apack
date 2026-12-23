@@ -26,9 +26,17 @@ function fixture() {
       },
       backend: { description: 'Feature declaration fixture.', system: { entry: 'src/system.ts' } },
       form: { description: 'Feature declaration fixture.', settings: { schema: { type: 'object' }, defaults: {}, form: 'src/form.vue' } },
+      parts: {
+        description: 'Feature declaration fixture.',
+        settings: { schema: { type: 'object' }, defaults: {}, layout: [{ title: 'Cache', component: 'src/Cache.vue' }] },
+      },
     },
     extensions: {
-      settings: { preferences: { schema: { type: 'object' }, defaults: {}, form: 'src/preferences.vue' } },
+      settings: {
+        preferences: { schema: { type: 'object' }, defaults: {}, form: 'src/preferences.vue' },
+        parted: { schema: { type: 'object' }, defaults: {}, layout: [{ component: 'src/Cache.vue' }, { component: 'src/Backup.vue' }] },
+        drawn: { schema: { type: 'object', properties: { name: { type: 'string' } } }, defaults: {}, layout: [{ fields: ['name'] }] },
+      },
       steps: {
         note: {
           node: { label: 'Note' },
@@ -54,14 +62,16 @@ function fixture() {
       dsl: { notes: { prefix: 'n', entry: 'src/schema.ts', targets: ['monaco'], globals: { foo: 'Foo' } } },
     },
   };
-  expect(ManifestSchema.safeParse(manifest).success).toBe(true);
+  expect(ManifestSchema.safeParse(manifest).error?.issues).toBeUndefined();
   const registration = {
     id: manifest.id,
     features: {
       notes: { surface: { label: 'Notes', state: emptyState() }, designation: 'notes', default: true },
       form: { settingsForm: component },
+      parts: { settingsParts: { 'src/Cache.vue': component } },
     },
     settingsForms: { preferences: component },
+    settingsParts: { parted: { 'src/Cache.vue': component, 'src/Backup.vue': component } },
     steps: [
       {
         type: 'note',
@@ -118,21 +128,21 @@ describe('frontend declaration binding', () => {
     [
       'foreign role',
       (r: Record<string, unknown>) => {
-        r.features = { notes: { designation: 'brain' }, form: {} };
+        r.features = { ...(r.features as object), notes: { designation: 'brain' } };
       },
       'designation',
     ],
     [
       'changed default',
       (r: Record<string, unknown>) => {
-        r.features = { notes: { designation: 'notes', default: false }, form: {} };
+        r.features = { ...(r.features as object), notes: { designation: 'notes', default: false } };
       },
       'default',
     ],
     [
       'missing surface',
       (r: Record<string, unknown>) => {
-        r.features = { notes: { designation: 'notes', default: true }, form: {} };
+        r.features = { ...(r.features as object), notes: { designation: 'notes', default: true } };
       },
       'surface',
     ],
@@ -149,6 +159,48 @@ describe('frontend declaration binding', () => {
         (r.features as Record<string, unknown>).form = { settingsForm: null };
       },
       'settingsForm',
+    ],
+    [
+      'missing part of a feature’s page',
+      (r: Record<string, unknown>) => {
+        (r.features as Record<string, unknown>).parts = {};
+      },
+      'features.parts.settingsParts',
+    ],
+    [
+      'foreign part of a feature’s page',
+      (r: Record<string, unknown>) => {
+        (r.features as Record<string, unknown>).parts = { settingsParts: { 'src/Cache.vue': {}, 'src/Other.vue': {} } };
+      },
+      'features.parts.settingsParts',
+    ],
+    [
+      'part of a feature’s page that is no component',
+      (r: Record<string, unknown>) => {
+        (r.features as Record<string, unknown>).parts = { settingsParts: { 'src/Cache.vue': 'src/Cache.vue' } };
+      },
+      'features.parts.settingsParts',
+    ],
+    [
+      'parts of a page that has none',
+      (r: Record<string, unknown>) => {
+        r.settingsParts = { ...(r.settingsParts as object), drawn: {} };
+      },
+      'settingsParts',
+    ],
+    [
+      'missing part of a group’s page',
+      (r: Record<string, unknown>) => {
+        r.settingsParts = { parted: { 'src/Cache.vue': {} } };
+      },
+      'settingsParts.parted',
+    ],
+    [
+      'null parts',
+      (r: Record<string, unknown>) => {
+        r.settingsParts = null;
+      },
+      'settingsParts',
     ],
     [
       'foreign form group',
@@ -532,7 +584,7 @@ it('admits declared native artifacts, blocks and feature designations', () => {
   const packs = createNativeFrontendTestRegistry([
     {
       id: manifest.id,
-      features: { notes: manifest.features!.notes, form: manifest.features!.form },
+      features: { notes: manifest.features!.notes, form: manifest.features!.form, parts: manifest.features!.parts },
       ...manifest.extensions,
       dslDefinitions: { notes: 'declare interface Foo {}' },
     },

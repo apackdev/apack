@@ -403,7 +403,7 @@ describe('naming the data dir', () => {
   // everywhere else. Resolved through listProfiles rather than by joining the name to the profiles root,
   // which is what makes an ephemeral one — a level down, under .ephemeral/ — reachable by its printed name.
   it("resolves --profile to that profile's data dir, ephemeral ones included", () => {
-    cliTree = { cache: tempDir('apack-db-cache-'), data: tempDir('apack-db-data-') };
+    cliTree = { data: tempDir('apack-db-data-') };
     const named = openProfile(cliTree, 'probe');
     const ephemeral = mintProfile(cliTree, true);
 
@@ -415,7 +415,7 @@ describe('naming the data dir', () => {
   // A name that matches nothing lists what there is: resolving it to a path and letting the open fail would
   // report a directory the user never typed
   it('names the profiles there are when --profile matches none', () => {
-    cliTree = { cache: tempDir('apack-db-cache-'), data: tempDir('apack-db-data-') };
+    cliTree = { data: tempDir('apack-db-data-') };
     openProfile(cliTree, 'probe');
     expect(() => parseDbArgs(['--profile', 'nope'], {}, 'usage')).toThrow(/No profile named "nope"\. There is: probe\./);
 

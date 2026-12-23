@@ -22,7 +22,7 @@ const change = <A>(store: (args: A) => void) => ({
 
 export const settingsCommands: CommandsFor<SettingsAsks> = {
   update: change(({ target, path, value, condition }) => settings().set(target, path, value, condition)),
-  reset: change(({ target }) => settings().reset(target)),
+  reset: change(({ target, path }) => settings().reset(target, path)),
   resetAll: change(() => settings().resetAll()),
   replace: change(({ data, condition }) => settings().replaceAll(data, condition)),
   recover: change(({ request }) => settings().recover(request)),

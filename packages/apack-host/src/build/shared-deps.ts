@@ -2,35 +2,21 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { findPackageDirectory } from './package-inputs.ts';
-import { readPackageManifest } from './package-identity.ts';
+import { findPackageDirectory } from './package-directory.ts';
 import { SOURCE_CONDITION } from './source-resolution.ts';
 
 /**
- * Packages a process must load once: pack runtimes, dependency runtimes, the app and tests share one
- * instance of each (the SDK's registries and bound engine, and `@apackdev/state`'s `Symbol` singletons
- * such as `ANSWERED` and `given`). Every bundler external list, the host pack loader's bridge, the pack
- * test harness's bridge and bundle-package derive from this list. The frontend shares only the SDK modules
- * below (SDK_FE_MODULES). What a pack's frontend may leave to the host is `sharedFeModules` below, which
- * is those plus the shared deps and @apackdev/ui's exports.
+ * Packages a process must load once: pack runtimes, the app and tests share one instance of each (the SDK's registries
+ * and bound engine, and `@apackdev/state`'s `Symbol` singletons such as `ANSWERED` and `given`). Every bundler external
+ * list, the host pack loader's bridge, the pack test harness's bridge and bundle-package derive from this list. The
+ * frontend shares only the SDK modules below (SDK_FE_MODULES). What a pack's frontend may leave to the host is
+ * `sharedFeModules` below, which is those plus the shared deps and @apackdev/ui's exports.
  *
- * **EARS is not on it**: a pack reaches EARS only through the SDK (`THROUGH_SDK` below, the `ears-imports`
- * pack rule), so sharing the SDK shares the EARS it loads. What the list guaranteed for EARS — one copy in
- * the app — is a fact about the app's install rather than a bundler's, and the install checks hold it
- * (`SINGLE_COPY_PACKAGES`, `scripts/lib/installed-dependencies.ts`).
+ * **EARS is not on it**: a pack reaches EARS only through the SDK (the `ears-imports` pack rule), so sharing the SDK
+ * shares the EARS it loads. That the app holds one copy of EARS is a fact about its install rather than a bundler's, and
+ * the install checks hold it (`SINGLE_COPY_PACKAGES`, `scripts/lib/installed-dependencies.ts`).
  */
 export const SHARED_INSTANCE_PACKAGES = ['@apackdev/sdk', '@apackdev/state'] as const;
-
-/**
- * Packages a pack reaches only through the SDK, each with the SDK entry that re-exports the whole of it. A pack depends
- * on `@apackdev/sdk` alone, so its facade declarations, which dependents compile, may name only the SDK: a type a pack
- * infers from one of these is written as the entry's (`apack pack build`'s declaration bundler), and the build refuses
- * the rewrite unless the entry's declarations say `export * from '<package>'`, so it never names something the entry
- * doesn't export. A subpath not listed here has no entry and stays as written, which the facade gate refuses.
- */
-export const THROUGH_SDK: Readonly<Record<string, string>> = {
-  '@elmdb/ears': '@apackdev/sdk/ears',
-};
 
 /** The shared-instance package a specifier belongs to (`@apackdev/sdk/repositories` → `@apackdev/sdk`), if any */
 export function sharedInstancePackage(specifier: string): string | undefined {
@@ -73,9 +59,10 @@ export function sharedInstanceSpecifiers(pkg: string, exportsMap: Record<string,
 /** The exports map of a shared-instance package as `fromFile` (a path or file URL) resolves it */
 export function sharedInstanceExports(pkg: string, fromFile: string): Record<string, unknown> {
   const fromDir = path.dirname(fromFile.startsWith('file:') ? fileURLToPath(fromFile) : fromFile);
-  const directory = findPackageDirectory(fromDir, pkg)?.directory;
+  const directory = findPackageDirectory(fromDir, pkg);
   if (directory === undefined) throw new Error(`${pkg} doesn't resolve from ${fromDir}`);
-  return (readPackageManifest(directory) as { exports?: Record<string, unknown> }).exports ?? {};
+  const manifest = JSON.parse(fs.readFileSync(path.join(directory, 'package.json'), 'utf8')) as { exports?: Record<string, unknown> };
+  return manifest.exports ?? {};
 }
 
 /**
@@ -111,9 +98,16 @@ export interface SharedDep {
    * prevent, and the reason the canonical is the prosemirror package rather than the re-export.
    */
   canonical?: string;
+  /** What gives a frontend this module, where a window loads it only once something needs it: importing it would not wait */
+  loadedBy?: string;
   target: 'fe' | 'be' | 'both';
 }
 
+/**
+ * What the host shares with packs as a module. A shared module is served whole, since any pack may use any part of it, and
+ * a window reads all of it as its first pack loads. So the list holds what two copies of would break or needlessly
+ * double, and not a library of parts that hold nothing between them: a frontend bundles the icons it draws.
+ */
 export const SHARED_DEPS: Record<string, SharedDep> = {
   'vue': { globalKey: 'vue', target: 'fe' },
   '@apackdev/state': { globalKey: 'apackState', target: 'both' },
@@ -124,8 +118,8 @@ export const SHARED_DEPS: Record<string, SharedDep> = {
   '@tiptap/vue-3': { globalKey: 'tiptapVue3', target: 'fe' },
   '@tiptap/starter-kit': { globalKey: 'tiptapStarterKit', target: 'fe' },
   'reka-ui': { globalKey: 'rekaUi', target: 'fe' },
-  'lucide-vue-next': { globalKey: 'lucideVueNext', target: 'fe' },
   '@vue-flow/core': { globalKey: 'vueFlowCore', target: 'fe' },
+  'monaco-editor': { globalKey: 'monacoEditor', target: 'fe', loadedBy: 'loadMonaco (@apackdev/ui/monaco/load)' },
 };
 
 /**
@@ -232,7 +226,7 @@ export function getSdkFeModules(): Record<string, SdkFeModule> {
  * `fromDir` resolves (the host's own, or a pack's). Its stylesheets are the window's, so a pack is given none.
  */
 export function getUiFeModules(fromDir: string): Record<string, SdkFeModule> {
-  const directory = findPackageDirectory(fromDir, '@apackdev/ui')?.directory;
+  const directory = findPackageDirectory(fromDir, '@apackdev/ui');
   if (!directory) return {};
   const manifestPath = path.join(directory, 'package.json');
   const { exports } = JSON.parse(fs.readFileSync(manifestPath, 'utf-8')) as { exports: Record<string, unknown> };

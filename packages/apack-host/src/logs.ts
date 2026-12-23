@@ -13,6 +13,9 @@ import * as path from 'node:path';
 /** What one log file may reach before it is rotated, matching electron-log's own `main.log`. */
 export const LOG_FILE_MAX_BYTES = 10 * 1024 * 1024;
 
+/** Where the older generation of the log at `file` is */
+export const olderLog = (file: string): string => `${file}.old`;
+
 /**
  * Appends `line` to `<dir>/<name>`, rotating the file to `<name>.old` once it passes `maxBytes`.
  *
@@ -28,7 +31,7 @@ export function appendCappedLine(dir: string, name: string, line: string, maxByt
     const file = path.join(dir, name);
     if ((fs.statSync(file, { throwIfNoEntry: false })?.size ?? 0) >= maxBytes) {
       // Replaces any previous generation, on every platform Node supports
-      fs.renameSync(file, `${file}.old`);
+      fs.renameSync(file, olderLog(file));
     }
     fs.appendFileSync(file, line);
   } catch {

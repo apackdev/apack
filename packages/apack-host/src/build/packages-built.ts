@@ -130,9 +130,7 @@ function compiled(at: CheckoutPaths, pkg: string, ...extraInputs: string[]): Bui
       pkgFile('apack-host', 'src', 'build', 'node-options.d.ts'),
       // Reached through this module: it is where the list of inlined packages comes from
       pkgFile('apack-host', 'src', 'build', 'shared-deps.ts'),
-      pkgFile('apack-host', 'src', 'build', 'package-identity.ts'),
-      pkgFile('apack-host', 'src', 'build', 'package-inputs.ts'),
-      pkgFile('apack-host', 'src', 'build', 'pack-inputs.ts'),
+      pkgFile('apack-host', 'src', 'build', 'package-directory.ts'),
       // How the built tree gets into place: assembled under `.temp/` and renamed over `dist`, so it decides where
       // the output lands rather than merely whether the build runs — which is what `NOT_A_BUILD_INPUT` is for,
       // and why this is declared instead
@@ -172,12 +170,10 @@ const INLINED_FROM = {
  * A package esbuild bundles into `dist/package/`, inlining @apackdev/host, the shared-instance packages and what they
  * link (scripts/bundle-package.ts): the host and the SDK from source, EARS from its built `dist`.
  *
- * **It declares every source it inlines, which is the whole of what it reads.** `apack-host/src` was there
- * and the shared-instance packages' were not, so an edit to `@apackdev/sdk/src` left the `@apackdev/cli` and
- * `@apackdev/testing` bundles stale with their stamps reading fresh — silent, and the way it surfaced was a
- * packaged-authoring run type-checking a generated file against an SDK whose type no longer matched the CLI
- * that emitted it. `chain-inputs.spec.ts` walks a build script's own imports, which these are not: the
- * bundler reaches them through the package being bundled.
+ * **It declares every source it inlines, which is the whole of what it reads.** One left out leaves the
+ * `@apackdev/cli` and `@apackdev/testing` bundles stale with their stamps reading fresh, and a file the CLI
+ * generates is then type-checked against an SDK it doesn't match. `chain-inputs.spec.ts` walks a build script's own
+ * imports, which these are not: the bundler reaches them through the package being bundled.
  */
 function bundled(at: CheckoutPaths, pkg: string, ...copiedPaths: string[]): BuildUnit {
   const { repoFile, pkgFile } = at;
@@ -978,20 +974,10 @@ export function freshnessSweep(): {
   };
 }
 
-/**
- * What a package build of these units would start from: the bytes under their inputs and their outputs. Equal
- * before two builds means the second cannot answer differently, unless the failure came from outside the tree.
- * A build holding the lock counts, by writing the outputs this covers. Scratch output does not: `.temp` is outside it.
- */
-export function packageBuildState(units: readonly BuildUnit[]): string {
-  const files = new Set<string>();
-  for (const unit of units) {
-    for (const input of unit.inputs) for (const file of readTree.listInputs(input)) if (!skipsFingerprint(file)) files.add(file);
-    for (const output of unit.outputs) if (fs.existsSync(output)) for (const file of readTree.listOutputs(output)) files.add(file);
-  }
-  const hash = createHash('sha256');
-  for (const file of [...files].sort()) hash.update(`${file}\0${readTree.digest(file)}\0`);
-  return hash.digest('hex');
+/** The files a build of these units reads, repo-relative: what a watcher has to see edits to */
+export function packageSourceFiles(units: readonly BuildUnit[]): string[] {
+  const files = new Set(units.flatMap(({ inputs }) => inputs.flatMap((input) => readTree.listInputs(input))));
+  return [...files].filter((file) => !skipsFingerprint(file)).sort();
 }
 
 /** Every workspace of `packages:build` that needs building — empty when all of them are up to date */

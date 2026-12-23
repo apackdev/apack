@@ -3,7 +3,7 @@
     <div class="flex items-center gap-3 mb-6">
       <h2 class="text-xl font-semibold text-white">{{ title }}</h2>
       <slot name="actions" />
-      <button @click="confirmReset = true" title="Reset to defaults" class="ml-auto text-neutral-400 hover:text-white">
+      <button @click="reset" title="Reset to defaults" class="ml-auto text-neutral-400 hover:text-white">
         <RotateCcw class="w-4 h-4" />
       </button>
     </div>
@@ -20,26 +20,18 @@
       <p v-else-if="saveStatus === 'saved'" class="text-green-600">Settings saved</p>
       <p v-else-if="saveStatus === 'refused'" class="text-red-400">{{ problems.join('; ') }}</p>
     </div>
-    <ConfirmationDialog
-      v-model="confirmReset"
-      title="Reset settings"
-      :description="`Forget your changes to ${title}? Its defaults will apply again.`"
-      confirm-text="Reset"
-      variant="danger"
-      @confirm="reset"
-    />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, type Component } from 'vue';
+import { computed, type Component } from 'vue';
 import ContributionBoundary from '@/views/layout/ContributionBoundary.vue';
+import { confirm } from '@apackdev/sdk/fe';
 import type { SettingUpdate, SettingsTarget } from '@apackdev/sdk/types';
 import { splitRef } from '@apackdev/sdk/ids';
 import { fePacks } from '@/runtime/packs';
 import { useHostState } from '@apackdev/host/fe';
 import { RotateCcw } from 'lucide-vue-next';
-import ConfirmationDialog from '@apackdev/ui/design/ConfirmationDialog';
 import { useSettingsSaveStatus } from '@/views/settings/save';
 
 const props = defineProps<{
@@ -65,7 +57,6 @@ const formRef = computed(() =>
 );
 const isCurrentForm = () => fePacks.settingsForm(props.target) === props.form;
 const { send } = useHostState('settings');
-const confirmReset = ref(false);
 const { saveStatus, problems, updateSettings, resetSettings } = useSettingsSaveStatus();
 const update = (event: SettingUpdate) =>
   updateSettings({
@@ -74,7 +65,16 @@ const update = (event: SettingUpdate) =>
     value: event.value,
     condition: event.condition,
   });
-const reset = () => resetSettings(props.target);
+async function reset() {
+  const { target, title } = props;
+  const sure = await confirm({
+    title: `Forget your changes to ${title}?`,
+    text: 'Its defaults will apply again.',
+    action: 'Reset',
+    danger: true,
+  });
+  if (sure) void resetSettings(target);
+}
 function openJson() {
   send({ type: 'TAB.SELECT', tab: 'general' });
   send({ type: 'GENERAL_NAV.SELECT', item: 'json' });

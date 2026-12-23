@@ -114,6 +114,23 @@ describe('definitions and explicit choices', () => {
     expect(moving.get(feature)).toEqual({ limit: 50, sort: 'oldest' });
   });
 
+  it('resets one setting and keeps the choices beside it, for a pack and for the user', () => {
+    store.set(feature, ['limit'], 5);
+    store.set(feature, ['sort'], 'oldest');
+    store.reset(feature, ['limit']);
+    expect(store.get(feature)).toEqual({ limit: 10, sort: 'oldest' });
+    expect(store.getOverrides()).toEqual({ features: { [THREADS]: { sort: 'oldest' } } });
+    const shortcut = { key: 'j', modifiers: ['cmd'] };
+    store.set(app, ['hotkeys', 'switchSurfaceDown'], shortcut);
+    store.set(app, ['hotkeys', 'switchSurfaceUp'], shortcut);
+    store.reset(app, ['hotkeys', 'switchSurfaceUp']);
+    expect(store.get(app)).toMatchObject({ hotkeys: { switchSurfaceDown: shortcut, switchSurfaceUp: { key: 'ArrowUp' } } });
+    store.set(assistant, ['name'], 'Ada');
+    store.reset(assistant, ['name']);
+    expect(store.get(assistant)).toEqual({ name: '' });
+    expect(() => store.reset(feature, [1] as unknown as string[])).toThrow('Settings paths contain strings');
+  });
+
   it('keeps identically named groups independent across packs', () => {
     registry.registerPack({ id: 'another', settings: { assistant: assistantDefinition } });
     try {

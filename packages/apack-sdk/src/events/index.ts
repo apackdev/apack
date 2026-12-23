@@ -48,6 +48,7 @@ export {
   type AskName,
   type AskOutcome,
   type AskPayload,
+  type CommandAsks,
   type ContractAsks,
   type DeclaredFailureKind,
   type DeclaredFailures,
@@ -63,6 +64,7 @@ export {
   type UntypedAskOutcome,
 } from './ask.ts';
 export { _currentDelivery, _runDelivery, type _Delivery, type _Asker, type _AskDelivery } from './delivery.ts';
+export { packSends } from './pack-sends.ts';
 
 /**
  * A message on the bus: the ref of the system or surface it goes to, and the event exactly as the sender wrote it.
@@ -375,7 +377,7 @@ type WithoutType<E> = E extends unknown ? { [K in keyof E as K extends 'type' ? 
 
 /*
  * The `*Of` names below, with `SurfaceStateOf` (`fe/surface.ts`), are the vocabulary generated code is written in:
- * `generate-entries` emits them into every pack's `#generated/events`. That is what they are for, and why a system
+ * Codegen emits them into every pack's `#generated/events`. That is what they are for, and why a system
  * contract's two published halves get one each even though `ContractIncoming` and `ContractOutgoing` already read
  * those fields — the layer that packs depend on stays a surface this package can keep still while the readers
  * under it change. They span both contract kinds, where `Contract*` covers `SystemContract` alone.

@@ -163,6 +163,13 @@ describe('generated imports', () => {
       { features: { memos: { description: 'Manage memos.', settings: { schema: { type: 'object' }, defaults: {}, form: 'src/module' } } } },
       'default',
     ],
+    [
+      'part of a settings page',
+      {
+        extensions: { settings: { general: { schema: { type: 'object' }, defaults: {}, layout: [{ component: 'src/module' }] } } },
+      },
+      'default',
+    ],
     ['compiler', { content: { formats: { custom: { compiler: 'src/module' } } } }, 'default'],
     ['applier', { content: { sources: { custom: { applier: 'src/module' } } } }, 'apply'],
   ])('checks the %s conventional export without executing its module', async (_name, fields, expected) => {
@@ -853,6 +860,7 @@ describe('the snapshot format', () => {
   };
   // No `id`: a feature's id is the key its entry sits under, which is what makes a duplicate unrepresentable
   const MANIFEST_FEATURE_FIELDS: Record<keyof PackFeatureEntry, true> = {
+    commands: true,
     description: true,
     entities: true,
     designation: true,
@@ -910,6 +918,8 @@ describe('the snapshot format', () => {
     steps: true,
     artifacts: true,
     blocks: true,
+    scripts: true,
+    flows: true,
     contentWriters: true,
     appliers: true,
     settings: true,
@@ -1011,6 +1021,7 @@ describe('the snapshot format', () => {
         ],
         extensions: ['appExtensions', 'artifacts', 'blocks', 'commands', 'dsl', 'help', 'services', 'settings', 'steps', 'textEditor'],
         feature: [
+          'commands',
           'description',
           'designation',
           'entities',
@@ -1057,10 +1068,12 @@ describe('the snapshot format', () => {
           'dependencies',
           'ears',
           'features',
+          'flows',
           'id',
           'lifecycle',
           'migrations',
           'repositories',
+          'scripts',
           'services',
           'settings',
           'steps',

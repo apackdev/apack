@@ -15,53 +15,43 @@ export interface Command {
 
 /** Routing and help share the same explicit app/pack command tree. */
 export const COMMANDS = {
-  'install': {
+  install: {
     usage: '[version] [--replace] [--channel production|beta] [--relaunch]',
     description: 'Install the app; production by default',
     load: async () => (await import('./commands/install')).install,
     detailedHelp: true,
   },
-  'upgrade': {
+  upgrade: {
     usage: '[version] [--channel production|beta] [--force] [--relaunch]',
     description: 'Upgrade an installed app',
     load: async () => (await import('./commands/upgrade')).upgrade,
     detailedHelp: true,
   },
-  'uninstall': {
+  uninstall: {
     usage: '[--channel production|beta]',
     description: 'Uninstall the app; keep user data',
     load: async () => (await import('./commands/uninstall')).uninstall,
     detailedHelp: true,
   },
-  'open': {
+  open: {
     usage: '[--channel production|beta|preview]',
     description: 'Open the installed app',
     load: async () => (await import('./commands/open')).open,
     detailedHelp: true,
   },
-  'logs': {
-    usage: '[--channel production|beta|preview] [--follow] [--lines <count>]',
-    description: 'Read recent app logs or follow new output',
-    load: async () => (await import('./commands/logs')).logs,
-  },
-  'status': {
-    usage: '[--channel production|beta|preview] [--json]',
-    description: 'Show installed app version, state, and paths',
-    load: async () => (await import('./commands/status')).status,
-  },
-  'doctor': {
-    usage: '[--channel production|beta|preview] [--json]',
-    description: 'Check the installed app; production by default',
+  doctor: {
+    usage: '[--channel production|beta|preview] [--json | --logs [--follow] [--lines <count>]]',
+    description: 'Check the installed app and where its data is, or read its log',
     load: async () => (await import('./commands/doctor')).doctor,
     detailedHelp: true,
   },
-  'db': {
+  db: {
     usage: '<command> [options]',
     description: 'Query, export, import, or reset app data',
     load: async () => (await import('./commands/db')).db,
     detailedHelp: true,
   },
-  'profiles': {
+  profiles: {
     usage: '[command] [options]',
     description: 'Manage app data directories and profiles',
     load: async () => (await import('./commands/profiles')).profiles,
@@ -70,155 +60,83 @@ export const COMMANDS = {
   pack: {
     description: 'Author, build, test, and manage packs',
     children: {
-      'init': {
+      init: {
         usage: '[name]',
         takes: { words: 1 },
-        description: 'Scaffold a new pack',
+        description: 'Scaffold a new pack, or add the tests a pack lacks',
         load: async () => (await import('./commands/init')).init,
+        detailedHelp: true,
       },
-      'add': {
+      add: {
         usage: '<entity> [options]',
         description: 'Add a feature, step, action, or other pack entity',
         load: async () => (await import('./commands/add')).add,
         detailedHelp: true,
       },
-      'generate-entries': {
-        usage: '[--force]',
-        takes: { flags: ['--force'] },
-        description: 'Generate manifest entry files',
-        load: async () => (await import('./commands/generate-entries')).generateEntries,
-      },
-      'fetch-deps': {
-        takes: {},
-        description: 'Fetch dependency type manifests',
-        load: async () => (await import('./commands/fetch-deps')).fetchDeps,
-      },
-      'build': {
-        usage: '[--watch | [--skip-generate] [--skip-fe] [--release] [--force]]',
+      build: {
+        usage: '[--dev | --release | --codegen | --watch] [--force]',
         description: 'Build the pack into dist/',
-        takes: { flags: ['--watch', '--skip-generate', '--skip-fe', '--release', '--force'] },
+        takes: { flags: ['--dev', '--release', '--codegen', '--watch', '--force'] },
         options: [
-          ['--watch', 'Build again on every source change, until stopped; takes no other option'],
-          ['--skip-generate', 'Use src/__generated__/ as it is, refusing it when it is out of date'],
-          ['--skip-fe', 'Leave out the frontend bundle; refused for a pack that declares any frontend'],
-          ['--release', 'Minify, as apack pack release builds'],
-          ['--force', 'Build everything, reusing nothing from the last build'],
+          ['--dev', "Leave out the checks and what the app's dev server does itself"],
+          ['--release', 'Minify and leave out source maps, as a pack is published'],
+          ['--codegen', 'Write src/__generated__/ and nothing else'],
+          ['--watch', 'Build with --dev, then again on every change, until stopped'],
+          ['--force', 'Build although nothing changed since the last build'],
         ],
         load: async () => (await import('./commands/build')).buildCommand,
       },
-      'export': {
+      validate: {
+        usage: '[--json]',
+        takes: { flags: ['--json'] },
+        description: 'Check the pack in the current directory, and say what it declares and whether its build is current',
+        load: async () => (await import('./commands/validate')).validate,
+      },
+      dev: {
+        usage: '[--host <path>] [profile flags]',
+        description: 'Build, install, and watch this pack in an app',
+        load: async () => (await import('./commands/dev')).dev,
+        detailedHelp: true,
+      },
+      drive: {
+        usage: '[script|--eval <body>|--query <code>|--state] [options]',
+        description: 'Drive an app with this pack as the subject',
+        load: async () => (await import('./commands/drive')).packDrive,
+        detailedHelp: true,
+      },
+      test: {
+        usage: '[--host <path>] [--contract] [--release] [--prebuilt] [runner args...]',
+        description: 'Run this pack’s tests',
+        load: async () => (await import('./commands/test')).test,
+        detailedHelp: true,
+      },
+      export: {
         usage: '[--out <dir>]',
         takes: { values: ['--out'] },
         description: 'Write an installable pack archive and checksum',
         load: async () => (await import('./commands/archive')).exportPack,
         detailedHelp: true,
       },
-      'release': {
-        usage: '[patch|minor|major|publish] [options]',
-        description: 'Release a pack',
-        takes: { flags: ['--beta', '--dry-run', '--local', '--skip-tests', '--skip-e2e'], values: ['--dir'], words: 1 },
-        load: async () => (await import('./commands/release')).release,
-        detailedHelp: true,
-      },
-      'validate': {
-        usage: '[--json]',
-        takes: { flags: ['--json'] },
-        description: 'Validate the manifest and types of the pack in the current directory',
-        load: async () => (await import('./commands/validate')).validate,
-      },
-      'facade-report': {
-        usage: '[--update] [--skip-generate] | --from-build',
-        takes: { flags: ['--update', '--skip-generate', '--from-build'] },
-        description: 'Check or update the pack facade report',
-        load: async () => (await import('./commands/facade-report')).facadeReport,
-      },
-      'install': {
-        usage: '<source> --host <path|beta> [--profile <name>]',
+      install: {
+        usage: '<source> --host <path> [--profile <name>]',
         description: 'Install a pack into an app',
         load: async () => (await import('./commands/pack-install')).install,
         detailedHelp: true,
       },
-      'replace': {
-        usage: '<id> <source> [--profile <name>]',
-        description: 'Replace a named pack; use user-managed updates',
-        load: async () => (await import('./commands/pack-replace')).replace,
-      },
-      'restore': {
-        usage: '<id> --host <path|beta> [--profile <name>]',
-        description: 'Restore an app-shipped pack; use app-managed updates',
-        load: async () => (await import('./commands/pack-restore')).restore,
-      },
-      'uninstall': {
+      uninstall: {
         usage: '<id> [--profile <name>]',
         description: 'Remove an installed pack',
         load: async () => (await import('./commands/pack-uninstall')).uninstall,
       },
-      'upgrade': {
-        usage: '<id> [--profile <name>]',
-        description: 'Upgrade an installed pack to a compatible GitHub release',
-        load: async () => (await import('./commands/pack-upgrade')).upgrade,
-      },
-      'outdated': {
-        usage: '[--profile <name>] [--json]',
-        description: 'Check installed packs for compatible GitHub releases',
-        load: async () => (await import('./commands/pack-outdated')).outdated,
-      },
-      'list': {
+      list: {
         usage: '[--profile <name>] [--json]',
         description: 'List installed packs',
         load: async () => (await import('./commands/list')).list,
       },
-      'dev': {
-        usage: '[--host <path|beta>] [profile flags]',
-        description: 'Build, install, and watch this pack in an app',
-        load: async () => (await import('./commands/dev')).dev,
-        detailedHelp: true,
-      },
-      'drive': {
-        usage: '[script|--eval <body>|--query <code>|--state] [options]',
-        description: 'Drive an app with this pack as the subject',
-        load: async () => (await import('./commands/drive')).packDrive,
-        detailedHelp: true,
-      },
-      'test': {
-        usage: '[--host <path|beta>] [--contract] [--release] [--prebuilt] [runner args...]',
-        description: 'Run this pack’s tests',
-        load: async () => (await import('./commands/test')).test,
-        detailedHelp: true,
-      },
-      'init-tests': {
-        takes: {},
-        description: 'Scaffold pack test configurations',
-        load: async () => (await import('./commands/init-tests')).initTests,
-      },
-      'info': {
-        usage: '[--json]',
-        takes: { flags: ['--json'] },
-        description: 'Show the pack manifest and build summary',
-        load: async () => (await import('./commands/info')).info,
-      },
-      'doctor': {
-        usage: '[--json]',
-        takes: { flags: ['--json'] },
-        description: 'Check pack source and manifest health',
-        load: async () => (await import('./commands/pack-doctor')).doctor,
-      },
-      'clean': {
+      clean: {
         takes: {},
         description: 'Remove this pack’s generated files and build output',
         load: async () => (await import('./commands/clean')).clean,
-        detailedHelp: true,
-      },
-    },
-  },
-  cache: {
-    description: 'Manage downloaded app builds',
-    children: {
-      clean: {
-        usage: '[--all]',
-        takes: { flags: ['--all'] },
-        description: 'Remove cached beta builds; keep the newest unless --all',
-        load: async () => (await import('./commands/cache-clean')).cacheClean,
         detailedHelp: true,
       },
     },

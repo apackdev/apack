@@ -18,6 +18,7 @@ beforeEach(() => {
     catalog: {} as never,
     stateSystem: stateSystem as never,
     settings: {} as never,
+    prompts: {} as never,
     client: { send() {}, watchView: () => () => {} },
     packs: {} as never,
   });

@@ -4,7 +4,7 @@ import { createNativeFrontendTestRegistry } from '@apackdev/host/fe/testing';
 // window's part — the import and the stylesheet — is a fake here, so these are the rules alone.
 import { state } from '@apackdev/state';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
-import type { PackFERegistration, Surface, SettingsPort } from '@apackdev/sdk/fe';
+import type { PackFERegistration, Surface } from '@apackdev/sdk/fe';
 import { createPackFrontends, loadPackFEEntry, type PackFrontendIO } from '../../../../src/fe/index.ts';
 import { type FePackRegistry } from '../../../../src/fe/pack-store.ts';
 
@@ -77,25 +77,16 @@ function fakeRegistry() {
       return [{ id: 'memo-pack/memos' }] as unknown as Surface[];
     },
     hasPackFE: (id: string) => active.has(id),
-    preparePackFE(_authority: unknown, registration: PackFERegistration, settings?: { dispose(): void }) {
-      let committed = false;
-      return {
-        surfaces: [],
-        commit(beforePublish?: () => void) {
-          beforePublish?.();
-          committed = true;
-          registered.push(registration);
-          active.add(registration.id);
-          return [{ id: 'memo-pack/memos' }] as unknown as Surface[];
-        },
-        dispose() {
-          if (!committed) {
-            settings?.dispose();
-            committed = true;
-          }
-        },
-      };
-    },
+    preparePackFE: (_authority: unknown, registration: PackFERegistration) => ({
+      surfaces: [],
+      commit(beforePublish?: () => void) {
+        beforePublish?.();
+        registered.push(registration);
+        active.add(registration.id);
+        return [{ id: 'memo-pack/memos' }] as unknown as Surface[];
+      },
+      dispose() {},
+    }),
     prepareUnregisterPackFE: (id: string) => ({
       surfaces: [],
       commit(beforePublish?: () => void) {
@@ -152,8 +143,11 @@ describe('loadPackFEEntry', () => {
     expect(warnings()).toEqual([expect.stringMatching(/registers nothing[\s\S]*default export declares none of them/)]);
   });
 
-  it("doesn't warn for the generated entry of a pack without FE extensions", async () => {
-    const { io } = fakeIO({ 'pack://ext/fe.js': { features: {} } });
+  it.each([
+    ['the generated entry of a pack without FE extensions', { features: {} }],
+    ['one that brings only parts of a settings page', { settingsParts: { group: {} } }],
+  ])("doesn't warn for %s", async (_what, registration) => {
+    const { io } = fakeIO({ 'pack://ext/fe.js': registration });
 
     await loadPackFEEntry(io, 'fe.js', 'pack://ext');
 
@@ -206,50 +200,6 @@ describe("a pack's frontend", () => {
     expect(styles).toEqual([]);
   });
 
-  it('disposes a settings grant completed after unload', async () => {
-    const { io, styles } = fakeIO({
-      [`pack://ext/builds/${buildRevision}/runtime/fe.js`]: {
-        id: 'ext',
-        declarationRevision: 'current',
-        features: {},
-        bindSettings: vi.fn(),
-      },
-    });
-    const binding = { port: {} as SettingsPort, dispose: vi.fn() };
-    let finish!: (value: typeof binding) => void;
-    let requested!: () => void;
-    const request = new Promise<void>((resolve) => {
-      requested = resolve;
-    });
-    io.settingsForPack = () => {
-      requested();
-      return new Promise((resolve) => {
-        finish = resolve;
-      });
-    };
-    const { registry, registered } = fakeRegistry();
-    const frontends = createPackFrontends(io, registry);
-    const pending = frontends.load({
-      registrationId: 'runtime',
-      manifest: declaration('ext'),
-      id: 'ext',
-      name: 'Ext',
-      version: '1.0.0',
-      declarationRevision: 'current',
-      buildRevision,
-      feEntry: 'runtime/fe.js',
-      feStyles: 'runtime/fe.css',
-    });
-    const refused = expect(pending).rejects.toThrow('cancelled');
-    await request;
-    frontends.unload('ext');
-    finish(binding);
-    await refused;
-    expect(binding.dispose).toHaveBeenCalledOnce();
-    expect(registered).toEqual([]);
-    expect(styles).toEqual([]);
-  });
-
   it('loads explicit development modules directly without installed styles or a disk fallback', async () => {
     const url = 'http://localhost:5199';
     const registration = { id: 'ext', declarationRevision: 'current', features: {} };
@@ -294,11 +244,10 @@ describe("a pack's frontend", () => {
     expect(registered).toEqual([]);
   });
 
-  it('refuses a failed stylesheet before registering the frontend or granting settings access', async () => {
-    const registration = { id: 'ext', declarationRevision: 'current', features: {}, bindSettings: vi.fn() };
+  it('refuses a failed stylesheet before registering the frontend', async () => {
+    const registration = { id: 'ext', declarationRevision: 'current', features: {} };
     const { io } = fakeIO({ [`pack://ext/builds/${buildRevision}/runtime/fe.js`]: registration });
     io.styles.prepare = vi.fn(() => ({ ready: Promise.reject(new Error('Rejected build styles')), commit: vi.fn(), dispose: vi.fn() }));
-    io.settingsForPack = vi.fn();
     const { registry, registered } = fakeRegistry();
     await expect(
       createPackFrontends(io, registry).load({
@@ -314,7 +263,6 @@ describe("a pack's frontend", () => {
       }),
     ).rejects.toThrow('Rejected build styles');
     expect(registered).toEqual([]);
-    expect(io.settingsForPack).not.toHaveBeenCalled();
   });
 
   it('publishes the captured reference metadata checked by the installed loader', async () => {
@@ -443,17 +391,20 @@ describe("a pack's frontend", () => {
   it('keeps accepted styles when a same-pack candidate is refused after its stylesheet is ready', async () => {
     const nextRevision = 'b'.repeat(64);
     const registration = { id: 'ext', declarationRevision: 'current', features: {} };
+    const icon = { render: vi.fn() };
+    const refs = {
+      references: {
+        types: { note: { category: 'notes', icon, svgElements: [] } },
+        categories: { notes: { label: 'Notes', icon, useItems: vi.fn() } },
+      },
+    };
     const { io, styles } = fakeIO({
       [`pack://ext/builds/${buildRevision}/runtime/fe.js`]: registration,
-      [`pack://ext/builds/${nextRevision}/runtime/fe.js`]: {
-        ...registration,
-        bindSettings: () => {
-          throw new Error('candidate refused');
-        },
-      },
+      [`pack://ext/builds/${nextRevision}/runtime/fe.js`]: { ...registration, features: { refs } },
     });
-    io.settingsForPack = async () => ({ port: {} as SettingsPort, dispose: vi.fn() });
     const registry = createNativeFrontendTestRegistry();
+    // The candidate's notes can't stand beside another pack's, which only the registry knows
+    registry.registerFixture({ id: 'other', features: { refs } } as unknown as PackFERegistration);
     const frontends = createPackFrontends(io, registry);
     const pack = {
       registrationId: 'runtime',
@@ -467,7 +418,19 @@ describe("a pack's frontend", () => {
       feStyles: 'runtime/fe.css',
     };
     await frontends.load(pack);
-    await expect(frontends.load({ ...pack, buildRevision: nextRevision })).rejects.toThrow('candidate refused');
+    const manifest = {
+      ...pack.manifest,
+      features: {
+        refs: {
+          description: 'Feature declaration fixture.',
+          references: {
+            types: { note: { category: 'notes', icon: 'NotebookText', svgElements: [] } },
+            categories: { notes: { label: 'Notes', icon: 'NotebookText', useItems: 'src/ref.ts#useItems' } },
+          },
+        },
+      },
+    };
+    await expect(frontends.load({ ...pack, manifest, buildRevision: nextRevision })).rejects.toThrow('claimed by both features');
     expect(styles).toEqual([{ packId: 'ext', href: `pack://ext/builds/${buildRevision}/runtime/fe.css` }]);
     expect(() => registry.registerPackFE({ kind: 'loaded', pack }, registration)).toThrow('already registered');
     frontends.unload('ext');
@@ -498,55 +461,13 @@ describe("a pack's frontend", () => {
     expect(styles).toEqual([{ packId: 'ext', href: `pack://ext/builds/${buildRevision}/runtime/fe.css` }]);
   });
 
-  it('removes a fresh registration if its binding aborts before styles commit', async () => {
-    const controller = new AbortController();
-    const revoke = vi.fn();
-    const transportDispose = vi.fn();
-    const registration = {
-      id: 'ext',
-      declarationRevision: 'current',
-      features: {},
-      bindSettings: () => {
-        controller.abort();
-        return { activate() {}, dispose: revoke };
-      },
-    };
-    const { io, styles } = fakeIO({ [`pack://ext/builds/${buildRevision}/runtime/fe.js`]: registration });
-    io.settingsForPack = async () => ({ port: {} as SettingsPort, dispose: transportDispose });
-    const registry = createNativeFrontendTestRegistry();
-    await expect(
-      createPackFrontends(io, registry).load(
-        {
-          registrationId: 'runtime',
-          id: 'ext',
-          name: 'Ext',
-          version: '1.0.0',
-          manifest: declaration('ext'),
-          declarationRevision: 'current',
-          buildRevision,
-          feEntry: 'runtime/fe.js',
-          feStyles: 'runtime/fe.css',
-        },
-        controller.signal,
-      ),
-    ).rejects.toThrow('cancelled');
-    expect(revoke).toHaveBeenCalledOnce();
-    expect(transportDispose).toHaveBeenCalledOnce();
-    expect(styles).toEqual([]);
-    expect(() => registry.registerFixture({ id: 'ext', features: {} })).not.toThrow();
-  });
-
-  it('publishes replacement styles with the new registry view and retires old authority afterward', async () => {
+  it('publishes replacement styles with the new registry view', async () => {
     const nextRevision = 'b'.repeat(64);
-    const revoke = vi.fn();
-    const dispose = vi.fn();
-    const old = { id: 'ext', declarationRevision: 'current', features: {}, bindSettings: () => ({ activate() {}, dispose: revoke }) };
-    const next = { id: 'ext', declarationRevision: 'current', features: {} };
+    const registration = { id: 'ext', declarationRevision: 'current', features: {} };
     const { io, styles } = fakeIO({
-      [`pack://ext/builds/${buildRevision}/runtime/fe.js`]: old,
-      [`pack://ext/builds/${nextRevision}/runtime/fe.js`]: next,
+      [`pack://ext/builds/${buildRevision}/runtime/fe.js`]: registration,
+      [`pack://ext/builds/${nextRevision}/runtime/fe.js`]: registration,
     });
-    io.settingsForPack = async () => ({ port: {} as SettingsPort, dispose });
     const registry = createNativeFrontendTestRegistry();
     const frontends = createPackFrontends(io, registry);
     const pack = {
@@ -566,22 +487,12 @@ describe("a pack's frontend", () => {
     await frontends.load({ ...pack, buildRevision: nextRevision });
     expect(observations).toEqual([`pack://ext/builds/${nextRevision}/runtime/fe.css`]);
     expect(styles).toHaveLength(1);
-    expect(revoke).toHaveBeenCalledOnce();
-    expect(dispose).toHaveBeenCalledOnce();
     expect(registry.hasPackFE('ext')).toBe(true);
   });
 
   it('retires an accepted frontend when the replacement has no executable frontend or stylesheet', async () => {
-    const revoke = vi.fn();
-    const dispose = vi.fn();
-    const registration = {
-      id: 'ext',
-      declarationRevision: 'current',
-      features: {},
-      bindSettings: () => ({ activate() {}, dispose: revoke }),
-    };
+    const registration = { id: 'ext', declarationRevision: 'current', features: {} };
     const { io, styles } = fakeIO({ [`pack://ext/builds/${buildRevision}/runtime/fe.js`]: registration });
-    io.settingsForPack = async () => ({ port: {} as SettingsPort, dispose });
     const registry = createNativeFrontendTestRegistry();
     const frontends = createPackFrontends(io, registry);
     const pack = {
@@ -598,8 +509,6 @@ describe("a pack's frontend", () => {
     await frontends.load(pack);
     expect(await frontends.load({ ...pack, feEntry: undefined, feStyles: undefined })).toBeNull();
     expect(registry.hasPackFE('ext')).toBe(false);
-    expect(revoke).toHaveBeenCalledOnce();
-    expect(dispose).toHaveBeenCalledOnce();
     expect(styles).toEqual([]);
   });
 
@@ -650,12 +559,12 @@ describe("a pack's frontend", () => {
   it.each([
     { features: { ghost: {} } },
     { settingsForms: { foreign: {} } },
+    { settingsParts: { foreign: {} } },
     { appExtensions: { foreign: {} } },
     { artifacts: [{ type: 'foreign' }] },
-  ])('refuses same-stamp undeclared frontend contributions before styles, settings or registry effects: %j', async (contributions) => {
-    const registration = { id: 'ext', declarationRevision: 'current', bindSettings: vi.fn(), ...contributions };
+  ])('refuses same-stamp undeclared frontend contributions before styles or registry effects: %j', async (contributions) => {
+    const registration = { id: 'ext', declarationRevision: 'current', ...contributions };
     const { io, styles } = fakeIO({ [`pack://ext/builds/${buildRevision}/runtime/fe.js`]: registration });
-    io.settingsForPack = vi.fn();
     io.styles.prepare = vi.fn();
     const { registry, registered } = fakeRegistry();
     await expect(
@@ -672,8 +581,6 @@ describe("a pack's frontend", () => {
       }),
     ).rejects.toThrow('does not match its accepted declarations');
     expect(io.styles.prepare).not.toHaveBeenCalled();
-    expect(io.settingsForPack).not.toHaveBeenCalled();
-    expect(registration.bindSettings).not.toHaveBeenCalled();
     expect(registered).toEqual([]);
     expect(styles).toEqual([]);
   });
@@ -696,99 +603,6 @@ describe("a pack's frontend", () => {
     expect(imported).toEqual([]);
     expect(styles).toEqual([]);
     expect(registered).toEqual([]);
-  });
-
-  it('obtains a settings binding only after frontend declaration acceptance', async () => {
-    const registration = { id: 'ext', declarationRevision: 'current', features: {}, bindSettings: vi.fn() };
-    const { io } = fakeIO({ [`pack://ext/builds/${buildRevision}/runtime/fe.js`]: registration });
-    const binding = { port: {} as SettingsPort, dispose: vi.fn() };
-    const settingsForPack = vi.fn(async () => binding);
-    io.settingsForPack = settingsForPack;
-    const registerFixture = vi.fn((_registration: PackFERegistration, _resource: unknown) => []);
-    const packs = {
-      hasPackFE: () => false,
-      preparePackFE: (_admission: unknown, reg: PackFERegistration, resource: unknown) => ({
-        commit: () => registerFixture(reg, resource),
-        dispose: () => {},
-      }),
-    } as unknown as FePackRegistry;
-    const pack = {
-      registrationId: 'runtime',
-      manifest: declaration('ext'),
-      id: 'ext',
-      declarationRevision: 'current',
-      buildRevision,
-      name: 'Ext',
-      version: '1.0.0',
-      feEntry: 'runtime/fe.js',
-    };
-    await createPackFrontends(io, packs).load(pack);
-    expect(settingsForPack).toHaveBeenCalledWith(pack);
-    expect(registerFixture).toHaveBeenCalledWith(registration, binding);
-    settingsForPack.mockClear();
-    registration.declarationRevision = 'stale';
-    await expect(createPackFrontends(io, packs).load(pack)).rejects.toThrow('Pack "ext"');
-    expect(settingsForPack).not.toHaveBeenCalled();
-  });
-
-  it('refuses a generated frontend without a host settings provider before adding styles', async () => {
-    const { io, styles } = fakeIO({
-      [`pack://ext/builds/${buildRevision}/runtime/fe.js`]: {
-        id: 'ext',
-        declarationRevision: 'current',
-        features: {},
-        bindSettings: vi.fn(),
-      },
-    });
-    const { registry, registered } = fakeRegistry();
-    await expect(
-      createPackFrontends(io, registry).load({
-        registrationId: 'runtime',
-        manifest: declaration('ext'),
-        id: 'ext',
-        declarationRevision: 'current',
-        buildRevision,
-        name: 'Ext',
-        version: '1.0.0',
-        feEntry: 'runtime/fe.js',
-        feStyles: 'runtime/fe.css',
-      }),
-    ).rejects.toThrow('requires host-bound settings');
-    expect(registered).toEqual([]);
-    expect(styles).toEqual([]);
-  });
-
-  it('disposes the settings binding exactly once when preparePackFE throws', async () => {
-    const dispose = vi.fn();
-    const registration = {
-      id: 'ext',
-      declarationRevision: 'current',
-      features: {},
-      bindSettings: () => {
-        throw new Error('settings bind rejected');
-      },
-    };
-    const { io } = fakeIO({ [`pack://ext/builds/${buildRevision}/runtime/fe.js`]: registration });
-    io.settingsForPack = async () => ({ port: {} as SettingsPort, dispose });
-    const registry = createNativeFrontendTestRegistry();
-    const pack = {
-      registrationId: 'runtime',
-      id: 'ext',
-      name: 'Ext',
-      version: '1.0.0',
-      manifest: declaration('ext'),
-      declarationRevision: 'current',
-      buildRevision,
-      feEntry: 'runtime/fe.js',
-    };
-
-    const caught = await createPackFrontends(io, registry)
-      .load(pack)
-      .catch((err: unknown) => err);
-    expect(caught).toBeInstanceOf(Error);
-    expect(caught).not.toBeInstanceOf(SuppressedError);
-    expect((caught as Error).message).toBe('settings bind rejected');
-    expect(dispose).toHaveBeenCalledOnce();
   });
 });
 

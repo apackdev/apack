@@ -1,3 +1,4 @@
+import type { SettingsManifest } from './pack-manifest.ts';
 import type { SettingsDefinition, SettingsProblem, SettingsSchema } from './settings-definition.ts';
 import { hasOwn } from '../utils/shared.ts';
 
@@ -44,7 +45,7 @@ export function _settingsJsonProblems(value: unknown): SettingsProblem[] {
   return problems;
 }
 
-/** No external/local-file references or nested bases; annotations contain data, not subschemas. */
+/** No external/local-file references or nested bases; annotations, `x-` ones among them, contain data, not subschemas. */
 function checkSettingsSchemaReferences(schema: SettingsSchema): void {
   function visit(value: unknown, root = false): void {
     if (!value || typeof value !== 'object') return;
@@ -53,7 +54,7 @@ function checkSettingsSchemaReferences(schema: SettingsSchema): void {
       return;
     }
     for (const [key, child] of Object.entries(value)) {
-      if (['default', 'const', 'enum', 'examples'].includes(key)) continue;
+      if (['default', 'const', 'enum', 'examples'].includes(key) || key.startsWith('x-')) continue;
       if (key === '$async') throw new Error('Settings schemas must use synchronous draft-07 validation; $async is unsupported');
       if (key === '$ref' && typeof child === 'string' && child !== '#' && !child.startsWith('#/')) {
         throw new Error(`Settings schemas require document-local JSON Pointer references: ${child}`);
@@ -68,26 +69,53 @@ function checkSettingsSchemaReferences(schema: SettingsSchema): void {
   visit(schema, true);
 }
 
+/** How a settings page is parted, in either manifest */
+interface SettingsPage {
+  readonly layout?: readonly ({ readonly fields: readonly string[] } | { readonly component: string })[];
+}
+
+/** Every setting a part of the page names is one there is, and is in no other part */
+function checkSettingsLayout({ layout = [] }: SettingsPage, schema: SettingsSchema): void {
+  const settings = Object.keys((schema.properties ?? {}) as object);
+  const left = new Set(settings);
+  for (const field of layout.flatMap((part) => ('fields' in part ? part.fields : []))) {
+    if (left.delete(field)) continue;
+    throw new Error(
+      settings.includes(field)
+        ? `The settings layout has "${field}" twice`
+        : `The settings layout names "${field}", which is no setting. There are: ${settings.join(', ')}`,
+    );
+  }
+}
+
+/** @internal The components a settings page has parts from, each by its path: what its frontend registers as `settingsParts` */
+export function _settingsParts({ layout = [] }: SettingsPage = {}): string[] {
+  return [...new Set(layout.flatMap((part) => ('component' in part ? [part.component] : [])))];
+}
+
 /**
  * @internal Pure zero-dependency structural and reference checks for a settings definition.
  * Full draft-07 schema compilation and defaults validation run via Ajv in `@apackdev/host`.
  */
-export function _assertSettingsDefinitionStructure(definition: SettingsDefinition): void {
+export function _assertSettingsDefinitionStructure(definition: SettingsDefinition | SettingsManifest): void {
   if (!definition || typeof definition !== 'object' || Array.isArray(definition)) throw new Error('Settings definition must be an object');
-  const allowed = new Set(['schema', 'defaults', 'title', 'description', 'form', 'access']);
+  const allowed = new Set(['schema', 'defaults', 'title', 'description', 'layout', 'form', 'access']);
   for (const key of Object.keys(definition)) if (!allowed.has(key)) throw new Error(`Unknown settings definition field "${key}"`);
   for (const key of ['title', 'description', 'form'] as const) {
-    const value = definition[key];
+    const value = (definition as SettingsDefinition | (SettingsManifest & { description?: undefined }))[key];
+    // A built pack's: its frontend has the form
+    if (value === true) continue;
     if (value !== undefined && (typeof value !== 'string' || (key !== 'description' && value.length === 0))) {
       throw new Error(`Settings ${key} must be ${key === 'description' ? 'a string' : 'a nonempty string'}`);
     }
   }
-  if (definition.access !== undefined && !['shared', 'owner'].includes(definition.access))
+  if ('access' in definition && definition.access !== undefined && !['shared', 'owner'].includes(definition.access))
     throw new Error('Settings access must be shared or owner');
   const schemaProblems = _settingsJsonProblems(definition.schema);
   if (schemaProblems.length) throw new Error(`Settings schema must be JSON data: ${schemaProblems[0].message}`);
   if (definition.schema?.type !== 'object') throw new Error('Settings schema must declare an object at its root');
   checkSettingsSchemaReferences(definition.schema);
+  checkSettingsLayout(definition, definition.schema);
   if (!definition.defaults || typeof definition.defaults !== 'object' || Array.isArray(definition.defaults)) {
     throw new Error('Settings defaults must be an object');
   }

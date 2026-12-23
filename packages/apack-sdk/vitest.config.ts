@@ -12,7 +12,7 @@ const setupFiles = [
 ];
 
 // Pure subdirectories opted into `isolate: false`; every other tree defaults to `isolate: true`.
-const PURE_DIRS = ['build', 'utils', 'ids', 'events', 'framework', 'steps', 'services'] as const;
+const PURE_DIRS = ['build', 'define', 'utils', 'ids', 'events', 'framework', 'steps', 'services'] as const;
 // Specs inside PURE_DIRS that use bindHost, process.env writes, or global spies stay isolated.
 const PURE_DIR_ISOLATED = [
   'tests/build/flow-compiler.spec.ts',

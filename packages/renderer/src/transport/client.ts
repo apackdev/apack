@@ -4,8 +4,8 @@ import { BUS_LINK_TARGET, BUS_SEND_ASK, encodeBusSendPayload } from '@apackdev/h
 import { _askOver } from '@apackdev/sdk/events';
 import type { ViewUpdate } from '@apackdev/sdk/framework';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
-import { globalToast } from '@/adapters/toast';
 import { windowCatalog } from '@/runtime/catalog';
+import { windowPrompts } from '@/runtime/prompts';
 import { windowSettings } from '@/runtime/settings';
 import { windowTransport } from '@/transport';
 
@@ -22,7 +22,7 @@ export const feClient: ShellClient = {
       const report = `Couldn't send ${message.event.type} to ${message.to}: ${errorMessage(error)}`;
       console.error(`[fe-client] ${report}`);
       window.electronAPI?.rendererLog?.write({ level: 'error', source: 'fe-client', message: report }).catch(() => {});
-      if (!message.answering) globalToast.error(report);
+      if (!message.answering) windowPrompts.notify({ kind: 'error', title: report });
       refused?.();
     });
   },

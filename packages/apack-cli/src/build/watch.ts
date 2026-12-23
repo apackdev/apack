@@ -1,52 +1,140 @@
+// The development loop: a save that changes what the pack's build reads becomes a development build, and a build that
+// changed the backend is handed to the app.
+//
+// **A file event is a hint; the files' content is the truth.** Events come twice, late or not at all — macOS delivers the
+// ones on folders minutes or hours late at times — so an event only asks for a pass, and a pass reads the inputs and
+// compares them with the ones it last built. What it reads is one list of files (`watchedFiles`), and on macOS each has a
+// watch of its own, which does arrive (`createFileWatches`).
+import { spawn } from 'node:child_process';
+import { hash } from 'node:crypto';
+import { once } from 'node:events';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { createPackBuilder, type PackBuilder } from './build-process.ts';
-import { withBuildSignals } from './build-signals.ts';
-import { readValidManifest } from '../utils.ts';
-import { isPackInputPath, packInputFiles, packInputWatchTargets, packInputsHash } from '@apackdev/host/build/pack-inputs';
-import { reloadPack, type AppPlace, type DevDelivery } from '../app/app-api.ts';
 import {
-  compilerWatchPaths,
-  createCompilerWatchTools,
-  compilerWatchTargets,
-  createCompilerWatchMatcher,
-  mergeCompilerWatchPaths,
-  additionalCompilerObservations,
-  packageInputWatchPaths,
-  type CompilerWatchPaths,
-} from './compiler-watch.ts';
-import { checkoutBuildUnits } from './checkout-packages.ts';
-import { cliPackageDirectory } from './tool-identity.ts';
-import { createFrontendWatcher, type FrontendInputSnapshot } from './frontend-watch.ts';
+  changedPackInputs,
+  isPackInputPath,
+  packInputFiles,
+  packInputWatchTargets,
+  type PackInputHashes,
+} from '@apackdev/host/build/pack-inputs';
+import { findPackBuildPackages, linkedPackageFiles } from '@apackdev/host/build/pack-receipt';
+import { packageSourceFiles, REPO_ROOT } from '@apackdev/host/build/packages-built';
+import { PACK_LAYOUT, readPackIntegrity } from '@apackdev/host/packs';
+import { errorMessage } from '@apackdev/sdk/utils/pure';
+import { reloadPack, type AppDelivery, type AppPlace } from '../app/app-api.ts';
+import { cliBin } from '../utils';
+import { withBuildSignals } from './build-signals.ts';
+import { checkoutBuildUnits, checkoutFor } from './checkout-packages.ts';
 import { createFileWatches, createInputSubscriptions, type InputSubscription } from './input-subscriptions.ts';
-import type { BuildWatchInputs } from './build-watch-inputs.ts';
-import { resolveAppEnvironment } from '@apackdev/sdk/env';
-import { readPackBuildInputs } from '@apackdev/host/build/pack-build-inputs';
-import { assertNativeCompilerObservations, type CompilerInputObservations } from '@apackdev/host/build/compiler-inputs';
 
 const DEBOUNCE_MS = 300;
 
-export interface WatchOptions {
-  readonly signal?: AbortSignal;
-  readonly place?: AppPlace;
-  /** Initial verified publication is ready for an app to boot against. */
-  readonly onFirstBuild?: () => void;
-  /**
-   * Runs after each verified publication. Returning an outcome means it delivered the build to the app
-   * itself (installed and started it, or restarted the app), so the watcher asks for no reload.
-   */
-  readonly onBuilt?: () => Promise<DevDelivery | void>;
-  /** A dev session owns its shared compiler; standalone watchers own their builder. */
-  readonly builder?: Pick<PackBuilder, 'build' | 'ensurePackages' | 'subscribeFrontendInputs' | 'isFrontendCurrent'>;
-  readonly buildArgs?: readonly string[];
-  /** Where file watches are kept on known inputs (`createFileWatches`); the running platform unless a test says. */
-  readonly platform?: NodeJS.Platform;
-  /**
-   * False holds none of this watcher's directory watches, so an edit reaches a pass only through the file watches on
-   * known inputs. `npm run soak:watch -- --files-only` uses it to show that route delivers on its own; a new file then
-   * goes unseen until another edit starts a pass.
-   */
-  readonly directoryWatches?: boolean;
+/** What the loop builds: `apack pack build --dev` */
+const DEVELOPMENT_BUILD = ['--dev'];
+
+/**
+ * One build of the pack at `root` in a process of its own, which ends with it. A build loads the pack's modules, and a
+ * process that loaded them once would answer the next build from the ones it has.
+ */
+export async function runPackBuild(root: string, args: readonly string[], { signal }: { signal?: AbortSignal } = {}): Promise<void> {
+  signal?.throwIfAborted();
+  const child = spawn(process.execPath, [cliBin(), 'pack', 'build', ...args], { cwd: root, stdio: ['ignore', 'inherit', 'inherit'] });
+  // A build killed on the way leaves `dist` as it was
+  const stop = () => child.kill();
+  signal?.addEventListener('abort', stop, { once: true });
+  try {
+    const [code, killedBy] = (await once(child, 'exit')) as [number | null, NodeJS.Signals | null];
+    signal?.throwIfAborted();
+    if (code !== 0) throw new Error(`the build ended with ${code === null ? killedBy : `code ${code}`}`);
+  } finally {
+    signal?.removeEventListener('abort', stop);
+  }
+}
+
+/** Everything a build starts from that someone can change, read at one moment */
+export interface WatchedInputs {
+  /** Each file by its path from the pack, with its content's hash */
+  readonly hashes: PackInputHashes;
+  /** When the last of them was written, so that saving a file again asks for a failed build again */
+  readonly savedAt: number;
+}
+
+/**
+ * The files whose change is a reason to build: the pack's own, npm's record of what is installed, the sources of the
+ * packages a checkout builds for this pack (the build brings those up to date itself), and what is built of any other
+ * package linked here.
+ */
+function watchedFiles(root: string): string[] {
+  const { install, linked } = findPackBuildPackages(root);
+  const elsewhere = linkedElsewhere(root, linked.values());
+  return [
+    ...new Set([
+      ...packInputFiles(root).map((file) => path.join(root, file)),
+      ...(install ? [install] : []),
+      ...packageSourceFiles(checkoutBuildUnits(root)).map((file) => path.join(REPO_ROOT, file)),
+      ...elsewhere.flatMap((directory) => linkedPackageFiles(directory)),
+    ]),
+  ];
+}
+
+/** The linked packages that aren't the checkout's own, as `npm run deps:local` links them */
+function linkedElsewhere(root: string, linked: Iterable<string>): string[] {
+  const checkout = checkoutFor(root);
+  return [...linked].filter((directory) => checkout === undefined || path.relative(checkout, directory).startsWith('..'));
+}
+
+export function readWatchedInputs(root: string): WatchedInputs {
+  const hashes: [file: string, contents: string][] = [];
+  let savedAt = 0;
+  for (const file of watchedFiles(root)) {
+    const stat = fs.statSync(file, { throwIfNoEntry: false });
+    // Gone since it was listed, which the next reading shows
+    if (!stat) continue;
+    hashes.push([path.relative(root, file).split(path.sep).join('/'), hash('sha256', fs.readFileSync(file), 'hex')]);
+    savedAt = Math.max(savedAt, stat.mtimeMs);
+  }
+  return { hashes: Object.fromEntries(hashes), savedAt };
+}
+
+/** The folders to watch for those files, and for new ones beside them */
+function watchedDirectories(root: string, changed: () => void): InputSubscription[] {
+  const wanted = new Map<string, InputSubscription>();
+  const watch = (directory: string, recursive: boolean, receive: fs.WatchListener<string> = changed, child = '') => {
+    if (!fs.existsSync(directory)) return;
+    const key = JSON.stringify([directory, recursive, child]);
+    if (!wanted.has(key)) wanted.set(key, { key, path: directory, recursive, receive });
+  };
+  for (const { directory, recursive, relative, child } of packInputWatchTargets(root)) {
+    watch(
+      directory,
+      recursive,
+      (_event, name) => {
+        // Without a name the folder changed in some way. With one, it says whether that was the build's own output
+        if (name === null || (child === undefined ? isPackInputPath(path.join(relative, name)) : name === child)) changed();
+      },
+      child,
+    );
+  }
+  for (const input of checkoutBuildUnits(root).flatMap((unit) => unit.inputs)) {
+    const isDirectory = fs.statSync(input, { throwIfNoEntry: false })?.isDirectory() ?? false;
+    watch(isDirectory ? input : path.dirname(input), isDirectory);
+  }
+  const { install, linked } = findPackBuildPackages(root);
+  if (install) watch(path.dirname(install), false);
+  for (const directory of linkedElsewhere(root, linked.values())) watch(path.join(directory, 'dist'), true);
+  return [...wanted.values()];
+}
+
+/**
+ * What a build hands the app's backend, as one hash: every file of it but the frontend's, and the source maps, which
+ * move when a comment does. The dev server serves the frontend, so a build that moves only that has nothing to deliver.
+ */
+export function backendRevision(root: string): string {
+  const backend = [PACK_LAYOUT.manifest, PACK_LAYOUT.runtimeEntry, `${PACK_LAYOUT.runtimeDir}/workers/`, `${PACK_LAYOUT.contentDir}/`];
+  const files = Object.entries(readPackIntegrity(path.join(root, 'dist')).files).filter(
+    ([file]) => !file.endsWith('.map') && [...backend, PACK_LAYOUT.snapshot].some((part) => file === part || file.startsWith(part)),
+  );
+  return hash('sha256', JSON.stringify(files.sort(([a], [b]) => (a < b ? -1 : 1))), 'hex');
 }
 
 /**
@@ -62,8 +150,7 @@ export interface WatchOptions {
  * collapse into one further run rather than a queue of them. A failed run is no different: the request that
  * came in while it was failing is the author fixing the error.
  *
- * `run` is awaited and must not throw — `rebuild` reports instead, so that a syntax error doesn't end the
- * loop.
+ * `run` is awaited and must not throw: it reports instead, so that a syntax error doesn't end the loop.
  */
 export function coalescingRunner(
   run: () => Promise<void>,
@@ -109,328 +196,162 @@ export function coalescingRunner(
   };
 }
 
-/**
- * An edit that moves what the pack builds against publishes one complete build; an edit that moves only a package
- * the pack doesn't build against refreshes that package's `dist` and publishes nothing. done reports terminal failure
- * after cleanup; close drains disposal.
- */
-export async function startPackBuildWatcher(
-  root: string,
-  options: WatchOptions = {},
-): Promise<{ close: () => Promise<void>; readonly done: Promise<void> }> {
-  const controller = new AbortController();
-  const signal = options.signal ? AbortSignal.any([options.signal, controller.signal]) : controller.signal;
-  signal.throwIfAborted();
-  const packId = readValidManifest(root).id;
-  const ownedBuilder = options.builder ? undefined : createPackBuilder(root);
-  const builder = options.builder ?? ownedBuilder!;
-  let closed = false;
-  let stopping: Promise<void> | undefined;
-  let failure: Error | undefined;
-  let resolveDone!: () => void;
-  let rejectDone!: (error: unknown) => void;
-  const done = new Promise<void>((resolve, reject) => {
-    resolveDone = resolve;
-    rejectDone = reject;
-  });
-  // Startup may fail before the caller receives the handle; done still reports the same failure later.
-  void done.catch(() => {});
-  let ready = false;
-  let pending = false;
-  let lastChange = '';
-  const tools = createCompilerWatchTools(root);
-  let compilerPaths: CompilerWatchPaths = new Map();
-  let observedPaths: CompilerWatchPaths = new Map();
-  let frontendPaths: CompilerWatchPaths = new Map();
-  let unsubscribe: (() => void) | undefined;
-  let acceptedObservations: CompilerInputObservations | undefined;
-  const observedInputsCurrent = () => {
-    if (!acceptedObservations) return true;
-    try {
-      assertNativeCompilerObservations(acceptedObservations);
-      return true;
-    } catch {
-      return false;
-    }
-  };
-  let matchesCompilerInput = createCompilerWatchMatcher(compilerPaths);
-  let compilerSignature: string | undefined;
-  let authoredSignature: string | undefined;
-  let frontendSignature: string | undefined;
-  const invalidateInputs = () => {
-    compilerSignature = undefined;
-    authoredSignature = undefined;
-    frontendSignature = undefined;
-  };
-  const dataDirectory = options.place?.userDataDir ?? (options.place ? resolveAppEnvironment(options.place).userDataDir : undefined);
-  const frontend = createFrontendWatcher(
-    root,
-    dataDirectory,
-    (file) => request(path.relative(root, file)),
-    fail,
-    checkoutBuildUnits([root, cliPackageDirectory()]).flatMap((unit) => unit.outputs),
-    recheck,
-  );
-  const publish = async (): Promise<boolean> => {
-    // First, so the signature below already includes what this rewrites and the build isn't followed by a second
-    await builder.ensurePackages();
-    signal.throwIfAborted();
-    if (!ready) await tools.warm(signal);
-    const compiler = refreshInputs();
-    const authored = packInputsHash(root) + JSON.stringify(compiler.authored);
-    const beforeFrontend = frontend.snapshot();
-    if (
-      compiler.signature === compilerSignature
-      && authored === authoredSignature
-      && beforeFrontend.hash === frontendSignature
-      && observedInputsCurrent()
-      && (await builder.isFrontendCurrent(signal))
-    )
-      return false;
-    compilerSignature = compiler.signature;
-    authoredSignature = authored;
-    frontendSignature = beforeFrontend.hash;
-    if (readValidManifest(root).id !== packId) throw new Error('Pack identity changed; restart the development session');
-    let reported: { inputs: BuildWatchInputs; snapshot: FrontendInputSnapshot } | undefined;
-    let observed: CompilerWatchPaths = new Map();
-    let nativeReported = false;
-    try {
-      await builder.build({
-        args: options.buildArgs,
-        signal,
-        packagesEnsured: true,
-        onInputs: async (inputs) => {
-          if (inputs.probes) {
-            nativeReported = true;
-            observed = mergeCompilerWatchPaths(observed, new Map(inputs.probes));
-            return;
-          }
-          reported = { inputs, snapshot: await frontend.observe(inputs) };
-        },
-      });
-      if (closed) return false;
-      acceptedObservations = nativeReported
-        ? additionalCompilerObservations(
-            {
-              root: fs.realpathSync(root),
-              entries: readPackBuildInputs(path.join(root, 'dist')).observations,
-            },
-            observed,
-            compiler.staticPaths,
-          )
-        : undefined;
-      observedPaths = observed;
-    } catch (error) {
-      // Failed workers can discover absent inputs. Subscribe before waiting for their repair.
-      if (!closed) {
-        observedPaths = mergeCompilerWatchPaths(observedPaths, observed);
-        refreshInputs();
-      }
-      throw error;
-    }
-    if (closed) return false;
-    const accepted = reported?.inputs.successful ? reported.inputs : { files: [], directories: [], successful: true };
-    await frontend.accept(accepted);
-    if (closed) return false;
-    const frontendChanged = !beforeFrontend.current() || (reported && !reported.snapshot.current());
-    frontendSignature = frontendChanged ? beforeFrontend.hash : (reported?.snapshot.hash ?? frontend.snapshot().hash);
-    // Close the discovery/subscription window before retaining the initial tooling inventory.
-    if (!ready) tools.changed(undefined, 'rename');
-    const after = refreshInputs(true);
-    tools.digests.save();
-    if (
-      frontendChanged
-      || !observedInputsCurrent()
-      || after.signature !== compiler.signature
-      || packInputsHash(root) + JSON.stringify(after.authored) !== authored
-    ) {
-      request('inputs changed during the build');
-    }
-    return true;
-  };
-  const runs = coalescingRunner(async () => {
-    if (closed) return;
-    const changed = lastChange;
-    try {
-      if (!(await publish())) return;
-      if (closed) return;
-      const delivered = await options.onBuilt?.();
-      if (closed) return;
-      const outcome = delivered ?? (await reloadPack(packId, options.place));
-      if (outcome.status === 'delivered') console.log(`[watch] ${changed} — delivered to the app`);
-      else if (outcome.status === 'current') console.log(`[watch] ${changed} — built; the backend is unchanged`);
-      else {
-        if (outcome.status === 'failed' || outcome.status === 'unreachable') invalidateInputs();
-        console.warn(`[watch] ${changed} — built, but the app did not reload (${outcome.detail})`);
-      }
-    } catch (error) {
-      // A failed build/install/reload must not suppress a later save with identical inputs.
-      invalidateInputs();
-      if (!closed) console.error(`[watch] Build/reload failed: ${String(error)}`);
-    }
-  });
-  const request = (relative: string) => {
-    if (closed) return;
-    lastChange = relative;
-    if (ready) runs.request();
-    else pending = true;
-  };
-  // A change to what is held may have lost events on every watch, so one more pass compares the inputs themselves.
-  // That pass holds the same set and so ends here, whatever it finds.
-  function recheck() {
-    if (closed) return;
-    if (ready) runs.request();
-    else pending = true;
-  }
-  const inputs = createInputSubscriptions((directory, error) => {
-    const refused = new Error(`Cannot watch pack input "${directory}": ${String(error)}`, { cause: error });
-    fail(refused);
-    return refused;
-  });
-  const holdDirectories = (wanted: InputSubscription[]) => inputs.hold(options.directoryWatches === false ? [] : wanted);
-  const fileWatches = createFileWatches((message) => console.warn(message), options.platform);
-  const rootSubscription: InputSubscription = {
-    key: 'root',
-    path: root,
-    recursive: true,
-    // The authored root stays subscribed across replacement of linked/compiler inputs.
-    receive(event, filename) {
-      if (closed) return;
-      tools.changed(filename ? path.resolve(root, filename) : undefined, event);
-      if (!filename || isPackInputPath(filename)) request(filename ?? 'authored inputs');
-      else if (matchesCompilerInput(path.resolve(root, filename), event)) request(filename);
-    },
-  };
-  function refreshInputs(replace = false) {
-    const packagePaths = packageInputWatchPaths(checkoutBuildUnits([root, cliPackageDirectory()]));
-    const compiler = compilerWatchPaths(
-      root,
-      tools,
-      mergeCompilerWatchPaths(mergeCompilerWatchPaths(observedPaths, frontendPaths), packagePaths),
-    );
-    const paths = replace && compiler.complete ? compiler.paths : mergeCompilerWatchPaths(compilerPaths, compiler.paths);
-    const authored = packInputWatchTargets(root);
-    const wanted: InputSubscription[] = [rootSubscription];
-    for (const target of authored.slice(1)) {
-      wanted.push({
-        key: `authored:${target.directory}:${target.child ?? ''}`,
-        path: target.directory,
-        recursive: true,
-        receive(_event, filename) {
-          if (closed || (target.child && filename && filename !== target.child)) return;
-          const relative = target.child ? target.relative : path.join(target.relative, filename ?? '');
-          if (isPackInputPath(relative)) request(relative);
-        },
-      });
-    }
-    for (const [directory, target] of compilerWatchTargets(paths, root)) {
-      const matches = createCompilerWatchMatcher(target.paths);
-      wanted.push({
-        key: `compiler:${directory}:${target.recursive}`,
-        path: directory,
-        recursive: target.recursive,
-        receive(event, filename) {
-          if (closed || (filename && !matches(path.resolve(directory, filename), event))) return;
-          tools.changed(filename ? path.resolve(directory, filename) : undefined, event);
-          request(path.relative(root, path.resolve(directory, filename ?? '')));
-        },
-      });
-    }
-    if (holdDirectories(wanted)) recheck();
-    // A file watch opening or closing restarts no stream, so a change to this set needs no recheck
-    const known = [
-      ...packInputFiles(root).map((file) => path.join(root, file)),
-      ...[...packagePaths].flatMap(([file, kind]) => (kind === 'file' ? [file] : [])),
-    ];
-    fileWatches.hold(
-      [...new Set(known)].map((file) => ({
-        file,
-        receive: () => {
-          if (!closed) request(path.relative(root, file));
-        },
-      })),
-    );
-    compilerPaths = paths;
-    matchesCompilerInput = createCompilerWatchMatcher(paths);
-    return { ...compiler, authored };
-  }
-  const close = () => {
-    if (!stopping) {
-      signal.removeEventListener('abort', abort);
-      closed = true;
-      const cleanup: Array<() => unknown> = [
-        () => inputs.close(),
-        () => fileWatches.close(),
-        () => unsubscribe?.(),
-        () => frontend.close(),
-        () => runs.close(),
-        () => ownedBuilder?.close(),
-      ];
-      stopping = Promise.allSettled(cleanup.map((stop) => Promise.resolve().then(stop))).then((results) => {
-        const errors = results.flatMap((result) => (result.status === 'rejected' ? [result.reason] : []));
-        if (errors.length) throw new AggregateError(errors, 'Could not close pack watcher');
-      });
-      void stopping.then(
-        () => (failure ? rejectDone(failure) : resolveDone()),
-        (error) => rejectDone(failure ? new AggregateError([failure, error], failure.message, { cause: failure }) : error),
-      );
-      controller.abort(failure);
-    }
-    return stopping;
-  };
-  function fail(error: Error) {
-    if (closed) return;
-    failure = error;
-    void close().catch(() => {});
-  }
-  // Startup and the returned close promise report cleanup errors to the owner.
-  const abort = () => {
-    void close().catch(() => {});
-  };
-  signal.addEventListener('abort', abort, { once: true });
-  try {
-    signal.throwIfAborted();
-    holdDirectories([rootSubscription]);
-    unsubscribe = builder.subscribeFrontendInputs(({ paths, changed }) => {
-      if (closed) return;
-      if (paths.size !== frontendPaths.size || [...paths].some(([file, kind]) => frontendPaths.get(file) !== kind)) {
-        frontendPaths = paths;
-        try {
-          refreshInputs(true);
-        } catch (error) {
-          fail(error instanceof Error ? error : new Error(String(error), { cause: error }));
-          return;
-        }
-      }
-      if (changed) request('frontend compiler inputs discovered');
-    });
-    await publish();
-    signal.throwIfAborted();
-    options.onFirstBuild?.();
-    ready = true;
-    if (pending) runs.request();
-    console.log('[watch] Watching build inputs; each successful build publishes verified dist/');
-    return { close, done };
-  } catch (error) {
-    failure ??= error instanceof Error ? error : new Error(String(error), { cause: error });
-    try {
-      await close();
-    } catch (cleanup) {
-      throw new AggregateError([failure, cleanup], failure.message, { cause: failure });
-    }
-    throw failure;
-  }
+export interface WatchOptions {
+  /** What the build in `dist` was made of: the reading its caller took before starting it */
+  readonly built: WatchedInputs;
+  /** The `backendRevision` the app runs already, if it runs one */
+  readonly delivered?: string;
+  readonly signal?: AbortSignal;
+  readonly place?: AppPlace;
+  /** Builds the pack into its `dist`: `apack pack build --dev`, unless what follows a build is all a caller is after */
+  readonly build?: (signal: AbortSignal) => Promise<void>;
+  /** Hands the app a build whose backend changed. Without it the app is asked to reload the pack */
+  readonly deliver?: () => Promise<AppDelivery>;
+  /** Runs after every build, before anything is delivered */
+  readonly onBuilt?: () => Promise<void>;
+  /** Where file watches are kept on known inputs (`createFileWatches`); the running platform unless a test says. */
+  readonly platform?: NodeJS.Platform;
+  /**
+   * False holds none of this watcher's directory watches, so an edit reaches a pass only through the file watches on
+   * known inputs. `npm run soak:watch -- --files-only` uses it to show that route delivers on its own; a new file then
+   * goes unseen until another edit starts a pass.
+   */
+  readonly directoryWatches?: boolean;
 }
 
-export async function watchPackBuild(root: string, options: WatchOptions = {}): Promise<void> {
-  await withBuildSignals(async (stoppedByProcess) => {
-    const signal = options.signal ? AbortSignal.any([options.signal, stoppedByProcess]) : stoppedByProcess;
-    let watcher: Awaited<ReturnType<typeof startPackBuildWatcher>> | undefined;
+export interface PackBuildWatcher {
+  /** Stops watching and ends a running build, resolving once both are done */
+  close(): Promise<void>;
+  /** Settles when the watcher has stopped: rejected when it was a watch that failed */
+  readonly done: Promise<void>;
+}
+
+const named = ([first, ...more]: readonly string[]): string => `${first}${more.length > 0 ? ` and ${more.length} more` : ''}`;
+
+/** Builds the pack at `root` again whenever its inputs stop being the ones last built, and delivers what changed */
+export function startPackBuildWatcher(root: string, options: WatchOptions): PackBuildWatcher {
+  const stopped = new AbortController();
+  const signal = options.signal ? AbortSignal.any([options.signal, stopped.signal]) : stopped.signal;
+  const { id: packId } = readPackIntegrity(path.join(root, 'dist'));
+  const build = options.build ?? ((stop: AbortSignal) => runPackBuild(root, DEVELOPMENT_BUILD, { signal: stop }));
+  const deliver = options.deliver ?? (() => reloadPack(packId, options.place));
+  let { built, delivered } = options;
+  /** Whether nothing is left to do for `built`: its build succeeded, and an app that is running has its backend */
+  let settled = delivered !== undefined;
+  const ended = Promise.withResolvers<void>();
+  // A watcher that fails before its owner holds `done` still tells them, through it
+  ended.promise.catch(() => {});
+
+  async function buildAndDeliver(change: string): Promise<void> {
+    await build(signal);
+    if (readPackIntegrity(path.join(root, 'dist')).id !== packId) {
+      throw new Error("the pack's id changed, so start the development session again");
+    }
+    await options.onBuilt?.();
+    const backend = backendRevision(root);
+    if (backend === delivered) {
+      settled = true;
+      console.log(`[watch] ${change} — built; the backend is unchanged`);
+      return;
+    }
+    const outcome = await deliver();
+    if (outcome.status === 'delivered') {
+      settled = true;
+      delivered = backend;
+      console.log(`[watch] ${change} — delivered to the app`);
+      return;
+    }
+    // An app that isn't running takes the build when it starts; one that refused it is asked again at the next save
+    settled = outcome.status === 'not-running';
+    delivered = undefined;
+    console.warn(`[watch] ${change} — built, but the app did not reload (${outcome.detail})`);
+  }
+
+  const runs = coalescingRunner(async () => {
+    let now: WatchedInputs;
     try {
-      watcher = await startPackBuildWatcher(root, { ...options, signal });
+      now = readWatchedInputs(root);
+    } catch (error) {
+      // A link to nothing, say. The watches there are see it repaired
+      console.error(`[watch] ${errorMessage(error)}`);
+      return;
+    }
+    const changed = changedPackInputs(built.hashes, now.hashes);
+    // Otherwise the event was late or repeated, or a save changed nothing after a build that worked
+    if (changed.length > 0 || (!settled && now.savedAt !== built.savedAt)) {
+      built = now;
+      settled = false;
+      const change = changed.length > 0 ? named(changed) : 'saved again';
+      try {
+        await buildAndDeliver(change);
+      } catch (error) {
+        if (!signal.aborted) console.error(`[watch] ${change} — not delivered: ${errorMessage(error)}`);
+      }
+    }
+    if (!signal.aborted) follow();
+  });
+
+  const changed = () => {
+    if (!signal.aborted) runs.request();
+  };
+  const directories = createInputSubscriptions((directory, error) => {
+    const refused = new Error(`Cannot watch pack input "${directory}": ${errorMessage(error)}`, { cause: error });
+    void stop(refused);
+    return refused;
+  });
+  const files = createFileWatches((message) => console.warn(message), options.platform);
+
+  /**
+   * Watches the files and folders there are now, and asks for another pass when a change may have been missed: the
+   * inputs aren't the ones last built, or a folder's watch opened or closed, which on macOS loses what the others had
+   * not delivered yet. That pass finds the same folders, so it asks for no further one.
+   */
+  function follow(): void {
+    let missed = true;
+    try {
+      const moved = options.directoryWatches !== false && directories.hold(watchedDirectories(root, changed));
+      files.hold(watchedFiles(root).map((file) => ({ file, receive: changed })));
+      // Read once every watch is held, so a save is either in this reading or an event of one of them
+      missed = moved || changedPackInputs(built.hashes, readWatchedInputs(root).hashes).length > 0;
+    } catch {
+      // A tree that can't be read keeps the watches it has, and the pass asked for here says what is wrong with it
+    }
+    if (missed) changed();
+  }
+
+  let stopping: Promise<void> | undefined;
+  function stop(failure?: Error): Promise<void> {
+    stopping ??= (async () => {
+      stopped.abort(failure);
+      directories.close();
+      files.close();
+      await runs.close();
+      if (failure) ended.reject(failure);
+      else ended.resolve();
+    })();
+    return stopping;
+  }
+  if (signal.aborted) void stop();
+  else {
+    options.signal?.addEventListener('abort', () => void stop(), { once: true });
+    follow();
+  }
+  return { close: () => stop(), done: ended.promise };
+}
+
+/** `apack pack build --watch`: one build, then one after every change, until the process is told to stop */
+export async function watchPackBuild(root: string, { onFirstBuild }: { onFirstBuild?: () => void } = {}): Promise<void> {
+  await withBuildSignals(async (signal) => {
+    const built = readWatchedInputs(root);
+    await runPackBuild(root, DEVELOPMENT_BUILD, { signal });
+    onFirstBuild?.();
+    // The app boots on that build, so it is the one it has
+    const watcher = startPackBuildWatcher(root, { signal, built, delivered: backendRevision(root) });
+    console.log('[watch] Watching for changes; each one is built and handed to the app');
+    try {
       await watcher.done;
     } finally {
-      await watcher?.close();
+      await watcher.close();
     }
     signal.throwIfAborted();
   });

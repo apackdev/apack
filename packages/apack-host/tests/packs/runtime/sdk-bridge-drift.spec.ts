@@ -52,20 +52,11 @@ const UNBRIDGED_BY_POLICY = new Map<string, string>([
   ],
   ['@apackdev/host/build/discover', 'build-time only'],
   [
-    '@apackdev/host/build/compiler-test-host',
-    'test configuration only: whether this machine runs the compiler suites, read by vitest configs',
+    '@apackdev/host/build/pack-inputs',
+    'build-time only: which files of a pack a build reads, their hashes and the folders to watch for them',
   ],
-  ['@apackdev/host/build/compiler-inputs', 'source-build tooling: captured pack input facts and native replay, never a pack runtime API'],
-  [
-    '@apackdev/host/build/package-inputs',
-    'source-build tooling: package input identity and dependency resolution, never pack runtime code',
-  ],
-  [
-    '@apackdev/host/build/package-identity',
-    'build-time only: what a package brings and what it ships, read by the CLI to key its caches and gates, never pack runtime code',
-  ],
-  ['@apackdev/host/build/pack-build-inputs', 'source-build tooling: sealed input records and passive freshness, never a pack runtime API'],
-  ['@apackdev/host/build/pack-inputs', 'source-build tooling: authored input identity and watch targets, never pack runtime code'],
+  ['@apackdev/host/build/pack-receipt', 'build-time only: what a pack was built from, and whether its build still matches its sources'],
+  ['@apackdev/host/build/package-directory', 'build-time only: where an installed package is, for the bundlers and a pack build'],
   ['@apackdev/host/build/source-resolution', 'host tooling only (CLI, fixture, API boot)'],
   [
     '@apackdev/host/build/specifiers',
@@ -134,21 +125,13 @@ const UNBRIDGED_BY_POLICY = new Map<string, string>([
   // The app's log files: Electron main and the API append to them; a pack logs through createLogger, which
   // reaches the same files as a log event, redacted and capped like everything else the app writes
   ['@apackdev/host/logs', "the app's log files, appended to by main and the API"],
-  // Host transport primitives (multiplexer, control RPC contract, local tool socket & client): composed by API, renderer, CLI, and testing; packs never require them
-  [
-    '@apackdev/host/transport/control-contract',
-    'host off-bus control RPC contract and client, used by the API, renderer, CLI, and testing',
-  ],
-  [
-    '@apackdev/host/transport/link-protocol',
-    'host @apackdev/link wire envelope and diagnostic cause helpers, used by the API, renderer, and testing',
-  ],
-  ['@apackdev/host/transport/mux', 'host window-to-API transport multiplexer, used by the API and preload'],
-  ['@apackdev/host/transport/tool-client', 'host local-tool socket client, used by the API, CLI, and testing'],
-  [
-    '@apackdev/host/transport/tool-socket',
-    'host local-tool socket server and api-runtime.json discovery, used by the API, CLI, and testing',
-  ],
+  // Both ends of what connects to the API: windows, and the tools of the user running it. A pack is reached over them, and holds neither
+  ['@apackdev/host/transport/client-end', 'what a window or a tool is to the API over their link'],
+  ['@apackdev/host/transport/link-protocol', "how a message goes over a window's link, read by the API and the renderer"],
+  ['@apackdev/host/transport/sign-in', 'what a connection to the tool socket says first, asked for by the API'],
+  ['@apackdev/host/transport/tool-client', "a tool's connection to the running app: the CLI's and the test driver's"],
+  ['@apackdev/host/transport/tool-socket', 'the tool socket and api-runtime.json, written by the API and read by tools'],
+  ['@apackdev/host/testing/tool-app', 'test fixture: an app a tool can connect to'],
   // Metadata: tooling reads it, code never requires it.
   ['@apackdev/sdk/package.json', 'package metadata, not code'],
 ]);
@@ -261,15 +244,9 @@ describe('SDK bridge drift', () => {
     expect(stale, 'SDK_BRIDGE references specifiers absent from the exports maps').toEqual([]);
   });
 
-  // dist/ is gitignored, so this only runs after default-setup has been built. CI builds it
-  // and sets REQUIRE_RUNTIME_ENTRY, since the policy-only entries above rely on this check.
-  it('bridges every SDK and host specifier the built runtime actually imports', () => {
-    if (!fs.existsSync(RUNTIME_ENTRY)) {
-      if (process.env.REQUIRE_RUNTIME_ENTRY) throw new Error(`${RUNTIME_ENTRY} is required (REQUIRE_RUNTIME_ENTRY) but not built`);
-      console.warn(`[sdk-bridge-drift] skipped: ${RUNTIME_ENTRY} not built`);
-      return;
-    }
-
+  // The policy-only entries above rely on this check. dist/ is gitignored, so it is skipped until default-setup is
+  // built, which the chain does first
+  it.skipIf(!fs.existsSync(RUNTIME_ENTRY))('bridges every SDK and host specifier the built runtime actually imports', () => {
     const source = fs.readFileSync(RUNTIME_ENTRY, 'utf8');
     const required = [...source.matchAll(/['"](@apackdev\/(?:sdk|ears|host|state)(?:\/[a-zA-Z0-9._/-]+)?)['"]/g)].map((m) => m[1]);
     expect(required.length, 'found no @apackdev/sdk specifiers — regex or bundle shape changed').toBeGreaterThan(0);

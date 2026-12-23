@@ -69,7 +69,7 @@ export function createWindowSettings(follow: FollowView<SettingsView>, ask: AskS
         condition: condition ?? { runId: now.runId, expected: shown === undefined ? { exists: false } : { exists: true, value: shown } },
       });
     },
-    reset: (target) => change('reset', { target }),
+    reset: (target, path) => change('reset', { target, ...(path && { path }) }),
   };
 
   return {

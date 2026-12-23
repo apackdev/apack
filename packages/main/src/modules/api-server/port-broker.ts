@@ -1,6 +1,9 @@
-import { BrowserWindow, MessageChannelMain, type IpcMainEvent, type MessagePortMain } from 'electron';
-import { API_PORT_CHANNELS } from './config.ts';
+import { MessageChannelMain, type MessagePortMain } from 'electron';
+import type { ApiGeneration, MainPorts, MainTells } from '@app/preload/ipc';
 import { logWarn } from './logger.ts';
+
+const PORT = 'api:port' satisfies keyof MainPorts;
+const PORT_CLOSED = 'api:port-closed' satisfies keyof MainTells;
 
 /** Structural slice of Electron's `MessagePortMain` that `PortBroker` transfers or closes on failure. */
 export interface BrokerMessagePort {
@@ -21,30 +24,15 @@ export interface PortBackend<P extends BrokerMessagePort = MessagePortMain> {
 /** Structural slice of Electron's `WebContents` that receives the window end of a brokered channel. */
 export interface PortWebContents<P extends BrokerMessagePort = MessagePortMain> {
   readonly id: number;
-  readonly mainFrame?: unknown;
   isDestroyed(): boolean;
-  postMessage(channel: string, message: unknown, transfer?: P[]): void;
-  send(channel: string, ...args: unknown[]): void;
+  postMessage(channel: typeof PORT, sent: ApiGeneration, transfer?: P[]): void;
+  send(channel: typeof PORT_CLOSED, closed: ApiGeneration): void;
   once(event: 'destroyed' | 'render-process-gone', listener: () => void): unknown;
 }
 
 export interface PortBrokerOptions<P extends BrokerMessagePort = MessagePortMain> {
   /** Creates a paired channel; defaults to Electron's `new MessageChannelMain()`. */
   createChannel?: () => BrokerMessageChannel<P>;
-  /**
-   * Authorizes an `api:request-port` sender. Defaults to allowing only the top-level main frame of an app
-   * `BrowserWindow` (`win.webContents === event.sender`), rejecting subframes and `<WebContentsView>` tabs.
-   */
-  isAuthorized?: (sender: PortWebContents<P>, senderFrame: unknown) => boolean;
-}
-
-function defaultIsAuthorized(sender: PortWebContents<MessagePortMain>, senderFrame: unknown): boolean {
-  if (sender.isDestroyed()) return false;
-  if (senderFrame !== undefined && sender.mainFrame !== undefined && senderFrame !== sender.mainFrame) {
-    return false;
-  }
-  const win = BrowserWindow.fromWebContents(sender as unknown as Electron.WebContents);
-  return win !== null && (win as unknown as { webContents?: unknown }).webContents === sender;
 }
 
 /**
@@ -57,28 +45,15 @@ function defaultIsAuthorized(sender: PortWebContents<MessagePortMain>, senderFra
  */
 export class PortBroker<P extends BrokerMessagePort = MessagePortMain> {
   private readonly createChannel: () => BrokerMessageChannel<P>;
-  private readonly isAuthorized: (sender: PortWebContents<P>, senderFrame: unknown) => boolean;
   private readonly windows = new Map<number, PortWebContents<P>>();
   private backend?: PortBackend<P>;
   private generation = 0;
 
   constructor(options: PortBrokerOptions<P> = {}) {
     this.createChannel = options.createChannel ?? (() => new MessageChannelMain() as unknown as BrokerMessageChannel<P>);
-    this.isAuthorized =
-      options.isAuthorized ?? (defaultIsAuthorized as unknown as (sender: PortWebContents<P>, senderFrame: unknown) => boolean);
   }
 
-  /** Handles an `ipcMain.on('api:request-port')` event from a window preload. */
-  handleRequest(event: Pick<IpcMainEvent, 'sender' | 'senderFrame'>): boolean {
-    const sender = event.sender as unknown as PortWebContents<P>;
-    if (!this.isAuthorized(sender, event.senderFrame)) {
-      logWarn('[MAIN] Rejected unauthorized api:request-port from non-app frame');
-      return false;
-    }
-    return this.requestPort(sender);
-  }
-
-  /** Registers an authorized window and hands it a direct backend port immediately if the backend is ready. */
+  /** Registers a window by its page and hands it a direct backend port immediately if the backend is ready. */
   requestPort(sender: PortWebContents<P>): boolean {
     if (sender.isDestroyed()) return false;
     const isNew = !this.windows.has(sender.id);
@@ -132,7 +107,7 @@ export class PortBroker<P extends BrokerMessagePort = MessagePortMain> {
         continue;
       }
       try {
-        sender.send(API_PORT_CHANNELS.CLOSED, { generation: closedGeneration });
+        sender.send(PORT_CLOSED, { generation: closedGeneration });
       } catch {
         this.windows.delete(id);
       }
@@ -164,7 +139,7 @@ export class PortBroker<P extends BrokerMessagePort = MessagePortMain> {
     try {
       backend.postMessage({ type: 'window-port', windowId: sender.id, generation }, [port1]);
       backendReceived = true;
-      sender.postMessage(API_PORT_CHANNELS.PORT, { generation }, [port2]);
+      sender.postMessage(PORT, { generation }, [port2]);
       return true;
     } catch (error) {
       logWarn('[MAIN] Failed to transfer MessageChannelMain pair between backend and window:', error);

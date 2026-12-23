@@ -8,11 +8,13 @@ import * as _apackdev_sdk_commands from '@apackdev/sdk/commands';
 import * as _apackdev_sdk_content from '@apackdev/sdk/content';
 import * as _apackdev_sdk_cron from '@apackdev/sdk/cron';
 import * as _apackdev_sdk_database_console from '@apackdev/sdk/database-console';
+import * as _apackdev_sdk_define from '@apackdev/sdk/define';
 import * as _apackdev_sdk_designations from '@apackdev/sdk/designations';
 import * as _apackdev_sdk_ears from '@apackdev/sdk/ears';
 import * as _apackdev_sdk_env from '@apackdev/sdk/env';
 import * as _apackdev_sdk_events from '@apackdev/sdk/events';
 import * as _apackdev_sdk_framework from '@apackdev/sdk/framework';
+import * as _apackdev_sdk_generated from '@apackdev/sdk/generated';
 import * as _apackdev_sdk_helpers from '@apackdev/sdk/helpers';
 import * as _apackdev_sdk_ids from '@apackdev/sdk/ids';
 import * as _apackdev_sdk_logger from '@apackdev/sdk/logger';
@@ -39,11 +41,13 @@ export const SHARED_INSTANCE_MODULES: Readonly<Record<string, unknown>> = {
   '@apackdev/sdk/content': _apackdev_sdk_content,
   '@apackdev/sdk/cron': _apackdev_sdk_cron,
   '@apackdev/sdk/database-console': _apackdev_sdk_database_console,
+  '@apackdev/sdk/define': _apackdev_sdk_define,
   '@apackdev/sdk/designations': _apackdev_sdk_designations,
   '@apackdev/sdk/ears': _apackdev_sdk_ears,
   '@apackdev/sdk/env': _apackdev_sdk_env,
   '@apackdev/sdk/events': _apackdev_sdk_events,
   '@apackdev/sdk/framework': _apackdev_sdk_framework,
+  '@apackdev/sdk/generated': _apackdev_sdk_generated,
   '@apackdev/sdk/helpers': _apackdev_sdk_helpers,
   '@apackdev/sdk/ids': _apackdev_sdk_ids,
   '@apackdev/sdk/logger': _apackdev_sdk_logger,

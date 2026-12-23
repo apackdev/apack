@@ -117,8 +117,8 @@ async function awaitRestore(restoreReady: Promise<void> | null, signal: AbortSig
 export interface CodeTerminalSystemContext {
   baseDirectory: string | null;
   runtimeId: string;
-  /** Bells emitted by this instance (unique within an instance; resets on restart). */
-  bellCount: number;
+  /** Bells and notifications sent by this instance, which numbers each: unique within an instance, and from 1 after a restart. */
+  signalCount: number;
   /** Monotonic per-instance shell-opening token; guards against stale exit callbacks after restart. */
   openings: number;
   /** Plain serializable metadata/lifecycle/fits/status for every terminal owned by this instance. */
@@ -694,7 +694,7 @@ export const terminalSystem = state<TerminalShape, Event, NormalizeAsks<Terminal
   data: {
     baseDirectory: given,
     runtimeId: '',
-    bellCount: 0,
+    signalCount: 0,
     openings: 0,
     terminals: {},
     rewinds: {},
@@ -1213,19 +1213,21 @@ export const terminalSystem = state<TerminalShape, Event, NormalizeAsks<Terminal
           broadcast(surfaceId, { type: 'terminal.CLIPBOARD', data: { terminalId, text: event.text } });
           break;
         case 'bell': {
-          const nextBellCount = data.bellCount + 1;
+          const signalCount = data.signalCount + 1;
           broadcast(surfaceId, {
             type: 'terminal.BELL',
-            data: { terminalId, bellId: `${terminalId}#${nextBellCount}` },
+            data: { terminalId, bellId: `${terminalId}#${signalCount}` },
           });
-          return { data: { bellCount: nextBellCount } };
+          return { data: { signalCount } };
         }
-        case 'notification':
+        case 'notification': {
+          const signalCount = data.signalCount + 1;
           broadcast(surfaceId, {
             type: 'terminal.NOTIFIED',
-            data: { terminalId, title: event.title, body: event.body },
+            data: { terminalId, notificationId: `${terminalId}#${signalCount}`, title: event.title, body: event.body },
           });
-          break;
+          return { data: { signalCount } };
+        }
         case 'progress':
           broadcast(surfaceId, {
             type: 'terminal.PROGRESS',

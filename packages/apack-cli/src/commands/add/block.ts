@@ -1,6 +1,6 @@
 import { writeManifest } from '../../manifest-writer.ts';
 import * as path from 'node:path';
-import { regenerateAfterScaffold } from '../generate-entries';
+import { regenerateAfterScaffold } from '../../build/codegen.ts';
 import { validateName, toPascalCase, writeIfNotExists, logCreated, hasFlag } from './write';
 import { renderTemplate } from '../../templates.ts';
 import { readManifest, addBlock as addBlockToManifest } from './manifest';

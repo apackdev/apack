@@ -14,6 +14,10 @@ it('prints one structured report even when installation health fails', async () 
     expect(output).toHaveBeenCalledTimes(1);
     expect(JSON.parse(output.mock.calls[0]![0])).toMatchObject({
       channel: 'beta',
+      version: null,
+      path: path.join(root, 'apack Beta.app'),
+      dataDir: path.join(root, 'data'),
+      running: false,
       healthy: false,
       checks: [
         { label: 'Installation', ok: false },

@@ -3,7 +3,7 @@
 > **Done** (branch `AS/drive-vocabulary`, `665135993`..`382daac38`). Phases 1-3 landed whole; Phase 4
 > landed `/settings` and deferred `/secrets` and `/inference` — see Outcome. The text below is the plan as
 > written: it names `select` as a field and `/system` as a verb, and neither exists. For the verbs as they
-> are, see [`docs/public-facing/cli.md`](../../public-facing/cli.md).
+> are, see `docs/public-facing/cli.md`.
 
 > **Written in session** `acfdcbe9-f87e-4349-a1e3-a03cdf58065c` (Claude Code, 2026-10-05). Resume it with
 > `claude -r acfdcbe9-f87e-4349-a1e3-a03cdf58065c`.

@@ -3,13 +3,24 @@ import {
   _assertSettingsDefinitionStructure,
   _settingsJsonProblems,
   type SettingsDefinition,
+  type SettingsManifest,
   type SettingsProblem,
   type SettingsValidator,
 } from '@apackdev/sdk/framework';
 import type { PackDiagnostic } from '@apackdev/pack-format';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 
-const ajvOptions = { strict: true, allErrors: true, useDefaults: false, coerceTypes: false, removeAdditional: false } as const;
+const ajvOptions = {
+  strict: true,
+  allErrors: true,
+  useDefaults: false,
+  coerceTypes: false,
+  removeAdditional: false,
+  // A step of 0.1 has no exact binary form, so three of them are a multiple of it only this closely
+  multipleOfPrecision: 9,
+} as const;
+/** What a setting's schema says to the settings page, and nothing to a validator, which would refuse a keyword it doesn't know */
+const ANNOTATIONS = ['x-labels', 'x-unit', 'x-control', 'x-placeholder'];
 // This instance only validates schema documents against Ajv's built-in meta-schema. It never compiles
 // or registers a pack's schema, so it cannot retain a pack's $id/reference namespace. Initialize lazily
 // so importing host modules without compiling settings never constructs Ajv.
@@ -28,14 +39,14 @@ export class SettingsDefaultsError extends Error {
  * Compile a settings definition's JSON Schema draft-07 and validate its declared defaults with Ajv.
  * Each definition gets its own Ajv instance so two packs may reuse the same schema `$id`.
  */
-export function compileSettingsDefinition(definition: SettingsDefinition): SettingsValidator {
+export function compileSettingsDefinition(definition: SettingsDefinition | SettingsManifest): SettingsValidator {
   _assertSettingsDefinitionStructure(definition);
   const schema = structuredClone(definition.schema);
   const checker = (metaSchemaChecker ??= new Ajv(ajvOptions));
   if (!checker.validateSchema(schema)) throw new Error(`schema is invalid: ${checker.errorsText()}`);
   // Preserve independent reference resolution and strict compilation for every definition. Only the
   // already-performed meta-schema check is skipped here, avoiding its recompilation per definition.
-  const ajv = new Ajv({ ...ajvOptions, validateSchema: false });
+  const ajv = new Ajv({ ...ajvOptions, validateSchema: false }).addVocabulary(ANNOTATIONS);
   const validate = ajv.compile(schema);
   const validator: SettingsValidator = {
     validate(value) {

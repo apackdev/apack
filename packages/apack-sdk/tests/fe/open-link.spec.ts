@@ -15,6 +15,7 @@ function bindWith(browserRole: string | undefined) {
       send: (_handle: { ref: string }, event: unknown) => received.push(event),
     } as never,
     settings: {} as never,
+    prompts: {} as never,
     client: { send() {}, watchView: () => () => {} },
     packs: { designation: (role: string) => (role === 'browser' ? browserRole : undefined) } as never,
   });

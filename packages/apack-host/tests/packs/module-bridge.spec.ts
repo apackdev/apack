@@ -155,18 +155,6 @@ describe('withModuleBridge', () => {
     expect((loaded as { which: string }).which).toBe('v4');
   });
 
-  it("loads a package that can't be resolved as a module that throws on use, with stubMissing", () => {
-    const missing = name('not-installed');
-    const runtime = writeRuntime(`module.exports = require('${missing}');`);
-
-    const loaded = withModuleBridge({ modules: {}, resolveFrom, stubMissing: true }, () => createRequire(runtime)(runtime)) as {
-      run(): void;
-    };
-
-    expect(() => loaded.run()).toThrow(`"${missing}" isn't installed (read run)`);
-    expect(() => (loaded as unknown as () => void)()).toThrow(`"${missing}" isn't installed (called)`);
-  });
-
   it('throws for a module of a bridged package that the bridge lacks, saying to rebuild', () => {
     const lib = name('lib');
     installPackage(lib, `module.exports = { value: 'real copy' };`);
@@ -185,17 +173,11 @@ describe('withModuleBridge', () => {
     ).toThrow(new RegExp(`${lib} is only for the app[\\s\\S]*can't import it`));
   });
 
-  it('still throws for a missing package without stubMissing, and for a missing relative file', () => {
+  it('throws for a package that is not installed, one the host should provide included', () => {
     const missing = name('not-installed');
     const bare = writeRuntime(`module.exports = require('${missing}');`);
     expect(() => withModuleBridge({ modules: {}, resolveFrom }, () => createRequire(bare)(bare))).toThrow(/Cannot find module/);
     expect(() => withModuleBridge({ modules: {}, hostPackages: [missing], resolveFrom }, () => createRequire(bare)(bare))).toThrow(
-      /Cannot find module/,
-    );
-
-    const relative = path.join(runtimeDir, 'relative.cjs');
-    fs.writeFileSync(relative, `module.exports = require('./${missing}');`);
-    expect(() => withModuleBridge({ modules: {}, resolveFrom, stubMissing: true }, () => createRequire(relative)(relative))).toThrow(
       /Cannot find module/,
     );
   });

@@ -74,6 +74,14 @@ it('refuses a change with every reason, stores nothing and shows nothing', async
   followed.stop();
 });
 
+it('resets the one setting a request names and keeps the choices beside it', async () => {
+  const app = { kind: 'app' } as const;
+  store.set(app, ['personal', 'name'], 'Ada');
+  store.set(app, ['personal', 'phoneNumber'], '123');
+  expect(await host.ask('settings', 'reset', { target: app, path: ['personal', 'name'] })).toEqual({ ok: true, value: undefined });
+  expect(store.getOverrides()).toEqual({ app: { personal: { phoneNumber: '123' } } });
+});
+
 it('replaces and resets the whole document', async () => {
   const next = store.getAll();
   next.features['demo/panel'] = { count: 5 };

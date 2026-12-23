@@ -105,7 +105,7 @@ export function createPackServiceBinding({
   const packSettings: SettingsService = {
     get: (target) => settings().get(target),
     set: (target, path, value, condition) => host.ears().transact(() => settings().set(target, path, value, condition)),
-    reset: (target) => host.ears().transact(() => settings().reset(target)),
+    reset: (target, path) => host.ears().transact(() => settings().reset(target, path)),
     onChange(listener) {
       const stop = settings().onChange((change) => {
         if (live()) listener(change);

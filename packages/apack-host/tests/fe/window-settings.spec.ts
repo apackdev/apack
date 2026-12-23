@@ -84,6 +84,17 @@ it('says a change is saved or refused as its own ask was answered', async () => 
   expect(reset).toEqual({ status: 'refused', problems: ['one', 'two'] });
 });
 
+it('asks for one setting back at its default by its path, and for all an owner has without one', async () => {
+  const { settings, ask, connect } = window();
+  await connect();
+  await settings.port.reset(app, ['personal', 'name']);
+  await settings.port.reset(app);
+  expect(ask.mock.calls).toEqual([
+    ['reset', { target: app, path: ['personal', 'name'] }],
+    ['reset', { target: app }],
+  ]);
+});
+
 it('changes what this window shows, unless the form says what it was editing', async () => {
   const { settings, ask, connect } = window();
   await connect();

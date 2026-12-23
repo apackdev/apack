@@ -5,6 +5,7 @@
 import { type Ears } from '@elmdb/ears';
 import { untypedUpsert, untypedQuery } from '@apackdev/sdk/ears';
 import type { EARS } from '@apackdev/sdk';
+import { SAVED_QUERY_ENTITY } from '../features/developer/be/saved-queries.ts';
 import { SETTINGS_ENTITY } from '../features/settings/be/store.ts';
 import { APPLIED_CONTENT_ENTITY } from './applied-content.ts';
 
@@ -14,10 +15,10 @@ export { appliedContent, APPLIED_CONTENT_ENTITY, type AppliedContent } from './a
 export const APP_STATE_ENTITY = 'AppState';
 
 /**
- * The entity types the host declares — its state, the settings row, and each pack's applied content; no pack
- * may declare them.
+ * The entity types the host declares — its state, the settings row, each pack's applied content, and the queries kept
+ * in its Developer screen; no pack may declare them.
  */
-export const HOST_ENTITY_TYPES: readonly string[] = [APP_STATE_ENTITY, SETTINGS_ENTITY, APPLIED_CONTENT_ENTITY];
+export const HOST_ENTITY_TYPES: readonly string[] = [APP_STATE_ENTITY, SETTINGS_ENTITY, APPLIED_CONTENT_ENTITY, SAVED_QUERY_ENTITY];
 
 const APP_STATE_ID = `${APP_STATE_ENTITY}-app` as EARS.EntityId;
 

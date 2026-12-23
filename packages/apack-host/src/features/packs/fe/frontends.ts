@@ -50,6 +50,7 @@ export interface PackFrontendIO {
 const REGISTRATION_KEYS = [
   'features',
   'settingsForms',
+  'settingsParts',
   'steps',
   'artifacts',
   'blocks',

@@ -115,6 +115,11 @@ export function createSettingsStore({ ears, catalog, onCatalogChanged }: Setting
     if (!settingsDefinition(declarations(), target)) throw new SettingsRefusedError(['This settings definition is unavailable']);
   }
 
+  function checkPath(path: readonly string[]): void {
+    if (!Array.isArray(path) || path.some((key) => typeof key !== 'string'))
+      throw new SettingsRefusedError(['Settings paths contain strings']);
+  }
+
   function compare(condition: SettingsWriteCondition | undefined, value: unknown): void {
     if (condition === undefined) return;
     if (
@@ -231,17 +236,17 @@ export function createSettingsStore({ ears, catalog, onCatalogChanged }: Setting
     set(target: SettingsTarget, path: readonly string[], value: unknown, condition?: SettingsWriteCondition): void {
       assertDeclared(target);
       assertWritable();
-      if (!Array.isArray(path) || path.some((key) => typeof key !== 'string'))
-        throw new SettingsRefusedError(['Settings paths contain strings']);
+      checkPath(path);
       if (condition) compare(condition, getIn(effective(), [...settingsTargetPath(target), ...path]));
       write(setIn(stored(), [...settingsTargetPath(target), ...path], value));
     },
     /** Works for settings nothing declares any more too: an uninstalled pack's leftovers */
-    reset(target: SettingsTarget): void {
+    reset(target: SettingsTarget, path: readonly string[] = []): void {
       assertSettingsTarget(target);
       assertWritable();
+      checkPath(path);
       const before = stored();
-      const next = removeIn(before, settingsTargetPath(target));
+      const next = removeIn(before, [...settingsTargetPath(target), ...path]);
       if (next !== before) write(next);
     },
     replaceAll(next: unknown, condition?: SettingsWriteCondition): void {

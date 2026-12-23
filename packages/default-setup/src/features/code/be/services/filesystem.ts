@@ -2,12 +2,22 @@ import * as fs from 'fs/promises';
 import * as path from 'path';
 import { spawn, execFile } from 'child_process';
 import { rgPath } from '@vscode/ripgrep';
-import type { FileInfo, DirectoryContent, FileContent, CodeSystemError, SearchOptions, SearchResult, QuickOpenResult } from '../types.ts';
+import type {
+  FileInfo,
+  DirectoryContent,
+  FileContent,
+  CodeSystemError,
+  SearchMatch,
+  SearchOptions,
+  SearchResult,
+  QuickOpenResult,
+} from '../types.ts';
 import { createLogger } from '@apackdev/sdk/logger';
-import { decodeNdjson } from './claude-code/ndjson.ts';
+import { decodeNdjson } from '../utils/ndjson.ts';
 import { openGitRepository } from './app-git-repository.ts';
 import { agentChildEnvironment } from './shell-environment.ts';
 import { resolveGitPath } from '../utils/resolve-cli.ts';
+import { isNameTaken } from '../utils/taken-name.ts';
 
 const logger = createLogger('filesystem');
 
@@ -34,19 +44,56 @@ interface RipgrepValue {
   bytes?: string;
 }
 
-/** What `rg --json` writes a line of: a line that matched, with where in it, among what it says of files and of itself */
-type RipgrepMessage =
-  | {
-      type: 'match';
-      data: { path: RipgrepValue; lines: RipgrepValue; line_number: number; submatches: Array<{ start: number; end: number }> };
-    }
-  | { type: 'begin' | 'context' | 'end' | 'summary' };
+/** A line that matched, and where in its bytes */
+interface RipgrepMatch {
+  path: RipgrepValue;
+  lines: RipgrepValue;
+  line_number: number;
+  submatches: Array<{ start: number; end: number }>;
+}
+
+/** What `rg --json` writes a line of: a line that matched, among what it says of files and of itself */
+type RipgrepMessage = { type: 'match'; data: RipgrepMatch } | { type: 'begin' | 'context' | 'end' | 'summary' };
+
+const ripgrepBytes = (value: RipgrepValue): Buffer =>
+  value.text === undefined ? Buffer.from(value.bytes ?? '', 'base64') : Buffer.from(value.text);
 
 /** A value's text, with what cannot be read of its bytes replaced */
-const ripgrepText = (value: RipgrepValue): string => value.text ?? Buffer.from(value.bytes ?? '', 'base64').toString('utf-8');
+const ripgrepText = (value: RipgrepValue): string => value.text ?? ripgrepBytes(value).toString();
 
-/** Whether two paths are one spelled two ways, on a disk that tells neither case nor how an accent is written apart */
-const sameSpelling = (one: string, other: string): boolean => one.normalize('NFC').toLowerCase() === other.normalize('NFC').toLowerCase();
+/** The most places one search finds: past it a list no longer helps anyone, and ripgrep is stopped */
+export const MAX_SEARCH_MATCHES = 10_000;
+
+/** How much of a line is kept, and how much of that may stand before the first match: a list shows a line as one row */
+const MAX_LINE_TEXT = 500;
+const LINE_TEXT_BEFORE_MATCH = 100;
+
+/** A line ripgrep found, its offsets into the line's bytes made offsets into its text */
+function searchMatch({ lines, line_number, submatches }: RipgrepMatch): SearchMatch {
+  const bytes = ripgrepBytes(lines);
+  let byte = 0;
+  let character = 0;
+  /** The offset in the text of a place in the bytes no earlier than the one last asked about */
+  const textOffset = (at: number): number => {
+    character += bytes.toString('utf8', byte, at).length;
+    byte = at;
+    return character;
+  };
+  const places = submatches.map(({ start, end }) => ({ start: textOffset(start), end: textOffset(end) }));
+
+  const text = ripgrepText(lines).trimEnd();
+  const first = places[0]?.start ?? 0;
+  const from = text.length > MAX_LINE_TEXT ? Math.max(0, first - LINE_TEXT_BEFORE_MATCH) : 0;
+  const lineText = text.slice(from, from + MAX_LINE_TEXT);
+  return {
+    line: line_number,
+    column: first + 1,
+    lineText,
+    ranges: places
+      .map(({ start, end }) => ({ start: start - from, end: Math.min(end - from, lineText.length) }))
+      .filter(({ start }) => start <= lineText.length),
+  };
+}
 
 export class FileSystemRepository {
   private projectRoot: string;
@@ -259,17 +306,9 @@ export class FileSystemRepository {
     }
   }
 
-  /**
-   * Refuses when something already has the name `source` is about to take, which `fs.rename` would write over.
-   * `source` itself is not something else: where the disk does not tell names apart by case, a file's own name in
-   * another case finds that file.
-   */
+  /** Refuses when something else already has the name `source` is about to take, which `fs.rename` would write over */
   private async refuseTaken(source: string, target: string): Promise<void> {
-    const there = await fs.lstat(target).catch(() => undefined);
-    if (!there) return;
-    const moving = await fs.lstat(source);
-    if (sameSpelling(source, target) && there.dev === moving.dev && there.ino === moving.ino) return;
-    throw this.createError('IO_ERROR', `${target} already exists`, target);
+    if (await isNameTaken(source, target)) throw this.createError('IO_ERROR', `${target} already exists`, target);
   }
 
   async renameFile(oldPath: string, newPath: string): Promise<void> {
@@ -409,13 +448,14 @@ export class FileSystemRepository {
     }
   }
 
+  /** Every file with a match, up to `MAX_SEARCH_MATCHES` matches in all: `complete` says whether that was all of them */
   async searchFiles(
     options: SearchOptions,
     onProgress?: (filesSearched: number, totalFiles: number, currentFile?: string) => void,
     onResult?: (result: SearchResult) => void,
     /** Ends the search when it aborts: ripgrep is stopped, and the search rejects with the signal's reason */
     signal?: AbortSignal,
-  ): Promise<SearchResult[]> {
+  ): Promise<{ results: SearchResult[]; complete: boolean }> {
     try {
       const validPath = this.validatePath(options.path);
       const results: SearchResult[] = [];
@@ -436,6 +476,9 @@ export class FileSystemRepository {
 
       // JSON output for easier parsing
       args.push('--json');
+
+      // A file it may not read is passed over in silence, so what it does say of an error is about the search itself
+      args.push('--no-messages');
 
       // Include/exclude patterns - support comma-separated values
       if (options.includePattern) {
@@ -459,11 +502,6 @@ export class FileSystemRepository {
         }
       }
 
-      // Limit results if specified
-      if (options.maxResults) {
-        args.push('--max-count', options.maxResults.toString());
-      }
-
       // Search path
       args.push(validPath);
 
@@ -472,20 +510,27 @@ export class FileSystemRepository {
 
         let currentResult: SearchResult | null = null;
         let filesSearched = 0;
+        let matchCount = 0;
+        let complete = true;
         let errorOutput = '';
 
         // One JSON value a line, read as lines: a read ends wherever the pipe did, in the middle of a line and
         // of a character as often as not, so what is parsed is what the decoder has put back together
         const read = (async () => {
           for await (const line of decodeNdjson(rg.stdout)) {
-            if (!line.ok) continue;
+            // Every line ripgrep writes is JSON: one that is not was too long to be read, and ended the reading
+            if (!line.ok) {
+              complete = false;
+              break;
+            }
             const message = line.value as RipgrepMessage;
             if (message.type !== 'match') continue;
+            if (matchCount >= MAX_SEARCH_MATCHES) {
+              complete = false;
+              break;
+            }
 
             const filePath = ripgrepText(message.data.path);
-            const lineNum = message.data.line_number;
-            const lineText = ripgrepText(message.data.lines).trimEnd();
-            const match = message.data.submatches[0];
 
             if (!currentResult || currentResult.path !== filePath) {
               if (currentResult) {
@@ -502,14 +547,10 @@ export class FileSystemRepository {
               onProgress?.(filesSearched, -1, filePath);
             }
 
-            currentResult.matches.push({
-              line: lineNum,
-              column: match.start + 1,
-              lineText: lineText,
-              matchStart: match.start,
-              matchEnd: match.end,
-            });
+            currentResult.matches.push(searchMatch(message.data));
+            matchCount += message.data.submatches.length;
           }
+          if (!complete) rg.kill();
         })();
         // What it failed with is answered when ripgrep has gone, which is later, and never where the search was stopped
         read.catch(() => {});
@@ -536,9 +577,9 @@ export class FileSystemRepository {
             onResult?.(currentResult);
           }
 
-          if (code === 0 || code === 1) {
-            // Code 0: matches found, Code 1: no matches found
-            resolve(results);
+          // 0 is matches found, 1 none, and 2 an error, which was only a file it could not read when it says nothing of it
+          if (!complete || code === 0 || code === 1 || (code === 2 && !errorOutput)) {
+            resolve({ results, complete });
           } else {
             // Check if ripgrep is not installed
             if (errorOutput.includes('command not found') || errorOutput.includes('not recognized')) {

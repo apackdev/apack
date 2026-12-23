@@ -1,6 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import type { PackManifest } from '@apackdev/pack-format';
 import { packFixture } from '@apackdev/sdk/testing/pack-fixture';
 import { population } from '@apackdev/sdk/testing';
 import { bundlePackFE } from '../../src/build/fe-bundler';
@@ -12,10 +13,10 @@ packagesBuiltOrRefuse('npm run packages:ensure');
 
 const tmpDirs: string[] = [];
 
-function makePack(entrySource: string, manifest: Record<string, unknown> = {}): { packDir: string; entry: string } {
+function makePack(entrySource: string, build?: PackManifest['build']) {
   // Its own `node_modules/@apackdev/*` link tree, so the fixture writes the pack and this links the packages. A pack
   // names the SDK and not EARS, which it reaches as its SDK's dependency
-  const packDir = packFixture({ manifest: { id: 'fixture-pack', name: 'Fixture', ...manifest } });
+  const packDir = packFixture({ manifest: { id: 'fixture-pack', name: 'Fixture', build } });
   tmpDirs.push(packDir);
   fs.mkdirSync(path.join(packDir, 'node_modules', '@apackdev'), { recursive: true });
   for (const name of ['sdk', 'ui']) {
@@ -23,7 +24,7 @@ function makePack(entrySource: string, manifest: Record<string, unknown> = {}): 
   }
   const entry = path.join(packDir, 'src', 'entry.ts');
   fs.writeFileSync(entry, entrySource);
-  return { packDir, entry };
+  return { packDir, bundle: () => bundlePackFE({ packDir, outputDir: path.join(packDir, 'dist'), entryPoint: entry, build }) };
 }
 
 afterEach(() => {
@@ -32,20 +33,21 @@ afterEach(() => {
 
 describe('bundlePackFE host binding guard', () => {
   it('fails when pack FE code inlines an SDK module that needs the host binding', async () => {
-    const { packDir, entry } = makePack(
+    const { bundle } = makePack(
       // onLog needs the bound app (createLogger alone doesn't: unbound, it writes to the console)
       `import { onLog } from '@apackdev/sdk/logger';\nexport const subscribe = onLog;\n`,
     );
 
-    const result = await bundlePackFE({ packDir, outputDir: path.join(packDir, 'dist'), entryPoint: entry });
-
-    expect(result.success).toBe(false);
-    expect(result.error).toContain('No host is bound');
-    expect(result.error).toContain('Import chain: src/entry.ts → @apackdev/sdk/logger');
+    const failure = await bundle().then(
+      () => '',
+      (error: Error) => error.message,
+    );
+    expect(failure).toContain('No host is bound');
+    expect(failure).toContain('Import chain: src/entry.ts → @apackdev/sdk/logger');
   });
 
   it("uses the host's @apackdev/ui instead of bundling it", async () => {
-    const { packDir, entry } = makePack(
+    const { packDir, bundle } = makePack(
       [
         "import TiptapEditor from '@apackdev/ui/components/tiptap/TiptapEditor';",
         "import { useDebounce } from '@apackdev/ui/composables/useDebounce';",
@@ -53,9 +55,8 @@ describe('bundlePackFE host binding guard', () => {
       ].join('\n'),
     );
 
-    const result = await bundlePackFE({ packDir, outputDir: path.join(packDir, 'dist'), entryPoint: entry });
+    await bundle();
 
-    expect(result.error).toBeUndefined();
     const output = fs.readFileSync(path.join(packDir, 'dist', 'fe.js'), 'utf-8');
     // Left for the host to resolve, which is what gives the pack the app's instance
     expect(await bundleExternals(path.join(packDir, 'dist', 'fe.js'))).toEqual(
@@ -66,30 +67,27 @@ describe('bundlePackFE host binding guard', () => {
   });
 
   it('bundles @apackdev/ui with build.bundleUi and still leaves the shared SDK modules it imports to the host', async () => {
-    const { packDir, entry } = makePack(
+    const { packDir, bundle } = makePack(
       `import { createEditorClickHandler } from '@apackdev/ui/components/tiptap/composables/createEditorClickHandler';\n`
         + `export const handler = createEditorClickHandler({ noteLinkClick() {}, imageClick() {} });\n`,
-      { build: { bundleUi: true } },
+      { bundleUi: true },
     );
 
-    const result = await bundlePackFE({ packDir, outputDir: path.join(packDir, 'dist'), entryPoint: entry });
+    await bundle();
 
-    expect(result.error).toBeUndefined();
-    expect(result.success).toBe(true);
     const output = fs.readFileSync(path.join(packDir, 'dist', 'fe.js'), 'utf-8');
     expect(await bundleExternals(path.join(packDir, 'dist', 'fe.js'))).toContain('@apackdev/sdk/fe');
     expect(output).toContain('createEditorClickHandler');
   });
 
   it("uses the host's ProseMirror and tiptap menus when a pack bundles @apackdev/ui", async () => {
-    const { packDir, entry } = makePack(
+    const { packDir, bundle } = makePack(
       "import TiptapEditor from '@apackdev/ui/components/tiptap/TiptapEditor';\nexport default TiptapEditor;\n",
-      { build: { bundleUi: true } },
+      { bundleUi: true },
     );
 
-    const result = await bundlePackFE({ packDir, outputDir: path.join(packDir, 'dist'), entryPoint: entry });
+    await bundle();
 
-    expect(result.error).toBeUndefined();
     const output = fs.readFileSync(path.join(packDir, 'dist', 'fe.js'), 'utf-8');
     expect(await bundleExternals(path.join(packDir, 'dist', 'fe.js'))).toEqual(
       expect.arrayContaining(['@tiptap/pm/state', '@tiptap/vue-3/menus']),
@@ -105,17 +103,16 @@ describe('bundlePackFE host binding guard', () => {
   ])(
     'generates the Tailwind classes @apackdev/ui components use (bundleUi: $bundleUi, own tailwind config: $packConfig)',
     async ({ bundleUi, packConfig, generated }) => {
-      const { packDir, entry } = makePack(
+      const { packDir, bundle } = makePack(
         "import TiptapEditor from '@apackdev/ui/components/tiptap/TiptapEditor';\nexport default TiptapEditor;\n",
-        { build: { bundleUi } },
+        { bundleUi },
       );
       if (packConfig) {
         fs.writeFileSync(path.join(packDir, 'tailwind.config.js'), `export default { content: ['${packDir}/src/**/*.ts'] };\n`);
       }
 
-      const result = await bundlePackFE({ packDir, outputDir: path.join(packDir, 'dist'), entryPoint: entry });
+      await bundle();
 
-      expect(result.error).toBeUndefined();
       const css = fs
         .readdirSync(path.join(packDir, 'dist'))
         .filter((f) => f.endsWith('.css'))
@@ -127,14 +124,13 @@ describe('bundlePackFE host binding guard', () => {
   );
 
   it('compiles no @apackdev/ui SFC when a pack bundles @apackdev/ui', async () => {
-    const { packDir, entry } = makePack(
+    const { packDir, bundle } = makePack(
       "import TiptapEditor from '@apackdev/ui/components/tiptap/TiptapEditor';\nexport default TiptapEditor;\n",
-      { build: { bundleUi: true } },
+      { bundleUi: true },
     );
 
-    const result = await bundlePackFE({ packDir, outputDir: path.join(packDir, 'dist'), entryPoint: entry });
+    await bundle();
 
-    expect(result.error).toBeUndefined();
     const { sources } = JSON.parse(fs.readFileSync(path.join(packDir, 'dist', 'fe.js.map'), 'utf-8')) as { sources: string[] };
     const uiSources = sources.filter((source) => source.includes('@apackdev/ui/') || source.includes('apack-ui/'));
     population('@apackdev/ui sources in the pack bundle', uiSources);
@@ -143,7 +139,7 @@ describe('bundlePackFE host binding guard', () => {
   });
 
   it('drops the generated EARS facade from FE code that only uses the EARS constants', async () => {
-    const { packDir, entry } = makePack(`import { EARS } from './ears';\nexport const kind = EARS.Entity.Memo;\n`);
+    const { packDir, bundle } = makePack(`import { EARS } from './ears';\nexport const kind = EARS.Entity.Memo;\n`);
     // Shape of #generated/ears: the EARS namespace plus the pure typed-helpers factory call
     fs.writeFileSync(
       path.join(packDir, 'src', 'ears.ts'),
@@ -154,26 +150,23 @@ describe('bundlePackFE host binding guard', () => {
       ].join('\n'),
     );
 
-    const result = await bundlePackFE({ packDir, outputDir: path.join(packDir, 'dist'), entryPoint: entry });
+    await bundle();
 
-    expect(result.error, result.error).toBeUndefined();
     const output = fs.readFileSync(path.join(packDir, 'dist', 'fe.js'), 'utf-8');
     expect(output).not.toContain('defineEars');
     expect(output).toContain('Memo');
   });
 
   it('builds when SDK imports are left to the host', async () => {
-    const { packDir, entry } = makePack(
+    const { packDir, bundle } = makePack(
       `import { bindFeHost } from '@apackdev/sdk/runtime';\nimport { compareVersions } from '@apackdev/sdk/utils/pure';\n`
         // What #generated/events imports: a pack's frontend sends through the host's transport
         + `import { defineEvents } from '@apackdev/sdk/events';\n`
         + `export const x = [bindFeHost, compareVersions, defineEvents({})];\n`,
     );
 
-    const result = await bundlePackFE({ packDir, outputDir: path.join(packDir, 'dist'), entryPoint: entry });
+    await bundle();
 
-    expect(result.error).toBeUndefined();
-    expect(result.success).toBe(true);
     expect(await bundleExternals(path.join(packDir, 'dist', 'fe.js'))).toEqual(
       expect.arrayContaining(['@apackdev/sdk/runtime', '@apackdev/sdk/events']),
     );

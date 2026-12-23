@@ -7,6 +7,8 @@
 
 import type { AnyState } from '@apackdev/state';
 import type { RankDeclaration, RelationRules, RowRules } from '@elmdb/ears';
+import type { FlowDefinition } from '../define/flow.ts';
+import type { ScriptDefinition } from '../define/script.ts';
 import type { FeatureCommands } from './commands.ts';
 
 /** A versioned change: declared target/description with a checked executable function. */
@@ -57,6 +59,8 @@ export interface PackEARS {
   relationRules?: Record<string, RelationRules>;
   /** The rank indexes the pack declares, by name (`data.ranks`); none when absent */
   ranks?: Record<string, RankDeclaration>;
+  /** What a new row of an entity starts with where it doesn't say, by entity type; none when absent */
+  defaults?: Record<string, Readonly<Record<string, unknown>>>;
 }
 
 /** A feature backend system's executable logic: a `@apackdev/state` `State`. */
@@ -127,6 +131,10 @@ export interface PackRegistration {
   steps?: import('../steps/types.ts').StepDefinition[];
   artifacts?: import('../artifacts/types.ts').ArtifactDefinition[];
   blocks?: import('../blocks/types.ts').BlockDefinition[];
+  /** The actions and prompts the pack ships, each by its id in the pack */
+  scripts?: ScriptDefinition[];
+  /** The flows the pack ships, each by its id in the pack */
+  flows?: FlowDefinition[];
   /** Content writers for the entity types this pack owns (apack.json `content.writers`) */
   contentWriters?: Record<string, import('../content/writers.ts').ContentWriter>;
   /** The pack's appliers, one per content key (apack.json `content.sources`), which `importCompiledContent` runs for the pack's compiled content */

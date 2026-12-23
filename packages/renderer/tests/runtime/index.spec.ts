@@ -1,36 +1,20 @@
 import type { StepDefinition } from '@apackdev/sdk/steps';
 import { state } from '@apackdev/state';
 import { nativeFrontendDeclarationFixture } from '@apackdev/sdk/testing';
-// The renderer's frontend binding: SDK frontend code reaches the API client and the application actor only through it
+// The renderer's frontend binding: SDK frontend code reaches the backend and the application actor only through it
 import { afterEach, expect, it, vi } from 'vitest';
+import { arrived, mainProcess } from '../transport/main-process.ts';
 
-const mutate = vi.hoisted(() => vi.fn<(event: unknown) => Promise<void>>());
-const secretsList = vi.hoisted(() => vi.fn(() => Promise.resolve({ secrets: [], status: { protection: 'os-keystore', backend: 'test' } })));
-const toastError = vi.hoisted(() => vi.fn());
-
-vi.mock('@/transport', () => ({
-  windowTransport: {
-    linkSend: mutate,
-    controlCall: (method: string) => (method === 'secrets.list' ? secretsList() : Promise.resolve()),
-  },
-}));
-vi.mock('@/adapters/toast', () => ({ globalToast: { error: toastError } }));
-
-const logWrite = vi.hoisted(() => vi.fn(() => Promise.resolve()));
-(window as unknown as { electronAPI: unknown }).electronAPI = { rendererLog: { write: logWrite } };
+const main = mainProcess();
+const logWrite = vi.fn(() => Promise.resolve());
+Object.assign(window, { electronAPI: { ...main.bridge, rendererLog: { write: logWrite } } });
 
 const { bindRendererHost, disposeRendererRuntime, onRendererDispose, rendererClock } = await import('@/runtime');
 const { fePacks } = await import('@/runtime/packs');
+const { windowPrompts } = await import('@/runtime/prompts');
 const { resolveName } = await import('@apackdev/sdk/ids');
-const {
-  hostClock,
-  onHostDispose,
-  secretsClient,
-  untypedOpenSurface,
-  getStepFrontendBindings,
-  getDesignated,
-  textEditorExtensionsRegistry,
-} = await import('@apackdev/sdk/fe');
+const { hostClock, onHostDispose, untypedOpenSurface, getStepFrontendBindings, getDesignated, textEditorExtensionsRegistry } =
+  await import('@apackdev/sdk/fe');
 const { untypedTell } = await import('@apackdev/sdk/events');
 const { unbindFeHost } = await import('@apackdev/sdk/runtime/internals');
 
@@ -102,16 +86,6 @@ it('binds before the application system exists, naming it when SDK code reaches 
   );
 });
 
-it('gives secretsClient the API client and untypedOpenSurface the application system', async () => {
-  bindRendererHost(() => stateSystem as never);
-  await expect(secretsClient.list()).resolves.toMatchObject({ secrets: [] });
-  untypedOpenSurface(settingsAddress);
-  expect(stateSystem.send).toHaveBeenCalledWith(
-    { ref: 'host/application' },
-    { type: 'OPEN_SURFACE', surface: 'default-setup/settings', events: [] },
-  );
-});
-
 // Whether a ref names a registered surface is the shell's to answer, once pack frontends have loaded; a string that
 // isn't a ref at all never reaches it
 it('refuses a string that is not a ref, rather than asking the shell to open it', () => {
@@ -120,21 +94,23 @@ it('refuses a string that is not a ref, rather than asking the shell to open it'
   expect(stateSystem.send).not.toHaveBeenCalled();
 });
 
-it("sends to systems over the API client, reporting a rejected send to the console, the app's log and a toast, without an unhandled rejection or the payload", async () => {
+it("sends to systems over the window's connection, reporting a refused send to the console, the app's log and the person, without an unhandled rejection or the payload", async () => {
   bindRendererHost(() => stateSystem as never);
   process.on('unhandledRejection', unhandled);
   const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
-  mutate.mockRejectedValue(new Error('socket closed'));
+  const backend = main.connect();
 
   untypedTell('notes', { type: 'SAVE_NOTE', body: 'secret text' });
-  await new Promise((resolve) => setTimeout(resolve, 0));
+  await arrived();
+  expect(backend.asked).toMatchObject([{ args: { to: 'notes', event: { type: 'SAVE_NOTE', body: 'secret text' } } }]);
+  backend.asked[0]!.answer({ ok: false, failure: { kind: 'failed', message: 'the bus has stopped' } });
+  await arrived();
 
-  expect(mutate).toHaveBeenCalledWith({ to: 'notes', call: expect.any(String), event: { type: 'SAVE_NOTE', body: 'secret text' } });
   expect(unhandled).not.toHaveBeenCalled();
   expect(consoleError).toHaveBeenCalledWith(expect.stringContaining('SAVE_NOTE'));
   expect(logWrite).toHaveBeenCalledWith(expect.objectContaining({ level: 'error', source: 'fe-client' }));
-  expect(toastError).toHaveBeenCalledWith(expect.stringContaining('SAVE_NOTE'));
-  expect(JSON.stringify([consoleError.mock.calls, logWrite.mock.calls, toastError.mock.calls])).not.toContain('secret text');
+  expect(windowPrompts.notices).toMatchObject([{ kind: 'error', title: expect.stringContaining('SAVE_NOTE') }]);
+  expect(JSON.stringify([consoleError.mock.calls, logWrite.mock.calls, windowPrompts.notices])).not.toContain('secret text');
 });
 
 it('exposes one shared ClockController and runs dispose hooks before closing it with zero waiting timers', () => {

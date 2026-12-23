@@ -22,10 +22,11 @@ export const BELL_FLASH_MS = 150;
  */
 export const BELL_WINDOW_MS = 500;
 /**
- * The window in which a terminal's bell notification is not repeated. It is its own gate, separate from the flash's
- * window: a bell that the flash ignores as the same bell can still be a notification of its own once this has closed.
+ * The window in which a terminal's system notification is not repeated, however often its program asks. It is its own
+ * gate, separate from the flash's window: a bell that the flash ignores as the same bell can still be a notification of
+ * its own once this has closed.
  */
-export const BELL_NOTIFY_WINDOW_MS = 1000;
+export const NOTIFY_WINDOW_MS = 1000;
 
 /** The name a recording's view is pooled under, which is not a terminal's and cannot be taken for one */
 export const rewindViewId = (session: string) => `rewind:${session}`;
@@ -77,10 +78,10 @@ export interface CodeTerminalData {
    */
   bells: Record<string, 'flashing' | 'quiet'>;
   /**
-   * The terminals whose bell notification was asked for within the last `BELL_NOTIFY_WINDOW_MS`. Each entry is removed by
-   * a timer its notification started.
+   * The terminals a system notification was asked for within the last `NOTIFY_WINDOW_MS`, and what of. Each entry is
+   * removed by a timer its notification started.
    */
-  notifying: Record<string, true>;
+  notifying: Record<string, 'bell' | 'message'>;
   /**
    * The terminals a status notification was raised for and the person has not looked at since.
    */
@@ -133,7 +134,7 @@ export type CodeTerminalEvent =
   | { type: 'terminal.CWD_CHANGED'; data: { terminalId: string; cwd: string; title?: string } }
   | { type: 'terminal.CLIPBOARD'; data: { terminalId: string; text: string } }
   | { type: 'terminal.BELL'; data: { terminalId: string; bellId: string } }
-  | { type: 'terminal.NOTIFIED'; data: { terminalId: string; title: string; body: string } }
+  | { type: 'terminal.NOTIFIED'; data: { terminalId: string; notificationId: string; title: string; body: string } }
   | {
       type: 'terminal.PROGRESS';
       data: { terminalId: string; state: 'none' | 'running' | 'error' | 'indeterminate' | 'paused'; percent: number | null };
@@ -159,7 +160,7 @@ type CodeTerminalShape = {
   arms: {
     bellFlash: 'each';
     bellWindow: 'each';
-    bellNotify: 'each';
+    notify: 'each';
   };
   calls: {
     list: 'single';
@@ -175,21 +176,22 @@ type CodeTerminalShape = {
   };
 };
 
-/**
- * Asks the main process to show the system notification a bell asks for. Through the bridge, because a window's own
- * `Notification` is refused while the window is not focused, which is the case this exists for.
- */
-export function showBellNotification(bellId: string): void {
-  void window.electronAPI?.notify?.show('Terminal', 'Rang the bell', bellId).catch(() => {});
-}
+const cut = (text: string, longest: number) => (text.length > longest ? `${text.slice(0, longest - 1)}…` : text);
 
 /**
- * Asks the main process to tell the person a terminal's program wants them. Through the bridge, as a bell's
- * is, and under a tag so that every window that was not in front raises one between them.
+ * Asks the main process for a system notification, because a window's own `Notification` is refused while the window is
+ * not focused, which is when one is asked for. `tag` says what it is of: the windows that were not in front each ask,
+ * and it is shown once between them. A program may say more than the main process lets a notification hold, so its words
+ * are cut to that.
  */
-export function showStatusNotification(terminalId: string, terminal: string, record: TerminalStatus): void {
+function showNotification(title: string, body: string, tag: string): void {
+  void window.electronAPI?.notify?.show(cut(title, 200), cut(body, 1000), tag).catch(() => {});
+}
+
+/** Tells the person a terminal's program wants them */
+function showStatusNotification(terminalId: string, terminal: string, record: TerminalStatus): void {
   const { title, body } = statusNotification(terminal, record);
-  void window.electronAPI?.notify?.show(title, body, `terminal-status:${terminalId}:${record.id}:${record.changed}`).catch(() => {});
+  showNotification(title, body, `terminal-status:${terminalId}:${record.id}:${record.changed}`);
 }
 
 function withFailure(failures: readonly Read<TerminalAskFailure>[], message: string): TerminalAskFailure[] {
@@ -237,8 +239,8 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
         return { data: { bells } };
       },
     }),
-    bellNotify: each({
-      after: BELL_NOTIFY_WINDOW_MS,
+    notify: each({
+      after: NOTIFY_WINDOW_MS,
       expired: ({ key: terminalId, data }) => {
         if (!(terminalId in data.notifying)) return;
         const { [terminalId]: _closed, ...notifying } = data.notifying;
@@ -443,11 +445,11 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
         arm('bellWindow', terminalId);
       }
 
-      let notifying: Record<string, true> | undefined;
+      let notifying: CodeTerminalData['notifying'] | undefined;
       if (data.notifying[terminalId] === undefined && data.settings?.bellNotification === true && !document.hasFocus()) {
-        notifying = { ...data.notifying, [terminalId]: true };
-        arm('bellNotify', terminalId);
-        showBellNotification(bellId);
+        notifying = { ...data.notifying, [terminalId]: 'bell' };
+        arm('notify', terminalId);
+        showNotification('Terminal', 'Rang the bell', bellId);
       }
 
       return {
@@ -458,13 +460,14 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
         },
       };
     },
-    'terminal.NOTIFIED': ({ data: { terminalId, title, body } }, { data }) => {
+    'terminal.NOTIFIED': ({ data: { terminalId, notificationId, title, body } }, { data, arm }) => {
       const before = data.activity[terminalId] ?? {};
       const activity = { ...data.activity, [terminalId]: { ...before, notification: { title, body } } };
-      if (!document.hasFocus() && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-        new Notification(title || 'Terminal', { body, tag: `terminal:${terminalId}` });
-      }
-      return { data: { activity } };
+      // A bell just notified of holds back another bell, and not what the program says in words
+      if (document.hasFocus() || data.notifying[terminalId] === 'message') return { data: { activity } };
+      arm('notify', terminalId);
+      showNotification(title || 'Terminal', body, notificationId);
+      return { data: { activity, notifying: { ...data.notifying, [terminalId]: 'message' } } };
     },
     'terminal.PROGRESS': ({ data: { terminalId, state: progressState, percent } }, { data }) => {
       const before = data.activity[terminalId] ?? {};

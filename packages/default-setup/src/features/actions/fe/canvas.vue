@@ -24,9 +24,10 @@
       @load-more="handleLoadMore"
     />
 
-    <!-- Create/Edit View -->
+    <!-- Create/Edit View. Another action's form is another form, so that nothing typed in this one can be undone into it -->
     <ActionDetail
       v-else-if="actions.at === 'create' || actions.at === 'detail'"
+      :key="actions.data.formFor"
       :action="actions.at === 'detail' ? actions.data.selectedAction : undefined"
       :form-data="actions.data.formData"
       :categories="categories"

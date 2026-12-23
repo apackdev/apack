@@ -20,6 +20,6 @@ const defaultSetupDirectory = path.join(REPO_ROOT, 'packages/default-setup');
 export const CODEGEN = 'generate:entries';
 export const GENERATE_ENTRIES = {
   name: CODEGEN,
-  command: 'node ../apack-cli/bin/apack.mjs pack generate-entries',
+  command: 'node ../apack-cli/bin/apack.mjs pack build --codegen',
   cwd: defaultSetupDirectory,
 };

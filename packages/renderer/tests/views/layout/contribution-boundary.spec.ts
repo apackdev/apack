@@ -16,7 +16,7 @@ vi.mock('@/runtime/packs', () => ({
 }));
 vi.mock('@/runtime/catalog', () => ({
   windowCatalog: {
-    getSnapshot: () => ({ native: [{ id: 'fixture' }], packs: [] }),
+    declared: () => ({ native: [{ id: 'fixture' }], packs: [] }),
     status: () => 'ready',
     subscribe: () => () => {},
   },
@@ -95,6 +95,18 @@ it.each(['canvas', 'panel', 'chat', 'settings form'])('contains a throwing %s an
   await nextTick();
   expect(f.el.textContent).toContain('Recovered');
   expect(f.attempts).toHaveBeenCalledTimes(2);
+});
+
+it('offers the window loaded again, for one whose files could not be loaded', async () => {
+  const reload = vi.fn();
+  (window as unknown as { electronAPI: object }).electronAPI = { rendererLog: { write }, apiStatus: { reload } };
+  const f = render('canvas');
+  await nextTick();
+  const button = Array.from(f.el.querySelectorAll<HTMLButtonElement>('[role="alert"] button')).find(
+    (each) => each.textContent === 'Reload the window',
+  );
+  button!.click();
+  expect(reload).toHaveBeenCalledOnce();
 });
 
 it('rejects retry after retirement even before Vue receives the registry notification', async () => {

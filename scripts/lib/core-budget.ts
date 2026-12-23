@@ -70,8 +70,6 @@ export const POOL_WIDTH: Readonly<Record<string, PoolWidth>> = {
   'test:unit:host': UNCAPPED,
   'test:unit:pack': UNCAPPED,
   'test:integration': { share: 0.5 },
-  // Each native scenario spawns compilers and watchers of its own, so it takes no more than integration
-  'test:native': { share: 0.5 },
   // Cold vue-tsc, 2026-10-18: 24.72s CPU / 14.66s wall and 24.95s / 14.65s.
   // One compiler uses about 1.7 cores; reserve two without widening its quick deadline.
   'typecheck:pack': { cores: 2 },
@@ -85,11 +83,8 @@ export const POOL_WIDTH: Readonly<Record<string, PoolWidth>> = {
   // else is running. It does assume the work is awaited — a step that detaches a child would read low,
   // and neither of these does.
   'build:default-setup': PACK_BUILD_WIDTH,
-  // Preparation builds the same shipped pack with fixture edits, then archives it serially.
-  'test:external-pack:fork': PACK_BUILD_WIDTH,
-  // Both producers run actual pack builds; authoring also repeats one for release preflight.
+  // It runs the same pack builds
   'test:external-pack:contract': PACK_BUILD_WIDTH,
-  'test:packaged-authoring:author': PACK_BUILD_WIDTH,
   // Each fixture pack's Playwright suite, one worker per three cores, each worker an Electron app of three
   // processes. **Measured as CPU time over wall time, 2026-10-23, two runs on a ten-core box**: 263.1s of CPU
   // in 82.4s and 265.4s in 82.8s, so 3.2 cores, which rounds to three

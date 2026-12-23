@@ -156,7 +156,7 @@ describe('a lint disable that names a rule nothing enables', () => {
   it('is not there — every one names a rule its file is actually linted for', async () => {
     const enabled = await correctnessRules();
     expect(
-      await eslintRules('packages/apack-ui/src/design/button.vue'),
+      await eslintRules('packages/apack-ui/src/design/Button.vue'),
       'eslint runs no rule, so every name it alone has would fail',
     ).toContain('@typescript-eslint/no-explicit-any');
 

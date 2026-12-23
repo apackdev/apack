@@ -8,6 +8,7 @@ import type { ViewRequest, ViewUpdate } from '../framework/views.ts';
 import type { FeClock } from '../fe/clock.ts';
 import type { TerminalViewStream } from '../fe/terminal-views.ts';
 import type { SettingsPort } from '../fe/settings.ts';
+import type { ShellPrompts } from '../fe/prompts.ts';
 import type { Component } from 'vue';
 import type { System } from '@apackdev/state';
 import type { Surface } from '../fe/surface.ts';
@@ -58,6 +59,8 @@ export interface FeHostRuntime {
   stateSystem: System;
   /** The app's settings, as frontend code reads and changes them */
   settings: SettingsPort;
+  /** What tells the person at this window something, and asks them */
+  prompts: ShellPrompts;
   /** The window's client to the API */
   client: FeClient;
   /** The packs whose frontends the renderer registered */

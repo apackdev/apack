@@ -84,7 +84,6 @@ export const useHostState = hostBinding.useState;
 export type { FollowView } from './followed.ts';
 export { createWindowSettings, type AskSettings, type WindowSettings } from './window-settings.ts';
 export { settingsProblems, isEqual } from '../features/settings/document.ts';
-export { compileSettingsCatalog } from '../features/settings/validation.ts';
 
 export type { SecretsAsks } from '../features/secrets/asks.ts';
 export { createWindowPackCatalog } from './pack-catalog.ts';

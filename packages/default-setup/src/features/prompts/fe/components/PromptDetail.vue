@@ -58,7 +58,7 @@
             style="height: 300px"
             data-onboarding-id="prompt-template-editor"
           >
-            <PromptTemplateEditor :value="formData.templateFn" :input-params="formData.inputs" @update="$emit('update-template', $event)" />
+            <CodeEditor :value="formData.templateFn" :libs="libs" label="Template" @update:value="$emit('update-template', $event)" />
           </div>
         </div>
 
@@ -107,7 +107,8 @@ import NameSaveHeader from '@apackdev/ui/design/NameSaveHeader';
 import CollapsibleSection from '@apackdev/ui/design/CollapsibleSection';
 import type { Category } from '#generated/types.ts';
 import PromptInputsEditor from './PromptInputsEditor.vue';
-import PromptTemplateEditor from './PromptTemplateEditor.vue';
+import CodeEditor from '@apackdev/ui/design/CodeEditor';
+import { useDslLibs } from '@apackdev/ui/monaco/scripts';
 import JsonSchemaEditor from '@apackdev/ui/components/JsonSchemaEditor';
 import { openSurface } from '#generated/fe.ts';
 import { useState } from '#generated/state-fe.ts';
@@ -139,6 +140,8 @@ const emit = defineEmits<{
 }>();
 
 const { state: prompts, send } = useState('prompts');
+
+const libs = useDslLibs('prompt', () => props.formData.inputs);
 
 const inputsExpanded = computed({
   get: () => Boolean(prompts.value.data.formData.inputsExpanded),

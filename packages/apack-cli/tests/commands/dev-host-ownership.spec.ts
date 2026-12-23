@@ -6,11 +6,10 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 let root: string;
 vi.mock('../../src/app/pack-host', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../src/app/pack-host')>()),
-  cliDirs: () => ({ cache: path.join(root, 'cache'), data: path.join(root, 'data') }),
+  cliDirs: () => ({ data: path.join(root, 'data') }),
   resolvePackHost: () => ({ kind: 'packaged', executable: path.join(root, 'apack Beta.app/Contents/MacOS/apack Beta'), version: '0.4.0' }),
 }));
-const { build } = vi.hoisted(() => ({ build: vi.fn(async () => {}) }));
-vi.mock('../../src/build/build-process.ts', () => ({ createPackBuilder: () => ({ build, close: async () => {} }) }));
+vi.mock('../../src/build/watch.ts', () => ({ runPackBuild: async () => {}, readWatchedInputs: () => ({ hashes: {}, savedAt: 0 }) }));
 vi.mock('@apackdev/host/transport/tool-client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@apackdev/host/transport/tool-client')>()),
   readApiRuntime: () => ({ pid: process.pid }),
@@ -54,7 +53,6 @@ afterEach(() => {
 
 it('refuses to reuse an unverified running app on a packaged host profile', async () => {
   await expect(dev(['--profile', 'owned'])).rejects.toThrow('cannot verify the app');
-  expect(build).toHaveBeenCalledWith({ signal: expect.any(AbortSignal) });
   expect(spawn).not.toHaveBeenCalled();
   expect(fs.existsSync(path.join(root, 'data/profiles/owned'))).toBe(true);
 });

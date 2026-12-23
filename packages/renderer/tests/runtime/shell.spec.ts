@@ -9,13 +9,11 @@ vi.mock('@/transport/client', () => ({
     send: () => {},
     subscribe: () => () => {},
     packClientReady: () => Promise.resolve(),
-    loadedPacks: () => Promise.resolve([]),
     entityExists: () => Promise.resolve(true),
     describeConnection: () => Promise.resolve(''),
     watchView: () => () => {},
   },
 }));
-vi.mock('@/adapters/toast', () => ({ globalToast: { error: vi.fn() } }));
 vi.mock('@/adapters/pack-frontends', () => ({ packFrontendIO: { importModule: vi.fn(), styles: { prepare: vi.fn(), remove: vi.fn() } } }));
 
 const { createAppShell } = await import('@/runtime/shell');
