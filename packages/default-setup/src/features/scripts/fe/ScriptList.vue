@@ -1,7 +1,7 @@
 <template>
   <div class="flex h-full min-h-0 flex-col">
     <header class="flex h-header shrink-0 items-center gap-2 border-b border-line px-3">
-      <div class="min-w-0 max-w-56 flex-1"><SearchBox v-model="query" label="Search scripts" size="sm" /></div>
+      <SearchBox v-model="query" label="Search scripts" size="sm" class="min-w-0 max-w-56 flex-1" />
       <Segmented v-model="kind" label="Which scripts to list" hide-label size="sm" :options="KINDS" />
       <div class="ml-auto flex shrink-0 items-center gap-1">
         <Menu :items="newItems" align="end"><Button size="sm" variant="solid" tone="accent" :icon="Plus">New</Button></Menu>
@@ -9,7 +9,7 @@
       </div>
     </header>
 
-    <div class="min-h-0 flex-1 overflow-y-auto p-2">
+    <div class="@container min-h-0 flex-1 overflow-y-auto p-2">
       <Tree
         v-if="scripts"
         v-model:selection="selection"
@@ -18,8 +18,8 @@
         label="Scripts"
         :nodes="nodes"
         multiple
-        renamable
-        :validate-name="problemWithName"
+        :renamable="({ data }) => data.script !== undefined || !isBuiltIn(data.category)"
+        :validate-name="(_node, name) => (name.trim() ? undefined : 'Give it a name')"
         :menu="menuOf"
         :query="query"
         :row-height="30"
@@ -141,14 +141,9 @@ function meantBy(node: TreeNode<Row>): ScriptSummary[] {
   return scriptsIn(selected.filter(({ id }) => selection.value.includes(id)));
 }
 
-/** Whether all that is in a category came built in: a user's word for it reaches only what they have made or changed */
+/** Whether all that is in a category came built in, and so keeps its name: another reaches only what the user has made or changed */
 const isBuiltIn = (category: string) =>
   (props.scripts ?? []).every((script) => script.category !== category || script.origin === 'shipped');
-
-function problemWithName({ data }: TreeNode<Row>, name: string): string | undefined {
-  if (!name.trim()) return 'Give it a name';
-  return !data.script && isBuiltIn(data.category) ? 'All that is in it came built in, and stays in it' : undefined;
-}
 
 // ── What can be done with them ───────────────────────────────────────────────
 

@@ -2,7 +2,7 @@
   <div class="flex flex-col">
     <div class="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-line px-3 py-1.5 text-xs text-fg-muted">
       <Segmented v-if="isBehind" v-model="base" label="What yours is compared with" hide-label size="sm" :options="BASES" />
-      <span v-else>What the app ships is on the left, yours on the right.</span>
+      <span v-else>Marked − is what the app ships, marked + is yours.</span>
       <span v-if="others.length > 0">Other changes: {{ others.join(', ') }}.</span>
     </div>
     <DiffEditor

@@ -120,21 +120,19 @@ describe('the list of scripts', () => {
   it('gives a category another name, unless all that is in it came built in', async () => {
     await openPage('scripts');
     const mine = await answerOf(ask('scripts', 'add', { kind: 'action', label: 'Mine', category: 'My own' }));
-    const rename = async (category: string, name: string) => {
+    const edit = async (category: string) => {
       (await row(category)).click();
       byRole('tree', 'Scripts').focus();
       await press('F2');
       await settle();
-      const input = document.activeElement as HTMLInputElement;
-      input.value = name;
-      input.dispatchEvent(new Event('input', { bubbles: true }));
-      await press('Enter');
-      await settle();
     };
-    await rename('My own', 'Of mine');
+    await edit('My own');
+    await write(field('Name of My own'), 'Of mine');
+    await press('Enter');
     await settles(() => expect(byId({ id: mine })!.category).toBe('Of mine'));
-    await rename('Reach me', 'Tell me');
-    expect((document.activeElement as HTMLElement).title).toBe('All that is in it came built in, and stays in it');
+
+    await edit('Reach me');
+    expect(document.activeElement).toBe(byRole('tree', 'Scripts'));
   });
 });
 
