@@ -1,5 +1,5 @@
 /**
- * Tests for NDJSON framing used by the Claude Code wrapper.
+ * Tests for the framing of one JSON value a line.
  *
  * `decodeNdjson` is an async generator — we exercise it with `Readable.from`
  * feeding synthetic chunks, including partial-line splits, and assert the
@@ -8,7 +8,7 @@
  */
 
 import { Readable } from 'node:stream';
-import { decodeNdjson, encodeNdjsonLine, type DecodedLine } from '#features/code/be/services/claude-code/ndjson.ts';
+import { decodeNdjson, encodeNdjsonLine, type DecodedLine } from '#features/code/be/utils/ndjson.ts';
 
 /** Build a Readable that emits each element as a separate chunk. */
 function chunked(chunks: string[]): Readable {

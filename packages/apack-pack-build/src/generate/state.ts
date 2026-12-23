@@ -1,10 +1,10 @@
 /**
  * `state.ts`, `state-fe.ts` and `system-specs.ts`: the machines' types.
  */
-import { packFeatures } from '@apackdev/pack-format';
+import { type PackFeature, packFeatures } from '@apackdev/pack-format';
 import { HOST_SURFACE_EVENT_TYPES, HOST_SYSTEM_EVENT_TYPES } from '@apackdev/sdk/events';
 import { _parseModuleReference } from '@apackdev/sdk/framework';
-import { viewEntries, viewsBinding } from './contributions.ts';
+import { commandEntries, commandsBinding, viewEntries, viewsBinding } from './contributions.ts';
 import { contractsOf, depTypeImports } from './targets.ts';
 import { HEADER, depAlias, toIdentifier, toImportPath } from './output.ts';
 import type { GenerationContext } from './context.ts';
@@ -21,6 +21,7 @@ export function generateState(context: GenerationContext): string {
   const systemFeatures = features.filter((f) => f.system);
   const surfaceFeatures = features.filter((f) => f.surface);
   const views = viewEntries(context);
+  const commands = commandEntries(context);
   const systemContracts = contractsOf(context, systemFeatures, 'system');
   const surfaceContracts = contractsOf(context, surfaceFeatures, 'surface');
 
@@ -35,7 +36,7 @@ export function generateState(context: GenerationContext): string {
   for (const depId of depIds) {
     const depFeatures = packFeatures(depSnapshots.get(depId)!.manifest);
     for (const f of depFeatures) {
-      if (f.system) {
+      if (f.system || f.commands) {
         depsNeedingSystemEvents.add(depId);
         depSystems.push({ depId, featureId: f.id, asksAlias: depAlias(depId, `asks_${toIdentifier(f.id)}`) });
       }
@@ -58,9 +59,14 @@ export function generateState(context: GenerationContext): string {
     : { imports: [], aliases: [] };
   const depViewImports = depsWithViews.length ? depTypeImports(context, 'PackViews', depsWithViews) : { imports: [], aliases: [] };
 
-  const ownSystemAskAliases = systemFeatures
-    .filter((f) => systemContracts.has(f.id))
-    .map((f) => `type __sys_asks_${toIdentifier(f.id)} = NormalizeAsks<ContractAsks<__SystemContracts['${f.id}']>>;`);
+  /** What answers an ask of a feature: its system, as its contract declares, and its commands */
+  const answers = (f: PackFeature) => [
+    ...(systemContracts.has(f.id) ? [`ContractAsks<__SystemContracts['${f.id}']>`] : []),
+    ...(f.commands ? [`CommandAsks<typeof ${commandsBinding(f.id)}>`] : []),
+  ];
+  const ownSystemAskAliases = features
+    .filter((f) => answers(f).length > 0)
+    .map((f) => `type __sys_asks_${toIdentifier(f.id)} = NormalizeAsks<${answers(f).join(' & ')}>;`);
 
   const depSystemAskAliases = depSystems.map(
     ({ depId, featureId, asksAlias }) =>
@@ -71,12 +77,13 @@ export function generateState(context: GenerationContext): string {
   const usesSystemContracts = systemContracts.size > 0 || surfaceFeatures.some((f) => f.system);
   const usesIncomingOnly = systemContracts.size > 0;
   const usesContractAsks = systemContracts.size > 0;
-  const usesNormalizeAsks = systemContracts.size > 0 || depSystems.length > 0;
+  const usesNormalizeAsks = ownSystemAskAliases.length > 0 || depSystems.length > 0;
   const usesOutgoing = surfaceFeatures.some((f) => f.system);
   const usesSurfaceInbox = surfaceContracts.size > 0;
   const usesNetViews = views.length > 0 || depViews.length > 0;
 
   const sdkEventTypes = [
+    ...(commands.length > 0 ? ['CommandAsks'] : []),
     ...(usesContractAsks ? ['ContractAsks'] : []),
     'HostSurfaceEvents',
     'HostSystemAsksOf',
@@ -90,10 +97,12 @@ export function generateState(context: GenerationContext): string {
   const hostSystemKeys = Object.keys(HOST_SYSTEM_EVENT_TYPES);
   const hostSurfaceKeys = Object.keys(HOST_SURFACE_EVENT_TYPES);
 
-  const ownSystemEntries = systemFeatures.map((f) => {
-    if (!systemContracts.has(f.id)) return `    '${f.id}': { events: never; asks: {} };`;
-    return `    '${f.id}': { events: IncomingOnlyEventsOf<__SystemContracts['${f.id}']>; asks: __sys_asks_${toIdentifier(f.id)} };`;
-  });
+  const ownSystemEntries = features
+    .filter((f) => f.system || f.commands)
+    .map((f) => {
+      const events = systemContracts.has(f.id) ? `IncomingOnlyEventsOf<__SystemContracts['${f.id}']>` : 'never';
+      return `    '${f.id}': { events: ${events}; asks: ${answers(f).length > 0 ? `__sys_asks_${toIdentifier(f.id)}` : '{}'} };`;
+    });
   const depSystemEntries = depSystems.map(
     ({ depId, featureId, asksAlias }) =>
       `    '${depId}/${featureId}': { events: Exclude<__Entry<${depAlias(depId, 'PackSystemEvents')}, '${featureId}', never>, { type: keyof ${asksAlias} & string }>; asks: ${asksAlias} };`,
@@ -135,6 +144,10 @@ export function generateState(context: GenerationContext): string {
     ...views.map(
       ({ featureId, source, exportName }) =>
         `import type { ${exportName} as ${viewsBinding(featureId)} } from '${toImportPath(root, source)}';`,
+    ),
+    ...commands.map(
+      ({ featureId, source, exportName }) =>
+        `import type { ${exportName} as ${commandsBinding(featureId)} } from '${toImportPath(root, source)}';`,
     ),
     ...depSystemEventImports.imports,
     ...depSystemAskImports.imports,
