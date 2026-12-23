@@ -193,7 +193,6 @@ export function recordingBroker({
     // As the host names a target to a window: by a key made from its command
     target: target === null ? null : `key:${target.join(' ')}`,
     pid: handlePid,
-    scrollback: 1000,
     write: async (data: string) => {
       written.push({ id, data });
     },
