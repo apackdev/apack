@@ -101,6 +101,9 @@ describe('execOnce', () => {
   })
 })
 
+/** A program that does nothing, past where a test left waiting on it fails, and then ends by itself */
+const LIVES_ON = 'setTimeout(() => {}, 150_000)'
+
 describe('spawnStream', () => {
   /** A child that says it is up, then does `onTerm` when told to end, and otherwise lives on */
   async function running(onTerm: string, killGraceMs?: number) {
@@ -122,5 +125,69 @@ describe('spawnStream', () => {
     const stream = await running('', 50)
     stream.kill()
     expect(await stream.done()).toMatchObject({ signal: 'SIGKILL' })
+  })
+
+  it.each([
+    ['ends', 'process.exitCode = 0', { exitCode: 0, signal: null }],
+    ['is told to end', 'setInterval(() => {}, 1000)', { signal: 'SIGTERM' }],
+  ])('is over when the child %s, with all it wrote, though a program it started still holds its output', async (_ends, then, ended) => {
+    const lines = 2000
+    const stream = await spawnStream(['-e', `
+      const started = require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(LIVES_ON)}], { stdio: 'inherit' })
+      started.unref()
+      console.log(JSON.stringify({ started: started.pid }))
+      for (let n = 1; n <= ${lines}; n++) console.log(JSON.stringify({ n, text: 'x'.repeat(100) }))
+      ${then}`], { cliPath: process.execPath, cwd: process.cwd() })
+    let started = 0
+    let last = 0
+    try {
+      for await (const line of stream.lines) {
+        if (!line.ok) throw line.error
+        const { started: pid, n } = line.value as { started?: number; n?: number }
+        if (pid) started = pid
+        if (n) last = n
+        if (n === lines && 'signal' in ended && ended.signal) stream.kill()
+      }
+
+      expect(await stream.done()).toMatchObject(ended)
+      expect(last).toBe(lines)
+      expect(() => process.kill(started, 0), 'the program it started still runs').not.toThrow()
+    } finally {
+      if (started) process.kill(started, 'SIGKILL')
+    }
+  })
+
+  it('is over when the child ends, though a program it started never stops writing to its output', async () => {
+    // It ends as its output is closed, or by itself, past where a test left waiting on it fails
+    const writes = `
+      const line = Buffer.from('x'.repeat(1000) + String.fromCharCode(10))
+      const end = Date.now() + 150_000
+      process.send('writing')
+      while (Date.now() < end) {
+        try { require('node:fs').writeSync(1, line) } catch (error) { if (error.code !== 'EAGAIN') process.exit() }
+      }`
+    const stream = await spawnStream(['-e', `
+      const stdio = ['ignore', 'inherit', 'ignore', 'ipc']
+      require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(writes)}], { stdio })
+        .once('message', () => process.exit())`], { cliPath: process.execPath, cwd: process.cwd() })
+
+    for await (const _line of stream.lines) continue
+
+    expect(await stream.done()).toMatchObject({ exitCode: 0 })
+  })
+
+  it('waits for a reader that is at something else, and leaves it nothing it did not get', async () => {
+    const stream = await spawnStream(['-e', `for (let n = 1; n <= 300; n++) console.log(JSON.stringify({ n, text: 'x'.repeat(100) }))`],
+      { cliPath: process.execPath, cwd: process.cwd() })
+    const exited = new Promise((resolve) => stream.child.once('exit', resolve))
+    const read: number[] = []
+    for await (const line of stream.lines) {
+      if (!line.ok) throw line.error
+      if (read.push((line.value as { n: number }).n) > 1) continue
+      await exited
+      await new Promise((resolve) => setTimeout(resolve, 100))
+    }
+    expect(read).toEqual(Array.from({ length: 300 }, (_, index) => index + 1))
+    expect(await stream.done()).toMatchObject({ exitCode: 0 })
   })
 })
