@@ -29,7 +29,7 @@ import {
   repoRoot,
   SOURCE_EXTENSIONS,
 } from './lib/import-populations.ts';
-import { DIR_BY_PACKAGE, RUNTIME_ONLY_DEPS } from './lib/workspace-deps.ts';
+import { STARTED_FROM_DISK, WORKSPACES } from './lib/steps.ts';
 import { repositoryOf } from './lib/external-packages.mjs';
 import {
   DECLARES_SOURCE_BY_DESIGN,
@@ -49,6 +49,14 @@ import { listLines, ruleRows as rowsOf, type RuleRow, ruleTable } from './lib/im
 export { checkedDirs, packCodeDirs, packDirs, packageSourceDirs };
 export { type ImportRule, type PackParity, packRule };
 export { DECLARES_SOURCE_BY_DESIGN, findMissingSourceConditions, RESOLVES_DIST_BY_DESIGN, sourceConditionPackages };
+
+/** The name of every workspace */
+const WORKSPACE_NAMES = new Set([...WORKSPACES.values()].map(({ name }) => name));
+
+/** The workspaces a manifest names and its code does not import, as `<directory> <package>`, with what they are named for */
+export const RUNTIME_ONLY_DEPS: ReadonlyMap<string, string> = new Map(
+  STARTED_FROM_DISK.map((name) => [`packages/main ${name}`, 'main starts it from its place on disk, and the packaged app carries it']),
+);
 
 /** `file:line: specifier` for each specifier in `files` that `matches` */
 function findSpecifiers(files: string[], root: string, matches: (text: string) => boolean): string[] {
@@ -460,7 +468,7 @@ export function findUpwardImports(
     }
     // The direction that asks whether `allowed` is too wide. `imported` is already built above, so this walks
     // nothing of its own — and the reason for a permission nothing uses is the reason its *dependency* is
-    // unused, which `RUNTIME_ONLY_DEPS` holds for `workspaceDeps` as well. One record, read twice
+    // unused, which `RUNTIME_ONLY_DEPS` holds
     for (const pkg of allowed) {
       const because = runtimeOnly.get(`${dir} ${pkg}`);
       if (!imported.has(pkg)) {
@@ -475,15 +483,9 @@ export function findUpwardImports(
 
 /**
  * Every workspace dependency a manifest declares is one that package's code imports, or is named in
- * `RUNTIME_ONLY_DEPS` with what it is for instead.
- *
- * **`workspaceDeps` is a proxy, and this is its self-check.** It reads manifests to answer "what does this
- * package compile", which is a guess about someone else's code, and this repo's rule for a proxy is that it
- * needs one (root `CLAUDE.md`, "Three kinds of recorded file"). The other direction has been checked
- * for a while — an import
- * with no declaration is `findUpwardImports`' `undeclared:` clause, and it is what caught `@apackdev/ui`'s peer
- * dependency. This is the direction nothing asked: a declaration no import needs, which silently widens every
- * cache key derived from it.
+ * `RUNTIME_ONLY_DEPS` with what it is for instead. The steps of `npm run chain` read a workspace's imports from its
+ * manifest (`scripts/lib/steps.ts`), so a declaration no import needs runs them for changes that cannot matter. The
+ * other direction, an import with no declaration, is `findUpwardImports`' `undeclared:` clause.
  *
  * Over the whole package, not just `src`/`tests`/`scripts`: `@app/internal-electron-versions` is imported by
  * `vite.config.js` at the package root, and a population that stopped at those three directories reported it
@@ -494,7 +496,7 @@ export function findUnimportedDependencies(root = repoRoot, runtimeOnly = RUNTIM
   const applied = new Set<string>();
   for (const dir of workspacesWithCode(root)) {
     const manifest = readJsonFile<Record<string, Record<string, string> | undefined>>(path.join(root, dir, 'package.json'));
-    const declared = MANIFEST_FIELDS.flatMap((field) => Object.keys(manifest[field] ?? {})).filter((name) => DIR_BY_PACKAGE.has(name));
+    const declared = MANIFEST_FIELDS.flatMap((field) => Object.keys(manifest[field] ?? {})).filter((name) => WORKSPACE_NAMES.has(name));
     if (declared.length === 0) continue;
     const imported = new Set<string>();
     for (const file of filesUnder([dir], root)) {
@@ -589,11 +591,7 @@ const REPO_FILES_READER = 'packages/internal-repo-checks/tests/_support/repo-fil
  *
  * An entry that stops applying is reported, so the list cannot outlive its reasons.
  */
-const ASKS_GIT_DIRECTLY: Record<string, string> = {
-  'packages/internal-repo-checks/tests/chain-inputs.spec.ts':
-    '`--others --ignored --directory` asks which roots are gitignored — a different question, which lists '
-    + 'directories and reads none of them',
-};
+const ASKS_GIT_DIRECTLY: Record<string, string> = {};
 
 /**
  * `file:line: "ls-files"` for each caller that asks git for the repo's files without going through
@@ -697,7 +695,7 @@ export function findEmulatorImports(dirs: readonly string[] = PACK_CODE_DIRS, ro
 }
 
 /** The one module that hands Electron its custom schemes' privileges */
-const SCHEME_REGISTRAR = 'packages/main/src/modules/privileged-schemes/PrivilegedSchemes.ts';
+const SCHEME_REGISTRAR = 'packages/main/src/modules/privileged-schemes.ts';
 
 /**
  * `file:line: registerSchemesAsPrivileged` for each call outside `SCHEME_REGISTRAR`. Electron keeps only the last call, so
@@ -1071,7 +1069,7 @@ const RULE_LIST = [
     id: 'findUnimportedDependencies',
     repoOnly: { kind: 'inapplicable', note: "About this repo's own manifests against its own imports; a pack declares no workspace" },
     find: findUnimportedDependencies,
-    rule: 'Every workspace dependency a manifest declares is one that package imports, or is named in RUNTIME_ONLY_DEPS with what it is for instead — because workspaceDeps reads those manifests to build cache keys',
+    rule: 'Every workspace dependency a manifest declares is one that package imports, or is named in RUNTIME_ONLY_DEPS with what it is for instead — because the steps of npm run chain read what a workspace imports from its manifest',
   },
   {
     id: 'findElmdbImports',
@@ -1104,7 +1102,7 @@ const RULE_LIST = [
     over: CHECKED_DIRS,
     repoOnly: { kind: 'inapplicable', note: "Its subject is the app's Electron main process, which no pack runs in." },
     find: findSchemeRegistrations,
-    rule: "Only privileged-schemes/PrivilegedSchemes.ts calls registerSchemesAsPrivileged: Electron keeps only the last call, so a second one takes every other scheme's privileges away.",
+    rule: "Only main's privileged-schemes.ts calls registerSchemesAsPrivileged: Electron keeps only the last call, so a second one takes every other scheme's privileges away.",
   },
   {
     id: 'findRawGitListings',

@@ -3,7 +3,7 @@
  *
  * A busy machine makes a test slow and never stuck, so a deadline measured on the clock fails healthy tests for the
  * load they ran under. This watches the worker's process tree instead — the worker and everything it started — with
- * the same reading `boundedSpawn` and `runCommand` take, and fails what is running when that tree goes `IDLE_MS`
+ * the same reading `runWatched` and `runCommand` take, and fails what is running when that tree goes `IDLE_MS`
  * without CPU. A test that spins is the other hang, and it fails when its tree has spent its CPU budget: the test's
  * `meta: cpuBudget(ms)`, or the config's `apack.testCpuMs`. Under `APACK_CEILING=loose` (the Linux test container, whose
  * VM counts the host's load as its own CPU) that budget is held at ten times its size.
@@ -27,8 +27,8 @@ import {
   cpuAdded,
   describeRefusal,
   describeTree,
+  machineHold,
   readTreeCpuMs,
-  storageHold,
   unmetWaits,
   watchWork,
   type Watch,
@@ -64,9 +64,8 @@ const idleMs = provided('apack.idleMs') ?? IDLE_MS;
  * when it never succeeds, so this costs a failing case time and a passing one nothing; a call that names its own
  * `timeout` keeps it, and a poll asserting that something stays put names a short one.
  *
- * Set here because every config loads this file, which `suite-timeouts.spec.ts` holds them to, so host and pack suites
- * have one owner for it. `setConfig` replaces the config's whole `expect`, which is why that spec also refuses a config
- * declaring `expect` options of its own: they would be dropped here without a word.
+ * Set here because every config loads this file, so host and pack suites have one owner for it. `setConfig` replaces the
+ * config's whole `expect`: options a config declares of its own would be dropped here without a word.
  */
 vi.setConfig({ expect: { poll: { timeout: idleMs } } });
 
@@ -134,9 +133,9 @@ function workerWork(): WorkReading & { now(): number } {
         lastChildren = children;
       }
       return now();
-      // A worker waiting on a disk is slow and not stuck, as any tree is (`storageHold`)
+      // A worker waiting for the machine is slow and not stuck, as any tree is (`machineHold`)
     },
-    { now, held: () => tracked(storageHold(process.pid)) },
+    { now, held: () => tracked(machineHold(process.pid)) },
   );
 }
 
@@ -178,7 +177,7 @@ function judgeAfresh(): void {
           ? `stalled: its worker's process tree used no CPU for ${idleMs / 1000}s${together}${
               refusal.held === undefined
                 ? ''
-                : `, after ${Math.round(refusal.held.ms / 1000)}s of waiting on storage that was allowed for (${refusal.held.by})`
+                : `, after ${Math.round(refusal.held.ms / 1000)}s of waiting for the machine that was allowed for (${refusal.held.by})`
             }. Inspect what it was waiting on; a test that is only slow is never failed for it.`
           : `${describeRefusal(refusal)}. A loop that spins reads as CPU close to its wall time.`;
       const fail = (found = '') => {

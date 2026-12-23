@@ -1,7 +1,7 @@
 import { nativeFrontendDeclarationFixture } from '@apackdev/sdk/testing';
 import type { NativePackDeclaration } from '@apackdev/sdk/framework';
 import type { PackFERegistration } from '@apackdev/sdk/fe';
-import { createFePackRegistry, type FrontendSettingsBinding } from '../fe/pack-store.ts';
+import { createFePackRegistry } from '../fe/pack-store.ts';
 
 /** Explicit fixture operations wrap declaration composition; production admission methods stay intact. */
 export function createNativeFrontendTestRegistry(declarations: readonly NativePackDeclaration[] = [], registry = createFePackRegistry()) {
@@ -12,14 +12,14 @@ export function createNativeFrontendTestRegistry(declarations: readonly NativePa
   });
   return {
     ...registry,
-    registerFixture(registration: PackFERegistration, settings?: FrontendSettingsBinding) {
-      return registry.registerPackFE(authority(registration), registration, settings);
+    registerFixture(registration: PackFERegistration) {
+      return registry.registerPackFE(authority(registration), registration);
     },
-    replaceFixture(registration: PackFERegistration, settings?: FrontendSettingsBinding) {
-      return registry.replacePackFE(authority(registration), registration, settings);
+    replaceFixture(registration: PackFERegistration) {
+      return registry.replacePackFE(authority(registration), registration);
     },
-    prepareFixture(registration: PackFERegistration, settings?: FrontendSettingsBinding, replacing = false) {
-      return registry.preparePackFE(authority(registration), registration, settings, replacing);
+    prepareFixture(registration: PackFERegistration, replacing = false) {
+      return registry.preparePackFE(authority(registration), registration, replacing);
     },
   };
 }

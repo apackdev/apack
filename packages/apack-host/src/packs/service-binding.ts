@@ -5,8 +5,7 @@ import {
   type SettingsService,
   type PackServiceAccess,
 } from '@apackdev/sdk/services';
-import { errorMessage } from '@apackdev/sdk/utils/pure';
-import type { SettingsTarget } from '@apackdev/sdk/types';
+import { errorMessage, isPlainObject } from '@apackdev/sdk/utils/pure';
 import type { _packServiceSelection } from '@apackdev/pack-format';
 
 type Selection = ReturnType<typeof _packServiceSelection>;
@@ -15,18 +14,75 @@ interface ProviderService {
   readonly value: unknown;
 }
 
+/** What `service` offers, by name: its own members, and those of the class it is an instance of */
+function membersOf(service: object): Map<string, PropertyDescriptor> {
+  const members = new Map<string, PropertyDescriptor>();
+  for (let from: object | null = service; from && from !== Object.prototype; from = Object.getPrototypeOf(from)) {
+    for (const [name, member] of Object.entries(Object.getOwnPropertyDescriptors(from))) {
+      if (name !== 'constructor' && !members.has(name)) members.set(name, member);
+    }
+  }
+  return members;
+}
+
+/**
+ * A service as a pack holds it: a record of its functions, each of which throws once `check` does. A call that has
+ * started goes on to its end, whatever becomes of the pack. A value it offers beside them is read when it is asked for.
+ */
+function guarded(service: object, check: () => void): object {
+  if (typeof service === 'function') {
+    return (...args: unknown[]) => {
+      check();
+      return Reflect.apply(service, undefined, args);
+    };
+  }
+  const record = {};
+  for (const [name, member] of membersOf(service)) {
+    Object.defineProperty(record, name, {
+      enumerable: true,
+      ...(typeof member.value === 'function'
+        ? {
+            value: (...args: unknown[]) => {
+              check();
+              return Reflect.apply(Reflect.get(service, name) as (...args: unknown[]) => unknown, service, args);
+            },
+          }
+        : {
+            get: () => {
+              check();
+              const value: unknown = Reflect.get(service, name);
+              return typeof value === 'function' || isPlainObject(value) ? guarded(value, check) : value;
+            },
+          }),
+    });
+  }
+  return Object.freeze(record);
+}
+
+/** The registered packs' repositories, each found when it is asked for: a pack may register after this one was bound */
+function guardedRepositories(repositories: object, check: () => void): object {
+  return new Proxy(
+    {},
+    {
+      get(_, name) {
+        if (typeof name !== 'string') return undefined;
+        check();
+        return guarded(Reflect.get(repositories, name) as object, check);
+      },
+    },
+  );
+}
+
 /** One admitted caller owns authority and subscriptions, including when its generated hook misbehaves. */
 export function createPackServiceBinding({
   caller,
   selection,
-  settings,
   provider,
   overrides,
   bind,
 }: {
   caller: string;
   selection: Selection;
-  settings: SettingsService;
   overrides?: ReadonlyMap<string, unknown>;
   provider: (packId: string, name: string) => ProviderService | undefined;
   bind: (access: PackServiceAccess) => () => void;
@@ -41,115 +97,25 @@ export function createPackServiceBinding({
         `Pack "${caller}" services ${status === 'pending' ? 'are unavailable until the host accepts this runtime' : status === 'revoked' ? 'have been revoked' : 'belong to a retired runtime or host'}`,
       );
   };
-  // A pack's settings write commits as a unit of its own, nested in the step that made it when there is one. The store
-  // is the one writer and refuses a pack's write while the app's data is being replaced; the settings system hears
-  // every write from the store, whoever made it.
-  const writeSettings = (write: () => void): void => {
+  const settings = (): SettingsService => {
     assertCaller();
-    host.ears().transact(write);
+    return host.get('settings') as SettingsService;
   };
-  const scopedSettings: SettingsService = {
-    get<T>(target: SettingsTarget) {
-      assertCaller();
-      return settings.get<T>(target);
-    },
-    set(target, path, value, condition) {
-      writeSettings(() => settings.set(target, path, value, condition));
-    },
-    reset(target, path) {
-      writeSettings(() => settings.reset(target, path));
-    },
+  // A pack's settings write commits as a unit of its own, nested in the step that made it when there is one
+  const packSettings: SettingsService = {
+    get: (target) => settings().get(target),
+    set: (target, path, value, condition) => host.ears().transact(() => settings().set(target, path, value, condition)),
+    reset: (target, path) => host.ears().transact(() => settings().reset(target, path)),
     onChange(listener) {
-      assertCaller();
-      const stop = settings.onChange((change) => {
+      const stop = settings().onChange((change) => {
         if (live()) listener(change);
       });
       const unsubscribe = () => {
         if (subscriptions.delete(unsubscribe)) stop();
       };
-      if (live()) subscriptions.add(unsubscribe);
-      else stop();
+      subscriptions.add(unsubscribe);
       return unsubscribe;
     },
-  };
-
-  // Fresh proxy targets preserve frozen provider objects; calls retain the provider's private receiver.
-  const guard = (value: unknown, check: () => void, inference = false, cache = new WeakMap<object, unknown>()): unknown => {
-    if (value === null || (typeof value !== 'object' && typeof value !== 'function')) return value;
-    const callable = typeof value === 'function' ? value : undefined;
-    if (cache.has(value)) return cache.get(value);
-    const methods = new Map<PropertyKey, { source: unknown; bound: (...args: unknown[]) => unknown }>();
-    const member = (key: PropertyKey): unknown => {
-      check();
-      const result = Reflect.get(value, key, value);
-      if (typeof result !== 'function') return guard(result, check, false, cache);
-      const previous = methods.get(key);
-      if (previous && previous.source === result) return previous.bound;
-      // Native invocation helpers retain the facade, including functions returned by bind.
-      const receiver =
-        callable && (key === 'call' || key === 'apply' || key === 'bind') && result === Reflect.get(Function.prototype, key)
-          ? facade
-          : value;
-      const bound = (...args: unknown[]) => {
-        check();
-        const output = Reflect.apply(result, receiver, args);
-        // Agent methods start new model calls. Started calls/streams may settle on their original implementation.
-        return inference && key === 'createAgent' ? Promise.resolve(output).then((agent) => guard(agent, check)) : output;
-      };
-      methods.set(key, { source: result, bound });
-      return bound;
-    };
-    // A bound target preserves call/construct capability without the source's frozen own properties.
-    const target = callable ? Function.prototype.bind.call(callable, undefined) : Array.isArray(value) ? [] : Object.create(null);
-    const facade: object = new Proxy(target, {
-      apply(_, receiver, args) {
-        check();
-        return Reflect.apply(callable!, receiver, args);
-      },
-      construct(_, args, constructor) {
-        check();
-        return Reflect.construct(callable!, args, constructor === facade ? callable! : constructor);
-      },
-      // Promise assimilation must be able to deliver a non-thenable, already-retired agent.
-      get: (_, key) => (key === 'then' && !Reflect.has(value, key) ? undefined : member(key)),
-      has(_, key) {
-        check();
-        return Reflect.has(value, key);
-      },
-      ownKeys() {
-        check();
-        return Reflect.ownKeys(value);
-      },
-      getOwnPropertyDescriptor(_, key) {
-        check();
-        // Array targets must retain their non-configurable length descriptor.
-        if (Array.isArray(value) && key === 'length') return { ...Reflect.getOwnPropertyDescriptor(target, key)!, value: value.length };
-        const descriptor = Reflect.getOwnPropertyDescriptor(value, key);
-        return descriptor && { configurable: true, enumerable: descriptor.enumerable, value: member(key), writable: false };
-      },
-      set() {
-        check();
-        return false;
-      },
-      defineProperty() {
-        check();
-        return false;
-      },
-      deleteProperty() {
-        check();
-        return false;
-      },
-      setPrototypeOf() {
-        check();
-        return false;
-      },
-      preventExtensions() {
-        check();
-        return false;
-      },
-    });
-    cache.set(value, facade);
-    return facade;
   };
   // The host's secrets bound to this caller, one per host binding, so a provider check sees the same value each time
   const ownSecrets = new WeakMap<SecretsAdmin, SecretsService>();
@@ -178,7 +144,7 @@ export function createPackServiceBinding({
         enumerable: true,
         get() {
           assertCaller();
-          if (packId === 'host' && name === 'settings') return scopedSettings;
+          if (packId === 'host' && name === 'settings') return packSettings;
           const source = resolve(packId, name);
           if (!source || source.value === undefined)
             throw new Error(`Pack "${caller}" consumes "${ref}", but provider "${packId}" is not ready`);
@@ -191,7 +157,8 @@ export function createPackServiceBinding({
               throw new Error(`Pack "${caller}" service "${ref}" belongs to a retired provider runtime`);
             }
           };
-          const facade = guard(source.value, check, ref === 'host/inference');
+          const facade =
+            ref === 'host/repository' ? guardedRepositories(source.value as object, check) : guarded(source.value as object, check);
           handles.set(ref, { ...source, facade });
           return facade;
         },

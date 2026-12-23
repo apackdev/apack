@@ -1,13 +1,9 @@
-/**
- * Local-tool Unix domain socket / Windows named pipe transport and `api-runtime.json` discovery primitives.
- *
- * Local tools (CLI commands, pack watchers, diagnostics) discover a running API instance through
- * `<appDir>/api-runtime.json`. Production builds publish `{ pid }` only; development, test, and
- * `APACK_TOOL_SOCKET=1` runs additionally bind a user-private local socket and publish `{ pid, socket, token }`.
- *
- * Authentication uses a single newline-delimited JSON handshake (`{"toolToken":"..."}\n` → `{"ok":true}\n`)
- * before handing the raw `net.Socket` (plus any pipelined bytes) to callers such as `@apackdev/link`'s `stream()`.
- */
+// The local tool socket, and the file that says where it is.
+//
+// Tools on this machine (the CLI, a pack's watcher, a drive session) find a running app through
+// `<appDir>/api-runtime.json`, which only the user can read. A production app writes its pid there and opens no
+// socket. A development or test one, or one run with `APACK_TOOL_SOCKET=1`, opens a socket in a folder only the user
+// can enter and writes its address and a token for this run too, which a connection says first (`sign-in.ts`).
 import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
 import * as net from 'node:net';
@@ -24,12 +20,6 @@ export const API_RUNTIME_FILE_NAME = 'api-runtime.json';
  * Keep generated POSIX socket paths strictly under 100 UTF-8 bytes so long temp/Playwright `appDir`s still bind.
  */
 export const MAX_POSIX_SOCKET_PATH_BYTES = 100;
-
-export const DEFAULT_HANDSHAKE_TIMEOUT_MS = 2_000;
-export const DEFAULT_MAX_HANDSHAKE_BYTES = 4_096;
-
-const HANDSHAKE_OK_LINE = '{"ok":true}\n';
-const utf8Decoder = new TextDecoder('utf-8', { fatal: true });
 
 export interface ApiRuntimeRecord {
   readonly pid: number;
@@ -51,50 +41,22 @@ export interface ToolSocketAddressOptions {
   readonly nonce?: string;
 }
 
-export interface StartToolSocketServerOptions {
-  /** App directory used to derive the socket address (when `socket` is omitted) and optionally publish `api-runtime.json`. */
-  readonly appDir?: string;
-  /** Explicit socket address override (POSIX path or Windows named pipe). */
-  readonly socket?: string;
-  /** Non-empty shared secret required from connecting tools during the handshake. */
+export interface ToolSocketServerOptions extends Pick<ToolSocketAddressOptions, 'platform' | 'tmpDir' | 'uid'> {
+  /** Whose tools it is for: the socket's address is made from it, and its `api-runtime.json` says where the socket is */
+  readonly appDir: string;
+  /** What a connection has to say first, which `api-runtime.json` tells whoever can read it */
   readonly token: string;
-  /** Invoked for each authenticated connection with any post-handshake bytes already buffered. */
-  readonly onConnection: (socket: net.Socket, initialBytes: Buffer) => void;
-  /** Maximum time to wait for a client to complete the auth handshake. Defaults to 2000 ms. */
-  readonly handshakeTimeoutMs?: number;
-  /** Maximum byte length of the handshake line (including the trailing newline). Defaults to 4096 bytes. */
-  readonly maxHandshakeBytes?: number;
-  readonly platform?: NodeJS.Platform;
-  readonly tmpDir?: string;
-  readonly uid?: number;
-  /**
-   * Whether to publish `{ pid, socket, token }` to `api-runtime.json` once listening and remove it on `close()`.
-   * Defaults to `true` when `appDir` is provided and `false` otherwise.
-   */
-  readonly writeRuntimeFile?: boolean;
+  /** Each connection, before anything of it is read */
+  readonly onConnection: (socket: net.Socket) => void;
 }
 
-export interface ToolSocketServer extends Disposable, AsyncDisposable {
+export interface ToolSocketServer extends Disposable {
   readonly address: string;
-  readonly runtimeFile: string | undefined;
+  /** Ends every connection and removes the socket and the file at once; resolves when the server has closed */
   close(): Promise<void>;
 }
 
-export interface ConnectToolSocketOptions {
-  readonly socket: string;
-  readonly token: string;
-  readonly timeoutMs?: number;
-  readonly maxHandshakeBytes?: number;
-}
-
-export interface ToolSocketConnection {
-  readonly socket: net.Socket;
-  readonly initialBytes: Buffer;
-}
-
 const errorCode = (error: unknown): string | undefined => (error as NodeJS.ErrnoException | undefined)?.code;
-
-const isNamedPipeAddress = (address: string): boolean => address.startsWith('\\\\.\\pipe\\') || address.startsWith('//./pipe/');
 
 /** Whether a process running in `appEnv` should bind the local tool socket and publish `{ pid, socket, token }`. */
 export function shouldExposeToolSocket(appEnv: AppEnv, env: NodeJS.ProcessEnv = process.env): boolean {
@@ -318,474 +280,65 @@ async function preparePosixSocketPath(socketPath: string): Promise<void> {
   fs.rmSync(socketPath, { force: true });
 }
 
-/**
- * Constant-time token comparison over fixed-length SHA-256 digests so mismatched lengths never short-circuit
- * before `crypto.timingSafeEqual`.
- */
-function digestToken(token: string): Buffer {
-  return crypto.createHash('sha256').update(token, 'utf8').digest();
-}
+/** Opens the tool socket of `appDir`, and publishes it once it listens */
+export async function startToolSocketServer(options: ToolSocketServerOptions): Promise<ToolSocketServer> {
+  const { appDir, token, onConnection, ...addressOptions } = options;
+  if (!token) throw new Error('The tool socket needs a token');
+  const address = toolSocketAddress(appDir, addressOptions);
+  const isPosix = (options.platform ?? process.platform) !== 'win32';
+  if (isPosix) await preparePosixSocketPath(address);
 
-function verifyToolToken(candidate: string, expectedDigest: Buffer): boolean {
-  return crypto.timingSafeEqual(digestToken(candidate), expectedDigest);
-}
-
-function parseAuthHandshakeLine(lineBuffer: Buffer): string | undefined {
-  let lineText: string;
-  try {
-    lineText = utf8Decoder.decode(lineBuffer);
-  } catch {
-    return undefined;
-  }
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(lineText);
-  } catch {
-    return undefined;
-  }
-  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return undefined;
-  const obj = parsed as Record<string, unknown>;
-  const keys = Object.keys(obj);
-  if (keys.length !== 1 || keys[0] !== 'toolToken') return undefined;
-  return typeof obj.toolToken === 'string' && obj.toolToken.length > 0 ? obj.toolToken : undefined;
-}
-
-function parseAckHandshakeLine(lineBuffer: Buffer): boolean {
-  let lineText: string;
-  try {
-    lineText = utf8Decoder.decode(lineBuffer);
-  } catch {
-    return false;
-  }
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(lineText);
-  } catch {
-    return false;
-  }
-  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return false;
-  const obj = parsed as Record<string, unknown>;
-  const keys = Object.keys(obj);
-  return keys.length === 1 && keys[0] === 'ok' && obj.ok === true;
-}
-
-interface ToolSocketHandoffGuard {
-  closed: boolean;
-  release(): void;
-}
-
-const handoffGuards = new WeakMap<net.Socket, ToolSocketHandoffGuard>();
-
-/**
- * Guards an authenticated `net.Socket` across the `connectToolSocket` Promise microtask boundary until
- * `toolSocketTransport` (or another caller) attaches its own listeners: absorbs post-handshake `'error'`
- * events so Node never throws an unhandled error, and records `'end'`/`'close'` occurring during handoff.
- */
-function installHandoffGuard(socket: net.Socket): void {
-  const guard: ToolSocketHandoffGuard = {
-    closed: socket.destroyed || socket.readableEnded || socket.readableAborted || socket.errored != null,
-    release() {
-      socket.off('error', onError);
-      socket.off('end', onEnded);
-      socket.off('close', onEnded);
-      socket.off('newListener', onNewListener);
-      handoffGuards.delete(socket);
-    },
-  };
-  const onError = () => {
-    guard.closed = true;
-  };
-  const onEnded = () => {
-    guard.closed = true;
-  };
-  const onNewListener = (event: string | symbol) => {
-    if (event === 'error') {
-      socket.off('error', onError);
-      socket.off('newListener', onNewListener);
-    }
-  };
-  socket.on('error', onError);
-  socket.once('end', onEnded);
-  socket.once('close', onEnded);
-  socket.on('newListener', onNewListener);
-  handoffGuards.set(socket, guard);
-}
-
-/**
- * Reads whether `socket` already closed or errored during the post-handshake microtask handoff and
- * returns a `release()` callback to detach any temporary guard once the transport's listeners are attached.
- */
-export function takeToolSocketHandoff(socket: net.Socket): {
-  readonly closedDuringHandoff: boolean;
-  release(): void;
-} {
-  const guard = handoffGuards.get(socket);
-  const closedDuringHandoff =
-    (guard?.closed ?? false) || socket.destroyed || socket.readableEnded || socket.readableAborted || socket.errored != null;
-  return {
-    closedDuringHandoff,
-    release: () => guard?.release(),
-  };
-}
-
-/**
- * Pauses `socket` across the handshake-to-caller handoff so no post-handshake bytes or `'end'` events are lost
- * before the caller attaches listeners, then automatically resumes on the first `'data'` listener (since Node's
- * `Readable.on('data')` does not auto-resume after an explicit `pause()`).
- */
-function pauseUntilConsumed(socket: net.Socket): void {
-  socket.pause();
-  const onNewListener = (event: string | symbol) => {
-    if (event === 'data' || event === 'readable') {
-      socket.off('newListener', onNewListener);
-      socket.off('close', cleanup);
-      if (event === 'data' && !socket.destroyed) {
-        socket.resume();
-      }
-    }
-  };
-  const cleanup = () => {
-    socket.off('newListener', onNewListener);
-  };
-  socket.on('newListener', onNewListener);
-  socket.once('close', cleanup);
-}
-
-/**
- * Starts an authenticated local-socket server on POSIX (`AF_UNIX`) or Windows named pipe.
- *
- * Clients must send `{"toolToken":"<token>"}\n` within `handshakeTimeoutMs` and `maxHandshakeBytes`;
- * authenticated sockets receive `{"ok":true}\n` before being handed to `onConnection(socket, initialBytes)`.
- */
-export async function startToolSocketServer(options: StartToolSocketServerOptions): Promise<ToolSocketServer> {
-  if (typeof options.token !== 'string' || options.token.length === 0) {
-    throw new Error('Tool socket server requires a non-empty token');
-  }
-  const handshakeTimeoutMs = options.handshakeTimeoutMs ?? DEFAULT_HANDSHAKE_TIMEOUT_MS;
-  const maxHandshakeBytes = options.maxHandshakeBytes ?? DEFAULT_MAX_HANDSHAKE_BYTES;
-  if (!Number.isFinite(handshakeTimeoutMs) || handshakeTimeoutMs <= 0) {
-    throw new RangeError(`handshakeTimeoutMs must be a positive number, got ${handshakeTimeoutMs}`);
-  }
-  if (!Number.isSafeInteger(maxHandshakeBytes) || maxHandshakeBytes <= 0) {
-    throw new RangeError(`maxHandshakeBytes must be a positive integer, got ${maxHandshakeBytes}`);
-  }
-
-  let address: string;
-  if (options.socket !== undefined) {
-    if (options.socket.length === 0) throw new Error('Tool socket address must be non-empty');
-    address = options.socket;
-  } else if (options.appDir !== undefined) {
-    address = toolSocketAddress(options.appDir, {
-      platform: options.platform,
-      tmpDir: options.tmpDir,
-      uid: options.uid,
-    });
-  } else {
-    throw new Error('startToolSocketServer requires either socket or appDir');
-  }
-
-  const isPosix = !isNamedPipeAddress(address) && (options.platform ?? process.platform) !== 'win32';
-  const expectedDigest = digestToken(options.token);
-  const shouldWriteRuntime = options.writeRuntimeFile ?? options.appDir !== undefined;
-  const publishedAppDir = shouldWriteRuntime ? options.appDir : undefined;
-
-  if (isPosix) {
-    await preparePosixSocketPath(address);
-  }
-
-  const activeSockets = new Set<net.Socket>();
-  const pendingTimers = new Set<ReturnType<typeof setTimeout>>();
-  let closed = false;
-  let closePromise: Promise<void> | undefined;
-  let boundSocket = false;
-  let publishedRuntime = false;
+  const sockets = new Set<net.Socket>();
+  let closing: Promise<void> | undefined;
+  let bound = false;
+  let published = false;
 
   const server = net.createServer((socket) => {
-    if (closed) {
+    // A reset is a close: whoever reads the socket hears that
+    socket.on('error', () => {});
+    if (closing) {
       socket.destroy();
       return;
     }
-
-    activeSockets.add(socket);
-    socket.once('close', () => {
-      activeSockets.delete(socket);
-    });
-
-    const chunks: Buffer[] = [];
-    let accumulatedBytes = 0;
-    let settled = false;
-
-    const timer = setTimeout(() => {
-      rejectHandshake();
-    }, handshakeTimeoutMs);
-    timer.unref();
-    pendingTimers.add(timer);
-
-    const cleanupHandshake = () => {
-      clearTimeout(timer);
-      pendingTimers.delete(timer);
-      socket.off('data', onData);
-      socket.off('end', onEarlyClose);
-      socket.off('close', onEarlyClose);
-      socket.off('error', onEarlyError);
-    };
-
-    const rejectHandshake = () => {
-      if (settled) return;
-      settled = true;
-      cleanupHandshake();
-      // Keep a no-op error listener so destroying during an in-flight reset cannot emit unhandled 'error'.
-      socket.on('error', () => {});
-      socket.destroy();
-    };
-
-    const onEarlyClose = () => {
-      rejectHandshake();
-    };
-
-    const onEarlyError = () => {
-      rejectHandshake();
-    };
-
-    const onData = (chunk: Buffer) => {
-      if (settled) return;
-      const newlineIndex = chunk.indexOf(0x0a);
-      if (newlineIndex === -1) {
-        accumulatedBytes += chunk.length;
-        // Without a newline yet, reaching `maxHandshakeBytes` already guarantees the line (including `\n`) is over limit.
-        if (accumulatedBytes >= maxHandshakeBytes) {
-          rejectHandshake();
-          return;
-        }
-        chunks.push(chunk);
-        return;
-      }
-
-      const lineBytesWithNewline = accumulatedBytes + newlineIndex + 1;
-      if (lineBytesWithNewline > maxHandshakeBytes) {
-        rejectHandshake();
-        return;
-      }
-
-      settled = true;
-      socket.pause();
-      cleanupHandshake();
-
-      const lineHead = chunk.subarray(0, newlineIndex);
-      const lineBuffer = chunks.length === 0 ? lineHead : Buffer.concat([...chunks, lineHead]);
-      const candidateToken = parseAuthHandshakeLine(lineBuffer);
-      if (!candidateToken || !verifyToolToken(candidateToken, expectedDigest) || closed || socket.destroyed) {
-        socket.on('error', () => {});
-        socket.destroy();
-        return;
-      }
-
-      const trailing = chunk.subarray(newlineIndex + 1);
-      const initialBytes = trailing.length > 0 ? Buffer.from(trailing) : Buffer.alloc(0);
-
-      pauseUntilConsumed(socket);
-      socket.write(HANDSHAKE_OK_LINE);
-      options.onConnection(socket, initialBytes);
-    };
-
-    socket.on('data', onData);
-    socket.on('end', onEarlyClose);
-    socket.on('close', onEarlyClose);
-    socket.on('error', onEarlyError);
+    sockets.add(socket);
+    socket.once('close', () => sockets.delete(socket));
+    onConnection(socket);
   });
 
-  const cleanupFilesSync = () => {
-    if (isPosix && boundSocket) {
-      boundSocket = false;
-      try {
-        fs.rmSync(address, { force: true });
-      } catch {
-        // Best-effort cleanup
+  const close = (): Promise<void> => {
+    closing ??= new Promise<void>((resolve) => {
+      if (server.listening) server.close(() => resolve());
+      else resolve();
+      for (const socket of sockets) socket.destroy();
+      if (isPosix && bound) {
+        try {
+          fs.rmSync(address, { force: true });
+        } catch {
+          // The next app to start removes it
+        }
       }
-    }
-    if (publishedRuntime && publishedAppDir !== undefined) {
-      publishedRuntime = false;
-      removeApiRuntimeFile(publishedAppDir, { onlyIfPid: process.pid });
-    }
-  };
-
-  const beginCloseSync = (): Promise<void> => {
-    if (closePromise) return closePromise;
-    closed = true;
-
-    for (const timer of pendingTimers) {
-      clearTimeout(timer);
-    }
-    pendingTimers.clear();
-
-    for (const socket of activeSockets) {
-      socket.on('error', () => {});
-      socket.destroy();
-    }
-    activeSockets.clear();
-
-    closePromise = new Promise<void>((resolve) => {
-      if (!server.listening) {
-        resolve();
-        return;
-      }
-      server.close(() => {
-        resolve();
-      });
+      if (published) removeApiRuntimeFile(appDir, { onlyIfPid: process.pid });
     });
-
-    cleanupFilesSync();
-    return closePromise;
+    return closing;
   };
 
   try {
     await new Promise<void>((resolve, reject) => {
-      const onError = (err: Error) => {
-        server.off('listening', onListening);
-        reject(err);
-      };
-      const onListening = () => {
-        server.off('error', onError);
-        boundSocket = true;
+      server.once('error', reject);
+      server.once('listening', () => {
+        server.off('error', reject);
+        bound = true;
         resolve();
-      };
-      server.once('error', onError);
-      server.once('listening', onListening);
+      });
       server.listen(address);
     });
-
-    if (isPosix) {
-      fs.chmodSync(address, 0o600);
-    }
-
-    if (publishedAppDir !== undefined) {
-      writeApiRuntimeFile(publishedAppDir, { pid: process.pid, socket: address, token: options.token });
-      publishedRuntime = true;
-    }
+    if (isPosix) fs.chmodSync(address, 0o600);
+    writeApiRuntimeFile(appDir, { pid: process.pid, socket: address, token });
+    published = true;
   } catch (error) {
-    await beginCloseSync();
+    await close();
     throw error;
   }
 
-  return {
-    address,
-    runtimeFile: publishedRuntime && publishedAppDir !== undefined ? runtimeFilePath(publishedAppDir) : undefined,
-    close: () => beginCloseSync(),
-    [Symbol.dispose]: () => {
-      void beginCloseSync();
-    },
-    [Symbol.asyncDispose]: () => beginCloseSync(),
-  };
-}
-
-/**
- * Connects to a local tool socket, performs the JSON token handshake, and resolves the authenticated
- * `net.Socket` (paused until the caller attaches listeners, e.g. `@apackdev/link`'s `stream(socket)`)
- * alongside any post-handshake bytes already buffered.
- */
-export function connectToolSocket(options: ConnectToolSocketOptions): Promise<ToolSocketConnection> {
-  if (typeof options.socket !== 'string' || options.socket.length === 0) {
-    return Promise.reject(new Error('connectToolSocket requires a non-empty socket address'));
-  }
-  if (typeof options.token !== 'string' || options.token.length === 0) {
-    return Promise.reject(new Error('connectToolSocket requires a non-empty token'));
-  }
-  const timeoutMs = options.timeoutMs ?? DEFAULT_HANDSHAKE_TIMEOUT_MS;
-  const maxHandshakeBytes = options.maxHandshakeBytes ?? DEFAULT_MAX_HANDSHAKE_BYTES;
-  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
-    return Promise.reject(new RangeError(`timeoutMs must be a positive number, got ${timeoutMs}`));
-  }
-  if (!Number.isSafeInteger(maxHandshakeBytes) || maxHandshakeBytes <= 0) {
-    return Promise.reject(new RangeError(`maxHandshakeBytes must be a positive integer, got ${maxHandshakeBytes}`));
-  }
-
-  return new Promise<ToolSocketConnection>((resolve, reject) => {
-    const socket = net.connect(options.socket);
-    const chunks: Buffer[] = [];
-    let accumulatedBytes = 0;
-    let settled = false;
-
-    const cleanup = () => {
-      clearTimeout(timer);
-      socket.off('connect', onConnect);
-      socket.off('data', onData);
-      socket.off('error', onError);
-      socket.off('end', onClose);
-      socket.off('close', onClose);
-    };
-
-    const fail = (error: Error) => {
-      if (settled) return;
-      settled = true;
-      cleanup();
-      socket.on('error', () => {});
-      socket.destroy();
-      reject(error);
-    };
-
-    const timer = setTimeout(() => {
-      fail(new Error(`Tool socket handshake timed out after ${timeoutMs} ms`));
-    }, timeoutMs);
-    timer.unref();
-
-    const onConnect = () => {
-      socket.write(`${JSON.stringify({ toolToken: options.token })}\n`);
-    };
-
-    const onError = (error: Error) => {
-      fail(error);
-    };
-
-    const onClose = () => {
-      fail(new Error('Tool socket closed during handshake'));
-    };
-
-    const onData = (chunk: Buffer) => {
-      if (settled) return;
-      const newlineIndex = chunk.indexOf(0x0a);
-      if (newlineIndex === -1) {
-        accumulatedBytes += chunk.length;
-        if (accumulatedBytes >= maxHandshakeBytes) {
-          fail(new Error(`Tool socket handshake response exceeded ${maxHandshakeBytes} bytes`));
-          return;
-        }
-        chunks.push(chunk);
-        return;
-      }
-
-      const lineBytesWithNewline = accumulatedBytes + newlineIndex + 1;
-      if (lineBytesWithNewline > maxHandshakeBytes) {
-        fail(new Error(`Tool socket handshake response exceeded ${maxHandshakeBytes} bytes`));
-        return;
-      }
-
-      settled = true;
-      socket.pause();
-
-      const lineHead = chunk.subarray(0, newlineIndex);
-      const lineBuffer = chunks.length === 0 ? lineHead : Buffer.concat([...chunks, lineHead]);
-      if (!parseAckHandshakeLine(lineBuffer)) {
-        cleanup();
-        socket.on('error', () => {});
-        socket.destroy();
-        reject(new Error('Tool socket server sent an invalid handshake acknowledgement'));
-        return;
-      }
-
-      const trailing = chunk.subarray(newlineIndex + 1);
-      const initialBytes = trailing.length > 0 ? Buffer.from(trailing) : Buffer.alloc(0);
-      // Install the post-handshake guard BEFORE detaching handshake listeners so there is never an unprotected
-      // window where `'error'` has no listener or `'close'`/`'end'` fires unnoticed across the microtask hop.
-      installHandoffGuard(socket);
-      cleanup();
-      pauseUntilConsumed(socket);
-      resolve({ socket, initialBytes });
-    };
-
-    socket.once('connect', onConnect);
-    socket.on('data', onData);
-    socket.on('error', onError);
-    socket.on('end', onClose);
-    socket.on('close', onClose);
-  });
+  return { address, close, [Symbol.dispose]: () => void close() };
 }

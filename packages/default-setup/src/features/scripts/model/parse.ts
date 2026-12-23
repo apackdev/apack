@@ -19,6 +19,20 @@ export const nameAt: Check<string> = (value, at) => {
   return name;
 };
 
+/** Whether an id is that of something a pack ships, `<pack>/<id>`, rather than of a row */
+export const isShippedId = (id: string): boolean => /^[^/\s]+\/[^/\s]+$/.test(id);
+
+/** The id of a row of a type, or of something a pack ships */
+export const idAt =
+  (type: string): Check<string> =>
+  (value, at) => {
+    const id = nameAt(value, at);
+    if (!isShippedId(id) && !(id.startsWith(`${type}-`) && id.length > type.length + 1)) {
+      throw new Error(`${at} should be "${type}-…", or "<pack>/<name>" for one that a pack ships`);
+    }
+    return id;
+  };
+
 export const numberAt: Check<number> = (value, at) => {
   if (typeof value !== 'number') throw wrong(value, at, 'a number');
   return value;
@@ -66,12 +80,10 @@ export function objectsIn(text: string): Array<Record<string, unknown>> {
   return items.map((item, index) => objectAt(item, items.length === 1 ? 'It' : `Item ${index + 1}`));
 }
 
-/** What the file of something called `label` is named: `Greet a new thread` is `greet-a-new-thread.json` */
-export function fileNameOf(label: string): string {
-  const name = label
+/** What a file of something called `label` is named, without its ending: `Greet a new thread` is `greet-a-new-thread` */
+export const fileNameOf = (label: string): string =>
+  label
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, '-')
     .slice(0, 60)
-    .replace(/^-|-$/g, '');
-  return `${name || 'untitled'}.json`;
-}
+    .replace(/^-|-$/g, '') || 'untitled';

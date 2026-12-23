@@ -5,16 +5,42 @@
 // same feature, view and arguments (`viewKey`), and the watch stops when the last of them unsubscribes, so ten
 // windows on one page cost one read per commit. A subscriber that joins a running watch is handed its last result.
 //
-// **The registry is what a view's code is.** A pack registering, being replaced or unregistering restarts that pack's
-// watches on whatever `getPackRegistration` answers now: a reload re-runs them on the new code, and a pack that's
-// gone, or a view it no longer declares, is delivered as an error and comes back when the pack does.
+// **The registry is what a view's code is, and what the packs ship is read from it.** A pack registering, being replaced or
+// unregistering restarts every watch: that pack's on whatever `getPackRegistration` answers now, and the others because
+// any of them may list what every pack ships, which no engine tracks. One whose result stays the same delivers nothing.
+// A pack that's gone, or a view it no longer declares, is delivered as an error and comes back when the pack does.
+//
+// **A view may be of another database** (`WatchedElsewhere`: the run history's, by `historyView`), which then watches it.
 //
 // Who subscribes is the caller's: the server link bus holds one subscription per `@apackdev/link` follow, so a window
 // closing its link ends its own, and the test harness one per watch a spec opens.
 import type { Ears } from '@elmdb/ears';
-import { viewKey, type PackRegistration, type ViewRead, type ViewRequest, type ViewUpdate } from '@apackdev/sdk/framework';
+import {
+  viewKey,
+  type PackRegistration,
+  type ViewRead,
+  type ViewRequest,
+  type ViewUpdate,
+  type WatchedElsewhere,
+} from '@apackdev/sdk/framework';
 import { splitRef } from '@apackdev/sdk/ids';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
+
+/**
+ * A view of what the host keeps outside the database (the settings as they apply, the stored keys, the packs), which
+ * says itself when it changed.
+ *
+ * A change is delivered as it is made, before the call that made it returns, so a window has it ahead of the answer to
+ * the ask that caused it and of everything that follows from it.
+ */
+interface HostView {
+  (): unknown;
+  /** Calls `listener` after each change; returns the unsubscribe */
+  onChange(listener: () => void): () => void;
+}
+
+/** A view of `read`'s value, read again whenever `onChange` calls back */
+export const hostView = (read: () => unknown, onChange: HostView['onChange']): HostView => Object.assign(() => read(), { onChange });
 
 type ViewObserver = (update: ViewUpdate) => void;
 
@@ -90,6 +116,29 @@ export function createViewHost({ ears, packs }: ViewHostOptions): ViewHost {
     return read;
   };
 
+  const startHostView = (shared: SharedView, view: HostView) => {
+    let running = true;
+    let shown = false;
+    const show = () => {
+      if (!running) return;
+      shown = true;
+      deliver(shared, readHostView(view, ears().lastCommit()));
+    };
+    const unlisten = view.onChange(show);
+    // As every view, its first result comes after the caller has returned
+    queueMicrotask(() => {
+      if (!shown) show();
+    });
+    shared.stop = () => {
+      running = false;
+      unlisten();
+    };
+    shared.caughtUp = (then) => {
+      if (shown || !running) then();
+      else queueMicrotask(then);
+    };
+  };
+
   const start = (shared: SharedView) => {
     const read = resolve(shared);
     if (typeof read === 'string') {
@@ -111,12 +160,19 @@ export function createViewHost({ ears, packs }: ViewHostOptions): ViewHost {
       };
       return;
     }
+    if ('onChange' in read) {
+      startHostView(shared, read as HostView);
+      return;
+    }
     const args = shared.request.args;
-    const watching = ears().watch(
+    const isElsewhere = 'watch' in read;
+    // A window orders what it is sent by the commits of the app's own database
+    const at = (commit: number) => (isElsewhere ? ears().lastCommit() : commit);
+    const watching = (isElsewhere ? (read as unknown as WatchedElsewhere) : ears()).watch(
       () => (read as (args: unknown) => unknown)(args),
       {
-        next: (value, commit) => deliver(shared, { ok: true, value, commit }),
-        error: (error, commit) => deliver(shared, { ok: false, error: errorMessage(error), commit }),
+        next: (value, commit) => deliver(shared, { ok: true, value, commit: at(commit) }),
+        error: (error, commit) => deliver(shared, { ok: false, error: errorMessage(error), commit: at(commit) }),
       },
       { label: `${shared.request.ref} · ${shared.request.view}` },
     );
@@ -126,9 +182,10 @@ export function createViewHost({ ears, packs }: ViewHostOptions): ViewHost {
     };
   };
 
-  const unlisten = packs.onRegistrationChanged((packId) => {
+  const unlisten = packs.onRegistrationChanged(() => {
     for (const shared of views.values()) {
-      if (shared.packId !== packId) continue;
+      // One that names no feature is no pack's to answer
+      if (!shared.packId) continue;
       shared.stop();
       start(shared);
     }
@@ -213,6 +270,14 @@ export function createViewHost({ ears, packs }: ViewHostOptions): ViewHost {
       views.clear();
     },
   };
+}
+
+function readHostView(view: HostView, commit: number): ViewUpdate {
+  try {
+    return { ok: true, value: view(), commit };
+  } catch (error) {
+    return { ok: false, error: errorMessage(error), commit };
+  }
 }
 
 /**

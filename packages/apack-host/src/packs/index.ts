@@ -19,14 +19,7 @@ export { withModuleBridge } from './module-bridge.ts';
 export { discoverPacks, installedPacks } from './discovery.ts';
 export type { DiscoveredPack, InstalledPack, PackManifest } from './discovery.ts';
 export { createContributionCatalog, readInstalledContributionCatalog } from './catalog.ts';
-export type {
-  PackCatalogEntry,
-  PackCatalogSource,
-  PackCatalogSnapshot,
-  PackCatalogFrame,
-  SourcePackDeclaration,
-  SurfaceCatalogEntry,
-} from './catalog.ts';
+export type { PackCatalogEntry, PackCatalogSource, PackCatalogSnapshot, SourcePackDeclaration, SurfaceCatalogEntry } from './catalog.ts';
 export {
   assertPackServiceRequirements,
   packServiceContracts,

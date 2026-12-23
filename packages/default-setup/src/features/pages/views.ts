@@ -1,0 +1,167 @@
+// What the windows read of the pages, live. The tree reads no page's text, so typing in one is heard by the windows that
+// show it and by no other.
+import { query } from './doors.ts';
+import type { Document, PageId } from './entities.ts';
+import { beginningOf, excerptOf, type Mark } from './excerpt.ts';
+import { hashOf } from './shipped.ts';
+import { ENTRY_FIELDS, inTreeOrder, type PageEntry } from './tree.ts';
+
+/** A page where a list names it */
+const LISTED = ['title', 'type', 'icon', 'completed'] as const;
+export interface ListedPage extends Pick<Document, (typeof LISTED)[number]> {
+  id: PageId;
+}
+
+const SHOWN = [
+  ...LISTED,
+  'content',
+  'tags',
+  'favorite',
+  'hideCompleted',
+  'description',
+  'path',
+  'shortCode',
+  'createdAt',
+  'updatedAt',
+  'trashedAt',
+] as const;
+/** A page as it is shown when it is open */
+export interface OpenPage extends Pick<Document, (typeof SHOWN)[number]> {
+  id: PageId;
+  /** Whether a pack ships it and it isn't what the pack wrote any more, so it can be put back */
+  isChanged: boolean;
+}
+
+/** A page that was found, with the words it was found by marked in its title and in a line of what it says */
+export interface FoundPage extends ListedPage {
+  tags: string[];
+  titleMarks: Mark[];
+  text: string;
+  textMarks: Mark[];
+}
+
+/** A page in the trash, with how many went there with it from under it */
+export interface TrashedPage extends ListedPage {
+  trashedAt: number;
+  under: number;
+}
+
+export interface SlashCommand {
+  id: PageId;
+  name: string;
+  description?: string;
+}
+
+const SEARCHED = [...LISTED, 'tags', 'content', 'description'] as const;
+/** How many pages a search reads, and how many it answers of them */
+const MOST_READ = 100;
+const MOST_FOUND = 40;
+
+const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+
+export const views = {
+  /** Every page as the tree shows it, in the order it is drawn */
+  tree: (): PageEntry[] =>
+    inTreeOrder(query('Document').pick(ENTRY_FIELDS), query(['Document', 'PageTree']).outEdges('contains', 'Document')),
+
+  /** A page to show. One in the trash still is, and says since when. `null` is one that is gone for good */
+  byId: ({ id }: { id: PageId }): OpenPage | null => {
+    const page = query.withTrashed.ids(id).pickOne(SHOWN);
+    if (!page) return null;
+    const packs = query('PackPages').pick(['written']);
+    const written = packs.map((pack) => pack.written[id]).find((hash) => hash !== undefined);
+    return { ...page, isChanged: written !== undefined && written !== hashOf(page) };
+  },
+
+  /** The pages whose text links to one */
+  backlinks: ({ id }: { id: PageId }): ListedPage[] => query('Document').where('links', id).orderBy('title').pick(LISTED),
+
+  /** The pages that have the words of `text`, or the tag, or both: the best first */
+  search: ({ text, tag }: { text: string; tag?: string }): FoundPage[] => {
+    const among = tag === undefined ? query('Document') : query('Document').where('tags', tag);
+    if (!text.trim())
+      return tag === undefined
+        ? []
+        : among
+            .orderBy('title')
+            .limit(MOST_FOUND)
+            .pick(SEARCHED)
+            .map((page) => asFound(page));
+    return among
+      .search(text, { prefix: true })
+      .limit(MOST_READ)
+      .hits({ fields: SEARCHED, highlights: true })
+      .flatMap(({ row, highlights = {} }) => {
+        const marksIn = (field: string) => (highlights[field] ?? []).map(([, from, to]): Mark => [from, to]);
+        const excerpt = excerptOf(row.content, marksIn('content')) ?? excerptOf(row.description ?? '', marksIn('description'));
+        // Nobody who looks for a word means the address of a link
+        const isSeen = excerpt ?? highlights.title ?? highlights.tags;
+        return isSeen ? asFound(row, marksIn('title'), excerpt) : [];
+      })
+      .slice(0, MOST_FOUND);
+  },
+
+  /** The pages that were open last, the latest first */
+  recent: ({ limit }: { limit: number }): (ListedPage & { seenAt: number })[] =>
+    query('Document')
+      .has('seenAt')
+      .orderBy('seenAt', 'desc')
+      .limit(limit)
+      .pick([...LISTED, 'seenAt'])
+      .map((page) => ({ ...page, seenAt: page.seenAt! })),
+
+  /** What is in the trash, the latest first. Pages that went there with the one they are under aren't listed */
+  trash: (): TrashedPage[] => {
+    const pages = query.trashed('Document').pick([...LISTED, 'trashedAt']);
+    const byId = new Map<string, (typeof pages)[number]>(pages.map((page) => [page.id, page]));
+    const parents = new Map<string, string>(
+      query
+        .trashed('Document')
+        .outEdges('contains', 'Document')
+        .map(({ source, target }) => [target, source]),
+    );
+    const wentWith = (page: (typeof pages)[number]): (typeof pages)[number] => {
+      const parent = byId.get(parents.get(page.id) ?? '');
+      return parent && parent.trashedAt === page.trashedAt ? wentWith(parent) : page;
+    };
+    return [...Map.groupBy(pages, wentWith)]
+      .map(([page, together]) => ({ ...page, trashedAt: page.trashedAt!, under: together.length - 1 }))
+      .toSorted((a, b) => b.trashedAt - a.trashedAt);
+  },
+
+  /** The slash commands, by the names they are typed by */
+  commands: (): SlashCommand[] =>
+    query('Document')
+      .where('type', 'command')
+      .pick(['title', 'description'])
+      .flatMap(({ id, title, description }) => {
+        const name = commandName(title);
+        return name ? [{ id, name, ...(description && { description }) }] : [];
+      })
+      .toSorted((a, b) => byName.compare(a.name, b.name)),
+
+  /** The tags pages have, with how many have each */
+  tags: (): { name: string; count: number }[] => {
+    const counts = Map.groupBy(
+      query('Document')
+        .pick(['tags'])
+        .flatMap(({ tags }) => tags),
+      (tag) => tag,
+    );
+    return [...counts].map(([name, pages]) => ({ name, count: pages.length })).toSorted((a, b) => byName.compare(a.name, b.name));
+  },
+
+  /** When a file of a folder on disk was last saved from one of the windows */
+  fileSavedAt: ({ id }: { id: PageId }): number | null => query.ids(id).pickOne(['fileSavedAt'])?.fileSavedAt ?? null,
+};
+
+/** The word a slash command is typed by: its title, without the slash some give it and without spaces */
+export const commandName = (title: string): string => title.trim().replace(/^\/+/, '').replace(/\s+/g, '-');
+
+type SearchedPage = Pick<Document, (typeof SEARCHED)[number]> & { id: PageId };
+
+const asFound = (
+  { content, description, ...page }: SearchedPage,
+  titleMarks: Mark[] = [],
+  { text, marks } = beginningOf(description || content),
+): FoundPage => ({ ...page, titleMarks, text, textMarks: marks });

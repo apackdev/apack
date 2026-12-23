@@ -4,10 +4,10 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { effectScope, h, nextTick, reactive, type EffectScope } from 'vue';
 import { ContextMenuContent, ContextMenuItem, ContextMenuPortal, ContextMenuRoot, ContextMenuTrigger } from 'reka-ui';
 import { Copy } from 'lucide-vue-next';
+import { byRole, mount, press, unmountAll } from '@apackdev/sdk/testing/fe';
 import ContextMenuPopup from '../../src/design/ContextMenuPopup.vue';
 import { useContextMenu } from '../../src/composables/useContextMenu.ts';
 import { useGestureKeys } from '../../src/composables/useGestureKeys.ts';
-import { byRole, mount, press, unmountAll } from '../_support/mount.ts';
 
 let scope: EffectScope;
 const platform = (name: string) => vi.stubGlobal('navigator', { platform: name, userAgent: navigator.userAgent });

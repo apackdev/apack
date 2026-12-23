@@ -2,7 +2,7 @@
 
 import type { Services, EntityId } from '#generated/services.ts';
 import type { AgentTurnChanges, DiffArtifactContent } from '#features/threads/be/types.ts';
-import { parseUnifiedDiff } from '#features/agents/be/parse-diff.ts';
+import { parseUnifiedDiff } from '../../../../features/agents/be/parse-diff.ts';
 
 interface FinishedTurn {
   threadId: EntityId;

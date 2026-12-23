@@ -15,7 +15,7 @@ import {
   type PackStep,
   type RunFlowStep,
 } from '@apackdev/sdk/define';
-import { listAt, nameAt, numberAt, objectAt, objectsIn, oneOf, optionalAt, textAt } from '#features/scripts/model/parse.ts';
+import { idAt, listAt, nameAt, numberAt, objectAt, objectsIn, oneOf, optionalAt, textAt } from '#features/scripts/model/parse.ts';
 import { stepsOf } from './document.ts';
 import { documentOf } from './items.ts';
 
@@ -26,7 +26,7 @@ export const flowsIn = (text: string): FlowDefinition[] =>
   objectsIn(text).map((flow) => {
     if (flow.code !== undefined) throw new Error('It is a script: import it in Scripts');
     const document: FlowDefinition = {
-      id: nameAt(flow.id, 'id'),
+      id: idAt('Flow')(flow.id, 'id'),
       label: nameAt(flow.label, 'label'),
       ...optionalAt<Pick<FlowDocument, 'description'>>(flow, '', { description: textAt }),
       triggers: listAt(flow.triggers, 'triggers', triggerAt),

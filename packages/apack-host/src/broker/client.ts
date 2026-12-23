@@ -412,17 +412,6 @@ export interface Broker {
    * has already happened. Every session's listener has been told by the time this runs.
    */
   onGone(listener: () => void): void;
-  /**
-   * How many lines of scrollback the broker keeps per session, from its handshake.
-   *
-   * **The one scrollback number, and it is the broker's because the broker is what answers for it.** An
-   * emulator in this window holds whatever it was sent while attached; the broker holds this for every
-   * session whether or not a window is drawing one, and a `screen` read is what a reattaching window gets.
-   * Showing more than this would be showing lines that cannot survive a reattach, which is what two
-   * independent constants produced — 10,000 in the pool against 1,000 in the broker, so closing and
-   * reopening a window silently lost nine tenths of it.
-   */
-  readonly history: number;
 }
 
 interface Connection {
@@ -649,8 +638,7 @@ function startLockFile(socket: string): string {
  * wait, not merely around the spawn. A broker that finds another already holding its socket exits saying
  * so (`BROKER_HELD_EXIT`), so two starts that did overlap still end with one broker; what the lock saves
  * is the second process and the wait for it. Processes reach here together routinely: Electron main takes its lifetime hold while the
- * API server starts in the same tick (`ModuleRunner` calls every module's `enable` eagerly and chains only
- * the awaiting), and every dev API reload is another.
+ * API server starts beside it, and every dev API reload is another.
  *
  * Keyed on the socket, so suites with a socket each never wait on one another.
  */
@@ -848,9 +836,8 @@ export async function startBroker(options: BrokerOptions): Promise<Broker> {
   connection.send({ kind: 'hello', protocol: PROTOCOL_VERSION, role: 'client', challenge });
   // As in `holdBrokerSessions`: a refusal rejects the await rather than arriving as a `hello`, and either
   // way this connection is unusable and must not be left counted
-  let greeting: Event;
   try {
-    greeting = await greetingWithin(connection, options.startMs);
+    const greeting = await greetingWithin(connection, options.startMs);
     if (greeting.kind === 'hello' && greeting.protocol !== PROTOCOL_VERSION) {
       throw new BrokerError('HANDSHAKE', `the broker speaks protocol ${greeting.protocol}; this app speaks ${PROTOCOL_VERSION}`);
     }
@@ -859,7 +846,6 @@ export async function startBroker(options: BrokerOptions): Promise<Broker> {
     connection.destroy();
     throw error;
   }
-  const history = greeting.kind === 'hello' ? greeting.history : 0;
 
   /**
    * One session as its holder operates it, over this connection.
@@ -957,7 +943,6 @@ export async function startBroker(options: BrokerOptions): Promise<Broker> {
   });
 
   return {
-    history,
     async open({ cols, rows, shell, args, env, unset, cwd, colors, record, restore, images, imageFiles, marksKey }, sessionListeners) {
       connection.send({
         kind: 'spawn',

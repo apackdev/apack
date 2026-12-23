@@ -12,7 +12,8 @@
 // Two kinds every ask may fail as, whatever its contract says: `failed`, for anything its handler did not name (a
 // bug, a disk that gave out), and `unavailable`, for an ask nothing took — the system is not running, or the state
 // it is in does not accept the ask — which the bus answers itself.
-import type { CommandScope } from '../framework/commands.ts';
+import type { Port, PortSending } from '@apackdev/state';
+import type { CommandAsk } from '../framework/commands.ts';
 import type { Outcome } from '../helpers/outcome.ts';
 
 /** One ask a system answers, as its contract declares it under `asks` */
@@ -45,24 +46,12 @@ export type StandardFailureKind = 'failed' | 'unavailable';
 /** The asks a contract declares, by name; none when it declares none */
 export type ContractAsks<C> = C extends { asks: infer Asks } ? Asks : {};
 
-/** What a command's scope says it may refuse as, and tells whoever asked before the answer. Nothing of what it leaves open */
-type SaidInScope<Scope> =
-  Scope extends CommandScope<infer Refuses, infer Progress>
-    ? ([Refuses] extends [string] ? (string extends Refuses ? {} : { refuses: Record<Refuses, {}> }) : { refuses: Refuses })
-        & (unknown extends Progress ? {} : { progress: Progress })
-    : {};
-
-/**
- * A feature's commands (`FeatureCommands`) as asks: each takes what its `run` does, answers with what that returns or
- * resolves to, and is refused as what its scope's type says (`CommandScope`), or as the kinds it lists
- */
+/** A feature's commands (`FeatureCommands`) as asks, each as its function says (`CommandAsk`), or refused as the kinds it lists */
 export type CommandAsks<Commands> = {
-  [K in keyof Commands & string]: Commands[K] extends { run: (args: infer Args, scope: infer Scope) => infer Answer }
-    ? { args: unknown extends Args ? {} : Args; answer: Awaited<Answer> } & (Commands[K] extends {
-        refuses: readonly (infer Kind extends string)[];
-      }
-        ? { refuses: Record<Kind, {}> }
-        : SaidInScope<Scope>)
+  [K in keyof Commands & string]: Commands[K] extends { run: infer Run }
+    ? Commands[K] extends { refuses: readonly (infer Kind extends string)[] }
+      ? Omit<CommandAsk<Run>, 'refuses'> & { refuses: Record<Kind, {}> }
+      : CommandAsk<Run>
     : never;
 };
 
@@ -110,6 +99,9 @@ export type AskFailure<D = {}> =
 
 /** How an ask ended, as a value: its answer, or why it was not done */
 export type AskOutcome<D> = Outcome<AnswerPayload<D>, AskFailure<D>>;
+
+/** How an ask ended, where nothing types it */
+export type UntypedAskOutcome = Outcome<unknown, { readonly kind: string; readonly message: string }>;
 
 /** The event an asker sends for one of a contract's asks */
 export type AskEventOf<C, K extends AskName<C>> = { type: K } & AskPayload<ContractAsks<C>[K]>;
@@ -211,6 +203,44 @@ export const _progressed = (asked: string, update: unknown): AskProgressed => ({
 
 /** @internal The answer the bus gives an ask nothing took */
 export const _unavailable = (asked: string, message: string) => _failedAnswer(asked, { kind: 'unavailable', message });
+
+/**
+ * @internal Asks over `port` and resolves with how it ended. Aborting `signal` tells whoever is answering that nobody
+ * waits any more, and rejects with its reason.
+ */
+export function _askOver(
+  port: Pick<Port, 'ask'>,
+  to: string,
+  name: string,
+  args: unknown,
+  { signal, heard }: { signal?: AbortSignal; heard?: (update: unknown) => void } = {},
+  how?: PortSending,
+): Promise<UntypedAskOutcome> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(signal.reason);
+      return;
+    }
+    // Answered before `ask` has returned, there is nothing left to leave
+    let leave: (() => void) | undefined;
+    const abort = () => {
+      leave?.();
+      reject(signal!.reason);
+    };
+    signal?.addEventListener('abort', abort, { once: true });
+    leave = port.ask(
+      to,
+      name,
+      args,
+      (update) => heard?.(update),
+      (outcome) => {
+        signal?.removeEventListener('abort', abort);
+        resolve(outcome);
+      },
+      how,
+    );
+  });
+}
 
 /** Whether an event is one of the two answers an ask gets */
 export const isAskAnswer = (event: { type: string }): event is AskAnswered | AskFailed =>

@@ -15,11 +15,12 @@ import { blockRegistry } from '@apackdev/sdk/blocks';
 import { _contentWriterRegistry } from '@apackdev/sdk/content';
 import {
   getSettingsCatalog,
+  getFlowEvents,
   getShippedFlows,
   getShippedScripts,
   onPackCatalogChanged,
   type PackRegistration,
-  type ShippedScript,
+  type ScriptManifest,
 } from '@apackdev/sdk/framework';
 import { importCompiledContent, type ContentApplier } from '@apackdev/sdk/utils';
 import { SURFACE_EVENT_TYPES } from '@apackdev/sdk/events';
@@ -28,9 +29,7 @@ import { SURFACE_EVENT_TYPES } from '@apackdev/sdk/events';
 const receives = (...types: string[]) => new Set([...types, ...SURFACE_EVENT_TYPES]);
 
 // How this spec registers and unregisters packs: a registry it creates, bound for the SDK's lookups
-const registry = createNativePackTestRegistry({
-  settingsForPack: () => ({ get: <T>() => ({}) as T, set() {}, reset() {}, onChange: () => () => {} }),
-});
+const registry = createNativePackTestRegistry();
 startTestRuntime({ packs: registry });
 const register = (pack: PackRegistration) => registry.registerPack(pack);
 const unregister = (packId: string) => registry.unregisterPack(packId);
@@ -108,15 +107,14 @@ describe('steps', () => {
   });
 });
 
-describe('scripts and flows', () => {
-  const shipped = (id: string, label: string): ShippedScript => ({
+describe('scripts, flows and what those start on', () => {
+  const shipped = (id: string, label: string): ScriptManifest => ({
     id,
     kind: 'action',
     label,
     category: 'General',
     params: { type: 'object', properties: {} },
     code: '',
-    run: () => {},
   });
 
   it('are known by the pack that ships them, for as long as it is registered', () => {
@@ -139,6 +137,19 @@ describe('scripts and flows', () => {
     remove('first-pack');
     expect([...registry.scripts().keys()]).toEqual(['second-pack/notify']);
     expect(registry.flows().size).toBe(0);
+  });
+
+  it('are events by their own names, whichever feature declares them, for as long as its pack is registered', () => {
+    const added = { type: 'object' as const, title: 'A note was added', properties: {} };
+    const asked = { type: 'object' as const, title: 'A question was asked', properties: {} };
+    add({ id: 'first-pack', features: { notes: { flowEvents: { 'note.added': added } }, chat: {} } });
+    add({ id: 'second-pack', features: { chat: { flowEvents: { 'chat.asked': asked } } } });
+    expect([...getFlowEvents()]).toEqual([
+      ['note.added', added],
+      ['chat.asked', asked],
+    ]);
+    remove('first-pack');
+    expect([...getFlowEvents().keys()]).toEqual(['chat.asked']);
   });
 });
 
@@ -434,9 +445,7 @@ describe('a pack whose registration is refused', () => {
 });
 
 it('reads declared visibility before runtime registration and follows declaration replacement', () => {
-  const isolated = createNativePackTestRegistry({
-    settingsForPack: () => ({ get: <T>() => ({}) as T, set() {}, reset() {}, onChange: () => () => {} }),
-  });
+  const isolated = createNativePackTestRegistry();
   isolated.catalog.setNative([
     {
       id: 'static-pack',

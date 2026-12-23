@@ -1,9 +1,7 @@
 /**
  * Where the import rules look: the packs, the packages, and the files under a given path.
  *
- * The definition, not the rules — `scripts/check-import-specifiers.ts` is the command over it, the same split
- * as `scripts/spec.ts` over `scripts/lib/spec-plan.ts`. These were four separate regions of that file, far
- * enough apart that `PACK_CODE_DIRS` was declared after seven functions that take it as a default.
+ * The definition, not the rules — `scripts/check-import-specifiers.ts` is the command over it.
  *
  * **It walks the filesystem, and cannot ask git.** Every function here takes a `root`, and the rules' own specs
  * pass one from `mkdtempSync` — a fixture tree that is no git repository, where `git ls-files` answers nothing.
@@ -113,7 +111,7 @@ export const packCodeDirs = (): readonly string[] => PACK_CODE_DIRS;
 /**
  * Every package's own code. Derived from `packages/*`, not listed: the list named five of the fifteen, and
  * pointing the rule at the rest found 87 unmigrated specifiers in `@app/main` and `@app/preload` — both of
- * which bundle (one `dist/index.js` each), so `./AppModule.js` named a file that never exists.
+ * which bundle (one file each), so `./app-window.js` named a file that never exists.
  */
 export const CHECKED_DIRS = fs
   .readdirSync(path.join(repoRoot, 'packages'), { withFileTypes: true })

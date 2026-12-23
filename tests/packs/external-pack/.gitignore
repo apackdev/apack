@@ -6,7 +6,5 @@ src/__generated__/
 
 # Test output
 
-# `apack drive` scaffolds this on first use, which verifying the command against this fixture
-# does. Untracked files under a declared chain input fail `chain-inputs`' gitignored-input check,
-# so a verification run would otherwise have to be cleaned up by hand afterwards.
+# `apack drive` scaffolds this on first use, which verifying the command against this fixture does
 drive/

@@ -1,13 +1,10 @@
-import type { SecretsClient } from '@apackdev/sdk/fe';
+import { HOST, type SecretsAsks } from '@apackdev/host/fe';
+import { _askOver } from '@apackdev/sdk/events';
 import { windowTransport } from '@/transport';
 
-/** `secretsClient` in `@apackdev/sdk/fe`: off-bus Control Lane RPCs so secret values never enter `@apackdev/link`. */
-export const secretsClient: SecretsClient = {
-  list: () => windowTransport.controlCall('secrets.list'),
-  add: (provider, label, value) => windowTransport.controlCall('secrets.add', { provider, label, value }),
-  replaceValue: (id, value) => windowTransport.controlCall('secrets.replaceValue', { id, value }),
-  select: (id) => windowTransport.controlCall('secrets.select', { id }),
-  rename: (id, label) => windowTransport.controlCall('secrets.rename', { id, label }),
-  delete: (id) => windowTransport.controlCall('secrets.delete', { id }),
-  allowUnprotected: () => windowTransport.controlCall('secrets.allowUnprotected'),
-};
+/** Asks for a change to the user's API keys, throwing why when it is refused. The keys as they are then are followed */
+export async function changeSecrets<K extends keyof SecretsAsks>(name: K, args: SecretsAsks[K]['args']): Promise<void> {
+  // Private: its arguments hold a key's value
+  const outcome = await _askOver(windowTransport, HOST.secrets, name, args, {}, { private: true });
+  if (!outcome.ok) throw new Error(outcome.failure.message);
+}

@@ -2,10 +2,10 @@
 // What a screen reader calls the parts that show no words
 import { afterEach, expect, it, vi } from 'vitest';
 import { h } from 'vue';
+import { byRole, mount, press, unmountAll } from '@apackdev/sdk/testing/fe';
 import ColorPicker from '../../src/design/ColorPicker.vue';
 import ImageLightbox from '../../src/design/ImageLightbox.vue';
 import NameSaveHeader from '../../src/design/NameSaveHeader.vue';
-import { byRole, mount, press, unmountAll } from '../_support/mount.ts';
 
 afterEach(unmountAll);
 

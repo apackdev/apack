@@ -8,8 +8,9 @@
 import type { AnyState } from '@apackdev/state';
 import type { RankDeclaration, RelationRules, RowRules } from '@elmdb/ears';
 import type { FlowDefinition } from '../define/flow.ts';
+import type { ParamSchema } from '../define/script.ts';
 import type { FeatureCommands } from './commands.ts';
-import type { ShippedScript } from './pack-manifest.ts';
+import type { ScriptManifest } from './pack-manifest.ts';
 
 /** A versioned change: declared target/description with a checked executable function. */
 export interface PackMigration {
@@ -104,6 +105,8 @@ export interface PackFeature {
   views?: import('./views.ts').ViewDefinitions;
   /** The feature's projections (apack.json `features.<id>.projections`): rows it derives from others */
   projections?: import('./projections.ts').ProjectionDefinitions;
+  /** What the feature has flows start on, by name, each with what it carries */
+  flowEvents?: Readonly<Record<string, ParamSchema>>;
 }
 
 export interface PackRegistration {
@@ -132,7 +135,7 @@ export interface PackRegistration {
   artifacts?: import('../artifacts/types.ts').ArtifactDefinition[];
   blocks?: import('../blocks/types.ts').BlockDefinition[];
   /** The actions and prompts the pack ships, each by its id in the pack */
-  scripts?: ShippedScript[];
+  scripts?: readonly ScriptManifest[];
   /** The flows the pack ships, each by its id in the pack */
   flows?: FlowDefinition[];
   /** Content writers for the entity types this pack owns (apack.json `content.writers`) */

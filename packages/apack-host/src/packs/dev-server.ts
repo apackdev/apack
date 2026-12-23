@@ -1,6 +1,6 @@
 /**
- * `apack pack dev` state: which packs have a Vite dev server the app's `pack://` handler proxies their
- * frontend requests to. It lives in the data dir beside the packs, never inside an installed pack
+ * `apack pack dev` state: which packs have a Vite dev server, which the app's pages then import their
+ * frontend from. It lives in the data dir beside the packs, never inside an installed pack
  * directory, which holds exactly the verified pack files and is replaced on every install.
  *
  *   <userDataDir>/apack/pack-dev-servers/<packId>.json   { port, pid }
@@ -39,7 +39,7 @@ export function devServerMarkerPath(userDataDir: string, packId: string): string
 export function writeDevServerMarker(userDataDir: string, packId: string, marker: DevServerMarker): string {
   const file = devServerMarkerPath(userDataDir, packId);
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  // Written aside and renamed, so the protocol handler never reads a half-written marker
+  // Written aside and renamed, so the API never reads a half-written marker
   const temp = `${file}.${process.pid}.tmp`;
   fs.writeFileSync(temp, JSON.stringify(marker));
   fs.renameSync(temp, file);
@@ -51,8 +51,8 @@ export function removeDevServerMarker(userDataDir: string, packId: string): void
 }
 
 /**
- * The dev server URL for a `pack://<packId><filePath>` request, or null when the pack has no dev
- * server. Throws when the marker exists but doesn't name a valid port.
+ * The address of `filePath` on the pack's dev server, or null when the pack has none. Throws when the marker exists but
+ * doesn't name a valid port.
  */
 export function devServerUrl(userDataDir: string, packId: string, filePath: string): string | null {
   const markerPath = devServerMarkerPath(userDataDir, packId);

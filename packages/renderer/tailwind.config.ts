@@ -2,7 +2,8 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import type { Config } from 'tailwindcss';
 import containerQueries from '@tailwindcss/container-queries';
-import { uiTailwindPreset } from '@apackdev/ui/tailwind-preset';
+// By its path: Tailwind loads this file with a loader of its own, which would take the package's build by its name
+import { uiTailwindPreset } from '../apack-ui/src/tailwind-preset';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const packagesDir = path.join(__dirname, '..');

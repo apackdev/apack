@@ -57,11 +57,11 @@ import {
   ruleTable,
   findClockedDeadlinesInSource,
   findSyncSpawnsInSpecs,
+  RUNTIME_ONLY_DEPS,
 } from '../../../scripts/check-import-specifiers.ts';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
 import { packFixture as buildPackFixture } from '@apackdev/sdk/testing/pack-fixture';
 import { population } from '@apackdev/sdk/testing';
-import { RUNTIME_ONLY_DEPS, workspaceDeps } from '../../../scripts/lib/workspace-deps.ts';
 import { filesUnder } from '../../../scripts/lib/import-populations.ts';
 
 /** scripts/check-import-specifiers.ts, over a temp tree holding the modules the checks resolve against */
@@ -559,8 +559,7 @@ describe('findUpwardImports', () => {
     ]);
   });
 
-  // The reason comes from RUNTIME_ONLY_DEPS, which `workspaceDeps` reads too — a permission is unused because
-  // its dependency is a process dependency, so one record answers both
+  // The reason comes from RUNTIME_ONLY_DEPS: a permission is unused because its dependency is started, not imported
   it('reports a reason for a permission that is now used', () => {
     allowed();
     const WHY = 'kept for the packaged app rather than for an import';
@@ -588,14 +587,7 @@ describe('findUpwardImports', () => {
   });
 });
 
-/**
- * `workspaceDeps` reads manifests to answer "what does this package compile", which is a guess about someone
- * else's code — a proxy, and this repo's rule is that a proxy needs a self-check. This is it, in the direction
- * nothing asked: a declaration no import needs, which silently widens every cache key derived from it.
- *
- * The list is read twice, which is why the last case sits here rather than beside `workspaceDeps`: the same
- * entry that excuses a declaration is the one that keeps it out of the key.
- */
+/** A declaration no import needs makes the steps of `npm run chain` run for changes that cannot matter */
 describe('findUnimportedDependencies', () => {
   const WHY = 'spawned by path, not imported';
 
@@ -611,14 +603,6 @@ describe('findUnimportedDependencies', () => {
     expect(findUnimportedDependencies(repoRootDir(), stale)).toEqual([
       `packages/main: imports @apackdev/sdk, so its RUNTIME_ONLY_DEPS entry (${WHY}) no longer applies`,
     ]);
-  });
-
-  // The other reader. Without it `typecheck:main` declared 1868 files, 195 of them from packages main imports
-  // nothing from, against 52 of its own source
-  it('keeps a process dependency out of the cache key', () => {
-    expect(workspaceDeps('main')).not.toContain('apack-cli');
-    expect(workspaceDeps('main'), 'the deps main really compiles').toContain('apack-host');
-    expect([...RUNTIME_ONLY_DEPS.keys()]).toContain('packages/main @apackdev/cli');
   });
 
   it('holds for the repo', () => {
@@ -2202,19 +2186,19 @@ describe('findEmulatorImports', () => {
 });
 
 describe('findSchemeRegistrations', () => {
-  const REGISTRAR = 'packages/main/src/modules/privileged-schemes/PrivilegedSchemes.ts';
+  const REGISTRAR = 'packages/main/src/modules/privileged-schemes.ts';
   const CALL = "import { protocol } from 'electron';\nprotocol.registerSchemesAsPrivileged([]);";
 
   it('flags a registration in any other module', () => {
-    write('packages/main/src/modules/media-protocol/MediaProtocol.ts', CALL);
+    write('packages/main/src/modules/media.ts', CALL);
     expect(findSchemeRegistrations(['src'], root)).toEqual([
-      expect.stringMatching(/^src\/packages\/main\/src\/modules\/media-protocol\/MediaProtocol\.ts:2: registerSchemesAsPrivileged/),
+      expect.stringMatching(/^src\/packages\/main\/src\/modules\/media\.ts:2: registerSchemesAsPrivileged/),
     ]);
   });
 
   it('allows the registrar, and a mention in a comment', () => {
     writeAt(REGISTRAR, CALL);
-    write('packages/main/src/modules/pack-protocol/PackProtocol.ts', '// never protocol.registerSchemesAsPrivileged here');
+    write('packages/main/src/modules/pack-protocol.ts', '// never protocol.registerSchemesAsPrivileged here');
     expect(findSchemeRegistrations(['packages/main/src', 'src'], root)).toEqual([]);
   });
 });

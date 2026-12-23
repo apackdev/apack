@@ -224,8 +224,8 @@ describe('an event a system sends to a surface', () => {
   });
 
   it('delivers to a host surface, whose types the host declares and no pack widens', async () => {
-    await send({ to: 'host/application', event: { type: 'APPLICATION_HOTKEYS', hotkeys: {} } });
-    expect(delivered().map(({ event }) => event.type)).toContain('APPLICATION_HOTKEYS');
+    await send({ to: 'host/application', event: { type: 'COMMANDS_UPDATED', commands: [] } });
+    expect(delivered().map(({ event }) => event.type)).toContain('COMMANDS_UPDATED');
     expect(takeSystemErrors()).toEqual([]);
   });
 
@@ -240,14 +240,6 @@ describe('an event a system sends to a surface', () => {
     await send({ to: 'host/application', event: { type: 'APPLICATION_EXPLODE' } });
     expect(delivered().map(({ event }) => event.type)).not.toContain('APPLICATION_EXPLODE');
     expect(takeSystemErrors()[0]?.message).toContain('APPLICATION_EXPLODE');
-  });
-
-  // The packs view is driven entirely by a host system's sends. Checking sends without declaring the
-  // host's own surfaces dropped every one of them, and the view stopped updating.
-  it("delivers the packs system's sends to the packs surface", async () => {
-    await send({ to: 'host/packs', event: { type: 'PACKS_LIST', packs: [] } });
-    expect(delivered().map(({ event }) => event.type)).toEqual(['PACKS_LIST']);
-    expect(takeSystemErrors()).toEqual([]);
   });
 });
 

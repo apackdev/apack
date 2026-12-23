@@ -1,14 +1,12 @@
 // What Settings asks before it takes something away, and what it says of what it could not do
-import '../../../../apack-ui/tests/_support/browser.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, ref } from 'vue';
-import { fakePrompts, startFeTestRuntime } from '@apackdev/sdk/testing/fe';
-import { byRole, mount, settle, unmountAll } from '../../../../apack-ui/tests/_support/mount.ts';
+import { byRole, fakePrompts, mount, settle, startFeTestRuntime, unmountAll } from '@apackdev/sdk/testing/fe';
 
-const { send, resetSettings, deleteKey } = vi.hoisted(() => ({
+const { send, resetSettings, changeSecrets } = vi.hoisted(() => ({
   send: vi.fn(),
   resetSettings: vi.fn(),
-  deleteKey: vi.fn(async () => {}),
+  changeSecrets: vi.fn(async () => {}),
 }));
 const work = { id: 'k1', provider: 'anthropic', label: 'Work', selected: true, last4: '1234', createdAt: '2026-01-01' };
 vi.mock('@apackdev/host/fe', async (original) => ({
@@ -16,6 +14,7 @@ vi.mock('@apackdev/host/fe', async (original) => ({
   useHostState: () => ({ state: ref({ at: 'idle', data: { secrets: [work], secretsStatus: null, resetting: false } }), send }),
 }));
 vi.mock('@/runtime/settings', () => ({ useWindowSettingsSnapshot: () => ref({ runId: 'run' }), settingsPort: {} }));
+vi.mock('@/transport/secrets', () => ({ changeSecrets }));
 vi.mock('@/views/settings/save', () => ({
   useSettingsSaveStatus: () => ({ saveStatus: ref('idle'), problems: ref([]), updateSettings: vi.fn(), resetSettings }),
 }));
@@ -43,7 +42,7 @@ let prompts: ReturnType<typeof fakePrompts>;
 let stopHost: () => void;
 beforeEach(() => {
   prompts = fakePrompts({ confirm: () => agrees });
-  stopHost = startFeTestRuntime({ prompts, secrets: { delete: deleteKey } as never });
+  stopHost = startFeTestRuntime({ prompts });
 });
 afterEach(() => {
   unmountAll();
@@ -98,7 +97,7 @@ describe.each([true, false])('when the person answers %s', (agreed) => {
     await mount(Secrets, {});
     await click('Delete key');
     expect(prompts.confirmations).toMatchObject([{ title: 'Delete the key “Work”?', action: 'Delete', danger: true }]);
-    expect(deleteKey.mock.calls).toEqual(agreed ? [['k1']] : []);
+    expect(changeSecrets.mock.calls).toEqual(agreed ? [['delete', { id: 'k1' }]] : []);
   });
 
   it('removes a project, though another window saved the list while the question was open', async () => {

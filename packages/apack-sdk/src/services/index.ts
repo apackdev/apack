@@ -20,6 +20,7 @@ export type { PackServiceAccess } from './pack-service-access.ts';
 import { services } from './app-services.ts';
 
 export { _packSettings, services, type AppServices } from './app-services.ts';
+export { historyView } from './history-view.ts';
 export type { AppDataService, BackupDatabase, BackupSummary } from './app-data.ts';
 export type { OnboardingService } from './onboarding.ts';
 export { AppDataBusyError, UnknownBackupDatabasesError } from './app-data.ts';
@@ -254,11 +255,11 @@ function createActionRepository(
 export function scriptServices(sender: ActionSender): Readonly<Record<string, unknown>> {
   const { packs, ears } = boundHost();
   return {
+    repository: createActionRepository(packs, () => ears),
     ...packs.getRegisteredServices(),
     ...services,
     logger: createLogger(sender.via),
     emitter: createActionEmitter(sender),
-    repository: createActionRepository(packs, () => ears),
   };
 }
 

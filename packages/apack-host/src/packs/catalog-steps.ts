@@ -1,8 +1,8 @@
-import type { PackCatalogSnapshot } from './catalog-types.ts';
+import type { DeclaredPacks } from './catalog-types.ts';
 import type { StepCatalogEntry, StepEntry, DeclarationData } from '@apackdev/sdk/framework';
 
 /** Declared steps across all origins, without reading source files or executable bindings. */
-export function stepCatalogEntries(snapshot: PackCatalogSnapshot): readonly StepCatalogEntry[] {
+export function stepCatalogEntries(snapshot: DeclaredPacks): readonly StepCatalogEntry[] {
   const collect = (
     packId: string,
     steps: DeclarationData<Record<string, StepEntry>> | undefined,

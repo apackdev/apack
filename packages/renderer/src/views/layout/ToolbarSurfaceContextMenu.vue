@@ -3,6 +3,7 @@
 </template>
 
 <script setup lang="ts">
+import { popOut } from '@/views/layout/popout';
 import { useContextualHelp } from '@/views/settings/contextual-help';
 import { computed, ref } from 'vue';
 import { CircleHelp, ExternalLink, EyeOff, Settings as SettingsIcon } from 'lucide-vue-next';
@@ -28,7 +29,7 @@ const menuItems = computed<MenuItem[]>(() => {
         icon: ExternalLink,
         class: 'text-neutral-200',
         iconClass: 'text-neutral-500',
-        action: () => window.electronAPI?.surfaces?.popout(surface.id, surface.label),
+        action: () => popOut(surface),
       },
     ];
   }
@@ -50,7 +51,7 @@ const menuItems = computed<MenuItem[]>(() => {
       icon: ExternalLink,
       class: 'text-neutral-200',
       iconClass: 'text-neutral-500',
-      action: () => window.electronAPI?.surfaces?.popout(surface.id, surface.label),
+      action: () => popOut(surface),
     },
     {
       label: `Hide ${surface.label}`,

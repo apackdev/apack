@@ -21,6 +21,7 @@ it('lists declared tabs in catalog order before loading, preserving defaults and
   const catalog = {
     surfaces: () => entries.map((owner) => ({ ...owner })),
     status: () => 'ready' as const,
+    running: () => [],
     subscribe: vi.fn(() => () => {}),
   };
   const bindings = new Map<string, SurfaceFrontendBinding>();

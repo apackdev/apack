@@ -5,7 +5,6 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 import { system, type EventsOf } from '@apackdev/state';
 import { fakeSettings, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
-import { bindSettings } from '#generated/settings-fe.ts';
 import { provide } from '#generated/state-fe.ts';
 import type { NoteSummary } from '#generated/types.ts';
 import NotesCanvas from '#features/notes/fe/canvas.vue';
@@ -35,7 +34,6 @@ const NOTES = [
 ];
 
 let sys: ReturnType<typeof system>;
-let settings: ReturnType<typeof bindSettings>;
 let send: (event: EventsOf<typeof notesState>) => void;
 /** What the backend was asked to write */
 let written: unknown[];
@@ -43,9 +41,7 @@ let written: unknown[];
 beforeEach(async () => {
   // jsdom has no CSS.escape. The ids here need no escaping
   vi.stubGlobal('CSS', { escape: (text: string) => text });
-  startFeTestRuntime({ client: { watchView: () => () => {} } });
-  settings = bindSettings(fakeSettings());
-  settings.activate();
+  startFeTestRuntime({ settings: fakeSettings(), client: { watchView: () => () => {} } });
   written = [];
   sys = system({ side: 'window' });
   sys.attach({
@@ -76,7 +72,6 @@ afterEach(() => {
   vi.useRealTimers();
   unmountAll();
   sys.stop();
-  settings.dispose();
   stopFeTestRuntime();
   vi.unstubAllGlobals();
 });

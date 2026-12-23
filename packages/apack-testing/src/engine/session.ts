@@ -1,20 +1,16 @@
-import type { SettingsTarget } from '@apackdev/sdk/types';
+import type { SettingsRecovery, SettingsSnapshot, SettingsTarget } from '@apackdev/sdk/types';
 export type { SettingsTarget } from '@apackdev/sdk/types';
-import { _callOf, newCall } from '@apackdev/sdk/events';
-import { HOST } from '@apackdev/host/bus';
-import type { BusMessage } from './api-client.ts';
 
 /**
  * The verbs a drive session answers, over one already-open page. `packages/apack-testing/CLAUDE.md` says
  * why the engine exists at all.
  *
- * **Nothing here touches Playwright's or tRPC's types.** The page arrives as `SessionPage` and the bus as
+ * **Nothing here touches Playwright's types.** The page arrives as `SessionPage` and the app's API as
  * `SessionApi`, so every verb is exercised in process against a fake — a session spec that had to launch
  * Electron would be an E2E test, where the subject here is the behaviour rather than the app.
  *
- * **Ending anything is not here.** `stop` drops this session's listener and nothing else: the page, the
- * connection and the app belong to whoever opened them, which is what lets a question be asked of an app
- * somebody else is holding. A session knows only how to do things to an app.
+ * **Ending anything is not here.** The page, the connection and the app belong to whoever opened them, which is
+ * what lets a question be asked of an app somebody else is holding. A session knows only how to do things to an app.
  */
 
 /**
@@ -77,7 +73,7 @@ export interface SessionPage {
    * It is the only thing that makes every surface re-read its data: a surface's state is what its system sent
    * it, so a write made outside that system — `/transact`, the database console, `apack db exec` — is invisible
    * to the view until something asks again. Navigating between surfaces does not, because the actor
-   * survives; a new connection does, because the bus sends every system `CLIENT_CONNECTED` and each one
+   * survives; a new connection does, because the bus asks every system to publish and each one
    * answers with its startup data.
    *
    * Returning *usable* rather than merely reloaded is what an implementation owes: the fixture dismisses
@@ -98,23 +94,21 @@ export interface SessionPage {
 
 /**
  * What a verb needs from the app's API, kept as narrow as `SessionPage` so every verb stays testable in process
- * against a fake. `api-client.ts` is the real one.
+ * against a fake. `api-client.ts` is the real one. Each rejects with why: a refusal, a failure, an app that has gone.
  */
 export interface SessionApi {
-  send: (message: { to: string; event: Record<string, unknown>; sender?: string; call?: string }) => Promise<void>;
-  /** Explicit trusted-tool settings transport. */
-  sendSettings: SessionApi['send'];
-  onMessage: (listener: (message: BusMessage) => void) => () => void;
-  /** Told once, with why, when the channel finishes — which is what ends a round-trip at once rather than at its timeout */
-  onFinished: (listener: (reason: string) => void) => () => void;
-  /** Why the channel is finished, or null while it works */
-  readonly failure: string | null;
+  /** Asks a feature by name and resolves with its answer */
+  ask: <Answer = unknown>(to: string, name: string, args: object) => Promise<Answer>;
+  /** Sends a system an event, resolving once the app took it */
+  send: (to: string, event: { type: string; [key: string]: unknown }) => Promise<void>;
+  /** What one of a feature's views shows now */
+  read: <Value = unknown>(feature: string, view: string) => Promise<Value>;
 }
 
 /** What the session needs besides the page: its own connection, the fixture's diagnostics, and how to end */
 export interface SessionDeps {
   readonly page: SessionPage;
-  /** The drive session's own connection to the app's API, which is how the bus verbs travel */
+  /** The drive session's own connection to the app, which `system`, `query`, `transact` and the settings verbs travel over */
   readonly api: SessionApi;
   /** Renderer errors the fixture collected, read and cleared — see `drainErrors` */
   readonly takeErrors: () => readonly string[];
@@ -128,33 +122,11 @@ export interface SessionDeps {
   readonly readLog: () => string;
 }
 
-/** A message the app emitted, as the in-page bridge or the session's own connection reports it */
+/** An event a surface or the shell was given, as the in-page bridge reports it */
 export interface SeenEvent {
   readonly to?: string;
   readonly type: string;
   readonly event: Record<string, unknown>;
-  /**
-   * Who sent it, where the sender said — a feature's ref, or a participant's claimed name.
-   *
-   * Only the connection supplies this: the in-page bridge reads the shell's event stream, which sees an
-   * event rather than an envelope, so a bridged event has none. It matters for the one case the bridge cannot
-   * see at all — a message addressed to `host/drive`, which never reaches the renderer. Without it `/events`
-   * tells an agent that something arrived for it and not who asked, which is enough to notice a question and
-   * not enough to answer one.
-   */
-  readonly sender?: string;
-  /**
-   * The call this message answers, for an answer; absent for everything else.
-   *
-   * **Both channels supply it, from different places, which is why it is a field here rather than read at
-   * the match.** The connection carries the envelope, so it is `Message.answering`; the in-page bridge sees
-   * the *delivered event*, where a door has put the same value under the reserved key `_callOf` reads. One
-   * field, so `nextReply` matches the same way whichever channel woke it.
-   *
-   * A broadcast answers nothing and so has none — which is what makes a broadcast uncorrelatable now, and
-   * is said in the timeout message rather than left to be discovered.
-   */
-  readonly answering?: string;
 }
 
 /**
@@ -168,44 +140,16 @@ export const BRIDGE_FLAG = '__driveEngineBridge';
 /**
  * How many captured events the session holds before it starts dropping the oldest.
  *
- * The inspector sees every event in the app, not only replies, and an idle session still emits a steady
+ * The bridge sees every event in the app, and an idle session still emits a steady
  * stream — so a buffer nobody drains grows for as long as the session is open. Dropping the oldest keeps the
  * ones an agent asking "what just happened" wants, and `dropped` says how many it missed.
  */
 export const MAX_SEEN_EVENTS = 1_000;
 
-/** How long a bus round-trip waits for its reply before answering that none came */
-export const REPLY_TIMEOUT_MS = 15_000;
-
-/** The system that runs query and transaction code against the live engine, and the events it answers with */
+/** The system that runs query and transaction code against the live engine */
 export const DATABASE_SYSTEM = 'default-setup/database';
 
-/** The name the session claims, so a system can answer *it* rather than broadcasting to every window */
-export const DRIVE_REF = HOST.drive;
-
-/**
- * What a round-trip says when the channel is gone: the one cause a session can be certain of, so it is reported
- * as a fact rather than as one of the three guesses a plain timeout has to offer.
- */
-const channelGone = (requestId: string, reason: string): Error =>
-  new Error(`no answer for ${requestId}: ${reason}. The drive session's connection to the app is finished, so restart the session.`);
-
-/**
- * What a refusal says, whichever shape the answering system uses.
- *
- * The database answers with one `error`; the settings store answers with `problems`, a list, because a
- * document can be wrong in several places at once. Both are the same thing to a caller — why it was refused —
- * so they are read here rather than at each call site.
- */
-/** Why an ask failed, as a caller reads it: each of a refusal's problems, or its message */
-const refusalText = (event: Record<string, unknown>): string => {
-  const failure = (event.failure ?? {}) as { message?: unknown; problems?: unknown };
-  if (Array.isArray(failure.problems)) return failure.problems.join('; ');
-  return String(failure.message ?? 'the system reported an error');
-};
-
-/** The system that runs query and transaction code, and the one that owns the settings document */
-const SETTINGS_SYSTEM = 'host/settings';
+const SETTINGS = 'host/settings';
 
 /**
  * Runs a verb and turns any throw into the failure half of `EngineResult`.
@@ -280,35 +224,16 @@ export interface EngineSession {
   drainEvents: () => EngineResult;
   drainDrops: () => Promise<EngineResult>;
   drainErrors: () => EngineResult;
-  /** Installs the in-page bridge and listens on the connection; a caller awaits it before asking anything */
-  ready: () => Promise<void>;
   /**
-   * Drops the connection listener `ready` added. The page's exposed function and its flag survive, nothing
-   * undoing an `exposeFunction` — the flag is what stops a second install. The client belongs to whoever
-   * opened it.
+   * Installs the in-page bridge, which `drainEvents` answers from; a caller awaits it before asking anything. The page
+   * keeps it once the session has ended: nothing undoes an `exposeFunction`
    */
-  stop: () => void;
+  ready: () => Promise<void>;
 }
 
 export function createSession({ page, api, takeErrors, readLog }: SessionDeps): EngineSession {
   const seen: SeenEvent[] = [];
   let dropped = 0;
-  /** A round-trip in flight: how it hears an answer, and how it is told none is coming */
-  const waiting = new Set<{ receive: (event: SeenEvent) => void; fail: (reason: string) => void }>();
-  /** Set by `ready`; dropped by `stop`, so a session leaves no listener on a client it does not own */
-  let stopApi: (() => void) | undefined;
-  let stopFinished: (() => void) | undefined;
-
-  /**
-   * Answers a waiting round-trip, from either channel.
-   *
-   * Iterated directly: a receiver that matches removes *itself*, and a `Set` iterator handles an entry
-   * deleted at or before the cursor. Nothing adds a waiter here — a resolved round-trip arms its next one in a
-   * later microtask — so there is no entry this loop could visit too early.
-   */
-  const wake = (event: SeenEvent): void => {
-    for (const waiter of waiting) waiter.receive(event);
-  };
 
   /** Puts an event in the buffer `/events` drains, oldest dropped past the cap */
   const record = (event: SeenEvent): void => {
@@ -331,103 +256,12 @@ export function createSession({ page, api, takeErrors, readLog }: SessionDeps): 
       return null;
     }, message);
 
-  /**
-   * Waits for the answer to *this* ask, matched by the call the ask was sent under.
-   *
-   * Addressing says which connection an answer came to; only the call says which ask it answers, so three
-   * concurrent `/query` calls can be told apart. An orphan matches nobody — an ask that timed out and then
-   * finished, or an answer to someone querying in the Database surface while a session drives.
-   *
-   * The call is the envelope's, so this session asks and matches the way the app's own features do: nothing
-   * in the app declares a correlation field, because every send mints a call and `reply` names the one it
-   * answers.
-   */
-  const nextReply = (to: string, call: string): Promise<unknown> =>
-    new Promise((resolve, reject) => {
-      // Already gone, so there is nothing to wait for and no reason to make the caller wait for the timeout
-      if (api.failure !== null) {
-        reject(channelGone(call, api.failure));
-        return;
-      }
-      const waiter = {
-        receive: (event: SeenEvent): void => {
-          if (event.type !== 'ASK_ANSWERED' && event.type !== 'ASK_FAILED') return;
-          if (event.answering !== call) return;
-          clearTimeout(timer);
-          waiting.delete(waiter);
-          if (event.type === 'ASK_FAILED') reject(new Error(refusalText(event.event)));
-          else resolve(event.event.answer);
-        },
-        /** The channel finished while this was in flight: say so now rather than in fifteen seconds */
-        fail: (reason: string): void => {
-          clearTimeout(timer);
-          waiting.delete(waiter);
-          reject(channelGone(call, reason));
-        },
-      };
-      const timer = setTimeout(() => {
-        waiting.delete(waiter);
-        // The fallback for a session whose `ready` never ran, so nothing is listening for the finish. The
-        // server awaits `ready` before it serves a verb, so this is reachable only from a test driving the
-        // session directly — remove `ready`'s `onFinished` subscription and every dead-channel case comes here
-        if (api.failure !== null) {
-          reject(channelGone(call, api.failure));
-          return;
-        }
-        reject(
-          new Error(
-            `no answer to ${call} within ${REPLY_TIMEOUT_MS}ms. `
-              + `Either it is still running, or nothing provides ${to}, or that system answered with a `
-              + `broadcast rather than a reply — which an app built before ${DRIVE_REF} existed does. A broadcast `
-              + 'answers no call at all, so it cannot be matched here however it is delivered, and GET /events '
-              + 'would show the answer arriving unaddressed.',
-          ),
-        );
-      }, REPLY_TIMEOUT_MS);
-      waiting.add(waiter);
-    });
-
-  /**
-   * A send to a system, over the session's own connection rather than through the page.
-   *
-   * `sender` is the load-bearing field: the bus turns it into the delivery's `replyTo`, which is the only thing
-   * that lets the system's `reply` come back here instead of to every window. Going direct is also why a send
-   * to an unknown system comes back as a refusal rather than being dropped silently in the renderer, and why
-   * `/query` works while the window's own subscription is broken.
-   */
-  const tell = (to: string, event: Record<string, unknown>, call?: string): Promise<unknown> =>
-    api.send({ to, event, sender: DRIVE_REF, ...(call === undefined ? {} : { call }) }).then(() => null);
-
-  /**
-   * Asks a system something and waits for the answer it addresses back, matched by the call it asked under.
-   *
-   * Taking the system and the event rather than a kind, because the database is no longer the only thing that
-   * answers: the settings system replies to whoever asked for a write, and `/set-setting` reporting success for
-   * a refused write was the whole reason it had to.
-   *
-   * **The call goes on the envelope, not into the event**, which is what lets this ask *any* system rather
-   * than only one that declares a correlation field: the envelope's call needs nothing of the receiver,
-   * because `reply` echoes whatever it was entered under.
-   */
-  const roundTrip = async (to: string, event: Record<string, unknown>, send: SessionApi['send'] = api.send): Promise<unknown> => {
-    // Minted here, by the asker: an answer can only name an ask if the ask named itself first
-    const call = newCall();
-    // Armed before the send, so an answer that arrives immediately is not missed
-    const answer = nextReply(to, call);
-    // A send that never left means no answer is coming, and the armed waiter is abandoned — handled here so
-    // its rejection is not an unhandled one when the timer finally fires
-    answer.catch(() => {});
-    await send({ to, event, sender: DRIVE_REF, call });
-    return answer;
-  };
-
-  /** What the database answers a query or a transaction with: its answer's result, or why it failed */
-  const runCode = (type: 'EXECUTE_QUERY' | 'EXECUTE_TRANSACTION', code: string): Promise<unknown> =>
-    roundTrip(DATABASE_SYSTEM, { type, code }).then((answer) => (answer as { result?: unknown } | undefined)?.result);
+  const runCode = (ask: 'EXECUTE_QUERY' | 'EXECUTE_TRANSACTION', code: string): Promise<unknown> =>
+    api.ask<{ result?: unknown } | undefined>(DATABASE_SYSTEM, ask, { code }).then((answer) => answer?.result);
 
   /**
    * Hooks the app's actor inspection up to `BRIDGE_FUNCTION`, which is a callback into this process rather
-   * than a buffer the engine reads back: a reply has to wake the request waiting for it.
+   * than a buffer the engine reads back: what was seen outlives the document it was seen in.
    *
    * Idempotent through a flag on `window`, and called again after a reload, where a fresh document has
    * dropped both the hook and the flag.
@@ -468,61 +302,7 @@ export function createSession({ page, api, takeErrors, readLog }: SessionDeps): 
 
   return {
     ready: async () => {
-      /**
-       * The session's own connection, where an addressed answer arrives.
-       *
-       * **Waiters hear both channels on purpose.** An answer reaches `DRIVE_REF` from an app whose system
-       * answers with `reply`; the page bridge is the only path to one delivered to a surface in the window.
-       * The call check makes the double delivery harmless: the first match removes the receiver and the
-       * second matches nobody.
-       *
-       * Only what the inspector cannot see is recorded, so `/events` keeps its meaning — a message addressed to
-       * `DRIVE_REF` never reaches the renderer, while a broadcast reaches both and would be counted twice.
-       */
-      /**
-       * A finished channel ends every round-trip waiting on it, at once.
-       *
-       * Without this each one sat until `REPLY_TIMEOUT_MS` and then reported the same sentence fifteen seconds
-       * late — the state was observable only by asking, so the session discovered it on the next verb rather
-       * than being told. Iterated directly, for `wake`'s reason: a waiter removes *itself*, and a `Set`
-       * iterator handles an entry deleted at or before the cursor.
-       */
-      stopFinished = api.onFinished((reason) => {
-        for (const waiter of waiting) waiter.fail(reason);
-      });
-
-      stopApi = api.onMessage((message) => {
-        const event: SeenEvent = {
-          to: message.to,
-          type: message.event.type,
-          event: message.event,
-          ...(message.sender === undefined ? {} : { sender: message.sender }),
-          // Off the envelope: this channel has it, where the bridge has to read the delivered event
-          ...(message.answering === undefined ? {} : { answering: message.answering }),
-        };
-        wake(event);
-        if (message.to === DRIVE_REF) record(event);
-      });
-
-      await page.exposeFunction(BRIDGE_FUNCTION, (payload) => {
-        const seen = payload as SeenEvent;
-        // The bridge reads the shell's event observer, which sees an event and not an envelope — so the
-        // call comes off the delivered event, where the window's delivery door put it. Read here rather than
-        // at the match, so `nextReply` has one field to compare whichever channel woke it
-        const answering = seen.answering ?? _callOf(seen.event);
-        const event: SeenEvent = { ...seen, ...(answering === undefined ? {} : { answering }) };
-        record(event);
-        // A waiter is woken either way: an answer must not be lost because the buffer was full
-        wake(event);
-      });
-      /**
-       * The bridge is a callback into this process, not a buffer the engine reads back.
-       *
-       * The fixture's dropped-send collector pushes to `window.__droppedSends` and is read once at the
-       * end, which suits a check and not a session: a reply has to wake the request waiting for it.
-       * `exposeFunction` gives the page a direct line here, so a round-trip resolves on the event rather
-       * than on anything asking repeatedly whether it has arrived.
-       */
+      await page.exposeFunction(BRIDGE_FUNCTION, (payload) => record(payload as SeenEvent));
       await installBridge();
     },
 
@@ -548,9 +328,7 @@ export function createSession({ page, api, takeErrors, readLog }: SessionDeps): 
 
     send: (event) => attempt('send', () => sendToApp(event)),
 
-    // No call: this is the fire-and-forget verb, so nothing here waits for an answer and there is nothing to
-    // match one against. A system that replies to it answers a call nobody is holding, which the bus drops
-    system: (to, event) => attempt('system', () => tell(to, event)),
+    system: (to, event) => attempt('system', () => api.send(to, event as { type: string }).then(() => null)),
 
     query: (code) => attempt('query', () => runCode('EXECUTE_QUERY', code)),
     transact: (code) => attempt('transact', () => runCode('EXECUTE_TRANSACTION', code)),
@@ -636,28 +414,18 @@ export function createSession({ page, api, takeErrors, readLog }: SessionDeps): 
      */
     setViewport: (width, height) => attempt('setViewport', () => page.setViewport(width, height)),
 
-    /** The host snapshot includes effective values, lifecycle status and declaration metadata. */
+    /** The settings as they apply, with their lifecycle status and what declares them */
     settings: () =>
       attempt('settings', async () => {
-        const read = (await roundTrip(SETTINGS_SYSTEM, { type: 'GET_SETTINGS' })) as { snapshot?: unknown; recovery?: unknown };
-        if (read.snapshot === undefined) throw new Error('the settings need repair before they can be read; open the app to repair them');
-        return read.snapshot;
+        const shown = await api.read<{ snapshot: SettingsSnapshot } | { recovery: SettingsRecovery }>(SETTINGS, 'snapshot');
+        if ('recovery' in shown) throw new Error('the settings need repair before they can be read; open the app to repair them');
+        return shown.snapshot;
       }),
 
-    /** Waits for the host writer's saved/refused answer, rather than merely accepting the send. */
     setSetting: (target, at, value) =>
-      attempt('setSetting', () =>
-        roundTrip(
-          SETTINGS_SYSTEM,
-          {
-            type: 'UPDATE_SETTINGS',
-            target,
-            path: at.split('.'),
-            value,
-          },
-          api.sendSettings,
-        ).then(() => undefined),
-      ),
+      attempt('setSetting', async () => {
+        await api.ask(SETTINGS, 'update', { target, path: at.split('.'), value });
+      }),
 
     logs: ({ since, source }) =>
       attempt('logs', async () => {
@@ -710,12 +478,5 @@ export function createSession({ page, api, takeErrors, readLog }: SessionDeps): 
 
     /** The same bargain as `drainDrops`, for the renderer errors the fixture accumulates without bound */
     drainErrors: () => ({ ok: true, value: takeErrors() }),
-
-    stop: () => {
-      stopApi?.();
-      stopFinished?.();
-      stopApi = undefined;
-      stopFinished = undefined;
-    },
   };
 }

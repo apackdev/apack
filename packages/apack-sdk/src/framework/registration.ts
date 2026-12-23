@@ -23,14 +23,17 @@ export function registrationOf({ definition }: Pack, manifest: PackManifest): Pa
     if (extra !== undefined) throw new Error(`Pack "${id}" has ${at}.${extra}, and doesn't say so. Build it again`);
     return names.map((name) => [name, code![name]!]);
   };
-  const features = inBoth('features', manifest.features, definition.features).map(([featureId, { definition: feature }]) => ({
-    featureId,
-    feature,
-    declared: manifest.features[featureId]!,
-    inBoth: <T>(part: string, declared: Names, code: Readonly<Record<string, T>> | undefined) =>
-      inBoth(`features.${featureId}.${part}`, declared, code),
-  }));
-  const scripts = byId(manifest.scripts);
+  const features = inBoth('features', manifest.features, definition.features).map(([featureId, { definition: feature }]) => {
+    const declared = manifest.features[featureId]!;
+    inBoth(`features.${featureId}`, offersOf(declared), offersOf(feature));
+    return {
+      featureId,
+      feature,
+      declared,
+      inBoth: <T>(part: string, declared: Names, code: Readonly<Record<string, T>> | undefined) =>
+        inBoth(`features.${featureId}.${part}`, declared, code),
+    };
+  });
   const migrations = (line: 'pack' | 'app') =>
     migrationsOf(inBoth(`migrations.${line}`, manifest.migrations?.[line], definition.migrations?.[line]));
 
@@ -69,7 +72,7 @@ export function registrationOf({ definition }: Pack, manifest: PackManifest): Pa
         ...(generateAsideText && { be: { generateAsideText } }),
       })),
     ),
-    scripts: inBoth('scripts', idsOf(manifest.scripts), byId(definition.scripts)).map(([id, { run }]) => ({ ...scripts[id]!, run })),
+    scripts: manifest.scripts,
     flows: inBoth('flows', idsOf(manifest.flows), byId(definition.flows)).map(([, flow]) => flow),
     contentWriters: Object.fromEntries(inBoth('contentWriters', manifest.contentWriters, definition.contentWriters)),
     ...(manifest.settings && {
@@ -83,13 +86,21 @@ type Names = readonly string[] | Readonly<Record<string, unknown>> | undefined;
 type InBoth = <T>(part: string, declared: Names, code: Readonly<Record<string, T>> | undefined) => Array<[string, T]>;
 
 const idsOf = (items: ReadonlyArray<{ id: string }> = []) => items.map(({ id }) => id);
+/** What a feature has for the whole window, by name */
+const offersOf = ({ search, attention }: { search?: unknown; attention?: unknown }) => ({
+  ...(search ? { search } : {}),
+  ...(attention ? { attention } : {}),
+});
 const byId = <T extends { id: string }>(items: readonly T[] = []) => Object.fromEntries(items.map((item) => [item.id, item]));
 
 function featureRegistration(feature: AnyFeature['definition'], declared: FeatureManifest, inBoth: InBoth): PackFeature {
   const views = inBoth('views', declared.views, feature.views);
   const commands = inBoth('commands', declared.commands, feature.commands);
   const projections = inBoth('projections', declared.projections, feature.projections);
-  const { system } = feature;
+  const { system, search, attention } = feature;
+  // The window asks for the one as for any command, and follows the other as any view
+  if (search) commands.push(['search', search]);
+  if (attention) views.push(['attention', attention]);
   return {
     ...(declared.designation && { designation: declared.designation }),
     ...(system && { system: { machine: system, receives: systemTakes(system) } }),
@@ -100,6 +111,7 @@ function featureRegistration(feature: AnyFeature['definition'], declared: Featur
     ...(declared.settings && { settings: settingsOf(declared.settings) }),
     ...(views.length > 0 && { views: Object.fromEntries(views) }),
     ...(projections.length > 0 && { projections: Object.fromEntries(projections) }),
+    ...(declared.flowEvents && { flowEvents: declared.flowEvents }),
   };
 }
 

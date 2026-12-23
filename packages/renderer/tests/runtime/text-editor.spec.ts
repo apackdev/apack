@@ -31,7 +31,6 @@ it('renders stored references with only the native host registered and refuses a
     packs: registry,
     catalog: {
       status: () => 'disconnected',
-      problem: () => undefined,
       references: () => [],
       frontend: () => [],
       artifacts: () => [],
@@ -81,7 +80,6 @@ async function openEditor(content = 'Draft') {
     packs: registry,
     catalog: {
       status: () => 'ready',
-      problem: () => undefined,
       references: () => [],
       frontend: () => [],
       artifacts: () => [],
@@ -393,7 +391,6 @@ it('leaves Escape to the command popup instead of pausing the turn', async () =>
     } as never,
     catalog: {
       status: () => 'ready',
-      problem: () => undefined,
       references: () => [],
       frontend: () => [],
       artifacts: () => [],
