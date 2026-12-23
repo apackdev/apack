@@ -2486,6 +2486,10 @@
         "kind": "input",
         "fe": "src/extensions/blocks/display/TogglesBlock.vue"
       },
+      "request": {
+        "kind": "input",
+        "fe": "src/extensions/blocks/input/RequestInput.vue"
+      },
       "file-picker": {
         "kind": "input",
         "fe": "src/extensions/blocks/input/FilePickerInput.vue"
