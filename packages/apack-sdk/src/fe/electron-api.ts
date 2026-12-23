@@ -186,8 +186,8 @@ export interface _HostBridge {
   };
   terminal: {
     /**
-     * Connects this window to the terminal broker, as a view. The preload holds the socket, since only it
-     * can open one, and has already exchanged the broker's greeting when the first byte is handed over.
+     * Connects this window to the terminal broker, as a view. The main process holds the socket, since a
+     * sandboxed window can open none, and has exchanged the broker's greeting before the first byte arrives.
      * Reached through `terminalViews` (`@apackdev/sdk/fe`), not from here.
      */
     views: (target?: string) => TerminalViewStream;
