@@ -18,7 +18,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as tar from 'tar';
 import { isDeepStrictEqual } from 'node:util';
-import { DECLARED_COMMANDS_KEY } from '@apackdev/sdk/framework';
+import { _settingsParts, DECLARED_COMMANDS_KEY } from '@apackdev/sdk/framework';
 import { replaceDir } from '../replace-dir.ts';
 import {
   PACK_LAYOUT,
@@ -313,9 +313,10 @@ function assertRequiredEntries(manifest: PackManifest, integrity: PackIntegrity)
   // Match the contributions emitted by generateFrontendEntry; inline data alone needs no frontend.
   const frontend =
     Object.values(manifest.features ?? {}).some(
-      (feature) => feature.surface || feature.designation || feature.settings?.form || feature.references,
+      (feature) =>
+        feature.surface || feature.designation || feature.settings?.form || _settingsParts(feature.settings).length || feature.references,
     )
-    || Object.values(manifest.extensions?.settings ?? {}).some((definition) => definition.form)
+    || Object.values(manifest.extensions?.settings ?? {}).some((definition) => definition.form || _settingsParts(definition).length)
     || (['steps', 'artifacts', 'blocks', 'textEditor', 'appExtensions'] as const).some(
       (kind) => Object.keys(manifest.extensions?.[kind] ?? {}).length > 0,
     );

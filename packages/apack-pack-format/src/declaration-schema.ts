@@ -432,14 +432,35 @@ const JsonObjectSchema = z
   })
   .transform((value) => structuredClone(value));
 
+const PartTitle = z.string().min(1).describe('The heading over this part of the settings page.').optional();
+
 const SettingsDefinitionShape = {
   schema: declarationRecord(z.unknown()).describe(
     'JSON Schema draft-07 for the effective settings object; references stay within this schema.',
   ),
   defaults: JsonObjectSchema.describe('Complete explicit baseline values, validated without coercion or schema default population.'),
   title: z.string().min(1).describe('Display title for this preference group; falls back to its group ID or feature label.').optional(),
-  description: z.string().describe("Explanatory text shown above this group's custom settings form.").optional(),
-  form: ModulePathSchema.describe('Source path of the custom settings form; its default export is a component.').optional(),
+  description: z.string().describe('Explanatory text shown at the top of the settings page.').optional(),
+  layout: z
+    .array(
+      z.union([
+        z
+          .object({
+            title: PartTitle,
+            fields: z.array(z.string()).min(1).readonly().describe('The settings of this part, by name, in this order.'),
+          })
+          .strict(),
+        z.object({ title: PartTitle, component: ModulePathSchema.describe('Source path of the component that draws this part.') }).strict(),
+      ]),
+    )
+    .readonly()
+    .describe(
+      'The settings page in parts, in this order: some of the settings by name, or a component for what the schema cannot say. A setting in no part comes last.',
+    )
+    .optional(),
+  form: ModulePathSchema.describe(
+    'Source path of a component that draws the whole settings page, in place of the one drawn from the schema.',
+  ).optional(),
   access: z.enum(['shared', 'owner']).describe('Shared with declared dependents by default; owner restricts writes and resets.').optional(),
 } satisfies Record<keyof SettingsDefinition, z.ZodTypeAny>;
 

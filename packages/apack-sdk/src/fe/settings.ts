@@ -20,7 +20,8 @@ export interface SettingsPort {
   subscribe(listener: () => void): () => void;
   /** Sets a relative path within an explicit owner. */
   update(target: SettingsTarget, path: readonly string[], value: unknown, condition?: SettingsWriteCondition): Promise<SettingsWriteResult>;
-  reset(target: SettingsTarget): Promise<SettingsWriteResult>;
+  /** Forgets what was chosen, so the defaults apply again: in the whole owner, or in the one setting at `path` */
+  reset(target: SettingsTarget, path?: readonly string[]): Promise<SettingsWriteResult>;
 }
 
 const port = (): SettingsPort => boundFeHost().settings;
@@ -95,7 +96,7 @@ export function useSettingsSave(writer: Pick<SettingsPort, 'update' | 'reset'>):
   return {
     save: readonly(save),
     update: (target, path, value, condition) => perform(() => updateSettings(writer, target, path, value, condition)),
-    reset: (target) => perform(() => writer.reset(target)),
+    reset: (target, path) => perform(() => writer.reset(target, path)),
   };
 }
 

@@ -285,7 +285,7 @@ export function _createPackServices() {
     const service: SettingsService = {
       get: (target) => settings().get(target),
       set: (target, path, value, condition) => settings().set(target, path, value, condition),
-      reset: (target) => settings().reset(target),
+      reset: (target, path) => settings().reset(target, path),
       onChange: (listener) => {
         const stop = settings().onChange((change) => {
           if (!revoked) listener(change);
