@@ -7,13 +7,14 @@ import pluginVue from 'eslint-plugin-vue';
 import pluginAccessibility from 'eslint-plugin-vuejs-accessibility';
 import pluginVitest from '@vitest/eslint-plugin';
 import pluginOxlint from 'eslint-plugin-oxlint';
-import { buttonHasName } from './scripts/lib/button-has-name.ts';
+import { apack } from './scripts/lint/index.ts';
 
 const VUE = ['packages/*/src/**/*.vue'];
 const RENDERER = ['packages/renderer/**/*.ts'];
 
 export default defineConfigWithVueTs(
-  { name: 'apack/files', files: [...VUE, ...RENDERER, 'packages/*/src/**/*.ts'] },
+  // Our own plugin over every file, whether a rule of it holds there or not: its version is what a kept result goes by
+  { name: 'apack/files', files: [...VUE, ...RENDERER, 'packages/*/src/**/*.ts'], plugins: { apack } },
   // oxlint has the plain JavaScript, which eslint would add to the files above by default
   globalIgnores([
     '**/*.{js,mjs,cjs}',
@@ -52,7 +53,7 @@ export default defineConfigWithVueTs(
     // and Space. One that only closes on a click outside it, or stops one, is `role="presentation"`: Escape closes it.
     name: 'apack/vue-accessibility',
     files: VUE,
-    plugins: { 'vuejs-accessibility': pluginAccessibility, apack: { rules: { 'button-has-name': buttonHasName } } },
+    plugins: { 'vuejs-accessibility': pluginAccessibility },
     rules: {
       ...Object.fromEntries(Object.keys(pluginAccessibility.rules).map((rule) => [`vuejs-accessibility/${rule}`, 'error'])),
       'apack/button-has-name': 'error',

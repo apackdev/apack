@@ -44,10 +44,10 @@ describe('a directory of specs', () => {
     }
     return population('directories of specs', [...found], { atLeast: 50 });
   };
-  /** Whether a workspace's source has that directory, or a module of that name */
+  /** Whether a workspace's source has that directory, or a module of that name. This one's is the repository's scripts */
   const isOfSource = (directory: string) => {
     const [dir, ...below] = directory.split('/');
-    const source = inPackages(dir!, 'src', ...below);
+    const source = dir === 'internal-repo-checks' ? path.join(REPO_ROOT, 'scripts', ...below) : inPackages(dir!, 'src', ...below);
     return ['', '.ts', '.tsx', '.mts', '.vue'].some((extension) => fs.existsSync(source + extension));
   };
 
