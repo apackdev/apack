@@ -64,6 +64,7 @@
     "lint:fix": "oxlint . -D correctness --ignore-path .gitignore --ignore-pattern 'docs/**' --ignore-pattern 'packages/apack-cli/templates/**' --fix && eslint . --fix",
     "format:check": "oxfmt --check .",
     "format:fix": "oxfmt . && oxfmt .",
+    "check:links": "node scripts/check-links.ts",
     "check:specifiers": "node scripts/check-import-specifiers.ts",
     "specifiers:fix": "node scripts/fix-specifiers.ts",
     "check:repro": "node scripts/repro.ts",
