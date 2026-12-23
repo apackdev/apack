@@ -65,10 +65,10 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch, onScopeDispose } from 'vue';
+import { ref, watch } from 'vue';
 import { isEqual } from '@apackdev/host/fe';
 import { useWindowSettingsSnapshot } from '@/runtime/settings';
-import { useDebounce } from '@apackdev/ui/composables/useDebounce';
+import { useDebouncedSave } from '@apackdev/ui/composables/useDebounce';
 import { User, MapPin } from 'lucide-vue-next';
 import AddressInput from './AddressInput.vue';
 import type { AppPersonalInfo, SettingsWriteResult } from '@apackdev/sdk/types';
@@ -98,15 +98,14 @@ const readForm = () =>
       },
     }),
   ) as Required<AppPersonalInfo>;
+const readStored = () => JSON.parse(JSON.stringify(props.settings ?? {})) as AppPersonalInfo;
 let persisted = readForm();
+/** What the settings hold, as far as this form knows: what they last said, or what it has saved since */
+let stored = readStored();
 const formData = ref(readForm());
 let version = 0;
 type PersonalSave = { value: AppPersonalInfo; version: number; supersededAt?: number };
 let submitted: PersonalSave | undefined;
-let disposed = false;
-onScopeDispose(() => {
-  disposed = true;
-});
 function edited() {
   version++;
   debouncedSave();
@@ -145,30 +144,28 @@ const handleNameInput = () => {
   edited();
 };
 
-// One in-flight save lets an echo acknowledge its own draft without discarding later typing.
-const { debounced: debouncedSave, cancel } = useDebounce(async () => {
-  if (submitted || disposed) return;
+// One in-flight save lets an echo acknowledge its own draft without discarding later typing. What is typed meanwhile
+// is saved after it, once the form is closed too, when the settings no longer reach it: it follows what that save stored.
+const { debounced: debouncedSave, cancel } = useDebouncedSave(async () => {
+  if (submitted) return;
   const pending: PersonalSave = { value: JSON.parse(JSON.stringify(formData.value)) as AppPersonalInfo, version };
   submitted = pending;
   try {
-    await props.saveSetting({
+    const { status } = await props.saveSetting({
       path: [],
       value: pending.value,
-      condition: snapshot.value
-        ? {
-            runId: snapshot.value.runId,
-            expected: { exists: true, value: JSON.parse(JSON.stringify(props.settings ?? {})) },
-          }
-        : undefined,
+      condition: snapshot.value ? { runId: snapshot.value.runId, expected: { exists: true, value: stored } } : undefined,
     });
+    if (status === 'saved' && pending.supersededAt === undefined) stored = pending.value;
   } finally {
     submitted = undefined;
-    if (version > (pending.supersededAt ?? pending.version) && !disposed) debouncedSave();
+    if (version > (pending.supersededAt ?? pending.version)) debouncedSave();
   }
-}, 500);
+});
 watch(
   () => props.settings,
   () => {
+    stored = readStored();
     const next = readForm();
     if (isEqual(next, persisted)) return;
     persisted = next;

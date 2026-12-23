@@ -91,6 +91,8 @@ it('edits its own project and directory copies before the parent accepts a save'
   add.click();
   await nextTick();
   vi.advanceTimersByTime(500);
+  // The directory is saved at once and the name with it: a second save would name a value this one replaced
+  expect(saves).toHaveBeenCalledOnce();
   const update = saves.mock.calls[0][0] as SettingUpdate;
   const value = update.value as AppProject[];
   expect(value[0].name).toBe('Edited');
