@@ -11,8 +11,19 @@ export interface SelectOption<T> {
 
 export type SelectItems<T> = readonly (SelectOption<T> | { heading: string })[];
 
-/** An option as the list draws it, known to it by where it stands: a value may be anything, a key has to be a string */
-export type SelectRow = { key: string; option: Omit<SelectOption<unknown>, 'value'> } | { key: string; heading: string };
+/** An option as the list draws it */
+export type ShownOption = Omit<SelectOption<unknown>, 'value'>;
+
+/** A row of the list, known to it by where it stands: a value may be anything, a key has to be a string */
+export type SelectRow = { key: string; option: ShownOption } | { key: string; heading: string };
+
+export const rowsOf = (items: SelectItems<unknown>): SelectRow[] =>
+  items.map((item, index) => ({ key: String(index), ...('heading' in item ? item : { option: item }) }));
+
+export function optionAt<T>(items: SelectItems<T>, key: string | undefined): SelectOption<T> | undefined {
+  const item = key === undefined ? undefined : items[Number(key)];
+  return item && !('heading' in item) ? item : undefined;
+}
 
 export const LIST =
   'z-popover flex flex-col overflow-hidden rounded-lg border border-line-strong bg-overlay text-fg shadow-popover outline-none';
