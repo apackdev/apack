@@ -25,7 +25,6 @@
           mode="diff"
           preset="readonly"
           :read-only="true"
-          theme="vs-dark"
           :diff-options="diffOptions"
           class="h-full"
         />
@@ -42,7 +41,6 @@
           :file-path="filePath || undefined"
           mode="simple"
           preset="readonly"
-          theme="vs-dark"
           class="h-full"
         />
         <pre v-else class="p-3 h-full overflow-hidden text-neutral-500 leading-relaxed">{{ placeholderText }}</pre>

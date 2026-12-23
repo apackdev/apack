@@ -20,6 +20,7 @@ export type {
   PackMigration,
   PackMigrations,
 } from './pack-registration.ts';
+export type { CommandScope, FeatureCommand, FeatureCommands } from './commands.ts';
 export type { ContentRuntime } from './content-runtime.ts';
 export { defineProjections, type ProjectionDefinition, type ProjectionDefinitions } from './projections.ts';
 export {

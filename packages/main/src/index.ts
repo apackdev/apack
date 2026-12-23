@@ -25,6 +25,9 @@ export async function initApp(initConfig: AppInitConfig) {
   initAppEnvironment();
   initializeMainLogCapture();
 
+  // Every page this app shows runs in Chromium's sandbox, whatever the window or view it is in asks for
+  app.enableSandbox();
+
   // Disable Chromium media features that trigger macOS Apple Music permission prompt
   app.commandLine.appendSwitch('disable-features', 'MediaSessionService,HardwareMediaKeyHandling');
 

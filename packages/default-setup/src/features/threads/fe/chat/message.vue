@@ -1,6 +1,7 @@
 <template>
   <div
     :data-message-id="message.id"
+    :data-sender="message.sender"
     :class="[
       'flex pb-3 animate-fade-in w-full',
       isMarker ? 'justify-center' : isUser || isCollapsedAsideAsUser ? 'justify-end' : 'justify-start',

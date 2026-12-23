@@ -90,7 +90,7 @@ it('announces a connected shell only after a fresh validated settings snapshot o
               runId,
               revision: 0,
               status: 'ready',
-              values: { app: { hotkeys: {}, personal: {}, projects: [] }, packs: {}, features: {} },
+              values: { app: { appearance: 'dark', hotkeys: {}, personal: {}, projects: [] }, packs: {}, features: {} },
               catalog: { revision: 0, app: { schema: { type: 'object' }, defaults: {} }, packs: {}, features: {}, dependencies: {} },
             },
           },

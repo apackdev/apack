@@ -255,8 +255,13 @@ test('a double click selects the word under it, and copying puts it on the clipb
 
   await electronApp.evaluate(({ clipboard }) => clipboard.writeText('nothing copied'));
   await appPage.mouse.dblclick(x, y);
-  await appPage.keyboard.press(process.platform === 'darwin' ? 'Meta+c' : 'Control+Shift+c');
-  await expect.poll(() => electronApp.evaluate(({ clipboard }) => clipboard.readText()), { timeout: 10_000 }).toBe('sel42ected-word');
+  // The word is selected once the broker has said where it ends, which only the canvas shows. A copy made before that is
+  // of the one cell under the pointer, so copying goes on until it is of the word
+  const copied = async () => {
+    await appPage.keyboard.press(process.platform === 'darwin' ? 'Meta+c' : 'Control+Shift+c');
+    return electronApp.evaluate(({ clipboard }) => clipboard.readText());
+  };
+  await expect.poll(copied, { timeout: 10_000 }).toBe('sel42ected-word');
 });
 
 /**

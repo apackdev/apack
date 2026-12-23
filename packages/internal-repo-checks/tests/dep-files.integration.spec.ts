@@ -232,11 +232,10 @@ describe('the compiler says what it read', () => {
    * **Ownership comes from the script, not from `scopeOf`, and that is the whole point.** A leg's `scope`
    * is its cache key, which wants to be *wide* — every file it reads — while ownership wants to be
    * *narrow*: only what it compiles. Reading one field for both meant widening a key made a leg vouch for
-   * reads it never compiles, so the honest declaration could not be made. It cost two answers before it
-   * was split: `packages:ensure` owned six dep files it only builds, and `internal-repo-checks` and
-   * `internal-publish-checks` owned none at all, because the leg that compiles them declares `scope: 'repo'` for
-   * its key and so was not in the owning set — they were being vouched for by `lint:check`, the very
-   * hole this case was tightened to close.
+   * reads it never compiles, so the honest declaration could not be made. With one field for both,
+   * `packages:ensure` would own dep files it only builds, and `internal-repo-checks` none at all, because the
+   * leg that compiles it declares `scope: 'repo'` for its key: `lint:check` would vouch for it, the very hole
+   * this case closes.
    */
   const covering = (depFile: string) => {
     const dir = sourceOf(depFile)?.workspace;
@@ -690,10 +689,6 @@ describe('what has looked at a step at all', () => {
    * this list would make it read as verified over part of its work, which is the same judgement the
    * paragraph below makes about the cheap route.
    *
-   * `facade:check` is here for the neighbouring reason: it re-bundles the facade through rollup and
-   * compares, and records nothing, because a dep file is written where output is committed and a check
-   * commits none. Its inputs are declared by hand rather than derived, which is what stands in its place.
-   *
    * **The cheap version of that route is a trap**, which is why it is named rather than left to be found:
    * those fixture packs also run `tsc --noEmit`, so giving *their* tsconfigs a `tsBuildInfoFile` would put
    * this step in the observed column while observing 2.5s of its 57s. A step reading as verified over 4% of
@@ -706,15 +701,8 @@ describe('what has looked at a step at all', () => {
       'a step here is one whose declared inputs nothing checks against what it touched. Add to this list '
         + 'only a step no tool can report on, and take one out when something can',
     ).toEqual([
-      // API Extractor reads a package's declarations through its own compiler and emits no manifest of what
-      // it touched, so there is nothing to ask. What stands in its place is that its inputs are derived
-      // (`PACKAGE_BUILD_OUTPUTS`) rather than hand-listed, plus the two trees it compares being declared
-      // outright — which is the protection `test:packaged-authoring` relies on for the same reason.
-      'api:check',
       'build:default-setup',
       'build:runtime',
-      'facade:check',
-      'packages:check',
       'test:e2e',
       'test:external-pack:app',
       'test:external-pack:contract',

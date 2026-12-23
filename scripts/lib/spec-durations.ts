@@ -544,8 +544,7 @@ export interface Placement {
  * including the slowest file in it. So the question is not how many files a run needs but whether the one
  * it measured has anyone in its tail, which is the same question and is derived rather than picked: a
  * population floor would be a constant that happens to equal this, and would stop being equal to it the
- * day the quantile moved. Measured 2026-10-05, `internal-publish-checks` alone is 4 files whose p90 is the slowest
- * of them, and `renderer` alone is 8.
+ * day the quantile moved.
  *
  * It matters because a pool run is partial by design — it runs the projects whose inputs moved — so a run
  * of one small project is the ordinary case rather than a corner.
@@ -596,10 +595,8 @@ export function placementOf(
         // fails a run and the remedy it prints is "drop the marker", which has to be true advice.
         //
         // `<` rather than `<=`: a nearest-rank quantile *is* one of the readings, so the file that defines
-        // the bar equals it, and `<=` called that file stale for an arithmetic reason. Caught by the chain
-        // 2026-10-06 — `facade-typing-published` at 23.5s against a 23.5s p90, the third of 28 files,
-        // where `ceil(0.9 * 28)` lands on it. The report's own `> bar` stays strict: it only names a file,
-        // where this stops a merge.
+        // the bar equals it, and `<=` would call that file stale for an arithmetic reason. The report's own
+        // `> bar` stays strict: it only names a file, where this stops a merge.
         //
         // And `worthNamingMs`, because "no longer in the slow tail" is not the same claim as "no longer
         // slow". A half whose every file is large has a large p90, and a 23.5s spec is slow by any

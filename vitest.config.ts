@@ -54,7 +54,6 @@ export default defineConfig({
       'packages/preload',
       ...testingProjects,
       'packages/apack-ui',
-      'packages/internal-publish-checks',
     ],
   },
 });

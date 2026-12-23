@@ -50,6 +50,15 @@ describe('computeExports', () => {
       default: './dist/design/button/child.js',
     });
   });
+
+  it("publishes a stylesheet at the root of src as it is, and leaves a component's to the component", () => {
+    write('src/tokens.css');
+    write('src/components/theme.css');
+    expect(computeExports(path.join(root, 'src'))).toEqual({
+      './package.json': './package.json',
+      './tokens.css': { '@apackdev/source': './src/tokens.css', default: './dist/tokens.css' },
+    });
+  });
 });
 
 describe('findComponentsWithoutEntry', () => {

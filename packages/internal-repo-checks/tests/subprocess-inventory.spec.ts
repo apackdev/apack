@@ -14,15 +14,7 @@ import { loadedByThePools, spawnCallsIn, spawnSitesIn } from '../../../scripts/l
  * is bounded is test workers, so every spec pays for the ones that spawn. This is what keeps that count
  * from drifting up unnoticed.
  *
- * **It replaced a check that was wrong about its own subject.** That one asked whether a call's argument
- * *text* matched `/\b(tsc|vue-tsc|TSC_VERSIONS)\b/` and whether its callee was in a hand-written list of
- * spawner names, and reported three spawning specs where there are twelve. It missed the spec running
- * `node <CLI> build` twice, because no compiler appears in the argument text; the two that launch a whole
- * nested `vitest run`, for the same reason; the one calling `spawnSync(command, …)` through a variable,
- * where there is nothing to match; and `execFile`, which its list omitted while carrying both other
- * sync/async pairs. The one file it did catch is the cheapest of the twelve.
- *
- * So the question here is what a file *can do*: the names come from its own `child_process` import and a
+ * The question here is what a file *can do*: the names come from its own `child_process` import and a
  * spawn is a call of one of them (`scripts/lib/process-spawns.ts`). Nothing about what is being spawned is
  * read, because the cap is not about compilers specifically — a nested vitest costs more than a `tsc`.
  *
@@ -108,10 +100,6 @@ const INVENTORY: Record<string, { calls: number; why: string }> = {
     calls: 1,
     why: "the scaffolded pack's own toolchain — the CLI bin and then its vitest — run as a pack author runs them, through the test-signal wrapper around runCommand",
   },
-  'packages/apack-cli/tests/build/types-bundler-determinism.integration.spec.ts': {
-    calls: 1,
-    why: 'two `apack pack build` runs whose outputs are compared, and two builds sharing one process would share its module state — which is the thing under test',
-  },
   'packages/apack-cli/tests/commands/add-extensions.integration.spec.ts': {
     calls: 1,
     why: 'vue-tsc, which needs the Vue language service that ts.createProgram is not; its two plain tsc spawns became the in-process typecheckPack',
@@ -141,24 +129,12 @@ const INVENTORY: Record<string, { calls: number; why: string }> = {
     calls: 1,
     why: 'a nested `vitest run`, for the same reason — and the one whose spawner reaches the binary through a variable',
   },
-  'packages/internal-publish-checks/tests/published-exports.integration.spec.ts': {
-    calls: 1,
-    why: 'CONSUMER_MATRIX compiles a consumer with each supported TypeScript, and the subprocess is the fidelity: running the 5.7 floor in-process would put two typescript instances in one process',
-  },
-  'packages/internal-publish-checks/tests/published-sdk-types.integration.spec.ts': {
-    calls: 2,
-    why: "node -e inside the consumer directory, so import.meta.resolve and the dynamic imports answer with the consumer's resolution and not this process's",
-  },
   'packages/internal-repo-checks/tests/_support/repo-files.ts': {
     calls: 1,
     why:
       'git is the only thing that knows what is tracked, and tracked-ness is the subject: a walk of the '
       + 'tree cannot tell a committed file from a build output, which is the distinction every repo-wide '
       + 'guard reading this rests on. One call, shared by every spec that asks',
-  },
-  'packages/internal-repo-checks/tests/component-contracts.integration.spec.ts': {
-    calls: 1,
-    why: 'vue-tsc again, and it emits declarations for the component reports rather than only checking them',
   },
   'packages/internal-repo-checks/tests/import-specifiers-script.integration.spec.ts': {
     calls: 2,

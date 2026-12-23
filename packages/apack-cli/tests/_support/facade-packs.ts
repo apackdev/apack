@@ -1,47 +1,6 @@
 /**
- * The two packs, the consumer sources and the compiler helpers that `facade-typing` asks its questions
- * with — and the suite itself, registered once per dependency layout.
- *
- * **It is one suite in a support module rather than two copies, because the split is by layout and
- * nothing else.** `facade-typing.integration.spec.ts` asks every question against the workspace SDK
- * source and `facade-typing-published.integration.spec.ts` against the npm-packed one; the cases are
- * identical and only `published` differs, so duplicating them would be two bodies to keep in step for a
- * parameter the fixture already takes.
- *
- * **Why the file was split, and what the split did not buy.** It was the integration half's floor —
- * measured 2026-10-06, 44.1s against a 30.2s `work/cores`, which `halfBound` calls floor-bound. The block
- * came apart as intended:
- *
- *     the file, in the pool          42.1s -> 19.6s + 18.3s (the two halves)
- *     the half's floor              42.1s -> 23.8s (`scaffold` is the floor now)
- *     the two files, run alone       23.1s -> 13.9s (in parallel)
- *     the whole integration pool     49.9s -> 51.4s  (medians of 3, 79% then 74% idle)
- *
- * **The pool did not get faster, and the last row is the one to read.** `halfBound`'s verdict is taken
- * over readings measured *inside* the pool, so both the floor and the work are inflated by the same
- * contention — the comparison between them is sound, but neither is the wall, and the wall sat ~6s above
- * both before the split and ~14s above both after. So "floor-bound" says which of two figures is larger;
- * it does not license the inference that splitting the floor file makes the run shorter. That inference
- * is what this split tested, and the answer was no.
- *
- * What it did buy is smaller and is not what this comment first claimed. It said the half's largest
- * *event-loop block* halved from 44.1s against birpc's 60s window — which was never true, because the
- * loop-turn hook below already caps a file at its longest single case rather than the sum of them. The
- * file's longest case is ~2s, so its block was `beforeAll` plus that, not the 44.1s the duration cache
- * records for the whole file. Measured on 2026-10-06: 5.8s after the split,
- * against ~9s before, when one `beforeAll` installed the packed packages as well.
- *
- * So the honest payoff is the loop nobody was measuring: **running these tests alone is 23.1s before and
- * 13.9s after**, two files in parallel instead of one in series, which is what anyone iterating on the
- * facade gate pays. Plus the file-level floor, and two files named for what they cover.
- *
- * **And layout is the only axis that splits it without paying the fixture twice.** `buildPacks` runs two
- * real `apack pack build`s, and for the published layout an `installPublishedPackages()` that npm-packs two
- * tarballs and is *not* memoised. A split by subject — typechecks here, completions there — would run
- * that fixture in both files and raise the half's total work to lower its floor, which is the trade
- * `generate-entries` already made for nothing (`apack-sdk/tests/build/generate-entries/_support/pack.ts`
- * records that null result). Splitting on `LAYOUTS` leaves the total where it was: one `buildPacks` per
- * file, two as before.
+ * The two packs, the consumer sources and the compiler helpers that `facade-typing` and `facade-type-data` ask their
+ * questions with, and the suite itself.
  */
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -49,15 +8,17 @@ import * as path from 'node:path';
 import ts from 'typescript';
 import { sealPackBuild } from '@apackdev/host/packs';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { PACKAGES_BUILT, REPO_ROOT, installPublishedPackages } from '@app/internal-publish-checks';
+import { packagesBuiltOrRefuse, REPO_ROOT } from '@apackdev/host/build/packages-built';
 import { callCli, packageJson, preparePack, tsconfig, typecheckPack, write } from './pack-builds';
 import { PACK_LAYOUT } from '@apackdev/host/packs';
+
+packagesBuiltOrRefuse('npm run packages:ensure');
 
 /**
  * A pack's typed facades (#generated/ears, events, services, repository) cover its own
  * declarations and its dependencies'. A real `apack pack build` of a dependency pack produces its facade
  * types; a dependent pack built against it (file: dependency) typechecks a consumer, with every
- * generated file, against the workspace SDK source and the packed SDK under node16 and bundler.
+ * generated file, against the SDK's built declarations under node16 and bundler.
  */
 // Relative and #generated imports name .js, so the sources are valid under node16 too
 const BASE_PACK = {
@@ -363,7 +324,6 @@ create('Nope');
 upsert('Nope', { id: plainId });
 `;
 
-/** The two packs, built, in a temp dir; node_modules link the workspace or the packed packages */
 /** A step in base-pack, whose node types its dependents read: the scaffolded one and a hand-written one */
 async function addBaseStep(dir: string): Promise<void> {
   // produces: the step whose scaffolded types this function then rewrites
@@ -381,20 +341,15 @@ async function addBaseStep(dir: string): Promise<void> {
   );
 }
 
-async function buildPacks(
-  published: boolean,
-  dependencyStamp?: { format?: number; sdkVersion?: string },
-): Promise<{ parent: string; installed?: string }> {
+/** The two packs, built, in a temp dir whose node_modules link this repository's packages */
+async function buildPacks(dependencyStamp?: { format?: number; sdkVersion?: string }): Promise<string> {
   const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'facade-typing-'));
-  let installed: string | undefined;
   try {
-    installed = published ? installPublishedPackages() : undefined;
-    const modules = installed ? path.join(installed, 'node_modules') : path.join(REPO_ROOT, 'node_modules');
     for (const [name, files] of [
       ['base-pack', BASE_PACK],
       ['app-pack', APP_PACK],
     ] as const) {
-      const dir = preparePack(parent, name, files, modules);
+      const dir = preparePack(parent, name, files, path.join(REPO_ROOT, 'node_modules'));
       if (name === 'base-pack') await addBaseStep(dir);
       // produces: the built pack whose snapshot and declarations the tests read
       const build = await callCli(dir, 'build');
@@ -416,9 +371,9 @@ async function buildPacks(
       }
     }
     write(path.join(parent, 'app-pack'), { 'src/consumer.ts': CONSUMER });
-    return { parent, installed };
+    return parent;
   } catch (error) {
-    for (const dir of [parent, installed]) if (dir) fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(parent, { recursive: true, force: true });
     throw error;
   }
 }
@@ -570,8 +525,8 @@ function completionsIn(app: string, tsconfig: string): { at: Record<string, stri
   return { at, diagnostics };
 }
 
-/** tsconfig for the app pack's consumer under a moduleResolution: the workspace source or the packed SDK */
-function writeTsconfig(app: string, moduleResolution: 'bundler' | 'node16', published: boolean): string {
+/** tsconfig for the app pack's consumer under a moduleResolution. No source condition, as in every pack: it reads the built packages */
+function writeTsconfig(app: string, moduleResolution: 'bundler' | 'node16'): string {
   const name = `tsconfig.${moduleResolution}.json`;
   fs.writeFileSync(
     path.join(app, name),
@@ -584,12 +539,9 @@ function writeTsconfig(app: string, moduleResolution: 'bundler' | 'node16', publ
         skipLibCheck: true,
         noEmit: true,
         types: ['node'],
-        // Every pack sets this, the scaffold included, and it is about the pack's *own* generated code rather
-        // than where @apackdev came from: codegen writes `./services.ts`, the file that is there
-        // (`goal-pack-imports-name-the-file.md`), so typechecking a generated facade needs it either way. The
-        // `published` split below stays what it was about — which copy of @apackdev the consumer resolves.
+        // Every pack sets this, the scaffold included: codegen writes `./services.ts`, the file that is there
+        // (`goal-pack-imports-name-the-file.md`)
         allowImportingTsExtensions: true,
-        ...(published ? {} : { customConditions: ['@apackdev/source'] }),
         ...(moduleResolution === 'bundler' ? { paths: { '#generated/*': ['./src/__generated__/*'] } } : {}),
       },
       // Every generated facade, not only the ones the consumer imports
@@ -620,14 +572,8 @@ function packDeclarationDiagnostics(app: string, tsconfig: string): string[] {
     .map((d) => `${path.relative(app, d.file?.fileName ?? '')}: TS${d.code} ${ts.flattenDiagnosticMessageText(d.messageText, ' ')}`);
 }
 
-/**
- * Every question this suite asks, against one dependency layout.
- *
- * The published layout is skipped rather than absent when the packages are not built, which is what the
- * `LAYOUTS` list did by omitting the entry: a skipped case says in its name why it did not run, where a
- * list one short says nothing at all.
- */
-export function facadeSuite(name: string, published: boolean, dependencyStamp?: { format?: number; sdkVersion?: string }): void {
+/** Every question the suite asks, of a dependency whose snapshot carries `dependencyStamp`, or its own */
+export function facadeSuite(name: string, dependencyStamp?: { format?: number; sdkVersion?: string }): void {
   /**
    * Turn the event loop between tests.
    *
@@ -645,14 +591,13 @@ export function facadeSuite(name: string, published: boolean, dependencyStamp?: 
       }),
   );
 
-  describe.skipIf(published && !PACKAGES_BUILT)(`generated facades with a dependency ('${name}')`, () => {
+  describe(`generated facades with a dependency ('${name}')`, () => {
     let parent: string;
-    let installed: string | undefined;
     beforeAll(async () => {
-      ({ parent, installed } = await buildPacks(published, dependencyStamp));
+      parent = await buildPacks(dependencyStamp);
     });
     afterAll(() => {
-      for (const dir of [parent, installed]) if (dir) fs.rmSync(dir, { recursive: true, force: true });
+      if (parent) fs.rmSync(parent, { recursive: true, force: true });
     });
 
     it("writes the dependency's facade types into its snapshot", () => {
@@ -669,7 +614,7 @@ export function facadeSuite(name: string, published: boolean, dependencyStamp?: 
 
     it.each(['bundler', 'node16'] as const)('typechecks own and dependency types under moduleResolution %s', async (moduleResolution) => {
       const app = path.join(parent, 'app-pack');
-      const tsconfig = writeTsconfig(app, moduleResolution, published);
+      const tsconfig = writeTsconfig(app, moduleResolution);
       // typecheck: the same program packDeclarationDiagnostics below builds, for the whole tree
       const result = await typecheckPack(app, tsconfig);
       expect(result.code, result.output).toBe(0);
@@ -679,7 +624,7 @@ export function facadeSuite(name: string, published: boolean, dependencyStamp?: 
 
     it.each(['bundler', 'node16'] as const)('offers field and entity-name completions under moduleResolution %s', (moduleResolution) => {
       const app = path.join(parent, 'app-pack');
-      const { at, diagnostics } = completionsIn(app, writeTsconfig(app, moduleResolution, published));
+      const { at, diagnostics } = completionsIn(app, writeTsconfig(app, moduleResolution));
       const missing = (positions: string[], expected: string[]) =>
         positions.filter((position) => !expected.every((name) => at[position]?.includes(name)));
       expect(missing(FIELD_POSITIONS, ['text', 'pinned']), 'positions without Memo field completions').toEqual([]);
@@ -718,7 +663,7 @@ export function facadeSuite(name: string, published: boolean, dependencyStamp?: 
       'offers system-id and event-type completions for tell under moduleResolution %s',
       (moduleResolution) => {
         const app = path.join(parent, 'app-pack');
-        const { at } = completionsIn(app, writeTsconfig(app, moduleResolution, published));
+        const { at } = completionsIn(app, writeTsconfig(app, moduleResolution));
         expect(at.systemId, 'system-id completions').toEqual(expect.arrayContaining(['memos', 'base-pack/calendar']));
         expect(at.eventType, 'event-type completions').toEqual(
           expect.arrayContaining(['ADD_MEMO', 'CLEAR_MEMOS', 'PIN_MEMO', 'UNPIN_MEMO']),
@@ -730,7 +675,7 @@ export function facadeSuite(name: string, published: boolean, dependencyStamp?: 
     // query takes entity names only (ids start from query.ids), so its argument completes to the declared names
     it.each(['bundler', 'node16'] as const)('offers entity-name completions in query() under moduleResolution %s', (moduleResolution) => {
       const app = path.join(parent, 'app-pack');
-      const { at } = completionsIn(app, writeTsconfig(app, moduleResolution, published));
+      const { at } = completionsIn(app, writeTsconfig(app, moduleResolution));
       expect(at.query, 'entity-name completions in query()').toEqual(expect.arrayContaining(['Memo', 'Tag', 'Flow', 'Prompt']));
       expect(at.query, 'a relation is no entity').not.toContain('Relation');
       expect(at.query, 'no completion for an entity no pack here declares').not.toContain('Settings');

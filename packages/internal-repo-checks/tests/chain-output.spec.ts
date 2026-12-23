@@ -126,7 +126,7 @@ describe('voidedLine', () => {
     expect(voidedLine(['typecheck'], true), 'it already did').not.toContain('--strict');
   });
 
-  // One defect can void many steps at once: api:check rebuilding @apackdev/testing mid-chain once left twenty
+  // One write can void many steps at once: every step that reads a package's `dist` is voided by a rebuild mid-chain
   it('counts them rather than listing twenty names in a sentence', () => {
     const line = voidedLine(['a', 'b', 'c'], true);
 

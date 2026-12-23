@@ -1,7 +1,7 @@
 // Publish a complete directory, retaining the prior tree until synchronous acceptance succeeds.
 //
 // The mechanism, not the policy: where a caller stages its work and what it calls the staging directory are
-// the caller's. The package builds are one (`dist` and the staged publish tree), `apack pack build` another (a
+// the caller's. The package builds are one (each package's `dist`), `apack pack build` another (a
 // pack's own `dist`). An installed pack is not: its placement is journaled and synced (`placePack`,
 // `packs/staging.ts`), because the packs system answers the user for it; it shares only the staging name.
 //

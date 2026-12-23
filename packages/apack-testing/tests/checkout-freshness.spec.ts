@@ -59,7 +59,7 @@ describe('the packages a pack test run loads', () => {
   /**
    * A build removes each stamp before rewriting it, so a run beside one sees packages that look unbuilt — and
    * this check runs as a spec file loads, whenever the scheduler happened to start it. So it waits first, as
-   * door 6 does, rather than failing about the race.
+   * door 5 does, rather than failing about the race.
    */
   it('waits for a build in flight and passes once it has finished', () => {
     let waited = 0;

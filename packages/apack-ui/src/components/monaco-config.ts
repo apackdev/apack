@@ -5,6 +5,7 @@
 
 import type { editor, IDisposable } from 'monaco-editor';
 import { getDslDeclarations } from '@apackdev/sdk/fe';
+import { MONACO_THEME } from './monaco-theme.ts';
 import { windowMonaco } from './internal/window-monaco.ts';
 import { acquireDslLibraries, disposeDslLibraries, registeredDslLibraries } from './internal/dsl-libraries.ts';
 
@@ -75,7 +76,7 @@ const baseEditorOptions: editor.IStandaloneEditorConstructionOptions = {
   fontSize: 14,
   scrollBeyondLastLine: false,
   wordWrap: 'on',
-  theme: 'vs-dark',
+  theme: MONACO_THEME,
   fontFamily: MONO_FONT_STACK,
   lineHeight: 20,
   padding: { top: 12, bottom: 12 },

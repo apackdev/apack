@@ -1,7 +1,9 @@
-// Routing between the backend's systems and its clients: an incoming message delivered to the system it names (an
-// event told, or a declared ask dispatched and answered back to its sender), a send to a surface checked against
+// Routing between the backend's features and its clients: an incoming message delivered to the feature it names (an
+// event told to its system, or an ask dispatched and answered back to its sender), a send to a surface checked against
 // what that surface declares before it goes out, and each distinct drop reported once. It keeps no queue and no
 // lifecycle: whoever runs the systems says which are running and when a message is handled.
+//
+// An ask goes to the feature's command of that name (`./commands.ts`), or else to its running system.
 import type { PortOutcome, PortSending, System } from '@apackdev/state';
 import {
   _answered,
@@ -20,7 +22,7 @@ import {
   SURFACE_EVENT_TYPES,
   type Message,
 } from '@apackdev/sdk/events';
-import { SYSTEM_EVENT_TYPES } from '@apackdev/sdk/framework';
+import { SYSTEM_EVENT_TYPES, type FeatureCommand } from '@apackdev/sdk/framework';
 import { reportError } from '@apackdev/sdk/logger';
 import { isPlainObject } from '@apackdev/sdk/utils/pure';
 import { carrySettingsRequest } from '../features/settings/be/access.ts';
@@ -28,6 +30,7 @@ import type { PackRegistry } from '../packs/registry.ts';
 import { HOST } from '../refs.ts';
 import { carryMessageOrigin, messageOrigin } from '../transport/link-protocol.ts';
 import type { BusAskRequest, DataChangedElsewhereEvent, DataReplacedEvent, PackChangedEvent } from './bus.ts';
+import { findCommand, type CommandRunner } from './commands.ts';
 import { answerUnavailable, deliverAs } from './delivery.ts';
 
 type StateEvent = { type: string; [key: string]: unknown };
@@ -41,20 +44,22 @@ interface DispatchAskOptions {
   readonly sender?: string;
   readonly client?: string;
   readonly call?: string;
-  readonly how?: PortSending;
   readonly onProgress: (update: unknown, how?: PortSending) => void;
   readonly onDone: (outcome: PortOutcome, how?: PortSending) => void;
   readonly onAborted?: () => void;
   readonly onEnter?: (delivery: ReturnType<typeof _currentDelivery>) => void;
 }
 
+/** Starts what answers an ask, which reports progress and then how it ended; returns what stops it */
+type TakeAsk = (progress: DispatchAskOptions['onProgress'], done: DispatchAskOptions['onDone']) => () => void;
+
 /**
  * Single ask dispatch path for both `INCOMING` bus asks and direct `BackendBus.ask(...)` calls
- * (e.g. from `@apackdev/link`). Wires `deliverAs`, `_askSignal` / `_askEnded`, progress, wire `origin` (`how`), and
- * cancellation.
+ * (e.g. from `@apackdev/link`), whether a command or a system `take`s it. Wires `deliverAs`, `_askSignal` /
+ * `_askEnded`, progress, and cancellation.
  */
-function dispatchStateAsk(sys: System, ref: string, asked: string, args: unknown, options: DispatchAskOptions): () => void {
-  const { incomingEvent, kinds, sender, client, call, how } = options;
+function dispatchAsk(ref: string, take: TakeAsk, options: DispatchAskOptions): () => void {
+  const { incomingEvent, kinds, sender, client, call } = options;
   const ask = { kinds, taken: false };
 
   return deliverAs(
@@ -96,7 +101,7 @@ function dispatchStateAsk(sys: System, ref: string, asked: string, args: unknown
         options.onDone(outcome, outHow);
       };
 
-      cancel = sys.port.ask(ref, asked, args, onProgress, onDone, how);
+      cancel = take(onProgress, onDone);
       if (!settled) {
         if (signal.aborted) abortActive();
         else signal.addEventListener('abort', abortActive, { once: true });
@@ -114,21 +119,20 @@ function dispatchStateAsk(sys: System, ref: string, asked: string, args: unknown
   );
 }
 
-/** Dispatches an `INCOMING` bus message representing a declared ask and bridges replies/errors back onto the bus. */
-function dispatchIncomingAsk(sys: System, ref: string, message: Message, kinds: readonly string[]): void {
-  const { event: incoming, sender, client, call } = message;
+/** Dispatches an `INCOMING` bus message that is an ask, and bridges its progress and answer back onto the bus. */
+function dispatchIncomingAsk(message: Message, kinds: readonly string[], take: (args: object, how?: PortSending) => TakeAsk): void {
+  const { to: ref, event: incoming, sender, client, call } = message;
   const { type: asked, [_CALL_KEY]: _ignoredCall, ...args } = incoming;
   carrySettingsRequest(incoming, args);
 
   const origin = messageOrigin(message);
   let reply: ReturnType<typeof _replyTo> | undefined;
-  dispatchStateAsk(sys, ref, asked, args, {
+  dispatchAsk(ref, take(args, origin && { origin }), {
     incomingEvent: incoming,
     kinds,
     sender,
     client,
     call,
-    ...(origin ? { how: { origin } } : {}),
     onEnter: (delivery) => {
       if (sender !== undefined) reply = _replyTo(delivery);
     },
@@ -158,7 +162,8 @@ export type BusFact = PackChangedEvent | DataReplacedEvent | DataChangedElsewher
 
 export interface RouterOptions {
   readonly sys: System;
-  readonly registry: Pick<PackRegistry, 'getSurfaceEventValidationMap' | 'getEventValidationMap' | 'askKinds'>;
+  readonly commands: Pick<CommandRunner, 'run'>;
+  readonly registry: Pick<PackRegistry, 'getSurfaceEventValidationMap' | 'getEventValidationMap' | 'askKinds' | 'getPackRegistration'>;
   /** Whether a system is running under `ref` */
   isRunning(ref: string): boolean;
   /** Delivers a checked message to the clients */
@@ -170,15 +175,25 @@ export interface RouterOptions {
 }
 
 export interface Router {
-  /** Delivers a message to the system it names: an answer settled, a cancel taken, an event told or an ask dispatched */
+  /** Delivers a message to the feature it names: an answer settled, a cancel taken, an event told or an ask dispatched */
   routeIncoming(message: Message): void;
   /** Sends a message to a surface when the surface declares its event, and reports it once when it does not */
   notifyOutgoing(message: Message): void;
-  /** Dispatches a native ask to a running system, unless `isCancelled` says its asker left; returns what cancels it */
-  askSystem(request: BusAskRequest, isCancelled: () => boolean): () => void;
+  /** Dispatches a native ask to a command or a running system, unless `isCancelled` says its asker left; returns what cancels it */
+  ask(request: BusAskRequest, isCancelled: () => boolean): () => void;
 }
 
-export function createRouter({ sys, registry, isRunning, onOutgoing, participantClient, onFact }: RouterOptions): Router {
+export function createRouter({ sys, commands, registry, isRunning, onOutgoing, participantClient, onFact }: RouterOptions): Router {
+  const takeByCommand =
+    (ref: string, name: string, command: FeatureCommand, args: object, client: string | undefined): TakeAsk =>
+    (onProgress, onDone) =>
+      commands.run({ ref, name, command, args, ...(client !== undefined && { client }), onProgress, onDone });
+
+  const takeBySystem =
+    (ref: string, name: string, args: unknown, how: PortSending | undefined): TakeAsk =>
+    (onProgress, onDone) =>
+      sys.port.ask(ref, name, args, onProgress, onDone, how);
+
   /**
    * The drops already reported, keyed by surface/system, event type, sender, and answering flag, so each
    * distinct drop is reported once per bus. Prevents log-surface feedback loops and noisy repeat flooding.
@@ -290,11 +305,20 @@ export function createRouter({ sys, registry, isRunning, onOutgoing, participant
       return;
     }
 
+    const command = findCommand(registry, to, incoming.type);
+    if (command) {
+      dispatchIncomingAsk(message, command.refuses ?? [], (args) => takeByCommand(to, incoming.type, command, args, client));
+      return;
+    }
     const kinds = registry.askKinds(to, incoming.type);
     if (isRunning(to)) {
       reportUndeclaredIncoming(to, incoming.type, message);
       if (kinds !== undefined) {
-        dispatchIncomingAsk(sys, to, message, kinds);
+        dispatchIncomingAsk(message, kinds, (args, how) => takeBySystem(to, incoming.type, args, how));
+        return;
+      }
+      if (_isPendingAsk(call)) {
+        answerUnavailable(message, `"${to}" does not take "${incoming.type}"`);
         return;
       }
       const delivered =
@@ -313,26 +337,25 @@ export function createRouter({ sys, registry, isRunning, onOutgoing, participant
     }
   }
 
-  function askSystem(request: BusAskRequest, isCancelled: () => boolean): () => void {
+  function ask(request: BusAskRequest, isCancelled: () => boolean): () => void {
     const { to, name, args, client, sender, how, onProgress, onDone } = request;
-    if (!isRunning(to)) {
+    const payload = isPlainObject(args) ? args : {};
+    const command = findCommand(registry, to, name);
+    if (!command && !isRunning(to)) {
       onDone({ ok: false, failure: { kind: 'unavailable', message: `No "${to}" system is running to answer "${name}"` } });
       return () => {};
     }
-    const kinds = registry.askKinds(to, name);
+    const kinds = command ? (command.refuses ?? []) : registry.askKinds(to, name);
     if (kinds === undefined) {
       onDone({ ok: false, failure: { kind: 'unavailable', message: `System "${to}" does not declare ask "${name}"` } });
       return () => {};
     }
-    const payload = isPlainObject(args) ? args : {};
-    const incomingEvent = { ...payload, type: name };
-    return dispatchStateAsk(sys, to, name, args, {
-      incomingEvent,
+    return dispatchAsk(to, command ? takeByCommand(to, name, command, payload, client) : takeBySystem(to, name, args, how), {
+      incomingEvent: { ...payload, type: name },
       kinds,
       sender,
       client,
       call: request.call,
-      how,
       onProgress: (update, outHow) => {
         if (!isCancelled()) onProgress(update, outHow);
       },
@@ -347,5 +370,5 @@ export function createRouter({ sys, registry, isRunning, onOutgoing, participant
     });
   }
 
-  return { routeIncoming, notifyOutgoing, askSystem };
+  return { routeIncoming, notifyOutgoing, ask };
 }

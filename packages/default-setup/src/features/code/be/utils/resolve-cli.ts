@@ -1,6 +1,7 @@
 // Finds the CLIs the code feature runs (Claude Code, Codex, git): a path the user set in the code surface's settings
 // (`cliPaths`), known install locations, then PATH.
 
+import { resolveAppEnvironment } from '@apackdev/sdk/env';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { featureSettings } from '#generated/settings.ts';
@@ -14,6 +15,9 @@ export type CliName = (typeof CLI_NAMES)[number];
 export function isCliName(value: string): value is CliName {
   return (CLI_NAMES as readonly string[]).includes(value);
 }
+
+/** The agents, each signed in as the user of the machine it is installed on */
+const AGENTS: ReadonlySet<CliName> = new Set<CliName>(['claude-code', 'codex']);
 
 const HOME = os.homedir();
 
@@ -131,6 +135,11 @@ export async function resolveCliPath(cli: CliName, preferredPath?: string): Prom
       resolvedCache.set(cacheKey, effective);
       return effective;
     }
+  }
+
+  // A test run starts the agent its settings name and looks for no other: the one it found would act as whoever runs it
+  if (AGENTS.has(cli) && resolveAppEnvironment().env === 'test') {
+    throw new Error(`A test run starts only the ${cli} set as its path, and ${effective ? `nothing is at ${effective}` : 'none is set'}`);
   }
 
   // 2. Fast check: known fallback locations (filesystem only)

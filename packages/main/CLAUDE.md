@@ -4,10 +4,10 @@ The Electron main process. It decides the app environment, spawns the API server
 
 ## Entry
 
-`packages/entry-point.mjs` (the app's `main`) imports main's built `dist/index.js` and calls `initApp({ renderer, preload })` (`src/index.ts`, typed by `src/AppInitConfig.ts`). Main never imports `@app/renderer` or `@app/preload` itself; the entry point passes their locations:
+`packages/entry-point.mjs` (the app's `main`) imports main's built `dist/index.js` and calls `initApp({ renderer, preload })` (`src/index.ts`, typed by `src/AppInitConfig.ts`). The entry point passes where the renderer and the preload are; what main imports of `@app/preload` is only what the two share (`port-bytes`):
 
 - `renderer`: `new URL(VITE_DEV_SERVER_URL)` when `MODE=development` and that variable is set (`npm run dev`), else `{ path: renderer/dist/index.html }`.
-- `preload`: `preload/dist/exposed.mjs`.
+- `preload`: `preload/dist/index.cjs`.
 
 The entry point also installs crash handling: `showAndExit` on uncaught errors in development, Playwright and CI, and `electron-log`'s `errorHandler` otherwise (EPIPE ignored). It still starts after the app context exists: `entry-point.mjs` imports `initApp` statically, and evaluating that bundle runs `logger.ts`, which asks for the context.
 
@@ -29,7 +29,7 @@ Modules, in order (`src/modules/`):
 | `createMediaProtocol` | `media-protocol/` | `media://` and `local-file://` (see Protocols) |
 | `createPackProtocol` | `pack-protocol/` | `pack://` (see Protocols) |
 | `splashScreen` | `splash-screen/` | Frameless 400×400 splash, shown on `ready-to-show` with the version; fades out on `close()` |
-| `holdTerminalSessionsForTheApp` | `terminal-sessions.ts` | Holds every terminal session open for as long as the app runs, so a shell outlives an API restart and dies with the app; answers `terminal:view-endpoint`, where a window finds the broker. Before the API server, so the hold exists before anything can ask for a session |
+| `holdTerminalSessionsForTheApp` | `terminal-sessions.ts` | Holds every terminal session open for as long as the app runs, so a shell outlives an API restart and dies with the app; and joins a window that asks to the broker (see The terminal broker). Before the API server, so the hold exists before anything can ask for a session |
 | `apiServer` | `api-server/` | Spawns and supervises the API (see API server) |
 | `createDevApiReloader` | `api-server/dev-reloader.ts` | Under `npm run dev`, replaces the API when its bundle is rebuilt (see API server) |
 | `createSpeechRecognition` | `speech-recognition/` | `speech:*` IPC; spawns the native helper (`native/speech/…`) on first `speech:start` |
@@ -88,11 +88,20 @@ is untrusted whoever asked, and the two rules live in one module rather than at 
 - Shutdown: `before-quit` cancels termination while awaiting `ProcessManager.stop()`; repeated quit requests join that wait. On actual API exit it resumes `app.quit()`. `stop()` posts `{ type: 'shutdown' }` over `utilityProcess`'s parent port (graceful shutdown across macOS, Linux, and Windows) and escalates to an unignorable kill (`SIGKILL` by PID on POSIX, `child.kill()` on Windows or before spawn) after 5 s; the wait after the force-kill is never timed out, and a slow kill is logged a second on and waited for. A stop that fails anyway is logged and the quit finishes regardless, since nothing asks for it again. Relaunch and startup-error quit use this same boundary. The application terminator handles last-window closure off macOS.
 - `logger.ts` mirrors `console.*` into electron-log and writes `main.jsonl`, `renderer.jsonl`, `renderer.log` and `app-events.log` beside the main log. Those four go through `appendCappedLine` (`@apackdev/host/logs`), which rotates each at 10 MB: electron-log's own `maxSize` covers only `main.log`, and without a cap of their own they grew for as long as the app was ever run. All of them, electron-log included, are configured from `getAppEnvironment().logsDir` — importing this module is what decides the context, so the module graph puts that before any log write.
 
+## The terminal broker (`src/modules/terminal-views.ts`)
+
+A window draws and types at a terminal over a connection of its own to the broker (`electronAPI.terminal.views()`). The socket is this process's, since a sandboxed window can open none: the window makes a `MessageChannel` and sends one end with `terminal:views`, and main joins that port to the broker's socket for as long as both are there. Only the page of an app window is answered (`appWindowOf`, `src/app-window.ts`).
+
+- **Main greets the broker and reads its answer, and nothing after it.** `terminalViewEndpoint` (`@apackdev/host/services`) gives the socket, the line to send, and the proof the answer has to carry, since on Windows another account can hold the address. What the window sent before the answer is held. A refusal, a wrong proof or an answer that is not one ends the connection, with nothing passed either way.
+- **Neither side is sent more than it takes in.** A port keeps what its other end has not read, in memory and without limit, so each end says how much it has taken in (`packages/preload/src/port-bytes.ts`, which both ends are): main stops reading the socket while a window is a megabyte behind, and a window holds its own bytes while the broker is.
+- **It ends with either side.** The port closes when its page goes, whether it was closed, left, reloaded or crashed.
+- Electron moves no `ArrayBuffer` through a port that ends in this process: a buffer listed for transfer arrives as null, and `MessagePortMain` takes only ports. So bytes are copied, once each way.
+
 ## Windows (`src/modules/window-manager/`)
 
 - `WindowManager.enable` waits for `apiServer.waitForReady()`, for as long as the API process is working: it fails when the restarts run out, or when a launch that is alive does nothing (`answerWhileWorking`). On failure it shows a Relaunch/Quit dialog and exits.
 - `restoreOrCreateWindow` creates the main window, which it holds in a field (a page can rename its window, so no lookup finds it), and waits for the renderer's `renderer:ready` IPC (15 s timeout) before showing it and closing the splash. Everyone who asks while one is opening gets that one. `second-instance` and macOS `activate` restore or recreate it, and `openMainWindow` does the same for a link, waiting for the backend when the link launched the app.
-- Windows get `contextIsolation: true`, `nodeIntegration: false`, `sandbox: false` (the preload opens the terminal broker's socket itself), the preload script, and the additional argument `--startup-id=<id>`, which the preload reads.
+- Every window's page runs in Chromium's sandbox with `contextIsolation` and without Node, and reaches the app only through the preload (`#webPreferences`); `app.enableSandbox()` holds the first of those for any page this process will ever show. The additional argument `--startup-id=<id>` is the preload's to read.
 - `surface:popout` opens one popout per surface id (`apack-Popout-<id>`), loading the renderer with `?popout=surface&surfaceId=…&title=…`; Cmd/Ctrl+W closes it.
 - Size: 1400×900 in a dev build, 1920×1200 otherwise (`constants.ts`, `import.meta.env.DEV`).
 - Under Playwright, windows are never shown or focused unless `PLAYWRIGHT_VISIBLE=1`; the same check guards the splash and protocol handler.
@@ -110,7 +119,7 @@ is untrusted whoever asked, and the two rules live in one module rather than at 
 
 ## Build and dev
 
-- `vite build` (`vite.config.js`) produces a single SSR ES bundle `dist/index.js`. `@apackdev/sdk` and `@apackdev/host` are bundled in (`ssr.noExternal`), because packaged builds strip `.ts`. They resolve under `@apackdev/source`. Splash assets and `resources/logo.svg` are copied to `dist/assets`.
+- `vite build` (`vite.config.js`) produces a single SSR ES bundle `dist/index.js`. `@apackdev/sdk`, `@apackdev/host` and what it shares with `@app/preload` are bundled in (`ssr.noExternal`), because packaged builds strip `.ts`. They resolve under `@apackdev/source`. Splash assets and `resources/logo.svg` are copied to `dist/assets`.
 - `npm run dev` (`packages/dev-mode.js`) builds the shipped pack, then starts the API build, the pack's build watcher and the renderer dev server, and once the pack is published builds preload and main in watch mode, handing both the dev server through a Vite plugin (`rendererWatchServerProvider`). Main's `handleHotReload` restarts Electron after each rebuild (`ELECTRON_INSPECT=true`, via `npm run dev:inspect`, adds `--inspect`).
 - `npm run typecheck -w @app/main` runs `tsc --noEmit`. Root `npm run typecheck` runs it as `typecheck:main`.
 

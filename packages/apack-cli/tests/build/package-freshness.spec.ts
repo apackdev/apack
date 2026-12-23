@@ -128,9 +128,8 @@ describe('the watched input set', () => {
     expect(Object.keys(BUILD_UNITS).sort()).toEqual(workspaces.sort());
   });
 
-  it('covers every source the CLI and testing bundles inline, not just the published packages', () => {
-    // scripts/bundle-package.ts inlines @apackdev/host into both bundles, and the published-* specs
-    // read @apackdev/testing's bundle: editing either left the bundles stale and the suite green.
+  it("covers every source the CLI and testing bundles inline, not just the package's own", () => {
+    // scripts/bundle-package.ts inlines @apackdev/host into both bundles, so an edit to either has to rebuild them.
     // Checked per unit, not over the union: one bundle watching @apackdev/host does not cover the other.
     for (const workspace of ['@apackdev/testing', '@apackdev/cli']) {
       const inputs = new Set(BUILD_UNITS[workspace].inputs);
@@ -223,7 +222,7 @@ describe('buildScriptFor', () => {
 describe('refusing an unbuilt tree', () => {
   /**
    * Gated on `CI` this never fired, because this repo's CI is off by design — and thirteen spec files sit
-   * behind the `false` it used to return, nine of them all of `@app/internal-publish-checks`. Put `process.env.CI`
+   * behind the `false` it used to return. Put `process.env.CI`
    * back in place of the escape and the first case below passes on an unbuilt tree, which is the bug.
    */
   it('refuses, naming the build command and the way to run anyway', () => {
@@ -436,64 +435,6 @@ describe('the input fingerprint', () => {
     const future = new Date(Date.now() + 60 * 60 * 1000);
     fs.utimesSync(path.join(f.src, 'a.ts'), future, future);
     expect(fingerprintInputs(f.unit.inputs)).toBe(before);
-  });
-
-  /**
-   * `excludeSuffixes` is `excludes` by extension, and these are its firing cases.
-   *
-   * The declared tree holds two kinds of file and the unit reads one of them — `api:check` over a package's
-   * `dist`, where a report is a function of the declarations and never of the compiled output beside them.
-   * The three cases are the three ways that claim can be wrong: the excluded kind still counting, the kept
-   * kind quietly not counting, and the rule itself sitting outside the key so that narrowing it leaves a
-   * stamp taken under the old rule answering for the new one.
-   */
-  describe('excludeSuffixes', () => {
-    /** A tree of both kinds, declared whole, with only the declarations read */
-    const bothKinds = (): { inputs: string[]; dts: string; js: string; unit: BuildUnit } => {
-      const root = tempDir();
-      fs.mkdirSync(root, { recursive: true });
-      const dts = path.join(root, 'a.d.ts');
-      const js = path.join(root, 'a.js');
-      fs.writeFileSync(dts, 'export declare const a: number;\n');
-      fs.writeFileSync(js, 'export const a = 1;\n');
-      return { inputs: [root], dts, js, unit: { inputs: [root], outputs: [], excludeSuffixes: ['.js'] } };
-    };
-
-    it('leaves the fingerprint where only an excluded suffix moved', () => {
-      const t = bothKinds();
-      const before = fingerprintUnit(t.unit);
-      fs.writeFileSync(t.js, 'export const a = 2;\n');
-      expect(fingerprintUnit(t.unit), 'the compiled output moved the key it is excluded from').toBe(before);
-    });
-
-    it('still moves it where a file it reads moved', () => {
-      const t = bothKinds();
-      const before = fingerprintUnit(t.unit);
-      fs.writeFileSync(t.dts, 'export declare const a: string;\n');
-      expect(fingerprintUnit(t.unit), 'a declaration moved and the key did not').not.toBe(before);
-    });
-
-    /**
-     * Narrowing a unit's rule makes it stale, which is what the step that introduced this needed: every
-     * stamp taken under the wider rule has to stop answering. It holds *through the file set* rather than by
-     * hashing the rule — a file it used to hash stops being hashed — which is also why the rule is not in
-     * the key itself. Hashing it as well was written first, and deleting that line left all of these green.
-     */
-    it('makes a unit stale when the rule narrows, through the set it hashes', () => {
-      const t = bothKinds();
-      const wide = fingerprintUnit({ ...t.unit, excludeSuffixes: undefined });
-      expect(fingerprintUnit(t.unit), 'the same tree under two rules hashed the same').not.toBe(wide);
-    });
-
-    /** And the other half of that: a rule the tree gives nothing to exclude costs no invalidation */
-    it('does not move a unit for a suffix nothing under its inputs has', () => {
-      const t = bothKinds();
-      const before = fingerprintUnit(t.unit);
-      expect(
-        fingerprintUnit({ ...t.unit, excludeSuffixes: [...t.unit.excludeSuffixes!, '.graphql'] }),
-        'excluding a suffix the tree has none of re-keyed the unit',
-      ).toBe(before);
-    });
   });
 
   it('ignores a missing input consistently', () => {
@@ -1512,7 +1453,7 @@ describe('ensurePackagesBuilt, where the caller says the packages are already bu
   });
 });
 
-it.each(['bin/compiler-windows.ps1', 'templates/pack.json', 'LICENSE', 'apack.schema.json'])(
+it.each(['bin/compiler-windows.ps1', 'templates/pack.json', 'apack.schema.json'])(
   'refuses deleted or changed copied CLI output: %s',
   (target) => {
     const f = fixture();
@@ -1527,7 +1468,6 @@ it.each(['bin/compiler-windows.ps1', 'templates/pack.json', 'LICENSE', 'apack.sc
       ['dist/cli.js', 'export {};'],
       ['bin/compiler-windows.ps1', 'launcher'],
       ['templates/pack.json', '{}'],
-      ['LICENSE', 'MIT License'],
       ['apack.schema.json', '{}'],
     ]) {
       const destination = path.join(output, file);
@@ -1539,7 +1479,7 @@ it.each(['bin/compiler-windows.ps1', 'templates/pack.json', 'LICENSE', 'apack.sc
     const file = path.join(output, target);
     const original = fs.readFileSync(file);
     fs.rmSync(file);
-    // A file declared as an output itself, as LICENSE is, reads as not built when it is gone
+    // A file declared as an output itself, as apack.schema.json is, reads as not built when it is gone
     expect(unitStaleReason(unit, stamp)).toMatch(/outputs changed|not built/);
     fs.writeFileSync(file, original);
     expect(unitStaleReason(unit, stamp)).toBeNull();

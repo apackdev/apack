@@ -16,7 +16,7 @@ import { installMonacoErrorFilters } from './monaco-error-filters.ts';
     <VueMonacoDiffEditor
       v-if="mode === 'diff'"
       :key="filePath"
-      :theme="theme"
+      :theme="MONACO_THEME"
       :original="diffOriginal || ''"
       :modified="diffModified || modelValue"
       :language="resolvedLanguage"
@@ -28,7 +28,7 @@ import { installMonacoErrorFilters } from './monaco-error-filters.ts';
     <!-- Standard Editor Mode -->
     <VueMonacoEditor
       v-else
-      :theme="theme"
+      :theme="MONACO_THEME"
       :value="currentValue"
       :language="resolvedLanguage"
       :options="resolvedOptions"
@@ -46,6 +46,7 @@ import { VueMonacoEditor, VueMonacoDiffEditor } from '@guolao/vue-monaco-editor'
 import type { editor, IDisposable } from 'monaco-editor';
 import { createCodeTabExit } from './internal/code-tab-exit.ts';
 import { windowMonaco } from './internal/window-monaco.ts';
+import { MONACO_THEME } from './monaco-theme.ts';
 import { TAB_EXIT_HINT } from './tiptap/composables/internal/tab-exit.ts';
 import {
   editorPresets,
@@ -66,7 +67,6 @@ export interface UnifiedMonacoEditorProps {
   // Core props
   modelValue: string;
   language?: string;
-  theme?: string;
 
   // Mode control
   mode?: 'simple' | 'multi-file' | 'diff';
@@ -102,7 +102,6 @@ export interface UnifiedMonacoEditorProps {
 }
 
 const props = withDefaults(defineProps<UnifiedMonacoEditorProps>(), {
-  theme: 'vs-dark',
   mode: 'simple',
   preset: 'auto',
   readOnly: false,
@@ -211,7 +210,6 @@ const resolvedOptions = computed<editor.IStandaloneEditorConstructionOptions>(()
     ...presetOptions,
     ...props.options,
     readOnly: props.readOnly,
-    theme: props.theme,
   };
 });
 

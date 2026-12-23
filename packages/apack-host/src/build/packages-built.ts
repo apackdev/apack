@@ -1,7 +1,7 @@
 /**
- * Whether the publishable packages' build output still matches the sources it was built from, and the
- * build that refreshes it. `scripts/ensure-packages-built.ts` is the command over this module, run as
- * `npm run packages:ensure` and as `@apackdev/cli`'s `pretest`, whose `published-*` specs read that output.
+ * Whether the packages a pack resolves (`@apackdev/sdk`, `/ui`, `/testing`, `/cli`) are built from the sources
+ * beside them, and the build that refreshes them. `scripts/ensure-packages-built.ts` is the command over this
+ * module, run as `npm run packages:ensure` and as `@apackdev/cli`'s `pretest`.
  *
  * Freshness is a success stamp, not a timestamp. A build removes its output first and neither tsc nor
  * tsdown nor esbuild is transactional, so a failed or interrupted one leaves a complete-looking tree
@@ -11,8 +11,7 @@
  * returns, and fresh means both the input fingerprint and the recorded output bytes still match.
  *
  * A unit's `inputs` need only cover what no other unit does, since any stale unit rebuilds all of
- * them. `tests/helpers/published-packages.ts` reads the same verdict, so the specs accept exactly
- * what this builds.
+ * them. `packagesBuiltOrRefuse` gives a spec the same verdict, so the specs accept exactly what this builds.
  */
 import { execFileSync } from 'node:child_process';
 import { createHash, hash as cryptoHash } from 'node:crypto';
@@ -21,7 +20,6 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
-import { PUBLISH_TREE } from './published-manifest.ts';
 import { SHARED_INSTANCE_PACKAGES } from './shared-deps.ts';
 // The signal list, not a second copy of it: `exclusive-lock.ts` owns which interruptions a release has
 // to be hung on, and why `SIGBREAK` is in it. Relative, as every import inside this package is
@@ -56,7 +54,6 @@ function findCheckoutRoot(): string {
 
 export const REPO_ROOT = findCheckoutRoot();
 const repoFile = (...parts: string[]): string => path.join(REPO_ROOT, ...parts);
-const pkgFile = (pkg: string, ...parts: string[]): string => repoFile('packages', pkg, ...parts);
 
 interface CheckoutPaths {
   repoFile(...parts: string[]): string;
@@ -97,28 +94,6 @@ export interface BuildUnit {
    * Distinct from `outputs`, which must exist for the unit to count as built. An exclusion need not exist.
    */
   readonly excludes?: readonly string[];
-  /**
-   * Suffixes inside `inputs` that are not part of the fingerprint — `excludes` by extension rather than by
-   * path, for a unit that reads one kind of file out of a tree holding several.
-   *
-   * `api:check` is the case and the reason this exists. An API report is a function of the `.d.ts` files a
-   * package built, and of nothing else it built; declaring `dist` keys it on the `.js` beside them too, so
-   * editing a function body — which moves the compiled output and not the declaration — re-ran a check that
-   * provably could not reach a different answer. Measured 2026-10-05, before this: 1438 declared files, of
-   * which 239 were the declarations it reads.
-   *
-   * It is sound here only because the declarations rebuild byte-identically (`KNOWN_IRREPRODUCIBLE` is
-   * empty, and `npm run check:repro` is what keeps that true). A unit narrowing its key this way over
-   * irreproducible output would cache on a file that moves on its own.
-   *
-   * **It reaches the key by removing files from the hashed set, and is deliberately not hashed itself.** So
-   * narrowing a unit's rule makes it stale — a file it used to hash stops being hashed — while a rule change
-   * with no effect on the tree, such as excluding a suffix nothing under the inputs has, changes nothing and
-   * re-runs nothing. Hashing the list as well was written first and a mutation check refuted it: deleting
-   * that `update` left all 88 cases green, because the set already carries every rule change that can matter,
-   * and what it added was an invalidation for a rule that cannot.
-   */
-  readonly excludeSuffixes?: readonly string[];
   /** Paths the build writes; all must exist for the unit to count as built */
   readonly outputs: readonly string[];
   /**
@@ -140,18 +115,15 @@ function compiled(at: CheckoutPaths, pkg: string, ...extraInputs: string[]): Bui
     // The build scripts live in the repo's scripts/, not the package's: a package's own scripts are its
     // other tooling (the SDK's schema generator) and no input of this build, bar @apackdev/ui's exports
     //
-    // The `apack-host/src/build` modules the build script's imports lead to and that decide what it *emits*:
-    // `stagePublishTree`, which derives the staged manifest, and what it reaches in turn. All were missing until
-    // 2026-09-27. Named rather than the whole `build/` directory, which is what landed first: a directory covers
-    // the next sibling automatically, but an import *within* it can then never fail the guard that found this,
-    // and it rebuilds three packages when `discover.ts` changes, which none of them reads.
+    // The `apack-host/src/build` modules the build script's imports lead to. Named rather than the whole `build/`
+    // directory: a directory covers the next sibling automatically, but an import *within* it can then never fail
+    // the guard, and it rebuilds both packages when `discover.ts` changes, which neither reads.
     // `chain-inputs.spec.ts` walks the build script's imports and names anything undeclared — apart from
     // `NOT_A_BUILD_INPUT` below — so the guard is the maintenance a directory was standing in for.
     inputs: [
       ...sharedInputs(at),
       repoFile('scripts', 'lib', 'published-imports.ts'),
       repoFile('scripts', 'build-package.ts'),
-      pkgFile('apack-host', 'src', 'build', 'published-manifest.ts'),
       pkgFile('apack-host', 'src', 'build', 'specifiers.ts'),
       pkgFile('apack-host', 'src', 'build', 'source-resolution.ts'),
       pkgFile('apack-host', 'src', 'build', 'node-options.js'),
@@ -161,7 +133,7 @@ function compiled(at: CheckoutPaths, pkg: string, ...extraInputs: string[]): Bui
       pkgFile('apack-host', 'src', 'build', 'package-identity.ts'),
       pkgFile('apack-host', 'src', 'build', 'package-inputs.ts'),
       pkgFile('apack-host', 'src', 'build', 'pack-inputs.ts'),
-      // How the built tree is published: assembled under `.temp/` and renamed over `dist`, so it decides where
+      // How the built tree gets into place: assembled under `.temp/` and renamed over `dist`, so it decides where
       // the output lands rather than merely whether the build runs — which is what `NOT_A_BUILD_INPUT` is for,
       // and why this is declared instead
       pkgFile('apack-host', 'src', 'replace-dir.ts'),
@@ -170,10 +142,8 @@ function compiled(at: CheckoutPaths, pkg: string, ...extraInputs: string[]): Bui
       pkgFile(pkg, 'package.json'),
       pkgFile(pkg, 'tsconfig.json'),
       pkgFile(pkg, 'tsconfig.package.json'),
-      // npm publishes a package's root LICENSE whatever its `files` say, so the staged tree copies it
-      pkgFile(pkg, 'LICENSE'),
     ],
-    outputs: [pkgFile(pkg, 'dist'), pkgFile(pkg, PUBLISH_TREE)],
+    outputs: [pkgFile(pkg, 'dist')],
   };
 }
 
@@ -218,8 +188,6 @@ function bundled(at: CheckoutPaths, pkg: string, ...copiedPaths: string[]): Buil
       repoFile('scripts', 'lib', 'published-imports.ts'),
       repoFile('scripts', 'lib', 'external-packages.mjs'),
       ...copiedPaths.map((file) => pkgFile(pkg, file)),
-      // The repository's license, which the bundle copies into the published package
-      repoFile('LICENSE'),
       pkgFile(pkg, 'src'),
       pkgFile(pkg, 'package.json'),
       pkgFile(pkg, 'tsconfig.json'),
@@ -234,7 +202,6 @@ function bundled(at: CheckoutPaths, pkg: string, ...copiedPaths: string[]): Buil
     outputs: [
       pkgFile(pkg, 'dist', 'package', 'package.json'),
       pkgFile(pkg, 'dist', 'package', 'dist'),
-      pkgFile(pkg, 'dist', 'package', 'LICENSE'),
       ...copiedPaths.map((file) => pkgFile(pkg, 'dist', 'package', file)),
     ],
   };
@@ -320,29 +287,6 @@ export const NOT_A_BUILD_INPUT: Record<string, string> = {
   'packages/apack-sdk/src/progress.ts':
     "how long a wait on the lock lasts — its holder's progress — which decides " + 'when a build may start, never what one writes',
 };
-
-/**
- * Package directory → the directory inside it that npm publishes, in publish order (a dependency before its
- * dependents). None of the four publishes its workspace `package.json`: `@apackdev/sdk` and `/ui` stage a
- * derived one under `publish/` (`stagePublishTree`), and `@apackdev/cli` and `@apackdev/testing` a generated one
- * under `dist/package`.
- *
- * Here rather than in `scripts/publish-packages.ts` because two callers need it and neither may import the
- * other: that script is the command over this, and `@app/internal-publish-checks` checks what it would publish. It is
- * not `BUILD_UNITS` above — that is what a build reads to decide freshness, `@apackdev/host` included, which
- * nothing publishes.
- */
-export const PUBLISHED_TREES: Record<string, string> = {
-  'apack-sdk': PUBLISH_TREE,
-  'apack-ui': PUBLISH_TREE,
-  'apack-testing': 'dist/package',
-  'apack-cli': 'dist/package',
-};
-
-/** Each published tree as an absolute path, by the package's directory name */
-export function publishedTreeDirs(): Record<string, string> {
-  return Object.fromEntries(Object.entries(PUBLISHED_TREES).map(([pkg, tree]) => [pkg, pkgFile(pkg, tree)]));
-}
 
 /** Stamps and the build lock, outside every output tree so a build can remove its own */
 const STAMP_DIR = repoFile('node_modules', '.cache', 'apack-packages-build');
@@ -599,10 +543,8 @@ const digestOf = (contents: Buffer | null): string => (contents === null ? ABSEN
  * rather than about a name, which skips exactly those four and no other tracked file (measured).
  *
  * `READS_MARKDOWN` is the other half: directory names whose markdown is **content**, read or shipped rather
- * than read by a person. `etc` holds the recorded API reports `api:check` compares against — a hand-edited
- * one must invalidate it, which is the one hole the deleted stamp could not see. `content` is a pack's
- * content sources, compiled into entities a user gets. `templates` is the CLI's scaffold, rendered into a
- * new pack.
+ * than read by a person. `content` is a pack's content sources, compiled into entities a user gets.
+ * `templates` is the CLI's scaffold, rendered into a new pack.
  * `fixtures` is test input. `docs` is the document tree `doc-links` resolves every relative link in, which
  * is why it is an input of `@app/internal-repo-checks` rather than of every repo-scope step.
  *
@@ -614,7 +556,7 @@ const digestOf = (contents: Buffer | null): string => (contents === null ? ABSEN
  * `fingerprint-scope.integration.spec.ts` holds each of these trees to being unskippable rather than
  * trusting the list, and mutates it to prove it can fail.
  */
-export const READS_MARKDOWN: ReadonlySet<string> = new Set(['etc', 'content', 'help', 'templates', 'fixtures', 'docs']);
+export const READS_MARKDOWN: ReadonlySet<string> = new Set(['content', 'help', 'templates', 'fixtures', 'docs']);
 
 const GUIDE = 'CLAUDE.md';
 
@@ -639,16 +581,6 @@ const isProse = (file: string): boolean => {
 export const GUIDES_A_CHECK_READS: ReadonlySet<string> = new Set(['packages/internal-repo-checks/CLAUDE.md']);
 
 /**
- * Whether a unit's `excludeSuffixes` puts this file outside its key.
- *
- * Exported for the same reason `skipsFingerprint` is: `chain-inputs.spec.ts` resolves a step's inputs to ask
- * what it covers, and that walk and this key have to agree about what an input *means*. Two implementations
- * of one rule is how they would stop agreeing.
- */
-export const excludedBySuffix = (suffixes: readonly string[] | undefined, file: string): boolean =>
-  suffixes !== undefined && suffixes.some((suffix) => file.endsWith(suffix));
-
-/**
  * Whether a file under a unit's inputs is left out of its fingerprint whatever that unit declares.
  *
  * Exported so a check can ask the same question without hashing anything: the gate that holds the rule
@@ -662,12 +594,10 @@ export function fingerprintInputs(
   exclude: readonly string[] = [],
   collect?: (file: string, digest: string) => void,
   tree: TreeReader = readTree,
-  excludeSuffixes?: readonly string[],
 ): string {
   const hash = createHash('sha256');
   const excluded = exclude.map(repoRelative);
-  const isExcluded = (file: string): boolean =>
-    skipsFingerprint(file) || excludedBySuffix(excludeSuffixes, file) || excluded.some((out) => covers(out, file));
+  const isExcluded = (file: string): boolean => skipsFingerprint(file) || excluded.some((out) => covers(out, file));
   for (const file of [...new Set(inputs.flatMap((target) => tree.listInputs(target)))].sort().filter((f) => !isExcluded(f))) {
     // A hash over each file's digest rather than over its bytes — the same thing Bazel and Buck2 build an
     // action key from, and the reason a file declared by several units is read and hashed once rather than
@@ -702,7 +632,7 @@ export function fingerprintUnit(unit: BuildUnit, collect?: (file: string, digest
       // surviving on the builds happening to be deterministic, and the pack build is already known not to be
       // (two lines of `Omit<…>` union ordering). Excluding self-output here means declaring `outputs`
       // honestly is the whole fix, rather than every such step needing its inputs hand-narrowed.
-      .update(fingerprintInputs(unit.inputs, [...unit.outputs, ...(unit.excludes ?? [])], collect, tree, unit.excludeSuffixes))
+      .update(fingerprintInputs(unit.inputs, [...unit.outputs, ...(unit.excludes ?? [])], collect, tree))
       .digest('hex')
   );
 }
@@ -977,7 +907,7 @@ export function unitStaleReason(unit: BuildUnit, stamp: string, tree?: TreeReade
  *
  * `forget` is kept as a local net rather than a load-bearing part, and the honest note is that **no
  * end-to-end case distinguishes having it from not**: editing a package's source so `packages:ensure`
- * rebuilds makes `packages:check` re-run either way, because it is ordered after the rebuild and reads the
+ * rebuilds makes `typecheck:cli` re-run either way, because it is ordered after the rebuild and reads the
  * tree for the first time there. What would make this load-bearing is a step reading a path it is not
  * ordered after — which `sweep-forget.spec.ts` holds to zero for transient writes, the one kind that
  * creates a mutex instead of an edge.
@@ -1256,7 +1186,7 @@ export function waitForPackageBuild({
  * Whether every build unit's output exists — the question a spec that reads the built packages asks before
  * it runs — refusing outright when what is there is stale.
  *
- * Checker 6 of the package-freshness doors (they are listed in `packages/apack-testing/CLAUDE.md`). A
+ * Checker 5 of the package-freshness doors (they are listed in `packages/apack-testing/CLAUDE.md`). A
  * suite's `pretest` builds what is stale; this is what catches a run that bypassed it (`npx vitest`, a
  * watch run), and it refuses rather than testing output that no longer matches the source beside it.
  * Importing it never builds — that is the pretest's job, in its own process.
@@ -1268,10 +1198,9 @@ export function waitForPackageBuild({
  * Run the specs that read the built packages against an unbuilt tree anyway, knowing they will skip.
  *
  * The refusal above is not gated on `CI`, which is the obvious place for it and the wrong one here: this
- * repo's CI is off by design, so a CI-gated refusal never fires, and thirteen spec files — nine of them all
- * of `@app/internal-publish-checks` — reported green having checked nothing. Every gated path (`test:unit`, `chain`,
- * a package's `pretest`) runs `packages:ensure` first, so refusing costs those nothing; what it changes is a
- * bare run against an unbuilt tree, which now says so.
+ * repo's CI is off by design, so a CI-gated refusal would never fire and the specs that read the built packages
+ * would report green having checked nothing. Every gated path (`test:unit`, `chain`, a package's `pretest`) runs
+ * `packages:ensure` first, so refusing costs those nothing; what it stops is a bare run against an unbuilt tree.
  */
 export const ALLOW_UNBUILT = 'APACK_ALLOW_UNBUILT';
 
@@ -1293,7 +1222,7 @@ export function packagesBuiltOrRefuse(buildCommand: string): boolean {
   if (refusal !== null) throw new Error(refusal);
   const stale = built ? stalePackageUnits() : [];
   if (stale.length > 0) {
-    throw new Error(`The published packages are out of date:\n${staleMessage(stale)}\nRun: ${buildCommand}`);
+    throw new Error(`The built packages are out of date:\n${staleMessage(stale)}\nRun: ${buildCommand}`);
   }
   return built;
 }
@@ -1488,7 +1417,7 @@ export interface StampedUnit {
  * projects, and fingerprinting each one as its own stamp was written measured the units after the first
  * against a tree the run had already begun touching. Nothing writes into a unit's inputs today, so the
  * readings were identical — correct by luck rather than by construction. The day a suite rewrites something
- * under its own `tests/` or `etc/` while it runs (a `content-parity:update`, a recorded snapshot), a later unit
+ * under its own `tests/` while it runs (a `content-parity:update`, a recorded snapshot), a later unit
  * would stamp a fingerprint of the output instead of the input and read fresh next time when it was not.
  */
 export async function stampedRunAll(
@@ -1552,7 +1481,7 @@ export async function runPackageBuild(workspace: string, build: () => void | Pro
 }
 
 /**
- * Set by a caller that has already built the publishable packages, so staleness under it is the tree moving
+ * Set by a caller that has already built the packages, so staleness under it is the tree moving
  * mid-run rather than work left to do. `npm run chain` sets it on every step but `packages:ensure`, which is
  * the step that does the building — and what licenses that is a property of the chain's graph: all 27 other
  * steps are transitively ordered after it (`chain-graph.spec.ts` holds this, and it is what would have to
@@ -1571,7 +1500,7 @@ export class PackagesWentStale extends Error {
   readonly writer: string;
   constructor(stale: readonly StaleUnit[], writer: string) {
     super(
-      `the published packages went stale during a run that had already built them:\n${staleMessage(stale)}\n`
+      `the built packages went stale during a run that had already built them:\n${staleMessage(stale)}\n`
         + `Who rebuilt them: ${writer}.\n`
         + 'Nothing was rebuilt here, because that would race the writer.',
     );
@@ -1646,7 +1575,7 @@ export interface EnsurePackagesOptions {
   readonly report?: (message: string) => void;
 }
 
-/** Builds every publishable package when any of them is stale; a no-op when they are all up to date */
+/** Builds every one of the packages when any of them is stale; a no-op when they are all up to date */
 export function ensurePackagesBuilt({
   wait = () => {
     const waitedFor = waitForPackageBuild();

@@ -4,7 +4,7 @@
   reaches the shell, which runs on underneath.
 -->
 <template>
-  <div v-if="rewind" data-terminal-rewind class="absolute inset-0 z-10 flex flex-col bg-[#1e1e1e]">
+  <div v-if="rewind" data-terminal-rewind class="absolute inset-0 z-10 flex flex-col bg-surface">
     <div ref="container" class="min-h-0 flex-1 p-2"></div>
     <div class="flex items-center gap-3 border-t border-neutral-700 bg-neutral-900 px-3 py-2 text-xs text-neutral-300">
       <History class="h-3.5 w-3.5 flex-shrink-0 text-neutral-400" />

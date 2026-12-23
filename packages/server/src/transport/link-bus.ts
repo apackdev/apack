@@ -39,7 +39,7 @@ import { safeJsonCodec } from './encoder.ts';
 
 const logger = createLogger('app-events');
 
-export type LinkBusPacks = Pick<PackRegistry, 'getEventValidationMap' | 'getSurfaceEventValidationMap'>;
+export type LinkBusPacks = Pick<PackRegistry, 'getEventValidationMap' | 'getSurfaceEventValidationMap' | 'getPackRegistration'>;
 
 export interface LinkBusDeps {
   readonly packs: () => LinkBusPacks;

@@ -1,10 +1,10 @@
 # @app/preload
 
-The preload script every apack window loads (`packages/main`'s `WindowManager` passes it as `webPreferences.preload`). It is the only bridge between the renderer and the main process. Through `contextBridge` it exposes one object, `window.electronAPI`, to the renderer and to pack frontend code. Windows run with `contextIsolation: true`, `nodeIntegration: false` and `sandbox: false`.
+The preload script every apack window loads (`packages/main`'s `WindowManager` passes it as `webPreferences.preload`). It is the only bridge between the renderer and the main process. Through `contextBridge` it exposes one object, `window.electronAPI`, to the renderer and to pack frontend code. Windows run with `contextIsolation: true`, `nodeIntegration: false` and `sandbox: true`, so **this script can load `electron` and nothing else**: no Node builtin, no second file. The build fails on any other import (`needsOnlyElectron`, `vite.config.js`), since in a window it throws as the preload starts and leaves no bridge at all.
 
 ## Never run bare `tsc` here
 
-`tsconfig.json` has no `outDir`. It sets `noEmit: true`, so `tsc` and `tsc -p .` only type-check. But `tsc src/index.ts`, or any call that passes files or overrides `noEmit`, ignores or bypasses that and writes `.js` next to the sources in `src/`. The root `.gitignore` ignores `packages/preload/src/**/*.js` as a safety net, so nothing flags such a file. A stray `index.js` there would be the literal target of `exposed.ts`'s `import './index.js'`.
+`tsconfig.json` has no `outDir`. It sets `noEmit: true`, so `tsc` and `tsc -p .` only type-check. But `tsc src/index.ts`, or any call that passes files or overrides `noEmit`, ignores or bypasses that and writes `.js` next to the sources in `src/`. The root `.gitignore` ignores `packages/preload/src/**/*.js` as a safety net, so nothing flags such a file.
 
 - Build: `npm run build -w @app/preload` (`vite build`), or `npm run build:runtime` / `npm run dev` at the root.
 - Type-check: `npm run typecheck -w @app/preload` (`tsc --noEmit`). Root `npm run typecheck` runs it as `typecheck:preload`.
@@ -27,11 +27,10 @@ per channel would restate this file rather than test it.
 - **Every `on*` unsubscribe leaves no listener behind**, counted across all of them, which is where a partial
   unsubscribe would hide: `apiStatus.onEvent` registers a listener per channel for one subscription.
 - **One global and no second one**, since a second name is a second surface every pack frontend can reach.
-- **A window's connection to the terminal broker is greeted here and read nowhere else.** `terminal.views()`
-  opens the one socket this bridge holds: it sends the line main gave it, waits for the broker's answer, and
-  from the next byte the connection is the page's. What the page sends before the answer is held, a refusal
-  ends it without a byte reaching the page, and it ends once however it ends. Driven against a real socket,
-  since what the bridge does with one is the whole subject.
+- **A window's connection to the terminal broker is a port, and the page is told once that it is over**, whoever
+  ended it. The socket behind it is main's, and so are its cases (`packages/main/tests/terminal-views.spec.ts`).
+- **No more than a megabyte is ever on its way through that port**, either way (`tests/port-bytes.spec.ts`): what is
+  over that waits with whoever sent it, and a message carries its own bytes and none of the buffer around them.
 
 `tests/electron-stub.ts` stands in for `contextBridge` and `ipcRenderer` and records what the bridge asked
 for, as `@app/main`'s does for `app`. **A case must take the stub from the same fresh registry as the module
@@ -43,9 +42,10 @@ the bridge just called — every assertion reads an empty map.
 
 - `src/index.ts` — the whole surface: builds the API objects and calls `contextBridge.exposeInMainWorld('electronAPI', …)`.
 - `src/backend-port.ts` — `createBackendPortBridge`: the window's end of the `MessagePort` main brokers to the API, wrapped as the `Transport` `@apackdev/link` takes.
-- `src/exposed.ts` — the build entry. It imports `./index.js` for that side effect; the re-export beside it carries nothing, since the surface reaches a window through `contextBridge`.
-- `vite.config.js` — SSR library build of `src/exposed.ts` to `dist/exposed.mjs` (Electron requires `.mjs` for ESM preloads), targeting the Chrome version from `@app/internal-electron-versions`. Inline sourcemaps in development. In `npm run dev` it builds in watch mode and sends the renderer dev server a `full-reload` after each rebuild.
-- `package.json` exports only `./exposed.mjs` → `dist/exposed.mjs`. `packages/entry-point.mjs` resolves that path and hands it to `initApp`.
+- `src/terminal-views.ts` — `createTerminalViewStream`: the window's end of its connection to the terminal broker, as the `TerminalViewStream` a page is handed.
+- `src/port-bytes.ts` — `createPortBytes`: bytes both ways over a port, no faster than the other end takes them in. Main's end of the terminal connection is this module too (`@app/preload/port-bytes`).
+- `vite.config.js` — library build of `src/index.ts` to one CommonJS file, `dist/index.cjs`, which is how a sandboxed window loads its preload, targeting the Chrome version from `@app/internal-electron-versions`. Inline sourcemaps in development. In `npm run dev` it builds in watch mode and sends the renderer dev server a `full-reload` after each rebuild.
+- `package.json` exports the built `./index.cjs`, whose path `packages/entry-point.mjs` hands to `initApp`, and the source of what main shares.
 
 ## Values read at load
 
@@ -80,7 +80,7 @@ the bridge just called — every assertion reads an empty map.
 | `browser.onTabCreated` / `onTabRemoved` / `onTabUpdated` / `onActiveTabChanged` / `onFocusAddressBar` | `browser:tab-created` / `-removed` / `-updated` / `active-tab-changed` / `focus-address-bar` | on | `BrowserTabManager` |
 | `protocolAction.onAction(cb)` | `protocol-action` | on | `ProtocolHandler` (`apack://<action>?…` deep links) |
 | `backendPort.connect(onPort)` (host-only) | `api:request-port` out, `api:port` and `api:port-closed` in | send, then on | `api-server`'s `PortBroker`: a `MessagePort` straight to the API process, and a fresh one each time the API is replaced |
-| `terminal.views()` | `terminal:view-endpoint` | sendSync, then a socket of its own | `terminal-sessions`: where the broker listens, the line to greet it with, and the proof the broker's answer must carry, without which the bridge ends the connection. The bytes go straight to the broker, not through main |
+| `terminal.views(target?)` | `terminal:views` | a message with a port | `terminal-views`: joins the port to the broker's socket, once the broker has answered its greeting |
 | `rendererReady()` | `renderer:ready` | send | `window-manager`: shows the main window and closes the splash (15 s fallback) |
 
 Every `on*` subscription returns an unsubscribe function.
@@ -92,7 +92,6 @@ The renderer and packs don't import this package's types. `Window.electronAPI` i
 1. Add the main handler (`ipcMain.handle` for `invoke`, `ipcMain.on` for `send`).
 2. Declare it on `_HostBridge` in `electron-api.ts`, and leave it out of `PackFacingBridge`'s `Omit`s unless pack authors should not be pointed at it.
 3. Expose it in `src/index.ts`. The typecheck fails until steps 2 and 3 agree, in either direction.
-4. Run `npm run api:update` in `packages/apack-sdk` (see the root `CLAUDE.md`, "SDK packages").
 
 The declaration marks `electronAPI` optional, because it is missing outside Electron (vitest/jsdom). Callers use `window.electronAPI?.…`.
 

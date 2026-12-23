@@ -110,7 +110,6 @@ jobs:
           NODE_OPTIONS: --conditions=@apackdev/source
         run: >-
           node node_modules/vitest/vitest.mjs run --project '@apackdev/cli:*' --project '@apackdev/host:*' --project @apackdev/ui
-          packages/apack-host/tests/build/published-manifest.spec.ts
           packages/apack-host/tests/build/compiler-inputs.spec.ts
           packages/apack-host/tests/build/compiler-paths.windows.spec.ts
           packages/apack-host/tests/build/package-inputs.spec.ts
