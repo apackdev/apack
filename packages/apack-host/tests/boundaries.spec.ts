@@ -163,7 +163,7 @@ describe('host package boundaries', () => {
         .map((half) => `${f.name}/${half.name}`),
     );
 
-    expect(features.map((f) => f.name).sort()).toEqual(['application', 'help', 'packs', 'settings']);
+    expect(features.map((f) => f.name).sort()).toEqual(['application', 'developer', 'help', 'packs', 'settings']);
     expect(
       halves.filter((h) => !/\/(be|fe)$/.test(h)),
       "a feature holds be/ and fe/, as a pack's does",
