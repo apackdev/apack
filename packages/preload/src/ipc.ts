@@ -22,6 +22,7 @@ export interface WindowAsks {
   'shell:open-terminal-link': _HostBridge['shell']['openTerminalLink'];
   'shell:show-item-in-folder': _HostBridge['shell']['showItemInFolder'];
   'shell:open-path': _HostBridge['shell']['openPath'];
+  'shell:trash-item': _HostBridge['shell']['trashItem'];
   'clipboard:write-text': _HostBridge['clipboard']['writeText'];
   'notify:show': _HostBridge['notify']['show'];
 

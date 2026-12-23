@@ -1,6 +1,6 @@
 // `apack pack add block`: a kind of block a chat message can hold, and the component that draws one. A block's `props` are
-// the component's. One that asks (`--input`) is also given `disabled`, once its message is answered, and the `response`,
-// and answers with `submit` or `cancel`.
+// the component's. One that asks (`--input`) is also given its `blockId`, and once its message is answered `disabled` and the
+// `response`. It answers with `submit` or `cancel`.
 import { regenerateAfterScaffold } from '../../build/codegen.ts';
 import { renderTemplate } from '../../templates.ts';
 import { openFeature } from './definition.ts';

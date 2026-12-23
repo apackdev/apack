@@ -1,6 +1,6 @@
 <template>
   <div class="interaction-container mt-3 space-y-3">
-    <template v-for="(block, index) in blocks" :key="index">
+    <template v-for="block in blocks" :key="block.id">
       <component
         v-if="getBlockComponent(block.type)"
         :is="getBlockComponent(block.type)"
@@ -16,13 +16,12 @@
 <script setup lang="ts">
 import { getBlockBinding, useBlockDeclarations } from '@apackdev/sdk/fe';
 
-import type { BlockConfig } from '../../../be/types.ts';
-import type { BlockResponse } from '#features/threads/be/types.ts';
+import type { BlockResponse, StoredBlock } from '#features/threads/be/types.ts';
 import { ref, computed } from 'vue';
 import { useState } from '#generated/fe.ts';
 
 interface Props {
-  blocks: BlockConfig[];
+  blocks: StoredBlock[];
   messageId: string;
   isDisabled?: boolean;
   response?: BlockResponse;
@@ -42,9 +41,10 @@ const getBlockComponent = (type: string) => {
   return getBlockBinding(type)?.binding.fe?.component;
 };
 
-const blockBindings = (block: BlockConfig) => {
-  const base = { ...block.props };
+const blockBindings = (block: StoredBlock) => {
+  const base: Record<string, unknown> = { ...block.props };
   if (declarations.value.find((entry) => entry.type === block.type)?.declaration.kind === 'input') {
+    base.blockId = block.id;
     base.disabled = props.isDisabled;
     base.response = responseForBlock(block.type);
   }
@@ -84,6 +84,8 @@ const respondedBlockType = computed(() => {
 const responseForBlock = (blockType: string) => {
   if (!props.isDisabled || !props.response) return props.response;
   if (!respondedBlockType.value) return props.response;
+  // They are part of what another block was answered with
+  if (blockType === 'toggles') return props.response;
   return blockType === respondedBlockType.value ? props.response : null;
 };
 

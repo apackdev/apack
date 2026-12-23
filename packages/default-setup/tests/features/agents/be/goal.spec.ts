@@ -1,10 +1,11 @@
 // A goal: an agent goes on towards it turn after turn, until it says it is there. What the fake does in each of those
 // turns is what the goal's text says.
 import { describe, expect, it } from 'vitest';
-import { MAX_GOAL_TURNS, takeGoalTurn } from '#features/agents/be/goal.ts';
+import { takeGoalTurn } from '#features/agents/be/goal.ts';
 import { changeSession, queuedTurnsOf } from '#features/agents/be/repository.ts';
 import { startTurn } from '#features/agents/be/turn.ts';
 import type { AgentGoal } from '#features/agents/be/types.ts';
+import { MAX_GOAL_TURNS } from '#features/agents/limits.ts';
 import { transact } from '#generated/ears.ts';
 import { agentsAtWork, toldTo } from './_support/agents-at-work.ts';
 import { AGENTS, chatWith } from './_support/chats.ts';

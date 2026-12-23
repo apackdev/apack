@@ -1,0 +1,45 @@
+// The app's sign-in to GitHub, as a window asks for it, starts it and ends it.
+import { createLogger } from '@apackdev/sdk/logger';
+import type { CommandScope } from '@apackdev/sdk/framework';
+import { broadcast } from '#generated/events.ts';
+import { GitHubSignInError, type GitHubAccount, type GitHubSignInFailure, githubService } from '../github.ts';
+import { forgetSignIn, keepSignIn, storedSignIn } from '../sign-in.ts';
+import type { SignInCode } from '../types.ts';
+
+const logger = createLogger('github');
+
+/** Who the app is signed in to GitHub as, from what it holds: GitHub is not asked */
+export function readAccount(): GitHubAccount | null {
+  return storedSignIn()?.account ?? null;
+}
+
+/**
+ * Signs in: tells whoever asked the code to type at GitHub, waits for them to approve it there, and answers with the
+ * account, which is news for every window too. Whoever asked ends it by no longer waiting — a cancel, or their window
+ * going — and nothing is kept then
+ */
+export async function signIn(
+  _args: object,
+  { signal, progress, refuse }: CommandScope<GitHubSignInFailure, SignInCode>,
+): Promise<GitHubAccount> {
+  try {
+    const code = await githubService.fetchDeviceCode(signal);
+    progress({ userCode: code.userCode, verificationUri: code.verificationUri, expiresAt: code.expiresAt });
+    const { token, scopes } = await githubService.pollForToken(code, signal);
+    const account = await githubService.fetchAccount(token, signal);
+    keepSignIn({ token, scopes, account });
+    logger.info(`Signed in to GitHub as ${account.login}`);
+    broadcast('code', { type: 'github.ACCOUNT_CHANGED', account });
+    return account;
+  } catch (error) {
+    if (!(error instanceof GitHubSignInError)) throw error;
+    if (error.reason !== 'cancelled') logger.warn(`Signing in to GitHub failed: ${error.message}`);
+    throw refuse(error.reason, error.message);
+  }
+}
+
+/** Forgets the sign-in, which is news for every window */
+export function signOut(): void {
+  forgetSignIn();
+  broadcast('code', { type: 'github.ACCOUNT_CHANGED', account: null });
+}

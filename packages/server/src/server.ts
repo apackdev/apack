@@ -1,4 +1,6 @@
 // The API's process: it starts the app, serves it to the app's windows and tools, and stops it however the process ends
+import { createRequire } from 'node:module';
+import { assertSourceResolution } from '@apackdev/host/build/source-resolution';
 import { loadEnvFile } from './boot/env.ts';
 import { installFatalErrorHandling, writeFatalError } from './boot/errors.ts';
 import { installShutdownBridge, isShutdownRequested, notifyServerReady, registerGracefulShutdown } from './boot/lifecycle.ts';
@@ -13,19 +15,26 @@ loadEnvFile();
 (async () => {
   let app: App;
   try {
+    // From a checkout packs must get the source of the @apackdev packages, not a stale dist. Electron main starts this process
+    // with the condition for it, and whoever starts it by hand with Node has to pass it
+    if (!process.versions.electron) assertSourceResolution(createRequire(import.meta.url).resolve, 'The API server');
     app = await startApp();
   } catch (error) {
     writeFatalError(error, 'startApp');
     process.exit(1);
   }
 
-  // Whatever ends the process, a quit, a reload or an error nobody caught: what windows reach first, then the app
+  // However the process ends, by an error nobody caught too: what windows reach stops first, then the app. A quit has
+  // stopped both by then
   const running = new DisposableStack();
-  running.defer(() => void app.stop());
+  running.defer(() => app.stopNow());
   process.on('exit', () => running.dispose());
 
   // A quit or a dev reload arrived while the app was starting, so nothing is served
-  if (isShutdownRequested()) process.exit(0);
+  if (isShutdownRequested()) {
+    await app.stop();
+    process.exit(0);
+  }
 
   let transport: HostTransport;
   try {
@@ -39,9 +48,13 @@ loadEnvFile();
   }
   running.use(transport);
 
-  // At once, when it was asked for while the transport started. The process ends itself rather than wait for whatever a
-  // pack still has open: Electron main kills one that is still here after its delay
-  registerGracefulShutdown(() => process.exit(0));
+  // A quit or a dev reload, at once when it was asked for while the transport started. The process ends itself once the app
+  // has stopped, rather than wait for whatever a pack still has open: Electron main kills one still here after its delay
+  registerGracefulShutdown(async () => {
+    transport.close().catch((error: unknown) => console.error('Closing the connections failed:', error));
+    await app.stop();
+    process.exit(0);
+  });
 
   console.log(transport.socket ? `✅ API Server ready (tool socket: ${transport.socket})` : '✅ API Server ready');
   notifyServerReady(transport.socket);

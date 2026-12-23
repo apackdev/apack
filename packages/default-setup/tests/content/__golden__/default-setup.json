@@ -83,34 +83,6 @@
         "label": "CC: Approve Tool",
         "shortCode": "ACT-3"
       },
-      "Action:CC: Commit Message": {
-        "category": "claude-code",
-        "description": "Generate a git commit message from a diff using Claude CLI",
-        "entityType": "Action",
-        "input": {
-          "client": {
-            "type": "string",
-            "description": "The connection of the window that asked, which the result answers alone"
-          },
-          "diff": {
-            "type": "string",
-            "description": "Git diff to generate a commit message from",
-            "required": true
-          },
-          "branch": {
-            "type": "string",
-            "description": "Current branch name",
-            "required": false
-          },
-          "repoName": {
-            "type": "string",
-            "description": "Repository name",
-            "required": false
-          }
-        },
-        "label": "CC: Commit Message",
-        "shortCode": "ACT-14"
-      },
       "Action:CC: Compact": {
         "category": "claude-code",
         "description": "Compact a Claude Code session context",
@@ -173,7 +145,7 @@
           }
         },
         "label": "CC: Deny Tool",
-        "shortCode": "ACT-15"
+        "shortCode": "ACT-14"
       },
       "Action:CC: Dir Ops": {
         "category": "claude-code",
@@ -272,7 +244,7 @@
           }
         },
         "label": "CC: Handle Directory Select",
-        "shortCode": "ACT-16"
+        "shortCode": "ACT-15"
       },
       "Action:CC: Handle Fork": {
         "category": "claude-code",
@@ -296,7 +268,7 @@
           }
         },
         "label": "CC: Handle Fork",
-        "shortCode": "ACT-17"
+        "shortCode": "ACT-16"
       },
       "Action:CC: Handle Revert": {
         "category": "claude-code",
@@ -315,7 +287,7 @@
           }
         },
         "label": "CC: Handle Revert",
-        "shortCode": "ACT-18"
+        "shortCode": "ACT-17"
       },
       "Action:CC: Handle Rewind": {
         "category": "claude-code",
@@ -339,7 +311,7 @@
           }
         },
         "label": "CC: Handle Rewind",
-        "shortCode": "ACT-19"
+        "shortCode": "ACT-18"
       },
       "Action:CC: Handle Summarize": {
         "category": "claude-code",
@@ -358,7 +330,7 @@
           }
         },
         "label": "CC: Handle Summarize",
-        "shortCode": "ACT-20"
+        "shortCode": "ACT-19"
       },
       "Action:CC: Pause Turn": {
         "category": "claude-code",
@@ -372,7 +344,7 @@
           }
         },
         "label": "CC: Pause Turn",
-        "shortCode": "ACT-23"
+        "shortCode": "ACT-22"
       },
       "Action:CC: Recap": {
         "category": "claude-code",
@@ -401,7 +373,7 @@
         "entityType": "Action",
         "input": {},
         "label": "CC: Reconcile State",
-        "shortCode": "ACT-24"
+        "shortCode": "ACT-23"
       },
       "Action:CC: Route Response": {
         "category": "claude-code",
@@ -425,7 +397,7 @@
           }
         },
         "label": "CC: Route Response",
-        "shortCode": "ACT-26"
+        "shortCode": "ACT-25"
       },
       "Action:CC: Run Command": {
         "category": "claude-code",
@@ -507,7 +479,7 @@
           }
         },
         "label": "CC: Stream Paused",
-        "shortCode": "ACT-27"
+        "shortCode": "ACT-26"
       },
       "Action:CC: Stream Started": {
         "category": "claude-code",
@@ -536,7 +508,7 @@
           }
         },
         "label": "CC: Stream Started",
-        "shortCode": "ACT-28"
+        "shortCode": "ACT-27"
       },
       "Action:CC: Turn Completed": {
         "category": "claude-code",
@@ -605,7 +577,7 @@
           }
         },
         "label": "CC: Turn Completed",
-        "shortCode": "ACT-29"
+        "shortCode": "ACT-28"
       },
       "Action:CC: Unqueue Message": {
         "category": "claude-code",
@@ -624,7 +596,7 @@
           }
         },
         "label": "CC: Unqueue Message",
-        "shortCode": "ACT-30"
+        "shortCode": "ACT-29"
       },
       "Action:CC: Update Permission Mode": {
         "category": "claude-code",
@@ -643,7 +615,7 @@
           }
         },
         "label": "CC: Update Permission Mode",
-        "shortCode": "ACT-31"
+        "shortCode": "ACT-30"
       },
       "Action:CC: Update Worktree": {
         "category": "claude-code",
@@ -662,7 +634,7 @@
           }
         },
         "label": "CC: Update Worktree",
-        "shortCode": "ACT-32"
+        "shortCode": "ACT-31"
       },
       "Action:CDX: Answer Questions": {
         "category": "codex",
@@ -683,7 +655,7 @@
           }
         },
         "label": "CDX: Answer Questions",
-        "shortCode": "ACT-33"
+        "shortCode": "ACT-32"
       },
       "Action:CDX: Approve Tool": {
         "category": "codex",
@@ -704,35 +676,7 @@
           }
         },
         "label": "CDX: Approve Tool",
-        "shortCode": "ACT-34"
-      },
-      "Action:CDX: Commit Message": {
-        "category": "codex",
-        "description": "Generate a git commit message from a diff using Codex CLI",
-        "entityType": "Action",
-        "input": {
-          "client": {
-            "type": "string",
-            "description": "The connection of the window that asked, which the result answers alone"
-          },
-          "diff": {
-            "type": "string",
-            "description": "Git diff to generate a commit message from",
-            "required": true
-          },
-          "branch": {
-            "type": "string",
-            "description": "Current branch name",
-            "required": false
-          },
-          "repoName": {
-            "type": "string",
-            "description": "Repository name",
-            "required": false
-          }
-        },
-        "label": "CDX: Commit Message",
-        "shortCode": "ACT-40"
+        "shortCode": "ACT-33"
       },
       "Action:CDX: Compact": {
         "category": "codex",
@@ -757,7 +701,7 @@
           }
         },
         "label": "CDX: Compact",
-        "shortCode": "ACT-36"
+        "shortCode": "ACT-35"
       },
       "Action:CDX: Deny Tool": {
         "category": "codex",
@@ -774,7 +718,7 @@
           }
         },
         "label": "CDX: Deny Tool",
-        "shortCode": "ACT-41"
+        "shortCode": "ACT-39"
       },
       "Action:CDX: Fork": {
         "category": "codex",
@@ -799,7 +743,7 @@
           }
         },
         "label": "CDX: Fork",
-        "shortCode": "ACT-37"
+        "shortCode": "ACT-36"
       },
       "Action:CDX: Goal Continue": {
         "category": "codex",
@@ -812,7 +756,7 @@
           }
         },
         "label": "CDX: Goal Continue",
-        "shortCode": "ACT-42"
+        "shortCode": "ACT-40"
       },
       "Action:CDX: Handle Directory Select": {
         "category": "codex",
@@ -833,7 +777,7 @@
           }
         },
         "label": "CDX: Handle Directory Select",
-        "shortCode": "ACT-43"
+        "shortCode": "ACT-41"
       },
       "Action:CDX: Handle Fork": {
         "category": "codex",
@@ -858,7 +802,7 @@
           }
         },
         "label": "CDX: Handle Fork",
-        "shortCode": "ACT-44"
+        "shortCode": "ACT-42"
       },
       "Action:CDX: Handle Revert": {
         "category": "codex",
@@ -879,7 +823,7 @@
           }
         },
         "label": "CDX: Handle Revert",
-        "shortCode": "ACT-45"
+        "shortCode": "ACT-43"
       },
       "Action:CDX: Handle Rewind Unsupported": {
         "category": "codex",
@@ -900,7 +844,7 @@
           }
         },
         "label": "CDX: Handle Rewind Unsupported",
-        "shortCode": "ACT-46"
+        "shortCode": "ACT-44"
       },
       "Action:CDX: Handle Summarize": {
         "category": "codex",
@@ -921,7 +865,7 @@
           }
         },
         "label": "CDX: Handle Summarize",
-        "shortCode": "ACT-47"
+        "shortCode": "ACT-45"
       },
       "Action:CDX: Pause Turn": {
         "category": "codex",
@@ -934,7 +878,7 @@
           }
         },
         "label": "CDX: Pause Turn",
-        "shortCode": "ACT-48"
+        "shortCode": "ACT-46"
       },
       "Action:CDX: Reconcile State": {
         "category": "codex",
@@ -942,7 +886,7 @@
         "entityType": "Action",
         "input": {},
         "label": "CDX: Reconcile State",
-        "shortCode": "ACT-49"
+        "shortCode": "ACT-47"
       },
       "Action:CDX: Refine Plan": {
         "category": "codex",
@@ -963,7 +907,7 @@
           }
         },
         "label": "CDX: Refine Plan",
-        "shortCode": "ACT-50"
+        "shortCode": "ACT-48"
       },
       "Action:CDX: Route Response": {
         "category": "codex",
@@ -984,7 +928,7 @@
           }
         },
         "label": "CDX: Route Response",
-        "shortCode": "ACT-51"
+        "shortCode": "ACT-49"
       },
       "Action:CDX: Run Command": {
         "category": "codex",
@@ -1013,7 +957,7 @@
           }
         },
         "label": "CDX: Run Command",
-        "shortCode": "ACT-35"
+        "shortCode": "ACT-34"
       },
       "Action:CDX: Session Ops": {
         "category": "codex",
@@ -1047,7 +991,7 @@
           }
         },
         "label": "CDX: Session Ops",
-        "shortCode": "ACT-38"
+        "shortCode": "ACT-37"
       },
       "Action:CDX: Start Server": {
         "category": "codex",
@@ -1055,7 +999,7 @@
         "entityType": "Action",
         "input": {},
         "label": "CDX: Start Server",
-        "shortCode": "ACT-52"
+        "shortCode": "ACT-50"
       },
       "Action:CDX: Stream Paused": {
         "category": "codex",
@@ -1068,7 +1012,7 @@
           }
         },
         "label": "CDX: Stream Paused",
-        "shortCode": "ACT-53"
+        "shortCode": "ACT-51"
       },
       "Action:CDX: Turn Completed": {
         "category": "codex",
@@ -1117,7 +1061,7 @@
           }
         },
         "label": "CDX: Turn Completed",
-        "shortCode": "ACT-54"
+        "shortCode": "ACT-52"
       },
       "Action:CDX: Unqueue Message": {
         "category": "codex",
@@ -1134,7 +1078,7 @@
           }
         },
         "label": "CDX: Unqueue Message",
-        "shortCode": "ACT-55"
+        "shortCode": "ACT-53"
       },
       "Action:CDX: Update Session Settings": {
         "category": "codex",
@@ -1168,7 +1112,7 @@
           }
         },
         "label": "CDX: Update Session Settings",
-        "shortCode": "ACT-56"
+        "shortCode": "ACT-54"
       },
       "Action:Check Onboarding": {
         "category": "onboarding",
@@ -1176,7 +1120,7 @@
         "entityType": "Action",
         "input": {},
         "label": "Check Onboarding",
-        "shortCode": "ACT-60"
+        "shortCode": "ACT-58"
       },
       "Action:Claude Code Auth Status": {
         "category": "claude-code",
@@ -1277,7 +1221,7 @@
           }
         },
         "label": "Claude Code List Sessions",
-        "shortCode": "ACT-21"
+        "shortCode": "ACT-20"
       },
       "Action:Claude Code One-Shot": {
         "category": "claude-code",
@@ -1316,7 +1260,7 @@
           }
         },
         "label": "Claude Code One-Shot",
-        "shortCode": "ACT-22"
+        "shortCode": "ACT-21"
       },
       "Action:Claude Code Reset Session": {
         "category": "claude-code",
@@ -1330,7 +1274,7 @@
           }
         },
         "label": "Claude Code Reset Session",
-        "shortCode": "ACT-25"
+        "shortCode": "ACT-24"
       },
       "Action:Codex Chat": {
         "category": "codex",
@@ -1381,7 +1325,7 @@
           }
         },
         "label": "Codex Chat",
-        "shortCode": "ACT-39"
+        "shortCode": "ACT-38"
       },
       "Action:Handle Choose Mode Step": {
         "category": "onboarding",
@@ -1398,7 +1342,7 @@
           }
         },
         "label": "Handle Choose Mode Step",
-        "shortCode": "ACT-65"
+        "shortCode": "ACT-63"
       },
       "Action:Handle Import Threads Step": {
         "category": "onboarding",
@@ -1415,7 +1359,7 @@
           }
         },
         "label": "Handle Import Threads Step",
-        "shortCode": "ACT-64"
+        "shortCode": "ACT-62"
       },
       "Action:Handle Onboarding Response": {
         "category": "onboarding",
@@ -1439,7 +1383,7 @@
           }
         },
         "label": "Handle Onboarding Response",
-        "shortCode": "ACT-61"
+        "shortCode": "ACT-59"
       },
       "Action:Handle Pick Thread Step": {
         "category": "onboarding",
@@ -1456,7 +1400,7 @@
           }
         },
         "label": "Handle Pick Thread Step",
-        "shortCode": "ACT-66"
+        "shortCode": "ACT-64"
       },
       "Action:Handle Projects Step": {
         "category": "onboarding",
@@ -1473,7 +1417,7 @@
           }
         },
         "label": "Handle Projects Step",
-        "shortCode": "ACT-67"
+        "shortCode": "ACT-65"
       },
       "Action:Handle Welcome Step": {
         "category": "onboarding",
@@ -1490,7 +1434,7 @@
           }
         },
         "label": "Handle Welcome Step",
-        "shortCode": "ACT-68"
+        "shortCode": "ACT-66"
       },
       "Action:Ignore Onboarding Message": {
         "category": "onboarding",
@@ -1509,7 +1453,7 @@
           }
         },
         "label": "Ignore Onboarding Message",
-        "shortCode": "ACT-62"
+        "shortCode": "ACT-60"
       },
       "Action:Init Onboarding": {
         "category": "onboarding",
@@ -1517,7 +1461,7 @@
         "entityType": "Action",
         "input": {},
         "label": "Init Onboarding",
-        "shortCode": "ACT-63"
+        "shortCode": "ACT-61"
       },
       "Action:PR to Markdown": {
         "category": "commands",
@@ -1541,7 +1485,7 @@
           }
         },
         "label": "PR to Markdown",
-        "shortCode": "ACT-58"
+        "shortCode": "ACT-56"
       },
       "Action:Set Instructions": {
         "category": "commands",
@@ -1560,7 +1504,7 @@
           }
         },
         "label": "Set Instructions",
-        "shortCode": "ACT-57"
+        "shortCode": "ACT-55"
       },
       "Action:Take Back Turn": {
         "category": "git",
@@ -1579,7 +1523,7 @@
           }
         },
         "label": "Take Back Turn",
-        "shortCode": "ACT-59"
+        "shortCode": "ACT-57"
       },
       "Collection:internal": {
         "contentHash": "f6e45bbf1184b243",
@@ -1881,7 +1825,7 @@
     "media": [],
     "counts": {
       "actions": {
-        "created": 68,
+        "created": 66,
         "updated": 0,
         "skipped": 0
       },

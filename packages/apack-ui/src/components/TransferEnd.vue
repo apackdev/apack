@@ -48,8 +48,8 @@ import { formatDateTime } from '../format.ts';
 defineProps<{
   /** Nothing until it has ended */
   result: TransferResult | undefined;
-  /** What to say of one that failed, over the reason: `Import failed` */
-  failed: string;
+  /** What to say of one that failed, over the reason: `Import failed`. One whose failures are said elsewhere has no such words */
+  failed?: string;
   /** When it ended, for one that may be read much later */
   at?: number;
 }>();

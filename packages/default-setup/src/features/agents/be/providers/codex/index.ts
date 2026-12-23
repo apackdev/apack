@@ -2,6 +2,8 @@
 import { runAgent } from '../../agent-process.ts';
 import type { AgentProvider } from '../../provider.ts';
 import { connect, disconnect } from './app-server.ts';
+import { codexCommands } from './commands.ts';
+import { codexConfig } from './config.ts';
 import { codex } from './program.ts';
 import { codexSettings } from './settings.ts';
 import { forkThread, listThreads, readThread, renameThread, rollBackThread } from './threads.ts';
@@ -15,19 +17,30 @@ export const codexAgent: AgentProvider = {
   compact,
   fork: forkThread,
   rollBack: rollBackThread,
-  sessions: { list: listThreads, read: readThread, rename: renameThread },
+  sessions: {
+    list: listThreads,
+    read: readThread,
+    rename: renameThread,
+    nameOf: (ref) => ref,
+    commandFor: (ref) => `codex resume ${ref}`,
+  },
+  commands: codexCommands,
+  config: codexConfig,
 
+  // What it is asked can be longer than a system takes on a command line, so it is piped in, which `-` says
   ask: ({ system, text, cwd, signal }) =>
-    runAgent(
-      codex,
-      ['exec', `${system}\n\n${text}`, '--sandbox', 'read-only', '--ask-for-approval', 'never', '--skip-git-repo-check', '--ephemeral'],
-      { cwd, signal, timeoutMs: 60_000 },
-    ),
+    runAgent(codex, ['exec', '-', '--sandbox', 'read-only', '--ask-for-approval', 'never', '--skip-git-repo-check', '--ephemeral'], {
+      cwd,
+      input: `${system}\n\n${text}`,
+      signal,
+      timeoutMs: 60_000,
+    }),
 
-  async signedIn() {
+  async account() {
     const server = await connect();
     const { account, requiresOpenaiAuth } = await server.request('account/read', { refreshToken: false });
-    return !!account || requiresOpenaiAuth === false;
+    if (account) return account.email ?? account.type ?? 'an account';
+    return requiresOpenaiAuth === false ? 'no account, which it needs none of' : undefined;
   },
 
   close: disconnect,

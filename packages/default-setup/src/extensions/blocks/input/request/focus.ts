@@ -26,11 +26,11 @@ export function isNextToPress(): boolean {
 const isWrittenIn = (element: Element) => element.matches('input, textarea, select') || (element as HTMLElement).isContentEditable;
 
 /**
- * Gives the focus to the first thing in it that can be pressed or written in. A key that is still down from the press before
+ * Gives the focus to the first thing in it that the tab key would stop at. A key that is still down from the press before
  * doesn't press it too
  */
 export function focusFirst(part: HTMLElement): void {
-  const first = part.querySelector<HTMLElement>('button:not(:disabled), input, textarea');
+  const first = part.querySelector<HTMLElement>('button:not(:disabled, [tabindex="-1"]), input, textarea');
   first?.focus();
   if (first instanceof HTMLButtonElement) first.addEventListener('keydown', (event) => event.repeat && event.preventDefault());
 }

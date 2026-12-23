@@ -1,7 +1,7 @@
 import type { RunTree } from '@apackdev/sdk/services';
 import { truncateResult } from '@apackdev/sdk/steps';
 import { expect, it } from 'vitest';
-import { keptOf, stepRuns } from '#features/flows/model/run-tree.ts';
+import { keptOf, splitAnswer, stepRuns } from '#features/flows/model/run-tree.ts';
 
 let count = 0;
 const node = (of: object, children: RunTree[] = []): RunTree =>
@@ -23,4 +23,17 @@ it('a value that was cut is what was kept of it', () => {
   expect(long).toMatchObject({ _truncated: true });
   expect(keptOf(long)).toMatch(/^a+/);
   expect([keptOf('short'), keptOf(null), keptOf({ value: 5 })]).toEqual(['short', null, { value: 5 }]);
+});
+
+it('what a model wrote is its answer, and of a branch the one that was taken', () => {
+  const answered = (type: string, result: unknown) => splitAnswer(node({ kind: 'step', type, result }));
+  const usage = { totalTokens: 9 };
+  expect(answered('model', { text: 'Hello', usage })).toEqual({ main: 'Hello', rest: { usage } });
+  expect(answered('model', { text: '{"a":1}', output: { a: 1 } })).toEqual({ main: { a: 1 }, rest: { text: '{"a":1}' } });
+  expect(answered('branch', { taken: 'Loud' })).toEqual({ main: 'Loud' });
+  expect(answered('branch', { taken: null })).toEqual({ main: undefined });
+  expect(answered('action', { text: 'Hello', usage })).toEqual({ main: { text: 'Hello', usage } });
+  // A long answer is cut with what is said of it, and is still found in what was kept
+  const { main } = answered('model', truncateResult({ text: 'a'.repeat(100_000), usage }));
+  expect(keptOf(main)).toMatch(/^a+/);
 });

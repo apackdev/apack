@@ -353,8 +353,9 @@ describe('starting over a folder', () => {
 
     await startOver(h, { baseDirectory: '/work' });
 
-    const asked = h.made.map((a) => a.event.type);
-    expect(asked, 'the pull request panel asks whether GitHub answers for it').toContain('pr.CHECK_GITHUB_ACCESS');
+    expect(h.latestAsk('checkAccess').event, 'the pull request panel asks whether GitHub answers for it').toMatchObject({
+      directory: '/work',
+    });
     expect(h.latestAsk('findRepositories').event, 'the commit panel asks for the repositories under it').toMatchObject({ under: '/work' });
   });
 });

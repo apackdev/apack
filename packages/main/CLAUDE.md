@@ -88,9 +88,9 @@ outlives a page.
 
 ## Shell access (`src/modules/shell-access.ts`)
 
-What this process hands to the OS on a window's word: a URL for the user's browser, a file for its default app. A
-window renders what the user wrote, what a model answered and what a pack's frontend built, so a request arriving here
-is untrusted whoever asked, and the two rules live in one module rather than at each call
+What this process hands to the OS on a window's word: a URL for the user's browser, a file for its default app or for
+the trash. A window renders what the user wrote, what a model answered and what a pack's frontend built, so a request
+arriving here is untrusted whoever asked, and the rules live in one module rather than at each call
 ([Electron security #14](https://www.electronjs.org/docs/latest/tutorial/security#14-do-not-use-openexternal-with-untrusted-content)).
 
 - `externalUrlProblem(url)` / `openExternalUrl(url)`: the URL must parse, its scheme must be `http:` or `https:`
@@ -104,9 +104,13 @@ is untrusted whoever asked, and the two rules live in one module rather than at 
   in every environment, and nothing is opened. `shell:show-item-in-folder` reveals rather than opens, so it takes the
   path as given.
 - A terminal's links take their own door, `shell:open-terminal-link` (`src/modules/terminal-link-access.ts`), because a program's output is less trusted than what the user typed: `http:`, `https:` and `mailto:` open directly; `file:` is refused; `javascript:`, `data:` and `vbscript:` are refused outright; any other scheme is asked about first, in a dialog from this process with Cancel as the default. The shared `externalUrlProblem` above is unchanged, so no other door gains `mailto:`.
+- `trashablePathProblem(path)` / `trashFile(path)`: the path must be absolute, and what is there may neither hold the
+  home folder nor hold or be in the app's own (`appDir`). A link is judged by where it stands, since the trash takes the
+  link and not what it leads to. Behind the `shell:trash-item` channel, which answers whether the file is in the trash; it
+  stays where it is on a disk that has none, so a window can have nothing deleted for good.
 - There is no list of approved sites: the app opens links the user wrote, in notes, chats, terminals and packs' UIs,
   so a list would either block what people open or grow until it approves everything. `tests/shell-access.spec.ts`
-  covers both rules, with the app's own links among the accepted ones.
+  covers the rules, with the app's own links among the accepted ones.
 
 ## App context (`src/app-environment.ts`)
 

@@ -69,7 +69,7 @@ describe('what is said between the window and the main process', () => {
       for (const listener of renderer.listeners.get(channel) ?? []) listener({ sender: renderer }, ...told);
     };
 
-    const failed: _ApiStatusEvent = { type: 'api:fatal', message: 'database unreadable', source: 'setupBackend' };
+    const failed: _ApiStatusEvent = { type: 'api:fatal', message: 'database unreadable', source: 'startApp' };
     say('api:status', failed);
     say('browser:page', 'a', { title: 'Example' });
 

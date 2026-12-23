@@ -30,7 +30,7 @@ const codexHome = process.env.CODEX_HOME;
 if (!codexHome) throw new Error('The fake Codex keeps its threads in CODEX_HOME, which is not set');
 
 if (args[0] === '--version') print('codex-cli 0.150.0');
-else if (args[0] === 'exec') print(oneShotAnswer());
+else if (args[0] === 'exec') print(await oneShotAnswer());
 else if (args[0] === 'app-server') serve();
 else print(`The fake Codex does not answer ${args.join(' ')}`, 2);
 
@@ -96,6 +96,18 @@ function serve() {
     updatedAt: Math.floor(Date.now() / 1000),
   });
 
+  // ─── The user's configuration, in the file it is asked and told of by key ──
+  const configFile = path.join(codexHome, 'config.json');
+  const readConfig = () => (fs.existsSync(configFile) ? JSON.parse(fs.readFileSync(configFile, 'utf8')) : { model: 'fake-codex' });
+  const writeConfig = (keyPath, value) => {
+    const config = readConfig();
+    const names = keyPath.split('.');
+    const last = names.pop();
+    names.reduce((within, name) => (within[name] ??= {}), config)[last] = value;
+    fs.mkdirSync(codexHome, { recursive: true });
+    fs.writeFileSync(configFile, JSON.stringify(config));
+  };
+
   // ─── What the app asks of it ───────────────────────────────────────────────
   /** The turns going on, by thread: how to stop each */
   const going = new Map();
@@ -141,8 +153,11 @@ function serve() {
       going.get(threadId)?.abort();
       return {};
     },
-    'config/read': () => ({ config: { model: 'fake-codex', sandbox_mode: 'workspace-write' }, origins: {}, layers: null }),
-    'config/value/write': () => ({ status: 'ok' }),
+    'config/read': () => ({ config: readConfig(), origins: {}, layers: null }),
+    'config/value/write': ({ keyPath, value }) => {
+      writeConfig(keyPath, value);
+      return { status: 'ok' };
+    },
     'model/list': () => ({
       data: [
         { id: 'fake-codex', model: 'fake-codex', displayName: 'Fake Codex', isDefault: true, hidden: false },
@@ -226,8 +241,18 @@ function serve() {
     };
     add({ type: 'userMessage', id: randomUUID(), content: input });
 
+    /** The words it thought since it last said what it used */
+    let thought = 0;
     const used = (words) => {
-      const last = { totalTokens: 120 + words, inputTokens: 120, cachedInputTokens: 20, outputTokens: words, reasoningOutputTokens: 0 };
+      const outputTokens = words + thought;
+      const last = {
+        totalTokens: 120 + outputTokens,
+        inputTokens: 120,
+        cachedInputTokens: 20,
+        outputTokens,
+        reasoningOutputTokens: thought,
+      };
+      thought = 0;
       const total = thread.total ?? { totalTokens: 0, inputTokens: 0, cachedInputTokens: 0, outputTokens: 0, reasoningOutputTokens: 0 };
       thread.total = Object.fromEntries(Object.entries(last).map(([name, count]) => [name, total[name] + count]));
       say('thread/tokenUsage/updated', { tokenUsage: { total: thread.total, last, modelContextWindow: 200_000 } });
@@ -249,6 +274,7 @@ function serve() {
       for await (const word of wordsOf(words, signal))
         say('item/reasoning/summaryTextDelta', { itemId: item.id, delta: word, summaryIndex: 0 });
       add({ ...item, summary: [words] });
+      thought += words.split(' ').length;
     }
     /** Asks the app for something, until it answers, the turn is stopped or `takenBack` aborts, and says it waits no more */
     function ask(method, params, takenBack) {

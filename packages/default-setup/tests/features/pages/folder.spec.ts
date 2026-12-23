@@ -96,6 +96,24 @@ describe('the pages of a folder', () => {
     expect(problems).toEqual([expect.stringContaining('note 2.md: ')]);
   });
 
+  it('are under the one beside their folder that has its name, unless the folder has an index', () => {
+    const files = ['Plans.md', 'Plans/Now.md', 'Plans/Later.md', 'Plans/Later/Far.md', 'Ideas.md', 'Ideas/index.md', 'Ideas/One.md'];
+    const { pages } = pagesIn(
+      files.map((path) => ({ path, text: path })),
+      '/notes',
+    );
+    const pathOf = new Map(pages.map(({ id, path }) => [id, path]));
+    expect(pages.map(({ page, parent }) => [page.content, parent && pathOf.get(parent)])).toEqual([
+      ['Ideas/index.md', undefined],
+      ['Ideas/One.md', 'Ideas/index.md'],
+      ['Ideas.md', undefined],
+      ['Plans.md', undefined],
+      ['Plans/Later.md', 'Plans.md'],
+      ['Plans/Later/Far.md', 'Plans/Later.md'],
+      ['Plans/Now.md', 'Plans.md'],
+    ]);
+  });
+
   it('are all under the page of the folder itself, when it has one', () => {
     const files = written([branch('Plans', [branch('Now'), branch('Later')])]).map(({ path, text }) => ({
       path: path.replace('Plans/', ''),

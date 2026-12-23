@@ -1,4 +1,4 @@
-// Where pages stand among the others, as it is written: one `contains` edge into each, weighted from 1 on under a parent.
+// Where pages stand among the others, as it is written: one `has_page` edge into each, weighted from 1 on under a parent.
 // A page in the trash keeps its place, so that it comes back to it.
 import type { CommandScope, NewOf } from '@apackdev/sdk/define';
 import { create, query, write } from './doors.ts';
@@ -11,7 +11,7 @@ type Parent = PageId | typeof TOP;
 type Refusing = Pick<CommandScope<'invalid'>, 'refuse'>;
 
 const parentOf = (id: PageId): Parent | undefined =>
-  query.withTrashed.ids(id).in('contains', ['Document', 'PageTree']).first() as Parent | undefined;
+  query.withTrashed.ids(id).in('has_page', ['Document', 'PageTree']).first() as Parent | undefined;
 
 /** Whether a page stands somewhere: at the top, or under a page that isn't in the trash */
 export function hasPlace(id: PageId): boolean {
@@ -72,7 +72,7 @@ export function putAsFiled(filed: readonly FolderPage[], place: PagePlace, { wit
       continue;
     }
     // Looked up now, since the pages before these were moved
-    const above = new Set<string>(query.withTrashed.ids(parent).ancestors('contains', 'Document').ids());
+    const above = new Set<string>(query.withTrashed.ids(parent).ancestors('has_page', 'Document').ids());
     const goes = (id: PageId) => !above.has(id) && (withStanding || homeless.has(id));
     arrange(parent, tree, (siblings) =>
       placedAsFiled(
@@ -89,7 +89,7 @@ function arrange(parent: Parent, tree: PageTree, order: (siblings: PageId[]) => 
   const places = new Map<PageId, number | undefined>(
     query.withTrashed
       .ids<'Document' | 'PageTree'>(parent)
-      .outEdges('contains', 'Document')
+      .outEdges('has_page', 'Document')
       .toSorted((a, b) => a.weight! - b.weight!)
       .map((place) => [place.target, place.weight]),
   );
@@ -100,7 +100,7 @@ function arrange(parent: Parent, tree: PageTree, order: (siblings: PageId[]) => 
     const place = places.get(id);
     if (place === index + 1) continue;
     const from = place === undefined ? parentOf(id) : undefined;
-    if (from) write(from).unlink('contains', id);
-    write(parent).link('contains', id, { weight: index + 1 });
+    if (from) write(from).unlink('has_page', id);
+    write(parent).link('has_page', id, { weight: index + 1 });
   }
 }

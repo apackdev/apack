@@ -369,25 +369,8 @@ it('preserves pending formatting attributes and refuses a replacement that would
 it('leaves Escape to the command popup instead of pausing the turn', async () => {
   const registry = createNativeFrontendTestRegistry([hostDeclaration]);
   registry.registerFixture(hostFrontend);
-  // The popup reads the shell's commands, so the window needs one; the list can be empty, since `/` alone
-  // activates the suggestion whether or not anything matches it
-  const snapshot = {
-    at: 'running.connected',
-    data: {
-      surfaceIds: ['host/settings'],
-      activeSurfaceId: 'host/settings',
-      surfaceVisibility: {},
-      commands: [],
-      panelSizes: { canvasHeight: 50, inspectionWidth: 0 },
-    },
-  };
   startFeTestRuntime({
     packs: registry,
-    stateSystem: {
-      read: ({ ref }: { ref: string }) => (ref === 'host/application' ? snapshot : undefined),
-      subscribe: () => () => {},
-      send: () => {},
-    } as never,
     catalog: {
       status: () => 'ready',
       references: () => [],
@@ -413,6 +396,7 @@ it('leaves Escape to the command popup instead of pausing the turn', async () =>
   // Nothing is laid out here, and the popup stands beside the text
   vi.spyOn(editor().view, 'coordsAtPos').mockReturnValue({ left: 0, right: 0, top: 0, bottom: 0 });
 
+  // Open with nothing to list too
   editor().commands.insertContent('/');
   await vi.waitFor(() => expect(commandSuggestionKey.getState(editor().state)?.active).toBe(true));
   pressEscape();

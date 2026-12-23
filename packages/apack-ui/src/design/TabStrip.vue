@@ -451,10 +451,23 @@ function dragOver(event: DragEvent, row: TabRow) {
   event.dataTransfer.dropEffect = canGo ? 'move' : 'none';
   target.value = canGo ? at : undefined;
   targetRow.value = row.isPinned;
+  holdOver(canGo && !dragged.value.isGroup && 'group' in at && at.half === 'inside' ? at.group : undefined);
+}
+
+let held: { group: string; opening: ReturnType<typeof setTimeout> } | undefined;
+/** Held over a folded group, it opens, so that the tab can be put further along in it */
+function holdOver(group: string | undefined) {
+  if (group === held?.group) return;
+  clearTimeout(held?.opening);
+  held = undefined;
+  if (group === undefined || !props.groups?.find(({ id }) => id === group)?.isCollapsed) return;
+  held = { group, opening: setTimeout(() => emit('change-group', group, { isCollapsed: false }), 600) };
 }
 
 function dragLeave(event: DragEvent) {
-  if (!(event.currentTarget as Element).contains(event.relatedTarget as Node | null)) target.value = undefined;
+  if ((event.currentTarget as Element).contains(event.relatedTarget as Node | null)) return;
+  target.value = undefined;
+  holdOver(undefined);
 }
 
 function putDown(event: DragEvent) {
@@ -471,7 +484,9 @@ function putDown(event: DragEvent) {
 function endDrag() {
   dragged.value = undefined;
   target.value = undefined;
+  holdOver(undefined);
 }
+onBeforeUnmount(endDrag);
 
 /** The rows with more tabs than they have room for, by whether they are the pinned one */
 const overflowing = shallowRef<ReadonlySet<boolean>>(new Set());

@@ -8,7 +8,6 @@ import type { OnboardingService } from './onboarding.ts';
 import type { RunHistory } from './run-history.ts';
 import type { InferenceService } from './inference.ts';
 import type { SecretsService } from './secrets.ts';
-import type { FilesystemService } from './filesystem.ts';
 import type { TerminalService } from './terminal.ts';
 import type { SettingsService } from './settings.ts';
 import type { SettingsAdmin } from './settings.ts';
@@ -48,7 +47,6 @@ export {
   type OutputSpec,
   type _ResolveModel,
 } from './inference.ts';
-export type { FileEntry, FileStat, FilesystemService } from './filesystem.ts';
 export type {
   TerminalService,
   TerminalSession,
@@ -165,8 +163,6 @@ export interface HostServices {
   inference: InferenceService;
   /** The user's API keys, without their values (list, select, rename, delete), and the calling pack's own secrets */
   secrets: SecretsService;
-  /** Files and folders on the user's disk */
-  filesystem: FilesystemService;
   terminal: TerminalService;
   /** Caller-bound access to app, pack/group and feature preferences */
   settings: SettingsService;

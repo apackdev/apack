@@ -1,4 +1,4 @@
-// The code system starts a child for each of its panels (explorer, search, pull requests, …), each under its own slot
+// The code system starts a child for each of its panels (explorer, search, the opened actions and prompts), each under its own slot
 // ref. Stopping the code system tears down every started child and releases every ref so a reload or restart starts
 // cleanly with the same child set.
 import { describe, expect, it } from 'vitest';
@@ -28,7 +28,7 @@ describe('the code system’s child systems', () => {
 
     expect(keys, `children were ${JSON.stringify(keys)}`).not.toContain('undefined');
     expect(new Set(keys).size, 'each child holds its own id').toBe(keys.length);
-    expect(keys).toEqual(expect.arrayContaining(['repositoryOwner', 'explorer', 'search', 'pr', 'github', 'codeActions', 'codePrompts']));
+    expect(keys).toEqual(expect.arrayContaining(['explorer', 'search', 'codeActions', 'codePrompts']));
 
     sys.stop();
     expect(Object.keys(sys.snapshot())).toEqual([]);

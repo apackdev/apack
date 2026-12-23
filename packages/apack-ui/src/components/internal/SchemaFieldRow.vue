@@ -13,6 +13,8 @@
       <p v-if="field.help" :id="`${id}-help`" class="max-w-prose text-xs text-fg-subtle">
         <Highlight :text="field.help" :query="query" />
       </p>
+      <!-- A switch would say it beside itself, in the room that these words have -->
+      <p v-if="isSwitch && problemOfAll" :id="`${id}-problem`" class="mt-1 text-xs text-danger">{{ problemOfAll }}</p>
     </div>
     <div ref="control" class="min-w-0" :class="room">
       <SchemaRows
@@ -20,11 +22,19 @@
         :field="field"
         :shown="shown as Record<string, unknown>[]"
         :problems="problems"
-        :aria-describedby="helpId"
+        :aria-describedby="describedby"
         @change="change"
       />
-      <SchemaControl v-else :id="id" :field="field" :shown="shown" :error="problemOfAll" :describedby="helpId" @change="change" />
-      <!-- Every other control says it itself -->
+      <SchemaControl
+        v-else
+        :id="id"
+        :field="field"
+        :shown="shown"
+        :error="isSwitch ? undefined : problemOfAll"
+        :describedby="describedby"
+        @change="change"
+      />
+      <!-- Every other control says it itself, but for a switch, whose words say it -->
       <p v-if="problemOfAll && UNSAID.includes(field.kind)" class="mt-1 text-xs text-danger">{{ problemOfAll }}</p>
     </div>
   </div>
@@ -66,7 +76,6 @@ const props = defineProps<{
 }>();
 
 const id = useId();
-const helpId = computed(() => (props.field.help ? `${id}-help` : undefined));
 const labels = computed(() => LABELLED.includes(props.field.kind));
 
 const { shown, problems, isSaved, change, settle, check, goBack } = useFieldDraft({
@@ -79,6 +88,9 @@ const { shown, problems, isSaved, change, settle, check, goBack } = useFieldDraf
 const problemOfAll = computed(() => problems.value.find(({ row }) => row === undefined)?.message);
 
 const isSwitch = computed(() => props.field.kind === 'switch');
+const describedby = computed(
+  () => [props.field.help && `${id}-help`, isSwitch.value && problemOfAll.value && `${id}-problem`].filter(Boolean).join(' ') || undefined,
+);
 const goesBeside = computed(() => props.isBeside && !WIDE.includes(props.field.kind));
 const arrangement = computed(() => {
   if (isSwitch.value) return 'items-start justify-between gap-6';

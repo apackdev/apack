@@ -119,7 +119,7 @@ describe('a shipped flow', () => {
 describe('the list', () => {
   it('says what starts each, and what keeps it from working', async () => {
     const triggers: FlowDocument['triggers'] = [
-      { id: 'start', on: { schedule: '0 9 * * 1-5' }, steps: [{ id: 'gone', type: 'action', action: 'my-pack/gone' }] },
+      { id: 'start', on: { schedule: '0 * * * *' }, steps: [{ id: 'gone', type: 'action', action: 'my-pack/gone' }] },
       { id: 'run', on: { event: 'flow.run' }, steps: [] },
     ];
     await answerOf(ask('flows', 'add', { document: { label: 'Mine', triggers } }));
@@ -127,7 +127,7 @@ describe('the list', () => {
       { label: 'Answer the door', starts: ['Someone rang'], problems: [] },
       {
         label: 'Mine',
-        starts: ['Every weekday at 09:00', 'By hand, or by another flow'],
+        starts: ['Every hour at :00', 'By hand, or by another flow'],
         problems: ['Its action is gone: choose another'],
       },
     ]);
