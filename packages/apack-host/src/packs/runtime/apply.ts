@@ -93,10 +93,6 @@ const OFFER_SENTENCE: Record<ContentOffer['kind'], string> = {
  * Named rather than keyed, because a content key is `%5B%22Action%22...` and nobody reads that: the key
  * holds the entity type and the item's identity, and `describeContentKey` is what renders them. The keys
  * are in the event's meta for whoever is tracing one.
- *
- * **The boot apply runs before the bus starts**, so this reaches stdout and the app's log file and not the
- * Logs surface, which shows what `onLog` delivers from the moment the bus starts it. An apply on a reload
- * or an activation reaches both.
  */
 function reportOffers(packId: string, offers: ReadonlyMap<string, ContentOffer>): void {
   for (const kind of Object.keys(OFFER_SENTENCE) as ContentOffer['kind'][]) {

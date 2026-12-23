@@ -6,23 +6,23 @@
 // designation serves it, the app publishes it to the shell, and `useCommandItems` reads it from there — so the
 // surfaces a window happens to have decide nothing.
 //
-// The shell here spawns **only** the Logs surface, which is what makes this a test rather than a restatement.
+// The shell here spawns one surface, which knows nothing of commands: that is what makes this a test rather than a restatement.
 import * as path from 'node:path';
+import { state } from '@apackdev/state';
 import { effectScope, ref } from 'vue';
 import { expect, it } from 'vitest';
 import { startApp, startShell } from '@apackdev/testing/harness';
 import { useCommandItems } from '@apackdev/ui/components/tiptap/composables/useCommandItems';
 import { importCompiledContent } from '@apackdev/sdk/utils';
-import logsState from '#features/logs/fe/state.ts';
 
 const DIST = path.resolve(import.meta.dirname, '../../../dist', 'runtime', 'content');
 
-it('lists every command in a window whose only surface is Logs', async () => {
+it('lists every command in a window whose only surface is another one than the chat', async () => {
   importCompiledContent({ compiledDir: DIST, include: { commands: true } });
   const app = await startApp({ systems: ['library', 'host/application'] });
   // The shell before the connection, as a window is: the bus asks every system to publish when a client
   // connects, and the app's publish is what fills the shell's list
-  await startShell({ surfaces: { logs: { state: logsState } } });
+  await startShell({ surfaces: { browser: { state: state<Record<string, never>, never>()({}) } } });
   await app.connect();
   await app.settle();
 

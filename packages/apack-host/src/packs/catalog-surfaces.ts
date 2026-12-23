@@ -7,7 +7,7 @@ import type { DeclarationData, SurfaceDeclaration, NativePackDeclaration } from 
 
 const collect = (
   packId: string,
-  features: Record<string, { surface?: DeclarationData<SurfaceDeclaration> }> | undefined,
+  features: Record<string, { description: string; surface?: DeclarationData<SurfaceDeclaration> }> | undefined,
   origin: SurfaceCatalogEntry['origin'],
   identity: Pick<SurfaceCatalogEntry, 'enabled' | 'declarationRevision' | 'buildRevision'> = {},
   destinations?: Readonly<Record<string, string>>,
@@ -20,6 +20,7 @@ const collect = (
             packId,
             origin,
             declaration: feature.surface,
+            description: feature.description,
             ...identity,
             ...(destinations !== undefined && {
               opens: Object.freeze(

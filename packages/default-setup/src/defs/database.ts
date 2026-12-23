@@ -1,5 +1,5 @@
 /**
- * The Database console's type surface for Monaco: exactly the names console code can use, so the editor's types and
+ * What the editor of the Developer page's console knows: exactly the names console code can use, so the editor's types and
  * what the code actually gets are one list. The runners provide them (`@apackdev/sdk/database-console`), and
  * `apack.json`'s `dsl.database.globals` names them all (`tests/defs/database-console-globals.spec.ts`).
  */

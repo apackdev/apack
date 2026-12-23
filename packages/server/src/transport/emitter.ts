@@ -8,7 +8,7 @@ export const rootEvents = createRootEvents();
 
 /**
  * Writes one log event to `app-events.log`, and cannot fail the call that logged it: a throw here would also keep the
- * event from the console and the Logs surface, which hear it after this.
+ * event from the console and from every other listener (`onLog`), which hear it after this.
  *
  * Neither half needs a guard: `encodeJsonSafely` never throws, whatever the event holds, and `appendCappedLine` swallows
  * every write error. What it can't write in full is still a log line, with what is known to be plain text and what went
