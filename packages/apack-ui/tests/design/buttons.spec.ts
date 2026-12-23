@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 // Buttons that are at work, and the words that explain one
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { h, nextTick, reactive } from 'vue';
 import { Plus } from 'lucide-vue-next';
-import { byRole, mount, press, unmountAll } from '@apackdev/sdk/testing/fe';
+import { byRole, fakePrompts, mount, press, startFeTestRuntime, unmountAll } from '@apackdev/sdk/testing/fe';
 import Button from '../../src/design/Button.vue';
+import CopyButton from '../../src/design/CopyButton.vue';
 import IconButton from '../../src/design/IconButton.vue';
 import Tooltip from '../../src/design/Tooltip.vue';
 
@@ -145,4 +146,46 @@ it('describes nothing twice, and nothing when there is nothing to say', async ()
   point(button, 'pointerenter');
   await wait(600);
   expect(tooltip()).toBeUndefined();
+});
+
+describe('the copy button', () => {
+  const writeText = vi.fn<(text: string) => Promise<void>>();
+  const prompts = fakePrompts();
+  let stop: () => void;
+  beforeEach(() => {
+    stop = startFeTestRuntime({ prompts });
+    writeText.mockReset().mockResolvedValue();
+    vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { clipboard: { writeText } }));
+  });
+  afterEach(() => {
+    stop();
+    vi.unstubAllGlobals();
+  });
+
+  const announced = () => document.querySelector('[data-announcements]')?.textContent;
+
+  it('says that it has copied, and for a while only', async () => {
+    await mount(CopyButton, { text: () => 'a path', label: 'Copy the path' });
+    const button = byRole('button', 'Copy the path');
+    button.focus();
+    await press('Enter');
+    expect(writeText).toHaveBeenCalledExactlyOnceWith('a path');
+    expect(announced()).toBe('Copied');
+
+    await wait(1500);
+    await press('Enter');
+    await wait(1500);
+    expect(byRole('button', 'Copied')).toBe(button);
+    await wait(1000);
+    expect(byRole('button', 'Copy the path')).toBe(button);
+  });
+
+  it('tells the person when nothing was copied', async () => {
+    writeText.mockRejectedValue(new Error('The page has not the focus'));
+    await mount(CopyButton, { text: 'a path' });
+    byRole('button', 'Copy').focus();
+    await press('Enter');
+    expect(byRole('button', 'Copy')).toBeTruthy();
+    expect(prompts.notices).toEqual([{ kind: 'error', title: "Couldn't copy", text: 'The page has not the focus' }]);
+  });
 });
