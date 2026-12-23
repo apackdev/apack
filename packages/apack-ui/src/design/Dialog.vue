@@ -4,13 +4,14 @@
       <DialogOverlay class="fixed inset-0 z-dialog bg-[rgb(var(--shadow)/0.5)]" />
       <DialogContent
         v-bind="description ? $attrs : { ...$attrs, 'aria-describedby': undefined }"
-        class="fixed left-1/2 top-1/2 z-dialog flex max-h-[85vh] max-w-[calc(100vw-32px)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-xl border border-line-strong bg-overlay text-base text-fg shadow-popover outline-none"
-        :class="SIZES[size]"
+        class="fixed left-1/2 z-dialog flex max-w-[calc(100vw-32px)] -translate-x-1/2 flex-col rounded-xl border border-line-strong bg-overlay text-base text-fg shadow-popover outline-none"
+        :class="[SIZES[size], bare ? 'top-[12vh] max-h-[70vh] overflow-hidden' : 'top-1/2 max-h-[85vh] -translate-y-1/2']"
         @open-auto-focus="focusFirstField"
         @escape-key-down="keepOpen"
         @pointer-down-outside="keepOpen"
       >
-        <header class="flex shrink-0 items-start gap-3 px-5 pt-4">
+        <DialogTitle v-if="bare" class="sr-only">{{ title }}</DialogTitle>
+        <header v-else class="flex shrink-0 items-start gap-3 px-5 pt-4">
           <div class="min-w-0 flex-1">
             <DialogTitle class="break-words text-lg font-semibold">{{ title }}</DialogTitle>
             <DialogDescription v-if="description" class="mt-1 whitespace-pre-line break-words text-sm text-fg-muted">
@@ -20,7 +21,8 @@
           <IconButton v-if="dismissible" :icon="X" label="Close" size="sm" class="-mr-1.5 -mt-0.5" @click="close" />
         </header>
 
-        <component :is="action ? 'form' : 'div'" class="flex min-h-0 flex-1 flex-col" @submit.prevent="submit">
+        <slot v-if="bare" :close="close" />
+        <component :is="action ? 'form' : 'div'" v-else class="flex min-h-0 flex-1 flex-col" @submit.prevent="submit">
           <div v-if="$slots.default" class="min-h-0 flex-1 overflow-y-auto px-5 pt-4 empty:hidden"><slot :close="close" /></div>
           <footer v-if="$slots.footer || action" class="flex shrink-0 items-center justify-end gap-2 px-5 py-4">
             <slot name="footer" :close="close">
@@ -73,6 +75,8 @@ const props = withDefaults(
     actionDisabled?: boolean;
     /** Whether Escape, a press beside it and a cross close it */
     dismissible?: boolean;
+    /** Only its body is drawn, from edge to edge and near the top of the window, for one that is a field and its list. Its title is said */
+    bare?: boolean;
   }>(),
   { size: 'md', dismissible: true },
 );
