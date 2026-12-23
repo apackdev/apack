@@ -45,7 +45,7 @@ import RowButton from '@apackdev/ui/design/RowButton';
 import Spinner from '@apackdev/ui/design/Spinner';
 import Switch from '@apackdev/ui/design/Switch';
 import { ref as featureRef } from '#generated/ref.ts';
-import { useAppSettings } from '#generated/settings-fe.ts';
+import { useAppSettings } from '#generated/fe.ts';
 import type { FolderRequest, RequestAnswer } from '#features/agents/be/types.ts';
 import type { Sending } from './answering.ts';
 import DeclineButton from './DeclineButton.vue';

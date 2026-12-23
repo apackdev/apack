@@ -17,11 +17,11 @@
 
 <script setup lang="ts">
 import { useId } from 'vue';
-import { EARS } from '#generated/ears.ts';
+import { entityNames } from '../../../replaced/entity-names.ts';
 
 defineProps<{ modelValue?: string }>();
 defineEmits<{ 'update:modelValue': [entityType: string | undefined] }>();
 
 const inputId = useId();
-const entityTypes = Object.values(EARS.Entity);
+const entityTypes = entityNames;
 </script>

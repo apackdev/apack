@@ -291,7 +291,7 @@ import Dialog from '@apackdev/ui/design/Dialog';
 import BrokenSymlinkView from './BrokenSymlinkView.vue';
 import TableHeader from './TableHeader.vue';
 import TreeTableRow from './TreeTableRow.vue';
-import type { LibraryItem, BreadcrumbItem } from '#generated/types.ts';
+import type { LibraryItem, BreadcrumbItem } from '../../be/types.ts';
 import { useSelection } from '../composables/useSelection.ts';
 import { useInlineEdit } from '../composables/useInlineEdit.ts';
 import { useDragDrop } from '../composables/useDragDrop.ts';

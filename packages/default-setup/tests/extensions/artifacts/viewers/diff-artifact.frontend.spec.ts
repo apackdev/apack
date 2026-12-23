@@ -7,7 +7,7 @@ import DiffArtifact from '../../../../src/extensions/artifacts/viewers/diff-arti
 
 const tell = vi.hoisted(() => vi.fn());
 vi.mock('#generated/events.ts', () => ({ tell }));
-vi.mock('#generated/state-fe.ts', () => ({
+vi.mock('#generated/fe.ts', () => ({
   useState: () => ({ state: shallowRef({ data: { currentThread: { id: 'Thread-1' } } }), child: () => undefined }),
 }));
 vi.mock('@apackdev/ui/design/DiffEditor', () => ({ default: ({ modified }: { modified: string }) => modified }));

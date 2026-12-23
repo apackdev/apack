@@ -1,5 +1,5 @@
 import type { ActionMeta } from '@apackdev/sdk/build';
-import type { EntityId, Services } from '#generated/services.ts';
+import type { EntityId, Services } from '../../../replaced/services.ts';
 
 export const meta: ActionMeta = {
   label: 'Set Instructions',

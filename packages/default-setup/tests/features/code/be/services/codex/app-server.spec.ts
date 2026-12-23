@@ -6,7 +6,7 @@ import { text } from 'node:stream/consumers';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { CodexApprovalRequest, CodexQuestionsRequest } from '#features/code/be/services/codex/types.ts';
 import { CodexAppServer, launchAppServer } from '#features/code/be/services/codex/app-server.ts';
-import { featureSettings } from '#generated/settings.ts';
+import { settingsOf } from '#generated/settings.ts';
 import { installFakeAgents } from '../../../../../_support/fake-agents/install.ts';
 
 let folder: string | undefined;
@@ -28,7 +28,7 @@ it.skipIf(process.platform === 'win32')('has whoever needs it while it is starti
   folder = await mkdtemp(join(tmpdir(), 'codex-stand-in-'));
   const fakes = installFakeAgents(folder);
   vi.stubEnv('CODEX_HOME', join(folder, 'codex-home'));
-  featureSettings.forFeature('code').set({ path: ['cliPaths', 'codex'], value: fakes.paths.codex });
+  settingsOf('code').set({ path: ['cliPaths', 'codex'], value: fakes.paths.codex });
   fakes.startSlowly();
   const server = new CodexAppServer();
   try {

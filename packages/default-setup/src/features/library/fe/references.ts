@@ -1,10 +1,10 @@
 import { computed } from 'vue';
-import { useView } from '#generated/fe.ts';
+import { useFeature } from '#generated/fe.ts';
 import type { ReferenceItem } from '@apackdev/sdk/fe/references';
 
 /** Every document and folder a reference can name, from the library's index view, kept current by the backend */
-export const useItems = () => {
-  const view = useView('library', 'index');
+const useItems = () => {
+  const view = useFeature('library').view.index();
   return computed((): ReferenceItem[] => {
     const index = view.data ?? { documents: [], folders: [] };
 
@@ -25,3 +25,5 @@ export const useItems = () => {
     return [...folderItems, ...docItems];
   });
 };
+
+export default useItems;

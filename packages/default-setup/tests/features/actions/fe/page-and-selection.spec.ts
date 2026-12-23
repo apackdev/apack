@@ -5,10 +5,11 @@ import { expect, it } from 'vitest';
 import { system, type EventsOf, type Outcome } from '@apackdev/state';
 import { defectGuard, waitFor } from '@apackdev/state/testing';
 import type { ActionEntity } from '@apackdev/sdk';
-import type { EARS } from '#generated/ears.ts';
-import actionsState, { ACTIONS_PAGE_SIZE, actionsChrome } from '#features/actions/fe/state.ts';
+import type { IdOf } from '@apackdev/sdk/define';
+import actionsState, { ACTIONS_PAGE_SIZE } from '#features/actions/fe/state.ts';
+import actionsChrome from '#features/actions/fe/chrome.ts';
 
-const id = (name: string) => name as EARS.EntityId;
+const id = (name: string) => name as IdOf;
 /** An action as its view reads it; only the fields these assertions touch are real */
 const aAction = (name: string, label = name) =>
   ({ id: id(name), label, description: '', category: '', input: {}, actionFn: `return "${label}"` }) as unknown as ActionEntity;

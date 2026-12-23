@@ -48,10 +48,9 @@
 import { computed } from 'vue';
 import PromptsList from './components/PromptsList.vue';
 import PromptDetail from './components/PromptDetail.vue';
-import type { EARS } from '@apackdev/sdk';
+import type { IdOf } from '@apackdev/sdk/define';
 import type { TemplateInput } from '@apackdev/sdk';
-import { useSettings } from '#generated/settings-fe.ts';
-import { useState } from '#generated/state-fe.ts';
+import { useSettings, useState } from '#generated/fe.ts';
 
 const { state: prompts, send } = useState('prompts');
 
@@ -64,7 +63,7 @@ const hasMore = computed(() => filteredPrompts.value.length < totalCount.value);
 const loadingMore = computed(() => prompts.value.data.listLoading);
 
 // List handlers
-function handleSelectPrompt(promptId: EARS.EntityId) {
+function handleSelectPrompt(promptId: IdOf) {
   send({ type: 'PROMPT.SELECT', promptId });
 }
 
@@ -72,13 +71,13 @@ function handleCreatePrompt() {
   send({ type: 'PROMPT.CREATE' });
 }
 
-function handleEditPrompt(promptId: EARS.EntityId) {
+function handleEditPrompt(promptId: IdOf) {
   // Navigate to detail page, then toggle edit mode
   send({ type: 'PROMPT.SELECT', promptId });
   // Note: The detail view will handle editing functionality
 }
 
-function handleDeletePrompt(promptId: EARS.EntityId) {
+function handleDeletePrompt(promptId: IdOf) {
   send({ type: 'PROMPT.DELETE', promptId });
 }
 

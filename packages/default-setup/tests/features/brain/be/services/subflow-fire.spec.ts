@@ -2,16 +2,16 @@
 // through @apackdev/testing, as the app runs flows.
 import { describe, expect, it } from 'vitest';
 import { importFlows, startApp } from '@apackdev/testing/harness';
-import { action, entry, fire, keepAlive, on, subflow, transform } from '#generated/flow-helpers.ts';
-import { repository } from '#generated/repository.ts';
+import { action, entry, fire, keepAlive, on, subflow, transform } from '#extensions/steps/flow-helpers.ts';
+import { actionCommands } from '#features/actions/be/repository/index.ts';
 
 const startBrain = () => startApp({ systems: ['brain'] });
 const step = (label: string) => transform('return true', { label });
 
 /** An action whose result is `result`, and one that returns its params */
 function createActions(result: Record<string, unknown>) {
-  repository.actionCommands.create({ label: 'Const', actionFn: `return ${JSON.stringify(result)}` });
-  repository.actionCommands.create({ label: 'Echo', actionFn: 'return params' });
+  actionCommands.create({ label: 'Const', actionFn: `return ${JSON.stringify(result)}` });
+  actionCommands.create({ label: 'Echo', actionFn: 'return params' });
 }
 
 describe('subflow context', () => {

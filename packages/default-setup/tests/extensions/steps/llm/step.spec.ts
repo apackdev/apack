@@ -1,14 +1,13 @@
 // The llm step asks services.inference for the node's model, prompt and settings, and completes with the text
 import { describe, expect, it } from 'vitest';
 import { mockInference, mockService } from '@apackdev/testing/harness';
-import type { ExecutionContext, StepInput } from '@apackdev/sdk/steps';
+import { stepRegistry, type ExecutionContext, type StepInput } from '@apackdev/sdk/steps';
 import { handler } from '#extensions/steps/llm/runtime.ts';
 import { DEFAULT_MODEL } from '#extensions/steps/llm/model.ts';
-import { registration } from '#generated/pack-entry.ts';
 import { validate } from '#extensions/steps/llm/build.ts';
 import { availableModels } from '@apackdev/sdk/models';
 
-const llmStepNode = registration.steps!.find((step) => step.type === 'llm')!.node!;
+const llmStepNode = stepRegistry.getNode('llm')!;
 
 function run(settings: Record<string, unknown>) {
   const sent: Array<{ type: string; result?: { text?: string }; error?: { message?: string } }> = [];

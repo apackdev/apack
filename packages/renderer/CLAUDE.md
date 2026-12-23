@@ -195,4 +195,4 @@ script of a pack is (`typescript-scripts.ts`).
 
 An editor that goes cancels the work it was waiting for, and Monaco throws that at whoever waits. The window knows such an
 error by its name and its words, as Monaco itself does, and drops it (`@apackdev/ui/monaco/errors`): the file it is thrown
-from is named for Monaco (`monaco-…`) in a built window alone. Every other error reaches the reporter.
+from is known to be Monaco's (`assets/monaco/`) in a built window alone. Every other error reaches the reporter.

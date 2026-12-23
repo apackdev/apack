@@ -1,5 +1,5 @@
 import { query, write } from '#generated/ears.ts';
-import { EARS } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
 import { flowRepository, type FlowNodeInput } from '@apackdev/sdk/repositories';
 import type { NodeEntity, FlowExtendedData, FlowsList } from '../types.ts';
 import type { FlowEntity } from '@apackdev/sdk';
@@ -30,11 +30,11 @@ export const flowsQueries = {
   flowEdges: flowRepository.flowEdges,
 
   // The SDK's rows, typed as this pack's step nodes
-  node: (nodeId: EARS.EntityId): NodeEntity | undefined => flowRepository.node(nodeId) as NodeEntity | undefined,
+  node: (nodeId: IdOf): NodeEntity | undefined => flowRepository.node(nodeId) as NodeEntity | undefined,
 
-  flowNodes: (flowId: EARS.EntityId): NodeEntity[] => flowRepository.flowNodes(flowId) as NodeEntity[],
+  flowNodes: (flowId: IdOf): NodeEntity[] => flowRepository.flowNodes(flowId) as NodeEntity[],
 
-  extendedData: (flowId: EARS.EntityId, include?: keyof FlowExtendedData | (keyof FlowExtendedData)[]): FlowExtendedData => {
+  extendedData: (flowId: IdOf, include?: keyof FlowExtendedData | (keyof FlowExtendedData)[]): FlowExtendedData => {
     const want = (k: keyof FlowExtendedData) => (!include ? true : Array.isArray(include) ? include.includes(k) : include === k);
 
     return {
@@ -45,13 +45,12 @@ export const flowsQueries = {
 
   /** Every flow, newest first, and the root flow the brain runs (the flow with the root role) */
   list: (): FlowsList => ({
-    flows: query(EARS.Entity.Flow).orderBy('createdAt', 'desc').pick(FLOW_QUERY_FIELDS.LIST),
+    flows: query('Flow').orderBy('createdAt', 'desc').pick(FLOW_QUERY_FIELDS.LIST),
     rootFlowId: flowRepository.rootFlow(),
   }),
 
   /** A flow's nodes and edges, or `null` for a flow that doesn't exist */
-  graph: (flowId: EARS.EntityId): FlowExtendedData | null =>
-    query.ids(flowId).ofType(EARS.Entity.Flow).exists() ? flowsQueries.extendedData(flowId) : null,
+  graph: (flowId: IdOf): FlowExtendedData | null => (query.ids(flowId).ofType('Flow').exists() ? flowsQueries.extendedData(flowId) : null),
 } as const;
 
 // Commands
@@ -78,10 +77,10 @@ export const flowsCommands = {
       scope: FLOW_ENTRY_NODE.SCOPE,
       eventType: FLOW_ENTRY_NODE.EVENT_TYPE,
     } as Partial<NodeEntity>);
-    write(entryNode.id).grant(EARS.RoleKind.ENTRY_EVENT);
+    write(entryNode.id).grant('entry_event');
     return { flow: newFlow, entryNode };
   },
 
   // The SDK's row, typed as this pack's step nodes
-  createNode: (flowId: EARS.EntityId, nodeData: FlowNodeInput): NodeEntity => flowRepository.createNode(flowId, nodeData) as NodeEntity,
+  createNode: (flowId: IdOf, nodeData: FlowNodeInput): NodeEntity => flowRepository.createNode(flowId, nodeData) as NodeEntity,
 } as const;
