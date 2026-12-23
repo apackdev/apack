@@ -257,6 +257,8 @@ export type ShellEvent =
   | { type: 'RUN_COMMAND'; command: string; isChosen?: boolean; inPage?: boolean }
   /** Its keys were let go of */
   | { type: 'RELEASE_COMMAND'; command: string }
+  /** The person gave commands other keys, or took them back */
+  | { type: 'SHORTCUTS_CHANGED' }
   | AttentionListed
   /** Goes to something that needs the person, by its key */
   | { type: 'OPEN_ATTENTION'; key: string }
@@ -276,8 +278,8 @@ export type ShellEvent =
   | { type: 'SWITCH_SURFACE_DOWN' }
   | { type: 'NAVIGATE_BACK' }
   | { type: 'NAVIGATE_FORWARD' }
+  /** Keys that no command took, for the hotkeys that features keep among their settings */
   | { type: 'FORWARD_HOTKEY'; event: HotkeyEvent }
-  | { type: 'PROCESS_GLOBAL_HOTKEY'; hotkeyEvent: HotkeyEvent; originalEvent?: { preventDefault(): void } }
   | { type: 'HOTKEYS_RECORDING_START' }
   | { type: 'HOTKEYS_RECORDING_END' }
   // What the host's application system and pack systems send this surface; their OPEN_SURFACE arrives as

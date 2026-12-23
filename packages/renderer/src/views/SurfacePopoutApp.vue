@@ -48,12 +48,12 @@ import { PanelRight } from 'lucide-vue-next';
 import { applicationState } from '@/main';
 import InspectionPanel from '@/views/layout/InspectionPanel.vue';
 import PanelResizer from '@apackdev/ui/layout/panel-resizer';
-import SurfaceHeader from '@/views/layout/SurfaceHeader.vue';
+import SurfaceHeader, { type HeaderMenuItem } from '@/views/layout/SurfaceHeader.vue';
 import SurfacePane from '@/views/layout/SurfacePane.vue';
 import WindowControls from '@/views/layout/WindowControls.vue';
 import { useSurfaceTrail } from '@/views/layout/useSurfaceTrail';
 import type { ContextMenuItem } from '@apackdev/sdk/fe';
-import { notifySurfaceActor, useHostState } from '@apackdev/host/fe';
+import { notifySurfaceActor, SIDE_PANEL_COMMAND, useHostState } from '@apackdev/host/fe';
 
 const send = applicationState.send;
 
@@ -67,13 +67,14 @@ const trail = useSurfaceTrail(activeSurface);
 const canShowPanel = computed(() => !!activeSurface.value.panel);
 const isPanelOpen = computed(() => shell.value.data.panelSizes.inspectionWidth > 0);
 
-const allMenuItems = computed<ContextMenuItem[]>(() => [
+const allMenuItems = computed<HeaderMenuItem[]>(() => [
   ...trail.value.menuItems,
   ...(canShowPanel.value
     ? [
         {
           label: 'Side panel',
           icon: PanelRight,
+          shortcut: shell.value.data.windowCommands.find(({ key }) => key === SIDE_PANEL_COMMAND)?.shortcut,
           event: { type: 'APP_TOGGLE_INSPECTION_PANEL' },
           isActive: isPanelOpen.value,
           separator: trail.value.menuItems.length > 0,

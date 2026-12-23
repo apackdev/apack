@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
-// The keyboard and mouse, heard on the target the shell is given (the window): global hotkeys, and the mouse's back
-// and forward buttons. With no target, neither listens.
+// The keyboard and mouse, heard on the target the shell is given (the window): the hotkeys that features keep among their
+// settings, and the mouse's back and forward buttons. With no target, neither listens.
 import type { HotkeyEvent } from '@apackdev/sdk/fe';
 import type { ShellEvent } from './types.ts';
 
@@ -69,8 +69,7 @@ export function listenHotkeys(target: EventTarget | undefined, send: (event: She
 
     updateKeys(e, true);
 
-    // An earlier handler (Tiptap/ProseMirror, Monaco) already consumed it: running it through the global hotkey
-    // map too would, say, both bold text and toggle the inspection panel on Cmd+B
+    // What has the focus took it, or a command did
     if (e.defaultPrevented) return;
 
     const hotkeyEvent: HotkeyEvent = {
@@ -83,7 +82,7 @@ export function listenHotkeys(target: EventTarget | undefined, send: (event: She
       shiftKey: current.has('shift'),
       preventDefault: () => e.preventDefault(),
     };
-    send({ type: 'PROCESS_GLOBAL_HOTKEY', hotkeyEvent, originalEvent: e });
+    send({ type: 'FORWARD_HOTKEY', event: hotkeyEvent });
   };
   const handleKeyUp = (event: Event) => updateKeys(event as KeyboardEvent, false);
   const reset = () => {

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // A form drawn from a schema: when what is written is kept, what is said about what can't be, and lists of lines
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { h, nextTick } from 'vue';
+import { h, nextTick, shallowRef } from 'vue';
 import { byRole, mountHeld, press, unmountAll } from '@apackdev/sdk/testing/fe';
 import type { SettingsWriteResult } from '@apackdev/sdk/types';
 import SchemaForm, { foundInForm } from '../../src/components/SchemaForm.vue';
@@ -333,6 +333,31 @@ describe('a form that saves by itself', () => {
     expect(reset).toHaveBeenCalledExactlyOnceWith(['interval']);
     expect(spin().value).toBe('300');
     expect(document.activeElement).toBe(spin());
+  });
+
+  it('has none for a default as well as anything else', async () => {
+    const none = { type: 'object', properties: { note: { type: ['string', 'null'], title: 'Note' } } };
+    const { props } = await mountHeld(SchemaForm, { schema: none, defaults: { note: null }, modelValue: { note: 'mine' }, reset: vi.fn() });
+    expect(byRole('button', 'Reset Note')).toBeTruthy();
+    props.modelValue = { note: null };
+    await answered();
+    expect(document.querySelector('button[aria-label^="Reset"]')).toBeNull();
+  });
+
+  it('says what only its owner finds wrong with a field, until it is right', async () => {
+    const problem = shallowRef<string | undefined>('The path is the same');
+    await mountHeld(SchemaForm, {
+      schema,
+      modelValue: { path: '/opt', note: '/opt' },
+      save: vi.fn(),
+      problemOf: ([name]: readonly string[]) => (name === 'note' ? problem.value : undefined),
+    });
+    expect([...document.querySelectorAll('[aria-invalid="true"]')]).toEqual([field('Note')]);
+    expect(text()).toContain('The path is the same');
+    problem.value = undefined;
+    await answered();
+    expect(document.querySelector('[aria-invalid="true"]')).toBeNull();
+    expect(text()).not.toContain('The path is the same');
   });
 
   it('resets one with no default when it is emptied', async () => {

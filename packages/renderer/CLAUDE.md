@@ -152,6 +152,9 @@ that is open and what is searched for. The settings themselves are the app's
 - `search.ts` has what a text finds, for the list's own search and for the palette. The settings that a page's entry names
   are found one by one, and `SettingsSearch.vue` draws them with the same form; a page that draws its own is found by its
   title and its `words`.
+- `pages/shortcuts/` lists every command of the window with its keys, as a form of the kit's (`shortcut-form.ts`). It is made
+  of what the shell has and not of what somebody declares, so its entry brings what a search finds on it and the form that
+  shows it (`finds`).
 - What a page saves without that form goes through `save.ts`, and `SaveStatus.vue` says whether it was stored.
 - `pages/Packs.vue` shows the installed packs (`PackRow.vue`, and `PackDetails.vue` once one is open) and what the app
   ships that isn't installed. What it changes is asked of `host/packs` through `changePack` (`src/runtime/pack-changes.ts`),

@@ -51,7 +51,7 @@ const settings = shown({
     runId: 'run',
     revision: 0,
     status: 'ready',
-    values: { app: { appearance: 'dark', hotkeys: {}, personal: {}, projects: [] }, packs: {}, features: {} },
+    values: { app: { appearance: 'dark', shortcuts: {}, personal: {}, projects: [] }, packs: {}, features: {} },
     catalog: { revision: 0, app: { schema: { type: 'object' }, defaults: {} }, packs: {}, features: {}, dependencies: {} },
   },
 });

@@ -42,15 +42,15 @@ test('host preferences and shortcuts work with default-setup disabled', async ({
   await appPage.getByRole('button', { name: 'Personal', exact: true }).click();
   await appPage.getByLabel('Full name', { exact: true }).fill('Host without a starter pack');
   await expect(appPage.getByText('Saved', { exact: true })).toBeVisible();
+  // The other surface there is without a pack, which has no button in the toolbar at first
   await appPage.getByRole('button', { name: 'Application', exact: true }).click();
-  await expect(appPage.getByRole('heading', { name: 'Keyboard shortcuts', exact: true })).toBeVisible();
+  await appPage.getByRole('checkbox', { name: 'Developer' }).check();
+  await appPage.getByRole('button', { name: 'Shortcuts', exact: true }).click();
   const shortcut = appPage.getByRole('button', { name: /^Previous surface: / });
   await shortcut.click();
   await appPage.keyboard.press('Control+Alt+9');
   await expect(shortcut).toContainText('9');
   await expect(appPage.getByText('Saved', { exact: true })).toBeVisible();
-  // The other surface there is without a pack, which has no button in the toolbar at first
-  await appPage.getByRole('checkbox', { name: 'Developer' }).check();
   await app.openSettings('json');
   await expect(appPage.locator('.monaco-editor')).toBeVisible();
   const monaco = await monacoIn(appPage);
@@ -63,7 +63,7 @@ test('host preferences and shortcuts work with default-setup disabled', async ({
     ),
   );
   expect(values.app.personal.name).toBe('Host without a starter pack');
-  expect(values.app.hotkeys.switchSurfaceUp.key).toBe('9');
+  expect(values.app.shortcuts).toEqual({ 'host/application/previous-surface': 'ctrl+alt+9' });
   await appPage.keyboard.press('Control+Alt+9');
   await expect.poll(async () => (await app.getContext()).activeSurfaceId).toBe('host/developer');
 });
@@ -179,7 +179,7 @@ test('an open editor follows installed pack activation without losing its draft'
 });
 
 test('a shortcut follows what another window stores, and is stored as it is pressed', async ({ app, appPage, electronApp }) => {
-  await app.openSettings('application');
+  await app.openSettings('shortcuts');
   const opened = electronApp.waitForEvent('window');
   await appPage.evaluate(() => (window as any).electronAPI.surfaces.popout('host/settings', 'Settings'));
   const second = await opened;
@@ -191,7 +191,7 @@ test('a shortcut follows what another window stores, and is stored as it is pres
     await monaco.evaluate(({ editor }) => {
       const model = editor.getModels().find((model) => model.getLanguageId() === 'json')!;
       const values = JSON.parse(model.getValue());
-      values.app.hotkeys.switchSurfaceUp = { key: 'F8', modifiers: [] };
+      values.app.shortcuts['host/application/previous-surface'] = 'f8';
       model.setValue(JSON.stringify(values, null, 2));
     });
     await second.getByRole('button', { name: 'Save', exact: true }).click();
@@ -210,10 +210,10 @@ test('a shortcut follows what another window stores, and is stored as it is pres
                 .getModels()
                 .find((model) => model.getLanguageId() === 'json')!
                 .getValue(),
-            ).app.hotkeys.switchSurfaceUp,
+            ).app.shortcuts,
         ),
       )
-      .toEqual({ key: 'F7', modifiers: [] });
+      .toEqual({ 'host/application/previous-surface': 'f7' });
   } finally {
     await second.close();
   }

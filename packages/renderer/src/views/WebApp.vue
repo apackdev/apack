@@ -111,10 +111,11 @@ import Toolbar from '@/views/layout/Toolbar.vue';
 import { popOut } from '@/views/layout/popout';
 import { useSurfaceNavigation } from '@/views/layout/surface-navigation';
 import CanvasArea from '@/views/layout/CanvasArea.vue';
+import type { HeaderMenuItem } from '@/views/layout/SurfaceHeader.vue';
 import InspectionPanel from '@/views/layout/InspectionPanel.vue';
 import PanelResizer from '@apackdev/ui/layout/panel-resizer';
 import { applicationState } from '@/main';
-import { NEXT_ATTENTION_COMMAND, notifySurfaceActor, PALETTE_COMMAND, useHostState } from '@apackdev/host/fe';
+import { NEXT_ATTENTION_COMMAND, notifySurfaceActor, PALETTE_COMMAND, SIDE_PANEL_COMMAND, useHostState } from '@apackdev/host/fe';
 import { openSettings } from '@apackdev/sdk/fe';
 import { useHasSettings } from '@/runtime/settings';
 import SurfacePane from '@/views/layout/SurfacePane.vue';
@@ -178,10 +179,10 @@ const currentSurfaceId = computed(() => canvasSurface.value.id);
 const canShowPanel = computed(() => fallbackShown.value || !!activeSurface.value.panel);
 const isPanelOpen = computed(() => shell.value.data.panelSizes.inspectionWidth > 0);
 
-const allMenuItems = computed<ContextMenuItem[]>(() => {
+const allMenuItems = computed<HeaderMenuItem[]>(() => {
   const surfaceItems = trail.value.menuItems;
 
-  const defaultItems: ContextMenuItem[] = [
+  const defaultItems: HeaderMenuItem[] = [
     ...(hasHelp(currentSurfaceId.value)
       ? [{ label: 'Help', icon: CircleHelp, event: { type: 'APP_OPEN_SURFACE_HELP', surfaceId: currentSurfaceId.value } }]
       : []),
@@ -205,6 +206,7 @@ const allMenuItems = computed<ContextMenuItem[]>(() => {
           {
             label: 'Side panel',
             icon: PanelRight,
+            shortcut: shortcutOf(SIDE_PANEL_COMMAND),
             event: { type: 'APP_TOGGLE_INSPECTION_PANEL' },
             isActive: isPanelOpen.value,
           },

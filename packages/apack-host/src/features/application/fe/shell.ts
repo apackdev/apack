@@ -517,7 +517,7 @@ export function createShell(options: ShellOptions, params: ShellParams = {}): Sh
         panelSizes: initialPanelSizes(storage),
         ownsLastActiveSurface,
         pendingSurfaceId: initialSurfaceId ? null : (params.initialSurfaceId ?? null),
-        ...offered(catalog),
+        ...offered(options),
       });
 
       // Start every initially registered surface directly in `sys`, then activate the active surface
@@ -541,6 +541,15 @@ export function createShell(options: ShellOptions, params: ShellParams = {}): Sh
         settings.onFeatureChanged((ref, value) => {
           if (hasSurface(ref)) sendToSurface(ref, { type: 'FEATURE_SETTINGS_UPDATED', settings: value });
         }),
+      );
+
+      cleanups.push(
+        settings.port.subscribe(
+          telling(
+            () => settings.port.get<AppSettings>({ kind: 'app' })?.shortcuts,
+            () => sendToShell({ type: 'SHORTCUTS_CHANGED' }),
+          ),
+        ),
       );
 
       if (pageKeys) {

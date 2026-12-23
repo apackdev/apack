@@ -183,8 +183,10 @@ it('runs a command whose keys are pressed over a page of the browser, as over th
 });
 
 it('tells main which keys a page leaves to the window: those that work now, and again only when they are others', () => {
-  // The palette's own, then the board's. What lasts as long as its keys are held can't be pressed over a page
-  expect(page.shortcuts).toEqual(['cmd+k', 'cmd+n', 'cmd+j']);
+  // The window's own, then the board's. What lasts as long as its keys are held can't be pressed over a page, and Cmd+B is
+  // for the page to make a text bold with
+  const ofWindow = ['cmd+k', 'cmd+alt+up', 'cmd+alt+down'];
+  expect(page.shortcuts).toEqual([...ofWindow, 'cmd+n', 'cmd+j']);
   const { told } = page;
   app.sendToSurface('mine/notes', { type: 'OPEN_TAB', tab: 'first' });
   app.send({ type: 'HOTKEYS_RECORDING_START' });
@@ -192,9 +194,9 @@ it('tells main which keys a page leaves to the window: those that work now, and 
   expect(page.told).toBe(told);
 
   app.sendToSurface('mine/board', { type: 'OPEN_TAB', tab: 'first' });
-  expect(page.shortcuts).toEqual(['cmd+k', 'cmd+n', 'cmd+j', 'cmd+w']);
+  expect(page.shortcuts).toEqual([...ofWindow, 'cmd+n', 'cmd+j', 'cmd+w']);
   app.send({ type: 'SELECT_SURFACE', surface: 'mine/notes' });
-  expect(page.shortcuts).toEqual(['cmd+k']);
+  expect(page.shortcuts).toEqual(ofWindow);
 });
 
 it('hears nothing once the shell is stopped', () => {

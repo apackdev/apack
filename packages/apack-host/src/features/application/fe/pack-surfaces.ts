@@ -8,11 +8,15 @@ import { askedAgain } from './surface-requests.ts';
 import { withHostLast } from './surfaces.ts';
 import type { ShellContext, WaitingRequest } from './types.ts';
 
-export const packSurfaceHandlers = ({ catalog, currentSurface, defaultSurfaceId, unavailable, refuse }: ShellScope) =>
+export const packSurfaceHandlers = ({ catalog, settings, currentSurface, defaultSurfaceId, unavailable, refuse }: ShellScope) =>
   ({
     SURFACE_DECLARATIONS_CHANGED: (_event, { data, raise, tell, child }) => {
       const claimed = defaultSurfaceId(data);
-      const patch: Partial<ShellContext> = { defaultSurfaceId: claimed, ...offered(catalog), ...attentionLeft(data, catalog) };
+      const patch: Partial<ShellContext> = {
+        defaultSurfaceId: claimed,
+        ...offered({ catalog, settings }),
+        ...attentionLeft(data, catalog),
+      };
       if (data.wantsDefaultSurface && !data.pendingSurfaceId && claimed) {
         raise({ type: 'SELECT_SURFACE_BY_SHELL', surface: claimed });
       }
