@@ -5,18 +5,41 @@
 // `@apackdev/state` system answers asks too (`answers`), and is asked in exactly the same way; a command is for what
 // needs no machine.
 
-/** What a command is given beside its arguments */
-export interface CommandScope {
+/** What a command may refuse as: its kinds, `'not-found' | 'taken'`, or each with the fields its refusal carries, `{ taken: { by: string } }` */
+export type Refusals = string | Record<string, object>;
+
+type RefusalKind<R> = [R] extends [string] ? R : keyof R & string;
+// Asked for when the kind says it carries something, and only then
+type RefusalDetail<R, K> = [R] extends [string]
+  ? [detail?: object]
+  : K extends keyof R
+    ? {} extends R[K]
+      ? [detail?: R[K]]
+      : [detail: R[K]]
+    : [detail?: object];
+
+/**
+ * What a command is given beside its arguments.
+ *
+ * A command that says what it may refuse as says so in the scope's type, and whoever asks then knows each kind by name:
+ *
+ * ```ts
+ * rename: ({ id, name }: { id: IdOf<'Tag'>; name: string }, { refuse }: CommandScope<'not-found' | 'taken'>) => { … }
+ * ```
+ *
+ * The second type is what it tells whoever asked before the answer: `CommandScope<'not-found', { read: number }>`.
+ */
+export interface CommandScope<Refuses extends Refusals = string, Progress = unknown> {
   /**
    * `throw refuse(kind, message, detail?)` answers with a failure whoever asked can act on: `kind` to branch on,
    * `message` to show, and `detail`'s fields beside them. Anything else a command throws is a bug: it is reported,
    * and answered as `failed`.
    */
-  refuse(this: void, kind: string, message: string, detail?: object): Error;
+  refuse<K extends RefusalKind<Refuses>>(this: void, kind: K, message: string, ...detail: RefusalDetail<Refuses, K>): Error;
   /** Aborts once nobody waits for the answer: whoever asked stopped or its window went, or the command's pack did */
   readonly signal: AbortSignal;
   /** Tells whoever asked something before the answer. Only they hear it */
-  progress(this: void, update: unknown): void;
+  progress(this: void, update: Progress): void;
   /** The connection of the window or tool that asked. Absent when the backend did */
   readonly client?: string;
 }

@@ -74,10 +74,11 @@ function checkSettingsSchemaReferences(schema: SettingsSchema): void {
  */
 export function _assertSettingsDefinitionStructure(definition: SettingsDefinition): void {
   if (!definition || typeof definition !== 'object' || Array.isArray(definition)) throw new Error('Settings definition must be an object');
-  const allowed = new Set(['schema', 'defaults', 'title', 'description', 'form', 'access']);
+  const allowed = new Set(['schema', 'defaults', 'title', 'description', 'layout', 'form', 'access']);
   for (const key of Object.keys(definition)) if (!allowed.has(key)) throw new Error(`Unknown settings definition field "${key}"`);
   for (const key of ['title', 'description', 'form'] as const) {
     const value = definition[key];
+    if (key === 'form' && value === true) continue;
     if (value !== undefined && (typeof value !== 'string' || (key !== 'description' && value.length === 0))) {
       throw new Error(`Settings ${key} must be ${key === 'description' ? 'a string' : 'a nonempty string'}`);
     }

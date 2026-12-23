@@ -29,6 +29,11 @@ export type {
 } from './chrome.ts';
 export { isState } from '../state-guard.ts';
 export type { PackFEFeature, PackFERegistration } from './pack-fe-registration.ts';
+export { useFeature, type FeatureClient } from './feature.ts';
+export { usePlace, type Place } from './place.ts';
+export { useDraft, type Draft, type Edits } from './draft.ts';
+export { pageSurface, type PageSurfaceOptions } from './page-surface.ts';
+export { frontendRegistrationOf, type PackFrontend } from './pack-frontend.ts';
 export { surfaceStorage, type SurfaceStorage } from './surface-storage.ts';
 export { useSurfaceDraft } from './surface-draft.ts';
 export { pasteIntoElement } from './input-paste.ts';
