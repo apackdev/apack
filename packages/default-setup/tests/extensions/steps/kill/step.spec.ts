@@ -1,7 +1,7 @@
 // The kill step ends a running flow and must stop subsequent steps.
 import { describe, expect, it } from 'vitest';
 import { importFlows, startApp, type FlowRun } from '@apackdev/testing/harness';
-import { kill, on, transform } from '#generated/flow-helpers.ts';
+import { kill, on, transform } from '../../../../src/extensions/steps/flow-helpers.ts';
 import { compile, getLabel, decompile } from '#extensions/steps/kill/build.ts';
 
 const run = async (label: string, steps: unknown[]): Promise<FlowRun> => {

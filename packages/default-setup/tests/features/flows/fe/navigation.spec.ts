@@ -7,8 +7,9 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { system, type EventsOf, type Outcome } from '@apackdev/state';
 import { defectGuard } from '@apackdev/state/testing';
 import { startFeTestRuntime } from '@apackdev/sdk/testing';
-import type { EdgeEntity, NodeEntity } from '#generated/types.ts';
-import type { EARS } from '#generated/ears.ts';
+import type { EdgeEntity } from '../../../../src/features/flows/be/types.ts';
+import type { NodeEntity } from '../../../../src/extensions/steps/nodes.ts';
+import type { IdOf } from '@apackdev/sdk/define';
 import type { FlowExtendedData } from '#features/flows/be/types.ts';
 
 const layouts = vi.hoisted(() => [] as Array<(positions: Record<string, { x: number; y: number }>) => void>);
@@ -69,7 +70,7 @@ function start() {
     ask.done(outcome);
     await Promise.resolve();
   };
-  const pushList = (flows: Array<{ id: EARS.EntityId; label: string }>, rootFlowId?: EARS.EntityId) => {
+  const pushList = (flows: Array<{ id: IdOf; label: string }>, rootFlowId?: IdOf) => {
     const sub = [...follows].reverse().find((f) => f.view === 'list' && !f.stopped);
     if (!sub) throw new Error('No active flows/list follow');
     sub.updated({ ok: true, value: { flows, rootFlowId } });
@@ -106,7 +107,7 @@ function start() {
 /** A flow open in the editor, as its first graph read left it */
 function open(flowId = 'Flow-first', ...nodes: NodeEntity[]) {
   const ctx = start();
-  ctx.send({ type: 'OPEN_ENTITY', id: flowId as EARS.EntityId });
+  ctx.send({ type: 'OPEN_ENTITY', id: flowId as IdOf });
   ctx.pushNodes(flowId, ...(nodes.length ? nodes : [node('Node-first')]));
   return ctx;
 }
@@ -198,7 +199,7 @@ it("follows the shown flow's later reads, keeping the open node editor", () => {
 it('holds a read behind an unanswered write, and applies the held snapshot once the write is answered', async () => {
   const ctx = open('Flow-first', node('Node-first', 'stored'));
   try {
-    ctx.send({ type: 'NODE.UPDATE', nodeId: 'Node-first' as EARS.EntityId, updates: { label: 'typed' } });
+    ctx.send({ type: 'NODE.UPDATE', nodeId: 'Node-first' as IdOf, updates: { label: 'typed' } });
     const write = ctx.asked('UPDATE_NODE');
     // A read arriving while the write is in flight is buffered rather than undoing optimistic state.
     ctx.pushNodes('Flow-first', node('Node-first', 'stored'));
@@ -219,7 +220,7 @@ it('holds a read behind an unanswered write, and applies the held snapshot once 
 it('takes the next read as it comes when nothing was held behind an answered write', async () => {
   const ctx = open('Flow-first', node('Node-first', 'stored'));
   try {
-    ctx.send({ type: 'NODE.UPDATE', nodeId: 'Node-first' as EARS.EntityId, updates: { label: 'typed' } });
+    ctx.send({ type: 'NODE.UPDATE', nodeId: 'Node-first' as IdOf, updates: { label: 'typed' } });
     await ctx.answer(ctx.asked('UPDATE_NODE'));
     expect(ctx.labels()).toEqual(['typed']);
     ctx.pushNodes('Flow-first', node('Node-first', 'typed'));
@@ -232,8 +233,8 @@ it('takes the next read as it comes when nothing was held behind an answered wri
 it('waits for every write to be answered before applying buffered reads', async () => {
   const ctx = open('Flow-first', node('Node-first', 'stored'));
   try {
-    ctx.send({ type: 'NODE.UPDATE', nodeId: 'Node-first' as EARS.EntityId, updates: { label: 'ty' } });
-    ctx.send({ type: 'NODE.UPDATE', nodeId: 'Node-first' as EARS.EntityId, updates: { label: 'typed' } });
+    ctx.send({ type: 'NODE.UPDATE', nodeId: 'Node-first' as IdOf, updates: { label: 'ty' } });
+    ctx.send({ type: 'NODE.UPDATE', nodeId: 'Node-first' as IdOf, updates: { label: 'typed' } });
     ctx.pushNodes('Flow-first', node('Node-first', 'ty'));
     await ctx.answer(ctx.asked('UPDATE_NODE', 0));
     expect(ctx.labels(), 'second write still pending — buffered first read must not undo it').toEqual(['typed']);
@@ -250,7 +251,7 @@ it('waits for every write to be answered before applying buffered reads', async 
 it("shows a refused write's reason and rolls back immediately to the last server snapshot", async () => {
   const ctx = start();
   try {
-    ctx.send({ type: 'OPEN_ENTITY', id: 'Flow-first' as EARS.EntityId });
+    ctx.send({ type: 'OPEN_ENTITY', id: 'Flow-first' as IdOf });
     ctx.pushGraph('Flow-first', {
       nodes: [node('Node-first'), node('Node-second')],
       edges: [edge('Edge-1', 'Node-first', 'Node-second')],
@@ -272,7 +273,7 @@ it("shows a refused write's reason and rolls back immediately to the last server
 it('holds no read behind an ask that is not a write over the graph', async () => {
   const ctx = open();
   try {
-    ctx.send({ type: 'NODE.UPDATE', nodeId: 'Node-first' as EARS.EntityId, updates: { label: 'typed' } });
+    ctx.send({ type: 'NODE.UPDATE', nodeId: 'Node-first' as IdOf, updates: { label: 'typed' } });
     ctx.send({ type: 'ROOT_FLOW.SET', flowId: 'Flow-first' });
     expect(Object.keys(ctx.data().pendingGraphWrites)).toHaveLength(1);
     await ctx.refuse(ctx.asked('SET_ROOT_FLOW'), 'No such flow');
@@ -286,7 +287,7 @@ it('holds no read behind an ask that is not a write over the graph', async () =>
 it('keeps no ask that has ended among its pending calls', async () => {
   const ctx = open();
   try {
-    ctx.send({ type: 'NODE.UPDATE', nodeId: 'Node-first' as EARS.EntityId, updates: { label: 'typed' } });
+    ctx.send({ type: 'NODE.UPDATE', nodeId: 'Node-first' as IdOf, updates: { label: 'typed' } });
     expect(Object.keys(ctx.read().pending.updateNode)).toHaveLength(1);
     await ctx.answer(ctx.asked('UPDATE_NODE'));
     expect(Object.keys(ctx.read().pending.updateNode)).toEqual([]);
@@ -322,7 +323,7 @@ it('puts the node the backend made in place of the one drawn, and keeps it even 
 
     await ctx.answer(ctx.asked('CREATE_NODE'), {
       tempId,
-      nodeId: 'Node-new' as EARS.EntityId,
+      nodeId: 'Node-new' as IdOf,
       node: { ...node('Node-new'), nodeType: 'transform' } as NodeEntity,
     });
     expect(ctx.data().graph.nodes.map((each) => each.id)).toEqual(['Node-first', 'Node-new']);
@@ -340,7 +341,7 @@ it('leaves the shown flow when its view reads it gone, and gives up opening one 
     expect(ctx.read().at).toBe('list');
     expect(ctx.data().selectedFlowId).toBeUndefined();
 
-    ctx.send({ type: 'FLOW.SELECT', flowId: 'Flow-deleted' as EARS.EntityId });
+    ctx.send({ type: 'FLOW.SELECT', flowId: 'Flow-deleted' as IdOf });
     ctx.pushGraph('Flow-deleted', null);
     expect(ctx.data().pendingFlow).toBeUndefined();
     expect(ctx.data().canvasError).toContain('Flow-deleted');
@@ -353,7 +354,7 @@ it('opens the flow it asked the backend to create, by the answer', async () => {
   const ctx = start();
   try {
     ctx.send({ type: 'FLOW.CREATE' });
-    await ctx.answer(ctx.asked('CREATE_FLOW'), { flowId: 'Flow-new' as EARS.EntityId });
+    await ctx.answer(ctx.asked('CREATE_FLOW'), { flowId: 'Flow-new' as IdOf });
     expect(ctx.read().at).toBe('view');
     expect(ctx.data().pendingFlow?.flowId).toBe('Flow-new');
     ctx.pushNodes('Flow-new', node('Node-entry'));
@@ -366,7 +367,7 @@ it('opens the flow it asked the backend to create, by the answer', async () => {
 it('labels its breadcrumb from what the list view read', () => {
   const ctx = open();
   try {
-    ctx.pushList([{ id: 'Flow-first' as EARS.EntityId, label: 'Main' }], 'Flow-first' as EARS.EntityId);
+    ctx.pushList([{ id: 'Flow-first' as IdOf, label: 'Main' }], 'Flow-first' as IdOf);
     expect(ctx.data()).toMatchObject({ flowLabels: { 'Flow-first': 'Main' }, rootFlowId: 'Flow-first' });
   } finally {
     ctx.cleanup();
@@ -410,7 +411,7 @@ it('does not apply a late layout to a different graph', async () => {
 it('applies a layout to the same flow even when its graph was rebuilt while the layout ran', async () => {
   const ctx = open();
   try {
-    ctx.send({ type: 'NODE.UPDATE', nodeId: 'Node-first' as EARS.EntityId, updates: { label: 'Renamed' } });
+    ctx.send({ type: 'NODE.UPDATE', nodeId: 'Node-first' as IdOf, updates: { label: 'Renamed' } });
     layouts[0]({ 'Node-first': { x: 10, y: 20 } });
     await flushMicrotasks();
     expect(ctx.data().graph.positions).toEqual({ 'Node-first': { x: 10, y: 20 } });
@@ -437,7 +438,7 @@ it('keeps following the open flow when opening another deleted flow fails, and r
   const ctx = start();
   try {
     // From list (no flow open): deleted pending flow returns to list with error
-    ctx.send({ type: 'FLOW.SELECT', flowId: 'Flow-gone' as EARS.EntityId });
+    ctx.send({ type: 'FLOW.SELECT', flowId: 'Flow-gone' as IdOf });
     expect(ctx.read().at).toBe('view');
     ctx.pushGraph('Flow-gone', null);
     expect(ctx.read().at).toBe('list');
@@ -445,11 +446,11 @@ it('keeps following the open flow when opening another deleted flow fails, and r
     expect(ctx.data().canvasError).toContain('Flow-gone');
 
     // With Flow-first open: opening deleted Flow-gone leaves Flow-first open AND still followed
-    ctx.send({ type: 'FLOW.SELECT', flowId: 'Flow-first' as EARS.EntityId });
+    ctx.send({ type: 'FLOW.SELECT', flowId: 'Flow-first' as IdOf });
     ctx.pushNodes('Flow-first', node('Node-first', 'initial'));
     expect(ctx.data().selectedFlowId).toBe('Flow-first');
 
-    ctx.send({ type: 'FLOW.SELECT', flowId: 'Flow-gone' as EARS.EntityId });
+    ctx.send({ type: 'FLOW.SELECT', flowId: 'Flow-gone' as IdOf });
     ctx.pushGraph('Flow-gone', null);
     expect(ctx.read().at).toBe('view');
     expect(ctx.data().selectedFlowId).toBe('Flow-first');
@@ -462,15 +463,15 @@ it('keeps following the open flow when opening another deleted flow fails, and r
     // Returning to list keeps Flow-first previewed; double-clicking a deleted flow returns to list
     ctx.send({ type: 'GO.BACK' });
     expect(ctx.read().at).toBe('list');
-    ctx.send({ type: 'FLOW.SELECT', flowId: 'Flow-gone-2' as EARS.EntityId });
+    ctx.send({ type: 'FLOW.SELECT', flowId: 'Flow-gone-2' as IdOf });
     expect(ctx.read().at).toBe('view');
     ctx.pushGraph('Flow-gone-2', null);
     expect(ctx.read().at).toBe('list');
     expect(ctx.data().canvasError).toContain('Flow-gone-2');
 
     // Deleting the old open flow while navigating to a new pending flow does not abort the navigation
-    ctx.send({ type: 'FLOW.SELECT', flowId: 'Flow-first' as EARS.EntityId });
-    ctx.send({ type: 'FLOW.SELECT', flowId: 'Flow-second' as EARS.EntityId });
+    ctx.send({ type: 'FLOW.SELECT', flowId: 'Flow-first' as IdOf });
+    ctx.send({ type: 'FLOW.SELECT', flowId: 'Flow-second' as IdOf });
     ctx.pushGraph('Flow-first', null);
     expect(ctx.read().at).toBe('view');
     expect(ctx.data().pendingFlow?.flowId).toBe('Flow-second');
@@ -485,16 +486,16 @@ it('keeps following the open flow when opening another deleted flow fails, and r
 it('ignores late write settlements from an abandoned flow after switching flows', async () => {
   const ctx = open();
   try {
-    ctx.send({ type: 'NODE.UPDATE', nodeId: 'Node-first' as EARS.EntityId, updates: { label: 'Edited A' } });
+    ctx.send({ type: 'NODE.UPDATE', nodeId: 'Node-first' as IdOf, updates: { label: 'Edited A' } });
     const askFromA = ctx.asked('UPDATE_NODE');
 
     // Switch to Flow-second before Flow-first's write settles
-    ctx.send({ type: 'FLOW.SELECT', flowId: 'Flow-second' as EARS.EntityId });
+    ctx.send({ type: 'FLOW.SELECT', flowId: 'Flow-second' as IdOf });
     ctx.pushNodes('Flow-second', node('Node-b', 'B initial'));
     expect(ctx.data().selectedFlowId).toBe('Flow-second');
 
     // Start an optimistic edit on Flow-second, then settle Flow-first's write as refused
-    ctx.send({ type: 'NODE.UPDATE', nodeId: 'Node-b' as EARS.EntityId, updates: { label: 'B edited' } });
+    ctx.send({ type: 'NODE.UPDATE', nodeId: 'Node-b' as IdOf, updates: { label: 'B edited' } });
     const askFromB = ctx.asked('UPDATE_NODE', 1);
     await ctx.refuse(askFromA, 'stale flow A failure');
 

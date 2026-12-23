@@ -5,10 +5,11 @@ import { expect, it } from 'vitest';
 import { system, type EventsOf, type Outcome } from '@apackdev/state';
 import { defectGuard, waitFor } from '@apackdev/state/testing';
 import type { PromptEntity } from '@apackdev/sdk';
-import type { EARS } from '#generated/ears.ts';
-import promptsState, { PROMPTS_PAGE_SIZE, promptsChrome } from '#features/prompts/fe/state.ts';
+import type { IdOf } from '@apackdev/sdk/define';
+import promptsState, { PROMPTS_PAGE_SIZE } from '#features/prompts/fe/state.ts';
+import promptsChrome from '../../../../src/features/prompts/fe/chrome.ts';
 
-const id = (name: string) => name as EARS.EntityId;
+const id = (name: string) => name as IdOf;
 /** A prompt as its view reads it; only the fields these assertions touch are real */
 const aPrompt = (name: string, label = name) =>
   ({ id: id(name), label, description: '', category: '', inputs: {}, templateFn: `return "${label}"` }) as unknown as PromptEntity;

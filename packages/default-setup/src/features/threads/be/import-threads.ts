@@ -1,4 +1,4 @@
-import { featureSettings } from '#generated/settings.ts';
+import { settingsOf } from '#generated/settings.ts';
 
 import { create, write } from '#generated/ears.ts';
 /**
@@ -11,10 +11,10 @@ import { create, write } from '#generated/ears.ts';
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { EARS } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
 import { untypedQuery } from '@apackdev/sdk/ears';
 import { restoreJsonMediaRefs } from '@apackdev/sdk/utils';
-import { repository } from '#generated/repository.ts';
+import { threadCommands, chatCommands } from './repository/index.ts';
 import type { ExportedThreadsData } from './export-types.ts';
 import { ThreadRelations, type ThreadEntity, type ThreadRelation } from './types.ts';
 
@@ -68,12 +68,12 @@ export function importThreads(importDir: string): ImportResult {
   const hasMedia = fs.existsSync(path.join(importDir, 'media'));
 
   // Get valid statuses and tags from settings
-  const threadsSettings = featureSettings.forFeature('threads').get();
+  const threadsSettings = settingsOf('threads').get();
   const validStatuses = new Set(threadsSettings?.statuses?.map((s) => s.label) || []);
   const validTags = new Set(threadsSettings?.tags?.map((t) => t.name) || []);
   const fallbackStatus = threadsSettings?.statuses?.[0]?.label || 'Backlog';
 
-  const shortCodeMap = new Map<string, EARS.EntityId>();
+  const shortCodeMap = new Map<string, IdOf>();
 
   // Pass 1: Create threads, messages, artifacts
   for (const thread of parsed.threads) {
@@ -82,13 +82,13 @@ export function importThreads(importDir: string): ImportResult {
       const tags = thread.tags.filter((t) => validTags.has(t));
 
       // Skip entity if its ID already exists in the database
-      if (untypedQuery.withTrashed.ids(thread.id as EARS.EntityId).exists()) {
+      if (untypedQuery.withTrashed.ids(thread.id as IdOf).exists()) {
         result.errors.push(`Skipped thread "${thread.topic}": entity ID already exists (${thread.id})`);
         result.skipped++;
         continue;
       }
 
-      const { id: newThreadId } = repository.threadCommands.create({
+      const { id: newThreadId } = threadCommands.create({
         topic: thread.topic,
         instructions: thread.instructions,
         tags,
@@ -100,14 +100,14 @@ export function importThreads(importDir: string): ImportResult {
       if (hasMedia) {
         const { content: restoredInstructions, mediaRestored } = restoreJsonMediaRefs(thread.instructions, newThreadId, importDir);
         if (mediaRestored > 0) {
-          repository.threadCommands.update(newThreadId, { instructions: restoredInstructions });
+          threadCommands.update(newThreadId, { instructions: restoredInstructions });
           result.mediaRestored += mediaRestored;
         }
       }
 
       // Update status if different from default
       if (status !== fallbackStatus) {
-        repository.threadCommands.update(newThreadId, { status });
+        threadCommands.update(newThreadId, { status });
       }
 
       // Update optional fields
@@ -126,7 +126,7 @@ export function importThreads(importDir: string): ImportResult {
       // Create messages with full fields
       let lastMessageTimestamp = 0;
       for (const msg of thread.messages) {
-        const messageTx = create(EARS.Entity.Message, {
+        const messageTx = create('Message', {
           text: msg.text,
           timestamp: msg.timestamp,
           sender: msg.sender,
@@ -140,12 +140,12 @@ export function importThreads(importDir: string): ImportResult {
         if (msg.command) messageTx.set('command', msg.command);
         if (msg.references) messageTx.set('references', msg.references);
 
-        const messageId = messageTx.link(EARS.RelKind.CONTAINS, newThreadId).id();
+        const messageId = messageTx.link('contains', newThreadId).id();
 
-        write(newThreadId).link(EARS.RelKind.CONTAINS, messageId);
+        write(newThreadId).link('contains', messageId);
 
         // Rows of their own, so they are written once the message has an id
-        if (msg.blocks) repository.chatCommands.writeMessageBlocks({ messageId, blocks: msg.blocks });
+        if (msg.blocks) chatCommands.writeMessageBlocks({ messageId, blocks: msg.blocks });
 
         // Restore media in message text
         if (hasMedia) {
@@ -185,14 +185,14 @@ export function importThreads(importDir: string): ImportResult {
       }
 
       if (lastMessageTimestamp > 0) {
-        repository.threadCommands.update(newThreadId, { lastMessageTimestamp });
+        threadCommands.update(newThreadId, { lastMessageTimestamp });
       }
 
       // Create artifacts
       if (thread.artifacts?.length) {
         for (const artifact of thread.artifacts) {
           try {
-            repository.chatCommands.createArtifact({
+            chatCommands.createArtifact({
               artifactType: artifact.artifactType,
               title: artifact.title ?? '',
               content: artifact.content,
@@ -221,7 +221,7 @@ export function importThreads(importDir: string): ImportResult {
     const sourceId = shortCodeMap.get(thread.shortCode);
     if (!sourceId) continue;
 
-    const linkedThreads: { id: EARS.EntityId; relation: ThreadRelation }[] = [];
+    const linkedThreads: { id: IdOf; relation: ThreadRelation }[] = [];
 
     for (const link of thread.linkedThreads) {
       // A file is data: its relation is checked here, where the type can't be
@@ -239,7 +239,7 @@ export function importThreads(importDir: string): ImportResult {
 
     if (linkedThreads.length) {
       try {
-        repository.threadCommands.addLinks(sourceId, linkedThreads);
+        threadCommands.addLinks(sourceId, linkedThreads);
         result.relationsCreated += linkedThreads.length;
       } catch (err) {
         const message = errorMessage(err);
@@ -259,7 +259,7 @@ export function importThreads(importDir: string): ImportResult {
       result.errors.push(`Fork target shortCode not mapped for "${thread.topic}"`);
     } else {
       try {
-        repository.threadCommands.linkFork(sourceId, forkedId);
+        threadCommands.linkFork(sourceId, forkedId);
         result.relationsCreated++;
       } catch (err) {
         const message = errorMessage(err);

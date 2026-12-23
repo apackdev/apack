@@ -243,7 +243,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import type { NoteSummary } from '#generated/types.ts';
+import type { NoteSummary } from '../../be/types.ts';
 import {
   Check,
   ChevronRight,

@@ -63,7 +63,7 @@
 
 <script setup lang="ts">
 import { ref, computed } from 'vue';
-import { useState } from '#generated/state-fe.ts';
+import { useState } from '#generated/fe.ts';
 import { isLoadingRuns as readingRuns } from '../../state.ts';
 import { RefreshCw, History } from 'lucide-vue-next';
 import RunSelector from './RunSelector.vue';

@@ -5,7 +5,7 @@ import { system } from '@apackdev/state';
 import { startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import QueryEditor from '#features/database/fe/components/QueryEditor.vue';
 import databaseState from '#features/database/fe/state.ts';
-import { provide as providePackState } from '#generated/state-fe.ts';
+import { provide as providePackState } from '#generated/fe.ts';
 import { fake } from '../../../../_support/monaco.ts';
 import { mount, press, unmountAll } from '../../../../_support/page.ts';
 

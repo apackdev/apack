@@ -702,7 +702,8 @@
 <script setup lang="ts">
 import { X, Plus } from 'lucide-vue-next';
 import { ref, computed } from 'vue';
-import type { SettingUpdate, SettingsOf } from '#generated/settings-fe.ts';
+import type { CodeSettings } from '../be/types.ts';
+import type { SettingUpdate } from '@apackdev/sdk/types';
 import KeyboardShortcutInput from '@apackdev/ui/components/KeyboardShortcutInput';
 import CollapsibleSection from '@apackdev/ui/design/CollapsibleSection';
 import DirectorySelect from '@apackdev/ui/design/DirectorySelect';
@@ -712,7 +713,7 @@ import { useSettingsDraft, untypedOpenSurface } from '@apackdev/sdk/fe';
 import { resolveName } from '@apackdev/sdk/ids';
 
 const HOST_SETTINGS = resolveName('settings', 'host');
-import { useAppSettings } from '#generated/settings-fe.ts';
+import { useAppSettings } from '#generated/fe.ts';
 
 interface Project {
   name: string;
@@ -721,7 +722,7 @@ interface Project {
 }
 
 interface Props {
-  settings?: SettingsOf<'code'>;
+  settings?: CodeSettings;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -729,7 +730,7 @@ const props = withDefaults(defineProps<Props>(), {
 });
 
 const emit = defineEmits<{
-  'update-setting': [SettingUpdate<'code'>];
+  'update-setting': [SettingUpdate<CodeSettings>];
 }>();
 
 const hotkeys = useSettingsDraft(() => props.settings?.hotkeys ?? {});

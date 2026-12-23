@@ -42,7 +42,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { useState } from '#generated/state-fe.ts';
+import { useState } from '#generated/fe.ts';
 import { useResultAnalysis } from './composables/useResultAnalysis.ts';
 import ResultsInfoBar from './components/ResultsInfoBar.vue';
 import ResultStates from './components/ResultStates.vue';

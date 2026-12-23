@@ -178,8 +178,10 @@
 <script setup lang="ts">
 import { Plus, X, Upload, Download, FolderOpen, CheckCircle, XCircle } from 'lucide-vue-next';
 import { useSettingsDraft } from '@apackdev/sdk/fe';
-import { useState } from '#generated/state-fe.ts';
-import type { SettingUpdate, SettingsOf } from '#generated/settings-fe.ts';
+import { useState } from '#generated/fe.ts';
+import type { Held } from '@apackdev/sdk/define';
+import type { settings } from '../settings.ts';
+import type { SettingUpdate } from '@apackdev/sdk/types';
 
 import { computed, ref } from 'vue';
 
@@ -193,7 +195,7 @@ interface LibraryTagOption {
 }
 
 interface Props {
-  settings?: SettingsOf<'library'>;
+  settings?: Held<typeof settings>;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -201,7 +203,7 @@ const props = withDefaults(defineProps<Props>(), {
 });
 
 const emit = defineEmits<{
-  'update-setting': [SettingUpdate<'library'>];
+  'update-setting': [SettingUpdate<Held<typeof settings>>];
 }>();
 
 const tags = useSettingsDraft(() => props.settings?.tags ?? []);

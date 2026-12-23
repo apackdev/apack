@@ -99,11 +99,12 @@
 import { useSettingsDraft } from '@apackdev/sdk/fe';
 import { X } from 'lucide-vue-next';
 import { ref } from 'vue';
-import type { SettingUpdate, SettingsOf } from '#generated/settings-fe.ts';
+import type { LogsSettings } from '../be/types.ts';
+import type { SettingUpdate } from '@apackdev/sdk/types';
 import CollapsibleSection from '@apackdev/ui/design/CollapsibleSection';
 
 interface Props {
-  settings?: SettingsOf<'logs'>;
+  settings?: LogsSettings;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -111,7 +112,7 @@ const props = withDefaults(defineProps<Props>(), {
 });
 
 const emit = defineEmits<{
-  'update-setting': [SettingUpdate<'logs'>];
+  'update-setting': [SettingUpdate<LogsSettings>];
 }>();
 
 // State

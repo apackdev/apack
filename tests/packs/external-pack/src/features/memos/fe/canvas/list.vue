@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-import { useState } from '#generated/state-fe.ts';
+import { useState } from '#generated/fe.ts';
 // Comes from the host app at runtime, not bundled into the pack
 import TiptapEditor from '@apackdev/ui/components/tiptap/TiptapEditor';
 

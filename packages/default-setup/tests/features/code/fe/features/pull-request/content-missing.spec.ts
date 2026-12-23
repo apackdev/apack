@@ -2,7 +2,7 @@
 // asks for the same diff again, allowed to fetch. The answer it gets is the one that opens the tab.
 import { afterEach, expect, it } from 'vitest';
 import { within } from '@apackdev/state';
-import type { GhPullRequest } from '#generated/types.ts';
+import type { GhPullRequest } from '../../../../../../src/features/code/be/types.ts';
 import type { GitStatusFile } from '#features/code/fe/features/commit/state.ts';
 import { pullRequestState } from '#features/code/fe/features/pull-request/state.ts';
 import { startMachine } from '../../_support/asks.ts';

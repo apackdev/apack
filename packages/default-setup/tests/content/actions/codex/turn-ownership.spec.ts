@@ -1,9 +1,9 @@
 // A Codex thread runs one turn at a time too, from its message being taken to the app server saying the turn is over
 import { expect, it, vi } from 'vitest';
-import { services } from '#generated/services.ts';
+import { services } from '../../../_support/script-services.ts';
 import * as turns from '#features/code/be/services/codex/handle-store.ts';
 import { action as pauseTurn } from '../../../../src/content/actions/codex/pause-turn.ts';
-import { repository } from '#generated/repository.ts';
+import { chatCommands, chatQueries } from '../../../../src/features/threads/be/repository/index.ts';
 import { killTurn } from '../../../../src/content/actions/codex/_helpers/thread-context.ts';
 import { codexState, codexThread, sendToCodex, standInCodex } from '../_support/stand-in-codex.ts';
 
@@ -77,7 +77,7 @@ it.each([
 ])('tells the app server of the conversation with the next message when the first turn was %s', async (_how, first) => {
   const codex = standInCodex();
   const threadId = codexThread();
-  repository.chatCommands.addMessage({ threadId, sender: 'user', text: 'what was said before Codex' });
+  chatCommands.addMessage({ threadId, sender: 'user', text: 'what was said before Codex' });
   await first(codex, threadId);
   expect(codexState(threadId).threadId, 'the thread opened for it was told nothing').toBeUndefined();
 
@@ -129,6 +129,6 @@ it('goes on when the app server ends the turn before it, interrupted for this on
 
   await vi.waitFor(() => expect(codex.completed()).toHaveLength(1));
   expect(codex.completed()[0]).toMatchObject({ text: 'second', hadErrors: false });
-  const said = repository.chatQueries.threadData(threadId)!.messages!.map((message) => message.text);
+  const said = chatQueries.threadData(threadId)!.messages!.map((message) => message.text);
   expect(said).toContain('The answer.');
 });

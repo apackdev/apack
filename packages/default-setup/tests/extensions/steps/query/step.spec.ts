@@ -3,7 +3,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { mockInference, mockService, importContent } from '@apackdev/testing/harness';
 import type { ExecutionContext, StepInput } from '@apackdev/sdk/steps';
-import { repository } from '#generated/repository.ts';
+import { actionCommands, actionQueries } from '../../../../src/features/actions/be/repository/index.ts';
 import { handler } from '#extensions/steps/query/runtime.ts';
 import { DEFAULT_MODEL } from '#extensions/steps/llm/model.ts';
 
@@ -29,8 +29,8 @@ const errorMessage = (sent: Sent[]) => {
 describe('query step', () => {
   beforeEach(async () => {
     await importContent({ keys: ['prompts'] });
-    repository.actionCommands.create({ label: 'Alpha', actionFn: 'return 1' });
-    repository.actionCommands.create({ label: 'Beta', actionFn: 'return 2' });
+    actionCommands.create({ label: 'Alpha', actionFn: 'return 1' });
+    actionCommands.create({ label: 'Beta', actionFn: 'return 2' });
   });
 
   it("runs the model's query and completes with the query and its rows under `as`", async () => {
@@ -55,14 +55,14 @@ describe('query step', () => {
   });
 
   it('fails, writing nothing, when the model returns a query that writes', async () => {
-    const actionId = repository.actionQueries.all().find((a: { label: string }) => a.label === 'Alpha')!.id;
+    const actionId = actionQueries.all().find((a: { label: string }) => a.label === 'Alpha')!.id;
     mockInference(`write('${actionId}').set('label', 'Changed'); return true;`);
 
     const message = errorMessage(await run({}));
 
     expect(message).toContain('Query step "Find actions" generated a query that writes (write); query steps only read');
     expect(
-      repository.actionQueries
+      actionQueries
         .all()
         .map((a: { label: string }) => a.label)
         .sort(),

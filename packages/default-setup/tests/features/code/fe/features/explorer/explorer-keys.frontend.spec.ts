@@ -1,7 +1,7 @@
 // The file tree used from the keyboard, over the explorer's own state
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeSettings, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
-import { provide } from '#generated/state-fe.ts';
+import { provide } from '#generated/fe.ts';
 import codeState from '#features/code/fe/state.ts';
 import ExplorerPanel from '#features/code/fe/features/explorer/ExplorerPanel.vue';
 import { announced, mount, press, pressMenuKey, unmountAll } from '../../../../../_support/page.ts';

@@ -396,10 +396,9 @@ import DataRenderer from '@apackdev/ui/components/DataRenderer';
 import { usePopupKeys } from '@apackdev/ui/composables/usePopupKeys';
 import { untypedOpenSurface } from '@apackdev/sdk/fe';
 import { resolveName } from '@apackdev/sdk/ids';
-import { useState } from '#generated/state-fe.ts';
+import { useState, useSettings } from '#generated/fe.ts';
 
 const HOST_SETTINGS = resolveName('settings', 'host');
-import { useSettings } from '#generated/settings-fe.ts';
 const preferences = useSettings('logs');
 import { ref as featureRef } from '#generated/ref.ts';
 import { parseSearchTerm, searchLog, highlightSearchTerm } from './search.ts';

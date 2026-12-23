@@ -4,20 +4,20 @@
 // view following what the search reads, a new match included.
 import { describe, expect, it, vi } from 'vitest';
 import { startApp } from '@apackdev/testing/harness';
-import { repository } from '#generated/repository.ts';
-import type { MessageSearchResult } from '#generated/types.ts';
+import { threadCommands, chatCommands } from '../../../../src/features/threads/be/repository/index.ts';
+import type { MessageSearchResult } from '../../../../src/features/threads/be/types.ts';
 import { snippetOf } from '#features/threads/be/repository/index.ts';
 
 describe('searching messages', () => {
   it('answers each match, newer first, with its thread and a marked snippet', async () => {
     const app = await startApp({ systems: ['threads'] });
-    const older = repository.threadCommands.create({ topic: 'Older work', instructions: '' });
-    const newer = repository.threadCommands.create({ topic: 'Newer work', instructions: '' });
+    const older = threadCommands.create({ topic: 'Older work', instructions: '' });
+    const newer = threadCommands.create({ topic: 'Newer work', instructions: '' });
     vi.useFakeTimers({ now: Date.UTC(2026, 9, 1), toFake: ['Date'] });
-    const first = repository.chatCommands.addMessage({ threadId: older.id, text: 'the deploy failed on the database', sender: 'user' });
+    const first = chatCommands.addMessage({ threadId: older.id, text: 'the deploy failed on the database', sender: 'user' });
     vi.setSystemTime(Date.UTC(2026, 9, 20));
-    const second = repository.chatCommands.addMessage({ threadId: newer.id, text: 'retrying the deploy', sender: 'assistant' });
-    repository.chatCommands.createMarkerMessage({ threadId: newer.id, text: 'deploy summary' });
+    const second = chatCommands.addMessage({ threadId: newer.id, text: 'retrying the deploy', sender: 'assistant' });
+    chatCommands.createMarkerMessage({ threadId: newer.id, text: 'deploy summary' });
     vi.useRealTimers();
 
     const update = await app.watchView<MessageSearchResult[]>('threads', 'messageSearch', { query: 'deplo' }).next();
@@ -36,12 +36,12 @@ describe('searching messages', () => {
 
   it('answers again when a message the query matches is written', async () => {
     const app = await startApp({ systems: ['threads'] });
-    const thread = repository.threadCommands.create({ topic: 'Work', instructions: '' });
-    repository.chatCommands.addMessage({ threadId: thread.id, text: 'nothing to see', sender: 'user' });
+    const thread = threadCommands.create({ topic: 'Work', instructions: '' });
+    chatCommands.addMessage({ threadId: thread.id, text: 'nothing to see', sender: 'user' });
     const view = app.watchView<MessageSearchResult[]>('threads', 'messageSearch', { query: 'deploy' });
     expect(await view.next()).toMatchObject({ ok: true, value: [] });
 
-    const match = repository.chatCommands.addMessage({ threadId: thread.id, text: 'the deploy is out', sender: 'assistant' });
+    const match = chatCommands.addMessage({ threadId: thread.id, text: 'the deploy is out', sender: 'assistant' });
     const update = await view.next();
     expect(update.ok && update.value.map((r) => r.messageId)).toEqual([match.id]);
   });

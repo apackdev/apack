@@ -3,7 +3,7 @@ import { untypedOpenSurface } from '@apackdev/sdk/fe';
 import { resolveName } from '@apackdev/sdk/ids';
 
 const HOST_SETTINGS = resolveName('settings', 'host');
-import { useAppSettings } from '#generated/settings-fe.ts';
+import { useAppSettings } from '#generated/fe.ts';
 export interface Project {
   name: string;
   directories: string[];

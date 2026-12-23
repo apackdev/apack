@@ -1,11 +1,12 @@
 // What the windows read of the agents, live.
-import { defineViews } from '@apackdev/sdk/framework';
-import { EARS, query } from '#generated/ears.ts';
+import { query } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
 import { PROVIDERS, providerOf } from './providers/index.ts';
 import { sessionById, sessionsOf, turnsIn, turnsOf } from './repository.ts';
 import { settingsNow } from './session-settings.ts';
 import type { SettingsSchema } from './settings-schema.ts';
-import type { AgentSession, OpenRequest, TurnUsage } from './types.ts';
+import type { OpenRequest, TurnUsage } from './types.ts';
+import type { AgentSession } from '../entities.ts';
 
 /** An agent there is. What the user calls it, and whether it is turned off, the settings say */
 export interface AgentInfo {
@@ -35,7 +36,7 @@ export interface SessionInfo extends Pick<AgentSession, 'id' | 'ref' | 'cwd' | '
 
 /** Something an agent waits for the user to answer */
 export interface WaitingRequest extends Omit<OpenRequest, 'id'> {
-  threadId: EARS.EntityId;
+  threadId: IdOf;
   topic: string;
   /** The agent, by its id */
   agent: string;
@@ -45,11 +46,11 @@ export interface WaitingRequest extends Omit<OpenRequest, 'id'> {
   since: number;
 }
 
-export const agentViews = defineViews({
+export const agentViews = {
   agents: (): AgentInfo[] => PROVIDERS.map(({ id, name, settings, program }) => ({ id, name, settings, install: program.install })),
 
   /** A thread's session with each agent it has talked to, the first it talked to first */
-  sessions: ({ threadId }: { threadId: EARS.EntityId }): SessionInfo[] => {
+  sessions: ({ threadId }: { threadId: IdOf }): SessionInfo[] => {
     const turns = turnsOf(threadId);
     return sessionsOf(threadId)
       .toSorted((a, b) => a.createdAt - b.createdAt)
@@ -80,15 +81,15 @@ export const agentViews = defineViews({
   waiting: (): WaitingRequest[] =>
     turnsIn('waiting')
       .flatMap(({ thread, session, requests }) => {
-        const topic = query.ids(thread).ofType(EARS.Entity.Thread).pickOne(['topic'])?.topic ?? '';
+        const topic = query.ids(thread).ofType('Thread').pickOne(['topic'])?.topic ?? '';
         const agent = sessionById(session)!.provider;
         return requests.map(({ kind, messageId, blockId }) => {
-          const message = query.ids(messageId).ofType(EARS.Entity.Message).pickOne(['text', 'timestamp']);
+          const message = query.ids(messageId).ofType('Message').pickOne(['text', 'timestamp']);
           return { threadId: thread, topic, agent, kind, messageId, blockId, title: message?.text ?? '', since: message?.timestamp ?? 0 };
         });
       })
       .toSorted((a, b) => a.since - b.since),
-});
+};
 
 function totalOf(usages: Array<TurnUsage | undefined>): Required<TurnUsage> {
   const total = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };

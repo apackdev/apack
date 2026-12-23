@@ -3,9 +3,10 @@
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { startApp, type TestApp } from '@apackdev/testing/harness';
 import { resetTestData } from '@apackdev/sdk/testing';
-import { query, transact, write, EARS } from '#generated/ears.ts';
+import { query, transact, write } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
 import { formatReferenceHref } from '@apackdev/sdk/framework';
-import { repository } from '#generated/repository.ts';
+import { noteCommands, noteQueries } from '../../../../src/features/notes/be/repository/index.ts';
 
 let app: TestApp;
 beforeEach(async () => {
@@ -14,8 +15,8 @@ beforeEach(async () => {
 });
 afterEach(() => app.stop());
 
-const note = (title: string, parentId?: string) => repository.noteCommands.create({ title, content: '', parentId }).id as EARS.EntityId;
-const parentOf = (id: EARS.EntityId) => query.ids(id).in(EARS.RelKind.CONTAINS, EARS.Entity.Note).ids()[0] ?? null;
+const note = (title: string, parentId?: string) => noteCommands.create({ title, content: '', parentId }).id as IdOf;
+const parentOf = (id: IdOf) => query.ids(id).in('contains', 'Note').ids()[0] ?? null;
 
 function tree() {
   const top = note('top');
@@ -46,16 +47,16 @@ it("keeps a note's references in step with its text, however the text was writte
   const source = note('source');
   // Past the repository, which has no part in it
   write(source).set('content', `[target](${formatReferenceHref({ type: 'note', id: target })})`);
-  expect(query.ids(source).out(EARS.RelKind.REFERENCES, EARS.Entity.Note).ids()).toEqual([target]);
+  expect(query.ids(source).out('references', 'Note').ids()).toEqual([target]);
 
   write(source).set('content', 'no links');
-  expect(query.ids(source).out(EARS.RelKind.REFERENCES, EARS.Entity.Note).ids()).toEqual([]);
+  expect(query.ids(source).out('references', 'Note').ids()).toEqual([]);
 });
 
 it('commits a note and its references together', () => {
   const target = note('target');
   const source = note('source');
-  const before = query.ids(source).out(EARS.RelKind.REFERENCES, EARS.Entity.Note).ids();
+  const before = query.ids(source).out('references', 'Note').ids();
   expect(() =>
     transact(() => {
       write(source).set('content', `[target](${formatReferenceHref({ type: 'note', id: target })})`);
@@ -63,11 +64,11 @@ it('commits a note and its references together', () => {
     }),
   ).toThrow('undone');
   expect(query.ids(source).pickOne(['content'])?.content).not.toContain('target');
-  expect(query.ids(source).out(EARS.RelKind.REFERENCES, EARS.Entity.Note).ids()).toEqual(before);
+  expect(query.ids(source).out('references', 'Note').ids()).toEqual(before);
 });
 
 it('ancestorChain is the notes above one, its root first', () => {
   const { top, middle, bottom } = tree();
-  expect(repository.noteQueries.ancestorChain(bottom).map((n) => n.id)).toEqual([top, middle]);
-  expect(repository.noteQueries.ancestorChain(top)).toEqual([]);
+  expect(noteQueries.ancestorChain(bottom).map((n) => n.id)).toEqual([top, middle]);
+  expect(noteQueries.ancestorChain(top)).toEqual([]);
 });

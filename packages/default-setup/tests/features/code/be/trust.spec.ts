@@ -7,7 +7,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { resetTestData, startApp } from '@apackdev/testing/harness';
-import { featureSettings } from '#generated/settings.ts';
+import { settingsOf } from '#generated/settings.ts';
 import { answered, refused } from '../../../_support/asks.ts';
 
 const dirs: string[] = [];
@@ -68,7 +68,7 @@ it('reads the repository once the window trusts it, and remembers that in the co
   const status = (await answered(askForStatus())) as { files: { path: string }[] };
   expect(status.files.map((file) => file.path)).toEqual(['a.txt']);
   expect(ran(), 'git runs what the repository names, as it does in a terminal').toBe(true);
-  expect(featureSettings.forFeature('code').get().trustedRepositories).toEqual([repository]);
+  expect(settingsOf('code').get().trustedRepositories).toEqual([repository]);
 });
 
 // The path arrives from a window: trust is given to the repository the panel is over, and to no other by name
@@ -80,7 +80,7 @@ it('does not trust a repository other than the one it is showing', async () => {
   expect(await refused(trusted)).toMatchObject({
     message: 'That is not the repository this panel is showing',
   });
-  expect(featureSettings.forFeature('code').get().trustedRepositories).toEqual([]);
+  expect(settingsOf('code').get().trustedRepositories).toEqual([]);
   expect(await refused(askForStatus())).toMatchObject({ code: 'untrusted' });
   expect(ran()).toBe(false);
 });

@@ -6,7 +6,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, expect, it } from 'vitest';
 import { startApp } from '@apackdev/testing/harness';
-import { repository } from '#generated/repository.ts';
+import { libraryCommands } from '../../../../src/features/library/be/repository/index.ts';
 
 const WINDOW = { client: 'c-main' };
 
@@ -23,7 +23,7 @@ afterEach(() => {
 function symlinkedFolder(): { dir: string; folderId: string } {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'library-disk-'));
   dirs.push(dir);
-  return { dir, folderId: repository.libraryCommands.createSymlinkCollection('On disk', dir).id };
+  return { dir, folderId: libraryCommands.createSymlinkCollection('On disk', dir).id };
 }
 
 it('answers the window that asked for a file that is no longer on disk', async () => {

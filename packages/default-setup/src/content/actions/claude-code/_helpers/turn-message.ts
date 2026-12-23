@@ -8,9 +8,9 @@
  * text `release` cannot know (a warning, a result's text), and every writer's finalise is idempotent.
  */
 
-import type { Services, EntityId } from '#generated/services.ts';
+import type { Services, EntityId } from '../../../../replaced/services.ts';
 import type { KnownStreamLine } from '#features/code/be/services/claude-code/types.ts';
-import type { MessageEntity } from '#features/threads/be/types.ts';
+import type { Message } from '../../../../features/threads/entities.ts';
 import type { MessageWriters } from './turn-types.ts';
 import { createStreamWriter } from './stream-writer.ts';
 import { createToolActivityWriter } from './tool-activity-writer.ts';
@@ -26,7 +26,7 @@ export function createTurnMessage(services: Services, threadId: EntityId, first:
   let next: { phase?: string } | undefined;
   let released = false;
 
-  const update = (state: Partial<Pick<MessageEntity, 'text' | 'context' | 'forkable' | 'responseTimestamp'>>) =>
+  const update = (state: Partial<Pick<Message, 'text' | 'context' | 'forkable' | 'responseTimestamp'>>) =>
     services.chat.updateMessageState(current.messageId, state);
 
   const finaliseThinking = () => {

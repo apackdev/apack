@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { importContent } from '@apackdev/testing/harness';
 import { getCommands } from '@apackdev/sdk/commands';
 import { untypedQuery } from '@apackdev/sdk/ears';
-import { repository } from '#generated/repository.ts';
+import { memoQueries } from '../../src/features/memos/be/repository.ts';
 
 describe('memo content', () => {
   it('content memos from its markdown format and its compiler module format', async () => {
@@ -14,7 +14,7 @@ describe('memo content', () => {
       'quick-memos': { created: 1, updated: 0, skipped: 0 },
     });
     expect(
-      repository.memoQueries
+      memoQueries
         .all()
         .map((memo) => memo.text)
         .sort(),
@@ -22,7 +22,7 @@ describe('memo content', () => {
   });
 
   it('starts each test from an empty database and skips unchanged rows on a re-apply', async () => {
-    expect(repository.memoQueries.all()).toEqual([]);
+    expect(memoQueries.all()).toEqual([]);
     await importContent({ keys: ['memos'] });
     expect(await importContent({ keys: ['memos'] })).toEqual({ memos: { created: 0, updated: 0, skipped: 1 } });
   });

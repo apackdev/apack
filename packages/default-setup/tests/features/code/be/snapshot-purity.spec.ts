@@ -9,7 +9,7 @@ import { state, system, type System } from '@apackdev/state';
 import { manualClock } from '@apackdev/state/testing';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { mockService, resetTestData } from '@apackdev/testing/harness';
-import { services } from '#generated/services.ts';
+import { ownSecrets } from '#generated/settings.ts';
 import browserState from '#features/browser/fe/state.ts';
 import flowsState from '#features/flows/fe/state.ts';
 import { explorerState } from '#features/code/fe/features/explorer/state.ts';
@@ -216,7 +216,7 @@ describe('state snapshot plain-data purity', () => {
     } as unknown as AppGitRepository;
 
     mockService('github', createGitHubSignIn({ endpoints: { web: 'https://github.com', api: api.endpoints.api }, clientId: 'client-1' }));
-    services.secrets.own.set('github', JSON.stringify({ token: 'gho_test', scopes: ['repo'], account: { login: 'octocat' } }));
+    ownSecrets.set('github', JSON.stringify({ token: 'gho_test', scopes: ['repo'], account: { login: 'octocat' } }));
 
     const repoHandle = registerRepository(fakeRepo);
     const reports: PullRequestReport[] = [];
@@ -310,7 +310,7 @@ describe('state snapshot plain-data purity', () => {
     } as unknown as AppGitRepository;
 
     mockService('github', createGitHubSignIn({ endpoints: { web: 'https://github.com', api: api.endpoints.api }, clientId: 'client-1' }));
-    services.secrets.own.set('github', JSON.stringify({ token: 'gho_test', scopes: ['repo'], account: { login: 'octocat' } }));
+    ownSecrets.set('github', JSON.stringify({ token: 'gho_test', scopes: ['repo'], account: { login: 'octocat' } }));
 
     const handleA = registerRepository(repoA);
     const handleB = registerRepository(repoB);

@@ -1,6 +1,6 @@
 import { RepositoryErrorCode } from '@apackdev/sdk/repositories';
 import { resetTestData } from '@apackdev/sdk/testing';
-import { repository } from '#generated/repository.ts';
+import { flowsCommands, flowsQueries } from '../../../../src/features/flows/be/repository/index.ts';
 
 describe('flows repository', () => {
   beforeEach(() => {
@@ -13,32 +13,32 @@ describe('flows repository', () => {
     // with none of its fields, and a trigger — whose fields its facet then validates — could not be added
     // at all. So these go through the repository the CREATE_NODE handler calls, with nothing passed.
     it('gives a trigger the fields its own validator requires', () => {
-      const flow = repository.flowsCommands.createFlow();
+      const flow = flowsCommands.createFlow();
 
-      const schedule = repository.flowsCommands.createNode(flow.id, { nodeType: 'schedule' });
+      const schedule = flowsCommands.createNode(flow.id, { nodeType: 'schedule' });
 
       expect(schedule).toMatchObject({ nodeType: 'schedule', cronExpression: '0 * * * *', label: 'Schedule' });
     });
 
     it('gives a step its declared field defaults and its label', () => {
-      const flow = repository.flowsCommands.createFlow();
+      const flow = flowsCommands.createFlow();
 
-      expect(repository.flowsCommands.createNode(flow.id, { nodeType: 'switch' })).toMatchObject({
+      expect(flowsCommands.createNode(flow.id, { nodeType: 'switch' })).toMatchObject({
         nodeType: 'switch',
         label: 'Switch',
         conditions: [{ label: 'Else' }],
       });
-      expect(repository.flowsCommands.createNode(flow.id, { nodeType: 'transform' })).toMatchObject({
+      expect(flowsCommands.createNode(flow.id, { nodeType: 'transform' })).toMatchObject({
         nodeType: 'transform',
         outputType: 'json',
       });
-      expect(repository.flowsCommands.createNode(flow.id, { nodeType: 'update' })).toMatchObject({ nodeType: 'update', onMissing: 'fail' });
+      expect(flowsCommands.createNode(flow.id, { nodeType: 'update' })).toMatchObject({ nodeType: 'update', onMissing: 'fail' });
     });
 
     it('lets what the caller passes win over the default', () => {
-      const flow = repository.flowsCommands.createFlow();
+      const flow = flowsCommands.createFlow();
 
-      const schedule = repository.flowsCommands.createNode(flow.id, {
+      const schedule = flowsCommands.createNode(flow.id, {
         nodeType: 'schedule',
         label: 'Nightly',
         cronExpression: '0 3 * * *',
@@ -50,14 +50,14 @@ describe('flows repository', () => {
 
   describe('schedule node validation', () => {
     it('creates schedule nodes with valid 5-field and 6-field cron expressions', () => {
-      const flow = repository.flowsCommands.createFlow();
+      const flow = flowsCommands.createFlow();
 
-      const fiveField = repository.flowsCommands.createNode(flow.id, {
+      const fiveField = flowsCommands.createNode(flow.id, {
         nodeType: 'schedule',
         label: 'Every minute',
         cronExpression: '* * * * *',
       });
-      const sixField = repository.flowsCommands.createNode(flow.id, {
+      const sixField = flowsCommands.createNode(flow.id, {
         nodeType: 'schedule',
         label: 'Every five seconds',
         cronExpression: '*/5 * * * * *',
@@ -68,10 +68,10 @@ describe('flows repository', () => {
     });
 
     it('rejects invalid schedule cron expressions before persistence', () => {
-      const flow = repository.flowsCommands.createFlow();
+      const flow = flowsCommands.createFlow();
 
       expect(() =>
-        repository.flowsCommands.createNode(flow.id, {
+        flowsCommands.createNode(flow.id, {
           nodeType: 'schedule',
           label: 'Invalid',
           cronExpression: 'not cron',
@@ -82,19 +82,19 @@ describe('flows repository', () => {
         }),
       );
 
-      expect(repository.flowsQueries.flowNodes(flow.id)).toHaveLength(0);
+      expect(flowsQueries.flowNodes(flow.id)).toHaveLength(0);
     });
 
     it('rejects invalid schedule cron updates and leaves the previous value intact', () => {
-      const flow = repository.flowsCommands.createFlow();
-      const schedule = repository.flowsCommands.createNode(flow.id, {
+      const flow = flowsCommands.createFlow();
+      const schedule = flowsCommands.createNode(flow.id, {
         nodeType: 'schedule',
         label: 'Valid',
         cronExpression: '* * * * *',
       });
 
       expect(() =>
-        repository.flowsCommands.updateNode(schedule.id, {
+        flowsCommands.updateNode(schedule.id, {
           cronExpression: '61 * * * *',
         }),
       ).toThrow(
@@ -103,13 +103,13 @@ describe('flows repository', () => {
         }),
       );
 
-      expect((repository.flowsQueries.node(schedule.id) as any).cronExpression).toBe('* * * * *');
+      expect((flowsQueries.node(schedule.id) as any).cronExpression).toBe('* * * * *');
     });
 
     it('does not require draft non-schedule nodes to be fully configured', () => {
-      const flow = repository.flowsCommands.createFlow();
+      const flow = flowsCommands.createFlow();
 
-      const action = repository.flowsCommands.createNode(flow.id, {
+      const action = flowsCommands.createNode(flow.id, {
         nodeType: 'action',
         label: 'Draft action',
       });

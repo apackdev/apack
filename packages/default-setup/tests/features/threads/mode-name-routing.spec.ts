@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockService, startApp, type TestApp } from '@apackdev/testing/harness';
-import type { Services } from '#generated/services.ts';
+import type { Services } from '../../../src/replaced/services.ts';
 import manifest from '../../../apack.json';
 import { actionLabel, writeDefaultFlows } from '../../_support/flows.ts';
 import { phaseTipPromptLabel } from '../../../src/content/actions/claude-code/chat.ts';

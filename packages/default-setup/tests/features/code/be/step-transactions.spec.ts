@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resetTestData } from '@apackdev/testing/harness';
 import { commitSystem } from '#features/code/be/features/commit.ts';
 import { registerRepository, unregisterRepository, type AppGitRepository } from '#features/code/be/services/app-git-repository.ts';
-import { featureSettings } from '#generated/settings.ts';
+import { settingsOf } from '#generated/settings.ts';
 import { startInstrumentedSystem } from '../../../_support/instrumented-system.ts';
 
 afterEach(() => {
@@ -35,9 +35,9 @@ describe('trusting a repository', () => {
     });
     try {
       const trustWritesInTx: boolean[] = [];
-      const origSet = featureSettings.forFeature('code').set.bind(featureSettings.forFeature('code'));
+      const origSet = settingsOf('code').set.bind(settingsOf('code'));
       vi.spyOn(featureSettings, 'forFeature').mockReturnValue({
-        ...featureSettings.forFeature('code'),
+        ...settingsOf('code'),
         set: (input: Parameters<typeof origSet>[0]) => {
           trustWritesInTx.push(commit.inTransaction());
           return origSet(input);
@@ -49,7 +49,7 @@ describe('trusting a repository', () => {
       releaseReadTrust();
 
       await vi.waitFor(() => expect(trustWritesInTx).toEqual([true]));
-      expect(featureSettings.forFeature('code').get().trustedRepositories).toContain(repoPath);
+      expect(settingsOf('code').get().trustedRepositories).toContain(repoPath);
       expect(commit.defects).toEqual([]);
     } finally {
       commit.stop();

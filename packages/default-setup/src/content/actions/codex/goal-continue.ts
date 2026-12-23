@@ -1,7 +1,7 @@
 /** CDX: Goal Continue — auto-continues a Codex turn when the thread goal is active. */
 
 import type { ActionMeta } from '@apackdev/sdk/build';
-import type { EntityId, Services } from '#generated/services.ts';
+import type { EntityId, Services } from '../../../replaced/services.ts';
 import { getCodexState, persistCodexState } from './_helpers/thread-context.ts';
 import { messageOf } from '../_helpers/error-message.ts';
 

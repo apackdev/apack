@@ -8,7 +8,9 @@ import { readAttached } from '#features/agents/be/references.ts';
 import { addSession } from '#features/agents/be/repository.ts';
 import type { ContextReference } from '#features/threads/be/types.ts';
 import { transact } from '#generated/ears.ts';
-import { repository } from '#generated/repository.ts';
+import { noteCommands } from '../../../../src/features/notes/be/repository/index.ts';
+import { threadCommands } from '../../../../src/features/threads/be/repository/index.ts';
+import { libraryCommands } from '../../../../src/features/library/be/repository/index.ts';
 import { agentsAtWork } from './_support/agents-at-work.ts';
 import { AGENTS, chatWith } from './_support/chats.ts';
 
@@ -52,14 +54,14 @@ it('holds an image as it is, and leaves out one that is gone', async () => {
 
 describe('something of the app s', () => {
   it('is a note with what it says', () => {
-    const note = repository.noteCommands.create({ title: 'Shopping', content: 'apples' });
+    const note = noteCommands.create({ title: 'Shopping', content: 'apples' });
     expect(textOf(context('note', note.id))).toBe('--- Note: Shopping ---\napples\n---');
     expect(textOf(context('note', 'Note-gone', 'Shopping'))).toBe('[Note: Shopping (not found)]');
   });
 
   it('is a thread with the sessions agents have of it', () => {
     const thread = transact(() => {
-      const { id } = repository.threadCommands.create({ topic: 'The other one', instructions: '' });
+      const { id } = threadCommands.create({ topic: 'The other one', instructions: '' });
       addSession({ thread: id, provider: 'codex', ref: 'abc' });
       addSession({ thread: id, provider: 'claude-code' });
       return id;
@@ -69,7 +71,7 @@ describe('something of the app s', () => {
   });
 
   it('is a document with its text', () => {
-    const { id } = repository.libraryCommands.createDocument('Guide', [{ type: 'markdown', text: 'Read me' }], []);
+    const { id } = libraryCommands.createDocument('Guide', [{ type: 'markdown', text: 'Read me' }], []);
     expect(textOf(context('document', id, 'Guide'))).toBe('--- Doc: Guide ---\nRead me\n---');
     expect(textOf(context('document', 'Document-gone', 'Guide'))).toBe('[Library doc: Guide (not found)]');
   });
@@ -77,9 +79,9 @@ describe('something of the app s', () => {
   it('is a folder by where it is on disk', async () => {
     const onDisk = await mkdtemp(join(tmpdir(), 'linked-'));
     onTestFinished(() => rm(onDisk, { recursive: true, force: true }));
-    const linked = repository.libraryCommands.createSymlinkCollection('Linked', onDisk).id;
+    const linked = libraryCommands.createSymlinkCollection('Linked', onDisk).id;
     expect(textOf(context('folder', linked, 'Linked'))).toBe(`[Library folder: Linked → ${onDisk}]`);
-    const own = repository.libraryCommands.createCollection('Own', undefined, undefined).id;
+    const own = libraryCommands.createCollection('Own', undefined, undefined).id;
     expect(textOf(context('folder', own, 'Own'))).toBe(`[Library folder: Own (id: ${own})]`);
   });
 });

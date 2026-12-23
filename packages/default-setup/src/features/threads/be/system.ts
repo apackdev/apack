@@ -1,18 +1,21 @@
 import { isRefusal } from '@apackdev/state';
-import { featureSettings } from '#generated/settings.ts';
-import { services } from '#generated/services.ts';
+import { settingsOf } from '#generated/settings.ts';
+import { cliService } from '../../code/be/services/cli.ts';
+import { codexService } from '../../code/be/services/codex/index.ts';
 import { state } from '#generated/state.ts';
 import { currentClient, type ContractAsks, type IncomingOnlyEventsOf, type NormalizeAsks } from '@apackdev/sdk/events';
-import type { HostLifecycleEvents, StateMatchesContract } from '@apackdev/sdk/framework';
+import type { HostLifecycleEvents } from '@apackdev/sdk/framework';
 
-import { write, type EARS } from '#generated/ears.ts';
-import { repository } from '#generated/repository.ts';
+import { write } from '#generated/ears.ts';
+import type { IdOf, SystemOf } from '@apackdev/sdk/define';
+import { threadQueries, threadCommands, chatQueries, chatCommands } from './repository/index.ts';
 import type { Contract } from './contract.ts';
-import type { MessageEntity, ThreadContext, ThreadLinkItem } from './types.ts';
+import type { ThreadContext, ThreadLinkItem } from './types.ts';
+import type { Message } from '../entities.ts';
 import { toMap, toIdentifierSet, mapScalar, mapArray } from '@apackdev/sdk/utils';
 import { exportThreads } from './export-threads.ts';
 import { importThreads } from './import-threads.ts';
-import { generateAsideText } from './services/chat.ts';
+import { generateAsideText, chatService } from './services/chat.ts';
 import { createLogger, reportError } from '@apackdev/sdk/logger';
 import { RepositoryError, RepositoryErrorCode } from '@apackdev/sdk/repositories';
 
@@ -23,12 +26,12 @@ const logger = createLogger('threads');
 /** Synchronously stop any live Claude or Codex turn running for `threadId` before mutating/deleting its rows. */
 function stopActiveThreadTurns(threadId: string): void {
   try {
-    services.cli?.claudeCode?.endTurn?.(threadId);
+    cliService?.claudeCode?.endTurn?.(threadId);
   } catch {
     /* already gone */
   }
   try {
-    services.codex?.endTurn?.(threadId);
+    codexService?.endTurn?.(threadId);
   } catch {
     /* already gone */
   }
@@ -84,7 +87,7 @@ function reported<T>(refused: (error: unknown) => void, run: () => T): T {
  * What deleting a thread's last messages took with it, by agent: each agent's flow leaves a revert alone when none of
  * its own messages went, and Codex, which has no id for a message, is told how many of its turns to roll back
  */
-function deletedTurns(before: ReadonlyArray<Partial<MessageEntity>>, deletedIds: readonly string[]) {
+function deletedTurns(before: ReadonlyArray<Partial<Message>>, deletedIds: readonly string[]) {
   const ids = new Set(deletedIds);
   const deleted = before.filter(({ id }) => id !== undefined && ids.has(id));
   return {
@@ -97,14 +100,14 @@ function deletedTurns(before: ReadonlyArray<Partial<MessageEntity>>, deletedIds:
   };
 }
 
-export const threadsSystem = state<
+export const threadsSystem: SystemOf<Contract> = state<
   {},
   IncomingOnlyEventsOf<Contract> | Extract<HostLifecycleEvents, { type: 'FEATURE_SETTINGS_UPDATED' }>,
   NormalizeAsks<ContractAsks<Contract>>
 >()({
   on: {
     FEATURE_SETTINGS_UPDATED: ({ changes }) => {
-      const firstStatusLabel = (): string | undefined => featureSettings.forFeature('threads').get()?.statuses?.[0]?.label;
+      const firstStatusLabel = (): string | undefined => settingsOf('threads').get()?.statuses?.[0]?.label;
 
       if (!changes) return;
 
@@ -121,7 +124,7 @@ export const threadsSystem = state<
       const tagNeedsWork = tRenames.size || tRemoved.size;
 
       if (statusNeedsWork || tagNeedsWork) {
-        for (const th of repository.threadQueries.all()) {
+        for (const th of threadQueries.all()) {
           const patch: { status?: string; tags?: string[] } = {};
 
           if (statusNeedsWork) {
@@ -139,7 +142,7 @@ export const threadsSystem = state<
           }
 
           if (Object.keys(patch).length) {
-            repository.threadCommands.update(th.id, patch);
+            threadCommands.update(th.id, patch);
           }
         }
       }
@@ -149,22 +152,22 @@ export const threadsSystem = state<
     },
     CLIENT_CONNECTED: () => {},
     VIEW_THREAD: ({ threadId }) => {
-      repository.threadCommands.markAsVisited(threadId as EARS.EntityId);
+      threadCommands.markAsVisited(threadId as IdOf);
     },
     INTERACTIVE_MSG_RESPONSE: ({ messageId, threadId, response }, { tell }) => {
       try {
-        if (!repository.chatQueries.messageById(messageId as EARS.EntityId)) return;
+        if (!chatQueries.messageById(messageId as IdOf)) return;
 
-        repository.chatCommands.updateMessageBlockResponse({
-          messageId: messageId as EARS.EntityId,
+        chatCommands.updateMessageBlockResponse({
+          messageId: messageId as IdOf,
           response,
         });
 
         // Compute aside text for autoHide messages
-        const message = repository.chatQueries.messageById(messageId as EARS.EntityId);
+        const message = chatQueries.messageById(messageId as IdOf);
         if (message?.autoHide) {
           const asideText = generateAsideText(message, response);
-          write(messageId as EARS.EntityId).set('asideText', asideText);
+          write(messageId as IdOf).set('asideText', asideText);
         }
 
         tell('brain', {
@@ -178,15 +181,15 @@ export const threadsSystem = state<
     },
     REVERT_THREAD: ({ messageId, threadId, restoreFiles, userCliUuid }, { tell }) => {
       try {
-        const beforeMessages = repository.chatQueries.threadData(threadId as EARS.EntityId)?.messages ?? [];
+        const beforeMessages = chatQueries.threadData(threadId as IdOf)?.messages ?? [];
 
         // Stop active processes before soft-deleting so nothing races
         // against the deletion (e.g. a stream consumer writing to messages).
         stopActiveThreadTurns(threadId);
 
-        const deletion = repository.chatCommands.softDeleteMessagesAfter({
-          threadId: threadId as EARS.EntityId,
-          messageId: messageId as EARS.EntityId,
+        const deletion = chatCommands.softDeleteMessagesAfter({
+          threadId: threadId as IdOf,
+          messageId: messageId as IdOf,
         });
         const deleted = deletedTurns(beforeMessages, deletion.deletedIds);
 
@@ -210,7 +213,7 @@ export const threadsSystem = state<
     },
     SUMMARIZE_THREAD: ({ messageId, threadId }, { tell }) => {
       try {
-        const beforeMessages = repository.chatQueries.threadData(threadId as EARS.EntityId)?.messages ?? [];
+        const beforeMessages = chatQueries.threadData(threadId as IdOf)?.messages ?? [];
 
         // Stop active processes before soft-deleting (same as revert).
         stopActiveThreadTurns(threadId);
@@ -218,9 +221,9 @@ export const threadsSystem = state<
         // The message and everything after it disappear from the visible
         // transcript, then a synthetic `/compact` turn runs against the
         // truncated session.
-        const deletion = repository.chatCommands.softDeleteMessagesAfter({
-          threadId: threadId as EARS.EntityId,
-          messageId: messageId as EARS.EntityId,
+        const deletion = chatCommands.softDeleteMessagesAfter({
+          threadId: threadId as IdOf,
+          messageId: messageId as IdOf,
         });
         const deleted = deletedTurns(beforeMessages, deletion.deletedIds);
 
@@ -234,11 +237,11 @@ export const threadsSystem = state<
       }
     },
     TOGGLE_COMPACTED: ({ markerId, compacted }) => {
-      repository.chatCommands.toggleMarkerCompacted(markerId as EARS.EntityId, compacted);
+      chatCommands.toggleMarkerCompacted(markerId as IdOf, compacted);
     },
     DELETE_MESSAGE: ({ messageId }) => {
-      if (!repository.chatQueries.messageById(messageId as EARS.EntityId)) return;
-      write(messageId as EARS.EntityId).destroy();
+      if (!chatQueries.messageById(messageId as IdOf)) return;
+      write(messageId as IdOf).destroy();
     },
     PAUSE_TURN: ({ threadId }, { tell }) => {
       tell('brain', {
@@ -257,14 +260,14 @@ export const threadsSystem = state<
       reported(
         (error) => reportThreadOperationError('create', error),
         () => {
-          const { id } = repository.threadCommands.create({
+          const { id } = threadCommands.create({
             topic: thread.topic,
             instructions: thread.instructions,
             tags: thread.tags as string[],
             linkedThreads: thread.linkedThreads as ThreadLinkItem[],
           });
           if (thread.parentThreadId) {
-            repository.threadCommands.addLinks(thread.parentThreadId as EARS.EntityId, [{ id, relation: 'parent_of' }]);
+            threadCommands.addLinks(thread.parentThreadId as IdOf, [{ id, relation: 'parent_of' }]);
           }
           return { id };
         },
@@ -279,7 +282,7 @@ export const threadsSystem = state<
           reportThreadOperationError(operation, error, threadId);
         },
         () => {
-          repository.threadCommands.update(threadId as EARS.EntityId, { [key]: value });
+          threadCommands.update(threadId as IdOf, { [key]: value });
         },
       );
     },
@@ -290,7 +293,7 @@ export const threadsSystem = state<
           reportThreadOperationError('status', error, threadId);
         },
         () => {
-          repository.threadCommands.update(threadId as EARS.EntityId, { status });
+          threadCommands.update(threadId as IdOf, { status });
         },
       );
       // Notify flows — all logic lives in the flow layer
@@ -307,9 +310,9 @@ export const threadsSystem = state<
           reportThreadOperationError('parent', error, parentId);
         },
         () => {
-          repository.threadCommands.setParent(
-            parentId as EARS.EntityId,
-            childIds.map((id) => id as EARS.EntityId),
+          threadCommands.setParent(
+            parentId as IdOf,
+            childIds.map((id) => id as IdOf),
           );
         },
       );
@@ -323,7 +326,7 @@ export const threadsSystem = state<
           reportThreadOperationError('delete', error, threadId);
         },
         () => {
-          repository.threadCommands.delete(threadId as EARS.EntityId);
+          threadCommands.delete(threadId as IdOf);
         },
       );
     },
@@ -333,10 +336,10 @@ export const threadsSystem = state<
       if (result.created === 0 && result.errors.length > 0) throw refuse('invalid', result.errors.join('\n'));
       return { count: result.created, ...(result.errors.length > 0 ? { errors: result.errors } : {}) };
     },
-    GET_CHAT_START: () => repository.chatQueries.chatStart(),
+    GET_CHAT_START: () => chatQueries.chatStart(),
     OPEN_THREAD_CHAT: ({ threadId, restore }, { refuse }) => {
       try {
-        services.chat.visitThread(threadId as EARS.EntityId, { restore });
+        chatService.visitThread(threadId as IdOf, { restore });
       } catch (err) {
         logger.warn('Thread not found for chat open, skipping', { threadId });
         throw refuse('not-found', errorMessage(err), { threadId });
@@ -347,11 +350,11 @@ export const threadsSystem = state<
         const client = currentClient();
         const { text, mode, phase, threadId: providedThreadId, references, cwdOverride, forceDirectoryPicker } = args;
 
-        let threadId: EARS.EntityId;
+        let threadId: IdOf;
         let started = false;
 
         if (!providedThreadId) {
-          const result = repository.chatCommands.createThreadFromMessage(text);
+          const result = chatCommands.createThreadFromMessage(text);
           threadId = result.threadId;
           started = true;
 
@@ -360,12 +363,12 @@ export const threadsSystem = state<
             shortCode: result.threadData.shortCode,
           });
 
-          repository.threadCommands.markAsVisited(threadId);
+          threadCommands.markAsVisited(threadId);
         } else {
-          threadId = providedThreadId as EARS.EntityId;
+          threadId = providedThreadId as IdOf;
         }
 
-        const messageResult = repository.chatCommands.addMessage({
+        const messageResult = chatCommands.addMessage({
           threadId,
           text,
           sender: 'user',
@@ -401,12 +404,12 @@ export const threadsSystem = state<
         const client = currentClient();
         const { command, text, mode, phase, threadId: providedThreadId, references, cwdOverride } = args;
 
-        let threadId: EARS.EntityId;
+        let threadId: IdOf;
         let started = false;
 
         if (!providedThreadId) {
           const topicText = text ? `/${command} ${text}` : `/${command}`;
-          const result = repository.chatCommands.createThreadFromMessage(topicText);
+          const result = chatCommands.createThreadFromMessage(topicText);
           threadId = result.threadId;
           started = true;
 
@@ -416,12 +419,12 @@ export const threadsSystem = state<
             shortCode: result.threadData.shortCode,
           });
 
-          repository.threadCommands.markAsVisited(threadId);
+          threadCommands.markAsVisited(threadId);
         } else {
-          threadId = providedThreadId as EARS.EntityId;
+          threadId = providedThreadId as IdOf;
         }
 
-        const messageResult = repository.chatCommands.addMessage({
+        const messageResult = chatCommands.addMessage({
           threadId,
           text: text ? `/${command} ${text}` : `/${command}`,
           sender: 'user',
@@ -461,28 +464,28 @@ export const threadsSystem = state<
       const forkContext: ThreadContext = {};
 
       try {
-        const sourceMessages = repository.chatQueries.threadData(threadId as EARS.EntityId)?.messages ?? [];
+        const sourceMessages = chatQueries.threadData(threadId as IdOf)?.messages ?? [];
         const sourceIndex = sourceMessages.findIndex((m) => m.id === messageId);
         const codexTurnsAfterFork = sourceIndex >= 0 ? codexTurnsIn(sourceMessages.slice(sourceIndex + 1)) : 0;
         const originalTopic = threadTopic || 'Untitled';
 
-        const forkCount = repository.threadCommands.forkCount(threadId as EARS.EntityId);
+        const forkCount = threadCommands.forkCount(threadId as IdOf);
         const forkTopic = `Fork ${forkCount + 1} - ${originalTopic}`;
 
-        const created = services.chat.createThread({ topic: forkTopic, instructions: '' });
+        const created = chatService.createThread({ topic: forkTopic, instructions: '' });
         if (!created) throw refuse('not-created', 'Failed to create thread');
 
-        repository.threadCommands.linkFork(threadId as EARS.EntityId, created.id);
+        threadCommands.linkFork(threadId as IdOf, created.id);
 
-        repository.chatCommands.copyMessagesUpTo({
-          sourceThreadId: threadId as EARS.EntityId,
+        chatCommands.copyMessagesUpTo({
+          sourceThreadId: threadId as IdOf,
           targetThreadId: created.id,
           upToMessageId: messageId,
         });
 
         // Set forkPending on the NEW thread so chat actions queue messages
         // until the async handle-fork actions finish persisting session state.
-        const sourceThread = repository.threadQueries.byId(threadId as EARS.EntityId);
+        const sourceThread = threadQueries.byId(threadId as IdOf);
         const sourceContext = sourceThread?.context ?? {};
         for (const [key, value] of Object.entries(sourceContext)) {
           if (value && typeof value === 'object') {
@@ -490,10 +493,10 @@ export const threadsSystem = state<
           }
         }
         if (Object.keys(forkContext).length > 0) {
-          repository.threadCommands.update(created.id, { context: forkContext });
+          threadCommands.update(created.id, { context: forkContext });
         }
 
-        services.chat.visitThread(created.id);
+        chatService.visitThread(created.id);
 
         // A window that asked opens the fork from its answer. One no window asked for is shown to every window
         if (!client) broadcast('threads', { type: 'SHOW_THREAD', threadId: created.id });
@@ -517,8 +520,3 @@ export const threadsSystem = state<
     },
   },
 });
-
-const _contractMatches: StateMatchesContract<typeof threadsSystem, Contract> = true;
-void _contractMatches;
-
-export default threadsSystem;

@@ -1,6 +1,6 @@
 import { stepRegistry, type StepDefinition } from '@apackdev/sdk/steps';
 import { testPacks } from '@apackdev/sdk/testing';
-import { steps as buildSteps } from '#generated/steps-build.ts';
+import { steps as buildSteps } from '../../../src/extensions/steps/steps.ts';
 import { readFileSync } from 'node:fs';
 import { registration } from '#generated/pack-entry.ts';
 import { getPorts as firePorts } from '#extensions/steps/fire/layout.ts';

@@ -1,22 +1,24 @@
 import type { RunTree, RunNode } from '@apackdev/sdk/steps';
 
-import { EARS } from '#generated/ears.ts';
+import type { EntityName, PackSchema } from '#generated/ears.ts';
+import type { Held } from '@apackdev/sdk/define';
+import type { settings } from '../settings.ts';
 
 export interface DatabaseSchemaInfo {
   entities: Array<{
-    type: EARS.Entity;
+    type: EntityName;
   }>;
   attributes: Array<{
     kind: string;
   }>;
   relations: Array<{
-    kind: EARS.RelKind;
+    kind: PackSchema['relKinds'];
   }>;
 }
 
 // ── This feature's settings ───────────────────────────────────────────────
 // Its own shape, which the app stores without knowing: the app owns the document, each feature its slice.
-export type DatabaseSettings = import('#generated/settings.ts').SettingsOf<'database'>;
+export type DatabaseSettings = Held<typeof settings>;
 
 /** What a query or a transaction answers with: its result, and how long it took */
 type Ran = { result: unknown; executionTime: number };

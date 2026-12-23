@@ -9,7 +9,7 @@ import * as path from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { resetTestData, startApp } from '@apackdev/testing/harness';
-import { services } from '#generated/services.ts';
+import { ownSecrets } from '#generated/settings.ts';
 import { answered, refused } from '../../../_support/asks.ts';
 
 const dirs: string[] = [];
@@ -56,7 +56,7 @@ async function codeOverARemoteWantingASignIn() {
 /** The app signed in to GitHub, as its sign-in leaves it: the pack's own secret */
 /** Signed in from elsewhere than the code system, which the host tells the systems of as a change to the secrets */
 const signedIn = async () => {
-  services.secrets.own.set('github', JSON.stringify({ token: 'gho_token', scopes: ['repo'], account: { login: 'octocat' } }));
+  ownSecrets.set('github', JSON.stringify({ token: 'gho_token', scopes: ['repo'], account: { login: 'octocat' } }));
   await app!.send('code', { type: 'SECRETS_CHANGED' });
 };
 

@@ -39,7 +39,7 @@
 <script setup lang="ts">
 import { watch } from 'vue';
 import type { SignInHelp } from '#features/code/be/types.ts';
-import { useState } from '#generated/state-fe.ts';
+import { useState } from '#generated/fe.ts';
 import GitHubAccount from '../github/GitHubAccount.vue';
 
 const props = defineProps<{ help: SignInHelp; busy: boolean }>();

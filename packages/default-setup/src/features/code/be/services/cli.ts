@@ -1,4 +1,4 @@
-import { featureSettings } from '#generated/settings.ts';
+import { settingsOf } from '#generated/settings.ts';
 
 import { openGitRepository, type AppGitRepository } from '#features/code/be/services/app-git-repository.ts';
 import { gitHubApiFor } from '#features/code/be/features/github.ts';
@@ -143,7 +143,7 @@ export interface CliServiceType {
 
 function createCliService(): CliServiceType {
   function workingFolder(): string | undefined {
-    const { baseDirectory, defaultBaseDirectory } = featureSettings.forFeature('code').get() ?? {};
+    const { baseDirectory, defaultBaseDirectory } = settingsOf('code').get() ?? {};
     const folder = baseDirectory || defaultBaseDirectory;
     return folder ? fromHome(folder) : undefined;
   }
@@ -202,7 +202,7 @@ function createCliService(): CliServiceType {
       if (!isCliName(provider)) {
         return Promise.resolve({ success: false as const, error: `Unknown CLI provider: ${provider}` });
       }
-      const storedPath = featureSettings.forFeature('code').get().cliPaths[provider];
+      const storedPath = settingsOf('code').get().cliPaths[provider];
       return testCli(provider, storedPath);
     },
     git: {

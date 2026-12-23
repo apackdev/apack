@@ -281,11 +281,11 @@
 import { within } from '@apackdev/state';
 
 import { computed, ref, watch } from 'vue';
-import type { PRBranchCheckout } from '#generated/types.ts';
+import type { PRBranchCheckout } from '../../../be/types.ts';
 import ToastNotification from '@apackdev/ui/design/ToastNotification';
 import { useShell, useSurfaceDraft } from '@apackdev/sdk/fe';
 import { ref as featureRef } from '#generated/ref.ts';
-import { useState } from '#generated/state-fe.ts';
+import { useState } from '#generated/fe.ts';
 import { branchDeletable, refKey, type CreateDraft } from '#features/code/fe/features/pull-request/state.ts';
 import { AlertCircle, AlertTriangle, GitBranch, GitPullRequest, RefreshCw, Loader2, ArrowLeft, X } from 'lucide-vue-next';
 import CodePanelHeader from '#features/code/fe/features/CodePanelHeader.vue';

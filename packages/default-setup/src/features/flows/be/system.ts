@@ -2,8 +2,11 @@ import { state } from '#generated/state.ts';
 import type { ContractAsks, IncomingOnlyEventsOf, NormalizeAsks } from '@apackdev/sdk/events';
 
 // import { addMessageToLatestThread, getLatestMessage } from './accessors';
-import { EARS } from '#generated/ears.ts';
-import { repository } from '#generated/repository.ts';
+import type { IdOf, SystemOf } from '@apackdev/sdk/define';
+import { EARS } from '@apackdev/sdk/ears';
+import { flowsCommands, flowsQueries } from './repository/index.ts';
+import { actionQueries } from '../../actions/be/repository/index.ts';
+import { promptQueries } from '../../prompts/be/repository/index.ts';
 import type { Contract } from './contract.ts';
 import { createLogger } from '@apackdev/sdk/logger';
 import { availableModels } from '@apackdev/sdk/models';
@@ -64,67 +67,67 @@ function formatValidationErrors(errors: ValidationError[], available: { actions:
  * unanswered, which the table holds whichever way a handler ends — an unanswered one would hold the view for good.
  * What the write changed reaches every window through the \`graph\` view.
  */
-export const flowsSystem = state<{}, IncomingOnlyEventsOf<Contract>, NormalizeAsks<ContractAsks<Contract>>>()({
+export const flowsSystem: SystemOf<Contract> = state<{}, IncomingOnlyEventsOf<Contract>, NormalizeAsks<ContractAsks<Contract>>>()({
   answers: {
     GET_MODEL_CATALOG: () => ({ models: availableModels }),
     CREATE_FLOW: () => {
-      const { flow } = repository.flowsCommands.createFlowWithEntryNode();
+      const { flow } = flowsCommands.createFlowWithEntryNode();
       logger.info('Created a flow', { flowId: flow.id });
       // Only the window that asked opens it; every window's list has it through the list view
       return { flowId: flow.id };
     },
     UPDATE_FLOW_LABEL: (args) => {
-      repository.flowsCommands.updateFlowLabel(args.flowId as EARS.EntityId, args.label);
+      flowsCommands.updateFlowLabel(args.flowId as IdOf, args.label);
     },
     DELETE_FLOW: (args) => {
-      repository.flowsCommands.deleteFlow(args.flowId as EARS.EntityId);
+      flowsCommands.deleteFlow(args.flowId as IdOf);
       logger.info('Deleted a flow', { flowId: args.flowId });
     },
     CREATE_NODE: (args) => {
-      const node = repository.flowsCommands.createNode(args.flowId as EARS.EntityId, args.nodeData);
+      const node = flowsCommands.createNode(args.flowId as IdOf, args.nodeData);
       return { tempId: args.tempId, nodeId: node.id, node };
     },
     UPDATE_NODE: (args) => {
-      repository.flowsCommands.updateNode(args.nodeId as EARS.EntityId, args.nodeData);
+      flowsCommands.updateNode(args.nodeId as IdOf, args.nodeData);
     },
     DELETE_NODE: (args) => {
-      repository.flowsCommands.deleteNode(args.nodeId as EARS.EntityId);
+      flowsCommands.deleteNode(args.nodeId as IdOf);
     },
     CREATE_EDGE: (args) => {
       const { sourceId, targetId, sourceHandle, targetHandle } = args;
-      const { relId } = repository.flowsCommands.createEdge(sourceId as EARS.EntityId, targetId as EARS.EntityId, {
+      const { relId } = flowsCommands.createEdge(sourceId as IdOf, targetId as IdOf, {
         sourceHandle,
         targetHandle,
       });
-      return { sourceId: sourceId as EARS.EntityId, targetId: targetId as EARS.EntityId, relId, sourceHandle, targetHandle };
+      return { sourceId: sourceId as IdOf, targetId: targetId as IdOf, relId, sourceHandle, targetHandle };
     },
     DELETE_EDGE: (args) => {
-      repository.flowsCommands.deleteEdge(args.edgeId as EARS.RelationId);
+      flowsCommands.deleteEdge(args.edgeId as EARS.RelationId);
     },
     UPDATE_EDGE: (args) => {
-      repository.flowsCommands.updateEdge(args.edgeId as EARS.RelationId, {
-        source: args.source as EARS.EntityId,
-        target: args.target as EARS.EntityId,
+      flowsCommands.updateEdge(args.edgeId as EARS.RelationId, {
+        source: args.source as IdOf,
+        target: args.target as IdOf,
         sourceHandle: args.sourceHandle,
         targetHandle: args.targetHandle,
       });
     },
     REINDEX_HANDLES: (args) => {
-      repository.flowsCommands.reindexHandles(args.nodeId as EARS.EntityId, args.prefix, args.index, args.direction);
+      flowsCommands.reindexHandles(args.nodeId as IdOf, args.prefix, args.index, args.direction);
     },
     SET_ROOT_FLOW: (args) => {
-      const previous = repository.flowsQueries.rootFlow();
+      const previous = flowsQueries.rootFlow();
       if ((args.flowId ?? undefined) === previous) return;
       logger.info('Changing the root flow', { previousRootFlowId: previous, rootFlowId: args.flowId });
-      if (args.flowId) repository.flowsCommands.grantRootFlowRole(args.flowId as EARS.EntityId);
-      else if (previous) repository.flowsCommands.revokeRootFlowRole(previous);
+      if (args.flowId) flowsCommands.grantRootFlowRole(args.flowId as IdOf);
+      else if (previous) flowsCommands.revokeRootFlowRole(previous);
     },
     // Refused, naming every reference it could not resolve, unless every one resolves against the actions and prompts
     IMPORT_DSL: ({ dsl }, { refuse }) => {
       logger.info('Importing DSL flows', { flowCount: Object.keys(dsl || {}).length });
 
-      const actions = repository.actionQueries.all();
-      const prompts = repository.promptQueries.all();
+      const actions = actionQueries.all();
+      const prompts = promptQueries.all();
       const available = {
         actions: actions.map((a: ActionEntity) => a.label),
         prompts: prompts.map((p: PromptEntity) => p.label),
@@ -141,7 +144,7 @@ export const flowsSystem = state<{}, IncomingOnlyEventsOf<Contract>, NormalizeAs
         actions: new Map<string, string>(actions.map((a: ActionEntity) => [a.label, a.id])),
         prompts: new Map<string, string>(prompts.map((p: PromptEntity) => [p.label, p.id])),
       });
-      const { flowIds } = repository.flowsCommands.importFromDSL(compiled);
+      const { flowIds } = flowsCommands.importFromDSL(compiled);
 
       logger.info('DSL import complete', { flowIds });
       return { flowIds };
@@ -149,7 +152,7 @@ export const flowsSystem = state<{}, IncomingOnlyEventsOf<Contract>, NormalizeAs
     EXPORT_DSL: ({ directory, flowId }) => {
       logger.info('Exporting flows to DSL', { directory, flowId });
       const { filePath, flowCount, skipped } = exportFlowsToDSL(directory, {
-        rootFlowRole: EARS.RoleKind.ROOT_FLOW,
+        rootFlowRole: 'root_flow',
         flowIds: flowId ? [flowId] : undefined,
       });
       logger.info('DSL export complete', { filePath, flowCount });

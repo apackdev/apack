@@ -17,11 +17,10 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { exportFlowsToDSL } from '@apackdev/sdk/build';
-import { EARS } from '#generated/ears.ts';
 import { importFlows } from '@apackdev/testing/harness';
 import { population } from '@apackdev/sdk/testing';
 import { startTestRuntime } from '@apackdev/sdk/testing';
-import { steps as registeredSteps } from '#generated/steps-build.ts';
+import { steps as registeredSteps } from '../../../src/extensions/steps/steps.ts';
 import { EVERY_STEP_FLOW } from '../../_support/every-step-flow.ts';
 
 startTestRuntime();
@@ -38,7 +37,7 @@ afterAll(() => {
 function exported(): unknown {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'export-example-'));
   dirs.push(dir);
-  const { filePath, flowCount } = exportFlowsToDSL(dir, { rootFlowRole: EARS.RoleKind.ROOT_FLOW }, false);
+  const { filePath, flowCount } = exportFlowsToDSL(dir, { rootFlowRole: 'root_flow' }, false);
   expect(flowCount, 'nothing was exported, so the golden would record an empty file').toBeGreaterThan(0);
   return JSON.parse(fs.readFileSync(filePath, 'utf-8'));
 }

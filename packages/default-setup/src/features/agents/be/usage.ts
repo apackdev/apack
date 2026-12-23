@@ -1,6 +1,6 @@
 // What turns took over the last days: in all, by day, by agent and by thread.
-import type { EARS } from '#generated/ears.ts';
-import type { Turn } from './types.ts';
+import type { IdOf } from '@apackdev/sdk/define';
+import type { Turn } from '../entities.ts';
 
 /** How many days are looked back on, today among them */
 export const USAGE_DAYS = 30;
@@ -29,7 +29,7 @@ export interface Usage {
   days: Array<UsageSum & { day: number }>;
   /** The most tokens first */
   agents: Array<UsageSum & { provider: string }>;
-  threads: Array<UsageSum & { thread: EARS.EntityId }>;
+  threads: Array<UsageSum & { thread: IdOf }>;
 }
 
 /** The midnight a day began, `days` before the one that is now. A day is not always 24 hours long */

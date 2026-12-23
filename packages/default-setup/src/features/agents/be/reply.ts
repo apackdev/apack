@@ -4,14 +4,16 @@
 // Two clocks. The windows are sent what is new as often as an eye can follow. The rows get it less often, as a piece of
 // their own, so a long reply is never written again as it grows; what a crash loses is what came since the last piece. A
 // change someone waits to see, such as a tool that starts, is written at once.
-import { transact, type EARS } from '#generated/ears.ts';
-import { repository } from '#generated/repository.ts';
+import { transact } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
+import { chatCommands, chatQueries } from '../../threads/be/repository/index.ts';
 import { chatService as chat } from '#features/threads/be/services/chat.ts';
-import type { MessageEntity, ToolActivityEntry } from '#features/threads/be/types.ts';
+import type { ToolActivityEntry } from '#features/threads/be/types.ts';
+import type { Message } from '../../threads/entities.ts';
 import type { ToolUse, TurnEnd } from './provider.ts';
 import { changeTurn } from './repository.ts';
 import { closeRequest } from './requests.ts';
-import type { Turn } from './types.ts';
+import type { Turn } from '../entities.ts';
 
 /** Twelve times a second, past which no one can tell it from continuous */
 const FEED_MS = 80;
@@ -30,7 +32,7 @@ export interface Reply {
   /** Completes all of it, with why the turn failed where it did */
   end(how: TurnEnd): void;
   /** Links the last tools to what they changed */
-  linkChanges(artifact: { artifactId: EARS.EntityId; label: string }): void;
+  linkChanges(artifact: { artifactId: IdOf; label: string }): void;
   /** Writes nothing more: the message is being taken off the thread */
   drop(): void;
 }
@@ -85,8 +87,7 @@ export function createReply(turn: Turn): Reply {
 const UNFINISHED = { done: 'ok', stopped: 'denied', failed: 'error' } as const satisfies Record<TurnEnd['outcome'], ToolUse['status']>;
 
 /** Completes messages that nothing writes any more, and closes what they ask, in the unit of whoever calls it */
-export function completeMessages(messages: readonly MessageEntity[], outcome: TurnEnd['outcome']): void {
-  const { chatCommands } = repository;
+export function completeMessages(messages: readonly Message[], outcome: TurnEnd['outcome']): void {
   const unfinished = UNFINISHED[outcome];
   for (const { id: messageId, blocks = [] } of messages) {
     for (const { id: blockId, type, props } of blocks) {
@@ -109,7 +110,6 @@ export function completeMessages(messages: readonly MessageEntity[], outcome: Tu
 
 /** Completes what a turn had written of its reply when it was cut short, in the unit of whoever calls it */
 export function completeLeftReply(turn: Turn, how: TurnEnd): void {
-  const { chatQueries, chatCommands } = repository;
   const messages = chatQueries.messagesOfTurn(turn.thread, turn.id);
   completeMessages(messages, how.outcome);
   if (how.outcome !== 'failed') return;
@@ -122,9 +122,9 @@ export function completeLeftReply(turn: Turn, how: TurnEnd): void {
   chatCommands.updateMessageState({ messageId: last.id, updates: { text, responseTimestamp: Date.now() } });
 }
 
-function addMessage(turn: Turn, text: string): EARS.EntityId {
+function addMessage(turn: Turn, text: string): IdOf {
   return transact(() => {
-    const { id } = repository.chatCommands.addMessage({ threadId: turn.thread, text, sender: 'assistant', turn: turn.id });
+    const { id } = chatCommands.addMessage({ threadId: turn.thread, text, sender: 'assistant', turn: turn.id });
     changeTurn(turn.id, { reply: id });
     return id;
   });
@@ -133,7 +133,7 @@ function addMessage(turn: Turn, text: string): EARS.EntityId {
 type MessageWriter = ReturnType<typeof createMessageWriter>;
 type ToolWriter = ReturnType<typeof createToolWriter>;
 
-function createMessageWriter(id: EARS.EntityId) {
+function createMessageWriter(id: IdOf) {
   const text = createGrowingText({
     feed: (at, more) => chat.streamMessageText({ messageId: id, at, text: more }),
     keep: (at, more) => chat.appendMessageText(id, at, more),
@@ -158,8 +158,8 @@ function createMessageWriter(id: EARS.EntityId) {
 }
 
 /** What the agent thought, in one block however many stretches it thought in: before it speaks, and between its tools */
-function createThinkingWriter(messageId: EARS.EntityId) {
-  let block: EARS.EntityId | undefined;
+function createThinkingWriter(messageId: IdOf) {
+  let block: IdOf | undefined;
   /** When the stretch it is in began */
   let since: number | undefined;
   let thoughtFor = 0;
@@ -208,14 +208,13 @@ function createThinkingWriter(messageId: EARS.EntityId) {
 }
 
 /** The tools a message used, each a row while the turn goes on, and all of them in their block once it is over */
-function createToolWriter(messageId: EARS.EntityId, planning: boolean) {
+function createToolWriter(messageId: IdOf, planning: boolean) {
   const type = 'tool-activity';
   const props = { state: 'streaming', defaultOpen: false, ...(planning && { phase: 'plan' }) };
   const block = chat.updateMessageBlock(messageId, { type, props });
-  const uses = new Map<string, { row?: EARS.EntityId; entry: ToolActivityEntry }>();
+  const uses = new Map<string, { row?: IdOf; entry: ToolActivityEntry }>();
 
-  const change = (more: Record<string, unknown>) =>
-    block && transact(() => repository.chatCommands.changeBlockProps({ blockId: block, props: more }));
+  const change = (more: Record<string, unknown>) => block && transact(() => chatCommands.changeBlockProps({ blockId: block, props: more }));
   const some = (status: ToolUse['status']) => [...uses.values()].some(({ entry }) => entry.status === status);
 
   const write = (id: string, use: Partial<ToolUse>) => {
@@ -240,7 +239,7 @@ function createToolWriter(messageId: EARS.EntityId, planning: boolean) {
       if (block) chat.compactMessageBlock(block);
       change({ state: outcome === 'failed' || some('error') ? 'error' : 'done' });
     },
-    link: (artifactRef: { artifactId: EARS.EntityId; label: string }) => change({ artifactRef }),
+    link: (artifactRef: { artifactId: IdOf; label: string }) => change({ artifactRef }),
   };
 }
 

@@ -16,10 +16,10 @@
 <script setup lang="ts">
 import { getBlockBinding, useBlockDeclarations } from '@apackdev/sdk/fe';
 
-import type { BlockConfig } from '#generated/types.ts';
+import type { BlockConfig } from '../../../be/types.ts';
 import type { BlockResponse } from '#features/threads/be/types.ts';
 import { ref, computed } from 'vue';
-import { useState } from '#generated/state-fe.ts';
+import { useState } from '#generated/fe.ts';
 
 interface Props {
   blocks: BlockConfig[];

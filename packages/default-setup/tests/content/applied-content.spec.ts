@@ -11,7 +11,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { importCompiledContent, type AppliedItem, type ApplyRecord } from '@apackdev/sdk/utils';
 import { CONTENT_INDEX_FILE } from '@apackdev/pack-format';
 import { contentEntity } from '@apackdev/sdk/content';
-import { type EARS } from '@apackdev/sdk';
+import type { IdOf } from '@apackdev/sdk/define';
 import { untypedQuery as query, untypedWrite } from '@apackdev/sdk/ears';
 import { PACK_DIR, applyAfter } from './harness.ts';
 
@@ -73,7 +73,7 @@ function apply(dir: string, previous?: ApplyRecord) {
   return { record, counts };
 }
 
-const attr = <T>(id: EARS.EntityId, name: string): T | null =>
+const attr = <T>(id: IdOf, name: string): T | null =>
   ((query.ids([id]).pickAll()[0] as Record<string, unknown> | undefined)?.[name] as T | null) ?? null;
 
 const isFlow = (item: AppliedItem) => item.entityType === 'Flow';
@@ -167,7 +167,7 @@ describe('the applied content over this pack’s real content', () => {
       const nodes = Object.keys(item.parts).filter((part) => part.startsWith('node:'));
       const live = query
         .ids(id)
-        .out('contains' as string, 'Node' as EARS.Entity)
+        .out('contains' as string, 'Node' as string)
         .ids();
       expect(nodes.map((part) => part.slice('node:'.length)).sort(), `${key}'s node parts`).toEqual([...live].sort());
       expect(item.parts.fields, `${key} records its own fields`).toBeDefined();
@@ -263,6 +263,6 @@ describe('the applied content over this pack’s real content', () => {
     const promptKeys = [...first.record.written.keys()].filter((key) => key.includes(':prompts/'));
     expect(promptKeys.length).toBe(dropped.count);
     expect([...again.record.removed].sort(), 'every prompt the pack dropped').toEqual(promptKeys.sort());
-    expect(query('Prompt' as EARS.Entity).pickAll(), 'the entities went with the content').toEqual([]);
+    expect(query('Prompt' as string).pickAll(), 'the entities went with the content').toEqual([]);
   });
 });

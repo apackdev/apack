@@ -3,10 +3,10 @@
 // import lists each prompt once. Each `watchView` is one window's `useView`.
 import { describe, expect, it } from 'vitest';
 import { startApp } from '@apackdev/testing/harness';
-import { repository } from '#generated/repository.ts';
+import { promptCommands } from '../../../../src/features/prompts/be/repository/index.ts';
 import type { PromptEntity } from '@apackdev/sdk';
 
-const create = (label: string) => repository.promptCommands.create({ label, inputs: {}, templateFn: 'return "hi"' });
+const create = (label: string) => promptCommands.create({ label, inputs: {}, templateFn: 'return "hi"' });
 const labels = (prompts: PromptEntity[]) => prompts.map((prompt) => prompt.label);
 
 describe('the prompts views', () => {
@@ -66,8 +66,8 @@ describe('the prompts views', () => {
   });
 
   it('filter the list by category, a prompt in none being in no filter', async () => {
-    repository.promptCommands.create({ label: 'creative', inputs: {}, templateFn: 'return ""', category: 'Creative' });
-    repository.promptCommands.create({ label: 'technical', inputs: {}, templateFn: 'return ""', category: 'Technical' });
+    promptCommands.create({ label: 'creative', inputs: {}, templateFn: 'return ""', category: 'Creative' });
+    promptCommands.create({ label: 'technical', inputs: {}, templateFn: 'return ""', category: 'Technical' });
     create('uncategorised');
     const app = await startApp({ systems: ['prompts'] });
     const creative = app.watchView<{ prompts: PromptEntity[]; totalCount: number }>('prompts', 'list', {

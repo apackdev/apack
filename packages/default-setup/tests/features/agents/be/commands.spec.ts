@@ -6,9 +6,10 @@ import { startApp } from '@apackdev/testing/harness';
 import { PROVIDERS } from '#features/agents/be/providers/index.ts';
 import { addSession, changeSession, sessionsOf } from '#features/agents/be/repository.ts';
 import type { AgentInfo, SessionInfo, WaitingRequest } from '#features/agents/be/views.ts';
-import { transact, type EARS } from '#generated/ears.ts';
-import { repository } from '#generated/repository.ts';
-import { featureSettings } from '#generated/settings.ts';
+import { transact } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
+import { threadQueries, threadCommands, chatCommands } from '../../../../src/features/threads/be/repository/index.ts';
+import { settingsOf } from '#generated/settings.ts';
 import { agentsAtWork } from './_support/agents-at-work.ts';
 import { AGENTS, chatWith, quietIn, toldToFlows } from './_support/chats.ts';
 
@@ -29,8 +30,8 @@ async function openApp() {
   };
 }
 
-const settings = () => featureSettings.forFeature('agents');
-const thread = (threadId: unknown) => repository.threadQueries.byId(threadId as EARS.EntityId)!;
+const settings = () => settingsOf('agents');
+const thread = (threadId: unknown) => threadQueries.byId(threadId as IdOf)!;
 
 describe('what is said', () => {
   it('starts a thread, which the window opens that said it, and every window where none did', async () => {
@@ -42,7 +43,7 @@ describe('what is said', () => {
 
     const unasked = await app.asked('send', { text: 'say hello', folder: work.folder }, {});
     if (!said.ok || !unasked.ok) throw new Error('It was not said');
-    const [first, second] = [said.value, unasked.value] as Array<{ threadId: EARS.EntityId }>;
+    const [first, second] = [said.value, unasked.value] as Array<{ threadId: IdOf }>;
     await app.settle();
     expect(app.shown()).toEqual([second.threadId]);
     for (const { threadId } of [first, second]) expect(await quietIn(threadId)).toMatchObject({ state: 'done' });
@@ -63,7 +64,7 @@ describe('what is said', () => {
     const app = await openApp();
     const startedWith = async () => {
       const said = await app.asked('send', { text: 'say hello', folder: work.folder });
-      const { threadId } = (said as { value: { threadId: EARS.EntityId } }).value;
+      const { threadId } = (said as { value: { threadId: IdOf } }).value;
       await quietIn(threadId);
       const { agent, plan } = thread(threadId);
       return [agent, plan];
@@ -85,7 +86,7 @@ describe('what is said', () => {
       ok: false,
       failure: { kind: 'no-agent', message: expect.stringContaining('"gone"') },
     });
-    transact(() => repository.threadCommands.delete(one.thread));
+    transact(() => threadCommands.delete(one.thread));
     for (const type of ['send', 'choose']) {
       expect(await app.asked(type, { threadId: one.thread, text: 'say hello' })).toMatchObject({ ok: false, failure: { kind: 'gone' } });
     }
@@ -130,7 +131,7 @@ it('answers, stops and takes back what is under way, and says so where there is 
   await one.quiet();
   expect(one.shown()).toContain('user: (cancelled) say two');
 
-  const [first] = repository.threadQueries.messages(one.thread);
+  const [first] = threadQueries.messages(one.thread);
   const copied = await app.asked('fork', { threadId: one.thread, messageId: first.id });
   expect(copied).toMatchObject({ ok: true, value: { threadId: expect.any(String) } });
   for (const type of ['revert', 'summarize', 'fork']) {
@@ -141,7 +142,7 @@ it('answers, stops and takes back what is under way, and says so where there is 
   }
   expect(await app.asked('revert', { threadId: one.thread, messageId: first.id })).toMatchObject({ ok: true });
   expect(one.shown()).toEqual([]);
-  const unanswered = transact(() => repository.chatCommands.addMessage({ threadId: one.thread, text: 'Hello', sender: 'user' }));
+  const unanswered = transact(() => chatCommands.addMessage({ threadId: one.thread, text: 'Hello', sender: 'user' }));
   expect(await app.asked('summarize', { threadId: one.thread, messageId: unanswered.id })).toMatchObject({
     ok: false,
     failure: { kind: 'nothing' },

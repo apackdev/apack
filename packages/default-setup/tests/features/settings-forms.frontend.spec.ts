@@ -5,7 +5,7 @@ import { nextTick, type Component } from 'vue';
 import { system } from '@apackdev/state';
 import { fakeSettings, population, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import type logsState from '#features/logs/fe/state.ts';
-import { provide } from '#generated/state-fe.ts';
+import { provide } from '#generated/fe.ts';
 import manifest from '../../apack.json';
 import { mount, unmountAll } from '../_support/page.ts';
 

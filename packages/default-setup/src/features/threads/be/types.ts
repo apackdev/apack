@@ -1,9 +1,12 @@
 export type * from './export-types.ts';
-import { type BaseEntity, EARS, type PackShapes, type ShortCodeOf } from '#generated/ears.ts';
+import type { PackShapes, PackSchema } from '#generated/ears.ts';
+import type { IdOf, Held } from '@apackdev/sdk/define';
 type Simplify<T> = { [K in keyof T]: T[K] } & {};
 import type { PermissionMode } from '#features/code/be/services/claude-code/types.ts';
 
 import type { ArtifactItem } from '@apackdev/sdk/artifacts';
+import type { Message, Thread } from '../entities.ts';
+import type { settings } from '../settings.ts';
 
 // Block-based interaction system (composable architecture)
 export type BlockType = string;
@@ -22,96 +25,7 @@ export interface BlockConfig {
  * It is not on `BlockConfig`, which is what a caller passes to *create* a block and has no row yet.
  */
 export interface StoredBlock extends BlockConfig {
-  id: EARS.EntityId;
-}
-
-/**
- * One of a message's blocks, as a row of its own.
- *
- * **A block is a record two writers mutate independently, so it is a row and not a field.** It was a field —
- * `Message.blocks`, the whole array — and an attribute is written whole, so a write to any block carried every
- * other block's bytes. With a thinking block growing through a turn and a tool-activity block written every
- * 250ms, what reached storage was the accumulated thinking text once per tool event: measured at 170x what the
- * turn left behind. The two writers also had to carry each other's block to avoid deleting it, which is the
- * coordination that no longer exists.
- *
- * The position is on the edge rather than here (`has_block`'s `info.index`), being a fact about the membership
- * and not about the block.
- *
- * **Five things in this feature are called a block, and only three are this one.** `BlockConfig` is this
- * row's `type` and `props` as a caller passes them to create one, `StoredBlock` is the same with the row's
- * id as every read hands it back, and `Block` and `has_block` are this entity and its edge. The `BLOCKS`
- * relation kind is unrelated — one *thread* blocking
- * another — and `blockResponse` is what the user sent back from an interactive block. Nothing may be
- * find-and-replaced across them.
- */
-export interface BlockEntity {
-  type: string;
-  props: Record<string, unknown>;
-}
-
-/**
- * The next characters of a growing block's text, from the offset they start at.
- *
- * **The store's half of the shape the feed already sends.** A streamed block's text goes to the windows as
- * `(at, text)` and used to be *stored* whole, so every durable write re-wrote all of it and what reached
- * storage grew with the turn — 47.9x what the turn left behind, after a block became a row. A segment is
- * written once and never rewritten, so the text costs what the text is.
- *
- * `at` is absolute, so a segment is read by the same rule the window splices by: the text so far wins up to
- * `at` and the segment continues from there. The block's own `props.content` is the compacted prefix, and a
- * read is that followed by its segments in offset order.
- *
- * Segments are a turn's working state, not the record: `compactBlockText` folds them into `props.content`
- * when there are enough of them to read and again when the block finishes, so a finished block is exactly
- * what it was before this existed and costs nothing extra to read.
- */
-export interface BlockTextEntity {
-  at: number;
-  text: string;
-}
-
-/**
- * The next characters of a message's own text, from the offset they start at.
- *
- * **The last growing thing in a turn that was stored whole.** A message's `text` is one attribute, so
- * every durable commit rewrote the whole reply and the cost grew with the turn — the shape `BlockText`
- * removed for a block's text and `ToolEntry` for its tool calls. This is the same move for the message,
- * and it is what lets the row's commit rate join the blocks' instead of being eight times slower to
- * afford the rewrite.
- *
- * `Message.text` stays the authoritative field — it is the one the text index reads — holding the
- * compacted prefix, with these carrying the tail. So `.search` is behind by at most one fold for a message
- * still streaming, where it used to be behind by one commit; a finished message is indexed whole.
- */
-export interface MessageTextEntity {
-  at: number;
-  text: string;
-}
-
-/**
- * One tool call as the activity block lists it, as a row of its own.
- *
- * **An entry is patched, not appended to** — `running` to `ok`, `denied` or `error`, with its output
- * filled in when the tool answers — so it is an independently-mutating record, which is a row for the
- * same reason a block is one. It was a member of the block's `props.entries`, and an attribute is written
- * whole, so every later flush rewrote every entry: `details.output` holds the untruncated tool result, so
- * one read of a large file was written again once per subsequent tool event.
- *
- * `entryId` is the CLI's `tool_use_id`, which is what a patch arrives by and what the writer de-dupes on;
- * `id` is the engine's. The position is on the edge (`has_entry`'s `info.index`), as a block's is.
- *
- * The block keeps what is about the block — its label, state and artifact — and a read assembles these
- * into the `entries` its component draws.
- */
-export interface ToolEntryEntity {
-  entryId: string;
-  tool: string;
-  summary: string;
-  status: 'running' | 'ok' | 'denied' | 'error';
-  durationMs?: number;
-  outputSummary?: string;
-  details?: { input?: unknown; output?: string; error?: string };
+  id: IdOf;
 }
 
 // Tool-activity block — collapsible group of Claude Code tool calls within one turn.
@@ -251,63 +165,6 @@ export interface QuestionAnswer {
   words?: string;
 }
 
-export interface MessageEntity extends BaseEntity {
-  entityType: EARS.Entity.Message;
-  /**
-   * What the message says, and **the field both of its indexes read**: the text index `searchMessages`
-   * ranks on (`search`), and the trigram index `containing` and `matching` answer from (`substrings`).
-   *
-   * **The trigram index has no caller in this repo, and is declared on purpose.** It was deleted once for
-   * exactly that reason, which cost a measurement to undo, so the reason it is here is here: it is the
-   * capability the Database console offers over a message's text, and what a reader would need before it
-   * could be written. Keeping it is a decision rather than an oversight
-   * (`docs/archive/plans/decisions.md`).
-   *
-   * It is affordable because a streamed reply is **appended** rather than rewritten: this field is written
-   * on folds and when the turn finishes, about eight times a turn instead of thirty, so maintaining both
-   * indexes costs ~9ms of a minute-long turn. Under the whole-field writes it replaced, the trigram index
-   * alone was ~61% of a turn's write time — so if this field ever goes back to being written whole, that
-   * is the figure to re-measure before assuming it is still cheap.
-   *
-   * A streaming message holds the compacted prefix here and the rest in `MessageText` children, so both
-   * indexes are behind by at most one fold until the turn ends.
-   */
-  text: string;
-  sender: 'user' | 'assistant' | 'system' | 'marker';
-  timestamp: number;
-  // Block-based interaction system
-  responseTimestamp?: number; // Timestamp when the message was responded to
-  blocks?: StoredBlock[];
-  /**
-   * Response data for block-based interactions. See the `BlockResponse`
-   * union above for the full set of observed shapes. Always narrow
-   * before use via a parse helper — the raw field is stored as the
-   * exact value the frontend emitted, which may be a primitive
-   * (string / string[]) or a tagged object.
-   */
-  blockResponse?: BlockResponse;
-  forkable?: boolean;
-  references?: MessageReferences;
-  isCommand?: boolean;
-  command?: string;
-  /** Ephemeral UI state (e.g. 'queued' while waiting behind an active turn). */
-  status?: 'queued' | 'cancelled' | null;
-  /** Free-form per-message metadata. Feature-namespaced (e.g. `{ cliUuid: '...' }`). */
-  context?: Record<string, unknown>;
-  /** When true, collapse to a compact aside after the user responds. */
-  autoHide?: boolean;
-  /** When true, the collapsed aside aligns to the user (right) side. */
-  asUser?: boolean;
-  /** Backend-computed summary text shown when collapsed (e.g. "✓ Approved"). */
-  asideText?: string;
-  /** Caller-supplied context label for the collapsed aside (overrides auto-derived context). */
-  asideContext?: string;
-  /** When true, message is hidden because a marker message compacted it. */
-  compacted?: boolean;
-  /** The agent's turn it belongs to: what the user said to start one, and all that one wrote */
-  turn?: EARS.EntityId;
-}
-
 /**
  * Free-form per-thread scratchpad for features that need to persist small
  * amounts of state alongside a thread. Keys are namespaced by feature name
@@ -335,45 +192,8 @@ export interface ThreadContext {
   [featureKey: string]: unknown;
 }
 
-/**
- * The fields a thread declares, which apack.json names as Thread's shape. Its short code is not one of them: the
- * engine numbers it from the prefix Thread's entry declares, and the generated facade adds it to the row
- */
-export interface ThreadShape extends BaseEntity {
-  entityType: EARS.Entity.Thread;
-  topic: string;
-  instructions: string;
-  sideTopics?: string[];
-  timestamp: number;
-  lastMessageTimestamp?: number;
-  lastVisitedTimestamp?: number;
-  status: string; // Dynamic statuses from settings
-  tags?: string[]; // Tag names from settings
-  forcedMode?: string; // Forced mode name for this thread
-  pinned?: boolean; // Thread tab should stay pinned in the UI
-  archived?: boolean; // Thread is archived and hidden from lists
-  chatState?: string; // Chat state indicator (idle, working, paused, error, success)
-  context?: ThreadContext; // Free-form per-feature state (e.g. claudeCode.sessionId)
-  /** The agent its messages go to, by its id (`agents/be/providers/index.ts`) */
-  agent?: string;
-  /** Whether the agent is to plan first, changing nothing until the plan is approved */
-  plan?: boolean;
-  /** The agent's turn under way, or the last there was: one still waiting for it to be over is not this one yet */
-  turn?: EARS.EntityId;
-}
-
-export interface ArtifactEntity extends BaseEntity {
-  /** Optional display colour, set when the artifact is created. */
-  color?: string;
-  entityType: EARS.Entity.Artifact;
-  title?: string;
-  /** What its viewer draws, in the shape its `artifactType` names */
-  content: unknown;
-  artifactType: ArtifactType;
-}
-
 /** The kinds a thread links to another thread with */
-export const ThreadRelations = [EARS.RelKind.PARENT_OF, EARS.RelKind.BLOCKS, EARS.RelKind.DUPLICATES] as const;
+export const ThreadRelations = ['parent_of', 'blocks', 'duplicates'] as const;
 export type ThreadRelation = (typeof ThreadRelations)[number];
 /**
  * A link as the link form names it, from the thread it is on: a kind it links out with, or `blocked by`, the other
@@ -398,7 +218,7 @@ export type ThreadLinkedFields = {
 
 export type ThreadCreateData = Simplify<
   ThreadEditFields & {
-    role?: EARS.RoleKind; // Optional role to grant (e.g., for special threads like birth)
+    role?: PackSchema['roles']; // Optional role to grant (e.g., for special threads like birth)
     forcedMode?: string; // Optional forced mode name for special threads
     pinned?: boolean; // Pin the thread tab in the UI
   }
@@ -418,7 +238,7 @@ export type ThreadViewData = Simplify<
 
 export type ThreadExtended = Simplify<ThreadEntity & ThreadExtendedData & { parentId?: string }>;
 export type ThreadExtendedData = ThreadLinkedFields & {
-  messages?: Partial<MessageEntity>[];
+  messages?: Partial<Message>[];
   tags?: string[]; // Tag names from thread entity
   // Core fields included so SET_VIEW_DATA can populate the view even when
   // the thread isn't in the frontend's context.threads list.
@@ -435,8 +255,8 @@ export type ThreadExtendedData = ThreadLinkedFields & {
 /** A thread as a read gives it back: its declared fields and its short code */
 export type ThreadEntity = PackShapes['Thread'];
 
-/** A thread's short code, `THR-<n>`: the engine numbers it with the prefix Thread's apack.json entry declares */
-export type ThreadTypeShortCode = ShortCodeOf<'Thread'>;
+/** A thread's short code, `THR-<n>`: the engine numbers it with the prefix the entity declares */
+export type ThreadTypeShortCode = Thread['shortCode'];
 
 // ---- Chat/Agent types (merged from agent system) ----
 
@@ -462,7 +282,7 @@ export type AgentThreadData = {
  */
 export type ChatPage = Omit<AgentThreadData, 'id' | 'messages' | 'artifacts'> & {
   id: ThreadEntity['id'];
-  messageIds: EARS.EntityId[];
+  messageIds: IdOf[];
   /** Whether messages older than the page's first exist */
   hasMore: boolean;
 };
@@ -470,7 +290,7 @@ export type ChatPage = Omit<AgentThreadData, 'id' | 'messages' | 'artifacts'> & 
 /** A thread as its detail page shows it: its fields, its links, and its messages' ids (the \`detail\` view) */
 export type ThreadDetailView = Omit<ThreadExtendedData, 'messages'> & {
   id: ThreadEntity['id'];
-  messageIds: EARS.EntityId[];
+  messageIds: IdOf[];
 };
 
 /** An open tab's thread: its label, whether it is pinned, and its artifacts (the \`tab\` view) */
@@ -658,7 +478,7 @@ export interface ChatStateConfig {
   busy: boolean;
 }
 
-export type ThreadsSettings = import('#generated/settings.ts').SettingsOf<'threads'>;
+export type ThreadsSettings = Held<typeof settings>;
 
 export type AgentSettings = ThreadsSettings['chat'];
 
@@ -672,7 +492,7 @@ export interface MessageSearchResult {
   messageId: string;
   threadId: string;
   topic: string;
-  sender: MessageEntity['sender'];
+  sender: Message['sender'];
   timestamp: number;
   snippet: string;
   marks: Array<[start: number, end: number]>;
@@ -734,7 +554,7 @@ export type UserCommand = {
 };
 
 /** Where a message or a command went: the thread, and whether sending it started that thread */
-export type MessageSent = { threadId: EARS.EntityId; started: boolean };
+export type MessageSent = { threadId: IdOf; started: boolean };
 
 /**
  * What the threads system answers. What it stores is its views (\`be/views.ts\`); a window's writes and commands are
@@ -749,7 +569,7 @@ export type ThreadsAsks = {
       linkedThreads?: { id: string; relation: ThreadLinkRelation }[];
       parentThreadId?: string;
     };
-    answer: { id: EARS.EntityId };
+    answer: { id: IdOf };
   };
   UPDATE_THREAD_STATUS: { args: { threadId: string; status: string } };
   UPDATE_THREAD_FIELD: { args: { threadId: string; key: string; value: unknown } };
@@ -765,7 +585,7 @@ export type ThreadsAsks = {
   /** A thread forked from a message, which every window is told to show */
   FORK_THREAD: {
     args: { messageId: string; threadId?: string; threadTopic?: string };
-    answer: { threadId: EARS.EntityId };
+    answer: { threadId: IdOf };
     refuses: { invalid: {}; 'not-created': {} };
   };
   /** What a window's chat starts from */
@@ -778,7 +598,7 @@ export type ThreadsAsks = {
  */
 export type OutgoingThreadsEvents =
   /** Open this thread in the chat, in every window: one a flow opened, a first message or command started, or a fork */
-  | { type: 'SHOW_THREAD'; threadId: EARS.EntityId; restore?: boolean }
+  | { type: 'SHOW_THREAD'; threadId: IdOf; restore?: boolean }
   /**
    * The next characters of a streamed reply, for every window showing that message.
    *
@@ -791,14 +611,14 @@ export type OutgoingThreadsEvents =
    * gave it and a window that opened mid-stream can tell it has no run to append to — it shows the row until
    * the next durable write catches it up. `done` is the last one: the row is written before it is sent.
    */
-  | { type: 'MESSAGE_TEXT_APPENDED'; messageId: EARS.EntityId; at: number; text: string; done?: true }
+  | { type: 'MESSAGE_TEXT_APPENDED'; messageId: IdOf; at: number; text: string; done?: true }
   /**
    * The next characters of a growing block, the same feed for the field that grows rather than changes.
    *
    * `block` names which of the message's blocks the run belongs to, since a message holds several. A
    * block's label, state and re-projected lists are rewrites and travel on the row; this carries growth.
    */
-  | { type: 'MESSAGE_BLOCK_TEXT_APPENDED'; messageId: EARS.EntityId; blockId: EARS.EntityId; at: number; text: string; done?: true }
+  | { type: 'MESSAGE_BLOCK_TEXT_APPENDED'; messageId: IdOf; blockId: IdOf; at: number; text: string; done?: true }
   // A flow's notifications to every window: what the chat's input offers, and a state flashed beside a thread
   | { type: 'SET_MODE'; mode: string }
   | { type: 'SET_PHASE'; phase: string }

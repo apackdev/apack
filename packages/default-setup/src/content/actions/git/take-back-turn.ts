@@ -10,7 +10,7 @@
  */
 
 import type { ActionMeta } from '@apackdev/sdk/build';
-import type { Services, EntityId } from '#generated/services.ts';
+import type { Services, EntityId } from '../../../replaced/services.ts';
 import type { AgentTurnChanges, DiffArtifactContent } from '#features/threads/be/types.ts';
 
 export const meta: ActionMeta = {

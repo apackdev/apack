@@ -4,11 +4,11 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import type { ExecutionContext, StepInput } from '@apackdev/sdk/steps';
 import type { LogEvent } from '@apackdev/sdk/logger';
 import type { ActionEntity } from '@apackdev/sdk';
-import { servicesForAction } from '#generated/services.ts';
+import { servicesForAction } from '../../../../src/replaced/services.ts';
 import type { PackServiceAccess } from '@apackdev/sdk/services';
 import { registerPack, unregisterPack } from '@apackdev/testing/harness';
 import { runActionCode } from '#extensions/steps/action/sandbox.ts';
-import { repository } from '#generated/repository.ts';
+import { actionQueries } from '../../../../src/features/actions/be/repository/index.ts';
 import { testRootEvents } from '@apackdev/sdk/testing';
 import { packId } from '#generated/ref.ts';
 import { handler } from '#extensions/steps/action/runtime.ts';
@@ -70,7 +70,7 @@ describe('the action sandbox', () => {
   });
 
   it('runs a stored action through services.action with z and a logger named after the action', async () => {
-    vi.spyOn(repository.actionQueries, 'all').mockReturnValue([{ label: 'Say Hi', actionFn: ACTION } as ActionEntity]);
+    vi.spyOn(actionQueries, 'all').mockReturnValue([{ label: 'Say Hi', actionFn: ACTION } as ActionEntity]);
 
     const result = await actionService.executeIfFound('Say Hi', { name: 'direct' });
 
@@ -84,7 +84,7 @@ describe('the action sandbox', () => {
   // sends, and `action:<label>` is the string its logger is named, so one grep finds the send and the log lines
   // around it.
   it('stamps the pack and the action on what the action sends', async () => {
-    vi.spyOn(repository.actionQueries, 'all').mockReturnValue([{ label: 'Summarise Thread', actionFn: SENDING } as ActionEntity]);
+    vi.spyOn(actionQueries, 'all').mockReturnValue([{ label: 'Summarise Thread', actionFn: SENDING } as ActionEntity]);
     const sent: unknown[] = [];
     const stop = testRootEvents.onSurfaceSend((message) => sent.push(message));
 
@@ -139,7 +139,7 @@ describe('the action sandbox', () => {
 
   it('runs code that declares its own z and flowId', async () => {
     const shadowing = "const z = 1; const flowId = 'x'; return { z, flowId };";
-    vi.spyOn(repository.actionQueries, 'all').mockReturnValue([{ label: 'Shadow', actionFn: shadowing } as ActionEntity]);
+    vi.spyOn(actionQueries, 'all').mockReturnValue([{ label: 'Shadow', actionFn: shadowing } as ActionEntity]);
 
     expect(await actionService.executeIfFound('Shadow', {})).toEqual({ z: 1, flowId: 'x' });
   });

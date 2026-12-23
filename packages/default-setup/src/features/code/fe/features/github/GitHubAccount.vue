@@ -60,7 +60,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
-import { useState } from '#generated/state-fe.ts';
+import { useState } from '#generated/fe.ts';
 
 const { child } = useState('code');
 const { state: github, send } = useState(() => child('github'));

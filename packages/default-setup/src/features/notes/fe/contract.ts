@@ -1,10 +1,9 @@
 // The notes surface's contract: the state it publishes and what other surfaces may send it.
 //
-// A leaf: it imports no machine, no other feature and nothing from `#generated/*` but `types` and `ears`, which is
-// what lets codegen read the contract without resolving the machine — whose own imports cycle back through
-// `#generated/events`. `apack.json` names it at `features[].surface.contract`.
+// A leaf: it imports no machine and no other feature. `#generated/state` takes it from here, and the type of every machine
+// is worked out from that.
 import type { NavHistory, SurfaceInbox } from '@apackdev/sdk/fe';
-import type { NoteSummary } from '#generated/types.ts';
+import type { NoteSummary } from '../be/types.ts';
 
 export interface NotesContext {
   /** Every note as the tree shows it: the tree view's last result, with this window's edits on top */
@@ -36,7 +35,6 @@ export interface NotesContext {
 export type NotesInboxEvent = { type: 'NOTE.OPEN'; noteId: string };
 
 export type Contract = {
-  opens: 'Note';
   state: NotesContext;
   inbox: SurfaceInbox<{ pack: NotesInboxEvent }>;
 };

@@ -6,7 +6,8 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { resetTestData, startApp } from '@apackdev/testing/harness';
-import { getDataDirPath } from '#generated/paths.ts';
+import { packDataDir } from '@apackdev/sdk/utils';
+import { packId } from '#generated/ref.ts';
 import { answered, refused } from '../../../_support/asks.ts';
 
 const dirs: string[] = [];
@@ -91,7 +92,7 @@ it("keeps a discard through a prune of the repository, since it is kept with the
   const undone = app!.ask('code', { type: 'commit.RESTORE_DISCARDED', id: kept.id! }, asWindow);
 
   await answered(undone);
-  expect(fs.existsSync(getDataDirPath('checkpoints')), "and the copy is in the pack's own data").toBe(true);
+  expect(fs.existsSync(packDataDir(packId, 'checkpoints')), "and the copy is in the pack's own data").toBe(true);
 });
 
 it('tells the window a discard that is no longer kept cannot be put back', async () => {
@@ -100,7 +101,7 @@ it('tells the window a discard that is no longer kept cannot be put back', async
   const { kept } = (await answered(discarded)) as { kept: Kept };
   // The copy dropped and the write's journal entry kept, as the store drops a copy past its age: the store's refs to
   // its copies deleted, as the engine's own spec of this does
-  const checkpoints = getDataDirPath('checkpoints');
+  const checkpoints = packDataDir(packId, 'checkpoints');
   const stores = fs
     .readdirSync(checkpoints, { recursive: true, encoding: 'utf8' })
     .filter((entry) => path.basename(entry) === 'HEAD' && fs.existsSync(path.join(checkpoints, path.dirname(entry), 'objects')))

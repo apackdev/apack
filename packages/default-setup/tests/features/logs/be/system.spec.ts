@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { system } from '@apackdev/state';
 import { defectGuard, manualClock } from '@apackdev/state/testing';
 import { createLogger } from '@apackdev/sdk/logger';
-import { featureSettings } from '#generated/settings.ts';
+import { settingsOf } from '#generated/settings.ts';
 import logsSystem from '#features/logs/be/system.ts';
 import { registration } from '#generated/pack-entry.ts';
 
@@ -69,7 +69,7 @@ describe('logs system', () => {
   it('keeps the newest logs and trims the oldest when maxLogs is reduced', () => {
     vi.spyOn(console, 'info').mockImplementation(() => {});
     let maxLogs = 10;
-    const realForFeature = featureSettings.forFeature.bind(featureSettings);
+    const realForFeature = settingsOf.bind(featureSettings);
     vi.spyOn(featureSettings, 'forFeature').mockImplementation(((feature: string) => {
       if (feature === 'logs') {
         return {

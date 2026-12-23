@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppGitRepository } from '#features/code/be/services/app-git-repository.ts';
 import * as githubFeature from '#features/code/be/features/github.ts';
-import { featureSettings } from '#generated/settings.ts';
+import { settingsOf } from '#generated/settings.ts';
 import { cliService } from '#features/code/be/services/cli.ts';
 
 describe('cliService repository lifecycle', () => {
@@ -16,7 +16,7 @@ describe('cliService repository lifecycle', () => {
     opened.length = 0;
     closed.length = 0;
 
-    const realForFeature = featureSettings.forFeature.bind(featureSettings);
+    const realForFeature = settingsOf.bind(featureSettings);
     vi.spyOn(featureSettings, 'forFeature').mockImplementation(((feature: string) => {
       if (feature === 'code') {
         return {

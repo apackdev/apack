@@ -1,11 +1,12 @@
-import { within, type Each, type Read } from '@apackdev/state';
-import { featureSettings } from '#generated/settings.ts';
-import { repository } from '#generated/repository.ts';
-import { services } from '#generated/services.ts';
+import { within, type Each, type Read, type State, type Shape } from '@apackdev/state';
+import { settingsOf } from '#generated/settings.ts';
+import { flowsQueries } from '../../flows/be/repository/index.ts';
+import { brainQueries, brainCommands } from './repository/index.ts';
+import { services } from '@apackdev/sdk/services';
 import { state } from '#generated/state.ts';
-import type { EARS } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
 import type { ContractAsks, IncomingOnlyEventsOf, NormalizeAsks } from '@apackdev/sdk/events';
-import type { HostLifecycleEvents, StateMatchesContract } from '@apackdev/sdk/framework';
+import type { HostLifecycleEvents } from '@apackdev/sdk/framework';
 import type { RunNodeId } from '@apackdev/sdk/steps';
 import { createLogger, reportError, setDebugEnabled, isDebugEnabled } from '@apackdev/sdk/logger';
 
@@ -19,12 +20,12 @@ const logger = createLogger('brain');
  * The flow the brain runs: the flow with the root role. Undefined when there's nothing to run, and the brain stops:
  * no flows yet, or flows without a root flow (`noRootFlowError`; the brain never picks one).
  */
-const rootFlowToRun = (): EARS.EntityId | undefined => repository.flowsQueries.rootFlow();
+const rootFlowToRun = (): IdOf | undefined => flowsQueries.rootFlow();
 
 /** The error the brain can't start with: flows exist but none has the root role. Undefined with a root flow or no flows */
 function noRootFlowError(): Error | undefined {
-  if (repository.flowsQueries.rootFlow()) return undefined;
-  const flowCount = repository.flowsQueries.list().flows.length;
+  if (flowsQueries.rootFlow()) return undefined;
+  const flowCount = flowsQueries.list().flows.length;
   if (flowCount === 0) return undefined;
   return new Error(
     `No flow has the root role (${flowCount} flows exist): mark one \`root: true\` in its flow source, or make one the root flow in Flows`,
@@ -37,11 +38,11 @@ function reportStartError(error: Error) {
 
 /** The brain's state (`BRAIN_STATE`). Inspection is restored from the settings, on by default in development */
 function buildBrainState(
-  runningRootFlowId: EARS.EntityId | undefined,
+  runningRootFlowId: IdOf | undefined,
   startError: Error | undefined,
   paused: boolean,
 ): Extract<OutgoingBrainEvents, { type: 'BRAIN_STATE' }> {
-  const inspectEnabled = featureSettings.forFeature('brain').get()?.inspectEnabled ?? process.env.NODE_ENV !== 'production';
+  const inspectEnabled = settingsOf('brain').get()?.inspectEnabled ?? process.env.NODE_ENV !== 'production';
   setDebugEnabled('brain', inspectEnabled);
   return {
     type: 'BRAIN_STATE',
@@ -52,7 +53,7 @@ function buildBrainState(
 }
 
 /** A flow run's tree, as a window opens it */
-const openedRun = (runNodeId: RunNodeId) => ({ runNodeId, data: repository.brainQueries.extendedRunNodeData(runNodeId) });
+const openedRun = (runNodeId: RunNodeId) => ({ runNodeId, data: brainQueries.extendedRunNodeData(runNodeId) });
 
 /** Collects `flowRunNodeId` and every active descendant subflow spawned under it. */
 function collectDescendantFlowIds(flows: Readonly<Record<string, Read<BrainFlowSpec>>>, rootId: string): Set<string> {
@@ -76,7 +77,7 @@ type QueuedBrainEvent = {
   readonly targetFlowId?: string;
 };
 
-type BrainShape = {
+export type BrainShape = {
   data: {
     startError: Error | undefined;
     startErrorReported: boolean;
@@ -87,7 +88,7 @@ type BrainShape = {
     stopped: {};
     running: {
       data: {
-        runningRootFlowId: EARS.EntityId | undefined;
+        runningRootFlowId: IdOf | undefined;
         rootRunId: RunNodeId | undefined;
         flows: Record<string, BrainFlowSpec>;
         eventQueue: QueuedBrainEvent[];
@@ -159,7 +160,11 @@ function dispatchBrainEvent(
   }
 }
 
-export const brainSystem = state<BrainShape, BrainEvent, NormalizeAsks<ContractAsks<Contract>>>()({
+export const brainSystem: State<Shape, BrainEvent, NormalizeAsks<ContractAsks<Contract>>> = state<
+  BrainShape,
+  BrainEvent,
+  NormalizeAsks<ContractAsks<Contract>>
+>()({
   data: {
     startError: undefined,
     startErrorReported: false,
@@ -189,7 +194,7 @@ export const brainSystem = state<BrainShape, BrainEvent, NormalizeAsks<ContractA
       const newState = !currentState;
       setDebugEnabled('brain', newState);
 
-      featureSettings.forFeature('brain').set({ path: ['inspectEnabled'], value: newState });
+      settingsOf('brain').set({ path: ['inspectEnabled'], value: newState });
 
       broadcast('brain', {
         type: 'INSPECT_TOGGLED',
@@ -204,10 +209,10 @@ export const brainSystem = state<BrainShape, BrainEvent, NormalizeAsks<ContractA
       const rootRunId = isRunning ? snapshot.data.rootRunId : undefined;
       let flowData: FlowRunNodeData;
       try {
-        flowData = flowId ? repository.brainQueries.extendedRunNodeData(flowId) : repository.brainQueries.rootData(rootRunId);
+        flowData = flowId ? brainQueries.extendedRunNodeData(flowId) : brainQueries.rootData(rootRunId);
       } catch {
         // A run the history no longer holds (pruned, or the data replaced)
-        flowData = { flowRunNodeId: '' as EARS.EntityId, runNodeTree: [], possibleEvents: [], flowHierarchy: [] };
+        flowData = { flowRunNodeId: '' as IdOf, runNodeTree: [], possibleEvents: [], flowHierarchy: [] };
       }
       return {
         data: flowData,
@@ -278,7 +283,7 @@ export const brainSystem = state<BrainShape, BrainEvent, NormalizeAsks<ContractA
           };
         }
 
-        const { rootFlow, rootFlowRunNode } = repository.brainCommands.createRootFlowRunNode();
+        const { rootFlow, rootFlowRunNode } = brainCommands.createRootFlowRunNode();
         const { nodes: eventNodes, hasPersistentTriggers } = loadFlowTriggers(rootFlow.id, rootFlowRunNode.id);
         const rootSpec: BrainFlowSpec = {
           flowRunNodeId: rootFlowRunNode.id,
@@ -318,23 +323,21 @@ export const brainSystem = state<BrainShape, BrainEvent, NormalizeAsks<ContractA
         // A run is opened while the brain runs; stopped, the bus answers that nothing took the ask
         OPEN_RUN_NODE: ({ runNodeId }, { refuse }) => {
           const id = runNodeId as RunNodeId;
-          if (repository.brainQueries.runNodeById(id)?.kind !== 'flow') {
+          if (brainQueries.runNodeById(id)?.kind !== 'flow') {
             throw refuse('not-a-flow', 'Only a flow run opens');
           }
           return openedRun(id);
         },
         GO_BACK_RUN_NODE: ({ currentFlowRunNodeId }, { data }) => {
           const current = currentFlowRunNodeId as RunNodeId | undefined;
-          const parentFlow = current ? repository.brainQueries.parentFlowOf(current) : undefined;
-          const flowData = parentFlow
-            ? repository.brainQueries.extendedRunNodeData(parentFlow.id)
-            : repository.brainQueries.rootData(data.rootRunId);
+          const parentFlow = current ? brainQueries.parentFlowOf(current) : undefined;
+          const flowData = parentFlow ? brainQueries.extendedRunNodeData(parentFlow.id) : brainQueries.rootData(data.rootRunId);
           return { runNodeId: flowData.flowRunNodeId, data: flowData };
         },
         GET_RUN_NODE_DETAILS: ({ runNodeId }) => {
           const id = runNodeId as RunNodeId;
-          const runNode = repository.brainQueries.runNodeById(id);
-          const revealIn = repository.brainQueries.revealIn(id);
+          const runNode = brainQueries.runNodeById(id);
+          const revealIn = brainQueries.revealIn(id);
           // Said as JSON, where a missing run node has to be: null
           return { runNodeId: id, details: runNode ? { ...runNode, ...(revealIn && { revealIn }) } : null };
         },
@@ -463,8 +466,3 @@ export const brainSystem = state<BrainShape, BrainEvent, NormalizeAsks<ContractA
     },
   },
 });
-
-const _contractMatches: StateMatchesContract<typeof brainSystem, Contract> = true;
-void _contractMatches;
-
-export default brainSystem;

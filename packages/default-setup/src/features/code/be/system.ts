@@ -1,4 +1,4 @@
-import { featureSettings } from '#generated/settings.ts';
+import { settingsOf } from '#generated/settings.ts';
 /**
  * Directory State Management:
  *
@@ -16,11 +16,21 @@ import { featureSettings } from '#generated/settings.ts';
  */
 import type { Contract } from './contract.ts';
 import type { AppSettings } from '@apackdev/sdk/types';
-import { services } from '#generated/services.ts';
+import { services } from '@apackdev/sdk/services';
 import { state, type PackNet } from '#generated/state.ts';
 import type { ContractAsks, IncomingOnlyEventsOf, NormalizeAsks } from '@apackdev/sdk/events';
-import type { HostLifecycleEvents, StateMatchesContract } from '@apackdev/sdk/framework';
-import { answered, given, state as standaloneState, type Answered, type AskScope, type Outcome, type Read } from '@apackdev/state';
+import type { HostLifecycleEvents } from '@apackdev/sdk/framework';
+import {
+  answered,
+  given,
+  state as standaloneState,
+  type Answered,
+  type AskScope,
+  type Outcome,
+  type Read,
+  type State,
+  type Shape,
+} from '@apackdev/state';
 import { clearCliPathCache, isCliName, testCli, type CliName } from './utils/resolve-cli.ts';
 import { createLogger, setDebugEnabled } from '@apackdev/sdk/logger';
 import {
@@ -129,7 +139,7 @@ type TestCliCallInput = {
   readonly configuredPath?: string;
 };
 
-type CodeShape = {
+export type CodeShape = {
   data: CodeSystemContext;
   states: {
     booting: {};
@@ -419,7 +429,7 @@ const DELEGATED_CHILD_ASKS: DelegatedAskHandlers = {
     ),
 };
 
-export const codeSystem = state<CodeShape, CodeEvent, CodeNormalizedAsks>()({
+export const codeSystem: State<Shape, CodeEvent, CodeNormalizedAsks> = state<CodeShape, CodeEvent, CodeNormalizedAsks>()({
   data: {
     baseDirectory: null,
     defaultBaseDirectory: null,
@@ -434,7 +444,7 @@ export const codeSystem = state<CodeShape, CodeEvent, CodeNormalizedAsks>()({
       run: () => {
         const githubRuntime = createGitHubRuntime();
         try {
-          const codeSettings = featureSettings.forFeature('code').get();
+          const codeSettings = settingsOf('code').get();
           const projects = services.settings.get<AppSettings>({ kind: 'app' }).projects;
 
           // Resolve initial directory using priority chain
@@ -518,7 +528,7 @@ export const codeSystem = state<CodeShape, CodeEvent, CodeNormalizedAsks>()({
           done: (outcome, { input, broadcast }) => {
             if (outcome.ok) {
               if (outcome.value.success) {
-                featureSettings.forFeature('code').set({ path: ['cliPaths', input.provider], value: outcome.value.resolvedPath });
+                settingsOf('code').set({ path: ['cliPaths', input.provider], value: outcome.value.resolvedPath });
               } else {
                 cliLogger.error(`CLI test failed for "${input.provider}"`, { error: outcome.value.error });
               }
@@ -546,7 +556,7 @@ export const codeSystem = state<CodeShape, CodeEvent, CodeNormalizedAsks>()({
             });
             return;
           }
-          const configuredPath = featureSettings.forFeature('code').get().cliPaths[provider];
+          const configuredPath = settingsOf('code').get().cliPaths[provider];
           call('testCli', provider, { provider, configuredPath });
         },
 
@@ -608,14 +618,14 @@ export const codeSystem = state<CodeShape, CodeEvent, CodeNormalizedAsks>()({
 
         SET_BASE_DIRECTORY: (event, { data, tell, child, broadcast }) => {
           if (event.fromUserNavigation !== false) {
-            featureSettings.forFeature('code').set({ path: ['baseDirectory'], value: event.path });
+            settingsOf('code').set({ path: ['baseDirectory'], value: event.path });
           }
           if (event.path === data.baseDirectory) return;
 
           const repo = openGitRepository(event.path, {
             readGitHubToken: () => storedSignIn(data.githubRuntime)?.token,
           });
-          const codeSettings = featureSettings.forFeature('code').get();
+          const codeSettings = settingsOf('code').get();
           repo.setFetchConfig(codeSettings?.autoFetchRemote ?? false, codeSettings?.autoFetchIntervalSeconds ?? 180);
 
           const repoHandle = registerRepository(repo);
@@ -678,7 +688,7 @@ export const codeSystem = state<CodeShape, CodeEvent, CodeNormalizedAsks>()({
       answers: {
         GET_CODE_START: (_args, { data }) => ({
           baseDirectory: data.baseDirectory,
-          settings: featureSettings.forFeature('code').get(),
+          settings: settingsOf('code').get(),
         }),
         /** Everything under the folder the user opened, for the picker */
         'commit.LIST_REPOSITORIES': async (_args, { data }) => {
@@ -704,8 +714,5 @@ export const codeSystem = state<CodeShape, CodeEvent, CodeNormalizedAsks>()({
     },
   },
 });
-
-const _contractMatches: StateMatchesContract<typeof codeSystem, Contract> = true;
-void _contractMatches;
 
 export default codeSystem;

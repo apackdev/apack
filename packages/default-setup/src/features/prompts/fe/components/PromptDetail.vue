@@ -105,13 +105,12 @@ import { computed } from 'vue';
 import { ExternalLink } from 'lucide-vue-next';
 import NameSaveHeader from '@apackdev/ui/design/NameSaveHeader';
 import CollapsibleSection from '@apackdev/ui/design/CollapsibleSection';
-import type { Category } from '#generated/types.ts';
+import type { Category } from '../../../actions/be/types.ts';
 import PromptInputsEditor from './PromptInputsEditor.vue';
 import CodeEditor from '@apackdev/ui/design/CodeEditor';
 import { useDslLibs } from '@apackdev/ui/monaco/scripts';
 import JsonSchemaEditor from '@apackdev/ui/components/JsonSchemaEditor';
-import { openSurface } from '#generated/fe.ts';
-import { useState } from '#generated/state-fe.ts';
+import { openSurface, useState } from '#generated/fe.ts';
 import type { PromptEntity } from '@apackdev/sdk';
 import type { TemplateInput } from '@apackdev/sdk';
 

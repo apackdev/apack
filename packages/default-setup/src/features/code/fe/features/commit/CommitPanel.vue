@@ -1291,7 +1291,7 @@ import { whatCanBeDone, type Availability, type UnavailableReason } from '@apack
 import { computed, onBeforeUnmount, ref, nextTick, useId, useTemplateRef, watch } from 'vue';
 import { within } from '@apackdev/state';
 import { useShell } from '@apackdev/sdk/fe';
-import { useState } from '#generated/state-fe.ts';
+import { useState } from '#generated/fe.ts';
 import type { Read } from '@apackdev/state';
 import type { GitStatusFile } from '#features/code/fe/features/commit/state.ts';
 import type {

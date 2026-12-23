@@ -118,7 +118,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue';
 import { ChevronRight, Database, Tag, Link, Box, Hash, Network, Search, X, FoldVertical } from 'lucide-vue-next';
-import { useState } from '#generated/state-fe.ts';
+import { useState } from '#generated/fe.ts';
 
 const { state: database, send } = useState('database');
 

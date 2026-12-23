@@ -18,16 +18,16 @@ import { registerPack, startApp, unregisterPack, type TestApp } from '@apackdev/
 import { importCompiledContent } from '@apackdev/sdk/utils';
 import { commandsFromDocuments } from '@apackdev/sdk/commands';
 import { createCommandsApplier, createDocumentsApplier, createFormatApplier } from '@apackdev/sdk/content';
-import { repository } from '#generated/repository.ts';
+import { libraryQueries, libraryCommands } from '../../../../src/features/library/be/repository/index.ts';
 import manifest from '../../../../apack.json';
 
 /** Where `apack pack build` writes this pack's compiled content */
 const DIST = path.resolve(import.meta.dirname, '../../../../dist', 'runtime', 'content');
 
 const commandNames = (event: unknown) => (event as { commands: Array<{ name: string }> }).commands.map((command) => command.name);
-const commandDocuments = () => repository.libraryQueries.getDocuments().filter((document) => document.documentType === 'commands');
+const commandDocuments = () => libraryQueries.getDocuments().filter((document) => document.documentType === 'commands');
 const field = (key: string, value: string) => [{ type: 'field' as const, fields: [{ key, value }] }];
-const documentNamed = (name: string) => repository.libraryQueries.getDocuments().find((document) => document.name === name)!;
+const documentNamed = (name: string) => libraryQueries.getDocuments().find((document) => document.name === name)!;
 
 /**
  * The dependent pack, registered as the app registers an installed pack: the SDK's appliers for its
@@ -117,7 +117,7 @@ describe('slash commands from the library commands folder', () => {
 
   it('lists a command from any command document, wherever it sits', async () => {
     await appliedApp();
-    repository.libraryCommands.createDocument('elsewhere', field('loose', 'Anywhere'), [], undefined, undefined, undefined, 'commands');
+    libraryCommands.createDocument('elsewhere', field('loose', 'Anywhere'), [], undefined, undefined, undefined, 'commands');
 
     expect(commandsFromDocuments().map((command) => command.name)).toContain('loose');
   });
@@ -256,11 +256,11 @@ describe('slash commands from the library commands folder', () => {
 
   it("nests a dependent pack's command document in default-setup's folders, and lists its commands", async () => {
     await appliedApp();
-    const before = repository.libraryQueries.getCollections();
+    const before = libraryQueries.getCollections();
 
     importCompiledContent({ compiledDir: dependentPackCommands('Team commands', 'team-standup') });
 
-    const collections = repository.libraryQueries.getCollections();
+    const collections = libraryQueries.getCollections();
     expect(collections.filter((collection) => collection.name === 'internal')).toHaveLength(1);
     expect(collections.find((collection) => collection.name === 'internal')!.id).toBe(
       before.find((collection) => collection.name === 'internal')!.id,
@@ -308,15 +308,7 @@ describe('slash commands from the library commands folder', () => {
   it('keeps the first definition of a command two documents define', async () => {
     await appliedApp();
     const original = commandsFromDocuments().find((command) => command.name === 'cc-resume')!;
-    repository.libraryCommands.createDocument(
-      'zz-override',
-      field('cc-resume', 'Shadowed'),
-      [],
-      undefined,
-      undefined,
-      undefined,
-      'commands',
-    );
+    libraryCommands.createDocument('zz-override', field('cc-resume', 'Shadowed'), [], undefined, undefined, undefined, 'commands');
     expect(commandsFromDocuments().filter((command) => command.name === 'cc-resume')).toEqual([original]);
   });
 });

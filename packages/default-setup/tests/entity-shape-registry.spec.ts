@@ -3,9 +3,9 @@
 import { describe, expectTypeOf, it } from 'vitest';
 import type { BaseEntity } from '@apackdev/sdk/ears';
 import type { SdkEntityShapes, ActionEntity, FlowEntity, NodeBase } from '@apackdev/sdk';
-import type { NodeEntity } from '#generated/types.ts';
-import type { EntityShape, OwnEntityShapes, PackShapes } from '#generated/ears.ts';
-import type { MessageEntity, ThreadShape } from '#features/threads/be/types.ts';
+import type { NodeEntity } from '../src/extensions/steps/nodes.ts';
+import type { OwnEntityShapes, PackShapes } from '#generated/ears.ts';
+import type { Thread, Message, Message as MessageEntity, Thread as ThreadShape } from '../src/features/threads/entities.ts';
 
 describe('PackShapes', () => {
   it('maps declared entities to their shape types, a numbered one with the short code its entry declares', () => {
@@ -33,21 +33,21 @@ describe('PackShapes', () => {
 
 describe('EntityShape<E>', () => {
   it('types declared fields exactly, with the base entity fields', () => {
-    expectTypeOf<EntityShape<'Action'>['actionFn']>().toEqualTypeOf<string>();
-    expectTypeOf<EntityShape<'Thread'>['topic']>().toEqualTypeOf<string>();
-    expectTypeOf<EntityShape<'Thread'>['pinned']>().toEqualTypeOf<boolean | undefined>();
-    expectTypeOf<EntityShape<'Flow'>['flowType']>().toEqualTypeOf<'workflow' | 'integration'>();
-    expectTypeOf<EntityShape<'Message'>['sender']>().toEqualTypeOf<'user' | 'assistant' | 'system' | 'marker'>();
-    expectTypeOf<EntityShape<'Action'>['createdAt']>().toEqualTypeOf<number>();
+    expectTypeOf<PackShapes['Action']['actionFn']>().toEqualTypeOf<string>();
+    expectTypeOf<Thread['topic']>().toEqualTypeOf<string>();
+    expectTypeOf<Thread['pinned']>().toEqualTypeOf<boolean | undefined>();
+    expectTypeOf<PackShapes['Flow']['flowType']>().toEqualTypeOf<'workflow' | 'integration'>();
+    expectTypeOf<Message['sender']>().toEqualTypeOf<'user' | 'assistant' | 'system' | 'marker'>();
+    expectTypeOf<PackShapes['Action']['createdAt']>().toEqualTypeOf<number>();
   });
 
   it('rejects a field the shape does not declare', () => {
     // @ts-expect-error Action has no such field
-    expectTypeOf<EntityShape<'Action'>['notAField']>().toBeUnknown();
+    expectTypeOf<PackShapes['Action']['notAField']>().toBeUnknown();
   });
 
   it('reads an undeclared entity as base fields plus unknown values, never any', () => {
-    expectTypeOf<EntityShape<'SomeFutureEntity'>>().toEqualTypeOf<BaseEntity & Record<string, unknown>>();
-    expectTypeOf<EntityShape<'SomeFutureEntity'>['anything']>().toBeUnknown();
+    expectTypeOf<PackShapes['SomeFutureEntity']>().toEqualTypeOf<BaseEntity & Record<string, unknown>>();
+    expectTypeOf<PackShapes['SomeFutureEntity']['anything']>().toBeUnknown();
   });
 });

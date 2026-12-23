@@ -208,7 +208,7 @@ import {
 } from 'lucide-vue-next';
 import Button from '@apackdev/ui/design/Button';
 import { ContextMenuRoot, ContextMenuTrigger, ContextMenuContent, ContextMenuItem, ContextMenuPortal, ContextMenuSeparator } from 'reka-ui';
-import type { LibraryItem } from '#generated/types.ts';
+import type { LibraryItem } from '../../be/types.ts';
 import { formatDate, pathOnDisk } from '../utils/naming.ts';
 
 const props = defineProps<{

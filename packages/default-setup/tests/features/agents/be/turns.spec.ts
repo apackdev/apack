@@ -6,8 +6,8 @@ import { unqueue } from '#features/agents/be/agents.ts';
 import { changeTurn, turnById } from '#features/agents/be/repository.ts';
 import { endAllTurns, endTurn, isHeld, settleTurns } from '#features/agents/be/turn.ts';
 import { transact } from '#generated/ears.ts';
-import { repository } from '#generated/repository.ts';
-import { featureSettings } from '#generated/settings.ts';
+import { chatQueries } from '../../../../src/features/threads/be/repository/index.ts';
+import { settingsOf } from '#generated/settings.ts';
 import { agentsAtWork, toldTo } from './_support/agents-at-work.ts';
 import { AGENTS, chatWith, permit, reply, restartApp, toldToFlows } from './_support/chats.ts';
 
@@ -32,7 +32,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
         endedAt: expect.any(Number),
       });
       expect(one.shown()).toEqual(['user: think how hard then read notes.txt then say done with it', 'assistant: [ok] done with it']);
-      const [, answered] = repository.chatQueries.threadData(one.thread)!.messages!;
+      const [, answered] = chatQueries.threadData(one.thread)!.messages!;
       expect(answered).toMatchObject({ id: one.turns()[0].reply, responseTimestamp: expect.any(Number) });
       expect(answered.blocks!.map(({ type, props }) => [type, props.state])).toEqual([
         ['thinking', 'done'],
@@ -75,16 +75,14 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     it('fails with how to get the agent where it is not there, and leaves the thread to the next message', async () => {
       const one = chat();
       const program = `${work.folder}/nothing-here`;
-      featureSettings.forFeature('agents').set({ path: ['agents', provider.id], value: { program } });
+      settingsOf('agents').set({ path: ['agents', provider.id], value: { program } });
       one.say('say hello');
       const { error } = await one.quiet();
       expect(error).toContain(program);
       expect(one.shown()).toEqual(['user: say hello', `assistant: ⚠️ ${error}`]);
 
       const { paths } = work.fakes;
-      featureSettings
-        .forFeature('agents')
-        .set({ path: ['agents', provider.id], value: { program: paths[provider.id as keyof typeof paths] } });
+      settingsOf('agents').set({ path: ['agents', provider.id], value: { program: paths[provider.id as keyof typeof paths] } });
       one.say('say hello');
       expect(await one.quiet()).toMatchObject({ state: 'done' });
     });
@@ -219,7 +217,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
         'assistant: [ok] hello\n\n⚠️ The app was restarted before this was done',
         'user: (cancelled) say two',
       ]);
-      expect(repository.chatQueries.threadData(one.thread)!.messages![1].blocks![0].props).toMatchObject({ state: 'error' });
+      expect(chatQueries.threadData(one.thread)!.messages![1].blocks![0].props).toMatchObject({ state: 'error' });
       one.say('say here again');
       expect(await one.quiet()).toMatchObject({ state: 'done' });
     });
@@ -245,7 +243,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       one.stop();
       restartApp();
       expect(one.turns()).toMatchObject([{ state: 'stopped', endedAt: expect.any(Number) }]);
-      expect(repository.chatQueries.threadData(one.thread)!.messages![1].blocks![0].props).toMatchObject({ state: 'done' });
+      expect(chatQueries.threadData(one.thread)!.messages![1].blocks![0].props).toMatchObject({ state: 'done' });
     });
 
     it('fails a turn that waits for a secret, which is not kept', async () => {
@@ -263,7 +261,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
   describe('the folder a turn runs in', () => {
     const nowhere = () => {
       const one = chat();
-      featureSettings.forFeature('code').set({ path: ['defaultBaseDirectory'], value: '' });
+      settingsOf('code').set({ path: ['defaultBaseDirectory'], value: '' });
       return one;
     };
 
@@ -278,7 +276,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       await one.quiet();
       expect(one.shown()).toEqual(['user: say hello', `asked: Selected: ${work.folder}`, 'assistant: hello']);
       expect(one.turns()).toMatchObject([{ state: 'done' }]);
-      expect(featureSettings.forFeature('code').get()?.defaultBaseDirectory).toBe(work.folder);
+      expect(settingsOf('code').get()?.defaultBaseDirectory).toBe(work.folder);
     });
 
     it('is asked for no more once the user says something else', async () => {

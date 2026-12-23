@@ -1,5 +1,5 @@
 import type { FlowDSL } from '@apackdev/sdk/build';
-import { entry, on, keepAlive, action, branch } from '#generated/flow-helpers.ts';
+import { entry, on, keepAlive, action, branch } from '../../extensions/steps/flow-helpers.ts';
 
 /**
  * Claude Code mode flow.

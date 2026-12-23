@@ -1,7 +1,8 @@
 import type { ExecutionContext, StepInput } from '@apackdev/sdk/steps';
 import { reportError, createLogger } from '@apackdev/sdk/logger';
 import { isEntityType } from '@apackdev/sdk/ears';
-import { EARS, create, transact } from '#generated/ears.ts';
+import { create, transact } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
 import type { CreateNode } from './types.ts';
 
 const brainLogger = createLogger('brain', { debug: true });
@@ -48,7 +49,7 @@ export function reportStepError(
       phase: `${n.nodeType}.execute`,
       flowRunNodeId: ctx.flowRunNodeId,
       runNodeId: input.runNodeId,
-      nodeId: n.id as EARS.EntityId,
+      nodeId: n.id as IdOf,
       nodeLabel: n.label,
       nodeType: n.nodeType,
       eventType: ctx.event?.type,

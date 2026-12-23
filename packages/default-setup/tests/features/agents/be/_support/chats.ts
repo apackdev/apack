@@ -8,10 +8,13 @@ import { codexAgent } from '#features/agents/be/providers/codex/index.ts';
 import { addSession, findSession, latestTurnOf, turnsOf } from '#features/agents/be/repository.ts';
 import { findOpenRequest, type AskedOfUser } from '#features/agents/be/requests.ts';
 import { endAllTurns, isHeld, settleTurns } from '#features/agents/be/turn.ts';
-import type { RequestAnswer, Turn } from '#features/agents/be/types.ts';
-import type { MessageEntity, ToolActivityEntry } from '#features/threads/be/types.ts';
-import { transact, type EARS } from '#generated/ears.ts';
-import { repository } from '#generated/repository.ts';
+import type { RequestAnswer } from '#features/agents/be/types.ts';
+import type { Turn } from '../../../../../src/features/agents/entities.ts';
+import type { ToolActivityEntry } from '#features/threads/be/types.ts';
+import type { Message } from '../../../../../src/features/threads/entities.ts';
+import { transact } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
+import { threadCommands, chatQueries } from '../../../../../src/features/threads/be/repository/index.ts';
 import type { AgentsAtWork } from './agents-at-work.ts';
 
 export interface Agent {
@@ -39,7 +42,7 @@ export type Chat = ReturnType<typeof chatWith>;
 /** A thread whose agent works in the spec's folder */
 export function chatWith(work: AgentsAtWork, provider: AgentProvider, settings: Record<string, unknown> = {}) {
   const thread = transact(() => {
-    const { id } = repository.threadCommands.create({ topic: 'A chat', instructions: '' });
+    const { id } = threadCommands.create({ topic: 'A chat', instructions: '' });
     addSession({ thread: id, provider: provider.id, cwd: work.folder, settings });
     return id;
   });
@@ -47,7 +50,7 @@ export function chatWith(work: AgentsAtWork, provider: AgentProvider, settings: 
 }
 
 /** A thread there is, as its user has it */
-export function inThread(thread: EARS.EntityId, { id: agent }: AgentProvider) {
+export function inThread(thread: IdOf, { id: agent }: AgentProvider) {
   return {
     thread,
     say: (text: string, over: Partial<SendArgs> = {}) => send({ threadId: thread, agent, plan: false, text, ...over }, scope),
@@ -62,7 +65,7 @@ export function inThread(thread: EARS.EntityId, { id: agent }: AgentProvider) {
 }
 
 /** Waits for a thread to have nothing under way, and answers its last turn */
-export async function quietIn(thread: EARS.EntityId): Promise<Turn> {
+export async function quietIn(thread: IdOf): Promise<Turn> {
   await settles(() => {
     if (isHeld(thread)) throw new Error(`Something is under way in the thread: ${shownIn(thread).join(' | ')}`);
   });
@@ -70,7 +73,7 @@ export async function quietIn(thread: EARS.EntityId): Promise<Turn> {
 }
 
 /** The first thing that waits for the user in a thread, once something does */
-export async function askedIn(thread: EARS.EntityId): Promise<AskedOfUser> {
+export async function askedIn(thread: IdOf): Promise<AskedOfUser> {
   return settles(() => {
     const [open] = latestTurnOf(thread)?.requests ?? [];
     const asked = open && findOpenRequest(open.messageId, open.blockId);
@@ -89,8 +92,8 @@ export function permit(asked: AskedOfUser, allows = true) {
 }
 
 /** What a thread shows, each message in a line: whose it is, how its tools went, and its text */
-export function shownIn(thread: EARS.EntityId): string[] {
-  return ((repository.chatQueries.threadData(thread)?.messages ?? []) as MessageEntity[]).map((message) => {
+export function shownIn(thread: IdOf): string[] {
+  return ((chatQueries.threadData(thread)?.messages ?? []) as Message[]).map((message) => {
     const { sender, text, status, asideText, blocks = [] } = message;
     if (blocks.some(({ type }) => type === 'request')) return `asked: ${asideText ?? text}`;
     const tools = blocks.flatMap(({ type, props }) =>

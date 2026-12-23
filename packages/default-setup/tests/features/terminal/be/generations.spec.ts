@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { resetTestData, startApp, takeSystemErrors } from '@apackdev/testing/harness';
 import { recordingBroker } from './_support/recording-broker.ts';
 import { answered } from '../../../_support/answered.ts';
-import { repository } from '#generated/repository.ts';
+import { terminalQueries } from '../../../../src/features/terminal/be/repository/index.ts';
 import type { TerminalInfo } from '#features/terminal/be/types.ts';
 
 const WINDOW = 'c-main';
@@ -141,7 +141,7 @@ describe('closing a terminal whose shell has already gone', () => {
       expect.objectContaining({ data: { terminalId: info.id } }),
     ]);
     expect(
-      repository.terminalQueries.all().map((row) => row.id),
+      terminalQueries.all().map((row) => row.id),
       'and the row goes too, or the next boot restores a terminal that was closed',
     ).not.toContain(info.id);
     await app.stop();

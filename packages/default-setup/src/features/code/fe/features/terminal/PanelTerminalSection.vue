@@ -263,8 +263,7 @@
 </template>
 
 <script setup lang="ts">
-import { useSettings } from '#generated/settings-fe.ts';
-import { useState } from '#generated/state-fe.ts';
+import { useSettings, useState } from '#generated/fe.ts';
 import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue';
 import {
   ChevronRight,
@@ -317,7 +316,7 @@ import TerminalMenuExtras from './TerminalMenuExtras.vue';
 import TerminalRewind from './TerminalRewind.vue';
 import ContextMenuPopup from '@apackdev/ui/design/ContextMenuPopup';
 import { useSectionVisibilityMenu } from '#features/code/fe/composables/useSectionVisibilityMenu.ts';
-import type { TerminalScript } from '#generated/types.ts';
+import type { TerminalScript } from '../../../be/types.ts';
 import type { TerminalAttachment } from '#features/code/fe/utils/terminal-pool.ts';
 
 withDefaults(defineProps<{ height?: number }>(), { height: 256 });

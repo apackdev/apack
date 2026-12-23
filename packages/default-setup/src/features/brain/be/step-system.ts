@@ -1,9 +1,10 @@
 import { given } from '@apackdev/state';
-import type { EARS } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
 import type { ExecutionContext, RunNodeId, StepInput } from '@apackdev/sdk/steps';
 import { stepRegistry } from '@apackdev/sdk/steps';
-import type { NodeEntity } from '#generated/types.ts';
-import { services, servicesForAction as ownServicesForAction } from '#generated/services.ts';
+import type { NodeEntity } from '../../../extensions/steps/nodes.ts';
+import { services } from '@apackdev/sdk/services';
+import { servicesForAction as ownServicesForAction } from '../../../replaced/services.ts';
 import { state } from '#generated/state.ts';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { executeStep } from './execute-step.ts';
@@ -23,7 +24,7 @@ export type StepReport =
   | {
       readonly type: 'STEP_COMPLETED';
       readonly runNodeId: RunNodeId;
-      readonly stepId: EARS.EntityId;
+      readonly stepId: IdOf;
       readonly stepLabel: string;
       readonly eventRunNodeId: RunNodeId;
       readonly result?: unknown;

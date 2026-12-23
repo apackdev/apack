@@ -52,7 +52,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { useState } from '#generated/state-fe.ts';
+import { useState } from '#generated/fe.ts';
 import { isLoadingRuns as readingRuns } from '../../state.ts';
 import { Loader2 } from 'lucide-vue-next';
 import RunNodeListItem from '@apackdev/ui/components/RunNodeListItem';

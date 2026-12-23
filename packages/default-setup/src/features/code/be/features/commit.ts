@@ -1,7 +1,7 @@
 import { answered, Cancelled, given, isRefusal, state as standaloneState, type Read } from '@apackdev/state';
 import { afterCommit } from '@apackdev/sdk/ears';
 import type { CommitAsks, GitFailure } from '../contract.ts';
-import { featureSettings } from '#generated/settings.ts';
+import { settingsOf } from '#generated/settings.ts';
 import { state } from '#generated/state.ts';
 import { currentClient, type NormalizeAsks } from '@apackdev/sdk/events';
 
@@ -34,8 +34,7 @@ import type { CommitFailure, GitProgress, ProgressDuring, RepositoryChange, Repo
  */
 function asCommitted(repository: AppGitRepository, message: string): Promise<string> {
   const removed = new Set(
-    featureSettings
-      .forFeature('code')
+    settingsOf('code')
       .get()
       .trailersRemovedOnCommit.map((key) => key.toLowerCase()),
   );
@@ -1019,7 +1018,7 @@ export const commitSystem = state<CommitShape, Event, NormalizeAsks<CommitAsks>>
         const truncatedDiff = diff.length > 40000 ? diff.substring(0, 40000) + '\n... (truncated)' : diff;
         const branch = await repository.readCurrentBranch();
         const repoName = repository.getWorkingDir().split('/').pop() || '';
-        const threadsSettings = featureSettings.forFeature('threads').get();
+        const threadsSettings = settingsOf('threads').get();
         const provider = threadsSettings?.chat?.defaultMode || 'Claude Code';
 
         tell('brain', {

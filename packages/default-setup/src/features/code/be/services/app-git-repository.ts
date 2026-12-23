@@ -9,10 +9,11 @@ import { createLogger, setDebugEnabled } from '@apackdev/sdk/logger';
 import { execFileWhileWorking, processWork, watchWork } from '@apackdev/sdk/progress';
 import { GitError, GitRepository, GitWatcherService, type GitErrorCode, type GitProgress, type RepositoryTies } from '@apackdev/git';
 import type { RepositoryHandle, WatcherHandle } from '../types.ts';
-import { featureSettings } from '#generated/settings.ts';
-import { getDataDirPath } from '#generated/paths.ts';
+import { settingsOf } from '#generated/settings.ts';
+import { packDataDir } from '@apackdev/sdk/utils';
+import { packId } from '#generated/ref.ts';
 import { agentChildEnvironment } from './shell-environment.ts';
-import { services } from '#generated/services.ts';
+import { githubService } from './github.ts';
 import { GITHUB_TOKEN_USERNAME, storedSignIn } from '../features/github.ts';
 import { resolveGitPath } from '../utils/resolve-cli.ts';
 import { signInHelpFor, type SignInHelp } from './sign-in.ts';
@@ -35,7 +36,7 @@ setDebugEnabled(GIT_COMMAND_LOG, false);
  */
 export function trustedRepositories(): string[] {
   try {
-    return featureSettings.forFeature('code').get()?.trustedRepositories ?? [];
+    return settingsOf('code').get()?.trustedRepositories ?? [];
   } catch {
     // No settings to read, as in a tool that opens a repository outside the app: none is trusted
     return [];
@@ -45,8 +46,7 @@ export function trustedRepositories(): string[] {
 /** Remembers that the user trusts a repository */
 export function trustRepository(repository: string): void {
   const trusted = trustedRepositories();
-  if (!trusted.includes(repository))
-    featureSettings.forFeature('code').set({ path: ['trustedRepositories'], value: [...trusted, repository] });
+  if (!trusted.includes(repository)) settingsOf('code').set({ path: ['trustedRepositories'], value: [...trusted, repository] });
 }
 
 /** The variable a git run is handed the app's GitHub token in, which only that run sees: never a terminal's */
@@ -77,7 +77,7 @@ function appGitHubSignIn(
   readToken: () => string | undefined = () => storedSignIn()?.token,
 ): NodeJS.ProcessEnv {
   try {
-    return withGitHubSignIn(environment, readToken(), services.github.endpoints.web);
+    return withGitHubSignIn(environment, readToken(), githubService.endpoints.web);
   } catch {
     return environment;
   }
@@ -95,7 +95,7 @@ export const APP_TIES: RepositoryTies = {
   isTrusted: (repository) => trustedRepositories().includes(repository),
   // Copies of a working tree, kept with the pack's own data: one store a repository, by its common git directory
   checkpointDirectory: (commonDir) =>
-    path.join(getDataDirPath('checkpoints'), createHash('sha256').update(commonDir).digest('hex').slice(0, 24)),
+    path.join(packDataDir(packId, 'checkpoints'), createHash('sha256').update(commonDir).digest('hex').slice(0, 24)),
   log: {
     warn: (message, data) => logger.warn(message, data),
     error: (message, data) => logger.error(message, data),

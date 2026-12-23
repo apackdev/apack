@@ -6,23 +6,23 @@ import * as path from 'node:path';
 import { afterEach, expect, it } from 'vitest';
 import { commandsFromDocuments } from '@apackdev/sdk/commands';
 import { resetTestData } from '@apackdev/testing/harness';
-import { repository } from '#generated/repository.ts';
+import { libraryQueries, libraryCommands } from '../../../../src/features/library/be/repository/index.ts';
 import { exportLibrary } from '#features/library/be/export-library.ts';
 import { importLibrary } from '#features/library/be/import-library.ts';
-import type { EARS } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
 
 const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'library-export-'));
 afterEach(() => fs.rmSync(directory, { recursive: true, force: true }));
 
 /** What each document of the library is, by its name */
-const types = () => Object.fromEntries(repository.libraryQueries.getDocuments().map((each) => [each.name, each.documentType]));
+const types = () => Object.fromEntries(libraryQueries.getDocuments().map((each) => [each.name, each.documentType]));
 
 it.each(['json', 'markdown'] as const)('brings each document back as what it is, through %s', (format) => {
   const commands = [{ type: 'field' as const, fields: [{ key: 'deploy', value: 'Ship it' }] }];
-  const folder = repository.libraryCommands.createCollection('Mine').id as EARS.EntityId;
-  repository.libraryCommands.createDocument('At the root', commands, ['own'], undefined, undefined, undefined, 'commands');
-  repository.libraryCommands.createDocument('In a folder', [], [], folder, undefined, undefined, 'my "own" type');
-  repository.libraryCommands.createDocument('Plain', [{ type: 'markdown', text: 'type: not this' }], [], folder);
+  const folder = libraryCommands.createCollection('Mine').id as IdOf;
+  libraryCommands.createDocument('At the root', commands, ['own'], undefined, undefined, undefined, 'commands');
+  libraryCommands.createDocument('In a folder', [], [], folder, undefined, undefined, 'my "own" type');
+  libraryCommands.createDocument('Plain', [{ type: 'markdown', text: 'type: not this' }], [], folder);
   const before = types();
 
   exportLibrary(directory, format);

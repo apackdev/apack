@@ -6,8 +6,9 @@
 // repository check and the flow event — is `status-tells-the-repository-and-flows.spec.ts`.
 import { describe, expect, it } from 'vitest';
 import { startApp } from '@apackdev/testing/harness';
-import { repository } from '#generated/repository.ts';
-import { EARS, newId } from '#generated/ears.ts';
+import { terminalQueries, terminalCommands } from '../../../../src/features/terminal/be/repository/index.ts';
+import { newId } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
 import { defaultShell } from '#features/terminal/be/known-shells.ts';
 import type { TerminalStatus } from '#features/terminal/be/types.ts';
 import { recordingBroker } from './_support/recording-broker.ts';
@@ -66,7 +67,7 @@ describe("what a terminal's programs say they are doing", () => {
     await running.app!.send('terminal', { type: 'STATUS_SEEN', terminalId }, { client: WINDOW });
     await running.app!.settle();
     expect(lastTold()?.statuses[0]?.seen).toBe(true);
-    expect(repository.terminalQueries.byId(terminalId as EARS.EntityId)).toMatchObject({
+    expect(terminalQueries.byId(terminalId as IdOf)).toMatchObject({
       statusSeenSession: session,
       statusSeenChanged: 4,
     });
@@ -102,14 +103,14 @@ describe("what a terminal's programs say they are doing", () => {
 describe('a terminal whose session outlived this process', () => {
   it('starts from what its programs were saying and what the person had seen of it', async () => {
     const broker = recordingBroker({ pidBase: 7300 });
-    const { services } = await import('#generated/services.ts');
+    const { services } = await import('@apackdev/sdk/services');
     const survivor = await services.terminal.open({ cols: 80, rows: 24 }, { onOutput() {}, onExit() {} });
     broker.happens(survivor.id, {
       kind: 'programStatus',
       statuses: [record({ state: 'done', changed: 6 }), record({ id: 'later', state: 'error', changed: 9 })],
     });
-    const id = newId(EARS.Entity.Terminal);
-    repository.terminalCommands.create({
+    const id = newId('Terminal');
+    terminalCommands.create({
       id,
       title: 'survivor',
       shell: defaultShell(),
@@ -118,7 +119,7 @@ describe('a terminal whose session outlived this process', () => {
       rows: 24,
       session: survivor.id,
     });
-    repository.terminalCommands.recordStatusSeen(id, survivor.id, 6);
+    terminalCommands.recordStatusSeen(id, survivor.id, 6);
 
     const app = (running.app = await startApp({ systems: ['terminal'] }));
     await app.connect();
@@ -131,11 +132,11 @@ describe('a terminal whose session outlived this process', () => {
 
   it('reads a mark made for another session as nothing seen', async () => {
     const broker = recordingBroker({ pidBase: 7400 });
-    const { services } = await import('#generated/services.ts');
+    const { services } = await import('@apackdev/sdk/services');
     const survivor = await services.terminal.open({ cols: 80, rows: 24 }, { onOutput() {}, onExit() {} });
     broker.happens(survivor.id, { kind: 'programStatus', statuses: [record({ state: 'done', changed: 2 })] });
-    const id = newId(EARS.Entity.Terminal);
-    repository.terminalCommands.create({
+    const id = newId('Terminal');
+    terminalCommands.create({
       id,
       title: 'survivor',
       shell: defaultShell(),
@@ -145,7 +146,7 @@ describe('a terminal whose session outlived this process', () => {
       session: survivor.id,
     });
     // A count starts again with each session, so one from the shell before says nothing of this one
-    repository.terminalCommands.recordStatusSeen(id, 'the-session-before', 50);
+    terminalCommands.recordStatusSeen(id, 'the-session-before', 50);
 
     const app = (running.app = await startApp({ systems: ['terminal'] }));
     await app.connect();

@@ -1,12 +1,10 @@
 import { given } from '@apackdev/state';
-import { featureSettings } from '#generated/settings.ts';
+import { settingsOf } from '#generated/settings.ts';
 import { state } from '#generated/state.ts';
-import { services } from '#generated/services.ts';
-import { repository } from '#generated/repository.ts';
+import { flowsQueries } from '../../flows/be/repository/index.ts';
 import { performance } from 'node:perf_hooks';
 import { currentClient, type ContractAsks, type NormalizeAsks } from '@apackdev/sdk/events';
-import type { StateMatchesContract } from '@apackdev/sdk/framework';
-import { AppDataBusyError, UnknownBackupDatabasesError } from '@apackdev/sdk/services';
+import { AppDataBusyError, UnknownBackupDatabasesError, services } from '@apackdev/sdk/services';
 import type { RunNodeId } from '@apackdev/sdk/steps';
 import { createLogger } from '@apackdev/sdk/logger';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
@@ -14,6 +12,7 @@ import { errorMessage } from '@apackdev/sdk/utils/pure';
 import type { Contract } from './contract.ts';
 import { executeQuery } from './execute/query.ts';
 import { executeTransaction } from './execute/transaction.ts';
+import type { SystemOf } from '@apackdev/sdk/define';
 
 const logger = createLogger('database');
 
@@ -58,7 +57,7 @@ async function ran(what: string, run: () => Promise<unknown>) {
  * Mutating operations (`EXECUTE_TRANSACTION`, `IMPORT_DATABASE`, `RESET_DATABASE`) are mutually exclusive via the
  * `idle` / `busy` states so a backup import, reset, or transaction cannot race over the store.
  */
-export const databaseSystem = state<DatabaseShape, never, NormalizeAsks<ContractAsks<Contract>>>()({
+export const databaseSystem: SystemOf<Contract, DatabaseShape> = state<DatabaseShape, never, NormalizeAsks<ContractAsks<Contract>>>()({
   initial: 'idle',
   answers: {
     EXECUTE_QUERY: (args) => ran('Query execution', () => executeQuery(args.code)),
@@ -128,7 +127,7 @@ export const databaseSystem = state<DatabaseShape, never, NormalizeAsks<Contract
       if (!prompt?.trim()) throw refuse('invalid', 'Please provide a valid prompt');
 
       const client = currentClient();
-      const threadsSettings = featureSettings.forFeature('threads').get();
+      const threadsSettings = settingsOf('threads').get();
       const provider = threadsSettings?.chat?.defaultMode || 'Claude Code';
 
       tell('brain', {
@@ -203,7 +202,7 @@ export const databaseSystem = state<DatabaseShape, never, NormalizeAsks<Contract
           // Restart the brain with the new root flow
           tell('brain', { type: 'RESTART_BRAIN' });
 
-          logger.info('Database reset completed', { flowId: repository.flowsQueries.rootFlow() });
+          logger.info('Database reset completed', { flowId: flowsQueries.rootFlow() });
         } catch (error: unknown) {
           if (error instanceof AppDataBusyError) {
             throw refuse('busy', errorMessage(error));
@@ -232,8 +231,3 @@ export const databaseSystem = state<DatabaseShape, never, NormalizeAsks<Contract
     },
   },
 });
-
-const _contractMatches: StateMatchesContract<typeof databaseSystem, Contract> = true;
-void _contractMatches;
-
-export default databaseSystem;

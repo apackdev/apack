@@ -4,8 +4,8 @@ import { resolveName } from '@apackdev/sdk/ids';
 import { untypedOpenSurface } from '@apackdev/sdk/fe';
 import { describe, expectTypeOf, it } from 'vitest';
 import type { HostSurfaceEvents } from '@apackdev/sdk/events';
-import type { EARS } from '#generated/ears.ts';
-import type { Services } from '#generated/services.ts';
+import type { IdOf } from '@apackdev/sdk/define';
+import type { Services } from '../src/replaced/services.ts';
 import type { SurfaceInboxOf } from '@apackdev/sdk/events';
 import { broadcast, tell, type SendableSurfaceEvents } from '#generated/events.ts';
 import { openSurface } from '#generated/fe.ts';
@@ -39,8 +39,8 @@ describe('broadcast', () => {
   // Wrapped in functions that never run: only their types are checked
   it('accepts an event the surface receives', () => {
     expectTypeOf(() => {
-      broadcast('threads', { type: 'SHOW_THREAD', threadId: 't1' as EARS.EntityId });
-      broadcast('flows', { type: 'FLOW.SELECT', flowId: 'Flow-1' as EARS.EntityId });
+      broadcast('threads', { type: 'SHOW_THREAD', threadId: 't1' as IdOf });
+      broadcast('flows', { type: 'FLOW.SELECT', flowId: 'Flow-1' as IdOf });
       broadcast('host/application', { type: 'COMMANDS_UPDATED', commands: [] });
       broadcast('host/application', { type: 'SURFACE_VISIBILITY_UPDATED', surfaceVisibility: { 'default-setup/notes': false } });
     }).toBeFunction();

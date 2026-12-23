@@ -1,6 +1,6 @@
 import type { SurfaceLifecycleEvent } from '@apackdev/sdk/fe';
 import { state } from '#generated/state.ts';
-import type { LogsSettings } from '#generated/types.ts';
+import type { LogsSettings } from '../be/types.ts';
 import type { LogsContext } from './contract.ts';
 import type { OutgoingLogsEvents } from '#features/logs/be/types.ts';
 

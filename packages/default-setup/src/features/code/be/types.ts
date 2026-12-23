@@ -1,4 +1,6 @@
 import type { SignInHelp } from './services/sign-in.ts';
+import type { Held } from '@apackdev/sdk/define';
+import type { settings } from '../settings.ts';
 
 export interface FileInfo {
   name: string;
@@ -333,7 +335,7 @@ export interface TerminalScript {
 }
 
 // Settings types
-export type CodeSettings = import('#generated/settings.ts').SettingsOf<'code'>;
+export type CodeSettings = Held<typeof settings>;
 
 export type CodeConnectedData = {
   baseDirectory: string | null;

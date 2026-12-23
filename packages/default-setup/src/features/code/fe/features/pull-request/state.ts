@@ -4,7 +4,7 @@ import type { PRDetails, PRFileDiffWhere } from '#features/code/be/contract.ts';
 import type { GitStatusFile, GitDiff } from '../commit/state.ts';
 import type { OpenFile } from '../../contract.ts';
 import type { PanelType } from '../../inbox.ts';
-import type { GhPullRequest, GhPRComment, GhReviewThread, PRBranchCheckout } from '#generated/types.ts';
+import type { GhPullRequest, GhPRComment, GhReviewThread, PRBranchCheckout } from '../../../be/types.ts';
 import { state, type PackNet } from '#generated/state.ts';
 import { freshKey, untypedOpenSurface } from '@apackdev/sdk/fe';
 import { resolveName } from '@apackdev/sdk/ids';

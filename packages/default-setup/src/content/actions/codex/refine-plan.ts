@@ -1,7 +1,7 @@
 /** CDX: Refine Plan — starts another planning turn with what the user would have changed about the plan. */
 
 import type { ActionMeta } from '@apackdev/sdk/build';
-import type { Services, EntityId } from '#generated/services.ts';
+import type { Services, EntityId } from '../../../replaced/services.ts';
 import { requestOn, settleRequest, updateChatState } from './_helpers/thread-context.ts';
 
 export const meta: ActionMeta = {

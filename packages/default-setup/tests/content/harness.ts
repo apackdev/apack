@@ -14,7 +14,7 @@ import {
   type ApplyResult,
   type ContentSelection,
 } from '@apackdev/sdk/utils';
-import { type EARS } from '@apackdev/sdk';
+import type { IdOf } from '@apackdev/sdk/define';
 import { findRelations, untypedQuery as query } from '@apackdev/sdk/ears';
 import { entityIds } from '@apackdev/sdk/testing';
 import { resetTestData, testMediaPath } from '@apackdev/testing/harness';
@@ -156,7 +156,7 @@ export function snapshot(): Snapshot {
   }));
   for (const id of ids) {
     if (!SNAPSHOT_TYPES.includes(typeOf(id))) continue;
-    const row = (query.withTrashed.ids(id as EARS.EntityId).pickAll() as Array<Record<string, unknown>>)[0];
+    const row = (query.withTrashed.ids(id as IdOf).pickAll() as Array<Record<string, unknown>>)[0];
     if (row) rows.set(id, row);
   }
 

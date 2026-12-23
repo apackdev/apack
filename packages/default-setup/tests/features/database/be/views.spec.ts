@@ -2,7 +2,7 @@
 // name the view answers is never delivered.
 import { describe, expect, it } from 'vitest';
 import { startApp } from '@apackdev/testing/harness';
-import { repository } from '#generated/repository.ts';
+import { noteCommands } from '../../../../src/features/notes/be/repository/index.ts';
 import type { DatabaseSchemaInfo } from '#features/database/be/types.ts';
 
 describe('the schema view', () => {
@@ -14,7 +14,7 @@ describe('the schema view', () => {
     if (!first.ok) return;
     expect(first.value.entities.map((entity) => entity.type)).not.toContain('Note');
 
-    const note = repository.noteCommands.create({ title: 'Fresh', content: '' });
+    const note = noteCommands.create({ title: 'Fresh', content: '' });
     const created = await schema.next();
     if (!created.ok) throw new Error(created.error);
     expect(created.value.entities.map((entity) => entity.type)).toContain('Note');
@@ -22,7 +22,7 @@ describe('the schema view', () => {
 
     await app.settle();
     const heard = schema.updates.length;
-    repository.noteCommands.update(note.id, { title: 'Renamed' });
+    noteCommands.update(note.id, { title: 'Renamed' });
     await app.settle();
     expect(schema.updates, 'a rename moves no count and writes no new field').toHaveLength(heard);
   });

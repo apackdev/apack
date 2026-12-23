@@ -59,7 +59,7 @@
 
 <script setup lang="ts">
 import { ref, onUnmounted } from 'vue';
-import { useState } from '#generated/state-fe.ts';
+import { useState } from '#generated/fe.ts';
 
 import SimpleTable from './components/simple-table/SimpleTable.vue';
 import SchemaPanel from './components/SchemaPanel.vue';

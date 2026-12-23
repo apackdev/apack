@@ -1,17 +1,8 @@
-import type { BaseEntity, EARS, ShortCodeOf } from '#generated/ears.ts';
-
-export interface MemoEntity extends BaseEntity {
-  entityType: EARS.Entity.Memo;
-  /** Written memos have a title; an apply matches existing entities by it */
-  title?: string;
-  text: string;
-  createdAt: number;
-  updatedAt: number;
-}
+import type { Memo } from '../entities.ts';
 
 export interface MemoDTO {
   id: string;
-  shortCode: ShortCodeOf<'Memo'>;
+  shortCode: Memo['shortCode'];
   text: string;
   createdAt: number;
 }

@@ -1,8 +1,8 @@
 import { computed, type Ref } from 'vue';
 import { GitCommitHorizontal, Archive, GitFork } from 'lucide-vue-next';
 import { useContextMenu, type MenuItem } from '@apackdev/ui/composables/useContextMenu';
-import { useSettings } from '#generated/settings-fe.ts';
-import type { CodeSettings } from '#generated/types.ts';
+import { useSettings } from '#generated/fe.ts';
+import type { CodeSettings } from '../../be/types.ts';
 
 type SectionKey = 'showCommits' | 'showStashes' | 'showWorktrees';
 

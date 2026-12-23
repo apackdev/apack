@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { mockService, resetTestData, startApp } from '@apackdev/testing/harness';
 import { recordingBroker } from './_support/recording-broker.ts';
 import { answered } from '../../../_support/answered.ts';
-import { featureSettings } from '#generated/settings.ts';
+import { settingsOf } from '#generated/settings.ts';
 import { MARKS_KEY_VARIABLE } from '#features/terminal/be/shell-integration.ts';
 import type { TerminalInfo } from '#features/terminal/be/types.ts';
 
@@ -68,7 +68,7 @@ describe.skipIf(process.platform === 'win32')('a terminal whose shell has a hook
 describe('a terminal whose shell has no such hook', () => {
   it('is opened with no key when shell integration is switched off', async () => {
     const { app, broker } = await started();
-    featureSettings.forFeature('code').set({ path: ['enableShellIntegration'], value: false });
+    settingsOf('code').set({ path: ['enableShellIntegration'], value: false });
     answered<TerminalInfo>(await app.ask('terminal', { type: 'CREATE', cols: 80, rows: 24, shell: '/bin/bash' }, { client: WINDOW }));
 
     const asked = broker.opened[0]!.options;

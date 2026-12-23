@@ -11,8 +11,8 @@
 import { describe, expect, it } from 'vitest';
 import { resetTestData, startApp, takeSystemErrors } from '@apackdev/testing/harness';
 import { recordingBroker } from './_support/recording-broker.ts';
-import { repository } from '#generated/repository.ts';
-import { EARS, newId } from '#generated/ears.ts';
+import { terminalCommands, terminalQueries } from '../../../../src/features/terminal/be/repository/index.ts';
+import { newId } from '#generated/ears.ts';
 import { defaultShell } from '#features/terminal/be/known-shells.ts';
 import { answered } from '../../../_support/answered.ts';
 import type { TerminalInfo } from '#features/terminal/be/types.ts';
@@ -23,8 +23,8 @@ describe('a restore that fails', () => {
   it('reports it and leaves the system able to open a terminal', async () => {
     // A row to restore, and a broker that refuses the first open and allows the rest
     recordingBroker({ pidBase: 3000 }).refuseOpen(1);
-    const id = newId(EARS.Entity.Terminal);
-    repository.terminalCommands.create({ id, title: 'from last time', shell: defaultShell(), cwd: process.cwd(), cols: 80, rows: 24 });
+    const id = newId('Terminal');
+    terminalCommands.create({ id, title: 'from last time', shell: defaultShell(), cwd: process.cwd(), cols: 80, rows: 24 });
 
     const app = await startApp({ systems: ['terminal'] });
     await app.connect();
@@ -46,8 +46,8 @@ describe('a restore that fails', () => {
     broker.refuseOpen(1);
     broker.refuseOpen(2);
     const [first, second] = ['first', 'second'].map((title) => {
-      const id = newId(EARS.Entity.Terminal);
-      repository.terminalCommands.create({ id, title, shell: defaultShell(), cwd: process.cwd(), cols: 80, rows: 24 });
+      const id = newId('Terminal');
+      terminalCommands.create({ id, title, shell: defaultShell(), cwd: process.cwd(), cols: 80, rows: 24 });
       return id;
     });
 
@@ -57,7 +57,7 @@ describe('a restore that fails', () => {
       await app.settle();
 
       expect(
-        repository.terminalQueries
+        terminalQueries
           .all()
           .map((row) => row.id)
           .sort(),

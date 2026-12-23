@@ -2,9 +2,9 @@
 // stopped rather than cleared, and the Brain surface climbs a subflow back to its parent through the history alone
 import { describe, expect, it, vi } from 'vitest';
 import { importFlows, startApp } from '@apackdev/testing/harness';
-import { action, entry, keepAlive, kill, on, subflow, transform } from '#generated/flow-helpers.ts';
-import { repository } from '#generated/repository.ts';
-import { services } from '#generated/services.ts';
+import { action, entry, keepAlive, kill, on, subflow, transform } from '../../../../src/extensions/steps/flow-helpers.ts';
+import { actionCommands } from '../../../../src/features/actions/be/repository/index.ts';
+import { services } from '@apackdev/sdk/services';
 import { reportError } from '@apackdev/sdk/logger';
 import type { RunTree } from '@apackdev/sdk/steps';
 
@@ -136,7 +136,7 @@ describe('the brain in the run history', () => {
 
   it('does not overwrite a stopped RunNode result when a late async action rejects after KILL_BRAIN', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    repository.actionCommands.create({
+    actionCommands.create({
       label: 'SlowFail',
       actionFn: 'await new Promise((resolve) => setTimeout(resolve, 40)); throw new Error("late boom")',
     });

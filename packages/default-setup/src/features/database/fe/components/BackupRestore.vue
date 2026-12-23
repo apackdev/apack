@@ -257,7 +257,7 @@
 <script setup lang="ts">
 import { surfaceStorage } from '@apackdev/sdk/fe';
 import { ref as featureRef } from '#generated/ref.ts';
-import { useState } from '#generated/state-fe.ts';
+import { useState } from '#generated/fe.ts';
 
 import { ref, computed, watch, onMounted, useId } from 'vue';
 import {

@@ -1,15 +1,16 @@
 import { vi, describe, expect, it } from 'vitest';
 import { mockService } from '@apackdev/testing/harness';
-import { services, type Services } from '#generated/services.ts';
-import { repository } from '#generated/repository.ts';
+import { services } from '../../../_support/script-services.ts';
+import type { Services } from '../../../../src/replaced/services.ts';
+import { threadCommands, threadQueries } from '../../../../src/features/threads/be/repository/index.ts';
 import { action as updateSessionSettings } from '../../../../src/content/actions/codex/update-session-settings.ts';
-import type { EARS } from '@apackdev/sdk';
+import type { IdOf } from '@apackdev/sdk/define';
 
 // The action runs on the harness's services: a real thread in the in-memory database, with the Codex
 // app server and the chat and threads services it drives mocked
 function createThread(codexState: Record<string, unknown>) {
-  const { id } = repository.threadCommands.create({ topic: 'Codex', instructions: '', tags: [] });
-  repository.threadCommands.update(id, { context: { codex: codexState } });
+  const { id } = threadCommands.create({ topic: 'Codex', instructions: '', tags: [] });
+  threadCommands.update(id, { context: { codex: codexState } });
   const respondToApproval = vi.fn().mockResolvedValue(undefined);
   const updateMessageState = vi.fn();
   const updateChatState = vi.fn();
@@ -19,8 +20,7 @@ function createThread(codexState: Record<string, unknown>) {
   return { threadId: id, respondToApproval, updateMessageState, updateChatState };
 }
 
-const codexState = (threadId: EARS.EntityId) =>
-  (repository.threadQueries.byId(threadId)?.context as { codex?: Record<string, unknown> } | undefined)?.codex;
+const codexState = (threadId: IdOf) => (threadQueries.byId(threadId)?.context as { codex?: Record<string, unknown> } | undefined)?.codex;
 
 describe('CDX: Update Session Settings', () => {
   it('approves a pending Codex tool approval when switching to auto', async () => {

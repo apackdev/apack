@@ -2,20 +2,20 @@
 import type { ActionsAsks } from '../contract.ts';
 import type { NormalizeAsks } from '@apackdev/sdk/events';
 import { state } from '#generated/state.ts';
-import { repository } from '#generated/repository.ts';
-import { EARS } from '#generated/ears.ts';
+import { actionQueries, actionCommands } from '../../../actions/be/repository/index.ts';
+import type { IdOf } from '@apackdev/sdk/define';
 
 /** The code system's child for actions' code. It holds nothing: its asks are answered from the actions' repository */
 export const actionsSystem = state<{}, never, NormalizeAsks<ActionsAsks>>()({
   answers: {
     'codeActions.OPEN_ACTION': ({ actionId }, { refuse }) => {
-      const action = repository.actionQueries.byId(actionId as EARS.EntityId);
+      const action = actionQueries.byId(actionId as IdOf);
       if (!action) throw refuse('not-found', `Action ${actionId} not found`);
       return { ...action, actionFnContent: action.actionFn };
     },
     'codeActions.SAVE_ACTION': ({ actionId, actionFn }, { refuse }) => {
-      repository.actionCommands.update(actionId as EARS.EntityId, { actionFn });
-      const updated = repository.actionQueries.byId(actionId as EARS.EntityId);
+      actionCommands.update(actionId as IdOf, { actionFn });
+      const updated = actionQueries.byId(actionId as IdOf);
       if (!updated) throw refuse('not-found', `Action ${actionId} not found`);
       return updated;
     },

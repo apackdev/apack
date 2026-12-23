@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { startApp } from '@apackdev/testing/harness';
 import { recordingBroker } from './_support/recording-broker.ts';
 import { TERMINAL_PALETTES, terminalColors } from '#features/terminal/be/colors.ts';
-import { services } from '#generated/services.ts';
+import { services } from '@apackdev/sdk/services';
 
 /**
  * **The host's terminal service is what gets mocked, and that is the only thing that works here.**

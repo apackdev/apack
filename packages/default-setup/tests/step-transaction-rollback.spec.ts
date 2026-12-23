@@ -3,8 +3,12 @@ import { startApp, takeSystemErrors } from '@apackdev/testing/harness';
 import { setTestWriteUnitEnforcement } from '@apackdev/sdk/testing';
 import { WROTE_OUTSIDE_A_STEP, WriteOutsideUnitError } from '@apackdev/sdk/ears';
 import { documentRepository } from '@apackdev/sdk/repositories';
-import { EARS, query } from '#generated/ears.ts';
-import { repository } from '#generated/repository.ts';
+import { query } from '#generated/ears.ts';
+import { noteCommands, noteQueries } from '../src/features/notes/be/repository/index.ts';
+import { threadCommands, chatCommands } from '../src/features/threads/be/repository/index.ts';
+import { actionCommands, actionQueries } from '../src/features/actions/be/repository/index.ts';
+import { promptCommands, promptQueries } from '../src/features/prompts/be/repository/index.ts';
+import { libraryCommands, libraryQueries } from '../src/features/library/be/repository/index.ts';
 import { state } from '#generated/state.ts';
 import { libraryService } from '#features/library/be/services/library.ts';
 
@@ -15,11 +19,11 @@ afterEach(() => {
 
 describe('multi-row step transaction rollback across default-setup systems', () => {
   it('notes: throwing mid-CREATE_NOTE rolls back the created child note', async () => {
-    const parent = repository.noteCommands.create({ title: 'Parent', content: 'body' });
+    const parent = noteCommands.create({ title: 'Parent', content: 'body' });
     const app = await startApp({ systems: ['notes'] });
 
     setTestWriteUnitEnforcement(true);
-    vi.spyOn(repository.noteCommands, 'update').mockImplementation(() => {
+    vi.spyOn(noteCommands, 'update').mockImplementation(() => {
       throw new Error('simulated failure updating parent link');
     });
 
@@ -31,26 +35,26 @@ describe('multi-row step transaction rollback across default-setup systems', () 
 
     expect(outcome.ok).toBe(false);
     // Child note created before the throw must be rolled back completely.
-    expect(repository.noteQueries.all().map((n) => n.title)).toEqual(['Parent']);
-    expect(repository.noteQueries.byId(parent.id)?.content).toBe('body');
+    expect(noteQueries.all().map((n) => n.title)).toEqual(['Parent']);
+    expect(noteQueries.byId(parent.id)?.content).toBe('body');
     takeSystemErrors();
   });
 
   it('threads: throwing mid-FORK_THREAD after copyMessagesUpTo rolls back the forked thread and copied messages', async () => {
-    const source = repository.threadCommands.create({ topic: 'Original thread', instructions: '' });
-    const msg = repository.chatCommands.addMessage({ threadId: source.id, text: 'hello', sender: 'user' });
+    const source = threadCommands.create({ topic: 'Original thread', instructions: '' });
+    const msg = chatCommands.addMessage({ threadId: source.id, text: 'hello', sender: 'user' });
     const app = await startApp({ systems: ['threads'] });
     await app.connect();
 
     setTestWriteUnitEnforcement(true);
     let copiedMessages = 0;
-    const realCopy = repository.chatCommands.copyMessagesUpTo.bind(repository.chatCommands);
-    vi.spyOn(repository.chatCommands, 'copyMessagesUpTo').mockImplementation((...args) => {
+    const realCopy = chatCommands.copyMessagesUpTo.bind(chatCommands);
+    vi.spyOn(chatCommands, 'copyMessagesUpTo').mockImplementation((...args) => {
       copiedMessages++;
       return realCopy(...args);
     });
     // Throw AFTER createThread, linkFork, and copyMessagesUpTo have executed inside the same step.
-    vi.spyOn(repository.threadCommands, 'markAsVisited').mockImplementation(() => {
+    vi.spyOn(threadCommands, 'markAsVisited').mockImplementation(() => {
       throw new Error('simulated failure after message copy');
     });
 
@@ -62,14 +66,14 @@ describe('multi-row step transaction rollback across default-setup systems', () 
 
     expect(outcome.ok).toBe(false);
     expect(copiedMessages).toBe(1);
-    expect(query(EARS.Entity.Thread).ids()).toEqual([source.id]);
-    expect(query(EARS.Entity.Message).ids()).toEqual([msg.id]);
+    expect(query('Thread').ids()).toEqual([source.id]);
+    expect(query('Message').ids()).toEqual([msg.id]);
     expect(app.emitted('threads').filter((e) => e.type === 'SHOW_THREAD')).toEqual([]);
     takeSystemErrors();
   });
 
   it('discards queued outgoing broadcasts alongside DB writes when a step throws after calling broadcast()', async () => {
-    const source = repository.threadCommands.create({ topic: 'Probe thread', instructions: '' });
+    const source = threadCommands.create({ topic: 'Probe thread', instructions: '' });
     const app = await startApp({ systems: ['threads'] });
     await app.connect();
 
@@ -79,7 +83,7 @@ describe('multi-row step transaction rollback across default-setup systems', () 
       state<{}, { type: 'WRITE_BROADCAST_AND_THROW' }>()({
         on: {
           WRITE_BROADCAST_AND_THROW: (_ev, { broadcast }) => {
-            repository.noteCommands.create({ title: 'ShouldRollBack', content: 'ephemeral' });
+            noteCommands.create({ title: 'ShouldRollBack', content: 'ephemeral' });
             broadcast('threads', { type: 'SHOW_THREAD', threadId: source.id });
             throw new Error('simulated failure after queued broadcast');
           },
@@ -91,7 +95,7 @@ describe('multi-row step transaction rollback across default-setup systems', () 
       app.stateSystem.send(probe, { type: 'WRITE_BROADCAST_AND_THROW' });
       await app.settle();
 
-      expect(repository.noteQueries.all().map((n) => n.title)).toEqual([]);
+      expect(noteQueries.all().map((n) => n.title)).toEqual([]);
       expect(app.emitted('threads').filter((e) => e.type === 'SHOW_THREAD')).toEqual([]);
       expect(takeSystemErrors().length).toBeGreaterThan(0);
     } finally {
@@ -100,14 +104,14 @@ describe('multi-row step transaction rollback across default-setup systems', () 
   });
 
   it('actions: throwing mid-FEATURE_SETTINGS_UPDATED rolls back earlier action renames', async () => {
-    const first = repository.actionCommands.create({ label: 'A1', actionFn: 'return 1', category: 'OldCat' });
-    const second = repository.actionCommands.create({ label: 'A2', actionFn: 'return 2', category: 'OldCat' });
+    const first = actionCommands.create({ label: 'A1', actionFn: 'return 1', category: 'OldCat' });
+    const second = actionCommands.create({ label: 'A2', actionFn: 'return 2', category: 'OldCat' });
     const app = await startApp({ systems: ['actions'] });
 
     setTestWriteUnitEnforcement(true);
-    const realUpdate = repository.actionCommands.update;
+    const realUpdate = actionCommands.update;
     let calls = 0;
-    vi.spyOn(repository.actionCommands, 'update').mockImplementation((...args) => {
+    vi.spyOn(actionCommands, 'update').mockImplementation((...args) => {
       calls++;
       if (calls === 2) throw new Error('simulated failure on second action');
       return realUpdate(...args);
@@ -120,20 +124,20 @@ describe('multi-row step transaction rollback across default-setup systems', () 
     });
 
     expect(calls).toBe(2);
-    expect(repository.actionQueries.byId(first.id)?.category).toBe('OldCat');
-    expect(repository.actionQueries.byId(second.id)?.category).toBe('OldCat');
+    expect(actionQueries.byId(first.id)?.category).toBe('OldCat');
+    expect(actionQueries.byId(second.id)?.category).toBe('OldCat');
     expect(takeSystemErrors().length).toBeGreaterThan(0);
   });
 
   it('prompts: throwing mid-FEATURE_SETTINGS_UPDATED rolls back earlier prompt renames', async () => {
-    const first = repository.promptCommands.create({ label: 'P1', templateFn: 'return "1"', category: 'OldCat' });
-    const second = repository.promptCommands.create({ label: 'P2', templateFn: 'return "2"', category: 'OldCat' });
+    const first = promptCommands.create({ label: 'P1', templateFn: 'return "1"', category: 'OldCat' });
+    const second = promptCommands.create({ label: 'P2', templateFn: 'return "2"', category: 'OldCat' });
     const app = await startApp({ systems: ['prompts'] });
 
     setTestWriteUnitEnforcement(true);
-    const realUpdate = repository.promptCommands.update;
+    const realUpdate = promptCommands.update;
     let calls = 0;
-    vi.spyOn(repository.promptCommands, 'update').mockImplementation((...args) => {
+    vi.spyOn(promptCommands, 'update').mockImplementation((...args) => {
       calls++;
       if (calls === 2) throw new Error('simulated failure on second prompt');
       return realUpdate(...args);
@@ -146,14 +150,14 @@ describe('multi-row step transaction rollback across default-setup systems', () 
     });
 
     expect(calls).toBe(2);
-    expect(repository.promptQueries.byId(first.id)?.category).toBe('OldCat');
-    expect(repository.promptQueries.byId(second.id)?.category).toBe('OldCat');
+    expect(promptQueries.byId(first.id)?.category).toBe('OldCat');
+    expect(promptQueries.byId(second.id)?.category).toBe('OldCat');
     expect(takeSystemErrors().length).toBeGreaterThan(0);
   });
 
   it('library: throwing mid-DELETE_ITEMS rolls back earlier document deletions and enforces step writes', async () => {
-    const doc1 = repository.libraryCommands.createDocument('Doc 1', [{ type: 'text', text: 'one' }], []);
-    const doc2 = repository.libraryCommands.createDocument('Doc 2', [{ type: 'text', text: 'two' }], []);
+    const doc1 = libraryCommands.createDocument('Doc 1', [{ type: 'text', text: 'one' }], []);
+    const doc2 = libraryCommands.createDocument('Doc 2', [{ type: 'text', text: 'two' }], []);
     const app = await startApp({ systems: ['library'] });
 
     setTestWriteUnitEnforcement(true);
@@ -161,7 +165,7 @@ describe('multi-row step transaction rollback across default-setup systems', () 
     // Direct bare write outside a step is refused when write-unit enforcement is active.
     let bareError: unknown;
     try {
-      repository.libraryCommands.deleteDocument(doc1.id);
+      libraryCommands.deleteDocument(doc1.id);
     } catch (error) {
       bareError = error;
     }
@@ -183,8 +187,8 @@ describe('multi-row step transaction rollback across default-setup systems', () 
 
     expect(outcome.ok).toBe(false);
     expect(calls).toBe(2);
-    expect(repository.libraryQueries.findDocument(doc1.id)).toBeDefined();
-    expect(repository.libraryQueries.findDocument(doc2.id)).toBeDefined();
+    expect(libraryQueries.findDocument(doc1.id)).toBeDefined();
+    expect(libraryQueries.findDocument(doc2.id)).toBeDefined();
     takeSystemErrors();
   });
 
@@ -195,8 +199,8 @@ describe('multi-row step transaction rollback across default-setup systems', () 
     await libraryService.update({ id: doc.id, content: 'updated' });
     await libraryService.rename(doc.id, 'Doc B');
     await libraryService.move([doc.id], null);
-    expect(repository.libraryQueries.findDocument(doc.id)?.name).toBe('Doc B');
+    expect(libraryQueries.findDocument(doc.id)?.name).toBe('Doc B');
     await libraryService.remove([doc.id, folder.id]);
-    expect(repository.libraryQueries.findDocument(doc.id)).toBeNull();
+    expect(libraryQueries.findDocument(doc.id)).toBeNull();
   });
 });

@@ -106,10 +106,8 @@ import { useNodeStyles } from '@apackdev/ui/components/node-styles';
 import '@vue-flow/core/dist/style.css';
 import '@vue-flow/core/dist/theme-default.css';
 
-import type { NodeEntity } from '#generated/types.ts';
-import { useView } from '#generated/fe.ts';
-import { useSettings } from '#generated/settings-fe.ts';
-import { useState } from '#generated/state-fe.ts';
+import type { NodeEntity } from '../../../../extensions/steps/nodes.ts';
+import { useFeature, useSettings, useState } from '#generated/fe.ts';
 
 // Import sub-components
 import FlowsList from './components/FlowsList.vue';
@@ -119,7 +117,8 @@ import NodeForm from './components/NodeForm.vue';
 import FlowLabelDialog from './components/FlowLabelDialog.vue';
 import Dialog from '@apackdev/ui/design/Dialog';
 import ToastNotification from '@apackdev/ui/design/ToastNotification';
-import type { FlowEntity, EARS } from '@apackdev/sdk';
+import type { FlowEntity } from '@apackdev/sdk';
+import type { IdOf } from '@apackdev/sdk/define';
 
 const { isTriggerNode } = useNodeStyles();
 
@@ -152,10 +151,10 @@ const flows = computed(() => {
 const selected = computed(() => flowsMachine.value.data.graph.nodes.find((node) => node.id === flowsMachine.value.data.selectedNodeId));
 const editingNode = computed(() => flowsMachine.value.data.graph.nodes.find((node) => node.id === flowsMachine.value.data.editingNodeId));
 // Every action, for the node palette: the actions feature's list, kept current by the backend
-const actionList = useView('actions', 'list', { limit: null, categories: [] });
+const actionList = useFeature('actions').view.list({ limit: null, categories: [] });
 const actions = computed(() => actionList.data?.actions ?? []);
 // Every prompt, for a prompt node's form: the prompts feature's list, kept current by the backend
-const promptList = useView('prompts', 'list', { limit: null, categories: [] });
+const promptList = useFeature('prompts').view.list({ limit: null, categories: [] });
 const prompts = computed(() => promptList.data?.prompts ?? []);
 
 const canvasToast = ref<InstanceType<typeof ToastNotification>>();
@@ -472,7 +471,7 @@ const handleConfirmDelete = () => {
   deleteDialogOpen.value = false;
   if (isBulkDelete.value) {
     for (const flowId of multiSelectedFlowIds.value) {
-      send({ type: 'FLOW.DELETE', flowId: flowId as EARS.EntityId });
+      send({ type: 'FLOW.DELETE', flowId: flowId as IdOf });
     }
     clearMultiSelect();
     return;

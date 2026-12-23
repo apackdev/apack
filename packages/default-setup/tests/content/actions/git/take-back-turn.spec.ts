@@ -6,9 +6,11 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
-import { featureSettings } from '#generated/settings.ts';
-import { services, type EntityId } from '#generated/services.ts';
-import { repository } from '#generated/repository.ts';
+import { settingsOf } from '#generated/settings.ts';
+import { services } from '../../../_support/script-services.ts';
+import { artifactService } from '../../../../src/features/threads/be/services/artifact.ts';
+import type { IdOf } from '@apackdev/sdk/define';
+import { chatQueries } from '../../../../src/features/threads/be/repository/index.ts';
 import { noteUserChange } from '#features/code/be/services/user-changes.ts';
 import type { DiffArtifactContent } from '#features/threads/be/types.ts';
 import { action as takeBackTurn } from '../../../../src/content/actions/git/take-back-turn.ts';
@@ -35,7 +37,7 @@ async function repositoryFolder(): Promise<string> {
 
 beforeEach(async () => {
   directory = await repositoryFolder();
-  featureSettings.forFeature('code').set({ path: ['baseDirectory'], value: directory });
+  settingsOf('code').set({ path: ['baseDirectory'], value: directory });
 });
 afterEach(() => {
   for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
@@ -59,14 +61,14 @@ async function turnDoing(work: (writes: AgentWrites) => unknown, folder = direct
 }
 
 /** The thread's diff artifacts, oldest first */
-const diffsOf = (threadId: EntityId) =>
-  repository.chatQueries
+const diffsOf = (threadId: IdOf) =>
+  chatQueries
     .threadData(threadId)!
     .artifacts.filter((each) => each.type === 'diff')
     .reverse();
-const turnOf = (artifact: { id: string }) => (services.artifact.contentOf(artifact.id as EntityId) as DiffArtifactContent).turn!;
+const turnOf = (artifact: { id: string }) => (artifactService.contentOf(artifact.id as IdOf) as DiffArtifactContent).turn!;
 const takeBack = (artifact: { id: string }, overwrite?: string[]) =>
-  takeBackTurn({ artifactId: artifact.id as EntityId, ...(overwrite && { overwrite }) }, services);
+  takeBackTurn({ artifactId: artifact.id as IdOf, ...(overwrite && { overwrite }) }, services);
 
 it('lists what a turn changed, and taking it back leaves the files as they were before it', async () => {
   // The user's own work, not committed, as the turn starts
@@ -141,8 +143,8 @@ it('asks again about a file the user was not asked about', async () => {
 
 it("works on the thread's own repository, whichever folder the code panel has open", async () => {
   const other = await repositoryFolder();
-  featureSettings.forFeature('code').set({ path: ['baseDirectory'], value: other });
-  featureSettings.forFeature('code').set({ path: ['defaultBaseDirectory'], value: other });
+  settingsOf('code').set({ path: ['baseDirectory'], value: other });
+  settingsOf('code').set({ path: ['defaultBaseDirectory'], value: other });
 
   const artifact = await turnDoing((writes) => writes('a.txt', 'changed by the agent\n'));
   fs.writeFileSync(path.join(other, 'a.txt'), 'work in the other repository\n');
@@ -181,7 +183,7 @@ it('keeps the diff of a turn a message was waiting on, and what it can be taken 
 
   const [first, second] = diffsOf(threadId);
   expect([turnOf(first), turnOf(second)].map((turn) => turn.changes.map((change) => change.path))).toEqual([['a.txt'], ['b.txt']]);
-  expect((services.artifact.contentOf(first.id as EntityId) as DiffArtifactContent).files.map((each) => each.path)).toEqual(['a.txt']);
+  expect((artifactService.contentOf(first.id as IdOf) as DiffArtifactContent).files.map((each) => each.path)).toEqual(['a.txt']);
   expect(await takeBack(first)).toEqual({ success: true });
   expect([read('a.txt'), read('b.txt')]).toEqual(['committed\n', 'changed by the second turn\n']);
 });

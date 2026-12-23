@@ -284,9 +284,7 @@
 </template>
 
 <script setup lang="ts">
-import { useView } from '#generated/fe.ts';
-import { useSettings } from '#generated/settings-fe.ts';
-import { useState } from '#generated/state-fe.ts';
+import { useFeature, useSettings, useState } from '#generated/fe.ts';
 import { computed, ref, nextTick, useId, watch } from 'vue';
 import NoteTreeItem from './components/NoteTreeItem.vue';
 import {
@@ -341,7 +339,7 @@ const selectedNoteIds = computed(() => notesMachine.value.data.selectedNoteIds);
 const settings = useSettings('notes');
 const showCollapseIcon = computed(() => settings.value.value?.showCollapseIcon ?? false);
 // The trash, which the panel's trash button counts whether or not it is open
-const trash = useView('notes', 'trash');
+const trash = useFeature('notes').view.trash();
 const trashedNotes = computed(() => trash.data ?? []);
 
 const rootNotes = computed(() => notes.value.filter((n) => !n.parentId).sort((a, b) => a.displayOrder - b.displayOrder));

@@ -5,7 +5,7 @@ import { defectGuard } from '@apackdev/state/testing';
 import manifest from '../../../../apack.json';
 import threadsState from '#features/threads/fe/state.ts';
 import type { threadsActiveChatState } from '#features/threads/fe/state/active-chat.ts';
-import type { ThreadsSettings } from '#generated/types.ts';
+import type { ThreadsSettings } from '../../../../src/features/threads/be/types.ts';
 
 const defaults = manifest.features.threads.settings.defaults;
 

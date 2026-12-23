@@ -6,7 +6,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { resetTestData, startApp } from '@apackdev/testing/harness';
-import { featureSettings } from '#generated/settings.ts';
+import { settingsOf } from '#generated/settings.ts';
 import { resolveGitPath } from '#features/code/be/utils/resolve-cli.ts';
 import { refused } from '../../../_support/asks.ts';
 
@@ -25,7 +25,7 @@ it('says there is no git where the user set it, and what to do about it', async 
   dirs.push(directory);
   await execFileWhileWorking('git', ['init', '--quiet', '--initial-branch=main'], { cwd: directory });
   const nowhere = path.join(directory, 'no-git-here');
-  featureSettings.forFeature('code').set({ path: ['cliPaths', 'git'], value: nowhere });
+  settingsOf('code').set({ path: ['cliPaths', 'git'], value: nowhere });
   app = await startApp({ systems: ['code'] });
   await app.connect();
   await app.send('code', { type: 'SET_BASE_DIRECTORY', path: directory });

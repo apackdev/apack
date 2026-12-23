@@ -5,8 +5,9 @@ import { settles } from '@apackdev/sdk/testing';
 import { fork } from '#features/agents/be/fork.ts';
 import { sessionsOf, turnsOf } from '#features/agents/be/repository.ts';
 import { revert, summarize } from '#features/agents/be/turn-back.ts';
-import { transact, write, type EARS } from '#generated/ears.ts';
-import { repository } from '#generated/repository.ts';
+import { transact, write } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
+import { threadQueries } from '../../../../src/features/threads/be/repository/index.ts';
 import { agentsAtWork, toldTo } from './_support/agents-at-work.ts';
 import { AGENTS, askedIn, chatWith, failing, inThread, permit, scope, slowly, toldToFlows } from './_support/chats.ts';
 
@@ -21,7 +22,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       fork(line?: string) {
         const shown = one.shown();
         const at = line === undefined ? shown.length - 1 : shown.indexOf(line);
-        const { id } = repository.threadQueries.messages(one.thread)[at];
+        const { id } = threadQueries.messages(one.thread)[at];
         return inThread(fork({ threadId: one.thread, messageId: id }, scope).threadId, provider);
       },
     };
@@ -48,7 +49,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     const one = chat();
     transact(() => write(one.thread).setMany({ topic: 'Colours', instructions: 'Be brief' }));
     await converse(one, 'say one');
-    const threads = [one.fork(), one.fork()].map(({ thread }) => repository.threadQueries.byId(thread));
+    const threads = [one.fork(), one.fork()].map(({ thread }) => threadQueries.byId(thread));
     expect(threads).toMatchObject([
       { topic: 'Fork 1 - Colours', instructions: 'Be brief', agent: provider.id, plan: false },
       { topic: 'Fork 2 - Colours' },
@@ -63,7 +64,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     const other = one.fork('assistant: one');
     const [copy, ...others] = other.turns();
     expect(others).toEqual([]);
-    const [asked, answered] = repository.threadQueries.messages(other.thread);
+    const [asked, answered] = threadQueries.messages(other.thread);
     const { ref, usage, startedAt, endedAt } = first;
     expect(copy).toMatchObject({ state: 'done', ref, usage, startedAt, endedAt, message: asked.id, reply: answered.id });
     expect([asked.turn, answered.turn]).toEqual([copy.id, copy.id]);
@@ -104,7 +105,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     await settles(() => expect(one.shown()).toContain('assistant: [ok] two'));
     const other = one.fork();
     expect(other.shown().slice(2)).toEqual(['user: say two then read notes.txt then wait go then say three', 'assistant: [ok] two']);
-    const [, , , { blocks }] = repository.threadQueries.messages(other.thread);
+    const [, , , { blocks }] = threadQueries.messages(other.thread);
     expect(blocks).toMatchObject([{ type: 'tool-activity', props: { state: 'done' } }]);
     expect(other.turns()).toHaveLength(1);
     await other.quiet();
@@ -145,7 +146,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     await converse(one, 'say one', 'say two');
     const goOn = slowly(provider, 'fork');
     const other = one.fork();
-    const [, , { id }] = repository.threadQueries.messages(other.thread);
+    const [, , { id }] = threadQueries.messages(other.thread);
     revert({ threadId: other.thread, messageId: id }, scope);
     other.say('say three');
     goOn();
@@ -164,8 +165,8 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     summarize({ threadId: one.thread, messageId }, scope);
     await one.quiet();
     const other = one.fork();
-    const messages = (thread: EARS.EntityId) => repository.threadQueries.messages(thread);
-    const hidden = (thread: EARS.EntityId) => messages(thread).flatMap(({ compacted, text }) => (compacted ? [text] : []));
+    const messages = (thread: IdOf) => threadQueries.messages(thread);
+    const hidden = (thread: IdOf) => messages(thread).flatMap(({ compacted, text }) => (compacted ? [text] : []));
     expect(hidden(other.thread)).toEqual(['say three', 'three']);
     const summary = turnsOf(other.thread).at(-1)!;
     expect(summary).toMatchObject({ compacts: true, state: 'done' });
@@ -186,7 +187,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     const one = chat();
     const { messageId } = one.say('say one');
     await one.quiet();
-    let newThreadId: EARS.EntityId | undefined;
+    let newThreadId: IdOf | undefined;
     const told = await toldToFlows(async () => {
       newThreadId = fork({ threadId: one.thread, messageId }, scope).threadId;
     });
@@ -206,7 +207,7 @@ it('holds a session for each agent that was in on what was said', async () => {
   await one.quiet();
   one.say('say two', { agent: codex.id });
   await one.quiet();
-  const [, , , { id }] = repository.threadQueries.messages(one.thread);
+  const [, , , { id }] = threadQueries.messages(one.thread);
   const { threadId } = fork({ threadId: one.thread, messageId: id }, scope);
   const other = inThread(threadId, claude);
   await other.quiet();
