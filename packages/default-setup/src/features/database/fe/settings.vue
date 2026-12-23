@@ -3,21 +3,12 @@
     <!-- Database Hotkeys Section -->
     <CollapsibleSection label="Database Hotkeys" :default-open="true" class="mb-8">
       <p class="text-sm text-neutral-500 mb-4"> Keyboard shortcuts for database operations </p>
-      <div class="space-y-6">
-        <div class="group">
-          <KeyboardShortcutInput
-            v-model="hotkeys.executeQuery"
-            id="execute-query"
-            label="Execute Query"
-            @change="saveHotkey"
-            container-class="flex-1"
-            :show-reset-button="true"
-          />
-          <p class="mt-1.5 text-xs text-neutral-600"> Run the current query or transaction in the editor </p>
-        </div>
-
-        <!-- Future hotkeys can be added here -->
-      </div>
+      <ShortcutField
+        label="Execute Query"
+        hint="Run the current query or transaction in the editor"
+        :model-value="executeQuery"
+        @update:model-value="saveExecuteQuery"
+      />
     </CollapsibleSection>
 
     <!-- Backup & Restore Section -->
@@ -55,11 +46,13 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue';
 import { HardDriveDownload } from 'lucide-vue-next';
-import { useSettingsDraft } from '@apackdev/sdk/fe';
+import { hotkeyOf, shortcutOfHotkey } from '@apackdev/sdk/fe';
+import type { Shortcut } from '@apackdev/sdk/utils/pure';
 import type { SettingUpdate, SettingsOf } from '#generated/settings-fe.ts';
-import KeyboardShortcutInput from '@apackdev/ui/components/KeyboardShortcutInput';
 import CollapsibleSection from '@apackdev/ui/design/CollapsibleSection';
+import ShortcutField from '@apackdev/ui/design/ShortcutField';
 
 import { openSurface } from '#generated/fe.ts';
 import { useState } from '#generated/state-fe.ts';
@@ -76,11 +69,12 @@ const emit = defineEmits<{
   'update-setting': [SettingUpdate<'database'>];
 }>();
 
-const hotkeys = useSettingsDraft(() => props.settings?.hotkeys ?? {});
-
-const saveHotkey = () => {
-  emit('update-setting', { path: ['hotkeys', 'executeQuery'], value: hotkeys.value.executeQuery ?? null });
-};
+const executeQuery = computed(() => {
+  const hotkey = props.settings?.hotkeys.executeQuery;
+  return hotkey && shortcutOfHotkey(hotkey);
+});
+const saveExecuteQuery = (shortcut: Shortcut | null) =>
+  emit('update-setting', { path: ['hotkeys', 'executeQuery'], value: shortcut && hotkeyOf(shortcut) });
 
 // Open backup & restore page
 const openBackupRestore = () => {

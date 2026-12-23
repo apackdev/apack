@@ -1,4 +1,4 @@
-import { effectScope, nextTick, reactive } from 'vue';
+import { effectScope, nextTick, reactive, watch } from 'vue';
 import { describe, expect, it } from 'vitest';
 import { useSavedSetting, useSettingsDraft } from '../../src/fe/settings-draft.ts';
 import type { SettingsWriteResult } from '../../src/types/settings.ts';
@@ -122,6 +122,31 @@ describe('a setting saved with each change', () => {
       expect(shown(), 'what is drawn from an object stays drawn from it').toBe(drawn);
       expect(saves).toHaveLength(2);
     } finally {
+      stop();
+    }
+  });
+
+  it('tells what is read of its own changes from what comes from elsewhere', async () => {
+    const { props, saves, setting, stop } = over(['a']);
+    const reads: { value: string; isSaving: boolean }[] = [];
+    const unwatch = watch(
+      () => props.value,
+      ([value]) => reads.push({ value: value!, isSaving: setting.isSaving.value }),
+    );
+    try {
+      setting.change(['b']);
+      setting.change(['c']);
+      await saves[0]!.answer();
+      await saves[1]!.answer();
+      props.value = ['d'];
+      await nextTick();
+      expect(reads).toEqual([
+        { value: 'b', isSaving: true },
+        { value: 'c', isSaving: true },
+        { value: 'd', isSaving: false },
+      ]);
+    } finally {
+      unwatch();
       stop();
     }
   });
