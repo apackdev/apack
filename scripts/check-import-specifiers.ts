@@ -695,7 +695,7 @@ export function findEmulatorImports(dirs: readonly string[] = PACK_CODE_DIRS, ro
 }
 
 /** The one module that hands Electron its custom schemes' privileges */
-const SCHEME_REGISTRAR = 'packages/main/src/modules/privileged-schemes/PrivilegedSchemes.ts';
+const SCHEME_REGISTRAR = 'packages/main/src/modules/privileged-schemes.ts';
 
 /**
  * `file:line: registerSchemesAsPrivileged` for each call outside `SCHEME_REGISTRAR`. Electron keeps only the last call, so
@@ -1102,7 +1102,7 @@ const RULE_LIST = [
     over: CHECKED_DIRS,
     repoOnly: { kind: 'inapplicable', note: "Its subject is the app's Electron main process, which no pack runs in." },
     find: findSchemeRegistrations,
-    rule: "Only privileged-schemes/PrivilegedSchemes.ts calls registerSchemesAsPrivileged: Electron keeps only the last call, so a second one takes every other scheme's privileges away.",
+    rule: "Only main's privileged-schemes.ts calls registerSchemesAsPrivileged: Electron keeps only the last call, so a second one takes every other scheme's privileges away.",
   },
   {
     id: 'findRawGitListings',

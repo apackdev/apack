@@ -25,6 +25,8 @@
 
     page.style.display = 'flex';
     byId('app').style.display = 'none';
+    // The window of a page that is still starting is hidden until its page says this, which an app that failed never does
+    window.electronAPI?.rendererReady();
   };
 
   // For a failure that turned out not to be one. A page a later failure put up stays: only the one with this title goes

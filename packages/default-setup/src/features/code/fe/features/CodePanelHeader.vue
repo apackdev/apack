@@ -93,7 +93,7 @@
 import type { Component } from 'vue';
 import { computed } from 'vue';
 import { isAnyMenuOpen } from '@apackdev/sdk/fe';
-import type { PanelType } from '#features/code/fe/contract.ts';
+import type { PanelType } from '#features/code/fe/inbox.ts';
 import { within } from '@apackdev/state';
 import { useState } from '#generated/state-fe.ts';
 import BaseDirectoryMenu from '#features/code/fe/features/explorer/components/BaseDirectoryMenu.vue';

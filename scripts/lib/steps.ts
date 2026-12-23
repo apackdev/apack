@@ -119,6 +119,8 @@ const ALSO_READS: Record<string, readonly string[]> = {
   'test:unit:apack-cli': [`packages/${PACK}/apack.json`],
   'test:unit:apack-host': [`packages/${PACK}/apack.json`],
   'test:unit:apack-pack-format': [`packages/${PACK}/apack.json`],
+  // The generated doors that the SDK's type tests are written over, which it holds to what the generator writes
+  'test:unit:apack-pack-build': ['packages/apack-sdk/tests/generated/mini'],
 };
 
 const typechecks: Step[] = [...WORKSPACES].flatMap(([dir, { scripts }]) =>

@@ -19,7 +19,7 @@ import {
   getShippedScripts,
   onPackCatalogChanged,
   type PackRegistration,
-  type ShippedScript,
+  type ScriptManifest,
 } from '@apackdev/sdk/framework';
 import { importCompiledContent, type ContentApplier } from '@apackdev/sdk/utils';
 import { SURFACE_EVENT_TYPES } from '@apackdev/sdk/events';
@@ -109,14 +109,13 @@ describe('steps', () => {
 });
 
 describe('scripts and flows', () => {
-  const shipped = (id: string, label: string): ShippedScript => ({
+  const shipped = (id: string, label: string): ScriptManifest => ({
     id,
     kind: 'action',
     label,
     category: 'General',
     params: { type: 'object', properties: {} },
     code: '',
-    run: () => {},
   });
 
   it('are known by the pack that ships them, for as long as it is registered', () => {

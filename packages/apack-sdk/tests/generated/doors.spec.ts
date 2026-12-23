@@ -7,11 +7,11 @@ import { describePack, registrationOf } from '../../src/framework/index.ts';
 import type { FeatureRef } from '../../src/ids/index.ts';
 import type { SettingsTarget } from '../../src/types/settings.ts';
 import { resetTestData, setTestWriteUnitEnforcement, startTestRuntime, testRootEvents } from '../../src/testing/index.ts';
-import { create, getAttr, newId, query, transact, update, upsert, write } from './mini/doors/ears.ts';
-import { ask, broadcast, sendToSurface, sendToWindow, tell } from './mini/doors/events.ts';
-import { ref } from './mini/doors/ref.ts';
-import { packSettingsOf, settingsOf } from './mini/doors/settings.ts';
-import type { PackNet } from './mini/doors/state.ts';
+import { create, getAttr, newId, query, transact, update, upsert, write } from './mini/src/__generated__/ears.ts';
+import { ask, broadcast, sendToSurface, sendToWindow, tell } from './mini/src/__generated__/events.ts';
+import { ref } from './mini/src/__generated__/ref.ts';
+import { packSettingsOf, settingsOf } from './mini/src/__generated__/settings.ts';
+import type { PackNet } from './mini/src/__generated__/state.ts';
 import pack from './mini/pack.ts';
 
 process.env.APACK_ENV ??= 'test';

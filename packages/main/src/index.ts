@@ -1,62 +1,71 @@
-import type { AppInitConfig } from './AppInitConfig.ts';
-import { createModuleRunner } from './ModuleRunner.ts';
-import { disallowMultipleAppInstance } from './modules/SingleInstanceApp.ts';
-import { createWindowManagerModule } from './modules/window-manager/index.ts';
-import { terminateAppOnLastWindowClose } from './modules/ApplicationTerminatorOnLastWindowClose.ts';
-// import {autoUpdater} from './modules/AutoUpdater.js';
-import { guardAppPages } from './modules/page-guards.ts';
-import { createApiServer } from './modules/api-server/ApiServer.ts';
-import { createDevApiReloader } from './modules/api-server/dev-reloader.ts';
-import { createSplashScreen } from './modules/splash-screen/index.ts';
-import { createPrivilegedSchemes } from './modules/privileged-schemes/index.ts';
-import { createMediaProtocol } from './modules/media-protocol/index.ts';
-import { createPackProtocol } from './modules/pack-protocol/index.ts';
-import { createSpeechRecognition } from './modules/speech-recognition/index.ts';
-import { createAppMenu } from './modules/app-menu.ts';
-import { installBrowser } from './modules/browser/BrowserManager.ts';
-import { createProtocolHandler } from './modules/ProtocolHandler.ts';
 import { app } from 'electron';
-import { initializeMainLogCapture } from './modules/api-server/logger.ts';
+import type { AppInitConfig } from './AppInitConfig.ts';
 import { initAppEnvironment } from './app-environment.ts';
+import { ApiServer } from './modules/api-server/ApiServer.ts';
+import { reloadApiOnRebuild } from './modules/api-server/dev-reloader.ts';
+import { initializeMainLogCapture } from './modules/api-server/logger.ts';
+import { openAppLinks } from './modules/app-links.ts';
+import { installAppMenu } from './modules/app-menu.ts';
+import { installBrowser } from './modules/browser/BrowserManager.ts';
+import { installMedia } from './modules/media.ts';
+import { servePacks } from './modules/pack-protocol.ts';
+import { guardAppPages } from './modules/page-guards.ts';
+import { registerPrivilegedSchemes } from './modules/privileged-schemes.ts';
+import { installRendererLog } from './modules/renderer-log.ts';
+import { requireSingleInstance } from './modules/single-instance.ts';
+import { installSpeechRecognition } from './modules/speech-recognition/SpeechRecognition.ts';
+import { SplashScreen } from './modules/splash-screen/SplashScreen.ts';
 import { holdTerminalSessionsForTheApp } from './modules/terminal-sessions.ts';
+import { connectTerminalViews } from './modules/terminal-views.ts';
+import { answerWindowRequests } from './modules/window-requests.ts';
+import { WindowManager } from './modules/WindowManager.ts';
 
-export async function initApp(initConfig: AppInitConfig) {
+/**
+ * Starts the app: everything this process is made of, in the order it has to come. Settles once the main window is open.
+ *
+ * What is above `whenReady` has to be: Electron takes the sandbox, the switch and the schemes only before it is ready,
+ * and a page, a link or a second launch may come as soon as it is.
+ */
+export async function initApp({ renderer, preload }: AppInitConfig): Promise<void> {
+  // What this run is called and where its data is, which everything below reads
   initAppEnvironment();
   initializeMainLogCapture();
+  // Ends this process when another one is running over the same data
+  requireSingleInstance(app);
 
-  // Every page this app shows runs in Chromium's sandbox, whatever the window or view it is in asks for
+  // Every page runs in Chromium's sandbox, whatever the window or the view it is in asks for
   app.enableSandbox();
-
-  // Disable Chromium media features that trigger macOS Apple Music permission prompt
+  // Chromium's handling of media keys has macOS ask the person for access to Apple Music
   app.commandLine.appendSwitch('disable-features', 'MediaSessionService,HardwareMediaKeyHandling');
+  registerPrivilegedSchemes();
+  // Both hold a page from the moment it is made, the splash screen's first
+  guardAppPages(app, renderer instanceof URL ? renderer.origin : undefined);
+  installRendererLog(app);
 
-  // Before anything makes a window, the splash screen first
-  guardAppPages(app, initConfig.renderer instanceof URL ? initConfig.renderer.origin : undefined);
+  const splashScreen = new SplashScreen(app);
+  const apiServer = new ApiServer();
+  const windows = new WindowManager({ renderer, preload, apiServer, splashScreen });
+  openAppLinks(app, () => windows.openMainWindow());
+  app.on('window-all-closed', () => {
+    // On macOS an app stays when its windows have gone, and its dock icon opens one again
+    if (process.platform !== 'darwin') app.quit();
+  });
+  // Before the API, so that the app holds every terminal session from the first one
+  void holdTerminalSessionsForTheApp(app);
 
-  // Create instances that need to be shared between modules
-  const apiServer = createApiServer();
-  const splashScreen = createSplashScreen();
-  const windowManager = createWindowManagerModule({ initConfig, openDevTools: false, apiServer, splashScreen });
+  await app.whenReady();
+  splashScreen.show();
+  installAppMenu(app);
 
-  const moduleRunner = createModuleRunner()
-    .init(disallowMultipleAppInstance())
-    .init(createProtocolHandler({ openMainWindow: () => windowManager.openMainWindow() }))
-    .init(createPrivilegedSchemes()) // Before app ready, which Electron requires
-    .init(createMediaProtocol())
-    .init(createPackProtocol()) // pack:// protocol for external pack assets
-    .init(splashScreen) // Show splash screen early
-    // Before the API, so the hold on terminal sessions exists before anything can ask for one
-    .init(holdTerminalSessionsForTheApp())
-    .init(apiServer)
-    // After the API it reloads, and a no-op unless `npm run dev` armed it in a development build
-    .init(createDevApiReloader(apiServer))
-    .init(createSpeechRecognition())
-    .init(windowManager)
-    .init(terminateAppOnLastWindowClose())
-    .init({ enable: installBrowser })
-    // Disable auto-updater until GitHub releases are configured
-    // .init(autoUpdater())
-    .init(createAppMenu());
+  // What a window's page loads and what it asks for, answered before there is a window
+  installMedia();
+  servePacks();
+  answerWindowRequests();
+  connectTerminalViews();
+  installSpeechRecognition();
+  installBrowser();
 
-  await moduleRunner;
+  apiServer.start(app);
+  reloadApiOnRebuild(apiServer);
+  await windows.start(app);
 }

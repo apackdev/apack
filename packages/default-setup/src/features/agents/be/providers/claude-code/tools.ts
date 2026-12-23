@@ -55,7 +55,7 @@ export function createToolReader(sink: Pick<TurnSink, 'tool' | 'changed'>) {
 }
 
 /** What a tool is called with, in a line: its file, command or pattern, or else the names of its fields */
-function summaryOf(input: Record<string, unknown>): string {
+export function summaryOf(input: Record<string, unknown>): string {
   const main = input.path || input.file_path || input.command || input.pattern;
   return typeof main === 'string' ? main : Object.keys(input).slice(0, 3).join(', ');
 }

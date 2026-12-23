@@ -11,7 +11,7 @@ import { GitError } from '@apackdev/git';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { resetTestData, startApp } from '@apackdev/testing/harness';
 import { AppGitRepository } from '../../../../src/features/code/be/services/app-git-repository.ts';
-import { refused } from './_support/asks.ts';
+import { refused } from '../../../_support/asks.ts';
 
 const asWindow = (client: string) => ({ client });
 const dirs: string[] = [];

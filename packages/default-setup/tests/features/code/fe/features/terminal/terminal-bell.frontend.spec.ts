@@ -30,7 +30,7 @@ async function window_(settings: Record<string, unknown> = {}) {
   running.push(h);
   h.send({ type: 'SYNC_SETTINGS', settings: settings as never });
   h.send({ type: 'terminal.REFRESH_LIST' });
-  await h.latestAsk('terminal.REFRESH_LIST').answer([aTerminal('t-1'), aTerminal('t-2')]);
+  await h.latestAsk('LIST').answer([aTerminal('t-1'), aTerminal('t-2')]);
 
   // A flash begins where the terminal stops not flashing and starts: a change to some other field is not one
   const flashes: number[] = [];

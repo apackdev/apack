@@ -111,7 +111,7 @@ export const packCodeDirs = (): readonly string[] => PACK_CODE_DIRS;
 /**
  * Every package's own code. Derived from `packages/*`, not listed: the list named five of the fifteen, and
  * pointing the rule at the rest found 87 unmigrated specifiers in `@app/main` and `@app/preload` — both of
- * which bundle (one `dist/index.js` each), so `./AppModule.js` named a file that never exists.
+ * which bundle (one file each), so `./app-window.js` named a file that never exists.
  */
 export const CHECKED_DIRS = fs
   .readdirSync(path.join(repoRoot, 'packages'), { withFileTypes: true })
