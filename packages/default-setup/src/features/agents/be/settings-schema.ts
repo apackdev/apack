@@ -24,12 +24,12 @@ export function settingsOf(schema: SettingsSchema, changed: Record<string, unkno
   return { ...Object.fromEntries(defaults), ...changed };
 }
 
-/** Why a change is not one the schema takes, or nothing when it is. `undefined` as a value goes back to the default */
+/** Why a change is not one the schema takes, or nothing when it is. `null` as a value goes back to the default */
 export function refusalOfChange(schema: SettingsSchema, change: Record<string, unknown>): string | undefined {
   for (const [key, value] of Object.entries(change)) {
     const setting = Object.hasOwn(schema.properties, key) ? schema.properties[key] : undefined;
     if (!setting) return `There is no setting "${key}"`;
-    if (value === undefined) continue;
+    if (value === null) continue;
     if (typeof value !== setting.type) return `${setting.title} takes a ${setting.type}`;
     if (setting.enum && !setting.enum.includes(value as string)) return `${setting.title} is one of ${setting.enum.join(', ')}`;
   }

@@ -1,7 +1,7 @@
 /** The message that waits while a thread's turn runs, and its turn once that one is over */
 
 import type { Services, EntityId } from '#generated/services.ts';
-import type { TurnClaim } from '#features/code/be/services/claude-code/turn-slots.ts';
+import type { TurnClaim } from '#features/agents/be/turn-slots.ts';
 import { dequeueMessage, persistClaudeState, updateChatState, type QueuedMessage } from './thread-context.ts';
 
 /**

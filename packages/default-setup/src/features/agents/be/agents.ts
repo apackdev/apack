@@ -1,0 +1,240 @@
+// What a chat does with an agent: tell it something, answer it, stop it and set it. The turn that comes of it is the
+// runner's (`turn.ts`).
+import type { CommandScope } from '@apackdev/sdk/framework';
+import { EARS, query, transact, write } from '#generated/ears.ts';
+import { repository } from '#generated/repository.ts';
+import { featureSettings } from '#generated/settings.ts';
+import type { MessageReferences } from '#features/threads/be/types.ts';
+import { changePlan, headingOf } from './plans.ts';
+import { providerOf } from './providers/index.ts';
+import {
+  addSession,
+  addTurn,
+  changeSession,
+  changeTurn,
+  findSession,
+  latestTurnOf,
+  queuedTurnsOf,
+  sessionById,
+  sessionsOf,
+  turnById,
+} from './repository.ts';
+import { findOpenRequest, refusalOfAnswer, saysNo, settingsChangedBy, settleRequest, type AskedOfUser } from './requests.ts';
+import { asksNothing } from './session-settings.ts';
+import { refusalOfChange } from './settings-schema.ts';
+import { cancelQueued, endWaiting, goOnWith, isHeld, startTurn, stopTurn } from './turn.ts';
+import type { AgentRequest, PlanRequest, RequestAnswer } from './types.ts';
+
+export interface SendArgs {
+  text: string;
+  references?: MessageReferences;
+  /** The thread it is said in; absent to start one with it */
+  threadId?: EARS.EntityId;
+  /** The agent it is said to, by its id */
+  agent: string;
+  /** Whether the agent is to plan, changing nothing until the plan is approved */
+  plan: boolean;
+  /** The folder a thread that is started works in; absent for the one the app works in */
+  folder?: string;
+  /** Asks the user which folder to work in, even where one is known */
+  pickFolder?: boolean;
+}
+
+export interface Sent {
+  threadId: EARS.EntityId;
+  messageId: EARS.EntityId;
+  /** Whether the thread was started with it */
+  started: boolean;
+}
+
+/** Says something to an agent. What it does already is finished first; what it waits for the user for gives way */
+export function send({ text, references, threadId, agent, plan, folder, pickFolder }: SendArgs): Sent {
+  // Refused by name before anything is written
+  const { id: provider } = providerOf(agent);
+  return transact(() => {
+    const thread = threadId ?? startThread(text);
+    write(thread).setMany({ agent: provider, plan });
+    const session = threadId ? sessionFor(thread, provider) : addSession({ thread, provider, cwd: folder });
+
+    // One message waits at most: a later one takes its place
+    cancelQueued(queuedTurnsOf(thread).filter(({ message }) => message));
+    const waits = isHeld(thread);
+    const turn = addTurn({ thread, session, state: 'queued', requests: [], ...(plan && { plan }) });
+    const { id: messageId } = repository.chatCommands.addMessage({
+      threadId: thread,
+      text,
+      sender: 'user',
+      references,
+      turn,
+      ...(waits && { status: 'queued' }),
+    });
+    changeTurn(turn, { message: messageId });
+
+    if (latestTurnOf(thread)?.state === 'waiting') stopTurn(thread);
+    if (!waits) startTurn(turn, { pickFolder });
+    return { threadId: thread, messageId, started: threadId === undefined };
+  });
+}
+
+function startThread(text: string): EARS.EntityId {
+  const { threadId } = repository.chatCommands.createThreadFromMessage(text);
+  repository.threadCommands.markAsVisited(threadId);
+  return threadId;
+}
+
+/** A thread's session with an agent, made as it is first needed, to work in the folder the thread's last agent did */
+export function sessionFor(thread: EARS.EntityId, provider: string): EARS.EntityId {
+  const found = findSession(thread, provider);
+  if (found) return found.id;
+  const last = latestTurnOf(thread);
+  const { cwd, addDirs } = (last ? sessionById(last.session) : sessionsOf(thread).find((each) => each.cwd)) ?? {};
+  return addSession({ thread, provider, cwd, addDirs });
+}
+
+/** Stops what a thread's agent does, and takes back what waits for it */
+export function stop({ threadId }: { threadId: EARS.EntityId }): void {
+  transact(() => {
+    cancelQueued(queuedTurnsOf(threadId));
+    stopTurn(threadId);
+  });
+}
+
+/** Takes back a message that waits. One that is under way by now is not touched */
+export function unqueue({ messageId }: { messageId: EARS.EntityId }): void {
+  const turn = query.ids(messageId).ofType(EARS.Entity.Message).pickOne(['turn'])?.turn;
+  const queued = turn && turnById(turn);
+  if (queued && queued.state === 'queued') cancelQueued([queued]);
+}
+
+export interface AnswerArgs {
+  messageId: EARS.EntityId;
+  blockId: EARS.EntityId;
+  response: RequestAnswer;
+}
+
+export interface Answered {
+  /** A thread the answer started, for whoever answered to go on in */
+  threadId?: EARS.EntityId;
+}
+
+/** Answers something an agent asked */
+export function answer({ messageId, blockId, response }: AnswerArgs, { refuse }: CommandScope<'gone' | 'invalid'>): Answered {
+  const asked = findOpenRequest(messageId, blockId);
+  if (!asked) throw refuse('gone', 'Nothing waits for this answer any more');
+  const problem = refusalOfAnswer(asked.request, response);
+  if (problem) throw refuse('invalid', problem);
+  return transact(() => act(asked, response));
+}
+
+/** Does what an answer says. One that says no ends the turn: what to do instead is for the user to say */
+function act(asked: AskedOfUser, response: RequestAnswer): Answered {
+  const { turn, open, request } = asked;
+  if (response.kind === 'folder') {
+    workIn(asked, response);
+    return {};
+  }
+
+  const session = sessionById(turn.session)!;
+  changeSession(session.id, { settings: { ...session.settings, ...settingsChangedBy(request, response) } });
+  const afresh = response.kind === 'plan' && response.decision === 'approve-afresh';
+  if (request.kind === 'plan' && response.kind === 'plan') {
+    const approved = afresh || response.decision === 'approve';
+    changePlan(request.artifactId, { status: approved ? 'approved' : 'rejected' });
+    if (approved) write(turn.thread).set('plan', false);
+  }
+
+  if (afresh || saysNo(request, response)) {
+    settleRequest(turn, open, response);
+    cancelQueued(queuedTurnsOf(turn.thread));
+    stopTurn(turn.thread);
+    return afresh ? { threadId: carryOutAfresh(turn.session, request as PlanRequest) } : {};
+  }
+  if (!goOnWith(turn.thread, open, response)) takeUpAgain(asked, response);
+  return {};
+}
+
+/** Has a turn that had no folder start in the one the user chose, which is where the app works by default from then on */
+function workIn({ turn, open }: AskedOfUser, answer: Extract<RequestAnswer, { kind: 'folder' }>): void {
+  const { path, worktree } = answer;
+  const session = sessionById(turn.session)!;
+  const settings = worktree === undefined ? session.settings : { ...session.settings, worktree };
+  changeSession(session.id, { cwd: path, settings });
+  featureSettings.forFeature('code').set({ path: ['defaultBaseDirectory'], value: path });
+  settleRequest(turn, open, answer);
+  startTurn(turn.id);
+}
+
+/** Has a thread of its own carry a plan out, whose agent starts from the plan alone */
+function carryOutAfresh(session: EARS.EntityId, { plan, settings }: PlanRequest): EARS.EntityId {
+  const { provider, cwd, worktreeOf, addDirs, settings: changed } = sessionById(session)!;
+  const { id: thread } = repository.threadCommands.create({ topic: headingOf(plan) ?? 'Implementation Plan', instructions: '' });
+  repository.threadCommands.markAsVisited(thread);
+  addSession({ thread, provider, cwd, worktreeOf, addDirs, settings: { ...changed, ...settings } });
+  send({ threadId: thread, agent: provider, plan: false, text: `Implement the following plan:\n\n${plan}` });
+  return thread;
+}
+
+/** Goes on, in a turn of its own, where the app was restarted before the user answered */
+function takeUpAgain({ turn, open, request }: AskedOfUser, response: RequestAnswer): void {
+  settleRequest(turn, open, response);
+  endWaiting(turnById(turn.id)!);
+  const revise = response.kind === 'plan' && response.decision === 'revise';
+  const next = addTurn({
+    thread: turn.thread,
+    session: turn.session,
+    state: 'queued',
+    requests: [],
+    text: inWords(request, response),
+    ...(revise && { plan: true }),
+  });
+  const allowed = request.kind === 'permission' && response.kind === 'permission' && { ...request, choice: response.choice };
+  startTurn(next, allowed ? { allowed } : {});
+}
+
+/** An answer as an agent is told it that no longer waits for it */
+function inWords(request: AgentRequest, response: RequestAnswer): string {
+  if (request.kind === 'permission') {
+    return `You were interrupted while you waited for the user to allow this: ${request.title} (${request.about}). They allow it. Go on.`;
+  }
+  if (request.kind === 'plan' && response.kind === 'plan') {
+    return response.decision === 'revise'
+      ? `The user wants the plan you made changed:\n\n${response.words || 'They did not say how'}`
+      : `The user approved the plan you made. Carry it out now:\n\n${request.plan}`;
+  }
+  if (request.kind !== 'question' || response.kind !== 'question') return 'Go on.';
+  const answers = request.questions.map(({ id, question, options }) => {
+    const { selected = [], words } = response.answers[id] ?? {};
+    const chosen = selected.map((option) => options.find((each) => each.id === option)?.label ?? option);
+    return `- ${question}\n  ${[...chosen, ...(words ? [words] : [])].join(', ') || '(no answer)'}`;
+  });
+  return `The user answered what you asked:\n\n${answers.join('\n')}`;
+}
+
+export interface ChangeSettingsArgs {
+  threadId: EARS.EntityId;
+  /** The agent, by its id */
+  agent: string;
+  /** The settings to change, by name. One that is `null` goes back to the agent's default */
+  change: Record<string, unknown>;
+}
+
+/** Changes what an agent is set to in a thread, which its turn under way goes by from there on too */
+export function changeSettings({ threadId, agent, change }: ChangeSettingsArgs, { refuse }: CommandScope<'invalid'>): void {
+  const problem = refusalOfChange(providerOf(agent).settings, change);
+  if (problem) throw refuse('invalid', problem);
+  transact(() => {
+    const { id, settings } = sessionById(sessionFor(threadId, agent))!;
+    const changed = Object.entries({ ...settings, ...change }).filter(([, value]) => value !== null);
+    changeSession(id, { settings: Object.fromEntries(changed) });
+
+    // What it waits to be allowed, it would not ask for any more. A plan or a question is still the user's to answer
+    const turn = latestTurnOf(threadId);
+    if (turn?.session !== id || !asksNothing(sessionById(id)!)) return;
+    for (const { messageId, blockId } of turn.requests) {
+      const asked = findOpenRequest(messageId, blockId);
+      if (asked?.request.kind !== 'permission') continue;
+      const { choices } = asked.request;
+      act(asked, { kind: 'permission', choice: choices.find(({ allows }) => allows)!.id });
+    }
+  });
+}

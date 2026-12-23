@@ -15,7 +15,7 @@ import type {
 } from './claude-code/index.ts';
 import type { ExecOnceOptions, ExecOnceResult } from './claude-code/runner.ts';
 import { claimTurn, hasTurn, holdsTurn, storeHandle, getHandle, releaseTurn, endTurn } from './claude-code/handle-store.ts';
-import type { TurnClaim } from './claude-code/turn-slots.ts';
+import type { TurnClaim } from '#features/agents/be/turn-slots.ts';
 import { codexExec } from './codex/runner.ts';
 import type { CodexExecOptions, CodexExecResult } from './codex/runner.ts';
 import { testCli, isCliName } from '../utils/resolve-cli.ts';

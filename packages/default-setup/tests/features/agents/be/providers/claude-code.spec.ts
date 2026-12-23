@@ -234,6 +234,22 @@ describe('a permission', () => {
 });
 
 describe('a plan', () => {
+  it('has a session that asks before each change take them unasked, once it is approved', async () => {
+    const heard = await turn('plan a house', { plan: true, settings: { permissionMode: 'default' } });
+    expect((await heard.asks()).request).toEqual({ kind: 'plan', plan: 'a house', settings: { permissionMode: 'acceptEdits' } });
+    heard.running.stop();
+    await heard.ended;
+  });
+
+  it.each([
+    [true, 'handle it directly'],
+    [false, 'Implement only what the plan specifies'],
+  ])('is made and carried out on advice of its own: %s', async (plan, advice) => {
+    const heard = await turn('rules', { plan });
+    await heard.ended;
+    expect(heard.text).toContain(advice);
+  });
+
   it('says which commands it wants to be allowed with it', async () => {
     await saying(
       asks('ExitPlanMode', {

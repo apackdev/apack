@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { createTurnSlots } from '#features/code/be/services/claude-code/turn-slots.ts';
+import { createTurnSlots } from '#features/agents/be/turn-slots.ts';
 
 const slots = () => {
   const end = vi.fn();
