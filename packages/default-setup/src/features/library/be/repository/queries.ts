@@ -1,7 +1,7 @@
 import { query } from '#generated/ears.ts';
 import * as fs from 'fs/promises';
 
-import { EARS } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
 import type { DocumentDTO, CollectionDTO, LibraryIndex, LibraryItem, FolderItem, FolderContents, BreadcrumbItem } from '../types.ts';
 import { parentCollectionOf, collectionOfDocument, displayOrderOf, collectionPath } from '@apackdev/sdk/repositories';
 import { formatFileSize, getContentLength } from './helpers.ts';
@@ -13,18 +13,18 @@ const FOLDER_FIELDS = ['name', 'symlinkPath', 'displayOrder', 'createdAt', 'upda
 
 export const libraryQueries = {
   getDocuments(collectionId?: string): DocumentDTO[] {
-    const allDocuments = query(EARS.Entity.Document);
+    const allDocuments = query('Document');
 
     if (collectionId) {
       const documentsInCollection = query
-        .ids(collectionId as EARS.EntityId)
-        .out(EARS.RelKind.CONTAINS, EARS.Entity.Document)
+        .ids(collectionId as IdOf)
+        .out('contains', 'Document')
         .pickAll();
 
       const documentIds = documentsInCollection.map((doc) => doc.id);
       if (documentIds.length === 0) return [];
 
-      const documents = documentIds.map((id) => this.findDocument(id as EARS.EntityId));
+      const documents = documentIds.map((id) => this.findDocument(id as IdOf));
       return documents.filter((doc): doc is DocumentDTO => doc !== null);
     }
 
@@ -34,10 +34,10 @@ export const libraryQueries = {
       const tags = doc.tags || [];
 
       // Find collection that contains this document
-      const collectionId = collectionOfDocument(doc.id as EARS.EntityId);
+      const collectionId = collectionOfDocument(doc.id as IdOf);
       const collection = collectionId ? query.ids(collectionId).pickAll()[0] : null;
 
-      const path = collection ? collectionPath(collection.id as EARS.EntityId) : [];
+      const path = collection ? collectionPath(collection.id as IdOf) : [];
 
       return {
         id: doc.id,
@@ -57,7 +57,7 @@ export const libraryQueries = {
     return documentsWithDetails;
   },
 
-  findDocument(id: EARS.EntityId): DocumentDTO | null {
+  findDocument(id: IdOf): DocumentDTO | null {
     const documentId = id;
     const documents = query.ids(documentId).pickAll();
     const document = documents[0];
@@ -66,7 +66,7 @@ export const libraryQueries = {
 
     const tags = document.tags || [];
 
-    const collectionId = query.ids(documentId).in(EARS.RelKind.CONTAINS, EARS.Entity.Collection).first();
+    const collectionId = query.ids(documentId).in('contains', 'Collection').first();
     const path = collectionId ? collectionPath(collectionId) : [];
 
     return {
@@ -85,14 +85,14 @@ export const libraryQueries = {
 
   /** The document a short code names, or null: a code is unique, and the value index answers the lookup */
   findDocumentByShortCode(shortCode: DocumentShortCode): DocumentDTO | null {
-    const id = query(EARS.Entity.Document).where('shortCode', shortCode).first();
+    const id = query('Document').where('shortCode', shortCode).first();
     return id ? this.findDocument(id) : null;
   },
 
   /** Every document and folder by name, for the reference picker and the panel's stats */
   getIndex(): LibraryIndex {
     return {
-      documents: query(EARS.Entity.Document)
+      documents: query('Document')
         .pick(['name', 'shortCode', 'tags'])
         .map((doc) => ({
           id: doc.id,
@@ -100,7 +100,7 @@ export const libraryQueries = {
           shortCode: doc.shortCode as DocumentShortCode,
           tags: (doc.tags as string[] | undefined) ?? [],
         })),
-      folders: query(EARS.Entity.Collection)
+      folders: query('Collection')
         .pick(['name'])
         .map((col) => ({
           id: col.id,
@@ -115,23 +115,23 @@ export const libraryQueries = {
    * documents. A folder's path is its parent's and its own name
    */
   getCollections(): CollectionDTO[] {
-    const collections = query(EARS.Entity.Collection).pick(['name', 'description', 'createdAt', 'updatedAt', 'symlinkPath']);
+    const collections = query('Collection').pick(['name', 'description', 'createdAt', 'updatedAt', 'symlinkPath']);
     if (!collections.length) return [];
-    const ids = collections.map((col) => col.id as EARS.EntityId);
+    const ids = collections.map((col) => col.id as IdOf);
     const byId = new Map(collections.map((col) => [col.id as string, col]));
     const parented = new Set(
       query.withTrashed
         .ids(ids)
-        .inEdges(EARS.RelKind.PARENT_OF)
+        .inEdges('parent_of')
         .map((edge) => edge.target as string),
     );
     const children = new Map<string, string[]>();
-    for (const { source, target } of query.ids(ids).outEdges(EARS.RelKind.PARENT_OF, EARS.Entity.Collection)) {
+    for (const { source, target } of query.ids(ids).outEdges('parent_of', 'Collection')) {
       const kept = children.get(source) ?? [];
       if (!kept.includes(target)) children.set(source, [...kept, target]);
     }
     const documents = new Map<string, Set<string>>();
-    for (const { source, target } of query.ids(ids).outEdges(EARS.RelKind.CONTAINS, EARS.Entity.Document)) {
+    for (const { source, target } of query.ids(ids).outEdges('contains', 'Document')) {
       documents.set(source, (documents.get(source) ?? new Set()).add(target));
     }
 
@@ -172,7 +172,7 @@ export const libraryQueries = {
   },
 
   /** A folder's contents wherever they are: on disk for a symlinked folder, else in the library */
-  async getFolderContents(folderId: EARS.EntityId | null): Promise<FolderContents> {
+  async getFolderContents(folderId: IdOf | null): Promise<FolderContents> {
     if (folderId && this.isDiskFolder(folderId)) {
       const symlinkContents = await getSymlinkFolderContents(folderId);
       if (symlinkContents) return symlinkContents;
@@ -184,7 +184,7 @@ export const libraryQueries = {
   async brokenSymlinks<Id extends string>(ids: readonly Id[]): Promise<Id[]> {
     const broken: Id[] = [];
     for (const id of ids) {
-      const target = query.ids(id as EARS.EntityId).pickOne(['symlinkPath'])?.symlinkPath as string | undefined;
+      const target = query.ids(id as IdOf).pickOne(['symlinkPath'])?.symlinkPath as string | undefined;
       if (!target) continue;
       try {
         await fs.access(target);
@@ -200,21 +200,21 @@ export const libraryQueries = {
    * engine and nothing else, so a view can watch it; whether a symlinked folder still reaches its disk is
    * `brokenSymlinks`', and a symlinked folder's own contents are `getFolderContents`'.
    */
-  engineFolderContents(folderId: EARS.EntityId | null): FolderContents {
+  engineFolderContents(folderId: IdOf | null): FolderContents {
     const items: LibraryItem[] = [];
 
     // The folders in this directory: at the root, the collections nothing is a parent of
     const folders =
       folderId === null
-        ? query(EARS.Entity.Collection).unlinkedFrom(EARS.RelKind.PARENT_OF).pick(FOLDER_FIELDS)
-        : query.ids(folderId).out(EARS.RelKind.PARENT_OF, EARS.Entity.Collection).pick(FOLDER_FIELDS);
+        ? query('Collection').unlinkedFrom('parent_of').pick(FOLDER_FIELDS)
+        : query.ids(folderId).out('parent_of', 'Collection').pick(FOLDER_FIELDS);
 
     // Each folder's children, its folders and documents, for all of them in a read each
-    const folderIds = folders.map((folder) => folder.id as EARS.EntityId);
+    const folderIds = folders.map((folder) => folder.id as IdOf);
     const children = new Map<string, Set<string>>();
     for (const [kind, type] of [
-      [EARS.RelKind.PARENT_OF, EARS.Entity.Collection],
-      [EARS.RelKind.CONTAINS, EARS.Entity.Document],
+      ['parent_of', 'Collection'],
+      ['contains', 'Document'],
     ] as const) {
       if (!folderIds.length) break;
       for (const { source, target } of query.ids(folderIds).outEdges(kind, type)) {
@@ -251,9 +251,7 @@ export const libraryQueries = {
 
     // The documents in this directory: at the root, the documents nothing contains
     const documents =
-      folderId === null
-        ? query(EARS.Entity.Document).unlinkedFrom(EARS.RelKind.CONTAINS).pickAll()
-        : query.ids(folderId).out(EARS.RelKind.CONTAINS, EARS.Entity.Document).pickAll();
+      folderId === null ? query('Document').unlinkedFrom('contains').pickAll() : query.ids(folderId).out('contains', 'Document').pickAll();
 
     // Convert documents to document items
     for (const doc of documents) {
@@ -305,13 +303,13 @@ export const libraryQueries = {
     };
   },
 
-  getFolderPath(folderId: EARS.EntityId | null): BreadcrumbItem[] {
+  getFolderPath(folderId: IdOf | null): BreadcrumbItem[] {
     if (folderId === null) {
       return [];
     }
 
     // The folder and every folder above it, the root first
-    const ids = [folderId, ...query.ids(folderId).ancestors(EARS.RelKind.PARENT_OF).ids()].reverse();
+    const ids = [folderId, ...query.ids(folderId).ancestors('parent_of').ids()].reverse();
     const names = new Map(
       query
         .ids(ids)
@@ -321,12 +319,12 @@ export const libraryQueries = {
     return ids.flatMap((id): BreadcrumbItem[] => (names.has(id) ? [{ id, name: names.get(id)!, path: [] }] : []));
   },
 
-  getParentFolderId(folderId: EARS.EntityId): EARS.EntityId | null {
+  getParentFolderId(folderId: IdOf): IdOf | null {
     return parentCollectionOf(folderId);
   },
 
-  getDocumentsInCollection(collectionId: EARS.EntityId): DocumentDTO[] {
-    const documentIds = query.ids(collectionId).out(EARS.RelKind.CONTAINS, EARS.Entity.Document).ids();
+  getDocumentsInCollection(collectionId: IdOf): DocumentDTO[] {
+    const documentIds = query.ids(collectionId).out('contains', 'Document').ids();
 
     if (documentIds.length === 0) {
       return [];
@@ -337,7 +335,7 @@ export const libraryQueries = {
     return documents.filter((doc): doc is DocumentDTO => doc !== null);
   },
 
-  getText(id: EARS.EntityId): string | undefined {
+  getText(id: IdOf): string | undefined {
     const doc = this.findDocument(id);
     if (!doc) return undefined;
     return doc.content
@@ -358,16 +356,16 @@ export const libraryQueries = {
   },
 
   getAllDocuments(): DocumentDTO[] {
-    const documents = query(EARS.Entity.Document).pick(['name', 'content', 'shortCode', 'createdAt', 'updatedAt', 'tags', 'displayOrder']);
+    const documents = query('Document').pick(['name', 'content', 'shortCode', 'createdAt', 'updatedAt', 'tags', 'displayOrder']);
 
     const documentsWithDetails = documents.map((doc) => {
       const tags = doc.tags || [];
 
       // Find collection that contains this document
-      const collectionLinks = query.ids(doc.id as EARS.EntityId).inEdges(EARS.RelKind.CONTAINS, EARS.Entity.Collection);
+      const collectionLinks = query.ids(doc.id as IdOf).inEdges('contains', 'Collection');
       const collection = collectionLinks.length > 0 ? query.ids(collectionLinks[0].source).pickAll()[0] : null;
 
-      const path = collection ? collectionPath(collection.id as EARS.EntityId) : [];
+      const path = collection ? collectionPath(collection.id as IdOf) : [];
 
       return {
         id: doc.id,

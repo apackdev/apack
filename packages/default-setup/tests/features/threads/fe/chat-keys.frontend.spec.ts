@@ -8,7 +8,7 @@ import QuickPromptsPopup from '#features/threads/fe/chat/QuickPromptsPopup.vue';
 import RecentThreads from '#features/threads/fe/chat/recent-threads.vue';
 import MessageList from '#features/threads/fe/canvas/components/message-list.vue';
 import threadsState from '#features/threads/fe/state.ts';
-import { provide } from '#generated/state-fe.ts';
+import { provide } from '#generated/fe.ts';
 import { button, mount, press, unmountAll } from '../../../_support/page.ts';
 
 let sys: ReturnType<typeof system>;

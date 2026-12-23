@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it } from 'vitest';
 import { defineComponent, h } from 'vue';
 import ContextMenu from '@apackdev/ui/design/ContextMenu';
 import { fakeSettings, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
-import { useSettings } from '#generated/settings-fe.ts';
+import { useSettings } from '#generated/fe.ts';
 import { useSectionVisibilityMenu } from '#features/code/fe/composables/useSectionVisibilityMenu.ts';
 import { button, focused, mount, press, pressMenuKey, unmountAll } from '../../../../_support/page.ts';
 

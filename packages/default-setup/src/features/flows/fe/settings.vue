@@ -187,18 +187,18 @@
 <script setup lang="ts">
 import { AlertTriangle, Brain, Upload, Download, FolderOpen, CheckCircle, XCircle } from 'lucide-vue-next';
 import { useSettingsDraft } from '@apackdev/sdk/fe';
-import type { SettingUpdate, SettingsOf } from '#generated/settings-fe.ts';
+import type { FlowsSettings } from '../be/types.ts';
+import type { SettingUpdate } from '@apackdev/sdk/types';
 import { openSettings } from '@apackdev/sdk/fe';
 
 import { ref, computed, watch, useId } from 'vue';
-import { useView } from '#generated/fe.ts';
+import { useFeature, useState } from '#generated/fe.ts';
 import CollapsibleSection from '@apackdev/ui/design/CollapsibleSection';
 
-import { useState } from '#generated/state-fe.ts';
 import { ref as featureRef } from '#generated/ref.ts';
 
 interface Props {
-  settings?: SettingsOf<'flows'>;
+  settings?: FlowsSettings;
 }
 
 const rootFlowSelectId = useId();
@@ -208,7 +208,7 @@ const props = withDefaults(defineProps<Props>(), {
 });
 
 const emit = defineEmits<{
-  'update-setting': [SettingUpdate<'flows'>];
+  'update-setting': [SettingUpdate<FlowsSettings>];
 }>();
 
 // State
@@ -217,7 +217,7 @@ const enableFlowPreview = useSettingsDraft(() => props.settings?.enableFlowPrevi
 // Get flows actor and state via selectors
 const { state: flowsMachine, send } = useState('flows');
 // The flows, and the root flow among them (the flow with the root role, not a setting): the list view
-const flowList = useView('flows', 'list');
+const flowList = useFeature('flows').view.list();
 const flows = computed(() => flowList.data?.flows ?? []);
 const rootFlowId = computed(() => flowList.data?.rootFlowId);
 const selectedRootFlowId = ref<string>(rootFlowId.value || '');

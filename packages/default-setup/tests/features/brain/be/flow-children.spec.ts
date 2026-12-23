@@ -2,8 +2,8 @@
 // steps by their own RunNode ids in `data.steps`, so stopping a flow or the brain tears down every active child.
 import { describe, expect, it } from 'vitest';
 import { importFlows, startApp } from '@apackdev/testing/harness';
-import { entry, keepAlive, on, subflow, transform } from '#generated/flow-helpers.ts';
-import { services } from '#generated/services.ts';
+import { entry, keepAlive, on, subflow, transform } from '#extensions/steps/flow-helpers.ts';
+import { services } from '@apackdev/sdk/services';
 
 const step = (label: string) => transform('return true', { label });
 

@@ -80,7 +80,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { tell } from '#generated/events.ts';
-import { useState } from '#generated/state-fe.ts';
+import { useState } from '#generated/fe.ts';
 import { FileDiff, Undo2 } from 'lucide-vue-next';
 import type { ArtifactItem } from '@apackdev/sdk/artifacts';
 import type { DiffArtifactContent } from '#features/threads/be/types.ts';

@@ -1,6 +1,7 @@
 // Turning a Codex thread back takes the app server a while, and a message sent meanwhile is one of the thread as it then is
 import { describe, expect, it, vi } from 'vitest';
-import { services, type EntityId } from '#generated/services.ts';
+import { services } from '../../../_support/script-services.ts';
+import type { IdOf } from '@apackdev/sdk/define';
 import * as turns from '#features/code/be/services/codex/handle-store.ts';
 import { action as revert } from '../../../../src/content/actions/codex/handle-revert.ts';
 import { action as revertWithoutFiles } from '../../../../src/content/actions/codex/handle-rewind-unsupported.ts';
@@ -20,7 +21,7 @@ function slowRollback() {
   return { codex: standInCodex({ rollback }), rollback, done, fail };
 }
 
-const params = (threadId: EntityId) => ({ threadId, messageId: 'ChatMessage-1', deletedTurnCount: 1 });
+const params = (threadId: IdOf) => ({ threadId, messageId: 'ChatMessage-1', deletedTurnCount: 1 });
 
 describe.each([
   ['reverting', revert],

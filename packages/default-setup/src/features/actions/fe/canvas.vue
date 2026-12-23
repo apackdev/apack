@@ -47,10 +47,9 @@
 import { computed } from 'vue';
 import ActionsList from './components/ActionsList.vue';
 import ActionDetail from './components/ActionDetail.vue';
-import type { EARS } from '@apackdev/sdk';
+import type { IdOf } from '@apackdev/sdk/define';
 import type { ActionParameter } from '@apackdev/sdk';
-import { useSettings } from '#generated/settings-fe.ts';
-import { useState } from '#generated/state-fe.ts';
+import { useSettings, useState } from '#generated/fe.ts';
 
 const { state: actions, send } = useState('actions');
 
@@ -63,7 +62,7 @@ const hasMore = computed(() => filteredActions.value.length < totalCount.value);
 const loadingMore = computed(() => actions.value.data.listLoading);
 
 // List handlers
-function handleSelectAction(actionId: EARS.EntityId) {
+function handleSelectAction(actionId: IdOf) {
   send({ type: 'ACTION.SELECT', actionId });
 }
 
@@ -71,7 +70,7 @@ function handleCreateAction() {
   send({ type: 'ACTION.CREATE' });
 }
 
-function handleDeleteAction(actionId: EARS.EntityId) {
+function handleDeleteAction(actionId: IdOf) {
   send({ type: 'ACTION.DELETE', actionId });
 }
 

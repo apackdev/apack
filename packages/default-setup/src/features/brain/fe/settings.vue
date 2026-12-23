@@ -131,16 +131,15 @@
 
 <script setup lang="ts">
 import { RefreshCw, AlertTriangle, Power, CheckCircle, PlayCircle } from 'lucide-vue-next';
-import type { SettingsOf } from '#generated/settings-fe.ts';
-import { useState } from '#generated/state-fe.ts';
+import type { BrainSettings } from '../be/types.ts';
 import { ref, computed, useId } from 'vue';
 import CollapsibleSection from '@apackdev/ui/design/CollapsibleSection';
 
 import { tell } from '#generated/events.ts';
-import { useView } from '#generated/fe.ts';
+import { useState, useFeature } from '#generated/fe.ts';
 
 interface Props {
-  settings?: SettingsOf<'brain'>;
+  settings?: BrainSettings;
 }
 
 withDefaults(defineProps<Props>(), {
@@ -152,7 +151,7 @@ const inspectLabelId = useId();
 // Get brain state from brain state machine
 const { state: brain } = useState('brain');
 // The root flow is the flows feature's (the flow with the root role), as its list view reads it
-const flowList = useView('flows', 'list');
+const flowList = useFeature('flows').view.list();
 const rootFlowId = computed(() => flowList.data?.rootFlowId);
 
 // Compute if restart is needed by comparing root flow IDs

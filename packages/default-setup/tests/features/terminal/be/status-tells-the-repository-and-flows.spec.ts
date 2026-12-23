@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { importFlows, takeSystemErrors } from '@apackdev/testing/harness';
 import { settles } from '@apackdev/sdk/testing';
-import { fire, on } from '#generated/flow-helpers.ts';
+import { fire, on } from '#extensions/steps/flow-helpers.ts';
 import { aTerminal, record, running, sentToSystems, stopsAfterEach } from './_support/statuses.ts';
 
 stopsAfterEach();

@@ -182,15 +182,16 @@
 <script setup lang="ts">
 import { Upload, Download, FolderOpen, CheckCircle, XCircle } from 'lucide-vue-next';
 import { useSettingsDraft } from '@apackdev/sdk/fe';
-import { useState } from '#generated/state-fe.ts';
-import type { SettingUpdate, SettingsOf } from '#generated/settings-fe.ts';
+import { useState } from '#generated/fe.ts';
+import type { NotesSettings } from '../be/types.ts';
+import type { SettingUpdate } from '@apackdev/sdk/types';
 
 import { computed, ref, useId } from 'vue';
 
 import CollapsibleSection from '@apackdev/ui/design/CollapsibleSection';
 
 interface Props {
-  settings: SettingsOf<'notes'>;
+  settings: NotesSettings;
 }
 
 const positionLabelId = useId();
@@ -198,7 +199,7 @@ const positionLabelId = useId();
 const props = defineProps<Props>();
 
 const emit = defineEmits<{
-  'update-setting': [SettingUpdate<'notes'>];
+  'update-setting': [SettingUpdate<NotesSettings>];
 }>();
 
 const positionOptions = [

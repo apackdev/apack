@@ -1,12 +1,12 @@
-import { repository } from '#generated/repository.ts';
+import { actionQueries } from '../repository/index.ts';
 import type { ActionEntity } from '@apackdev/sdk';
-import { servicesForAction } from '#generated/services.ts';
+import { servicesForAction } from '../../../../replaced/services.ts';
 import { runActionCode } from '#extensions/steps/action/sandbox.ts';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 
 export class ActionService {
   findByLabel(label: string) {
-    const allActions = repository.actionQueries.all();
+    const allActions = actionQueries.all();
     return allActions.find((action: ActionEntity) => action.label === label);
   }
 

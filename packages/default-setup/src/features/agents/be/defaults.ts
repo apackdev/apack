@@ -1,10 +1,10 @@
 // Which agent is meant where nobody named one.
-import { featureSettings } from '#generated/settings.ts';
+import { settingsOf } from '#generated/settings.ts';
 import type { AgentProvider } from './provider.ts';
 import { PROVIDERS } from './providers/index.ts';
 import { lastAgent } from './repository.ts';
 
-const settings = () => featureSettings.forFeature('agents').get();
+const settings = () => settingsOf('agents').get();
 
 /** The agent a new thread talks to: the one that was chosen for them, or else the one that was talked to last */
 export const agentOfNewThreads = (): AgentProvider => firstThatIsOn(settings().defaultAgent, lastAgent());

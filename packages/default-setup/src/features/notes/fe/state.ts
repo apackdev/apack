@@ -1,4 +1,4 @@
-import type { OutcomeOf, Read, Value } from '@apackdev/state';
+import type { OutcomeOf, Read } from '@apackdev/state';
 import type { OpenEntity } from '@apackdev/sdk/events';
 import {
   canGoBack,
@@ -10,14 +10,12 @@ import {
   goForward,
   pushNavHistory,
   type NavHistory,
-  type SurfaceChrome,
   type TrailClickEvent,
 } from '@apackdev/sdk/fe';
-import { Trash2 } from 'lucide-vue-next';
-import type { EARS } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
 import { state, type PackNet } from '#generated/state.ts';
-import type { NoteDTO, NoteSummary, RecentNote } from '#generated/types.ts';
-import type { Contract, NotesContext, NotesInboxEvent } from './contract.ts';
+import type { NoteDTO, NoteSummary, RecentNote } from '../be/types.ts';
+import type { NotesContext, NotesInboxEvent } from './contract.ts';
 
 export const id = 'notes' as const;
 
@@ -97,7 +95,7 @@ type NotesData = Omit<NotesContext, 'pendingSubDocumentInsert'> & {
   exported: OutcomeOf<NotesAsks['EXPORT_NOTES']> | undefined;
 };
 
-type NotesShape = {
+export type NotesShape = {
   data: NotesData;
   calls: {
     createNote: { readonly each: NotesAsks['CREATE_NOTE']['args'] };
@@ -131,7 +129,7 @@ function findNearestTaskList(notes: readonly Read<NoteSummary>[], noteId: string
   return null;
 }
 
-function getAncestorChain(notes: readonly Read<NoteSummary>[], noteId: string): NoteSummary[] {
+export function getAncestorChain(notes: readonly Read<NoteSummary>[], noteId: string): NoteSummary[] {
   const chain: NoteSummary[] = [];
   let currentId: string | null = noteId;
 
@@ -353,58 +351,6 @@ function openNoteData(data: Read<NotesData>, noteId: string): Partial<NotesData>
     navHistory: pushNavHistory(data.navHistory as NavHistory<string | null>, noteId),
   };
 }
-
-export const notesChrome: SurfaceChrome<Value<NotesShape>> = {
-  default: { label: 'Notes', target: 'welcome' },
-  states: {
-    welcome: {
-      breadcrumb: { label: 'Notes', target: 'welcome' },
-    },
-    editor: {
-      breadcrumb: ({ data }) => {
-        if (!data.currentNoteId || !data.currentNote) return [];
-        const ancestors = getAncestorChain(data.notes, data.currentNoteId);
-        const crumbs = [
-          ...ancestors.map((a) => ({ label: (a.icon ? a.icon + ' ' : '') + a.title, target: 'editor', info: a.id })),
-          {
-            label: (data.currentNote.icon ? data.currentNote.icon + ' ' : '') + data.currentNote.title,
-            target: 'editor',
-            info: data.currentNoteId,
-          },
-        ];
-        if (data.selectedTask) {
-          // Build full path from tasklist to selected task (including intermediate parent tasks)
-          const taskAncestors = getAncestorChain(data.notes, data.selectedTask.id);
-          const taskListIndex = taskAncestors.findIndex((a) => a.id === data.currentNoteId);
-          const intermediates = taskAncestors.slice(taskListIndex + 1);
-          for (const t of intermediates) {
-            crumbs.push({ label: (t.icon ? t.icon + ' ' : '') + t.title, target: 'editor', info: t.id });
-          }
-          crumbs.push({
-            label: (data.selectedTask.icon ? data.selectedTask.icon + ' ' : '') + data.selectedTask.title,
-            target: 'editor',
-            info: data.selectedTask.id,
-          });
-        }
-        return crumbs;
-      },
-      menu: ({ data }) => {
-        const deleteId = data.selectedTaskId ?? data.currentNoteId;
-        if (!deleteId) return [];
-        const deleteTitle = (data.selectedTask ?? data.currentNote)?.title || 'this note';
-        return [
-          {
-            label: 'Delete Note',
-            icon: Trash2,
-            iconColor: 'text-red-400',
-            event: { type: 'NOTE.DELETE' as const, noteId: deleteId },
-            confirm: `Are you sure you want to delete "${deleteTitle}"?`,
-          },
-        ];
-      },
-    },
-  },
-};
 
 const notesState = state<NotesShape, NotesEvents>()({
   initial: 'welcome',
@@ -665,7 +611,7 @@ const notesState = state<NotesShape, NotesEvents>()({
   }),
   on: {
     OPEN_ENTITY: (event, { data, tell }) => {
-      if (!entityIs<Contract['opens']>({ event }, { entity: 'Note' })) return;
+      if (!entityIs<'Note'>({ event }, { entity: 'Note' })) return;
       tell(id, { type: 'VIEW_NOTE', id: event.id });
       return { at: 'editor', data: openNoteData(data, event.id) };
     },
@@ -1022,12 +968,12 @@ const notesState = state<NotesShape, NotesEvents>()({
       follows: (follow) => ({
         openNote: follow('notes', 'note', {
           from: ['currentNoteId'],
-          args: ({ currentNoteId }) => (currentNoteId ? { id: currentNoteId as EARS.EntityId } : null),
+          args: ({ currentNoteId }) => (currentNoteId ? { id: currentNoteId as IdOf } : null),
           updated: (update, { data }) => (update.ok ? applyOrHoldNoteContent(data, data.currentNoteId, update.value) : undefined),
         }),
         openTask: follow('notes', 'note', {
           from: ['selectedTaskId'],
-          args: ({ selectedTaskId }) => (selectedTaskId ? { id: selectedTaskId as EARS.EntityId } : null),
+          args: ({ selectedTaskId }) => (selectedTaskId ? { id: selectedTaskId as IdOf } : null),
           updated: (update, { data }) => (update.ok ? applyOrHoldNoteContent(data, data.selectedTaskId, update.value) : undefined),
         }),
       }),

@@ -1,8 +1,8 @@
 // What other features tell the code surface: the news of what it shows, which panel to show, and a job for one of its
 // children, each named for the child that takes it.
 //
-// Beside the contract rather than in it, which may name no other feature's types itself; codegen follows it here.
-import type { EARS } from '#generated/ears.ts';
+// Beside the contract rather than in it, which may name no other feature's types itself.
+import type { IdOf } from '@apackdev/sdk/define';
 import type { SourceControlNews } from '#features/sourceControl/be/types.ts';
 import type { TerminalNews } from '#features/terminal/be/types.ts';
 
@@ -27,5 +27,5 @@ export type CodeInboxEvent =
   | { type: 'explorer.SET_BASE_DIRECTORY'; path: string }
   /** Open the file at a path on the disk, whether or not it is in the folder that is open */
   | { type: 'explorer.OPEN_FILE'; path: string }
-  | { type: 'codeActions.OPEN_ACTION'; actionId: EARS.EntityId }
-  | { type: 'codePrompts.OPEN_PROMPT'; promptId: EARS.EntityId };
+  | { type: 'codeActions.OPEN_ACTION'; actionId: IdOf }
+  | { type: 'codePrompts.OPEN_PROMPT'; promptId: IdOf };

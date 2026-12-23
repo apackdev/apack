@@ -10,14 +10,14 @@ import { ref, watch } from 'vue';
 import { openEntity } from '@apackdev/sdk/fe';
 import EmptyState from '@apackdev/ui/design/EmptyState';
 import Spinner from '@apackdev/ui/design/Spinner';
-import { useView } from '#generated/fe.ts';
+import { useFeature } from '#generated/fe.ts';
 import { useAgentName } from '../agent-name.ts';
 import UsageReport from './usage/UsageReport.vue';
 
 const startOfToday = () => new Date().setHours(0, 0, 0, 0);
 
 const today = ref(startOfToday());
-const usage = useView('agents', 'usage', () => ({ today: today.value }), { keepPrevious: true });
+const usage = useFeature('agents').view.usage(() => ({ today: today.value }), { keepPrevious: true });
 // Left open over midnight it goes on to the new day with the first turn of it
 watch(
   () => usage.data,

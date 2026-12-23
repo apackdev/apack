@@ -1,14 +1,15 @@
 import { vi, describe, expect, it } from 'vitest';
 import { mockService } from '@apackdev/testing/harness';
-import { services, type Services } from '#generated/services.ts';
-import { repository } from '#generated/repository.ts';
+import { services } from '../../../_support/script-services.ts';
+import type { Services } from '../../../../src/replaced/services.ts';
+import { threadCommands } from '#features/threads/be/repository/index.ts';
 import * as turns from '#features/code/be/services/codex/handle-store.ts';
 import { action as codexChat } from '../../../../src/content/actions/codex/chat.ts';
 
 // The action runs on the harness's services: a real thread in the in-memory database, with the Codex app server and
 // the chat and threads services it drives mocked
 function startCodex(resolved: { textPrefix: string; imageBlocks: unknown[]; addDirs: string[] }) {
-  const { id } = repository.threadCommands.create({ topic: 'Codex', instructions: '', tags: [] });
+  const { id } = threadCommands.create({ topic: 'Codex', instructions: '', tags: [] });
   const startTurn = vi.fn().mockResolvedValue({ turnId: 'turn-1' });
   const resolveReferences = vi.fn().mockResolvedValue(resolved);
   mockService<Services, 'codex'>('codex', {
@@ -61,7 +62,7 @@ describe('Codex Chat', () => {
 
   it('plans on the model a resumed thread has', async () => {
     const { threadId, startTurn } = startCodex({ textPrefix: '', imageBlocks: [], addDirs: [] });
-    repository.threadCommands.update(threadId, { context: { codex: { threadId: 'codex-thread-1', cwd: '/work' } } });
+    threadCommands.update(threadId, { context: { codex: { threadId: 'codex-thread-1', cwd: '/work' } } });
     await codexChat({ threadId, text: 'plan it', phase: 'plan' }, services);
     expect(startTurn.mock.calls[0]![0].collaborationMode.settings.model).toBe('the-default-model');
   });

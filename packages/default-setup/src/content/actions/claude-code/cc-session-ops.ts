@@ -6,7 +6,7 @@
  */
 
 import type { ActionMeta } from '@apackdev/sdk/build';
-import type { EntityId, Services } from '#generated/services.ts';
+import type { EntityId, Services } from '../../../replaced/services.ts';
 import type { SessionTranscriptEntry } from '#features/code/be/services/claude-code/sessions.ts';
 import { getClaudeState, persistClaudeState, ensureSessionMarker, updateChatState } from './_helpers/thread-context.ts';
 import { threadFolder } from '../_helpers/working-folder.ts';

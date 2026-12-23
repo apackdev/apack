@@ -9,7 +9,7 @@ import type { AgentProvider, AskedRequest, RunningTurn, ToolUse, TurnEnd, TurnIn
 import { PROVIDERS } from '#features/agents/be/providers/index.ts';
 import { settingsOf } from '#features/agents/be/settings-schema.ts';
 import { endAllTurns } from '#features/agents/be/turn.ts';
-import { featureSettings } from '#generated/settings.ts';
+import { settingsOf as featureSettingsOf } from '#generated/settings.ts';
 import { installFakeAgents, type FakeAgents } from '../../../../_support/fake-agents/install.ts';
 
 export interface AgentsAtWork {
@@ -31,7 +31,7 @@ export function agentsAtWork(): AgentsAtWork {
     vi.stubEnv('CODEX_HOME', join(home, 'codex-home'));
     for (const { id } of PROVIDERS) {
       const program = work.fakes.paths[id as keyof FakeAgents['paths']];
-      featureSettings.forFeature('agents').set({ path: ['agents', id], value: { program } });
+      featureSettingsOf('agents').set({ path: ['agents', id], value: { program } });
     }
   });
 

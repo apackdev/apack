@@ -151,7 +151,7 @@ import { GitCompare, FileCode, Terminal } from 'lucide-vue-next';
 import { computed, nextTick, onMounted, onUnmounted, ref, watch, watchPostEffect } from 'vue';
 import FileEditor from '#features/code/fe/canvas/FileEditor.vue';
 import QuickOpenPalette from '#features/code/fe/canvas/QuickOpenPalette.vue';
-import { useState } from '#generated/state-fe.ts';
+import { useState } from '#generated/fe.ts';
 
 const { state: code, send, child } = useState('code');
 const { send: sendExplorer } = useState(() => child('explorer'));

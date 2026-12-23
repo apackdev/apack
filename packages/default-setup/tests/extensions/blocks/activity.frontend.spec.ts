@@ -10,10 +10,14 @@ const sendToSurface = vi.hoisted(() => vi.fn());
 const asked = vi.hoisted(() => ({ with: (): unknown => undefined }));
 vi.mock('#generated/events.ts', () => ({ sendToSurface }));
 vi.mock('#generated/fe.ts', () => ({
-  useView: (_feature: string, _view: string, args: () => unknown) => {
-    asked.with = args;
-    return { data: undefined };
-  },
+  useFeature: () => ({
+    view: {
+      entryDetails: (args: () => unknown) => {
+        asked.with = args;
+        return { data: undefined };
+      },
+    },
+  }),
 }));
 
 afterEach(() => {

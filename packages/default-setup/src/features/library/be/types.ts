@@ -1,5 +1,5 @@
 export type * from './export-types.ts';
-import type { EARS } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
 import type { ContentSection, DocumentShortCode } from '@apackdev/sdk';
 
 /**
@@ -21,7 +21,7 @@ export type {
 } from '@apackdev/sdk';
 
 export interface DocumentDTO {
-  id: EARS.EntityId;
+  id: IdOf;
   name: string;
   content: ContentSection[];
   /** Its short code; absent for a file the library shows from disk (`isSymlinked`), which is no Document */
@@ -34,7 +34,7 @@ export interface DocumentDTO {
    * whatever its creator passed. Absent, it is just a document.
    */
   documentType?: string;
-  collectionId?: EARS.EntityId;
+  collectionId?: IdOf;
   collectionPath?: string[];
   displayOrder: number;
   createdAt: string;
@@ -42,10 +42,10 @@ export interface DocumentDTO {
 }
 
 export interface CollectionDTO {
-  id: EARS.EntityId;
+  id: IdOf;
   name: string;
   description?: string;
-  parentId?: EARS.EntityId;
+  parentId?: IdOf;
   path: string[];
   documentCount: number;
   childCollections: CollectionDTO[];
@@ -58,9 +58,9 @@ export interface CollectionDTO {
 // New unified file browser types
 export interface FolderItem {
   type: 'folder';
-  id: EARS.EntityId;
+  id: IdOf;
   name: string;
-  parentId: EARS.EntityId | null;
+  parentId: IdOf | null;
   childCount: number;
   size: string; // Display as "-- items" or "X items"
   kind: 'Folder';
@@ -75,11 +75,11 @@ export interface FolderItem {
 
 export interface DocumentItem {
   type: 'document';
-  id: EARS.EntityId;
+  id: IdOf;
   name: string;
   /** Its short code; absent for a file the library shows from disk (`isSymlinked`), which is no Document */
   shortCode?: DocumentShortCode;
-  parentId: EARS.EntityId | null;
+  parentId: IdOf | null;
   content: ContentSection[];
   tags: string[];
   size: string; // Content length formatted (e.g., "1.2 KB")
@@ -96,7 +96,7 @@ export type LibraryItem = FolderItem | DocumentItem;
 export interface FolderContents {
   items: LibraryItem[];
   currentPath: string[];
-  currentFolderId: EARS.EntityId | null;
+  currentFolderId: IdOf | null;
   breadcrumbs: BreadcrumbItem[];
   isBroken?: boolean;
   lastKnownPath?: string;
@@ -113,12 +113,12 @@ export type DocumentView = { onDisk: true } | { onDisk: false; document: Documen
  * panel counts. The file browser reads one folder at a time through `FolderContents` instead.
  */
 export interface LibraryIndex {
-  documents: Array<{ id: EARS.EntityId; name: string; shortCode: DocumentShortCode; tags: string[] }>;
-  folders: Array<{ id: EARS.EntityId; name: string }>;
+  documents: Array<{ id: IdOf; name: string; shortCode: DocumentShortCode; tags: string[] }>;
+  folders: Array<{ id: IdOf; name: string }>;
 }
 
 export interface BreadcrumbItem {
-  id: EARS.EntityId | null;
+  id: IdOf | null;
   name: string;
   path: string[];
 }
@@ -141,32 +141,32 @@ type OnDisk = { 'not-found': {}; 'no-access': {}; taken: {} };
  */
 export type LibraryAsks = {
   CREATE_DOCUMENT: {
-    args: { name: string; content: ContentSection[]; tags: string[]; collectionId?: EARS.EntityId; documentType?: string };
+    args: { name: string; content: ContentSection[]; tags: string[]; collectionId?: IdOf; documentType?: string };
     refuses: OnDisk;
   };
-  UPDATE_DOCUMENT: { args: { id: EARS.EntityId; name: string; content: ContentSection[]; tags: string[] }; refuses: OnDisk };
+  UPDATE_DOCUMENT: { args: { id: IdOf; name: string; content: ContentSection[]; tags: string[] }; refuses: OnDisk };
   /** A document, read from disk when it is a file under a symlinked folder */
-  GET_DOCUMENT: { args: { id: EARS.EntityId }; answer: { document: DocumentDTO }; refuses: OnDisk };
+  GET_DOCUMENT: { args: { id: IdOf }; answer: { document: DocumentDTO }; refuses: OnDisk };
   /** Answered with the folder it made in the library, for the window that asked to name; one on disk is only made */
   CREATE_COLLECTION: {
-    args: { name: string; description?: string; parentId?: EARS.EntityId };
+    args: { name: string; description?: string; parentId?: IdOf };
     answer: { collection?: CollectionDTO };
     refuses: OnDisk;
   };
   /** A folder's contents, read from disk when it is a symlinked folder or one inside one */
-  GET_FOLDER_CONTENTS: { args: { folderId: EARS.EntityId | null }; answer: FolderContents; refuses: OnDisk };
+  GET_FOLDER_CONTENTS: { args: { folderId: IdOf | null }; answer: FolderContents; refuses: OnDisk };
   /** Which of these symlinked collections no longer reach their folder on disk */
-  CHECK_SYMLINKS: { args: { ids: EARS.EntityId[] }; answer: { ids: EARS.EntityId[]; broken: EARS.EntityId[] } };
-  RENAME_ITEM: { args: { id: EARS.EntityId; name: string; itemType: 'document' | 'folder' }; refuses: OnDisk };
-  DELETE_ITEMS: { args: { ids: EARS.EntityId[] }; refuses: OnDisk };
+  CHECK_SYMLINKS: { args: { ids: IdOf[] }; answer: { ids: IdOf[]; broken: IdOf[] } };
+  RENAME_ITEM: { args: { id: IdOf; name: string; itemType: 'document' | 'folder' }; refuses: OnDisk };
+  DELETE_ITEMS: { args: { ids: IdOf[] }; refuses: OnDisk };
   /** Refused as `invalid` for what the library stores into a symlinked folder, which shows only what is on disk */
-  MOVE_ITEMS: { args: { ids: EARS.EntityId[]; targetFolderId: EARS.EntityId | null }; refuses: OnDisk & { invalid: {} } };
+  MOVE_ITEMS: { args: { ids: IdOf[]; targetFolderId: IdOf | null }; refuses: OnDisk & { invalid: {} } };
   CREATE_SYMLINK_COLLECTION: {
-    args: { name: string; symlinkPath: string; parentId?: EARS.EntityId };
+    args: { name: string; symlinkPath: string; parentId?: IdOf };
     answer: { collection: CollectionDTO };
   };
   /** Refused as `not-found` for a path that is no folder */
-  UPDATE_SYMLINK_PATH: { args: { collectionId: EARS.EntityId; newPath: string }; refuses: { 'not-found': {} } };
+  UPDATE_SYMLINK_PATH: { args: { collectionId: IdOf; newPath: string }; refuses: { 'not-found': {} } };
   EXPORT_LIBRARY: { args: { directory: string; format: 'markdown' | 'json' }; answer: { filePath: string; itemCount: number } };
   /** Imported with what could not be, unless nothing could, which fails */
   IMPORT_LIBRARY: { args: { directory: string }; answer: { count: number; errors?: string[] }; refuses: { invalid: {} } };
