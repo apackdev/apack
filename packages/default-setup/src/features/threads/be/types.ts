@@ -236,8 +236,27 @@ export type BlockResponse =
   | { path: string | string[]; toggles: Record<string, boolean>; _source?: string }
   /** A button of a button group, and the state it was in when pressed: ButtonGroupInput `handleButtonPress`. */
   | ButtonGroupResponse
-  /** Several questions answered in turn: QuestionInput, each answer by its question. */
-  | { [question: string]: string };
+  /** What a question block asked: QuestionInput, each answer by its question's id. */
+  | { answers: Record<string, QuestionAnswer> };
+
+/** A question of a question block, and what it can be answered with */
+export interface BlockQuestion {
+  /** What its answer is given by, which no other question of the block has */
+  id: string;
+  /** What it is about in a word or two, which tells it from the others */
+  header?: string;
+  question: string;
+  options: Array<{ id: string; label: string; description?: string }>;
+  multiSelect?: boolean;
+  /** Whether the user may answer in their own words, which they may unless told otherwise */
+  allowCustom?: boolean;
+}
+
+/** An answer to a question: the options taken, by their ids, and what the user wrote, beside them or alone */
+export interface QuestionAnswer {
+  selected: string[];
+  words?: string;
+}
 
 export interface MessageEntity extends BaseEntity {
   entityType: EARS.Entity.Message;

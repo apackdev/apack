@@ -23,9 +23,9 @@ async function write(text: string) {
 it('keeps the answer to a question the user goes back to, whether chosen or written, and submits each by its question', async () => {
   const submitted = vi.fn();
   const questions = [
-    { question: 'Which colors?', options: options('Red', 'Green', 'Blue'), multiSelect: true },
-    { question: 'Which name?', options: [] },
-    { question: 'Which store?', options: options('SQLite', 'Postgres') },
+    { id: 'colors', question: 'Which colors?', options: options('Red', 'Green', 'Blue'), multiSelect: true },
+    { id: 'name', question: 'Which name?', options: [] },
+    { id: 'store', question: 'Which store?', options: options('SQLite', 'Postgres') },
   ];
   await mount(QuestionInput, { questions, onSubmit: submitted });
 
@@ -48,18 +48,58 @@ it('keeps the answer to a question the user goes back to, whether chosen or writ
   expect(chosen()).toEqual(['SQLite']);
   expect(submitted).not.toHaveBeenCalled();
   await click('Submit');
-  expect(submitted.mock.calls).toEqual([[{ 'Which colors?': 'Blue', 'Which name?': 'apack', 'Which store?': 'SQLite' }]]);
+  expect(submitted.mock.calls).toEqual([
+    [{ answers: { colors: { selected: ['Blue'] }, name: { selected: [], words: 'apack' }, store: { selected: ['SQLite'] } } }],
+  ]);
 });
 
 it('is answered by its one option at once when it is the only question, and takes no words where it is told not to', async () => {
   const submitted = vi.fn();
   await mount(QuestionInput, {
-    questions: [{ question: 'Allow it?', options: options('Allow', 'Cancel this'), allowCustom: false }],
+    questions: [{ id: 'allow', question: 'Allow it?', options: options('Allow', 'Cancel this'), allowCustom: false }],
     onSubmit: submitted,
   });
   expect(document.querySelector('textarea')).toBeNull();
 
   await click('Allow');
 
-  expect(submitted.mock.calls).toEqual([['Allow']]);
+  expect(submitted.mock.calls).toEqual([[{ answers: { allow: { selected: ['Allow'] } } }]]);
+});
+
+it("takes an option with words of the user's own beside it, whichever comes first, once they say it is all", async () => {
+  const submitted = vi.fn();
+  await mount(QuestionInput, {
+    questions: [{ id: 'store', question: 'Which store?', options: options('SQLite', 'Postgres') }],
+    onSubmit: submitted,
+  });
+
+  await write(' with pgvector ');
+  await click('Postgres');
+  expect(submitted, 'what was written is not sent before the user is done').not.toHaveBeenCalled();
+  expect(chosen()).toEqual(['Postgres']);
+  await click('Submit');
+
+  expect(submitted.mock.calls).toEqual([[{ answers: { store: { selected: ['Postgres'], words: 'with pgvector' } } }]]);
+});
+
+it('tells two questions in the same words apart by what each is about, and answers each', async () => {
+  const submitted = vi.fn();
+  const library = { question: 'Which library?', options: options('React', 'Express') };
+  await mount(QuestionInput, {
+    questions: [
+      { id: 'fe', header: 'Frontend', ...library },
+      { id: 'be', header: 'Backend', ...library },
+    ],
+    onSubmit: submitted,
+  });
+  const about = () => document.querySelector('[role="group"]')!.getAttribute('aria-label');
+
+  expect([about(), document.body.textContent]).toEqual(['Frontend: Which library?', expect.stringContaining('Frontend')]);
+  await click('React');
+  await click('Next');
+  expect([about(), document.body.textContent]).toEqual(['Backend: Which library?', expect.stringContaining('Backend')]);
+  await click('Express');
+  await click('Submit');
+
+  expect(submitted.mock.calls).toEqual([[{ answers: { fe: { selected: ['React'] }, be: { selected: ['Express'] } } }]]);
 });

@@ -36,21 +36,42 @@ async function answer(threadId: EntityId, messageId: EntityId, response: BlockRe
   return run.steps.map(actionLabel).filter((label) => label && label !== 'CDX: Route Response');
 }
 
+/** What a question block is answered with where the user takes SQLite for the store, and calls it apack */
+const sqlite: BlockResponse = { answers: { store: { selected: ['SQLite'] } } };
+const apack: BlockResponse = { answers: { name: { selected: [], words: 'apack' } } };
+
 const command = (codex: Codex, id: number, line: string) =>
   codex.ask('item/commandExecution/requestApproval', id, { itemId: `tool-${id}`, command: line });
 
 describe('questions', () => {
   const store = codexQuestion('store', ['SQLite', 'Postgres']);
+  const library = { question: 'Which library?' };
 
   it.each<[string, ReturnType<typeof codexQuestion>[], BlockResponse, Record<string, { answers: string[] }>]>([
-    ['an option', [store], 'SQLite', { store: { answers: ['SQLite'] } }],
-    ['words of their own over the options', [store], 'a file', { store: { answers: ['None of the above', 'user_note: a file'] } }],
-    ['words where there are no options', [codexQuestion('name')], 'apack', { name: { answers: ['user_note: apack'] } }],
+    ['an option', [store], { answers: { store: { selected: ['SQLite'] } } }, { store: { answers: ['SQLite'] } }],
     [
-      'an answer to each',
-      [store, codexQuestion('name')],
-      { 'Which store?': 'Postgres', 'Which name?': 'apack' },
-      { store: { answers: ['Postgres'] }, name: { answers: ['user_note: apack'] } },
+      'an option and words of their own beside it',
+      [store],
+      { answers: { store: { selected: ['Postgres'], words: 'with pgvector' } } },
+      { store: { answers: ['Postgres', 'user_note: with pgvector'] } },
+    ],
+    [
+      'words of their own and none of the options',
+      [store],
+      { answers: { store: { selected: [], words: 'a file' } } },
+      { store: { answers: ['None of the above', 'user_note: a file'] } },
+    ],
+    [
+      'words where there are no options',
+      [codexQuestion('name')],
+      { answers: { name: { selected: [], words: 'apack' } } },
+      { name: { answers: ['user_note: apack'] } },
+    ],
+    [
+      'an answer to each, two of them asked in the same words',
+      [codexQuestion('fe', ['React', 'Vue'], library), codexQuestion('be', ['Express', 'Koa'], library)],
+      { answers: { fe: { selected: ['React'] }, be: { selected: ['Express'] } } },
+      { fe: { answers: ['React'] }, be: { answers: ['Express'] } },
     ],
   ])('answered with %s are sent back, and the turn goes on', async (_, questions, response, answers) => {
     const codex = standInCodex();
@@ -94,7 +115,7 @@ describe('questions', () => {
     expect(codex.answered).toEqual([]);
     expect(codex.interrupted).toEqual(['turn-1']);
     expect(messageOf(messageId!)!.blockResponse).toEqual({ cancelled: true });
-    expect(await answer(threadId, messageId!, 'SQLite'), 'and an answer that comes after all goes nowhere').toEqual([]);
+    expect(await answer(threadId, messageId!, sqlite), 'and an answer that comes after all goes nowhere').toEqual([]);
     expect(codex.answered).toEqual([]);
     turns.endTurn(threadId);
   });
@@ -109,7 +130,7 @@ describe('questions', () => {
     codex.askQuestions(0, [store]);
     const [messageId] = askedOn(threadId);
 
-    await answer(threadId, messageId!, 'SQLite');
+    await answer(threadId, messageId!, sqlite);
 
     expect(askedOn(threadId)).toEqual([]);
     expect(messageOf(messageId!)).toMatchObject({ blockResponse: { cancelled: true }, asideText: 'Cancelled — The store' });
@@ -140,7 +161,7 @@ it('a turn that asked something shows as waiting, unless it had its answer by th
   await paused();
   expect(codexState(threadId).chatState).toBe('paused');
 
-  await answer(threadId, askedOn(threadId)[0]!, 'apack');
+  await answer(threadId, askedOn(threadId)[0]!, apack);
   await paused();
   expect(codexState(threadId).chatState).toBe('working');
   turns.endTurn(threadId);
@@ -161,7 +182,7 @@ describe('an answer', () => {
     expect(askedOn(threadId)).toEqual([rm, name]);
     expect(codexState(threadId).chatState, 'and the turn still waits for the others').toBe('paused');
 
-    await answer(threadId, name!, 'apack');
+    await answer(threadId, name!, apack);
     expect(codex.answered).toEqual([{ requestId: 2, answers: { name: { answers: ['user_note: apack'] } } }]);
     await answer(threadId, rm!, { approved: true, decision: 'acceptForSession' });
     expect(codex.approvals).toEqual([

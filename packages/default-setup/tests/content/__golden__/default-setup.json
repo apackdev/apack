@@ -23,7 +23,7 @@
           },
           "response": {
             "type": "object",
-            "description": "User response (string, string[], or Record)",
+            "description": "What the question block was answered with",
             "required": true
           }
         },

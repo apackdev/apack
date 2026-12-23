@@ -330,6 +330,23 @@ interface BlockMessageBase {
 
 type BlockMessageOptions = BlockMessageBase & AutoHideOptions;
 
+/** A question of a question block, and what it can be answered with */
+interface BlockQuestion {
+    /** What its answer is given by, which no other question of the block has */
+    id: string;
+    /** What it is about in a word or two, which tells it from the others */
+    header?: string;
+    question: string;
+    options: Array<{
+        id: string;
+        label: string;
+        description?: string;
+    }>;
+    multiSelect?: boolean;
+    /** Whether the user may answer in their own words, which they may unless told otherwise */
+    allowCustom?: boolean;
+}
+
 /**
  * Shapes a block can emit back to the backend when the user interacts
  * with it. Non-discriminated on purpose — text and choice blocks emit
@@ -379,9 +396,9 @@ type BlockResponse =
 }
 /** A button of a button group, and the state it was in when pressed: ButtonGroupInput `handleButtonPress`. */
  | ButtonGroupResponse
-/** Several questions answered in turn: QuestionInput, each answer by its question. */
+/** What a question block asked: QuestionInput, each answer by its question's id. */
  | {
-    [question: string]: string;
+    answers: Record<string, QuestionAnswer>;
 };
 
 /**
@@ -5513,6 +5530,12 @@ interface QueryResult {
     raw: ResultLine;
 }
 
+/** An answer to a question: the options taken, by their ids, and what the user wrote, beside them or alone */
+interface QuestionAnswer {
+    selected: string[];
+    words?: string;
+}
+
 interface QuickOpenResult {
     path: string;
     relativePath: string;
@@ -7900,23 +7923,13 @@ declare function sendChoiceBlock(options: {
 /**
  * Create a question interaction — single question or multi-question wizard.
  * Single question = array with one item. Multi = step wizard in the frontend.
- * Response shape: string (single) or Record<string, string> (multi).
+ * Answered with `{ answers }`, each by its question's id.
  */
 declare function sendQuestionBlock(options: {
     threadId: EARS.EntityId;
     text: string;
     prompt: string;
-    questions: Array<{
-        question: string;
-        header?: string;
-        options: Array<{
-            id: string;
-            label: string;
-            description?: string;
-        }>;
-        multiSelect?: boolean;
-        allowCustom?: boolean;
-    }>;
+    questions: BlockQuestion[];
     forkable?: boolean;
 } & AutoHideOptions): {
     messageId: EARS.EntityId;

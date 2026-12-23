@@ -171,6 +171,8 @@ function askQuestions({ services, threadId }: TurnContext, input: Record<string,
     text: title,
     prompt: title,
     questions: questions.map((q) => ({
+      // The CLI takes an answer by the question's own text
+      id: q.question,
       question: q.question,
       header: q.header,
       options: q.options.map((o) => ({ id: o.label, label: o.label, description: o.description || undefined })),

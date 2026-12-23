@@ -3,6 +3,7 @@ import { EARS, transact } from '#generated/ears.ts';
 import { repository } from '#generated/repository.ts';
 import type {
   BlockConfig,
+  BlockQuestion,
   BlockResponse,
   MessageEntity,
   ThreadCreateData,
@@ -153,20 +154,14 @@ export function sendChoiceBlock(
 /**
  * Create a question interaction — single question or multi-question wizard.
  * Single question = array with one item. Multi = step wizard in the frontend.
- * Response shape: string (single) or Record<string, string> (multi).
+ * Answered with `{ answers }`, each by its question's id.
  */
 export function sendQuestionBlock(
   options: {
     threadId: EARS.EntityId;
     text: string;
     prompt: string;
-    questions: Array<{
-      question: string;
-      header?: string;
-      options: Array<{ id: string; label: string; description?: string }>;
-      multiSelect?: boolean;
-      allowCustom?: boolean;
-    }>;
+    questions: BlockQuestion[];
     forkable?: boolean;
   } & AutoHideOptions,
 ): { messageId: EARS.EntityId } {

@@ -26,13 +26,14 @@
         <span class="text-xs text-neutral-500 ml-1">{{ currentStep + 1 }} / {{ questions.length }}</span>
       </div>
 
-      <!-- Current question text -->
+      <!-- Current question text. A question on its own has its header as the message's text -->
       <div class="text-sm text-neutral-300 mb-2">
+        <span v-if="isWizard && currentQ.header" class="block text-xs font-medium text-neutral-400">{{ currentQ.header }}</span>
         {{ currentQ.question }}
       </div>
 
       <!-- Choices for current question -->
-      <div role="group" :aria-label="currentQ.question" class="space-y-2">
+      <div role="group" :aria-label="[isWizard && currentQ.header, currentQ.question].filter(Boolean).join(': ')" class="space-y-2">
         <button
           v-for="choice in currentQ.options"
           :key="choice.id"
@@ -70,7 +71,9 @@
 
       <!-- Custom input -->
       <div v-if="currentQ.allowCustom !== false" class="space-y-2">
-        <div class="text-xs text-neutral-400">Or enter custom response:</div>
+        <div class="text-xs text-neutral-400">
+          {{ currentQ.options.length > 0 ? 'Add your own words to a choice, or answer in them alone:' : 'Answer in your own words:' }}
+        </div>
         <textarea
           v-model="draft.custom"
           rows="1"
@@ -128,24 +131,16 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue';
 import { Check } from 'lucide-vue-next';
-import type { BlockResponse } from '#features/threads/be/types.ts';
-
-interface Question {
-  question: string;
-  header?: string;
-  options: Array<{ id: string; label: string; description?: string }>;
-  multiSelect?: boolean;
-  allowCustom?: boolean;
-}
+import type { BlockQuestion, BlockResponse, QuestionAnswer } from '#features/threads/be/types.ts';
 
 const props = defineProps<{
-  questions: Question[];
+  questions: BlockQuestion[];
   disabled?: boolean;
   response?: BlockResponse | null;
 }>();
 
 const emit = defineEmits<{
-  (e: 'submit', value: string | Record<string, string>): void;
+  (e: 'submit', value: { answers: Record<string, QuestionAnswer> }): void;
   (e: 'cancel'): void;
 }>();
 
@@ -158,15 +153,24 @@ const currentQ = computed(() => props.questions[currentStep.value]!);
 const draft = computed(() => drafts.value[currentStep.value]!);
 const isLastStep = computed(() => currentStep.value >= props.questions.length - 1);
 
-/** The answer so far: the user's own words over an option, and empty with neither */
-const answerTo = (step: number) => drafts.value[step]!.custom.trim() || drafts.value[step]!.selected.join(', ');
-const canSubmit = computed(() => answerTo(currentStep.value).length > 0);
+const wordsIn = (step: number) => drafts.value[step]!.custom.trim();
+const answerTo = (step: number): QuestionAnswer => {
+  const words = wordsIn(step);
+  return { selected: [...drafts.value[step]!.selected], ...(words && { words }) };
+};
+const canSubmit = computed(() => draft.value.selected.length > 0 || wordsIn(currentStep.value).length > 0);
 
 const responseDisplay = computed(() => {
   const { response } = props;
-  if (!response) return '';
-  if (typeof response === 'string') return response;
-  return 'cancelled' in response ? 'Skipped' : Object.values(response).join(', ');
+  if (!response || typeof response !== 'object') return '';
+  if ('cancelled' in response) return 'Skipped';
+  if (!('answers' in response)) return '';
+  return props.questions
+    .flatMap(({ id, options }) => {
+      const { selected, words } = response.answers[id] ?? { selected: [] };
+      return [...selected.map((chosen) => options.find((option) => option.id === chosen)?.label ?? chosen), ...(words ? [words] : [])];
+    })
+    .join(', ');
 });
 
 function isSelected(id: string) {
@@ -180,15 +184,14 @@ function toggleChoice(id: string) {
     return;
   }
   draft.value.selected = currentQ.value.multiSelect ? [...selected, id] : [id];
-  // An option is the whole answer to a question on its own that takes one
-  if (!currentQ.value.multiSelect && !isWizard.value) handleNext();
+  // An option is the whole answer to a question on its own that takes one, unless it goes with words already written
+  if (!currentQ.value.multiSelect && !isWizard.value && !wordsIn(0)) handleNext();
 }
 
 function handleNext() {
   if (!canSubmit.value) return;
   if (!isLastStep.value) currentStep.value++;
-  else if (isWizard.value) emit('submit', Object.fromEntries(props.questions.map(({ question }, step) => [question, answerTo(step)])));
-  else emit('submit', answerTo(0));
+  else emit('submit', { answers: Object.fromEntries(props.questions.map(({ id }, step) => [id, answerTo(step)])) });
 }
 
 function onCustomKeydown(e: KeyboardEvent) {

@@ -62,7 +62,8 @@ export function askQuestions(ctx: TurnContext, { id: requestId, params: { questi
     threadId,
     text: summary,
     prompt: summary,
-    questions: questions.map(({ question, header, options, isOther }) => ({
+    questions: questions.map(({ id, question, header, options, isOther }) => ({
+      id,
       question,
       header,
       options: (options ?? []).map(({ label, description }) => ({ id: label, label, description: description || undefined })),
@@ -76,18 +77,18 @@ export function askQuestions(ctx: TurnContext, { id: requestId, params: { questi
   waitForUser(ctx, { kind: 'questions', messageId, requestId, summary, questions });
 }
 
-/** What Codex's own client answers with beside a note, where the user took none of a question's options */
+/** What Codex's own client answers with before a note, where the user took none of a question's options */
 const NONE_OF_THE_OPTIONS = 'None of the above';
 
-/** The answers a question block gave, as Codex's own client gives them: an option by its label, other words as a note */
+/** The answers a question block gave, as Codex's own client gives them: an option by its label, and words as a note */
 export function answersTo(questions: CodexQuestion[], response: BlockResponse): CodexAnswers {
+  const given = typeof response === 'object' && 'answers' in response ? response.answers : {};
   return Object.fromEntries(
-    questions.map(({ id, question, options }) => {
-      // One question is answered with the answer alone, and several each by its question
-      const answer = typeof response === 'string' ? response : (response as Record<string, string | undefined>)[question];
-      if (!answer) return [id, { answers: [] }];
-      if (options?.some(({ label }) => label === answer)) return [id, { answers: [answer] }];
-      return [id, { answers: [...(options?.length ? [NONE_OF_THE_OPTIONS] : []), `user_note: ${answer}`] }];
+    questions.map(({ id, options }) => {
+      const { selected, words } = given[id] ?? { selected: [] };
+      if (!words) return [id, { answers: selected }];
+      const taken = selected.length === 0 && options?.length ? [NONE_OF_THE_OPTIONS] : selected;
+      return [id, { answers: [...taken, `user_note: ${words}`] }];
     }),
   );
 }
