@@ -259,7 +259,7 @@ export interface MessageEntity extends BaseEntity {
    *
    * **The trigram index has no caller in this repo, and is declared on purpose.** It was deleted once for
    * exactly that reason, which cost a measurement to undo, so the reason it is here is here: it is the
-   * capability the Database console offers over a message's text, and what a reader would need before it
+   * capability the Developer page's console offers over a message's text, and what a reader would need before it
    * could be written. Keeping it is a decision rather than an oversight
    * (`docs/archive/plans/decisions.md`).
    *

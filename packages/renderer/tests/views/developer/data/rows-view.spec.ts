@@ -12,6 +12,10 @@ import { fakeFeature } from '../../../_support/feature.ts';
 /** How many rows there are, each with its number for a name */
 let total: number;
 let problem: string | undefined;
+/** How many rows were looked through for the words, when it wasn't all of them */
+let searched: number | undefined;
+/** What else a row has */
+let besides: Partial<DataRow>;
 let feature: ReturnType<typeof start>;
 let prompts: ReturnType<typeof fakePrompts>;
 let copied: string[];
@@ -22,7 +26,8 @@ const rowsOf = ({ type, from, count }: RowsRequest): DataRows | null => {
   if (problem) throw new Error(problem);
   if (type === 'Gone') return null;
   const shown = Array.from({ length: Math.max(Math.min(count, total - from), 0) }, (_, at) => from + at);
-  return { fields: ['id'], rows: shown.map((at) => ({ id: `Thread-${at}`, cells: [cell(`Thread-${at}`)] })), total };
+  const rows = shown.map((at) => ({ id: `Thread-${at}`, cells: [cell(`Thread-${at}`)] }));
+  return { fields: ['id'], rows, total, ...(searched && { searched }) };
 };
 const rowOf = ({ id }: { id: string }): DataRow | null =>
   Number(id.split('-')[1]) < total
@@ -33,6 +38,7 @@ const rowOf = ({ id }: { id: string }): DataRow | null =>
         fields: [{ name: 'label', value: `Name of ${id}` }],
         roles: [],
         links: [{ kind: 'contains', direction: 'out', count: 3, rows: [{ id: 'Message-1', type: 'Message', title: 'Hello' }] }],
+        ...besides,
       }
     : null;
 
@@ -51,7 +57,8 @@ const start = () =>
 
 beforeEach(() => {
   total = 250;
-  problem = undefined;
+  problem = searched = undefined;
+  besides = {};
   copied = [];
   Object.defineProperty(navigator, 'clipboard', {
     configurable: true,
@@ -139,6 +146,27 @@ describe('which rows are shown', () => {
     expect(ids()[0]).toBe('Thread-100');
   });
 
+  it('are the first ones again in another order, and in the trash', async () => {
+    await view({ from: 100 });
+    byRole('button', 'id').click();
+    await settle();
+    expect(feature.read.rows).toEqual({ type: 'Thread', sort: { by: 'id' }, from: 0, count: 100 });
+    byRole('button', 'Next rows').click();
+    await settle();
+    byRole('checkbox', 'In the trash').click();
+    await settle();
+    expect(feature.read.rows).toEqual({ type: 'Thread', sort: { by: 'id' }, isInTrash: true, from: 0, count: 100 });
+  });
+
+  it('are not all that have the words when there were too many to look through, which it says', async () => {
+    const { text } = await view({ filter: 'hello' });
+    expect(text()).not.toContain('Looked through');
+    searched = 20_000;
+    feature.changed();
+    await settle();
+    expect(text()).toContain('Looked through the first 20,000.');
+  });
+
   it('says why there are none', async () => {
     total = 0;
     const { props, text } = await view();
@@ -179,6 +207,20 @@ describe('a row beside the table', () => {
     expect(root.querySelector('section')).toBeNull();
   });
 
+  it('says what of it is in the trash, and of what only the start is shown', async () => {
+    besides = {
+      isInTrash: true,
+      roles: ['root_flow'],
+      fields: [{ name: 'content', value: 'Once upon a time', size: 90_000 }],
+      links: [{ kind: 'contains', direction: 'in', count: 1, rows: [{ id: 'Thread-2', type: 'Thread', isInTrash: true, weight: 7 }] }],
+    };
+    const { root } = await view({ id: 'Thread-3' });
+    const [about, links] = [root.querySelector('section dl')!, root.querySelector('section ul')!];
+    expect(about.previousElementSibling!.textContent).toBe('In the trashroot_flow');
+    expect(about.textContent).toContain('The start of 90,000 characters.');
+    expect(links.textContent!.replace(/\s+/g, ' ')).toContain('Thread-2In the trash7');
+  });
+
   it('is copied whole, and says so when it is gone by then', async () => {
     await view({ id: 'Thread-3' });
     byRole('button', 'Copy as JSON').click();
@@ -190,6 +232,11 @@ describe('a row beside the table', () => {
     await settle();
     expect(copied).toHaveLength(2);
     expect(prompts.notices.at(-1)).toMatchObject({ kind: 'error', text: 'Thread-3 was deleted.' });
+
+    navigator.clipboard.writeText = () => Promise.reject(new Error('The window has no focus'));
+    byRole('button', 'Copy the ID').click();
+    await settle();
+    expect(prompts.notices.at(-1)).toMatchObject({ kind: 'error', text: 'The window has no focus' });
   });
 
   it('is deleted once a person says so, and is no longer there to be looked at', async () => {
@@ -209,5 +256,16 @@ describe('a row beside the table', () => {
     // Going back does not lead to a row that is gone
     expect(went).toEqual([[{ id: undefined }, true]]);
     expect(root.querySelector('section')).toBeNull();
+  });
+
+  it('stays when another one is deleted from the table', async () => {
+    const { root, went } = await view({ id: 'Thread-3' });
+    root.querySelectorAll('tbody tr')[5]!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    await settle();
+    byRole('menuitem', 'Delete…').click();
+    await settle();
+    expect(feature.asked).toEqual([['deleteRow', { id: 'Thread-5' }]]);
+    expect(went).toEqual([]);
+    expect(root.querySelector('section')!.textContent).toContain('Name of Thread-3');
   });
 });

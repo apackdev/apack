@@ -60,7 +60,7 @@ const start = () =>
         total: 0,
       }),
     },
-    commands: { runCode: () => ({ result: [{ id: 'Note-3', title: 'Third' }], count: 1, ms: 1 }) },
+    commands: { runCode: () => ({ result: [{ id: 'Note-x-3', title: 'Third' }], count: 1, ms: 1 }) },
   });
 
 /** Opens the window's half of the app, which holds what a window remembers */
@@ -168,6 +168,16 @@ describe('the list of what the database holds', () => {
     expect(prompts.confirmations, 'what the list put there is nobody’s').toHaveLength(2);
   });
 
+  it('is put into an editor that is open without a question, since that one can take it back', async () => {
+    await open();
+    await show('Query');
+    editor()!.value = 'return mine';
+    editor()!.dispatchEvent(new Event('input', { bubbles: true }));
+    await choose('Types', 'Note');
+    expect(editor()!.value).toContain("query('Note')");
+    expect(prompts.confirmations).toEqual([]);
+  });
+
   it('says why there is none', async () => {
     problem = 'the disk gave out';
     await open();
@@ -184,7 +194,7 @@ it('leads from what the code found to the row itself', async () => {
   await settle();
   byRole('button', 'Open the row').click();
   await settle();
-  expect(trail()).toEqual(['Developer', 'Note', 'Note-3']);
+  expect(trail()).toEqual(['Developer', 'Note', 'Note-x-3']);
 });
 
 describe('where a person was', () => {

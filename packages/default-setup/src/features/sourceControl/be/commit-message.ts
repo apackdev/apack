@@ -34,5 +34,6 @@ function withoutWrapping(answer: string): string {
     .replace(/^here(?:'s| is) (?:(?:a|the|your) )?(?:commit )?message:?\s*/i, '')
     .replace(/^```\w*\n([^]*?)\n?```$/, '$1')
     .trim();
-  return /^(["'`])[^]*\1$/.test(said) ? said.slice(1, -1).trim() : said;
+  // Quotes that have the same one between them are the message's own
+  return /^(["'`])(?:(?!\1)[^])*\1$/.test(said) ? said.slice(1, -1).trim() : said;
 }

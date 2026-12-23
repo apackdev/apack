@@ -77,6 +77,16 @@ describe('from the keyboard', () => {
     expect(heard).toEqual([['open', 2]]);
   });
 
+  it('does nothing of it for a key meant for an id in the row, or held with another', async () => {
+    const { heard, rows } = await table();
+    rows()[1]!.querySelector<HTMLElement>('td:nth-child(3) button')!.focus();
+    await press('Enter');
+    expect(heard, 'the id leads to its own row').toEqual([['follow', 'Thread-1']]);
+    rows()[0]!.focus();
+    for (const held of [{ metaKey: true }, { ctrlKey: true }, { altKey: true }]) await press('ArrowDown', held);
+    expect(document.activeElement).toBe(rows()[0]);
+  });
+
   it('reaches the first row when those the keys were on are gone', async () => {
     const { props, rows } = await table();
     rows()[2]!.focus();

@@ -1,4 +1,4 @@
-// apack db query | exec: console code (the Database surface's) run on the data dir's database
+// apack db query | exec: code as the app's Developer page runs it, run on the data dir's database
 import * as fs from 'node:fs';
 import { runQueryCode, runTransactionCode } from '@apackdev/sdk/database-console';
 import {
@@ -30,8 +30,8 @@ const usage = (command: 'query' | 'exec') =>
     `Usage: apack db ${command} <code> | --file <path> [options]`,
     '',
     command === 'query'
-      ? "Runs read-only query code with the Database console's read helpers (query, getRow, findRelations, getSchemaStats, ...)."
-      : "Runs transaction code with the Database console's read and write helpers (create, upsert, write, ...). When apack is running on the data dir, routes through the running app's local tool socket.",
+      ? "Runs read-only query code with the read helpers of the app's Developer page (query, getRow, findRelations, getSchemaStats, ...)."
+      : "Runs transaction code with the read and write helpers of the app's Developer page (create, upsert, write, ...). When apack is running on the data dir, routes through the running app's local tool socket.",
     'The code is a function body: return the result (`return query(EARS.Entity.Note).pickAll()`).',
     '',
     'Options:',

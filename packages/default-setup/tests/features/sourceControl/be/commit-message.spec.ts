@@ -38,11 +38,13 @@ it.each([
   expect(await write()).toBe('feat: a line');
 });
 
-it('keeps what looks like a wrapping and is the message', async () => {
-  const message = 'fix: read "a" and `b`\n\nSure of it: `b`';
-  work.fakes.answerOneShotsWith(message);
-  expect(await write()).toBe(message);
-});
+it.each(['fix: read "a" and `b`\n\nSure of it: `b`', '"Save" also saves "all"'])(
+  'keeps what looks like a wrapping and is the message',
+  async (message) => {
+    work.fakes.answerOneShotsWith(message);
+    expect(await write()).toBe(message);
+  },
+);
 
 it('is asked for with the start of a change that is very long', async () => {
   await write('x'.repeat(50_000));
