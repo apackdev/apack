@@ -1,12 +1,11 @@
 // What a pack's backend registers with the app: the facts its manifest states, and the code its definition holds for them.
-import type { AnyState } from '@apackdev/state';
 import type { AnyFeature } from '../define/feature.ts';
 import type { Migration, Pack } from '../define/pack.ts';
 import type { StepDefinition } from '../steps/types.ts';
-import { SYSTEM_EVENT_TYPES } from './define-system.ts';
 import type { FeatureManifest, PackManifest, SettingsManifest } from './pack-manifest.ts';
 import type { SettingsDefinition } from './settings-definition.ts';
 import type { PackEARS, PackFeature, PackMigration, PackRegistration } from './pack-registration.ts';
+import { systemTakes } from './system-takes.ts';
 
 /**
  * Throws, naming the place, when the two don't hold the same names: a manifest is what the app was told of the pack before
@@ -109,24 +108,6 @@ const settingsOf = ({ title, schema, defaults }: SettingsManifest): SettingsDefi
   schema,
   defaults,
 });
-
-/** The part of a machine's definition that says what it takes. Every state in it has the same keys */
-interface TakingState {
-  readonly on?: object;
-  readonly answers?: object;
-  readonly states?: Readonly<Record<string, TakingState>>;
-}
-
-/** The events and asks a system takes from others in any of its states, and those the app sends every system */
-export function systemTakes(machine: AnyState): string[] {
-  const taken = new Set<string>(SYSTEM_EVENT_TYPES);
-  const read = ({ on = {}, answers = {}, states = {} }: TakingState): void => {
-    for (const name of [...Object.keys(on), ...Object.keys(answers)]) taken.add(name);
-    for (const state of Object.values(states)) read(state);
-  };
-  read(machine.def as TakingState);
-  return [...taken];
-}
 
 const migrationsOf = (migrations: Array<[string, Migration]>): PackMigration[] =>
   migrations.map(([target, { description, up }]) => ({ target, description, up }));

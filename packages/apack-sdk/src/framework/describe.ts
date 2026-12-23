@@ -5,6 +5,8 @@ import type { Entity } from '../define/entity.ts';
 import type { AnyFeature, Artifact, Block, MachineSurface, References, SettingsPart, Step } from '../define/feature.ts';
 import type { ContentSource, Pack, SettingsGroup } from '../define/pack.ts';
 import type { FilePath } from '../define/source.ts';
+import { manifestProblems } from './manifest-problems.ts';
+import { systemAnswers } from './system-takes.ts';
 import type {
   AsData,
   ContentManifest,
@@ -34,8 +36,27 @@ export interface PackPackage {
   readonly license?: string;
 }
 
-/** The manifest of a pack: what it has, as plain data. It checks nothing; reading a manifest does (`parseManifest`) */
-export const describePack = (pack: Pack, from: PackPackage): PackManifest => describe(pack, from, () => {});
+/** The manifest of a pack: what it has, as plain data. Throws for a pack that contradicts itself, saying where */
+export function describePack(pack: Pack, from: PackPackage): PackManifest {
+  const manifest = describe(pack, from, () => {});
+  const problems = [...manifestProblems(manifest), ...asksOfTwo(pack)];
+  if (problems.length > 0) throw new Error(`Pack "${manifest.id}" is not right yet:\n${problems.map((line) => `  ${line}`).join('\n')}`);
+  return manifest;
+}
+
+/** What a feature's command and its system would both answer. The command would, and the system never hear of it */
+const asksOfTwo = ({ definition }: Pack): string[] =>
+  Object.entries(definition.features).flatMap(
+    ([
+      id,
+      {
+        definition: { commands = {}, system },
+      },
+    ]) =>
+      (system ? systemAnswers(system) : [])
+        .filter((name) => Object.hasOwn(commands, name))
+        .map((name) => `The ask "${name}" of ${id} is answered twice: features.${id}.commands, features.${id}.system`),
+  );
 
 /** Every frontend module a pack names, each with where it names it */
 export function frontendModulesOf(pack: Pack): FrontendModule[] {

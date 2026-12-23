@@ -18,7 +18,8 @@ import {
 } from '../../src/define/index.ts';
 import { _withDefinitionFiles } from '../../src/define/source.ts';
 import { describePack, frontendModulesOf } from '../../src/framework/describe.ts';
-import { registrationOf, systemTakes } from '../../src/framework/registration.ts';
+import { registrationOf } from '../../src/framework/registration.ts';
+import { systemTakes } from '../../src/framework/system-takes.ts';
 
 const Note = entity({ title: text({ default: 'Untitled' }), body: optional(text()) }, { indexed: ['title'], shortCode: 'NTE' });
 const byId = ({ id }: { id: string }) => id;
@@ -170,6 +171,76 @@ describe('describePack', () => {
 
   it('is plain data: what is read back from a file is what was written', () => {
     expect(JSON.parse(JSON.stringify(manifest))).toEqual(manifest);
+  });
+
+  it('refuses two scripts or flows with one id, naming both: asked for by that id, one would never be found', () => {
+    const twice = definePack({
+      id: 'mine',
+      name: 'Mine',
+      features: {},
+      scripts: [notify, summary, { ...summary, id: 'notify', label: 'Tell me' }],
+      flows: [greet, { ...greet, label: 'Greet again' }],
+    });
+    expect(() => describePack(twice, { version: '1.0.0' })).toThrow(
+      [
+        'Pack "mine" is not right yet:',
+        '  The script "notify" is declared twice: scripts[0] ("Notify"), scripts[2] ("Tell me")',
+        '  The flow "greet" is declared twice: flows[0] ("Greet"), flows[1] ("Greet again")',
+      ].join('\n'),
+    );
+  });
+
+  it('refuses whatever else the parts of a pack share one set of names for', () => {
+    const palette = [
+      { id: 'new', title: 'New note', event: { type: 'NEW' } },
+      { id: 'new', title: 'New list', event: { type: 'NEW_LIST' } },
+    ];
+    const extensions = { extensions: { mention: './mention.ts' } } as const;
+    const twin = defineFeature({
+      ...notes.definition,
+      settingsLayout: [{ fields: ['greeting'] }, { title: 'Again', fields: ['greeting'] }],
+      surface: { label: 'Twin', icon: 'Notebook', page: './page.vue', opens: ['Note'], default: true, palette },
+    });
+    const answering = state<{}, never, { rename: { args: {}; answer: void } }>()({ answers: { rename: () => undefined } });
+    const clashing = definePack({
+      id: 'mine',
+      name: 'Mine',
+      features: {
+        notes,
+        twin,
+        board,
+        other: defineFeature({ description: 'x', designation: 'board', system: answering, commands: { rename } }),
+      },
+      textEditor: { first: extensions, second: extensions },
+    });
+    const problems = () => {
+      try {
+        return describePack(clashing, { version: '1.0.0' });
+      } catch (error) {
+        return (error as Error).message.split('\n').slice(1);
+      }
+    };
+    // Every one of them and nothing else: "greeting" is a setting of both features, and each has its own
+    expect(problems()).toEqual(
+      [
+        'The entity "Note" is declared twice: features.notes.entities, features.twin.entities',
+        'The relation "contains" is declared twice: features.notes.relations, features.twin.relations',
+        'The role "daily" is declared twice: features.notes.roles, features.twin.roles',
+        'The service "count" is declared twice: features.notes.services, features.twin.services',
+        'The step "stamp" is declared twice: features.notes.steps, features.twin.steps',
+        'The artifact "page" is declared twice: features.notes.artifacts, features.twin.artifacts',
+        'The artifact "plain" is declared twice: features.notes.artifacts, features.twin.artifacts',
+        'The block "ask" is declared twice: features.notes.blocks, features.twin.blocks',
+        'The block "aside" is declared twice: features.notes.blocks, features.twin.blocks',
+        'The surface that opens first is declared twice: features.notes, features.twin',
+        'The surface that opens a Note is declared twice: features.notes, features.twin',
+        'The palette entry "new" of twin is declared twice: features.twin.surface.palette[0] ("New note"), features.twin.surface.palette[1] ("New list")',
+        'The setting "greeting" of twin is shown twice: features.twin.settingsLayout[0], features.twin.settingsLayout[1]',
+        'The designation "board" is declared twice: features.board, features.other',
+        'The text editor\'s extension "mention" is declared twice: textEditor.first.extensions, textEditor.second.extensions',
+        'The ask "rename" of other is answered twice: features.other.commands, features.other.system',
+      ].map((line) => `  ${line}`),
+    );
   });
 });
 
