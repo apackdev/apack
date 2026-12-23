@@ -5,13 +5,28 @@
 // here, is the socket it puts in front of that command: that a session is opened and typed at through it,
 // that a window is pointed at the same socket to draw the session, and that a command which reaches
 // nothing says why.
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as fs from 'node:fs';
 import * as net from 'node:net';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { _whenSatisfied } from '@apackdev/sdk/testing/waiting';
+import type { startBroker } from '../../src/broker/client.ts';
 import { createTerminalService, findBrokerBinary, terminalViewEndpoint } from '../../src/services/terminal.ts';
+
+// The connections to brokers the service made, which it hands to nobody. They are the real ones
+const connections = vi.hoisted(() => [] as Array<Awaited<ReturnType<typeof startBroker>>>);
+vi.mock('../../src/broker/client.ts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/broker/client.ts')>();
+  return {
+    ...actual,
+    startBroker: async (...args: Parameters<typeof actual.startBroker>) => {
+      const connection = await actual.startBroker(...args);
+      connections.push(connection);
+      return connection;
+    },
+  };
+});
 
 const BINARY = findBrokerBinary() ?? '';
 
@@ -33,6 +48,7 @@ function target(): { command: string[] } {
 afterEach(async () => {
   await service?.shutdown();
   service = undefined;
+  connections.splice(0);
   for (const directory of elsewhere.splice(0)) fs.rmSync(directory, { recursive: true, force: true });
 });
 
@@ -139,6 +155,19 @@ describe.skipIf(!BINARY || process.platform === 'win32')('a terminal on a target
 
     await service.shutdown();
     await opening;
+  });
+
+  it('is left when leaving another failed, which the app is told', async () => {
+    service = createTerminalService();
+    for (let opened = 0; opened < 2; opened += 1)
+      await service.at(target()).open({ cols: 80, rows: 24, shell: '/bin/sh' }, reading().listeners);
+    const [one, other] = connections;
+    vi.spyOn(one!, 'close').mockRejectedValue(new Error('the pipe broke'));
+    const left = vi.spyOn(other!, 'close');
+
+    await expect(service.shutdown()).rejects.toThrow('the pipe broke');
+
+    expect(left).toHaveBeenCalledOnce();
   });
 
   it('is reached once it is there, however often its command reached nothing before', async () => {

@@ -16,9 +16,10 @@ const dataDir = useDataDir('server');
 const TSX = pathToFileURL(createRequire(import.meta.url).resolve('tsx/esm')).href;
 const SERVER = path.resolve(import.meta.dirname, '../src/server.ts');
 
-/** Runs it in the data directory, which holds no `.env` for it to read. `code` is what it exited with */
-function runServer() {
-  const running = execFileWhileWorking(process.execPath, ['--conditions=@apackdev/source', '--import', TSX, SERVER], { cwd: dataDir });
+/** Runs it in the data directory, which holds no `.env` for it to read, after `first`. `code` is what it exited with */
+function runServer(first = '') {
+  const imports = ['--import', TSX, '--import', `data:text/javascript,${encodeURIComponent(first)}`];
+  const running = execFileWhileWorking(process.execPath, ['--conditions=@apackdev/source', ...imports, SERVER], { cwd: dataDir });
   const ended = running.then(
     ({ stdout, stderr }) => ({ code: 0, stdout, stderr }),
     ({ code, stdout, stderr }) => ({ code, stdout, stderr }) as { code: number; stdout: string; stderr: string },
@@ -49,7 +50,7 @@ describe('a running app', () => {
   const published = () => fs.existsSync(runtimeFilePath(resolveAppEnvironment().appDir));
 
   /** Runs one with a pack that has something left to do when it stops, and that throws where nobody catches it once `fail` is there */
-  async function runReadyServer() {
+  async function runReadyServer(first?: string) {
     await installPack(
       {
         id: 'memo',
@@ -71,7 +72,7 @@ describe('a running app', () => {
       } }`,
     );
     for (const file of [told, done, fail]) fs.rmSync(file, { force: true });
-    const { child, ended } = runServer();
+    const { child, ended } = runServer(first);
     await new Promise<void>((resolve, reject) => {
       child.stdout!.on('data', (chunk) => String(chunk).includes('API Server ready') && resolve());
       void ended.then(({ stderr }) => reject(new Error(`It ended before it was ready:\n${stderr}`)));
@@ -93,6 +94,18 @@ describe('a running app', () => {
       expect(published()).toBe(false);
     },
   );
+
+  it.skipIf(process.platform === 'win32')('stops its packs as it does otherwise when its connections cannot be closed', async () => {
+    const { child, ended } = await runReadyServer(
+      `import net from 'node:net'; net.Server.prototype.close = () => { throw new Error('the socket is stuck'); };`,
+    );
+    child.kill('SIGTERM');
+
+    const { code, stderr } = await ended;
+    expect(stderr).toContain('Closing the connections failed: Error: the socket is stuck');
+    expect(code).toBe(0);
+    expect(fs.existsSync(done)).toBe(true);
+  });
 
   it('is told to stop when an error nobody caught ends the process, which waits for nothing', async () => {
     const { ended } = await runReadyServer();

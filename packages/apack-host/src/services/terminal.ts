@@ -536,14 +536,21 @@ export function createTerminalService({ startMs = TARGET_GREETING_MS }: { startM
     rewind: own.rewind,
     at,
     async shutdown() {
-      await own.shutdown();
-      for (const { sessions, relay } of targets.values()) {
-        // Closing the relay ends the command, which a target that hasn't answered yet is given up on by
-        const left = sessions.shutdown();
-        await (await relay.catch(() => undefined))?.close();
-        await left;
-      }
+      // All at once, and each to its end whatever comes of the others. Closing a target's relay ends its command, which is
+      // how one that hasn't answered yet is given up on
+      const ends = await Promise.allSettled([
+        own.shutdown(),
+        ...[...targets.values()].flatMap(({ sessions, relay }) => [
+          sessions.shutdown(),
+          relay.then(
+            (serving) => serving.close(),
+            () => {},
+          ),
+        ]),
+      ]);
       targets.clear();
+      const failed = ends.find((end) => end.status === 'rejected');
+      if (failed) throw failed.reason;
     },
   };
 }

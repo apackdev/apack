@@ -46,7 +46,7 @@ loadEnvFile();
   // A quit or a dev reload, at once when it was asked for while the transport started. The process ends itself once the app
   // has stopped, rather than wait for whatever a pack still has open: Electron main kills one still here after its delay
   registerGracefulShutdown(async () => {
-    void transport.close();
+    transport.close().catch((error: unknown) => console.error('Closing the connections failed:', error));
     await app.stop();
     process.exit(0);
   });
