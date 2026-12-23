@@ -48,11 +48,14 @@ const toneText = {
   info: color('info-text'),
 };
 
-/** The blue of a screen that names Tailwind's own palette, beside the shades Tailwind has of every other colour */
-const primary = { 400: '#4B96F3', 500: '#2D7EE8', 600: '#1E6FD9', 700: '#1A5BB4' };
+/** What a screen that names Tailwind's own palette asks of it and Tailwind has not: a blue, and two grays between its own */
+const palette = {
+  primary: { 400: '#4B96F3', 500: '#2D7EE8', 600: '#1E6FD9', 700: '#1A5BB4' },
+  neutral: { 750: '#333333', 850: '#1C1C1E' },
+};
 
 const names = {
-  colors: { ...colors, primary },
+  colors: { ...colors, ...palette },
   fontSize: {
     '2xs': ['10px', '14px'],
     xs: ['11px', '16px'],
@@ -76,7 +79,7 @@ export const uiTailwindPreset = {
   darkMode: ['selector', '[data-theme="dark"]'] as ['selector', string],
   theme: {
     // Added to Tailwind's own theme while screens still name its palette. Once none does, `...names` in its place makes a
-    // class outside these names produce no CSS, and `primary` goes.
+    // class outside these names produce no CSS, and `palette` goes.
     extend: names,
     // `text-base` is the size: the ground of the same name is no colour of text
     textColor: ({ theme }: ThemeColors) => {
