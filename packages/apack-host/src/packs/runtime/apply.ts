@@ -20,16 +20,14 @@ const logger = createLogger('pack-content');
  * The names as well as the bytes, so a content file moved between files, added or dropped counts — the same reason
  * `fingerprintUnit` hashes a unit's declared paths beside its contents.
  *
- * **File times are deliberately not in here, and used to be.** `placePack` copies into a fresh directory and
- * renames it over the old one, so every install leaves new files whatever they contain; hashing their mtimes
- * made a reinstall of the identical pack look like changed data, which was the point — reinstalling was how
- * you got a pack's data put back. It also made a `touch` re-apply, and made every `apack pack dev` backend rebuild
- * re-import every item, since that loop reinstalls. Content is what "changed" means here, as it does
- * everywhere else in this repo that compares a tree against a record.
+ * **File times are deliberately not in here.** `placePack` copies into a fresh directory and renames it over the old
+ * one, so every install leaves new files whatever they contain: with their mtimes hashed, a reinstall of the identical
+ * pack would look like changed data, and every rebuild of `apack pack dev`, which reinstalls, would import every item
+ * again. Content is what "changed" means here.
  *
- * Putting a pack's data back on purpose is `importContent` (`features/packs/asks.ts`), which Settings
- * drives with a preview, a per-key selection and a collision mode — more than a reinstall ever gave, and it
- * leaves this record alone, so asking for the data again does not change what counts as changed.
+ * So installing a pack again does not put its data back. Doing that on purpose is `importContent`
+ * (`features/packs/asks.ts`), which Settings drives with a preview, a per-key selection and a collision mode, and which
+ * leaves the recorded revision alone, so asking for the data again does not change what counts as changed.
  */
 export function contentRevision(contentDir: string): string {
   const files = packContentFiles(contentDir);
@@ -88,7 +86,7 @@ const OFFER_SENTENCE: Record<ContentOffer['kind'], string> = {
 
 /**
  * One line per kind of decision the user now has, so an apply says what it left outstanding even when
- * nobody opens the Packs view.
+ * nobody opens the page that asks for them.
  *
  * Named rather than keyed, because a content key is `%5B%22Action%22...` and nobody reads that: the key
  * holds the entity type and the item's identity, and `describeContentKey` is what renders them. The keys

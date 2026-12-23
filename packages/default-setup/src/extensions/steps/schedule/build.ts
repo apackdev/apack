@@ -1,10 +1,9 @@
-import { EARS } from '@apackdev/sdk';
 import { Cron } from 'croner';
 
 export function compile(track: Record<string, unknown>, trackId: string, ts: number, trackKey: string): Record<string, unknown> {
   return {
     id: trackId,
-    entityType: EARS.Entity.Node,
+    entityType: 'Node',
     createdAt: ts,
     nodeType: 'schedule',
     label: (track.label as string | undefined) || 'Schedule',

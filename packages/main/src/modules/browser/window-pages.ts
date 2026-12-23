@@ -5,7 +5,7 @@
 // their tabs' rows.
 import { WebContentsView, type BrowserWindow, type Session } from 'electron';
 import type { BrowserKey, BrowserPage, BrowserPageAction, BrowserPagePlace, BrowserPageTab } from '@apackdev/sdk/fe';
-import { webUrlProblem } from '@apackdev/sdk/utils/pure';
+import { shortcutOf, webUrlProblem, type Shortcut } from '@apackdev/sdk/utils/pure';
 import { tellWindow } from '../../ipc.ts';
 
 /** What pressed over a page is the window's to do, which would otherwise not hear of it: a page has the keyboard to itself */
@@ -15,6 +15,9 @@ const isBrowserKey = (key: string): key is BrowserKey => Object.hasOwn(KEYS, key
 /** The code of a load that was given up: another began, or it was stopped, or it is a download */
 const ABORTED = -3;
 
+/** A page says its icon as it has loaded. One that said none this long after has the icon that was said last */
+const ICON_MS = 250;
+
 interface OpenPage {
   view: WebContentsView;
   said: BrowserPage;
@@ -22,11 +25,17 @@ interface OpenPage {
 
 export type WindowPages = ReturnType<typeof createWindowPages>;
 
-export function createWindowPages(window: BrowserWindow, session: Session) {
+/** `session` is asked for with the first page that opens */
+export function createWindowPages(window: BrowserWindow, session: () => Session) {
   const pages = new Map<string, OpenPage>();
   let tabs: readonly BrowserPageTab[] = [];
   let shown: string | null = null;
   let place: BrowserPagePlace | null = null;
+  /** What is the window's of what is pressed over a page */
+  let shortcuts: ReadonlySet<Shortcut> = new Set();
+  /** The page that one was last pressed over, and whether it is to have the keyboard again once it is drawn */
+  let pressedOver: string | undefined;
+  let isGivingBack = false;
 
   /** Tells the window what is news of a page */
   function say(id: string, facts: Partial<BrowserPage>): void {
@@ -50,11 +59,16 @@ export function createWindowPages(window: BrowserWindow, session: Session) {
     for (const { view } of pages.values()) view.setVisible(view === drawn);
     // The keyboard goes on to what is drawn instead of the page that had it
     if (isLeft) (drawn ?? window).webContents.focus();
+    // Settled by the first tab that is up again, whichever that is
+    if (isGivingBack && tab) {
+      isGivingBack = false;
+      if (tab.id === pressedOver) drawn?.webContents.focus();
+    }
   }
 
   function open({ id, isMuted }: BrowserPageTab): WebContentsView['webContents'] {
     const view = new WebContentsView({
-      webPreferences: { session, contextIsolation: true, nodeIntegration: false, sandbox: true, webviewTag: false },
+      webPreferences: { session: session(), contextIsolation: true, nodeIntegration: false, sandbox: true, webviewTag: false },
     });
     const page: OpenPage = {
       view,
@@ -82,12 +96,24 @@ export function createWindowPages(window: BrowserWindow, session: Session) {
       canGoForward: contents.navigationHistory.canGoForward(),
     });
 
+    /** What Electron said last for an icon, be it of another site: it says one only when it is another than that */
+    let lastIcon = '';
+    let iconTimer: NodeJS.Timeout | undefined;
     contents.on('did-start-loading', () => say(id, { isLoading: true }));
-    contents.on('did-stop-loading', () => say(id, { isLoading: false }));
+    contents.on('did-stop-loading', () => {
+      say(id, { isLoading: false });
+      clearTimeout(iconTimer);
+      iconTimer = setTimeout(() => {
+        if (page.said.problem === null && /^https?:/.test(page.said.url)) say(id, { icon: lastIcon });
+      }, ICON_MS);
+    });
     contents.on('did-navigate', (_event, url) => {
-      // The pages of one site share an icon as a rule, and each says its own once it has loaded
+      clearTimeout(iconTimer);
+      // A title is said only when it is another, too
+      const title = url === page.said.url ? page.said.title : '';
+      // The pages of one site share an icon as a rule
       const icon = URL.parse(url)?.origin === URL.parse(page.said.url)?.origin ? page.said.icon : '';
-      say(id, { url, title: '', icon, problem: null, found: null, zoom: contents.getZoomFactor(), ...history() });
+      say(id, { url, title, icon, problem: null, found: null, zoom: contents.getZoomFactor(), ...history() });
       draw();
     });
     contents.on('did-navigate-in-page', (_event, url, isMainFrame) => {
@@ -104,19 +130,32 @@ export function createWindowPages(window: BrowserWindow, session: Session) {
       draw();
     });
     contents.on('page-title-updated', (_event, title) => say(id, { title }));
-    contents.on('page-favicon-updated', (_event, [icon]) => icon && say(id, { icon }));
+    contents.on('page-favicon-updated', (_event, [icon]) => {
+      if (!icon) return;
+      lastIcon = icon;
+      say(id, { icon });
+    });
     contents.on('audio-state-changed', ({ audible }) => say(id, { isAudible: audible }));
     contents.on('found-in-page', (_event, { activeMatchOrdinal, matches }) => say(id, { found: { at: activeMatchOrdinal, of: matches } }));
 
     contents.on('zoom-changed', (_event, direction) => tellWindow(window, 'browser:key', direction === 'in' ? '+' : '-'));
     contents.on('before-input-event', (event, input) => {
-      const isCommand = process.platform === 'darwin' ? input.meta : input.control;
-      const key = input.key.toLowerCase();
+      if (input.type !== 'keyDown') return;
+      const isMac = process.platform === 'darwin';
+      const { key, code, meta: metaKey, control: ctrlKey, alt: altKey, shift: shiftKey, isComposing } = input;
+      const typed = key.toLowerCase();
       // A letter with Shift is another command, while some keyboards have a sign only so
-      const isOther = input.alt || (input.shift && /[a-z]/.test(key));
-      if (input.type !== 'keyDown' || !isCommand || isOther || !isBrowserKey(key)) return;
+      const isOther = altKey || (shiftKey && /[a-z]/.test(typed));
+      if ((isMac ? metaKey : ctrlKey) && !isOther && isBrowserKey(typed)) {
+        event.preventDefault();
+        tellWindow(window, 'browser:key', typed);
+        return;
+      }
+      const shortcut = shortcutOf({ key, code, metaKey, ctrlKey, altKey, shiftKey, isComposing }, isMac);
+      if (!shortcut || !shortcuts.has(shortcut)) return;
       event.preventDefault();
-      tellWindow(window, 'browser:key', key);
+      pressedOver = id;
+      tellWindow(window, 'browser:shortcut', shortcut, input.isAutoRepeat);
     });
 
     // A window it asks for is a tab here. The address is the page's word, so only one that a link may have is taken.
@@ -156,6 +195,8 @@ export function createWindowPages(window: BrowserWindow, session: Session) {
 
     setPlace(next: BrowserPagePlace | null): void {
       place = next;
+      // It was taken off the screen after it was to have the keyboard, so the person went elsewhere
+      if (!place) isGivingBack = false;
       draw();
     },
 
@@ -165,6 +206,7 @@ export function createWindowPages(window: BrowserWindow, session: Session) {
       if (!tab) return;
       const contents = pages.get(id)?.view.webContents ?? open(tab);
       contents.loadURL(url).catch(failed);
+      isGivingBack = false;
       draw();
       contents.focus();
     },
@@ -201,7 +243,18 @@ export function createWindowPages(window: BrowserWindow, session: Session) {
 
     focus(id: string | null): void {
       const page = id === null ? window : pages.get(id)?.view;
+      isGivingBack = false;
       page?.webContents.focus();
+    },
+
+    setShortcuts(next: readonly Shortcut[]): void {
+      shortcuts = new Set(next);
+    },
+
+    /** Gives the keyboard to the page a shortcut was last pressed over again, once it is drawn. What had it meanwhile is gone */
+    giveBackKeys(): void {
+      isGivingBack = true;
+      draw();
     },
 
     /** What every open page says of itself */

@@ -42,8 +42,7 @@ describe('_appDataPaths', () => {
     });
   });
 
-  // The layout used to fork on NODE_ENV, which is how one data dir came to hold two databases that no tool
-  // could then open. Nothing reads it now, so a value that used to change the answer must not.
+  // A layout that forked on it would let one data dir hold two databases, which no tool could then open
   it('gives the same answer whatever NODE_ENV says', () => {
     for (const value of ['production', 'development', 'test', undefined]) {
       if (value === undefined) delete process.env.NODE_ENV;
@@ -68,8 +67,7 @@ describe('packDataDir', () => {
     expect(packDataDir('other-pack', 'models-cache')).toBe(path.join(appDir, 'pack-data', 'other-pack', 'models-cache'));
   });
 
-  // The name arrives from a pack, and before the namespace it was joined straight onto a directory holding
-  // Chromium's files and the app's own stores. These are the shapes that used to resolve somewhere else.
+  // The name arrives from a pack, and joined onto a path these shapes would resolve somewhere else
   it('refuses a name that is not one directory', () => {
     for (const name of ['../..', 'a/b', '/etc', '.hidden', '', 'x'.repeat(65), 'trailing ']) {
       expect(() => packDataDir('default-setup', name), JSON.stringify(name)).toThrow(/isn't a usable data directory name/);
@@ -77,15 +75,14 @@ describe('packDataDir', () => {
   });
 
   // Windows' reserved device names and its trailing dot/space rule. Refused on every platform on purpose: a
-  // pack that works on macOS and fails at mkdir on Windows is worse than one that is told so. The instance
-  // name rule already had these; this one did not, which is why both now go through _pathSegmentProblem.
+  // pack that works on macOS and fails at mkdir on Windows is worse than one that is told so.
   it('refuses what the filesystem reserves, on every platform', () => {
     for (const name of ['con', 'CON', 'aux', 'nul', 'com1', 'lpt9', 'trailing.']) {
       expect(() => packDataDir('default-setup', name), JSON.stringify(name)).toThrow(/reserved by the filesystem/);
     }
   });
 
-  // A pack naming one of these no longer reaches it: the namespace puts a pack a level below every one of them
+  // The namespace puts a pack a level below every one of them
   it("cannot reach Chromium's files or the app's own stores", () => {
     for (const name of ['Cache', 'Preferences', 'packs', 'ears-db', 'secrets.json']) {
       expect(packDataDir('default-setup', name)).toBe(path.join(appDir, 'pack-data', 'default-setup', name));

@@ -14,7 +14,7 @@
     <template v-if="code">
       <p class="text-sm">
         The code is copied, and
-        <Button variant="link" @click="openInBrowser(code.verificationUri)">{{ code.verificationUri }}</Button>
+        <Button variant="link" tone="accent" @click="openInBrowser(code.verificationUri)">{{ code.verificationUri }}</Button>
         is open in your browser: paste it there and approve apack.
       </p>
       <div class="flex items-center gap-2">
@@ -46,7 +46,7 @@ import ActionRow from '@apackdev/ui/design/ActionRow';
 import Button from '@apackdev/ui/design/Button';
 import CopyButton from '@apackdev/ui/design/CopyButton';
 import Spinner from '@apackdev/ui/design/Spinner';
-import { useState } from '#generated/state-fe.ts';
+import { useState } from '#generated/fe.ts';
 
 /** Who the app is signed in to GitHub as, and the way in and out */
 const { child } = useState('code');

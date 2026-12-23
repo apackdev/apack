@@ -1720,15 +1720,14 @@ describe('findPackageScriptImports', () => {
  * isn't testing the thing the rule runs on.
  */
 /**
- * The CLI's scaffold is a pack with no manifest, and `packDirs()` names it outright because the walk that finds
- * every other pack cannot see it — `apack.json` is built in code, from computed keys (`init.ts`).
+ * The CLI's scaffold is a pack whose `package.json` is built in code (`init.ts`), so `packDirs()` names it outright: the
+ * walk that finds every other pack looks for one beside a `pack.ts`.
  *
- * That made it the one pack whose rules ran against the wrong directory: `packRootOf` climbed past it to
- * `packages/apack-cli` and handed that package to every rule, so `contract-leaves` found no features,
- * `cross-feature-imports` read the wrong package's published entry points, and `own-modules` read an `imports`
- * map belonging to someone else. All three reported nothing, and none of them because the scaffold was clean.
+ * `packRootOf` goes by that. Climbing on to `packages/apack-cli` would hand that package to every rule: `contract-leaves`
+ * would find no features, `cross-feature-imports` read the wrong package's published entry points, and `own-modules` an
+ * `imports` map belonging to someone else, and all three would report nothing.
  */
-describe("the CLI's scaffold, a pack with no manifest", () => {
+describe("the CLI's scaffold, a pack with no package.json", () => {
   const TEMPLATE = 'packages/apack-cli/templates/pack';
   const scaffold = (files: Record<string, string>) => {
     // The CLI's own `package.json`, which is the whole point: without something above the scaffold to find,

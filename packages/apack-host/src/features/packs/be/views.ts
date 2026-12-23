@@ -1,4 +1,4 @@
-// What windows follow of the packs: the list the Packs view draws, and what a window builds its surfaces, forms and
+// What windows follow of the packs: the list that Settings draws, and what a window builds its surfaces, forms and
 // editors from: the packs' declarations, and which of them run.
 import { satisfies } from 'semver';
 import { parsePackDependency } from '@apackdev/pack-format';

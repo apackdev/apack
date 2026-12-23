@@ -91,8 +91,8 @@ describe('a frontend registration that throws partway', () => {
   });
 });
 
-// The backend registry refuses a pack id it already holds; this one used to overwrite what it had recorded,
-// so the first registration's way back out was dropped and its surfaces could never be removed.
+// Overwriting what the registry holds would drop the first registration's way back out, and its surfaces could never
+// be removed
 describe('a pack registering its frontend twice', () => {
   it('is refused, as the backend registry refuses it', () => {
     const registry = createNativeFrontendTestRegistry();

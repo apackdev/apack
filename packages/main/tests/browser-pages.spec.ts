@@ -1,7 +1,7 @@
 // The in-app browser's pages as the main process has them, driven as a window drives them: it says which tabs it has,
 // which one is up and where that is drawn, and hears what each page says of itself.
 import { EventEmitter } from 'node:events';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { BrowserPage } from '@apackdev/sdk/fe';
 import { installBrowser } from '../src/modules/browser/BrowserManager.ts';
 import { openAppWindow } from './app-window.ts';
@@ -220,6 +220,49 @@ describe('what a page says of itself', () => {
     expect(said('a')).toMatchObject({ icon: '' });
   });
 
+  it('keeps its title as it is loaded again, which is said only when it is another', () => {
+    const { site, said } = opened();
+    site.emit('did-navigate', {}, 'https://a.example/');
+    site.emit('page-title-updated', {}, 'A');
+    site.emit('did-navigate-in-page', {}, 'https://a.example/#part', true);
+    site.emit('did-navigate', {}, 'https://a.example/#part');
+    expect(said('a').title).toBe('A');
+  });
+
+  it('has the icon that was said last when it says none itself, for the same one is not said again', () => {
+    vi.useFakeTimers();
+    onTestFinished(() => void vi.useRealTimers());
+    const { site, said } = opened();
+    /** Goes to `url`, which says `icon` a moment after it has loaded if that is another than the last */
+    const load = (url: string, icon?: string) => {
+      site.emit('did-navigate', {}, url);
+      site.emit('did-stop-loading');
+      vi.advanceTimersByTime(20);
+      const before = said('a').icon ?? '';
+      if (icon) site.emit('page-favicon-updated', {}, [icon]);
+      vi.advanceTimersByTime(1_000);
+      return [before, said('a').icon];
+    };
+    expect(load('https://a.example/', 'a')).toEqual(['', 'a']);
+    expect(load('https://b.example/', 'b'), 'never the icon of the site before').toEqual(['', 'b']);
+    expect(load('https://shares-it.example/')).toEqual(['', 'b']);
+
+    site.emit('did-fail-load', {}, -106, 'ERR_INTERNET_DISCONNECTED', 'https://gone.example/', true);
+    site.emit('did-stop-loading');
+    vi.advanceTimersByTime(1_000);
+    expect(said('a').icon, 'what Chromium draws of the problem is no page of a site').toBe('');
+    expect(load('https://b.example/'), 'back from there').toEqual(['', 'b']);
+    expect(load('about:blank')).toEqual(['', '']);
+
+    load('https://b.example/');
+    // It loaded something more meanwhile, and stopped again
+    site.emit('did-stop-loading');
+    site.emit('did-stop-loading');
+    site.emit('did-navigate', {}, 'https://a.example/');
+    vi.advanceTimersByTime(1_000);
+    expect(said('a').icon, 'gone on before it was sure').toBe('');
+  });
+
   it('is why it can’t be drawn when its address can’t be reached, until it can', () => {
     const { site, said, drawn } = opened();
     // Another load took its place
@@ -241,9 +284,12 @@ describe('what a page says of itself', () => {
 });
 
 describe('a page that has the keyboard', () => {
-  const press = (key: string, pressed: object = { meta: true }) => {
+  /** Presses a key over a page; whether that kept it from the page */
+  const press = (site: ReturnType<ReturnType<typeof openWindow>['at']>, key: string, pressed: object = { meta: true }) => {
     const event = { preventDefault: vi.fn() };
-    return { event, input: { type: 'keyDown', key, meta: false, control: false, alt: false, shift: false, ...pressed } };
+    const released = { meta: false, control: false, alt: false, shift: false, isAutoRepeat: false, isComposing: false };
+    site.emit('before-input-event', event, { type: 'keyDown', key, code: `Key${key.toUpperCase()}`, ...released, ...pressed });
+    return event.preventDefault.mock.calls.length > 0;
   };
 
   it('leaves to the window what is the browser’s to do, and keeps the rest', () => {
@@ -251,11 +297,7 @@ describe('a page that has the keyboard', () => {
     tell('browser:set-tabs', [tab('a')], 'a');
     tell('browser:set-place', PLACE);
     const site = at('https://a.example/');
-    const send = (key: string, pressed?: object) => {
-      const { event, input } = press(key, pressed);
-      site.emit('before-input-event', event, input);
-      return event.preventDefault.mock.calls.length > 0;
-    };
+    const send = (key: string, pressed?: object) => press(site, key, pressed);
 
     expect(['t', 'W', '=', '0'].map((key) => send(key))).toEqual([true, true, true, true]);
     expect(send('c'), 'copying is the page’s').toBe(false);
@@ -271,6 +313,70 @@ describe('a page that has the keyboard', () => {
     site.emit('zoom-changed', {}, 'out');
 
     expect(heard('browser:key')).toEqual([['t'], ['w'], ['='], ['0'], ['+'], ['w'], ['+'], ['-']]);
+  });
+
+  it('leaves the window its shortcuts too, each by its name, and says whether its keys are held', () => {
+    const { tell, at, heard } = openWindow();
+    tell('browser:set-shortcuts', ['cmd+k', 'cmd+shift+t', 'cmd+w']);
+    tell('browser:set-tabs', [tab('a')], 'a');
+    tell('browser:set-place', PLACE);
+    const site = at('https://a.example/');
+    expect([
+      press(site, 'k'),
+      press(site, 'k', { meta: true, isAutoRepeat: true }),
+      press(site, 'T', { meta: true, shift: true }),
+      press(site, 'w'),
+      press(site, 'j'),
+      press(site, 'k', { control: true }),
+      press(site, 'k', { meta: true, type: 'keyUp' }),
+    ]).toEqual([true, true, true, true, false, false, false]);
+    expect(heard('browser:shortcut')).toEqual([
+      ['cmd+k', false],
+      ['cmd+k', true],
+      ['cmd+shift+t', false],
+    ]);
+    // One that is on the browser's own list as well stays the browser's
+    expect(heard('browser:key')).toEqual([['w']]);
+
+    tell('browser:set-shortcuts', []);
+    expect(press(site, 'k')).toBe(false);
+  });
+
+  it('has it again after what a shortcut opened over it, once it is drawn', () => {
+    const { tell, at, page } = openWindow();
+    tell('browser:set-shortcuts', ['cmd+k']);
+    tell('browser:set-tabs', [tab('a'), tab('b')], 'a');
+    tell('browser:set-place', PLACE);
+    const site = at('https://a.example/');
+    site.focus();
+    press(site, 'k');
+    tell('browser:set-place', null);
+    expect([site.hasKeyboard, page.hasKeyboard]).toEqual([false, true]);
+
+    tell('browser:give-back-keys');
+    expect(site.hasKeyboard, 'nobody types into what they cannot see').toBe(false);
+    tell('browser:set-place', PLACE);
+    expect(site.hasKeyboard).toBe(true);
+  });
+
+  it.each<[string, (window: ReturnType<typeof openWindow>) => void]>([
+    ['to another surface', ({ tell }) => tell('browser:set-place', null)],
+    ['to another tab', ({ tell }) => tell('browser:set-tabs', [tab('a'), tab('b')], 'b')],
+    ['into the window', ({ tell }) => tell('browser:focus', null)],
+  ])('leaves it where the person went meanwhile: %s', (_where, go) => {
+    const window = openWindow();
+    const { tell, at } = window;
+    tell('browser:set-shortcuts', ['cmd+k']);
+    tell('browser:set-tabs', [tab('a'), tab('b')], 'a');
+    tell('browser:set-place', PLACE);
+    press(at('https://a.example/'), 'k');
+    tell('browser:set-place', null);
+    tell('browser:give-back-keys');
+    go(window);
+    tell('browser:set-place', PLACE);
+    // Nor has it for coming back to the tab later
+    tell('browser:set-tabs', [tab('a'), tab('b')], 'a');
+    expect(window.views.map(({ webContents }) => webContents.hasKeyboard)).not.toContain(true);
   });
 
   it('gives it to the one drawn after it, and to the window when there is none', () => {
@@ -336,6 +442,11 @@ it('does to a page what the window asks', () => {
   expect([site.zoom, said('a').zoom]).toEqual([1.5, 1.5]);
 });
 
+it('starts nothing for a window that says which keys are its own', () => {
+  openWindow().tell('browser:set-shortcuts', ['cmd+k']);
+  expect(session.partitions.size).toBe(0);
+});
+
 describe('the session of the pages', () => {
   const sites = () => session.fromPartition('persist:browser');
 
@@ -351,7 +462,16 @@ describe('the session of the pages', () => {
 
   it('forgets what sites kept and what was fetched from them', async () => {
     await openWindow().ask('browser:clear-data');
-    expect(sites().cleared.toSorted()).toEqual(['cache', 'storage']);
+    expect(sites().cleared.toSorted()).toEqual([
+      'cache',
+      'cachestorage',
+      'cookies',
+      'filesystem',
+      'indexdb',
+      'localstorage',
+      'serviceworkers',
+      'shadercache',
+    ]);
   });
 });
 

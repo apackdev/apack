@@ -1,7 +1,8 @@
 import { describe, it } from 'vitest';
 import { expectTypeOf } from 'vitest';
 import type { QueryBuilder, UntypedSchema } from '@apackdev/sdk/ears';
-import { EARS, query, type EntityName, type PackSchema } from '#generated/ears.ts';
+import { query, type EntityName, type PackSchema } from '#generated/ears.ts';
+import type { IdOf } from '@apackdev/sdk/define';
 
 /** A query builder over this pack's names: its entity shapes and names, its relation kinds and its roles */
 type PackQuery<E extends string> = QueryBuilder<E, PackSchema>;
@@ -10,11 +11,11 @@ type PackQuery<E extends string> = QueryBuilder<E, PackSchema>;
 
 describe('Typed QueryBuilder — query entry points', () => {
   it('query(Entity.Action) returns QueryBuilder<"Action">', () => {
-    expectTypeOf(query(EARS.Entity.Action)).toEqualTypeOf<PackQuery<'Action'>>();
+    expectTypeOf(query('Action')).toEqualTypeOf<PackQuery<'Action'>>();
   });
 
   it('query(Entity.Thread) returns QueryBuilder<"Thread">', () => {
-    expectTypeOf(query(EARS.Entity.Thread)).toEqualTypeOf<PackQuery<'Thread'>>();
+    expectTypeOf(query('Thread')).toEqualTypeOf<PackQuery<'Thread'>>();
   });
 
   it('query.all() returns PackQuery<string>', () => {
@@ -22,7 +23,7 @@ describe('Typed QueryBuilder — query entry points', () => {
   });
 
   it('query.ids(idArray) of plain ids returns an untyped QueryBuilder', () => {
-    const ids = ['act-1', 'act-2'] as EARS.EntityId[];
+    const ids = ['act-1', 'act-2'] as IdOf[];
     expectTypeOf(query.ids(ids)).toEqualTypeOf<PackQuery<string>>();
   });
 
@@ -32,12 +33,12 @@ describe('Typed QueryBuilder — query entry points', () => {
     type QB<E extends string> = PackQuery<E>;
     // Type-level only: never called
     const check = (
-      noteId: EARS.EntityId<'Note'>,
-      plainId: EARS.EntityId,
-      noteIds: EARS.EntityId<'Note'>[],
+      noteId: IdOf<'Note'>,
+      plainId: IdOf,
+      noteIds: IdOf<'Note'>[],
       runtimeName: string,
       maybeName: string | undefined,
-      anyEntity: EARS.Entity,
+      anyEntity: EntityName,
     ) => {
       expectTypeOf(query('Note')).toEqualTypeOf<QB<'Note'>>();
       expectTypeOf(query.ids(noteId)).toEqualTypeOf<QB<'Note'>>();
@@ -45,10 +46,10 @@ describe('Typed QueryBuilder — query entry points', () => {
       expectTypeOf(query.ids(plainId)).toEqualTypeOf<QB<string>>();
       expectTypeOf(query(runtimeName)).toEqualTypeOf<QB<string>>();
       expectTypeOf(query(['Note', 'Flow'])).toEqualTypeOf<QB<string>>();
-      expectTypeOf(query(anyEntity)).toEqualTypeOf<QB<EARS.Entity>>();
+      expectTypeOf(query(anyEntity)).toEqualTypeOf<QB<EntityName>>();
       const byName = <E extends EntityName>(entityType: E) => query(entityType);
       expectTypeOf(byName<'Note'>).returns.toEqualTypeOf<QB<'Note'>>();
-      const byId = <E extends string>(id: EARS.EntityId<E>) => query.ids(id);
+      const byId = <E extends string>(id: IdOf<E>) => query.ids(id);
       expectTypeOf(byId<'Note'>).returns.toEqualTypeOf<QB<'Note'>>();
       // @ts-expect-error not a declared entity name
       query('Noet');
@@ -148,7 +149,7 @@ describe('Typed QueryBuilder — fluent chaining preserves type', () => {
 describe('Typed QueryBuilder — groupBy returns typed ids', () => {
   it('groupBy returns Map<unknown, EntityId<E>[]>', () => {
     type Result = ReturnType<PackQuery<'Thread'>['groupBy']>;
-    expectTypeOf<Result>().toEqualTypeOf<Map<unknown, EARS.EntityId<'Thread'>[]>>();
+    expectTypeOf<Result>().toEqualTypeOf<Map<unknown, IdOf<'Thread'>[]>>();
   });
 });
 
@@ -157,7 +158,7 @@ describe('Typed QueryBuilder — groupBy returns typed ids', () => {
 describe('Typed QueryBuilder — terminal methods', () => {
   it('ids() returns ids tagged with the entity type', () => {
     type Result = ReturnType<PackQuery<'Action'>['ids']>;
-    expectTypeOf<Result>().toEqualTypeOf<EARS.EntityId<'Action'>[]>();
+    expectTypeOf<Result>().toEqualTypeOf<IdOf<'Action'>[]>();
   });
 
   it('count() returns number', () => {
@@ -172,17 +173,17 @@ describe('Typed QueryBuilder — terminal methods', () => {
 
   it('first() returns a tagged id | undefined', () => {
     type Result = ReturnType<PackQuery<'Action'>['first']>;
-    expectTypeOf<Result>().toEqualTypeOf<EARS.EntityId<'Action'> | undefined>();
+    expectTypeOf<Result>().toEqualTypeOf<IdOf<'Action'> | undefined>();
   });
 
   it('last() returns a tagged id | undefined', () => {
     type Result = ReturnType<PackQuery<'Action'>['last']>;
-    expectTypeOf<Result>().toEqualTypeOf<EARS.EntityId<'Action'> | undefined>();
+    expectTypeOf<Result>().toEqualTypeOf<IdOf<'Action'> | undefined>();
   });
 
   it('ids() of an untyped builder stay plain', () => {
     type Result = ReturnType<PackQuery<string>['ids']>;
-    expectTypeOf<Result>().toEqualTypeOf<EARS.EntityId[]>();
+    expectTypeOf<Result>().toEqualTypeOf<IdOf[]>();
   });
 });
 

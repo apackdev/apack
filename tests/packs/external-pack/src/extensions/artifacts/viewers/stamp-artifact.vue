@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { ArtifactItem } from '@apackdev/sdk';
+import type { ArtifactItem } from '@apackdev/sdk/artifacts';
 
 defineProps<{ artifact: ArtifactItem }>();
 </script>

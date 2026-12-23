@@ -22,8 +22,8 @@ export type StagingKind = 'installing' | 'previous' | 'retired';
  * back out to decide whether a leftover no journal names belongs to a process that is gone.
  *
  * Here rather than there because this is the module that makes one, and because a pack's staging recovery
- * reaches the SDK and the host's own data dirs: with the format over there, every package build imported that
- * whole closure through one three-line string function, and the five build units had to declare it.
+ * reaches the SDK and the host's own data dirs: a package build would import that whole closure for one
+ * three-line string function, and its build unit would have to declare it.
  */
 export const OWNED_STAGING_DIR = /^\.(.+)\.(installing|previous|retired)-(\d+)(?:-[A-Za-z0-9]+)?$/;
 
@@ -49,9 +49,9 @@ export function stagingDirName(id: string, kind: StagingKind): string {
  * **The old tree is moved aside next to `staged`, not next to `dest`**, and that is not tidiness. A caller's
  * staging directory is somewhere it has arranged to be ignorable — `.temp/` for a package build, `.apack/`
  * for a pack's — whereas the directory holding `dest` is usually tracked, and a `.dist.previous-*` appearing
- * there for the length of two renames is a directory that `git ls-files -co` reports: the population eight of
- * this repo's specs derive from. Beside `staged` it is on the same filesystem by the same argument as above
- * and ignored by the one the caller already made.
+ * there for the length of two renames is a directory that `git ls-files -co` reports, which the specs over the
+ * whole repository take their files from. Beside `staged` it is on the same filesystem by the same argument as
+ * above and ignored by the one the caller already made.
  *
  * Throws with `staged` removed and `dest` untouched, so a failed build leaves the previous one in place —
  * which is the half that makes this worth doing rather than merely tidier.

@@ -7,7 +7,6 @@ import type {
   StepBranch,
 } from '@apackdev/sdk/steps';
 import { BinaryOperator, BinaryOperator as Op } from '@apackdev/sdk/utils';
-import { EARS } from '@apackdev/sdk';
 
 /** What an expression compares with: a path into the run's context as written, a boolean, a number, or text, quoted or not */
 function parseOperand(text: string): string | number | boolean {
@@ -96,7 +95,7 @@ export function compile(node: Record<string, unknown>, nodeId: string, ts: numbe
   return {
     entity: {
       id: nodeId,
-      entityType: EARS.Entity.Node,
+      entityType: 'Node',
       createdAt: ts,
       nodeType: 'switch',
       label: (node.label as string) || 'Switch',

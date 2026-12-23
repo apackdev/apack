@@ -1,4 +1,4 @@
-import { useState } from '#generated/state-fe.ts';
+import { useState } from '#generated/fe.ts';
 
 /** What the menu of a file git names copies: `path` is as git names it, from the top of the checkout */
 export function useCopyGitPath() {

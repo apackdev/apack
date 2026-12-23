@@ -1,4 +1,4 @@
-import type { EntityId, Services } from '#generated/services.ts';
+import type { EntityId, Services } from '../../../replaced/services.ts';
 import type { ThreadEntity } from '#features/threads/be/types.ts';
 
 export interface OnboardingState {

@@ -25,6 +25,7 @@ import {
 import { HOST_SYSTEM_EVENT_TYPES } from '@apackdev/sdk/events';
 import { HOST_PACK_ID, type FeatureRef } from '@apackdev/sdk/ids';
 import type { PackRegistryView } from '@apackdev/sdk/runtime';
+import { scriptServices } from '@apackdev/sdk/services';
 import type { ContentApplier, ContentOffer } from '@apackdev/sdk/utils';
 import { appSettingsDefinition } from '../features/settings/be/app-definition.ts';
 import type { AppMigrationTarget, PackMigrationTarget } from '../migrations/index.ts';
@@ -48,7 +49,7 @@ import { captureStepBinding } from './step-bindings.ts';
 
 export type { PackRegistration, PackLifecycleHooks, PackEARS, PackMigration };
 
-/** What the app lists of a pack's feature (the Packs surface shows it) */
+/** What the app lists of a pack's feature (Settings shows it with the pack) */
 export interface PackFeatureSummary {
   id: string;
   description: string;
@@ -129,7 +130,7 @@ export interface InstalledPackSummary extends PackExtensions {
 }
 
 /**
- * One decision about one content item, as the Packs view draws it: what the item is, which parts moved, and
+ * One decision about one content item, as Settings draws it: what the item is, which parts moved, and
  * which kind of decision it is (`ContentOffer`).
  *
  * `label` is the item rendered from its own key (`describeContentKey`), because the key already holds the
@@ -507,6 +508,8 @@ export function createPackRegistry({
           migrationOwner: origin ? origin.manifest : native,
           serviceOwner,
           servicesForAction: (label) => {
+            // A pack declared by its `pack.ts` binds nothing: its steps run a script as any other code of it does
+            if (!registration.bindServices) return scriptServices({ from: registration.id, via: `action:${label}` });
             if (!binding) throw new Error(`Pack "${registration.id}" has no accepted service binding for its steps`);
             return binding.servicesForAction(label);
           },

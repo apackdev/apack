@@ -30,8 +30,7 @@ function write(root: string, file: string, content: string): void {
 }
 
 /** A nested vitest or CLI run, off this worker's event loop */
-const run = (command: string, args: string[], cwd: string, env: NodeJS.ProcessEnv = {}) =>
-  runCommand(command, args, cwd, { env: { CI: '', NO_COLOR: '1', ...env } });
+const run = (command: string, args: string[], cwd: string) => runCommand(command, args, cwd, { env: { CI: '', NO_COLOR: '1' } });
 
 /** A pack with no dependencies whose unit tests run its data code on the harness */
 function dataPack(spec: string, manifest: Record<string, unknown> = {}): string {
@@ -127,11 +126,10 @@ it('writes nothing', async () => {
       `
 import { definePackTestConfig } from '@apackdev/testing/vitest';
 const base = await definePackTestConfig({ dataDirPrefix: 'harness-setup-' });
-export default { ...base, test: { ...base.test, isolate: false } };`,
+export default { ...base, test: { ...base.test, isolate: false, fileParallelism: false } };`,
     );
-    // inherent: runs a pack's own vitest suite — the nested runner is the thing under test. One process for both files,
-    // by the variable a check of this repository sets, since that wins over what a config says
-    const result = await run(process.execPath, [VITEST, 'run'], root, { VITEST_MAX_WORKERS: '1' });
+    // inherent: runs a pack's own vitest suite — the nested runner is the thing under test
+    const result = await run(process.execPath, [VITEST, 'run'], root);
     expect(result.output).toContain('setupPackTests() already ran in this process');
     expect(result.output).toContain('`isolate` on (the default)');
   });
@@ -181,7 +179,7 @@ describe.concurrent('a concurrent suite', () => {
 });
 
 describe('apack pack add feature in a pack without the unit test setup', () => {
-  it('adds the harness setup its system test runs on, and the test passes', async () => {
+  it('adds the harness setup its tests run on, and the tests pass', async () => {
     const tmp = tempDir('apack-untested-');
     // produces: the pack the test then takes the setup from
     expect((await callCli(tmp, 'init', ['untested'])).code).toBe(0);
@@ -199,7 +197,7 @@ describe('apack pack add feature in a pack without the unit test setup', () => {
 
     expect(added.code, added.output).toBe(0);
     expect(added.output).toContain('Wrote tests/setup.ts');
-    expect(added.output).toContain('+ tests/features/memos/be/system.spec.ts');
+    expect(added.output).toContain('+ tests/features/memos.spec.ts');
     expect(added.output).toContain("vitest.config.ts is the pack's own");
     expect(added.output).toContain('Added @apackdev/testing to devDependencies. Run: npm install');
     expect(JSON.parse(fs.readFileSync(pkgPath, 'utf-8')).devDependencies['@apackdev/testing']).toMatch(/^\^/);
@@ -207,7 +205,7 @@ describe('apack pack add feature in a pack without the unit test setup', () => {
     // inherent: runs a pack's own vitest suite — the nested runner is the thing under test
     // Verbose, because which file ran is the question and the default reporter names none of them off a terminal
     const unit = await run(process.execPath, [VITEST, 'run', '--reporter=verbose'], pack);
-    expect(unit.output).toMatch(/tests\/features\/memos\/be\/system\.spec\.ts/);
-    expect(unit.output).toMatch(/Tests\s+1 passed/);
+    expect(unit.output).toMatch(/tests\/features\/memos\.spec\.ts/);
+    expect(unit.output).toMatch(/Tests\s+2 passed/);
   });
 });

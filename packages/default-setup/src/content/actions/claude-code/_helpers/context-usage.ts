@@ -1,6 +1,6 @@
 /** How full a session's context window is, asked of the CLI after a turn and kept on the thread */
 
-import type { Services, EntityId } from '#generated/services.ts';
+import type { Services, EntityId } from '../../../../replaced/services.ts';
 import { parseContextMarkdown } from './context-parser.ts';
 import { getClaudeState, updateClaudeState } from './thread-context.ts';
 

@@ -38,9 +38,14 @@ import { readForm, searchForm, type FormLayout, type JsonSchema } from './intern
 
 export { startOf, type FormLayout, type JsonSchema } from './internal/schema-fields.ts';
 
-/** Whether a search finds anything in the form of this schema, for a page that lists the forms of several owners */
-export const isFoundInForm = (query: string, schema: JsonSchema, layout?: FormLayout): boolean =>
-  searchForm(readForm(schema, layout), query).length > 0;
+/** What a search finds in the form of this schema, by name: a part that is called so, and in the others each field */
+export function foundInForm(query: string, schema: JsonSchema, layout?: FormLayout): string[] {
+  const parts = readForm(schema, layout);
+  return searchForm(parts, query).flatMap((part) => {
+    if ('component' in part || (part.title && parts.includes(part))) return part.title ?? [];
+    return part.rows.flatMap((row) => ('field' in row ? row.field.label : []));
+  });
+}
 
 /** How long typing rests before a form that saves by itself saves it */
 const PAUSE_MS = 500;

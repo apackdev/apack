@@ -1,5 +1,5 @@
 import type { ActionMeta } from '@apackdev/sdk/build';
-import type { EntityId, Services } from '#generated/services.ts';
+import type { EntityId, Services } from '../../../replaced/services.ts';
 import type { GhPRComment, GhPullRequest, GhReviewThread } from '#features/code/be/types.ts';
 
 export const meta: ActionMeta = {

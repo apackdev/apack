@@ -54,12 +54,6 @@ const COMMAND_GUTTER = 8;
 const MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 
 /**
- * `named` against `cwd` where it is not already a path from the root, with `.` and `..` taken out.
- *
- * **In the shape `cwd` is in**, which is the shell's own: a directory with a drive letter or a UNC host is
- * a Windows one, where either slash separates and the answer is written with backslashes.
- */
-/**
  * A link a program printed, detected or declared with a hyperlink sequence, opened by the main process under the
  * terminal's own policy (`shell:open-terminal-link`). Not the in-app browser: the policy refuses what the browser would
  * take, and a refusal is the main process's to log.
@@ -68,6 +62,12 @@ export function openProgramLink(url: string): void {
   void window.electronAPI?.shell.openTerminalLink(url).catch(() => false);
 }
 
+/**
+ * `named` against `cwd` where it is not already a path from the root, with `.` and `..` taken out.
+ *
+ * **In the shape `cwd` is in**, which is the shell's own: a directory with a drive letter or a UNC host is
+ * a Windows one, where either slash separates and the answer is written with backslashes.
+ */
 export function resolvePath(cwd: string, named: string): string {
   const drive = (path: string) => /^(?:[A-Za-z]:|[\\/]{2}[^\\/]+[\\/]+[^\\/]+)/.exec(path)?.[0];
   const windows = drive(cwd) !== undefined || drive(named) !== undefined;
@@ -731,8 +731,9 @@ class TerminalPool {
     });
   }
 
-  /** The entry for a terminal, made the first time it is asked for */
   /**
+   * The entry for a terminal, made the first time it is asked for.
+   *
    * **A host's description is used only where the surface has given none.** A host is mounted with the
    * terminal as it was when its tab was made, and the surface says what becomes of every terminal
    * (`describe`, `syncProcesses`) — so what a host holds can name a session that has ended,

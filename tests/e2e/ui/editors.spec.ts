@@ -128,6 +128,21 @@ const remember = (page: Page) =>
     seen.push(...Array.from(document.querySelectorAll('.editor-frame'), (frame) => new WeakRef(frame)));
   });
 
+// Whether its text is in the part of it that is seen, which only a page with its stylesheets as they are built can say
+test('an editor that is given a height shows its text in it', async ({ appPage }) => {
+  const app = appPage.url();
+  await appPage.goto(new URL('gallery.html', app).href);
+  const editors = appPage.locator('#editors .editor-frame');
+  await expect(editors).toHaveCount(3);
+  for (const editor of await editors.all()) {
+    await editor.scrollIntoViewIfNeeded();
+    // A diff holds two editors, the last with the text as it is now
+    await expect(editor.locator('.monaco-editor').last().locator('.view-line').nth(1)).toBeInViewport({ ratio: 1 });
+  }
+  await appPage.goto(app);
+  await waitForAppReady(appPage);
+});
+
 test('an editor that was closed is let go of', async ({ app, appPage }) => {
   write('greet.ts', "export const greeting = 'hello';\n");
   await git('init', '--quiet');
@@ -153,7 +168,7 @@ test('an editor that was closed is let go of', async ({ app, appPage }) => {
     await remember(appPage);
     await app.navigate(CODE);
   }
-  await app.navigate('host/packs');
+  await app.openSettings('packs');
 
   const cdp = await appPage.context().newCDPSession(appPage);
   const held = async () => {
@@ -166,8 +181,8 @@ test('an editor that was closed is let go of', async ({ app, appPage }) => {
 });
 
 test('an editor that can not be loaded says so, and comes with the window loaded again', async ({ app, appPage }) => {
-  // The files that hold Monaco are named for it. The window starts again without them, since it may have them by now
-  const monaco = /\/monaco-[^/]*\.js$/;
+  // The files that hold Monaco are in one folder. The window starts again without them, since it may have them by now
+  const monaco = /\/assets\/monaco\/[^/]*\.js$/;
   await appPage.route(monaco, (route) => route.abort());
   await appPage.reload();
   await waitForAppReady(appPage);

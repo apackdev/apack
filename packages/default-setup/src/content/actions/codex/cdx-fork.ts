@@ -3,7 +3,7 @@
  */
 
 import type { ActionMeta } from '@apackdev/sdk/build';
-import type { EntityId, Services } from '#generated/services.ts';
+import type { EntityId, Services } from '../../../replaced/services.ts';
 import type { CommandParams, CommandReply } from '../_helpers/slash-command.ts';
 import { messageOf } from '../_helpers/error-message.ts';
 

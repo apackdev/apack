@@ -28,7 +28,7 @@ export const appSettingsDefinition: SettingsDefinition = {
     'properties': {
       'appearance': {
         'title': 'Appearance',
-        'description': 'Whether the app is dark or light. System follows what this computer is set to',
+        'description': 'Whether the app is dark or light. System follows what this computer is set to.',
         'type': 'string',
         'enum': ['system', 'dark', 'light'],
         'x-labels': { 'system': 'System', 'dark': 'Dark', 'light': 'Light' },
@@ -36,8 +36,8 @@ export const appSettingsDefinition: SettingsDefinition = {
       },
       'hotkeys': {
         '$ref': '#/definitions/ApplicationHotkeys',
-        'title': 'Keyboard Shortcuts',
-        'description': 'Keys that work on every surface',
+        'title': 'Keyboard shortcuts',
+        'description': 'Keys that work on every surface.',
       },
       'personal': {
         '$ref': '#/definitions/AppPersonalInfo',
@@ -79,18 +79,18 @@ export const appSettingsDefinition: SettingsDefinition = {
         'properties': {
           'switchSurfaceUp': {
             '$ref': '#/definitions/KeyboardShortcut',
-            'title': 'Previous Surface',
-            'description': 'Open the surface above the open one in the toolbar',
+            'title': 'Previous surface',
+            'description': 'Open the surface above the open one in the toolbar.',
           },
           'switchSurfaceDown': {
             '$ref': '#/definitions/KeyboardShortcut',
-            'title': 'Next Surface',
-            'description': 'Open the surface below the open one in the toolbar',
+            'title': 'Next surface',
+            'description': 'Open the surface below the open one in the toolbar.',
           },
           'toggleInspectionPanel': {
             '$ref': '#/definitions/KeyboardShortcut',
-            'title': 'Toggle Inspection Panel',
-            'description': 'Show or hide the inspection panel',
+            'title': 'Side panel',
+            'description': 'Show or hide it.',
           },
         },
         'required': [],
@@ -101,7 +101,7 @@ export const appSettingsDefinition: SettingsDefinition = {
         'properties': {
           'street': {
             'type': 'string',
-            'title': 'Street Address',
+            'title': 'Street address',
             'x-placeholder': '123 Main Street',
           },
           'street2': {
@@ -121,7 +121,7 @@ export const appSettingsDefinition: SettingsDefinition = {
           },
           'postalCode': {
             'type': 'string',
-            'title': 'ZIP Code',
+            'title': 'ZIP code',
             'x-placeholder': '12345',
           },
           'country': {
@@ -152,14 +152,14 @@ export const appSettingsDefinition: SettingsDefinition = {
         'properties': {
           'name': {
             'type': 'string',
-            'title': 'Full Name',
-            'description': "How you'd like to be addressed",
+            'title': 'Full name',
+            'description': "How you'd like to be addressed.",
             'x-placeholder': 'John Doe',
           },
           'phoneNumber': {
             'type': 'string',
-            'title': 'Phone Number',
-            'description': 'For important notifications',
+            'title': 'Phone number',
+            'description': 'For important notifications.',
             'x-placeholder': '(555) 123-4567',
           },
           'address': {

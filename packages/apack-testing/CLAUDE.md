@@ -32,7 +32,7 @@ A pack's Playwright configs are calls to a helper, not copies of one — the sam
 gives for vitest, for the same reason. There were six copies (the repo's own E2E config, the one
 `apack pack init` scaffolds, both fixture packs', and the drive layer's pair), and the repo's own had
 already drifted to a `use` block giving it screenshots and traces the three packs' lacked. Nobody decided
-that; it is what six copies do. `@app/internal-repo-checks`' `playwright-config.spec.ts` is the gate.
+that; it is what six copies do. `@app/internal-repo-checks`' `playwright-config.tree.spec.ts` is the gate.
 
 `definePackE2EConfig` runs one worker per three cores (`e2eWorkers`): each worker launches its own app on its
 own temporary data dir, and the app's single-instance lock is scoped by data dir, so workers do not contend.
@@ -95,6 +95,11 @@ and every host config's): `GIT_CONFIG_GLOBAL` is the null device, `GIT_CONFIG_NO
 `GIT_CONFIG_PARAMETERS`/`GIT_CONFIG_COUNT` is dropped. A spec needing an identity, a branch name or a setting gives it
 to its own repository or command; one testing what git does with a user's config writes that file and points
 `GIT_CONFIG_GLOBAL` at it, which outranks `HOME`. `scripts/lib/host-suite.ts` is where every host config gets both.
+
+**A click in a test is heard however soon it comes** (`src/vitest-fresh-listeners.ts`, in the same two places). Vue passes
+over a listener made in the millisecond an event was first heard in, which a spec that draws and clicks at once hits on a
+fast machine and misses on a slow one. Every event counts as later than whatever is drawn, so `await nextTick()` between
+the two is for what a change draws, never for the clock.
 
 **A file fails when it ends with a process it started running on out of its worker's reach**
 (`src/leftover-processes.ts`, read by the guard from one `ps` listing as each file ends). Two shapes: a descendant
@@ -186,7 +191,7 @@ host admission API. Supply real machines and component stand-ins; string compone
 incomplete surfaces do not satisfy the frontend contract. The SDK native fixture helper supplies only
 module-target placeholders for declaration data, never executable fallbacks in the production registry.
 
-A pack's unit tests run its code without the app: content, repositories and content writers against an in-memory EARS, and with `registration` its systems, services, steps and flows. The registered packs are the test file's own: `harness.ts` creates a registry (`createPackRegistry()` from `@apackdev/host/packs`) per test file, registers the pack in it with no guard against an earlier registration, binds it for the SDK's lookups and hands it to `startApp` (`setAppPacks`). `apack pack init` scaffolds the setup (`vitest.config.ts` with `isolatedDataDir`, `tests/setup.ts` passing `contentRuntime` and `registration`, an example content test); `apack pack add feature` scaffolds a system test, adding `tests/setup.ts` (and `vitest.config.ts` when vitest has no config, devDependencies) to a pack without it. Its built declarations import only what a pack may (`Message` from `@apackdev/sdk/events`, never `@apackdev/host`).
+A pack's unit tests run its code without the app: content, repositories and content writers against an in-memory EARS, and with `registration` its systems, services, steps and flows. The registered packs are the test file's own: `harness.ts` creates a registry (`createPackRegistry()` from `@apackdev/host/packs`) per test file, registers the pack in it with no guard against an earlier registration, binds it for the SDK's lookups and hands it to `startApp` (`setAppPacks`). `apack pack init` scaffolds the setup (`vitest.config.ts` with `isolatedDataDir`, `tests/setup.ts` passing the pack, a test of its example content and one of its feature); `apack pack add feature` scaffolds a test of the feature, adding `tests/setup.ts` (and `vitest.config.ts` when vitest has no config, devDependencies) to a pack without it. Its built declarations import only what a pack may (`Message` from `@apackdev/sdk/events`, never `@apackdev/host`).
 
 - **`setupPackTests({ contentRuntime, registration?, appliers?, packDir? })`** — from a vitest setup file. `packDir` defaults to the nearest `apack.json` at or above the injected vitest project root (else the working directory).
   - Starts `@apackdev/sdk/testing`'s runtime (`startTestRuntime`), which creates and binds an EARS engine over a temporary elmdb database (`createEarsEngine`; `resetTestData` before each test binds a fresh one) checking the SDK's, the host's (`AppState`, `@apackdev/host/app-state`) and the pack's entity types, and the in-memory app it binds (`@apackdev/sdk/src/testing/host.ts`): `testRootEvents` as the bus behind `broadcast`/`tell`/`onConnected`/`onIncoming`, loggers and `onLog` (each log event printed to the console), the `SYSTEM_ERROR` events `reportError` sends (recorded for `takeSystemErrors`), version `0.0.0-test`, `appData` (reset), `onboarding` (`isComplete`/`complete` over the host's `AppState` row, as in the app), a run history in memory, emptied by `resetTestData`, `secrets` (metadata only, emptied by `resetTestData`), and an `inference` that fails until a test mocks it with `mockInference`.

@@ -1,9 +1,8 @@
-// What a terminal is called when nobody has named it — X7 and X8.
+// What a terminal is called when nobody has named it.
 //
-// Two call sites each did `cwd.split('/').filter(Boolean).pop()`, and both were wrong the same two ways on
-// Windows: a path with no forward slashes returns whole, so a tab showed `C:\Users\someone\project` where
-// every other tab shows a word; and a path that is only a root has no last part, so `C:\` fell through to a
-// hardcoded "root" that names the drive for nobody.
+// `cwd.split('/').filter(Boolean).pop()` is wrong in two ways: a Windows path has no forward slashes and comes back
+// whole, so a tab would show `C:\Users\someone\project` where every other tab shows a word; and `/` has no last
+// part, so a terminal there would have no name.
 import { describe, expect, it } from 'vitest';
 import { terminalNameFor } from '#features/code/fe/utils/terminal-name.ts';
 

@@ -3,17 +3,14 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { test, expect } from '@apackdev/testing';
-import { acceptedRuntime, frontendAccepted } from './_support/pack-frontend.ts';
+import { acceptedRuntime, frontendAccepted, togglePack } from './_support/pack-frontend.ts';
 import { openSettingsJson } from './_support/settings-json.ts';
 
 const companion = fileURLToPath(new URL('../../../bundled-ui-pack/', import.meta.url));
 test('backup import restores all settings owners and updates an open window', async ({ app, appPage, electronApp }) => {
   const backups = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-settings-restore-'));
   let second: Awaited<ReturnType<typeof electronApp.firstWindow>> | undefined;
-  const toggleCompanion = () =>
-    appPage.evaluate(() =>
-      (window as any).applicationState.sendToSurface('host/packs', { type: 'UI.TOGGLE_ENABLED', packId: 'bundled-ui-fixture' }),
-    );
+  const toggleCompanion = () => togglePack(app, 'bundled-ui-fixture');
   const change = async (prefix: string) => {
     const settings = await openSettingsJson(appPage, app);
     const original = await settings.text();
@@ -49,7 +46,7 @@ test('backup import restores all settings owners and updates an open window', as
     await app.openSettings('data');
     await appPage.getByRole('textbox', { name: 'Restore from', exact: true }).fill(path.join(backups, 'settings'));
     await appPage.getByRole('button', { name: 'Restore…', exact: true }).click();
-    await appPage.getByRole('dialog').getByRole('button', { name: 'Restore', exact: true }).click();
+    await appPage.getByRole('alertdialog').getByRole('button', { name: 'Restore', exact: true }).click();
     await expect(appPage.getByText('Restored', { exact: true })).toBeVisible();
     await expect(other).toHaveValue('Saved Memos');
     const restored = JSON.parse(await (await openSettingsJson(appPage, app)).text());
@@ -93,15 +90,10 @@ test('two external assistant groups survive independent edits, disable, reset an
   await scribbles.blur();
   await expect(appPage.getByText('Saved', { exact: true })).toBeVisible();
 
-  const toggle = (packId: string) =>
-    appPage.evaluate(
-      (packId) => (window as any).applicationState.sendToSurface('host/packs', { type: 'UI.TOGGLE_ENABLED', packId }),
-      packId,
-    );
   for (const owner of ['e2e-fixture', 'bundled-ui-fixture']) {
     await select(owner);
     const runtime = await acceptedRuntime(appPage, owner);
-    await toggle(owner);
+    await togglePack(app, owner);
     // Its own form is gone with its code. What it declares is drawn in its place
     await expect(appPage.getByLabel('Name', { exact: true })).toHaveValue(owner === 'e2e-fixture' ? 'Morgan' : 'Sydney');
     await expect(
@@ -109,7 +101,7 @@ test('two external assistant groups survive independent edits, disable, reset an
     ).toBeVisible();
     await select(owner === 'e2e-fixture' ? 'bundled-ui-fixture' : 'e2e-fixture');
     await expect(owner === 'e2e-fixture' ? scribbles : memo).toHaveValue(owner === 'e2e-fixture' ? 'Sydney' : 'Morgan');
-    await toggle(owner);
+    await togglePack(app, owner);
     await frontendAccepted(appPage, owner, runtime);
     await select(owner);
     await expect(owner === 'e2e-fixture' ? memo : scribbles).toHaveValue(owner === 'e2e-fixture' ? 'Morgan' : 'Sydney');

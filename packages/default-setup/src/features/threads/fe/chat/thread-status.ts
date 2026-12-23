@@ -1,4 +1,4 @@
-import type { ThreadsSettings } from '#generated/types.ts';
+import type { ThreadsSettings } from '../../be/types.ts';
 
 type ChatState = string;
 type ChatStateOverride = { id: string; expiresAt: number };

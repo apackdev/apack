@@ -41,7 +41,7 @@ import IconButton from '@apackdev/ui/design/IconButton';
 import type { MenuItem } from '@apackdev/ui/design/Menu';
 import TabStrip, { moveTab, type StripGroup, type StripTab, type TabMove } from '@apackdev/ui/design/TabStrip';
 import { ask } from '#generated/events.ts';
-import type { BrowserGroupId, BrowserWindow } from '#generated/types.ts';
+import type { BrowserGroupId, BrowserWindow } from '../../be/types.ts';
 import { nextGroupName, tabId, tabName, type Group, type Tab } from '../tabs.ts';
 import SiteIcon from './SiteIcon.vue';
 
@@ -77,24 +77,24 @@ function menuOf(tab: StripTab): MenuItem[] {
 }
 
 function mute(tab: StripTab) {
-  void ask('browser', { type: 'mute', id: tabId(tab.id), isMuted: !rowOf(tab)?.isMuted });
+  void ask('browser', 'mute', { id: tabId(tab.id), isMuted: !rowOf(tab)?.isMuted });
 }
 function close(ids: string[]) {
-  void ask('browser', { type: 'close', ids: ids.map(tabId) });
+  void ask('browser', 'close', { ids: ids.map(tabId) });
 }
 function move(to: TabMove) {
   const tabs = moveTab(props.tabs, to).map(({ id, group }) => ({ id, ...(group && { group }) }));
-  void ask('browser', { type: 'arrange', window: props.window, tabs });
+  void ask('browser', 'arrange', { window: props.window, tabs });
 }
 
 const groupId = (id: string) => id as BrowserGroupId;
 function group(tab: string) {
-  void ask('browser', { type: 'group', tab: tabId(tab), name: nextGroupName(props.groups), color: getNextAvailableColor(props.groups) });
+  void ask('browser', 'group', { tab: tabId(tab), name: nextGroupName(props.groups), color: getNextAvailableColor(props.groups) });
 }
 function changeGroup(id: string, changes: Partial<Omit<StripGroup, 'id'>>) {
-  void ask('browser', { type: 'changeGroup', id: groupId(id), changes });
+  void ask('browser', 'changeGroup', { id: groupId(id), changes });
 }
 function ungroup(id: string) {
-  void ask('browser', { type: 'ungroup', id: groupId(id) });
+  void ask('browser', 'ungroup', { id: groupId(id) });
 }
 </script>

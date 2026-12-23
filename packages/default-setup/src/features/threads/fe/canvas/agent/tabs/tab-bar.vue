@@ -201,11 +201,11 @@
 import { computed, ref, watch, nextTick } from 'vue';
 import TabItem from './tab-item.vue';
 import GroupLabel from './group-label.vue';
-import type { Tab } from '#generated/types.ts';
+import type { Tab } from '../../../../be/types.ts';
 import type { TabGroup, TabGroupColor } from '@apackdev/sdk/fe';
 import { arrangeTabs, useTabDragDrop, type DraggableTab } from '@apackdev/ui/composables/useTabDragDrop';
 import { useTabKeys } from '@apackdev/ui/composables/useTabKeys';
-import { useState } from '#generated/state-fe.ts';
+import { useState } from '#generated/fe.ts';
 
 const { send, child } = useState('threads');
 const { send: sendTabBar } = useState(() => child('tabBar'));

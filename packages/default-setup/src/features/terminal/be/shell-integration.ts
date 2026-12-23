@@ -1,20 +1,13 @@
-// Shell integration, arranged when the shell starts rather than typed into it afterwards — D3.
+// Shell integration, arranged when the shell starts rather than typed into it afterwards.
 //
 // **What it is for.** A terminal that knows where its shell is, what command is running and how that command
 // ended can do things a dumb one cannot: follow `cd`, title a tab, tell an agent a build failed. Those facts
 // come from OSC markers the shell emits, and a shell only emits them if something arranges for it to.
 //
-// **What was wrong with the old mechanism, which is F14 and X4.** It typed the hook into the user's
-// interactive shell a moment after it started: the text echoes on their screen, it races the shell's own
-// startup, it needs a branch per shell, and it had none for PowerShell or cmd — so on Windows the feature
-// did nothing even when switched on. And exactly one line in this repo ever wrote the setting that turns it
-// on, and that line writes `false`, so the whole subsystem had in all likelihood never run for anybody. A
-// default that looks defensive was unfinished.
-//
-// **What replaces it** is the way every terminal emulator does this: start the shell pointing at a file. The
-// file is ours, it sources the user's own configuration first so nothing of theirs is lost, and it adds the
-// hook at the end. Nothing is typed, nothing echoes, and there is no race — the shell has read it before it
-// draws its first prompt.
+// **It is done the way every terminal emulator does this**: start the shell pointing at a file. The file is
+// ours, it sources the user's own configuration first so nothing of theirs is lost, and it adds the hook at the
+// end. A hook typed into the shell would echo on the user's screen and race the shell's own startup; this way
+// nothing is typed, and the shell has read it before it draws its first prompt.
 import * as path from 'path';
 import { resolveAppEnvironment } from '@apackdev/sdk/env';
 
@@ -52,7 +45,7 @@ export const MARKS_KEY_VARIABLE = 'APACK_MARKS_KEY';
 // same file with the variable already gone, and what it runs is the output of the command that started it.
 
 /**
- * What a Windows shell is told to do, as **OSC 633** — VS Code's set, which is what Phase A asks for.
+ * What a Windows shell is told to do, as **OSC 633**, VS Code's set.
  *
  * The prompt is where most of it goes, because a prompt hook is the one thing both shells have: it runs
  * after each command and before the next line is read, which is exactly the boundary the markers describe.
@@ -328,8 +321,7 @@ export function integrationDirectory(userDataDir = resolveAppEnvironment().userD
  *
  * **Windows is arranged the same way, and it is claimed on a Windows run** — 2026-11-08, on the development
  * VM: PowerShell started with these arguments emits the markers and the broker reads them back as facts
- * (`apack-terminal`'s `a_windows_shell_reports_itself_when_started_with_an_integration_file`). That is X4,
- * which was shell integration being inert there whatever the setting said.
+ * (`apack-terminal`'s `a_windows_shell_reports_itself_when_started_with_an_integration_file`).
  */
 export function integrationFor(
   shell: string,
@@ -341,8 +333,8 @@ export function integrationFor(
 
   if (platform === 'win32') {
     // **A file, as every other shell gets, rather than the script inlined into an argument.** Both forms
-    // work; one of them puts a program through argv quoting on the platform whose quoting is the reason
-    // this feature had no Windows branch for so long
+    // work; one of them puts a program through argv quoting, on the platform where every program reads its
+    // command line by rules of its own
     if (name.startsWith('powershell') || name.startsWith('pwsh')) {
       return {
         args: ['-NoExit', '-Command', `. '${path.win32.join(directory, 'apack.ps1')}'`],
@@ -398,16 +390,16 @@ export function integrationFor(
         {
           // **`.zshenv` is written as well as `.zshrc`, because zsh reads it from `ZDOTDIR` too — first, and
           // for every shell.** With the variable pointed here and no file of ours in its place, the user's own
-          // `.zshenv` was simply skipped: an integrated terminal lost whatever they set there, which is where
-          // `PATH` and version managers usually go, and only in this app. It also honours a `ZDOTDIR` their
+          // `.zshenv` would simply be skipped: an integrated terminal would lose whatever they set there, which
+          // is where `PATH` and version managers usually go, and only in this app. It also honours a `ZDOTDIR` their
           // own `.zshenv` sets, which is how a dotfile manager redirects zsh: that value is what `.zshrc`
           // below then sources, and `ZDOTDIR` is put back to ours so this file's own `.zshrc` is still read.
           at: '.zshenv',
           contents:
             `# Written by apack. zsh reads .zshenv from ZDOTDIR, so without this one yours is skipped.\n`
             // Quoted, because this is either a path the user set or the literal `$HOME`: double quotes expand
-            // the second and keep the first whole, where unquoted a directory with a space in it split and
-            // zsh ran the tail as a command
+            // the second and keep the first whole, where unquoted a directory with a space in it would split
+            // and zsh run the tail as a command
             + `${TAKE_KEY}\n__apack_zdotdir="$ZDOTDIR"\nZDOTDIR="${theirs}"\n`
             + `[ -f "\${ZDOTDIR}/.zshenv" ] && . "\${ZDOTDIR}/.zshenv"\n`
             + `APACK_USER_ZDOTDIR="$ZDOTDIR"\nZDOTDIR="$__apack_zdotdir"\nunset __apack_zdotdir\n`,

@@ -150,18 +150,18 @@
 <script setup lang="ts">
 import { Plus, X, Upload, Download, FolderOpen, CheckCircle, XCircle } from 'lucide-vue-next';
 import { useSettingsDraft } from '@apackdev/sdk/fe';
-import { useState } from '#generated/state-fe.ts';
-import type { SettingUpdate, SettingsOf } from '#generated/settings-fe.ts';
+import { useState } from '#generated/fe.ts';
+import type { ActionsSettings, Category } from '../be/types.ts';
+import type { SettingUpdate } from '@apackdev/sdk/types';
 
 import { computed, ref } from 'vue';
 
 import CollapsibleSection from '@apackdev/ui/design/CollapsibleSection';
 import ColorPicker from '@apackdev/ui/design/ColorPicker';
 import { useDebouncedSave } from '@apackdev/ui/composables/useDebounce';
-import type { Category } from '#generated/types.ts';
 
 interface Props {
-  settings?: SettingsOf<'actions'>;
+  settings?: ActionsSettings;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -169,7 +169,7 @@ const props = withDefaults(defineProps<Props>(), {
 });
 
 const emit = defineEmits<{
-  'update-setting': [SettingUpdate<'actions'>];
+  'update-setting': [SettingUpdate<ActionsSettings>];
 }>();
 
 const categories = useSettingsDraft(() => props.settings?.categories ?? []);

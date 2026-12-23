@@ -242,8 +242,7 @@ describe('text editor extension groups', () => {
     expect(textEditorExtensionsRegistry.getAll()).toEqual([]);
   });
 
-  // The read hands out a copy, as the backend's command store does, so a reader cannot edit what every
-  // other reader sees. It used to hand out the live array by reference.
+  // The read hands out a copy, so a reader cannot edit what every other reader sees
   it('cannot be added to or emptied by a reader', () => {
     add('first-pack', { textEditor: { mentions } });
 

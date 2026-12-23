@@ -4,7 +4,7 @@
       v-if="request.worktree"
       v-model="inWorktree"
       label="In a worktree of its own"
-      hint="It works on a copy beside the folder, on a branch of its own"
+      hint="It works on a copy beside the folder, on a branch of its own."
       :disabled="sending !== undefined"
     />
     <ul v-if="folders.length > 0" class="max-h-72 overflow-y-auto rounded-lg border border-line bg-surface p-1">
@@ -45,7 +45,7 @@ import RowButton from '@apackdev/ui/design/RowButton';
 import Spinner from '@apackdev/ui/design/Spinner';
 import Switch from '@apackdev/ui/design/Switch';
 import { ref as featureRef } from '#generated/ref.ts';
-import { useAppSettings } from '#generated/settings-fe.ts';
+import { useAppSettings } from '#generated/fe.ts';
 import type { FolderRequest, RequestAnswer } from '#features/agents/be/types.ts';
 import type { Sending } from './answering.ts';
 import DeclineButton from './DeclineButton.vue';

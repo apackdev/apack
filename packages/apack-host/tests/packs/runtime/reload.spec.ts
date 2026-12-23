@@ -377,7 +377,7 @@ if (module.exports.registration) module.exports.registration.declarationRevision
     expect(loggedErrors.join('\n')).toContain('ENOENT');
   });
 
-  // A rebuild can change the pack's version, and the list the Packs view shows reads the origin
+  // A rebuild can change the pack's version, and the list that Settings shows reads the origin
   it("re-reads the pack's manifest, so a version a rebuild changed is the one listed", async () => {
     writeShipped();
     loadAppPacks(registry);

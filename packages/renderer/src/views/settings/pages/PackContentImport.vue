@@ -68,13 +68,13 @@ import { formatCount } from '@apackdev/ui/format';
 import { askPacks } from '@/transport/packs';
 
 const MODES = [
-  { value: 'keep-existing', label: 'Keep', hint: 'What is there already stays as it is' },
-  { value: 'replace-on-collision', label: 'Replace', hint: 'What is there already becomes what is imported' },
-  { value: 'wipe-and-replace', label: 'Delete all first', hint: 'Everything of the chosen kinds is deleted before the import' },
+  { value: 'keep-existing', label: 'Keep', hint: 'What is there already stays as it is.' },
+  { value: 'replace-on-collision', label: 'Replace', hint: 'What is there already becomes what is imported.' },
+  { value: 'wipe-and-replace', label: 'Delete all first', hint: 'Everything of the chosen kinds is deleted before the import.' },
 ] as const;
 
 const HINTS: Record<string, string | undefined> = {
-  flows: 'A flow is left out when an action or a prompt it uses is neither chosen here nor in the app',
+  flows: 'A flow is left out when an action or a prompt it uses is neither chosen here nor in the app.',
 };
 
 /** What is chosen of each kind of content, by its key */

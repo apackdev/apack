@@ -2,7 +2,7 @@
 import { HOST_PACK_ID, splitRef } from '@apackdev/sdk/ids';
 import type { ShellContext } from './types.ts';
 
-/** `surfaceIds` with the app's own (the host's: the Packs tab) after every pack's, each group in its order */
+/** `surfaceIds` with the app's own (the host's: Settings) after every pack's, each group in its order */
 export function withHostLast(surfaceIds: readonly string[]): string[] {
   const isHost = (id: string) => splitRef(id)?.packId === HOST_PACK_ID;
   return [...surfaceIds.filter((id) => !isHost(id)), ...surfaceIds.filter(isHost)];

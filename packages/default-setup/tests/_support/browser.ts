@@ -9,10 +9,10 @@ type Views = typeof browserViews;
 
 export async function startBrowser() {
   const app = await startApp({ systems: [] });
-  const run = async <Name extends keyof Commands>(name: Name, ...[args]: Parameters<Commands[Name]['run']>) => {
+  const run = async <Name extends keyof Commands>(name: Name, ...[args]: Parameters<Commands[Name]>) => {
     const ended = await app.ask('browser', { type: name, ...args });
     if (!ended.ok) throw new Error(`${name}: ${ended.failure.message}`);
-    return ended.value as ReturnType<Commands[Name]['run']>;
+    return ended.value as ReturnType<Commands[Name]>;
   };
   const follow = <Name extends keyof Views>(name: Name, ...args: Parameters<Views[Name]>) =>
     app.watchView<ReturnType<Views[Name]>>('browser', name, args[0]);

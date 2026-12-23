@@ -145,7 +145,8 @@ export class WindowManager {
         additionalArguments: [`--startup-id=${this.#args.apiServer.startupId}`],
       },
     });
-    contextMenu({ window });
+    // The system draws this menu, on the person's screen even for a window that isn't, and the app can't quit while it is open
+    contextMenu({ window, shouldShowMenu: windowsAppear });
     return window;
   }
 

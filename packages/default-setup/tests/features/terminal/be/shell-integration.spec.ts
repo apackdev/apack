@@ -1,14 +1,8 @@
-// How a shell is started so that it reports itself — D3, and the mechanism half of F14.
+// How a shell is started so that it reports itself.
 //
-// The old way typed the hook into the user's interactive shell a moment after it started: the text echoed on
-// their screen, it raced the shell's own startup, it needed a branch per shell and had none for PowerShell
-// or cmd. And exactly one line in this repo ever wrote the setting that turns it on, and that line writes
-// `false` — so the subsystem behind it had in all likelihood never run for anybody.
-//
-// What matters about the replacement is not that it points a shell at a file. It is that **the user's own
-// configuration survives**: `--init-file` and `ZDOTDIR` both *replace* what the shell would otherwise read,
-// so an arrangement that forgets to source theirs gives them a shell with no configuration at all — which
-// is worse than no integration.
+// What matters is not that a shell is pointed at a file. It is that **the user's own configuration survives**:
+// `--init-file` and `ZDOTDIR` both *replace* what the shell would otherwise read, so an arrangement that forgets
+// to source theirs gives them a shell with no configuration at all — which is worse than no integration.
 import { describe, expect, it } from 'vitest';
 import { integrationFor } from '#features/terminal/be/shell-integration.ts';
 

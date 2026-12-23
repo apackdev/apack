@@ -11,7 +11,7 @@
  * replaces its text, an append splices onto it — because the cases about what a row holds need that and
  * each spec had its own half-copy of it.
  */
-import type { Services } from '#generated/services.ts';
+import type { Services } from '../../../../../../src/replaced/services.ts';
 
 export interface TurnWrites {
   readonly services: Services;

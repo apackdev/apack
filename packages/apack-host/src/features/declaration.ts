@@ -14,14 +14,6 @@ export const hostSurfaceDeclarations = {
     chrome: 'packages/renderer/src/views/developer/surface.ts#developerSurface',
     canvas: 'packages/renderer/src/views/developer/page.vue',
   },
-  packs: {
-    label: 'Packs',
-    icon: 'Package',
-    isPinned: true,
-    state: '@apackdev/host/fe#packsMachine',
-    chrome: '@apackdev/host/fe#packsChrome',
-    canvas: 'packages/renderer/src/views/packs/canvas.vue',
-  },
   settings: {
     label: 'Settings',
     icon: 'Settings',
@@ -46,7 +38,7 @@ export const hostDeclaration: NativePackDeclaration = {
     application: { description: 'Manage sidebar visibility and the last active surface.' },
     developer: { description: "Look through the app's data and its logs.", surface: hostSurfaceDeclarations.developer },
     help: { description: 'Browse help articles from installed packs.' },
-    packs: { description: 'Manage installed packs and their update choices.', surface: hostSurfaceDeclarations.packs },
+    packs: { description: 'Manage installed packs and their update choices.' },
     secrets: { description: 'Keep API keys for model providers.' },
     settings: { description: 'Edit app, pack and feature preferences.', surface: hostSurfaceDeclarations.settings },
   },

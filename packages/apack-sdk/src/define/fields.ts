@@ -64,7 +64,7 @@ function field<T, D>(rule: FieldRule, schema: Record<string, unknown>, options: 
  * ```ts
  * label: text()
  * category: text({ default: 'General' })
- * instructions: text({ default: '', label: 'Instructions', help: 'Sent with every message', multiline: true })
+ * instructions: text({ default: '', label: 'Instructions', help: 'Sent with every message.', multiline: true })
  * ```
  */
 export function text<D extends string | undefined = undefined>(
@@ -189,12 +189,16 @@ export function record<T, D extends Readonly<Record<string, NoInfer<T>>> | undef
  */
 export function object<F extends Fields, D extends NoInfer<Held<F>> | undefined = undefined>(
   fields: F,
-  options: FieldText & { default?: D } = {},
+  options: FieldText & {
+    default?: D;
+    /** Recorded as a person presses it, for the fields of a shortcut: `{ key: text(), modifiers: list(text()), global: optional(bool()) }` */
+    control?: 'shortcut';
+  } = {},
 ): Field<Held<F>, false, Has<D> extends true ? true : AllDefaulted<F>> {
   const fallback = options.default ?? (missingDefaults(fields).length === 0 ? defaultsOf(fields) : undefined);
   const made = field<Held<F>, Held<F> | undefined>(
     { type: 'any' },
-    { ...objectSchema(fields) },
+    { ...objectSchema(fields), 'x-control': options.control },
     { ...options, default: fallback as Held<F> | undefined },
   );
   return made as Field<Held<F>, false, Has<D> extends true ? true : AllDefaulted<F>>;

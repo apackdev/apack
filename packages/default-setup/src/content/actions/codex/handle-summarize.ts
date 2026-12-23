@@ -1,7 +1,7 @@
 /** CDX: Handle Summarize — roll back and trigger Codex app-server compaction. */
 
 import type { ActionMeta } from '@apackdev/sdk/build';
-import type { Services, EntityId } from '#generated/services.ts';
+import type { Services, EntityId } from '../../../replaced/services.ts';
 import type { TurnClaim } from '#features/agents/be/turn-slots.ts';
 import { createStreamWriter } from '../claude-code/_helpers/stream-writer.ts';
 import { createToolActivityWriter } from '../claude-code/_helpers/tool-activity-writer.ts';

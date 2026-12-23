@@ -37,6 +37,8 @@ export interface Step {
   readonly after?: readonly string[];
   /** How many cores it can keep busy, one unless it says. It makes do with half of them */
   readonly cores?: number;
+  /** The option that tells its command how many it got, for a tool that starts a process for each: `--maxWorkers` */
+  readonly coresOption?: string;
   /** `false` for one that cannot be sealed, since it starts a program with a sandbox of its own */
   readonly sealed?: false;
 }
@@ -84,7 +86,13 @@ export const withBinariesOf = (root: string): NodeJS.ProcessEnv => ({
 const git = (root: string, args: readonly string[], input?: string) =>
   execFileSync('git', ['--no-optional-locks', ...args], { cwd: root, input, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
 
-/** Every file of the working tree that git does not ignore, untracked ones too. Only a changed file is read */
+/** The path of every file of the working tree that git does not ignore, untracked ones too. No file is read */
+export const treePaths = (root: string): string[] =>
+  git(root, ['ls-files', '--cached', '--others', '--exclude-standard', '-z'])
+    .split('\0')
+    .filter((file) => file !== '' && fs.existsSync(path.join(root, file)));
+
+/** Those files, each with the id of its content. Only a changed file is read */
 export function treeFiles(root: string): Files {
   const files = new Map<string, string>();
   for (const entry of git(root, ['ls-files', '--stage', '-z']).split('\0')) {
@@ -252,13 +260,14 @@ export class Runner {
       '(version 1) (allow default)',
       rule('deny', 'subpath', ['.']),
       rule('allow', 'literal', above),
-      '(allow file-read-data (regex #"/(node_modules|\\.git|\\.apack)(/|$)"))',
+      // What is installed, and what a build and a test make for themselves
+      '(allow file-read-data (regex #"/(node_modules|\\.git|\\.apack|\\.temp)(/|$)"))',
       rule('allow', 'subpath', step.inputs),
       rule('deny', 'subpath', outputs),
       rule('allow', 'subpath', built),
       rule('deny', 'literal', leftOut),
-      // What reads the processes is refused inside a sandbox, being another user's program
-      '(allow process-exec* (literal "/bin/ps") (with no-sandbox))',
+      // Neither works inside a sandbox: what reads the processes is another user's program, and no sandbox makes another
+      '(allow process-exec* (literal "/bin/ps") (literal "/usr/bin/sandbox-exec") (with no-sandbox))',
     ].join('\n');
   }
 
@@ -287,21 +296,18 @@ export class Runner {
     fs.mkdirSync(options.logs, { recursive: true });
     const log = path.join(options.logs, `${fileName(step)}.log`);
     const file = fs.openSync(log, 'w');
-    fs.writeSync(file, `$ ${step.run}${step.cwd ? `   (in ${step.cwd})` : ''}\n`);
-    let command: string | [string, ...string[]] = step.run;
+    // Said on its command line and not in its environment, which all that it starts would have too
+    const run = step.coresOption ? `${step.run} ${step.coresOption}=${options.width}` : step.run;
+    fs.writeSync(file, `$ ${run}${step.cwd ? `   (in ${step.cwd})` : ''}\n`);
+    let command: string | [string, ...string[]] = run;
     if (options.sealed && step.sealed !== false) {
       const profile = path.join(options.logs, `${fileName(step)}.sb`);
       fs.writeFileSync(profile, this.#sandboxFor(step));
-      command = ['sandbox-exec', '-f', profile, '/bin/sh', '-c', step.run];
+      command = ['sandbox-exec', '-f', profile, '/bin/sh', '-c', run];
     }
     const { code, ...took } = await runWatched(command, {
       cwd: path.join(this.#at.root, step.cwd ?? '.'),
-      env: {
-        ...withBinariesOf(this.#at.root),
-        // The one tool here that decides how many processes to start and does not see what runs beside it
-        VITEST_MAX_WORKERS: String(options.width),
-        ...step.env,
-      },
+      env: { ...withBinariesOf(this.#at.root), ...step.env },
       output: (chunk) => fs.appendFileSync(file, chunk),
     });
     fs.closeSync(file);

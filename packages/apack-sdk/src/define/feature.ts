@@ -46,7 +46,7 @@ interface SurfaceText {
   defaultVisible?: boolean;
   /** Among the icons at the bottom of the menu */
   isPinned?: boolean;
-  /** What the command palette lists for it. Choosing one opens the surface and sends it the event */
+  /** What the command palette lists for it. Choosing one opens the surface, unless it works `everywhere`, and sends it the event */
   palette?: readonly PaletteEntry[];
   options?: { readonly headerClass?: string };
 }
@@ -55,6 +55,8 @@ interface SurfaceText {
 export interface PageSurface<Opens extends string = string> extends SurfaceText {
   /** The component: `./page.vue` */
   page: FilePath;
+  /** As every surface's, but none can say `when` it applies: what a page holds is its components' */
+  palette?: readonly (PaletteEntry & { readonly when?: never })[];
   /**
    * The entity types it opens, from a link anywhere in the app. Each has the place named after it: with `['Prompt']`, a
    * link to a prompt goes where `place.at('Prompt')` answers its `{ id }`
@@ -249,13 +251,13 @@ export type AnyFeature = Feature<
  *   settings: { sort: choice({ options: { name: 'Name', changed: 'Last changed' }, default: 'name', label: 'Order' }) },
  *   views: {
  *     all: () => query('Prompt').pickAll(),
- *     byId: ({ id }: { id: IdOf<'Prompt'> }) => query('Prompt').ids(id).pickOne() ?? null,
+ *     byId: ({ id }: { id: IdOf<'Prompt'> }) => query.ids(id).pickOne() ?? null,
  *   },
  *   commands: {
  *     add: ({ label }: { label: string }) => create('Prompt', { label }).id(),
  *     rename: ({ id, label }: { id: IdOf<'Prompt'>; label: string }, { refuse }: CommandScope<'not-found'>) => {
- *       if (!query('Prompt').ids(id).pickOne()) throw refuse('not-found', 'That prompt was deleted');
- *       write(id).set('label', label);
+ *       if (!query.ids(id).exists()) throw refuse('not-found', 'That prompt was deleted');
+ *       update(id, { label });
  *     },
  *   },
  *   surface: { label: 'Prompts', icon: 'Sparkle', page: './page.vue' },

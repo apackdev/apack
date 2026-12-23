@@ -26,11 +26,8 @@ const pack = (imports: unknown = { '#generated/*': './src/__generated__/*' }) =>
 const problems = (specifier: string, file = 'src/f.ts', line = 1) => ownModuleProblems(packDir, [{ file, line, specifier }]);
 
 /**
- * A pack names its own modules two ways, and the rule is the same rule, so every case runs twice.
- *
- * It used to run once: the `#` half had thirteen cases and the relative half none, and deleting the relative
- * branch outright left every spec in the repo green — for the half that 716 of this goal's specifiers were.
- * A third form later is either in this table or visibly missing from it.
+ * A pack names its own modules two ways, and the rule is the same rule, so every case runs twice. A third form
+ * is either in this table or visibly missing from it.
  */
 const FORMS = [
   { form: 'a # subpath import', target: 'src/__generated__', named: (name: string) => `#generated/${name}` },

@@ -2,8 +2,9 @@
 // message whose turn never started is none of them, and a plan carried out is one that no message of the user's began
 import { expect, it, vi } from 'vitest';
 import { startApp } from '@apackdev/testing/harness';
-import { services, type EntityId } from '#generated/services.ts';
-import { repository } from '#generated/repository.ts';
+import { services } from '../../../_support/script-services.ts';
+import type { IdOf } from '@apackdev/sdk/define';
+import { chatCommands, chatQueries } from '#features/threads/be/repository/index.ts';
 import { state } from '#generated/state.ts';
 import * as turns from '#features/code/be/services/codex/handle-store.ts';
 import { action as codexChat } from '../../../../src/content/actions/codex/chat.ts';
@@ -11,8 +12,8 @@ import { action as pauseTurn } from '../../../../src/content/actions/codex/pause
 import { codexThread, standInCodex } from '../../../content/actions/_support/stand-in-codex.ts';
 
 /** The user's message as the chat keeps it, with the agent it is for, and what the flow then runs */
-async function send(threadId: EntityId, text: string) {
-  const { id } = repository.chatCommands.addMessage({ threadId, sender: 'user', text, context: { agent: 'Codex' } });
+async function send(threadId: IdOf, text: string) {
+  const { id } = chatCommands.addMessage({ threadId, sender: 'user', text, context: { agent: 'Codex' } });
   return { id, running: codexChat({ threadId, text, messageId: id }, services) };
 }
 
@@ -41,7 +42,7 @@ async function conversation() {
   const first = await send(threadId, 'first');
   await first.running;
   await finishTurn();
-  const reply = repository.chatQueries.threadData(threadId)!.messages!.at(-1)!;
+  const reply = chatQueries.threadData(threadId)!.messages!.at(-1)!;
 
   codex.hold();
   const stopped = await send(threadId, 'stopped');

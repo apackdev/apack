@@ -120,13 +120,14 @@
 </template>
 
 <script setup lang="ts">
-import type { Category } from '#generated/types.ts';
+import type { Category } from '../../be/types.ts';
 import { Play, Trash2, Plus } from 'lucide-vue-next';
 import Button from '@apackdev/ui/design/Button';
 import CategoryFilter from '@apackdev/ui/design/CategoryFilter';
 import { useInfiniteScroll } from '@apackdev/ui/composables/useInfiniteScroll';
 import type { Read } from '@apackdev/state';
-import type { ActionEntity, EARS } from '@apackdev/sdk';
+import type { ActionEntity } from '@apackdev/sdk';
+import type { IdOf } from '@apackdev/sdk/define';
 
 interface Props {
   actions: readonly Read<ActionEntity>[];
@@ -140,9 +141,9 @@ interface Props {
 const props = defineProps<Props>();
 
 const emit = defineEmits<{
-  'select': [actionId: EARS.EntityId];
+  'select': [actionId: IdOf];
   'create': [];
-  'delete': [actionId: EARS.EntityId];
+  'delete': [actionId: IdOf];
   'toggle-category': [categoryName: string];
   'clear-filters': [];
   'load-more': [];
@@ -154,7 +155,7 @@ const { onScroll } = useInfiniteScroll({
   onLoadMore: () => emit('load-more'),
 });
 
-function handleDelete(actionId: EARS.EntityId) {
+function handleDelete(actionId: IdOf) {
   if (confirm('Are you sure you want to delete this action?')) {
     emit('delete', actionId);
   }
