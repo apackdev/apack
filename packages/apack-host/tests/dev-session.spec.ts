@@ -184,7 +184,7 @@ describe('the debug port for a launch', () => {
   };
 
   /** A launcher whose tree does no work: the reading a stalled app gives, so a wait ends on its stall window */
-  const idle = () => Promise.resolve(0);
+  const idle = () => Promise.resolve({ ms: 0 });
 
   it('is the one written since the launch', async () => {
     writePort(51873);

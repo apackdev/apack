@@ -96,7 +96,7 @@ export function waitForSession(
       if (!isAlive()) throw new Error(`The app exited before it published ${sessionFile(dataDir)}.`);
       return undefined;
     },
-    { work, idleMs, what: `No session appeared at ${sessionFile(dataDir)}` },
+    { work, idleMs, what: `No session appeared at ${sessionFile(dataDir)}: the app` },
   );
 }
 
@@ -141,7 +141,7 @@ export function readDevToolsPort(
       } catch {}
       return undefined;
     },
-    { work, idleMs, pollMs: 50, what: `No debug port appeared at ${file}` },
+    { work, idleMs, pollMs: 50, what: `No debug port appeared at ${file}: the app` },
   );
 }
 

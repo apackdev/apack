@@ -11,7 +11,7 @@ import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { _whenSatisfied, settles } from '@apackdev/sdk/testing/waiting';
+import { settles } from '@apackdev/sdk/testing/waiting';
 import { BrokerError, holdBrokerSessions, PROTOCOL_VERSION, startBroker, type Broker } from '../../src/broker/client.ts';
 
 /**
@@ -276,32 +276,11 @@ describe('the broker client', () => {
   it('delivers an exit once, to the session that ended', async () => {
     const fake = await broker({ ...OPENS, kill: ['{"kind":"exited","session":"$session","code":0}'] });
     const exits: Array<number | null> = [];
-    let exited = () => {};
-    const session = await fake.open(
-      { cols: 80, rows: 24 },
-      {
-        onOutput() {},
-        onExit: (code) => {
-          exits.push(code);
-          exited();
-        },
-      },
-    );
+    const session = await fake.open({ cols: 80, rows: 24 }, { onOutput() {}, onExit: (code) => exits.push(code) });
 
     await session.kill();
-    // Awaiting the exit itself, not a sleep long enough for one: the listener is the notification
-    await _whenSatisfied(
-      (notify) => {
-        exited = notify;
-        return () => {
-          exited = () => {};
-        };
-      },
-      () => (exits.length > 0 ? exits : undefined),
-      'the exit the broker reported',
-    );
 
-    expect(exits, 'one exit, delivered once').toEqual([0]);
+    await settles(() => expect(exits, 'one exit, delivered once').toEqual([0]));
   });
 
   it('asks the broker to stop and start reading a session, and signals what it is told to', async () => {
@@ -398,31 +377,11 @@ describe('the broker client', () => {
       kill: ['{"kind":"exited","session":"$session","code":null,"signal":"SIGTERM"}'],
     });
     const ends: Array<{ code: number | null; signal: string | null }> = [];
-    let ended = () => {};
-    const session = await fake.open(
-      { cols: 80, rows: 24 },
-      {
-        onOutput() {},
-        onExit: (code, signal) => {
-          ends.push({ code, signal });
-          ended();
-        },
-      },
-    );
+    const session = await fake.open({ cols: 80, rows: 24 }, { onOutput() {}, onExit: (code, signal) => ends.push({ code, signal }) });
 
     await session.kill();
-    await _whenSatisfied(
-      (notify) => {
-        ended = notify;
-        return () => {
-          ended = () => {};
-        };
-      },
-      () => (ends.length > 0 ? ends : undefined),
-      'the exit the broker reported',
-    );
 
-    expect(ends).toEqual([{ code: null, signal: 'SIGTERM' }]);
+    await settles(() => expect(ends).toEqual([{ code: null, signal: 'SIGTERM' }]));
   });
 
   it('reports a signal nobody said as null rather than as undefined', async () => {
@@ -430,31 +389,11 @@ describe('the broker client', () => {
     // must not be handed `undefined` and have to know that means the same thing
     const fake = await broker({ ...OPENS, kill: ['{"kind":"exited","session":"$session","code":0}'] });
     const ends: Array<{ code: number | null; signal: string | null }> = [];
-    let ended = () => {};
-    const session = await fake.open(
-      { cols: 80, rows: 24 },
-      {
-        onOutput() {},
-        onExit: (code, signal) => {
-          ends.push({ code, signal });
-          ended();
-        },
-      },
-    );
+    const session = await fake.open({ cols: 80, rows: 24 }, { onOutput() {}, onExit: (code, signal) => ends.push({ code, signal }) });
 
     await session.kill();
-    await _whenSatisfied(
-      (notify) => {
-        ended = notify;
-        return () => {
-          ended = () => {};
-        };
-      },
-      () => (ends.length > 0 ? ends : undefined),
-      'the exit the broker reported',
-    );
 
-    expect(ends).toEqual([{ code: 0, signal: null }]);
+    await settles(() => expect(ends).toEqual([{ code: 0, signal: null }]));
   });
 
   it('raises a refusal as its code, not as a message to match on', async () => {
