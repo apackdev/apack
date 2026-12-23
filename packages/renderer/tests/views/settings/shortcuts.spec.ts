@@ -121,7 +121,7 @@ it('forgets every change once the person agrees to it', async () => {
   settings.set({ app: { shortcuts: { 'mine/board/new': 'cmd+m', 'gone/chat/send': 'cmd+s' } } });
   agrees = false;
   await click('Reset every shortcut');
-  expect(keysOf('mine/board/new')).toBe('cmd+m');
+  expect(settings.resets).toEqual([]);
   agrees = true;
   settings.answer({ status: 'refused', problems: ['The disk is full'] });
   await click('Reset every shortcut');
