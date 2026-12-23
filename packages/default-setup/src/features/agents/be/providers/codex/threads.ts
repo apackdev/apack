@@ -1,6 +1,6 @@
 // Codex's sessions, which it calls threads: the app server keeps them, and is asked for everything about them.
 import { createLogger } from '@apackdev/sdk/logger';
-import type { SessionAt, SessionInput, SessionSummary, SessionTranscript } from '../../provider.ts';
+import type { SessionAt, SessionInput, SessionLeft, SessionSummary, SessionTranscript } from '../../provider.ts';
 import type { SessionCut } from '../../types.ts';
 import { connect, type AppServer, type OpenThread } from './app-server.ts';
 import type { CodexThread, ThreadOpened, ThreadOptions } from './protocol.ts';
@@ -49,26 +49,22 @@ export async function reopenThread(server: AppServer, session: SessionAt): Promi
   return opened(server, options, answer, false);
 }
 
-export async function forkThread(session: SessionAt, { dropped }: SessionCut): Promise<string | undefined> {
+export async function forkThread(session: SessionAt, cut: SessionCut): Promise<SessionLeft | undefined> {
   const server = await connect();
   const options = optionsOf(session);
   try {
     const answer = await server.request('thread/fork', { ...options, threadId: session.ref, cwd: session.cwd });
-    const { id } = opened(server, options, answer, false);
-    await dropTurns(server, id, dropped);
-    return id;
+    return await dropTurns(server, opened(server, options, answer, false).id, cut);
   } catch (error) {
     return noneWhereGone(error);
   }
 }
 
-export async function rollBackThread(session: SessionAt, { dropped }: SessionCut): Promise<string | undefined> {
+export async function rollBackThread(session: SessionAt, cut: SessionCut): Promise<SessionLeft | undefined> {
   const server = await connect();
   try {
     // It drops them from a thread it has open
-    const { id } = await reopenThread(server, session);
-    await dropTurns(server, id, dropped);
-    return id;
+    return await dropTurns(server, (await reopenThread(server, session)).id, cut);
   } catch (error) {
     return noneWhereGone(error);
   }
@@ -139,10 +135,20 @@ function opened(server: AppServer, options: ThreadOptions, answer: ThreadOpened,
   return { id, ...runs, isNew };
 }
 
-/** One of the app's turns may be several of Codex's: a plan, what was changed of it, and doing it */
-async function dropTurns(server: AppServer, threadId: string, dropped: string[]): Promise<void> {
-  const numTurns = dropped.flatMap((ref) => ref.split(',')).length;
-  if (numTurns > 0) await server.request('thread/rollback', { threadId, numTurns });
+/** Drops the last turns of an open thread. Nothing where that leaves it with none, or with a summary of what is dropped */
+async function dropTurns(server: AppServer, threadId: string, { kept, dropped }: SessionCut): Promise<SessionLeft | undefined> {
+  // One of the app's turns may be several of Codex's: a plan, what was changed of it, and doing it
+  const ids = new Set(dropped.flatMap((ref) => ref.split(',')));
+  if (ids.size === 0) return { ref: threadId, kept };
+  const { thread } = await server.request('thread/read', { threadId, includeTurns: true });
+  const turns = thread.turns ?? [];
+  const named = turns.findIndex(({ id }) => ids.has(id));
+  // A thread from before Codex kept the names of turns has other ones each time it is read
+  const first = named < 0 ? turns.length - ids.size : named;
+  const isCompacted = turns.slice(first).some(({ items = [] }) => items.some(({ type }) => type === 'contextCompaction'));
+  if (first <= 0 || isCompacted) return undefined;
+  await server.request('thread/rollback', { threadId, numTurns: turns.length - first });
+  return { ref: threadId, kept };
 }
 
 function noneWhereGone(error: unknown): undefined {

@@ -1,99 +1,52 @@
 <template>
   <div
-    class="block-handle"
-    :class="{ 'is-visible': buttonVisible }"
-    :style="{ top: buttonTop + 'px' }"
+    class="absolute left-0 z-panel flex transition-opacity duration-fast has-[:focus-visible]:opacity-100"
+    :class="!buttonVisible && 'opacity-0'"
+    :style="{ top: `${buttonTop}px` }"
     role="presentation"
     @focusin="pointAtSelection"
     @mouseenter="buttonVisible = true"
-    @mouseleave="buttonVisible = !open"
+    @mouseleave="buttonVisible = isOpen"
   >
-    <button
-      ref="plusBtnRef"
-      type="button"
-      aria-label="Add block"
-      :aria-expanded="open"
-      class="plus-btn flex items-center justify-center w-5 h-5 text-neutral-500 hover:text-neutral-300 transition-colors"
-      @click.stop="onPlusClick"
-    >
-      <Plus :size="15" />
-    </button>
-    <button
-      type="button"
-      class="drag-btn flex items-center justify-center w-5 h-5 text-neutral-500 hover:text-neutral-300 transition-colors"
+    <Menu :open="isOpen" :items="items" @update:open="$event ? openHere() : (isOpen = false)">
+      <IconButton :icon="Plus" label="Add block" size="sm" />
+    </Menu>
+    <IconButton
+      :icon="GripVertical"
+      label="Move block (up and down arrow keys)"
+      size="sm"
+      class="!w-4 cursor-grab active:cursor-grabbing"
       draggable="true"
-      aria-label="Move block (up and down arrow keys)"
       @keydown.up.prevent="moveBlock(-1)"
       @keydown.down.prevent="moveBlock(1)"
       @mousedown.stop="onDragHandleMouseDown"
       @mouseup="onDragHandleMouseUp"
       @dragstart="onDragStart"
       @dragend="onDragEnd"
-    >
-      <GripVertical :size="15" />
-    </button>
+    />
   </div>
 
-  <!-- Drop indicator line -->
-  <div v-if="dropIndicatorTop !== null" class="block-drop-indicator" :style="{ top: dropIndicatorTop + 'px' }" />
-
-  <Teleport to="body">
-    <div
-      v-if="open"
-      ref="dropdownRef"
-      class="fixed z-50 w-52 py-1 bg-neutral-800 border border-neutral-700 rounded-lg shadow-lg"
-      :style="dropdownStyle"
-    >
-      <button
-        v-for="item in allItems"
-        :key="item.label"
-        type="button"
-        class="flex items-center gap-2.5 w-full px-3 py-1.5 text-sm text-neutral-300 hover:bg-neutral-700 hover:text-neutral-100 transition-colors"
-        @click="runCommand(item.command)"
-      >
-        <component :is="item.icon" :size="16" class="text-neutral-400" />
-        {{ item.label }}
-      </button>
-    </div>
-  </Teleport>
+  <!-- Where the block that is dragged goes -->
+  <div
+    v-if="dropIndicatorTop !== null"
+    class="pointer-events-none absolute left-[3.25rem] right-0 z-panel h-0.5 rounded-full bg-accent"
+    :style="{ top: `${dropIndicatorTop}px` }"
+  />
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, watch, nextTick, inject, onMounted, onBeforeUnmount } from 'vue';
-import { EXTRA_BLOCK_ITEMS_KEY, type BlockItem } from '@apackdev/sdk/fe';
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { Editor } from '@tiptap/vue-3';
-import type { EditorEvents } from '@tiptap/core';
+import { EXTRA_BLOCK_ITEMS_KEY, type BlockItem } from '@apackdev/sdk/fe';
+import { ChevronDown, GripVertical, Hash, Minus, Plus } from 'lucide-vue-next';
+import IconButton from '../../design/IconButton.vue';
+import Menu from '../../design/Menu.vue';
 import { useBlockHandle } from './composables/useBlockHandle.ts';
-import { usePopupKeys } from '../../composables/usePopupKeys.ts';
-import {
-  Plus,
-  GripVertical,
-  Heading1,
-  Heading2,
-  Heading3,
-  List,
-  ListOrdered,
-  ListChecks,
-  Quote,
-  CodeSquare,
-  Minus,
-  ChevronDown,
-  Hash,
-} from 'lucide-vue-next';
+import { BLOCK_KINDS } from './internal/block-kinds.ts';
+import { onEditor } from './internal/on-editor.ts';
 
+/** The two buttons beside the block that is pointed at: one adds a block there, the other moves it */
 const props = defineProps<{ editor: Editor }>();
-
-const open = ref(false);
-const dropdownRef = ref<HTMLElement | null>(null);
-usePopupKeys({
-  isOpen: () => open.value,
-  close: () => {
-    open.value = false;
-  },
-  menu: () => dropdownRef.value,
-});
-const plusBtnRef = ref<HTMLElement | null>(null);
-const dropdownStyle = reactive({ top: '0px', left: '0px' });
 
 const {
   buttonVisible,
@@ -111,110 +64,63 @@ const {
   mount,
 } = useBlockHandle(() => props.editor);
 
-function onPlusClick() {
-  if (open.value) {
-    open.value = false;
-    return;
-  }
-  if (!hoveredBlockEl.value) return;
-
-  const editor = props.editor;
-  const pos = editor.view.posAtDOM(hoveredBlockEl.value, 0);
-  const $pos = editor.state.doc.resolve(pos);
-  const node = $pos.nodeAfter;
-
-  if (!node?.isAtom && !$pos.parent.textContent.trim()) {
-    editor.chain().focus().setTextSelection(pos).run();
-    open.value = true;
-    return;
-  }
-
-  const insertPos = node?.isAtom ? pos + node.nodeSize : $pos.end($pos.depth) + 1;
-  editor.chain().focus().insertContentAt(insertPos, { type: 'paragraph' }).run();
-  nextTick(() => {
-    const editorDom = editor.view.dom as HTMLElement;
-    const block = resolveBlock(editor.view.domAtPos(editor.state.selection.from).node, editorDom);
-    if (block) {
-      hoveredBlockEl.value = block;
-      updateButtonPosition(block);
-    }
-    open.value = true;
-  });
-}
-
-watch(open, async (isOpen) => {
-  if (isOpen && plusBtnRef.value) {
-    await nextTick();
-    const rect = plusBtnRef.value.getBoundingClientRect();
-    dropdownStyle.top = `${rect.bottom + 4}px`;
-    dropdownStyle.left = `${rect.left}px`;
-  }
-  if (!isOpen) buttonVisible.value = false;
+const isOpen = ref(false);
+watch(isOpen, (open) => {
+  if (!open) buttonVisible.value = false;
 });
 
-const extraItems = inject(EXTRA_BLOCK_ITEMS_KEY, []);
+/** Opens for an empty line: the one it stands at, or a new one after what is there. The text has the focus again after it */
+async function openHere() {
+  if (!hoveredBlockEl.value) return;
+  const { editor } = props;
+  const { view } = editor;
+  view.focus();
+  const pos = view.posAtDOM(hoveredBlockEl.value, 0);
+  const $pos = view.state.doc.resolve(pos);
+  const { nodeAfter } = $pos;
 
-const blockItems: BlockItem[] = [
+  if (!nodeAfter?.isAtom && !$pos.parent.textContent.trim()) {
+    editor.commands.setTextSelection(pos);
+  } else {
+    editor.commands.insertContentAt(nodeAfter?.isAtom ? pos + nodeAfter.nodeSize : $pos.end() + 1, { type: 'paragraph' });
+    // Which closes it, the text having changed
+    await nextTick();
+    const line = resolveBlock(view.domAtPos(view.state.selection.from).node, view.dom);
+    if (line) {
+      hoveredBlockEl.value = line;
+      updateButtonPosition(line);
+    }
+  }
+  isOpen.value = true;
+}
+
+const BLOCKS: readonly BlockItem[] = [
   {
     label: 'Reference',
     icon: Hash,
-    command: (e) =>
-      e
-        .chain()
-        .focus()
-        .command(({ tr, dispatch }) => {
-          if (dispatch) tr.insertText('#');
-          return true;
-        })
-        .run(),
+    command: ({ view }) => view.dispatch(view.state.tr.insertText('#')),
   },
-  { label: 'Heading 1', icon: Heading1, command: (e) => e.chain().focus().toggleHeading({ level: 1 }).run() },
-  { label: 'Heading 2', icon: Heading2, command: (e) => e.chain().focus().toggleHeading({ level: 2 }).run() },
-  { label: 'Heading 3', icon: Heading3, command: (e) => e.chain().focus().toggleHeading({ level: 3 }).run() },
-  { label: 'Bulleted List', icon: List, command: (e) => e.chain().focus().toggleBulletList().run() },
-  { label: 'Numbered List', icon: ListOrdered, command: (e) => e.chain().focus().toggleOrderedList().run() },
-  { label: 'Checklist', icon: ListChecks, command: (e) => e.chain().focus().toggleTaskList().run() },
-  { label: 'Quote', icon: Quote, command: (e) => e.chain().focus().toggleBlockquote().run() },
-  { label: 'Code Block', icon: CodeSquare, command: (e) => e.chain().focus().toggleCodeBlock().run() },
-  { label: 'Horizontal Line', icon: Minus, command: (e) => e.chain().focus().setHorizontalRule().run() },
-  { label: 'Details', icon: ChevronDown, command: (e) => e.chain().focus().setDetails().run() },
+  ...BLOCK_KINDS,
+  { label: 'Horizontal line', icon: Minus, command: (editor) => editor.chain().focus().setHorizontalRule().run() },
+  { label: 'Details', icon: ChevronDown, command: (editor) => editor.chain().focus().setDetails().run() },
 ];
 
-const allItems = computed(() => [...extraItems, ...blockItems]);
+const more = inject(EXTRA_BLOCK_ITEMS_KEY, []);
+const items = computed(() => [...more, ...BLOCKS].map(({ label, icon, command }) => ({ label, icon, run: () => add(command) })));
 
-function runCommand(command: (e: Editor) => void) {
-  if (hoveredBlockEl.value) {
-    const pos = props.editor.view.posAtDOM(hoveredBlockEl.value, 0);
-    props.editor.chain().focus().setTextSelection(pos).run();
-  }
-  command(props.editor);
-  open.value = false;
+function add(command: BlockItem['command']) {
+  const { editor } = props;
+  if (hoveredBlockEl.value) editor.commands.setTextSelection(editor.view.posAtDOM(hoveredBlockEl.value, 0));
+  command(editor);
 }
 
-function onClickOutside(event: MouseEvent) {
-  if (open.value && dropdownRef.value && !dropdownRef.value.contains(event.target as Node)) {
-    open.value = false;
-  }
-}
-
-function onTransaction({ transaction }: EditorEvents['transaction']) {
-  if (transaction.docChanged) {
-    open.value = false;
-    buttonVisible.value = false;
-  }
-}
-
-let unmountHandle: (() => void) | null = null;
-
-onMounted(() => {
-  unmountHandle = mount(() => open.value);
-  document.addEventListener('click', onClickOutside);
-  props.editor.on('transaction', onTransaction);
+onEditor(props.editor, 'transaction', ({ transaction }) => {
+  if (!transaction.docChanged) return;
+  isOpen.value = false;
+  buttonVisible.value = false;
 });
 
-onBeforeUnmount(() => {
-  unmountHandle?.();
-  document.removeEventListener('click', onClickOutside);
-  props.editor.off('transaction', onTransaction);
-});
+let unmountHandle: (() => void) | undefined;
+onMounted(() => (unmountHandle = mount(() => isOpen.value)));
+onBeforeUnmount(() => unmountHandle?.());
 </script>

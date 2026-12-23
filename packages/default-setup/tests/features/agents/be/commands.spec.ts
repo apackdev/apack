@@ -142,6 +142,11 @@ it('answers, stops and takes back what is under way, and says so where there is 
   }
   expect(await app.asked('revert', { threadId: one.thread, messageId: first.id })).toMatchObject({ ok: true });
   expect(one.shown()).toEqual([]);
+  const unanswered = transact(() => repository.chatCommands.addMessage({ threadId: one.thread, text: 'Hello', sender: 'user' }));
+  expect(await app.asked('summarize', { threadId: one.thread, messageId: unanswered.id })).toMatchObject({
+    ok: false,
+    failure: { kind: 'nothing' },
+  });
   const change = { threadId: one.thread, agent: claude.provider.id, change: { nonsense: true } };
   expect(await app.asked('changeSettings', change)).toMatchObject({ ok: false, failure: { kind: 'invalid' } });
 });

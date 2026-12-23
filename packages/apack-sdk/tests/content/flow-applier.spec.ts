@@ -78,7 +78,7 @@ describe('flow applier', () => {
       log: () => {},
     });
 
-  /** The record the next apply reads, as `appliedContent.record` merges it (see `applier.spec.ts`'s `after`) */
+  /** The record the next apply reads, as `appliedContent.record` merges it (see `format-applier.spec.ts`'s `after`) */
   const after = (previous: ApplyRecord): ApplyRecord => {
     const items = new Map(previous.before);
     for (const [key, item] of previous.written) items.set(key, item);

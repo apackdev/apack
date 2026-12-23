@@ -103,6 +103,35 @@ describe('an event', () => {
   });
 });
 
+describe('an event that can start no run', () => {
+  const twoFlows = () => engineOf([flow('A', [trigger(steps('a'))]), flow('B', [trigger(steps('b'))])]);
+  const BOTH_COMPLETED = ['A completed', '  a completed', 'B completed', '  b completed'];
+
+  it('for what it carries fails in each flow, and the next one starts them', async () => {
+    const run = twoFlows();
+    run.ring({ call: () => 1 });
+    run.ring('two');
+    await rest();
+    expect(run.lines()).toEqual(['A failed', 'B failed', ...BOTH_COMPLETED]);
+    const why = `failed: "rang" carries something that can't be copied: $.event.call (function)`;
+    expect(run.warnings).toEqual([`"A" ${why}`, `"B" ${why}`]);
+  });
+
+  it('since none can be written down is told of for each flow, and the next one starts them', async () => {
+    const run = twoFlows();
+    const { start } = run.log;
+    run.log.start = () => {
+      throw new Error('The disk is full');
+    };
+    run.ring('one');
+    run.log.start = start;
+    run.ring('two');
+    await rest();
+    expect(run.lines()).toEqual(BOTH_COMPLETED);
+    expect(run.warnings).toEqual(['"A" could not be started: The disk is full', '"B" could not be started: The disk is full']);
+  });
+});
+
 describe('an event that comes during the run it would start', () => {
   const ringTwice = async (overlap?: FlowTrigger['overlap']) => {
     const { does, done } = heldStep();

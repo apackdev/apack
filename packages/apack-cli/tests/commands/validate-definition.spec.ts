@@ -36,7 +36,7 @@ export const memosSystem = state<{ states: { idle: {}; busy: {} } }, { type: 'ST
 it('says that a pack is valid, builds nothing, and leaves the doors it wrote', async () => {
   write(root, {
     ...memos('system: memosSystem,', "import { memosSystem } from './be/system.ts';"),
-    ...machine("idle: { on: { START: 'busy' } }, busy: {}"),
+    ...machine("idle: { on: { START: () => ({ at: 'busy' }) } }, busy: {}"),
   });
   const { status, diagnostics, skippedChecks, manifest, build } = await validatePack(root);
   expect(diagnostics).toEqual([]);
@@ -63,7 +63,7 @@ it('names each thing that has to change, and goes on to the rules', async () => 
 it('says what a machine of a feature cannot do, and which feature the pack leaves out', async () => {
   write(root, {
     ...memos('system: memosSystem,', "import { memosSystem } from './be/system.ts';"),
-    ...machine('idle: {}, busy: {}'),
+    ...machine('idle: { on: { START: () => {} } }, busy: {}'),
     'src/features/boards/feature.ts': '',
   });
   const { diagnostics } = await validatePack(root);

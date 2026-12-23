@@ -1,7 +1,10 @@
+import { h, render } from 'vue';
 import Details, { DetailsSummary, DetailsContent } from '@tiptap/extension-details';
 import { mergeAttributes, InputRule } from '@tiptap/core';
 import { Selection } from '@tiptap/pm/state';
 import type { MarkdownNodeSpec } from 'tiptap-markdown';
+import { ChevronDown, ChevronRight } from 'lucide-vue-next';
+import IconButton from '../../../design/IconButton.vue';
 
 function applyAttributes(dom: HTMLElement, ...sources: Record<string, unknown>[]) {
   for (const [key, value] of Object.entries(mergeAttributes(...sources))) {
@@ -104,57 +107,71 @@ export const DetailsBlock = Details.extend({
       } satisfies MarkdownNodeSpec,
     };
   },
-  // Apply is-open class synchronously instead of via setTimeout
   addNodeView() {
+    const { name, options, type } = this;
     return ({ editor, getPos, node, HTMLAttributes }) => {
       const dom = document.createElement('div');
-      applyAttributes(dom, this.options.HTMLAttributes, HTMLAttributes, { 'data-type': this.name });
+      applyAttributes(dom, options.HTMLAttributes, HTMLAttributes, { 'data-type': name });
 
-      const toggle = document.createElement('button');
-      toggle.type = 'button';
-      dom.append(toggle);
+      const toggle = dom.appendChild(document.createElement('span'));
+      toggle.contentEditable = 'false';
+      // The text keeps the focus, and what is selected in it
+      toggle.addEventListener('mousedown', (event) => event.preventDefault());
 
-      const content = document.createElement('div');
-      dom.append(content);
+      const content = dom.appendChild(document.createElement('div'));
+      // Where the text is only read, its summary opens it too
+      content.addEventListener('click', ({ target }) => {
+        if (editor.isEditable || !window.getSelection()?.isCollapsed) return;
+        if ((target as Element).closest('a, summary')?.parentElement === content) press();
+      });
 
-      if (node.attrs.open) {
-        dom.classList.add(this.options.openClassName);
+      let open: boolean;
+      show(node.attrs.open);
+
+      function show(isOpen: boolean) {
+        open = isOpen;
+        dom.classList.toggle(options.openClassName, open);
+        const button = h(IconButton, {
+          'icon': open ? ChevronDown : ChevronRight,
+          'label': open ? 'Collapse' : 'Expand',
+          'size': 'sm',
+          'aria-expanded': open,
+          // An arrow in a text, and no opener of a menu, which stays marked while that is open
+          'class': '[&:not(:hover)]:!bg-transparent',
+          'onClick': press,
+        });
+        render(button, toggle);
       }
 
-      toggle.addEventListener('click', () => {
-        dom.classList.toggle(this.options.openClassName);
-
-        if (!this.options.persist) {
-          editor.commands.focus(undefined, { scrollIntoView: false });
-          return;
-        }
-
-        if (editor.isEditable && typeof getPos === 'function') {
-          const { from, to } = editor.state.selection;
-          editor
-            .chain()
-            .command(({ tr }) => {
-              const pos = getPos();
-              if (pos == null) return false;
-              const currentNode = tr.doc.nodeAt(pos);
-              if (currentNode?.type !== this.type) return false;
-              tr.setNodeMarkup(pos, undefined, { open: !currentNode.attrs.open });
-              return true;
-            })
-            .setTextSelection({ from, to })
-            .focus(undefined, { scrollIntoView: false })
-            .run();
-        }
-      });
+      function press() {
+        // Seen first: the extension moves a cursor out of what it finds hidden while it takes the change in
+        show(!open);
+        if (!editor.isEditable) return;
+        const { from, to } = editor.state.selection;
+        editor
+          .chain()
+          .command(({ tr }) => {
+            const pos = getPos();
+            if (pos === undefined || tr.doc.nodeAt(pos)?.type !== type) return false;
+            tr.setNodeMarkup(pos, undefined, { open });
+            return true;
+          })
+          .setTextSelection({ from, to })
+          .run();
+      }
 
       return {
         dom,
         contentDOM: content,
-        update: (updatedNode) => {
-          if (updatedNode.type !== this.type) return false;
-          dom.classList.toggle(this.options.openClassName, !!updatedNode.attrs.open);
+        update: (updated) => {
+          if (updated.type !== type) return false;
+          show(updated.attrs.open);
           return true;
         },
+        // The button is no part of the text: what is pressed in it writes nothing there, and what it draws is nothing typed
+        stopEvent: ({ target }) => toggle.contains(target as Node),
+        ignoreMutation: (mutation) => mutation.type !== 'selection' && !content.contains(mutation.target),
+        destroy: () => render(null, toggle),
       };
     };
   },

@@ -31,10 +31,9 @@ npm run dev:drive                    # every script here, windows shown
 npm run dev:drive -- drive/notes.ts  # just one
 ```
 
-**It drives the *built* app**, loaded from `file://` — `npm run build:runtime` and `npm run build:default-setup` are what
-put the thing you are looking at on disk, and the run warns when either has gone stale rather than
-quietly showing you the previous build. So this is not the tool for a question about a dev server: nothing
-here stands one up, and the source watcher servers from `npm run dev` are not in the picture.
+**It drives the *built* app**, loaded from `file://`. `npm run build:app` puts what you changed on disk, and the run warns
+when that has gone stale rather than quietly showing you the previous build. So this is not the tool for a question about
+a dev server: nothing here stands one up, and the source watcher servers from `npm run dev` are not in the picture.
 
 **Every script here uses `npm run dev:drive --`.** The npm scripts use a repository-only entry point, so
 `npm run dev:drive -- --help` is the reference. This runner always targets the app and never

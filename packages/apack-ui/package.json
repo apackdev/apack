@@ -81,6 +81,11 @@
       "types": "./dist/components/tiptap/ConversationViewer.d.ts",
       "default": "./dist/components/tiptap/ConversationViewer.js"
     },
+    "./components/tiptap/SuggestionList": {
+      "@apackdev/source": "./src/components/tiptap/SuggestionList.ts",
+      "types": "./dist/components/tiptap/SuggestionList.d.ts",
+      "default": "./dist/components/tiptap/SuggestionList.js"
+    },
     "./components/tiptap/TiptapEditor": {
       "@apackdev/source": "./src/components/tiptap/TiptapEditor.ts",
       "types": "./dist/components/tiptap/TiptapEditor.d.ts",
@@ -115,6 +120,11 @@
       "@apackdev/source": "./src/components/tiptap/composables/useCommandItems.ts",
       "types": "./dist/components/tiptap/composables/useCommandItems.d.ts",
       "default": "./dist/components/tiptap/composables/useCommandItems.js"
+    },
+    "./components/tiptap/composables/useExtensionState": {
+      "@apackdev/source": "./src/components/tiptap/composables/useExtensionState.ts",
+      "types": "./dist/components/tiptap/composables/useExtensionState.d.ts",
+      "default": "./dist/components/tiptap/composables/useExtensionState.js"
     },
     "./components/tiptap/composables/useSubDocumentTracking": {
       "@apackdev/source": "./src/components/tiptap/composables/useSubDocumentTracking.ts",
@@ -200,6 +210,11 @@
       "@apackdev/source": "./src/components/tiptap/extensions/sub-document-link.ts",
       "types": "./dist/components/tiptap/extensions/sub-document-link.d.ts",
       "default": "./dist/components/tiptap/extensions/sub-document-link.js"
+    },
+    "./components/tiptap/place-after": {
+      "@apackdev/source": "./src/components/tiptap/place-after.ts",
+      "types": "./dist/components/tiptap/place-after.d.ts",
+      "default": "./dist/components/tiptap/place-after.js"
     },
     "./composables/announce": {
       "@apackdev/source": "./src/composables/announce.ts",
@@ -346,6 +361,11 @@
       "types": "./dist/design/EmptyState.d.ts",
       "default": "./dist/design/EmptyState.js"
     },
+    "./design/FindBar": {
+      "@apackdev/source": "./src/design/FindBar.ts",
+      "types": "./dist/design/FindBar.d.ts",
+      "default": "./dist/design/FindBar.js"
+    },
     "./design/Highlight": {
       "@apackdev/source": "./src/design/Highlight.ts",
       "types": "./dist/design/Highlight.d.ts",
@@ -390,6 +410,11 @@
       "@apackdev/source": "./src/design/Popover.ts",
       "types": "./dist/design/Popover.d.ts",
       "default": "./dist/design/Popover.js"
+    },
+    "./design/RenameField": {
+      "@apackdev/source": "./src/design/RenameField.ts",
+      "types": "./dist/design/RenameField.d.ts",
+      "default": "./dist/design/RenameField.js"
     },
     "./design/ReorderHandle": {
       "@apackdev/source": "./src/design/ReorderHandle.ts",
@@ -585,7 +610,6 @@
     "@tiptap/extension-blockquote": "^3.32.0",
     "@tiptap/extension-code": "^3.32.0",
     "@tiptap/extension-code-block": "^3.32.0",
-    "@tiptap/extension-color": "^3.32.0",
     "@tiptap/extension-details": "^3.32.0",
     "@tiptap/extension-highlight": "^3.32.0",
     "@tiptap/extension-horizontal-rule": "^3.32.0",
