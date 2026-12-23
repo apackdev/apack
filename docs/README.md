@@ -45,7 +45,8 @@ A terminal's process is owned by a Rust broker outside the app, installed as a p
 ## What the archive holds
 
 Finished, superseded and rejected work that something still points to: a guide, a comment in the code, an open plan, or
-a document of elmdb's.
+a document of elmdb's. The rest is deleted, and stays readable in git: `git show --stat 023474f474` lists it, and
+`git show 023474f474^:docs/archive/goals/<name>.md` prints one.
 
 - **Packs, their contracts and settings:**
   [complete settings and discoverable pack contracts](archive/goals/goal-settings-and-pack-contracts.md),
