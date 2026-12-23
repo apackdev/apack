@@ -129,13 +129,24 @@ drive('look at everything', async ({ app, appPage: page, electronApp }) => {
     const openEach = async (on: string, again: () => Promise<unknown>) => {
       if (width !== WIDTHS[0]) return;
       const taken = new Set<string>();
-      for (const opener of await page.evaluate(findOpeners)) {
+      let openers = await page.evaluate(findOpeners);
+      const drawAgain = async () => {
+        await again();
+        await page.evaluate(forgetOpeners);
+        const drawn = await page.evaluate(findOpeners);
+        openers = openers.map((one) => drawn.find(({ name, by }) => name === one.name && by === one.by) ?? one);
+      };
+      for (let at = 0; at < openers.length; at++) {
+        let opener = openers[at];
         // Without the time of day some rows begin with, a picture has the same name in every run
         const name = opener.name.replace(/\d+:\d\d(:\d\d)?( [AP]M)?/g, '').trim();
         const picture = `${on}, ${opener.by === 'press' ? name.slice(0, 40) : `menu of ${name.slice(0, 24)}`}`;
         let asking: string[] = [];
         await attempt(picture, async () => {
-          if (!(await page.locator(opener.selector).isVisible())) await again();
+          if (!(await page.locator(opener.selector).isVisible())) {
+            await drawAgain();
+            opener = openers[at];
+          }
           if (!(await open(opener))) return;
           const shown = (await page.locator(OPEN).last().innerText()) || picture;
           if (taken.has(shown) || !isWanted(picture)) return;
