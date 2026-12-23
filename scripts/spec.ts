@@ -10,7 +10,7 @@ import * as path from 'node:path';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
 import { Refusal, runCommand } from './lib/run-steps.ts';
 import { isUnder, readsFile, treeFiles, withBinariesOf, withNeeds, type Step } from './lib/runner.ts';
-import { STEPS, SUITES, type Suite } from './lib/steps.ts';
+import { STEPS, suiteOf, SUITES, type Suite } from './lib/steps.ts';
 import { runWatched } from './lib/watched-spawn.ts';
 
 /** How many specs a part of a name may stand for */
@@ -77,12 +77,6 @@ function resolveTarget(target: string, all: readonly string[]): string[] {
   if (!called) throw new Refusal(`There is no file ${target}, and no spec has it in its name`);
   if (called.length > FEW) throw new Refusal(`${called.length} specs are called ${target}. Name one of them:\n${listed(called)}`);
   return called;
-}
-
-/** The suite a spec is in, by the half its name says. None for the app's own and the fixture packs' */
-function suiteOf(spec: string): Suite | undefined {
-  const inWorkspace = SUITES.filter((suite) => isUnder(spec, suite.cwd));
-  return inWorkspace.find(({ half }) => spec.endsWith(`.${half}.spec.ts`)) ?? inWorkspace.find(({ half }) => half === 'unit');
 }
 
 /** Whether a suite's specs could import a file, so that vitest finds the ones that do */

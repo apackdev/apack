@@ -1,12 +1,13 @@
 // A spec is in the workspace whose source it is about, where a change to that source finds it: every workspace with
-// source has a suite, a directory of specs is named after what it covers, and no spec reaches into another workspace.
+// source has a suite, a directory of specs is named after what it covers, and what a spec imports its suite says it reads.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
 import { population } from '@apackdev/sdk/testing';
 import { relativeSpecifiers, resolveRelative } from '../../../scripts/lib/module-graph.ts';
-import { SUITES, WORKSPACES } from '../../../scripts/lib/steps.ts';
+import { readsFile } from '../../../scripts/lib/runner.ts';
+import { suiteOf, SUITES, WORKSPACES } from '../../../scripts/lib/steps.ts';
 import { repoFiles } from './_support/repo-files.ts';
 
 const inPackages = (...parts: string[]) => path.join(REPO_ROOT, 'packages', ...parts);
@@ -61,16 +62,16 @@ describe('a directory of specs', () => {
 });
 
 describe('a spec', () => {
-  /** What a spec imports by its path in another workspace, rather than by that workspace's name */
+  /** What a spec imports by its path outside its own workspace, which is no module its suite is known to read */
   const reaches = (spec: string) =>
     relativeSpecifiers(path.join(REPO_ROOT, spec))
       .map((specifier) => resolveRelative(path.join(REPO_ROOT, spec), specifier))
       .filter((target) => target !== undefined)
       .map((target) => path.relative(REPO_ROOT, target))
-      .filter((target) => target.startsWith('packages/') && target.split('/')[1] !== spec.split('/')[1]);
+      .filter((target) => !readsFile(suiteOf(spec)!.step, target));
 
-  it('imports nothing by its path in another workspace', () => {
+  it('runs again after a change to anything it imports by its path', () => {
     const found = population('specs', specs(), { atLeast: 300 }).flatMap((spec) => reaches(spec).map((target) => `${spec} -> ${target}`));
-    expect(found, 'move the spec to the workspace it is about, or have that workspace publish what the spec needs').toEqual([]);
+    expect(found, 'move the spec to the workspace it is about, or name what it reads in `ALSO_READS` (scripts/lib/steps.ts)').toEqual([]);
   });
 });

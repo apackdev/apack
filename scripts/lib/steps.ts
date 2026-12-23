@@ -179,6 +179,12 @@ export const SUITES: readonly Suite[] = [...WORKSPACES].flatMap(([dir, { name: w
     }),
 );
 
+/** The suite a spec is in, by the half its name says. None for the app's own specs and the fixture packs' */
+export function suiteOf(spec: string): Suite | undefined {
+  const inWorkspace = SUITES.filter(({ cwd }) => isUnder(spec, cwd));
+  return inWorkspace.find(({ half }) => spec.endsWith(`.${half}.spec.ts`)) ?? inWorkspace.find(({ half }) => half === 'unit');
+}
+
 /** A workspace's `<name>:check` scripts: each derives a file that is committed, and compares. One that runs specs is in their step */
 const recordedFiles: Step[] = [...WORKSPACES].flatMap(([dir, { scripts }]) =>
   Object.entries(scripts ?? {})
