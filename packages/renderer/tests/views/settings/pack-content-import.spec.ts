@@ -18,6 +18,8 @@ const PREVIEW = {
   unavailable: ['timers'],
 };
 
+const count = (created: number) => ({ created, updated: 0, skipped: 0 });
+
 const originalElectron = Object.getOwnPropertyDescriptor(window, 'electronAPI');
 let stopHost: () => void;
 beforeEach(async () => {
@@ -27,7 +29,7 @@ beforeEach(async () => {
     value: { fileUtils: { selectPath: async () => PREVIEW.directory }, shell: {} },
   });
   askPacks.mockImplementation(async (name) =>
-    name === 'previewContent' ? PREVIEW : { result: { actions: { created: 1, updated: 0, skipped: 0 } }, errors: [] },
+    name === 'previewContent' ? PREVIEW : { result: { actions: count(1), flows: count(0) }, errors: [] },
   );
   await mount(PackContentImport);
   await click('button', 'Import pack content…');
@@ -57,6 +59,7 @@ it('brings in all there is unless the person says otherwise', async () => {
     },
   ]);
   expect(document.body.textContent).toContain('Actions: 1 added, 0 replaced, 0 skipped');
+  expect(document.body.textContent).not.toContain('Flows:');
 });
 
 it('brings in the kinds and the items that are chosen, the way that is', async () => {
