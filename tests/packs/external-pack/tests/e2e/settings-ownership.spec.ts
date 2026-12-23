@@ -49,7 +49,7 @@ test('backup import restores all settings owners and updates an open window', as
     await app.openSettings('data');
     await appPage.getByRole('textbox', { name: 'Restore from', exact: true }).fill(path.join(backups, 'settings'));
     await appPage.getByRole('button', { name: 'Restore…', exact: true }).click();
-    await appPage.getByRole('dialog').getByRole('button', { name: 'Restore', exact: true }).click();
+    await appPage.getByRole('alertdialog').getByRole('button', { name: 'Restore', exact: true }).click();
     await expect(appPage.getByText('Restored', { exact: true })).toBeVisible();
     await expect(other).toHaveValue('Saved Memos');
     const restored = JSON.parse(await (await openSettingsJson(appPage, app)).text());
