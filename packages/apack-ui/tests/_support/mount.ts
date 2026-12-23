@@ -33,7 +33,7 @@ async function nextMillisecond(): Promise<void> {
 /** Presses a key on whatever has the focus, and answers whether the browser would still act on it */
 export async function press(
   key: string,
-  modifiers: Pick<KeyboardEventInit, 'altKey' | 'ctrlKey' | 'metaKey' | 'shiftKey'> = {},
+  modifiers: Pick<KeyboardEventInit, 'altKey' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'repeat'> = {},
 ): Promise<boolean> {
   await nextMillisecond();
   const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...modifiers });

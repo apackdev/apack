@@ -40,6 +40,7 @@ beforeEach(async () => {
     currentMode: 'Chat',
     modes: [{ id: 'chat', name: 'Chat' }],
     isBusy: true,
+    saveQuickPrompts: vi.fn(),
     onPause: () => {
       paused += 1;
     },

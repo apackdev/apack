@@ -1,5 +1,6 @@
 // What a Codex turn leaves to be looked at and taken back: its diff artifact, however the turn ended. The files are
 // written in a real repository, as the agent's tools and its shell would write them.
+import * as path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { services, type EntityId } from '#generated/services.ts';
 import { repository } from '#generated/repository.ts';
@@ -44,7 +45,7 @@ async function parkedTurn(codex: Codex, state: Record<string, unknown> = {}) {
   const threadId = codexThread({ cwd: folder.directory, ...state });
   await sendToCodex(threadId, 'do it');
   codex.begin('turn-1');
-  folder.write('a.txt', "the turn's\n");
+  codex.write(path.join(folder.directory, 'a.txt'), "the turn's\n");
   // The app server numbers what it asks from 0
   codex.ask('item/commandExecution/requestApproval', 0, { itemId: 'tool-1', command: 'npm test' });
   return { folder, threadId };

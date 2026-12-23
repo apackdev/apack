@@ -6,9 +6,9 @@
  * one-shot `claude --resume <sessionId> --rewind-files <userCliUuid>`
  * to restore files on disk to their state at the reverted user message.
  *
- * Reuses `CC: Handle Revert` via `services.action.executeIfFound` for the
- * common setup (CLI kill, cliUuid lookup, persistClaudeState,
- * updateChatState) so the two paths stay in sync.
+ * Shares `CC: Handle Revert`'s set-up (`_helpers/revert.ts`), and holds the
+ * thread until the files are restored as well: a message sent meanwhile would
+ * start a turn on files that are being changed under it.
  *
  * If the frontend didn't supply `userCliUuid` (pre-existing threads where
  * the stream-consumer never wrote `msg.context.cliUuid`), we lazily
@@ -19,6 +19,7 @@ import type { ActionMeta } from '@apackdev/sdk/build';
 import type { Services, EntityId } from '#generated/services.ts';
 import { getClaudeState } from './_helpers/thread-context.ts';
 import { backfillUserCliUuids } from './_helpers/jsonl-backfill.ts';
+import { truncateSession, withThreadHeld } from './_helpers/revert.ts';
 
 /** Claude prints this on a successful `--rewind-files` run. See
  * `claude-code/src/cli/print.ts:766-768` — any other exit-0 path (notably
@@ -69,25 +70,29 @@ function classifyRewindFailure(raw: string | undefined): { text: string; isHealt
 }
 
 export async function action(params: Record<string, unknown>, services: Services) {
-  const { threadId, messageId } = params as {
+  const { threadId, messageId, userCliUuid } = params as {
     threadId: string;
     messageId: string;
+    userCliUuid?: string;
   };
-  let { userCliUuid } = params as { userCliUuid?: string };
 
   if (!threadId) return { success: false, reason: 'missing threadId' };
 
+  return withThreadHeld(services, threadId, () => rewind(services, threadId, messageId, userCliUuid));
+}
+
+/** Cuts the session, then restores the files, on a thread that is held; a restore that failed is said on the thread */
+async function rewind(services: Services, threadId: string, messageId: string, userCliUuid: string | undefined) {
   const log = services.logger;
 
-  // Read sessionId BEFORE the common setup — `CC: Handle Revert` may
-  // clear it (no-prior-assistant case) as part of its persistClaudeState
-  // call, but the one-shot `--rewind-files` still needs the original
+  // Read sessionId BEFORE the common setup, which may clear it
+  // (no-prior-assistant case), but the one-shot `--rewind-files` still needs the original
   // sessionId to find the JSONL transcript.
   const priorState = getClaudeState(services, threadId);
   const sessionId = priorState?.sessionId;
 
-  // Common setup (kill CLI, find cliUuid, persist revertTo, idle state).
-  await services.action.executeIfFound('CC: Handle Revert', { threadId, messageId });
+  // Common setup (find cliUuid, persist revertTo, idle state).
+  await truncateSession(services, threadId, messageId);
 
   // Nothing more to do without a session.
   if (!sessionId) {

@@ -265,7 +265,10 @@ export async function spawnStream(args: readonly string[], opts: SpawnStreamOpti
       child.kill('SIGKILL');
     }, opts.killGraceMs ?? KILL_GRACE_MS).unref();
   };
-  child.once('exit', () => clearTimeout(grace));
+  child.once('exit', () => {
+    clearTimeout(grace);
+    closeOnceRead([child.stdout, child.stderr]);
+  });
 
   // Honour external abort by ending the child. The exit handler above
   // turns that into a normal resolve with a non-zero exit code; callers of
@@ -297,6 +300,33 @@ export async function spawnStream(args: readonly string[], opts: SpawnStreamOpti
 }
 
 // ─── Internals ───────────────────────────────────────────────────────────────
+
+/**
+ * Closes the outputs of a process that has ended, once what it wrote has been read. A program it started may have
+ * been given them too, and holds them open for as long as it runs: a server left in the background, say. All the
+ * process wrote was there to be read as it ended, so a turn of the event loop that waits for more and is brought none
+ * has read it. Such a turn comes at once even while another program goes on writing: it takes less time than a write.
+ */
+function closeOnceRead(outputs: (Readable & { bytesRead?: number })[]): void {
+  /** What had been read by the last turn, where that turn left nothing for the reader to take */
+  let lastRead: number | undefined;
+  const check = (): void => {
+    // Its reader is at something else, and more is brought only once that is taken
+    if (outputs.some((output) => output.readableLength > 0)) {
+      lastRead = undefined;
+      setTimeout(check, 20);
+      return;
+    }
+    const read = outputs.reduce((total, output) => total + (output.bytesRead ?? 0), 0);
+    if (read === lastRead) {
+      for (const output of outputs) output.destroy();
+      return;
+    }
+    lastRead = read;
+    setImmediate(check);
+  };
+  setImmediate(check);
+}
 
 function wrapSpawnError(err: unknown, cliPath: string): Error {
   const e = err as NodeJS.ErrnoException;

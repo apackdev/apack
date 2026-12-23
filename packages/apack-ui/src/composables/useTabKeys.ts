@@ -49,6 +49,8 @@ export function useTabKeys({ tabs, tabGroups, bar, nameOf, onReorder, onClose }:
     if ((event.key !== 'Delete' && event.key !== 'Backspace') || !plain || event.target instanceof HTMLInputElement)
       return onMoveKey(event, id);
     event.preventDefault();
+    // A key held down closes the one tab it was pressed on, not those the focus goes on to
+    if (event.repeat) return;
     const shown = [...(bar.value?.querySelectorAll<HTMLElement>('[data-tab-id]') ?? [])].map((tab) => tab.dataset.tabId!);
     const at = shown.indexOf(id);
     if (onClose(id) !== false) closing.value = { id, others: [...shown.slice(at + 1), ...shown.slice(0, at).reverse()] };

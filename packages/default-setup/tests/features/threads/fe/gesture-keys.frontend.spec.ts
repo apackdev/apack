@@ -119,8 +119,9 @@ it('moves a quick prompt from its grip', async () => {
   const props = reactive({
     open: true,
     prompts: ['First', 'Second'].map((text) => ({ id: text, text })),
-    onUpdate: (prompts: { id: string; text: string }[]) => {
+    save: async (prompts: { id: string; text: string }[]) => {
       props.prompts = prompts;
+      return { status: 'saved' };
     },
   });
   await draw(QuickPromptsPopup, props);

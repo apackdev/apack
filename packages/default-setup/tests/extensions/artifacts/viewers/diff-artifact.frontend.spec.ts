@@ -80,6 +80,22 @@ it('names the files changed since, and takes them back too only when told to', a
   ]);
 });
 
+it("names the files that may be the user's own from during the turn apart from those changed since, and takes both back", async () => {
+  const viewer = view({ ...TURN, changedDuring: ['b.txt'] });
+  const question = () => viewer.element('changed-since-turn')!.textContent!;
+  expect(question()).toContain('You, or a command the agent ran, changed this file during this turn');
+  expect(question()).toContain('b.txt');
+  expect(question()).not.toContain('after this turn');
+
+  await viewer.show({ ...TURN, changedSince: ['a.txt'], changedDuring: ['b.txt'] });
+  expect(question()).toMatch(/after this turn.*a\.txt.*during this turn.*b\.txt/s);
+
+  await viewer.press('take-back-anyway');
+  expect(asked()).toEqual([
+    ['threads', 'user.turn.takeBack', { threadId: 'Thread-1', artifactId: 'Artifact-1', overwrite: ['a.txt', 'b.txt'] }],
+  ]);
+});
+
 it('takes nothing back when the user keeps their changes, and can be asked again', async () => {
   const viewer = view({ ...TURN, changedSince: ['a.txt'] });
 

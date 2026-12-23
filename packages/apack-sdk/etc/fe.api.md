@@ -1024,6 +1024,12 @@ export function useFeatureSettings<T = unknown>(feature: FeatureRef): Readonly<R
 export function usePackSettings<T = unknown>(packId: string, groupId: string): Readonly<Ref<T | undefined>>;
 
 // @public
+export function useSavedSetting<T>(read: () => T, save: (value: T) => Promise<SettingsWriteResult>): {
+    value: Readonly<Ref<T>>;
+    change: (value: T) => void;
+};
+
+// @public
 export function useSettingsDraft<T>(read: () => T): Ref<T>;
 
 // @public

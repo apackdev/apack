@@ -539,6 +539,11 @@ export interface AgentTurnChanges {
   checkpoint: string;
   changes: { path: string; change: 'added' | 'modified' | 'deleted' }[];
   /**
+   * Those of the files that may hold the user's own work, done while the turn ran: a command of the agent's may have
+   * written them as well, so taking the turn back asks about them first
+   */
+  maybeYours?: string[];
+  /**
    * The copy of those files as the turn left them, which its diff is read to and which tells whether anything was done
    * to them since, and the ones too large to be copied; absent when it could not be taken
    */
@@ -562,6 +567,8 @@ export interface DiffArtifactContent {
     takenBack?: boolean;
     /** Nothing was put back yet: these files were changed again since the turn, and the user is asked about them */
     changedSince?: string[];
+    /** Asked about with those, or alone: the ones of `maybeYours` that were not changed again since */
+    changedDuring?: string[];
     /** Why the turn could not be taken back */
     notTakenBack?: string;
   };

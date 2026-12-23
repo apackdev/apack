@@ -6,6 +6,7 @@ import { state } from '#generated/state.ts';
 import type { ExplorerAsks } from '../contract.ts';
 import { openGitRepository } from '../services/app-git-repository.ts';
 import { FileSystemRepository } from '../services/filesystem.ts';
+import { noteUserChange } from '../services/user-changes.ts';
 import { openFileWatcherState, type OpenFileWatcherReport } from '../services/open-file-watcher.ts';
 import type { CodeSystemError } from '../types.ts';
 
@@ -134,16 +135,19 @@ export const explorerSystem = state<ExplorerShape, Event, NormalizeAsks<Explorer
         // Git named a file it found there: one moved or deleted since is not made again at the place it left
         if (checkoutOf !== undefined) await repository.getFileInfo(path);
         await repository.writeFile(path, content);
+        await noteUserChange(path);
         return { path };
       }),
     'explorer.DELETE_FILE': ({ path }, { data, refuse }) =>
       overFiles(data.baseDirectory, path, refuse, async (repository) => {
         await repository.deleteFile(path);
+        await noteUserChange(path);
         return { path };
       }),
     'explorer.RENAME_FILE': ({ oldPath, newPath }, { data, refuse }) =>
       overFiles(data.baseDirectory, oldPath, refuse, async (repository) => {
         await repository.renameFile(oldPath, newPath);
+        await noteUserChange(oldPath, newPath);
         return { oldPath, newPath };
       }),
     'explorer.CREATE_DIRECTORY': ({ path }, { data, refuse }) =>
@@ -160,7 +164,9 @@ export const explorerSystem = state<ExplorerShape, Event, NormalizeAsks<Explorer
         await repository.refuseTakenMoves(moving, targetDir);
         const movedPaths: string[] = [];
         for (const sourcePath of moving) {
-          movedPaths.push(await repository.moveFile(sourcePath, targetDir));
+          const movedPath = await repository.moveFile(sourcePath, targetDir);
+          movedPaths.push(movedPath);
+          await noteUserChange(sourcePath, movedPath);
           // The old path is no file any more, so a change at it is not one to an open file
           tell(child('fileWatcher'), { type: 'CLOSE', path: sourcePath });
         }
@@ -169,7 +175,11 @@ export const explorerSystem = state<ExplorerShape, Event, NormalizeAsks<Explorer
     'explorer.COPY_FILES': ({ sourcePaths, targetDir }, { data, refuse }) =>
       overFiles(data.baseDirectory, targetDir, refuse, async (repository) => {
         const copiedPaths: string[] = [];
-        for (const sourcePath of sourcePaths) copiedPaths.push(await repository.copyFileInto(sourcePath, targetDir));
+        for (const sourcePath of sourcePaths) {
+          const copiedPath = await repository.copyFileInto(sourcePath, targetDir);
+          copiedPaths.push(copiedPath);
+          await noteUserChange(copiedPath);
+        }
         return { targetDir, copiedPaths };
       }),
   },

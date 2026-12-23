@@ -43,21 +43,20 @@
         <div v-if="content.turn.takenBack" class="text-[11px] text-neutral-500"
           >Taken back: the files are as they were before this turn.</div
         >
-        <!-- Some of its files were changed again since: taking the turn back loses that, so it is asked about by name -->
-        <div v-else-if="changedSince" data-testid="changed-since-turn" class="space-y-1">
-          <div class="text-[11px] text-amber-500/90">
-            {{ changedSince.length === 1 ? 'This file was' : 'These files were' }} changed after this turn. Taking it back loses those
-            changes:
-          </div>
-          <div v-for="path in changedSince" :key="path" class="truncate text-[11px] font-mono text-neutral-300" :title="path">{{
-            shortenPath(path)
-          }}</div>
+        <!-- Some of its files may hold the user's own work: taking the turn back loses that, so it is asked about by name -->
+        <div v-else-if="asked.length > 0" data-testid="changed-since-turn" class="space-y-1">
+          <template v-for="{ why, paths } in asked" :key="why">
+            <div class="text-[11px] text-amber-500/90">{{ why }}</div>
+            <div v-for="path in paths" :key="path" class="truncate text-[11px] font-mono text-neutral-300" :title="path">{{
+              shortenPath(path)
+            }}</div>
+          </template>
           <div class="flex gap-1">
             <button
               data-testid="take-back-anyway"
               type="button"
               class="flex-1 px-2 py-1 rounded text-xs text-neutral-200 bg-red-900/60 hover:bg-red-900"
-              @click="takeBack(changedSince)"
+              @click="takeBack(asked.flatMap(({ paths }) => paths))"
               >Take back anyway</button
             >
             <button
@@ -131,12 +130,24 @@ const currentThread = computed(() => activeChat.value?.data.currentThread ?? nul
 
 /** The user chose to keep what they were asked about; asking for the turn again asks about it again */
 const keptChanges = ref(false);
-/** The files changed again since the turn, while the user is being asked whether to lose that */
-const changedSince = computed(() => (keptChanges.value ? undefined : content.value.turn?.changedSince));
+/** The files the user is being asked whether to lose what they may have done to, by why they are asked */
+const asked = computed(() => {
+  const { changedSince = [], changedDuring = [] } = (!keptChanges.value && content.value.turn) || {};
+  return [
+    {
+      why: `${changedSince.length === 1 ? 'This file was' : 'These files were'} changed after this turn. Taking it back loses those changes:`,
+      paths: changedSince,
+    },
+    {
+      why: `You, or a command the agent ran, changed ${changedDuring.length === 1 ? 'this file' : 'these files'} during this turn. Taking it back loses those changes:`,
+      paths: changedDuring,
+    },
+  ].filter(({ paths }) => paths.length > 0);
+});
 
 /**
  * Asks for the turn to be taken back, through the flows: the files it changed go back as they were when it started.
- * `overwrite` names the files changed since that the user agreed to lose
+ * `overwrite` names the files they were asked about and agreed to lose
  */
 function takeBack(overwrite?: string[]) {
   const threadId = currentThread.value?.id;

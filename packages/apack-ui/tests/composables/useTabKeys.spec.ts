@@ -84,3 +84,16 @@ it('closes a tab and goes on to the one beside it', async () => {
   await press('Delete');
   expect(shown()).toBe('agp');
 });
+
+it('closes one tab for a key held down', async () => {
+  byRole('button', 'b').focus();
+  await press('Backspace');
+  await nextTick();
+  expect(focused()).toBe('p');
+  byRole('button', 'c').focus();
+
+  expect(await press('Backspace', { repeat: true }), 'nothing else acts on it').toBe(false);
+  await nextTick();
+  expect(shown()).toBe('agpc');
+  expect(focused()).toBe('c');
+});

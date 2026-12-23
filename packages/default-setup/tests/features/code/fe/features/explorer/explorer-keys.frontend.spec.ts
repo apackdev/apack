@@ -1,5 +1,5 @@
 // The file tree used from the keyboard, over the explorer's own state
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeSettings, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import { bindSettings } from '#generated/settings-fe.ts';
 import { provide } from '#generated/state-fe.ts';
@@ -95,4 +95,65 @@ it('selects several with Shift and with Cmd, and moves them into a folder from i
   move.focus();
   await press('Enter');
   expect(h.latestAsk('explorer.MOVE_FILES').event).toMatchObject({ sourcePaths: ['/work/a.ts', '/work/b.ts'], targetDir: '/work/src' });
+});
+
+it('asks about deleting the item the keys are on, whatever else is selected', async () => {
+  /** What the question names, which Escape then answers with no */
+  const askedAbout = async () => {
+    await vi.waitFor(() => expect(document.querySelector('[role="dialog"], [role="alertdialog"]')).not.toBeNull());
+    const text = document.querySelector('[role="dialog"], [role="alertdialog"]')!.textContent!;
+    await press('Escape');
+    await vi.waitFor(() => expect(document.querySelector('[role="dialog"], [role="alertdialog"]')).toBeNull());
+    tree().focus();
+    return ['a.ts', 'b.ts', 'c.ts'].filter((name) => text.includes(name));
+  };
+  await press('ArrowDown');
+  await press('ArrowDown');
+  await press('ArrowDown', { shiftKey: true });
+  expect([selected(), current()]).toEqual([['a.ts', 'b.ts'], 'b.ts']);
+  await press('Delete');
+  expect(await askedAbout()).toEqual(['b.ts']);
+
+  await press('ArrowDown', { metaKey: true });
+  expect([selected(), current()]).toEqual([['a.ts', 'b.ts'], 'c.ts']);
+  await press('Backspace');
+  expect(await askedAbout()).toEqual(['c.ts']);
+});
+
+describe('deleting', () => {
+  /** Opens files and types into the ones in `edited` */
+  async function open(paths: string[], edited: string[]) {
+    for (const path of paths) {
+      h.sys.send(h.childHandle('explorer') as never, { type: 'explorer.OPEN_FILE', path } as never);
+      await h.latestAsk('explorer.READ_FILE').answer({ path, content: 'saved', encoding: 'utf-8', size: 5 });
+      h.send({ type: 'PROMOTE_PREVIEW_TAB', path });
+    }
+    for (const path of edited) h.send({ type: 'UPDATE_TAB_CONTENT', path, content: 'typed' });
+  }
+  const asked = async () => {
+    await press('Delete');
+    return (await vi.waitFor(() => document.querySelector<HTMLElement>('[role="dialog"]')!.textContent))!;
+  };
+
+  it('a folder names the files in it that are open with text nobody saved', async () => {
+    await open(
+      ['/work/src/a.ts', '/work/src/deep/a.ts', '/work/src/b.ts', '/work/srcs.ts'],
+      ['/work/src/a.ts', '/work/src/deep/a.ts', '/work/srcs.ts'],
+    );
+    tree().focus();
+    await press('ArrowDown');
+
+    const question = await asked();
+
+    expect(question).toContain("delete 'src'");
+    expect(question).toContain('2 files are open with changes that are not saved, and they are lost with them: a.ts, deep/a.ts.');
+  });
+
+  it('says nothing of tabs when every one is saved', async () => {
+    await open(['/work/src/a.ts'], []);
+    tree().focus();
+    await press('ArrowDown');
+
+    expect(await asked()).not.toContain('not saved');
+  });
 });

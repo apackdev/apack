@@ -1,5 +1,6 @@
 // Claude Code's chat driven without the `claude` CLI: each query the chat makes is a turn the spec plays, line by line,
 // over the app's own handle store, thread rows and messages. What a turn's end tells the brain is kept to be read.
+import * as fs from 'node:fs';
 import { vi } from 'vitest';
 import { mockService } from '@apackdev/testing/harness';
 import { services, type EntityId, type Services } from '#generated/services.ts';
@@ -87,12 +88,32 @@ function playTurn(options: Record<string, any>): PlayedTurn {
   return turn;
 }
 
+/** The agent of a turn writing a file with its own tool, as the CLI prints that; `refused` leaves the file alone */
+export function writeWithTool(turn: PlayedTurn, at: string, text: string, { refused = false } = {}) {
+  const id = `tool-${at}`;
+  turn.say({ type: 'assistant', message: { content: [{ type: 'tool_use', id, name: 'Write', input: { file_path: at, content: text } }] } });
+  if (!refused) fs.writeFileSync(at, text);
+  turn.say({
+    type: 'user',
+    message: { content: [{ type: 'tool_result', tool_use_id: id, content: refused ? 'no' : 'ok', is_error: refused }] },
+  });
+}
+
 /**
  * Stands `claude` in for the current test. `turns` is each chat turn's process in order; `held` makes the next ones
  * wait to start, as a slow launch does, until `launch()`. With `run`, a turn is whatever that starts instead, and
- * `context` is what the CLI says of its context window after one, asked with `contextReads`.
+ * `context` is what the CLI says of its context window after one, asked with `contextReads`. `cli` is what else is asked
+ * of the CLI, answered.
  */
-export function standInClaude({ run, context = '' }: { run?: (options: any) => Promise<QueryHandle>; context?: string } = {}) {
+export function standInClaude({
+  run,
+  context = '',
+  cli,
+}: {
+  run?: (options: any) => Promise<QueryHandle>;
+  context?: string;
+  cli?: Partial<typeof cliService.claudeCode>;
+} = {}) {
   const turns: PlayedTurn[] = [];
   const contextReads: Record<string, any>[] = [];
   const brainEvents: { eventType: string; payload: Record<string, any> }[] = [];
@@ -104,6 +125,7 @@ export function standInClaude({ run, context = '' }: { run?: (options: any) => P
     claudeCode: {
       ...cliService.claudeCode,
       sessionExists: async () => true,
+      ...cli,
       query: async (options: Record<string, any>) => {
         const turn = playTurn(options);
         // The reading of the context window after a turn, which is no turn of the thread's
