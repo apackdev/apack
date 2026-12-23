@@ -163,7 +163,7 @@ it('holds no ask once each has ended, whether it was done or refused', async () 
   h.sendComposer({ type: 'GENERATE_MESSAGE' });
 
   await h.latestAsk('previewDiscard').refuse('nothing to discard', { kind: 'git' });
-  await h.latestAsk('generateMessage').answer(undefined);
+  await h.latestAsk('generateMessage').answer('feat: a thing');
   await h.latestAsk('stage').answer(undefined);
   await h.latestAsk('readStatus').answer(STATUS);
 

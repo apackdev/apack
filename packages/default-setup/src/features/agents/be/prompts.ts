@@ -1,13 +1,7 @@
 // The prompts the app ships and the user may change, by their names.
 import { services } from '#generated/services.ts';
 
-export type ShippedPrompt =
-  | 'Commit Message'
-  | 'DB Query System'
-  | 'DB Transaction System'
-  | 'Edit Phase Tips System'
-  | 'Plan Phase Tips System'
-  | 'Recap System';
+export type ShippedPrompt = 'Commit Message' | 'Edit Phase Tips System' | 'Plan Phase Tips System' | 'Recap System';
 
 /** A prompt as it is now, or nothing where the user deleted it */
 export const findPrompt = (name: ShippedPrompt, params: Record<string, unknown> = {}): string | undefined =>

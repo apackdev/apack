@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { settles, testRootEvents } from '@apackdev/sdk/testing';
-import { findSession, queuedTurnsOf } from '#features/agents/be/repository.ts';
+import { changeSession, findSession, queuedTurnsOf } from '#features/agents/be/repository.ts';
 import { slash, type SlashArgs } from '#features/agents/be/slash.ts';
 import { commandsOf } from '#features/agents/be/slash-commands.ts';
 import type { MessageEntity } from '#features/threads/be/types.ts';
@@ -250,6 +250,15 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     await one.quiet();
     await one.types('/goal reset');
     expect(goal()).toBeUndefined();
+  });
+
+  it('/goal takes it back at any of its words for that, alone', async () => {
+    const one = chat();
+    for (const word of ['clear', 'stop', 'off', 'reset', 'none', 'cancel']) {
+      transact(() => changeSession(one.session().id, { goal: { text: 'All of it', state: 'active', turns: 1 } }));
+      expect((await one.types(`/goal ${word}`)).text).toBe('It works towards this no more: All of it');
+      expect(one.session().goal).toBeUndefined();
+    }
   });
 
   it.each(['edit the notes', 'set up the tests', 'clear the table'])('/goal takes "%s" for a goal', async (text) => {

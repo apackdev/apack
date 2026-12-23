@@ -231,15 +231,23 @@ it('takes one commit at a time: Commit is off from the click until its answer', 
 });
 
 it('keeps the message box closed to typing while a message is being generated', async () => {
-  const commit = await panel({ files: [staged] });
-  commit.send({ type: 'commit.MESSAGE_GENERATION', status: 'generating' });
+  await panel({ files: [staged] });
+  const generate = async () => {
+    (document.querySelector('[title="Generate commit message"]') as HTMLElement).click();
+    await settle();
+  };
+  const box = byTestId('commit-message') as HTMLTextAreaElement;
+  await generate();
+  expect(box.readOnly).toBe(true);
+  await askPort!.latestAsk('generateMessage').answer('Generated');
   await settle();
+  expect([box.readOnly, box.value]).toEqual([false, 'Generated']);
 
-  expect((byTestId('commit-message') as HTMLTextAreaElement).readOnly).toBe(true);
-
-  commit.send({ type: 'commit.MESSAGE_GENERATION', status: 'generated', data: { message: 'Generated' } });
+  await generate();
+  await askPort!.latestAsk('generateMessage').refuse('It is not signed in', { kind: 'git' });
   await settle();
-  expect((byTestId('commit-message') as HTMLTextAreaElement).readOnly).toBe(false);
+  expect([box.readOnly, box.value]).toEqual([false, 'Generated']);
+  expect(document.body.textContent).toContain('It is not signed in');
 });
 
 it('warns Discard All of a file too large to keep when a row of the list cannot be named', async () => {

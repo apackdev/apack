@@ -188,7 +188,7 @@ function workIn({ turn, open }: AskedOfUser, answer: Extract<RequestAnswer, { ki
   const { path, worktree } = answer;
   const session = sessionById(turn.session)!;
   const settings = worktree === undefined ? session.settings : { ...session.settings, worktree };
-  changeSession(session.id, { cwd: path, worktreeOf: undefined, settings });
+  changeSession(session.id, { cwd: path, settings });
   workFrom(path);
   settleRequest(turn, open, answer);
   startTurn(turn.id);
