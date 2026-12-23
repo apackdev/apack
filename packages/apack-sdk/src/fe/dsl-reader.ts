@@ -1,33 +1,24 @@
 import { computed, getCurrentScope, onScopeDispose, shallowRef, type ComputedRef } from 'vue';
-import { selectCatalogDeclaration, selectCatalogDeclarations } from '../framework/catalog-selection.ts';
+import { selectCatalogDeclarations } from '../framework/catalog-selection.ts';
 import type { DslCatalogEntry } from '../framework/catalog-view.ts';
 import { boundFeHost } from '../runtime/fe-host.ts';
 
-/** Static editor metadata and built type text, including disabled or unbuilt providers. */
-export function getDslDeclarations(): readonly DslCatalogEntry[] {
-  return selectCatalogDeclarations(boundFeHost().catalog.dsl());
-}
-
-/** Ambiguous owners are unavailable; a unique installed/native owner precedes source previews. */
-export function getDslDeclaration(type: string): DslCatalogEntry | undefined {
-  return selectCatalogDeclaration(type, boundFeHost().catalog.dsl());
-}
-
-/** Observe type-data changes independently of frontend activation. */
-export function onDslDeclarationsChanged(listener: () => void): () => void {
-  return boundFeHost().catalog.subscribe(listener);
-}
-
+/**
+ * What the packs declare for the editor of each kind of script, with the built text of its types. A pack that is
+ * disabled counts too, since what was saved is still to be read; a kind that several packs declare is left out. It
+ * follows the catalog until the calling scope is disposed.
+ */
 export function useDslDeclarations(): ComputedRef<readonly DslCatalogEntry[]> {
   if (!getCurrentScope()) throw new Error('useDslDeclarations requires an active Vue effect scope');
+  const { catalog } = boundFeHost();
   const revision = shallowRef(0);
   onScopeDispose(
-    onDslDeclarationsChanged(() => {
+    catalog.subscribe(() => {
       revision.value++;
     }),
   );
   return computed(() => {
     void revision.value;
-    return getDslDeclarations();
+    return selectCatalogDeclarations(catalog.dsl());
   });
 }

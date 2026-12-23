@@ -1,7 +1,7 @@
 import { afterEach, expect, it } from 'vitest';
 import { effectScope, nextTick, watchEffect } from 'vue';
 import { startFeTestRuntime, stopFeTestRuntime } from '../../src/testing/fe-runtime.ts';
-import { getDslDeclaration, getDslDeclarations, useDslDeclarations } from '../../src/fe/dsl-reader.ts';
+import { useDslDeclarations } from '../../src/fe/dsl-reader.ts';
 import type { DslCatalogEntry } from '../../src/framework/catalog-view.ts';
 
 afterEach(stopFeTestRuntime);
@@ -41,24 +41,25 @@ it('selects owned static definitions without consulting activation and follows c
       },
     },
   });
-  expect(getDslDeclaration('memo')).toBe(entry);
   const scope = effectScope();
-  const seen: (string | undefined)[] = [];
+  const seen: (readonly DslCatalogEntry[])[] = [];
   scope.run(() => {
     const declarations = useDslDeclarations();
     watchEffect(() => {
-      seen.push(declarations.value[0]?.definitions);
+      seen.push(declarations.value);
     });
   });
-  entries = [{ ...entry, definitions: 'replacement' }];
-  for (const listener of listeners) listener();
-  await nextTick();
-  expect(seen).toEqual(['first', 'replacement']);
-  entries = [entry, { ...entry, packId: 'other' }];
-  expect(getDslDeclaration('memo')).toBeUndefined();
-  expect(getDslDeclarations()).toEqual([]);
-  entries = [{ ...entry, origin: 'source', definitions: undefined }];
-  expect(getDslDeclaration('memo')?.definitions).toBeUndefined();
+  const change = async (next: readonly DslCatalogEntry[]) => {
+    entries = next;
+    for (const listener of listeners) listener();
+    await nextTick();
+  };
+  const replaced = { ...entry, definitions: 'replacement' };
+  const unbuilt = { ...entry, origin: 'source', definitions: undefined } as const;
+  await change([replaced]);
+  await change([entry, { ...entry, packId: 'other' }]);
+  await change([unbuilt]);
+  expect(seen).toEqual([[entry], [replaced], [], [unbuilt]]);
   scope.stop();
   expect(listeners.size).toBe(0);
   expect(() => useDslDeclarations()).toThrow('active Vue effect scope');
