@@ -1,21 +1,19 @@
-import { writeManifest } from '../../manifest-writer.ts';
-import * as path from 'node:path';
-import { renderTemplate } from '../../templates.ts';
+// `apack pack add artifact`: a kind of artifact, and the component the threads show one with.
 import { regenerateAfterScaffold } from '../../build/codegen.ts';
-import { validateName, writeIfNotExists, logCreated, parseFlag, hasFlag } from './write';
-import { readManifest, addArtifact as addArtifactToManifest } from './manifest';
+import { renderTemplate } from '../../templates.ts';
+import { openFeature, quoted } from './definition.ts';
+import { hasFlag, logCreated, parseFlag, validateName, writeNew } from './write';
 
 const HELP = `
 Usage: apack pack add artifact <type> [options]
 
 Options:
-  --icon <Icon>    Lucide icon name (default: FileText)
+  --icon <Icon>        A Lucide icon (default: FileText)
+  --feature <feature>  The feature it belongs to (default: the pack's first)
 
 Example:
   apack pack add artifact chart --icon BarChart3
 `.trim();
-
-// The threads artifact panel renders a viewer with the selected `artifact` (ArtifactItem)
 
 export async function addArtifact(args: string[], root: string) {
   if (hasFlag(args, '--help') || hasFlag(args, '-h')) {
@@ -25,28 +23,19 @@ export async function addArtifact(args: string[], root: string) {
 
   const type = args[0];
   validateName(type, 'Artifact');
-
   const icon = parseFlag(args, '--icon') || 'FileText';
-  const viewerPath = `src/extensions/artifacts/viewers/${type}-artifact.vue`;
 
-  // The manifest entry first: it is the declaration, and a viewer no manifest names is dead weight
-  const manifest = readManifest(root);
-  addArtifactToManifest(manifest, type, { icon, component: viewerPath });
-  writeManifest(root, manifest);
-
-  const created: string[] = [];
-  const filePath = path.join(root, viewerPath);
-  if (writeIfNotExists(filePath, renderTemplate('pack/src/extensions/artifacts/viewers/artifact.vue', { ICON: icon }))) {
-    created.push(filePath);
-  }
-
-  // The manifest entry is the whole declaration, and codegen is what carries it into the pack's entries —
-  // there is no barrel to edit any more, so without this the artifact reaches nothing until something else
-  // regenerates
-  const regenerated = await regenerateAfterScaffold(root);
+  const feature = openFeature(root, parseFlag(args, '--feature'));
+  feature.add(['artifacts'], type, `{ icon: ${quoted(icon)}, fe: './artifacts/${type}.vue' }`);
+  const created = writeNew(root, {
+    [`src/features/${feature.id}/artifacts/${type}.vue`]: renderTemplate('pack/src/features/feature/artifacts/artifact.vue', {
+      ICON: icon,
+    }),
+  });
+  feature.save();
 
   console.log(`\nCreated artifact viewer "${type}":`);
-  logCreated(root, created);
-  console.log(`  ~ apack.json (artifacts.${type})`);
-  if (regenerated) console.log(`\n  __generated__/ regenerated`);
+  logCreated(created);
+  console.log(`  ~ ${feature.file} (artifacts.${type})`);
+  await regenerateAfterScaffold(root);
 }

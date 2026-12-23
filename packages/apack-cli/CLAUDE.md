@@ -105,7 +105,7 @@ the stored keys into a new profile's own vault (`profile-secrets.ts`).
 | `install`, `upgrade`, `uninstall` | `app/app-command.ts`, `app/installed-app.ts`, `app/app-releases.ts` | The desktop app itself: picks the release, checks its download, quits the running app and swaps the bundle. The packaged app carries them |
 | `doctor` | `commands/doctor.ts` | The installed app: its bundle, its data dir, whether it runs (`--json`), or its log (`--logs`, `--follow`) |
 | `pack init` | `commands/init.ts` | A new pack; without a name, in a pack's folder, the test setups that pack lacks. `pack add feature` gives a pack without unit tests that half of it |
-| `pack add` | `commands/add/` | `add/write.ts` names and writes files, `add/manifest.ts` edits the declaration. Regenerates `src/__generated__/` after |
+| `pack add` | `commands/add/` | `add/write.ts` names and writes files, `add/definition.ts` writes into `pack.ts` and a feature's `feature.ts` and leaves the rest of them as it is. Regenerates `src/__generated__/` after |
 | `pack validate` | `commands/validate.ts` | What the pack declares, every check that needs no build, and whether `dist` is current; `--contents` lists the events of each feature and the compiled items in it. A `pack.ts` is run for it, as a build runs one, and the pack's typed doors are written; of any other pack nothing is run or written. Exit 1 for an error, 2 when a check could not run |
 | `pack test` | `commands/test.ts` | The pack's Playwright suite in an app, or with `--contract` its vitest without one |
 | `pack export` | `commands/archive.ts` | An installable archive of a complete, current build, and its checksum |

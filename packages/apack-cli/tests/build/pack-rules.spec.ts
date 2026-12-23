@@ -363,6 +363,17 @@ describe('every rule', () => {
     expect(problems(dir, 'contract-leaves')).toEqual(['src/features/memos/be/contract.ts:1: ./system.ts']);
   });
 
+  it('contract-leaves leaves the contracts of a pack.ts to the type checker', () => {
+    const dir = pack({
+      'package.json': JSON.stringify({ name: 'p', type: 'module', imports: { '#generated/*': './src/__generated__/*' } }),
+      'pack.ts': "import { definePack } from '@apackdev/sdk/define';\nexport default definePack({ id: 'p', name: 'P', features: {} });\n",
+      'src/features/memos/fe/contract.ts':
+        "import type { T } from '../../calendar/be/types.ts';\nexport type Contract = { state: { t: T } };\n",
+      'src/features/calendar/be/types.ts': 'export type T = { id: string };\n',
+    });
+    expect(problems(dir, 'contract-leaves')).toEqual([]);
+  });
+
   /**
    * The one shape both a whole-pack rule and a per-file one are right about: a contract leaf importing another
    * feature's frontend is a crossing (`cross-feature-imports`) and a leaf reaching outside its feature
