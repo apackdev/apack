@@ -44,6 +44,15 @@ export function withShortcut(changes: ShortcutChanges, command: WindowCommand, s
   return isInitial ? others : { ...others, [command.key]: shortcut };
 }
 
+/** What a surface holds now, by field; nothing of one that isn't running */
+export type SurfaceData = (surface: string) => Readonly<Record<string, unknown>> | undefined;
+
+const isHeld = (value: unknown): boolean => (Array.isArray(value) ? value.length > 0 : Boolean(value));
+
+/** The commands that apply now, by what their surfaces hold (`when`) */
+export const applying = (commands: readonly WindowCommand[], dataOf: SurfaceData): WindowCommand[] =>
+  commands.filter(({ when, surface }) => when === undefined || isHeld(dataOf(surface)?.[when]));
+
 /** Where a key was pressed: the surface whose part of the window has the focus, and the one that is open */
 export interface PressedAt {
   readonly focused?: string;

@@ -38,7 +38,7 @@ async function open(given: Record<string, unknown> = {}) {
     attention: [],
     sources: [PAGES, THREADS],
     ask,
-    weight: () => 0,
+    uses: {},
     onChoose: chosen,
     onClose: closed,
     ...given,

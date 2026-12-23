@@ -14,8 +14,11 @@ function tells<Channel extends keyof WindowTells>(channel: Channel): WindowTells
   return ((...told: unknown[]) => ipcRenderer.send(channel, ...told)) as WindowTells[Channel];
 }
 
-/** A member of the bridge that hands a callback what the main process tells on `channel`, and answers how to stop */
-function hears<Channel extends keyof MainTells>(channel: Channel): (callback: MainTells[Channel]) => () => void {
+/**
+ * A member of the bridge that hands a callback what the main process tells on `channel`, and answers how to stop. The channel
+ * alone says which: from the member it is for, the compiler would hold every channel against every other
+ */
+function hears<Channel extends keyof MainTells>(channel: Channel): (callback: NoInfer<MainTells[Channel]>) => () => void {
   return (callback) => {
     const listener = (_event: IpcRendererEvent, ...heard: unknown[]) => (callback as (...heard: unknown[]) => void)(...heard);
     ipcRenderer.on(channel, listener);
@@ -101,6 +104,11 @@ const electronAPI = {
     onClose: hears('browser:close'),
     onKey: hears('browser:key'),
     onDownloads: hears('browser:downloads'),
+  },
+  pageKeys: {
+    setShortcuts: tells('browser:set-shortcuts'),
+    onPressed: hears('browser:shortcut'),
+    giveBack: tells('browser:give-back-keys'),
   },
   protocolAction: {
     onAction: hears('protocol-action'),

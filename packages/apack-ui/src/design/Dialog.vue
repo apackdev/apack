@@ -2,7 +2,9 @@
   <DialogRoot :open="open" @update:open="emit('update:open', $event)">
     <DialogPortal>
       <DialogOverlay class="fixed inset-0 z-dialog bg-[rgb(var(--shadow)/0.5)]" />
+      <!-- `data-dialog` says to the window's key handler that what is under it waits -->
       <DialogContent
+        data-dialog
         v-bind="description ? $attrs : { ...$attrs, 'aria-describedby': undefined }"
         class="fixed left-1/2 z-dialog flex max-w-[calc(100vw-32px)] -translate-x-1/2 flex-col rounded-xl border border-line-strong bg-overlay text-base text-fg shadow-popover outline-none"
         :class="[SIZES[size], bare ? 'top-[12vh] max-h-[70vh] overflow-hidden' : 'top-1/2 max-h-[85vh] -translate-y-1/2']"

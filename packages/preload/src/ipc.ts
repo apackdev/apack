@@ -61,6 +61,8 @@ export interface WindowTells {
   'browser:find': _HostBridge['browser']['find'];
   'browser:focus': _HostBridge['browser']['focus'];
   'browser:remove-download': _HostBridge['browser']['removeDownload'];
+  'browser:set-shortcuts': _HostBridge['pageKeys']['setShortcuts'];
+  'browser:give-back-keys': _HostBridge['pageKeys']['giveBack'];
 }
 
 /** What a window tells with a port beside it, keeping the other end */
@@ -83,6 +85,7 @@ export interface MainTells {
   'browser:close': Heard<_HostBridge['browser']['onClose']>;
   'browser:key': Heard<_HostBridge['browser']['onKey']>;
   'browser:downloads': Heard<_HostBridge['browser']['onDownloads']>;
+  'browser:shortcut': Heard<_HostBridge['pageKeys']['onPressed']>;
 }
 
 /** What the main process tells a window with a port beside it */

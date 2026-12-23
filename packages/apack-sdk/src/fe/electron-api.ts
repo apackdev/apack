@@ -1,6 +1,7 @@
 // The preload IPC surface the host exposes to renderer and pack FE code alike.
 // Lives in the SDK because packs consume it; fe/index.ts re-exports this module's type surface so anything
 // importing '@apackdev/sdk/fe' sees the global in source and in declarations.
+import type { Shortcut } from '../utils/shortcut.ts';
 import type { BrowserDownload, BrowserKey, BrowserPage, BrowserPageAction, BrowserPagePlace, BrowserPageTab } from './browser-pages.ts';
 import type { SpeechEvent } from './speech-event.ts';
 import type { TerminalViewStream } from './terminal-views.ts';
@@ -180,6 +181,18 @@ export interface _HostBridge {
     onKey: (callback: (key: BrowserKey) => void) => () => void;
     onDownloads: (callback: (downloads: BrowserDownload[]) => void) => () => void;
   };
+  /**
+   * What is pressed over a page of the in-app browser, which has the keyboard to itself while it has it: its window hears
+   * of the shortcuts it asked for, and of no others. Host-only.
+   */
+  pageKeys: {
+    /** The shortcuts that are the window's, as they are pressed here (`asPressed`). No page hears of them */
+    setShortcuts: (shortcuts: readonly Shortcut[]) => void;
+    /** Hears of one that was pressed, and of each time it is repeated while it is held down */
+    onPressed: (callback: (shortcut: Shortcut, isRepeat: boolean) => void) => () => void;
+    /** Gives the keyboard to the page one was last pressed over again, as soon as that is on the screen */
+    giveBack: () => void;
+  };
   protocolAction: {
     onAction: (callback: (data: { action: string; params: Record<string, string> }) => void) => () => void;
   };
@@ -206,10 +219,10 @@ export interface _HostBridge {
 /**
  * The bridge as pack code sees it, which is what `window.electronAPI` is declared as.
  *
- * Host-only members (`backendPort` and `apiStatus.openLogFile`) are omitted so pack authors are not pointed at
- * the host's own transport and logs.
+ * Host-only members (`backendPort`, `pageKeys` and `apiStatus.openLogFile`) are omitted so pack authors are not pointed
+ * at the host's own transport, keys and logs.
  */
-type PackFacingBridge = Omit<_HostBridge, 'backendPort'> & {
+type PackFacingBridge = Omit<_HostBridge, 'backendPort' | 'pageKeys'> & {
   apiStatus: Omit<_HostBridge['apiStatus'], 'openLogFile'>;
 };
 
