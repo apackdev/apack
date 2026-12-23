@@ -62,8 +62,10 @@ export { contextMenu, contextMenuFn, type ContextMenuItem, type ContextMenuMeta 
 export { createNavHistory, pushNavHistory, goBack, goForward, canGoBack, canGoForward, type NavHistory } from './nav-history.ts';
 export {
   createHotkeyProcessor,
+  hotkeyOf,
   matchesHotkey,
   processHotkeys,
+  shortcutOfHotkey,
   type HotkeyEvent,
   type HotkeysMap,
   type KeyboardShortcut,

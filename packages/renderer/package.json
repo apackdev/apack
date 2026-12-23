@@ -43,7 +43,6 @@
     "vue": "^3.5.18"
   },
   "devDependencies": {
-    "@tailwindcss/container-queries": "^0.1.1",
     "@tsconfig/node22": "^22.0.2",
     "@types/jsdom": "^28.0.3",
     "@types/node": "^24.12.0",

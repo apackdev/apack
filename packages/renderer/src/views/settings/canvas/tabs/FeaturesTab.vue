@@ -30,8 +30,6 @@
         :target="selected.target"
         :title="selected.label"
         :description="selected.definition.description"
-        :form="selected.form"
-        :value="snapshot?.values.features[selected.id]"
       >
         <template #actions>
           <button
@@ -58,14 +56,12 @@ import { resolveName, type FeatureRef } from '@apackdev/sdk/ids';
 import { useHostState } from '@apackdev/host/fe';
 import { Eye, EyeOff, ExternalLink } from 'lucide-vue-next';
 import { useWindowSettingsSnapshot } from '@/runtime/settings';
-import { useSettingsFormLookup } from '@/views/settings/forms';
 import { useContextualHelp } from '@/views/settings/contextual-help';
 import SettingsEditor from '../components/SettingsEditor.vue';
 
 const { state: shell, send: sendShell } = useHostState('application');
 const { surfaces } = useShell();
 const snapshot = useWindowSettingsSnapshot();
-const settingsForm = useSettingsFormLookup();
 const { state: settings, send } = useHostState('settings');
 const { hasHelp, openFeatureHelp } = useContextualHelp();
 const features = computed(() =>
@@ -73,7 +69,7 @@ const features = computed(() =>
     const id = resolveName(name);
     const target = { kind: 'feature' as const, featureRef: id };
     const surface = surfaces.value.find((surface) => surface.id === id);
-    return { id, target, definition, surface, label: definition.title ?? surface?.label ?? id, form: settingsForm(target) };
+    return { id, target, definition, surface, label: definition.title ?? surface?.label ?? id };
   }),
 );
 const selected = computed(

@@ -1,11 +1,11 @@
 // What Settings asks before it takes something away, and what it says of what it could not do
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, ref } from 'vue';
-import { byRole, fakePrompts, mount, settle, startFeTestRuntime, unmountAll } from '@apackdev/sdk/testing/fe';
+import { byRole, fakePrompts, fakeSettings, mount, settle, startFeTestRuntime, unmountAll } from '@apackdev/sdk/testing/fe';
 
 const { send, resetSettings, changeSecrets } = vi.hoisted(() => ({
   send: vi.fn(),
-  resetSettings: vi.fn(),
+  resetSettings: vi.fn(async () => ({ status: 'saved' })),
   changeSecrets: vi.fn(async () => {}),
 }));
 const work = { id: 'k1', provider: 'anthropic', label: 'Work', selected: true, last4: '1234', createdAt: '2026-01-01' };
@@ -19,7 +19,7 @@ vi.mock('@/views/settings/save', () => ({
   useSettingsSaveStatus: () => ({ saveStatus: ref('idle'), problems: ref([]), updateSettings: vi.fn(), resetSettings }),
 }));
 vi.mock('@/views/settings/canvas/components/GeneralSettings/CliProviders.vue', () => ({ default: { render: () => null } }));
-vi.mock('@/views/settings/canvas/components/GeneralSettings/Hotkeys.vue', () => ({ default: { render: () => null } }));
+vi.mock('@/views/settings/SettingsForm.vue', () => ({ default: { render: () => null } }));
 vi.mock('vue-arrange', () => ({
   ArrangeableList: defineComponent({
     inheritAttrs: false,
@@ -42,7 +42,7 @@ let prompts: ReturnType<typeof fakePrompts>;
 let stopHost: () => void;
 beforeEach(() => {
   prompts = fakePrompts({ confirm: () => agrees });
-  stopHost = startFeTestRuntime({ prompts });
+  stopHost = startFeTestRuntime({ prompts, settings: fakeSettings() });
 });
 afterEach(() => {
   unmountAll();
@@ -87,7 +87,7 @@ describe.each([true, false])('when the person answers %s', (agreed) => {
 
   it('forgets the changes to one feature’s settings', async () => {
     const target = { kind: 'feature', featureRef: 'notes/notes' };
-    await mount(SettingsEditor, { target, title: 'Notes', value: {} });
+    await mount(SettingsEditor, { target, title: 'Notes' });
     await click('Reset to defaults');
     expect(prompts.confirmations).toMatchObject([{ title: 'Forget your changes to Notes?', action: 'Reset', danger: true }]);
     expect(resetSettings.mock.calls).toEqual(agreed ? [[target]] : []);

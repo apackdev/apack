@@ -24,7 +24,7 @@ test('pack pane and form failures leave other panes and host settings usable', a
   const form = appPage.locator('[data-contribution-owner="e2e-fixture/faults"][data-contribution-area="settings form"]');
   await expect(form.getByRole('alert')).toContainText('Fixture custom form setup failed');
   await expect(appPage.getByRole('heading', { name: 'Fault fixture', exact: true })).toBeVisible();
-  await expect(appPage.getByTitle('Reset to defaults')).toBeEnabled();
+  await expect(appPage.getByRole('button', { name: 'Reset to defaults' })).toBeEnabled();
   const settings = await openSettingsJson(appPage, app);
   expect(JSON.parse(await settings.text()).features['e2e-fixture/faults']).toEqual({ message: 'Still here' });
   await appPage.evaluate(() => {

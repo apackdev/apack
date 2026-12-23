@@ -15,6 +15,8 @@ interface FieldText {
   label?: string;
   /** What it does, below it */
   help?: string;
+  /** Kept by the feature itself, as the folder last opened is, and so drawn nowhere. In a list its elements can only be removed */
+  readOnly?: true;
 }
 
 /**
@@ -49,7 +51,7 @@ function field<T, D>(rule: FieldRule, schema: Record<string, unknown>, options: 
   const fallback = options.default as T | undefined;
   return {
     rule,
-    schema: said({ ...schema, title: options.label, description: options.help }),
+    schema: said({ ...schema, title: options.label, description: options.help, readOnly: options.readOnly }),
     optional: false,
     defaulted: (fallback !== undefined) as Has<D>,
     ...(fallback !== undefined && { default: fallback }),
@@ -72,14 +74,24 @@ export function text<D extends string | undefined = undefined>(
     multiline?: boolean;
     /** Shown while it is empty */
     placeholder?: string;
-    /** Edited with something other than a text field */
+    /** What a setting of it must look like, as a regular expression: `^[A-Za-z0-9-]+$` */
+    pattern?: string;
+    /** Offered in a list of them, beside what a person writes: `list(text({ suggestions: ['debug.*'] }))` */
+    suggestions?: readonly string[];
+    /** Edited with something other than a text field. A shortcut is recorded, and held as `cmd+shift+p` */
     control?: 'color' | 'directory' | 'shortcut';
   } = {},
 ): Field<string, false, Has<D>> {
-  const { multiline, placeholder, control } = options;
+  const { multiline, placeholder, pattern, suggestions, control } = options;
   return field(
     { type: 'string' },
-    { type: 'string', 'x-control': control ?? (multiline ? 'textarea' : undefined), 'x-placeholder': placeholder },
+    {
+      type: 'string',
+      pattern,
+      examples: suggestions,
+      'x-control': control ?? (multiline ? 'textarea' : undefined),
+      'x-placeholder': placeholder,
+    },
     options,
   );
 }
@@ -146,15 +158,19 @@ export function json<T>(options: FieldText & { default?: T } = {}): Field<T, fal
   return field<T, unknown>({ type: 'any' }, {}, options);
 }
 
-/** A list of one kind of value: `list(text())`, `list(object({ name: text(), color: text() }), { default: [] })` */
+/**
+ * A list of one kind of value: `list(text())`, `list(object({ name: text(), color: text() }), { default: [] })`. As a
+ * setting it has from `min` to `max` of them.
+ */
 export function list<T, D extends readonly NoInfer<T>[] | undefined = undefined>(
   of: Field<T, false, boolean>,
-  options: FieldText & { default?: D; control?: 'tags' } = {},
+  options: FieldText & { default?: D; min?: number; max?: number; control?: 'tags' } = {},
 ): Field<T[], false, Has<D>> {
+  const { min, max, control } = options;
   return field(
     // An element that may be null is held to nothing: the engine's list has elements of one type
     { type: 'list', of: of.rule.nullable ? { type: 'any' } : (of.rule as FieldType) },
-    { type: 'array', items: of.schema, 'x-control': options.control },
+    { type: 'array', items: of.schema, minItems: min, maxItems: max, 'x-control': control },
     options,
   );
 }
