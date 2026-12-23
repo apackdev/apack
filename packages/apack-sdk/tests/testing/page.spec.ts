@@ -84,11 +84,14 @@ it('finds an element by the name a screen reader has for it, and only where ther
     h('button', 'Save'),
     h('button', { 'aria-label': 'Save' }, 'x'),
     h('section', { 'role': 'region', 'aria-labelledby': 'proxy' }, h('h3', { id: 'proxy' }, 'Proxy')),
+    h('button', { 'id': 'more', 'aria-label': 'More' }, '…'),
+    h('ul', { 'role': 'menu', 'aria-labelledby': 'more' }),
   ];
   await mount(Fields);
   expect(byRole('textbox', 'Port').id).toBe('port');
   expect(byRole('region', 'Proxy').tagName).toBe('SECTION');
   expect(byRole('heading', 'Proxy').id).toBe('proxy');
+  expect(byRole('menu', 'More').tagName).toBe('UL');
   expect(() => byRole('button', 'Save')).toThrow('2 elements have the role button and the name "Save"');
   expect(() => byRole('button', 'Port')).toThrow('0 elements have the role button and the name "Port"');
 });
