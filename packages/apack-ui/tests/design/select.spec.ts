@@ -2,7 +2,7 @@
 // Choosing from a list, with and without a search over it
 import { isAnyMenuOpen } from '@apackdev/sdk/fe';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { h, nextTick } from 'vue';
+import { h, nextTick, type Component } from 'vue';
 import { byRole, mount, mountHeld, press, settle, unmountAll } from '@apackdev/sdk/testing/fe';
 import Picker from '../../src/design/Picker.vue';
 import Select from '../../src/design/Select.vue';
@@ -130,7 +130,8 @@ describe('a list to pick from', () => {
     /** What was picked, and what had the focus as it was said */
     const picked: [value: unknown, focused: string | null | undefined][] = [];
     const onPick = (value: unknown) => picked.push([value, document.activeElement?.textContent]);
-    await mount(Picker, { label: 'Add to it', options, onPick, ...given }, { default: () => h('button', 'Add') });
+    // Its slot is required, which no component of any type can be said to need
+    await mount(Picker as Component, { label: 'Add to it', options, onPick, ...given }, { default: () => h('button', 'Add') });
     byRole('button', 'Add').focus();
     await press('Enter');
     await settle();
