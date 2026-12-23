@@ -40,11 +40,11 @@ test('host preferences and shortcuts work with default-setup disabled', async ({
   expect((await app.getContext()).surfaceIds.some((id) => id.startsWith('default-setup/'))).toBe(false);
   await app.navigate('host/settings');
   await appPage.getByRole('button', { name: 'Personal', exact: true }).click();
-  await appPage.getByLabel('Full Name', { exact: true }).fill('Host without a starter pack');
+  await appPage.getByLabel('Full name', { exact: true }).fill('Host without a starter pack');
   await expect(appPage.getByText('Saved', { exact: true })).toBeVisible();
   await appPage.getByRole('button', { name: 'Application', exact: true }).click();
-  await expect(appPage.getByRole('heading', { name: 'Keyboard Shortcuts', exact: true })).toBeVisible();
-  const shortcut = appPage.getByRole('button', { name: /^Previous Surface: / });
+  await expect(appPage.getByRole('heading', { name: 'Keyboard shortcuts', exact: true })).toBeVisible();
+  const shortcut = appPage.getByRole('button', { name: /^Previous surface: / });
   await shortcut.click();
   await appPage.keyboard.press('Control+Alt+9');
   await expect(shortcut).toContainText('9');
@@ -194,7 +194,7 @@ test('a shortcut follows what another window stores, and is stored as it is pres
     });
     await second.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(second.getByText('Saved', { exact: true })).toBeVisible();
-    const shortcut = appPage.getByRole('button', { name: /^Previous Surface: / });
+    const shortcut = appPage.getByRole('button', { name: /^Previous surface: / });
     await expect(shortcut).toContainText('F8');
     await shortcut.click();
     await appPage.keyboard.press('F7');

@@ -277,10 +277,10 @@ test('host personal settings follow edits in another window', async ({ appPage, 
   try {
     await second.waitForLoadState('domcontentloaded');
     await second.getByRole('button', { name: 'Personal', exact: true }).click();
-    await appPage.getByLabel('Full Name', { exact: true }).fill('Personal Ada');
-    await expect(second.getByLabel('Full Name', { exact: true })).toHaveValue('Personal Ada');
-    await second.getByLabel('Full Name', { exact: true }).fill('Personal Grace');
-    await expect(appPage.getByLabel('Full Name', { exact: true })).toHaveValue('Personal Grace');
+    await appPage.getByLabel('Full name', { exact: true }).fill('Personal Ada');
+    await expect(second.getByLabel('Full name', { exact: true })).toHaveValue('Personal Ada');
+    await second.getByLabel('Full name', { exact: true }).fill('Personal Grace');
+    await expect(appPage.getByLabel('Full name', { exact: true })).toHaveValue('Personal Grace');
   } finally {
     await second.close();
   }

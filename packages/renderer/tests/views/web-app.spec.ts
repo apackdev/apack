@@ -70,5 +70,5 @@ it.each([true, false])('leads to the settings of the surface that is open when i
   settings.areThere = areThere;
   open();
   const rows = [...document.querySelectorAll('li')].map((row) => row.textContent);
-  expect(rows).toEqual(['Pop Out Surface', ...(areThere ? ['Settings'] : []), 'Show Canvas']);
+  expect(rows).toEqual(['Pop out', ...(areThere ? ['Settings'] : []), 'Canvas']);
 });
