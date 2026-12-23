@@ -68,19 +68,20 @@ function getTabbedTerminalIds(openFiles: readonly Read<CodeTab>[]): Set<string> 
 
 /**
  * Whether a diff is edited in place: its right side is the file in the working tree, as text. A pull request's is a
- * commit's, a staged one's is the index's, and an image or another binary file has no text to edit
+ * commit's, a staged one's is the index's, and an image, another binary file or one that is not UTF-8 has no text to edit
  */
-export function isEditableDiff({ isDiff, isPrDiff, gitFile, gitDiff, originalContent }: Read<OpenFile>): boolean {
-  return isDiff === true && !isPrDiff && gitFile?.staged === false && !gitDiff?.isImage && !originalContent?.includes('\0');
+export function isEditableDiff({ isDiff, isPrDiff, gitFile, gitDiff, isOtherEncoding, originalContent }: Read<OpenFile>): boolean {
+  if (!isDiff || isPrDiff || gitFile?.staged !== false) return false;
+  return !gitDiff?.isImage && !isOtherEncoding && !originalContent?.includes('\0');
 }
 
 /**
  * Whether a tab holds its file's text, which is what a save writes over the file. Of an image, a video, another binary
- * file, a deleted one or a terminal it holds what stands for that
+ * file, one that is not UTF-8, a deleted one or a terminal it holds what stands for that
  */
 function holdsFileText(tab: Read<CodeTab>): boolean {
-  const { isImage, isVideo, isBinary, deletedFilePath } = tab as Read<OpenFile>;
-  return !('isTerminal' in tab) && !isImage && !isVideo && !isBinary && deletedFilePath === undefined;
+  const { isImage, isVideo, isBinary, isOtherEncoding, deletedFilePath } = tab as Read<OpenFile>;
+  return !('isTerminal' in tab) && !isImage && !isVideo && !isBinary && !isOtherEncoding && deletedFilePath === undefined;
 }
 
 /** What a tab is called where it is spoken of: its file's name, its action's or prompt's label, or the terminal's title */
@@ -865,13 +866,18 @@ const codeState = state<CodeShape, CodeEvent>()({
       const isImage = file.encoding === 'base64';
       const isVideo = file.isVideo === true;
       const isBinary = file.isBinary === true;
+      const isOtherEncoding = file.isOtherEncoding === true;
+      const opensAsRichText =
+        editorMode !== 'plainText'
+        && (editorMode === 'richText' || (mdEditorDefault && ext === 'md'))
+        && (file.size ?? 0) < MAX_RICH_TEXT_SIZE;
+      // One read again stays in the editor it is in, for as long as there is text to type in
       const isRichText =
         !isImage
         && !isVideo
         && !isBinary
-        && editorMode !== 'plainText'
-        && (editorMode === 'richText' || (mdEditorDefault && ext === 'md'))
-        && (file.size ?? 0) < MAX_RICH_TEXT_SIZE;
+        && !isOtherEncoding
+        && (reason === 'refresh' ? existingFile?.isRichText === true : opensAsRichText);
       // Text nobody saved is given up only for a reload, which is the user asking for the disk's version over it
       const keepsText = existingFile?.modified === true && reason !== 'reload';
       const changedUnderEdit = keepsText && reason === 'refresh' && file.content !== existingFile.originalContent;
@@ -892,7 +898,7 @@ const codeState = state<CodeShape, CodeEvent>()({
             content: file.content,
             originalContent: file.content,
             modified: false,
-            isRichText: reason === 'refresh' ? existingFile?.isRichText : isRichText,
+            isRichText,
             ...(existingFile
               ? {
                   externallyModified: false,
@@ -903,6 +909,7 @@ const codeState = state<CodeShape, CodeEvent>()({
             isImage,
             isVideo,
             isBinary,
+            isOtherEncoding,
           };
 
       const comesToFront = reason === 'open' && !superseded;
