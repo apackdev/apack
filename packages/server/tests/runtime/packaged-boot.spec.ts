@@ -5,7 +5,7 @@ import { _declarationRevision } from '@apackdev/pack-format';
 // source alike, and the one place default-setup's actual runtime is loaded by the app's own boot rather than
 // by a fixture.
 //
-// `bootPacks` composes the same two calls `api/src/runtime/index.ts` does, rather than running it: that
+// `bootPacks` composes the same two calls `src/runtime/index.ts` does, rather than running it: that
 // module opens a server. So what it does *not* cover is that composition's own branches — an unset
 // `SHIPPED_PACKS_DIR`, which only warns — and it passes no `hostVersion`, because this process's version is
 // `0.0.0-test` and default-setup's manifest asks for more than that.
