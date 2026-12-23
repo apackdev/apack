@@ -1,6 +1,8 @@
 import type { AppModule } from '../../AppModule.ts';
 import type { MainModuleScope } from '../../MainModuleScope.ts';
 import { protocol, net } from 'electron';
+import { onAsk } from '../../ipc.ts';
+import { addPicture } from './add-picture.ts';
 import { resolveMediaFilePath } from './paths.ts';
 import { existsSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -20,6 +22,8 @@ function readableBy(request: Request, response: Response): Response {
 
 class MediaProtocol implements AppModule {
   enable({ app }: MainModuleScope): void {
+    onAsk('media:upload', (_window, entityId, base64, mimeType) => addPicture(entityId, base64, mimeType));
+
     app.whenReady().then(() => {
       protocol.handle('media', async (request) => {
         const url = new URL(request.url);

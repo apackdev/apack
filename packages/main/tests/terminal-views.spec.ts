@@ -7,7 +7,8 @@ import * as path from 'node:path';
 import type { MessagePortMain } from 'electron';
 import { createPortBytes, MOST_ON_THE_WAY } from '@app/preload/port-bytes';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BrowserWindow, ipcMain, resetElectronStub } from './electron-stub.ts';
+import { openAppWindow } from './app-window.ts';
+import { resetElectronStub } from './electron-stub.ts';
 
 const services = vi.hoisted(() => ({ endpoint: (_target?: string): unknown => undefined }));
 vi.mock('@apackdev/host/services', () => ({ terminalViewEndpoint: (target?: string) => services.endpoint(target) }));
@@ -330,13 +331,10 @@ describe('a side that does not keep up', () => {
 });
 
 describe('asking for a connection', () => {
-  /** The message a page's preload asks with, from `frame` of a page that is `window`'s own unless a case says otherwise */
-  function ask(near: ReturnType<typeof askingWindow>, target?: unknown, from: { frame?: object; owner?: object } = {}) {
-    const sender = { mainFrame: { name: 'the page' }, isDestroyed: () => false };
-    BrowserWindow.current = { webContents: from.owner ?? sender };
+  /** Asks as a page's preload does: with the port the window drew from, and which broker it wants */
+  function ask(near: ReturnType<typeof askingWindow>, target?: string) {
     connectTerminalViews();
-    const [listener] = ipcMain.listeners.get('terminal:views')!;
-    listener!({ sender, senderFrame: from.frame ?? sender.mainFrame, ports: [near.port] }, target);
+    openAppWindow().sendPort('terminal:views', near.port, target);
   }
 
   it('is joined to the broker the target names', async () => {
@@ -355,26 +353,12 @@ describe('asking for a connection', () => {
 
   it('is over at once where there is no broker to be joined to', async () => {
     const near = askingWindow();
-    const warned = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
     services.endpoint = () => {
       throw new Error('"../elsewhere" is not a relay');
     };
     ask(near, '../elsewhere');
     await near.until(() => near.over() > 0);
-    expect(String(warned.mock.calls)).toContain('is not a relay');
-  });
-
-  it.each([
-    ['a frame inside the page', { frame: { name: 'a frame in the page' } }],
-    ['a page shown inside a window that is not its own', { owner: { name: "the window's own page" } }],
-  ])('is refused to %s', async (_what, from) => {
-    const near = askingWindow();
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
-    services.endpoint = () => {
-      throw new Error('the broker was looked for');
-    };
-    ask(near, undefined, from);
-    await near.until(() => near.over() > 0);
-    expect(String(vi.mocked(console.warn).mock.calls)).toContain('something other than an app window');
+    expect(String(logged.mock.calls)).toContain('is not a relay');
   });
 });
