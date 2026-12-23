@@ -24,7 +24,7 @@ it('publishes editor definitions without running the pack, readable from an inst
       name: 'Editor data',
       features: {},
       lifecycle: { onInit: 'src/lifecycle.ts#apply' },
-      extensions: { dsl: { rows: { entry: 'src/rows.ts', targets: ['monaco'] } } },
+      extensions: { dsl: { rows: { entry: 'src/rows.ts' } } },
     },
     files: {
       'src/rows.ts': 'export interface Row { id: string }',

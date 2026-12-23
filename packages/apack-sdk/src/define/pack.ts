@@ -62,7 +62,6 @@ type Version = `${number}.${number}.${number}`;
 /** A module whose exports a script editor in the app completes and checks against */
 export interface EditorLanguage {
   readonly entry: FilePath;
-  readonly targets: readonly 'monaco'[];
   /** Names a script has without importing them, each with its type */
   readonly globals?: Readonly<Record<string, string>>;
   /** Packages whose types are written into it */

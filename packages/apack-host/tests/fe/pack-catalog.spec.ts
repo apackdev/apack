@@ -74,7 +74,7 @@ describe('window declaration catalog', () => {
       textEditor: { suggestions: { extensions: { mention: 'never.ts#Mention' } } },
       artifacts: { memo: { icon: 'FileText', fe: 'never.vue' } },
       blocks: { reply: { kind: 'input' as const, fe: 'never.vue', be: 'never.ts#backend' } },
-      dsl: { rows: { entry: 'missing/types.ts', targets: ['monaco' as const] } },
+      dsl: { rows: { entry: 'missing/types.ts' } },
       steps: {
         memo: {
           node: { label: 'Memo', defaults: { tags: ['draft'] } },
@@ -164,7 +164,7 @@ describe('window declaration catalog', () => {
   it('is sent the definitions of scripts from the first time something asks for them, and again on each connection', () => {
     const { reader, catalog, definitions, publish } = fixture();
     const build = (...texts: [memos: string, notes: string]) => {
-      const extensions = { dsl: { memo: { entry: 'types.ts', targets: ['monaco' as const] } } };
+      const extensions = { dsl: { memo: { entry: 'types.ts' } } };
       catalog.replace(
         ['memos', 'notes'].map((id, i) =>
           installed({ id, name: id, version: '1.0.0', extensions }, { dslDefinitions: { memo: texts[i] } }),

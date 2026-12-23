@@ -239,7 +239,7 @@ describe('generated registrations', () => {
   it('keeps DSL metadata and compiled type data out of frontend registration', async () => {
     const files = await generate({
       dsl: {
-        plain: { entry: 'src/plain.ts', targets: ['monaco'], globals: { quotedName: "typeof author['book']" } },
+        plain: { entry: 'src/plain.ts', globals: { quotedName: "typeof author['book']" } },
       },
     });
     expect(files).not.toHaveProperty(['src/__generated__/dsl-types-fe.ts']);
@@ -251,7 +251,7 @@ describe('generated registrations', () => {
     const files = await generate({
       features: [{ id: 'memos', surface: { label: 'Fixture', state: writeSurfaceState('src/features/memos/fe/surface.ts') } }],
       content: { sources: { actions: 'src/content/actions' } },
-      dsl: { memo: { entry: 'src/defs/memo.ts', targets: ['monaco'], globals: { memos: 'typeof _dsl.memos' } } },
+      dsl: { memo: { entry: 'src/defs/memo.ts', globals: { memos: 'typeof _dsl.memos' } } },
     });
     expect(files['src/__generated__/pack-entry.ts']).toContain('\n  appliers,\n');
     expect(files['src/__generated__/appliers.ts']).toContain('export const appliers: ContentApplier[] = [');

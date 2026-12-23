@@ -1840,16 +1840,6 @@
                 "pattern": "^[^#]+$",
                 "description": "Path to the DSL type definition module."
               },
-              "targets": {
-                "type": "array",
-                "items": {
-                  "type": "string",
-                  "enum": [
-                    "monaco"
-                  ]
-                },
-                "description": "Editor targets for intellisense integration."
-              },
               "globals": {
                 "type": "object",
                 "propertyNames": {
@@ -1869,12 +1859,11 @@
               }
             },
             "required": [
-              "entry",
-              "targets"
+              "entry"
             ],
             "additionalProperties": false
           },
-          "description": "DSL type definitions for Monaco editor intellisense."
+          "description": "What the scripts a person writes in the app may name: one module for each kind of script."
         },
         "textEditor": {
           "type": "object",

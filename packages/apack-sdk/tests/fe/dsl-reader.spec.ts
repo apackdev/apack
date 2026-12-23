@@ -12,7 +12,7 @@ it('selects owned static definitions without consulting activation and follows c
     packId: 'author',
     origin: 'installed',
     enabled: false,
-    declaration: { entry: 'missing/types.ts', targets: ['monaco'] },
+    declaration: { entry: 'missing/types.ts' },
     definitions: 'first',
   };
   let entries: readonly DslCatalogEntry[] = [entry, { ...entry, origin: 'source', definitions: undefined }];

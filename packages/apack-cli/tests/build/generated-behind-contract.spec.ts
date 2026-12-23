@@ -105,7 +105,7 @@ function fixture(): PackManifest {
           },
         },
       },
-      dsl: { action: { entry: 'src/defs/action.ts', targets: ['monaco'], globals: { memos: 'NoteDTO' } } },
+      dsl: { action: { entry: 'src/defs/action.ts', globals: { memos: 'NoteDTO' } } },
     },
   };
 }

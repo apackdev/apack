@@ -739,7 +739,6 @@ export const StepEntrySchema = z
 export const DslEntrySchema = z
   .object({
     entry: ModulePathSchema.describe('Path to the DSL type definition module.'),
-    targets: z.array(z.enum(['monaco'])).describe('Editor targets for intellisense integration.'),
     globals: declarationRecord(z.string(), z.string()).describe('Global type mappings injected into the DSL scope.').optional(),
     inline: z
       .array(z.string())
@@ -1491,7 +1490,9 @@ const ExtensionsSchema = z
     services: ServicesSchema.describe(
       'Pack-level services, belonging to no one feature. Keys are service names on `services`, values are "path#exportName" of the service object (an object literal or a class instance, not a factory) in a source file. A feature\'s own are its `services`.',
     ).optional(),
-    dsl: declarationRecord(z.string(), DslEntrySchema).describe('DSL type definitions for Monaco editor intellisense.').optional(),
+    dsl: declarationRecord(z.string(), DslEntrySchema)
+      .describe('What the scripts a person writes in the app may name: one module for each kind of script.')
+      .optional(),
     ...FrontendConfigSchema.shape,
   })
   .strict()

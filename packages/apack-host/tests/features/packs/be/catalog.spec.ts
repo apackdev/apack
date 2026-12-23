@@ -16,7 +16,7 @@ const { native } = registry.catalog.getSnapshot();
 afterEach(() => registry.catalog.setNative(native));
 
 it('says which scripts a pack declares, and leaves their definitions to who follows those', async () => {
-  const dsl = { memo: { entry: 'types.ts', targets: ['monaco' as const] } };
+  const dsl = { memo: { entry: 'types.ts' } };
   const build = (text: string) =>
     writeInstalledPackFixture(
       path.join(resolveAppEnvironment().packsDir, PACK_ID),

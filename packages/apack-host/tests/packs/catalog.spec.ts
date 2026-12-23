@@ -99,7 +99,7 @@ describe('contribution catalog data', () => {
           },
         },
         extensions: {
-          dsl: { cold: { entry: 'src/unavailable.ts', targets: ['monaco'] } },
+          dsl: { cold: { entry: 'src/unavailable.ts' } },
           artifacts: { cold: { icon: 'FileText', fe: 'src/unavailable.vue' } },
           blocks: { cold: { kind: 'input', fe: 'src/unavailable.vue', be: 'src/unavailable.ts#backend' } },
           help: { path: 'help' },

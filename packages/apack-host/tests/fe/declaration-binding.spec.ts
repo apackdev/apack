@@ -59,7 +59,7 @@ function fixture() {
           isSuggestionActive: 'src/editor.ts#isSuggestionActive',
         },
       },
-      dsl: { notes: { entry: 'src/schema.ts', targets: ['monaco'], globals: { foo: 'Foo' } } },
+      dsl: { notes: { entry: 'src/schema.ts', globals: { foo: 'Foo' } } },
     },
   };
   expect(ManifestSchema.safeParse(manifest).error?.issues).toBeUndefined();
