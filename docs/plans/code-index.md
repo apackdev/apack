@@ -188,9 +188,9 @@ rank index is declared here, since a save changes edges and each change would co
 
 ## Budgets
 
-Accepted on readings of this repository with `npm run measure` and `npm run measure:loop`, quiet machine, date and
-conditions recorded. Acceptance criteria, not test assertions. A reading that misses is a finding to resolve; a budget
-changed to fit says why.
+Accepted on readings of this repository with `npm run measure`, and `-- --latency` for a time, which waits for a quiet
+machine; date and conditions recorded. Acceptance criteria, not test assertions. A reading that misses is a finding to
+resolve; a budget changed to fit says why.
 
 | Stage | What | Budget |
 |---|---|---|

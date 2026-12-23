@@ -445,6 +445,8 @@ export type HostSurfaceEvents = {
    * show — the code feature's CLI resolution, for one. The settings themselves are the app's.
    */
   'host/settings':
+    // What `openSettings` sends: a page by its name, or by the path of whose settings it shows
+    | { type: 'PAGE.OPEN'; page: string }
     | { type: 'HELP.OPEN'; target: import('../framework/pack-help.ts').HelpTarget }
     | { type: 'CLI_TEST_RESULT'; provider: string; success: boolean; error?: string; resolvedPath?: string };
 };
@@ -488,7 +490,7 @@ export const HOST_SURFACE_EVENT_TYPES = {
     'ONBOARDING_COMPLETE',
     'OPEN_SURFACE',
   ),
-  'host/settings': eventTypes<HostSurfaceEvents['host/settings']>()('CLI_TEST_RESULT', 'HELP.OPEN'),
+  'host/settings': eventTypes<HostSurfaceEvents['host/settings']>()('CLI_TEST_RESULT', 'HELP.OPEN', 'PAGE.OPEN'),
 } satisfies Record<keyof HostSurfaceEvents, readonly string[]>;
 
 /**

@@ -1,81 +1,113 @@
-import { afterEach, expect, it, vi } from 'vitest';
-import { createApp, defineComponent, h, nextTick, type App } from 'vue';
-import type { SurfaceNavigationItem } from '@apackdev/host/fe';
+// The surfaces beside the window: opened, shown and hidden, and each one's own menu
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { h, reactive } from 'vue';
+import { HOST, type SurfaceNavigationItem } from '@apackdev/host/fe';
 import { resolveName } from '@apackdev/sdk/ids';
+import { byRole, mount, press, settle, unmountAll } from '@apackdev/sdk/testing/fe';
 import { useGestureKeys } from '@apackdev/ui/composables/useGestureKeys';
 import Toolbar from '@/views/layout/Toolbar.vue';
 
-vi.mock('@/main', () => ({ applicationState: { send: vi.fn() } }));
-vi.mock('@/views/layout/WindowControls.vue', () => ({ default: defineComponent({ render: () => null }) }));
-const { openMenu } = vi.hoisted(() => ({ openMenu: vi.fn() }));
-vi.mock('@/views/layout/ToolbarSurfaceContextMenu.vue', () => ({
-  default: defineComponent({ expose: ['open'], methods: { open: openMenu }, render: () => null }),
-}));
-let app: App | undefined;
-afterEach(() => {
-  app?.unmount();
-  app = undefined;
-});
+vi.mock('@/views/settings/contextual-help', () => ({ useContextualHelp: () => ({ hasHelp: () => false, openFeatureHelp: () => {} }) }));
 
-it('selects a loaded tab and opens an unloaded one through the shell, dimmed and labelled as not loaded', async () => {
-  const surfaces: SurfaceNavigationItem[] = [
-    { id: resolveName('view', 'alpha'), label: 'Alpha', visible: true, loaded: true },
-    { id: resolveName('view', 'beta'), label: 'Beta', visible: true, loaded: false },
-  ];
-  const selected = vi.fn();
-  const opened = vi.fn();
-  const el = document.createElement('div');
-  app = createApp(
-    defineComponent({
-      setup: () => () =>
-        h(Toolbar, {
-          surfaces,
-          activeSurface: { id: 'alpha/view' } as never,
-          onSelectSurface: selected,
-          onOpenSurface: opened,
-        }),
-    }),
-  );
-  app.mount(el);
-  await nextTick();
-  const button = (id: string) => el.querySelector<HTMLButtonElement>(`[data-onboarding-id="surface-${id}"]`)!;
-  expect(button('beta/view').title).toBe('Beta (not loaded yet)');
-  expect(button('beta/view').className).toContain('opacity-50');
-  expect(button('alpha/view').className).not.toContain('opacity-50');
-  button('alpha/view').click();
-  button('beta/view').click();
-  expect(selected.mock.calls).toEqual([['alpha/view']]);
-  expect(opened.mock.calls).toEqual([['beta/view']]);
-});
-
-it("opens a surface's menu and pops it out from the keyboard", async () => {
+const popout = vi.fn();
+beforeEach(() => {
+  // Chromium asks for the menu of Shift+F10 itself everywhere but there
   vi.stubGlobal('navigator', { platform: 'MacIntel' });
-  const popout = vi.fn();
   vi.stubGlobal('electronAPI', { surfaces: { popout } });
-  const surface: SurfaceNavigationItem = { id: resolveName('view', 'alpha'), label: 'Alpha', visible: true, loaded: true };
-  const el = document.body.appendChild(document.createElement('div'));
-  try {
-    app = createApp(
-      defineComponent({
-        setup() {
-          useGestureKeys();
-          return () => h(Toolbar, { surfaces: [surface], activeSurface: { id: 'other/view' } as never });
-        },
-      }),
-    );
-    app.mount(el);
-    await nextTick();
-    const button = el.querySelector<HTMLButtonElement>('[title="Alpha"]')!;
-    button.focus();
-    const press = (key: string, modifiers: KeyboardEventInit) =>
-      button.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...modifiers }));
+});
+afterEach(() => {
+  unmountAll();
+  vi.unstubAllGlobals();
+  vi.clearAllMocks();
+});
 
-    press('F10', { shiftKey: true });
-    expect(openMenu).toHaveBeenCalledExactlyOnceWith(expect.anything(), surface);
-    press('Enter', { metaKey: true });
-    expect(popout).toHaveBeenCalledExactlyOnceWith('alpha/view', 'Alpha');
-  } finally {
-    el.remove();
-    vi.unstubAllGlobals();
-  }
+const surface = (id: string, more: Partial<SurfaceNavigationItem> = {}): SurfaceNavigationItem => ({
+  id: resolveName(id, 'fixture'),
+  label: id,
+  visible: true,
+  loaded: true,
+  ...more,
+});
+
+/** The toolbar in a window that does what it asks, and what it asked */
+async function draw(...surfaces: SurfaceNavigationItem[]) {
+  const shown = reactive(surfaces);
+  const asked: unknown[][] = [];
+  await mount({
+    setup() {
+      useGestureKeys();
+      return () =>
+        h(Toolbar, {
+          surfaces: shown,
+          activeSurface: surface('notes'),
+          onSelectSurface: (id: string) => asked.push(['select', id]),
+          onOpenSurface: (id: string) => asked.push(['open', id]),
+          onSetVisible(id: string, visible: boolean) {
+            asked.push([visible ? 'show' : 'hide', id]);
+            shown.find((each) => each.id === id)!.visible = visible;
+          },
+        });
+    },
+  });
+  return asked;
+}
+const buttons = () => [...document.querySelectorAll('nav button')].map((button) => button.getAttribute('aria-label'));
+const rightClick = async (on: Element) => {
+  on.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+  await settle();
+};
+
+it('selects a loaded surface, and opens one that is not through the shell, dimmed and labelled as such', async () => {
+  const asked = await draw(surface('notes'), surface('code', { loaded: false }), surface('logs', { visible: false }));
+  expect(buttons()).toEqual(['notes', 'code (not loaded yet)']);
+  expect(byRole('button', 'notes').getAttribute('aria-current')).toBe('page');
+  const isDimmed = (name: string) => byRole('button', name).classList.contains('opacity-50');
+  expect([isDimmed('notes'), isDimmed('code (not loaded yet)')]).toEqual([false, true]);
+  byRole('button', 'notes').click();
+  byRole('button', 'code (not loaded yet)').click();
+  expect(asked).toEqual([
+    ['select', 'fixture/notes'],
+    ['open', 'fixture/code'],
+  ]);
+});
+
+it('pops a surface out, and hides it, from the keyboard', async () => {
+  const asked = await draw(surface('notes'), surface('code'));
+  byRole('button', 'code').focus();
+  await press('Enter', { metaKey: true });
+  expect(popout).toHaveBeenCalledExactlyOnceWith('fixture/code', 'code');
+
+  await press('F10', { shiftKey: true });
+  await settle();
+  byRole('menuitem', 'Hide code').focus();
+  await press('Enter');
+  await settle();
+  expect(asked).toEqual([['hide', 'fixture/code']]);
+  expect(buttons()).toEqual(['notes']);
+});
+
+it('leaves the settings where they are, which is the way back to everything hidden', async () => {
+  await draw(surface('notes'), surface('settings', { id: HOST.settings, isPinned: true }));
+  await rightClick(byRole('button', 'settings'));
+  expect([...document.querySelectorAll('[role="menuitem"]')].map((row) => row.textContent?.trim())).toEqual(['Pop out']);
+  await press('Escape');
+  await settle();
+  await rightClick(document.querySelector('nav')!);
+  expect(byRole('menuitemcheckbox', 'settings').hasAttribute('data-disabled')).toBe(true);
+});
+
+it('shows and hides one surface after another in one go', async () => {
+  const asked = await draw(surface('notes'), surface('code'), surface('logs', { visible: false }));
+  await rightClick(document.querySelector('nav')!);
+  const row = (name: string) => byRole('menuitemcheckbox', name);
+  expect(['notes', 'code', 'logs'].map((name) => row(name).getAttribute('aria-checked'))).toEqual(['true', 'true', 'false']);
+  row('code').click();
+  await settle();
+  row('logs').click();
+  await settle();
+  expect(asked).toEqual([
+    ['hide', 'fixture/code'],
+    ['show', 'fixture/logs'],
+  ]);
+  expect(['notes', 'code', 'logs'].map((name) => row(name).getAttribute('aria-checked'))).toEqual(['true', 'false', 'true']);
 });

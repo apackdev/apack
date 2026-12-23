@@ -1,9 +1,9 @@
 # Windows development VM
 
-Use this machine for interactive Windows development, compiler/native debugging and focused Windows
-validation. Do not dispatch a new GitHub Actions job for each hypothesis when the same failing case
-can be inspected here. Fresh runners remain useful for clean reproduction and the goal's required
-final acceptance; this guide does not remove those gates.
+Use this machine for interactive Windows development and focused Windows validation. Do not dispatch a new
+GitHub Actions job for each hypothesis when the same failing case can be inspected here. Fresh runners
+remain useful for clean reproduction and a goal's required final acceptance; this guide does not remove
+those gates.
 
 This is a development environment, not a production machine or a permanent CI runner. Guidance is
 current as of **2026-10-18**. Read [CLAUDE.md](../../../CLAUDE.md) and the active task before running
@@ -18,16 +18,8 @@ small experiment. That obscured failures and discarded useful process state. An 
 allows immediate reruns, process inspection and retention of a failing workspace without changing
 the developer's Mac.
 
-The developer's daily-use Mac also suffered a system-wide launch incident during sustained native
-compiler testing. Unrelated apps stopped launching; restarting recovered the machine. The cause is
-**not established**. Repeated executable/native-library assessments were observed, but correlation
-does not prove that our tests caused the incident or explain its mechanism. Preserve that distinction;
-see the [incident evidence](../../archive/references/evidence/build-input-snapshot-proof.md#macos-launch-policy-investigation-2026-10-17).
-
-Keep real Windows compiler/native execution here. macOS-specific execution still needs a disposable
-macOS runner, and Linux-specific execution needs Linux. A Windows VM cannot establish either platform's
-loader behavior. Never bypass the macOS test guard with fabricated GitHub runner variables, change
-Gatekeeper settings, or resume captured-runtime/native batches on the daily-use Mac.
+What it shows is Windows alone. Linux has the test container (`npm run test:linux`), and what only macOS does
+needs a Mac or a macOS runner. Never change Gatekeeper settings on the daily-use Mac to get a test to run.
 
 ## Environment and ownership
 
@@ -62,9 +54,9 @@ moves: the VM matches the current CI OS family, not GitHub's entire software inv
 
 Treat this as a shared machine. Before running a build or test, establish who owns it and whether another
 agent has active work. One agent owns expensive execution at a time. Separate checkouts alone do not
-isolate CPU, memory, native processes, OS loader state or shutdown. Do not start parallel compiler
-suites, deallocate, restore a snapshot, reinstall tools, or remove another agent's retained directories
-while that agent is working.
+isolate CPU, memory, native processes, OS loader state or shutdown. Do not start parallel suites,
+deallocate, restore a snapshot, reinstall tools, or remove another agent's retained directories while
+that agent is working.
 
 ## Access from the developer's Mac
 
@@ -264,7 +256,6 @@ log at `C:\apack-setup\npm-ci.log`; the retry uses `npm-ci-git-bash.log` so the 
 
 ```powershell
 Set-Location C:\src\apack
-$env:APACK_CHAIN_CORES = '2'
 cmd.exe /d /c 'npm ci --no-audit --no-fund > C:\apack-setup\npm-ci.log 2>&1'
 if ($LASTEXITCODE -ne 0) { throw 'npm ci failed; inspect C:\apack-setup\npm-ci.log' }
 ```
@@ -280,37 +271,9 @@ Installing dependencies does not build every workspace. Inspect the current pack
 the existing `npm run packages:ensure` when the selected test needs matching package output. Build only
 what the task requires. Do not copy CI's whole workflow into the VM as an unexamined setup command.
 
-## Native compiler setup
-
-The installed C++ tools are discoverable through `vswhere.exe`; they are not necessarily on PATH in an
-ordinary SSH shell. The repository already owns the matching Node headers/import-library and MSVC
-environment setup in `.github/scripts/setup-node-native-sdk.ps1` (deleted in `03f86c3a59`).
-Reuse it rather than writing a second native-fixture toolchain setup.
-
-That helper emits variables to a `GITHUB_ENV` file. For an interactive Windows shell, give it a local
-output file and import those values into the same shell that will run the selected test:
-
-```powershell
-Set-Location C:\src\apack
-$env:RUNNER_TEMP = 'C:\apack-setup\native-sdk'
-New-Item -ItemType Directory -Force $env:RUNNER_TEMP | Out-Null
-$env:GITHUB_ENV = Join-Path $env:RUNNER_TEMP ('environment-' + [guid]::NewGuid().ToString('N') + '.txt')
-& .\.github\scripts\setup-node-native-sdk.ps1
-foreach ($line in Get-Content $env:GITHUB_ENV) {
-  $name, $value = $line -split '=', 2
-  Set-Item -Path ('Env:' + $name) -Value $value
-}
-```
-
-These two paths adapt the helper's file interface; they do **not** make this a GitHub runner. Do not
-set `GITHUB_ACTIONS`, `RUNNER_ENVIRONMENT` or other identity flags to bypass a platform guard. Keep
-`APACK_TEST_NODE_HEADERS`, `APACK_TEST_NODE_IMPORT_LIBRARY`, PATH, INCLUDE, LIB and LIBPATH in the test
-shell; a different SSH connection does not inherit that shell's variables. Helpers and workflows can
-change, so read the current helper before using the example.
-
-Keep useful source paths intact. Run native cases from the real Windows checkout rather than an
-unrecorded copied file tree. Do not move a source into a package boundary, delete a dependency, or
-alter loader environment just to make a refusal/pass easier to obtain.
+Run cases from the real Windows checkout rather than from a copied file tree nobody recorded. Do not move
+a source into a package boundary, delete a dependency, or alter the loader's environment just to make a
+refusal or a pass easier to obtain.
 
 Use the test harness's owned fixture, profile, cache and temporary-directory interfaces. Do not share
 generated output or dependencies between different source checkouts, change machine-wide TEMP/TMP,
@@ -322,45 +285,40 @@ removing them; keep useful failed work until it is captured or explicitly dispos
 
 1. **State the question.** Identify the failing case, source commit, expected behavior, relevant owner
    and evidence that will distinguish a missed rebuild, incorrect loading, or actual slowness.
-2. **Prepare once.** Confirm source/toolchain/dependency state and ownership of the VM. Set the two-core
-   budget. Build matching packages only if their inputs changed or required output is absent/stale.
+2. **Prepare once.** Confirm source/toolchain/dependency state and ownership of the VM. Use two cores:
+   `--maxWorkers=2` for vitest, `--cores 2` for the chain. Build matching packages only if their inputs
+   changed or required output is absent/stale.
 3. **Run one case.** Preserve its stdout/stderr, runner report, exit code and retained fixture paths.
    Use the existing test's cleanup and deadline contract. Do not raise timeouts before diagnosing why
    the case failed or what work is still active.
-4. **Inspect the actual process.** Use its owned PID, exact loaded DLL paths, file operations, relevant
-   environment and compiler observations. Preserve the failing workspace when necessary; do not run
-   a cleanup sweep before capturing evidence.
+4. **Inspect the actual process.** Use its owned PID, exact loaded DLL paths, file operations and relevant
+   environment. Preserve the failing workspace when necessary; do not run a cleanup sweep before capturing
+   evidence.
 5. **Fix the demonstrated cause.** Run the reproducer, then the affected suite. Broaden only for a
    named coverage gap, not because another large run might provide a clue.
 6. **Checkpoint and hand off.** Record the source and result, return useful fixes to their owning
    branch, and keep required broader/final acceptance explicit. Save work, then deallocate when idle.
 
-Example of a focused native integration invocation **on Windows**, after preparing its dependencies
-and native environment; replace the pattern with one existing test name:
+Example of one case run **on Windows**, with the spec and the test name replaced by the ones in question:
 
 ```powershell
-$env:APACK_CHAIN_CORES = '2'
 $case = '<one existing test name>'
 $runRoot = Join-Path 'C:\apack-setup\runs' ([guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force $runRoot | Out-Null
-$report = Join-Path $runRoot 'native-result.json'
-node node_modules/vitest/vitest.mjs run --config vitest.integration.config.ts `
-  --project @apackdev/cli packages/apack-cli/tests/build/compiler-pe-libraries.native.spec.ts `
+$report = Join-Path $runRoot 'result.json'
+node scripts/with-source.mjs node node_modules/vitest/vitest.mjs run `
+  --config vitest.integration.config.ts --project '@apackdev/cli' `
+  packages/apack-cli/tests/build/pack-build.integration.spec.ts `
   --testNamePattern "$case" --bail=1 `
   --maxWorkers=1 --no-file-parallelism `
   --reporter=default --reporter=json --outputFile="$report"
-if ($LASTEXITCODE -ne 0) { throw 'Focused native case failed' }
+if ($LASTEXITCODE -ne 0) { throw 'The case failed' }
 ```
 
 Confirm the report contains the intended executed case; a matching command with zero selected tests
-does not pass acceptance. Other suites may require source-resolution conditions; copy the relevant
-current workflow step's conditions, not unrelated global environment. Do not leave `NODE_OPTIONS`
-pointing at a diagnostic preload for later tests.
-
-Launch Electron compiler probes through the existing Node process harness with explicit pipes and
-an awaited exit code. Shell success alone does not establish that the probe ran; retain its actual
-stdout/stderr, owned PID or launch receipt and runtime versions. See the
-[CommonJS control evidence](../../archive/references/evidence/build-input-snapshot-proof.md#commonjs-native-lookup-observation-checkpoint--2026-10-18).
+does not pass acceptance. The commands to copy from are the
+[Windows job's](../../../.github/workflows/pack-build.yml). Do not leave `NODE_OPTIONS` pointing at a
+diagnostic preload for later tests.
 
 Windows module inspection can help attribute DLL loading:
 
@@ -369,11 +327,10 @@ Get-Process -Id <owned-process-id> -Module | Select-Object ModuleName, FileName
 ```
 
 Use a shell with the correct architecture and privileges, and inspect the actual child process, not
-just the harness. Basename presence does not prove which file was loaded; correlate full paths with
-the compiler owner's receipts and lifetime. A failed enumeration is an observation failure, not proof
-that a DLL is absent. Process Monitor and Process Explorer are useful additional Microsoft tools when
-needed; scope capture to owned processes and stop it afterward rather than collecting the whole VM
-indefinitely.
+just the harness. Basename presence does not prove which file was loaded: compare full paths. A failed
+enumeration is an observation failure, not proof that a DLL is absent. Process Monitor and Process
+Explorer are useful additional Microsoft tools when needed; scope capture to owned processes and stop it
+afterward rather than collecting the whole VM indefinitely.
 
 ### Evidence and final acceptance
 
@@ -405,9 +362,10 @@ it looked like it worked.
 
 VM execution is real Windows evidence and is the preferred investigation path. A long-lived machine
 can still accumulate state that masks undeclared dependencies. Use a clean snapshot or a fresh runner
-to verify that concern once the fix converges. The existing goal still requires its final committed-source
-strict `--all` acceptance on the approved disposable environment. Do not relabel a focused VM pass as
-that final gate or automatically rerun every previously accepted platform case after each edit.
+to verify that concern once the fix converges: `gh workflow run ci.yml --ref <branch> -f pack_build=true`
+builds the shipped pack and runs the build's own specs on a fresh Windows machine and a fresh Linux one.
+Do not relabel a focused VM pass as a final gate, or automatically rerun every previously accepted
+platform case after each edit.
 
 ## Common problems
 
@@ -416,11 +374,10 @@ that final gate or automatically rerun every previously accepted platform case a
 | SSH times out | Confirm the VM is running, then check the approved source IP against the current network. Do not create another VM or open SSH to everyone. |
 | SSH host key changed | Establish whether the owner rebuilt/restored the machine; verify the key through Azure before trusting it. |
 | Azure says no subscriptions | Confirm the active subscription and tenant in the portal; target CLI login to that tenant. This is not a reason to upgrade the trial. |
-| `cl.exe`, headers or `node.lib` missing | Use the existing native SDK/MSVC helper and import its output in the same test shell. Check the completed Build Tools installation before reinstalling it. |
 | npm prints warnings or `NativeCommandError` | Inspect its actual exit code and full log. Keep the workflow's Node pin; do not update dependencies to conceal setup warnings. |
 | npm fails with `'['` / `'true' is not recognized` | Verify npm's script shell is the installed Git Bash; the current root lifecycle hook uses POSIX syntax. Keep Windows Node, not WSL. |
 | An SSH session ends during a long operation | Reconnect and inspect that operation's log, completion marker and owned processes. Do not assume failure or start a duplicate installer/build. |
-| Tests time out | Preserve the selected case's evidence. Check whether it is still compiling, awaiting an event, or blocked on I/O before changing any deadline. |
+| A test is ended as stalled | Preserve the selected case's evidence: the failure says what it waited for and what its processes were doing. Find out why before changing any limit. |
 
 First dependency installation has an empty cache and can take minutes. Initial npm logs on this VM
 showed successful registry downloads with long elapsed fetch times; that is not evidence of a compiler

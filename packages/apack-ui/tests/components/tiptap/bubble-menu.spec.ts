@@ -11,6 +11,7 @@ let editor: Editor;
 afterEach(() => {
   unmountAll();
   closeTexts();
+  vi.unstubAllGlobals();
 });
 
 const PAGE = { mode: 'editor' } as const;
@@ -124,6 +125,29 @@ describe('a link', () => {
     await remove();
     expect(editor.getHTML()).toBe(PLAIN);
     expect(field()).toBeNull();
+  });
+
+  it('is asked for over the text, which the taller bar would hide', async () => {
+    let grow = () => {};
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(changed: () => void) {
+          grow = changed;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    await open('<p>one two</p>', 'two');
+    const bar = byRole('toolbar', 'Text format');
+    const height = vi.spyOn(bar, 'offsetHeight', 'get').mockReturnValue(38);
+    grow();
+    await vi.waitFor(() => expect(bar.style.top).toBe(`${400 - 8 - 38}px`));
+    byRole('button', 'Add link').click();
+    height.mockReturnValue(75);
+    grow();
+    await vi.waitFor(() => expect(bar.style.top).toBe(`${400 - 8 - 75}px`));
   });
 
   it('is left as it is with Escape', async () => {

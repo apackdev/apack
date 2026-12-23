@@ -100,7 +100,7 @@ export interface StreamHandle {
  * The API server auto-loads `packages/server/.env` via `process.loadEnvFile()`, so a
  * developer's `ANTHROPIC_API_KEY` can be in its environment (the app's own
  * model calls don't read it: `services.inference` uses the key selected in
- * Settings → Secrets). The Claude CLI treats env-var API keys as an
+ * Settings → Providers). The Claude CLI treats env-var API keys as an
  * "external" credential and prefers them over the user's stored
  * `claude auth login` session — so without this scrub, every CLI
  * subprocess we spawn would try to authenticate with that key and

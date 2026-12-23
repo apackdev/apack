@@ -1529,7 +1529,7 @@ export interface EnsurePackagesOptions {
   readonly report?: (message: string) => void;
 }
 
-/** Builds every one of the packages when any of them is stale; a no-op when they are all up to date */
+/** Builds each package that is stale, and nothing when none is */
 export function ensurePackagesBuilt({
   wait = () => {
     const waitedFor = waitForPackageBuild();

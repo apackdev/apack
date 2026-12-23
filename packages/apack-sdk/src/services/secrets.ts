@@ -57,7 +57,7 @@ export interface UserSecrets {
 
 /**
  * The user's API keys, as metadata: list, select, rename and delete them, and the calling pack's own secrets.
- * Adding a key or replacing its value happens only in Settings → Secrets (the host's `secrets` procedures), so no
+ * Adding a key or replacing its value happens only in Settings → Providers (the host's `secrets` procedures), so no
  * key's value passes through packs or events. The host implements it, bound to the pack calling it.
  */
 export interface SecretsService extends UserSecrets {

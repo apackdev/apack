@@ -8,8 +8,10 @@ import { execFile, execFileSync, type SpawnSyncReturns } from 'child_process';
 import { createRequire } from 'module';
 import { _appDirOf, resolveAppEnvironment } from '@apackdev/sdk/env';
 import type { UntypedAskOutcome } from '@apackdev/sdk/events';
+import type { SettingsPageTarget } from '@apackdev/sdk/fe';
 import { resolveName } from '@apackdev/sdk/ids';
 import { answerWhileWorking, processWork } from '@apackdev/sdk/progress';
+import { settingsTargetPath } from '@apackdev/sdk/types';
 import type { ShellRuntime } from '@apackdev/host/fe';
 import { installPackFromLocal, PACK_LOAD_MESSAGES, packManifestFile } from '@apackdev/host/packs';
 import { readApiRuntimeFile } from '@apackdev/host/transport/tool-socket';
@@ -44,6 +46,8 @@ export interface AppDriver {
    */
   report: (name: string, value: unknown) => Promise<string>;
   navigate: (surfaceId: string) => Promise<void>;
+  /** Opens a page of Settings, named as the SDK's `openSettings` names it, and waits until it is the one on screen */
+  openSettings: (page: SettingsPageTarget) => Promise<void>;
   waitForState: (check: string, timeout?: number) => Promise<void>;
   waitForSurface: (surfaceId: string, timeout?: number) => Promise<void>;
   /**
@@ -822,6 +826,16 @@ export function createAppDriver(page: Page, screenshotDir: string, appPid?: numb
         id0,
         { timeout: 30_000 },
       );
+    },
+
+    openSettings: async (settingsPage) => {
+      await app.navigate('host/settings');
+      const name = typeof settingsPage === 'string' ? settingsPage : settingsTargetPath(settingsPage).join('/');
+      await page.evaluate(
+        (opened) => (window as AppWindow).applicationState!.sendToSurface('host/settings', { type: 'PAGE.OPEN', page: opened }),
+        name,
+      );
+      await page.locator(`[data-settings-page="${name}"]`).waitFor({ timeout: 30_000 });
     },
 
     waitForSurface: async (surfaceId, timeout = 30_000) => awaitShell(page, { kind: 'surface', ref: resolveFeature(surfaceId) }, timeout),

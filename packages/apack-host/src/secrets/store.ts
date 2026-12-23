@@ -220,7 +220,7 @@ export function createSecretsStore(options: SecretsStoreOptions): SecretsStore {
       secret.value,
       aad(secret.id, secret.provider),
       new Error(
-        `The ${_secretProviderLabel(secret.provider)} key "${secret.label}" can't be read on this machine: enter it again in Settings → Secrets`,
+        `The ${_secretProviderLabel(secret.provider)} key "${secret.label}" can't be read on this machine: enter it again in Settings → Providers`,
       ),
     );
 

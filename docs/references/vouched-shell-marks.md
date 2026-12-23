@@ -23,7 +23,7 @@ boundary against local programs.
 
 ## The rules
 
-1. **One mode per session, fixed when it is spawned.** The code feature mints a key (16 random bytes, hex)
+1. **One mode per session, fixed when it is spawned.** The terminal feature mints a key (16 random bytes, hex)
    for every shell it arranges a hook for, puts it in the shell's environment as `APACK_MARKS_KEY`, and
    passes it to the broker in the spawn (`marksKey`). That session is **keyed**: its command records, and
    its answer to "is a command running", come only from marks that carry the key. A session spawned
@@ -51,7 +51,7 @@ ESC ] 633 ; V ; S ; <seq> ; <key> ; <line> BEL
 ESC ] 633 ; V ; F ; <seq> ; <key> ; <status> ; <cwd> BEL
 ```
 
-The hooks (`packages/default-setup/src/features/code/be/services/shell-integration.ts`) go on printing
+The hooks ([`shell-integration.ts`](../../packages/default-setup/src/features/terminal/be/shell-integration.ts)) go on printing
 the standard prompt marks, OSC 133 and OSC 7: the terminal core flags prompt rows from them and a tab's
 title follows the directory. In a keyed session the broker takes no record and no "idle" from them.
 
@@ -87,11 +87,11 @@ Known limits, each stated where the hook is written:
 
 - The broker's suite: properties over generated input (bytes that do not hold the key change no record;
   the session's own stream fed again changes nothing), and cases against the real binary.
-- `packages/default-setup/tests/features/code/be/services/shell-marks.spec.ts` runs bash and zsh for
+- [`shell-marks.spec.ts`](../../packages/default-setup/tests/features/terminal/be/shell-marks.spec.ts) runs bash and zsh for
   real: every keyed mark carries the key and the next number, a command's child has no key in its
   environment, and the fields are where the grammar says for a line holding `;`, the mark's own text, or
   control characters.
-- `terminal-vouches-for-its-marks.spec.ts`: the code feature mints a key where it arranges a hook and
-  none where it does not.
+- [`vouches-for-its-marks.spec.ts`](../../packages/default-setup/tests/features/terminal/be/vouches-for-its-marks.spec.ts): the
+  terminal feature mints a key where it arranges a hook and none where it does not.
 - fish and PowerShell run by hand in containers, and the built app driven with a forged finish:
   [evidence](../goals/evidence/terminal-view.md).

@@ -8,6 +8,7 @@ import { boundFeHost } from '../runtime/fe-host.ts';
 import { getDesignated, hasDesignation } from '../designations/index.ts';
 import type { SurfaceEvent } from './shell.ts';
 import { splitRef } from '../ids/refs.ts';
+import { settingsTargetPath, type SettingsTarget } from '../types/settings.ts';
 import { _runDelivery } from '../events/delivery.ts';
 import { summarizeUrl, webUrlProblem } from '../utils/web-url.ts';
 import { createLogger } from '../logger/index.ts';
@@ -62,6 +63,17 @@ export function openLink(url: string): void {
     const event = { type: 'LINK.OPEN', url };
     _runDelivery({ receiver: ref, event }, () => sys.send({ ref }, event));
   } else window.electronAPI?.shell?.openExternal(url);
+}
+
+/** The app's own pages of Settings */
+export type AppSettingsPage = 'application' | 'providers' | 'projects' | 'personal' | 'json' | 'help';
+
+/** A page of Settings: one of the app's own, or that of a feature's settings or of a pack's group of them */
+export type SettingsPageTarget = AppSettingsPage | Exclude<SettingsTarget, { kind: 'app' }>;
+
+/** Open a page of Settings. */
+export function openSettings(page: SettingsPageTarget): void {
+  untypedOpenSurface('host/settings', { type: 'PAGE.OPEN', page: typeof page === 'string' ? page : settingsTargetPath(page).join('/') });
 }
 
 /** Open Settings → Help at the index, a feature's articles, or one pack-qualified article. */

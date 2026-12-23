@@ -81,6 +81,6 @@ it('asks for a change, and hands its form what is wrong with it', async () => {
       },
     },
   ]);
-  backend.asked[0]!.answer({ ok: false, failure: { kind: 'refused', message: 'invalid', problems: ['must be shorter'] } } as never);
+  backend.asked[0]!.answer({ ok: false, failure: { kind: 'refused', message: 'invalid', problems: ['must be shorter'] } });
   expect(await write).toEqual({ status: 'refused', problems: ['must be shorter'] });
 });

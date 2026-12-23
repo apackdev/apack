@@ -481,6 +481,7 @@ The fixture honors the CLI's resolved `APACK_HOST_EXECUTABLE` or `APACK_HOST_ROO
 |--------|-------------|
 | `screenshot(name)` | Save PNG to screenshots directory as `{name}.png` |
 | `navigate(surfaceId)` | Open a surface, named as the pack's code names one, and wait until it is the active one and its canvas is on screen |
+| `openSettings(page)` | Open a page of Settings, named as `openSettings` of `@apackdev/sdk/fe` names it (`'projects'`, `{ kind: 'feature', featureRef: 'my-pack/memos' }`), and wait until it is on screen |
 | `getState()` | The shell's state path (e.g. `'running.connected'`) |
 | `getContext()` | Returns `{ activeSurfaceId, surfaceIds }` |
 | `sendEvent(event)` | Send any event object to `applicationState` |
