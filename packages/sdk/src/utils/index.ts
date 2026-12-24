@@ -26,7 +26,7 @@ export type { MediaRef, ResolvedMedia } from './media.ts';
 export { writeExportJson } from './export.ts';
 
 // --- Content (direct) ---
-export { importCompiledContent, loadJSON, selectsAll, registeredContentKeys, applyRecord } from './apply.ts';
+export { importCompiledContent, loadJSON, selectsAll, applyRecord } from './apply.ts';
 export type {
   ApplyResult,
   ImportResult,

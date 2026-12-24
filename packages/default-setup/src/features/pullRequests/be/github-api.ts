@@ -85,8 +85,7 @@ export const sameRepo = (one: GitHubRepo | null | undefined, other: GitHubRepo |
   !!one && !!other && one.owner.toLowerCase() === other.owner.toLowerCase() && one.name.toLowerCase() === other.name.toLowerCase();
 
 /** Which pull requests a list shows */
-export const PR_LIST_STATES = ['open', 'closed', 'merged', 'all'] as const;
-export type PRListState = (typeof PR_LIST_STATES)[number];
+export type PRListState = 'open' | 'closed' | 'merged' | 'all';
 
 /** A page of a list of pull requests, newest first, and the cursor of the next where there is one */
 export interface PRListPage {

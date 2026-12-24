@@ -97,11 +97,6 @@
       "types": "./dist/composables/announce.d.ts",
       "default": "./dist/composables/announce.js"
     },
-    "./composables/useClickOutside": {
-      "@apackdev/source": "./src/composables/useClickOutside.ts",
-      "types": "./dist/composables/useClickOutside.d.ts",
-      "default": "./dist/composables/useClickOutside.js"
-    },
     "./composables/useDebounce": {
       "@apackdev/source": "./src/composables/useDebounce.ts",
       "types": "./dist/composables/useDebounce.d.ts",

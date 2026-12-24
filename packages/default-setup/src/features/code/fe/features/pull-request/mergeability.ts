@@ -7,10 +7,10 @@ type StatusCheck = Read<NonNullable<GhPullRequest['statusCheckRollup']>[number]>
 const FAILED = new Set(['FAILURE', 'CANCELLED', 'TIMED_OUT', 'ACTION_REQUIRED']);
 const RUNNING = new Set(['QUEUED', 'IN_PROGRESS', 'PENDING']);
 
-export const isFailing = ({ conclusion, state }: StatusCheck): boolean =>
+const isFailing = ({ conclusion, state }: StatusCheck): boolean =>
   (!!conclusion && FAILED.has(conclusion)) || state === 'FAILURE' || state === 'ERROR';
 
-export const isPending = ({ status, conclusion, state }: StatusCheck): boolean =>
+const isPending = ({ status, conclusion, state }: StatusCheck): boolean =>
   status ? RUNNING.has(status) && !conclusion : state === 'PENDING';
 
 /** What stands in the way of a merge */

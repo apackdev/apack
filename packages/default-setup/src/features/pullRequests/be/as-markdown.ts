@@ -37,7 +37,7 @@ export const pullRequestAsMarkdown = (
 
 const saidBy = ({ author, createdAt }: Pick<GhPRComment, 'author' | 'createdAt'>) => `@${author.login} — ${createdAt.slice(0, 10)}`;
 
-export function asMarkdown(
+function asMarkdown(
   { number, title, headRefName, baseRefName, author, state, isDraft, url, body }: GhPullRequest,
   comments: readonly GhPRComment[],
   threads: readonly GhReviewThread[],
