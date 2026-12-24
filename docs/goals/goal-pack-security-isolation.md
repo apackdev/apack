@@ -30,13 +30,13 @@ settings nor discovery requires a sandbox first.
 ## Background
 
 Pack backends load into the API process; pack frontends import into the app renderer and contribute
-executable components. Generated types and manifest metadata currently constrain supported authoring,
-but do not contain arbitrary code sharing the host's execution environment. The existing `permissions`
-field is descriptive metadata, not an enforced grant.
+executable components. Generated types and pack rules currently constrain supported authoring, but do not
+contain arbitrary code sharing the host's execution environment. A pack declares no permissions, and none
+is shown to whoever installs one.
 
 The [manifest maturity plan](../archive/plans/manifest-maturity.md) separates declared consumed APIs from
 security permissions. [Settings extraction](../archive/plans/settings-architecture.md) defines shared
-cross-pack mutation by default, with optional owner-only mutation through the supported API. The
+cross-pack mutation by default; the owner-only mutation it left optional is no longer offered. The
 [discovery plan](../archive/plans/discovery-without-activation.md) makes declared surfaces inspectable without
 loading code. None establishes a sandbox for malicious pack code.
 
@@ -140,11 +140,11 @@ errors and retirement behavior that the broker will enforce. API filtering alone
   the user may deliberately grant. Include dependencies and build/install hooks, not just runtime entries.
 - **Trusted code policy:** whether any host-shipped or explicitly approved code is exempt, how the host
   establishes that trust, and how a modified build, user fork, dependency or update affects it. Neither
-  default-setup's ID nor a manifest's `builtIn` claim establishes trust.
+  default-setup's ID nor anything a manifest claims establishes trust.
 - **Execution boundary:** backend sandbox and frontend realm/origin isolation on supported platforms;
   determine the actual restrictions, not just where code runs.
 - **Data contract:** replacing or adapting synchronous EARS access across isolation, transaction
-  atomicity, query subscriptions and cross-pack repositories. Do not assume synchronous RPC is viable.
+  atomicity and query subscriptions. Do not assume synchronous RPC is viable.
 - **Permission vocabulary:** concrete resources/actions, grant lifecycle, update escalation, revocation
   and user presentation. Start from audited operations rather than broad service-name booleans.
 - **Revocation semantics:** define authorization/commit points for in-flight reads, writes and delegated
@@ -182,8 +182,8 @@ repeated full suites to choose a mechanism.
 
 Prove these representative cases together:
 
-1. Onboarding works without database administration; the real Database consumer can perform explicitly
-   granted backup/import/reset operations. Denied administration fails before side effects.
+1. Onboarding works without database administration, which no pack is offered: backup, import and reset
+   are the app's own, in its Settings. A pack's attempt at one fails before side effects.
 2. A real EARS query, transaction and subscription work across the boundary with specified atomicity,
    ownership and lifecycle semantics. Prototype the required async/API change rather than assuming
    synchronous RPC preserves the current model.

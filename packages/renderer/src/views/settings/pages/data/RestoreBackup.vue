@@ -1,5 +1,5 @@
 <template>
-  <Section title="Restore a backup" help="Puts what a backup holds in the place of what the app holds now.">
+  <Section title="Restore a backup" help="Replaces the data in apack with the data in a backup.">
     <form class="flex min-w-0 flex-col gap-4" @submit.prevent="found && emit('restore', folder, found)">
       <FolderField v-model="folder" label="Restore from" :error="problem" @choose="lookNow" />
       <dl v-if="found" class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
@@ -65,7 +65,7 @@ const found = computed(() => (isLookedInto.value && backup.data) || undefined);
 const problem = computed(() => {
   if (!isLookedInto.value) return undefined;
   if (backup.status === 'error') return backup.error;
-  return backup.status === 'ready' && !backup.data ? 'There is no backup in this folder.' : undefined;
+  return backup.status === 'ready' && !backup.data ? 'No backup found in this folder.' : undefined;
 });
 watch(
   () => props.madeAt,

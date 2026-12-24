@@ -4,7 +4,7 @@
     v-model="folder"
     :label="label"
     :error="error"
-    placeholder="The whole path of a folder"
+    placeholder="Full path of a folder"
     autocomplete="off"
     spellcheck="false"
   >

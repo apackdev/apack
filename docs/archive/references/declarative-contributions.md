@@ -1,9 +1,13 @@
 # Declarative contributions and static discovery
 
-Status: current-code reference, revised 2026-10-19. The
-[completed settings and pack contracts goal](../archive/goals/goal-settings-and-pack-contracts.md#outcome-2026-10-19)
-records implementation and acceptance, and the archived [manifest maturity](../archive/plans/manifest-maturity.md)
-roadmap the decisions behind it.
+Status: **superseded**, 2026-12-23. It describes a pack as its written manifest, `apack.json`, described one. A pack is
+what its `pack.ts` defines now, and a build writes the manifest from that: [the
+decision](../../references/adr/packs-written-in-typescript.md). What the app reads of a pack without running it is in
+[the host's guide](../../../packages/apack-host/CLAUDE.md).
+
+It was the reference of the code as revised on 2026-10-19. The [completed settings and pack contracts
+goal](../goals/goal-settings-and-pack-contracts.md#outcome-2026-10-19) records implementation and acceptance, and the
+archived [manifest maturity](../plans/manifest-maturity.md) roadmap the decisions behind it.
 
 ## Declaration, catalog and binding
 
@@ -34,12 +38,12 @@ Build-time execution of compilers is separate from discovery-time inspection.
 
 ## Settings and runtime behavior
 
-Host preferences, pack groups and feature settings share the schema/default/validation contract.
-Pack groups live under `extensions.settings`; feature definitions live with their feature. Owner-bound
-handles implement shared dependency access and optional owner-only mutation through trusted caller
-identity. Current documents, reset and import use the installed catalog. Custom forms remain executable
-presentation bindings; host settings and defaults remain usable without those forms or default-setup.
-See the [completed settings design](../archive/plans/settings-architecture.md) for its detailed contract.
+Host preferences, pack groups and feature settings share the schema/default/validation contract. Pack groups live under
+`extensions.settings`; feature definitions live with their feature. Owner-bound handles implement shared dependency
+access and optional owner-only mutation through trusted caller identity. Current documents, reset and import use the
+installed catalog. Custom forms remain executable presentation bindings; host settings and defaults remain usable
+without those forms or default-setup. See the [completed settings design](../plans/settings-architecture.md) for its
+detailed contract.
 
 Static metadata availability does not start actors, providers, forms or handlers. Catalog entries keep
 declared, eligible and active state distinct. Queries still execute their actual providers; component
@@ -59,9 +63,8 @@ Pre-publication failure preserves the incumbent. Activation failure is separatel
 not promise rollback of arbitrary user-data effects. Owned stores, rollback and teardown remain part
 of registration; known addresses and event contracts do not replace readiness handshakes.
 
-The retained schema, generated-contract, catalog, poisoned-entry, source-free, lifetime, watch and
-external-consumer checks enforce this boundary. [Recorded files](../archive/references/recorded-files.md) describes schema/API
-report derivation; [the final audit](../archive/references/evidence/settings-and-pack-contracts.md#final-requirement-and-source-audit--2026-10-19)
-links acceptance evidence. Historical plans preserve earlier proposals, while current public docs and
-schemas specify what authors write. See the [security goal](../goals/goal-pack-security-isolation.md)
-for deferred confinement work.
+The retained schema, generated-contract, catalog, poisoned-entry, source-free, lifetime, watch and external-consumer
+checks enforce this boundary. [Recorded files](recorded-files.md) describes schema/API report derivation; [the final
+audit](evidence/settings-and-pack-contracts.md#final-requirement-and-source-audit--2026-10-19) links acceptance
+evidence. Historical plans preserve earlier proposals, while current public docs and schemas specify what authors write.
+See the [security goal](../../goals/goal-pack-security-isolation.md) for deferred confinement work.

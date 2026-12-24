@@ -115,7 +115,7 @@ function beginPlacement(packsDir: string, journal: Omit<PlacementJournal, 'write
     if (code !== 'EEXIST') throw error;
     throw new Error(
       `Another install, update or removal of "${journal.id}" is in progress or was interrupted (${file}). `
-        + 'Restart apack to retry recovery of an interrupted placement.',
+        + 'If it was interrupted, restart apack to restore the pack.',
     );
   }
   placing.set(file, writer);
@@ -253,10 +253,9 @@ export class PlacementUnconfirmedError extends Error {
   readonly removedPath: string;
 
   constructor(id: string, removedPath: string, cause: Error) {
-    super(
-      `The change to "${id}" is visible but its durability is unconfirmed. ` + `Check the pack after restarting apack. ${cause.message}`,
-      { cause },
-    );
+    super(`"${id}" was changed, but the change may not survive a power loss. Check the pack after you restart apack. ${cause.message}`, {
+      cause,
+    });
     this.removedPath = removedPath;
   }
 }
@@ -498,8 +497,8 @@ export function interruptedReplacementProblem(packDir: string): string | undefin
     }
     if (!journal || !sameWriter(journal.writer, placing.get(journalFile) ?? null)) {
       return (
-        `An install, update or removal of "${id}" is in progress or was interrupted (${journalFile}); `
-        + 'an interrupted one is put back when apack next starts'
+        `An install, update or removal of "${id}" is in progress or was interrupted (${journalFile}). `
+        + 'If it was interrupted, restart apack to restore the pack.'
       );
     }
     mine = journal;
@@ -507,7 +506,7 @@ export function interruptedReplacementProblem(packDir: string): string | undefin
   for (const name of fs.readdirSync(dir)) {
     const staging = parseStagingDir(name);
     if (staging?.id !== id || staging.kind !== 'previous' || name === mine?.previous) continue;
-    return `Interrupted replacement for "${id}" has not been recovered; previous build retained at ${path.join(dir, name)}`;
+    return `Replacing "${id}" was interrupted. Its previous version is still at ${path.join(dir, name)}`;
   }
 }
 

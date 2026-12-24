@@ -11,12 +11,12 @@ import type { PackRegistry } from '../registry.ts';
 export function activationProblem(registry: Pick<PackRegistry, 'loadProblem'>, packId: string, activated: boolean): string | undefined {
   if (!activated) {
     const loadProblem = registry.loadProblem(packId);
-    return loadProblem ? `failed to load: ${loadProblem}` : 'failed to load (see the app logs for the loader error)';
+    return loadProblem ? `it isn't running: ${loadProblem}` : "it isn't running. See the app logs for details.";
   }
   // An apply records failures (e.g. invalid flows) on the pack's record
   const applyError = packRecord(packId).lastError;
-  if (applyError) return `its content failed to apply:\n${applyError}`;
+  if (applyError) return `its content couldn't be applied:\n${applyError}`;
   // That record is a file of its own, which couldn't be written perhaps. That it failed is in the database with the
   // revision, for as long as the pack's content is the same: installing it again unchanged applies nothing
-  return appliedContent.get(packId).failed ? 'its content failed to apply. See the app logs for details.' : undefined;
+  return appliedContent.get(packId).failed ? "its content couldn't be applied. See the app logs for details." : undefined;
 }

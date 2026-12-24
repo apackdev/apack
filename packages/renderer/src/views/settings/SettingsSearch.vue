@@ -15,7 +15,7 @@
       v-if="found.length === 0"
       :icon="SearchX"
       :title="`Nothing matches “${query.trim()}”`"
-      text="Try fewer words, or other ones."
+      text="Try fewer or different words."
     />
   </div>
 </template>

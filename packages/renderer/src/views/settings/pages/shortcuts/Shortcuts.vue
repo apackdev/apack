@@ -1,6 +1,6 @@
 <template>
   <SettingsPage v-bind="$props">
-    <template #actions><IconButton :icon="RotateCcw" label="Reset every shortcut" @click="forget" /></template>
+    <template #actions><IconButton :icon="RotateCcw" label="Reset all shortcuts…" @click="forget" /></template>
     <SearchBox v-model="query" label="Search commands and keys" />
     <ShortcutForm :query="query" />
   </SettingsPage>
@@ -23,8 +23,8 @@ const { reset } = untypedUseSettings({ kind: 'app' });
 
 async function forget() {
   const sure = await confirm({
-    title: 'Forget your changes to the shortcuts?',
-    text: 'Every command will have the keys again that it starts with.',
+    title: 'Reset all shortcuts?',
+    text: 'Every command goes back to its default shortcut.',
     action: 'Reset',
     danger: true,
   });

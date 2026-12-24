@@ -252,7 +252,7 @@ describe('checkForUpdates', () => {
     );
 
     expect(await checkForUpdates({ hostVersion: '0.4.0' })).toEqual([]);
-    expect(recordedPacks()[0]).toMatchObject({ updateCheckError: 'No release of acme/pack supports this apack (0.4.0)' });
+    expect(recordedPacks()[0]).toMatchObject({ updateCheckError: 'No release of acme/pack supports this version of apack (0.4.0)' });
     expect(recordedPacks()[0].availableVersion).toBeUndefined();
   });
 
@@ -275,6 +275,6 @@ describe('checkForUpdates', () => {
     mockReleases([{ tag_name: 'v1.2.0' }]);
 
     expect(await checkForUpdates({ hostVersion: '0.4.0' })).toHaveLength(1);
-    expect(recordedPacks()[0].updateCheckError).toMatch(/^Couldn't confirm v1\.2\.0 supports this apack: /);
+    expect(recordedPacks()[0].updateCheckError).toMatch(/^Couldn't confirm that version 1\.2\.0 supports this version of apack: /);
   });
 });

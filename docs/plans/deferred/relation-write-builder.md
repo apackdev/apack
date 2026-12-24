@@ -16,10 +16,11 @@ A relation is not an entity (step 9), and it has its own operations, held by one
 | remove | `removeRelation(relId)`, refusing an id no relation has (`NO_SUCH_RELATION`) |
 | relation id type | `EARS.RelationId`, which `write` refuses at compile time (`WriteTarget`) |
 
-The engine, `@apackdev/sdk/ears` and the console of Developer's Data page all have the four operations.
+The engine has the four operations. `@apackdev/sdk/ears` and the console of Developer's Data page have all but
+`updateRelation`, which nothing in the app calls.
 
-So relations and entities are two families with the same shape: entities have `query` / `getRow` / `write`, and
-relations have `findRelations` / `getRelation` / `updateRelation` / `removeRelation`.
+So in the engine, relations and entities are two families with the same shape: entities have `query` / `getRow` /
+`write`, and relations have `findRelations` / `getRelation` / `updateRelation` / `removeRelation`.
 
 ## The alternative
 
@@ -47,8 +48,8 @@ The alternative routes relations back through the id-addressed pipe:
 - **Routing.** `write` and `getRow` return by the id's type:
   `<E>(id: WriteTarget<E> | EARS.RelationId) => …`, giving a `RelationId` the relation builder and the relation row.
   At runtime both dispatch on the `Relation-` prefix, so an untyped caller lands on the right builder too.
-- **One pipe for changes.** `updateRelation`, `removeRelation` and `getRelation` would go from the engine, the SDK
-  and the console, leaving `findRelations` as the relation entry point (as `g.E()` is Gremlin's).
+- **One pipe for changes.** `removeRelation` and `getRelation` would go from the engine, the SDK and the console, and
+  `updateRelation` from the engine, leaving `findRelations` as the relation entry point (as `g.E()` is Gremlin's).
   `admin.updateRelation` stays: it is the unchecked loader.
 - **Unchanged either way:** a relation is not an entity. `query` never reaches one; it holds no attributes, roles or
   trash; and storage stays the relations module's.
@@ -71,10 +72,10 @@ it then refused. They differ on whether relations share the entity pipe or sit b
 2. **Build `RelationWriteBuilder`** over the relations module (`relations.update` and `relations.remove` already do
    the work). Keep a runtime refusal naming the relation operations for an entity member called on a relation.
 3. **Retire the separate operations.**
-   - Remove `getRelation`, `updateRelation` and `removeRelation` from the engine, the SDK and the console.
-   - Migrate what uses them: the console's own list (`packages/default-setup/src/defs/database.ts`) and what a
-     model is told of it (`packages/apack-host/src/features/developer/be/write-code.ts`), where a removal becomes
-     `destroy()`. Nothing in the repo calls `updateRelation`.
+   - Remove `getRelation` and `removeRelation` from the engine, the SDK and the console, and `updateRelation` from the
+     engine.
+   - Migrate what uses them: the console's own list (`packages/default-setup/src/defs/database.ts`) and what a model is
+     told of it (`packages/apack-host/src/features/developer/be/write-code.ts`), where a removal becomes `destroy()`.
 4. **Record it.**
    - Engine specs for the builder.
    - The vocabulary spec over both builders.

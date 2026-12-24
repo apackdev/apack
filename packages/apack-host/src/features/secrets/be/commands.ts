@@ -12,7 +12,7 @@ const providers: ReadonlySet<string> = new Set([...Object.keys(providerLabels), 
 
 function assertLength(value: unknown, what: string, most: number): asserts value is string {
   if (typeof value !== 'string' || value.length < 1 || value.length > most) {
-    throw new Error(`A key's ${what} is between 1 and ${most} characters`);
+    throw new Error(`The ${what} must be 1 to ${most} characters long`);
   }
 }
 
@@ -32,18 +32,18 @@ const change = <A extends object>(make: (args: A) => void) => ({
 
 export const secretsCommands: CommandsFor<SecretsAsks> = {
   add: change(({ provider, label, value }) => {
-    if (!providers.has(provider)) throw new Error(`"${provider}" isn't a provider keys are kept for`);
-    assertLength(label, 'label', LABEL_LENGTH);
-    assertLength(value, 'value', VALUE_LENGTH);
+    if (!providers.has(provider)) throw new Error(`Keys can't be stored for "${provider}"`);
+    assertLength(label, 'name', LABEL_LENGTH);
+    assertLength(value, 'key', VALUE_LENGTH);
     secretsStore.add(provider, label, value);
   }),
   replaceValue: change(({ id, value }) => {
-    assertLength(value, 'value', VALUE_LENGTH);
+    assertLength(value, 'key', VALUE_LENGTH);
     secretsStore.replaceValue(id, value);
   }),
   select: change(({ id }) => secretsStore.select(id)),
   rename: change(({ id, label }) => {
-    assertLength(label, 'label', LABEL_LENGTH);
+    assertLength(label, 'name', LABEL_LENGTH);
     secretsStore.rename(id, label);
   }),
   delete: change(({ id }) => secretsStore.delete(id)),

@@ -4,20 +4,20 @@
       <h1 id="recovery-title" class="text-xl font-semibold text-fg">{{ isRepaired ? 'Settings repaired' : 'Settings need attention' }}</h1>
       <template v-if="isRepaired">
         <p class="text-sm text-fg-muted">Your settings were saved. Restart apack to start your packs.</p>
-        <Button variant="solid" tone="accent" @click="restart">Restart app</Button>
+        <Button variant="solid" tone="accent" @click="restart">Restart apack</Button>
       </template>
       <template v-else>
         <p class="text-sm text-fg-muted">
-          Some saved settings are not what the app and its packs take now. Put them back to their defaults to go on.
+          Some saved settings aren’t valid for this version of apack or its packs. Reset them to their defaults to continue.
         </p>
         <ul class="w-full divide-y divide-line rounded-lg border border-line text-sm">
           <li v-for="(problem, index) in recovery.problems" :key="index" class="break-words px-4 py-2 text-fg-muted">
-            <span class="font-medium text-fg">{{ problem.target ? nameOf(problem.target) : 'All of them' }}</span>
+            <span class="font-medium text-fg">{{ problem.target ? nameOf(problem.target) : 'All settings' }}</span>
             <span v-if="problem.path.length"> · {{ problem.path.join('.') }}</span>: {{ problem.message }}
           </li>
         </ul>
         <fieldset v-if="hasGroups" class="flex flex-col gap-2">
-          <legend class="mb-2 text-sm font-medium text-fg">Groups to reset</legend>
+          <legend class="mb-2 text-sm font-medium text-fg">Settings to reset</legend>
           <Checkbox
             v-for="target in groups"
             :key="nameOf(target)"
@@ -27,10 +27,10 @@
             @update:model-value="(isChosen) => choose(nameOf(target), isChosen)"
           />
         </fieldset>
-        <p v-else class="text-sm text-fg-muted">They can’t be read as settings at all, so all of them have to go.</p>
+        <p v-else class="text-sm text-fg-muted">The saved settings can’t be read, so all of them have to be reset.</p>
         <div class="flex flex-wrap gap-2">
           <Button v-if="hasGroups" variant="solid" tone="danger" :disabled="!chosen.length || isBusy" @click="resetChosen">
-            Reset selected groups…
+            Reset selected settings…
           </Button>
           <Button :disabled="isBusy" @click="resetAll">Reset all settings…</Button>
         </div>
@@ -44,6 +44,7 @@
 import { computed, ref, toRaw, watch } from 'vue';
 import { confirm } from '@apackdev/sdk/fe';
 import { settingsTargetPath, type SettingsRecovery, type SettingsTarget } from '@apackdev/sdk/types';
+import { errorMessage } from '@apackdev/sdk/utils/pure';
 import Button from '@apackdev/ui/design/Button';
 import Checkbox from '@apackdev/ui/design/Checkbox';
 import { windowSettings } from '@/runtime/settings';
@@ -90,16 +91,22 @@ async function reset(what: 'all' | SettingsTarget[], question: { title: string; 
 const resetChosen = () =>
   reset(
     groups.value.filter((target) => chosen.value.includes(nameOf(target))).map((target) => toRaw(target)),
-    { title: `Reset ${chosen.value.join(', ')}?`, text: 'Every setting in them goes back to its default. The others are kept.' },
+    {
+      title: 'Reset the selected settings?',
+      text: `These go back to their defaults: ${chosen.value.join(', ')}. All other settings are kept. This can’t be undone.`,
+    },
   );
 const resetAll = () =>
-  reset('all', { title: 'Reset all settings?', text: 'Those of packs that aren’t available now go too. This cannot be undone.' });
+  reset('all', {
+    title: 'Reset all settings?',
+    text: 'This includes settings of packs that aren’t available right now. This can’t be undone.',
+  });
 
 async function restart() {
   try {
     await restartApp();
   } catch (error) {
-    problems.value = [String(error)];
+    problems.value = [errorMessage(error)];
   }
 }
 </script>

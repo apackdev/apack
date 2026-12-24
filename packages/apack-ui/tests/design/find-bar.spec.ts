@@ -28,7 +28,7 @@ it('goes to the next place with Enter, and to the one before with Shift', async 
 
 it('says so when the words are nowhere, and has nowhere to go', async () => {
   const { onStep, says, isDisabled } = await open({ modelValue: 'cat', at: 1, of: 0 });
-  expect(says()).toBe('Not found');
+  expect(says()).toBe('No results');
   expect([isDisabled('Next'), isDisabled('Previous')]).toEqual([true, true]);
   await press('Enter');
   expect(onStep).not.toHaveBeenCalled();

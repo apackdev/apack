@@ -72,7 +72,9 @@ const serveApp = () =>
     answer: () => takes('is given it'),
   });
 
-/** An app that is up once it is started, and gone once it is told to stop */
+/** The servers of the apps that have exited, which are let go by hand: that of an app that was killed outlives it */
+const orphans: ReturnType<typeof serveApp>[] = [];
+/** An app that is up once it is started, and has exited once it is told to stop */
 function startApp(_executable: string, _args: string[], { env }: SpawnOptions): ChildProcess {
   const { APACK_ENV, APACK_USER_DATA_DIR } = env!;
   ({ userDataDir } = resolveAppEnvironment({ env: APACK_ENV as AppEnv, userDataDir: APACK_USER_DATA_DIR }));
@@ -84,12 +86,9 @@ function startApp(_executable: string, _args: string[], { env }: SpawnOptions): 
     exitCode: null,
     signalCode: null as NodeJS.Signals | null,
     kill: () => {
-      void app
-        .then(({ close }) => close())
-        .then(() => {
-          child.signalCode = 'SIGTERM';
-          child.emit('exit', null, 'SIGTERM');
-        });
+      orphans.push(app);
+      child.signalCode = 'SIGTERM';
+      child.emit('exit', null, 'SIGTERM');
       return true;
     },
   });
@@ -152,8 +151,12 @@ function startSession(...args: string[]) {
   return {
     settles: (look: () => void | Promise<void>) => Promise.race([settles(look), ended]),
     async terminate() {
+      const server = devServerUrl(userDataDir, PACK, '')!;
       ended.catch(() => {});
       for (const listener of added('SIGTERM')) listener('SIGTERM');
+      // Which is the last the session closes before it waits for the app
+      await settles(() => expect(fetch(server)).rejects.toThrow('fetch failed'));
+      for (const app of orphans.splice(0)) await (await app).close();
       await settles(() => expect(exits).not.toEqual([]));
     },
   };

@@ -20,9 +20,7 @@ describe('feature settings identities', () => {
 
   it('refuses malformed or unavailable raw targets without writing', () => {
     expect(() => services.settings.get({ kind: 'feature', featureRef: 'threads' as `${string}/${string}` })).toThrow('settings target');
-    expect(() => services.settings.get({ kind: 'feature', featureRef: 'default-setup/thread' })).toThrow(
-      'settings definition is unavailable',
-    );
+    expect(() => services.settings.get({ kind: 'feature', featureRef: 'default-setup/thread' })).toThrow("These settings aren't available");
     expect(() => services.settings.set({ kind: 'feature', featureRef: 'threads' as `${string}/${string}` }, ['sort'], 'oldest')).toThrow(
       'settings target',
     );

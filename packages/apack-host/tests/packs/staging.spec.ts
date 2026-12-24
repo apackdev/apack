@@ -262,7 +262,7 @@ describe('recoverStagingDirs', () => {
     const result = recoverStagingDirs(packsDir);
     expect(result).toMatchObject({ restored: [], removed: [], failed: [{ name: previous }] });
     expect(remaining()).toEqual([previous, ID].sort());
-    expect(() => readInstalledPackBuild(path.join(packsDir, ID))).toThrow('Interrupted replacement');
+    expect(() => readInstalledPackBuild(path.join(packsDir, ID))).toThrow(`Replacing "${ID}" was interrupted`);
   });
 
   it("leaves the directories a running placement's journal names, even ones a gone pid made", async () => {

@@ -302,24 +302,24 @@ describe('a value in what a form holds', () => {
 
 describe('what is wrong', () => {
   it.each<[string, JsonSchema, unknown, string[]]>([
-    ['a text that is needed', { type: 'string' }, '', ['Write something here']],
-    ['one of blanks', { type: 'string' }, '  ', ['Write something here']],
-    ['a short one', { type: 'string', minLength: 3 }, 'ab', ['Write at least 3 characters']],
-    ['one in another form', { type: 'string', pattern: '^[a-z]+$', 'x-placeholder': 'main' }, 'A 1', ['Write it like main']],
-    ['a number that isn’t there', { type: 'number' }, undefined, ['Write a number']],
+    ['a text that is needed', { type: 'string' }, '', ['Enter a value']],
+    ['one of blanks', { type: 'string' }, '  ', ['Enter a value']],
+    ['a short one', { type: 'string', minLength: 3 }, 'ab', ['Enter at least 3 characters']],
+    ['one in another form', { type: 'string', pattern: '^[a-z]+$', 'x-placeholder': 'main' }, 'A 1', ['Enter a value like main']],
+    ['a number that isn’t there', { type: 'number' }, undefined, ['Enter a number']],
     ['a small one', { type: 'number', minimum: 60, 'x-unit': 'seconds' }, 5, ['At least 60 seconds']],
     ['a big one', { type: 'number', maximum: 10 }, 11, ['At most 10']],
-    ['a part of a whole number', { type: 'integer' }, 1.5, ['Write a whole number']],
-    ['a number between two steps', { type: 'number', multipleOf: 0.1 }, 0.25, ['In steps of 0.1']],
-    ['the last of a list that has to have one', { type: 'array', items: { type: 'string' }, minItems: 1 }, [], ['Keep at least one']],
+    ['a part of a whole number', { type: 'integer' }, 1.5, ['Enter a whole number']],
+    ['a number between two steps', { type: 'number', multipleOf: 0.1 }, 0.25, ['Use steps of 0.1']],
+    ['the last of a list that has to have one', { type: 'array', items: { type: 'string' }, minItems: 1 }, [], ['At least one is needed']],
     [
       'a name in another form',
       { type: 'array', items: { type: 'string', pattern: '^\\w+$' } },
       ['ok', 'a b'],
-      ['“a b”: It can’t be written like this'],
+      ['“a b”: This isn’t a valid value'],
     ],
-    ['what isn’t JSON', {}, '{ a: 1 }', ['This isn’t JSON']],
-    ['a choice that isn’t there any more', { type: 'string', enum: ['a'] }, 'b', ['Choose one of these']],
+    ['what isn’t JSON', {}, '{ a: 1 }', ['This isn’t valid JSON']],
+    ['a choice that isn’t there any more', { type: 'string', enum: ['a'] }, 'b', ['Choose one of the options']],
   ])('%s', (_what, schema, shown, problems) => {
     expect(wrongWith(fieldOf(schema), shown)).toEqual(problems);
   });
@@ -342,7 +342,7 @@ describe('what is wrong', () => {
         { label: 'Build', command: 'make' },
         { label: 'Test', command: '' },
       ]),
-    ).toEqual([{ row: 1, cell: 'command', message: 'Write something here' }]);
+    ).toEqual([{ row: 1, cell: 'command', message: 'Enter a value' }]);
   });
 
   it('takes no name twice', () => {
@@ -352,7 +352,7 @@ describe('what is wrong', () => {
         { name: 'a', value: '1' },
         { name: 'a', value: '2' },
       ]),
-    ).toEqual([{ row: 1, cell: 'name', message: 'This name is already there' }]);
+    ).toEqual([{ row: 1, cell: 'name', message: 'This name is already used' }]);
   });
 });
 

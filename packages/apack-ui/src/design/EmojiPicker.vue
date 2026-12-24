@@ -55,11 +55,11 @@
             </button>
           </div>
         </section>
-        <EmptyState v-if="typed && found.length === 0" title="No icon found" />
+        <EmptyState v-if="typed && found.length === 0" title="No icons found" />
       </div>
 
       <div v-if="modelValue" class="shrink-0 border-t border-line p-1">
-        <RowButton :icon="X" @click="(emit('update:modelValue', null), close())">Remove the icon</RowButton>
+        <RowButton :icon="X" @click="(emit('update:modelValue', null), close())">Remove icon</RowButton>
       </div>
     </template>
   </Popover>
@@ -120,7 +120,7 @@ const found = computed(() => {
   return [...new Set([...all.filter(having(' ')), ...all.filter(having(''))])];
 });
 
-const listed = computed(() => (typed.value ? [{ name: 'Icons found', emojis: found.value }] : groups.value));
+const listed = computed(() => (typed.value ? [{ name: 'Search results', emojis: found.value }] : groups.value));
 
 const focusIcon = (index: number) => grid.value?.querySelectorAll<HTMLElement>('[data-icon]')[index]?.focus();
 

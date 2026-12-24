@@ -126,7 +126,7 @@ export function createRouter({ registry, commands, systems, onOutgoing, onFact }
         ),
       );
     }
-    const message = running ? `System "${to}" doesn't answer "${name}"` : `No "${to}" system is running to answer "${name}"`;
+    const message = running ? `System "${to}" doesn't answer "${name}"` : `"${to}" isn't running, so it can't answer "${name}"`;
     onDone({ ok: false, failure: { kind: 'unavailable', message } });
     return () => {};
   }

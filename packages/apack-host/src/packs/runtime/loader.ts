@@ -34,7 +34,7 @@ function getHostSdkMajor(): string {
   return hostSdkMajor;
 }
 
-/** Why the loader didn't load an installed pack, said as Settings shows it after "It doesn't run:" */
+/** Why the loader didn't load an installed pack, said as Settings shows it after "This pack isn’t running:" */
 export interface PackLoadProblem {
   problem: string;
 }
@@ -58,7 +58,9 @@ export function loadSingleExternalPack(
   }
   const { manifest, snapshot, integrity, revision } = build;
   const appVersion = getAppVersion();
-  if (!isHostCompatible(manifest.hostVersion, appVersion)) return skipped(`requires host ${manifest.hostVersion}, running ${appVersion}`);
+  if (!isHostCompatible(manifest.hostVersion, appVersion)) {
+    return skipped(`it requires apack ${manifest.hostVersion}, and this is version ${appVersion}`);
+  }
   const sdkMajor = snapshot.sdkVersion?.split('.')[0];
   if (sdkMajor && getHostSdkMajor() && sdkMajor !== getHostSdkMajor()) {
     logger.warn(`Pack ${id} was built with SDK v${snapshot.sdkVersion}, and this app has major version ${getHostSdkMajor()} of it`);

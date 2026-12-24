@@ -7,8 +7,6 @@ import { byRole, fakePrompts, mount, settle } from '@apackdev/sdk/testing/fe';
 import { startApp, startShell } from '@apackdev/testing/harness';
 import { vi } from 'vitest';
 import { shallowRef, type Component } from 'vue';
-import { palette as flows } from '#features/flows/offers.ts';
-import { palette as scripts } from '#features/scripts/offers.ts';
 
 vi.mock('@apackdev/ui/design/CodeEditor', () => import('./code-editor.ts'));
 vi.mock('@apackdev/ui/design/DiffEditor', () => import('./diff-editor.ts'));
@@ -17,19 +15,19 @@ vi.mock('@apackdev/ui/monaco/scripts', () => ({ useDslLibs: () => shallowRef() }
 
 // Loaded here rather than by the first test that opens one: what a page is made of takes a while to be compiled
 const PAGES = {
-  scripts: { opens: ['Script'], page: (await import('#features/scripts/page.vue')).default, palette: scripts },
-  flows: { opens: ['Flow'], page: (await import('#features/flows/page.vue')).default, palette: flows },
+  scripts: { opens: ['Script'], page: (await import('#features/scripts/page.vue')).default },
+  flows: { opens: ['Flow'], page: (await import('#features/flows/page.vue')).default },
 };
 
 type Answers = NonNullable<Parameters<typeof fakePrompts>[0]>;
 
 /** Opens the page of a feature as the app does, with who answers what it asks */
 export async function openPage(feature: keyof typeof PAGES, answers: Answers = {}) {
-  const { page, opens, palette } = PAGES[feature];
+  const { page, opens } = PAGES[feature];
   const surface = pageSurface({ ref: resolveName(feature, 'default-setup'), label: feature, page, opens });
   const app = await startApp({ systems: ['flows'] });
   const prompts = fakePrompts(answers);
-  const shell = await startShell({ surfaces: { [feature]: { ...surface, palette } }, prompts });
+  const shell = await startShell({ surfaces: { [feature]: surface }, prompts });
   const root = await mount(surface.canvas as Component);
   return { app, shell, prompts, root };
 }

@@ -36,7 +36,7 @@ import {
   setHostHandoff,
   type PackHost,
 } from '../app/pack-host';
-import { endAppHolding, profileFor, parseProfileFlags, removeProfile, PROFILE_USAGE } from '../app/profiles';
+import { endAppHolding, profileFor, parseProfileFlags, removeProfile, untilDataDirFree, PROFILE_USAGE } from '../app/profiles';
 import { verifySessionHost } from '../app/drive-attach';
 import { copySecretsInto } from '../app/profile-secrets.ts';
 import { createDevHold, exited } from '../app/dev-hold.ts';
@@ -310,6 +310,11 @@ async function session(args: string[], hooks: SessionHooks, target: 'app' | 'pac
   const profile = sharedDevelopment ? undefined : profileFor(mode, cliDirs());
   const place: AppPlace = { env, ...(profile ? { userDataDir: profile.dir } : {}) };
   const { userDataDir, appDir } = resolveAppEnvironment(place);
+  /** Waits until an app that was told to end has gone, and its server too, which outlives one that had to be killed */
+  const gone = async (told: ChildProcess) => {
+    await exited(told);
+    await untilDataDirFree(userDataDir);
+  };
 
   /**
    * What this session holds, and what letting go of it means (`app/dev-hold.ts` owns the order).
@@ -319,6 +324,7 @@ async function session(args: string[], hooks: SessionHooks, target: 'app' | 'pac
    * left on disk. Each resource is handed over as it arrives.
    */
   const hold = createDevHold({
+    awaitExit: gone,
     removeMarker: (packId) => removeDevServerMarker(userDataDir, packId),
     ...(profile?.ephemeral
       ? {
@@ -589,7 +595,7 @@ async function session(args: string[], hooks: SessionHooks, target: 'app' | 'pac
     held = undefined;
     hold.forgetApp();
     previous.kill();
-    await exited(previous);
+    await gone(previous);
     let failure: unknown;
     try {
       await installToApp(pack!.root, place);

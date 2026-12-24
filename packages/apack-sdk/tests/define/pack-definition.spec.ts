@@ -335,6 +335,7 @@ describe('describePack', () => {
       name: 'Mine',
       features: { loose },
       settings: {
+        // @ts-expect-error as the types say too, which a build doesn't read
         shared: { title: 'Shared', fields: { size: text({ default: 'M' }) }, layout: [{ title: 'Looks', fields: ['size', 'sise'] }] },
       },
       content: {

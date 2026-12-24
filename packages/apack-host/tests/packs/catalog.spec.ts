@@ -83,7 +83,7 @@ describe('the installed packs', () => {
 
 describe('two packs with a name in common', () => {
   const claiming: Omit<TestPack, 'id'> = { features: { memos: { designation: 'memos', ...sorted() } } };
-  const taken = (by: string, id: string) => `Designation "memos" claimed by both "${by}/memos" and "${id}/memos"`;
+  const taken = (by: string, id: string) => `Designation "memos" is claimed by both "${by}/memos" and "${id}/memos"`;
 
   it('leave it with the one that comes with the app, and else with the first by id', () => {
     for (const id of ['a-pack', 'b-pack', 'c-pack']) install({ id, ...claiming });
@@ -143,7 +143,9 @@ describe('a pack that comes with the program', () => {
     catalog.declare(testPack({ id: 'own-pack', features: { memos: { designation: 'memos' } } }));
     const before = catalog.getSnapshot();
     expect(() => catalog.declare(testPack({ id: 'own-pack' }))).toThrow('Pack "own-pack" is declared twice');
-    expect(() => catalog.declare(testPack({ id: 'other-pack', features: { notes: { designation: 'memos' } } }))).toThrow('claimed by both');
+    expect(() => catalog.declare(testPack({ id: 'other-pack', features: { notes: { designation: 'memos' } } }))).toThrow(
+      'is claimed by both',
+    );
     expect(catalog.getSnapshot()).toBe(before);
   });
 });
