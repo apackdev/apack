@@ -4,7 +4,7 @@
       <input
         v-bind="control"
         type="checkbox"
-        class="peer h-4 w-4 cursor-pointer appearance-none rounded border border-line-strong bg-raised transition-colors duration-fast checked:border-accent checked:bg-accent indeterminate:border-accent indeterminate:bg-accent disabled:cursor-not-allowed disabled:opacity-50"
+        class="peer h-4 w-4 cursor-pointer appearance-none rounded border border-fg-subtle transition-colors duration-fast checked:border-accent checked:bg-accent indeterminate:border-accent indeterminate:bg-accent disabled:cursor-not-allowed disabled:opacity-50"
         :checked="modelValue"
         :indeterminate="indeterminate"
         @change="change($event.target as HTMLInputElement)"

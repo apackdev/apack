@@ -8,7 +8,7 @@
   >
     <Button @click="emit('close')">All scripts</Button>
   </EmptyState>
-  <!-- It takes the focus, so that its keys are heard after a press beside a field too -->
+  <!-- It can have the focus, so that Tab goes on from here once nothing in it has it -->
   <section
     v-else-if="form.fields && script.data"
     ref="editor"
@@ -92,7 +92,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
 import { Copy, Download, Ellipsis, GitCompare, Hash, Play, Square, SquareFunction } from 'lucide-vue-next';
-import { notify, useDraft, usePlace } from '@apackdev/sdk/fe';
+import { notify, useDraft, usePageCommands, usePlace } from '@apackdev/sdk/fe';
 import Button from '@apackdev/ui/design/Button';
 import CodeEditor from '@apackdev/ui/design/CodeEditor';
 import EmptyState from '@apackdev/ui/design/EmptyState';
@@ -107,7 +107,7 @@ import { paramTypes } from '../model/type-of.ts';
 import { askToRemove, removalItem } from '../shared/ask-to-remove.ts';
 import { exportChosen } from '../shared/choose-files.ts';
 import OriginBadge from '../shared/OriginBadge.vue';
-import { usePageKeys } from '../shared/page-keys.ts';
+import { useRunKeys } from '../shared/run-keys.ts';
 import type { ScriptSummary } from '../views.ts';
 import { useFeature } from '#generated/fe.ts';
 import { KIND_ICONS } from './kinds.ts';
@@ -124,7 +124,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ open: [id: string]; close: [] }>();
 
-const { view, run } = useFeature('scripts');
+const { view, run, shortcuts } = useFeature('scripts');
 const script = view.byId(() => ({ id: props.id }));
 const now = useNow();
 usePlace().breadcrumbs(() => [{ label: script.data?.label }]);
@@ -201,5 +201,6 @@ async function remove() {
   if (about.origin === 'own') emit('close');
 }
 
-usePageKeys(editor, { 'cmd+s': () => void save(), 'cmd+enter': tryIt });
+usePageCommands({ save: () => void save(), run: tryIt });
+useRunKeys(editor, () => shortcuts.run, tryIt);
 </script>

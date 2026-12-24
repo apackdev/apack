@@ -45,8 +45,8 @@ export function useFlowDraft(stored: () => FlowItem | null | undefined, write: S
     document: computed(() => states.value?.present),
     /** Edits of the same thing, which `of` names, are undone as one */
     edit: (document: FlowDocument, of?: string) => step(change(states.value!, document, of)),
-    undo: () => step(undo(states.value!)),
-    redo: () => step(redo(states.value!)),
+    undo: () => states.value && step(undo(states.value)),
+    redo: () => states.value && step(redo(states.value)),
     canUndo: computed(() => (states.value?.past.length ?? 0) > 0),
     canRedo: computed(() => (states.value?.future.length ?? 0) > 0),
 

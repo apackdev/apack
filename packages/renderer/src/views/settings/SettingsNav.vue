@@ -5,7 +5,7 @@
     </div>
     <div ref="list" class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-2 pb-3 pt-1" data-testid="settings-pages">
       <div v-for="(group, index) in groups" :key="group.title" role="group" :aria-labelledby="`${id}-${index}`">
-        <p :id="`${id}-${index}`" class="px-2 pb-1 text-2xs font-semibold uppercase tracking-wide text-fg-subtle">{{ group.title }}</p>
+        <p :id="`${id}-${index}`" class="px-2 pb-1 text-xs font-medium text-fg-subtle">{{ group.title }}</p>
         <div v-for="page in group.pages" :key="page.id" class="group relative">
           <RowButton
             :class="page.surface && 'pr-8'"

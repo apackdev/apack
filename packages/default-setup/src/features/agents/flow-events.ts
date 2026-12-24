@@ -24,8 +24,8 @@ const ofMessage = {
 export const flowEvents = {
   'user.message': object(ofMessage, { label: 'You sent a message', help: 'In a chat with an agent.' }),
   'user.command': object(
-    { ...ofMessage, command: text() },
-    { label: 'You typed a command', help: 'In a chat, after a slash. `text` is what followed its name.' },
+    { ...ofMessage, command: text({ help: 'Its name, without the slash' }), text: text({ help: 'What followed its name' }) },
+    { label: 'You typed a command', help: 'In a chat, after a slash.' },
   ),
   'agent.turn.started': object(ofTurn, { label: 'An agent began', help: 'It works on what it was told.' }),
   'agent.turn.asked': object(

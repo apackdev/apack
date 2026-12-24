@@ -41,7 +41,7 @@
           :aria-label="label"
           :class="[
             LIST,
-            'max-h-[min(360px,var(--reka-select-content-available-height))] min-w-[var(--reka-select-trigger-width)] max-w-[420px]',
+            'max-h-[min(400px,var(--reka-select-content-available-height))] min-w-[var(--reka-select-trigger-width)] max-w-[420px]',
           ]"
         >
           <SelectViewport class="p-1">

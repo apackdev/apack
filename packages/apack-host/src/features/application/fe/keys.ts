@@ -15,8 +15,9 @@ interface KeyScope {
 
 /** What surfaces draw in the window, each part with the surface it is of (`data-contribution-owner`) */
 const SURFACE_PARTS = ['canvas', 'panel', 'chat'].map((area) => `[data-contribution-area="${area}"]`).join();
-/** Where text is written */
-const TEXT = 'input, textarea, select, [contenteditable]:not([contenteditable="false"]), .monaco-editor';
+/** Where text is written, which it isn't in what is ticked, picked or slid */
+const TEXT =
+  'input:not([type="checkbox"], [type="radio"], [type="range"]), textarea, select, [contenteditable]:not([contenteditable="false"]), .monaco-editor';
 /** The kit's `Dialog` */
 const DIALOG = '[data-dialog]';
 

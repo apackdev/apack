@@ -16,13 +16,19 @@ const toDate = (at: Moment | null | undefined): Date | undefined => {
   return Number.isNaN(date.getTime()) ? undefined : date;
 };
 
-/** Making one of these costs far more than using it, and a list writes a time on every row */
+/**
+ * Making one of these costs far more than using it, and a list writes a time on every row, so what is drawn at once shares
+ * them. What is drawn after that asks again which time zone the machine is in.
+ */
 const formats = new Map<string, Intl.DateTimeFormat>();
 
 function write(date: Date, options: Intl.DateTimeFormatOptions): string {
   const key = JSON.stringify(options);
   let format = formats.get(key);
-  if (!format) formats.set(key, (format = new Intl.DateTimeFormat(undefined, options)));
+  if (!format) {
+    if (formats.size === 0) queueMicrotask(() => formats.clear());
+    formats.set(key, (format = new Intl.DateTimeFormat(undefined, options)));
+  }
   return format.format(date);
 }
 

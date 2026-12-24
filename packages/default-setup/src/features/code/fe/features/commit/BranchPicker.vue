@@ -30,7 +30,7 @@
       </Tree>
     </div>
     <template v-if="tags.length > 0 && !typed.trim()">
-      <h3 class="mt-1.5 border-t border-line px-1.5 pb-1 pt-2 text-2xs font-semibold uppercase tracking-wide text-fg-subtle">Tags</h3>
+      <h3 class="mt-1.5 border-t border-line px-1.5 pb-1 pt-2 text-xs font-medium text-fg-subtle">Tags</h3>
       <div>
         <Tree label="Tags" :nodes="tags" :menu="(node) => (node ? tagActions(node.name) : [])">
           <template #after="{ node }">

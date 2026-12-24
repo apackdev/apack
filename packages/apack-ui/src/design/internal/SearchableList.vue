@@ -8,7 +8,7 @@
         :collision-padding="8"
         :class="[
           LIST,
-          'max-h-[min(360px,var(--reka-popover-content-available-height))]',
+          'max-h-[min(400px,var(--reka-popover-content-available-height))]',
           wide ? 'w-[320px]' : 'w-[max(var(--reka-popover-trigger-width),220px)]',
         ]"
         @close-auto-focus="emit('closed')"

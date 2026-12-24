@@ -26,6 +26,8 @@ export interface VisitedPlace extends PlaceData {
 /** What a page's surface holds */
 export interface PageData {
   readonly history: NavHistory<VisitedPlace>;
+  /** The place that is open, under its name, so an entry of the palette can apply only there: `when: 'at.Prompt'` */
+  readonly at: Readonly<Record<string, object>>;
   /** Whether this window is the one that stores where the page is, for the next start */
   readonly isStored: boolean;
   /** What the page was asked to do, until a component that can takes it */

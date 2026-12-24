@@ -46,6 +46,6 @@ it('all that came from a run is seen with it, and what came from none with the l
 it('a notice opens the run it came from, or else the list of them', () => {
   const [run, none] = after(failed('No key', 'run-1'), said('Hello')).map(attentionItem);
   expect(run).toMatchObject({ reason: 'error', title: 'Tidy up', detail: 'No key', open: { name: 'Run', params: { id: 'run-1' } } });
-  expect(none).toMatchObject({ reason: 'done', title: 'Hello', open: { name: 'runs' } });
+  expect(none).toMatchObject({ reason: 'notice', title: 'Hello', open: { name: 'runs' } });
   expect(none).not.toHaveProperty('detail');
 });

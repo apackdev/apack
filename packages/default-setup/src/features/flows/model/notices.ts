@@ -43,7 +43,7 @@ export const withoutSeen = (notices: readonly Notice[], run: string | undefined)
 /** A notice as the app lists it. Choosing it opens the run it came from, or else the list of them */
 export const attentionItem = ({ id, title, text, since, run, failed }: Notice): AttentionItem => ({
   id,
-  reason: failed ? 'error' : 'done',
+  reason: failed ? 'error' : 'notice',
   title,
   ...(text && { detail: text }),
   since,
