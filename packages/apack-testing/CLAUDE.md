@@ -210,47 +210,29 @@ A pack's unit tests run its code without the app: content, repositories and cont
   - `apack-cli/tests/commands/init.integration.spec.ts`: `apack pack init` in a pack's folder writes the part of this setup the pack lacks, keeps a vitest config it has, and says what the setup needs of that one.
   - default-setup's own unit suite runs on the harness.
 
-**What a pack's suite pays for the harness, and where that cost is.** Measured 2026-10-02 on
-`@app/default-setup` (95 spec files, 765 tests, load average 6.56): vitest reported `setup 100.69s` against
-`tests 14.17s`, 115s of CPU in all. Of that, `setupPackTests` itself is **24-56ms per file** — timing the
-call, and then keeping the setup file's imports while skipping it (25.49s against 26.34s over 18 files). So
-~97% is the setup file's **module evaluation**, once per file because `isolate: true` gives each file a fresh
-module graph, which is the isolation the harness requires: it keeps one registry, database and set of mocks
-per file and throws if called twice in a process. Deferring the imports into the call moves that work rather
-than removing it, since the call is what uses those modules.
-[`goal-unit-suite-cost.md`](../../docs/archive/goals/goal-unit-suite-cost.md) closed on this measurement; the
-reason to care is `npm run spec` and a warm chain, never a cold one, whose critical path runs elsewhere.
-
-**Where that ~97% goes, and two ways of removing it that do not work.** Re-measured 2026-10-06 by timing
-each import in the setup file separately (one spec file, 1.56s of setup):
+**What a pack's suite pays for the harness, and where that cost is.** More than half of what the shipped pack's backend
+specs cost is their setup file, which runs once for each: `isolate: true` gives every spec file a process of its own, and
+the harness keeps one registry, database and set of mocks in it and throws when it is set up twice. CPU a file, the median
+of five on 2026-12-23:
 
 | phase | per file |
 |---|---|
-| evaluating the `@apackdev/testing/harness` bundle | 755ms |
-| `pack-entry.ts` — the pack's whole `PackRegistration` | 461ms |
-| `content-runtime.ts` | 297ms |
-| `setupPackTests()` running | 33ms |
+| evaluating the `@apackdev/testing/harness` bundle | 780ms |
+| `pack.ts` — the pack's whole registration | 370ms |
+| `setupPackTests()` running | 250ms |
 
-So it is about half the harness bundle and half the pack's own graph, and the two are separate levers. Ruled
-out, each by measurement rather than argument:
+TypeScript is 160ms of the first, more than any other package in it: `setupPackTests` holds the pack's scripts against
+what a script may name (`scriptProblems`), as a build does. The suite is the longest step of the chain and has about 245
+such files, so a tenth of a second in this setup is 25s of CPU there. Ruled out, each by measurement:
 
 - **`isolate: false`** is not available: the harness throws on a second `setupPackTests` in a process and the
   message says why. It is a correctness boundary, not a performance knob.
 - **Letting Vite prebundle or externalise `@apackdev/testing`** (`server.deps.external`, and the
   `deps.optimizer.ssr` variant) does not help. Whole-suite A/B: `setup` 115.5s against 121.5s, wall 17.4s
   against 18.2s — slightly worse both ways, and the optimizer form fails to build at all on the optional
-  peers. The guess behind it was that a workspace symlink is re-evaluated per file where an external dep
-  would be cached per worker; whatever the mechanism, the number says no.
-
-**And the condition for caring is the critical path, not the ratio.** 89% overhead is the most alarming
-number in the repo and buys nothing: `npm run chain -- --dry --all` prints the path, `test:unit:pack` is not
-on it, and halving this saves zero chain wall and about a second of `npm run spec`. Revisit when the step
-appears on that path — not when the ratio worsens, which it will as default-setup grows.
-
-The one thing left to measure, if that loop ever matters more: this file imports `@apackdev/pack-build`
-statically for content compilation most spec files never reach (`compilePack`, `resolveContentSources`,
-at the content helpers). Deferring it until a test compiles content would keep the compiler's dependencies unloaded
-for the specs that only run the pack. Measure before moving anything.
+  peers.
+- **Node's compile cache** (`NODE_COMPILE_CACHE` in the workers): 77.1s of CPU without it and 76.0s with it, over 28 spec
+  files and three runs each, which vary by more than that among themselves.
 
 ## A session over the app something else is holding (`src/engine/`)
 
