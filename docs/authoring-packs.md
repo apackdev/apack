@@ -365,7 +365,10 @@ no form, and give no default anywhere else.
   `useSettings` is for one that changes them. Each follows what is stored until its component goes, so call it in setup
   and never inside a `computed`.
 - A machine of the feature's, in the backend or in a window, hears of a change by `FEATURE_SETTINGS_UPDATED`, which
-  brings all `settings` as they are then.
+  brings all `settings` as they are then. **It comes to that feature's machines alone.** One that goes by the settings
+  of another feature of the pack follows them from its `setup`: in the backend with
+  `settingsOf('terminal').onChange(…)`, which returns what stops it, and in a window with `useSettings('terminal')` in
+  an `effectScope` that it stops, as `packages/default-setup/src/features/code/fe/features/terminal/state.ts` does.
 - What is secret is no setting: `ownSecrets` keeps a token of the pack's. The person's own API keys are
   `services.secrets`, by name and never by value.
 
@@ -503,7 +506,7 @@ A machine may also hear what the app tells all of them. Most need none of it:
 |---|---|
 | `DATA_REPLACED` | Every row is another, after a reset or a restored backup. Let go of work over rows that are gone |
 | `PACK_CHANGED` | A pack came, went or was loaded again |
-| `FEATURE_SETTINGS_UPDATED` | The feature's settings changed |
+| `FEATURE_SETTINGS_UPDATED` | The settings of the machine's own feature changed |
 | `CLIENT_CONNECTED` | A window came |
 | `SEND_STATE` | Say what you hold to a surface that has it from you, and not from a view. It follows every event here but a changed setting |
 | `DATA_CHANGED_ELSEWHERE` | Another process wrote to the database |
