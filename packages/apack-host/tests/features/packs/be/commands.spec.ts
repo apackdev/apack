@@ -6,7 +6,7 @@ import * as path from 'node:path';
 import type { EARS } from '@elmdb/ears';
 import { testPack } from '@apackdev/host/testing';
 import { contentFile, CONTENT_INDEX_FILE, createFormatApplier } from '@apackdev/sdk/content';
-import { untypedQuery, untypedWrite } from '@apackdev/sdk/ears';
+import { transact, untypedCreate, untypedQuery, untypedWrite } from '@apackdev/sdk/ears';
 import { resolveAppEnvironment } from '@apackdev/sdk/env';
 import { entity, text } from '@apackdev/sdk/define';
 import { resetTestData, startTestRuntime, takeSystemErrors, testPacks } from '@apackdev/sdk/testing';
@@ -981,6 +981,48 @@ describe('importing a pack’s content', () => {
     expect(await importIntro()).toMatchObject({ value: { result: { memos: { created: 1, updated: 0, skipped: 0 } }, errors: [] } });
     expect(await importIntro('keep-existing')).toMatchObject({ value: { result: { memos: { created: 0, updated: 0, skipped: 1 } } } });
     expect(untypedQuery('Memo').pickAll()).toMatchObject([{ name: 'Intro' }]);
+  });
+
+  describe('over what the user made of it', () => {
+    const NAMES = ['Changed', 'Own', 'Trashed'];
+    const body = (name: string) => ({ name, body: 'Hello' });
+    const found = () => untypedQuery.withTrashed('Memo').orderBy('name').pickAll();
+
+    /** One of the pack's memos that they changed, one that they threw away, and a memo of their own with the name of a third */
+    async function asTheyHaveThem(packs: Awaited<ReturnType<typeof runPacks>>): Promise<string> {
+      const directory = compiledMemos(NAMES);
+      await packs.ask('importContent', { directory, include: { memos: ['Changed', 'Trashed'] } });
+      const [changed, trashed] = found();
+      transact(() => {
+        untypedWrite(changed!.id).set('body', 'mine');
+        untypedWrite(trashed!.id).trash();
+        untypedCreate('Memo', { name: 'Own', body: 'mine' });
+      });
+      return directory;
+    }
+
+    it.each(['replace-on-collision', undefined] as const)(
+      'replaces all of it, although it came from the same version: %s',
+      async (mode) => {
+        using packs = await runPacks();
+        const directory = await asTheyHaveThem(packs);
+        expect(await packs.ask('importContent', { directory, mode })).toMatchObject({
+          value: { result: { memos: { created: 0, updated: 3, skipped: 0 } }, errors: [] },
+        });
+        expect(found()).toMatchObject(NAMES.map(body));
+        expect(untypedQuery('Memo').count(), 'none is left in the trash').toBe(3);
+      },
+    );
+
+    it('leaves all of it when what is there is to be kept', async () => {
+      using packs = await runPacks();
+      const directory = await asTheyHaveThem(packs);
+      const before = found();
+      expect(await packs.ask('importContent', { directory, mode: 'keep-existing' })).toMatchObject({
+        value: { result: { memos: { created: 0, updated: 0, skipped: 3 } }, errors: [] },
+      });
+      expect(found()).toEqual(before);
+    });
   });
 
   it('is shown before it is imported, and refused of a folder that holds none', async () => {

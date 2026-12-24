@@ -320,6 +320,10 @@ export async function startShell(options: StartShellOptions): Promise<TestShell>
 export interface ImportContentOptions {
   /** Content to write, by key; all of it by default */
   keys?: string[];
+  /**
+   * What becomes of rows that are there already, as "Import pack content" in Settings has it. Without it a row that was
+   * written from the same content is left alone, and so is one that no content wrote
+   */
   mode?: ImportMode;
 }
 
@@ -343,7 +347,12 @@ export async function importContent(options: ImportContentOptions = {}): Promise
       content: { ...content, sources: Object.fromEntries(keys.map((key) => [key, sources[key]])) },
     });
     // What wasn't compiled has no file, and its applier says that it did nothing
-    const result = importCompiledContent({ compiledDir: outputDir, mode: options.mode });
+    const result = importCompiledContent({
+      compiledDir: outputDir,
+      mode: options.mode,
+      // As in the app: whoever replaces wants the pack's rows, whatever was made of them
+      force: options.mode === 'replace-on-collision',
+    });
     return Object.fromEntries(keys.flatMap((key) => (result[key] ? [[key, result[key]]] : [])));
   } finally {
     fs.rmSync(outputDir, { recursive: true, force: true });
