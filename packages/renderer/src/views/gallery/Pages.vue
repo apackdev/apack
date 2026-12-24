@@ -18,6 +18,10 @@
       <Button variant="solid" tone="accent">Install…</Button>
     </EmptyState>
   </Example>
+  <Example of="LoadState" stacked>
+    <LoadState class="w-full" :of="{ refresh }" what="the packs" />
+    <LoadState class="w-full" :of="{ error: 'The list of them is broken.', refresh }" what="the packs" />
+  </Example>
   <Example of="TransferPanel" stacked>
     <TransferPanel
       kind="import"
@@ -49,8 +53,11 @@ import ActionRow from '@apackdev/ui/design/ActionRow';
 import Button from '@apackdev/ui/design/Button';
 import EmptyState from '@apackdev/ui/design/EmptyState';
 import IconButton from '@apackdev/ui/design/IconButton';
+import LoadState from '@apackdev/ui/design/LoadState';
 import Section from '@apackdev/ui/design/Section';
 import Example from './Example.vue';
+
+const refresh = () => {};
 
 const FORMATS = [
   { value: 'markdown', label: 'Markdown' },

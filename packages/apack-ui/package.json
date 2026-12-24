@@ -226,6 +226,11 @@
       "types": "./dist/design/Kbd.d.ts",
       "default": "./dist/design/Kbd.js"
     },
+    "./design/LoadState": {
+      "@apackdev/source": "./src/design/LoadState.ts",
+      "types": "./dist/design/LoadState.d.ts",
+      "default": "./dist/design/LoadState.js"
+    },
     "./design/Menu": {
       "@apackdev/source": "./src/design/Menu.ts",
       "types": "./dist/design/Menu.d.ts",
