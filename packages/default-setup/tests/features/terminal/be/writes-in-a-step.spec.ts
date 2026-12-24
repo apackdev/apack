@@ -36,6 +36,7 @@ describe('the rows of terminals', () => {
 
     const term = startInstrumentedSystem('default-setup/terminal', terminalSystem, {});
     try {
+      const told = (type: string) => term.broadcasts.filter(({ event }) => event.type === type).map(({ event }) => event.data);
       const dbWritesInTx: Array<{ op: string; inTx: boolean }> = [];
       const origCreate = terminalCommands.create.bind(terminalCommands);
       const origRecordSession = terminalCommands.recordSession.bind(terminalCommands);
@@ -68,20 +69,18 @@ describe('the rows of terminals', () => {
       await createEntered;
       cancel();
       releaseCreate();
-      await vi.waitFor(() => {
-        expect(Object.keys((term.sys.read(term.handle)!.data as { terminals: Record<string, unknown> }).terminals)).toHaveLength(1);
-      });
-      const terminalId = Object.keys((term.sys.read(term.handle)!.data as { terminals: Record<string, unknown> }).terminals)[0]!;
-      expect(terminalQueries.byId(terminalId as never)).toBeDefined();
-      expect(term.broadcasts.filter((b) => b.event.type === 'terminal.CREATED')).toHaveLength(1);
+      await vi.waitFor(() => expect(told('terminal.CREATED')).toHaveLength(1));
+      const [row] = terminalQueries.all();
+      const terminalId = row!.id;
+      expect(row!.session).toBe(broker.opened[0]!.id);
 
       // 2. Two restarts at once are one
       term.broadcasts.length = 0;
       const [r1, r2] = await Promise.all([term.ask('RESTART', { terminalId }), term.ask('RESTART', { terminalId })]);
       expect(r1.ok).toBe(true);
       expect(r2.ok).toBe(true);
-      expect(dbWritesInTx.filter((w) => w.op === 'recordSession')).toHaveLength(1);
-      expect(term.broadcasts.filter((b) => b.event.type === 'terminal.RESTARTED')).toHaveLength(1);
+      expect(broker.opened).toHaveLength(2);
+      expect(told('terminal.RESTARTED')).toHaveLength(1);
 
       // 3. Where its shell went
       const latestSession = broker.opened.at(-1)!;
@@ -104,7 +103,14 @@ describe('the rows of terminals', () => {
       });
       const failedCreate = await term.ask('CREATE', { title: 'broken' });
       expect(failedCreate).toMatchObject({ ok: false, failure: { message: expect.stringContaining('simulated terminal DB failure') } });
-      expect(term.broadcasts.filter((b) => b.event.type === 'terminal.CREATED')).toEqual([]);
+      expect(told('terminal.CREATED')).toEqual([]);
+
+      // 6. One is closed to the end by a window that has gone
+      const last = (await term.ask('CREATE', {})) as { ok: true; value: { id: string } };
+      term.askCancellable('CLOSE', { terminalId: last.value.id }).cancel();
+      await vi.waitFor(() => expect(told('terminal.CLOSED')).toEqual([{ terminalId: last.value.id }]));
+      expect(terminalQueries.all()).toEqual([]);
+      expect(broker.terminated).toContain(broker.opened.at(-1)!.id);
     } finally {
       term.stop();
     }
@@ -128,18 +134,18 @@ describe('the rows of terminals', () => {
       expect(term.defects).toEqual([]);
       createSpy.mockRestore();
 
-      const first = await term.ask('CREATE', { cwd: '/tmp' });
+      expect(broker.opened, 'a shell was started that no terminal has').toEqual([]);
+
+      const [first, overLimit] = await Promise.all([term.ask('CREATE', { cwd: '/tmp' }), term.ask('CREATE', { cwd: '/tmp' })]);
       expect(first.ok).toBe(true);
       const terminalId = (first as { ok: true; value: { id: string } }).value.id;
-
-      const overLimit = await term.ask('CREATE', { cwd: '/tmp' });
-      expect(overLimit).toMatchObject({ ok: false, failure: { kind: 'limit-reached' } });
+      expect(overLimit, 'one that is still being opened counts too').toMatchObject({ ok: false, failure: { kind: 'limit-reached' } });
 
       const keepDenied = await term.ask('KEEP', { terminalId, kept: true });
       expect(keepDenied).toMatchObject({ ok: false, failure: { kind: 'invalid' } });
 
       expect(term.defects).toEqual([]);
-      expect(broker.opened.length).toBeGreaterThanOrEqual(2);
+      expect(broker.opened).toHaveLength(1);
     } finally {
       term.stop();
     }

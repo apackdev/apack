@@ -18,7 +18,7 @@ describe('starting a shell so that it reports itself', () => {
     const file = arranged.files.find((one) => one.at === 'apack.bash')!;
     // `--init-file` replaces `.bashrc` rather than adding to it
     expect(file.contents).toContain('. "${APACK_BASHRC:-$HOME/.bashrc}"');
-    expect(file.contents).toContain('\\033]7;file://');
+    expect(file.contents).toContain('633;V;F;');
   });
 
   it("points zsh at a directory and hands ZDOTDIR back, so a shell started from it finds the user's files", () => {
@@ -77,7 +77,7 @@ describe('starting a shell so that it reports itself', () => {
     expect(arranged?.args).toEqual(['-NoExit', '-Command', ". 'C:\\data\\si\\apack.ps1'"]);
     expect(arranged?.files[0]?.at).toBe('apack.ps1');
     // The prompt is the hook, so the markers have to be in what it writes
-    expect(arranged?.files[0]?.contents).toContain('633;P;Cwd=');
+    expect(arranged?.files[0]?.contents).toContain('633;V;F;');
     expect(arranged?.files[0]?.contents).toContain('function Global:prompt');
     // **And the user's own prompt is still drawn.** Both halves, because either alone is satisfied by a
     // script that loses it: the capture without the call replaces their prompt, and the call without the

@@ -60,7 +60,6 @@ export const terminalInfo = (id: TerminalInfo['id'], fields: Partial<TerminalInf
   shell: '/bin/zsh',
   cwd: '/tmp',
   active: true,
-  generation: 1,
   submit: '\n',
   ...fields,
 });

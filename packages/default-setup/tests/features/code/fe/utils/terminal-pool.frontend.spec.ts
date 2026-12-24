@@ -155,7 +155,7 @@ describe('a shell replaced under a terminal', () => {
     terminalPool.attach(info.id, shown);
     const old = lastView();
 
-    terminalPool.describe({ ...info, ...ANOTHER, pid: 9001, generation: 2 });
+    terminalPool.describe({ ...info, ...ANOTHER, pid: 9001 });
     await settled();
 
     expect(old.disposed, 'the view of a session that is gone was kept').toBe(true);
@@ -972,7 +972,7 @@ describe('a host mounted with a terminal as it was', () => {
     const before = terminal();
     await drawn(before);
     // The shell under it was replaced while a tab went on holding the terminal as it was
-    terminalPool.describe({ ...before, ...ANOTHER, pid: 4242, generation: 2 });
+    terminalPool.describe({ ...before, ...ANOTHER, pid: 4242 });
     await settled();
     const current = lastView();
 

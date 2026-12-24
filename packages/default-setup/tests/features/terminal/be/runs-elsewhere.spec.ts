@@ -212,6 +212,24 @@ describe('a terminal on a target', () => {
     await restartedApp.stop();
   });
 
+  it('is closed when its target cannot be reached, and the person is told what may go on there', async () => {
+    let there!: string;
+    const { app, broker } = await started(() => {
+      there = rowOn(DEVBOX.id, 'broker-from-before');
+    });
+    broker.targetsUnreachable('ssh: connect to host devbox port 22: Operation timed out');
+    expect(await app.ask('terminal', 'CLOSE', { terminalId: there }, { client: WINDOW })).toMatchObject({
+      ok: false,
+      failure: {
+        kind: 'broker-refused',
+        message: "from before is closed, but its shell couldn't be ended and may still be running.",
+      },
+    });
+    expect(await answered<TerminalInfo[]>(app.ask('terminal', 'LIST', {}, { client: WINDOW }))).toEqual([]);
+    expect(terminalQueries.all()).toEqual([]);
+    await app.stop();
+  });
+
   it('is started once however many times it is asked to start while it is starting', async () => {
     let there!: string;
     const { app, broker } = await started(() => {

@@ -127,9 +127,7 @@ describe("a terminal's recording", () => {
       aRecordingIn(recordingFor('Terminal-closed'));
       fs.writeFileSync(`${recordingFor(id)}.recording`, 'as an older apack kept them');
     });
-    await answered(app.ask('terminal', 'LIST', {}, { client: WINDOW }));
-
-    expect(fs.readdirSync(recordingsFolder())).toEqual([id]);
+    await vi.waitFor(() => expect(fs.readdirSync(recordingsFolder())).toEqual([id]));
     expect(fs.readdirSync(recordingFor(id)), 'what it holds').not.toEqual([]);
     await app.stop();
   });
@@ -214,6 +212,43 @@ describe('a terminal asked to keep running', () => {
     await app.stop();
   });
 
+  it('is told to every window also when the one that asked is gone by the time it is kept', async () => {
+    const asked = Promise.withResolvers<void>();
+    const keeps = Promise.withResolvers<void>();
+    const broker = recordingBroker({
+      beforeKeep: () => {
+        asked.resolve();
+        return keeps.promise;
+      },
+    });
+    const app = await startApp({ systems: ['terminal'] });
+    await app.connect();
+    const terminal = await created(app);
+
+    const leaving = app.ask('terminal', 'KEEP', { terminalId: terminal.id, kept: true }, { client: WINDOW });
+    await asked.promise;
+    await app.endConnection(WINDOW);
+    expect(await leaving).toMatchObject({ ok: false });
+    keeps.resolve();
+    expect(await app.nextEmit('code', 'terminal.KEPT')).toMatchObject({ data: { terminalId: terminal.id, kept: true } });
+    expect(broker.kept).toEqual([terminal.session]);
+    await app.stop();
+  });
+
+  it('is shown as one that ends with the app when the shell that replaces its own could not be kept', async () => {
+    const { app, broker } = await started();
+    const terminal = await created(app);
+    await answered(app.ask('terminal', 'KEEP', { terminalId: terminal.id, kept: true }, { client: WINDOW }));
+    await app.nextEmit('code', 'terminal.KEPT');
+
+    broker.refuseKeep();
+    await answered(app.ask('terminal', 'RESTART', { terminalId: terminal.id }, { client: WINDOW }));
+    expect(await app.nextEmit('code', 'terminal.KEPT')).toMatchObject({ data: { terminalId: terminal.id, kept: false } });
+    const [listed] = await answered<TerminalInfo[]>(app.ask('terminal', 'LIST', {}, { client: WINDOW }));
+    expect(listed?.kept).toBeUndefined();
+    await app.stop();
+  });
+
   it('is refused where terminals are not restored, there being nothing that would find the shell again', async () => {
     const { app, broker } = await started();
     settingsOf('code').set({ path: ['restoreTerminals'], value: false });
@@ -241,8 +276,9 @@ describe('a terminal asked to keep running', () => {
       aRowNaming(claimed.id);
     });
 
-    await answered<TerminalInfo[]>(app.ask('terminal', 'LIST', {}, { client: WINDOW }));
-    expect(broker.terminated, 'a shell nothing can reach was left running, or one a terminal shows was ended').toEqual([orphanId]);
+    await vi.waitFor(() => expect(broker.terminated, 'a shell nothing can reach was left running').not.toEqual([]));
+    await app.settle();
+    expect(broker.terminated, 'one that a terminal shows was ended').toEqual([orphanId]);
     await app.stop();
   });
 
