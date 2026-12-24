@@ -62,11 +62,16 @@ other is the person's. One they deleted stays deleted, and can be asked back.
 
 - One hash over the files' names and bytes says whether anything changed; if nothing did, nothing is written. File times
   are not in it, since an install replaces every file.
-- What was written is recorded for each row, a hash for each part (`appliedContent`,
-  `packages/apack-host/src/app-state/applied-content.ts`). That record tells a row the person deleted from one that never
-  was, and a part they changed from one the pack did: theirs stays, and the pack's newer version of it is offered.
+- What was written is recorded for each row, a hash for each field (`appliedContent`,
+  `packages/apack-host/src/app-state/applied-content.ts`). That record tells a row the person deleted, which stays
+  deleted, from one that never was, and a field they changed from one the pack did.
+- **A row of which they changed any field is theirs from then on, the whole of it**, whether the pack ships another
+  version of it or none any more. With `onUserEdit: 'offer'` in `pack.ts` they are told so: the page Packs of Settings
+  shows what they changed, and they keep theirs, take the pack's, or delete one that is no longer shipped.
 - One that failed would fail again with the same files, so it is applied again once the pack ships others.
-- **Putting them back on purpose** is "Import pack content", on the page Application of Settings. It reads the folder a
+- **Bringing them in on purpose** is "Import pack content", on the page Application of Settings. It reads the folder a
   pack's content was built into (`runtime/content/` of an installed pack, `dist/runtime/content/` of one built from
-  source), shows what is in it, and imports what is chosen: in place of what is there already, only what is missing, or
-  after everything of the chosen kinds was deleted.
+  source), shows what is in it, and imports what is chosen. A row that was deleted is there again, and one in the trash
+  stays in it. For a row that is there, *Keep* leaves it alone. *Replace* writes it anew if it came from another version
+  of the pack, over what the person changed in it, and leaves alone one that came from this version and one that the
+  pack never wrote. *Delete all first* deletes every row of the kinds that are imported, the person's own too.

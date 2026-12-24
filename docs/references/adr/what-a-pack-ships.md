@@ -1,6 +1,7 @@
 # What a pack ships stays the pack's until a person changes it
 
-Status: accepted, 2026-12-23. It takes the place of [applying a pack's content](../../archive/plans/pack-content-apply.md).
+Status: accepted, 2026-12-23. It takes the place of [applying a pack's
+content](../../archive/plans/pack-content-apply.md) for everything but rows of a pack's own kinds.
 
 ## Context
 
@@ -26,14 +27,19 @@ settings are, had been looked at and was closed then, because the engine ran row
   stays deleted. Both can be asked back.
 - **Nothing is merged.** A thing is the pack's or the person's, and is so whole: a script with the inputs of one version and the
   text of another works in neither.
-- **Rows of its own that a pack needs are written by its code**, when it starts (`onInit`) or by a migration.
+- **Only rows of a pack's own kinds are still applied**, where a pack ships them as files (`content` in `pack.ts`), and
+  by the same rule: a row of which the person changed any field is theirs from then on, the whole of it. The pack's
+  newer version is offered to them where the pack asks for that (`onUserEdit: 'offer'`), and never written over theirs.
+  No pack that comes with the app ships any. Other rows a pack needs are written by its code, when it starts (`onInit`)
+  or by a migration.
 
 ## What it gives up
 
 - A script or flow that a pack ships can be changed and reset, and a flow left off, but neither can be deleted.
 - What a pack repairs in a script doesn't reach a person who changed that script. It says when it is opened that there is a
   newer one, and shows both, but taking the repair over is up to them, and nothing lists the scripts this is so for.
-- A pack can't ship files of its own kinds that the app writes and keeps up to date.
+- For rows of a pack's own kinds the app still has what applies them, the record of what was written with it, although
+  no pack that comes with the app uses it.
 - The id of a shipped script is for good. If the pack ships it under another, what a person made of it stays behind as one of
   their own.
 
