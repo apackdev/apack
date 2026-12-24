@@ -872,6 +872,11 @@ class TerminalPool {
     return true;
   }
 
+  /** Whether this window has the terminal on its screen */
+  isShown(terminalId: string): boolean {
+    return Boolean(this.entries.get(terminalId)?.attachedContainer);
+  }
+
   isFollowingOutput(terminalId: string): boolean {
     return this.entries.get(terminalId)?.following ?? true;
   }

@@ -638,8 +638,9 @@ const codeState = state<CodeShape, CodeEvent>()({
     // ── Terminals ─────────────────────────────────────────────────────────────────────
     OPEN_TERMINAL: (_event, scope) => {
       const { data, tell, child } = scope;
-      const { id, isExpanded } = data.panelTerminal;
-      if (id !== undefined && isExpanded) return { data: { panelTerminal: { id, isExpanded: false } } };
+      const { id } = data.panelTerminal;
+      // Unfolded in a side panel that is hidden it is not seen, and is brought in as one that is folded
+      if (id !== undefined && terminalPool.isShown(id)) return { data: { panelTerminal: { id, isExpanded: false } } };
       showSidePanel(scope);
       if (id === undefined) tell(child('terminal'), { type: 'terminal.CREATE', cwd: data.baseDirectory });
       return { data: { panelTerminal: { id, isExpanded: true } } };

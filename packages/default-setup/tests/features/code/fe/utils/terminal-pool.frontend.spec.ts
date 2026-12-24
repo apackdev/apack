@@ -52,12 +52,15 @@ describe('a terminal in the pool', () => {
     const info = terminal();
     terminalPool.ensure(info);
     expect(lastView().mountedIn, 'a view was mounted before any host asked for it').toBeNull();
+    expect(terminalPool.isShown(info.id)).toBe(false);
 
     const attachment = terminalPool.attach(info.id, host())!;
     expect(lastView().mountedIn).not.toBeNull();
+    expect(terminalPool.isShown(info.id)).toBe(true);
 
     expect(attachment.release()).toBe(true);
     expect(lastView().mountedIn).toBeNull();
+    expect(terminalPool.isShown(info.id)).toBe(false);
     expect(lastView().disposed, 'letting go of a terminal ended its view').toBe(false);
   });
 
