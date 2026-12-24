@@ -48,7 +48,7 @@ Each feature lives in `src/features/<id>/`, and `pack.ts` lists it. The doors re
 - `fe/chrome.ts` — its surface's breadcrumbs and context menu, per state
 - `fe/canvas/` — Main view components
 - `fe/references.ts` — which of the feature's things are linkable from an editor, and how (if applicable)
-- `fe/settings.vue` — the whole form (`settingsForm`), in a feature whose settings are more than a form can draw
+- `fe/settings/*.vue` — a part of its settings page that is more than a form can draw, named in the `settingsLayout` of `feature.ts`
 
 `pack.ts` `features` lists them. A folder with a `feature.ts` that `pack.ts` doesn't list isn't part of the pack yet, and the build says so. What looks into the app itself is the host's: the Developer page (its data and its log) and the pages of Settings.
 
@@ -147,11 +147,12 @@ what its function returns, in one write unit. Pages is the worked example of tho
 - **A flow answers by the window's connection.** A flow run is started by an event, so an action has no ask to answer.
   The system that starts the flow is asked by a window, so it puts that window's `currentClient()` in the brain event's
   payload, the flow maps it into the action's params, and the action answers that window alone with
-  `services.emitter.sendToWindow(client, surface, event)` — the commit panel's generated message. An action with no `client` fails saying nobody asked; it never broadcasts.
+  `services.emitter.sendToWindow(client, surface, event)`. An action with no `client` fails saying nobody asked; it never broadcasts.
 
 **News is a broadcast, and carries what happened rather than the rows it touched.** The brain's state
 (`BRAIN_STARTED`, `BRAIN_PAUSED`), the repository changed (`repository.CHANGED`, on the watcher and on a write alike), the
-code surface's directory moved (`BASE_DIRECTORY_CHANGED`), a flow's notifications to the chat (`SET_MODE`, `FLASH_CHAT_STATE`). Nobody asked for it. A **feed** is news too: a terminal's output and a brain run's
+code surface's directory moved (`BASE_DIRECTORY_CHANGED`), a thread a flow started, which every window shows
+(`SHOW_THREAD`). Nobody asked for it. A **feed** is news too: a terminal's output and a brain run's
 `RUN_NODE_SPAWNED`/`RUN_NODE_UPDATED` patch what a window already holds, as streaming tokens would.
 
 **Git is run by one engine, which is a package of its own: `@apackdev/git`.** It runs every git process and keeps
@@ -314,11 +315,31 @@ no surface compares an answer with what it asked. The brain's node details are t
 was read from GitHub (`fetchedAt`) and the view keeps the newest. It is a time and not a counter because the window
 outlives the backend: a counter starts again when the backend does, and every later answer would read as older.
 
+## Agents
+
+Claude Code and Codex answer in threads (`features/agents`). The chat's window calls the command `send`, which writes the
+message and a `Turn` and starts the agent: no flow is on that way, and a flow hears of a turn afterwards (`flow-events.ts`).
+
+- **An agent is a provider** (`be/provider.ts`, `AgentProvider`), a folder under `be/providers/` and a line in its
+  `index.ts`. It holds what is its program's own: how that is started, spoken to and read, its settings (`settings.ts`, which the
+  session panel is drawn from), its commands and its sessions. Nothing else names one: a window lists them by the view `agents`.
+- **What is the same for every agent is the turn runner's** (`be/turn.ts`): one turn of a thread at a time
+  (`turn-slots.ts`), what waits its turn, the folder, the rows of the reply (`reply.ts`), what is asked of the user
+  (`requests.ts`), how a turn ends and what comes after. A provider tells it what happens through the `TurnSink`.
+- **Whether a thread is busy is its last turn's `state`**, and nothing else keeps it. What was going on when the app ended is
+  settled as it starts again (`settleTurns`, `features/hooks.ts`), and what waits for the user goes on waiting.
+- **What an agent asks is a message with a `request` block**, and is on the turn's `requests` while it is open. The
+  view `waiting` lists those of every thread.
+- **What is asked without a thread** (a commit message, a query in words) is the command `ask`, or `askOnce` (`be/one-off.ts`) for code of this pack: the agent of short
+  answers takes it, in no session, and the asker gets its text.
+- `tests/features/agents/be/providers.spec.ts` is what every agent has to pass, over a stand-in for its program
+  (`tests/_support/fake-agents/`). No test starts a real one: `programOf` refuses it.
+
 ## Services
 
 A service is an object of functions that the user's scripts call as `services.<key>`, next to the host's (`@apackdev/sdk/services`). A feature lists its own under `services` in its `feature.ts`, from modules in its `be/services/`:
 
-`chat`, `artifact`, `threads`, `cli`, `codex`, `github`, `pages`, `action`, `prompt`, and `repository`, which hands scripts the features' repositories by name (`src/replaced/repositories.ts`)
+`chat`, `artifact`, `cli`, `github`, `pages`, `action`, `prompt`, and `repository`, which hands scripts the features' repositories by name (`src/replaced/repositories.ts`)
 
 Code of the pack imports the module instead, as it does any other. The shipped actions and flow steps are written as the user's scripts are, and are checked against `Services` of `src/replaced/services.ts`:
 
@@ -338,7 +359,7 @@ Reset removes an override; an explicit value equal to a default remains a choice
 The pack uses owner-bound handles from `#generated/settings.ts`; app-wide replacement and backup
 coordination belong to host services. A form's save answers whether it was taken or refused, and once one was
 taken the host tells the feature it belongs to what changed. Onboarding completion is lifecycle
-state accessed through `services.onboarding.isComplete()`/`complete()`, not an assistant preference. Which tabs show and the surface last open are the host's, in `AppState`. A flow run is not an entity: the brain records it in `services.runHistory`. API keys aren't entities: Settings → Providers asks the host's `host/secrets` to change them, packs reach them through `services.secrets`, and the sign-in to GitHub is this pack's own secret (`services.secrets.own`, `features/pullRequests/be/sign-in.ts`), and CLI path overrides live in the code surface's settings (`features['default-setup/code'].cliPaths`), which the code feature's CLI resolution reads (`features/code/be/utils/resolve-cli.ts`: `resolveForService`, `testCli`).
+state accessed through `services.onboarding.isComplete()`/`complete()`, not a preference. Which tabs show and the surface last open are the host's, in `AppState`. A flow run is not an entity: the brain records it in `services.runHistory`. API keys aren't entities: Settings → Providers asks the host's `host/secrets` to change them, packs reach them through `services.secrets`, and the sign-in to GitHub is this pack's own secret (`services.secrets.own`, `features/pullRequests/be/sign-in.ts`). Where a program of the user's machine is, `findProgram` answers (`features/code/be/utils/find-program.ts`): the path set for it, in the agents' settings for an agent, or where its installers put it.
 
 An entity type, a relation kind and a role are written as the text they are (`'Thread'`, `'has_block'`), which the typed operations check. An id is `IdOf<'Thread'>`, or `IdOf` for one of any type (`@apackdev/sdk/define`), and a row's type is what `entities.ts` exports under the entity's name.
 
@@ -356,7 +377,7 @@ Logging and actions:
 Content sources compiled to JSON by `apack pack build`, as `content` in `pack.ts` describes them. Located in `src/content/`:
 
 - `actions/`, `prompts/`, `flows/` — compiled by the SDK's own compilers (`pack.ts` names their folders and `onUserEdit: "offer"`, the only three entries that declare it: these are the pack's, customised, so a user who has edited one still gets its fixes offered. Every other entry is `theirs`)
-- `pages/` — the pages it ships, a markdown file with front matter each (`documents` in `pack.ts`). The build copies the folder as it is, and the Pages feature reads it when the app starts and when a pack changes (`features/pages/pack-pages.ts`): a page the user hasn't touched becomes what the pack has, one they changed or deleted stays so. A slash command of the chat is a page of type `command`
+- `pages/` — the pages it ships, a markdown file with front matter each (`documents` in `pack.ts`). The build copies the folder as it is, and the Pages feature reads it when the app starts and when a pack changes (`features/pages/pack-pages.ts`): a page the user hasn't touched becomes what the pack has, one they changed or deleted stays so. A slash command of the user's own is a page of type `command`; those of an agent are code (`features/agents/be/slash-commands.ts` and its provider's `commands.ts`)
 - `src/extensions/help/` — Markdown articles in the folder `pack.ts` names as `help`, bundled into the runtime and displayed by the host Help feature
 `tests/content` compares written entities against recorded goldens; [its CLAUDE.md](tests/content/CLAUDE.md) says what belongs in a golden, what must not, and when to re-record one. Its `default-setup.json` follows the pack's own sources; the v1/v2 scenario goldens follow fixture sources, so only a change in writing moves those. An action inlines its `_helpers/` at compile time, which makes one thing surprising and worth knowing whether or not a test notices: **editing one helper re-hashes every action that imports it**, and each new hash rewrites that row for every user who hasn't edited it. The goldens leave those hashes out, so a cosmetic edit doesn't move them; `tests/content/compiled-bodies.spec.ts` covers that every action and prompt compiled to a body that parses.
 
@@ -397,9 +418,9 @@ A new step is one directory and one line in `steps.ts`, keyed by its type, which
 ## Artifacts
 
 Listed in `src/extensions/artifacts/artifacts.ts`, keyed by type: each entry names a `lucide-vue-next` icon and the
-viewer that opens it. 7 types, each with a viewer component in `src/extensions/artifacts/viewers/`:
+viewer that opens it. 5 types, each with a viewer component in `src/extensions/artifacts/viewers/`:
 
-text, markdown, claude-session, codex-session, diff, plan, page
+text, markdown, diff, plan, page
 
 `text` is the one an artifact of a type no pack declares is shown in.
 
@@ -410,7 +431,7 @@ the thread's session with its agent, and changes its settings and its goal, from
 Both are the window's: the backend is told each type and nothing else.
 
 **An interactive viewer is self-contained, and does it in three moves.** Most viewers only render, but one that
-the user can act on — `claude-session-artifact.vue`, `codex-session-artifact.vue`, `diff-artifact.vue` — holds
+the user can act on — `diff-artifact.vue` — holds
 its own state and logic over generic mechanisms, so **no feature carries artifact-specific code**. That is the
 whole point of an artifact: a new type is a definition and a component, never a case in somebody's system.
 
@@ -421,10 +442,8 @@ whole point of an artifact: a new type is a definition and a component, never a 
   The test is who owns the value: the backend's is read, the user's in-progress edit is held.
 - **Read another surface's state with `useSurfaceState`** (`#generated/fe`), which is a value and not an actor, so
   it follows that surface arriving and reloading.
-- **Raise what the user did as an event, with `tell` to the feature hosting you** —
-  `tell('threads', { type: 'FORWARD_BRAIN_EVENT', eventType, payload })`. The threads system forwards
-  any `eventType` to the brain and a flow listens for it, so the decision travels without threads knowing what
-  was decided.
+- **Ask the feature it concerns to do what the user decided** — `ask('agents', 'takeBack', { artifactId, … })`, with
+  what it refuses said in the viewer. What is decided travels without the surface showing it knowing of it.
 
 **A viewer addresses a surface by its ref, and that is the whole of its reach.** It is rendered by the host outside
 any single feature component tree — the same viewer can be shown by several surfaces — so feature-scoped `useState('<feature>')`

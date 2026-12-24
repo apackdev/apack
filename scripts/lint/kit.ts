@@ -9,8 +9,6 @@ import pluginVue from 'eslint-plugin-vue';
  */
 export const NOT_ON_THE_KIT: Readonly<Record<string, readonly string[]>> = {
   'rework/agents': [
-    'packages/default-setup/src/extensions/artifacts/viewers/claude-session-artifact.vue',
-    'packages/default-setup/src/extensions/artifacts/viewers/codex-session-artifact.vue',
     'packages/default-setup/src/features/threads/fe/chat/FileBlock.vue',
     'packages/default-setup/src/features/threads/fe/chat/ImageThumbnail.vue',
     'packages/default-setup/src/features/threads/fe/chat/ModePhaseSelector.vue',

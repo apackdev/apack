@@ -4,27 +4,38 @@
       <span class="font-medium text-fg-muted">Sessions</span>
       <span class="tabular-nums text-fg-subtle">{{ sessions.length }}</span>
     </p>
-    <p v-if="sessions.length === 0" class="px-3 py-6 text-center text-sm text-fg-subtle">There are no sessions yet.</p>
-    <ul v-else class="max-h-96 overflow-y-auto py-1">
-      <li v-for="session in sessions" :key="session.id" class="group flex h-8 items-center gap-3 pl-3 pr-1 text-xs hover:bg-hover">
-        <span class="shrink-0 font-mono text-fg-subtle">{{ session.id.slice(0, 8) }}</span>
-        <span class="min-w-0 flex-1 truncate text-sm" :class="session.title === '(untitled)' ? 'text-fg-subtle' : 'text-fg'">{{
-          session.title
-        }}</span>
-        <span v-if="session.size" class="shrink-0 tabular-nums text-fg-subtle">{{ formatSize(session.size) }}</span>
-        <span class="w-14 shrink-0 text-right tabular-nums text-fg-subtle">{{ formatRelativeTime(session.modifiedAt) }}</span>
-        <CopyButton :text="session.id" label="Copy the session's id" class="opacity-0 group-hover:opacity-100" />
+    <ul class="max-h-96 overflow-y-auto py-1">
+      <li
+        v-for="{ ref, title, cwd, updatedAt } in sessions"
+        :key="ref"
+        class="group flex min-h-8 items-center gap-3 py-1 pl-3 pr-1 text-xs hover:bg-hover"
+      >
+        <div class="min-w-0 flex-1">
+          <Tooltip :text="title" repeats>
+            <p class="truncate text-sm text-fg">{{ title }}</p>
+          </Tooltip>
+          <p class="flex min-w-0 gap-2 text-fg-subtle">
+            <span class="shrink-0 font-mono">{{ ref.slice(0, 8) }}</span>
+            <PathText v-if="cwd" :path="cwd" />
+          </p>
+        </div>
+        <span class="shrink-0 tabular-nums text-fg-subtle">{{ formatRelativeTime(updatedAt, now) }}</span>
+        <CopyButton :text="ref" :label="`Copy the id of ${title}`" class="opacity-0 focus-visible:opacity-100 group-hover:opacity-100" />
       </li>
     </ul>
   </div>
 </template>
 
 <script setup lang="ts">
+import { useNow } from '@apackdev/ui/composables/useNow';
 import CopyButton from '@apackdev/ui/design/CopyButton';
-import { formatRelativeTime, formatSize } from '@apackdev/ui/format';
+import Tooltip from '@apackdev/ui/design/Tooltip';
+import { formatRelativeTime } from '@apackdev/ui/format';
+import type { SessionSummary } from '#features/agents/be/provider.ts';
+import PathText from './PathText.vue';
 
-defineProps<{
-  /** An id is what a session is taken up again by, so it is what is copied */
-  sessions: { id: string; title: string; modifiedAt: string; size: number }[];
-}>();
+/** An agent's sessions. The id of one is what a session is taken up again by, so it is what is copied */
+defineProps<{ sessions: readonly SessionSummary[] }>();
+
+const now = useNow();
 </script>

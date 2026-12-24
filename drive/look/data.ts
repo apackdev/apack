@@ -346,16 +346,15 @@ function threads() {
           {
             blocks: [
               block('context-usage', {
-                data: {
-                  model: 'claude-sonnet-5-6',
-                  totalTokens: 61_200,
-                  maxTokens: 200_000,
+                model: 'claude-sonnet-5-6',
+                window: {
+                  tokens: 61_200,
+                  max: 200_000,
                   percentage: 31,
                   categories: [
                     { name: 'System prompt', tokens: 3200, percentage: 1.6 },
                     { name: 'System tools', tokens: 14_800, percentage: 7.4 },
                     { name: 'Messages', tokens: 43_200, percentage: 21.6 },
-                    { name: 'Free space', tokens: 138_800, percentage: 69.4 },
                   ],
                 },
               }),
