@@ -1,5 +1,5 @@
-// Compiles what a pack ships as content into plain data, from which the app writes its rows: no source of the pack is
-// needed for that any more.
+// Compiles what a pack ships as content into plain data, from which the app writes its rows without any source of the
+// pack.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { CONTENT_INDEX_FILE, contentFile, type ContentIndex, type ContentIndexEntry } from '@apackdev/sdk/content';

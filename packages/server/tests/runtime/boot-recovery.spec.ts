@@ -2,8 +2,9 @@
 // any pack loads — the write lock gates the store opening, and `prepareHostDataDirs` runs just after — and
 // both are answered by a pid, which is why each carries a record of the boot it was written in.
 //
-// The unit tests for these live in @apackdev/host. This one boots the real composition, because what both
-// regressions broke was the lifecycle: one refused to start at all, the other deleted a pack on the way up.
+// The unit tests for these live in @apackdev/host. This one boots the real composition, where a wrong answer shows: with a
+// lock taken for held the app doesn't start, and with a pack's only copy taken for an update's leftovers it starts without
+// the pack.
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
