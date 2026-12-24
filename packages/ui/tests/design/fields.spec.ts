@@ -192,6 +192,15 @@ it('reads a slider out with its unit', async () => {
   expect(control().getAttribute('aria-valuetext')).toBe('50%');
 });
 
+it('reads a slider out as its caller writes what it stands at', async () => {
+  const format = (seconds: number) => `${Math.floor(seconds / 60)} min ${seconds % 60} s`;
+  await mountHeld(Slider, { modelValue: 90, min: 0, max: 600, label: 'Length', format });
+  expect(control().getAttribute('aria-valuetext')).toBe('1 min 30 s');
+  type(control(), '125');
+  await nextTick();
+  expect(document.querySelector('output')!.textContent).toBe('2 min 5 s');
+});
+
 describe('a segmented choice', () => {
   const options = [
     { value: 'system', label: 'System' },

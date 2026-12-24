@@ -490,6 +490,53 @@ describe('the room a terminal has', () => {
   });
 });
 
+/** What it shows has the size that its terminal had, which a window that looks back can't change */
+describe('a recording that is looked back through', () => {
+  /** A place with room for this many cells of the terminals' own size, with the strip beside the rows */
+  const roomFor = (cols: number, rows: number, place = host()) => {
+    Object.defineProperty(place, 'clientWidth', { configurable: true, value: 8 + cols * 14 * 0.6 });
+    Object.defineProperty(place, 'clientHeight', { configurable: true, value: rows * 14 * 1.25 });
+    return place;
+  };
+  const letters = () => lastView().font.size;
+  // jsdom has no canvas, and what measures a font here needs none (`measure`)
+  beforeEach(() => {
+    const canvas = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    return () => canvas.mockRestore();
+  });
+
+  it('is drawn in letters small enough to show all of it, and no smaller than that takes', async () => {
+    const info = terminal();
+    terminalPool.ensure(info, { isRecording: true });
+    await settled();
+    const place = roomFor(80, 20);
+    terminalPool.attach(info.id, place);
+    const source = sources.at(-1)!;
+
+    source.shows({ cols: 80, rows: 20 });
+    expect(letters()).toBe(14);
+    source.shows({ cols: 80, rows: 24 });
+    expect(letters(), 'the newest rows are cut off').toBe(11.5);
+    source.shows({ cols: 160, rows: 24 });
+    expect(letters(), 'the ends of its lines are cut off').toBe(7);
+
+    roomFor(160, 24, place);
+    lastView().reportFit(160, 24);
+    expect(letters(), 'it was not drawn larger as its room grew').toBe(14);
+    source.shows({ cols: 500, rows: 24 });
+    expect(letters(), 'it was drawn in letters nobody can read').toBe(6);
+  });
+
+  it('is the only one drawn so: a terminal is given the size its window has room for', async () => {
+    const info = terminal();
+    await drawn(info);
+    terminalPool.attach(info.id, roomFor(80, 20));
+    sources.at(-1)!.shows({ cols: 160, rows: 48 });
+    lastView().reportFit(80, 20);
+    expect(letters(), 'its letters shrink for as long as a new size settles').toBe(14);
+  });
+});
+
 describe('what a host shows and asks of a terminal', () => {
   it('is as the host before it left it: scrolled back, and with what was selected', async () => {
     const info = terminal();

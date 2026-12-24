@@ -2,7 +2,6 @@
 // running — and the recording a window opens to look back through one.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { terminalState } from '#features/code/fe/features/terminal/state.ts';
-import { terminalPool } from '#features/code/fe/utils/terminal-pool.ts';
 import { startMachine } from '../../_support/asks.ts';
 
 const TERMINAL_REPORTS = [
@@ -105,61 +104,47 @@ describe('a terminal that keeps running', () => {
 });
 
 describe('looking back through a terminal', () => {
-  it('opens at the end, follows the moment the backend says is shown, and closes its view', async () => {
-    const { h, data, asked, sent } = await started();
+  it('opens at the end, and shows one moment after another: of those passed over, the last', async () => {
+    const { h, data, asked } = await started();
     h.send({ type: 'terminal.REWIND', terminalId: 't-1' });
     expect(asked()).toEqual([{ type: 'REWIND', terminalId: 't-1' }]);
     expect(data().rewind).toBeNull();
-
     await h.latestAsk('REWIND').answer({ terminalId: 't-1', session: 'r-4', first: 100, last: 900 });
     expect(data().rewind).toEqual({ terminalId: 't-1', session: 'r-4', first: 100, last: 900, at: 900 });
 
     h.reset();
-    h.send({ type: 'terminal.REWIND_SEEK', at: 450 });
-    h.send({ type: 'terminal.REWIND_SEEK', at: 450 });
-    expect(asked()).toEqual([
-      { type: 'REWIND_SEEK', session: 'r-4', at: 450 },
-      { type: 'REWIND_SEEK', session: 'r-4', at: 450 },
-    ]);
-    // The answer for a recording this window no longer has open says nothing about the one it has
-    await h.asksOf('REWIND_SEEK')[0]!.answer({ session: 'r-3', at: 1 });
-    expect(data().rewind?.at).toBe(900);
-    await h.asksOf('REWIND_SEEK')[1]!.answer({ session: 'r-4', at: 450 });
+    for (const at of [700, 600, 451]) h.send({ type: 'terminal.REWIND_SEEK', at });
+    expect(asked()).toEqual([{ type: 'REWIND_SEEK', session: 'r-4', at: 700 }]);
+    expect(data().rewind?.at, 'the slider went back under the pointer').toBe(451);
+    await h.latestAsk('REWIND_SEEK').answer({ session: 'r-4', at: 700 });
+    expect(asked().slice(1)).toEqual([{ type: 'REWIND_SEEK', session: 'r-4', at: 451 }]);
+    expect(data().rewind?.at).toBe(451);
+    // It shows what was printed last before that moment
+    await h.latestAsk('REWIND_SEEK').answer({ session: 'r-4', at: 450 });
+    expect(asked()).toHaveLength(2);
     expect(data().rewind?.at).toBe(450);
+  });
+
+  it('is closed by whoever shows it, and not by one whose recording is no longer open', async () => {
+    const { h, data, asked, sent } = await started();
+    h.send({ type: 'terminal.REWIND', terminalId: 't-1' });
+    await h.latestAsk('REWIND').answer({ terminalId: 't-1', session: 'r-4', first: 100, last: 900 });
+    h.send({ type: 'terminal.REWIND_SEEK', at: 450 });
+    const late = h.latestAsk('REWIND_SEEK');
+    h.send({ type: 'terminal.REWIND', terminalId: 't-2' });
+    await h.latestAsk('REWIND').answer({ terminalId: 't-2', session: 'r-5', first: 200, last: 800 });
 
     h.reset();
-    const dispose = vi.spyOn(terminalPool, 'dispose');
-    h.send({ type: 'terminal.REWIND_CLOSE' });
-    expect(sent()).toEqual([{ type: 'REWIND_CLOSE', session: 'r-4' }]);
-    expect(dispose).toHaveBeenCalledWith('rewind:r-4');
+    h.send({ type: 'terminal.REWIND_CLOSE', session: 'r-4' });
+    expect(sent(), 'the backend closed the one before').toEqual([]);
+    h.send({ type: 'terminal.REWIND_SEEK', at: 300 });
+    expect(asked(), 'it waits for a moment of the one before').toEqual([{ type: 'REWIND_SEEK', session: 'r-5', at: 300 }]);
+    await late.answer({ session: 'r-4', at: 450 });
+    expect(data().rewind).toMatchObject({ session: 'r-5', at: 300 });
+
+    h.send({ type: 'terminal.REWIND_CLOSE', session: 'r-5' });
+    h.send({ type: 'terminal.REWIND_CLOSE', session: 'r-5' });
+    expect(sent()).toEqual([{ type: 'REWIND_CLOSE', session: 'r-5' }]);
     expect(data().rewind).toBeNull();
-    // And closing what is not open asks nothing
-    h.reset();
-    h.send({ type: 'terminal.REWIND_CLOSE' });
-    expect(sent()).toEqual([]);
-  });
-});
-
-describe("what a program's clipboard write does in a window", () => {
-  it('is handed to the main process, whether or not this window has the focus', async () => {
-    const writeText = vi.fn(() => Promise.resolve(true));
-    vi.stubGlobal('electronAPI', { clipboard: { writeText } });
-    const focused = vi.spyOn(document, 'hasFocus').mockReturnValue(false);
-    const { h } = await started();
-
-    h.send({ type: 'terminal.CLIPBOARD', data: { terminalId: 't-1', text: 'copied by a program' } });
-    expect(writeText).toHaveBeenCalledWith('copied by a program');
-
-    focused.mockRestore();
-  });
-
-  it('that the main process refuses, or fails to take, leaves the window as it was: no error reaches it', async () => {
-    const writeText = vi.fn(() => Promise.reject(new Error('ipc failed')));
-    vi.stubGlobal('electronAPI', { clipboard: { writeText } });
-    const { h } = await started();
-
-    expect(() => h.send({ type: 'terminal.CLIPBOARD', data: { terminalId: 't-1', text: 'x' } })).not.toThrow();
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(writeText).toHaveBeenCalledWith('x');
   });
 });

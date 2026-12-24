@@ -7,7 +7,7 @@ import { provide as providePackState } from '#generated/fe.ts';
 import type { CodeSettings } from '#features/code/be/types.ts';
 import { terminalPool } from '#features/code/fe/utils/terminal-pool.ts';
 import { fakeStream, settled } from './terminal-view.ts';
-import type { TerminalActivity, TerminalInfo, TerminalRewindView } from '#features/code/fe/features/terminal/state.ts';
+import type { TerminalActivity, TerminalInfo } from '#features/code/fe/features/terminal/state.ts';
 
 /** The ref the code surface runs under, which is what a settings target names it by */
 export const CODE_SURFACE = 'default-setup/code';
@@ -34,8 +34,6 @@ export interface CodeSurfaceHarness {
   setActivity(activity: Record<string, TerminalActivity>): Promise<void>;
   /** The bells the terminal child holds as flashing or in their window, as the state keeps them */
   setBells(bells: Record<string, 'flashing' | 'quiet'>): Promise<void>;
-  /** The recording this window has open to look back through, or none */
-  setRewind(rewind: TerminalRewindView | null): Promise<void>;
   selectPanelTerminal(terminalId: string | null): Promise<void>;
   togglePanel(): Promise<void>;
   /** Vue's queue, the panel's watcher, which attaches a tick after a change, and the broker's answer for what that shows */
@@ -76,8 +74,6 @@ const TERMINAL_EVENT_TYPES = [
   'terminal.SEEN',
   'terminal.KEEP',
   'terminal.REWIND',
-  'terminal.REWIND_SEEK',
-  'terminal.REWIND_CLOSE',
   'terminal.FAILURES_TOLD',
 ] as const;
 
@@ -95,7 +91,6 @@ export function startCodeSurface(options: CodeSurfaceOptions = {}): CodeSurfaceH
     | { type: (typeof TERMINAL_EVENT_TYPES)[number]; [key: string]: unknown }
     | { type: 'test.TERMINALS'; terminals: TerminalInfo[] }
     | { type: 'test.ACTIVITY'; activity: Record<string, TerminalActivity> }
-    | { type: 'test.REWIND'; rewind: TerminalRewindView | null }
     | { type: 'test.BELLS'; bells: Record<string, 'flashing' | 'quiet'> };
 
   const fakeTerminal = state<
@@ -103,7 +98,6 @@ export function startCodeSurface(options: CodeSurfaceOptions = {}): CodeSurfaceH
       data: {
         terminals: TerminalInfo[];
         activity: Record<string, TerminalActivity>;
-        rewind: TerminalRewindView | null;
         bells: Record<string, 'flashing' | 'quiet'>;
         failures: Array<{ message: string }>;
       };
@@ -113,7 +107,6 @@ export function startCodeSurface(options: CodeSurfaceOptions = {}): CodeSurfaceH
     data: {
       terminals: options.terminals ?? [],
       activity: {},
-      rewind: null,
       bells: {},
       failures: [],
     },
@@ -121,7 +114,6 @@ export function startCodeSurface(options: CodeSurfaceOptions = {}): CodeSurfaceH
       ...(recordHandlers as Record<string, (ev: FakeTerminalEvent) => void>),
       'test.TERMINALS': (ev) => ({ data: { terminals: [...(ev.terminals as TerminalInfo[])] } }),
       'test.ACTIVITY': (ev) => ({ data: { activity: { ...(ev.activity as Record<string, TerminalActivity>) } } }),
-      'test.REWIND': (ev) => ({ data: { rewind: ev.rewind as TerminalRewindView | null } }),
       'test.BELLS': (ev) => ({ data: { bells: { ...(ev.bells as Record<string, 'flashing' | 'quiet'>) } } }),
     },
   });
@@ -216,10 +208,6 @@ export function startCodeSurface(options: CodeSurfaceOptions = {}): CodeSurfaceH
     },
     async setBells(bells) {
       sys.send(terminalHandle, { type: 'test.BELLS', bells });
-      await settle();
-    },
-    async setRewind(rewind) {
-      sys.send(terminalHandle, { type: 'test.REWIND', rewind });
       await settle();
     },
     async selectPanelTerminal(terminalId) {

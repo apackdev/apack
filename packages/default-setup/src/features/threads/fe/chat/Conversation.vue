@@ -43,7 +43,7 @@
       class="pointer-events-none absolute bottom-0 left-0 right-4 h-10 bg-gradient-to-b from-surface/0 to-surface transition-opacity"
       :class="isAtEnd && 'opacity-0'"
     />
-    <ScrollToBottomFob :visible="!isAtEnd && messages.length > 0" @click="toEnd('smooth')" />
+    <ScrollToBottomFob :visible="!isAtEnd && messages.length > 0" @click="scroller && scrollToEnd(scroller)" />
   </div>
 </template>
 
@@ -55,6 +55,7 @@ import TiptapEditor from '@apackdev/ui/components/tiptap/TiptapEditor';
 import Button from '@apackdev/ui/design/Button';
 import LoadState from '@apackdev/ui/design/LoadState';
 import ScrollToBottomFob from '@apackdev/ui/design/ScrollToBottomFob';
+import { scrollToEnd } from '@apackdev/ui/composables/scrollToEnd';
 import Spinner from '@apackdev/ui/design/Spinner';
 import type { AgentThreadData, ShownMessage } from '../../be/types.ts';
 import ChatMessage from './message.vue';
@@ -137,8 +138,8 @@ let stood: { height: number; top: number } | undefined;
 /** What was drawn last */
 let drawn = { thread: props.thread.id, count: 0 };
 
-function toEnd(behavior: ScrollBehavior) {
-  scroller.value?.scrollTo({ top: scroller.value.scrollHeight, behavior });
+function toEnd() {
+  scroller.value?.scrollTo({ top: scroller.value.scrollHeight, behavior: 'instant' });
 }
 
 /** The box may be gone from the page by now: what moved it last is told in the frame after */
@@ -177,7 +178,7 @@ function onRendered() {
   const isLoad = isAnother || before.count === 0 || Math.abs(drawn.count - before.count) > 1;
   if (isLoad || followsNext) {
     followsNext = false;
-    positioning.position(() => toEnd('instant'));
+    positioning.position(toEnd);
   } else {
     followEnd();
     // What was drawn may grow in the next frame, as code in it is coloured
@@ -186,7 +187,7 @@ function onRendered() {
 }
 
 function followEnd() {
-  if (isAtEnd.value) toEnd('instant');
+  if (isAtEnd.value) toEnd();
 }
 
 /**
