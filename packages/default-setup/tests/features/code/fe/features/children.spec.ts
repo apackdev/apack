@@ -46,9 +46,9 @@ it('starts all six panel children natively and routes child asks through the sys
   (h.sys.send as (to: unknown, ev: unknown) => void)(searchHandle, { type: 'search.START', query: 'needle' });
 
   expect(h.latestAsk('searchFiles').event).toMatchObject({ folder: '/work', query: 'needle' });
-  const search = h.child('search') as { at: string; data: { searchQuery: string } };
+  const search = h.child('search') as { at: string; data: { query: string } };
   expect(search.at).toBe('searching');
-  expect(search.data.searchQuery).toBe('needle');
+  expect(search.data.query).toBe('needle');
 });
 
 it("shows the commit panel with the branch as it is once a pull request's base is checked out", async () => {

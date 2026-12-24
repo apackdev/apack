@@ -124,10 +124,20 @@ describe('a search', () => {
     expect(complete).toBe(true);
   });
 
-  it('says what is wrong with an expression', async () => {
-    fs.writeFileSync(path.join(dir, 'a.txt'), 'needle\n');
+  it('says which expression or pattern can not be used, and why', async () => {
+    const reasonOf = (query: string, more: Partial<FileSearch>) =>
+      search(query, more).then(
+        () => 'was made',
+        (error: Error) => error.message,
+      );
 
-    await expect(search('(needle', { useRegex: true })).rejects.toThrow('unclosed group');
+    expect(await reasonOf('(needle', { useRegex: true })).toBe('"(needle" isn\'t a valid regular expression: unclosed group');
+    expect(await reasonOf('(?=needle)', { useRegex: true, wholeWord: true }), 'and no option of a program').toBe(
+      '"(?=needle)" isn\'t a valid regular expression: look-around, including look-ahead and look-behind, is not supported',
+    );
+    expect(await reasonOf('needle', { includePattern: '*.ts, [a' })).toMatch(/^"\[a" isn't a valid file pattern: unclosed character class/);
+    expect(await reasonOf('needle', { excludePattern: '[a' })).toMatch(/^"\[a" isn't a valid file pattern: unclosed character class/);
+    expect(await reasonOf('a\nb', { useRegex: true })).toMatch(/^the literal .* is not allowed in a regex$/);
   });
 
   it('rejects, and leaves nothing unhandled, when what is told of each match throws', async () => {
@@ -170,7 +180,7 @@ describe('a search', () => {
   });
 
   it('says so where the folder is gone', async () => {
-    await expect(search('needle', { folder: at('gone') })).rejects.toThrow('Directory not found');
+    await expect(search('needle', { folder: at('gone') })).rejects.toThrow('Folder not found');
   });
 });
 

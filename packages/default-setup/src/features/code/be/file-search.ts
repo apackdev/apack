@@ -75,8 +75,18 @@ const globs = (patterns = '', not: '' | '!' = ''): string[] =>
     .filter(Boolean)
     .flatMap((pattern) => ['--glob', `${not}${pattern.includes('/') && !pattern.includes('*') ? `${pattern}/**` : pattern}`]);
 
-/** A search that could not be made, in ripgrep's own words: of a pattern that is no regular expression, what is wrong with it */
+/** A search that can't be made */
 export class SearchError extends Error {}
+
+/** Why it can't, from what ripgrep says: of an expression or a pattern, which it is and what is wrong with it */
+function reasonOf(said: string, { query }: FileSearch): string {
+  const [, inExpression] = /^error: (.+)$/m.exec(said) ?? [];
+  if (inExpression) return `"${query}" isn't a valid regular expression: ${inExpression}`;
+  const [, pattern, inPattern] = /^rg: error parsing glob '!?(.*?)': (.+)$/m.exec(said) ?? [];
+  if (inPattern) return `"${pattern}" isn't a valid file pattern: ${inPattern}`;
+  // After an empty line it says which of its options would help
+  return said.replace(/^rg: /, '').split('\n\n')[0].trim();
+}
 
 /**
  * Finds the lines of a folder's files that hold a text, handing over each file with its lines once it has been read, in
@@ -116,7 +126,7 @@ export async function searchFiles(
     ripgrep.on('close', resolve);
     // An abort is told as an error too, and the end that follows it is what says ripgrep is gone
     ripgrep.on('error', (error: NodeJS.ErrnoException) => {
-      if (!signal.aborted) reject(error.code === 'ENOENT' ? new SearchError('Directory not found') : error);
+      if (!signal.aborted) reject(error.code === 'ENOENT' ? new SearchError('Folder not found') : error);
     });
   });
   let said = '';
@@ -157,7 +167,8 @@ export async function searchFiles(
   signal.throwIfAborted();
   const complete = await reading;
   // 0 is matches found, 1 none, and 2 an error, which was only a file it could not read when it says nothing of it
-  if (complete && code !== 0 && code !== 1 && !(code === 2 && !said)) throw new SearchError(said || `ripgrep ended with ${code}`);
+  if (complete && code !== 0 && code !== 1 && !(code === 2 && !said))
+    throw new SearchError(said ? reasonOf(said, search) : `The search ended unexpectedly (${code})`);
   return { complete };
 }
 

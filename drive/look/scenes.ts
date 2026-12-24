@@ -207,6 +207,13 @@ async function arrangeFiles(page: Page) {
   await fromTab(page, 'search.ts', 'Add to group', 'Search');
 }
 
+/** Searches in the files of the project, and waits for what is said of it */
+async function searchFiles(page: Page, text: string, { finds }: { finds: Name }) {
+  await press(page, 'Search');
+  await type(page, 'Search in files', text);
+  await page.getByText(finds).first().waitFor(SOON);
+}
+
 /** Opens a script or a flow from the list of them, and waits for the page it has */
 async function openNamed(page: Page, name: string) {
   await page.getByRole('treeitem', { name }).click(SOON);
@@ -502,14 +509,38 @@ export const SCENES: readonly Scene[] = [
   {
     at: 'default-setup/code',
     name: 'search, something found',
+    open: (page) => searchFiles(page, 'station', { finds: /^\d+ results?/ }),
+    opensMore: true,
+  },
+  {
+    at: 'default-setup/code',
+    name: 'search, in some files',
+    async open(page) {
+      await searchFiles(page, 'the', { finds: /^\d+ results?/ });
+      await type(page, 'Include', '*.md, docs');
+      await type(page, 'Exclude', 'src');
+      await press(page, 'Match case');
+      await page.getByText(/ in 2 files$/).waitFor(SOON);
+    },
+    async leave(page) {
+      await press(page, 'Match case');
+      for (const name of ['Include', 'Exclude']) await type(page, name, '');
+    },
+  },
+  {
+    at: 'default-setup/code',
+    name: 'search, nothing found',
+    open: (page) => searchFiles(page, 'xyzzy', { finds: 'Nothing matches “xyzzy”' }),
+  },
+  {
+    at: 'default-setup/code',
+    name: 'search, not a pattern',
     async open(page) {
       await press(page, 'Search');
-      await type(page, 'Search in files', 'station');
-      await page
-        .getByText(/^\d+ results?/)
-        .first()
-        .waitFor(SOON);
+      await press(page, 'Use regular expression');
+      await searchFiles(page, 'station(', { finds: /isn't a valid regular expression/ });
     },
+    leave: (page) => press(page, 'Use regular expression'),
   },
   { at: 'default-setup/code', name: 'file', open: (page) => openFile(page, 'src', 'stations.ts'), opensMore: true, leave: closeTabs },
   {
