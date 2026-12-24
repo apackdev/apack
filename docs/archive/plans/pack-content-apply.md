@@ -1,5 +1,8 @@
 # A pack's content is applied, and the user may come to own it
 
+> **Superseded, 2026-12-23, by [what a pack ships stays the pack's until a person changes it](../../references/adr/what-a-pack-ships.md).**
+> Its Decision 6 is reversed: scripts and flows are composed as they are read, as settings are.
+
 > **Done and closed** (branch `AS/pack-content-apply`). Phase 1 `2a638c8b5`/`b980a2835`/`02ebfc1d4`,
 > Phase 2 `4ea7b2c67` with its review fixes in `c126260ec`, Phase 3 `431c3b036`, Phase 4 after it. The text
 > below is the plan as written; five things the work found are corrections to it:
