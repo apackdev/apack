@@ -54,7 +54,7 @@ const { closing } = useClosing();
 const shown = computed(() => code.value.data.panelTerminal.id);
 
 const places = computed(() => ({ inPanel: shown.value, inTabs: code.value.data.tabs.tabs.map(({ id }) => id) }));
-const nodes = computed((before?: TerminalNode[]) => nodesOf(terminal.value?.data.terminals ?? [], places.value, before));
+const nodes = computed((before?: TerminalNode[]) => nodesOf(Object.values(terminal.value?.data.terminals ?? {}), places.value, before));
 
 /** The one that is shown, until the person goes to another row */
 const selection = ref<readonly string[]>([]);

@@ -17,16 +17,16 @@ import Spinner from '@apackdev/ui/design/Spinner';
 import Tooltip from '@apackdev/ui/design/Tooltip';
 import type { TerminalStatus } from '#features/terminal/be/types.ts';
 import { useState } from '#generated/fe.ts';
-import type { TerminalActivity } from './state.ts';
+import type { TerminalSignals } from './signals.ts';
 import { statusTitle, statusToShow, whatBecameOf } from './status.ts';
 
 /** What there is to know of a terminal that is not on its screen, beside its name: on its tab and in the list */
 const { terminalId } = defineProps<{ terminalId: string }>();
 
 const { child } = useState('code');
-const { state } = useState(() => child('terminal'));
-const terminal = computed(() => state.value?.data.terminals.find(({ id }) => id === terminalId));
-const activity = computed(() => state.value?.data.activity[terminalId]);
+const { state, child: childOf } = useState(() => child('terminal'));
+const terminal = computed(() => state.value?.data.terminals[terminalId]);
+const { state: signals } = useState(() => childOf('signals', terminalId));
 const now = useNow();
 
 interface Mark {
@@ -52,7 +52,7 @@ const NEEDS: Record<NonNullable<TerminalStatus['kind']>, Component> = {
   auth: KeyRound,
 };
 
-type Progress = NonNullable<TerminalActivity['progress']>;
+type Progress = NonNullable<TerminalSignals['progress']>;
 const PROGRESS: Record<Progress['state'], Pick<Mark, 'says' | 'tone'>> = {
   running: { says: 'Working', tone: 'text-accent' },
   indeterminate: { says: 'Working', tone: 'text-accent' },
@@ -81,7 +81,7 @@ const marks = computed(() => {
     });
   }
 
-  const { progress, notification, bell } = activity.value ?? {};
+  const { progress, message, hasRung } = signals.value?.data ?? {};
   if (progress) {
     const { says, tone } = PROGRESS[progress.state];
     const { percent } = progress;
@@ -92,10 +92,10 @@ const marks = computed(() => {
       tone,
     });
   }
-  if (notification) {
-    const said = [notification.title, notification.body].filter(Boolean).join(' — ');
+  if (message) {
+    const said = [message.title, message.body].filter(Boolean).join(' — ');
     all.push({ about: 'attention', says: said, icon: dot, tone: 'text-info' });
-  } else if (bell) all.push({ about: 'attention', says: 'Rang the bell', icon: dot, tone: 'text-warning' });
+  } else if (hasRung) all.push({ about: 'attention', says: 'Rang the bell', icon: dot, tone: 'text-warning' });
   return all;
 });
 </script>

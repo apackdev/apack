@@ -2,6 +2,7 @@
 // running — and the recording a window opens to look back through one.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeSettings, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
+import type { TerminalSignals } from '#features/code/fe/features/terminal/signals.ts';
 import { terminalState } from '#features/code/fe/features/terminal/state.ts';
 import { startMachine } from '../../_support/asks.ts';
 
@@ -10,14 +11,13 @@ const aTerminal = (id: string) => ({ id, title: id, cwd: '/tmp', active: true })
 const running: Array<{ stop(): void }> = [];
 
 async function started() {
-  const h = startMachine(terminalState, { reports: ['TERMINALS_CHANGED'] });
+  const h = startMachine(terminalState);
   running.push(h);
   h.send({ type: 'terminal.REFRESH_LIST' });
   await h.latestAsk('LIST').answer([aTerminal('t-1'), aTerminal('t-2')]);
   h.reset();
   return {
     h,
-    activity: () => h.read().data.activity,
     data: () => h.read().data,
     asked: () => h.made.map(({ event }) => event),
     sent: () => h.tells.map(({ event }) => event),
@@ -33,53 +33,67 @@ afterEach(() => {
 });
 
 describe("what a terminal's program says off its screen", () => {
-  it('marks its tab until the person looks at it, and only its own', async () => {
-    const { h, activity } = await started();
-    h.send({ type: 'terminal.BELL', data: { terminalId: 't-1', bellId: 't-1#1' } });
-    h.send({ type: 'terminal.NOTIFIED', data: { terminalId: 't-1', notificationId: 't-1#2', title: 'Build', body: 'finished' } });
-    h.send({ type: 'terminal.BELL', data: { terminalId: 't-2', bellId: 't-2#1' } });
-    expect(activity()).toEqual({ 't-1': { bell: true, notification: { title: 'Build', body: 'finished' } }, 't-2': { bell: true } });
+  /** Two terminals, and what is known of what the program in each said */
+  async function said() {
+    const { h } = await started();
+    const signalsOf = (id: string) => (h.child('signals', id) as { data: TerminalSignals } | undefined)?.data;
+    const progress = (id: string, state: 'running' | 'none', percent: number | null = null) =>
+      h.send({ type: 'terminal.PROGRESS', data: { terminalId: id, state, percent } });
+    /** Has it ring and say something in words */
+    const calls = (id: string) => {
+      h.send({ type: 'terminal.BELL', data: { terminalId: id, bellId: `${id}#1` } });
+      h.send({ type: 'terminal.NOTIFIED', data: { terminalId: id, notificationId: `${id}#2`, title: 'Build', body: 'finished' } });
+    };
+    return { h, signalsOf, progress, calls };
+  }
+  const CALLED = { hasRung: true, message: { title: 'Build', body: 'finished' } };
+  const QUIET = { hasRung: false, message: null };
+
+  it('is kept until the person looks at it, and of each by itself', async () => {
+    const { h, signalsOf, calls } = await said();
+    expect(signalsOf('t-1')).toMatchObject({ ...QUIET, progress: null });
+    calls('t-1');
+    calls('t-2');
+    expect([signalsOf('t-1'), signalsOf('t-2')]).toMatchObject([CALLED, CALLED]);
 
     h.send({ type: 'terminal.SEEN', terminalId: 't-1' });
-    expect(activity()).toEqual({ 't-1': {}, 't-2': { bell: true } });
+    expect([signalsOf('t-1'), signalsOf('t-2')]).toMatchObject([QUIET, CALLED]);
   });
 
   it('shows how far along it says it is, until it says it is done, and that outlasts being looked at', async () => {
-    const { h, activity } = await started();
-    h.send({ type: 'terminal.PROGRESS', data: { terminalId: 't-1', state: 'running', percent: 40 } });
+    const { h, signalsOf, progress } = await said();
+    progress('t-1', 'running', 40);
     h.send({ type: 'terminal.SEEN', terminalId: 't-1' });
-    expect(activity()['t-1']).toEqual({ progress: { state: 'running', percent: 40 } });
-    h.send({ type: 'terminal.PROGRESS', data: { terminalId: 't-1', state: 'none', percent: null } });
-    expect(activity()['t-1']).toEqual({});
+    expect(signalsOf('t-1')?.progress).toEqual({ state: 'running', percent: 40 });
+    progress('t-1', 'none');
+    expect(signalsOf('t-1')?.progress).toBeNull();
   });
 
-  it('keeps the name it gave its terminal, until it takes the name back', async () => {
-    const { h, activity } = await started();
-    h.send({ type: 'terminal.TITLED', data: { terminalId: 't-1', title: 'vim notes.md' } });
-    expect(activity()['t-1']).toEqual({ title: 'vim notes.md' });
-    h.send({ type: 'terminal.TITLED', data: { terminalId: 't-1', title: '' } });
-    expect(activity()['t-1']).toEqual({});
-  });
-
-  it('is forgotten with the terminal', async () => {
-    const { h, activity } = await started();
-    h.send({ type: 'terminal.BELL', data: { terminalId: 't-1', bellId: 't-1#1' } });
+  it('is forgotten with the terminal, also where the list alone says that it is gone', async () => {
+    const { h, signalsOf, calls } = await said();
+    calls('t-1');
+    calls('t-2');
     h.send({ type: 'terminal.CLOSED', data: { terminalId: 't-1' } });
-    expect(activity()).toEqual({});
+    expect([signalsOf('t-1'), signalsOf('t-2')]).toMatchObject([undefined, CALLED]);
+
+    h.send({ type: 'terminal.REFRESH_LIST' });
+    await h.latestAsk('LIST').answer([aTerminal('t-1')]);
+    expect([signalsOf('t-1'), signalsOf('t-2')]).toMatchObject([QUIET, undefined]);
+    // What still arrives of one that is gone is of nobody
+    calls('t-2');
+    expect(signalsOf('t-2')).toBeUndefined();
   });
 
   // A program that died has nobody left to say that it is no longer at 40 percent
-  it('goes as the terminal is restarted, but for a name, which the new shell may have told by then', async () => {
-    const { h, activity } = await started();
-    for (const terminalId of ['t-1', 't-2']) {
-      h.send({ type: 'terminal.PROGRESS', data: { terminalId, state: 'running', percent: 40 } });
-      h.send({ type: 'terminal.BELL', data: { terminalId, bellId: `${terminalId}#1` } });
-      h.send({ type: 'terminal.NOTIFIED', data: { terminalId, notificationId: `${terminalId}#2`, title: 'Build', body: 'half way' } });
+  it('goes as another shell runs in the terminal', async () => {
+    const { h, signalsOf, progress, calls } = await said();
+    for (const id of ['t-1', 't-2']) {
+      progress(id, 'running', 40);
+      calls(id);
     }
-    h.send({ type: 'terminal.TITLED', data: { terminalId: 't-1', title: 'me@devbox' } });
-    const other = activity()['t-2'];
     h.send({ type: 'terminal.RESTARTED', data: aTerminal('t-1') });
-    expect(activity()).toEqual({ 't-1': { title: 'me@devbox' }, 't-2': other });
+    expect(signalsOf('t-1')).toMatchObject({ ...QUIET, progress: null });
+    expect(signalsOf('t-2')).toMatchObject({ ...CALLED, progress: { percent: 40 } });
   });
 });
 
@@ -88,10 +102,10 @@ describe('a terminal that keeps running', () => {
     const { h, data, asked } = await started();
     h.send({ type: 'terminal.KEEP', terminalId: 't-1', kept: true });
     expect(asked()).toEqual([{ type: 'KEEP', terminalId: 't-1', kept: true }]);
-    expect(data().terminals.find(({ id }) => id === 't-1')?.kept, 'marked before the backend agreed').toBeUndefined();
+    expect(data().terminals['t-1']?.kept, 'marked before the backend agreed').toBeUndefined();
 
     h.send({ type: 'terminal.KEPT', data: { terminalId: 't-1', kept: true } });
-    expect(data().terminals.map(({ id, kept }) => [id, kept])).toEqual([
+    expect(Object.values(data().terminals).map(({ id, kept }) => [id, kept])).toEqual([
       ['t-1', true],
       ['t-2', undefined],
     ]);

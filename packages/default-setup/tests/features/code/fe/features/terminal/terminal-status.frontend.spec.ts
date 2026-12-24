@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 import { fakeSettings, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import { provide } from '#generated/fe.ts';
-import type { TerminalActivity } from '#features/code/fe/features/terminal/state.ts';
+import type { TerminalSignals } from '#features/code/fe/features/terminal/signals.ts';
+import type { Terminals } from '#features/code/fe/features/terminal/state.ts';
 import { statusSays, statusTitle, statusToShow, waited } from '#features/code/fe/features/terminal/status.ts';
 import TerminalMarks from '#features/code/fe/features/terminal/TerminalMarks.vue';
 import { useStatusSeen } from '#features/code/fe/features/terminal/useStatusSeen.ts';
@@ -95,10 +96,7 @@ describe('the one record a terminal is marked with', () => {
 });
 
 describe("a terminal's status on the window", () => {
-  const statuses = (terminalId: string) => {
-    const { terminals } = (h.child('terminal') as { data: { terminals: { id: string; statuses?: TerminalStatus[] }[] } }).data;
-    return terminals.find(({ id }) => id === terminalId)?.statuses;
-  };
+  const statuses = (terminalId: string) => (h.child('terminal') as { data: { terminals: Terminals } }).data.terminals[terminalId]!.statuses;
 
   it('replaces what the window held, whole', async () => {
     await told('t-1', record(), record({ id: 'build', state: 'done' }));
@@ -108,7 +106,7 @@ describe("a terminal's status on the window", () => {
     await told('t-1', idle);
     expect(statuses('t-1')).toEqual([idle]);
     await told('t-1');
-    expect(statuses('t-1')).toBeUndefined();
+    expect(statuses('t-1')).toEqual([]);
   });
 
   it('says so to every window when the person looks at what wanted them, and only then', async () => {
@@ -187,7 +185,7 @@ describe('the marks beside the name of a terminal', () => {
     h.tell('terminal', { type: `terminal.${what}`, data: { terminalId, ...more } });
     await nextTick();
   };
-  const progress = (state: NonNullable<TerminalActivity['progress']>['state'] | 'none', percent: number | null = null) =>
+  const progress = (state: NonNullable<TerminalSignals['progress']>['state'] | 'none', percent: number | null = null) =>
     did('PROGRESS', { state, percent });
 
   it('are none where there is nothing to say, whatever another terminal does', async () => {
