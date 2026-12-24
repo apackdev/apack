@@ -57,7 +57,7 @@ const PROGRESS: Record<Progress['state'], Pick<Mark, 'says' | 'tone'>> = {
   running: { says: 'Working', tone: 'text-accent' },
   indeterminate: { says: 'Working', tone: 'text-accent' },
   paused: { says: 'Paused', tone: 'text-warning' },
-  error: { says: 'Error', tone: 'text-danger' },
+  error: { says: 'Failed', tone: 'text-danger' },
 };
 
 const marks = computed(() => {

@@ -92,7 +92,7 @@ it('finds by name what can be done, what needs the person and what the features 
 
 it('finds what needs the person by why it does too', () => {
   const both = [attention('THR-1', 'Which branch?'), { ...attention('THR-2'), reason: 'permission' } as const];
-  expect(written(list({ text: 'permission', attention: both }))).toEqual({ 'Needs you': ['THR-2 (Needs permission)'] });
+  expect(written(list({ text: 'permission', attention: both }))).toEqual({ 'Needs you': ['THR-2 (Needs your permission)'] });
 });
 
 it('goes to a surface by its name before anything that is only of it', () => {

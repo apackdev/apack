@@ -1,7 +1,7 @@
 import { choice, nullable, object, text } from '@apackdev/sdk/define';
 
 const status = (label: string) =>
-  choice({ options: { idle: 'Idle', working: 'Working', blocked: 'Waiting for you', done: 'Done', error: 'Failed' }, label });
+  choice({ options: { idle: 'Idle', working: 'Working', blocked: 'Waiting for you', done: 'Finished', error: 'Failed' }, label });
 
 export const flowEvents = {
   'terminal.status': object(

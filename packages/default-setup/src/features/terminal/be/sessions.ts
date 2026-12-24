@@ -77,9 +77,9 @@ export const targetSetting = (id: string) =>
 export function targetNamed(id: string | undefined) {
   if (id === undefined) return undefined;
   const found = targetSetting(id);
-  if (!found) throw new Error(`Settings → Terminal has no target ${JSON.stringify(id)}`);
+  if (!found) throw new Error("This terminal's target isn't in Settings → Terminal");
   const command = commandArguments(found.command);
-  if (command.length === 0) throw new Error(`The terminal target ${found.label} has no command. Add one in Settings → Terminal.`);
+  if (command.length === 0) throw new Error(`The terminal target "${found.label}" has no command. Add one in Settings → Terminal.`);
   return { id: found.id, label: found.label, command };
 }
 

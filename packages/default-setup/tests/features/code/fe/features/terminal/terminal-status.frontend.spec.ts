@@ -82,11 +82,11 @@ describe('the one record a terminal is marked with', () => {
     expect(statusSays(record({ state: 'blocked', kind: 'auth' }))).toBe('Needs you to sign in');
     expect(statusSays(record({ state: 'blocked' }))).toBe('Waiting for you');
     const states = ['idle', 'working', 'done', 'error'] as const;
-    expect(states.map((state) => statusSays(record({ state })))).toEqual(['Idle', 'Working', 'Done', 'Failed']);
-    const times = [0, 4_999, 5_000, 59_999, 60_000, 3_599_999, 3_600_000, 86_400_000];
-    expect(times.map((ms) => waited(0, ms))).toEqual(['now', 'now', '5 s', '59 s', '1 min', '59 min', '1 h', '1 d']);
+    expect(states.map((state) => statusSays(record({ state })))).toEqual(['Idle', 'Working', 'Finished', 'Failed']);
+    const times = [0, 59_999, 60_000, 3_599_999, 3_600_000, 86_400_000];
+    expect(times.map((ms) => waited(0, ms))).toEqual(['now', 'now', '1 min', '59 min', '1 h', '1 d']);
     expect(statusTitle(record({ state: 'blocked', kind: 'permission', message: 'Apply?', progress: 40, sinceMs: 0 }), 240_000)).toBe(
-      'codex · Needs your permission · Apply?, 40%, for 4 min',
+      'codex · Needs your permission · Apply?, 40% done, for 4 min',
     );
     expect(statusTitle(record({ confirmed: 'mismatched', sinceMs: 0 }), 0)).toBe(
       'codex · Working — from a different program than the one running now',
@@ -202,7 +202,7 @@ describe('the marks beside the name of a terminal', () => {
     for (const [state, says] of [
       ['idle', 'Idle'],
       ['working', 'Working'],
-      ['done', 'Done'],
+      ['done', 'Finished'],
       ['error', 'Failed'],
     ] as const) {
       await told('t-1', record({ state }));
@@ -219,7 +219,7 @@ describe('the marks beside the name of a terminal', () => {
     await progress('paused', 40);
     expect(marks()).toEqual(['Paused, 40% done']);
     await progress('error');
-    expect(marks()).toEqual(['Error']);
+    expect(marks()).toEqual(['Failed']);
     await progress('none');
     expect(marks()).toEqual([]);
   });

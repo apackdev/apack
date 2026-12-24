@@ -52,7 +52,8 @@ it('says of a shell that it could not end, whose terminal is closed already, tha
   expect(broker.live).toEqual(['broker-1']);
   expect(takeSystemErrors()).toEqual([
     expect.objectContaining({
-      message: "A shell that was started for tmp couldn't be ended and may still be running.",
+      title: "Couldn't end a shell",
+      message: 'The shell that was started for "tmp" may still be running.',
       operation: 'end',
       entityId: id,
     }),

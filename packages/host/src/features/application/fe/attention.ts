@@ -19,7 +19,7 @@ export const isWaiting = ({ reason }: AttentionItem): boolean => !['done', 'erro
 
 /** A notice has only its own words */
 const SAYS: Record<Exclude<AttentionReason, 'notice'>, string> = {
-  permission: 'Needs permission',
+  permission: 'Needs your permission',
   question: 'Has a question',
   auth: 'Needs you to sign in',
   waiting: 'Waiting for you',

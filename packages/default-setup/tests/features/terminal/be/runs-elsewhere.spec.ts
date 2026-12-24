@@ -74,7 +74,7 @@ describe('a terminal on a target', () => {
     const { app, broker } = await started();
     expect(await app.ask('terminal', 'CREATE', { target: 'tt_gone' }, { client: WINDOW })).toMatchObject({
       ok: false,
-      failure: { message: expect.stringContaining('tt_gone') },
+      failure: { message: "This terminal's target isn't in Settings → Terminal" },
     });
     expect(takeSystemErrors(), "the refusal is the asker's to show, and is told to nobody else").toEqual([]);
     expect(broker.opened).toEqual([]);
@@ -222,7 +222,7 @@ describe('a terminal on a target', () => {
       ok: false,
       failure: {
         kind: 'broker-refused',
-        message: "from before is closed, but its shell couldn't be ended and may still be running.",
+        message: '"from before" is closed, but its shell couldn\'t be ended and may still be running.',
       },
     });
     expect(await answered<TerminalInfo[]>(app.ask('terminal', 'LIST', {}, { client: WINDOW }))).toEqual([]);
