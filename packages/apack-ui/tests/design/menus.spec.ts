@@ -372,6 +372,25 @@ describe('a popover', () => {
     expect(focused()).toBe(beside);
   });
 
+  it('stands at the place it is given with what opens it, and leaves its button as it was', async () => {
+    const trigger = () => h('button', { type: 'button' }, 'Prompts');
+    const held = await mountHeld(Popover, { label: 'Prompts', open: false, anchor: undefined }, ['open'], { trigger, default: field });
+    const button = byRole('button', 'Prompts');
+    button.focus();
+    Object.assign(held.props, { open: true, anchor: { getBoundingClientRect: () => new DOMRect(120, 80, 0, 0) } });
+    await settle();
+    const { transform } = document.querySelector<HTMLElement>('[data-reka-popper-content-wrapper]')!.style;
+    const [x, y] = transform.match(/-?\d+/g)!.map(Number);
+    // Over it or under it
+    expect([x, Math.abs(y! - 80)]).toEqual([120, 6]);
+
+    await press('Escape');
+    held.props.anchor = undefined;
+    await settle();
+    expect(byRole('button', 'Prompts')).toBe(button);
+    expect(focused()).toBe(button);
+  });
+
   it('is named by itself where nothing on the page opened it', async () => {
     await mount(Popover, { label: 'Link', open: true, anchor: { getBoundingClientRect: () => new DOMRect() } }, { default: field });
     await settle();

@@ -63,7 +63,7 @@ type ActiveChatShape = {
           data: {
             chatLimit: number;
             /** Why the messages could not be read */
-            failure?: string;
+            failure: string | undefined;
           };
         };
       };
@@ -92,8 +92,8 @@ function changeAndLookFor<Change extends object>(
 ) {
   const isMissing = wanted?.threadId === threadId && !messageIds.includes(wanted.messageId);
   if (isMissing && hasMore) {
-    const messagePagination = { hasMore, isLoading: true };
-    return { at: 'open.page' as const, data: { ...change, chatLimit: chatLimit + MESSAGE_PAGE_SIZE, messagePagination } };
+    const more = { chatLimit: chatLimit + MESSAGE_PAGE_SIZE, failure: undefined, messagePagination: { hasMore, isLoading: true } };
+    return { at: 'open.page' as const, data: { ...change, ...more } };
   }
   const messagePagination = { hasMore, isLoading: false };
   return { data: { ...change, messagePagination, failure: undefined, ...(isMissing && { focusMessage: null }) } };
@@ -160,7 +160,7 @@ export const threadsActiveChatState = state<ActiveChatShape, ActiveChatEvent>()(
             },
             READ_AGAIN: (_event, { data: { chatLimit, messagePagination } }) => ({
               at: 'open.page',
-              data: { chatLimit, messagePagination: { ...messagePagination, isLoading: true } },
+              data: { chatLimit, failure: undefined, messagePagination: { ...messagePagination, isLoading: true } },
             }),
             OPEN_MESSAGE: ({ threadId, messageId }, { data, report }) => {
               report({ type: 'CHAT_OPEN_THREAD', threadId });

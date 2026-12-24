@@ -141,7 +141,7 @@ describe('a page', () => {
     await answered(run.add({ page: { title: 'Shopping' } }));
     await expect.poll(() => names()).toEqual(['Plans', 'Shopping']);
     click(rowOf('Plans'));
-    await expect.poll(focused).toBe('Text of the page');
+    await expect.poll(focused).toBe('Page text');
     const field = textField();
 
     broken.set('byId', 'The page is broken');
@@ -150,7 +150,7 @@ describe('a page', () => {
     field.editor!.commands.insertContent(' at six');
     await expect.poll(() => stored(plans)!.content).toBe('Low water at six');
     expect(textField(), 'with its cursor, and all that can be undone').toBe(field);
-    expect(focused()).toBe('Text of the page');
+    expect(focused()).toBe('Page text');
 
     click(rowOf('Shopping'));
     await expect.poll(shown).toMatch(/Couldn’t load the page ?The page is broken/);
