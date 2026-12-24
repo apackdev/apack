@@ -10,11 +10,10 @@ import { isDeepStrictEqual } from 'node:util';
 import { DOWNLOAD_TIMEOUT_MS, fetchReleaseAsset, githubFetch, type GitHubReleaseAsset } from './github.ts';
 import { resolveAppEnvironment } from '@apackdev/sdk/env';
 import { PACK_ID_PATTERN } from '@apackdev/sdk/ids';
-import { isHostCompatible, PACK_FILE, parseManifest } from '@apackdev/pack-format';
-import { settingsDeclarationDiagnostics } from '../features/settings/compile.ts';
+import { isHostCompatible, PACK_FILE } from '@apackdev/pack-format';
+import type { PackManifest } from '@apackdev/sdk/framework';
 import { createLogger } from '@apackdev/sdk/logger';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
-import type { PackManifest } from '@apackdev/pack-format';
 
 export { isHostCompatible } from '@apackdev/pack-format';
 import {
@@ -30,9 +29,9 @@ import {
   shippedPackRevision,
   type PackIntegrity,
   packManifestFile,
+  readManifestFile,
 } from './layout.ts';
 import { listPackFiles } from './assets.ts';
-import { errorMessage as reason } from '@apackdev/sdk/utils/pure';
 
 // The CLI installs without an app bound: its entries go to the console then
 const log = createLogger('pack-installer');
@@ -42,7 +41,6 @@ export interface InstallResult {
   name: string;
   version: string;
   dir: string;
-  missingDependencies: string[];
   integrity: PackIntegrity;
 }
 
@@ -119,29 +117,16 @@ function extractZip(zipPath: string, destDir: string): void {
   listPackFiles(destDir, destDir, true);
 }
 
-function readValidManifest(dir: string): PackManifest {
+function readManifestOf(dir: string): PackManifest {
   const manifestPath = packManifestFile(dir);
   if (!manifestPath) {
     throw new Error(
       fs.existsSync(path.join(dir, PACK_FILE))
         ? `The pack at ${dir} is not built. Run "apack pack build" first.`
-        : "This isn't a pack: it has no apack.json",
+        : `There's no pack in ${dir}: it has neither a ${PACK_FILE} nor the ${PACK_LAYOUT.manifest} of a built pack`,
     );
   }
-
-  let raw: unknown;
-  try {
-    raw = JSON.parse(fs.readFileSync(manifestPath, 'utf-8'));
-  } catch (error) {
-    throw new Error(`apack.json is not valid JSON: ${errorMessage(error)}`);
-  }
-
-  const parsed = parseManifest(raw);
-  const diagnostics = parsed.diagnostics.length > 0 ? parsed.diagnostics : settingsDeclarationDiagnostics(raw as PackManifest);
-  if (diagnostics.length > 0) {
-    throw new Error(`Invalid apack.json:\n${diagnostics.map(({ message }) => `  - ${message}`).join('\n')}`);
-  }
-  return raw as PackManifest;
+  return readManifestFile(manifestPath);
 }
 
 function assertHostCompatible(manifest: PackManifest, hostVersion?: string): void {
@@ -160,15 +145,6 @@ function findPackRoot(dir: string): string {
     if (packManifestFile(child)) return child;
   }
   return dir;
-}
-
-/** Dependencies not installed in `packsDir`. */
-export function checkDependencies(manifest: { dependencies?: Record<string, string> }, packsDir: string): string[] {
-  const deps = manifest.dependencies ?? {};
-  if (Object.keys(deps).length === 0) return [];
-  // Every pack is installed, the ones the app ships included, so the packs directory is the whole answer:
-  // one lookup, and a dependency is there or it is not
-  return Object.keys(deps).filter((depId) => !fs.existsSync(path.join(packsDir, depId, PACK_LAYOUT.manifest)));
 }
 
 /** What installing the packs the app ships came to, per pack */
@@ -234,7 +210,7 @@ export async function installShippedPacks(
       });
       results.push({ id, outcome: wasInstalled ? 'updated' : 'installed' });
     } catch (err) {
-      results.push({ id, outcome: 'failed', error: reason(err) });
+      results.push({ id, outcome: 'failed', error: errorMessage(err) });
     }
   }
   return results;
@@ -349,10 +325,10 @@ function preparePack(sourceDir: string, packsDir: string, expected: PackIntegrit
 /**
  * Install from a directory that is one of:
  * - a pack layout (integrity.json): verified, then copied as-is
- * - a pack source built in that layout (dist/runtime, dist/types): staged first
+ * - a pack source with its build in `dist`: staged first
  */
 async function installFromDirectory(dir: string, packsDir: string, options: InstallOptions): Promise<InstallResult> {
-  const manifestSource = readValidManifest(dir);
+  const manifestSource = readManifestOf(dir);
   assertHostCompatible(manifestSource, options.hostVersion);
 
   let layoutDir = dir;
@@ -363,7 +339,7 @@ async function installFromDirectory(dir: string, packsDir: string, options: Inst
     try {
       stagePack(dir, layoutDir, { packFormat: options.packFormat });
     } catch (error) {
-      throw new Error(`Pack "${manifestSource.id}" can't be installed: ${reason(error)}`);
+      throw new Error(`Pack "${manifestSource.id}" can't be installed: ${errorMessage(error)}`);
     }
   }
   if (!isPackLayout(layoutDir)) {
@@ -376,7 +352,7 @@ async function installFromDirectory(dir: string, packsDir: string, options: Inst
   using incomingGuard = new DisposableStack();
   const incoming = preparePack(layoutDir, packsDir, integrity);
   incomingGuard.defer(() => fs.rmSync(incoming, { recursive: true, force: true }));
-  const manifest = readValidManifest(incoming);
+  const manifest = readManifestOf(incoming);
   assertHostCompatible(manifest, options.hostVersion);
   // Refused here rather than at the app's next start, where the loader would skip it
   const buildProblem = packBuildProblem(incoming, options.packFormat);
@@ -396,7 +372,6 @@ async function installFromDirectory(dir: string, packsDir: string, options: Inst
     name: manifest.name,
     version: manifest.version,
     dir: destDir,
-    missingDependencies: [],
     integrity,
   };
   const { installedPacksFile, recordRow = userInstallRow(undefined, 'preserve') } = options;
@@ -405,7 +380,6 @@ async function installFromDirectory(dir: string, packsDir: string, options: Inst
       placePack(packsDir, manifest.id, incoming, {
         recordFile: installedPacksFile,
         accept: () => {
-          result.missingDependencies = checkDependencies(manifest, packsDir);
           const accept = () => options.accept?.(structuredClone(result));
           if (!installedPacksFile) return accept();
           return withInstallationRecord(

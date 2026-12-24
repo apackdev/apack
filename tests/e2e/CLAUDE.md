@@ -2,11 +2,10 @@
 
 Read [the test placement guide](../README.md) for ownership and commands. This suite contains real
 Electron checks: `smoke/` is the app gate, `ui/` checks rendered behavior, and `app-integration/` checks
-real process boundaries. The chain gates on all three: `smoke/` as `test:smoke`, the rest as `test:e2e` after
-it. One-off driving belongs in `drive/`.
+real process boundaries. The chain gates on all three as one step, `test:e2e`. One-off driving belongs in `drive/`.
 
 Run the affected spec with `npm run test:e2e -- ui/<spec>` or
-`npm run test:e2e -- app-integration/<spec>`. Tests use the built app; rebuild the affected output first.
+`npm run test:e2e -- app-integration/<spec>`. Either builds what has changed of the app first.
 
 - Never kill processes by broad pattern; stop only a process owned by the current run.
 - Tests use isolated profiles and run alongside developer apps. Do not close those apps.
@@ -25,7 +24,7 @@ When a test worker starts, the fixture runs this sequence:
 1. **Resolve the app** — `resolveTestHost()` (when `createTest()` runs, at import) honors the CLI's resolved `APACK_HOST_EXECUTABLE` / `APACK_HOST_ROOT`; explicit fixture options must agree. Standalone fixtures may select `appExecutable` or `appRoot`, then fall back to the checkout enclosing `@apackdev/testing`. Executables must exist; source checkouts must have `packages/entry-point.mjs`, `node_modules/electron`, and main/renderer `dist` outputs.
 
 2. **Pack setup** (only when `PACK_DIR` is set):
-   - Read the manifest of the pack in `PACK_DIR` (`apack.json`, or the `dist/apack.json` a build wrote of its `pack.ts`) to get the pack ID and surface IDs
+   - Read the manifest the build of the pack in `PACK_DIR` wrote (`dist/apack.json`) to get the pack ID and surface IDs
    - Always rebuild the pack with `node <apack bin> build` (the bin is `APACK_CLI`, else the `@apackdev/cli` the pack resolves, else the checkout's)
    - Install it into the worker's temp data dir with the pack installer (stage → verify → place), passing the launched app's version (the checkout's `package.json`, or the packaged app's, `<resources>/app/package.json`) so a pack whose `hostVersion` excludes it fails to install
 
@@ -140,18 +139,9 @@ separate explanations for one such bug were argued from the source and both were
 
 ### The app under test is built, not source
 
-This is the thing that wastes a cycle. `npm run test:e2e` runs `packages:ensure` and then Playwright — it does
-**not** rebuild the app. Electron launches built output, so an edit to backend source is not in the run
-unless you rebuild first:
-
-| You edited | Rebuild with |
-|---|---|
-| `packages/apack-host/src/**`, `packages/apack-sdk/src/**`, `packages/server/src/**` | `npm run build:server` (bundles them into the API) |
-| `packages/renderer/src/**` | `npm run build -w @app/renderer` |
-| `packages/main/src/**`, `packages/preload/src/**` | `npm run build -w @app/main`, `-w @app/preload` |
-| a built-in pack (`packages/default-setup/**`) | `npm run build:default-setup` |
-
-A first instrumented run that prints nothing usually means this, not that the line wasn't reached.
+Electron launches built output. `npm run test:e2e` builds what has changed first (`npm run build:app`), so an edit is in
+the run. `npx playwright test` builds nothing and runs what it finds: an instrumented run of it that prints nothing
+usually means that, not that the line wasn't reached.
 
 ### Getting output back
 
@@ -166,7 +156,7 @@ console.error(`[DROPDBG] t=${Date.now()} surface=${surfaceId} keys=[${[...map.ke
 ```
 
 ```bash
-npm run build:server && DEBUG_E2E=1 npm run test:e2e -- tests/e2e/app-integration/surface-sends.spec.ts --grep "reloaded pack" \
+DEBUG_E2E=1 npm run test:e2e -- tests/e2e/app-integration/surface-sends.spec.ts --grep "reloaded pack" \
   2>&1 | grep -oE "\[DROPDBG\] t=[0-9]+ .*" | head -20
 ```
 
@@ -232,7 +222,7 @@ PACK_DIR=/path/to/my-pack npm run test:e2e -- tests/e2e/smoke
 
 #### What happens when `PACK_DIR` is set
 
-1. **Read manifest** — parses `apack.json` from `PACK_DIR` to get the pack ID and surface IDs
+1. **Read manifest** — the one its build wrote, `dist/apack.json`, for the pack ID and surface IDs
 2. **Isolated data dir** — creates `$TMPDIR/apack-e2e-*` for the worker
 3. **Build**: always runs `apack pack build` in the pack directory (fails the run if the build fails)
 4. **Install** — installs the built pack into that data dir through the pack installer; no other packs are present
@@ -244,7 +234,7 @@ The in-repo fixture pack at `tests/packs/external-pack` exercises this whole pat
 
 ### Finding surface IDs
 
-Surface IDs are the keys of the pack's `apack.json` `features` entries that declare a `surface` (the manifest's `surface` object has no `id` of its own).
+A surface's ID is its feature's: `<packId>/<featureId>` for each feature that has a `surface`.
 
 ## Renderer globals
 

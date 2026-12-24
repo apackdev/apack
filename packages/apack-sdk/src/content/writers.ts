@@ -20,9 +20,9 @@ export interface ContentMatch {
 }
 
 /**
- * How entities of one type are found, created, updated and removed when content is applied. The pack that
- * owns the entity type declares them (apack.json `content.writers`), so any pack writing that type goes
- * through its repository. Without hooks, the generic applier writes rows directly.
+ * How entities of one type are found, created, updated and removed when content is applied. The pack that stores the
+ * entity says so (`definePack`, `contentWriters`), so any pack writing that type goes through it. Without one, the generic
+ * applier writes rows directly.
  */
 export interface ContentWriter<R extends ContentItem = ContentItem> {
   /**
@@ -44,7 +44,7 @@ export interface ContentWriterRegistry {
   get(entity: string): ContentWriter | undefined;
 }
 
-/** @internal Appliers read the hooks of the bound app's registered packs (a pack's registration's `contentWriters`) */
+/** @internal Appliers read the hooks of the bound app's registered packs (`contentWriters` of `definePack`) */
 export const _contentWriterRegistry: ContentWriterRegistry = {
   get: (entity) => _boundBackendHost().packs.contentWriters(entity),
 };

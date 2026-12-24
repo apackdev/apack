@@ -1,11 +1,12 @@
 // The systems' waits run on the clock the app gives its bus, which stops counting while the computer sleeps.
-import { createNativePackTestRegistry } from '@apackdev/host/testing';
+import { testPack } from '@apackdev/host/testing';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { state } from '@apackdev/state';
 import { startTestRuntime } from '@apackdev/sdk/testing';
 import { createAppBus, type BackendBus } from '../../src/bus/index.ts';
+import { createPackRegistry } from '../../src/packs/registry.ts';
 
-const registry = createNativePackTestRegistry();
+const registry = createPackRegistry();
 startTestRuntime({ packs: registry });
 
 const waits: { ms: number; run: () => void }[] = [];
@@ -23,7 +24,7 @@ beforeEach(() => {
     },
     failed: () => {},
   });
-  registry.registerPack({ id: 'wait-pack', features: { feature: { system: { machine: waiting, receives: ['NEVER'] } } } });
+  registry.registerPack(testPack({ id: 'wait-pack', features: { feature: { system: waiting } } }));
   bus = createAppBus(registry, {
     clock: {
       now: () => 0,

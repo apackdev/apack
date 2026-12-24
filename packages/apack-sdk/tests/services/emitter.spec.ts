@@ -82,9 +82,9 @@ describe('services.emitter', () => {
   });
 });
 
-// What a pack running user-authored code builds per run (default-setup's `runActionCode`). Who it says it is, is the
-// whole difference: the names it takes are refs either way, because an action is content that can be copied to another
-// pack, where a bare name would rebind (`facade-typing.spec.ts` in the CLI).
+// What a script is given for each of its runs (`scriptServices`). Who it says it is, is the whole difference: the names
+// it takes are refs either way, because a script is content that can be copied to another pack, where a bare name would
+// rebind.
 describe('createActionEmitter', () => {
   const emitter = createActionEmitter({ from: 'default-setup', via: 'action:Summarise Thread' });
 

@@ -1,6 +1,5 @@
 // An ask in types: what a system's contract or a command declares of one, and what whoever asks it gets.
-import type { Outcome, OutcomeOf, Port, PortSending } from '@apackdev/state';
-import type { CommandAsk } from '../framework/commands.ts';
+import type { Outcome, Port, PortSending } from '@apackdev/state';
 
 /** One ask that a system answers, as its contract declares it under `asks` */
 export interface AskDeclaration {
@@ -20,15 +19,6 @@ export interface AskDeclaration {
 /** The asks a contract declares, by name; none when it declares none */
 export type ContractAsks<C> = C extends { asks: infer Asks } ? Asks : {};
 
-/** A feature's commands (`FeatureCommands`) as asks, each as its function says (`CommandAsk`), or refused as the kinds it lists */
-export type CommandAsks<Commands> = {
-  [K in keyof Commands & string]: Commands[K] extends { run: infer Run }
-    ? Commands[K] extends { refuses: readonly (infer Kind extends string)[] }
-      ? Omit<CommandAsk<Run>, 'refuses'> & { refuses: Record<Kind, {}> }
-      : CommandAsk<Run>
-    : never;
-};
-
 /**
  * One `AskDeclaration` normalized to `@apackdev/state`'s `AskShape`: `args` defaults to `{}`,
  * `answer` defaults to `void`, and `refuses` / `progress` are carried through when declared.
@@ -41,16 +31,6 @@ export type NormalizeAsk<D> = {
 
 /** A contract's `asks` map normalized to `@apackdev/state`'s `Asks` (`{}` when absent or `never`). */
 export type NormalizeAsks<M> = [M] extends [never] ? {} : { [K in keyof M & string]: NormalizeAsk<M[K]> };
-
-/** System ref → the asks it answers, by name: what types `ask` against the systems a pack can reach */
-export type SystemAskMap = { [system: string]: { [ask: string]: AskDeclaration } };
-
-/** What an ask declared as `D` is asked with, and what its asker hears before the answer */
-export type AskArgs<D> = NormalizeAsk<D>['args'];
-export type AskProgress<D> = D extends { progress: infer Progress } ? Progress : never;
-
-/** How an ask declared as `D` ended: its answer, or why it was not done */
-export type AskOutcome<D> = OutcomeOf<NormalizeAsk<D>>;
 
 /** How an ask ended, where nothing types it */
 export type UntypedAskOutcome = Outcome<unknown, { readonly kind: string; readonly message: string }>;

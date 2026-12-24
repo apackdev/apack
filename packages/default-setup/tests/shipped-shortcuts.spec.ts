@@ -59,5 +59,6 @@ describe.each([
     const closing = withKeys(declared).filter((command) => pressed(command) === 'cmd+w');
     expect(keysOf(closing)).toEqual(expect.arrayContaining(['browser/close-tab', 'code/close-tab', 'threads/close-tab']));
     expect(keysOf(closing.filter(({ when }) => !when))).toEqual([]);
+    expect(keysOf(closing.filter(({ repeats }) => !repeats)), 'held, they close one after another in each').toEqual([]);
   });
 });

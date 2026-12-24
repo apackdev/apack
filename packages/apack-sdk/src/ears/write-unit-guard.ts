@@ -6,7 +6,6 @@ import { entityTypeOf, type EARS, type Ears, type EarsEngine, type RowRules, typ
  */
 export const WROTE_OUTSIDE_A_STEP = 'WROTE_OUTSIDE_A_STEP';
 
-let flushingUnitCommitDepth = 0;
 const enforcedScopeReaders = new Set<() => boolean>();
 
 function isScopeEnforced(): boolean {
@@ -149,17 +148,12 @@ export function _guardBareWrites(engine: EarsEngine, options: { readonly enforce
         if (parent) {
           parent.push(...level);
         } else {
-          flushingUnitCommitDepth += 1;
-          try {
-            for (const entry of level) {
-              try {
-                entry.commit();
-              } catch (error) {
-                console.error('[ears] Post-commit callback failed:', error);
-              }
+          for (const entry of level) {
+            try {
+              entry.commit();
+            } catch (error) {
+              console.error('[ears] Post-commit callback failed:', error);
             }
-          } finally {
-            flushingUnitCommitDepth -= 1;
           }
         }
       } else {
@@ -263,17 +257,6 @@ export function _registerEnforcedWriteUnitReader(read: () => boolean): () => voi
   return () => {
     enforcedScopeReaders.delete(read);
   };
-}
-
-/**
- * Returns `true` while outermost `transact()` post-commit callbacks are flushing.
- * Allows `@apackdev/state` actors notified synchronously on commit to defer `raise()` until
- * `host.transact()` returns and the kernel clears `stepping`.
- *
- * @internal
- */
-export function _isFlushingUnitCommit(): boolean {
-  return flushingUnitCommitDepth > 0;
 }
 
 /**

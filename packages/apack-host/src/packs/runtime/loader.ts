@@ -1,169 +1,99 @@
-import * as fs from 'fs';
-import * as path from 'path';
-import Module from 'module';
-import { createLogger } from '@apackdev/sdk/logger';
-import { resolveAppEnvironment, getAppVersion } from '@apackdev/sdk/env';
+// The code of the installed packs: loaded from each one's build, and bound to its manifest.
+import * as fs from 'node:fs';
+import Module from 'node:module';
+import * as path from 'node:path';
+import { isHostCompatible } from '@apackdev/pack-format';
 import type { Pack } from '@apackdev/sdk/define';
-import { _packDeclarationProblem, type PackRegistration } from '@apackdev/sdk/framework';
-import { packSystemIds } from '../contributions.ts';
-import type { PackRegistry, PackOrigin } from '../registry.ts';
-import { readInstalledPackBuild, type PackManifest } from '../discovery.ts';
-import { pendingPlacementIds } from '../staging.ts';
-import { disabledPackIds, forgetPacksExcept } from '../installed.ts';
-import { PACK_LAYOUT } from '../layout.ts';
-import { isHostCompatible } from '../installer.ts';
-import { packLoadFailed, packRegistered } from '../load-messages.ts';
+import { getAppVersion, resolveAppEnvironment } from '@apackdev/sdk/env';
+import type { PackRegistration } from '@apackdev/sdk/framework';
+import { createLogger } from '@apackdev/sdk/logger';
+import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { findSdkVersion } from '../../build/shared-deps.ts';
-import { withHostResolution } from './bridge.ts';
 import { bindPack } from '../bind.ts';
-import { backendBindingProblem } from '../declaration-binding.ts';
-import type { PackEventContracts } from '@apackdev/sdk/framework';
-import { assertPackServiceRequirements } from '../service-requirements.ts';
+import { readInstalledPackBuild } from '../discovery.ts';
+import { forgetPacksExcept } from '../installed.ts';
+import { PACK_LAYOUT, type PackBuild } from '../layout.ts';
+import { packLoadFailed, packRegistered } from '../load-messages.ts';
+import type { LoadedPack, PackRegistry } from '../registry.ts';
+import { pendingPlacementIds } from '../staging.ts';
+import { withHostResolution } from './bridge.ts';
 
 // Always use createRequire — esbuild's require shim is a Proxy without .cache
 const esmRequire = Module.createRequire(import.meta.url);
 const logger = createLogger('pack-loader');
 
-/**
- * An external pack the loader read: what its bundle registered, and where the app found it.
- *
- * The registration is the pack's own object, passed to the registry as it is, never flattened into this type
- * field by field: a hand-written copy of its fields drops whichever one it was written before.
- */
-export interface LoadedPack {
-  registration: PackRegistration;
-  origin: PackOrigin;
-}
-
-let _hostSdkVersion: string | undefined;
-function getHostSdkVersion(): string | undefined {
-  if (_hostSdkVersion !== undefined) return _hostSdkVersion || undefined;
-  try {
-    const sdkEntry = esmRequire.resolve('@apackdev/sdk/package.json');
-    _hostSdkVersion = findSdkVersion(path.dirname(sdkEntry)) ?? '';
-  } catch {
-    _hostSdkVersion = '';
+let hostSdkMajor: string | undefined;
+function getHostSdkMajor(): string {
+  if (hostSdkMajor === undefined) {
+    try {
+      hostSdkMajor = findSdkVersion(path.dirname(esmRequire.resolve('@apackdev/sdk/package.json')))?.split('.')[0] ?? '';
+    } catch {
+      hostSdkMajor = '';
+    }
   }
-  return _hostSdkVersion || undefined;
+  return hostSdkMajor;
 }
 
-/** A pack's runtime module, as its built `runtime/index.cjs` exports it */
-export interface PackRuntimeModule {
-  /** The pack its `pack.ts` defines, when it has one; the other two are of a pack that is declared by an `apack.json` */
-  default?: Pack;
-  registration?: PackRegistration;
-  setCompiledDir?: (dir: string) => void;
-}
-
-/** Why the loader didn't load an installed pack, said as Settings shows it after "It doesn't run:" */
+/** Why the loader didn't load an installed pack, said as Settings shows it after "This pack isn’t running:" */
 export interface PackLoadProblem {
   problem: string;
 }
 
-/** Where the loader records why it skipped a pack: the app's registry, which the list of packs reads it from */
-export type LoadProblemSink = Pick<PackRegistry, 'recordLoadProblem'>;
-
-function skipped(id: string, problem: string): PackLoadProblem {
-  logger.warn(`Skipping ${id}: ${problem}`);
-  return { problem };
-}
-
-/** Reads an installed pack and its runtime, or says why it can't be loaded */
-export function loadSingleExternalPack(registry: Pick<PackRegistry, 'catalog'>, dir: string): LoadedPack | PackLoadProblem {
-  let build;
+/** Loads the code of the pack in `dir`, or says why it can't. `build` is for who has just read it */
+export function loadSingleExternalPack(
+  registry: Pick<PackRegistry, 'catalog'>,
+  dir: string,
+  build?: PackBuild,
+): LoadedPack | PackLoadProblem {
+  const id = path.basename(dir);
+  const skipped = (problem: string): PackLoadProblem => {
+    logger.warn(`Skipping ${id}: ${problem}`);
+    return { problem };
+  };
   try {
-    build = readInstalledPackBuild(dir);
+    build ??= readInstalledPackBuild(dir);
+    registry.catalog.assertFits({ manifest: build.manifest, enabled: true });
   } catch (error) {
-    return skipped(path.basename(dir), (error as Error).message);
+    return skipped(errorMessage(error));
   }
-  const { snapshot, integrity, revision: buildRevision } = build;
-  const { manifest, declarationRevision } = snapshot;
-  try {
-    registry.catalog.assertPackSettings(manifest);
-    registry.catalog.assertPackDestinations({ dir, snapshot });
-    assertPackServiceRequirements(registry.catalog.getSnapshot(), { origin: 'installed', declaration: manifest });
-  } catch (error) {
-    return skipped(manifest.id, (error as Error).message);
-  }
-  const buildFiles = Object.freeze({ ...integrity.files });
+  const { manifest, snapshot, integrity, revision } = build;
   const appVersion = getAppVersion();
   if (!isHostCompatible(manifest.hostVersion, appVersion)) {
-    return skipped(manifest.id, `requires host ${manifest.hostVersion}, running ${appVersion}`);
+    return skipped(`it requires apack ${manifest.hostVersion}, and this is version ${appVersion}`);
   }
-  const hostSdk = getHostSdkVersion();
-  if (snapshot.sdkVersion && hostSdk && snapshot.sdkVersion.split('.')[0] !== hostSdk.split('.')[0]) {
-    logger.warn(`Pack ${manifest.id} was built with SDK v${snapshot.sdkVersion} but host is v${hostSdk} (major version mismatch)`);
+  const sdkMajor = snapshot.sdkVersion?.split('.')[0];
+  if (sdkMajor && getHostSdkMajor() && sdkMajor !== getHostSdkMajor()) {
+    logger.warn(`Pack ${id} was built with SDK v${snapshot.sdkVersion}, and this app has major version ${getHostSdkMajor()} of it`);
   }
-  const runtimeEntry = path.join(dir, PACK_LAYOUT.runtimeEntry);
-  const registration = loadBundledRuntime(manifest, dir, runtimeEntry, declarationRevision, snapshot.eventContracts);
-  if ('problem' in registration) return registration;
-
-  return {
-    registration,
-    origin: {
-      id: manifest.id,
-      name: manifest.name,
-      version: manifest.version,
-      declarationRevision,
-      buildRevision,
-      buildFiles,
-      eventContracts: snapshot.eventContracts,
-      dir,
-      ...(manifest.definition?.documents && { documents: path.join(dir, PACK_LAYOUT.documentsDir) }),
-      manifest,
-    },
-  };
+  try {
+    const registration = loadRuntime(build, dir);
+    return { registration, manifest, dir, build: { revision, files: integrity.files } };
+  } catch (error) {
+    logger.error(`Failed to load ${id} runtime (${PACK_LAYOUT.runtimeEntry}): ${errorMessage(error)}`, error as Error);
+    return { problem: `its runtime (${PACK_LAYOUT.runtimeEntry}) threw: ${errorMessage(error)}` };
+  }
 }
 
-/**
- * The pack's own registration from its runtime bundle, as the pack built it: `apack pack build` already put the
- * events the manifest adds into each system's `receives`, and the registry derives every ref from the feature ids.
- */
-function loadBundledRuntime(
-  manifest: PackManifest,
-  dir: string,
-  runtimeEntry: string,
-  declarationRevision: string,
-  eventContracts: PackEventContracts | undefined,
-): PackRegistration | PackLoadProblem {
-  let registration: PackRegistration | PackLoadProblem;
-  try {
-    // The code that is installed now, in modules of this load's own: those of an earlier load are bound to what loaded them
-    clearPackRequireCache(dir);
-    registration = withHostResolution(() => {
-      const mod = esmRequire(runtimeEntry) as PackRuntimeModule;
-      if (manifest.definition) return bindPack(manifest.definition, mod.default!, declarationRevision);
-      const problem =
-        _packDeclarationProblem({ id: manifest.id, declarationRevision }, mod.registration)
-        ?? backendBindingProblem(manifest, mod.registration, eventContracts);
-      if (problem) return { problem };
-      mod.setCompiledDir?.(path.join(dir, PACK_LAYOUT.contentDir));
-      return mod.registration!;
-    });
-  } catch (err) {
-    logger.error(`Failed to load ${manifest.id} runtime (${PACK_LAYOUT.runtimeEntry}): ${(err as Error).message}`, err as Error);
-    return { problem: `its runtime (${PACK_LAYOUT.runtimeEntry}) threw: ${(err as Error).message}` };
-  }
-  if ('problem' in registration) return registration;
-
-  return { ...registration };
+function loadRuntime({ manifest }: PackBuild, dir: string): PackRegistration {
+  // The code that is installed now, in modules of this load's own: those of an earlier load are bound to what loaded them
+  clearPackRequireCache(dir);
+  return withHostResolution(() => {
+    const { default: pack } = esmRequire(path.join(dir, PACK_LAYOUT.runtimeEntry)) as { default?: Pack };
+    if (!pack?.definition) throw new Error('it has no pack for its default export');
+    return bindPack(manifest, pack);
+  });
 }
 
 export function clearPackRequireCache(packDir: string): void {
   // Node keys its cache by real path; callers may name the installed tree through a symlink.
   const prefixes = [path.resolve(packDir), ...(fs.existsSync(packDir) ? [fs.realpathSync(packDir)] : [])].map((dir) => dir + path.sep);
   for (const key of Object.keys(esmRequire.cache)) {
-    if (prefixes.some((prefix) => key.startsWith(prefix))) {
-      delete esmRequire.cache[key];
-    }
+    if (prefixes.some((prefix) => key.startsWith(prefix))) delete esmRequire.cache[key];
   }
 }
 
-/**
- * Reads every enabled installed pack against one committed catalog. Validate the complete installed
- * claim set before importing any candidate; record individual load refusals in the same registry.
- */
-export function loadExternalPacks(registry: LoadProblemSink & Pick<PackRegistry, 'catalog' | 'refreshCatalog'>): LoadedPack[] {
+/** Loads the code of every installed pack that is on, in the catalog's order. Why one isn't loaded is its load problem in `registry` */
+export function loadExternalPacks(registry: Pick<PackRegistry, 'recordLoadProblem' | 'catalog' | 'refreshCatalog'>): LoadedPack[] {
   const { packsDir } = resolveAppEnvironment();
   const discovered = registry.refreshCatalog(packsDir);
   // Recovery can leave an incumbent hidden while its journal still needs attention.
@@ -174,60 +104,39 @@ export function loadExternalPacks(registry: LoadProblemSink & Pick<PackRegistry,
   } catch (error) {
     logger.warn('Cannot establish which pack records are safe to prune', error as Error);
   }
-  const disabled = disabledPackIds();
-  const enabled = discovered.filter((entry) => !disabled.has(entry.id)).sort((a, b) => a.id.localeCompare(b.id));
 
-  if (enabled.length === 0) return [];
-
-  logger.info(`Loading ${enabled.length} pack(s)`);
-  const loaded: LoadedPack[] = [];
-
-  for (const entry of enabled) {
-    if (!entry.build) {
-      logger.warn(`Skipping ${entry.id}: ${entry.problem}`);
-      registry.recordLoadProblem(entry.id, entry.problem);
-      continue;
-    }
-    const problem = registry.catalog.getSnapshot().problems.find((problem) => problem.id === entry.id);
-    if (problem) {
-      registry.recordLoadProblem(entry.id, problem.message);
-      continue;
-    }
-    const {
-      dir,
-      build: {
-        snapshot: { manifest },
-      },
-    } = entry;
-    const pack = loadSingleExternalPack(registry, dir);
-    if ('problem' in pack) registry.recordLoadProblem(manifest.id, pack.problem);
-    else loaded.push(pack);
-  }
-
-  return loaded;
+  const { packs, problems } = registry.catalog.getSnapshot();
+  for (const { id, message, enabled } of problems) if (enabled) logger.warn(`Skipping ${id}: ${message}`);
+  const builds = new Map(discovered.flatMap(({ id, build }) => (build ? [[id, build] as const] : [])));
+  const toLoad = packs.flatMap(({ manifest: { id }, dir, enabled }) =>
+    dir !== undefined && enabled && builds.has(id) ? [{ id, dir, build: builds.get(id) }] : [],
+  );
+  if (toLoad.length > 0) logger.info(`Loading ${toLoad.length} pack(s)`);
+  return toLoad.flatMap(({ id, dir, build }) => {
+    const pack = loadSingleExternalPack(registry, dir, build);
+    if (!('problem' in pack)) return [pack];
+    registry.recordLoadProblem(id, pack.problem);
+    return [];
+  });
 }
 
-/**
- * Registers each loaded external pack in `registry`, its systems as `<packId>/<featureId>`; returns those registered.
- * A pack the registry refuses has why recorded there as its load problem.
- */
-export function registerExternalPacks(registry: PackRegistry, packs: LoadedPack[]): LoadedPack[] {
-  const registered: LoadedPack[] = [];
-  for (const pack of packs) {
+/** Registers each of `packs`, and answers those that were. Why one was refused is its load problem in `registry` */
+export function registerExternalPacks(registry: PackRegistry, packs: readonly LoadedPack[]): LoadedPack[] {
+  return packs.filter((pack) => {
+    const { id } = pack.manifest;
     try {
-      registry.registerPack(pack.registration, pack.origin);
-      registered.push(pack);
-      logger.info(packRegistered(pack.origin.id, packSystemIds(pack.registration).length));
-    } catch (err) {
-      logger.error(`${packLoadFailed(pack.origin.id)}:`, err as Error);
-      registry.recordLoadProblem(pack.origin.id, `its registration was refused: ${(err as Error).message}`);
+      registry.registerPack(pack);
+      logger.info(packRegistered(id, registry.getRegisteredPackSystemIds(id).length));
+      return true;
+    } catch (error) {
+      logger.error(`${packLoadFailed(id)}:`, error as Error);
+      registry.recordLoadProblem(id, `its registration was refused: ${errorMessage(error)}`);
+      return false;
     }
-  }
-  return registered;
+  });
 }
 
-/** Load and register every enabled installed pack; advertisements grant no registration priority. */
+/** Loads and registers every installed pack that is on */
 export function loadAppPacks(registry: PackRegistry): { loaded: LoadedPack[] } {
-  const loaded = loadExternalPacks(registry);
-  return { loaded: loaded.length > 0 ? registerExternalPacks(registry, loaded) : [] };
+  return { loaded: registerExternalPacks(registry, loadExternalPacks(registry)) };
 }

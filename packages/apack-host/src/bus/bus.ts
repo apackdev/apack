@@ -143,9 +143,9 @@ export interface BusOptions {
     PackRegistry,
     | 'getRegisteredSystems'
     | 'getRegisteredPackSystemIds'
-    | 'getSurfaceEventValidationMap'
+    | 'surfaceIds'
     | 'getEventValidationMap'
-    | 'askKinds'
+    | 'answersAsk'
     | 'getPackRegistration'
     | 'onRegistrationChanged'
   >;

@@ -3,7 +3,13 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { BuildOptions, Plugin } from 'esbuild';
-import { APP_ONLY_EXPORTS, HOST_RESOLVED_BINARIES, SHARED_DEPS, sharedInstanceExternals } from '@apackdev/host/build/shared-deps';
+import {
+  APP_ONLY_EXPORTS,
+  HOST_RESOLVED_BINARIES,
+  SHARED_BACKEND_DEPS,
+  SHARED_DEPS,
+  sharedInstanceExternals,
+} from '@apackdev/host/build/shared-deps';
 import { PACK_FILE, PACK_LAYOUT } from '@apackdev/pack-format';
 import { readPackTsconfig } from './pack-tsconfig.ts';
 
@@ -19,11 +25,11 @@ export interface BundleOptions {
  * provides: an external specifier the loader does not resolve is a pack that loads in this checkout, where
  * node_modules sits above it, and fails once installed, where nothing does.
  */
-export const HOST_EXTERNALS = [...Object.keys(SHARED_DEPS), ...sharedInstanceExternals()];
+export const HOST_EXTERNALS = [...SHARED_BACKEND_DEPS, ...sharedInstanceExternals()];
 
 /**
- * The esbuild setup both bundles share: CommonJS for Node, the pack's tsconfig, the import guards and the
- * frontend-asset stub. esbuild resolves the pack's own `#` imports itself, since each names the file that is there.
+ * The esbuild setup both bundles share: CommonJS for Node, the pack's tsconfig and the import guards. esbuild resolves the
+ * pack's own `#` imports itself, since each names the file that is there.
  *
  * Answers the files it read.
  */
@@ -49,21 +55,19 @@ async function bundlePackSource(
     sourcemap: !release,
     logLevel: 'silent',
     ...options,
-    plugins: [rejectHostImportsPlugin(), rejectFrontendPackagesPlugin(), stubFrontendAssetsPlugin(), ...plugins],
+    plugins: [rejectHostImportsPlugin(), rejectFrontendImportsPlugin(), ...plugins],
   });
   return [...(tsconfig?.files ?? []), ...Object.keys(metafile!.inputs).map((file) => path.resolve(packDir, file))];
 }
 
 /**
- * Bundle a pack's backend into dist/runtime/index.cjs: its `pack.ts`, which exports the pack, or for a pack that is
- * declared by an `apack.json` the entry generated from that (src/__generated__/pack-entry.ts), which exports its
- * `registration` and `setCompiledDir`. Host-provided and shared-instance packages stay external: the host loader resolves
- * them to its own singletons, whichever pack the bundle is for. Answers the files it read.
+ * Bundle a pack's backend into dist/runtime/index.cjs: its `pack.ts`, which exports the pack. Host-provided and
+ * shared-instance packages stay external: the host loader resolves them to its own singletons, whichever pack the bundle is
+ * for. Answers the files it read.
  */
 export function bundlePackRuntime(packDir: string, outputDir: string, options: BundleOptions = {}): Promise<string[]> {
-  const defined = path.join(packDir, PACK_FILE);
   return bundlePackSource(packDir, options, {
-    entryPoints: [fs.existsSync(defined) ? defined : path.join(packDir, 'src', '__generated__', 'pack-entry.ts')],
+    entryPoints: [path.join(packDir, PACK_FILE)],
     outfile: path.join(outputDir, PACK_LAYOUT.runtimeEntry),
   });
 }
@@ -138,28 +142,15 @@ export const rejectHostImportsPlugin = (): Plugin =>
   );
 
 /**
- * Fails the bundle when backend code imports a package the host shares with pack frontends only (`SHARED_DEPS`,
- * `target: 'fe'`: Vue, Tiptap, Reka). Those are host externals, so without this the import would be left for the
- * backend loader, which provides none of them, and the pack would build and then fail as it loads. A component or a
- * style imported by path is a different case, stubbed below, since a definition names one for the renderer.
+ * Fails the bundle when backend code imports what only a window has: a component or a style, which a definition names by
+ * its path, or a package the host shares with frontends alone, which no loader would answer once the pack is installed.
  */
-const rejectFrontendPackagesPlugin = (): Plugin =>
+const rejectFrontendImportsPlugin = (): Plugin =>
   rejectImports(
-    'reject-frontend-packages',
-    startsWithPackage(Object.keys(SHARED_DEPS).filter((name) => SHARED_DEPS[name]!.target === 'fe')),
-    (specifier) => `${specifier} is only for a pack's frontend; backend code can't import it`,
+    'reject-frontend-imports',
+    new RegExp(
+      `\\.(?:vue|css)$|${startsWithPackage(Object.keys(SHARED_DEPS).filter((name) => !SHARED_BACKEND_DEPS.includes(name))).source}`,
+    ),
+    (specifier) =>
+      `${specifier} is only for a pack's frontend; backend code can't import it${specifier.startsWith('.') ? ', and a definition names it by its path' : ''}`,
   );
-
-/**
- * Step and surface definitions reference Vue components and styles for the renderer.
- * The backend runtime never renders them, so they become empty modules.
- */
-function stubFrontendAssetsPlugin(): Plugin {
-  return {
-    name: 'stub-frontend-assets',
-    setup(build) {
-      build.onResolve({ filter: /\.(vue|css)$/ }, (args) => ({ path: args.path, namespace: 'frontend-stub' }));
-      build.onLoad({ filter: /.*/, namespace: 'frontend-stub' }, () => ({ contents: 'module.exports = {};', loader: 'js' }));
-    },
-  };
-}

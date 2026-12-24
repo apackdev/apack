@@ -44,17 +44,12 @@ const { categories, items } = useReferenceItems(
   computed(() => suggestion.value.active),
 );
 
-const heading = computed(() => categories.value.find(({ id }) => id === suggestion.value.category)?.declaration.label ?? '');
+const heading = computed(() => categories.value.find(({ type }) => type === suggestion.value.category)?.declaration.label ?? '');
 
 const meant = computed(() =>
   categories.value
     .filter(({ declaration }) => isCategoryMeant(declaration.label, suggestion.value.query))
-    .map(({ id, featureRef, declaration: { label } }) => ({
-      id: `${featureRef}/${id}`,
-      category: id,
-      label,
-      icon: getReferenceCategoryBinding(id)?.binding.icon,
-    })),
+    .map(({ type: id, declaration: { label } }) => ({ id, label, icon: getReferenceCategoryBinding(id)?.binding.icon })),
 );
 
 const found = computed(() =>
@@ -64,10 +59,10 @@ const found = computed(() =>
 /** What was typed, from the `#` on */
 const typed = () => ({ from: suggestion.value.triggerPos, to: props.editor.state.selection.head });
 
-function nameCategory({ category, label }: { category: string; label: string }) {
+function nameCategory({ id, label }: { id: string; label: string }) {
   const { from, to } = typed();
   const { view, state } = props.editor;
-  view.dispatch(state.tr.insertText(writtenCategory(label), from + 1, to).setMeta(referenceSuggestionKey, { category }));
+  view.dispatch(state.tr.insertText(writtenCategory(label), from + 1, to).setMeta(referenceSuggestionKey, { category: id }));
 }
 
 function leaveCategory() {

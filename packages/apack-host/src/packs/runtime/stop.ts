@@ -1,4 +1,5 @@
 // The packs' end, which the app's stop and an app reset (services.appData.reset()) wait for before the data goes
+import type { PackLifecycleHooks } from '@apackdev/sdk/framework';
 import { createLogger } from '@apackdev/sdk/logger';
 import { answerWhileWorking, processWork } from '@apackdev/sdk/progress';
 
@@ -18,4 +19,19 @@ export async function untilEnded(part: string, end: Promise<unknown>): Promise<v
   } catch (error) {
     logger.error(`Stopping ${part} failed`, { error });
   }
+}
+
+/**
+ * Has packs that stop end what they have going (`onShutdown`), each of them at once. Settles when those that returned a
+ * promise have ended too; one that failed is logged
+ */
+export async function shutDownPacks(lifecycles: Iterable<PackLifecycleHooks | null | undefined>): Promise<void> {
+  const ends = [...lifecycles].map(async (lifecycle) => {
+    try {
+      await lifecycle?.onShutdown?.();
+    } catch (error) {
+      logger.error('A pack failed as it stopped', { error });
+    }
+  });
+  await Promise.all(ends);
 }

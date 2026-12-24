@@ -7,11 +7,11 @@ test('pack pane and form failures leave other panes and host settings usable', a
   const panel = appPage.locator('[data-contribution-owner="e2e-fixture/faults"][data-contribution-area="panel"]');
   await expect(canvas.getByText('Fixture pane is healthy')).toBeVisible();
   await canvas.getByRole('button', { name: 'Break this pane' }).click();
-  await expect(canvas.getByRole('alert')).toContainText('e2e-fixture/faults');
+  await expect(canvas.getByRole('alert')).toContainText('Fixture pane render failed');
   await expect(panel.getByText('Fixture pane is healthy')).toBeVisible();
   await panel.getByRole('button', { name: 'Break this pane' }).click();
   await expect(panel.getByRole('alert')).toContainText('Fixture pane render failed');
-  await canvas.getByRole('button', { name: 'Retry', exact: true }).click();
+  await canvas.getByRole('button', { name: 'Try again' }).click();
   await expect(canvas.getByText('Fixture pane is healthy')).toBeVisible();
 
   await app.openSettings({ kind: 'feature', featureRef: 'e2e-fixture/faults' });

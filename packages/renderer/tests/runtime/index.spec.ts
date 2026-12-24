@@ -1,17 +1,18 @@
-import { state } from '@apackdev/state';
-import { nativeFrontendDeclarationFixture } from '@apackdev/sdk/testing';
 // The renderer's frontend binding: SDK frontend code reaches the backend and the application actor only through it
 import { afterEach, expect, it, vi } from 'vitest';
+import type { PackManifest } from '@apackdev/sdk/framework';
 import { arrived, mainProcess } from '../transport/main-process.ts';
 
 const main = mainProcess();
 Object.assign(window, { electronAPI: main.bridge });
 
 const { bindRendererHost, disposeRendererRuntime, onRendererDispose, rendererClock } = await import('@/runtime');
+const { windowCatalog } = await import('@/runtime/catalog');
 const { fePacks } = await import('@/runtime/packs');
 const { resolveName } = await import('@apackdev/sdk/ids');
-const { hostClock, onHostDispose, untypedOpenSurface, stepIcon, getDesignated, textEditorExtensionsRegistry } =
+const { hostClock, onHostDispose, untypedOpenSurface, frontendRegistrationOf, stepIcon, getDesignated, textEditorExtensionsRegistry } =
   await import('@apackdev/sdk/fe');
+const { getReferenceTypeBinding, getReferenceTypeDeclaration } = await import('@apackdev/sdk/fe/references');
 const { untypedAsk, untypedTell } = await import('@apackdev/sdk/events');
 const { unbindFeHost } = await import('@apackdev/sdk/runtime/internals');
 
@@ -36,25 +37,40 @@ afterEach(() => {
 
 const settingsAddress = resolveName('default-setup/settings');
 
-it("gives the SDK's frontend lookups the window's registered pack frontends", () => {
-  const mentions = { extensions: {} };
-  const NoteIcon = vi.fn();
-  const registration = {
-    id: 'fe-host-pack',
+it("gives the SDK's lookups the packs that the window knows, and the frontends it has loaded", async () => {
+  const manifest: PackManifest = {
+    id: 'writing',
+    name: 'Writing',
+    version: '1.0.0',
     features: {
-      notebookMain: { surface: { label: 'Notebook', state: state<Record<string, never>, never>()({}) }, designation: 'notebook' },
+      notebook: {
+        description: 'Notes',
+        designation: 'notebook',
+        references: { types: { note: { category: 'notes', icon: 'Notebook', svgElements: [] } }, categories: {} },
+        steps: { note: { label: 'Write a note', icon: 'Notebook', params: { type: 'object', properties: {} } } },
+      },
     },
-    steps: { note: NoteIcon },
-    textEditor: { mentions },
+    textEditor: { mentions: {} },
   };
-  fePacks.registerPackFE({ kind: 'native', declaration: nativeFrontendDeclarationFixture(registration) }, registration);
+  const Notebook = { render: () => null };
+  const mentions = { extensions: {} };
+  bindRendererHost(() => stateSystem as never);
+  fePacks.registerPackFE(frontendRegistrationOf(manifest, { id: 'writing', icons: { Notebook }, textEditor: { mentions } }));
+  const backend = main.connect();
   try {
-    bindRendererHost(() => stateSystem as never);
-    expect(textEditorExtensionsRegistry.getAll()).toEqual([{ packId: 'fe-host-pack', groupId: 'mentions', binding: mentions }]);
-    expect(stepIcon('fe-host-pack/note')).toBe(NoteIcon);
-    expect(getDesignated('notebook')).toBe('fe-host-pack/notebookMain');
+    windowCatalog.connect().catch(() => {});
+    await arrived();
+    backend.show('host/packs catalog', { ok: true, value: { packs: [{ manifest, enabled: true }], running: [] }, commit: 0 });
+    await arrived();
+    expect(getDesignated('notebook')).toBe('writing/notebook');
+    expect(getReferenceTypeDeclaration('note')).toMatchObject({ category: 'notes' });
+    expect(getReferenceTypeBinding('note')!.binding.icon).toBe(Notebook);
+    expect(stepIcon('writing/note')).toBe(Notebook);
+    expect(textEditorExtensionsRegistry.getAll()).toEqual([{ packId: 'writing', groupId: 'mentions', binding: mentions }]);
   } finally {
-    fePacks.unregisterPackFE('fe-host-pack');
+    windowCatalog.disconnect();
+    fePacks.unregisterPackFE('writing');
+    backend.end();
   }
 });
 

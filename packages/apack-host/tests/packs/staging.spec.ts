@@ -1,4 +1,4 @@
-import { writeInstalledPackFixture } from './runtime/build-fixture.ts';
+import { testPack } from '@apackdev/host/testing';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -12,6 +12,10 @@ import { verifyPack } from '../../src/packs/assets.ts';
 import { readHostCompatibility } from '../../src/packs/host-info.ts';
 import { PACK_SNAPSHOT_FORMAT } from '@apackdev/pack-format';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
+import { startTestRuntime } from '@apackdev/sdk/testing';
+import { writeBuild } from '../../src/testing/builds.ts';
+
+startTestRuntime({ appVersion: '1.0.0' });
 
 const ID = 'demo-pack';
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..');
@@ -48,12 +52,12 @@ const installedVersion = () => JSON.parse(fs.readFileSync(path.join(packsDir, ID
 
 function source(version: string): string {
   const dir = path.join(root, `source-${version}`);
-  if (!fs.existsSync(dir)) writeInstalledPackFixture(dir, { id: ID, name: 'Demo', version });
+  if (!fs.existsSync(dir)) writeBuild(dir, testPack({ id: ID, version }).manifest);
   return dir;
 }
 
 function writePack(name: string): void {
-  writeInstalledPackFixture(path.join(packsDir, name), { id: ID, name: 'Demo', version: '1.0.0' });
+  writeBuild(path.join(packsDir, name), testPack({ id: ID }).manifest);
 }
 
 /** A journal as a placement writes it, for states a real one reaches only by being cut short */

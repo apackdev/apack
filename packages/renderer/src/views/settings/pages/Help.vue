@@ -20,9 +20,6 @@
         @update:model-value="(ref) => openHelp(splitRef(ref))"
       />
     </div>
-    <p v-for="problem in help.catalog.problems" :key="problem.packId" role="alert" class="text-sm text-warning">
-      {{ problem.packId }}: {{ problem.message }}
-    </p>
 
     <p v-if="help.loading" role="status" class="text-sm text-fg-muted">Loading help…</p>
     <article v-else-if="article" class="min-w-0">

@@ -4,7 +4,7 @@ import path from 'node:path';
 import { createLogger } from '@apackdev/sdk/logger';
 import { createEarsEngine, type Ears, type EarsDatabase, type EarsEngine } from '@elmdb/ears';
 import { DATABASE_FORMAT, openDatabase } from '@elmdb/ears/database';
-import { _packEntityTypes, type PackDataDeclarations } from '@apackdev/sdk/framework';
+import type { PackManifest } from '@apackdev/sdk/framework';
 import {
   BackupExistsError,
   UnknownBackupDatabasesError,
@@ -86,8 +86,12 @@ const pathExists = (target: string): Promise<boolean> =>
   );
 
 /** The name of the pack that declares each entity type, by the type */
-const packsByType = (packs: Iterable<PackDataDeclarations & { readonly name: string }>): Record<string, string> =>
-  Object.fromEntries([...packs].flatMap((pack) => Object.keys(_packEntityTypes(pack)).map((type) => [type, pack.name])));
+const packsByType = (packs: Iterable<PackManifest>): Record<string, string> =>
+  Object.fromEntries(
+    [...packs].flatMap(({ name, features }) =>
+      Object.values(features).flatMap(({ entities = {} }) => Object.keys(entities).map((type) => [type, name])),
+    ),
+  );
 
 /**
  * Copies `stores`, and the media folder at `mediaPath`, into a new folder in `targetPath`. Each store is copied by elmdb itself
@@ -110,7 +114,7 @@ export async function exportDatabase(
     name?: string;
     mediaPath: string;
     appVersion?: string;
-    packs?: Parameters<typeof packsByType>[0];
+    packs?: Iterable<PackManifest>;
     log?: BackupLog;
   },
 ): Promise<string> {

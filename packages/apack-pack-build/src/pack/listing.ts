@@ -5,9 +5,6 @@ import ts from 'typescript';
 import { PACK_FILE } from '@apackdev/pack-format';
 import { FEATURE_ID_PATTERN } from '@apackdev/sdk/ids';
 
-/** Whether the pack at `root` is defined by a `pack.ts`, rather than declared by an `apack.json` */
-export const isDefinedPack = (root: string): boolean => fs.existsSync(path.join(root, PACK_FILE));
-
 /** A feature's folder, and which of the modules that a door reads it has */
 export interface FeatureListing {
   readonly id: string;
@@ -82,7 +79,10 @@ export interface PackText {
   readonly hostVersion?: string;
   readonly features: readonly string[];
   readonly workers: readonly string[];
-  readonly checks: unknown;
+  /** Whether its frontend carries its own copy of `@apackdev/ui` (`build.bundleUi`) */
+  readonly bundleUi: boolean;
+  /** The rules on its source that it lets itself off (`checks.allow`) */
+  readonly allowedChecks: readonly string[];
 }
 
 /**
@@ -99,15 +99,14 @@ export function readPackText(root: string): PackText {
     );
   }
   const build = part(definition, 'build');
+  const allow = partOf(part(definition, 'checks'), 'allow');
   return {
     id,
     features: namesIn(part(definition, 'features'), 'features: { calendar, boards }'),
-    workers: namesIn(
-      build && ts.isObjectLiteralExpression(build) ? part(build, 'workers') : undefined,
-      "workers: { index: './src/index.worker.ts' }",
-    ),
+    workers: namesIn(partOf(build, 'workers'), "workers: { index: './src/index.worker.ts' }"),
+    bundleUi: partOf(build, 'bundleUi')?.kind === ts.SyntaxKind.TrueKeyword,
     hostVersion: textOf(part(definition, 'hostVersion')),
-    checks: literal(part(definition, 'checks')),
+    allowedChecks: allow && ts.isArrayLiteralExpression(allow) ? allow.elements.flatMap((rule) => textOf(rule) ?? []) : [],
   };
 }
 
@@ -146,15 +145,7 @@ function part(of: ts.ObjectLiteralExpression, name: string): ts.Expression | und
   return property && (ts.isPropertyAssignment(property) ? property.initializer : property.name);
 }
 
-const textOf = (value: ts.Expression | undefined): string | undefined => (value && ts.isStringLiteralLike(value) ? value.text : undefined);
+const partOf = (value: ts.Expression | undefined, name: string): ts.Expression | undefined =>
+  value && ts.isObjectLiteralExpression(value) ? part(value, name) : undefined;
 
-/** What an expression holds, when it is text, or a list or record of such */
-function literal(value: ts.Expression | undefined): unknown {
-  if (value && ts.isArrayLiteralExpression(value)) return value.elements.map(literal);
-  if (value && ts.isObjectLiteralExpression(value)) {
-    return Object.fromEntries(
-      value.properties.filter(isNamed).map((property) => [nameOf(property), literal(part(value, nameOf(property)))]),
-    );
-  }
-  return textOf(value);
-}
+const textOf = (value: ts.Expression | undefined): string | undefined => (value && ts.isStringLiteralLike(value) ? value.text : undefined);

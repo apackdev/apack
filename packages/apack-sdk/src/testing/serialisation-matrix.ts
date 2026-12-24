@@ -154,6 +154,3 @@ export const _SERIALISATION_MATRIX = {
     absent: '{"u":<undefined>}',
   },
 } as const satisfies Record<string, Record<_SerialisationInput, string>>;
-
-/** The passes the matrix covers, derived from it so a row cannot be added without being named */
-export const _SERIALISATION_PASSES = Object.keys(_SERIALISATION_MATRIX) as ReadonlyArray<keyof typeof _SERIALISATION_MATRIX>;

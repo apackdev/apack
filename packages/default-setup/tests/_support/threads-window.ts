@@ -4,11 +4,9 @@ import './backend-in-jsdom.ts';
 import '../setup.ts';
 import { vi } from 'vitest';
 import type { Component } from 'vue';
-import type { PackCatalogView } from '@apackdev/sdk/framework';
 import { settles } from '@apackdev/sdk/testing';
 import { byRole, fakePrompts, settle } from '@apackdev/sdk/testing/fe';
 import { startApp, startShell, type TestShell } from '@apackdev/testing/harness';
-import { threads } from '#features/threads/feature.ts';
 import threadsState from '#features/threads/fe/state.ts';
 import { query, transact, write } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
@@ -28,25 +26,12 @@ type Stored = Partial<
   >
 >;
 
-/** That no pack declares anything: what an agent makes is shown as text then */
-const catalog: PackCatalogView = {
-  status: () => 'ready',
-  references: () => [],
-  frontend: () => [],
-  artifacts: () => [],
-  blocks: () => [],
-  dsl: () => [],
-  events: () => [],
-  subscribe: () => () => {},
-};
-
 /** Draws a part of the threads as a window has it, the app's main one but where it isn't, with who answers what it asks */
 export async function openThreads(component: Component, props: Record<string, unknown> = {}, answers: Answers = {}, isMain = true) {
   const app = await startApp({ systems: ['threads'] });
   await app.connect();
   const prompts = fakePrompts(answers);
-  const { palette } = threads.definition.surface!;
-  const shell = await startShell({ surfaces: { threads: { state: threadsState, palette } }, prompts, catalog, isMain });
+  const shell = await startShell({ surfaces: { threads: { state: threadsState } }, prompts, isMain });
   const send = (event: Sent) => shell.sendToSurface('threads', event);
   await mount(component, props, (page) => provide(page, shell.stateSystem));
   await settle();

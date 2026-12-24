@@ -41,14 +41,14 @@ function shell() {
 const PACKS = 'host/packs catalog';
 const SETTINGS = 'host/settings snapshot';
 const shown = (value: object) => ({ ok: true, value, commit: 0 });
-const packs = shown({ native: [], packs: [], problems: [], sourcePacks: [], running: [] });
+const packs = shown({ packs: [], running: [] });
 const settings = shown({
   snapshot: {
     runId: 'run',
     revision: 0,
     status: 'ready',
     values: { app: { appearance: 'dark', shortcuts: {}, personal: {}, projects: [] }, packs: {}, features: {} },
-    catalog: { revision: 0, app: { schema: { type: 'object' }, defaults: {} }, packs: {}, features: {}, dependencies: {} },
+    catalog: { revision: 0, app: { title: 'App', schema: { type: 'object' }, defaults: {} }, packs: {}, features: {} },
   },
 });
 

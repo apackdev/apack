@@ -4,7 +4,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { definedPackFixture } from '@apackdev/sdk/testing/pack-fixture';
+import { packFixture } from '@apackdev/sdk/testing/pack-fixture';
 import { openDefinition } from '../../src/commands/add/definition.ts';
 import { callCli } from '../_support/pack-builds.ts';
 
@@ -54,7 +54,7 @@ it('scaffolds a pack with a feature to start from, before anything is installed'
 });
 
 it('gives a pack the part of the test setup it lacks, once', async () => {
-  const pack = definedPackFixture({
+  const pack = packFixture({
     at: path.join(parent, 'untested'),
     files: {
       'playwright.config.ts': '// the pack has its own\n',
@@ -80,7 +80,7 @@ it('gives a pack the part of the test setup it lacks, once', async () => {
 });
 
 it('leaves a pack its own vitest config, and says what the setup needs of it', async () => {
-  const pack = definedPackFixture({ at: path.join(parent, 'configured'), files: { 'vite.config.mts': 'export default {};\n' } });
+  const pack = packFixture({ at: path.join(parent, 'configured'), files: { 'vite.config.mts': 'export default {};\n' } });
   const output = await init(pack);
   expect(missing(pack, TEST_SETUP)).toEqual(['vitest.config.ts']);
   expect(read(pack, 'vite.config.mts')).toBe('export default {};\n');

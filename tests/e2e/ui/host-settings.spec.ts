@@ -6,8 +6,9 @@ import type { Page } from '@playwright/test';
 import type * as Monaco from 'monaco-editor';
 import type { Component } from 'vue';
 import type { Editor } from '@tiptap/core';
-import { _declarationRevision, PACK_SNAPSHOT_FORMAT, type PackManifest } from '@apackdev/pack-format';
-import { PACK_LAYOUT, sealPackBuild } from '@apackdev/host/packs';
+import type { PackManifest } from '@apackdev/sdk/framework';
+import { PACK_LAYOUT } from '@apackdev/host/packs';
+import { writeBuild } from '@apackdev/host/testing/builds';
 import { test as base, expect } from '@apackdev/testing';
 
 /** Monaco in a window, which loads it if no editor there has */
@@ -231,34 +232,20 @@ test('open scripts follow what a pack declares for them without running it, and 
     id: 'cold-editor',
     name: 'Cold editor',
     version: '1.0.0',
-    extensions: { dsl: { cold: { entry: 'src/defs/cold.ts', globals: { lateMemo: '_dsl.Item' } } } },
+    features: {},
+    dsl: { cold: { globals: { lateMemo: '_dsl.Item' } } },
   };
   const publish = (field?: string) => {
-    fs.rmSync(directory, { recursive: true, force: true });
     const packs = [{ id: 'default-setup', enabled: false }];
     if (field) {
-      fs.mkdirSync(path.join(directory, 'types'), { recursive: true });
-      fs.mkdirSync(path.join(directory, 'runtime'), { recursive: true });
-      fs.writeFileSync(
-        path.join(directory, PACK_LAYOUT.runtimeEntry),
-        `require('node:fs').writeFileSync(${JSON.stringify(activationMarker)}, 'activated'); throw new Error("Disabled DSL discovery activated runtime");`,
-      );
-      fs.writeFileSync(
-        path.join(directory, PACK_LAYOUT.snapshot),
-        JSON.stringify({
-          manifest,
-          declarationRevision: _declarationRevision(manifest),
-          format: PACK_SNAPSHOT_FORMAT,
-          types: { entities: {}, relKinds: {}, roles: {} },
-          entityDestinations: {},
-          eventContracts: {},
-          facades: {},
-          dslDefinitions: { cold: `declare module "@app/defs/cold" { export interface Item { ${field} } }` },
-        }),
-      );
-      sealPackBuild(directory, manifest);
+      writeBuild(directory, manifest, {
+        dslDefinitions: { cold: `declare module "@app/defs/cold" { export interface Item { ${field} } }` },
+        files: {
+          [PACK_LAYOUT.runtimeEntry]: `require('node:fs').writeFileSync(${JSON.stringify(activationMarker)}, 'activated');`,
+        },
+      });
       packs.push({ id: manifest.id, enabled: false });
-    }
+    } else fs.rmSync(directory, { recursive: true, force: true });
     fs.writeFileSync(installedPacksFile, JSON.stringify({ packs }));
   };
   const refresh = () => app.ask('host/packs', 'refresh');

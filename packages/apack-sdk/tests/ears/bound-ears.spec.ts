@@ -7,7 +7,6 @@ import {
   _bindEars,
   boundEars,
   findRelations,
-  isEntityType,
   transact,
   wouldCreateCycle,
   untypedCreate,
@@ -16,7 +15,7 @@ import {
   untypedWrite,
 } from '../../src/ears/index.ts';
 
-const engineWith = (types: ReadonlySet<string>) => _createTestEngine({ entityTypes: [...types] });
+const engineWithNotes = () => _createTestEngine({ entityTypes: ['Note'] });
 
 afterEach(() => {
   _bindEars(undefined);
@@ -34,7 +33,6 @@ describe('with no engine bound', () => {
       ['untypedWrite', () => untypedWrite('Note-1' as EARS.EntityId)],
       ['transact', () => transact(() => 1)],
       ['findRelations', () => findRelations()],
-      ['isEntityType', () => isEntityType('Note')],
       ['wouldCreateCycle', () => wouldCreateCycle('Note-1' as EARS.EntityId, 'Note-2' as EARS.EntityId, ['contains'])],
       ['a typed facade', () => typed.query('Note')],
       ['boundEars', () => boundEars()],
@@ -45,15 +43,13 @@ describe('with no engine bound', () => {
 
 describe('_bindEars', () => {
   it('points the operations at an engine and returns the one it replaced', () => {
-    const first = engineWith(new Set(['Note']));
-    const second = engineWith(new Set(['Note', 'Memo']));
+    const first = engineWithNotes();
+    const second = engineWithNotes();
     expect(_bindEars(first)).toBeUndefined();
     const id = untypedCreate('Note').set('title', 'first').id();
-    expect(isEntityType('Memo')).toBe(false);
 
     expect(_bindEars(second)).toBe(first);
     expect(untypedQuery('Note').ids()).toEqual([]);
-    expect(isEntityType('Memo')).toBe(true);
     expect(boundEars()).toBe(second);
 
     _bindEars(first);

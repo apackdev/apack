@@ -10,7 +10,8 @@ import { defineBlocks, defineFeature, definePack, defineStep } from '@apackdev/s
 import { frontendRegistrationOf, type PackFrontend } from '@apackdev/sdk/fe';
 import { describePack, frontendModulesOf } from '@apackdev/sdk/framework';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { FRONTEND_ENTRY, frontendModules } from '../../src/pack/frontend.ts';
+import { FRONTEND_ENTRY } from '@apackdev/pack-format';
+import { frontendModules } from '../../src/pack/frontend.ts';
 
 const pack = definePack({
   id: 'mine',
@@ -54,8 +55,8 @@ async function importEntry(): Promise<PackFrontend> {
     fs.writeFileSync(file, text);
   };
   for (const { file, path: named } of modules) {
-    const name = path.basename(named);
-    write(path.resolve(path.dirname(file), named), `loadedModules.push('${name}'); export default { setup: () => () => '${name}' };`);
+    const name = JSON.stringify(path.basename(named));
+    write(path.resolve(path.dirname(file), named), `loadedModules.push(${name}); export default { setup: () => () => ${name} };`);
   }
   for (const [file, text] of Object.entries(frontendModules(root, manifest, modules))) write(path.join(root, file), text);
   const outdir = path.join(root, 'dist');

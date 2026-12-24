@@ -9,7 +9,6 @@ import { getAppVersion } from '../../src/env/index.ts';
 import { createLogger, reportError } from '../../src/logger/index.ts';
 import { boundHost, unbindHost } from '../../src/runtime/host-runtime.ts';
 import { untypedCreate } from '@apackdev/sdk/ears';
-import { repository } from '@apackdev/sdk/services';
 
 process.env.APACK_ENV ??= 'test';
 process.env.APACK_USER_DATA_DIR ??= os.tmpdir();
@@ -57,8 +56,6 @@ describe('the test host', () => {
 
   it('has a test version, the engine, and an appData that resets the database', async () => {
     expect(getAppVersion()).toBe('0.0.0-test');
-    const memoQueries = { all: () => [] };
-    testPacks.repositories.set('memoQueries', memoQueries);
     const id = untypedCreate('Memo').set('text', 'hello').id();
     expect(ears().getRow(id)?.text).toBe('hello');
     expect(entityIds()).toContain(id);
@@ -67,31 +64,12 @@ describe('the test host', () => {
     const before = ears();
     await boundHost().services.appData.reset();
     expect(entityIds()).toEqual([]);
-    // A reset replaces the engine, closing the database the one replaced was on; the repositories are the registered
-    // packs', which it keeps
+    // A reset replaces the engine, closing the database the one replaced was on
     expect(ears()).not.toBe(before);
-    expect(repository.memoQueries).toBe(memoQueries);
     expect(() => before.query.ids(id).exists()).toThrow(expect.objectContaining({ code: 'CLOSED' }));
     await expect(boundHost().services.appData.exportBackup('/tmp')).rejects.toThrow("isn't supported in unit tests");
     resetTestData();
-    testPacks.repositories.delete('memoQueries');
   });
-
-  it.each(['memoQueries', '__proto__', 'constructor', 'toString'])(
-    'reads the repository named %s from the registered packs, and names one nobody declares',
-    (name) => {
-      expect(() => repository[name]).toThrow(`[repository] "${name}" is not registered: a pack declares its repositories in apack.json`);
-      const value = { owner: name };
-      testPacks.repositories.set(name, value);
-      try {
-        expect(repository[name]).toBe(value);
-        expect(() => repository.owner).toThrow('is not registered');
-        expect((repository as Record<symbol, unknown>)[Symbol.iterator]).toBeUndefined();
-      } finally {
-        testPacks.repositories.delete(name);
-      }
-    },
-  );
 
   it('keeps the packs and version it was first started with', () => {
     expect(() => startTestRuntime({ entityTypes: ['Memo'] })).not.toThrow();

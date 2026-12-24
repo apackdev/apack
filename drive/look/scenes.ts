@@ -120,6 +120,13 @@ async function openFile(page: Page, folder: string, file: string) {
   await page.locator('.monaco-editor, .ProseMirror').first().waitFor(SOON);
 }
 
+/** Has source control list the worktrees, which it leaves out until somebody asks for them, or leaves them out again */
+async function showWorktrees(page: Page) {
+  await press(page, 'Sections');
+  await page.getByRole('menuitemcheckbox', { name: 'Worktrees' }).click(SOON);
+  await page.keyboard.press('Escape');
+}
+
 /** Shows everything about the first of the rows that Developer has of the pages */
 async function openFirstRow(page: Page) {
   await openRow(page, /^Document/);
@@ -314,15 +321,19 @@ export const SCENES: readonly Scene[] = [
     },
     opensMore: true,
   },
-  ...['COMMITS', 'STASHES', 'WORKTREES'].map((section): Scene => ({
+  ...['Commits', 'Stashes', 'Worktrees'].map((section): Scene => ({
     at: 'default-setup/code',
     name: `source control, ${section.toLowerCase()}`,
     async open(page) {
       await press(page, /^Commit/);
-      await press(page, new RegExp(`^${section}`));
+      if (section === 'Worktrees') await showWorktrees(page);
+      await press(page, section);
     },
     opensMore: true,
-    leave: (page) => press(page, new RegExp(`^${section}`)),
+    async leave(page) {
+      await press(page, section);
+      if (section === 'Worktrees') await showWorktrees(page);
+    },
   })),
   {
     at: 'default-setup/code',

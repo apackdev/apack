@@ -1,9 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { createRequire } from 'node:module';
-import { PACK_FILE, parseManifest, type PackManifest } from '@apackdev/pack-format';
-import { settingsDeclarationDiagnostics } from '@apackdev/host/packs';
-import { errorMessage } from '@apackdev/sdk/utils/pure';
+import { PACK_FILE } from '@apackdev/pack-format';
 import { cliDirs } from './app/pack-host';
 import { resolveStoredProfile } from './app/profiles';
 import { APP_ENVS, parseAppEnv, resolveAppEnvironment, type AppEnv, type AppChannel } from '@apackdev/sdk/env';
@@ -70,7 +68,7 @@ export const TARGET_ENV_USAGE = '--profile <name>  Built-in or custom stored pro
 export function findPackRootOrNone(from: string): string | undefined {
   let dir = from;
   while (dir !== path.dirname(dir)) {
-    if ([PACK_FILE, 'apack.json'].some((file) => fs.existsSync(path.join(dir, file)))) return dir;
+    if (fs.existsSync(path.join(dir, PACK_FILE))) return dir;
     dir = path.dirname(dir);
   }
   return undefined;
@@ -78,32 +76,8 @@ export function findPackRootOrNone(from: string): string | undefined {
 
 export function findPackRoot(from: string): string {
   const root = findPackRootOrNone(from);
-  if (root === undefined) throw new Error('No pack.ts found. Run this command from inside a pack directory.');
+  if (root === undefined) throw new Error(`No ${PACK_FILE} found. Run this command from inside a pack directory.`);
   return root;
-}
-
-export function readManifest(root: string): PackManifest {
-  const text = fs.readFileSync(path.join(root, 'apack.json'), 'utf-8');
-  try {
-    return JSON.parse(text);
-  } catch (error) {
-    // The parser says where it stopped, by line and column or by quoting the text there
-    throw new Error(`apack.json is not valid JSON: ${errorMessage(error)}`);
-  }
-}
-
-/** The pack's manifest, or an error listing why the installer would reject it */
-export function readValidManifest(root: string): PackManifest {
-  const manifest = readManifest(root);
-  const problems = whyRefused(manifest);
-  if (problems.length > 0) throw new Error(`apack.json is invalid:\n${problems.map((problem) => `  - ${problem}`).join('\n')}`);
-  return manifest;
-}
-
-/** Why the installer would refuse a manifest, if it would */
-export function whyRefused(manifest: PackManifest): string[] {
-  const { diagnostics } = parseManifest(manifest);
-  return (diagnostics.length > 0 ? diagnostics : settingsDeclarationDiagnostics(manifest)).map(({ message }) => message);
 }
 
 const cliRequire = createRequire(import.meta.url);

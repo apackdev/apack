@@ -1,38 +1,34 @@
 /**
- * Pack layout: the one layout every pack has everywhere — build output
- * (dist/), the release archive, and the installed pack directory.
+ * What is where in a pack, and how a build of one is sealed, staged, archived and read. `dist/`, an archive and an
+ * installed pack are laid out alike:
  *
- *   <id>/apack.json            the pack's manifest
- *   <id>/integrity.json            format version, versions, provenance, sha256 per file
- *   <id>/runtime/index.cjs      backend: exports `registration` + `setCompiledDir`
- *   <id>/runtime/fe.js, fe.css  frontend
- *   <id>/runtime/content/         compiled content
- *   <id>/runtime/documents/       the pages it ships, as they are in its sources
- *   <id>/types/snapshot.json    the pack's manifest with what its code declares: events, help, editor definitions
+ *   apack.json                  what the pack says of itself
+ *   snapshot.json               what else there is to read of it without running it: its help, the types of its script editors
+ *   integrity.json              what the build is, and the sha256 of each of its files
+ *   runtime/index.cjs           its backend, which is its definition
+ *   runtime/fe.js, fe.css       its frontend
+ *   runtime/content/            its compiled content
+ *   runtime/documents/          the pages it ships, as they are in its sources
+ *   runtime/workers/            its workers
  *
- * `apack pack build` seals its output with the manifest and integrity.json. Staging verifies
- * that output and removes source maps. The installer copies a verified stage into
- * the packs directory unchanged, and the host loader reads it as-is.
+ * A build is sealed once, with `integrity.json`. Staging verifies it and leaves its source maps out, the installer copies
+ * a verified stage into the packs folder as it is, and the loader reads it from there.
  */
 import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as tar from 'tar';
-import { isDeepStrictEqual } from 'node:util';
-import { _settingsParts } from '@apackdev/sdk/framework';
+import { _parseContentIndex, CONTENT_INDEX_FILE, contentFile, type ContentIndex } from '@apackdev/sdk/content';
+import { hasFrontend, type PackManifest } from '@apackdev/sdk/framework';
 import { replaceDir } from '../replace-dir.ts';
 import {
   PACK_LAYOUT,
   PACK_LAYOUT_VERSION,
+  parseManifest,
   parseSnapshot,
-  parseContentIndex,
-  contentFile,
-  CONTENT_INDEX_FILE,
   _snapshotFormatMismatch,
   PACK_SNAPSHOT_FORMAT,
-  type ContentIndex,
   type PackIntegrity,
-  type PackManifest,
   type PackSnapshot,
   type SnapshotFormatMismatch,
 } from '@apackdev/pack-format';
@@ -47,41 +43,49 @@ import {
   packFileHashes,
   listPackFiles,
 } from './assets.ts';
-import { settingsDeclarationDiagnostics } from '../features/settings/compile.ts';
+import { settingsDefinitionProblems } from '../features/settings/compile.ts';
+import { errorMessage } from '@apackdev/sdk/utils/pure';
 
 export { PACK_LAYOUT, PACK_LAYOUT_VERSION, type PackIntegrity } from '@apackdev/pack-format';
 export type { LoadedPackEntry } from './layout-types.ts';
 export { readPackIntegrity, packBuildRevision, readPackAsset, verifyPack, sha256File, packFileHashes } from './assets.ts';
 
-/** Sections `apack pack build` writes into dist/ and staging copies into the staged pack. */
-const SECTIONS = [PACK_LAYOUT.runtimeDir, PACK_LAYOUT.typesDir] as const;
-
-/** The accepted installed build: declarations and the complete file inventory verified together. */
+/** What a build says of its pack, read with the check of every file of it */
 export interface PackBuild {
+  manifest: PackManifest;
   snapshot: PackSnapshot;
   integrity: PackIntegrity;
-  /** Verified compiled inventory; absent when no content was compiled. */
+  /** What it has of compiled content, for a pack that ships any */
   content?: ContentIndex;
-  /** Content identity independent of file enumeration order and installation directory. */
+  /** Which build it is, wherever it lies (`packBuildRevision`) */
   revision: string;
-}
-
-function sha256(content: string | Buffer): string {
-  return crypto.hash('sha256', content, 'hex');
 }
 
 export function isPackLayout(dir: string): boolean {
   return fs.existsSync(path.join(dir, PACK_LAYOUT.integrity));
 }
 
-/**
- * The file that says what the pack at `packRoot` is: its `apack.json`, which an installed pack has too, or for a pack
- * defined by a `pack.ts` the one its build wrote. Undefined where neither is, which for the latter means it isn't built.
- */
+/** The file that says what the pack at `packRoot` is: an installed pack's own, or the one a source's build wrote. None for a source that isn't built */
 export const packManifestFile = (packRoot: string): string | undefined =>
   [PACK_LAYOUT.manifest, path.join('dist', PACK_LAYOUT.manifest)]
     .map((file) => path.join(packRoot, file))
     .find((file) => fs.existsSync(file));
+
+function manifestOf(raw: unknown): PackManifest {
+  const manifest = parseManifest(raw);
+  const problems = settingsDefinitionProblems(manifest);
+  if (problems.length > 0) throw new Error(problems.join('; '));
+  return manifest;
+}
+
+/** What a pack says of itself in `file`. Throws, naming the file, for anything it can't be read as */
+export function readManifestFile(file: string): PackManifest {
+  try {
+    return manifestOf(JSON.parse(fs.readFileSync(file, 'utf8')));
+  } catch (error) {
+    throw new Error(`${file} is no manifest of a pack: ${errorMessage(error)}`);
+  }
+}
 
 /** Whether a pack source directory has been built in the pack layout. */
 export function hasBuiltPackSections(packRoot: string): boolean {
@@ -89,62 +93,32 @@ export function hasBuiltPackSections(packRoot: string): boolean {
   return fs.existsSync(path.join(dist, PACK_LAYOUT.runtimeEntry)) && fs.existsSync(path.join(dist, PACK_LAYOUT.snapshot));
 }
 
-/** A pack's frontend files, pack-relative: its FE entry and stylesheet when `apack pack build` wrote them */
-export function packFrontendFiles(layoutDir: string): { entry?: string; styles?: string } {
-  const has = (file: string) => fs.existsSync(path.join(layoutDir, file));
-  return {
-    entry: has(PACK_LAYOUT.feEntry) ? PACK_LAYOUT.feEntry : undefined,
-    styles: has(PACK_LAYOUT.feStyles) ? PACK_LAYOUT.feStyles : undefined,
-  };
-}
-
 /**
- * The loaded packs the renderer is told about, and where to fetch each one's frontend from.
- *
- * **Every pack, by the same rule.** The app's own pack is here with its `feEntry` like any other, because
- * nothing compiles a pack's frontend into the renderer any more: the shell fetches each one over `pack://`
- * from the bundle that pack's own `apack pack build` wrote. A pack with neither file is still listed — it has
- * systems the renderer must know are running — and the shell reads that as "no frontend code".
+ * The packs that run, and where the windows get each one's frontend: over `pack://`, from its folder. One without a frontend
+ * is listed too, since a window has to know that its systems are there
  */
-export function getLoadedPackEntries(registry: Pick<PackRegistry, 'loadedPacks' | 'getPackRuntime'>): LoadedPackEntry[] {
-  return registry.loadedPacks().map(({ id, name, version, declarationRevision, buildRevision, buildFiles, manifest }) => {
-    const runtime = registry.getPackRuntime(id);
-    if (!runtime) throw new Error(`Pack "${id}" has no accepted runtime identity`);
-    const registrationId = runtime.registrationId;
-    const entry = buildFiles && Object.hasOwn(buildFiles, PACK_LAYOUT.feEntry) ? PACK_LAYOUT.feEntry : undefined;
-    const styles = buildFiles && Object.hasOwn(buildFiles, PACK_LAYOUT.feStyles) ? PACK_LAYOUT.feStyles : undefined;
-    // A pack with no frontend files at all was left out of this list entirely, and its systems were told
-    // about the client by the bus instead. Listing it keeps one answer to "which packs are running" rather
-    // than two that can disagree
-    if (!entry && !styles) return { id, name, version, registrationId, declarationRevision, buildRevision };
-    if (!buildRevision) throw new Error(`Pack "${id}" frontend has no accepted build identity`);
-    if (!manifest) throw new Error(`Pack "${id}" frontend has no accepted declarations`);
+export function getLoadedPackEntries(registry: Pick<PackRegistry, 'loadedPacks'>): LoadedPackEntry[] {
+  return registry.loadedPacks().map(({ manifest, registrationId, build }) => {
+    const has = (file: string) => (Object.hasOwn(build.files, file) ? file : undefined);
     return {
-      id,
-      name,
-      version,
+      id: manifest.id,
       registrationId,
-      declarationRevision,
-      buildRevision,
-      manifest: structuredClone(manifest),
-      feEntry: entry,
-      feStyles: styles,
+      manifest,
+      buildRevision: build.revision,
+      feEntry: has(PACK_LAYOUT.feEntry),
+      feStyles: has(PACK_LAYOUT.feStyles),
     };
   });
 }
 
-/**
- * The loaded packs with frontend code: the renderer loads each after connecting, from the entries above,
- * and their systems wait for that rather than for the client. The app's own pack is one of them now, its
- * frontend being fetched over `pack://` like any other.
- */
-export function getPacksWithClientLoadedFrontends(registry: Pick<PackRegistry, 'loadedPacks' | 'getPackRuntime'>): string[] {
+/** The packs whose systems hear of a window once it has loaded their frontend, rather than when it connects */
+export function getPacksWithClientLoadedFrontends(registry: Pick<PackRegistry, 'loadedPacks'>): string[] {
   return getLoadedPackEntries(registry)
     .filter((pack) => pack.feEntry)
     .map((pack) => pack.id);
 }
 
-/** Seal completed build output before publishing it as dist. Staging must never renew this receipt. */
+/** Writes the two files that make what a build wrote into `dir` a build: what the pack is, and what every other file has to be */
 export function sealPackBuild(dir: string, manifest: PackManifest, sdkVersion?: string): PackIntegrity {
   fs.writeFileSync(path.join(dir, PACK_LAYOUT.manifest), JSON.stringify(manifest, null, 2) + '\n');
   const integrity: PackIntegrity = {
@@ -159,28 +133,18 @@ export function sealPackBuild(dir: string, manifest: PackManifest, sdkVersion?: 
   return verifyPack(dir);
 }
 
-/** The installation variant excludes build source maps and carries the same manifest bytes. */
-function stagedFileHashes(integrity: PackIntegrity): Record<string, string> {
-  return Object.fromEntries(
-    Object.entries(integrity.files).filter(
-      ([file]) => file === PACK_LAYOUT.manifest || (!file.endsWith('.map') && SECTIONS.some((section) => file.startsWith(`${section}/`))),
-    ),
-  );
+/** The files of a build that are installed: all but its source maps */
+const stagedFileHashes = ({ files }: PackIntegrity): Record<string, string> =>
+  Object.fromEntries(Object.entries(files).filter(([file]) => !file.endsWith('.map')));
+
+/** What the pack built at `packRoot` is, and what would be installed of it */
+export function readBuiltPackSource(packRoot: string): { manifest: PackManifest; files: Record<string, string>; sourceRevision: string } {
+  const { manifest, integrity } = readPackBuild(builtPackDirectory(packRoot));
+  const files = stagedFileHashes(integrity);
+  return { manifest, files, sourceRevision: shippedPackRevision(files) };
 }
 
-/** Capture a verified source declaration and its published files without executing or staging it. */
-export function readBuiltPackSource(packRoot: string): { snapshot: PackSnapshot; files: Record<string, string>; sourceRevision: string } {
-  const dist = builtPackDirectory(packRoot);
-  const manifest = readPackDeclarations(packRoot);
-  const build = readPackBuild(dist);
-  if (sha256(JSON.stringify(manifest, null, 2) + '\n') !== build.integrity.files[PACK_LAYOUT.manifest]) {
-    throw new Error('Source declarations do not match the sealed build; rebuild the complete pack');
-  }
-  const files = stagedFileHashes(build.integrity);
-  return { snapshot: build.snapshot, files, sourceRevision: shippedPackRevision(files) };
-}
-
-/** Identity of published source files/layout; distinct from an installed receipt or runtime nonce. */
+/** Which version of a pack the app ships, by the files that would be installed of it */
 export function shippedPackRevision(files: Readonly<Record<string, string>>): string {
   return crypto.hash(
     'sha256',
@@ -194,13 +158,6 @@ export function shippedPackRevision(files: Readonly<Record<string, string>>): st
   );
 }
 
-/** What the pack at `packRoot` declares, for its build to be held against */
-function readPackDeclarations(packRoot: string): PackManifest {
-  const file = packManifestFile(packRoot);
-  if (!file) throw new Error(`The build of the pack at ${packRoot} has no ${PACK_LAYOUT.manifest}. Run "apack pack build --force".`);
-  return JSON.parse(fs.readFileSync(file, 'utf8'));
-}
-
 function builtPackDirectory(packRoot: string): string {
   if (!hasBuiltPackSections(packRoot)) {
     throw new Error(
@@ -210,37 +167,24 @@ function builtPackDirectory(packRoot: string): string {
   return path.join(packRoot, 'dist');
 }
 
-function readBuiltPackIntegrity(packRoot: string, packFormat?: number): PackIntegrity {
+/** The build of the pack at `packRoot`, checked. One in the format of another apack is for that one to read, so only its files are */
+function verifiedBuildOf(packRoot: string, packFormat?: number): PackIntegrity {
   const dist = builtPackDirectory(packRoot);
-  const manifest = readPackDeclarations(packRoot);
-  const { bytes, data } = readSnapshotFile(dist);
-  // A foreign format remains opaque: its matching host owns the grammar.
-  if (packFormat !== undefined) {
-    const mismatch = _snapshotFormatMismatch(data, packFormat);
-    if (mismatch) throw new Error(snapshotFormatProblem(mismatch, packFormat));
-  }
-  const snapshot = !_snapshotFormatMismatch(data) ? checkedSnapshot(data, manifest) : undefined;
-  const integrity = verifyPack(dist);
-  if (snapshot) {
-    assertRequiredEntries(snapshot.manifest, integrity);
-    readCompiledContent(dist, snapshot.manifest, integrity);
-  }
-  if (
-    sha256(bytes) !== integrity.files[PACK_LAYOUT.snapshot]
-    || sha256(JSON.stringify(manifest, null, 2) + '\n') !== integrity.files[PACK_LAYOUT.manifest]
-  ) {
-    throw new Error('Source declarations do not match the sealed build; rebuild the complete pack');
-  }
-  return integrity;
+  const snapshot = readSnapshotFile(dist);
+  if (packFormat !== undefined) refuseOtherFormat(snapshot, packFormat);
+  return _snapshotFormatMismatch(snapshot) ? verifyPack(dist) : readPackBuild(dist).integrity;
 }
 
-/** Stage only verified producer bytes; retain the previous stage if validation or copying fails. */
+/**
+ * Writes what is installed of the pack built at `packRoot` into `stageDir`, which is only replaced once all of it is
+ * there. With `packFormat`, a build in any other is refused
+ */
 export function stagePack(
   packRoot: string,
   stageDir: string,
   options: { sdkVersion?: string; provenance?: PackIntegrity['provenance']; packFormat?: number } = {},
 ): PackIntegrity {
-  const built = readBuiltPackIntegrity(packRoot, options.packFormat);
+  const built = verifiedBuildOf(packRoot, options.packFormat);
   const integrity: PackIntegrity = {
     ...built,
     sdkVersion: options.sdkVersion ?? built.sdkVersion,
@@ -257,7 +201,7 @@ export function stagePack(
       fs.copyFileSync(path.join(dist, file), target);
     }
     fs.writeFileSync(path.join(incoming, PACK_LAYOUT.integrity), JSON.stringify(integrity, null, 2) + '\n');
-    // Copy races cannot be re-signed into acceptance: keep the producer's expected checksums.
+    // Against the hashes the build was sealed with: a file that changed as it was copied is refused, not sealed again
     verifyPack(incoming);
     replaceDir(incoming, stageDir);
     return integrity;
@@ -266,110 +210,70 @@ export function stagePack(
   }
 }
 
-/** Read installed declarations without loading code; refuse changed, missing or additional files. */
+const CONTENT_INDEX = `${PACK_LAYOUT.contentDir}/${CONTENT_INDEX_FILE}`;
+/** What of a build is read, rather than run, served or applied */
+const DESCRIBES_THE_PACK = [PACK_LAYOUT.manifest, PACK_LAYOUT.snapshot, CONTENT_INDEX];
+
+/** The build in `dir`, without running any of it. Throws for a file that was changed, is missing or doesn't belong, and for anything it says that can't be */
 export function readPackBuild(dir: string): PackBuild {
-  const indexFile = `${PACK_LAYOUT.contentDir}/${CONTENT_INDEX_FILE}`;
-  const { integrity, files } = readVerifiedPackFiles(dir, [PACK_LAYOUT.snapshot, PACK_LAYOUT.manifest, indexFile]);
-  const snapshotBytes = files.get(PACK_LAYOUT.snapshot);
-  if (!snapshotBytes) throw new Error(`Pack is missing verified ${PACK_LAYOUT.snapshot}`);
-  const snapshot = checkedSnapshot(
-    JSON.parse(snapshotBytes.toString('utf8')),
-    JSON.parse(files.get(PACK_LAYOUT.manifest)!.toString('utf8')),
-  );
-  assertRequiredEntries(snapshot.manifest, integrity);
-  const content = readCompiledContent(dir, snapshot.manifest, integrity, files.get(indexFile));
-  const revision = packBuildRevision(integrity);
-  return { snapshot, integrity, revision, ...(content && { content }) };
+  const { integrity, files } = readVerifiedPackFiles(dir, DESCRIBES_THE_PACK);
+  return { ...describedBuild(integrity, (file) => files.get(file)), integrity, revision: packBuildRevision(integrity) };
 }
 
-/** Capture indexed data against the same receipt as its owning declarations, without loading compilers. */
-function readCompiledContent(
-  dir: string,
-  manifest: PackManifest,
+/** What a build says of its pack, all of it checked */
+function describedBuild(
   integrity: PackIntegrity,
-  verifiedBytes?: Buffer,
-): ContentIndex | undefined {
-  const sources = manifest.content?.sources ?? {};
-  const datasets = manifest.content?.datasets ?? {};
-  const indexFile = `${PACK_LAYOUT.contentDir}/${CONTENT_INDEX_FILE}`;
-  if (!Object.hasOwn(integrity.files, indexFile)) {
-    if (Object.keys(sources).length || Object.keys(datasets).length) {
-      throw new Error(`Pack "${manifest.id}" is missing its declared compiled content index; rebuild the complete pack`);
+  read: (file: string) => Buffer | undefined,
+): Pick<PackBuild, 'manifest' | 'snapshot' | 'content'> {
+  const json = (file: string): unknown => {
+    const bytes = read(file);
+    if (!bytes) throw new Error(`Its ${file} is missing: build the pack again with "apack pack build"`);
+    return JSON.parse(bytes.toString('utf8'));
+  };
+  const raw = json(PACK_LAYOUT.snapshot);
+  refuseOtherFormat(raw, PACK_SNAPSHOT_FORMAT);
+  const manifest = manifestOf(json(PACK_LAYOUT.manifest));
+  const snapshot = parseSnapshot(raw, manifest);
+  for (const file of filesOf(manifest)) {
+    if (!Object.hasOwn(integrity.files, file)) {
+      throw new Error(`Pack "${manifest.id}" has no ${file}, which its manifest speaks of: build it again with "apack pack build"`);
     }
-    return;
   }
-  const bytes = verifiedBytes ?? fs.readFileSync(path.join(dir, indexFile));
-  if (!verifiedBytes && sha256(bytes) !== integrity.files[indexFile])
-    throw new Error(`Captured content index does not match the verified build for "${manifest.id}"`);
-  const index = parseContentIndex(JSON.parse(bytes.toString('utf8')));
-  if (index.packId !== manifest.id) throw new Error(`Content index belongs to "${index.packId}", not "${manifest.id}"`);
-  const expected = new Map<string, boolean>();
-  for (const [key, entry] of Object.entries(sources)) {
-    // Applier-only sources read their own data; sources with a path/format are compiled and indexed.
-    if (typeof entry === 'string' || entry.path !== undefined || entry.format !== undefined) expected.set(key, true);
-  }
-  for (const key of Object.keys(datasets)) expected.set(key, false);
+  const kinds = Object.keys(manifest.content ?? {});
+  return { manifest, snapshot, ...(kinds.length > 0 && { content: contentIndexOf(manifest.id, kinds, json(CONTENT_INDEX)) }) };
+}
 
-  for (const entry of index.entries) {
-    if (!expected.has(entry.key)) throw new Error(`Content index for "${manifest.id}" includes undeclared compiled entry "${entry.key}"`);
-    if (entry.written !== expected.get(entry.key))
-      throw new Error(`Content index for "${manifest.id}" has the wrong written policy for "${entry.key}"`);
-    const file = `${PACK_LAYOUT.contentDir}/${contentFile(entry.key)}`;
-    if (!Object.hasOwn(integrity.files, file)) throw new Error(`Pack "${manifest.id}" is missing required compiled content file ${file}`);
-    expected.delete(entry.key);
-  }
-  if (expected.size)
-    throw new Error(`Content index for "${manifest.id}" is missing declared compiled entries: ${[...expected.keys()].join(', ')}`);
+/** The files a build has to have for what its manifest says */
+const filesOf = (manifest: PackManifest): string[] => [
+  PACK_LAYOUT.runtimeEntry,
+  ...(hasFrontend(manifest) ? [PACK_LAYOUT.feEntry] : []),
+  ...Object.keys(manifest.content ?? {}).map((kind) => `${PACK_LAYOUT.contentDir}/${contentFile(kind)}`),
+];
+
+function contentIndexOf(packId: string, declared: readonly string[], raw: unknown): ContentIndex {
+  const index = _parseContentIndex(raw);
+  if (index.packId !== packId) throw new Error(`Its content is that of the pack "${index.packId}", not of "${packId}"`);
+  const compiled = index.entries.map(({ key }) => key);
+  const missing = declared.filter((key) => !compiled.includes(key));
+  if (missing.length > 0) throw new Error(`Its content was compiled without ${missing.join(', ')}: build the pack again`);
+  const extra = compiled.filter((key) => !declared.includes(key));
+  if (extra.length > 0) throw new Error(`It has compiled content its manifest says nothing of: ${extra.join(', ')}`);
   return index;
 }
 
-/** Required bindings are not optional just because an incomplete producer omitted them from its receipt. */
-function assertRequiredEntries(manifest: PackManifest, integrity: PackIntegrity): void {
-  // Match the contributions emitted by generateFrontendEntry; inline data alone needs no frontend.
-  const frontend =
-    Object.values(manifest.features ?? {}).some(
-      (feature) =>
-        feature.surface || feature.designation || feature.settings?.form || _settingsParts(feature.settings).length || feature.references,
-    )
-    || Object.values(manifest.extensions?.settings ?? {}).some((definition) => definition.form || _settingsParts(definition).length)
-    || (['artifacts', 'blocks', 'textEditor', 'appExtensions'] as const).some(
-      (kind) => Object.keys(manifest.extensions?.[kind] ?? {}).length > 0,
-    )
-    || Object.values(manifest.definition?.features ?? {}).some(({ steps }) => steps);
-  for (const file of [PACK_LAYOUT.runtimeEntry, ...(frontend ? [PACK_LAYOUT.feEntry] : [])]) {
-    if (!Object.hasOwn(integrity.files, file)) {
-      throw new Error(`Pack "${manifest.id}" is missing required ${file}; build it again with "apack pack build"`);
-    }
-  }
-}
-
-function checkedSnapshot(raw: unknown, manifest: unknown): PackSnapshot {
-  const mismatch = _snapshotFormatMismatch(raw);
-  if (mismatch) throw new Error(snapshotFormatProblem(mismatch, PACK_SNAPSHOT_FORMAT));
-  const result = parseSnapshot(raw);
-  if (!result.snapshot) throw new Error(result.diagnostics.map((issue) => issue.message).join('; '));
-  const settingsDiagnostics = settingsDeclarationDiagnostics(result.snapshot.manifest, {
-    codePrefix: 'snapshot',
-    source: 'snapshot.json',
-    label: 'snapshot.json',
-    pathPrefix: ['manifest'],
-  });
-  if (settingsDiagnostics.length) throw new Error(settingsDiagnostics.map((issue) => issue.message).join('; '));
-  if (!isDeepStrictEqual(manifest, result.snapshot.manifest)) {
-    throw new Error('its manifest does not match its built declarations; rebuild and install the complete pack');
-  }
-  return result.snapshot;
-}
-
-function readSnapshotFile(dir: string): { bytes: Buffer; data: unknown } {
+function readSnapshotFile(dir: string): unknown {
   try {
-    const bytes = fs.readFileSync(path.join(dir, PACK_LAYOUT.snapshot));
-    return { bytes, data: JSON.parse(bytes.toString('utf8')) };
+    return JSON.parse(fs.readFileSync(path.join(dir, PACK_LAYOUT.snapshot), 'utf8'));
   } catch {
     throw new Error(
       `${PACK_LAYOUT.snapshot} is missing or unreadable, so nothing says which apack built it: rebuild it with the apack CLI that matches this apack`,
     );
   }
+}
+
+function refuseOtherFormat(snapshot: unknown, appFormat: number): void {
+  const mismatch = _snapshotFormatMismatch(snapshot, appFormat);
+  if (mismatch) throw new Error(snapshotFormatProblem(mismatch, appFormat));
 }
 
 function snapshotFormatProblem(mismatch: SnapshotFormatMismatch, appFormat: number): string {
@@ -379,28 +283,18 @@ function snapshotFormatProblem(mismatch: SnapshotFormatMismatch, appFormat: numb
   );
 }
 
-/** Why an installed build cannot be read, before any executable module is loaded. */
+/** Why the app that reads `appFormat` couldn't read the build in `dir`. One in a format of its own is for that app to read */
 export function packBuildProblem(
   dir: string,
   appFormat: number = PACK_SNAPSHOT_FORMAT,
-): { kind: 'format' | 'declarations' | 'unreadable'; message: string } | undefined {
+): { kind: 'format' | 'unreadable'; message: string } | undefined {
   try {
-    const raw = readSnapshotFile(dir).data;
-    const mismatch = _snapshotFormatMismatch(raw, appFormat);
+    const mismatch = _snapshotFormatMismatch(readSnapshotFile(dir), appFormat);
     if (mismatch) return { kind: 'format', message: snapshotFormatProblem(mismatch, appFormat) };
-    // A matching foreign format is opaque to this CLI; its app interprets the grammar.
-    if (appFormat !== PACK_SNAPSHOT_FORMAT) return undefined;
-    try {
-      const snapshot = checkedSnapshot(raw, JSON.parse(fs.readFileSync(path.join(dir, PACK_LAYOUT.manifest), 'utf-8')));
-      const integrity = readPackIntegrity(dir);
-      assertRequiredEntries(snapshot.manifest, integrity);
-      readCompiledContent(dir, snapshot.manifest, integrity);
-      return undefined;
-    } catch (error) {
-      return { kind: 'declarations', message: (error as Error).message };
-    }
+    if (appFormat === PACK_SNAPSHOT_FORMAT) readPackBuild(dir);
+    return undefined;
   } catch (error) {
-    return { kind: 'unreadable', message: (error as Error).message };
+    return { kind: 'unreadable', message: errorMessage(error) };
   }
 }
 

@@ -46,9 +46,8 @@ function run(migrations: readonly PackMigration[], label: string): string | unde
  * its release; a development build runs every pending migration. Nothing runs again while the recorded version
  * is the app's, except in development.
  *
- * **Which packs' is a question this no longer asks.** A pack says which line each of its migrations is on
- * (`migrations.app` of its `pack.ts`), so a pack the app ships is here for the same reason an external one
- * is — it declared one — rather than for having been shipped. The pack line is `runPackMigrations`.
+ * A pack says which line each of its migrations is on (`migrations.app` of its `pack.ts`), so where the pack comes from
+ * makes no difference. The pack line is `runPackMigrations`.
  *
  * Data without a recorded version is new and at the app version; no pack app-line migration runs.
  *
@@ -69,18 +68,18 @@ export function runAppMigrations(registry: PackRegistry): boolean {
   return true;
 }
 
-/** An admitted owner's app-line callbacks; the app supplies their version cap. */
+/** A pack's migrations of the app's line, which the app's version is the limit of */
 export interface AppMigrationTarget {
   readonly packId: string;
   readonly migrations?: readonly PackMigration[];
 }
 
-/** An admitted owner's pack-line callbacks and its independently declared version cap. */
+/** A pack's migrations of its own line, with the version of the pack, which is their limit */
 export interface PackMigrationTarget extends AppMigrationTarget {
   readonly version: string;
 }
 
-/** A pack of which a migration failed. `problem` says which and why, said as Settings shows it after "It doesn't run:" */
+/** A pack of which a migration failed. `problem` says which and why, said as Settings shows it after "This pack isn’t running:" */
 export interface FailedPackMigration {
   readonly packId: string;
   readonly problem: string;

@@ -15,13 +15,9 @@ export interface HelpArticle extends HelpDocument {
   packName: string;
 }
 
-export interface HelpProblem {
-  packId: string;
-  message: string;
-}
+/** The articles of every pack there is, in the order they are listed */
 export interface HelpCatalog {
-  articles: HelpArticle[];
-  problems: HelpProblem[];
+  readonly articles: readonly HelpArticle[];
 }
 export interface HelpTarget {
   packId?: string;

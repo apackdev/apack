@@ -2,13 +2,14 @@
 // that reaches the features. A feature's commands, which are asked the same way, are in `commands.spec.ts`.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { answered, forNet, type PortOutcome } from '@apackdev/state';
-import { createNativePackTestRegistry } from '@apackdev/host/testing';
+import { testPack } from '@apackdev/host/testing';
 import { currentClient, untypedAsk, untypedBroadcast, untypedTell } from '@apackdev/sdk/events';
 import { startTestRuntime, takeSystemErrors, testRootEvents } from '@apackdev/sdk/testing';
 import { HOST_ENTITY_TYPES } from '../../src/app-state/index.ts';
 import { createAppBus, type BackendBus } from '../../src/bus/index.ts';
+import { createPackRegistry } from '../../src/packs/registry.ts';
 
-const registry = createNativePackTestRegistry();
+const registry = createPackRegistry();
 startTestRuntime({ entityTypes: HOST_ENTITY_TYPES, packs: registry });
 
 const COUNTER = 'counter-pack/counter';
@@ -106,20 +107,15 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 beforeEach(async () => {
   releases = [];
   order = [];
-  registry.registerPack({
-    id: 'counter-pack',
-    features: {
-      counter: {
-        system: {
-          machine: counter,
-          receives: ['OPEN', 'BUMP', 'ASK_BETWEEN', 'ASK_AND_LEAVE'],
-          asks: { COUNT: [], READ: [], FIND: ['not-found'], WAIT: [], WHO_ASKS: [], ANNOUNCE: [] },
-        },
-        surface: { receives: ['COUNTED'] },
+  registry.registerPack(
+    testPack({
+      id: 'counter-pack',
+      features: {
+        counter: { system: counter, surface: { label: 'Counter', icon: 'Hash', page: './page.vue' } },
+        ledger: { system: ledger },
       },
-      ledger: { system: { machine: ledger, receives: ['NOTE'] } },
-    },
-  });
+    }),
+  );
   bus = createAppBus(registry).start();
   testRootEvents.emitConnected();
   await settle();
@@ -152,7 +148,7 @@ describe('an ask of a system', () => {
   it('is unavailable where its state does not take it, the system answers no such ask, or none is running', async () => {
     const unavailable = (message: string) => ({ ok: false, failure: { kind: 'unavailable', message: expect.stringContaining(message) } });
     expect(await untypedAsk(COUNTER, 'COUNT')).toEqual(unavailable('does not take COUNT'));
-    expect(await untypedAsk(COUNTER, 'SUM')).toEqual(unavailable('does not declare ask "SUM"'));
+    expect(await untypedAsk(COUNTER, 'SUM')).toEqual(unavailable('doesn\'t answer "SUM"'));
     expect(await untypedAsk('counter-pack/nobody', 'READ')).toEqual(unavailable('"counter-pack/nobody" isn\'t running'));
     untypedTell(COUNTER, { type: 'OPEN' });
     expect(await untypedAsk(COUNTER, 'COUNT')).toEqual({ ok: true, value: 42 });
@@ -239,22 +235,22 @@ describe('the turn of an ask', () => {
 describe('an ask of a bus that stops', () => {
   it('is abandoned while it is answered, and unavailable while it waits its turn or once the bus has stopped', async () => {
     let waiting: Promise<unknown> | undefined;
-    registry.registerPack({
-      id: 'stopping-pack',
-      features: {
-        app: {
-          commands: {
-            // A command is handled in its turn, so what it asks waits behind it
-            stop: {
-              run: () => {
+    registry.registerPack(
+      testPack({
+        id: 'stopping-pack',
+        features: {
+          app: {
+            commands: {
+              // A command is handled in its turn, so what it asks waits behind it
+              stop: () => {
                 waiting = untypedAsk(COUNTER, 'READ');
                 bus.stop();
               },
             },
           },
         },
-      },
-    });
+      }),
+    );
     const answering = untypedAsk(COUNTER, 'WAIT');
     expect(await untypedAsk('stopping-pack/app', 'stop')).toMatchObject({ ok: false, failure: { kind: 'abandoned' } });
     registry.unregisterPack('stopping-pack');

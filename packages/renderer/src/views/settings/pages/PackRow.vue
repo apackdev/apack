@@ -11,9 +11,9 @@
           />
         </template>
         <span class="font-medium text-fg">{{ pack.name }}</span>
-        <span v-if="pack.version" class="ml-2 text-xs text-fg-subtle">{{ pack.version }}</span>
+        <span v-if="pack.manifest" class="ml-2 text-xs text-fg-subtle">{{ pack.manifest.version }}</span>
         <span :id="`${id}-about`" class="block text-xs text-fg-subtle" :class="isOpen ? 'whitespace-normal' : 'truncate'">
-          {{ pack.description || pack.id }}
+          {{ pack.manifest?.description ?? pack.id }}
         </span>
       </RowButton>
       <p v-if="doing" role="status" class="flex shrink-0 items-center gap-1.5 text-xs text-fg-muted"><Spinner size="sm" />{{ doing }}…</p>
@@ -27,7 +27,6 @@
     <div class="flex flex-col gap-1 pb-3 pl-9 pr-4 text-xs empty:hidden">
       <p v-if="problem" role="alert" class="break-words text-danger">{{ problem.title }}: {{ problem.text }}</p>
       <p v-if="pack.loadProblem" class="break-words text-danger">This pack isn’t running: {{ pack.loadProblem }}</p>
-      <p v-for="missing in pack.dependencyProblems" :key="missing" class="break-words text-warning">{{ missing }}</p>
       <p v-if="pack.contentOffers.length && !isOpen" class="text-warning">
         The pack changed {{ formatCount(pack.contentOffers.length, 'item') }} that you also changed.
         <Button variant="link" tone="accent" @click="isOpen = true">Choose what to keep</Button>

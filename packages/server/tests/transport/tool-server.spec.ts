@@ -7,7 +7,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { dial, join, port as portTransport, type Port } from '@apackdev/link';
 import { createAppBus, HOST } from '@apackdev/host/bus';
-import { createPacks, hostDeclaration, hostRegistration } from '@apackdev/host/features';
+import { createPacks, hostPack } from '@apackdev/host/features';
 import { createPackRegistry } from '@apackdev/host/packs';
 import { connectToolClient } from '@apackdev/host/transport/tool-client';
 import { inspectApiRuntimeFile, readApiRuntimeFile, runtimeFilePath } from '@apackdev/host/transport/tool-socket';
@@ -84,9 +84,9 @@ async function serve(options: Pick<HostTransportOptions, 'appEnv' | 'env'>, app:
     tmpDir: directory(isPosix ? '/tmp' : os.tmpdir()),
     lifecycle,
     linkBus: {
-      packs: createPackRegistry({ nativeDeclarations: [] }),
+      packs: createPackRegistry(),
       bus: answering as never,
-      views: createViewHost({ ears: _createTestEngine, packs: createPackRegistry({ nativeDeclarations: [] }) }),
+      views: createViewHost({ ears: _createTestEngine, packs: createPackRegistry() }),
       rootEvents,
       ...app,
     },
@@ -185,13 +185,13 @@ describe('the tool socket', () => {
   });
 
   it('serves a tool the app’s own features, as a window is', async () => {
-    const packs = createPackRegistry({ nativeDeclarations: [hostDeclaration] });
+    const packs = createPackRegistry();
     const engine = _createTestEngine();
     const rootEvents = createRootEvents();
     bindHost({ transport: { rootEvents }, ears: engine, packs, services: {} } as never);
     vi.stubEnv('APACK_ENV', 'test');
     vi.stubEnv('APACK_USER_DATA_DIR', directory());
-    packs.registerPack(hostRegistration({ packs: createPacks(packs, { send: (event) => bus.send(event as never) }) }));
+    packs.registerPack(hostPack({ packs: createPacks(packs, { send: (event) => bus.send(event as never) }) }));
     const bus = createAppBus(packs).start();
     undo.add(() => bus.stop());
     const views = createViewHost({ ears: () => engine, packs });

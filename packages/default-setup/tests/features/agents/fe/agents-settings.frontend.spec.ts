@@ -86,6 +86,14 @@ it('keeps what an agent is called once the user pauses or the page closes, and n
   expect(stored()).toEqual({ agents: { codex: { name: 'Its last name' } } });
 });
 
+it('keeps what was typed last when the page goes away at once', async () => {
+  const stored = await open({});
+  write(field('Codex', 'Name'), 'My coder');
+  unmountAll();
+  await vi.runAllTimersAsync();
+  expect(stored()).toMatchObject({ agents: { codex: { name: 'My coder' } } });
+});
+
 it('looks for an agent where the user just wrote that it is', async () => {
   const stored = await open({});
   let lookedAt: unknown;

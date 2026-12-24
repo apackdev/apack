@@ -60,8 +60,10 @@ jobs:
           packages/apack-cli/tests/build/build-lock.spec.ts
           packages/apack-cli/tests/build/checkout-packages.spec.ts
           packages/apack-cli/tests/build/codegen.spec.ts
+          packages/apack-cli/tests/build/fe-bundler-tailwind.spec.ts
           packages/apack-cli/tests/build/input-subscriptions.spec.ts
-          packages/apack-cli/tests/build/pack-modules.spec.ts
+          packages/apack-cli/tests/build/pack-definition.spec.ts
+          packages/apack-cli/tests/build/pack-dev-server-inputs.spec.ts
           packages/apack-cli/tests/build/watch-vanished-directory.spec.ts
           packages/apack-cli/tests/build/watcher.spec.ts
           packages/apack-cli/tests/commands/dev-cancellation.spec.ts
@@ -77,4 +79,5 @@ jobs:
           packages/apack-cli/tests/build/fe-bundler-host-registry.integration.spec.ts
           packages/apack-cli/tests/build/input-subscriptions-live.integration.spec.ts
           packages/apack-cli/tests/build/watch.integration.spec.ts
+          packages/apack-cli/tests/commands/dev-checkout.integration.spec.ts
           --maxWorkers=2

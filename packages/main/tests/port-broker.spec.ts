@@ -115,7 +115,6 @@ describe('PortBroker', () => {
     // Request before backend is ready: registered, no channel minted yet
     expect(broker.requestPort(w1.contents)).toBe(true);
     expect(created).toHaveLength(0);
-    expect(broker.getGeneration()).toBe(0);
 
     // Backend 1 becomes ready: generation 1 channel handed to w1
     expect(broker.onBackendReady(be1.backend)).toBe(1);
@@ -135,7 +134,6 @@ describe('PortBroker', () => {
 
     // Window 2 closes while backend is down; backend 2 starts → only w1 gets generation 2
     w2.destroy();
-    expect(broker.windowCount()).toBe(1);
     expect(broker.onBackendReady(be2.backend)).toBe(2);
     expect(be2.posted).toEqual([{ message: { type: 'window-port', windowId: 10, generation: 2 }, transfer: [created[2]!.port1] }]);
     expect(w1.posted).toHaveLength(2);
@@ -163,8 +161,11 @@ describe('PortBroker', () => {
     expect(be.posted.filter((entry) => (entry.message as { type?: string }).type === 'window-gone')).toEqual([]);
 
     win.crashRenderer();
-    expect(broker.windowCount()).toBe(0);
     expect(be.posted.at(-1)).toEqual({ message: { type: 'window-gone', windowId: 7 }, transfer: undefined });
+    // Its page is there still, and has no channel to the backend that starts next
+    const next = fakeBackend();
+    broker.onBackendReady(next.backend);
+    expect(next.posted).toEqual([]);
   });
 
   it('emits window-gone once per window teardown across render-process-gone + destroyed, and skips when backend is down', () => {
@@ -183,7 +184,6 @@ describe('PortBroker', () => {
     w1.crashRenderer();
     w1.destroy();
     expect(be.posted).toEqual([{ message: { type: 'window-gone', windowId: 41 }, transfer: undefined }]);
-    expect(broker.windowCount()).toBe(1);
 
     // Direct destroy emits window-gone once
     w2.destroy();
@@ -191,7 +191,6 @@ describe('PortBroker', () => {
       { message: { type: 'window-gone', windowId: 41 }, transfer: undefined },
       { message: { type: 'window-gone', windowId: 42 }, transfer: undefined },
     ]);
-    expect(broker.windowCount()).toBe(0);
 
     // Window teardown while backend is stopped does not post anything
     const w3 = fakeWindow(43);
@@ -200,7 +199,6 @@ describe('PortBroker', () => {
     broker.onBackendStopped();
     w3.destroy();
     expect(be.posted).toEqual([]);
-    expect(broker.windowCount()).toBe(0);
 
     // Backend postMessage failure during window teardown is caught cleanly
     const w4 = fakeWindow(44);
@@ -208,7 +206,6 @@ describe('PortBroker', () => {
     expect(broker.requestPort(w4.contents)).toBe(true);
     be.failNext(true);
     expect(() => w4.destroy()).not.toThrow();
-    expect(broker.windowCount()).toBe(0);
   });
 
   it('closes untransferred ports when either side fails during handoff', () => {

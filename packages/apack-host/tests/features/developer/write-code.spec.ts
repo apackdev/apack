@@ -1,18 +1,19 @@
 // Code from a request in words: who writes it and what they are told, what of the answer is taken for the code, and what a
 // person is told when none comes of it
 import { READ_HELPER_NAMES, WRITE_HELPER_NAMES } from '@apackdev/sdk/database-console';
-import { createNativePackTestRegistry } from '@apackdev/host/testing';
+import { testPack } from '@apackdev/host/testing';
 import { boundEars, untypedCreate, untypedWrite } from '@apackdev/sdk/ears';
 import { untypedAsk } from '@apackdev/sdk/events';
 import type { CommandScope } from '@apackdev/sdk/framework';
 import { fakeInference, resetTestData, startTestRuntime, takeSystemErrors, type FakeInference } from '@apackdev/sdk/testing';
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { createAppBus } from '../../../src/bus/index.ts';
-import { createDeveloper, hostRegistration } from '../../../src/features/index.ts';
+import { createDeveloper, hostPack } from '../../../src/features/index.ts';
+import { createPackRegistry } from '../../../src/packs/registry.ts';
 import { HOST } from '../../../src/refs.ts';
 import { PAGES } from './pages.ts';
 
-const registry = createNativePackTestRegistry();
+const registry = createPackRegistry();
 /** The app's services that a case stands in for */
 const standIns = new Map<string, unknown>();
 startTestRuntime({
@@ -30,10 +31,7 @@ interface Asked {
 /** An agent that gives short answers, as a pack has one */
 const agent = vi.fn<(asked: Asked, scope: CommandScope) => string | Promise<string>>();
 const registerAgent = () =>
-  registry.registerPack({
-    id: 'helpers',
-    features: { helper: { designation: 'agents', commands: { ask: { refuses: ['no-answer'], run: agent } } } },
-  });
+  registry.registerPack(testPack({ id: 'helpers', features: { helper: { designation: 'agents', commands: { ask: agent } } } }));
 
 const write = (kind: 'query' | 'transaction', words: string, options?: { signal?: AbortSignal; model?: string }) =>
   untypedAsk(HOST.developer, 'writeCode', { kind, words, model: options?.model }, { signal: options?.signal });
@@ -47,7 +45,7 @@ const told = async (kind: 'query' | 'transaction') => {
 beforeEach(() => {
   resetTestData();
   agent.mockReset();
-  registry.registerPack(hostRegistration({ developer: createDeveloper(registry) }));
+  registry.registerPack(hostPack({ developer: createDeveloper(registry) }));
   registerAgent();
   const bus = createAppBus(registry).start();
   return () => {

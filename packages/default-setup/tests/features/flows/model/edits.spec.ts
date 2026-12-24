@@ -2,13 +2,11 @@ import type { FlowDocument, FlowStep } from '@apackdev/sdk/define';
 import { describe, expect, it } from 'vitest';
 import { findStep, idsOf, readsEvent, stepsBefore, stepsOf } from '#features/flows/model/document.ts';
 import {
-  addBranch,
   addStep,
   addTrigger,
   duplicateCard,
   duplicateStep,
   duplicateTrigger,
-  moveBranch,
   moveCard,
   moveStep,
   moveTrigger,
@@ -18,7 +16,6 @@ import {
   patchTrigger,
   placeBeside,
   placeInBranchBeside,
-  removeBranch,
   removeCard,
   removeStep,
   removeTrigger,
@@ -195,13 +192,7 @@ describe('a step moved with the keyboard', () => {
 });
 
 describe('a branch', () => {
-  it('is added, changed, moved and taken away without touching the others', () => {
-    const added = addBranch(flow, 'choose', { label: 'maybe', when: { any: [] }, steps: [action('e')] });
-    expect(drawn(added)).toBe('start: first choose[a b|c|e|else d] after; daily: other');
-    expect(drawn(moveBranch(added, 'choose', 2, 0))).toBe('start: first choose[e|a b|c|else d] after; daily: other');
-    expect(drawn(removeBranch(added, 'choose', 0))).toBe('start: first choose[c|e|else d] after; daily: other');
-    expect(moveBranch(flow, 'choose', 0, 5)).toEqual(flow);
-
+  it('is changed without touching the others', () => {
     const renamed = findStep(patchBranch(flow, 'choose', 1, { label: undefined, when: { any: [] } }), 'choose')?.step;
     expect(renamed).toMatchObject({ branches: [{ label: 'yes' }, { when: { any: [] } }] });
     expect(renamed).not.toMatchObject({ branches: [{}, { label: 'no' }] });
@@ -213,6 +204,7 @@ describe('a trigger', () => {
     const { document, id } = addTrigger(flow, { on: { event: 'x' }, steps: [] }, 'When x');
     expect(id).toBe('when-x');
     expect(moveTrigger(document, id, 0).triggers.map((trigger) => trigger.id)).toEqual(['when-x', 'start', 'daily']);
+    expect(moveTrigger(document, id, 5)).toEqual(document);
     expect(removeTrigger(document, id)).toEqual(flow);
     expect(patchTrigger(flow, 'daily', { overlap: 'skip' }).triggers[1]).toMatchObject({ overlap: 'skip', on: { schedule: '0 9 * * *' } });
   });

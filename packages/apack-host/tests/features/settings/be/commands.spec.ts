@@ -1,23 +1,24 @@
 // What a window asks of the app's settings, and what every window following them is shown
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { boundEars, untypedUpsert } from '@apackdev/sdk/ears';
+import { number } from '@apackdev/sdk/define';
 import { resetTestData, startTestRuntime, takeSystemErrors } from '@apackdev/sdk/testing';
-import { createNativePackTestRegistry } from '@apackdev/host/testing';
+import { testPack } from '@apackdev/host/testing';
 import { HOST_ENTITY_TYPES } from '../../../../src/app-state/index.ts';
 import { createSettingsStore, SETTINGS_ENTITY } from '../../../../src/features/settings/be/store.ts';
+import { createPackRegistry } from '../../../../src/packs/registry.ts';
 import { runHostFeatures } from '../../host-features.ts';
 
-const registry = createNativePackTestRegistry();
+const registry = createPackRegistry();
 const store = createSettingsStore({ ears: boundEars, catalog: registry.settingsCatalog, onCatalogChanged: registry.onCatalogChanged });
 startTestRuntime({ packs: registry, settings: store, entityTypes: HOST_ENTITY_TYPES });
 let host: ReturnType<typeof runHostFeatures>;
 
 const panel = { kind: 'feature', featureRef: 'demo/panel' } as const;
-const definition = { defaults: { count: 1 }, schema: { type: 'object', properties: { count: { type: 'integer' } }, required: ['count'] } };
 
 beforeEach(() => {
   resetTestData();
-  registry.registerPack({ id: 'demo', features: { panel: { settings: definition } } });
+  registry.registerPack(testPack({ id: 'demo', features: { panel: { settings: { count: number({ default: 1, step: 1 }) } } } }));
   host = runHostFeatures(registry);
 });
 
@@ -49,7 +50,7 @@ it('refuses a change with every reason, stores nothing and shows nothing', async
   const refused = await host.ask('settings', 'update', { target: panel, path: ['count'], value: 'two' });
   expect(refused).toEqual({
     ok: false,
-    failure: { kind: 'refused', message: expect.stringContaining('integer'), problems: [expect.stringContaining('integer')] },
+    failure: { kind: 'refused', message: expect.stringContaining('number'), problems: [expect.stringContaining('number')] },
   });
   const { runId } = store.getSnapshot();
   const stale = { runId, expected: { exists: true, value: 7 } };
@@ -88,7 +89,7 @@ it('shows settings that need repair as such, and repairs the ones the user names
   const followed = host.follow('settings', 'snapshot');
   await Promise.resolve();
   const { recovery } = followed.last() as { recovery: NonNullable<ReturnType<typeof store.getRecovery>> };
-  expect(recovery.problems).toEqual([{ target: panel, path: ['count'], message: 'must be integer' }]);
+  expect(recovery.problems).toEqual([{ target: panel, path: ['count'], message: 'must be number' }]);
 
   expect(
     await host.ask('settings', 'recover', { request: { version: { ...recovery.version, revision: 99 }, reset: [panel] } }),

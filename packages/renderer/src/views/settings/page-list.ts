@@ -13,7 +13,9 @@ import {
   User,
 } from 'lucide-vue-next';
 import { useShell, type AppSettingsPage } from '@apackdev/sdk/fe';
+import { resolveName, type FeatureRef } from '@apackdev/sdk/ids';
 import { settingsTargetPath, type SettingsTarget } from '@apackdev/sdk/types';
+import { useWindowPacks } from '@/runtime/catalog';
 import { useWindowSettingsSnapshot } from '@/runtime/settings';
 import type { DrawnSettings } from './forms';
 import Application from './pages/Application.vue';
@@ -132,13 +134,14 @@ const installedPacks: SettingsPageEntry = {
   description: 'The packs that provide apack’s features, including those you add.',
   icon: Blocks,
   page: Packs,
-  words: 'install update replace remove restore turn off github permissions features',
+  words: 'install update replace remove restore turn off github features',
   standsAlone: true,
 };
 
 /** All pages there are now: the app's own, and one for each feature and each group that a pack declares settings of */
 export function useSettingsPages() {
   const snapshot = useWindowSettingsSnapshot();
+  const installed = useWindowPacks();
   const { surfaces } = useShell();
   const { find } = useShortcutForm();
   const finds = { names: (query: string) => find(query)?.names ?? [], form: ShortcutForm };
@@ -146,17 +149,27 @@ export function useSettingsPages() {
 
   const groups = computed((): SettingsPageGroup[] => {
     const { features = {}, packs = {} } = snapshot.value?.catalog ?? {};
-    const ownerPage = (target: SettingsTarget, { title, description }: { title?: string; description?: string }, icon: Component) => {
-      const path = settingsTargetPath(target);
-      return { id: path.join('/'), title: title ?? path.at(-1)!, description, icon, page: Owner, props: { target }, settings: { target } };
-    };
-    const featurePages = Object.entries(features).map(([ref, definition]) => {
-      const featureRef = ref as `${string}/${string}`;
+    const ownerPage = (target: SettingsTarget, title: string, icon: Component) => ({
+      id: settingsTargetPath(target).join('/'),
+      title,
+      icon,
+      page: Owner,
+      props: { target },
+      settings: { target },
+    });
+    const descriptions = new Map(
+      installed.value.flatMap(({ manifest }) =>
+        Object.entries(manifest.features).map(([id, { description }]) => [resolveName(id, manifest.id), description] as const),
+      ),
+    );
+    const featurePages = Object.entries(features).map(([ref, { title }]) => {
+      const featureRef = ref as FeatureRef;
       const surface = surfaces.value.find(({ id }) => id === ref);
-      return { ...ownerPage({ kind: 'feature', featureRef }, definition, surface?.icon ?? Puzzle), surface: surface?.id };
+      const page = ownerPage({ kind: 'feature', featureRef }, title, surface?.icon ?? Puzzle);
+      return { ...page, description: descriptions.get(featureRef), surface: surface?.id };
     });
     const packPages = Object.entries(packs).flatMap(([packId, groups]) =>
-      Object.entries(groups).map(([groupId, definition]) => ownerPage({ kind: 'pack', packId, groupId }, definition, Package)),
+      Object.entries(groups).map(([groupId, { title }]) => ownerPage({ kind: 'pack', packId, groupId }, title, Package)),
     );
     const titles = [...featurePages, ...packPages].map(({ title }) => title);
     const isTaken = (title: string) => titles.indexOf(title) !== titles.lastIndexOf(title);

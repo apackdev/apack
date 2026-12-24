@@ -31,7 +31,6 @@ function writeDemoIndex(): string {
       entries: [
         {
           key: 'glossary',
-          written: true,
           identity: ['term'],
           count: 3,
           items: [
@@ -39,8 +38,7 @@ function writeDemoIndex(): string {
             { key: 'Content', childCount: 1 },
           ],
         },
-        { key: 'notes', written: true, identity: ['term'], count: 1, items: [{ key: 'Note' }] },
-        { key: 'faqs', written: false, count: 1, items: [{ key: '' }] },
+        { key: 'notes', identity: ['term'], count: 1, items: [{ key: 'Note' }] },
       ],
     }),
   );
@@ -48,7 +46,7 @@ function writeDemoIndex(): string {
 }
 
 describe('previewPackContent', () => {
-  it("lists the written keys the compiling pack's appliers import, and their items, whatever the keys are", () => {
+  it("lists the kinds of content the compiling pack's appliers import, with their items, whatever the kinds are", () => {
     const out = writeDemoIndex();
     testPacks.appliers.set('demo', [noopApplier('glossary')]);
 
@@ -78,33 +76,5 @@ describe('previewPackContent', () => {
   it('fails for a directory without content.json', () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'content-preview-'));
     expect(() => previewPackContent(root!)).toThrow(/has no content\.json/);
-  });
-
-  it('rejects malformed content.json entries/items and strips unknown fields', () => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'content-preview-'));
-    testPacks.appliers.set('demo', [noopApplier('glossary')]);
-    const write = (data: unknown) => fs.writeFileSync(path.join(root!, 'content.json'), JSON.stringify(data));
-
-    write({
-      version: 1,
-      packId: 'demo',
-      entries: [
-        { key: 'glossary', written: true, count: 1, items: [{ key: 'A' }] },
-        { key: 'glossary', written: true, count: 1, items: [{ key: 'B' }] },
-      ],
-    });
-    expect(() => previewPackContent(root!)).toThrow(/duplicate entry key/);
-
-    write({ version: 1, packId: 'demo', entries: [{ key: 'glossary', written: true, count: -1, items: [] }] });
-    expect(() => previewPackContent(root!)).toThrow(/malformed entry/);
-
-    write({ version: 1, packId: 'demo', entries: [{ key: 'glossary', written: true, count: 1, items: [{ key: 123 }] }] });
-    expect(() => previewPackContent(root!)).toThrow(/malformed item/);
-
-    write({ version: 1, packId: 'demo', entries: [{ key: 'glossary', written: true, count: 1, items: [{ key: 'A', childCount: -2 }] }] });
-    expect(() => previewPackContent(root!)).toThrow(/invalid childCount/);
-
-    write({ version: 1, packId: 'demo', entries: [{ key: 'glossary', written: true, count: 1, items: [{ key: 'A', extra: 'secret' }] }] });
-    expect(previewPackContent(root!).content.glossary).toEqual([{ key: 'A' }]);
   });
 });

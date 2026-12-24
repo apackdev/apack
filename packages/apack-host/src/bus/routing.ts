@@ -1,6 +1,6 @@
 // Where a message goes: an event to the system it names, an ask to the feature's command of that name (`./commands.ts`) or
-// else to its running system, and a send to a surface out to the windows, once it is known that the surface declares its
-// event. What nothing takes is reported, each distinct one once. It keeps no line and starts nothing: the bus says which
+// else to its running system, and a send to a surface out to the windows, once it is known that a pack has the surface.
+// What nothing takes is reported, each distinct one once. It keeps no line and starts nothing: the bus says which
 // systems run and when a message is handled.
 import type { Port } from '@apackdev/state';
 import { _serveClient, senderSuffix, SURFACE_EVENT_TYPES, type Message } from '@apackdev/sdk/events';
@@ -16,7 +16,7 @@ import { findCommand, type CommandRunner } from './commands.ts';
 export type BusFact = PackChangedEvent | DataReplacedEvent | DataChangedElsewhereEvent;
 
 export interface RouterOptions {
-  readonly registry: Pick<PackRegistry, 'getSurfaceEventValidationMap' | 'getEventValidationMap' | 'askKinds' | 'getPackRegistration'>;
+  readonly registry: Pick<PackRegistry, 'surfaceIds' | 'getEventValidationMap' | 'answersAsk' | 'getPackRegistration'>;
   readonly commands: Pick<CommandRunner, 'run'>;
   readonly systems: {
     /** Whether a system is running under `ref` */
@@ -33,7 +33,7 @@ export interface RouterOptions {
 export interface Router {
   /** Tells the system a message names its event */
   tell(message: Message, client?: string): void;
-  /** Sends a message to a surface when the surface declares its event */
+  /** Sends a message to a surface that a registered pack has */
   sendToSurface(message: Message, client?: string): void;
   /** Starts what answers an ask; what it returns is called when whoever asked has left */
   ask(request: BusAsk): () => void;
@@ -55,25 +55,17 @@ export function createRouter({ registry, commands, systems, onOutgoing, onFact }
       to,
       event: { type },
     } = message;
-    const accepted = registry.getSurfaceEventValidationMap().get(to);
-    if (accepted?.has('*') || accepted?.has(type)) {
+    if (registry.surfaceIds().some((ref) => ref === to)) {
       onOutgoing(message, client);
       return;
     }
-    const sent = `Dropped "${type}" sent${senderSuffix(message)}`;
-    if (accepted) {
-      report(
-        'broadcast',
-        message,
-        `${sent} to the "${to}" surface, which declares no such event. A surface receives what its own pack's systems declare they emit: add it to that system's outgoing events, or send an event the surface handles.`,
-      );
-    } else if (!(SURFACE_EVENT_TYPES as readonly string[]).includes(type)) {
-      report(
-        'broadcast',
-        message,
-        `${sent} to "${to}", which no registered pack declares as a surface that receives events. Check the id, or give the surface's own pack a system that declares what it sends there.`,
-      );
-    }
+    // The app tells these to every feature, whether it has a surface or not
+    if ((SURFACE_EVENT_TYPES as readonly string[]).includes(type)) return;
+    report(
+      'broadcast',
+      message,
+      `Dropped "${type}" sent${senderSuffix(message)} to "${to}", which is no surface of a registered pack. Check the name, or give the feature a surface.`,
+    );
   }
 
   function tellBus(message: Message): void {
@@ -106,11 +98,11 @@ export function createRouter({ registry, commands, systems, onOutgoing, onFact }
       return;
     }
     const accepted = registry.getEventValidationMap().get(to);
-    if (accepted && !everySystemMay && !accepted.has('*') && !accepted.has(type)) {
+    if (accepted && !everySystemMay && !accepted.has(type)) {
       report(
         'tell',
         message,
-        `Sent "${type}"${sender} to the "${to}" system, which declares no such event — it will be ignored. A system receives what its contract's incoming events declare: add it there, or send an event the system handles.`,
+        `Sent "${type}"${sender} to the "${to}" system, which takes no such event in any of its states, so it is ignored. Handle it there, or send one that the system takes.`,
       );
     }
     systems.tell(to, event, client);
@@ -123,7 +115,7 @@ export function createRouter({ registry, commands, systems, onOutgoing, onFact }
       return _serveClient(client, () => commands.run({ ref: to, name, command, args: given, client, onProgress, onDone }));
     }
     const running = systems.isRunning(to);
-    if (running && registry.askKinds(to, name)) {
+    if (running && registry.answersAsk(to, name)) {
       return _serveClient(client, () =>
         systems.ask(
           to,
@@ -134,7 +126,7 @@ export function createRouter({ registry, commands, systems, onOutgoing, onFact }
         ),
       );
     }
-    const message = running ? `System "${to}" does not declare ask "${name}"` : `"${to}" isn't running, so it can't answer "${name}"`;
+    const message = running ? `System "${to}" doesn't answer "${name}"` : `"${to}" isn't running, so it can't answer "${name}"`;
     onDone({ ok: false, failure: { kind: 'unavailable', message } });
     return () => {};
   }
@@ -147,5 +139,5 @@ export const toldAnAsk = (message: Message): string =>
   `Told "${message.event.type}"${senderSuffix(message)} to "${message.to}", which does that when it is asked: nothing ran. Ask it (\`ask\`).`;
 
 /** Whether `name` is something a feature is asked for: one of its commands, or an ask that its system answers */
-export const isAsked = (registry: Pick<PackRegistry, 'askKinds' | 'getPackRegistration'>, ref: string, name: string): boolean =>
-  findCommand(registry, ref, name) !== undefined || registry.askKinds(ref, name) !== undefined;
+export const isAsked = (registry: Pick<PackRegistry, 'answersAsk' | 'getPackRegistration'>, ref: string, name: string): boolean =>
+  findCommand(registry, ref, name) !== undefined || registry.answersAsk(ref, name);

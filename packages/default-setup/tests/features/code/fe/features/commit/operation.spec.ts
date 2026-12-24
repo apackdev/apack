@@ -1,61 +1,40 @@
-// Git can be stopped in the middle of a merge, a rebase, a cherry-pick or a revert. The commit panel says so from
-// the status it is sent, and has git carry on with it, skip a commit or give it up.
-import { afterEach, expect, it } from 'vitest';
-import type { RepositoryOperation } from '@apackdev/git';
-import { startCommit, type CommitHarness } from './_support.ts';
+// Git can be stopped in the middle of a merge, a rebase, a cherry-pick or a revert. The commit panel has git carry on
+// with it, skip a commit or give it up, and is busy with that until git has answered.
+import { expect, it } from 'vitest';
+import { startCommit, statusOf } from './_support/commit.ts';
 
-const running: CommitHarness[] = [];
-afterEach(() => {
-  for (const h of running.splice(0)) h.stop();
-});
+const MERGE = { kind: 'merge', subject: 'side' } as const;
 
-const MERGE: RepositoryOperation = { kind: 'merge', subject: 'side' };
-
-async function panelTold(operation?: RepositoryOperation, fetchSuspended = false) {
+it('has git move on what it is in the middle of, and is busy with that until git answers', async () => {
   const h = startCommit();
-  running.push(h);
-  h.send({ type: 'commit.REFRESH_STATUS' });
-  await h.latestAsk('readStatus').answer({
-    files: [],
-    truncated: false,
-    branch: 'main',
-    hasUpstream: false,
-    commitsAhead: 0,
-    commitsBehind: 0,
-    watching: true,
-    operation,
-    fetchSuspended,
-  });
-  return h;
-}
 
-it('holds whether fetching by itself has stopped, as the status says', async () => {
-  expect((await panelTold(undefined, true)).open().data.isFetchSuspended).toBe(true);
-  expect((await panelTold()).open().data.isFetchSuspended).toBe(false);
-});
-
-it('holds what git is in the middle of, and nothing when the status names nothing', async () => {
-  expect((await panelTold(MERGE)).open().data.operation).toEqual(MERGE);
-  expect((await panelTold()).open().data.operation).toBeNull();
-});
-
-it('has git move it on, and is busy with that until git answers', async () => {
-  const h = await panelTold(MERGE);
-
-  h.sendRemotes({ type: 'MOVE_OPERATION', move: 'continue' });
+  h.tell('remotes', { type: 'MOVE_OPERATION', move: 'continue' });
   expect(h.latestAsk('moveOperation').event).toEqual({ type: 'moveOperation', directory: '/work/one', move: 'continue' });
-  expect(h.remotes().pending.moveOperation).toBe(true);
+  expect(h.part('remotes').pending.moveOperation).toBe(true);
 
   await h.latestAsk('moveOperation').answer(undefined);
-  expect(h.remotes().pending.moveOperation).toBe(false);
+  expect(h.part('remotes').pending.moveOperation).toBe(false);
 });
 
 it('says why when git could not, and is no longer busy', async () => {
-  const h = await panelTold(MERGE);
-  h.sendRemotes({ type: 'MOVE_OPERATION', move: 'continue' });
+  const h = startCommit();
+  await h.refresh().answer(statusOf({ operation: MERGE }));
+  h.tell('remotes', { type: 'MOVE_OPERATION', move: 'continue' });
 
   await h.latestAsk('moveOperation').refuse('you have unmerged files', { kind: 'git' });
 
-  expect(h.remotes().pending.moveOperation).toBe(false);
-  expect(h.open().data).toMatchObject({ gitError: 'you have unmerged files', operation: MERGE });
+  expect(h.part('remotes').pending.moveOperation).toBe(false);
+  expect(h.open().data).toMatchObject({ failure: { message: 'you have unmerged files' }, status: { operation: MERGE } });
+});
+
+it('lets go of what failed before as it starts a merge, and reads the log again once that is made', async () => {
+  const h = startCommit();
+  h.tell('stashes', { type: 'STASH' });
+  await h.latestAsk('stash').refuse('something else failed', { kind: 'git' });
+
+  h.tell('remotes', { type: 'START_OPERATION', kind: 'merge', target: 'side' });
+  expect(h.open().data.failure).toBeNull();
+  const reads = h.asksOf('readHistory').length;
+  await h.latestAsk('startOperation').answer({});
+  expect(h.asksOf('readHistory')).toHaveLength(reads + 1);
 });

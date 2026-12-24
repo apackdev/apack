@@ -1,5 +1,5 @@
 import type { SettingsCatalog, SettingsDefinition } from '@apackdev/sdk/framework';
-import { deepMerge, hasOwn, isPlainObject } from '@apackdev/sdk/utils/pure';
+import { deepMerge, hasOwn, isEqual, isPlainObject } from '@apackdev/sdk/utils/pure';
 import {
   settingsTargetPath,
   type AppSettings,
@@ -8,7 +8,7 @@ import {
   type SettingsProblem,
 } from '@apackdev/sdk/types';
 import type { FeatureRef } from '@apackdev/sdk/ids';
-import { getIn, isEqual, settingsProblems, SettingsRefusedError } from './document.ts';
+import { getIn, settingsProblems, SettingsRefusedError } from './document.ts';
 import { compileSettingsDefinition } from './compile.ts';
 
 /** Compile one accepted revision; live writes and backup preflight validate through the same rules. */

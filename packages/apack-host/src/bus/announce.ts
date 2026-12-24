@@ -58,7 +58,7 @@ export function createAnnouncer(options: AnnouncerOptions): Announcer {
 
   /** The systems not waiting on a pack's frontend */
   const publishable = (ids: readonly string[]): string[] => {
-    const pending = new Set([...awaitingFrontends].flatMap((id) => registry.getRegisteredPackSystemIds(id)));
+    const pending = new Set<string>([...awaitingFrontends].flatMap((id) => registry.getRegisteredPackSystemIds(id)));
     return ids.filter((id) => !pending.has(id));
   };
 

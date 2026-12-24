@@ -4,7 +4,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, expect, it } from 'vitest';
-import { contentFolder, openDefinition, openFeature, quoted, type Definition } from '../../src/commands/add/definition.ts';
+import { documentsFolder, openDefinition, openFeature, quoted, type Definition } from '../../src/commands/add/definition.ts';
 
 const roots: string[] = [];
 afterEach(() => {
@@ -114,21 +114,17 @@ it("finds the feature to add to: the one asked for, or the pack's first", () => 
   );
 });
 
-it('finds the folder the pack keeps its content of a kind in, and names one where there is none', () => {
+it('finds the folder the pack keeps its pages in, and names one where there is none', () => {
   const folderOf = (inside: string) => {
     const root = pack({ 'pack.ts': `export default definePack({${inside}});\n` });
-    return [contentFolder(root, 'documents'), read(root)];
+    return [documentsFolder(root), read(root)];
   };
-  expect(folderOf(" content: { documents: './src/templates' } ")[0]).toEqual({ folder: 'src/templates', added: false });
-  expect(folderOf(" content: { documents: { path: './src/templates', onUserEdit: 'offer' } } ")[0]).toEqual({
-    folder: 'src/templates',
-    added: false,
-  });
+  expect(folderOf(" documents: './src/templates' ")[0]).toEqual({ folder: 'src/templates', added: false });
   expect(folderOf(" id: 'demo' ")).toEqual([
-    { folder: 'src/content/documents', added: true },
-    "export default definePack({ id: 'demo', content: { documents: './src/content/documents' } });\n",
+    { folder: 'src/content/pages', added: true },
+    "export default definePack({ id: 'demo', documents: './src/content/pages' });\n",
   ]);
-  expect(() => folderOf(' content: { documents: folder } ')).toThrow("pack.ts doesn't write out where its documents are");
+  expect(() => folderOf(' documents: folder ')).toThrow("pack.ts doesn't write out where its documents are");
 });
 
 it('writes text as code that says the same', () => {

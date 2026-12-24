@@ -4,7 +4,7 @@
 //
 // For Node: processes are listed with `ps`, or with PowerShell on Windows. What starts the repository's checks imports
 // this file by its path, since it runs before any package is built.
-import { execFile, spawn, spawnSync, type ChildProcess, type ExecFileOptions } from 'node:child_process';
+import { execFile, spawn, type ChildProcess, type ExecFileOptions } from 'node:child_process';
 import * as fs from 'node:fs';
 
 /** How long a process tree may add no CPU and write nothing before it counts as stalled, wherever one is watched */
@@ -78,12 +78,6 @@ export function _listProcesses(): Promise<ListedProcess[] | undefined> {
       resolve(error ? undefined : _parseListing(stdout));
     });
   }));
-}
-
-/** @internal The same for a caller that can't await */
-export function _listProcessesSync(): ListedProcess[] | undefined {
-  const { status, stdout } = spawnSync(LISTING[0], LISTING[1], { ...PS_OPTIONS, encoding: 'utf8' });
-  return status === 0 ? _parseListing(stdout) : undefined;
 }
 
 /**

@@ -2,6 +2,7 @@
 // app's data is replaced.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { definePack } from '@apackdev/sdk/define';
 import { registerPack, startApp, takeSystemErrors, unregisterPack } from '@apackdev/testing/harness';
 import { afterEach, expect, it } from 'vitest';
 import { query, transact, write } from '#generated/ears.ts';
@@ -14,9 +15,11 @@ import { drawn, startPages } from '../../_support/pages.ts';
 
 const running = new Set<string>();
 /** Has a pack run, with the pages in a folder, or with none */
-function ship(id: string, documents?: string) {
+function ship(id: string, folder?: string) {
   stop(id);
-  registerPack({ id }, { documents });
+  const pack = { id, name: id, features: {} };
+  if (folder) registerPack(definePack({ ...pack, documents: `./${path.basename(folder)}` }), { packDir: path.dirname(folder) });
+  else registerPack(definePack(pack));
   running.add(id);
 }
 function stop(id: string) {

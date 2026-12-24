@@ -3,24 +3,10 @@
     <!-- Header -->
     <CodePanelHeader :icon="FolderOpen" title="Explorer">
       <template #actions>
-        <button
-          v-if="baseDirectory"
-          type="button"
-          @click="handleCreateNewFolder()"
-          class="p-1.5 text-neutral-400 hover:text-neutral-200 hover:bg-neutral-800 rounded transition-colors"
-          title="Create new folder"
-        >
-          <FolderPlus :size="16" />
-        </button>
-        <button
-          v-if="baseDirectory"
-          type="button"
-          @click="send({ type: 'explorer.REFRESH_TREE' })"
-          class="p-1.5 text-neutral-400 hover:text-neutral-200 hover:bg-neutral-800 rounded transition-colors"
-          title="Refresh"
-        >
-          <RefreshCw :size="16" />
-        </button>
+        <template v-if="baseDirectory">
+          <IconButton :icon="FolderPlus" label="Create new folder" @click="handleCreateNewFolder()" />
+          <IconButton :icon="RefreshCw" label="Refresh" @click="send({ type: 'explorer.REFRESH_TREE' })" />
+        </template>
       </template>
     </CodePanelHeader>
 
@@ -91,6 +77,7 @@
 import { useSettings, useState } from '#generated/fe.ts';
 import { ref, computed, provide, nextTick, watch } from 'vue';
 import Dialog from '@apackdev/ui/design/Dialog';
+import IconButton from '@apackdev/ui/design/IconButton';
 import { announce } from '@apackdev/ui/composables/announce';
 import ExplorerTreeItem from '#features/code/fe/features/explorer/ExplorerTreeItem.vue';
 import CodePanelHeader from '#features/code/fe/features/CodePanelHeader.vue';

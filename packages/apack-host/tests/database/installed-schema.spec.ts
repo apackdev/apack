@@ -1,202 +1,122 @@
-// readInstalledSchema reads what the packs installed in a data dir declare, and says which file is wrong when one is
+// readInstalledSchema reads what the packs installed in a data dir store, from their manifests and with none of their code,
+// and says which is wrong when one is
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { testPack } from '@apackdev/host/testing';
+import { entity, number, optional, text } from '@apackdev/sdk/define';
 import { readInstalledSchema } from '../../src/database/schema.ts';
-import { writeInstalledPackFixture, sealPack } from '../packs/runtime/build-fixture.ts';
-import { dataDirWithPacks, removeTempDirs, schemaContext, tempDir } from './fixtures.ts';
-import { _appDirOf } from '@apackdev/sdk/env';
+import { reseal, writeBuild } from '../../src/testing/builds.ts';
+import { dataDirWithPacks, installed, packStoring, removeTempDirs, schemaContext, tempDir } from './fixtures.ts';
 
 afterEach(removeTempDirs);
 
-const manifestFile = (dir: string, id: string) => path.join(_appDirOf(dir), 'packs', id, 'apack.json');
-const write = (file: string, content: unknown) => fs.writeFileSync(file, typeof content === 'string' ? content : JSON.stringify(content));
+const schemaOf = (dir: string, schemaFrom?: string) => readInstalledSchema(schemaContext(dir), { schemaFrom });
 
-describe('a file readInstalledSchema cannot use', () => {
-  // One kind of file to report on, since every pack is read from its own installed manifest: whichever pack
-  // is wrong, what the error names is an `apack.json` under `packs/`
-  it("names the pack's manifest, whichever pack it is", () => {
-    const dir = dataDirWithPacks({ external: [{ id: 'bookmarks', entities: { Bookmark: 'Bookmark' } }] });
-    write(manifestFile(dir, 'bookmarks'), { id: 'bookmarks', name: 'Bookmarks', version: '1.0.0', data: { relations: 'nonsense' } });
-    sealPack(path.dirname(manifestFile(dir, 'bookmarks')));
-    expect(() => readInstalledSchema(schemaContext(dir))).toThrow(
-      `Pack "bookmarks" declarations in ${path.dirname(manifestFile(dir, 'bookmarks'))}: its manifest does not match its built declarations`,
-    );
+describe('a data dir the schema can’t be read of', () => {
+  it('has a pack whose manifest is none, which is named with its folder', () => {
+    const dir = dataDirWithPacks([{ id: 'bookmarks', entities: ['Bookmark'] }]);
+    const pack = path.join(schemaContext(dir).packsDir, 'bookmarks');
+    fs.writeFileSync(path.join(pack, 'apack.json'), JSON.stringify({ ...packStoring('bookmarks'), features: 'none' }));
+    reseal(pack);
+    expect(() => schemaOf(dir)).toThrow(/bookmarks.*features/s);
   });
 
-  // The pack the app ships is read exactly the same way, from the same place
-  it('names the manifest of a pack the app ships', () => {
-    const dir = dataDirWithPacks();
-    write(manifestFile(dir, 'core'), { id: 'core', name: 'Core', version: '1.0.0', data: { entities: ['Note'] } });
-    sealPack(path.dirname(manifestFile(dir, 'core')));
-    expect(() => readInstalledSchema(schemaContext(dir))).toThrow(
-      `Pack "core" declarations in ${path.dirname(manifestFile(dir, 'core'))}: its manifest does not match its built declarations`,
-    );
+  it("has a record of its packs that can't be read, for a pack that is off would be taken in", () => {
+    const dir = dataDirWithPacks([{ id: 'off', entities: ['Hidden'], enabled: false }]);
+    const { installedPacksFile } = schemaContext(dir);
+    expect(schemaOf(dir).getRegisteredEntityTypes().has('Hidden')).toBe(false);
+    for (const [text, problem] of [
+      ['not json', ''],
+      ['{"packs":"nonsense"}', ': Invalid installed pack records'],
+    ] as const) {
+      fs.writeFileSync(installedPacksFile, text);
+      expect(() => schemaOf(dir)).toThrow(`Cannot read ${installedPacksFile}${problem}`);
+    }
   });
 
-  it("refuses a registry it can't read, rather than taking in packs the app leaves out", () => {
-    const dir = dataDirWithPacks({ external: [{ id: 'off', entities: { Hidden: 'Hidden' }, enabled: false }] });
-    const registry = path.join(_appDirOf(dir), 'installed-packs.json');
-    expect(readInstalledSchema(schemaContext(dir)).getRegisteredEntityTypes().has('Hidden')).toBe(false);
+  it('has two packs that store the same, or number different things alike, which the app starts only one of', () => {
+    const colliding = dataDirWithPacks([
+      { id: 'a', entities: ['Shared'] },
+      { id: 'b', entities: ['Shared'] },
+    ]);
+    expect(() => schemaOf(colliding)).toThrow(
+      /^Pack "b" in .*packs.b: Entity type "Shared" is claimed by both "a\/stored" and "b\/stored"$/,
+    );
 
-    write(registry, 'not json');
-    expect(() => readInstalledSchema(schemaContext(dir))).toThrow(`Cannot read ${registry}`);
-    write(registry, { packs: 'nonsense' });
-    expect(() => readInstalledSchema(schemaContext(dir))).toThrow(`Cannot read ${registry}: Invalid installed pack records`);
+    const numbered = dataDirWithPacks();
+    for (const [id, name] of [
+      ['a', 'Memo'],
+      ['b', 'Member'],
+    ] as const) {
+      const memo = entity({ title: text() }, { shortCode: 'MEM' });
+      installed(numbered, testPack({ id, features: { stored: { entities: { [name]: memo } } } }).manifest);
+    }
+    expect(() => schemaOf(numbered)).toThrow('Short code prefix "MEM" is claimed by both "a/stored" and "b/stored"');
   });
 });
 
-describe('packs declaring the same name', () => {
-  it('are refused, as the app refuses to register them', () => {
-    const colliding = dataDirWithPacks({
-      external: [
-        { id: 'a', entities: { Shared: 'Shared' } },
-        { id: 'b', entities: { Shared: 'Shared' } },
-      ],
-    });
-    expect(() => readInstalledSchema(schemaContext(colliding))).toThrow('Two packs declare the entity type Shared: "a" and "b"');
-  });
-});
-
-it('discovers feature-owned typed and untyped entities without authored source or executable imports', () => {
+it('holds the rows of a pack’s entities to what the app holds them to', () => {
   const dir = dataDirWithPacks();
-  const packDir = path.dirname(manifestFile(dir, 'offline'));
-  writeInstalledPackFixture(packDir, {
-    id: 'offline',
-    name: 'Offline',
-    version: '1.0.0',
-    data: { relations: { note_link: {} } },
-    features: {
-      notes: {
-        description: 'Feature declaration fixture.',
-        entities: { OfflineNote: { shape: 'src/types.ts#NoteShape' }, OfflineIndex: {} },
-      },
-    },
-  });
-  expect(fs.existsSync(path.join(packDir, 'src'))).toBe(false);
-  const schema = readInstalledSchema(schemaContext(dir));
-  expect(schema.entities.OfflineNote).toBe('OfflineNote');
-  expect(schema.entities.OfflineIndex).toBe('OfflineIndex');
-  expect(schema.relKinds.NOTE_LINK).toBe('note_link');
+  const memo = entity({ title: text(), stars: number({ default: 0 }), body: optional(text()) }, { shortCode: 'MEM', indexed: ['stars'] });
+  const pack = installed(dir, testPack({ id: 'memos', features: { stored: { entities: { Memo: memo } } } }).manifest);
+  expect(fs.readdirSync(pack)).not.toContain('src');
+  const schema = schemaOf(dir);
+  expect(schema.entities.Memo).toBe('Memo');
+  expect(schema.getRowRules?.('Memo')).toMatchObject({ required: ['stars', 'title'], shortCode: 'MEM', indexes: ['stars'] });
+  expect(schema.getRowRules?.('Unknown')).toBeUndefined();
+  expect(['MEM-4', 'XYZ-4'].map(schema.entityTypeOfShortCode)).toEqual(['Memo', undefined]);
 });
 
-describe("a pack's short code prefixes, read from its manifest", () => {
-  const numbered = (id: string, entity: string, prefix: string) =>
-    ({
-      id,
-      name: id,
-      version: '1.0.0',
-      data: { entities: { [entity]: { shortCode: prefix } } },
-    }) as Parameters<typeof writeInstalledPackFixture>[1];
-
-  it("number a pack's entity type outside the app, as the app numbers it", () => {
-    const dir = dataDirWithPacks();
-    writeInstalledPackFixture(path.dirname(manifestFile(dir, 'memos')), numbered('memos', 'Memo', 'MEM'));
-    const schema = readInstalledSchema(schemaContext(dir));
-    expect(schema.getRowRules?.('Memo')).toEqual({ required: [], shortCode: 'MEM' });
-    expect(schema.getRowRules?.('Unnumbered')).toBeUndefined();
-    expect([schema.entityTypeOfShortCode('MEM-4'), schema.entityTypeOfShortCode('XYZ-4')]).toEqual(['Memo', undefined]);
-  });
-
-  it('are refused when two packs share one, as the app refuses to register them', () => {
-    const dir = dataDirWithPacks();
-    writeInstalledPackFixture(path.dirname(manifestFile(dir, 'a')), numbered('a', 'Memo', 'MEM'));
-    writeInstalledPackFixture(path.dirname(manifestFile(dir, 'b')), numbered('b', 'Member', 'MEM'));
-    expect(() => readInstalledSchema(schemaContext(dir))).toThrow(
-      'The short code prefix MEM numbers both Memo of pack "a" and Member of pack "b"',
-    );
-  });
-});
-
-// `--schema-from` names a place, so one flag covers every pack behind it: a snapshot file, a pack directory, or a
-// directory of pack directories. Each shape in the wild supplies a different file, which is what the probe order is for.
+// `--schema-from` names a place, so one flag covers every pack behind it: a manifest, a pack's folder, or a folder of packs
 describe('--schema-from', () => {
-  const pack = (id: string, entity: string) =>
-    ({
-      id,
-      name: id,
-      version: '1.0.0',
-      data: { entities: { [entity]: {} } },
-    }) as Parameters<typeof writeInstalledPackFixture>[1];
+  const bookmarks = packStoring('bookmarks', 'Bookmark');
+  const journal = packStoring('journal', 'Entry');
 
-  /** A published or installed pack: the snapshot and no manifest, which is what `host-packs/` holds */
-  function snapshotOnlyPack(dir: string, id: string, entity: string): string {
-    writeInstalledPackFixture(dir, pack(id, entity));
-    fs.rmSync(path.join(dir, 'apack.json'));
-    return dir;
-  }
-
-  it('reads a pack directory that has the snapshot and no manifest at all', () => {
-    const dir = dataDirWithPacks();
-    const from = snapshotOnlyPack(path.join(tempDir('schema-from-'), 'published'), 'bookmarks', 'Bookmark');
-    expect(fs.existsSync(path.join(from, 'apack.json'))).toBe(false);
-
-    const schema = readInstalledSchema(schemaContext(dir), { schemaFrom: from });
+  it.each([
+    ['a pack that is installed or packed', ''],
+    ['a checkout’s pack, whose build is in dist', 'dist'],
+  ])('reads %s', (_what, below) => {
+    const from = path.join(tempDir('schema-from-'), 'a-pack');
+    writeBuild(path.join(from, below), bookmarks);
+    const schema = schemaOf(dataDirWithPacks(), from);
     expect(schema.entities.Bookmark).toBe('Bookmark');
     expect(schema.packs.map(({ id }) => id)).toContain('bookmarks');
   });
 
-  it("reads a checkout's pack, whose snapshot is under dist/", () => {
-    const dir = dataDirWithPacks();
-    const from = path.join(tempDir('schema-from-'), 'a-pack');
-    writeInstalledPackFixture(path.join(from, 'dist'), pack('bookmarks', 'Bookmark'));
-    fs.writeFileSync(path.join(from, 'apack.json'), JSON.stringify(pack('bookmarks', 'Bookmark')));
-
-    expect(readInstalledSchema(schemaContext(dir), { schemaFrom: from }).entities.Bookmark).toBe('Bookmark');
-  });
-
-  it('reads a pack declared only by its manifest, with nothing built', () => {
-    const dir = dataDirWithPacks();
-    const from = path.join(tempDir('schema-from-'), 'unbuilt');
-    fs.mkdirSync(from, { recursive: true });
-    fs.writeFileSync(path.join(from, 'apack.json'), JSON.stringify(pack('bookmarks', 'Bookmark')));
-
-    expect(readInstalledSchema(schemaContext(dir), { schemaFrom: from }).entities.Bookmark).toBe('Bookmark');
-  });
-
-  // The whole point of naming a place: this is what retires wanting the flag more than once
-  it('reads every pack in a directory of packs, with one flag', () => {
-    const dir = dataDirWithPacks();
+  it('reads every pack in a folder of packs, with one flag', () => {
     const from = tempDir('schema-from-');
-    snapshotOnlyPack(path.join(from, 'bookmarks'), 'bookmarks', 'Bookmark');
-    snapshotOnlyPack(path.join(from, 'journal'), 'journal', 'Entry');
+    for (const pack of [bookmarks, journal]) writeBuild(path.join(from, pack.id), pack);
     fs.writeFileSync(path.join(from, 'not-a-pack.txt'), 'ignored');
 
-    const schema = readInstalledSchema(schemaContext(dir), { schemaFrom: from });
-    expect(schema.entities.Bookmark).toBe('Bookmark');
-    expect(schema.entities.Entry).toBe('Entry');
+    const schema = schemaOf(dataDirWithPacks(), from);
+    expect(schema.entities).toMatchObject({ Bookmark: 'Bookmark', Entry: 'Entry' });
     expect(schema.packs.map(({ id }) => id).sort()).toEqual(['bookmarks', 'core', 'journal']);
   });
 
-  // A pack directory never holds packs, so the narrower reading is tried first and a pack whose own
-  // subdirectory happens to look like one is still read as itself
-  it('reads a pack directory as one pack, not as a directory of them', () => {
-    const dir = dataDirWithPacks();
-    const from = snapshotOnlyPack(path.join(tempDir('schema-from-'), 'outer'), 'bookmarks', 'Bookmark');
-    snapshotOnlyPack(path.join(from, 'vendored'), 'journal', 'Entry');
-
-    const schema = readInstalledSchema(schemaContext(dir), { schemaFrom: from });
-    expect(schema.entities.Bookmark).toBe('Bookmark');
-    expect(schema.entities.Entry).toBeUndefined();
+  // A pack's folder never holds packs, so the narrower reading is tried first and a pack whose own
+  // subfolder happens to look like one is still read as itself
+  it('reads a pack’s folder as one pack, not as a folder of them', () => {
+    const from = path.join(tempDir('schema-from-'), 'outer');
+    writeBuild(from, bookmarks);
+    writeBuild(path.join(from, 'vendored'), journal);
+    const { entities } = schemaOf(dataDirWithPacks(), from);
+    expect([entities.Bookmark, entities.Entry]).toEqual(['Bookmark', undefined]);
   });
 
   it('refuses a path that names no pack, rather than adding nothing in silence', () => {
-    const dir = dataDirWithPacks();
     const empty = tempDir('schema-from-');
     fs.writeFileSync(path.join(empty, 'readme.md'), 'no packs here');
-
-    expect(() => readInstalledSchema(schemaContext(dir), { schemaFrom: empty })).toThrow(`${empty} holds no pack`);
-    expect(() => readInstalledSchema(schemaContext(dir), { schemaFrom: path.join(empty, 'gone') })).toThrow('No pack or pack directory at');
-    expect(() => readInstalledSchema(schemaContext(dir), { schemaFrom: path.join(empty, 'gone.json') })).toThrow('No pack snapshot at');
+    const dir = dataDirWithPacks();
+    expect(() => schemaOf(dir, empty)).toThrow(`${empty} holds no pack: neither it nor any folder in it has an apack.json`);
+    expect(() => schemaOf(dir, path.join(empty, 'gone'))).toThrow(`No pack, folder of packs or manifest at ${path.join(empty, 'gone')}`);
   });
 
   it('says so when the packs it names are installed already', () => {
     const dir = dataDirWithPacks();
     const from = tempDir('schema-from-');
-    snapshotOnlyPack(path.join(from, 'core'), 'core', 'Note');
-    snapshotOnlyPack(path.join(from, 'journal'), 'journal', 'Entry');
-
-    const schema = readInstalledSchema(schemaContext(dir), { schemaFrom: from });
+    for (const pack of [packStoring('core', 'Note'), journal]) writeBuild(path.join(from, pack.id), pack);
+    const schema = schemaOf(dir, from);
     expect(schema.notes).toEqual([`${dir} already has core installed, so --schema-from ${from} added journal.`]);
     expect(schema.entities.Entry).toBe('Entry');
   });

@@ -87,14 +87,7 @@ describe('sendToSurface', () => {
   });
 });
 
-/**
- * The addressed send, which is `sendToSurface`'s checking with the connection in front.
- *
- * **This is the only thing exercising the declared shape.** `defineEvents` casts its implementation to
- * `TypedEvents`, and no pack calls the typed `sendToWindow` yet, so without these the declaration could
- * drift from the function and nothing would say. They do not *bind* the two — only dropping the cast
- * would — but they keep the half a reader relies on honest.
- */
+/** The addressed send, which is `sendToSurface`'s checking with the connection in front */
 describe('sendToWindow', () => {
   it("checks the surface's events, with the connection first", () => {
     expectTypeOf(() => {

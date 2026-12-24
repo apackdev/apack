@@ -19,7 +19,7 @@ import type { AppSettings } from '@apackdev/sdk/types';
 import { isEqual } from '@apackdev/sdk/utils/pure';
 import { reportError } from '@apackdev/sdk/logger';
 import { _isFeHostBound } from '@apackdev/sdk/runtime';
-import { getEligibleSurface, selectDefaultSurfaceDeclaration } from '../../../fe/surface-selection.ts';
+import { findDefaultSurface, getEligibleSurface } from '../../../fe/surface-selection.ts';
 import { HOST } from '../../../refs.ts';
 import type { HostNet } from '../../../state.ts';
 import { attentionOutside } from './attention.ts';
@@ -168,8 +168,7 @@ export function createShell(options: ShellOptions, params: ShellParams = {}): Sh
     for (const ref of refs) if (sys.read({ ref })) sys.stop({ ref });
   };
 
-  const resolveSurface = (ref: string): Surface | undefined =>
-    packs.surfaceBindings().get(ref)?.binding ?? packs.getRegisteredSurfaces().find((surface) => surface.id === ref);
+  const resolveSurface = (ref: string): Surface | undefined => packs.surfaceBindings().get(ref)?.binding;
   /** Starts the surfaces at `refs`, all of them there before any starts. That it started is the first thing each hears */
   const startSurfaces = (refs: readonly string[]): void => {
     const surfaces = refs.map((ref) => {
@@ -236,7 +235,7 @@ export function createShell(options: ShellOptions, params: ShellParams = {}): Sh
   const shellState = createShellState(options, bridge);
 
   const selectedDefaultSurfaceId = (surfaceIds: readonly string[]): string | undefined => {
-    const declaration = selectDefaultSurfaceDeclaration(catalog);
+    const declaration = findDefaultSurface(catalog);
     const accepted = declaration ? getEligibleSurface(catalog, packs.surfaceBindings(), declaration.featureRef) : undefined;
     return accepted && surfaceIds.includes(accepted.id) ? accepted.id : undefined;
   };
@@ -248,7 +247,7 @@ export function createShell(options: ShellOptions, params: ShellParams = {}): Sh
       if (started || stopped) return runtime;
       started = true;
 
-      const initialSurfaces = packs.getRegisteredSurfaces();
+      const initialSurfaces = packs.surfaces();
       const surfaceIds = withHostLast(initialSurfaces.map((surface) => surface.id));
       const initialSurfaceId =
         params.initialSurfaceId && surfaceIds.includes(params.initialSurfaceId) ? params.initialSurfaceId : undefined;

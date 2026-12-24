@@ -1,24 +1,14 @@
-import { boundHost, _boundHostGeneration, type HostRuntimeServices } from '../runtime/host-runtime.ts';
-import type { EarsEngine } from '@elmdb/ears';
-import { createSends, untypedBroadcast, untypedSendToWindow, untypedTell } from '../events/index.ts';
+import { createSends, type untypedBroadcast, type untypedSendToWindow, type untypedTell } from '../events/index.ts';
 import { resolveRegistered } from '../ids/refs.ts';
 import { createLogger, type Logger } from '../logger/logger.ts';
+import { boundHost } from '../runtime/host-runtime.ts';
+import { services, type AppServices } from './app-services.ts';
 import type { AppDataService } from './app-data.ts';
-import type { OnboardingService } from './onboarding.ts';
-import type { RunHistory } from './run-history.ts';
-import type { InferenceService } from './inference.ts';
-import type { SecretsService } from './secrets.ts';
-import type { TerminalService } from './terminal.ts';
-import type { SettingsService } from './settings.ts';
+import type { _HOST_SERVICE_NAMES } from './names.ts';
 import type { SettingsAdmin } from './settings.ts';
-import type { SettingsTarget } from '../types/settings.ts';
-import { _settingsHandle } from './settings-handle.ts';
-import type { _HOST_SERVICE_NAMES } from '../framework/service-consumption.ts';
-import type { PackServiceAccess } from './pack-service-access.ts';
-export type { PackServiceAccess } from './pack-service-access.ts';
-import { services } from './app-services.ts';
 
 export { _packSettings, services, type AppServices } from './app-services.ts';
+export { _HOST_SERVICE_NAMES } from './names.ts';
 export { historyView } from './history-view.ts';
 export type { AppDataService, BackupDatabase, BackupSummary, RestoredBackup, UnknownEntityType } from './app-data.ts';
 export type { OnboardingService } from './onboarding.ts';
@@ -75,7 +65,6 @@ export type {
   SecretProvider,
   SecretsAdmin,
   SecretsProtection,
-  SecretsService,
   SecretsSnapshot,
   SecretsStatus,
   UserSecrets,
@@ -84,10 +73,8 @@ export { _secretRules, _secretProviderLabel, _toSecretMetadata } from './secrets
 export type { ModelId, ProviderName } from './models.ts';
 export { embedPending, embedSearchText, type EmbedPendingResult } from './embeddings.ts';
 
-const logger = createLogger('log-service');
-
 /**
- * The entity type a short code belongs to, from the prefixes the SDK and the bound app's registered packs declare:
+ * The entity type a short code belongs to, from the prefixes the bound app's registered packs declare:
  * `THR-41` → `Thread`, undefined for a code that isn't `<prefix>-<n>` or whose prefix no registered type numbers
  * with. For a code whose type isn't known — one a user typed, or one found in text — the entity is then the typed
  * query: `untypedQuery(type).where('shortCode', code).first()`.
@@ -103,69 +90,20 @@ export const packWorkers =
   (name: Name): string =>
     boundHost().packs.workerFile(packId, name);
 
-/** The bound app's registered packs' repositories, by name; reading one no pack declares throws */
-export const repository: Record<string, unknown> = new Proxy(
-  {},
-  {
-    get(_target, name) {
-      if (typeof name !== 'string') return undefined;
-      const value = boundHost().packs.repository(name);
-      if (value === undefined) {
-        throw new Error(
-          `[repository] "${name}" is not registered: a pack declares its repositories in apack.json (features[].repositories)`,
-        );
-      }
-      return value;
-    },
-  },
-);
-
-/**
- * Supported host APIs. Generated Services selects the baseline and explicitly consumed members;
- * this inventory does not imply that every pack receives every API.
- */
-export interface HostServices {
-  logger: Logger;
+/** What every script is given as `services`, beside what the features of the packs provide */
+export interface HostServices extends AppServices {
+  readonly logger: Logger;
   /**
-   * Sends to surfaces and systems. Both name a feature `<packId>/<featureId>` — the action's own pack included,
-   * and the host's (`host/application`); `tell` also takes a role (`{ role: 'agents' }`), which reaches
-   * whichever system plays it. A pack's `Services`
-   * types them with its own and its dependencies' events.
-   *
-   * Naming its own pack is the point, not a gap left by the action having no pack scope.
-   * An action is content, not source: a row a user can edit in the Actions surface, read in the DB console,
-   * export to a content file and copy into another pack. A bare name would rebind on that copy — `'threads'`
-   * quietly meaning the new pack's feature, or nothing — where a ref that no longer fits is wrong visibly, and
-   * is refused at the bus rather than doing something else.
-   *
-   * What an action sends does say where it came from: the pack running it and the action, in `Message.by`
-   * (`createActionEmitter`). Saying so and resolving names are separate — the first is a label on the message, the
-   * second would change what a name means.
+   * Sends to surfaces and systems, each named `<packId>/<featureId>`, one of the script's own pack included; `tell` also
+   * takes a role. A script is a row that a user edits, exports and copies into another pack, where a bare name would
+   * quietly mean that pack's feature, or none.
    */
-  emitter: {
-    broadcast: typeof untypedBroadcast;
-    /**
-     * To that surface on one connection, which the caller supplies. A handler is handed the connection it
-     * is serving; an action is handed nothing, so it has one only if something passed it in a payload —
-     * nothing does today, which is why this has no caller yet rather than why it would fail.
-     */
-    sendToWindow: typeof untypedSendToWindow;
-    tell: typeof untypedTell;
+  readonly emitter: {
+    readonly broadcast: typeof untypedBroadcast;
+    /** To that surface in one window, by the connection the script was given in what it was run with */
+    readonly sendToWindow: typeof untypedSendToWindow;
+    readonly tell: typeof untypedTell;
   };
-  repository: typeof repository;
-  /** Completion of the app's onboarding, independent of preferences and database administration */
-  onboarding: OnboardingService;
-  /** Reset, back up and restore the app's stored data */
-  appData: AppDataService;
-  /** Flow runs: each run's tree of nodes, recorded while it runs and kept after it ends */
-  runHistory: RunHistory;
-  /** Model calls (text, agents, embeddings, images, speech, transcription, reranking) with the user's provider keys */
-  inference: InferenceService;
-  /** The user's API keys, without their values (list, select, rename, delete), and the calling pack's own secrets */
-  secrets: SecretsService;
-  terminal: TerminalService;
-  /** Caller-bound access to app, pack/group and feature preferences */
-  settings: SettingsService;
 }
 
 const _hostServiceNamesMatch: Exclude<(typeof _HOST_SERVICE_NAMES)[number], keyof HostServices> extends never
@@ -175,29 +113,19 @@ const _hostServiceNamesMatch: Exclude<(typeof _HOST_SERVICE_NAMES)[number], keyo
   : never = true;
 void _hostServiceNamesMatch;
 
-/** An action names every feature by its ref, its own pack's included, and the ref must be a registered one */
+/** A script names every feature by its ref, its own pack's included, and the ref must be a registered one */
 const actionRef = (kind: 'system' | 'surface', name: string, registered: readonly string[]) =>
   resolveRegistered(kind, name, { registered, form: `actions name a ${kind} "<packId>/<featureId>"` });
 
-/** Who an action's sends say they are. Both are labels: nothing routes or refuses on either */
+/** Who a script's sends say they are. Both are labels: nothing routes or refuses on either */
 export interface ActionSender {
-  /** The pack whose code is running the action */
+  /** The pack whose code is running the script */
   from: string;
-  /** The running action, as `action:<label>`: what names its logger too, so a dropped send and its log lines share a word */
+  /** The running script, as `action:<label>`: what names its logger too, so a dropped send and its log lines share a word */
   via: string;
 }
 
-/**
- * The emitter an action runs with: the sends of `HostServices`, which say the pack running the action and the
- * action itself. The host creates one for each named action view, retaining the accepted pack's lifetime.
- *
- * Without a `sender` it is `services.emitter`: the sends any pack code reaches through `services`, which say
- * nothing, since only the pack that ran the action knows which action it was.
- *
- * Its names stay refs either way. Saying who sent something must not make a bare name resolve: an action
- * is content, not source — a row a user edits, exports and copies into another pack, where `'threads'` would
- * quietly mean the new pack's feature, or nothing.
- */
+/** The sends of `HostServices`, which say who makes them. Without a `sender` they say nothing of it */
 export function createActionEmitter(sender?: ActionSender): HostServices['emitter'] {
   const sends = createSends({ by: sender && `${sender.from} (${sender.via})` });
   return {
@@ -207,46 +135,14 @@ export function createActionEmitter(sender?: ActionSender): HostServices['emitte
   };
 }
 
-const emitter: HostServices['emitter'] = createActionEmitter();
-
-export { _settingsHandle } from './settings-handle.ts';
-
 /** @internal Host administration over the shared SDK instance, including the published test harness. */
 export function _settingsAdmin(): SettingsAdmin {
   return boundHost().services.settings;
 }
 
-/**
- * Action-scoped repository proxy: wraps synchronous write-repository calls in `ears.transact(...)` so
- * Category B flow actions (running outside `@apackdev/state` steps) execute DB writes in explicit units,
- * while backend state systems (importing `#generated/repository` directly) stay guarded by `WROTE_OUTSIDE_A_STEP`.
- */
-function createActionRepository(
-  packs: Pick<ReturnType<typeof boundHost>['packs'], 'repository'>,
-  ears: () => Pick<EarsEngine, 'transact'>,
-): typeof repository {
-  return new Proxy(
-    {},
-    {
-      get(_target, name) {
-        if (typeof name !== 'string') return undefined;
-        const value = packs.repository(name);
-        if (value === undefined) {
-          throw new Error(
-            `[repository] "${name}" is not registered: a pack declares its repositories in apack.json (features[].repositories)`,
-          );
-        }
-        if (name.endsWith('Queries') || !value || typeof value !== 'object') return value;
-        return new Proxy(value as Record<PropertyKey, unknown>, {
-          get(target, prop, receiver) {
-            const member = Reflect.get(target, prop, receiver);
-            if (typeof member !== 'function' || member.constructor.name === 'AsyncFunction') return member;
-            return (...args: unknown[]) => ears().transact(() => Reflect.apply(member, target, args));
-          },
-        });
-      },
-    },
-  );
+/** @internal What the app does with all of its data at once, which its own settings alone offer */
+export function _appData(): AppDataService {
+  return boundHost().services.appData;
 }
 
 /**
@@ -254,126 +150,14 @@ function createActionRepository(
  * logger and sends that say which script it is (`via`) and which pack ran it (`from`).
  */
 export function scriptServices(sender: ActionSender): Readonly<Record<string, unknown>> {
-  const { packs, ears, services: app } = boundHost();
+  const { packs, services: app } = boundHost();
   return {
     ...services,
     // A script has no `#generated/settings` to keep a secret with, so it has its pack's own here
-    secrets: app.secrets.forPack(sender.from),
-    repository: createActionRepository(packs, () => ears),
+    secrets: { ...services.secrets, own: app.secrets.forPack(sender.from) },
     logger: createLogger(sender.via),
     emitter: createActionEmitter(sender),
     // Last, so that a test can stand in for any of these. No feature can: the registry refuses a service named as the app's
     ...packs.getRegisteredServices(),
-  };
-}
-
-/** @internal Capture the host behind an accepted service binding, without ambient redirection. */
-export function _captureHostServices() {
-  const runtime = boundHost();
-  const generation = _boundHostGeneration();
-  const capturedEars = () => runtime.ears;
-  return {
-    current: () => _boundHostGeneration() === generation,
-    ears: capturedEars,
-    rootEvents: runtime.transport.rootEvents,
-    forAction(sender: ActionSender) {
-      return {
-        logger: createLogger(sender.via),
-        emitter: createActionEmitter(sender),
-        repository: createActionRepository(runtime.packs, capturedEars),
-      };
-    },
-    get(name: string): unknown {
-      if (name === 'logger') return logger;
-      if (name === 'emitter') return emitter;
-      if (name === 'repository') return repository;
-      return runtime.services[name as keyof HostRuntimeServices];
-    },
-  };
-}
-
-/** @internal Generated runtimes receive the host-selected facade only after acceptance. */
-export function _createPackServices() {
-  const createBinding = () => {
-    let source: PackServiceAccess | undefined;
-    let revoked = false;
-    const subscriptions = new Set<() => void>();
-    const accepted = () => {
-      if (revoked) throw new Error('Pack service binding has been revoked');
-      if (!source) throw new Error('Pack services are unavailable until the host accepts this runtime');
-      return source;
-    };
-    const settings = (): SettingsService => accepted().services.settings as SettingsService;
-    const service: SettingsService = {
-      get: (target) => settings().get(target),
-      set: (target, path, value, condition) => settings().set(target, path, value, condition),
-      reset: (target, path) => settings().reset(target, path),
-      onChange: (listener) => {
-        const stop = settings().onChange((change) => {
-          if (!revoked) listener(change);
-        });
-        const unsubscribe = () => {
-          if (subscriptions.delete(unsubscribe)) stop();
-        };
-        subscriptions.add(unsubscribe);
-        return unsubscribe;
-      },
-    };
-    const facade = new Proxy({} as Readonly<Record<string, unknown>> & { readonly settings: SettingsService }, {
-      get(_, key) {
-        const current = accepted().services;
-        return key === 'settings' ? service : Reflect.get(current, key);
-      },
-      ownKeys: () => Reflect.ownKeys(accepted().services),
-      has: (_, key) => Object.hasOwn(accepted().services, key),
-      getOwnPropertyDescriptor(_, key) {
-        const current = accepted().services;
-        if (!Object.hasOwn(current, key)) return;
-        return { configurable: true, enumerable: true, value: key === 'settings' ? service : Reflect.get(current, key) };
-      },
-    });
-    return {
-      service,
-      facade,
-      servicesForAction: (label: string) => accepted().servicesForAction(label),
-      bind(services: PackServiceAccess) {
-        if (source) throw new Error('Pack services are already bound');
-        source = services;
-      },
-      revoke() {
-        revoked = true;
-        const errors: unknown[] = [];
-        for (const stop of subscriptions) {
-          try {
-            stop();
-          } catch (error) {
-            errors.push(error);
-          }
-        }
-        if (errors.length) throw new AggregateError(errors, 'Could not release all pack settings subscriptions');
-      },
-    };
-  };
-  let binding = createBinding();
-  return {
-    // Handles and root views retain their construction frame.
-    settingsHandle: <T>(target: SettingsTarget) => _settingsHandle<T>(target, binding.service),
-    get services() {
-      return binding.facade;
-    },
-    get servicesForAction() {
-      return binding.servicesForAction;
-    },
-    bindServices(services: PackServiceAccess): () => void {
-      const accepted = binding;
-      accepted.bind(services);
-      let active = true;
-      return () => {
-        if (!active) return;
-        active = false;
-        binding = createBinding();
-        accepted.revoke();
-      };
-    },
   };
 }

@@ -15,8 +15,7 @@ import { query, create, upsert, newId, write, type PackSchema, type PackShapes }
 import type { Thread, Message } from '#features/threads/entities.ts';
 import { resetTestData } from '@apackdev/sdk/testing';
 import { createLogger, type Logger } from '@apackdev/sdk/logger';
-import { loadJSON, detectChanges, type ApplyResult, type DiffResult } from '@apackdev/sdk/utils';
-import { breadcrumb, breadcrumbWithParams, breadcrumbList, contextMenuFn, type ContextMenuItem } from '@apackdev/sdk/fe';
+import { loadJSON, type ApplyResult } from '@apackdev/sdk/utils';
 import type { IdOf } from '@apackdev/sdk/define';
 
 /** What every script needs beside its label */
@@ -239,29 +238,8 @@ describe('Type inference — Logger and utilities', () => {
     expectTypeOf(loadJSON<Config>).returns.toEqualTypeOf<Config | null>();
   });
 
-  it('detectChanges<T> returns DiffResult<T>', () => {
-    type Item = { name: string; slug: string };
-    expectTypeOf<ReturnType<typeof detectChanges<Item>>>().toEqualTypeOf<DiffResult<Item>>();
-  });
-
   it('ApplyResult fields are numbers', () => {
     expectTypeOf<ApplyResult['created']>().toEqualTypeOf<number>();
-  });
-});
-
-describe('Type inference — FE delegate generics', () => {
-  it('breadcrumb helpers return typed configs', () => {
-    type Crumb = { label: string; target: string; info?: unknown };
-    expectTypeOf(breadcrumb).returns.toEqualTypeOf<{ breadcrumb: { label: string; target: string; default: boolean } }>();
-    expectTypeOf(breadcrumbWithParams<{ selectedId: string }>).returns.toEqualTypeOf<{
-      readonly breadcrumb: (ctx: { selectedId: string }) => { label: string; target: string };
-    }>();
-    expectTypeOf(breadcrumbList<{ items: string[] }>).returns.toEqualTypeOf<{
-      readonly breadcrumb: (ctx: { items: string[] }) => Crumb[];
-    }>();
-    expectTypeOf(contextMenuFn<{ selectedAction: string }>).returns.toEqualTypeOf<{
-      readonly contextMenu: (ctx: { selectedAction: string }) => ContextMenuItem[];
-    }>();
   });
 });
 

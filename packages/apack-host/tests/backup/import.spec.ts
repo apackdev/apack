@@ -6,18 +6,27 @@ import { untypedCreate } from '@apackdev/sdk/ears';
 import { bindHost } from '@apackdev/sdk/runtime';
 import { unbindHost } from '@apackdev/sdk/runtime/internals';
 import { openDatabase } from '@elmdb/ears/database';
-import { _declarationRevision, PACK_SNAPSHOT_FORMAT, type PackManifest } from '@apackdev/pack-format';
+import { testPack } from '@apackdev/host/testing';
 import { _appDataPaths } from '@apackdev/sdk/utils';
 import { databaseBackupStore, importDatabase } from '../../src/backup/index.ts';
 import { openDatabaseStore } from '../../src/database/open.ts';
 import { readInstalledSchema } from '../../src/database/schema.ts';
 import { createSettingsBackupValidator } from '../../src/features/settings/be/backup.ts';
-import { appSettingsDefinition } from '../../src/features/settings/be/app-definition.ts';
+import { settingsCatalogOf } from '../../src/packs/catalog.ts';
+import { createPackRegistry } from '../../src/packs/registry.ts';
 import type { StopPack } from '../../src/packs/runtime/start.ts';
 import { createHostRuntime } from '../../src/services/index.ts';
-import { createNativePackTestRegistry } from '../../src/testing/pack-registry.ts';
 import { _openTestRunHistory, testRootEvents } from '@apackdev/sdk/testing';
-import { tempDir, removeTempDirs, schemaContext, schemaWith, openWithTypes, writeData } from '../database/fixtures.ts';
+import {
+  installed,
+  packStoring,
+  tempDir,
+  removeTempDirs,
+  schemaContext,
+  schemaWith,
+  openWithTypes,
+  writeData,
+} from '../database/fixtures.ts';
 
 const stores: EarsDatabase[] = [];
 const retained: string[] = [];
@@ -30,7 +39,7 @@ afterEach(() => {
   removeTempDirs();
 });
 const log = { info: () => {}, warn: () => {} };
-const validate = createSettingsBackupValidator({ revision: 0, app: appSettingsDefinition, packs: {}, features: {}, dependencies: {} });
+const validate = createSettingsBackupValidator(settingsCatalogOf([]));
 
 const note = (id: string) => id as EARS.EntityId;
 
@@ -70,7 +79,7 @@ async function fixture(settings: unknown = {}) {
   return { backup, database, engine, notes, current, media: paths.media };
 }
 
-function appData(f: Awaited<ReturnType<typeof fixture>>, packs = createNativePackTestRegistry(), stopPack: StopPack = async () => {}) {
+function appData(f: Awaited<ReturnType<typeof fixture>>, packs = createPackRegistry(), stopPack: StopPack = async () => {}) {
   vi.stubEnv('APACK_ENV', 'test');
   vi.stubEnv('APACK_USER_DATA_DIR', f.current);
   const runtime = createHostRuntime({
@@ -89,23 +98,14 @@ function appData(f: Awaited<ReturnType<typeof fixture>>, packs = createNativePac
 it('names the pack whose rows it brings back while that doesn’t run, and only the type of rows no pack declared', async () => {
   const f = await fixture();
   f.engine.create('Relic');
-  const manifest: PackManifest = { id: 'notebook', name: 'Notebook', version: '1.0.0', data: { entities: { Note: {} } } };
-  const packs = createNativePackTestRegistry();
-  // Installed and turned off, so nothing registered what it declares
-  packs.catalog.replace([
-    {
-      dir: '/packs/notebook',
-      enabled: false,
-      snapshot: {
-        format: PACK_SNAPSHOT_FORMAT,
-        declarationRevision: _declarationRevision(manifest),
-        manifest,
-        types: { entities: {}, relKinds: {}, roles: {} },
-        entityDestinations: {},
-        facades: {},
-      },
-    },
-  ]);
+  const packs = createPackRegistry();
+  // Installed and turned off, so nothing registered what it stores
+  const { packsDir } = schemaContext(f.current);
+  const dir = installed(f.current, { ...packStoring('notebook', 'Note'), name: 'Notebook' });
+  packs.refreshCatalog(
+    packsDir,
+    new Map([['notebook', { id: 'notebook', name: 'Notebook', version: '1.0.0', dir, enabled: false, installedAt: '' }]]),
+  );
   const service = appData(f, packs);
 
   const backup = await service.exportBackup(tempDir('settings-backup-made-'), { name: 'made here' });
@@ -118,25 +118,12 @@ it('names the pack whose rows it brings back while that doesn’t run, and only 
 
 it('stops a pack of which a migration fails over the rows it brings back, and brings them back all the same', async () => {
   const f = await fixture();
-  const migration = { description: 'Give every note a title', up: 'migration.ts#up' };
-  const manifest: PackManifest = { id: 'notebook', name: 'Notebook', version: '1.0.0', migrations: { pack: { '1.0.0': migration } } };
-  const packs = createNativePackTestRegistry();
+  const packs = createPackRegistry();
+  const up = () => {
+    throw new Error(`no title in ${f.notes.query('Note').ids()}`);
+  };
   packs.registerPack(
-    {
-      id: manifest.id,
-      migrations: {
-        pack: [
-          {
-            target: '1.0.0',
-            description: migration.description,
-            up: () => {
-              throw new Error(`no title in ${f.notes.query('Note').ids()}`);
-            },
-          },
-        ],
-      },
-    },
-    { id: manifest.id, name: manifest.name, version: '1.0.0', manifest, dir: '/packs/notebook', declarationRevision: 'fixture' },
+    testPack({ id: 'notebook', name: 'Notebook', migrations: { pack: { '1.0.0': { description: 'Give every note a title', up } } } }),
   );
   const stopped = vi.fn<StopPack>(async () => {});
   vi.spyOn(console, 'log').mockImplementation(() => {});

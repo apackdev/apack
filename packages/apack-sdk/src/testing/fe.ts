@@ -4,4 +4,3 @@ export { fakeSettings, type FakeSettings, type FakeSettingsReset, type FakeSetti
 export { fakePrompts, type FakePrompts } from './prompts.ts';
 export { population } from './population.ts';
 export { byRole, mount, mountHeld, press, settle, unmountAll } from './page.ts';
-export { nativeFrontendDeclarationFixture } from './frontend-declaration.ts';

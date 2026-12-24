@@ -1,11 +1,9 @@
 export { EARS } from './entities.ts';
 export { SDK_INDEXES, _withSdkIndexes } from './sdk-entities.ts';
-export type { AppSettings, AppAddress, AppPersonalInfo, AppProject } from './app-settings.ts';
+export type { AppProject, AppSettings } from '../define/app-settings.ts';
 export { settingsTargetPath } from './settings.ts';
 export type {
   SettingUpdate,
-  SettingsPath,
-  SettingsValue,
   ReadonlySettingsHandle,
   SettingsHandle,
   SettingsTarget,
@@ -15,7 +13,6 @@ export type {
   SettingsSnapshot,
   SettingsProblem,
   SettingsRecovery,
-  SettingsRecoveryVersion,
   SettingsRecoveryRequest,
   SettingsWriteResult,
 } from './settings.ts';

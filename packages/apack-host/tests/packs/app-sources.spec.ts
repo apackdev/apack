@@ -1,15 +1,18 @@
-import fs from 'node:fs';
-import { syncBuiltinESMExports } from 'node:module';
+// The packs that come with the app: which are offered, and which are refused with why. None of their code runs for it.
+import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { PackManifest } from '@apackdev/pack-format';
+import { testPack } from '@apackdev/host/testing';
+import { PACK_FILE } from '@apackdev/pack-format';
+import { startTestRuntime } from '@apackdev/sdk/testing';
+import { afterEach, beforeEach, expect, it } from 'vitest';
 import { readAppPackSources } from '../../src/packs/app-sources.ts';
-import { createContributionCatalog } from '../../src/packs/catalog.ts';
-import { createPackRegistry } from '../../src/packs/registry.ts';
 import { installPackFromLocal, restoreShippedPack } from '../../src/packs/installer.ts';
 import { PACK_LAYOUT, readPackBuild } from '../../src/packs/layout.ts';
-import { sealBuild, writeInstalledPackFixture } from './runtime/build-fixture.ts';
+import { createPackRegistry } from '../../src/packs/registry.ts';
+import { writeBuild } from '../../src/testing/builds.ts';
+
+startTestRuntime({ appVersion: '1.0.0' });
 
 let tmp: string;
 let root: string;
@@ -20,153 +23,70 @@ beforeEach(() => {
 });
 afterEach(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
-function source(folder: string, id = 'default-pack', title = 'App default'): string {
+function source(folder: string, name = 'Memos'): string {
   const dir = path.join(root, folder);
-  const manifest: PackManifest = {
-    id,
-    name: title,
-    version: '1.0.0',
-    extensions: {
-      settings: {
-        assistant: {
-          schema: { type: 'object', properties: { title: { type: 'string' } }, required: ['title'], additionalProperties: false },
-          defaults: { title },
-        },
-      },
-    },
-  };
-  fs.mkdirSync(dir);
-  fs.writeFileSync(path.join(dir, PACK_LAYOUT.manifest), JSON.stringify(manifest));
-  writeInstalledPackFixture(path.join(dir, 'dist'), manifest);
-  const marker = path.join(tmp, 'activated');
-  fs.writeFileSync(
-    path.join(dir, 'dist', PACK_LAYOUT.runtimeEntry),
-    `require('node:fs').writeFileSync(${JSON.stringify(marker)}, 'activated'); throw new Error('No source activation');`,
-  );
-  sealBuild(dir);
+  writeBuild(path.join(dir, 'dist'), testPack({ id: 'memo-pack', name }).manifest);
+  fs.writeFileSync(path.join(dir, PACK_FILE), 'throw new Error("The source of a pack was run");');
   return dir;
 }
 
-describe('app-shipped source declarations', () => {
-  it('uses the verified manifest id, reads no executable code and writes nothing', () => {
-    const dir = source('different-folder');
-    const receipt = path.join(dir, 'dist', PACK_LAYOUT.integrity);
-    const before = fs.statSync(receipt).mtimeMs;
-    const reads = vi.spyOn(fs, 'readFileSync');
-    syncBuiltinESMExports();
-    let input;
-    try {
-      input = readAppPackSources(root);
-      for (const file of [receipt, path.join(dir, 'dist', PACK_LAYOUT.snapshot)]) {
-        expect(reads.mock.calls.filter(([name]) => name === file)).toHaveLength(1);
-      }
-    } finally {
-      reads.mockRestore();
-      syncBuiltinESMExports();
-    }
-    expect(input.problems).toEqual([]);
-    expect(input.sources).toMatchObject([{ id: 'default-pack', dir, sourceRevision: expect.stringMatching(/^[a-f0-9]{64}$/) }]);
-    expect(input.sources[0].files).toEqual(readPackBuild(path.join(dir, 'dist')).integrity.files);
-    expect(fs.statSync(receipt).mtimeMs).toBe(before);
-    expect(fs.readdirSync(tmp).sort()).toEqual(['sources']);
-  });
+it('has a pack by the id of its build, whatever its folder is called, with the files an install would have', () => {
+  const dir = source('some-folder');
+  const { sources, problems } = readAppPackSources(root);
+  expect(problems).toEqual([]);
+  expect(sources).toMatchObject([
+    { id: 'memo-pack', dir, manifest: { name: 'Memos' }, sourceRevision: expect.stringMatching(/^[a-f0-9]{64}$/) },
+  ]);
+  expect(sources[0].files).toEqual(readPackBuild(path.join(dir, 'dist')).integrity.files);
+});
 
-  it.each(['unbuilt', 'edited-runtime', 'edited-manifest'])('reports %s without offering an unchecked source', (kind) => {
-    const dir = source('default');
-    if (kind === 'unbuilt') fs.rmSync(path.join(dir, 'dist'), { recursive: true });
-    if (kind === 'edited-runtime') fs.appendFileSync(path.join(dir, 'dist', PACK_LAYOUT.runtimeEntry), '\n// edited');
-    if (kind === 'edited-manifest') {
-      const manifest = JSON.parse(fs.readFileSync(path.join(dir, PACK_LAYOUT.manifest), 'utf8'));
-      fs.writeFileSync(path.join(dir, PACK_LAYOUT.manifest), JSON.stringify({ ...manifest, name: 'Changed' }));
-    }
-    const input = readAppPackSources(root);
-    expect(input.sources).toEqual([]);
-    expect(input.problems).toMatchObject([{ id: 'default-pack', dir, message: expect.any(String) }]);
-    expect(fs.existsSync(path.join(tmp, 'activated'))).toBe(false);
-  });
+it('passes over a folder that is no pack', () => {
+  fs.mkdirSync(path.join(root, 'notes'));
+  expect(readAppPackSources(root)).toEqual({ sources: [], problems: [] });
+  expect(readAppPackSources(path.join(root, 'absent'))).toEqual({ sources: [], problems: [] });
+});
 
-  it.each([false, true])('refuses every duplicate claimant, including an invalid build: %s', (corrupt) => {
-    const first = source('first');
-    const second = source('second');
-    if (corrupt) fs.rmSync(path.join(second, 'dist'), { recursive: true });
-    const input = readAppPackSources(root);
-    expect(input.sources).toEqual([]);
-    const conflicts = input.problems.filter((problem) => problem.message.includes('Duplicate'));
-    expect(conflicts.map((problem) => problem.dir)).toEqual([first, second]);
-    for (const problem of conflicts) {
-      expect(problem.message).toContain(first);
-      expect(problem.message).toContain(second);
-    }
-  });
+it.each<[what: string, breakIt: (dir: string) => void, id: string]>([
+  ['isn’t built', (dir) => fs.rmSync(path.join(dir, 'dist'), { recursive: true }), 'folder'],
+  ['was changed after its build', (dir) => fs.appendFileSync(path.join(dir, 'dist', PACK_LAYOUT.runtimeEntry), '\n// edited'), 'memo-pack'],
+])('says why a pack is not offered: one that %s', (_what, breakIt, id) => {
+  const dir = source('folder');
+  breakIt(dir);
+  expect(readAppPackSources(root)).toEqual({ sources: [], problems: [{ id, dir, message: expect.any(String) }] });
+});
 
-  it('publishes frozen offers separately from a disabled user fork and its settings', () => {
-    source('default');
-    const catalog = createContributionCatalog({ schema: { type: 'object' }, defaults: {} });
-    const fork = source('fork', 'default-pack', 'User fork');
-    const installed = readPackBuild(path.join(fork, 'dist'));
-    catalog.replace([{ ...installed, dir: '/installed/default-pack', enabled: false }]);
-    const settings = catalog.settings();
-    fs.rmSync(fork, { recursive: true });
-    const offers = readAppPackSources(root);
-    catalog.setAppPackSources(offers);
-    expect(catalog.settings()).toBe(settings);
-    expect(catalog.packSettings('default-pack').assistant.defaults.title).toBe('User fork');
-    expect(catalog.get('default-pack')?.enabled).toBe(false);
-    expect(catalog.help().articles).toEqual([]);
-    const accepted = catalog.getSnapshot();
-    expect(Object.isFrozen(accepted.appPackSources[0].files)).toBe(true);
-    expect(Object.isFrozen(accepted.appPackSources[0].snapshot.manifest)).toBe(true);
-    offers.sources[0].snapshot.manifest.name = 'Mutated reader';
-    expect(accepted.appPackSources[0].snapshot.manifest.name).toBe('App default');
-    catalog.replace([]);
-    expect(catalog.getSnapshot().appPackSources).toEqual(accepted.appPackSources);
-    expect(catalog.packSettings('default-pack')).toEqual({});
-  });
+it('offers neither of two folders with one pack, naming both', () => {
+  const dirs = [source('first'), source('second')];
+  const { sources, problems } = readAppPackSources(root);
+  expect(sources).toEqual([]);
+  expect(problems).toEqual(
+    dirs.map((dir) => ({ id: 'memo-pack', dir, message: `Duplicate app-shipped pack "memo-pack" in ${dirs.join(' and ')}` })),
+  );
+});
 
-  it('refuses mismatched source identity without publishing or notifying', () => {
-    source('default');
-    const catalog = createContributionCatalog({ schema: { type: 'object' }, defaults: {} });
-    const input = readAppPackSources(root);
-    catalog.setAppPackSources(input);
-    const accepted = catalog.getSnapshot();
-    let notifications = 0;
-    catalog.onChanged(() => notifications++);
-    const corrupted = { ...input.sources[0], sourceRevision: '0'.repeat(64) };
-    expect(() => catalog.setAppPackSources({ sources: [corrupted], problems: [] })).toThrow('Invalid or conflicting');
-    expect(catalog.getSnapshot()).toBe(accepted);
-    expect(notifications).toBe(0);
-  });
+it('is in the catalog beside what is installed, and gone from it with the folder', () => {
+  source('memos');
+  let folder: string | undefined = root;
+  const registry = createPackRegistry({ appPackSourcesDir: () => folder });
+  const refresh = () => registry.refreshCatalog(path.join(tmp, 'packs'), new Map());
+  refresh();
+  expect(registry.catalog.getSnapshot()).toMatchObject({ packs: [], appPackSources: { sources: [{ id: 'memo-pack' }] } });
+  folder = undefined;
+  refresh();
+  expect(registry.catalog.getSnapshot().appPackSources).toEqual({ sources: [], problems: [] });
+});
 
-  it('withdraws offers when the configured source disappears without activating packs', () => {
-    source('default');
-    let directory: string | undefined = root;
-    const registry = createPackRegistry({ appPackSourcesDir: () => directory });
-    registry.refreshCatalog();
-    expect(registry.catalog.getSnapshot().appPackSources).toHaveLength(1);
-    expect(registry.loadedPacks()).toEqual([]);
-    directory = undefined;
-    registry.refreshCatalog();
-    expect(registry.catalog.getSnapshot().appPackSources).toEqual([]);
-    expect(fs.existsSync(path.join(tmp, 'activated'))).toBe(false);
-  });
-
-  it('refuses a changed restoration source and retains the incumbent files and installation record', async () => {
-    const dir = source('default');
-    const packs = path.join(tmp, 'packs');
-    const records = path.join(tmp, 'installed-packs.json');
-    await installPackFromLocal(dir, packs, { installedPacksFile: records });
-    const before = fs.readFileSync(records, 'utf8');
-    const incumbent = readPackBuild(path.join(packs, 'default-pack'));
-    const offer = readAppPackSources(root).sources[0];
-    fs.appendFileSync(path.join(dir, 'dist', PACK_LAYOUT.runtimeEntry), '\n// rebuilt');
-    sealBuild(dir);
-    await expect(
-      restoreShippedPack('default-pack', dir, packs, {
-        installedPacksFile: records,
-        expectedSourceRevision: offer.sourceRevision,
-      }),
-    ).rejects.toThrow('that comes with apack has changed');
-    expect(fs.readFileSync(records, 'utf8')).toBe(before);
-    expect(readPackBuild(path.join(packs, 'default-pack')).revision).toBe(incumbent.revision);
-  });
+it('isn’t restored from when it is another than the one that was offered, and what is installed stays', async () => {
+  const dir = source('memos');
+  const packs = path.join(tmp, 'packs');
+  const installedPacksFile = path.join(tmp, 'installed-packs.json');
+  await installPackFromLocal(dir, packs, { installedPacksFile });
+  const [offered] = readAppPackSources(root).sources;
+  const [records, { revision }] = [fs.readFileSync(installedPacksFile, 'utf8'), readPackBuild(path.join(packs, 'memo-pack'))];
+  source('memos', 'Memos again');
+  await expect(
+    restoreShippedPack('memo-pack', dir, packs, { installedPacksFile, expectedSourceRevision: offered.sourceRevision }),
+  ).rejects.toThrow('that comes with apack has changed');
+  expect(fs.readFileSync(installedPacksFile, 'utf8')).toBe(records);
+  expect(readPackBuild(path.join(packs, 'memo-pack')).revision).toBe(revision);
 });

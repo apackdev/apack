@@ -1,6 +1,7 @@
 // What the app starts as when its stored settings aren't what the installed packs' declarations say: the host's own
 // features and no pack, until the user has repaired them and started it again
 import { loadAppPacks, startPacks } from '@apackdev/host/packs/runtime';
+import { testPack } from '@apackdev/host/testing';
 import type { EARS } from '@apackdev/sdk';
 import type { UntypedAskOutcome } from '@apackdev/sdk/events';
 import type { ViewUpdate } from '@apackdev/sdk/framework';
@@ -28,21 +29,15 @@ vi.mock('@apackdev/host/packs/runtime', async (importOriginal) => ({
   startPacks: vi.fn(),
 }));
 useDataDir('settings-recovery');
-// Its declarations are what the stored settings are held to. Its code running is a failure of the case
-await installPack(
-  {
+// What its manifest says is what the stored settings are held to. Its code running is a failure of the case
+await installPack({
+  prologue: "throw new Error('must not run during recovery');",
+  definition: `{
     id: 'memo',
     name: 'Memo',
-    version: '1.0.0',
-    features: {
-      notes: {
-        description: 'Notes',
-        settings: { defaults: { limit: 10 }, schema: { type: 'object', properties: { limit: { type: 'integer' } }, required: ['limit'] } },
-      },
-    },
-  },
-  `(() => { throw new Error('must not activate during recovery') })()`,
-);
+    features: { notes: defineFeature({ description: 'Notes', settings: { limit: number({ default: 10 }) } }) },
+  }`,
+});
 
 /** `app` as a window has it: what it asks the settings feature, and what it is shown first of a view it starts following */
 const window = (app: App) => ({
@@ -70,7 +65,7 @@ it('runs the app alone while stored settings are invalid, takes their repair, an
   expect(recovery.problems).toContainEqual({
     target: { kind: 'feature', featureRef: 'memo/notes' },
     path: ['limit'],
-    message: 'must be integer',
+    message: 'must be number',
   });
   expect(() => settings.getSnapshot()).toThrow("aren't valid");
   expect(await shown('host/settings', 'snapshot')).toMatchObject({ ok: true, value: { recovery: { problems: recovery.problems } } });
@@ -91,7 +86,8 @@ it('runs the app alone while stored settings are invalid, takes their repair, an
 
   // A window that opens now is told of the restart the app needs, rather than shown an app without packs as if ready
   expect(await shown('host/settings', 'snapshot')).toMatchObject({ ok: true, value: { recovery: { problems: [] } } });
-  expect(() => app.packs.catalog.assertPackSettings({ id: 'candidate', name: 'Candidate', version: '1.0.0' })).toThrow('Restart apack');
+  const { manifest } = testPack({ id: 'candidate' });
+  expect(() => app.packs.catalog.assertFits({ manifest, enabled: true })).toThrow('Restart apack');
   expect(loadAppPacks).not.toHaveBeenCalled();
   expect(startPacks).not.toHaveBeenCalled();
   fixture.data = settings.getOverrides();

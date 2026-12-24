@@ -9,15 +9,7 @@ export type { _ApiStatusEvent, _AttentionNotice, _BackendPortTransport, _HostBri
 export type { BrowserDownload, BrowserKey, BrowserPage, BrowserPageAction, BrowserPagePlace, BrowserPageTab } from './browser-pages.ts';
 // The event type that global's `speech.onEvent` hands back, by name because the main process sends it
 export type { SpeechEvent } from './speech-event.ts';
-export type {
-  Surface,
-  SurfaceDefinition,
-  SurfaceInbox,
-  SurfaceInboxAudiences,
-  SurfaceLifecycleEvent,
-  SurfaceStateOf,
-  RouteComponents,
-} from './surface.ts';
+export type { Surface, SurfaceDefinition, SurfaceLifecycleEvent, RouteComponents } from './surface.ts';
 export type {
   BreadcrumbItem,
   BreadcrumbSpec,
@@ -38,14 +30,13 @@ export { frontendRegistrationOf, type PackFrontend } from './pack-frontend.ts';
 export { surfaceStorage, type SurfaceStorage } from './surface-storage.ts';
 export { useSurfaceDraft } from './surface-draft.ts';
 export { pasteIntoElement } from './input-paste.ts';
-export { _surfaceRunning, _readSurfaceData, _useSurfaceData } from './surface-data.ts';
 export { untypedUseView, type UseViewOptions, type ViewState } from './views.ts';
 export { freshKey } from './fresh-key.ts';
 export type { ViewRequest, ViewUpdate } from '../framework/views.ts';
+export { _useSurfaceData } from './surface-data.ts';
 export { isChatShut, useShell, type Shell, type HostShellEvent, type HostShellState, type ShellPanelSizes } from './shell.ts';
 export { ask, confirm, notify, type Confirmation, type Notice, type Question, type ShellPrompts } from './prompts.ts';
 export { _setNoticesCorner, isAnyMenuOpen, noticesCorner, onMenuOpenChange, useTrackedMenuOpen, type NoticesCorner } from './menu-state.ts';
-export { useDslDeclarations } from './dsl-reader.ts';
 export {
   EXTRA_BLOCK_ITEMS_KEY,
   textEditorExtensionsRegistry,
@@ -54,9 +45,7 @@ export {
   type TextEditorExtensionsBinding,
 } from './text-editor-extensions.ts';
 
-export { default, default as breadcrumb, breadcrumbWithParams, breadcrumbList, staticBreadcrumbList } from './breadcrumb.ts';
-export { safeEvents, safeEvents as feSafeEvents, type ExtractEvent } from './safe-events.ts';
-export { contextMenu, contextMenuFn, type ContextMenuItem, type ContextMenuMeta } from './context-menu.ts';
+export type { ContextMenuItem } from './context-menu.ts';
 export { createNavHistory, pushNavHistory, goBack, goForward, canGoBack, canGoForward, type NavHistory } from './nav-history.ts';
 export { getNextAvailableColor, ALL_COLORS, type TabGroupColor } from './tab-groups.ts';
 export type { TrailClickEvent } from './route-trailer.ts';
@@ -67,11 +56,9 @@ export { terminalViews, type TerminalViewStream } from './terminal-views.ts';
 export { useSavedSetting, useSettingsDraft } from './settings-draft.ts';
 export {
   untypedUseSettings,
-  useFeatureSettings,
   useSettingsSave,
   useSettingsStatus,
   useAppSettings,
-  usePackSettings,
   type FeSettingsHandle,
   type ReadonlyFeSettingsHandle,
   type SettingsPort,
@@ -94,7 +81,12 @@ export {
 } from './navigation.ts';
 
 export { stepIcon } from './step-icon.ts';
-
-export type { ArtifactFrontendBinding, BlockFrontendBinding } from './viewer-bindings.ts';
-export { getArtifactDeclarations, getArtifactDeclaration, getArtifactBinding, useArtifactDeclarations } from './artifact-reader.ts';
-export { getBlockDeclarations, getBlockDeclaration, getBlockBinding, useBlockDeclarations } from './block-reader.ts';
+export {
+  getArtifactBinding,
+  getBlockBinding,
+  useArtifactDeclarations,
+  useBlockDeclarations,
+  useDslDeclarations,
+  type DslDeclaration,
+  type FrontendBinding,
+} from './pack-parts.ts';

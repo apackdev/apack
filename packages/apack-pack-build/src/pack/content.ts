@@ -1,27 +1,13 @@
-// What a pack ships as content, from its definition: which folder is compiled how, for `compilePack`.
-import type { ContentFormat, Pack } from '@apackdev/sdk/define';
-import type { ContentFormatConfig } from '@apackdev/sdk/framework';
-import type { ResolvedContentSource } from '../content/resolve.ts';
-import type { PackConfig } from '../types.ts';
+// What a pack ships as content, from its definition: which folder is read how.
+import type { Pack } from '@apackdev/sdk/define';
+import type { PackManifest } from '@apackdev/sdk/framework';
+import type { PackContent } from '../content-compiler.ts';
 import { packPath } from './paths.ts';
 
-export function contentConfig(root: string, pack: Pack): PackConfig {
-  const { id, content = {} } = pack.definition;
-  return {
-    name: id,
-    sources: Object.fromEntries(
-      Object.entries(content).map(([key, source]): [string, ResolvedContentSource] => {
-        const { path: named, onUserEdit, format } = typeof source === 'string' ? { path: source } : source;
-        const read = { path: packPath(root, pack, named), onUserEdit };
-        return [key, format ? { kind: 'format', ...read, formatRef: key, ...compiledBy(format) } : { kind: 'specialty', ...read }];
-      }),
-    ),
-  };
-}
-
-function compiledBy({ entity, identity, ...how }: ContentFormat): Pick<ResolvedContentSource & { kind: 'format' }, 'format' | 'compiler'> {
-  const written = { entity: typeof entity === 'string' ? entity : [...entity], identity: [...identity] };
-  return 'compile' in how
-    ? { format: written, compiler: how.compile }
-    : { format: { ...written, ...(how as Pick<ContentFormatConfig, 'format' | 'fields' | 'tree' | 'media'>) } };
+export function contentOf(root: string, pack: Pack, manifest: PackManifest): PackContent {
+  const sources = Object.entries(pack.definition.content ?? {}).map(([key, { path, format }]) => [
+    key,
+    { path: packPath(root, pack, path), format, entities: manifest.content![key]!.entities },
+  ]);
+  return { packId: manifest.id, sources: Object.fromEntries(sources) };
 }

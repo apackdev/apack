@@ -1,7 +1,7 @@
 // What a pack's own code calls of the app, and what one run of a script is handed as `services`.
 import * as os from 'node:os';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { _packSettings, scriptServices, services, type SecretsService } from '../../src/services/index.ts';
+import { _packSettings, scriptServices, services, type OwnSecrets, type UserSecrets } from '../../src/services/index.ts';
 import { addTestSecret, resetTestData, startTestRuntime, testPacks, testRootEvents } from '../../src/testing/index.ts';
 import type { LogEvent } from '../../src/logger/index.ts';
 
@@ -47,7 +47,8 @@ describe('with an app', () => {
   });
 
   it('gives a script the secrets of the pack that runs it, and of no other', () => {
-    const secretsOf = (from: string) => (scriptServices({ from, via: 'script:greet' }) as { secrets: SecretsService }).secrets;
+    const secretsOf = (from: string) =>
+      (scriptServices({ from, via: 'script:greet' }) as { secrets: UserSecrets & { own: OwnSecrets } }).secrets;
     addTestSecret('anthropic', 'Mine');
     secretsOf('mini').own.set('token', 'gho_mini');
     expect(secretsOf('mini').own.get('token')).toBe('gho_mini');

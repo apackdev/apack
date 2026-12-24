@@ -55,11 +55,11 @@
       <ContextMenuPortal>
         <ContextMenuContent :class="MENU_CONTENT_CLASS">
           <ContextMenuItem @select="$emit('open-file', item)" :class="MENU_ITEM_CLASS">
-            <File class="w-4 h-4" /> Open File
+            <File class="w-4 h-4" /> Open file
           </ContextMenuItem>
-          <ContextMenuItem @select="copyPath(item.path)" :class="MENU_ITEM_CLASS"> <Copy class="w-4 h-4" /> Copy Path </ContextMenuItem>
+          <ContextMenuItem @select="copyPath(item.path)" :class="MENU_ITEM_CLASS"> <Copy class="w-4 h-4" /> Copy path </ContextMenuItem>
           <ContextMenuItem @select="copyRelativePath(item.path)" :class="MENU_ITEM_CLASS">
-            <Copy class="w-4 h-4" /> Copy Relative Path
+            <Copy class="w-4 h-4" /> Copy relative path
           </ContextMenuItem>
         </ContextMenuContent>
       </ContextMenuPortal>

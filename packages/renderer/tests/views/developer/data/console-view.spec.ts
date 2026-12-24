@@ -43,7 +43,6 @@ beforeEach(() => {
   stop = startFeTestRuntime({
     client: feature.client,
     prompts,
-    catalog: { subscribe: () => () => {}, dsl: () => [] } as never,
   });
 });
 afterEach(() => {

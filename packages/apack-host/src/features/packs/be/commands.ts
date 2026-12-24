@@ -2,11 +2,10 @@
 // content. Whoever asks is told how it went; everyone who follows the packs sees what it changed.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import type { PackManifest } from '@apackdev/pack-format';
 import { contentEntity, contentKeySelection, describeContentKey, previewPackContent, removeContentEntity } from '@apackdev/sdk/content';
 import { transact } from '@apackdev/sdk/ears';
 import { getAppVersion, resolveAppEnvironment } from '@apackdev/sdk/env';
-import type { CommandScope } from '@apackdev/sdk/framework';
+import type { CommandScope, PackManifest } from '@apackdev/sdk/framework';
 import { HOST_PACK_ID, PACK_ID_PATTERN } from '@apackdev/sdk/ids';
 import { createLogger } from '@apackdev/sdk/logger';
 import { applyRecord, importCompiledContent, registeredContentKeys, type ContentSelection } from '@apackdev/sdk/utils';
@@ -142,8 +141,12 @@ export function createPacksCommands(registry: PackRegistry, bus: PackBusTarget, 
   });
 
   /** Puts a build in place (`put`) and starts it. A problem with one that is in place is answered as a refusal too */
-  const place = async (did: string, put: (options: ReturnType<typeof beginPlacement>['options']) => Promise<InstallResult>) => {
-    const placement = beginPlacement(registry, bus);
+  const place = async (
+    did: string,
+    put: (options: ReturnType<typeof beginPlacement>['options']) => Promise<InstallResult>,
+    { enables = false }: { enables?: boolean } = {},
+  ) => {
+    const placement = beginPlacement(registry, bus, { enables });
     const { id, name, version } = await put(placement.options);
     placement.start(`${name} ${did}`);
     return { packId: id, version };
@@ -156,29 +159,30 @@ export function createPacksCommands(registry: PackRegistry, bus: PackBusTarget, 
     holding(packSlug, (claims) => {
       logger.info(`Install requested: ${packSlug} (source kind: ${sourceKind ?? 'default'})`);
       const updatesFrom = resolveInstallSourceKind(packSlug, sourceKind) === 'github' ? packSlug : undefined;
-      return place('was installed', (options) =>
-        installPack(packSlug, sourceKind, undefined, {
-          ...options,
-          sha256,
-          recordRow: userInstallRow(updatesFrom, 'enable'),
-          beforePlace(manifest) {
-            if (manifest.id === HOST_PACK_ID)
-              throw new Error(`"${HOST_PACK_ID}" is part of apack, so a pack with this ID can't be installed`);
-            registry.catalog.assertPackSettings(manifest);
-            admit(manifest);
-            if (manifest.id !== packSlug) hold(manifest.id, claims);
-          },
-        }),
+      return place(
+        'was installed',
+        (options) =>
+          installPack(packSlug, sourceKind, undefined, {
+            ...options,
+            sha256,
+            recordRow: userInstallRow(updatesFrom, 'enable'),
+            beforePlace(manifest) {
+              options.beforePlace(manifest);
+              admit(manifest);
+              if (manifest.id !== packSlug) hold(manifest.id, claims);
+            },
+          }),
+        { enables: true },
       );
     });
 
   /** Where the version of `packId` the app ships is, as long as it is still the one the user was shown */
   const appSource = (packId: string, sourceRevision: string): string => {
     registry.refreshCatalog();
-    const { appPackSources, appPackSourceProblems } = registry.catalog.getSnapshot();
-    const problem = appPackSourceProblems.find(({ id }) => id === packId);
+    const { sources, problems } = registry.catalog.getSnapshot().appPackSources;
+    const problem = problems.find(({ id }) => id === packId);
     if (problem) throw new Error(`The version of "${packId}" that comes with apack can't be used: ${problem.message}`);
-    const source = appPackSources.find(({ id }) => id === packId);
+    const source = sources.find(({ id }) => id === packId);
     if (!source) throw new Error(`"${packId}" doesn't come with this version of apack`);
     if (source.sourceRevision !== sourceRevision) {
       throw new Error(`The version of "${packId}" that comes with apack has changed. Try again.`);
@@ -190,14 +194,17 @@ export function createPacksCommands(registry: PackRegistry, bus: PackBusTarget, 
     did: string,
     move: typeof updateShippedPack,
     { packId, sourceRevision }: { packId: string; sourceRevision: string },
+    enables?: { enables: boolean },
   ) =>
     holding(packId, () =>
-      place(did, (options) =>
-        move(packId, appSource(packId, sourceRevision), resolveAppEnvironment().packsDir, {
-          ...options,
-          expectedSourceRevision: sourceRevision,
-          beforePlace: (manifest) => registry.catalog.assertPackSettings(manifest),
-        }),
+      place(
+        did,
+        (options) =>
+          move(packId, appSource(packId, sourceRevision), resolveAppEnvironment().packsDir, {
+            ...options,
+            expectedSourceRevision: sourceRevision,
+          }),
+        enables,
       ),
     );
 
@@ -210,7 +217,9 @@ export function createPacksCommands(registry: PackRegistry, bus: PackBusTarget, 
     const [now, before] = enabled ? ['on', 'off'] : ['off', 'on'];
     if (enabled) {
       registry.refreshCatalog(packsDir);
-      registry.catalog.assertPackEnabled(packId, true);
+      const pack = registry.catalog.get(packId);
+      if (!pack) throw new Error(registry.loadProblem(packId) ?? `"${packId}" isn't installed`);
+      registry.catalog.assertFits({ ...pack, enabled });
     }
     const saved = savePackEnabled(packId, enabled);
     if (saved === 'failed') throw new Error(`Couldn't save this choice, so "${packId}" is still turned ${before}`);
@@ -233,8 +242,8 @@ export function createPacksCommands(registry: PackRegistry, bus: PackBusTarget, 
     install: operation((args) =>
       installFrom(args, ({ id }) => {
         registry.refreshCatalog();
-        const { appPackSources, appPackSourceProblems } = registry.catalog.getSnapshot();
-        if (readPackRecord(id).updatesWith === 'app' || [...appPackSources, ...appPackSourceProblems].some((source) => source.id === id)) {
+        const { sources, problems } = registry.catalog.getSnapshot().appPackSources;
+        if (readPackRecord(id).updatesWith === 'app' || [...sources, ...problems].some((source) => source.id === id)) {
           throw new Error(
             `"${id}" comes with apack. To use your own version, choose “Replace with your own…” in Settings → Installed packs.`,
           );
@@ -250,7 +259,7 @@ export function createPacksCommands(registry: PackRegistry, bus: PackBusTarget, 
 
     restore: operation(async (args) => {
       if (args.packId === HOST_PACK_ID || !PACK_ID_PATTERN.test(args.packId)) throw new Error(`"${args.packId}" doesn't come with apack`);
-      return await placeAppSource('was restored', restoreShippedPack, args);
+      return await placeAppSource('was restored', restoreShippedPack, args, { enables: true });
     }),
 
     updateFromApp: operation((args) => placeAppSource('was updated', updateShippedPack, args)),
@@ -275,7 +284,7 @@ export function createPacksCommands(registry: PackRegistry, bus: PackBusTarget, 
             },
             beforePlace(manifest) {
               if (manifest.id !== packId) throw new Error(`${target} contains the pack "${manifest.id}", not "${packId}"`);
-              registry.catalog.assertPackSettings(manifest);
+              options.beforePlace(manifest);
             },
           }),
         ),
@@ -407,7 +416,7 @@ export function createPacksCommands(registry: PackRegistry, bus: PackBusTarget, 
     clientReady: {
       refuses: ['refused'],
       async run({ packId, registrationId }, { refuse }) {
-        if (registry.getPackRuntime(packId)?.registrationId !== registrationId) {
+        if (!registry.loadedPacks().some((pack) => pack.registrationId === registrationId && pack.manifest.id === packId)) {
           throw refuse('refused', 'The frontend belongs to an unavailable pack runtime.');
         }
         bus.send({ type: 'PACK_CLIENT_CONNECTED', packId });

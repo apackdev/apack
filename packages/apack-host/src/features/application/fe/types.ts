@@ -11,7 +11,7 @@ import type { ShellPackFrontends } from '../../../fe/pack-frontends.ts';
 import type { ShellSurfaceCatalog } from '../../../fe/surface-selection.ts';
 import type { FePackRegistry } from '../../../fe/pack-store.ts';
 import type { WindowSettings } from '../../../fe/window-settings.ts';
-import type { FeatureOffers } from '../../../packs/catalog-types.ts';
+import type { FeatureOffers } from '../../../packs/offers.ts';
 import type { Uses } from '../uses.ts';
 import type { WindowAttention } from './attention.ts';
 import type { WindowCommand } from './palette/commands.ts';
@@ -41,8 +41,8 @@ export interface ShellCatalog extends ShellSurfaceCatalog {
 
 /** The I/O the shell is given */
 export interface ShellOptions {
-  /** This window's registered pack frontends: the surfaces the shell starts with, and what a new person is welcomed with */
-  packs: Pick<FePackRegistry, 'getRegisteredSurfaces' | 'surfaceBindings' | 'designation' | 'getAppExtension'>;
+  /** This window's registered pack frontends: the surfaces the shell starts with, its default, and what a new person is welcomed with */
+  packs: Pick<FePackRegistry, 'surfaces' | 'surfaceBindings' | 'designation' | 'appExtension'>;
   catalog: ShellCatalog;
   client: ShellClient;
   settings: Pick<WindowSettings, 'port' | 'onFeatureChanged'>;
@@ -189,7 +189,7 @@ export type ShellEvent =
   | { type: 'SELECT_SURFACE_BY_SHELL'; surface: string }
   | { type: 'SURFACE_DECLARATIONS_CHANGED' }
   | { type: 'SELECT_SURFACE'; surface: string; historyIndex?: number }
-  | { type: 'OPEN_SURFACE'; surface: string; events: SurfaceEvent[]; entityToken?: string }
+  | { type: 'OPEN_SURFACE'; surface: string; events?: SurfaceEvent[]; entityToken?: string }
   | { type: 'SEND_TO_SURFACE'; surface: string; events: SurfaceEvent[]; by?: string }
   /** Hands an opened surface its events, once the shell has selected it */
   | { type: 'DELIVER_SURFACE_EVENTS'; surface: string; events: SurfaceEvent[]; entityToken?: string }

@@ -9,9 +9,6 @@
 import { _boundPackExtensions } from '../runtime/packs-view.ts';
 import type { FeatureRef } from '../ids/refs.ts';
 
-/** Role → the ref of the feature that plays it */
-export type Designations = Record<string, FeatureRef>;
-
 export function getDesignated(role: string): FeatureRef {
   const id = _boundPackExtensions().designation(role);
   if (!id) throw new Error(`No feature designated for "${role}". Ensure a pack declares this designation.`);

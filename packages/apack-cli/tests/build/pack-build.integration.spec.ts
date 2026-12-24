@@ -9,7 +9,8 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
-import { definedPackFixture, FIXTURE_DATA, FIXTURE_ENTITY, packFixture } from '@apackdev/sdk/testing/pack-fixture';
+import { FRONTEND_ENTRY } from '@apackdev/pack-format';
+import { packFixture } from '@apackdev/sdk/testing/pack-fixture';
 import { settles } from '@apackdev/sdk/testing/waiting';
 import { discoverDevPackFrontends } from '@apackdev/host/build/discover';
 import { PACK_BUILD_STAGING_DIR } from '@apackdev/host/build/pack-workdir';
@@ -30,35 +31,44 @@ vi.mock('../../src/build/dsl-defs.ts', { spy: true });
 
 await packagesBuiltOrRefuse();
 
-const MANIFEST = {
-  id: 'whole-pack',
-  name: 'Whole pack',
-  version: '1.0.0',
-  build: { workers: { count: 'src/count.worker.ts' } },
-  data: FIXTURE_DATA,
-  features: {
-    memos: { description: 'Shows rows.', surface: { label: 'Memos', state: 'src/surface.ts', canvas: 'src/Canvas.vue' } },
-  },
-  content: {
-    formats: { rows: { compiler: 'src/rows.ts', entity: FIXTURE_ENTITY } },
-    sources: { rows: { path: 'content/rows', format: 'rows' } },
-  },
-  lifecycle: { onInit: 'src/lifecycle.ts#apply' },
-  extensions: { help: { path: 'docs/help' }, dsl: { rows: { entry: 'src/row.ts' } } },
-};
-
+const ID = 'whole-pack';
 const FILES = {
-  'src/surface.ts': "import { state } from '@apackdev/state';\nexport default state()({});\n",
-  'src/Canvas.vue': `<script setup lang="ts">
+  'pack.ts': `import { definePack } from '@apackdev/sdk/define';
+import { memos } from './src/features/memos/feature.ts';
+import { apply } from './src/lifecycle.ts';
+import compile from './src/rows.ts';
+
+export default definePack({
+  id: '${ID}',
+  name: 'Whole pack',
+  features: { memos },
+  content: { rows: { path: './content/rows', format: { compile, entity: 'Memo', identity: ['title'] } } },
+  onInit: apply,
+  help: './docs/help',
+  dsl: { rows: { entry: './src/row.ts' } },
+  build: { workers: { count: './src/count.worker.ts' } },
+});
+`,
+  'src/features/memos/feature.ts': `import { defineFeature, entity, text } from '@apackdev/sdk/define';
+
+export const Memo = entity({ title: text() });
+
+export const memos = defineFeature({
+  description: 'Shows rows.',
+  entities: { Memo },
+  surface: { label: 'Memos', icon: 'NotebookPen', page: './page.vue' },
+});
+`,
+  'src/features/memos/page.vue': `<script setup lang="ts">
 const lazy = () => import('./lazy.ts');
 const work = () => new Worker(new URL('./page.worker.ts', import.meta.url), { type: 'module' });
 </script>
 <template><button class="rows text-[#abcdef]" @click="lazy" @focus="work">Rows</button></template>
-<style src="./canvas.css"></style>
+<style src="./page.css"></style>
 `,
-  'src/canvas.css': '.rows { color: #123456; }\n',
-  'src/lazy.ts': "export const lazy = 'LAZY';\n",
-  'src/page.worker.ts': "self.postMessage('PAGE');\n",
+  'src/features/memos/page.css': '.rows { color: #123456; }\n',
+  'src/features/memos/lazy.ts': "export const lazy = 'LAZY';\n",
+  'src/features/memos/page.worker.ts': "self.postMessage('PAGE');\n",
   'src/count.worker.ts': "export const count = 'COUNT';\n",
   'src/lifecycle.ts': 'export function apply() {}\n',
   'src/row.ts': 'export interface Row { title: string }\n',
@@ -66,7 +76,7 @@ const work = () => new Worker(new URL('./page.worker.ts', import.meta.url), { ty
 import { join } from 'node:path';
 export default ({ path }: { path: string }) => readdirSync(path).map((file) => JSON.parse(readFileSync(join(path, file), 'utf8')));
 `,
-  'content/rows/first.json': JSON.stringify({ entity: FIXTURE_ENTITY, title: 'First row' }),
+  'content/rows/first.json': JSON.stringify({ title: 'First row' }),
   'docs/help/start.md': '# Start\nFirst article\n',
   'public/nested/proof.txt': 'PUBLIC',
   // The bundle takes this name
@@ -82,7 +92,6 @@ beforeAll(async () => {
   whole = packFixture({
     at: path.join(parent, 'whole'),
     nodeModules: path.join(REPO_ROOT, 'node_modules'),
-    manifest: MANIFEST,
     files: FILES,
   });
   const { code, output } = await callCli(whole, 'build');
@@ -101,6 +110,12 @@ afterAll(() => {
 
 const dist = (root: string) => path.join(root, 'dist');
 const revision = (root: string) => readPackBuild(dist(root)).revision;
+/** Every script a window can load of the pack: a page is in a file of its own, which it loads as it draws it */
+const windowScripts = (root: string) =>
+  Object.keys(readPackBuild(dist(root)).integrity.files)
+    .filter((file) => file.endsWith('.js'))
+    .map((file) => fs.readFileSync(path.join(dist(root), file), 'utf8'))
+    .join('\n');
 /** Which `dist` this is: a build that does nothing leaves the folder there was */
 const placed = (root: string) => fs.statSync(dist(root), { bigint: true }).ino;
 
@@ -138,7 +153,7 @@ it('writes every part of the pack, sealed, and a receipt that says nothing of th
   expect(Object.keys(integrity.files)).toEqual(
     expect.arrayContaining([
       'apack.json',
-      'types/snapshot.json',
+      'snapshot.json',
       'runtime/index.cjs',
       'runtime/index.cjs.map',
       'runtime/workers/count.cjs',
@@ -173,7 +188,7 @@ it('does nothing when nothing changed, wherever the pack is, and makes the same 
   const root = copy();
   const there = placed(root);
   // A file saved with what it held is the file it was
-  fs.utimesSync(path.join(root, 'src/surface.ts'), new Date(), new Date());
+  fs.utimesSync(path.join(root, 'src/lifecycle.ts'), new Date(), new Date());
   expect(await build(root)).toContain('dist/ is up to date');
   expect(placed(root)).toBe(there);
 
@@ -199,16 +214,28 @@ it('builds again over output something changed, and for options that ask for mor
 
 it('names every stage that failed at once, and leaves the dist there was', async () => {
   const root = copy({
-    'src/lifecycle.ts': "import './missing.ts';\nexport function apply() {}\n",
+    'src/features/memos/be/log.ts': "console.log('memos');\n",
     'content/rows/first.json': 'not JSON',
-    'docs/help/start.md': 'An article without a title\n',
-    'src/Canvas.vue': '<template><button>Rows</template>\n',
+    'src/row.ts': "export type { Row } from './missing.ts';\n",
+    'src/features/memos/page.vue': '<template><button>Rows</template>\n',
   });
   const output = await failedBuild(root);
   expect(output).toContain('Build failed, and dist/ is as it was:');
-  for (const stage of ['backend', 'content', 'snapshot', 'frontend']) expect(output).toContain(`\n  - ${stage}: `);
+  for (const stage of ['rules', 'content', 'definitions', 'frontend']) expect(output).toContain(`\n  - ${stage}: `);
   expect(revision(root)).toBe(revision(whole));
   expect(fs.existsSync(path.join(root, PACK_BUILD_STAGING_DIR))).toBe(false);
+});
+
+it('stops at a pack that cannot be described, naming all that has to change in it', async () => {
+  const root = copy({ 'docs/help/start.md': 'An article without a title\n' });
+  fs.rmSync(path.join(root, 'src/features/memos/page.vue'));
+  const output = await failedBuild(root);
+  expect(output).toContain(`
+  - backend: Pack "${ID}" is not right yet:
+  features.memos.surface.page names src/features/memos/page.vue, which doesn't exist
+  docs/help/start.md has to begin with its title, as "# Getting started" is one`);
+  expect(output).not.toContain('- frontend: ');
+  expect(revision(root)).toBe(revision(whole));
 });
 
 it('fails naming the file when one changed during the build', async () => {
@@ -237,14 +264,15 @@ it('refuses a file outside the pack, whichever stage used it, and takes one link
     'src/lifecycle.ts': "import { backend } from '../../outside/backend.ts';\nexport function apply() { return backend; }\n",
     'src/rows.ts': "import { content } from '../../outside/content.ts';\nexport default () => content;\n",
     'src/row.ts': "export type { Row } from '../../outside/definitions.ts';\n",
-    'src/canvas.css': '@import "../../outside/frontend.css";\n.rows { background: url("../../outside/image.svg?no-inline"); }\n',
+    'src/features/memos/page.css':
+      '@import "../../../../outside/frontend.css";\n.rows { background: url("../../../../outside/image.svg?no-inline"); }\n',
   });
   const files = ['backend.ts', 'content.ts', 'definitions.ts', 'frontend.css', 'image.svg'].map((file) => `../outside/${file}`);
   expect(await failedBuild(root)).toContain(`the pack uses ${files.join(', ')}, which no build would notice a change to`);
   expect(revision(root)).toBe(revision(whole));
 
-  const linked = copy({ 'src/canvas.css': '@import "./shared.css";\n' });
-  fs.symlinkSync(path.join(parent, 'outside', 'frontend.css'), path.join(linked, 'src', 'shared.css'));
+  const linked = copy({ 'src/features/memos/page.css': '@import "./shared.css";\n' });
+  fs.symlinkSync(path.join(parent, 'outside', 'frontend.css'), path.join(linked, 'src/features/memos/shared.css'));
   await build(linked);
   expect(fs.readFileSync(path.join(dist(linked), 'runtime/fe.css'), 'utf8')).toContain('#654321');
 });
@@ -299,9 +327,7 @@ it('ends when it is done, though a module of the pack left something open', asyn
 
 // What a `pack.ts` defines is known by running it, which the build does in its own process
 it('is ended by a signal while it runs a pack.ts, and ends by itself though that left something open', async () => {
-  const root = definedPackFixture({ at: path.join(parent, 'defined'), nodeModules: path.join(REPO_ROOT, 'node_modules') });
-  await build(root);
-  const built = revision(root);
+  const root = copy();
   const definition = fs.readFileSync(path.join(root, 'pack.ts'), 'utf8');
   write(root, { 'pack.ts': `import './src/held.ts';\n${definition}`, 'src/held.ts': HELD_MODULE });
 
@@ -309,18 +335,18 @@ it('is ended by a signal while it runs a pack.ts, and ends by itself though that
   await buildHeld(root);
   ended.child.kill('SIGINT');
   expect((await ended.closed)[1], ended.output()).toBe('SIGINT');
-  expect(revision(root)).toBe(built);
+  expect(revision(root)).toBe(revision(whole));
 
   letBuildGo(root);
   const finished = startBuild(root);
   expect((await finished.closed)[0], finished.output()).toBe(0);
-  expect(revision(root)).not.toBe(built);
+  expect(revision(root)).not.toBe(revision(whole));
 });
 
 it("leaves all that a checkout's app takes from a build as it was when only a page changed", async () => {
-  const root = copy({ 'src/Canvas.vue': '<template><button>Another page</button></template>\n' });
+  const root = copy({ 'src/features/memos/page.vue': '<template><button>Another page</button></template>\n' });
   await build(root);
-  expect(fs.readFileSync(path.join(dist(root), 'runtime/fe.js'), 'utf8')).toContain('Another page');
+  expect(windowScripts(root)).toContain('Another page');
   expect(backendRevision(root)).toBe(backendRevision(whole));
 });
 
@@ -338,17 +364,14 @@ it('makes the same bytes whatever NODE_ENV the shell has', async () => {
 it("leaves the frontend out of a development build only where the app's dev server compiles it", async () => {
   const root = copy();
   await build(root, '--dev', '--force');
-  const bundled = fs.readFileSync(path.join(dist(root), 'runtime/fe.js'), 'utf8');
-  expect(bundled).toContain('Rows');
+  expect(windowScripts(root)).toContain('Rows');
 
-  vi.mocked(discoverDevPackFrontends).mockImplementation(() => [
-    { id: MANIFEST.id, feEntry: path.join(root, 'src/__generated__/pack-entry-fe.ts') },
-  ]);
+  vi.mocked(discoverDevPackFrontends).mockImplementation(() => [{ id: ID, feEntry: path.join(root, FRONTEND_ENTRY) }]);
   expect(await build(root, '--dev', '--force')).toContain("left out: the app's dev server compiles it from source");
   const standIn = pathToFileURL(path.join(dist(root), 'runtime/fe.js')).href;
-  await expect(import(/* @vite-ignore */ standIn)).rejects.toThrow('only npm run dev serves. Run "apack pack build"');
+  await expect(import(/* @vite-ignore */ standIn)).rejects.toThrow('only npm run dev and apack pack dev serve. Run "apack pack build"');
   // Everything else is there
-  expect(readPackBuild(dist(root)).snapshot.manifest.id).toBe(MANIFEST.id);
+  expect(readPackBuild(dist(root)).manifest.id).toBe(ID);
   expect(fs.existsSync(path.join(dist(root), 'runtime/index.cjs.map'))).toBe(true);
 
   // An app without a dev server has to have it, so that build isn't enough for one, and this one is for either
@@ -368,7 +391,7 @@ it("keeps a development build's definitions until something they are made from c
   expect(rows()).toContain('of a folder');
   vi.mocked(bundleDslDefs).mockClear();
 
-  write(root, { 'src/Canvas.vue': '<template><button>Another page</button></template>\n' });
+  write(root, { 'src/features/memos/page.vue': '<template><button>Another page</button></template>\n' });
   expect(await build(root, '--dev')).toContain('kept: nothing they are made from changed');
   expect(bundleDslDefs).not.toHaveBeenCalled();
   expect(rows()).toContain('of a folder');

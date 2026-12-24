@@ -5,11 +5,10 @@ import fs from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { _declarationRevision, PACK_SNAPSHOT_FORMAT } from '@apackdev/pack-format';
 import { _appDirOf } from '@apackdev/sdk/env';
-import { createNativePackTestRegistry } from '@apackdev/host/testing';
 import './test-host.ts';
-import { eventContractsFixture, sealBuild } from './build-fixture.ts';
+import { runnablePack, writeBuild } from '../../../src/testing/builds.ts';
+import { createPackRegistry } from '../../../src/packs/registry.ts';
 import { PACK_LAYOUT } from '../../../src/packs/layout.ts';
 import { installDevPack } from '../../../src/packs/runtime/dev-install.ts';
 import { reloadPackById } from '../../../src/packs/runtime/reload.ts';
@@ -19,45 +18,22 @@ const ID = 'dev-pack';
 let tmpDir: string;
 let source: string;
 let origEnv: { env?: string; userDataDir?: string };
-const registry = createNativePackTestRegistry();
+const registry = createPackRegistry();
 const bus = { send: vi.fn() };
 
 const packDir = () => path.join(_appDirOf(tmpDir), 'packs', ID);
 const recordsFile = () => path.join(_appDirOf(tmpDir), 'installed-packs.json');
 
-/** A pack source directory holding a completed build of one feature with a system */
+/** Puts a build into the pack's own folder: one feature with a system, which can't start when `failInit` */
 function writeSource(version = '1.0.0', failInit = false) {
-  const manifest = {
-    id: ID,
-    name: ID,
+  const { manifest, files } = runnablePack({
     version,
-    features: { widget: { description: 'Widget.', system: { entry: 'system.ts' } } },
-    ...(failInit && { lifecycle: { onInit: 'hooks.ts#onInit' } }),
-  };
-  fs.mkdirSync(path.join(source, 'dist', 'runtime'), { recursive: true });
-  fs.mkdirSync(path.join(source, 'dist', 'types'), { recursive: true });
-  fs.writeFileSync(path.join(source, 'apack.json'), JSON.stringify(manifest));
-  const revision = _declarationRevision(manifest);
-  fs.writeFileSync(
-    path.join(source, 'dist', PACK_LAYOUT.runtimeEntry),
-    `module.exports = { registration: {
-    id: '${ID}', declarationRevision: '${revision}',
-    ${failInit ? "lifecycle: { onInit() { throw new Error('startup refused'); } }," : ''}
-    features: { widget: { system: { machine: { id: 'widget' }, receives: [] } } } } };`,
-  );
-  fs.writeFileSync(
-    path.join(source, 'dist', PACK_LAYOUT.snapshot),
-    JSON.stringify({
-      declarationRevision: revision,
-      format: PACK_SNAPSHOT_FORMAT,
-      manifest,
-      eventContracts: eventContractsFixture(manifest),
-      types: { entities: {}, relKinds: {}, roles: {} },
-      entityDestinations: {},
-      facades: {},
-    }),
-  );
-  sealBuild(source);
+    definition: `{
+      id: '${ID}', name: '${ID}', ${failInit ? "onInit() { throw new Error('startup refused'); }," : ''}
+      features: { widget: defineFeature({ description: 'Widget', system: state()({ data: {}, on: { PING: () => undefined } }) }) },
+    }`,
+  });
+  writeBuild(path.join(source, 'dist'), manifest, { files });
 }
 
 beforeEach(() => {
@@ -134,10 +110,10 @@ it.each([
     failInit ? /may not survive.*startup refused/ : /may not survive.*journal directory sync refused/,
   );
   expect(readInstalledPacks(recordsFile())).toMatchObject([{ id: ID, enabled, updatesWith: shipped ? 'app' : 'user' }]);
-  expect(registry.catalog.get(ID)).toMatchObject({ enabled, snapshot: { manifest: { version: '2.0.0' } } });
+  expect(registry.catalog.get(ID)).toMatchObject({ enabled, manifest: { version: '2.0.0' } });
   expect(bus.send).toHaveBeenCalledWith({ type: 'PACK_CHANGED', packId: ID });
   if (enabled && !failInit) {
-    expect(registry.packOrigin(ID)?.version).toBe('2.0.0');
+    expect(registry.loadedPacks()[0].manifest.version).toBe('2.0.0');
     expect(bus.send).toHaveBeenCalledWith({ type: 'RELOAD_PACK', packId: ID, systemIds: [`${ID}/widget`] });
   } else {
     expect(registry.getPackRegistration(ID)).toBeNull();

@@ -1,51 +1,64 @@
 <template>
-  <!-- A repository's own configuration and hooks can name programs for git to run. Until it is trusted, git is
-       not run in it, and this says what it would have run -->
-  <div class="p-3 border-b border-yellow-800 bg-yellow-900/10" data-testid="trust-request">
-    <p class="text-sm text-yellow-500">
-      <ShieldAlert class="inline w-4 h-4 mr-1" />
-      This repository has {{ what }} that make git run programs. Git has not been run here.
+  <!-- Git was not run for what the repository would have it run, or won't read what another user owns: a person says whether it may -->
+  <div
+    role="alert"
+    class="shrink-0 border-b border-line bg-warning/10 p-3 text-xs text-fg-muted"
+    :data-testid="trust ? 'trust-request' : 'ownership-request'"
+  >
+    <p class="flex items-start gap-1.5 text-sm text-warning">
+      <ShieldAlert :size="14" class="mt-0.5 shrink-0" aria-hidden="true" />
+      <template v-if="trust">This repository has {{ what }} that make git run programs. Git has not been run here.</template>
+      <template v-else>Another user owns this repository, so git won't use it.</template>
     </p>
-    <ul class="mt-2 space-y-1 text-xs text-neutral-300">
-      <li
-        v-for="ask in request.asks.slice(0, shown)"
-        :key="ask.kind === 'hook' ? `hook ${ask.name}` : `${ask.file} ${ask.key}`"
-        class="truncate"
-        :title="ask.file"
-      >
-        <template v-if="ask.kind === 'hook'"> <span class="text-neutral-500">hook</span> <code>{{ ask.name }}</code> </template>
-        <template v-else>
-          <span class="text-neutral-500">setting</span> <code>{{ ask.key }}</code> = <code>{{ ask.value }}</code>
-        </template>
-      </li>
-      <li v-if="request.asks.length > shown" class="text-neutral-500">and {{ request.asks.length - shown }} more</li>
-    </ul>
-    <p class="mt-2 text-xs text-neutral-500">
-      Trust it only if you know where it came from. Trusting it lets git run these here, as it does in a terminal.
-    </p>
-    <button
-      class="px-2 py-1 mt-2 text-xs rounded text-neutral-100 bg-neutral-800 hover:bg-neutral-700"
-      data-testid="trust-repository"
-      @click="emit('trust')"
+    <template v-if="trust">
+      <ul class="mt-2 space-y-1">
+        <Tooltip v-for="ask in trust.asks.slice(0, LISTED)" :key="`${ask.file} ${nameOf(ask)}`" :text="ask.file">
+          <li class="truncate">
+            {{ ask.kind }} <code class="text-fg">{{ nameOf(ask) }}</code>
+            <template v-if="ask.kind === 'setting'"> = <code class="text-fg">{{ ask.value }}</code></template>
+          </li>
+        </Tooltip>
+        <li v-if="trust.asks.length > LISTED">and {{ trust.asks.length - LISTED }} more</li>
+      </ul>
+      <p class="mt-2">Trust it only if you know where it came from. Trusting it lets git run these here, as it does in a terminal.</p>
+    </template>
+    <template v-else-if="ownership">
+      <Tooltip :text="ownership.directory" repeats>
+        <p class="mt-1 truncate font-mono text-fg">{{ ownership.directory }}</p>
+      </Tooltip>
+      <p class="mt-2">Trusting it adds it to git's safe.directory in your global git configuration, as git suggests.</p>
+    </template>
+    <Button
+      size="sm"
+      class="mt-2"
+      :loading="commit && commit.pending.trustRepository + commit.pending.trustOwnership > 0"
+      @click="send({ type: trust ? 'commit.TRUST_REPOSITORY' : 'commit.TRUST_OWNERSHIP' })"
+      >Trust this repository</Button
     >
-      Trust this repository
-    </button>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue';
 import { ShieldAlert } from 'lucide-vue-next';
+import type { Read } from '@apackdev/state';
+import Button from '@apackdev/ui/design/Button';
+import Tooltip from '@apackdev/ui/design/Tooltip';
 import type { TrustRequest } from '#features/sourceControl/be/types.ts';
+import { useCommit } from './useCommit.ts';
 
-const props = defineProps<{ request: TrustRequest }>();
-const emit = defineEmits<{ trust: [] }>();
+const { trust } = defineProps<{ trust?: Read<TrustRequest>; ownership?: { readonly directory: string } }>();
+
+const { commit, send } = useCommit();
 
 /** The most of what it would run that is listed: the rest is counted */
-const shown = 8;
+const LISTED = 8;
+
+const nameOf = (ask: Read<TrustRequest>['asks'][number]) => (ask.kind === 'hook' ? ask.name : ask.key);
+
 const what = computed(() => {
-  const settings = props.request.asks.some((ask) => ask.kind === 'setting');
-  const hooks = props.request.asks.some((ask) => ask.kind === 'hook');
-  return settings && hooks ? 'settings and hooks' : hooks ? 'hooks' : 'settings';
+  const kinds = new Set(trust?.asks.map((ask) => ask.kind));
+  if (kinds.size === 2) return 'settings and hooks';
+  return kinds.has('hook') ? 'hooks' : 'settings';
 });
 </script>

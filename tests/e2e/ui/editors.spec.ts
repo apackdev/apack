@@ -35,6 +35,12 @@ async function openFile(page: Page, name: string) {
   await page.getByRole('treeitem', { name, exact: true }).click();
 }
 
+/** Shows how a file differs from what was committed */
+async function openChange(page: Page, name: string) {
+  await tellCode(page, { type: 'SELECT_PANEL', panel: 'commit' });
+  await page.getByRole('tree', { name: 'Changes' }).getByText(name, { exact: true }).click();
+}
+
 /** The console for queries, whose editor is the app's own and no pack's */
 async function openConsole(app: AppDriver, page: Page) {
   await app.navigate(DEVELOPER);
@@ -70,8 +76,7 @@ test('a file is typed in, saved, and shown against what was committed', async ({
   await appPage.keyboard.press('ControlOrMeta+s');
   await expect.poll(() => read('greeting.txt')).toBe('bonjour');
 
-  await tellCode(appPage, { type: 'SELECT_PANEL', panel: 'commit' });
-  await appPage.locator('[title="greeting.txt"]').getByRole('button', { name: 'greeting.txt', exact: true }).click();
+  await openChange(appPage, 'greeting.txt');
   const diff = appPage.locator('.monaco-diff-editor');
   await expect(diff).toContainText('hello');
   await expect(diff).toContainText('bonjour');
@@ -167,8 +172,7 @@ test('an editor that was closed is let go of', async ({ app, appPage }) => {
     await expect(text).toContainText('greeting');
     await remember(appPage);
 
-    await tellCode(appPage, { type: 'SELECT_PANEL', panel: 'commit' });
-    await appPage.locator('[title="greet.ts"]').getByRole('button', { name: 'greet.ts', exact: true }).click();
+    await openChange(appPage, 'greet.ts');
     await expect(appPage.locator('.monaco-diff-editor').getByRole('button', { name: /^Revert Block/ })).toBeVisible();
     await remember(appPage);
 

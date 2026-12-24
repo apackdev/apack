@@ -1,16 +1,21 @@
 # `@apackdev/pack-build`
 
-Node-only pack compiler kernel: entry/facade TypeScript codegen (`generatePackFiles`), content compilers (`compilePack`, markdown/flows/items), help compilation (`compileHelp`), settings type generation (`generateSettingsTypes`), and source validation (`validateManifest`, `validatePackSources`).
+Reads the source of a pack and compiles what no bundler does. It runs in Node, in the CLI and in the test harness, which
+both carry it in their bundles; the app never loads it.
 
-## Code generation
+- `src/pack/` is the pack itself. `describePackSource` takes what the pack's `pack.ts` exports, once that has run, and
+  answers all that a build needs: the manifest, the help, the content to compile, the machines, the modules to generate.
+  It throws everything that keeps the pack from being built, in one error. `describeImportedPack` is the same for a test
+  that imported the `pack.ts` itself.
+- `src/pack/doors.ts` and `frontend.ts` write `src/__generated__/`. A door is a binding over the types of the pack's own
+  modules and repeats none of its facts, so the listing of the folders is all it takes to write the backend's.
+- `src/content-compiler.ts` turns the content of a pack into data: `content/format.ts` for a format of the pack's own,
+  `compilers/` for the SDK's kinds.
+- `src/validate-graphs.ts` reads the pack's machines with the compiler and holds them to each other.
 
-`generatePackFiles` (`src/generate-entries.ts`) builds one context from the manifest and its dependencies
-(`src/generate/context.ts`) and hands it to an emitter per generated module, `src/generate/<area>.ts`, whose header names
-the modules it writes. An emitter reads the context and returns text; what two of them need is worked out once in the
-context. To add a generated module, write its emitter there and list it in `generatePackFiles`.
+## Rules
 
-## Invariants
-
-- **Private workspace package inlined into `@apackdev/cli` and `@apackdev/testing`:** Depends only on `@apackdev/sdk` and `@apackdev/pack-format` (never `@apackdev/host`).
-- **Compiler dependencies stay here:** `esbuild`, `typescript`, `yaml`, `mdast-util-from-markdown`, `mdast-util-to-markdown`, and `json-schema-to-typescript` live here rather than in `@apackdev/sdk` or `@apackdev/pack-format`.
-- **Ajv stays in `@apackdev/host`:** Callers that validate settings schemas pass `{ validate }` / `validateSettings` callbacks (`@apackdev/host/settings`) into `generateSettingsTypes` and `generatePackFiles`.
+- It depends on `@apackdev/sdk` and `@apackdev/pack-format`, never on `@apackdev/host`. What only the app can say of a pack
+  (whether its settings hold against their schema) is said where both are at hand, in the CLI.
+- The compilers stay here: `esbuild`, `typescript`, `yaml` and `mdast` are no dependency of the SDK or of the pack format.
+- It knows no pack's own content by name (`packages/internal-repo-checks/tests/no-pack-content-specifics.tree.spec.ts`).

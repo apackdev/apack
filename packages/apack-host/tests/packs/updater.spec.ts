@@ -1,11 +1,15 @@
-import { writeInstalledPackFixture } from './runtime/build-fixture.ts';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { checkForUpdates, findLatestRelease } from '../../src/packs/updater.ts';
 import { readInstalledPacks, writeInstalledPacks } from '../../src/packs/installed.ts';
+import { testPack } from '@apackdev/host/testing';
 import { _appDirOf } from '@apackdev/sdk/env';
+import { startTestRuntime } from '@apackdev/sdk/testing';
+import { writeBuild } from '../../src/testing/builds.ts';
+
+startTestRuntime({ appVersion: '1.0.0' });
 
 const recordedPacks = () => readInstalledPacks();
 
@@ -194,7 +198,7 @@ describe('checkForUpdates', () => {
   /** The pack on disk, which is what makes it installed and where its version comes from */
   function installed(id: string, version: string) {
     const dir = path.join(_appDirOf(userDataDir), 'packs', id);
-    writeInstalledPackFixture(dir, { id, name: id, version });
+    writeBuild(dir, testPack({ id, version }).manifest);
   }
 
   it('never fetches or offers remote releases for an app-managed record with a stray remote source', async () => {

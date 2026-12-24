@@ -1,8 +1,9 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { testPack } from '@apackdev/host/testing';
+import { choice, number, text } from '@apackdev/sdk/define';
 import { boundEars, untypedQuery, untypedUpsert, untypedWrite } from '@apackdev/sdk/ears';
 import { resetTestData } from '@apackdev/sdk/testing';
 import type { EARS } from '@apackdev/sdk';
-import type { PackRegistration } from '@apackdev/sdk/framework';
 import type { SettingsTarget } from '@apackdev/sdk/types';
 import { registry } from '../../packs/runtime/test-host.ts';
 import { SettingsRefusedError } from '../../../src/features/settings/document.ts';
@@ -13,29 +14,22 @@ const THREADS = 'default-setup/threads' as import('@apackdev/sdk/ids').FeatureRe
 const feature: SettingsTarget = { kind: 'feature', featureRef: THREADS };
 const assistant: SettingsTarget = { kind: 'pack', packId: 'default-setup', groupId: 'assistant' };
 const app: SettingsTarget = { kind: 'app' };
-const assistantDefinition = {
-  defaults: { name: '' },
-  schema: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'], additionalProperties: false },
-};
-const pack: PackRegistration = {
-  id: 'default-setup',
-  settings: { assistant: assistantDefinition },
-  features: {
-    threads: {
-      settings: {
-        defaults: { limit: 10, sort: 'newest' },
-        schema: {
-          type: 'object',
-          properties: { limit: { type: 'integer', exclusiveMinimum: 0 }, sort: { type: 'string', enum: ['newest', 'oldest'] } },
-          required: ['limit', 'sort'],
-          additionalProperties: false,
+const assistantGroup = { title: 'Assistant', fields: { name: text({ default: '' }) } };
+registry.registerPack(
+  testPack({
+    id: 'default-setup',
+    settings: { assistant: assistantGroup },
+    features: {
+      threads: {
+        settings: {
+          limit: number({ default: 10, min: 1, step: 1 }),
+          sort: choice({ options: ['newest', 'oldest'], default: 'newest' }),
         },
       },
     },
-  },
-};
-registry.registerPack(pack);
-afterAll(() => registry.unregisterPack(pack.id));
+  }),
+);
+afterAll(() => registry.unregisterPack('default-setup'));
 let store: ReturnType<typeof createSettingsStore>;
 beforeEach(() => {
   resetTestData();
@@ -131,7 +125,7 @@ describe('definitions and explicit choices', () => {
   });
 
   it('keeps identically named groups independent across packs', () => {
-    registry.registerPack({ id: 'another', settings: { assistant: assistantDefinition } });
+    registry.registerPack(testPack({ id: 'another', settings: { assistant: assistantGroup } }));
     try {
       const other: SettingsTarget = { kind: 'pack', packId: 'another', groupId: 'assistant' };
       store.set(assistant, ['name'], 'Ada');
@@ -401,7 +395,7 @@ describe('explicit settings recovery', () => {
 
   it('attributes schema problems and refuses typed reads of the invalid values', () => {
     const recovery = corrupt({ features: { [THREADS]: { limit: 'invalid' } } });
-    expect(recovery.problems).toContainEqual({ target: feature, path: ['limit'], message: 'must be integer' });
+    expect(recovery.problems).toContainEqual({ target: feature, path: ['limit'], message: 'must be number' });
     expect(() => store.get(feature)).toThrow("aren't valid");
     expect(() => store.getAll()).toThrow("aren't valid");
     expect(() => store.getSnapshot()).toThrow("aren't valid");
@@ -448,22 +442,20 @@ describe('explicit settings recovery', () => {
 
   it('requires explicit owner selection for a conditional schema rather than inferring deletions from error paths', () => {
     const id = 'conditional-settings';
-    registry.registerPack({
-      id,
-      settings: {
-        options: {
-          defaults: { mode: 'basic', keep: 'default' },
-          schema: {
-            type: 'object',
-            properties: { mode: { enum: ['basic', 'advanced'] }, keep: { type: 'string' } },
-            required: ['mode', 'keep'],
-            if: { properties: { mode: { const: 'advanced' } } },
-            // oxlint-disable-next-line unicorn/no-thenable -- JSON Schema conditional, not a promise callback.
-            then: { properties: { details: { type: 'string' } }, required: ['details'] },
-          },
-        },
+    const pack = testPack({ id });
+    const options = {
+      title: 'Options',
+      defaults: { mode: 'basic', keep: 'default' },
+      schema: {
+        type: 'object',
+        properties: { mode: { enum: ['basic', 'advanced'] }, keep: { type: 'string' } },
+        required: ['mode', 'keep'],
+        if: { properties: { mode: { const: 'advanced' } } },
+        // oxlint-disable-next-line unicorn/no-thenable -- JSON Schema conditional, not a promise callback.
+        then: { properties: { details: { type: 'string' } }, required: ['details'] },
       },
-    });
+    };
+    registry.registerPack({ ...pack, manifest: { ...pack.manifest, settings: { options } } });
     try {
       const target: SettingsTarget = { kind: 'pack', packId: id, groupId: 'options' };
       const data = { app: { personal: { name: 'Keep' } }, packs: { [id]: { options: { mode: 'advanced', keep: 'My choice' } } } };

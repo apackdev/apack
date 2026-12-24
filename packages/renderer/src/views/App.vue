@@ -19,10 +19,10 @@ const recovery = useSettingsRecovery();
  * always `undefined` and a pack contributing a welcome screen has nothing drawn for it on the one boot it is
  * meant for.
  */
-const WelcomeComponent = shallowRef(fePacks.getAppExtension('welcome'));
+const WelcomeComponent = shallowRef(fePacks.appExtension('welcome'));
 onScopeDispose(
   fePacks.onChanged(() => {
-    WelcomeComponent.value = fePacks.getAppExtension('welcome');
+    WelcomeComponent.value = fePacks.appExtension('welcome');
   }),
 );
 const { state: shell } = useHostState('application');

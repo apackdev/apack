@@ -17,8 +17,8 @@ const snapshot = (name: string): SettingsSnapshot => ({
   runId: 'run',
   revision: 0,
   status: 'ready',
-  values: { app: { appearance: 'dark', attention, shortcuts: {}, personal: { name }, projects: [] }, packs: {}, features: {} },
-  catalog: { revision: 0, app: { schema: { type: 'object' }, defaults: {} }, packs: {}, features: {}, dependencies: {} },
+  values: { app: { appearance: 'dark', attention, shortcuts: {}, personal: { name, address: {} }, projects: [] }, packs: {}, features: {} },
+  catalog: { revision: 0, app: { title: 'App', schema: { type: 'object' }, defaults: {} }, packs: {}, features: {} },
 });
 
 let backend: ReturnType<typeof main.connect>;
