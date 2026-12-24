@@ -109,6 +109,10 @@ export const MessageText = entity({
 });
 export type MessageText = RowOf<typeof MessageText>;
 
+/** What a tool does, whatever its agent calls it. The window sums up by it what a reply used */
+export const TOOL_KINDS = ['read', 'write', 'edit', 'search', 'fetch', 'run', 'delegate'] as const;
+export type ToolKind = (typeof TOOL_KINDS)[number];
+
 /**
  * One use of a tool, in the block that lists them. It is a row while the agent works, because it changes by itself: it starts,
  * and later has gone well or not, with what came of it, which may be a whole file. `entryId` is the agent's id of it, and its
@@ -117,6 +121,8 @@ export type MessageText = RowOf<typeof MessageText>;
 export const ToolEntry = entity({
   entryId: text(),
   tool: text(),
+  /** Absent where the tool does none of these things */
+  kind: optional(choice({ options: TOOL_KINDS })),
   summary: text(),
   status: choice({ options: ['running', 'ok', 'denied', 'error'] }),
   durationMs: optional(number()),

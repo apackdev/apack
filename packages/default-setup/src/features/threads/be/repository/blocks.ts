@@ -21,7 +21,7 @@ export const SEGMENTS_BEFORE_FOLD = 32;
  * What a block says of a tool's use. Its `details`, which may be a whole file that was read, are not among it: a message is
  * read with everything that is appended to it, and they are shown to who asks for them (`entryDetailsOf`)
  */
-const ENTRY_FIELDS = ['entryId', 'tool', 'summary', 'status', 'durationMs', 'outputSummary'] as const;
+const ENTRY_FIELDS = ['entryId', 'tool', 'kind', 'summary', 'status', 'durationMs', 'outputSummary'] as const;
 
 /** Where a block that has stopped growing keeps those details, by entry: beside its `props`, which a message is read with */
 const DETAILS = 'entryDetails';

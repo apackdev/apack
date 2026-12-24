@@ -3,7 +3,7 @@ import type { PackShapes } from '#generated/ears.ts';
 import type { IdOf, Held } from '@apackdev/sdk/define';
 import type { Turn } from '#features/agents/entities.ts';
 
-import type { Message } from '../entities.ts';
+import type { Message, ToolKind } from '../entities.ts';
 import type { settings } from '../settings.ts';
 
 /** A block of a message as it is made: its kind, by which the window knows what draws it, and what that is given */
@@ -28,8 +28,9 @@ export interface StoredBlock extends BlockConfig {
 export interface ToolActivityEntry {
   /** What the agent calls this use of it */
   id: string;
-  /** The tool, as the agent calls it */
+  /** The tool, as the agent calls it, and what it does, where that is one of the things most do */
   tool: string;
+  kind?: ToolKind;
   /** What it was given, in a line: a file's path, a command */
   summary: string;
   status: 'running' | 'ok' | 'denied' | 'error';
