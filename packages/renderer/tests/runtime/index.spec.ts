@@ -20,8 +20,8 @@ const stateSystem = {
   read: () => ({
     at: 'running.connected',
     data: {
-      surfaceIds: ['default-setup/notes', 'default-setup/settings'],
-      activeSurfaceId: 'default-setup/notes',
+      surfaceIds: ['default-setup/pages', 'default-setup/settings'],
+      activeSurfaceId: 'default-setup/pages',
       defaultToggles: { canvas: false },
     },
   }),

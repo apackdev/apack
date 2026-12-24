@@ -83,7 +83,7 @@ it('shows the surface that is open from under a maximized chat, unless the chat 
     app.send({ type: 'OPEN_SURFACE', surface: surface.id, events: [] });
     return isMaximized();
   };
-  expect(maximized(recording('default-setup/notes'))).toBe(false);
+  expect(maximized(recording('default-setup/pages'))).toBe(false);
   expect(maximized({ ...recording('default-setup/threads'), chat: {} })).toBe(true);
 });
 
