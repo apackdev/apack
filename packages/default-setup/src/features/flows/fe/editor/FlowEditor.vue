@@ -52,26 +52,19 @@
 
     <PausedBar />
     <LoadState :of="[stored, catalog]" what="the flow" />
-    <div
-      v-if="isBehind"
-      role="alert"
-      class="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-line bg-warning/10 px-3 py-1.5 text-sm text-warning"
-    >
-      <span>This flow was changed somewhere else since you began.</span>
-      <Button v-if="comparedWith !== 'stored'" size="sm" variant="ghost" @click="comparedWith = 'stored'">Compare</Button>
-      <Button size="sm" variant="ghost" @click="settle(keepMine)">Go on with mine</Button>
-      <Button size="sm" variant="ghost" @click="settle(takeTheirs)">Take what is there</Button>
-    </div>
-    <p v-else-if="failure" role="alert" class="shrink-0 border-b border-line bg-danger/10 px-3 py-1.5 text-sm text-danger">
-      It wasn't saved. {{ failure.message }}
-    </p>
-    <div
-      v-if="isOutdated && !comparedWith"
-      class="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-line bg-info/10 px-3 py-1.5 text-sm text-info"
-    >
-      <span>The app ships a newer version than the one you began with.</span>
-      <Button size="sm" variant="ghost" tone="accent" @click="comparedWith = 'shipped'">Compare</Button>
-    </div>
+    <Banner v-if="isBehind" tone="warning" role="alert">
+      This flow was changed somewhere else since you began.
+      <template #actions>
+        <Button v-if="comparedWith !== 'stored'" size="sm" @click="comparedWith = 'stored'">Compare</Button>
+        <Button size="sm" @click="settle(keepMine)">Go on with mine</Button>
+        <Button size="sm" @click="settle(takeTheirs)">Take what is there</Button>
+      </template>
+    </Banner>
+    <Banner v-else-if="failure" tone="danger">It wasn't saved. {{ failure.message }}</Banner>
+    <Banner v-if="isOutdated && !comparedWith" tone="info">
+      The app ships a newer version than the one you began with.
+      <template #actions><Button size="sm" @click="comparedWith = 'shipped'">Compare</Button></template>
+    </Banner>
 
     <FlowChanges
       v-if="comparedWith && compared"
@@ -105,6 +98,7 @@
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
 import { notify, usePageCommands, usePlace } from '@apackdev/sdk/fe';
 import { isEqual } from '@apackdev/sdk/utils/pure';
+import Banner from '@apackdev/ui/design/Banner';
 import Button from '@apackdev/ui/design/Button';
 import EmptyState from '@apackdev/ui/design/EmptyState';
 import IconButton from '@apackdev/ui/design/IconButton';

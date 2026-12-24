@@ -141,6 +141,11 @@
       "types": "./dist/design/Badge.d.ts",
       "default": "./dist/design/Badge.js"
     },
+    "./design/Banner": {
+      "@apackdev/source": "./src/design/Banner.ts",
+      "types": "./dist/design/Banner.d.ts",
+      "default": "./dist/design/Banner.js"
+    },
     "./design/Button": {
       "@apackdev/source": "./src/design/Button.ts",
       "types": "./dist/design/Button.d.ts",

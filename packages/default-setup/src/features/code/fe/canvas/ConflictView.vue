@@ -1,11 +1,13 @@
 <template>
   <!-- A conflicted file as its three sides, in place of the markers git wrote into one file -->
   <div class="flex h-full flex-col bg-surface" data-testid="conflict-view">
-    <div class="flex shrink-0 items-center gap-2 border-b border-line px-3 py-1.5 text-sm text-fg">
-      <span class="min-w-0 flex-1">Both sides changed {{ path }}. Take one side, or edit the file and stage it.</span>
-      <Button size="sm" data-testid="take-ours" @click="emit('resolve', 'ours')">Take ours</Button>
-      <Button size="sm" data-testid="take-theirs" @click="emit('resolve', 'theirs')">Take theirs</Button>
-    </div>
+    <Banner tone="warning">
+      Both sides changed {{ path }}. Take one side, or edit the file and stage it.
+      <template #actions>
+        <Button size="sm" data-testid="take-ours" @click="emit('resolve', 'ours')">Take ours</Button>
+        <Button size="sm" data-testid="take-theirs" @click="emit('resolve', 'theirs')">Take theirs</Button>
+      </template>
+    </Banner>
     <div class="grid min-h-0 flex-1 grid-cols-3 divide-x divide-line">
       <div v-for="side in sides" :key="side.label" class="flex min-h-0 flex-col">
         <div class="shrink-0 border-b border-line px-3 py-1 text-xs text-fg-subtle">{{ side.label }}</div>
@@ -18,6 +20,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
+import Banner from '@apackdev/ui/design/Banner';
 import Button from '@apackdev/ui/design/Button';
 
 const props = defineProps<{
