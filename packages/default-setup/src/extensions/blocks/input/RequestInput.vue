@@ -1,5 +1,5 @@
 <template>
-  <div ref="block" role="group" :aria-label="name" class="space-y-3">
+  <div ref="block" role="group" :aria-label="name" class="space-y-3" :class="!closed && !isGone && 'w-[480px] max-w-full'">
     <PermissionDetails v-if="request.kind === 'permission'" :request="request" />
     <Button v-else-if="request.kind === 'plan'" variant="link" tone="accent" @click="showPlan(request.artifactId)">Open the plan</Button>
 

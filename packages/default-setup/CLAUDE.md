@@ -457,6 +457,9 @@ The chat gives an input block its `props` as they were sent. Beside them it give
 `response` (the answer) and `blockId`, by which a block keeps what a person has chosen or written and not sent yet
 (`input/parts/block-draft.ts`): it is still there when they come back from another page.
 
+A message in the chat is as wide as what is in it, and a field of text asks for no more than twenty letters. So a block
+with a field says how wide it is (`w-[480px] max-w-full`), and so does one that draws a bar or a table.
+
 ## Extensions
 
 - **Text editor extensions** (`textEditor` in `pack.ts`) — reference suggestions and command viewer decoration. The stored reference node belongs to the native UI pack; default-setup contributes providers and popups. The slash-command popup is **not** one of these: the commands are the app's own derivation over stored documents rather than any pack's contribution, so it is built into the editor (`@apackdev/ui`'s `components/tiptap/extensions/command-suggestion.ts`)
