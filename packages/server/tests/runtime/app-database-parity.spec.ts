@@ -48,7 +48,8 @@ describe('a data dir opened by the app and by openAppDatabase', () => {
     const fromTool = snapshot(db.ears);
     db.close();
 
-    expect(fromApp.entities.length).toBeGreaterThan(10);
+    const compared = new Set(fromApp.entities.map(({ attributes }) => attributes?.entityType));
+    expect([...compared]).toEqual(expect.arrayContaining(['AppState', 'Document', 'PageTree']));
     expect(fromApp.relations.length).toBeGreaterThan(0);
     expect(fromApp.entities.some(({ roles }) => roles.length > 0)).toBe(true);
     expect(fromApp.entities.find(({ id }) => id === 'Document-parity')).toMatchObject({ roles: ['assistant_birth'] });

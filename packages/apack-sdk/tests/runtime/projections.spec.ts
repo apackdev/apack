@@ -12,7 +12,7 @@ import { onLog } from '../../src/logger/logger.ts';
 
 /** What a projection is made from: a type kept in change order */
 const PAPER = { entityTypes: ['Paper'], rowRules: { Paper: { required: ['name'], changeOrder: true } } };
-startTestRuntime({ ...PAPER, relationKinds: ['cites'] });
+startTestRuntime({ ...PAPER, entityTypes: ['Paper', 'Clip'], relationKinds: ['cites'] });
 
 const applied: string[][] = [];
 let resets = 0;
@@ -176,7 +176,7 @@ it("takes a chunk's unit for its own only once it commits, so a commit that take
 it('applies in the write what the write changed, and nothing for a write to anything else', () => {
   const second = aPaper();
   expect(applied).toEqual([[second]]);
-  untypedCreate('Document', { title: 'd' });
+  untypedCreate('Clip', { title: 'd' });
   expect(applied).toEqual([[second]]);
   expect(resets).toBe(0);
 });

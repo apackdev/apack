@@ -624,6 +624,7 @@ describe('a decision that could not be saved', () => {
       });
       const file = path.join(source, 'dist', PACK_LAYOUT.snapshot);
       const snapshot = JSON.parse(fs.readFileSync(file, 'utf8'));
+      snapshot.types.entities = { Document: 'Document' };
       snapshot.entityDestinations = { Document: 'view' };
       fs.writeFileSync(file, JSON.stringify(snapshot));
       sealBuild(source);

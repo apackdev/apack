@@ -90,7 +90,8 @@ describe('window declaration catalog', () => {
       },
     ]);
     const manifest = { id: 'installed-pack', name: 'Installed', version: '1.0.0', extensions, features };
-    catalog.replace([installed(manifest, { dslDefinitions, entityDestinations: { Document: 'memos' } })]);
+    const types = { entities: { Document: 'Document' }, relKinds: {}, roles: {} };
+    catalog.replace([installed(manifest, { dslDefinitions, types, entityDestinations: { Document: 'memos' } })]);
     catalog.setSources([source({ ...manifest, id: 'source-pack' })]);
     reader.catalog.dsl();
     publish();

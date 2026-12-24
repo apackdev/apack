@@ -1,5 +1,5 @@
 // Resetting the app (services.appData.reset()) leaves it as a fresh boot does: an onboarded app whose settings and
-// notes were changed comes back with default settings, the shipped pack's written notes and the migrations applied
+// pages were changed comes back with default settings, the pages the shipped pack brings and the migrations applied
 // (its data at the app version, nothing pending; tests/services/host-runtime.spec.ts in @apackdev/host shows the reset's
 // order). Runs the shipped pack's built runtime (npm run build:default-setup).
 import { appState } from '@apackdev/host/app-state';
@@ -23,34 +23,34 @@ afterEach(() => app.stop());
 /** What the user changed from the defaults — the whole of what a reset has to undo */
 const storedSettings = () => app.services.settings.getOverrides();
 
-/** The notes' ids and titles, sorted */
-const notes = () =>
-  (untypedQuery('Note').pickAll() as Array<{ id: EARS.EntityId; title?: string }>)
+/** The pages' ids and titles, sorted */
+const pages = () =>
+  (untypedQuery('Document').pickAll() as Array<{ id: EARS.EntityId; title?: string }>)
     .map(({ id, title }) => ({ id, title }))
     .sort((a, b) => a.id.localeCompare(b.id));
 
 describe('services.appData.reset()', () => {
-  it('leaves an onboarded app with default settings, written notes and migrations applied', async () => {
+  it('leaves an onboarded app with default settings, the pages of its pack and migrations applied', async () => {
     const { services } = app;
-    const fresh = { settings: storedSettings(), notes: notes() };
-    // The start applied notes, and its data is at the app version
-    expect(fresh.notes.length).toBeGreaterThan(0);
+    // The start brings the pages once they are read, and its data is at the app version
+    await expect.poll(pages).not.toEqual([]);
+    const fresh = { settings: storedSettings(), pages: pages() };
     expect(appState.get()).toMatchObject({ hasOnboarded: false, version: getAppVersion() });
 
-    // The user onboards, changes settings and deletes a note; the data records an older version
+    // The user onboards, changes settings and deletes a page; the data records an older version
     services.onboarding.complete();
     transact(() => {
       appState.update({ version: '0.0.1' });
       services.settings.set({ kind: 'app' }, ['personal', 'name'], 'Ada');
     });
     expect(storedSettings()).not.toEqual(fresh.settings);
-    const [deleted] = fresh.notes;
+    const [deleted] = fresh.pages;
     transact(() => untypedWrite(deleted.id).destroy());
-    expect(notes()).not.toContainEqual(deleted);
+    expect(pages()).not.toContainEqual(deleted);
 
     await services.appData.reset();
 
-    expect(notes()).toEqual(fresh.notes);
+    await expect.poll(pages).toEqual(fresh.pages);
     expect(storedSettings()).toEqual(fresh.settings);
     expect(appState.get()).toMatchObject({ hasOnboarded: false, version: getAppVersion() });
     expect(services.onboarding.isComplete()).toBe(false);
