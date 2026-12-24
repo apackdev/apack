@@ -24,7 +24,7 @@ const ANNOTATIONS = ['x-labels', 'x-unit', 'x-control', 'x-placeholder'];
 let metaSchemaChecker: Ajv | undefined;
 
 /** Defaults their own schema refuses, each problem with the path of the value */
-export class SettingsDefaultsError extends Error {
+class SettingsDefaultsError extends Error {
   readonly problems: readonly SettingsProblem[];
   constructor(problems: readonly SettingsProblem[]) {
     super(`Invalid settings defaults: ${problems.map((problem) => `${problem.path.join('.') || 'root'}: ${problem.message}`).join('; ')}`);

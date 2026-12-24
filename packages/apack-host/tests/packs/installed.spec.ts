@@ -9,10 +9,10 @@ import {
   packRecord,
   readInstalledPacks,
   recordApplyOutcomes,
-  recordInstalled,
   recordUpdateCheck,
-  recordUpdateInstalled,
-  setPackEnabled,
+  savePackEnabled,
+  updatedPackRow,
+  userInstallRow,
   writeInstalledPacks,
 } from '../../src/packs/installed.ts';
 
@@ -39,7 +39,7 @@ afterEach(() => {
 });
 
 it.each([
-  ['enablement', () => setPackEnabled('app-one', false)],
+  ['enablement', () => savePackEnabled('app-one', false) === 'saved'],
   [
     'content',
     () =>
@@ -73,11 +73,11 @@ it('uses the read itself to distinguish a missing file from an inconclusive exis
   const exists = fs.existsSync;
   vi.spyOn(fs, 'existsSync').mockImplementation((target) => target !== file && exists(target));
   syncBuiltinESMExports();
-  expect(setPackEnabled('app-one', false)).toBe(true);
+  expect(savePackEnabled('app-one', false)).toBe('saved');
   expect(readInstalledPacks(file, { strict: true })).toEqual([{ ...rows[0], enabled: false }, rows[1]]);
   fs.unlinkSync(file);
   expect(readInstalledPacks(file, { strict: true })).toEqual([]);
-  expect(setPackEnabled('app-one', false)).toBe(true);
+  expect(savePackEnabled('app-one', false)).toBe('saved');
   expect(readInstalledPacks(file, { strict: true })).toEqual([{ id: 'app-one', enabled: false }]);
 });
 
@@ -88,15 +88,14 @@ it.each([
   JSON.stringify({ packs: [rows[0], { ...rows[1], availableTag: {} }] }),
 ])('refuses to overwrite invalid records %s', (original) => {
   fs.writeFileSync(file, original);
-  expect(setPackEnabled('app-one', false)).toBe(false);
+  expect(savePackEnabled('app-one', false)).toBe('failed');
   expect(fs.readFileSync(file, 'utf8')).toBe(original);
 });
 
 it('has what an update check found until that update is installed, and where to install the next from', () => {
-  recordInstalled('new-one', 'owner/new-one');
+  const row = userInstallRow('owner/new-one', 'enable')({ id: 'new-one', enabled: false });
+  expect(writeInstalledPacks([row])).toBe(true);
   recordUpdateCheck('new-one', { availableVersion: '2.0.0', availableTag: 'v2.0.0', updateCheckError: undefined });
   expect(packRecord('new-one')).toMatchObject({ enabled: true, installedFrom: 'owner/new-one', availableVersion: '2.0.0' });
-  recordUpdateInstalled('new-one');
-  expect(packRecord('new-one')).toMatchObject({ installedFrom: 'owner/new-one' });
-  expect(packRecord('new-one').availableVersion).toBeUndefined();
+  expect(updatedPackRow(packRecord('new-one'))).toEqual(row);
 });

@@ -107,7 +107,7 @@ describe('state snapshot plain-data purity', () => {
       const codeHandle = sys.start('default-setup/code', codeState);
       sys.send(codeHandle, { type: 'SURFACE_STARTED', ownsAppLayout: true });
 
-      // Populate previously-mutable Set/Map/class fields via real transitions
+      // By real events, so that what each holds by name or as a list has something in it
       sys.send(explorerHandle, { type: 'explorer.EXPAND_DIRECTORY', path: '/tmp/dir' });
       sys.send(browserHandle, { type: 'SELECT', id: 'BrowserTab-1' });
       sys.send(browserHandle, { type: 'GO', url: 'https://example.com/docs', isTyped: true });

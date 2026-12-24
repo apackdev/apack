@@ -18,7 +18,7 @@ import { publishSession } from '@apackdev/host/dev-session';
 import { PACK_LAYOUT } from '@apackdev/host/packs';
 import { DEV_SERVER_HOST, devServerUrl } from '@apackdev/host/packs/dev-server';
 import { serveToolApp } from '@apackdev/host/testing/tool-app';
-import { write } from '../_support/pack-builds.ts';
+import { startEsbuild, write } from '../_support/pack-builds.ts';
 import { sealDist } from '../_support/sealed-pack.ts';
 
 const { spawn, builds, folder } = vi.hoisted(() => ({ spawn: vi.fn(), builds: [] as string[][], folder: { path: '' } }));
@@ -122,6 +122,7 @@ beforeEach(() => {
   exits = [];
   builds.length = 0;
   spawn.mockReset().mockImplementation(startApp);
+  startEsbuild();
   vi.spyOn(process, 'cwd').mockReturnValue(root);
   vi.spyOn(process, 'exit').mockImplementation((code) => {
     exits.push({ code, isProfileLeft: fs.existsSync(userDataDir) });

@@ -10,10 +10,10 @@ import { SETTINGS_ENTITY } from '../features/settings/be/store.ts';
 import type { Uses } from '../features/application/uses.ts';
 import { APPLIED_CONTENT_ENTITY } from './applied-content.ts';
 
-export { appliedContent, APPLIED_CONTENT_ENTITY, type AppliedContent } from './applied-content.ts';
+export { appliedContent, type AppliedContent } from './applied-content.ts';
 
 /** The entity type of the one row that holds it */
-export const APP_STATE_ENTITY = 'AppState';
+const APP_STATE_ENTITY = 'AppState';
 
 /**
  * The entity types the host declares — its state, the settings row, each pack's applied content, and the queries kept

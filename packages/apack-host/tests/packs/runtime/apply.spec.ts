@@ -12,7 +12,7 @@ import { resetTestData, testPacks } from '@apackdev/sdk/testing';
 import { importCompiledContent, type ApplyRecord } from '@apackdev/sdk/utils';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { appliedContent } from '../../../src/app-state/index.ts';
-import { packRecord, recordInstalled } from '../../../src/packs/installed.ts';
+import { packRecord } from '../../../src/packs/installed.ts';
 import { installPackFromLocal } from '../../../src/packs/installer.ts';
 import { PACK_LAYOUT } from '../../../src/packs/layout.ts';
 import type { PackContentTarget } from '../../../src/packs/registry.ts';
@@ -45,7 +45,6 @@ function ship(pack: PackContentTarget, text: string): void {
 function installed(id = 'notes-pack'): PackContentTarget {
   const pack = { id, dir: path.join(_appDirOf(tmp), 'packs', id) };
   ship(pack, 'first');
-  recordInstalled(id, `owner/${id}`);
   return pack;
 }
 

@@ -1,6 +1,6 @@
 <template>
-  <PanelResizer v-if="isOpen" orientation="vertical" subtle :label="`Resize ${label.toLowerCase()}`" @resize="resize" />
-  <ContextMenu :items="sections" label="Sections">
+  <PanelResizer v-if="shown && isOpen" orientation="vertical" subtle :label="`Resize ${label.toLowerCase()}`" @resize="resize" />
+  <ContextMenu v-if="shown" :items="sections" label="Sections">
     <section class="shrink-0 border-t border-line px-1.5 py-1" :aria-label="label">
       <Disclosure v-model:open="isOpen" :label="label" heading :busy="busy">
         <template #about>
@@ -46,6 +46,8 @@ import { useSectionsMenu } from '../../composables/useSectionsMenu.ts';
 /** A part of the panel under the changes: folded until it is opened, and then as high as it was made */
 defineProps<{
   label: string;
+  /** Whether there is anything to show. That it was opened, and how high it was made, stays for when there is again */
+  shown: boolean;
   /** How much it holds */
   count: number;
   /** How much of that a search found, while there is one */

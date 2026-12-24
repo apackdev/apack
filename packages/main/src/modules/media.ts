@@ -52,7 +52,7 @@ export async function addPicture(entityId: string, base64: string, mimeType: str
 }
 
 /** The file behind an address `addPicture` gave, or undefined when there is none */
-export function pictureAt(address: string): string | undefined {
+function pictureAt(address: string): string | undefined {
   const { hostname: entityId, pathname } = new URL(address);
   const name = decodeURIComponent(pathname.slice(1));
   if (!isFolderName(entityId) || !name || name.includes('..')) return undefined;

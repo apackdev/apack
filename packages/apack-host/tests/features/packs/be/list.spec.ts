@@ -4,7 +4,7 @@ import * as path from 'node:path';
 import { PACK_SNAPSHOT_FORMAT } from '@apackdev/pack-format';
 import { resolveAppEnvironment } from '@apackdev/sdk/env';
 import { describe, expect, it, vi } from 'vitest';
-import { setPackEnabled } from '../../../../src/packs/installed.ts';
+import { savePackEnabled } from '../../../../src/packs/installed.ts';
 import { installPackFromLocal } from '../../../../src/packs/installer.ts';
 import { PACK_LAYOUT, readPackBuild } from '../../../../src/packs/layout.ts';
 import { activatePack } from '../../../../src/packs/runtime/lifecycle.ts';
@@ -47,7 +47,7 @@ describe('what a pack declares, whether or not it runs', () => {
     });
     const { dir } = await installPackFromLocal(source);
     const { manifest } = readPackBuild(dir);
-    setPackEnabled(PACK_ID, kind !== 'disabled');
+    savePackEnabled(PACK_ID, kind !== 'disabled');
     if (kind === 'activation-failed') {
       expect(activatePack(registry, PACK_ID, noBus)).toBe(false);
       expect(registry.loadProblem(PACK_ID)).toContain('Do not activate');

@@ -15,7 +15,6 @@ import * as _apackdev_sdk_env from '@apackdev/sdk/env';
 import * as _apackdev_sdk_events from '@apackdev/sdk/events';
 import * as _apackdev_sdk_framework from '@apackdev/sdk/framework';
 import * as _apackdev_sdk_generated from '@apackdev/sdk/generated';
-import * as _apackdev_sdk_helpers from '@apackdev/sdk/helpers';
 import * as _apackdev_sdk_ids from '@apackdev/sdk/ids';
 import * as _apackdev_sdk_logger from '@apackdev/sdk/logger';
 import * as _apackdev_sdk_models from '@apackdev/sdk/models';
@@ -46,7 +45,6 @@ export const SHARED_INSTANCE_MODULES: Readonly<Record<string, unknown>> = {
   '@apackdev/sdk/events': _apackdev_sdk_events,
   '@apackdev/sdk/framework': _apackdev_sdk_framework,
   '@apackdev/sdk/generated': _apackdev_sdk_generated,
-  '@apackdev/sdk/helpers': _apackdev_sdk_helpers,
   '@apackdev/sdk/ids': _apackdev_sdk_ids,
   '@apackdev/sdk/logger': _apackdev_sdk_logger,
   '@apackdev/sdk/models': _apackdev_sdk_models,

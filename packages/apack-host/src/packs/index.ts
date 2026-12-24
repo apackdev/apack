@@ -11,7 +11,7 @@ export { bindPack } from './bind.ts';
 // What is installed
 export { installedPackCatalog, type CatalogProblem, type CatalogSnapshot } from './catalog.ts';
 export { readAppPackSources } from './app-sources.ts';
-export { packRecords, readInstalledPacks, recordUserInstall, type PackRecord } from './installed.ts';
+export { packRecords, readInstalledPacks, type PackRecord } from './installed.ts';
 
 /**
  * The log lines a test harness reads to tell what became of a pack.
@@ -43,4 +43,4 @@ export {
 } from './layout.ts';
 export type { LoadedPackEntry, PackArchive, PackBuild, PackIntegrity } from './layout.ts';
 
-export { compileSettingsDefinition, settingsDefinitionProblems } from '../features/settings/compile.ts';
+export { settingsDefinitionProblems } from '../features/settings/compile.ts';

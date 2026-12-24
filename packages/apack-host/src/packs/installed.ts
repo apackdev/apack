@@ -188,29 +188,12 @@ export function userInstallRow(installedFrom: string | undefined, enablement: 'e
   });
 }
 
-export function recordInstalled(id: string, installedFrom?: string): boolean {
-  return changeRecord(id, userInstallRow(installedFrom, 'enable')) === 'saved';
-}
-
-/** Records the user's enable or disable choice. */
-export function setPackEnabled(id: string, enabled: boolean): boolean {
-  return savePackEnabled(id, enabled) === 'saved';
-}
-
-/** The live toggle has to follow a published choice even when the directory sync failed. */
+/**
+ * Records the user's enable or disable choice, and says how that went: the running pack has to follow a published choice
+ * even when the directory sync failed.
+ */
 export function savePackEnabled(id: string, enabled: boolean): RecordWrite {
   return changeRecord(id, (record) => ({ ...record, enabled }));
-}
-
-/** Record an install for the selected CLI or development profile and return whether to start it. */
-export function recordUserInstall(file: string, id: string, installedFrom?: string): boolean {
-  const records = readInstalledPacks(file, { strict: true });
-  const old = records.find((record) => record.id === id) ?? { id, enabled: true };
-  const next = userInstallRow(installedFrom, 'preserve')(old);
-  if (!writeInstalledPacks([...records.filter((record) => record.id !== id), next], file)) {
-    throw new Error(`Could not record the pack's source in ${file}`);
-  }
-  return next.enabled;
 }
 
 /** Records what an update check found for a pack, or why it couldn't say. */
@@ -226,10 +209,6 @@ export function updatedPackRow({
   ...rest
 }: PackRecord): PackRecord {
   return rest;
-}
-
-export function recordUpdateInstalled(id: string): boolean {
-  return changeRecord(id, updatedPackRow) === 'saved';
 }
 
 /**

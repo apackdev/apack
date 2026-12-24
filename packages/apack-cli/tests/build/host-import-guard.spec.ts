@@ -80,6 +80,20 @@ describe('apack pack build rejects what only a window has in backend code', () =
     await expect(bundleBackend(dir)).rejects.toThrow(/reka-ui\/date is only for a pack's frontend/);
   });
 
+  it.each(['@apackdev/sdk/fe', '@apackdev/sdk/fe/references', '#generated/fe.ts'])(
+    'fails what of the SDK and of the pack is for a window, in the file that imports it: %s',
+    async (specifier) => {
+      const dir = pack({
+        'pack.ts': "export { registration } from './src/system.ts';\n",
+        'src/system.ts': `import * as registration from '${specifier}';\nexport { registration };\n`,
+        'src/__generated__/fe.ts': "import { packWindow } from '@apackdev/sdk/fe';\nexport const { useFeature } = packWindow('mine');\n",
+      });
+      await expect(bundleBackend(dir)).rejects.toThrow(
+        new RegExp(`${specifier} is only for a pack's frontend; backend code can't import it \\(imported from .*src/system\\.ts\\)`),
+      );
+    },
+  );
+
   it('fails a component imported where a definition names its path', async () => {
     const dir = pack({
       'src/page.vue': '<template><div /></template>\n',

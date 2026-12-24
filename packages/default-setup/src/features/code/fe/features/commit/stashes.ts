@@ -1,7 +1,7 @@
 // The stashes there are, and the files of those that were opened.
 import { given, type Read } from '@apackdev/state';
 import type { ChangedFile, StashEntry } from '@apackdev/git';
-import { state } from '#generated/state.ts';
+import { state } from '#generated/fe.ts';
 import { folderOf, inFolder } from '../../utils/in-folder.ts';
 import { failed, type PartReport } from './reports.ts';
 

@@ -50,7 +50,7 @@ describe('internal-package-imports', () => {
     const dir = pack({
       'src/system.ts': [
         "import { importCompiledContent, ensureDirectoryExists } from '@apackdev/sdk/utils';",
-        "import { formatProviderError as _formatProviderError } from '@apackdev/sdk/actions';",
+        "import { buildTranscript as _buildTranscript } from '@apackdev/sdk/actions';",
         "import { _fmt } from './_helpers/format.ts';",
         '',
       ].join('\n'),
@@ -259,13 +259,6 @@ describe('when several rules are right about one site', () => {
   });
 
   // Each pair of rules that can both be right about one name: which of them speaks is the order of `RULE_LIST`
-  it('gives an @internal send to the rule about @internal names, not the one about sends', () => {
-    // `_sendToLocalSurface` is the one EVENT_SENDS member that is also `_`-prefixed
-    expect(offender("import { _sendToLocalSurface } from '@apackdev/sdk/events';\n")).toEqual([
-      'internal-package-imports: src/extensions/steps/x.ts:1: _sendToLocalSurface from @apackdev/sdk/events',
-    ]);
-  });
-
   it('gives an untyped send from the raw transport to the send rule', () => {
     expect(offender("import { untypedTell } from '@apackdev/sdk/rpc/client';\n")).toEqual([
       'untyped-sends: src/extensions/steps/x.ts:1: untypedTell from @apackdev/sdk/rpc/client',

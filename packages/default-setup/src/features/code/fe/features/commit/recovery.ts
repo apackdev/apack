@@ -1,7 +1,7 @@
 // What was thrown away here and can come back: a discard, asked about before it is done and offered back after, and the
 // last write Undo takes back.
 import { given } from '@apackdev/state';
-import { state } from '#generated/state.ts';
+import { state } from '#generated/fe.ts';
 import type { UndoableAfter } from '#features/sourceControl/be/types.ts';
 import { inFolder } from '../../utils/in-folder.ts';
 import { confirmDiscard, confirmPublished } from './confirmations.ts';

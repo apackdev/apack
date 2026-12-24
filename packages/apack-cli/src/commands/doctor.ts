@@ -131,7 +131,7 @@ export function doctorOptions(args: string[]): { channel: AppChannel; json: bool
 }
 
 /** Where the installed app of a channel writes its log */
-export function appLogFile(channel: AppChannel): string {
+function appLogFile(channel: AppChannel): string {
   const { appName } = resolveAppEnvironment({ env: channel, userDataDir: appDataDirFor(channel) });
   return path.join(os.homedir(), 'Library', 'Logs', appName, 'main.log');
 }

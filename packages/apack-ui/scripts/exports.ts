@@ -23,7 +23,7 @@ export const pkgDir = path.resolve(import.meta.dirname, '..');
 const srcDir = path.join(pkgDir, 'src');
 
 /** Whether a module under src (relative path) is published */
-export function isPublicModule(rel: string): boolean {
+function isPublicModule(rel: string): boolean {
   return /(?<!\.d|\.spec|\.test)\.ts$/.test(rel) && !rel.split(path.sep).slice(0, -1).includes('internal');
 }
 

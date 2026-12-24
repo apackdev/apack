@@ -78,8 +78,8 @@ export function text<D extends string | undefined = undefined>(
     pattern?: string;
     /** Offered to choose from, beside what a person writes, for one text and in a list of them: `list(text({ suggestions: ['debug.*'] }))` */
     suggestions?: readonly string[];
-    /** Edited with something other than a text field. A shortcut is recorded, and held as `cmd+shift+p` */
-    control?: 'color' | 'directory' | 'shortcut';
+    /** Edited with something other than a text field */
+    control?: 'color' | 'directory';
   } = {},
 ): Field<string, false, Has<D>> {
   const { multiline, placeholder, pattern, suggestions, control } = options;

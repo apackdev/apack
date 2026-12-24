@@ -35,7 +35,7 @@ export function withoutRenameSuffixes(code: string): string {
  * name in it that is a value and a type as the type alone. An entity is both: the value its rows are read from, and the
  * type of one. This gives such a name its value back.
  */
-export function withValuesOfTypes(code: string): string {
+function withValuesOfTypes(code: string): string {
   const values = new Set(Array.from(code.matchAll(/^(?:export )?declare const ([\w$]+)/gm), ([, name]) => name));
   return code
     .replace(/^type ([\w$]+)(?:<.*>)? = ([\w$]+)(?:<.*>)?;$/gm, (alias, name: string, of: string) => {
