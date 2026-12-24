@@ -1,11 +1,11 @@
 // The Code surface as a window starts it: the tabs of the last time, which window stores them, and what its settings, its
-// keys and its panels do with it. What happens to an open file is in `open-files.spec.ts`.
+// commands and its panels do with it. What happens to an open file is in `open-files.spec.ts`.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { surfaceStorage } from '@apackdev/sdk/fe';
 import { state } from '@apackdev/state';
 import { fakePrompts, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import { ref } from '#generated/ref.ts';
-import { FOLDER, startCode, type CodeSurface } from './_support/code-surface.ts';
+import { aTerminal, FOLDER, startCode, type CodeSurface } from './_support/code-surface.ts';
 
 vi.mock('#features/code/fe/utils/terminal-pool.ts', async (importOriginal) => ({
   // The real `viewSettingsOf` is the mapping under test; only the pool is replaced
@@ -28,6 +28,14 @@ const start = async (options?: Parameters<typeof startCode>[0]) => {
   running.push(h);
   return h;
 };
+/** Stands in for the shell of the window: what the surface asks of it */
+function shellOf({ sys }: CodeSurface) {
+  type Asked = { type: 'SHOW_SIDE_PANEL' } | { type: 'OPEN_PALETTE'; within?: string };
+  const asked: Asked[] = [];
+  const hear = (event: Asked) => void asked.push(event);
+  sys.start('host/application', state<{}, Asked>()({ on: { SHOW_SIDE_PANEL: hear, OPEN_PALETTE: hear } }));
+  return asked;
+}
 /** The window is gone, with nothing of it left but what it stored */
 const close = (h: CodeSurface) => {
   running.splice(running.indexOf(h), 1);
@@ -124,16 +132,9 @@ describe('the tabs of the last time', () => {
 });
 
 describe('showing a terminal that needs the person', () => {
-  /** Stands in for the shell of the window: how often it was told to show the side panel */
-  const shellOf = ({ sys }: Awaited<ReturnType<typeof start>>) => {
-    const shown = vi.fn();
-    sys.start('host/application', state<{}, { type: 'SHOW_SIDE_PANEL' }>()({ on: { SHOW_SIDE_PANEL: () => void shown() } }));
-    return shown;
-  };
-
   it('goes to its tab, where it has one', async () => {
     const h = await start();
-    const shown = shellOf(h);
+    const asked = shellOf(h);
     await h.openTerminal('Terminal-1');
     await h.open('/work/b.ts');
 
@@ -141,21 +142,28 @@ describe('showing a terminal that needs the person', () => {
 
     expect(h.data().tabs.active).toBe('Terminal-1');
     expect(h.data().panelTerminal).toEqual({ isExpanded: false });
-    expect(shown).not.toHaveBeenCalled();
+    expect(asked).toEqual([]);
   });
 
   it('opens the panel on it otherwise, whichever terminal was there, and the side panel that is in', async () => {
     const h = await start();
-    const shown = shellOf(h);
+    const asked = shellOf(h);
     await h.listTerminals('Terminal-1', 'Terminal-2');
     h.send({ type: 'SELECT_PANEL_TERMINAL', terminalId: 'Terminal-1' });
 
     h.send({ type: 'SHOW_TERMINAL', terminalId: 'Terminal-2' });
     expect(h.data().panelTerminal).toEqual({ id: 'Terminal-2', isExpanded: true });
-    expect(shown).toHaveBeenCalledOnce();
+    expect(asked).toEqual([{ type: 'SHOW_SIDE_PANEL' }]);
 
     h.send({ type: 'SHOW_TERMINAL', terminalId: 'Terminal-2' });
     expect(h.data().panelTerminal.isExpanded, 'asked again, it stays open').toBe(true);
+  });
+
+  it('is what the panel shows the next time too, as open as it was left', async () => {
+    const h = await start();
+    h.send({ type: 'SHOW_TERMINAL', terminalId: 'Terminal-2' });
+    close(h);
+    expect((await start()).data().panelTerminal).toEqual({ id: 'Terminal-2', isExpanded: true });
   });
 });
 
@@ -278,35 +286,76 @@ it('searches in one folder, and in all of them for the folder that is open', asy
   expect(lookedIn()).toBe('');
 });
 
-describe('toggling quick open', () => {
-  it('starts a file search when opening, cancels it when closing, and does not fire a second search', async () => {
+describe('its commands', () => {
+  it('have the search across everything opened on its files', async () => {
     const h = await start();
-    h.reset();
+    const asked = shellOf(h);
+    h.send({ type: 'GO_TO_FILE' });
+    expect(asked).toEqual([{ type: 'OPEN_PALETTE', within: ref('code') }]);
+  });
 
-    h.send({ type: 'TOGGLE_QUICK_OPEN' });
-    expect(h.data()).toMatchObject({ isQuickOpenVisible: true, quickOpenLoading: true });
-    const first = h.asksOf('findFiles');
-    expect(first).toHaveLength(1);
-    expect(first[0]!.stopped).toBe(false);
+  it('go to a panel with the side panel in, which may have been hidden', async () => {
+    const h = await start();
+    const asked = shellOf(h);
+    const goneToBy = (type: 'NAVIGATE_PREV_PANEL' | 'NAVIGATE_NEXT_PANEL' | 'FOCUS_SEARCH') => {
+      asked.length = 0;
+      h.send({ type });
+      expect(asked).toEqual([{ type: 'SHOW_SIDE_PANEL' }]);
+      return h.data().selectedPanel;
+    };
+    expect(goneToBy('NAVIGATE_PREV_PANEL'), 'before the first is the last').toBe('prompts');
+    expect(goneToBy('NAVIGATE_NEXT_PANEL')).toBe('explorer');
+    expect(goneToBy('NAVIGATE_NEXT_PANEL')).toBe('search');
+    expect(goneToBy('NAVIGATE_NEXT_PANEL')).toBe('commit');
+    expect(goneToBy('FOCUS_SEARCH')).toBe('search');
+  });
 
-    h.send({ type: 'TOGGLE_QUICK_OPEN' });
-    expect(h.data()).toMatchObject({ isQuickOpenVisible: false, quickOpenLoading: false });
-    expect(first[0]!.stopped, 'closing quick open cancels the in-flight search').toBe(true);
-    expect(h.asksOf('findFiles'), 'closing quick open must not fire a new search').toHaveLength(1);
+  it('show the terminal, made where there is none, and hide it again', async () => {
+    const h = await start({ baseDirectory: '/work' });
+    const asked = shellOf(h);
+    const press = () => {
+      asked.length = 0;
+      h.send({ type: 'OPEN_TERMINAL' });
+      return h.data().panelTerminal;
+    };
+    expect(press().isExpanded).toBe(true);
+    expect(asked).toEqual([{ type: 'SHOW_SIDE_PANEL' }]);
+    expect(h.latestAsk('CREATE').event).toMatchObject({ cwd: '/work' });
+    await h.latestAsk('CREATE').answer(aTerminal('Terminal-1'));
+
+    expect(press()).toEqual({ id: 'Terminal-1', isExpanded: false });
+    expect(asked, 'a side panel that is hidden stays so').toEqual([]);
+    expect(press()).toEqual({ id: 'Terminal-1', isExpanded: true });
+    expect(asked).toEqual([{ type: 'SHOW_SIDE_PANEL' }]);
+    expect(h.asksOf('CREATE')).toHaveLength(1);
+  });
+
+  it('make a terminal in a tab, and bring back what was closed last', async () => {
+    const h = await start({ baseDirectory: '/work' });
+    h.send({ type: 'OPEN_TERMINAL_TAB' });
+    expect(h.latestAsk('CREATE').event).toMatchObject({ cwd: '/work' });
+    await h.latestAsk('CREATE').answer(aTerminal('Terminal-1'));
+    expect(h.inFront()).toBe('zsh');
+
+    await h.open('/work/a.ts');
+    h.send({ type: 'CLOSE_ACTIVE_TAB' });
+    expect(h.names()).toEqual(['zsh']);
+    h.send({ type: 'REOPEN_TAB' });
+    expect(h.names()).toEqual(['zsh', 'a.ts']);
   });
 });
 
-it('closes the tab that is up by its key, and leaves the key to the window when there is none', async () => {
-  const h = await start({ settings: { hotkeys: { closeTab: { key: 'w', modifiers: ['ctrl'] } } } });
-  await h.open('/repo/a.ts');
-  const press = () => {
-    const preventDefault = vi.fn();
-    h.send({ type: 'HOTKEY_PRESSED', key: 'w', ctrlKey: true, metaKey: false, altKey: false, shiftKey: false, preventDefault });
-    return preventDefault;
-  };
-  expect(press()).toHaveBeenCalledOnce();
-  expect(h.names()).toEqual([]);
-  expect(press()).not.toHaveBeenCalled();
+it('has the files remembered that a person opens, by their whole paths, and not those of the last time', async () => {
+  const remembered = (h: CodeSurface) => h.asksOf('fileOpened').map(({ event }) => event.path);
+  const h = await start();
+  await h.open('/work/a.ts');
+  h.click('/work/a.ts');
+  h.send({ type: 'OPEN_FILE', path: 'src/b.ts', checkoutOf: FOLDER });
+  await h.latestAsk('resolvePath').answer('/work/src/b.ts');
+  expect(remembered(h)).toEqual(['/work/a.ts', '/work/a.ts', '/work/src/b.ts']);
+
+  close(h);
+  expect(remembered(await start())).toEqual([]);
 });
 
 describe('closing the tab of a terminal', () => {

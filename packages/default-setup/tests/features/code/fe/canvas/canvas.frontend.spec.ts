@@ -25,9 +25,11 @@ vi.mock('#features/code/fe/utils/terminal-pool.ts', async (importOriginal) => ({
 }));
 const { default: Canvas } = await import('#features/code/fe/canvas/canvas.vue');
 
+/** The commands that have keys in this window */
+const windowCommands: { key: string; shortcut: string }[] = [];
 const SHELL = {
   at: 'running.connected',
-  data: { surfaceIds: [], activeSurfaceId: '', surfaceVisibility: {}, panelSizes: {} },
+  data: { surfaceIds: [], activeSurfaceId: '', surfaceVisibility: {}, panelSizes: {}, windowCommands },
 };
 const written = vi.fn<(text: string) => Promise<boolean>>(async () => true);
 
@@ -36,6 +38,7 @@ let prompts: ReturnType<typeof fakePrompts>;
 
 beforeEach(async () => {
   localStorage.clear();
+  windowCommands.length = 0;
   prompts = fakePrompts();
   startFeTestRuntime({ prompts, stateSystem: { read: () => SHELL, subscribe: () => () => {}, send() {} } as never });
   // What a browser has and jsdom does not
@@ -139,6 +142,18 @@ describe('the tabs', () => {
     await openMenu('a.ts', 'Reopen closed tab');
     expect(h.names()).toEqual(['a.ts', 'b.ts']);
     expect(h.inFront()).toBe('b.ts');
+  });
+
+  it('say in their menu the keys its commands have now, which the person may have changed', async () => {
+    windowCommands.push({ key: 'default-setup/code/reopen-tab', shortcut: 'ctrl+alt+t' });
+    await open('/work/a', '/work/b');
+    h.close('/work/b');
+    await settle();
+
+    await menuOf('a');
+    const keyed = [...document.querySelectorAll('[role="menuitem"][aria-keyshortcuts]')];
+    expect(keyed.map((row) => row.getAttribute('aria-keyshortcuts'))).toEqual(['Alt+Control+T']);
+    expect(keyed[0].textContent).toContain('Reopen closed tab');
   });
 
   it('of terminals are renamed, moved to the panel and have theirs ended', async () => {
@@ -271,28 +286,5 @@ describe('closing a tab with text nobody saved', () => {
 
     expect(dialog()?.querySelector('[role="alert"]')?.textContent).toContain('The disk is full');
     expect(h.held('/work/a.ts').text?.text).toBe('typed, not saved\n');
-  });
-});
-
-describe('quick open', () => {
-  it('walks its files from the field, naming the one it is on, and gives the focus back when Escape closes it', async () => {
-    const before = document.body.appendChild(document.createElement('button'));
-    before.focus();
-    h.send({ type: 'SHOW_QUICK_OPEN' });
-    await h.latestAsk('findFiles').answer(['/work/a.ts', '/work/b.ts']);
-    await settle();
-    const field = document.querySelector<HTMLInputElement>('[role="combobox"][aria-label="Search files by name"]')!;
-    const current = () => document.getElementById(field.getAttribute('aria-activedescendant') ?? '')?.textContent?.trim();
-    const key = async (name: string) => {
-      field.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }));
-      await settle();
-    };
-    expect(document.activeElement).toBe(field);
-    expect(current()).toContain('a.ts');
-    await key('ArrowDown');
-    expect(current()).toContain('b.ts');
-
-    await key('Escape');
-    await vi.waitFor(() => expect(document.activeElement).toBe(before));
   });
 });

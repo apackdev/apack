@@ -7,7 +7,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '@apackdev/testing';
 import { CODE, openTerminal, screen, type } from '../terminal.ts';
 
-const NOTES = 'default-setup/notes';
+const PAGES = 'default-setup/pages';
 
 /** The list's button, which says how much waits before it is opened */
 const buttonIn = (page: Page) => page.getByRole('button', { name: /^Needs you: / });
@@ -23,7 +23,7 @@ test('a program in a terminal that waits is listed until it goes on, and its key
     await type(appPage, terminalId, `${status('blocked:kind=permission')}; read; ${status('working')}; echo went$((1+1))on\n`);
     await expect(buttonIn(appPage)).toHaveAccessibleName('Needs you: 1 waiting');
 
-    await app.navigate(NOTES);
+    await app.navigate(PAGES);
     await buttonIn(appPage).click();
     const item = appPage.getByRole('dialog').getByRole('button', { name: path.basename(folder) });
     await expect(item).toHaveAccessibleName(/permission/i);

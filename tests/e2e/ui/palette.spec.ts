@@ -1,8 +1,12 @@
 // The palette with what only the real app puts beside it: a code editor, which has keys of its own, and a page of the
 // in-app browser, which has the keyboard to itself while it has it.
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
 import type { Page } from '@playwright/test';
 import { test, expect } from '@apackdev/testing';
 import { openSite } from '../site-in-browser.ts';
+import { CODE } from '../terminal.ts';
 
 const NAME = 'Search everything';
 
@@ -43,6 +47,34 @@ test('finds a page of Settings, and opens it', async ({ app, appPage }) => {
   await expect(appPage.getByRole('option').first()).toHaveAccessibleName(/^Installed packs,/);
   await appPage.keyboard.press('Enter');
   await expect(appPage.locator('[data-settings-page="packs"]')).toBeVisible();
+});
+
+test('goes to a file of the folder that is open in Code, by the keys that are for files alone', async ({ app, appPage }) => {
+  const folder = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-go-to-file-')));
+  try {
+    fs.mkdirSync(path.join(folder, 'src'));
+    for (const name of ['the-window-frame.ts', 'the-window-title.ts']) fs.writeFileSync(path.join(folder, 'src', name), 'export {};\n');
+    await app.navigate(CODE);
+    await app.send(CODE, { type: 'SET_BASE_DIRECTORY', path: folder, fromUserNavigation: false });
+
+    await appPage.keyboard.press('ControlOrMeta+p');
+    await expect(fieldOf(appPage)).toHaveAttribute('placeholder', 'Search Code');
+    await appPage.keyboard.type('src title');
+    const found = appPage.getByRole('option');
+    await expect(found).toHaveCount(1);
+    await expect(found).toHaveAccessibleName('the-window-title.ts, src');
+    await appPage.keyboard.press('Enter');
+    await expect(appPage.getByRole('tab', { name: 'the-window-title.ts' })).toBeVisible();
+
+    // Before anything is typed what was opened last comes first, and the other one would by its name
+    await appPage.keyboard.press('ControlOrMeta+p');
+    await expect(found).toHaveCount(2);
+    await expect(found.first()).toHaveAccessibleName('the-window-title.ts, src');
+    await appPage.keyboard.press('Escape');
+    await expect(fieldOf(appPage)).toBeHidden();
+  } finally {
+    fs.rmSync(folder, { recursive: true, force: true });
+  }
 });
 
 test('opens from a code editor, which then goes on with its own keys', async ({ app, appPage }) => {

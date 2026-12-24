@@ -7,7 +7,7 @@ import { findFiles } from './file-search.ts';
 import { rankFiles } from './found-files.ts';
 import { recentFiles } from './recent-files.ts';
 
-/** The files whose path has what is typed, the likeliest first, and with nothing typed those that were opened last */
+/** The files whose path has what is typed, the likeliest first: all of them before anything is, with those opened last on top */
 export async function findOpenable({ text, limit }: SearchArgs, { signal }: Pick<CommandScope, 'signal'>): Promise<SearchHit[]> {
   const started = await ask('code', 'GET_CODE_START');
   const folder = started.ok && started.value.baseDirectory;
@@ -26,7 +26,7 @@ export async function findOpenable({ text, limit }: SearchArgs, { signal }: Pick
         title: name,
         titleMarks: nameMarks,
         ...(inside && { detail: inside, detailMarks: folderMarks }),
-        open: { type: 'explorer.OPEN_FILE', path: whole },
+        open: { type: 'OPEN_FILE', path: whole },
       };
     },
   );

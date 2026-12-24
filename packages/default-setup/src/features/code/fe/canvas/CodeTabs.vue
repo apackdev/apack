@@ -33,12 +33,13 @@ import { Copy, FolderOpen, History, PanelBottom, Trash2, TriangleAlert, Undo2, U
 import type { MenuItem } from '@apackdev/ui/design/Menu';
 import TabStrip, { type StripTab } from '@apackdev/ui/design/TabStrip';
 import Tooltip from '@apackdev/ui/design/Tooltip';
-import { useState } from '#generated/fe.ts';
+import { useFeature, useState } from '#generated/fe.ts';
 import TerminalTabBadge from '../features/terminal/TerminalTabBadge.vue';
 import { labelOf } from '../tabs/tabs.ts';
 import { iconOfTab } from '../utils/file-icons.ts';
 
 const { state: code, send, child } = useState('code');
+const { shortcuts } = useFeature('code');
 const { send: sendExplorer } = useState(() => child('explorer'));
 const { send: sendTerminal } = useState(() => child('terminal'));
 const { state: git, send: sendCommit, child: commitChild } = useState(() => child('commit'));
@@ -62,7 +63,9 @@ const relativeTo = (folder: string, path: string) => (folder && path.startsWith(
 function menuOf({ id }: StripTab): MenuItem[] {
   const tab = tabWith(id);
   const reopen: MenuItem[] =
-    tabs.value.closed.length > 0 ? [{ label: 'Reopen closed tab', icon: Undo2, run: () => send({ type: 'REOPEN_TAB' }) }] : [];
+    tabs.value.closed.length > 0
+      ? [{ label: 'Reopen closed tab', icon: Undo2, shortcut: shortcuts['reopen-tab'], run: () => send({ type: 'REOPEN_TAB' }) }]
+      : [];
   if (tab?.kind === 'terminal') {
     return [
       { label: 'Move to panel', icon: PanelBottom, run: () => send({ type: 'MOVE_TERMINAL_TO_PANEL', terminalId: id }) },

@@ -193,7 +193,8 @@ export type ShellEvent =
   | { type: 'SEND_TO_SURFACE'; surface: string; events: SurfaceEvent[]; by?: string }
   /** Hands an opened surface its events, once the shell has selected it */
   | { type: 'DELIVER_SURFACE_EVENTS'; surface: string; events: SurfaceEvent[]; entityToken?: string }
-  | { type: 'OPEN_PALETTE'; within?: SearchSource; inPage?: boolean }
+  /** On what one feature finds, where `within` names one that is searched */
+  | { type: 'OPEN_PALETTE'; within?: string; inPage?: boolean }
   | { type: 'CLOSE_PALETTE' }
   | { type: 'CHOOSE'; choice: PaletteChoice }
   /** The palette is gone from the screen */
@@ -231,8 +232,8 @@ export type ShellEvent =
   | { type: 'PAUSE_SHORTCUTS' }
   | { type: 'RESUME_SHORTCUTS' }
   // What the host's application system and pack systems send this surface; their OPEN_SURFACE arrives as
-  // OPEN_SURFACE_FROM_APP, which only a main window acts on
-  | Exclude<HostSurfaceEvents['host/application'], { type: 'OPEN_SURFACE' }>
+  // OPEN_SURFACE_FROM_APP, which only a main window acts on, and OPEN_PALETTE is above
+  | Exclude<HostSurfaceEvents['host/application'], { type: 'OPEN_SURFACE' | 'OPEN_PALETTE' }>
   | { type: 'OPEN_SURFACE_FROM_APP'; surface: string; events?: SurfaceEvent[] }
   | { type: 'SET_SURFACE_VISIBILITY'; surface: string; visible: boolean }
   | { type: 'CLOSE_DEV_LETTER' }
