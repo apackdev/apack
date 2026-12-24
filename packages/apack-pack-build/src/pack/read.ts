@@ -1,7 +1,7 @@
 // What a build makes of a pack once its `pack.ts` has run.
 import { PACK_FILE } from '@apackdev/pack-format';
 import type { EditorLanguage, FilePath, Pack, PackBuildSettings, ScriptDefinition } from '@apackdev/sdk/define';
-import { frontendModulesOf, PackDefinitionError, type HelpDocument } from '@apackdev/sdk/framework';
+import { frontendModulesOf, PackDefinitionError, type HelpDocument, type PackManifest } from '@apackdev/sdk/framework';
 import { compileHelp } from '../help.ts';
 import type { MachineSource } from '../validate-graphs.ts';
 import { definitionProblems } from './checks.ts';
@@ -12,7 +12,7 @@ import { frontendModules } from './frontend.ts';
 import { listPack } from './listing.ts';
 import { machinesOf } from './machines.ts';
 import { packPath } from './paths.ts';
-import { asWritten, scriptProblems, type SourcePlace } from './scripts.ts';
+import { asWritten, atTheEdge, scriptProblems, type SourcePlace } from './scripts.ts';
 
 /** A language whose types are to be bundled: `entry` is the module that exports them, from the pack's root */
 export interface LanguageSource extends Pick<EditorLanguage, 'inline'> {
@@ -53,13 +53,15 @@ export function describePackSource(
   const modules = frontendModulesOf(pack);
   const help = pack.definition.help && compileHelp(root, fromRoot(pack.definition.help), pack.definition);
   const described = describe(root, pack, [...definitionProblems(root, pack, modules), ...(help?.problems ?? []), ...scriptProblems(pack)]);
-  const { manifest } = described;
+  const scripts = described.manifest.scripts?.map((script) => ({ ...script, code: atTheEdge(script.code) }));
+  const manifest: PackManifest = { ...described.manifest, ...(scripts && { scripts }) };
   const unstorable = databaseProblems(manifest);
   if (unstorable.length > 0) throw new PackDefinitionError(manifest.id, unstorable);
   const listing = listPack(root);
   const { build: { workers = {}, ...build } = {}, dsl = {} } = pack.definition;
   return {
     ...described,
+    manifest,
     ...(help && { help: help.articles }),
     build,
     workers: mapValues(workers, fromRoot),

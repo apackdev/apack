@@ -5,7 +5,7 @@ import * as path from 'node:path';
 import { definePack, type ScriptDefinition } from '@apackdev/sdk/define';
 import { afterAll, describe, expect, it } from 'vitest';
 import { scriptText } from '@apackdev/sdk/framework';
-import { asWritten, scriptProblems } from '../../src/pack/scripts.ts';
+import { asWritten, atTheEdge, scriptProblems } from '../../src/pack/scripts.ts';
 
 const shout = (word: string) => word.toUpperCase();
 /** A script as the bundle of its pack has it */
@@ -73,7 +73,9 @@ describe('a script as its author wrote it', () => {
     fs.writeFileSync(file, source.replace('▸', ''));
     const before = source.slice(0, source.indexOf('▸')).split('\n');
     const place = { file, line: before.length, column: before.at(-1)!.length + 1 };
-    return scriptText(asWritten({ id: 'mine', kind: 'action', label: 'Mine', params: {}, run: bundled('() => loaded') }, place).run);
+    return atTheEdge(
+      scriptText(asWritten({ id: 'mine', kind: 'action', label: 'Mine', params: {}, run: bundled('() => loaded') }, place).run)!,
+    );
   };
 
   it.each([
@@ -118,7 +120,44 @@ for (const id of params.ids) {
 return seen;`);
   });
 
+  it('is the same of a file that Windows has', () => {
+    const source = 'defineAction({\n  ▸run() {\n    const one = `1\n2`;\n    return one;\n  },\n})';
+    expect(textOf(source.replaceAll('\n', '\r\n'))).toBe('const one = `1\n2`;\nreturn one;');
+  });
+
   it('is as it was loaded where more of it than its types is TypeScript’s', () => {
     expect(textOf('defineAction({ ▸run() { return new (class { readonly at = 1; })(); } })')).toBe('return loaded;');
+  });
+});
+
+describe('the lines of a script', () => {
+  it('begin at the edge, as far in from it as they were from each other', () => {
+    const code = `// Only what is new
+      if (params.n < 0) {
+        return 'less';
+      }
+
+      return params.n;`;
+    expect(atTheEdge(code)).toBe(`// Only what is new
+if (params.n < 0) {
+  return 'less';
+}
+
+return params.n;`);
+  });
+
+  it('stay where they are within a string, which says the same so', () => {
+    const lines = [
+      ['const word = "one \\', 'const word = "one \\'],
+      ['      two";', '      two";'],
+      ['    return `Rules:  ', 'return `Rules:  '],
+      ['- the first', '- the first'],
+      ['        - the ${[word]', '        - the ${[word]'],
+      ['      .join()}', '  .join()}'],
+      ['      `;', '      `;'],
+    ];
+    const [before, after] = [0, 1].map((side) => lines.map((line) => line[side]).join('\n'));
+    expect(atTheEdge(before!)).toBe(after);
+    expect(new Function(after!)()).toBe(new Function(before!)());
   });
 });
