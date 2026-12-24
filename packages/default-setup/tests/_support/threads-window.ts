@@ -1,6 +1,5 @@
 // Threads in a window, over the backend they have in the app: what a list shows is what its view answers, and what a person
 // does to a thread is its command. For a spec in jsdom, which imports this before anything of the backend's.
-import './backend-in-jsdom.ts';
 import '../setup.ts';
 import { vi } from 'vitest';
 import type { Component } from 'vue';

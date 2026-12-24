@@ -1,5 +1,5 @@
 // The page of Pages in a window, used as a person uses it, over the commands and the views as the app runs them.
-import '../../_support/backend-in-page.ts';
+import '../../setup.ts';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { settles } from '@apackdev/sdk/testing';

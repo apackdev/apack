@@ -1,6 +1,6 @@
 /**
- * A module of one's own is named by the file that is there: `./contract.ts` and `#generated/services.ts`, and neither
- * `./contract` nor `#generated/services.js`.
+ * A module of one's own is named by the file that is there: `./contract.ts` and `#generated/ears.ts`, and neither
+ * `./contract` nor `#generated/ears.js`.
  *
  * Node resolves nothing else in a module, and what guesses the rest differs from tool to tool. The extension is `.ts` because
  * that is the file there is: a pack is bundled and not written out module by module, and `tsc`, `vue-tsc`, Vite and esbuild
