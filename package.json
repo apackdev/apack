@@ -106,7 +106,6 @@
     "soak:watch": "node scripts/with-source.mjs tsx packages/tools/scripts/soak-watch.ts"
   },
   "devDependencies": {
-    "@electron/osx-sign": "1.3.3",
     "@playwright/test": "1.55.1",
     "@tsdown/css": "^0.21.10",
     "@types/node": "^24.12.0",
@@ -114,7 +113,6 @@
     "@vue/eslint-config-typescript": "^14.6.0",
     "app-builder-lib": "26.18.1",
     "builder-util": "26.18.1",
-    "create-vite": "7.0.3",
     "electron": "44.9.3",
     "electron-builder": "26.18.1",
     "eslint": "^9.39.4",
@@ -122,6 +120,7 @@
     "eslint-plugin-vue": "~10.3.0",
     "eslint-plugin-vuejs-accessibility": "^2.6.3",
     "globals": "^16.5.0",
+    "jiti": "^2.4.2",
     "oxfmt": "0.84.0",
     "oxlint": "^1.95.0",
     "oxlint-tsgolint": "^7.0.2008",
@@ -132,9 +131,7 @@
     "spdx-expression-parse": "^3.0.1",
     "spdx-satisfies": "^6.0.1",
     "tailwindcss": "^3.3.2",
-    "tsc-alias": "^1.8.16",
     "tsdown": "^0.21.10",
-    "tsup": "^9.0.0",
     "typescript": "^5.8.3",
     "unplugin-vue": "^7.2.0"
   },

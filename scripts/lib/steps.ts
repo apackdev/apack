@@ -45,7 +45,7 @@ const MANIFESTS = [...WORKSPACES.keys()].map((dir) => `packages/${dir}/package.j
 const PACK = 'default-setup';
 
 /** What Electron's main process starts from its place on disk, and imports nothing of */
-const STARTED_FROM_DISK = ['@app/server', '@app/renderer', '@apackdev/tools'];
+export const STARTED_FROM_DISK = ['@app/server', '@app/renderer', '@apackdev/tools'];
 
 /** The packages a workspace's manifest names, but for what it only starts. As it is published, less what only its specs import */
 export function namesOf(manifest: Manifest, published = false): string[] {

@@ -22,10 +22,10 @@
     "@apackdev/sdk": "*",
     "@apackdev/terminal-view": "0.1.0",
     "@apackdev/ui": "*",
-    "@floating-ui/vue": "^1.1.11",
     "@vscode/ripgrep": "^1.17.1",
     "chokidar": "^3.6.0",
     "croner": "^10.0.1",
+    "vidstack": "^1.15.5",
     "vue": "^3.5.18",
     "vue-arrange": "^1.5.0",
     "yaml": "^2.9.1"
@@ -34,15 +34,10 @@
     "@apackdev/tools": "*",
     "@tiptap/core": "3.32.0",
     "@tiptap/starter-kit": "3.32.0",
-    "@types/jsdom": "^28.0.3",
     "@types/node": "^24.12.0",
-    "@vitejs/plugin-vue": "^6.0.5",
-    "esbuild": "^0.25.0",
     "jsdom": "^28.1.0",
-    "tiptap-markdown": "^0.9.0",
     "typescript": "^5.8.3",
     "vitest": "^4.1.12",
-    "vue-tsc": "^3.0.4",
-    "zod": "^4.6.7"
+    "vue-tsc": "^3.0.4"
   }
 }

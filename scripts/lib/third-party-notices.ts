@@ -13,8 +13,8 @@
  *   - Inlined into a built-in pack's bundles: what each bundle's source map, or esbuild's module comments in a bundle
  *     without one, names (`packBundledPackages`), with the bundlers' own injected code and the pack's CSS tooling. A
  *     pack's declared dependencies would not do: a pack can import a package hoisted into the repository's
- *     `node_modules` by another workspace, as the built-in pack does vidstack. Type declarations a pack rolls up into
- *     its `defs/` name the packages they come from only in their text, and are not read.
+ *     `node_modules` by another workspace. Type declarations a pack rolls up into its `defs/` name the packages they
+ *     come from only in their text, and are not read.
  *
  * **Where a package's text comes from**, first that applies: its own license, licence, notice and copying files, in
  * any case and with any extension; for a platform binary package, which ships none, its parent's (`PLATFORM_PARENTS`);
