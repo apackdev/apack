@@ -1,6 +1,9 @@
 <template>
   <div class="flex min-w-0 flex-col gap-8">
-    <p v-if="session?.error" class="whitespace-pre-wrap break-words text-sm text-danger">The last turn failed: {{ session.error }}</p>
+    <section v-if="session?.error" :aria-labelledby="`${id}-failed`">
+      <h4 :id="`${id}-failed`" class="text-sm font-semibold text-danger">The last turn failed</h4>
+      <TiptapEditor class="mt-1 text-sm leading-relaxed text-fg-muted" mode="viewer" variant="chat" :model-value="session.error" />
+    </section>
     <SessionGoal :thread-id="threadId" :agent="agent.id" :goal="session?.goal" />
     <SessionSettings :thread-id="threadId" :agent="agent" :settings="session?.settings" :plan="session?.plan" :fixed="session?.fixed" />
     <section v-if="session?.window" :aria-labelledby="id">
@@ -21,6 +24,7 @@
 <script setup lang="ts">
 import { useId } from 'vue';
 import type { IdOf } from '@apackdev/sdk/define';
+import TiptapEditor from '@apackdev/ui/components/tiptap/TiptapEditor';
 import CopyButton from '@apackdev/ui/design/CopyButton';
 import ContextWindow from '#extensions/blocks/display/ContextWindow.vue';
 import type { AgentInfo, SessionInfo } from '#features/agents/be/views.ts';
