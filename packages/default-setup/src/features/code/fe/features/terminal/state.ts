@@ -1,5 +1,5 @@
 import { effectScope, toRaw, watch } from 'vue';
-import type { Read } from '@apackdev/state';
+import { notify } from '@apackdev/sdk/fe';
 import { state, useSettings, type PackNet } from '#generated/fe.ts';
 import type { TerminalInfo, TerminalNews, TerminalSettings } from '#features/terminal/be/types.ts';
 import { nameOfTerminal } from '#features/terminal/terminal-name.ts';
@@ -54,11 +54,6 @@ export interface TerminalRewindView {
   at: number;
 }
 
-/** An ask of this window's that was not done, as the canvas tells it */
-export interface TerminalAskFailure {
-  message: string;
-}
-
 export interface CodeTerminalData {
   baseDirectory: string;
   /** The terminals' settings, once the window has them */
@@ -78,10 +73,6 @@ export interface CodeTerminalData {
    * removed by a timer its notification started.
    */
   notifying: Record<string, 'bell' | 'message'>;
-  /**
-   * This window's asks that were not done, each held until the canvas has told the person.
-   */
-  failures: readonly TerminalAskFailure[];
 }
 
 export type CodeTerminalReport =
@@ -111,13 +102,13 @@ export type CodeTerminalEvent =
   | { type: 'terminal.CLOSE'; ids: readonly string[] }
   | { type: 'terminal.RESTART'; terminalId: string }
   | { type: 'terminal.INPUT'; terminalId: string; data: string }
+  /** Types a command into a terminal and has its shell run it */
+  | { type: 'terminal.RUN'; terminalId: string; command: string }
   | { type: 'terminal.RENAME'; terminalId: string; customTitle: string }
   | { type: 'terminal.REFRESH_LIST' }
   | TerminalNews
   /** The person is looking at that terminal: what was waiting for them to is no longer */
   | { type: 'terminal.SEEN'; terminalId: string }
-  // The person was told of these failures, which stop being held: the canvas says so as it shows them
-  | { type: 'terminal.FAILURES_TOLD'; told: readonly TerminalAskFailure[] }
   | { type: 'terminal.KEEP'; terminalId: string; kept: boolean }
   | { type: 'terminal.REWIND'; terminalId: string }
   | { type: 'terminal.REWIND_SEEK'; at: number }
@@ -157,8 +148,9 @@ function showNotification(title: string, body: string, tag: string): void {
   void window.electronAPI?.notify?.show(cut(title, 200), cut(body, 1000), tag).catch(() => {});
 }
 
-function withFailure(failures: readonly Read<TerminalAskFailure>[], message: string): TerminalAskFailure[] {
-  return [...failures, { message }];
+/** Says that what this window asked for was not done, which the backend answers to it alone */
+function tellFailure(what: string, { message }: { message: string }): void {
+  notify({ kind: 'error', title: `Couldn't ${what}`, text: message });
 }
 
 export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
@@ -170,7 +162,6 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
     rewind: null,
     bells: {},
     notifying: {},
-    failures: [],
   },
   arms: ({ each }) => ({
     bellFlash: each({
@@ -199,8 +190,8 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
   }),
   calls: ({ single, many }) => ({
     list: single('terminal', 'LIST', {
-      done: (outcome, { data, report }) => {
-        if (!outcome.ok) return { data: { failures: withFailure(data.failures, outcome.failure.message) } };
+      done: (outcome, { report }) => {
+        if (!outcome.ok) return tellFailure('list the terminals', outcome.failure);
         const terminals = outcome.value;
         // A terminal keeps its id across a backend restart but not its process, so this is where a pool
         // entry learns the shell under it was replaced
@@ -211,22 +202,14 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
     }),
     create: many('terminal', 'CREATE', {
       args: (input) => input.args,
-      done: (outcome, { input, data, report, tell }) => {
-        if (!outcome.ok) return { data: { failures: withFailure(data.failures, outcome.failure.message) } };
+      done: (outcome, { input, data, report, raise }) => {
+        if (!outcome.ok) return tellFailure('open a terminal', outcome.failure);
         const terminalInfo = outcome.value;
         const terminals = [...data.terminals.filter(({ id }) => id !== terminalInfo.id), terminalInfo];
         report({ type: 'TERMINALS_CHANGED', terminals });
         report({ type: 'TERMINAL_CREATED_FOR_WINDOW', terminalInfo, target: input.target });
         if (input.keys !== null) terminalPool.focus(terminalInfo.id, { asked: input.keys });
-        // Run pending command if set. Ended the way this shell ends a line (X6): a window cannot know
-        // which shell is on the other end, so the descriptor carries it.
-        if (input.command) {
-          tell('terminal', {
-            type: 'INPUT',
-            terminalId: terminalInfo.id,
-            data: input.command + (terminalInfo.submit ?? '\n'),
-          });
-        }
+        if (input.command) raise({ type: 'terminal.RUN', terminalId: terminalInfo.id, command: input.command });
         return { data: { terminals } };
       },
     }),
@@ -238,21 +221,30 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
       },
     }),
     close: many('terminal', 'CLOSE', {
-      done: (outcome, { data }) => (outcome.ok ? undefined : { data: { failures: withFailure(data.failures, outcome.failure.message) } }),
+      done: (outcome) => {
+        // The terminal itself went then
+        if (!outcome.ok) tellFailure(outcome.failure.kind === 'broker-refused' ? 'end a shell' : 'close the terminal', outcome.failure);
+      },
     }),
     restart: many('terminal', 'RESTART', {
-      done: (outcome, { data }) => (outcome.ok ? undefined : { data: { failures: withFailure(data.failures, outcome.failure.message) } }),
+      done: (outcome) => {
+        if (!outcome.ok) tellFailure('restart the terminal', outcome.failure);
+      },
     }),
     rename: many('terminal', 'RENAME', {
-      done: (outcome, { data }) => (outcome.ok ? undefined : { data: { failures: withFailure(data.failures, outcome.failure.message) } }),
+      done: (outcome) => {
+        if (!outcome.ok) tellFailure('rename the terminal', outcome.failure);
+      },
     }),
     keep: many('terminal', 'KEEP', {
-      done: (outcome, { data }) => (outcome.ok ? undefined : { data: { failures: withFailure(data.failures, outcome.failure.message) } }),
+      done: (outcome, { input }) => {
+        if (!outcome.ok) tellFailure(input.kept ? 'keep the terminal running' : 'have the terminal stop with apack', outcome.failure);
+      },
     }),
     // A window has one recording open: the backend closes the one before
     rewind: many('terminal', 'REWIND', {
-      done: (outcome, { data, cancel }) => {
-        if (!outcome.ok) return { data: { failures: withFailure(data.failures, outcome.failure.message) } };
+      done: (outcome, { cancel }) => {
+        if (!outcome.ok) return tellFailure('open the recording', outcome.failure);
         cancel('seek');
         return { data: { rewind: { ...outcome.value, at: outcome.value.last } } };
       },
@@ -261,7 +253,7 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
     // while one is, the last is asked for next
     seek: single('terminal', 'REWIND_SEEK', {
       done: (outcome, { input, data, call }) => {
-        if (!outcome.ok) return { data: { failures: withFailure(data.failures, outcome.failure.message) } };
+        if (!outcome.ok) return tellFailure('show this moment', outcome.failure);
         if (!data.rewind) return;
         if (data.rewind.at !== input.at) {
           call('seek', { session: data.rewind.session, at: data.rewind.at });
@@ -326,6 +318,10 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
     },
     'terminal.INPUT': ({ terminalId, data: inputData }, { tell }) => {
       tell('terminal', { type: 'INPUT', terminalId, data: inputData });
+    },
+    'terminal.RUN': ({ terminalId, command }, { data, tell }) => {
+      const terminal = data.terminals.find(({ id }) => id === terminalId);
+      if (terminal) tell('terminal', { type: 'INPUT', terminalId, data: command + terminal.submit });
     },
     'terminal.RENAME': ({ terminalId, customTitle }, { call }) => {
       call('rename', { terminalId, customTitle });
@@ -449,9 +445,6 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
       const { bell: _bell, notification: _notification, ...rest } = before;
       return { data: { activity: { ...data.activity, [terminalId]: rest } } };
     },
-    'terminal.FAILURES_TOLD': ({ told }, { data }) => ({
-      data: { failures: data.failures.filter((failure) => !told.includes(failure)) },
-    }),
     'terminal.KEEP': ({ terminalId, kept }, { call }) => {
       call('keep', { terminalId, kept });
     },

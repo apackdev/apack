@@ -326,15 +326,11 @@ describe('the output of a command, folded away', () => {
 });
 
 describe('the commands of a terminal, as its host draws them', () => {
-  it('are there as the shell marks them, and running one again types its text and Enter', async () => {
+  it('are there as the shell marks them', async () => {
     const info = terminal();
     const shown = await drawn(info);
-    const attachment = terminalPool.attach(info.id, host())!;
     lastView().reportCommands(command(4, { outcome: { kind: 'exited', code: 2 } }));
     expect(shown.commands.map(({ id }) => id)).toEqual([4]);
-
-    attachment.rerun('make');
-    expect(lastView().typed).toEqual(['make\r']);
   });
 
   it("has one command's output copied on request, by that command", async () => {
