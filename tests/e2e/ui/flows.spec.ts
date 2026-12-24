@@ -1,7 +1,7 @@
 // Flows and Scripts as a person uses them in the real app: an example that is turned on and tried, a flow of their own made with
-// the keyboard alone, and a shipped action that is changed, seen beside what ships, and put back.
+// the keyboard alone, and a shipped action that is tried, changed, seen beside what ships, and put back.
 import type { Locator, Page } from '@playwright/test';
-import { test, expect } from '@apackdev/testing';
+import { test, expect, type AppDriver } from '@apackdev/testing';
 
 const SCRIPTS = 'default-setup/scripts';
 
@@ -13,6 +13,16 @@ const ran = (page: Page) => page.getByRole('status').filter({ hasText: 'Open run
 /** What opens the menu of the flow or the script that is open. The window's header has one of that name too */
 const moreActions = (page: Page, name: string) =>
   page.getByRole('region', { name, exact: true }).getByRole('button', { name: 'More actions' });
+
+/** Opens a script from the list. The page is where it was left, which is a script where another file had one open */
+async function openScript(app: AppDriver, page: Page, name: string) {
+  await app.navigate(SCRIPTS);
+  await page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('button', { name: 'Scripts' }).click();
+  await page
+    .getByRole('tree', { name: 'Scripts' })
+    .getByRole('treeitem', { name: new RegExp(`^${name}`) })
+    .click();
+}
 
 /** Chooses a command by its name, as somebody does who sees no button for it. It is listed with whose it is */
 async function command(page: Page, name: string, of?: string) {
@@ -112,14 +122,19 @@ test('a flow is made with the keyboard alone, and says at its step why it can’
   await expect(flowOf(appPage, 'Greet who writes')).toHaveCount(0);
 });
 
+test('an action is tried, and its answer can be seen below a form that is longer than its place', async ({ app, appPage }) => {
+  await openScript(app, appPage, 'Find rows');
+  const tryIt = appPage.getByRole('button', { name: 'Run', exact: true });
+  const side = appPage.getByRole('complementary', { name: 'Run', exact: true });
+  await tryIt.click();
+  await side.getByRole('combobox', { name: 'Type' }).click();
+  await appPage.getByRole('option').first().click();
+  await tryIt.click();
+  await expect(side.getByText(/^Done after/)).toBeInViewport();
+});
+
 test('a shipped action is changed, seen beside what ships, and put back', async ({ app, appPage }) => {
-  await app.navigate(SCRIPTS);
-  // It opens where it was left, which is a script where another file had one open
-  await appPage.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('button', { name: 'Scripts' }).click();
-  await appPage
-    .getByRole('tree', { name: 'Scripts' })
-    .getByRole('treeitem', { name: /^Notify/ })
-    .click();
+  await openScript(app, appPage, 'Notify');
   /** What stands beside the name of the script that is open: the list behind it says the same, unseen */
   const origin = (words: string) => appPage.getByText(words, { exact: true }).filter({ visible: true });
   await expect(origin('Built-in')).toBeVisible();
