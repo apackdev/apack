@@ -31,10 +31,9 @@ reads as one that was obeyed.
 - `describePackSource` (`pack/read.ts`) takes what a `pack.ts` exports, once that has run, and answers all that a build
   needs of it: the manifest, the help, the content to compile, the machines, the modules to write. It throws everything
   that keeps the pack from being built, in one error.
-- `describeImportedPack` (`pack/describe.ts`) answers a test that imported the pack: the manifest and the content, from
-  the definition alone. Every file of a pack's specs begins with it, so nothing there loads a compiler. What is wrong
-  with an article of the help, or with a name that a script uses from outside itself, a build says, and `apack pack
-  validate`.
+- `describeImportedPack` (`pack/describe.ts`) answers a test that imported the pack: the manifest and the content, from the
+  definition alone. Every file of a pack's tests begins with it, so nothing there loads a compiler. What is wrong with an
+  article of the help, or with a name a script uses from outside itself, is for a build and `apack pack validate` to say.
 - `pack/doors.ts` and `pack/frontend.ts` write `src/__generated__/`. A door is a binding over the types of the pack's
   own modules and repeats none of its facts, so a listing of the folders is all it takes to write the backend's.
 - `validate-graphs.ts` reads the pack's machines with the compiler and holds them to each other.

@@ -23,7 +23,8 @@ Otherwise no run shows a window or takes the focus from whoever is at the machin
 - Reach the backend with `app.ask` and `app.send` alone: no spec uses the door they go through, and none writes a client
   of the link. Ask when you need the answer, rather than watch a surface for a side effect of it.
 - Wait for what has to be there (`expect(locator)`, `app.waitForSurface`), never for a time.
-- The tests of a worker share one app and its data. Use values of your own, and delete what you create. A spec that
+- The tests of a worker share one app and its data. Use values of your own, and delete what you create. A spec whose app
+  has to find something in its data as it first starts puts it there (`createTest({ prepareDataDir })`), and one that
   needs the app started in another way, or twice, has one of its own (`launchApp`).
 - The agents are stand-ins (`packages/default-setup/tests/_support/fake-agents`): a message is the script its agent acts
   out. The real programs are never started.

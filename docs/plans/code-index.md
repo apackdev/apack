@@ -45,17 +45,17 @@ What follows from it:
 
 ## Where it lives
 
-- **`@apackdev/host/code-index`**, a host service beside the run history, with its contract at
-  `@apackdev/sdk/services/code-index.ts` and consumers in default-setup's code feature (`services.codeIndex`). A pack can't
-  open a database (`APP_ONLY_EXPORTS`), and this is infrastructure rather than a feature.
+- **`@apackdev/host/code-index`**, a host service beside the run history, with its contract in
+  `packages/sdk/src/services/code-index.ts` and consumers in default-setup's code feature (`services.codeIndex`). A pack
+  can't open a database (`APP_ONLY_EXPORTS`), and this is infrastructure rather than a feature.
 - **A database of its own**, as `openRunHistory` is: `code-index` in the data dir, with an engine of its own and a schema
   built with `toElmdbSchema`. Outside `databaseBackupStore`, so a backup never carries the user's source; `appData.reset()`
   deletes it.
 - **One worker owns it.** A `worker_thread` parses, resolves, writes and answers, so the API's event loop only passes
   messages. elmdb refuses a second open of a path within a process, so the API never opens it.
-- **The surface hears results and news.** A view reads the app's engine and nothing else, so an answer is fetched and
-  replied, and `CODE_INDEX_CHANGED { project }` is news for a window to fetch again
-  (`packages/default-setup/CLAUDE.md`, What a system sends a surface).
+- **The surface asks, and hears news.** A view reads the app's engine and nothing else, so what the index answers is asked
+  for with a command, and `CODE_INDEX_CHANGED { project }` is news that has a window ask again
+  ([views, commands and news](../authoring-packs.md#views-commands-and-news)).
 
 ## Data
 
@@ -157,7 +157,7 @@ Adding a second `parse` anywhere changes what every file naming `parse` resolves
 
 ## Answers
 
-Each is a `services.codeIndex` method, reaches the surface as a fetched result, and carries its coverage:
+Each is a `services.codeIndex` method, reaches the surface as the answer to an ask, and carries its coverage:
 
 ```ts
 { results, coverage: { pendingFiles, compilerShare, unresolvedSites, eventBoundaries } }
@@ -176,8 +176,8 @@ Nothing is added to a prompt unasked.
   0.92 browsing, for a tenth of the tokens.
 - **Impact:** from a symbol or a change, what reaches it, following `calls`, `references` and `inherits` `in`, tests named
   apart. A signature change follows every caller; a body change, only the tests behind it.
-- **Event edges** (`emits`, `handles`): `tell`, `ask` and `broadcast` with a literal name, and a machine's `on` keys and
-  string `actions`, so a walk crosses the app's real boundaries and says where one was dynamic.
+- **Event edges** (`emits`, `handles`): `tell`, `ask` and `broadcast` with a literal name, and a machine's `on` and
+  `answers` keys, so a walk crosses the app's real boundaries and says where one was dynamic.
 - **Modules:** `communities` over `calls`.
 - **Unused definitions:** only where coverage is complete: no pending files, the compiler layer current, no unresolved site
   naming it, not exported, not an event handler.
