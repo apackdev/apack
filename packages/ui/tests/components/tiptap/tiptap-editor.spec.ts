@@ -312,6 +312,15 @@ describe('what an editor says was changed', () => {
     expect(told).toEqual([text.replace('last', 'last line')]);
   });
 
+  it.each([
+    ['close together', '- [ ] one\n- [ ] two\n  - [x] three\n- [ ] four'],
+    ['apart', '- [ ] one\n\n- [ ] two\n\n- [ ] four'],
+  ])('is only the task that was ticked, in a list of tasks written %s', async (_how, text) => {
+    const { told } = await held(text);
+    byRole('checkbox', 'two').click();
+    expect(told).toEqual([text.replace('[ ] two', '[x] two')]);
+  });
+
   it('is nothing of the empty lines at the end, one of which it keeps there itself', async () => {
     const { told, editor } = await held('one');
     editor.commands.insertContentAt(editor.state.doc.content.size, '- two');
