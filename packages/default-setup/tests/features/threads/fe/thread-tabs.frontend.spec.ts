@@ -97,7 +97,7 @@ describe('the tabs of a window', () => {
     thread('One');
     await openThreads(ThreadTabs);
     const own = ['Rename', 'Pin', 'Add to group'];
-    const ofThread = ['Open details', 'Open artifacts', 'Status', 'Copy short code', 'Archive', 'Delete'];
+    const ofThread = ['Open details', 'Open artifacts', 'Status', 'Copy short code', 'Archive…', 'Delete…'];
     expect(await menuOf(await tab('One'))).toEqual([...own, ...ofThread, 'Close', 'Close others']);
     const withKeys = [...document.querySelectorAll('[role="menuitem"][aria-keyshortcuts]')];
     expect(withKeys.map((row) => row.getAttribute('aria-keyshortcuts'))).toEqual(['Control+W']);

@@ -5,7 +5,7 @@
         <h1 class="text-xl font-semibold text-fg">Trash</h1>
         <p class="text-sm text-fg-muted">Pages are permanently deleted after 7 days in the trash, along with their subpages.</p>
       </div>
-      <Button v-if="trashed.length > 0" :icon="Trash2" @click="pages.emptyTrash()">Empty trash</Button>
+      <Button v-if="trashed.length > 0" :icon="Trash2" @click="pages.emptyTrash()">Empty trash…</Button>
     </header>
     <LoadState inset :of="view" what="the trash" />
     <EmptyState v-if="view.data?.length === 0" title="Trash is empty" :icon="Trash2" />
@@ -18,7 +18,7 @@
           <template #after>{{ formatRelativeTime(page.trashedAt, now) }}</template>
         </RowButton>
         <IconButton :icon="Undo2" :label="`Restore ${titleOf(page)}`" @click="pages.restore([page.id])" />
-        <IconButton :icon="X" tone="danger" :label="`Delete ${titleOf(page)} permanently`" @click="pages.destroy(page)" />
+        <IconButton :icon="X" tone="danger" :label="`Delete ${titleOf(page)} permanently…`" @click="pages.destroy(page)" />
       </li>
     </ul>
   </div>

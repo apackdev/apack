@@ -105,8 +105,8 @@ describe('the threads used last', () => {
       'Status',
       'Copy short code',
       'Pin',
-      'Archive',
-      'Delete',
+      'Archive…',
+      'Delete…',
     ]);
     await choose('Pin');
     await settles(() => expect(stored(id).pinned).toBe(true));

@@ -321,7 +321,7 @@ describe('code for the editor', () => {
   it('is deleted from what was saved once a person says so', async () => {
     await console('query', saved);
     await shelf();
-    byRole('button', 'Delete All').click();
+    byRole('button', 'Delete All…').click();
     await settle();
     expect(feature.asked).toEqual([['deleteRow', { id: 'SavedQuery-1' }]]);
   });

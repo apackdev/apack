@@ -141,7 +141,7 @@ export function manyMenu(pages: Pages, { chosen, listed, remove }: ManyChosen): 
   if (listed.length > 0) {
     return [
       { heading: chosen.length > 0 ? `${chosen.length + listed.length} selected` : formatCount(listed.length, 'file') },
-      { label: chosen.length > 0 ? 'Delete' : 'Move to trash', icon: Trash2, danger: true, run: remove },
+      { label: chosen.length > 0 ? 'Delete…' : 'Move to trash…', icon: Trash2, danger: true, run: remove },
     ];
   }
   const ids = chosen.map(({ id }) => id);
@@ -185,7 +185,7 @@ export function fileMenu({ files }: Pages, file: ListedFile, rename?: () => void
     { label: 'Show in folder', icon: FolderOpen, run: () => files.show(entry.path) },
     { label: 'Copy path', icon: Copy, run: () => files.copyPath(entry.path) },
     { separator: true },
-    { label: 'Move to trash', icon: Trash2, danger: true, run: () => void files.remove([file]) },
+    { label: 'Move to trash…', icon: Trash2, danger: true, run: () => void files.remove([file]) },
   ];
 }
 

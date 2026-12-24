@@ -5,6 +5,7 @@ import {
   closeMenu,
   drag,
   leaveNothing,
+  menuOf,
   names,
   openThreads,
   row,
@@ -103,6 +104,26 @@ describe('the list', () => {
     await lists(['Away']);
     button('Hide archived threads').click();
     await lists(['Parent']);
+  });
+
+  it('asks before a thread is archived, by the button of its row and by its menu, but where the settings say not to', async () => {
+    const ids = [thread('One'), thread('Two')];
+    const { prompts } = await openThreads(List);
+    await lists(['Two', 'One']);
+    const inRow = async (label: string) => (await row('One')).querySelector<HTMLElement>(`[aria-label="${label}"]`);
+    (await inRow('Archive…'))!.click();
+    await settle();
+    expect(prompts.confirmations).toMatchObject([{ title: 'Archive “One”?' }]);
+    expect(names(), 'the person backed out').toEqual(['Two', 'One']);
+
+    settingsOf('threads').set({ path: ['skipArchiveConfirm'], value: true });
+    await settles(async () => (await inRow('Archive'))!.click());
+    await lists(['Two']);
+    await menuOf(await row('Two'));
+    await choose('Archive');
+    await lists([]);
+    expect(ids.map((id) => stored(id).archived)).toEqual([true, true]);
+    expect(prompts.confirmations).toHaveLength(1);
   });
 
   it('says that there are none, and leads to the form of a new one', async () => {
