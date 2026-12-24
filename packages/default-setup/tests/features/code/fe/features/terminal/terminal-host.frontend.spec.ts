@@ -1,20 +1,17 @@
 // A terminal where it is drawn, in a tab and under the panels: what stands over its rows, what its menu offers and does, and
 // that it lets go of the terminal and doesn't end it.
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { nextTick } from 'vue';
 // oxlint-disable-next-line apack/terminal-view -- what a view tells a host has its types
 import type { CommandRecord } from '@apackdev/terminal-view';
 import { byRole, settle } from '@apackdev/sdk/testing/fe';
 import { terminalPool } from '#features/code/fe/utils/terminal-pool.ts';
-import { button } from '../../../../../_support/page.ts';
-import { choose, pressButton } from '../../_support/on-screen.ts';
+import { button, focused, press } from '../../../../../_support/page.ts';
+import { choose, pressButton, writeIn } from '../../_support/on-screen.ts';
 import { showTerminal } from '../../_support/terminals.ts';
 import { lastView } from '../../_support/terminal-view.ts';
 
-afterEach(() => {
-  vi.useRealTimers();
-  vi.unstubAllGlobals();
-});
+afterEach(() => vi.useRealTimers());
 
 const page = () => document.body;
 
@@ -112,7 +109,7 @@ describe('the commands that were run in a terminal', () => {
   const says = (row: HTMLElement) => [...row.querySelectorAll('span')].map((part) => part.textContent!.trim()).join(' ');
   const actions = (row: HTMLElement) =>
     [...row.querySelectorAll('button')].map((one) => `${one.getAttribute('aria-label')}${one.disabled ? ' (off)' : ''}`);
-  const press = async (row: HTMLElement, name: string) => {
+  const pressIn = async (row: HTMLElement, name: string) => {
     row.querySelector<HTMLElement>(`button[aria-label="${name}"]`)!.click();
     await settle();
   };
@@ -153,9 +150,9 @@ describe('the commands that were run in a terminal', () => {
     await marks(command(1, 'ls', { kind: 'exited', code: 0 }), command(2, 'make', { kind: 'exited', code: 2 }));
     await pressButton('Commands (2)');
 
-    await press(rows()[0]!, 'Copy output');
-    await press(rows()[0]!, 'Run again');
-    await press(rows()[1]!, 'Hide output');
+    await pressIn(rows()[0]!, 'Copy output');
+    await pressIn(rows()[0]!, 'Run again');
+    await pressIn(rows()[1]!, 'Hide output');
     expect(lastView().copiedCommands).toEqual([2]);
     expect(lastView().typed).toEqual(['make\r']);
     expect(lastView().folds).toEqual([{ first: 1, last: 8 }]);
@@ -163,7 +160,7 @@ describe('the commands that were run in a terminal', () => {
     h.hide();
     await h.show();
     await pressButton('Commands (2)');
-    await press(rows()[1]!, 'Show output');
+    await pressIn(rows()[1]!, 'Show output');
     expect(lastView().folds).toEqual([]);
   });
 
@@ -171,6 +168,93 @@ describe('the commands that were run in a terminal', () => {
     await showTerminal();
     await marks(command(1, 'ls', { kind: 'exited', code: 0 }));
     expect(page().textContent).not.toContain('Commands');
+  });
+});
+
+describe('the find bar of a terminal', () => {
+  const field = () => byRole('searchbox', 'Find in terminal') as HTMLInputElement;
+  const isOpen = () => page().querySelector('[role="search"]') !== null;
+  /** What it says of where the words are */
+  const count = () => page().querySelector('[role="search"] [aria-live]')?.textContent?.trim();
+  async function opened() {
+    const h = await showTerminal();
+    await h.menu();
+    await choose('Find…');
+    return h;
+  }
+
+  it('says at which of how many places it is, from the newest up, and whether there may be more', async () => {
+    await opened();
+    expect(focused(), 'it takes a press before the words can be typed').toBe('Find in terminal');
+    lastView().matches = 3;
+    await writeIn(field(), 'error');
+    expect(count()).toBe('1 of 3');
+    await press('Enter');
+    expect(count()).toBe('2 of 3');
+    await press('Enter', { shiftKey: true });
+    await pressButton('Newer');
+    expect(count()).toBe('3 of 3');
+    await pressButton('Older');
+    expect(count()).toBe('1 of 3');
+
+    lastView().matches = 1500;
+    await writeIn(field(), 'err');
+    expect(count()).toBe('1 of 1000+');
+    lastView().matches = 0;
+    await writeIn(field(), 'errors');
+    expect(count()).toBe('No results');
+    // A search that did not look through everything can't say that there are none
+    lastView().stoppedShort = true;
+    await writeIn(field(), 'errorz');
+    expect(count()).toBe('None in recent output');
+  });
+
+  it('matches the case once that is asked for', async () => {
+    await opened();
+    await writeIn(field(), 'Error');
+    await pressButton('Match case');
+    expect(button('Match case').getAttribute('aria-pressed')).toBe('true');
+    await writeIn(field(), 'Errors');
+    expect(lastView().searches).toEqual(['', 'Error', 'Error', 'Errors']);
+    expect(lastView().matchCases).toEqual([false, false, true, true]);
+  });
+
+  it('is opened by its keys too, which lead back to what is written in it while it is open', async () => {
+    await showTerminal();
+    const pressKeys = async () => {
+      lastView().options.onKey!(new KeyboardEvent('keydown', { key: 'F', code: 'KeyF', ctrlKey: true, shiftKey: true }));
+      await settle();
+    };
+    await pressKeys();
+    await writeIn(field(), 'error');
+    const { searches } = lastView();
+    field().setSelectionRange(5, 5);
+    field().blur();
+
+    await pressKeys();
+    expect(focused()).toBe('Find in terminal');
+    expect([field().selectionStart, field().selectionEnd]).toEqual([0, 5]);
+    expect(searches, 'it began again at the newest place').toEqual(['', 'error']);
+  });
+
+  it('closes with Escape, with nothing left marked and the keys given back to the terminal', async () => {
+    await opened();
+    await writeIn(field(), 'error');
+    const before = lastView().focused;
+    await press('Escape');
+    expect(isOpen()).toBe(false);
+    expect(lastView().searches.at(-1)).toBe('');
+    expect(lastView().focused).toBe(before + 1);
+  });
+
+  it('is still there after another tab was in front, and does not take the keys then', async () => {
+    const h = await opened();
+    lastView().matches = 2;
+    await writeIn(field(), 'error');
+    h.hide();
+    await h.show();
+    expect([field().value, count()]).toEqual(['error', '1 of 2']);
+    expect(focused()).not.toBe('Find in terminal');
   });
 });
 
@@ -220,7 +304,8 @@ describe('the menu of a terminal', () => {
 
   it('pastes what is on the clipboard, as a paste', async () => {
     const readText = vi.fn(async () => 'one\ntwo');
-    vi.stubGlobal('navigator', Object.assign(Object.create(navigator), { clipboard: { readText } }));
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { readText } });
+    onTestFinished(() => void Reflect.deleteProperty(navigator, 'clipboard'));
     const h = await showTerminal();
     await h.menu();
     await choose('Paste');

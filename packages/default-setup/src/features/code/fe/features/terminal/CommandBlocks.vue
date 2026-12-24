@@ -1,5 +1,5 @@
 <template>
-  <div class="flex max-w-[calc(100%-16px)] flex-col items-end gap-1">
+  <div class="flex max-w-full flex-col items-end gap-1">
     <div class="rounded-lg border border-line-strong bg-overlay p-px shadow-popover">
       <Button size="sm" variant="ghost" :aria-expanded="isOpen" @click="isOpen = !isOpen">Commands ({{ commands.length }})</Button>
     </div>

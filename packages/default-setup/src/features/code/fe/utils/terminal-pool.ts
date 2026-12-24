@@ -13,6 +13,7 @@ import type {
   ViewportHint,
 } from '@apackdev/terminal-view';
 import { hostClock, onHostDispose, sessionNumber, terminalViews, type TerminalViewStream } from '@apackdev/sdk/fe';
+import { primaryModifierIsMeta, shortcutOf, type Shortcut } from '@apackdev/sdk/utils/pure';
 import type { TerminalInfo } from '../features/terminal/state.ts';
 import { currentTheme, onThemeChange } from '@apackdev/ui/theme';
 import { TERMINAL_COLORS } from './terminal-colors.ts';
@@ -65,7 +66,8 @@ export const RESIZE_SETTLE_MS = 100;
 /** The strip beside the rows where each command's start is marked, in pixels */
 const COMMAND_GUTTER = 8;
 
-const MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
+/** What finds words in a terminal. Off a Mac, Ctrl+F alone is the shell's */
+export const FIND_SHORTCUT: Shortcut = primaryModifierIsMeta() ? 'cmd+f' : 'cmd+shift+f';
 
 /**
  * A link a program printed, detected or declared with a hyperlink sequence, opened by the main process under the
@@ -182,6 +184,12 @@ export function viewSettingsOf(settings: { cursorInactiveStyle?: string; linkPre
   };
 }
 
+/** What is looked for in a terminal */
+export interface Sought {
+  readonly text: string;
+  readonly matchCase: boolean;
+}
+
 /**
  * What there is to show of a terminal beside its rows. It is kept with the terminal and is reactive, so a host that is
  * mounted later shows what the one before it did, and none has to be told how things stand.
@@ -194,6 +202,13 @@ export interface ShownTerminal {
   commands: readonly Command[];
   /** Those whose output is folded away, by id: a view that is made again folds them again */
   folded: ReadonlySet<number>;
+  /** What is looked for in it, while its find bar is open. A view that is made again looks for it again */
+  finding: Sought | null;
+  /**
+   * Which of how many places is marked, the newest being the first, and whether there may be more: a view holds so many, and a
+   * long history isn't looked through to its start. Not there until it is known
+   */
+  found: { readonly current: number; readonly total: number; readonly more: boolean } | undefined;
 }
 
 interface PoolEntry {
@@ -217,8 +232,6 @@ interface PoolEntry {
   shown: ShownTerminal;
   /** It could not be drawn: the connection for it ended and was not made again (`lost`), or what draws it did not load */
   unreachable: boolean;
-  /** Says the find bar's count again, while one is open over this terminal */
-  recount: (() => void) | null;
 }
 
 /**
@@ -240,8 +253,10 @@ export interface TerminalAttachment {
   paste(text: string): void;
   /** Clears the screen the way the keyboard does, by asking the program to */
   clear(): void;
-  /** Opens the bar for finding text in the terminal and its history */
-  find(): void;
+  /** Looks for a text in the terminal and its history, and marks where it is (`ShownTerminal`). Nothing to look for ends it */
+  find(sought: Sought | null): void;
+  /** Marks the next place where it was found, which is older, or the one before */
+  stepTo(to: 'next' | 'previous'): void;
   /** Copies what the last finished command printed, answering whether there was one */
   copyLastOutput(): Promise<boolean>;
   /** Copies what one command printed, answering whether there was any to copy */
@@ -272,6 +287,8 @@ export interface TerminalAttachment {
 export interface TerminalAttachmentHandlers {
   /** A path a program printed was clicked: the file it names, and where in it when the program said */
   onOpenPath?(path: string, at: { line: number; column: number } | undefined): void;
+  /** The keys that find words were pressed in it (`FIND_SHORTCUT`) */
+  onFind?(): void;
 }
 
 /** The session a terminal is drawn from while its shell runs. One that ended is not drawn again: its last screen stays */
@@ -525,8 +542,10 @@ class TerminalPool {
       onSelectionChange: (selected) => {
         entry.shown.hasSelection = selected;
       },
-      // Output moved what an open find bar counts: the match it is on, how many, or whether there are more
-      onFound: () => entry.recount?.(),
+      // Output goes on to change where it is found. The end of a search says so too, with nothing found
+      onFound: (found) => {
+        if (entry.shown.finding?.text) entry.shown.found = found;
+      },
       // A URL from a terminal is whatever a program printed, so it goes through the app's own policy for
       // what may be opened; a path is the feature's to resolve against where the shell is
       onLink: (link) => {
@@ -551,10 +570,17 @@ class TerminalPool {
       for (const drawn of this.entries.values()) drawn.view?.setTheme(theme);
     });
     // It begins at the end of its output, wherever the one before was scrolled to
-    Object.assign(entry.shown, { following: true, hasSelection: false, commands: view.commands } satisfies Partial<ShownTerminal>);
-    if (!entry.attachedContainer) return;
-    view.mount(entry.wrapper);
-    if (this.toFocus === entry.terminalId) this.focus(entry.terminalId);
+    Object.assign(entry.shown, {
+      following: true,
+      hasSelection: false,
+      commands: view.commands,
+      found: undefined,
+    } satisfies Partial<ShownTerminal>);
+    if (entry.attachedContainer) {
+      view.mount(entry.wrapper);
+      if (this.toFocus === entry.terminalId) this.focus(entry.terminalId);
+    }
+    if (entry.shown.finding) void this.look(entry);
   }
 
   private undraw(entry: PoolEntry): void {
@@ -609,107 +635,25 @@ class TerminalPool {
     );
   }
 
-  /** The keys that are the app's rather than the program's: finding text on the screen */
+  /** The keys that are the app's rather than the program's */
   private shortcut(entry: PoolEntry, event: KeyboardEvent): boolean {
-    if (event.type !== 'keydown' || event.code !== 'KeyF' || event.altKey) return false;
-    // Control-F belongs to the shell everywhere but here, where Command is the app's key
-    const held = MAC ? event.metaKey && !event.ctrlKey : event.ctrlKey && event.shiftKey;
-    if (!held) return false;
-    this.openFind(entry);
+    if (event.type !== 'keydown' || shortcutOf(event) !== FIND_SHORTCUT) return false;
+    entry.handlers.onFind?.();
     return true;
   }
 
   /**
-   * A bar over the terminal for finding text in it and its history: what to find, which match of how
-   * many, and the way to the next and the one before.
-   *
-   * Asked of the session, not of the rows this window holds — a window keeps only the lines it has been
-   * shown — so a match in history nobody has scrolled to is found too.
+   * Has the view look for what is sought, and says where it is once it has: of what output changes after that the view tells
+   * (`onFound`). It asks the session and not the rows this window holds, which are the ones it has been shown, so what is in
+   * the history that nobody has scrolled to is found too.
    */
-  private openFind(entry: PoolEntry): void {
-    const open = entry.wrapper.querySelector<HTMLInputElement>('[data-terminal-find] input');
-    if (open) {
-      open.focus();
-      open.select();
-      return;
-    }
-    const bar = document.createElement('div');
-    bar.dataset.terminalFind = '';
-    bar.style.cssText =
-      'position:absolute;top:6px;right:18px;z-index:4;display:flex;align-items:center;gap:6px;'
-      + 'padding:4px 6px;border-radius:6px;background:rgb(var(--overlay));border:1px solid rgb(var(--line-strong));color:rgb(var(--fg));'
-      + 'font:12px system-ui,sans-serif;box-shadow:0 4px 16px rgb(var(--shadow) / 0.4)';
-    const input = document.createElement('input');
-    input.type = 'text';
-    input.placeholder = 'Find';
-    input.setAttribute('aria-label', 'Find in terminal');
-    input.style.cssText =
-      'width:180px;padding:3px 6px;border-radius:4px;border:1px solid rgb(var(--line-strong));background:rgb(var(--raised));color:inherit;font:inherit;outline:none';
-    const count = document.createElement('span');
-    count.dataset.terminalFindCount = '';
-    // Announced as it changes, so a screen reader hears the count and the match it is on
-    count.setAttribute('role', 'status');
-    count.setAttribute('aria-live', 'polite');
-    count.style.cssText = 'min-width:56px;text-align:center;color:rgb(var(--fg-subtle))';
-    let matchCase = false;
-    const said = () => {
-      const { current, total, more } = entry.view?.found ?? { current: 0, total: 0, more: false };
-      // `more` is that there are, or may be, matches beyond the ones counted: past the highlights the view
-      // holds, or further back than the search looked. So a count says so, and a search that found nothing
-      // without looking through everything says that, where one that did says there are none
-      const none = more ? 'None in the newest output' : 'No results';
-      count.textContent = input.value === '' ? '' : total === 0 ? none : `${current} of ${more ? `${total}+` : total}`;
-    };
-    entry.recount = said;
-    const search = () => entry.view?.find(input.value, { matchCase }).then(said);
-    const step = (direction: -1 | 1) => {
-      entry.view?.findNext(direction);
-      said();
-    };
-    const close = () => {
-      bar.remove();
-      entry.recount = null;
-      void entry.view?.find('');
-      entry.view?.focus();
-    };
-    const button = (label: string, title: string, act: () => void) => {
-      const made = document.createElement('button');
-      made.textContent = label;
-      made.title = title;
-      made.setAttribute('aria-label', title);
-      made.style.cssText = 'padding:2px 6px;border-radius:4px;border:none;background:transparent;color:inherit;font:inherit;cursor:pointer';
-      made.addEventListener('click', act);
-      return made;
-    };
-    input.addEventListener('input', () => {
-      void search();
-    });
-    bar.addEventListener('keydown', (event) => {
-      // Typed here, not at the program under the bar
-      event.stopPropagation();
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        close();
-      } else if (event.key === 'Enter') step(event.shiftKey ? -1 : 1);
-    });
-    // Whether the needle's letters must match in their own case; off, either case matches
-    const caseToggle = button('Aa', 'Match case', () => {
-      matchCase = !matchCase;
-      caseToggle.setAttribute('aria-pressed', String(matchCase));
-      caseToggle.style.background = matchCase ? 'rgb(var(--selected))' : 'transparent';
-      if (input.value !== '') void search();
-    });
-    caseToggle.setAttribute('aria-pressed', 'false');
-    bar.append(
-      input,
-      caseToggle,
-      count,
-      button('↑', 'Older match', () => step(1)),
-      button('↓', 'Newer match', () => step(-1)),
-      button('✕', 'Close', close),
-    );
-    entry.wrapper.appendChild(bar);
-    input.focus();
+  private async look(entry: PoolEntry): Promise<void> {
+    const { view, shown } = entry;
+    const { finding } = shown;
+    if (!finding?.text) shown.found = undefined;
+    if (!view) return;
+    await view.find(finding?.text ?? '', { matchCase: finding?.matchCase ?? false });
+    if (view === entry.view && finding?.text && finding === shown.finding) shown.found = view.found;
   }
 
   /**
@@ -806,9 +750,15 @@ class TerminalPool {
       notice,
       attachedContainer: null,
       handlers: {},
-      shown: shallowReactive({ following: true, hasSelection: false, commands: [], folded: new Set<number>() }),
+      shown: shallowReactive({
+        following: true,
+        hasSelection: false,
+        commands: [],
+        folded: new Set<number>(),
+        finding: null,
+        found: undefined,
+      }),
       unreachable: false,
-      recount: null,
     };
     this.entries.set(info.id, entry);
     this.draw(entry, info);
@@ -849,7 +799,11 @@ class TerminalPool {
         entry.view?.paste(text).catch(() => {});
       },
       clear: () => entry.view?.clear(),
-      find: () => this.openFind(entry),
+      find: (sought) => {
+        entry.shown.finding = sought;
+        void this.look(entry);
+      },
+      stepTo: (to) => entry.view?.findNext(to === 'next' ? 1 : -1),
       copyLastOutput: () => this.copyLastOutput(entry),
       copyCommand: (command) => entry.view?.copyCommand(command) ?? Promise.resolve(false),
       setFolded: (command, folded) => {

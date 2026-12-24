@@ -282,10 +282,12 @@ export function viewModule(): Record<string, unknown> {
       this.matchCases.push(options.matchCase ?? false);
       const total = needle === '' ? 0 : Math.min(this.matches, 1000);
       this.current = total > 0 ? 1 : 0;
+      // The end of a search is told as one that found nothing. The first answer of one is not, where it is nothing
+      if (needle === '') this.options.onFound?.(this.found);
       return total;
     }
     get found(): { current: number; total: number; more: boolean } {
-      const searched = this.searches.at(-1) !== undefined;
+      const searched = Boolean(this.searches.at(-1));
       return {
         current: this.current,
         total: searched ? Math.min(this.matches, 1000) : 0,
@@ -294,7 +296,9 @@ export function viewModule(): Record<string, unknown> {
     }
     findNext(direction: -1 | 1 = 1): void {
       const held = Math.min(this.matches, 1000);
-      if (held > 0) this.current = ((this.current - 1 + direction + held) % held) + 1;
+      if (held === 0) return;
+      this.current = ((this.current - 1 + direction + held) % held) + 1;
+      this.options.onFound?.(this.found);
     }
     selectOutput(command: CommandRecord): boolean {
       this.selectedOutputs.push(command.id);
