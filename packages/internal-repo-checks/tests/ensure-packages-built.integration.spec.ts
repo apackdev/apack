@@ -53,9 +53,13 @@ function start(cwd: string, [script, ...args]: readonly [string, ...string[]], e
   for (const stream of [child.stdout, child.stderr]) stream.on('data', (chunk: Buffer) => (said += chunk.toString()));
   return async (text: string): Promise<string> => {
     const heard = () => (said.includes(text) ? said : undefined);
-    const all = await pollWhileWorking(heard, { work: processWork(child.pid!), what: `It never said "${text}", but\n${said}\nand it` });
-    said = '';
-    return all;
+    try {
+      const all = await pollWhileWorking(heard, { work: processWork(child.pid!), what: `What was to say "${text}"` });
+      said = '';
+      return all;
+    } catch (error) {
+      throw new Error(`${(error as Error).message}. It said:\n${said}`);
+    }
   };
 }
 
@@ -128,13 +132,12 @@ await setupPackTests({ packDir: '.', pack: definePack({ id: 'watched', name: 'Wa
   const vitest = 'node_modules/vitest/vitest.mjs';
   expect(await run(pack, [vitest, 'run'], env)).toMatchObject({ code: 1, said: expect.stringMatching(refused) as string });
 
-  edit(false);
   const said = start(pack, [vitest, '--watch'], env);
-  expect(await said('for file changes')).toMatch(passed);
+  expect(await said('for file changes'), 'behind as it starts').toMatch(refused);
+  edit(false);
+  save();
+  expect(await said('for file changes'), 'built').toMatch(passed);
   edit(true);
   save();
-  expect(await said('for file changes')).toMatch(refused);
-  edit(false);
-  save();
-  expect(await said('for file changes')).toMatch(passed);
+  expect(await said('for file changes'), 'behind again').toMatch(refused);
 });

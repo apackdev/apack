@@ -78,6 +78,21 @@ it('keeps nothing of a failure', async () => {
   expect(await run(root, [check])).toEqual({ check: 'failed' });
 });
 
+it('keeps what the tests of a failed step left beside its output, and not what an earlier run left', async () => {
+  const root = await repository({ 'src/a.txt': 'good' });
+  const leave = 'rm -rf results; mkdir results; echo trace > results/trace.txt';
+  const tests = (command: string) => run(root, [{ name: 'tests', run: command, inputs: ['src'], leaves: ['results', 'missing'] }]);
+  const logs = path.join(root, '.git/here/logs');
+
+  await tests(leave);
+  expect(fs.readdirSync(logs), 'it passed').toEqual(['tests.log']);
+  await tests('exit 1');
+  expect(fs.readdirSync(logs), 'the passed run left them').toEqual(['tests.log']);
+  await tests(`${leave}; exit 1`);
+  expect(fs.readFileSync(path.join(logs, 'tests/results/trace.txt'), 'utf8')).toBe('trace\n');
+  expect(fs.readFileSync(path.join(logs, 'tests.log'), 'utf8')).toContain('Kept: .git/here/logs/tests/results\n');
+});
+
 it('does not count a pass over a file that changed meanwhile, for the old content nor the new', async () => {
   const root = await repository({ 'src/a.txt': 'one' });
   const edited: Step = { name: 'check', run: 'printf two > src/a.txt', inputs: ['src'] };
