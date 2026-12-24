@@ -514,11 +514,11 @@
 
 /* ─── Chat viewer — breathing room for streamed prose ─────────────────────
  * The base `.tiptap-wrapper :is(.ProseMirror, .tiptap-body)` rules earlier in this file were
- * calibrated for the note editor (wide pane, generous side padding, users
+ * calibrated for the editor of a page (wide pane, generous side padding, users
  * tolerating density). Chat bubbles need more visual separation between
  * blocks — frontier chat apps (ChatGPT / Claude.ai / Cursor) give
  * paragraphs ~11px gaps and headings ~15px top margins at comparable font
- * sizes. These overrides apply ONLY to `viewer:chat` so note rendering is
+ * sizes. These overrides apply ONLY to `viewer:chat` so how a page is drawn is
  * unaffected. The existing `> *:first-child` / `> *:last-child` collapse
  * rules continue to keep the bubble edges flush.
  */

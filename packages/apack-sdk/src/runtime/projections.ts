@@ -29,9 +29,10 @@ interface Declared {
 }
 /**
  * The sequences of a projection's own catch-up units since its cursor last reached the end. A projection may write the
- * types it derives from (notes write a note's link targets), which moves what it applied later in the change order, so a
- * page read after its own units would meet those entities again, and a projection rewriting what it derives would never
- * reach the end. What its own unit changed last it has derived already, so it skips those; another projection doesn't
+ * types it derives from (Pages writes the links that a text holds into the same row), which moves what it applied later in
+ * the change order, so a chunk read after its own units would meet those entities again, and a projection rewriting what
+ * it derives would never reach the end. What its own unit changed last it has derived already, so it skips those;
+ * another projection doesn't
  */
 type OwnUnits = Set<number>;
 

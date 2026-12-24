@@ -1,12 +1,12 @@
 /**
  * Whether a URL is one this app may open, and how to name it in a log line.
  *
- * **Two doors open a link and both are reached by untrusted text** — a note the user pasted, a model's
+ * **Two doors open a link and both are reached by untrusted text** — a page the user pasted into, a model's
  * answer, a pack's UI. The system browser is one (`openExternalUrl`, `@app/main`); a tab inside the app is
  * the other (`openLink`, `@apackdev/sdk/fe`). So the rule lives here, in the one module both can reach: beside
  * either of them, the other would open what it refuses.
  *
- * It is not a list of approved sites: the app opens links people wrote, in notes, chats, terminals and
+ * It is not a list of approved sites: the app opens links people wrote, in pages, chats, terminals and
  * packs' UIs, and such a list would either block what they open or grow until it approves everything.
  *
  * @see https://www.electronjs.org/docs/latest/tutorial/security#14-do-not-use-openexternal-with-untrusted-content

@@ -22,7 +22,7 @@ export type SystemErrorSeverity = 'diagnostic' | 'error' | 'fatal';
 
 export interface ReportErrorInput {
   error: unknown;
-  /** What reported it: a system or step id (`notes`, `brain-llm`) */
+  /** What reported it: a system or step id (`pages`, `brain-llm`) */
   source?: string;
   title?: string;
   /**
