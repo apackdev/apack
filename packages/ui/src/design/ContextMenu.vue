@@ -27,7 +27,7 @@ const props = withDefaults(
   defineProps<{
     /**
      * What it offers, or a function that says so for the element that was clicked, so that one menu serves a whole list.
-     * With nothing to offer it doesn't open.
+     * That one is asked once, as the menu opens. With nothing to offer it doesn't open.
      */
     items: readonly MenuItem[] | ((clicked: Element) => readonly MenuItem[]);
     /** What it is about, for a screen reader */
@@ -50,7 +50,6 @@ const slots = useSlots();
 const rows = computed(() => Object.keys(slots).filter((name) => name !== 'default'));
 
 const isOpen = ref(false);
-const clicked = shallowRef<Element>();
 const pointer = shallowRef({ x: 0, y: 0 });
 const place = computed(() => {
   const { x, y } = pointer.value;
@@ -58,21 +57,35 @@ const place = computed(() => {
 });
 
 const itemsFor = (element: Element) => (typeof props.items === 'function' ? props.items(element) : props.items);
-const shown = computed(() => (isOpen.value && clicked.value ? itemsFor(clicked.value) : []));
+/**
+ * What it offered for the element it was opened on, and offers until it closes. The list around that goes on changing, and
+ * whoever finds a row by its place in it would offer "Delete" for the one that has the place now.
+ */
+const offered = shallowRef<readonly MenuItem[]>([]);
+const shown = computed(() => {
+  if (!isOpen.value) return [];
+  return typeof props.items === 'function' ? offered.value : props.items;
+});
 
 /** Text being edited keeps the system's menu, which cuts and pastes it. What is only pressed or pulled holds none */
 const TEXT = 'textarea, [contenteditable="true"], input:not([type="checkbox"], [type="radio"], [type="range"])';
 const isText = (element: Element) => element.closest(TEXT) !== null;
 
+function open(element: Element, items: readonly MenuItem[], x: number, y: number) {
+  offered.value = items;
+  pointer.value = { x, y };
+  isOpen.value = true;
+  emit('open', element);
+}
+
 function ask(event: MouseEvent) {
   const element = event.target as Element;
   // Answered already, by a menu inside this one's element
-  if (props.disabled || event.defaultPrevented || isText(element) || itemsFor(element).length === 0) return;
+  if (props.disabled || event.defaultPrevented || isText(element)) return;
+  const items = itemsFor(element);
+  if (items.length === 0) return;
   event.preventDefault();
-  clicked.value = element;
-  pointer.value = { x: event.clientX, y: event.clientY };
-  isOpen.value = true;
-  emit('open', element);
+  open(element, items, event.clientX, event.clientY);
 }
 
 watch(isOpen, (open) => {
@@ -83,10 +96,7 @@ defineExpose({
   /** Opens the menu of an element under it, for a button that offers the same */
   openOn(element: Element) {
     const { left, bottom } = element.getBoundingClientRect();
-    clicked.value = element;
-    pointer.value = { x: left, y: bottom };
-    isOpen.value = true;
-    emit('open', element);
+    open(element, itemsFor(element), left, bottom);
   },
   close() {
     isOpen.value = false;

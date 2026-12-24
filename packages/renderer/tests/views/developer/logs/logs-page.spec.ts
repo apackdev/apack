@@ -278,6 +278,17 @@ describe('a line', () => {
     expect(prompts.notices.map(({ title }) => title)).toEqual(['Copied the line', 'Copied the line as JSON', 'Copied 3 lines']);
   });
 
+  it('is what its menu copies, though others come in while that is open', async () => {
+    const { lines } = await logs();
+    await menuFor(lines()[1]!);
+    held = [line('4'), ...held];
+    feature.changed();
+    await settle();
+    expect(lines()).toHaveLength(4);
+    await choose('menuitem', 'Copy line');
+    expect(copied).toEqual(['2026-12-23T12:00:00.000Z INFO [flows] Line 2']);
+  });
+
   it('has its source left out for good from its menu, or shown alone', async () => {
     const { lines, messages } = await logs();
     await menuFor(lines()[2]!);
