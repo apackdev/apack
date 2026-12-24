@@ -1,6 +1,6 @@
 /** One item a content key holds, as the import dialog lists it */
 export interface PackContentPreviewItem {
-  /** What include sets name it by: a record's first identity field, a flow's name */
+  /** What include sets name it by: the record's first identity field */
   key: string;
   description?: string;
   /** Tree records: how many children it has */

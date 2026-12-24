@@ -10,7 +10,7 @@ export interface ApplyResult {
   created: number;
   updated: number;
   skipped: number;
-  /** Items that could not be written (a flow failing validation, say). Non-empty means the run failed. */
+  /** Items that could not be written (a row without a field it needs, say). Non-empty means the run failed. */
   errors?: string[];
 }
 
@@ -31,8 +31,7 @@ export type ImportMode = 'keep-existing' | 'replace-on-collision' | 'wipe-and-re
 
 /**
  * What one apply wrote for one item: the entity type it wrote, the hash of the content it wrote it from, and
- * a hash per **part** — one addressable piece of the item, by path. A field's path is its name; a flow's are
- * `fields`, `node:<id>` per node, and `edges` for its wiring.
+ * a hash per **part**, which is a field that the content sets, by its name.
  *
  * The parts are what makes "which piece did the user touch" answerable, where one digest over the whole item
  * could only say that something in it moved.

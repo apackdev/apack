@@ -58,7 +58,7 @@ const OFFER_SENTENCE: Record<ContentOffer['kind'], string> = {
  * One line per kind of decision the user now has, so an apply says what it left outstanding even when
  * nobody opens the page that asks for them.
  *
- * Named rather than keyed, because a content key is `%5B%22Action%22...` and nobody reads that: the key
+ * Named rather than keyed, because a content key is `%5B%22Memo%22...` and nobody reads that: the key
  * holds the entity type and the item's identity, and `describeContentKey` is what renders them. The keys
  * are in the event's meta for whoever is tracing one.
  */
@@ -78,9 +78,9 @@ function reportOffers(packId: string, offers: ReadonlyMap<string, ContentOffer>)
  * Applies the packs whose compiled content isn't what was last applied of them, each by the same rule, whoever ships it:
  * one hash over the files in its content folder, and one record (`appliedContent`).
  *
- * An apply that reports errors (an invalid flow, say) failed: the error is the installed-packs entry's `lastError`. Its
- * revision is recorded like that of one that went well, with the mark that it failed, since the same content would fail
- * the same way at every start. It is applied again once the content changes.
+ * An apply that reports errors (an item the database refused, say) failed: the error is the installed-packs entry's
+ * `lastError`. Its revision is recorded like that of one that went well, with the mark that it failed, since the same
+ * content would fail the same way at every start. It is applied again once the content changes.
  */
 export function applyPacks(
   packs: Iterable<PackContentTarget>,
@@ -109,9 +109,8 @@ export function applyPacks(
     let errors: string[];
     /**
      * The record that makes this an apply rather than an import: what the last one wrote per item, the keys
-     * this run's content declares, and what this run then did. It is the only reason an entity the user
-     * destroyed is known to be theirs, and the only reason the user's edit to one part of an item does not
-     * freeze the rest of it.
+     * this run's content declares, and what this run then did. It is the only thing that says that the user
+     * destroyed an entity, or changed a field of one that the pack has changed as well.
      *
      * An import that the user asks for (`importContent`) starts with an empty one, which is what makes asking for a
      * pack's data back ask for the entities to come back.
