@@ -78,6 +78,28 @@ describe('bundleDslDefs', () => {
     );
   });
 
+  it('says every file they were made from: one a type was only inferred from, and the declarations no module imports', async () => {
+    const tsconfig = JSON.parse(fs.readFileSync(path.join(dir, 'tsconfig.json'), 'utf8'));
+    write('tsconfig.json', JSON.stringify({ ...tsconfig, include: ['src/**/*.ts', 'tests/**/*.ts'] }));
+    write('src/values/version.ts', "export const version = () => 'one' as const;\n");
+    write('src/rows/row.ts', "import { version } from '../values/version.ts';\nexport const row = { version: version() };\n");
+    write('src/ambient/globals.d.ts', 'interface Everywhere { id: string }\n');
+    // No part of what is built, so a build that said it was used would be refused
+    write('tests/globals.d.ts', 'interface InTests { id: string }\n');
+    write('src/defs/console.ts', "export { row } from '../rows/row.ts';\n");
+
+    const { definitions, read } = await bundleDslDefs(dir, manifest({}));
+    expect(definitions.console).toMatch(/version: "one"/);
+    const own = read.map((file) => path.relative(dir, file).split(path.sep).join('/')).filter((file) => /^[^.]/.test(file));
+    expect(own.filter((file) => !file.startsWith('node_modules/')).sort()).toEqual([
+      'src/ambient/globals.d.ts',
+      'src/defs/console.ts',
+      'src/rows/row.ts',
+      'src/values/version.ts',
+      'tsconfig.json',
+    ]);
+  });
+
   it("inlines the engine's types, which the SDK passes on", async () => {
     write('src/defs/console.ts', "export { untypedQuery as query } from '@apackdev/sdk/ears';\n");
     const defs = await consoleDefs();
