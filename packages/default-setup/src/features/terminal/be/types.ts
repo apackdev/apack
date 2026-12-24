@@ -1,9 +1,11 @@
 import type { ProgramStatusRecord } from '@apackdev/sdk/services';
-import type { IdOf } from '@apackdev/sdk/define';
-import type { CodeSettings } from '#features/code/be/types.ts';
+import type { Held, IdOf } from '@apackdev/sdk/define';
+import type { settings } from '../settings.ts';
 
-/** What the terminals read of the settings: the Code feature's hold theirs */
-export type TerminalSettings = CodeSettings;
+export type TerminalSettings = Held<typeof settings>;
+
+/** A command that a person keeps, to run it in a terminal */
+export type TerminalScript = TerminalSettings['scripts'][number];
 
 /**
  * One thing a terminal's program says it is doing, as a window is told it: the host's record with its text made

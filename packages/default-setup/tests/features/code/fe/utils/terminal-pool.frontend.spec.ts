@@ -372,7 +372,7 @@ describe('the cursor and link settings a view is made with', () => {
     expect(lastView().options.linkPreview, 'the link preview a view is made with, unset').toBe('osc8');
   });
 
-  it('come from the code settings, and an unknown value is the default', () => {
+  it("come from the terminals' settings, and an unknown value is the default", () => {
     expect(viewSettingsOf({ cursorInactiveStyle: 'underline', cursorBlink: 'on', linkPreview: 'all' } as never)).toEqual({
       cursorInactive: 'underline',
       linkPreview: 'all',

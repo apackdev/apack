@@ -209,9 +209,9 @@ export interface ViewSettings {
 }
 
 /**
- * The view settings the code settings give. A value that is unset, or not one the view knows, is the default:
+ * The view settings that the terminals' settings give. A value that is unset, or not one the view knows, is the default:
  * a hollow inactive cursor, and the links a program declared. Whether the cursor blinks is not among them: a view
- * draws the blink its session says, which the backend sets from the same settings (`cursorDefaultsOf`).
+ * draws the blink its session says, which the backend sets from the same settings (`arrangeCursor`).
  */
 export function viewSettingsOf(settings: { cursorInactiveStyle?: string; linkPreview?: string } | undefined): ViewSettings {
   const inactive = settings?.cursorInactiveStyle;

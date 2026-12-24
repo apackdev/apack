@@ -61,11 +61,10 @@ const SOCKET_PATH_MAX = 100;
 /**
  * Where the broker's socket goes: a private directory in the temporary one, named for the data dir it serves.
  *
- * **Not beside the app's other runtime files, and the reason is a hard limit rather than a preference.** It
- * was in `appDir`, and a data dir deep enough makes every terminal in the app fail — found by driving the app
- * under a disposable profile, where the broker exited with elmdb-style directness: *local socket name length
- * exceeds capacity of sun_path of sockaddr_un*. A user whose data dir sits under a long home directory, a
- * synced folder or a profile name would have hit the same wall, and nothing in the path was ours to shorten.
+ * **Not beside the app's other runtime files, and the reason is a hard limit rather than a preference.** A data dir can
+ * be deeper than a socket's path may be long: one under a long home directory, in a synced folder, or of a profile with a
+ * long name. A broker asked to listen there exits with *local socket name length exceeds capacity of sun_path of
+ * sockaddr_un*, so no terminal in the app would work, and nothing in that path is ours to shorten.
  *
  * So the name is derived instead: one broker per data dir is the rule, and a hash of the data dir says which
  * one without carrying its length. The directory is created 0700 — the socket lets whoever connects start a
@@ -80,9 +79,8 @@ const SOCKET_PATH_MAX = 100;
 export function socketPath(platform: NodeJS.Platform = process.platform, dataDir = resolveAppEnvironment().userDataDir): string {
   const name = hash('sha256', dataDir, 'hex').slice(0, 12);
   // **Windows has no Unix socket here, it has a named pipe**, and the transport refuses a filesystem path
-  // outright — *expected a named pipe path*, which is what the broker's own suite got on its first Windows
-  // run, in place of a broker. A pipe name is one flat namespace for the machine, so the data dir's hash is
-  // what keeps one app's broker apart from another's, exactly as the directory does below.
+  // outright (*expected a named pipe path*). A pipe name is one flat namespace for the machine, so the data
+  // dir's hash is what keeps one app's broker apart from another's, exactly as the directory does below.
   if (platform === 'win32') return `\\\\.\\pipe\\apack-terminal-${name}-v${PROTOCOL_VERSION}`;
 
   const directory = path.join(os.tmpdir(), `apack-term-${name}`);
@@ -501,9 +499,9 @@ const START_ATTEMPTS = 3;
  *
  * **This is what lets the budget below be forgiven without a timer or a reset hatch.** A contributor who
  * rebuilds the broker, or points `APACK_TERMINAL_BINARY` at another build, changes this key and gets a fresh
- * budget by doing the only thing that might fix it — which is the intent the old comment here stated and a
- * plain counter would have broken. A cooldown would forgive a binary that is still broken, and so go back to
- * spawning a process that cannot start, slower.
+ * budget by doing the only thing that might fix it. A plain counter would go on refusing the build that is
+ * right, and a cooldown would forgive a binary that is still broken, and so go back to spawning a process
+ * that cannot start, slower.
  *
  * The binary's size and mtime rather than its bytes: this runs before every start, and a hash of an Electron-
  * sized binary on that path would cost more than the spawn it is deciding about.

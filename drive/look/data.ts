@@ -539,7 +539,7 @@ export async function fill(app: AppDriver, page: Page): Promise<LookData> {
     // The program that holds the shells, once more and at an address of its own: what a host is reached through is the same
     const { brokerBinary } = createRequire(import.meta.url)('@apackdev/terminal') as { brokerBinary(): string | undefined };
     const command = `"${brokerBinary()}" proxy --socket "${path.join(root, 'staging.sock')}"`;
-    return set(settingsOf('code'), ['terminalTargets'], [{ id: 'staging', label: 'staging', command }]);
+    return set(settingsOf('terminal'), ['targets'], [{ id: 'staging', label: 'staging', command }]);
   });
   // A test run looks for no agent but the one it is told of: this one is there, and can't be started
   const none = path.join(root, 'claude');

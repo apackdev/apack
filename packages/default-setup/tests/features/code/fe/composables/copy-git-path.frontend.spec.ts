@@ -2,7 +2,7 @@
 // folder that is open does not say when it is one inside the checkout, and Copy relative path is the name git has for it.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { Component } from 'vue';
-import { startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
+import { fakeSettings, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import { settle } from '@apackdev/sdk/testing/fe';
 import { provide } from '#generated/fe.ts';
 import ChangesList from '#features/code/fe/features/commit/ChangesList.vue';
@@ -19,7 +19,7 @@ let h: CodeSurface;
 const written = vi.fn<(text: string) => Promise<boolean>>(async () => true);
 
 beforeEach(async () => {
-  startFeTestRuntime({ stateSystem: quietShell() });
+  startFeTestRuntime({ settings: fakeSettings(), stateSystem: quietShell() });
   vi.stubGlobal('electronAPI', { clipboard: { writeText: written } });
   h = await startCode({ baseDirectory: '/work/packages' });
   await h.latestAsk('readStatus').answer(statusOf({ files: CHANGED }));

@@ -2,8 +2,7 @@
 import { confirm } from '@apackdev/sdk/fe';
 
 /** Whether the person is asked. Where nothing is set they are */
-export const asksBeforeClosing = (settings: { confirmTerminalClose?: boolean } | undefined): boolean =>
-  settings?.confirmTerminalClose !== false;
+export const asksBeforeClosing = (settings: { confirmClose?: boolean } | undefined): boolean => settings?.confirmClose !== false;
 
 /** Whether these are to be closed. They are given by the names that their tabs and their rows have */
 export function confirmClose(...names: readonly string[]): Promise<boolean> {

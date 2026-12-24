@@ -566,7 +566,7 @@ describe('the menu of a terminal', () => {
     ['once the person agreed', { confirm: true }, 'Close terminal…', { closed: ['term-1'], asked: ASKED }],
     [
       'at once where the settings say so',
-      { settings: { confirmTerminalClose: false } },
+      { settings: { confirmClose: false } },
       'Close terminal',
       { closed: ['term-1'], asked: [] },
     ],

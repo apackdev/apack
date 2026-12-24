@@ -65,7 +65,7 @@ describe.skipIf(process.platform === 'win32')('a terminal whose shell has a hook
 describe('a terminal whose shell has no such hook', () => {
   it('is opened with no key when shell integration is switched off', async () => {
     const { app, broker } = await started();
-    settingsOf('code').set({ path: ['enableShellIntegration'], value: false });
+    settingsOf('terminal').set({ path: ['shellIntegration'], value: false });
     await answered<TerminalInfo>(app.ask('terminal', 'CREATE', { shell: '/bin/bash' }, { client: WINDOW }));
 
     const asked = broker.opened[0]!.options;
