@@ -17,6 +17,7 @@ import type {
   RerankingModel,
   SpeechModel,
   streamText,
+  ToolExecutionOptions,
   ToolLoopAgent,
   ToolLoopAgentSettings,
   ToolSet,
@@ -45,7 +46,7 @@ interface OutputNaming {
 
 /**
  * A spec's schema: one `ai` takes (a zod or other standard schema, or `jsonSchema()`), or a plain JSON Schema,
- * which stored settings can hold. The reply to a plain JSON Schema is `unknown`: it isn't validated.
+ * which stored settings and scripts can hold. The reply to a plain JSON Schema is `unknown`: it isn't validated.
  */
 export type OutputSchema = FlexibleSchema<unknown> | JSONSchema7;
 
@@ -54,7 +55,7 @@ type OutputSchemaValue<S> = S extends FlexibleSchema<unknown> ? InferSchema<S> :
 
 /**
  * Structured output as data: what `Output.text`, `.json`, `.object`, `.array` and `.choice` from `ai`
- * take, with the kind named by `type`. Code that can't import `ai` (actions) and stored settings use it;
+ * take, with the kind named by `type`. Code that can't import `ai` (a user's scripts) and stored settings use it;
  * an `Output` from `ai` works in its place.
  */
 export type OutputSpec =
@@ -77,6 +78,17 @@ export type OutputOf<O> = O extends OutputInterface
           ? ReturnType<typeof Output.json>
           : ReturnType<typeof Output.text>;
 
+/**
+ * A tool as data, for code that can't import `ai`: what `tool` from there takes, with a plain JSON Schema for the input.
+ * What the model gives it isn't held to that schema.
+ */
+export interface ToolSpec {
+  description?: string;
+  inputSchema: JSONSchema7;
+  /** Does it, and answers what the model is told came of it. Without one, the call is the reply */
+  execute?(input: Record<string, unknown>, options: ToolExecutionOptions<unknown>): unknown;
+}
+
 /** An AI SDK call's options, with `model` named by id (and without the AI SDK's `_internal` test hooks) */
 type WithModelId<Options, Id> = Omit<Options, 'model' | '_internal'> & { model: Id };
 
@@ -91,15 +103,17 @@ type CallbackById<F, NamedInput extends boolean> = F extends (options: infer A) 
   : never;
 
 /**
- * An AI SDK call's options, with models named by id (`model`, and the model `prepareStep` or `prepareCall` picks)
- * and `output` as an `Output` or its spec
+ * An AI SDK call's options, with models named by id (`model`, and the model `prepareStep` or `prepareCall` picks),
+ * `output` as an `Output` or its spec, and `tools` as `ai` has them or each its spec
  */
 type InferenceOptions<Options, O> = {
   [K in keyof Options as K extends 'model' | 'output' | '_internal' ? never : K]: K extends 'prepareStep'
     ? CallbackById<NonNullable<Options[K]>, false>
     : K extends 'prepareCall'
       ? CallbackById<NonNullable<Options[K]>, true>
-      : Options[K];
+      : K extends 'tools'
+        ? Options[K] | Record<string, ToolSpec>
+        : Options[K];
 } & { model: ModelId; output?: O };
 
 /** @internal The AI SDK model of each kind */
@@ -114,7 +128,8 @@ export interface _InferenceModels {
 
 /**
  * Model calls with the user's provider keys. The options and results are the AI SDK's (`ai`), with
- * `model` given as a `provider:model` id and `output` as an `Output` from `ai` or an {@link OutputSpec}.
+ * `model` given as a `provider:model` id, `output` as an `Output` from `ai` or an {@link OutputSpec}, and each of
+ * `tools` as one of its or a {@link ToolSpec}.
  * Import `tool`, `Output`, `isStepCount` and types from `ai`. The host implements it.
  */
 export interface InferenceService {
@@ -166,20 +181,22 @@ export interface InferenceService {
   ): ReturnType<typeof rerank<VALUE, CONTEXT>>;
 }
 
+/**
+ * A schema as `ai` takes one (its `asSchema`): none (null or undefined: an empty object schema), a `jsonSchema()` Schema
+ * (marked with its symbol), a lazy schema (a function) or a standard schema. Anything else is a plain JSON Schema, a
+ * boolean one included, which `ai` would take for a lazy schema.
+ */
+const isAiSchema = (schema: OutputSchema): schema is FlexibleSchema<unknown> =>
+  schema == null
+  || typeof schema === 'function'
+  || (typeof schema === 'object' && (Symbol.for('vercel.ai.schema') in schema || '~standard' in schema));
+
 /** The `Output` an `output` option stands for: an `Output` passes through, a spec builds its `Output.*` */
 async function toAiOutput(output: OutputInterface | OutputSpec | undefined): Promise<OutputInterface | undefined> {
   // Every Output implements parseCompleteOutput; a spec is plain data
   if (output === undefined || 'parseCompleteOutput' in output) return output;
   const { Output, jsonSchema } = await import('ai');
-  // What `ai` takes as a schema (its `asSchema`): none (null or undefined: an empty object schema), a `jsonSchema()`
-  // Schema (marked with its symbol), a lazy schema (a function) or a standard schema. Anything else is a plain JSON
-  // Schema, a boolean one included, which `ai` would take for a lazy schema.
-  const toSchema = (schema: OutputSchema): FlexibleSchema<unknown> =>
-    schema == null
-    || typeof schema === 'function'
-    || (typeof schema === 'object' && (Symbol.for('vercel.ai.schema') in schema || '~standard' in schema))
-      ? (schema as FlexibleSchema<unknown>)
-      : jsonSchema(schema as JSONSchema7);
+  const toSchema = (schema: OutputSchema) => (isAiSchema(schema) ? schema : jsonSchema<unknown>(schema));
   switch (output.type) {
     case 'text':
       return Output.text();
@@ -192,6 +209,17 @@ async function toAiOutput(output: OutputInterface | OutputSpec | undefined): Pro
     case 'choice':
       return Output.choice({ ...output, options: [...output.options] });
   }
+}
+
+/** The tools a `tools` option stands for: those of `ai` pass through, a spec's schema is made one of `ai`'s */
+async function toAiTools(tools: ToolSet | Record<string, ToolSpec> | undefined): Promise<ToolSet | undefined> {
+  if (!tools) return undefined;
+  const { jsonSchema } = await import('ai');
+  const ready = Object.entries(tools).map(([name, tool]) => {
+    const schema = tool.inputSchema as OutputSchema;
+    return [name, isAiSchema(schema) ? tool : { ...tool, inputSchema: jsonSchema(schema) }] as const;
+  });
+  return Object.fromEntries(ready) as ToolSet;
 }
 
 /** @internal A model of a kind, for an id naming a provider that gives it */
@@ -214,29 +242,32 @@ export function _createInferenceService(resolveModel: _ResolveModel): InferenceS
     });
 
   return {
-    async generateText({ model, output, prepareStep, ...options }) {
+    async generateText({ model, output, tools, prepareStep, ...options }) {
       const { generateText } = await import('ai');
       return generateText({
         ...options,
+        tools: await toAiTools(tools),
         output: await toAiOutput(output),
         model: await resolveModel('language', model),
         prepareStep: resolvingStepModel(prepareStep),
       } as Parameters<typeof generateText>[0]) as never;
     },
-    async streamText({ model, output, prepareStep, ...options }) {
+    async streamText({ model, output, tools, prepareStep, ...options }) {
       const { streamText } = await import('ai');
       return streamText({
         ...options,
+        tools: await toAiTools(tools),
         output: await toAiOutput(output),
         model: await resolveModel('language', model),
         prepareStep: resolvingStepModel(prepareStep),
       } as Parameters<typeof streamText>[0]) as never;
     },
-    async createAgent({ output, prepareCall, ...settings }) {
+    async createAgent({ output, tools, prepareCall, ...settings }) {
       const { ToolLoopAgent } = await import('ai');
       return new ToolLoopAgent({
         // `model` stays an id until a call: each generate or stream resolves it, reading the user's current key
         ...settings,
+        tools: await toAiTools(tools),
         output: await toAiOutput(output),
         prepareCall: async (options: { model: unknown; prepareStep?: PrepareStep }) => {
           const prepared = (prepareCall ? await prepareCall(options as never) : options) as typeof options;
