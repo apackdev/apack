@@ -65,6 +65,7 @@ const rowOf = (agent: string, more: Partial<Row> = {}): Row => ({
   agent,
   addDirs: [],
   set: {},
+  plan: false,
   turns: 0,
   took: 0,
   usage: NO_USAGE,
@@ -242,6 +243,15 @@ describe('a setting', () => {
       expect(shown()).toBe(true);
     }
     expect(doors.ask).toHaveBeenCalledTimes(changes.length);
+  });
+
+  it('is said not to be all where the next turn plans', async () => {
+    const planning = 'It plans first: it changes nothing until you approve its plan';
+    await open([rowOf('claude-code', { plan: true })]);
+    expect(text()).toContain(planning);
+    app.rows[0]!.plan = false;
+    await settle();
+    expect(text()).not.toContain(planning);
   });
 
   it('is what the agent has it be before anybody chose', async () => {
