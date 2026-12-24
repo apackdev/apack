@@ -456,7 +456,7 @@ const codeState = state<CodeShape, CodeEvent>()({
     DIFF_FAILED: ({ from, title, failure }, { data, tell, child }) => {
       const tab = tabWith(data.tabs, from);
       const isPanels = tab?.kind === 'diff' && tab.folder === data.baseDirectory;
-      if (isPanels) tell(child('commit'), { type: 'CHILD_ERROR', failure });
+      if (isPanels) tell(child('commit'), { type: 'GIT_FAILED', failure });
       if (title !== undefined && (!isPanels || data.selectedPanel !== 'commit')) notify({ kind: 'error', title, text: failure.message });
     },
 

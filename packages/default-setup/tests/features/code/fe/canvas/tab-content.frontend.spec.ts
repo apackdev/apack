@@ -11,7 +11,10 @@ import { startCode, type CodeSurface } from '../_support/code-surface.ts';
 
 vi.mock('monaco-editor', async () => (await import('../../../../_support/monaco.ts')).monaco);
 vi.mock('#features/code/fe/canvas/TerminalView.vue', () => ({ default: { render: () => null } }));
-vi.mock('@apackdev/ui/components/tiptap/TiptapEditor', () => ({ default: { render: () => null } }));
+vi.mock('@apackdev/ui/components/tiptap/TiptapEditor', async () => {
+  const { h: element } = await import('vue');
+  return { default: { render: () => element('div', { 'data-rich-text': '' }) } };
+});
 vi.mock('#features/code/fe/utils/terminal-pool.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('#features/code/fe/utils/terminal-pool.ts')>()),
   terminalPool: { dispose: vi.fn(), syncProcesses: vi.fn(), disposeAll: vi.fn(), setCopyOnSelect: vi.fn(), setViewSettings: vi.fn() },
@@ -256,7 +259,7 @@ describe('a file', () => {
     h.click(NOTES, { editorMode: 'richText' });
     await h.landed(NOTES, '# Notes\n');
     await draw();
-    const rich = () => document.querySelector('.file-rich-text');
+    const rich = () => document.querySelector('[data-rich-text]');
     expect(rich()).not.toBeNull();
 
     h.click('/work/long.md', { editorMode: 'richText' });

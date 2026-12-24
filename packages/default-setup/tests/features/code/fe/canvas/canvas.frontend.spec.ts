@@ -6,6 +6,7 @@ import { byRole, settle } from '@apackdev/sdk/testing/fe';
 import { provide as providePackState } from '#generated/fe.ts';
 import { announced, focused, input, mount, press, unmountAll } from '../../../../_support/page.ts';
 import { startCode, type CodeSurface } from '../_support/code-surface.ts';
+import { quietShell } from '../_support/shell.ts';
 
 const nothing = vi.hoisted(() => () => ({ default: { render: () => null } }));
 vi.mock('#features/code/fe/canvas/TextEditor.vue', nothing);
@@ -27,10 +28,6 @@ const { default: Canvas } = await import('#features/code/fe/canvas/canvas.vue');
 
 /** The commands that have keys in this window */
 const windowCommands: { key: string; shortcut: string }[] = [];
-const SHELL = {
-  at: 'running.connected',
-  data: { surfaceIds: [], activeSurfaceId: '', surfaceVisibility: {}, panelSizes: {}, windowCommands },
-};
 const written = vi.fn<(text: string) => Promise<boolean>>(async () => true);
 
 let h: CodeSurface;
@@ -40,7 +37,7 @@ beforeEach(async () => {
   localStorage.clear();
   windowCommands.length = 0;
   prompts = fakePrompts();
-  startFeTestRuntime({ prompts, stateSystem: { read: () => SHELL, subscribe: () => () => {}, send() {} } as never });
+  startFeTestRuntime({ prompts, stateSystem: quietShell({ windowCommands }) });
   // What a browser has and jsdom does not
   Element.prototype.scrollIntoView = () => {};
   vi.stubGlobal('CSS', { escape: (text: string) => text.replace(/["\\]/g, '\\$&') });

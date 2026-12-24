@@ -689,7 +689,7 @@ describe('an open change', () => {
     await h.latestAsk('readDiff').refuse('not a diff anyone can read', { kind: 'git' });
 
     expect(h.held('a.ts').failure).toBe('not a diff anyone can read');
-    expect(h.child('commit')).toMatchObject({ data: { gitError: 'not a diff anyone can read' } });
+    expect(h.child('commit')).toMatchObject({ data: { failure: { message: 'not a diff anyone can read' } } });
   });
 
   it('has a piece of it staged, and is without that piece until it is read again', async () => {
@@ -714,7 +714,7 @@ describe('an open change', () => {
     const refused = async () => {
       h.tell('diff', { type: 'APPLY_HUNK', hunk: 'a piece' }, h.tab('a.ts').id);
       await h.latestAsk('applyHunk').refuse(CHANGED, { kind: 'git' });
-      expect(h.child('commit')).toMatchObject({ data: { gitError: CHANGED } });
+      expect(h.child('commit')).toMatchObject({ data: { failure: { message: CHANGED } } });
     };
     h.send({ type: 'SELECT_PANEL', panel: 'commit' });
     await refused();
