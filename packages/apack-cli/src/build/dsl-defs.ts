@@ -1,11 +1,11 @@
-// What the app's script editors complete against: for each `extensions.dsl` entry, the declarations its module exports,
-// bundled into one text. The pack's snapshot carries them, so an editor reads them as data.
+// What the app's script editors complete against: for each language of the pack (`dsl`), the declarations its entry module
+// exports, bundled into one text. The pack's snapshot carries them, so an editor reads them as data.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { isBuiltin } from 'node:module';
 import type { Plugin } from 'rollup';
 import ts from 'typescript';
-import type { PackManifest } from '@apackdev/pack-format';
+import type { LanguageSource } from '@apackdev/pack-build';
 import { isPackInputPath } from '@apackdev/host/build/pack-inputs';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { readPackTsconfig, type PackTsconfig } from './pack-tsconfig.ts';
@@ -130,8 +130,8 @@ export interface DslDefinitions {
  * pack's own modules and `INLINED` are inlined, and `inline` adds further packages (the AI SDK's, for
  * `services.inference`). Everything else stays an import.
  */
-export async function bundleDslDefs(packDir: string, manifest: PackManifest): Promise<DslDefinitions> {
-  const entries = Object.entries(manifest.extensions?.dsl ?? {});
+export async function bundleDslDefs(packDir: string, languages: Readonly<Record<string, LanguageSource>>): Promise<DslDefinitions> {
+  const entries = Object.entries(languages);
   const definitions: Record<string, string> = {};
   if (entries.length === 0) return { definitions, read: [] };
   const tsconfig = readPackTsconfig(packDir);

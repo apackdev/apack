@@ -11,6 +11,6 @@ for PACK in "${FIXTURE_PACKS[@]}"; do
   cd "$PACK"
   "$APACK" pack build
   "$APACK" pack validate
-  "$ROOT/node_modules/.bin/tsc" --noEmit -p "$PACK"
+  "$ROOT/node_modules/.bin/vue-tsc" --noEmit -p "$PACK"
   "$APACK" pack test --contract "$@"
 done

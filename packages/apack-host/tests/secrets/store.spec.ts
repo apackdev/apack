@@ -444,11 +444,11 @@ describe('the secrets service', () => {
   it("gives a pack its own secrets and never another's", () => {
     const { store } = setup();
     const service = createSecretsService(store);
-    service.forPack('one').own.set('token', 'gho_one');
+    service.forPack('one').set('token', 'gho_one');
 
-    expect(service.forPack('one').own.get('token')).toBe('gho_one');
-    expect(service.forPack('two').own.get('token')).toBeUndefined();
-    service.forPack('two').own.delete('token');
-    expect(service.forPack('one').own.get('token'), "a delete reaches only the pack's own").toBe('gho_one');
+    expect(service.forPack('one').get('token')).toBe('gho_one');
+    expect(service.forPack('two').get('token')).toBeUndefined();
+    service.forPack('two').delete('token');
+    expect(service.forPack('one').get('token'), "a delete reaches only the pack's own").toBe('gho_one');
   });
 });

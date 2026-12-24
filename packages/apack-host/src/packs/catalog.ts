@@ -1,346 +1,216 @@
-import { settingsForDeclarations } from './catalog-settings.ts';
-import { dslCatalogEntries, dslDefinitions } from './catalog-dsl.ts';
-import { eventCatalogEntries } from './catalog-events.ts';
-import { _parseEventContracts } from '@apackdev/sdk/framework';
-import { captureData } from './captured-data.ts';
-import { assertCatalogClaims, catalogClaimConflicts, surfaceCatalogEntries } from './catalog-surfaces.ts';
-import { artifactCatalogEntries } from './catalog-artifacts.ts';
-import { blockCatalogEntries } from './catalog-blocks.ts';
-import { referenceCatalogEntries } from './catalog-references.ts';
-import { frontendCatalogEntries } from './catalog-frontend.ts';
-import type { AppPackSources } from './app-sources.ts';
-import { readInstalledPackBuilds } from './discovery.ts';
-import { packBuildRevision, shippedPackRevision } from './layout.ts';
-import { appSettingsDefinition } from '../features/settings/be/app-definition.ts';
-import { hasOwn } from '@apackdev/sdk/utils/pure';
+// Which packs there are, and what each says of itself: the ones that come with the program and the installed ones, those that
+// are switched off among them, whether or not any of their code runs. The settings and the help the app knows of are read
+// from it, and a window draws its menu and its lists from it (`fe/pack-catalog.ts`).
 import { isDeepStrictEqual } from 'node:util';
+import type { PackSnapshot } from '@apackdev/pack-format';
 import {
-  parseSnapshot,
-  ManifestSchema,
-  _declarationRevision,
-  _helpDataProblem,
-  _namingRefusedValue,
-  _nativePackDeclarationProblem,
-  type PackManifest,
-} from '@apackdev/pack-format';
-import {
-  _settingsJsonProblems,
-  type SettingsDefinition,
-  type SettingsCatalog,
-  type HelpDocument,
+  _appSettingsDefinition,
+  type CatalogPack,
+  type DslDefinitions,
   type HelpCatalog,
-  type NativePackDeclaration,
+  type PackManifest,
+  type SettingsCatalog,
 } from '@apackdev/sdk/framework';
-import {
-  compileSettingsDefinition,
-  nativeDeclarationSettingsProblem,
-  settingsDeclarationDiagnostics,
-} from '../features/settings/compile.ts';
-import type { FeatureRef } from '@apackdev/sdk/ids';
+import { resolveName } from '@apackdev/sdk/ids';
 import { createLogger } from '@apackdev/sdk/logger';
-import type {
-  CatalogData,
-  PackCatalogEntry,
-  PackCatalogProblem,
-  PackCatalogSnapshot,
-  PackCatalogSource,
-  SourcePackDeclaration,
-} from './catalog-types.ts';
+import type { AppPackSources } from './app-sources.ts';
+import { claimProblems } from './claims.ts';
+import { readInstalledPackBuilds, type InstalledPackBuild } from './discovery.ts';
+import type { PackRecord } from './installed.ts';
 
-export type {
-  FeatureOffers,
-  PackCatalogEntry,
-  PackCatalogProblem,
-  PackCatalogSnapshot,
-  PackCatalogSource,
-  SourcePackDeclaration,
-  SurfaceCatalogEntry,
-} from './catalog-types.ts';
-export type { ReferenceCatalogEntry } from '@apackdev/sdk/framework';
+const logger = createLogger('pack-catalog');
 
-/** Own immutable data; neither input mutation nor a reader can change a committed catalog. */
-function immutable<T>(data: T): CatalogData<T> {
-  return captureData(data) as CatalogData<T>;
+export interface CatalogEntry extends CatalogPack, Pick<PackSnapshot, 'help' | 'dslDefinitions'> {
+  /** Its folder, for one that is installed */
+  readonly dir?: string;
 }
 
-/** One declaration catalog; settings are a projection, not another store of contributed defaults. */
-export function createContributionCatalog(appSettings: SettingsDefinition) {
-  const logger = createLogger('pack-catalog');
-  const app = immutable(appSettings);
-  compileSettingsDefinition(app);
-  let current: PackCatalogSnapshot = immutable({
-    revision: 0,
-    appSettings: app,
-    packs: [],
-    problems: [],
-    native: [],
-    sourcePacks: [],
-    appPackSources: [],
-    appPackSourceProblems: [],
-  });
-  let byId = new Map<string, PackCatalogEntry>();
-  let refusedDestinations: PackCatalogEntry[] = [];
-  const listeners = new Set<() => void>();
-  let checkSettings: ((catalog: SettingsCatalog) => void) | undefined;
-  const emptySettings: CatalogData<Record<string, SettingsDefinition>> = Object.freeze({});
-  let settings: SettingsCatalog = immutable({ revision: 0, app, packs: {}, features: {}, dependencies: {} });
-  let help: CatalogData<HelpCatalog> = immutable({ articles: [], problems: [] });
+/** An installed pack that the app can't have as it is: its build can't be read, or a name of it is another pack's */
+export interface CatalogProblem {
+  readonly id: string;
+  readonly dir: string;
+  readonly enabled: boolean;
+  /** What it says of itself, for one that can be read */
+  readonly manifest?: PackManifest;
+  readonly message: string;
+}
 
-  function publish(
-    changes: Partial<Omit<PackCatalogSnapshot, 'revision' | 'appSettings'>>,
-    refused = refusedDestinations,
-    { admitSettings = true }: { admitSettings?: boolean } = {},
-  ): void {
-    const { packs, native, sourcePacks, problems: catalogProblems, appPackSources, appPackSourceProblems } = { ...current, ...changes };
-    const declarationsChanged =
-      !isDeepStrictEqual(current.packs, packs)
-      || !isDeepStrictEqual(current.native, native)
-      || !isDeepStrictEqual(current.sourcePacks, sourcePacks);
-    if (
-      !declarationsChanged
-      && isDeepStrictEqual(current.problems, catalogProblems)
-      && isDeepStrictEqual(current.appPackSources, appPackSources)
-      && isDeepStrictEqual(current.appPackSourceProblems, appPackSourceProblems)
-      && isDeepStrictEqual(refusedDestinations, refused)
-    )
-      return;
-    const manifests = [...packs.map(({ snapshot }) => snapshot.manifest), ...sourcePacks.map((source) => source.manifest)];
-    const definitions = [
-      ...native,
-      ...manifests.map((manifest) => ({
-        id: manifest.id,
-        dependencies: manifest.dependencies,
-        settings: manifest.extensions?.settings,
-        features: manifest.features,
-      })),
-    ];
-    const next = immutable({
-      revision: current.revision + 1,
-      appSettings: app,
-      packs,
-      problems: catalogProblems,
-      native,
-      sourcePacks,
-      appPackSources,
-      appPackSourceProblems,
-    });
-    assertCatalogClaims(next);
-    // Diagnostics and source offers leave accepted settings definitions and their identity intact.
-    const projection = declarationsChanged ? immutable(settingsForDeclarations(app, definitions, next.revision)) : settings;
-    if (declarationsChanged && admitSettings) checkSettings?.(projection);
-    const helpOwners = [
-      ...packs.map(({ snapshot }) => ({ manifest: snapshot.manifest, help: snapshot.help })),
-      ...sourcePacks.map((source) => ({ manifest: source.manifest, help: source.help })),
-    ];
-    const articles: HelpCatalog['articles'] = [];
-    const problems: HelpCatalog['problems'] = [];
-    for (const owner of helpOwners) {
-      if (owner.help === undefined) {
-        if (owner.manifest.extensions?.help)
-          problems.push({ packId: owner.manifest.id, message: 'Help data is unavailable; build the complete pack.' });
-        continue;
+export interface CatalogSnapshot {
+  readonly revision: number;
+  /** Those that come with the program first */
+  readonly packs: readonly CatalogEntry[];
+  /** One whose build can't be read any more is in `packs` as well, as it was when it could */
+  readonly problems: readonly CatalogProblem[];
+  /** What the app could install, restore or update from its own copy */
+  readonly appPackSources: AppPackSources;
+}
+
+export function createPackCatalog() {
+  let current: CatalogSnapshot = { revision: 0, packs: [], problems: [], appPackSources: { sources: [], problems: [] } };
+  let settings = settingsCatalogOf([]);
+  let settingsAdmission: ((settings: SettingsCatalog) => void) | undefined;
+  const listeners = new Set<() => void>();
+  const own = () => current.packs.filter(({ dir }) => dir === undefined);
+
+  /** Takes the changes, if they are any, and tells of them */
+  function publish(changes: Partial<Omit<CatalogSnapshot, 'revision'>>, { admitSettings = true } = {}): void {
+    const { revision, ...before } = current;
+    const next = { ...before, ...changes };
+    if (isDeepStrictEqual(before, next)) return;
+    // Whoever compiled the settings goes by their identity, so a change that leaves them as they are leaves it too
+    const candidate = settingsCatalogOf(next.packs, settings.revision);
+    const nextSettings = isDeepStrictEqual(settings, candidate) ? settings : { ...candidate, revision: revision + 1 };
+    if (admitSettings && nextSettings !== settings) settingsAdmission?.(nextSettings);
+    current = { revision: revision + 1, ...next };
+    settings = nextSettings;
+    for (const listener of listeners) {
+      try {
+        listener();
+      } catch (error) {
+        logger.error('A listener of the pack catalog failed', error instanceof Error ? error : new Error(String(error)));
       }
-      const problem = _helpDataProblem(owner.help, Object.keys(owner.manifest.features ?? {}));
-      if (problem || !owner.manifest.extensions?.help)
-        throw new Error(`Pack "${owner.manifest.id}" help: ${problem ?? 'undeclared help data'}`);
-      articles.push(
-        ...(structuredClone(owner.help) as HelpDocument[]).map((article) => ({
-          ...article,
-          packId: owner.manifest.id,
-          packName: owner.manifest.name,
-        })),
-      );
     }
-    articles.sort(
+  }
+
+  /** `packs` with `pack` in place of the one with its id. Throws when a name of it is taken by one that is on */
+  function withPack(packs: readonly CatalogEntry[], pack: CatalogEntry): CatalogEntry[] {
+    const others = packs.filter(({ manifest }) => manifest.id !== pack.manifest.id);
+    const problem = claimProblems([...others, pack]).get(pack.manifest.id);
+    if (problem) throw new Error(problem);
+    return [...others, pack];
+  }
+
+  return {
+    getSnapshot: () => current,
+    get: (packId: string): CatalogEntry | undefined => current.packs.find(({ manifest }) => manifest.id === packId),
+    settings: () => settings,
+    help: (): HelpCatalog => helpOf(current.packs),
+    dslDefinitions: (): DslDefinitions =>
+      Object.fromEntries(
+        current.packs.flatMap(({ manifest, dslDefinitions }) => (dslDefinitions ? [[manifest.id, dslDefinitions] as const] : [])),
+      ),
+    onChanged(listener: () => void): () => void {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+
+    /** Has every change to the settings there are looked at, which throws to refuse it: a value the user chose has to stay one that can be */
+    setSettingsAdmission(admit: (settings: SettingsCatalog) => void): void {
+      settingsAdmission = admit;
+    },
+
+    /** Throws when the pack couldn't be there beside the others: a name of it is taken, or a setting of it wouldn't take what the user chose */
+    assertFits(pack: Pick<CatalogEntry, 'manifest' | 'enabled'>): void {
+      const packs = withPack(current.packs, pack);
+      settingsAdmission?.(settingsCatalogOf(packs, settings.revision));
+    },
+
+    /** Has a pack that comes with the program, always on. Throws when it doesn't fit beside the others */
+    declare(pack: Omit<CatalogEntry, 'enabled' | 'dir' | 'build'>): void {
+      const { id } = pack.manifest;
+      if (current.packs.some(({ manifest }) => manifest.id === id)) throw new Error(`Pack "${id}" is declared twice`);
+      const installed = current.packs.filter(({ dir }) => dir !== undefined);
+      withPack(current.packs, { ...pack, enabled: true });
+      publish({ packs: [...own(), { ...pack, enabled: true }, ...installed] });
+    },
+    withdraw(packId: string): void {
+      publish({ packs: current.packs.filter(({ manifest, dir }) => dir !== undefined || manifest.id !== packId) });
+    },
+
+    setAppPackSources(appPackSources: AppPackSources): void {
+      publish({ appPackSources });
+    },
+
+    /**
+     * Takes the packs in `packsDir` for the installed ones, and answers what it read of each. One that can't be there beside
+     * the others is left out, with the problem: of two packs with a name in common the one that comes with the app keeps it,
+     * and else the first by id. `admitSettings: false` takes what is installed whatever it makes of the stored settings
+     */
+    readInstalled(
+      packsDir: string,
+      records: ReadonlyMap<string, PackRecord>,
+      { admitSettings = true }: { admitSettings?: boolean } = {},
+    ): InstalledPackBuild[] {
+      const discovered = readInstalledPackBuilds(packsDir);
+      const isEnabled = (id: string) => records.get(id)?.enabled ?? true;
+      const isOfTheApp = (id: string) => Number(records.get(id)?.updatesWith === 'app');
+      const before = new Map(current.packs.map((entry) => [entry.dir, entry]));
+      const problems = discovered.flatMap(({ id, dir, problem }): CatalogProblem[] =>
+        problem === undefined ? [] : [{ id, dir, enabled: isEnabled(id), message: `its build can't be read: ${problem}` }],
+      );
+      const readable = discovered
+        .flatMap(({ id, dir, build }): CatalogEntry[] => {
+          const entry = build ? entryOf(build, dir) : before.get(dir);
+          return entry ? [{ ...entry, enabled: isEnabled(id) }] : [];
+        })
+        .sort(({ manifest: { id: a } }, { manifest: { id: b } }) => isOfTheApp(b) - isOfTheApp(a) || a.localeCompare(b));
+      const taken = claimProblems([...own(), ...readable]);
+      publish(
+        {
+          packs: [...own(), ...readable.filter(({ manifest }) => !taken.has(manifest.id))],
+          problems: [
+            ...problems,
+            ...readable.flatMap(({ manifest, dir, enabled }): CatalogProblem[] => {
+              const { id } = manifest;
+              return taken.has(id) ? [{ id, dir: dir!, enabled, manifest, message: taken.get(id)! }] : [];
+            }),
+          ],
+        },
+        { admitSettings },
+      );
+      return discovered;
+    },
+  };
+}
+
+export type PackCatalog = ReturnType<typeof createPackCatalog>;
+
+const entryOf = (
+  { manifest, snapshot, revision }: NonNullable<InstalledPackBuild['build']>,
+  dir: string,
+): Omit<CatalogEntry, 'enabled'> => ({
+  manifest,
+  dir,
+  build: revision,
+  ...(snapshot.help && { help: snapshot.help }),
+  ...(snapshot.dslDefinitions && { dslDefinitions: snapshot.dslDefinitions }),
+});
+
+/** The app's own settings and those that `packs` say they have */
+export function settingsCatalogOf(packs: ReadonlyArray<{ readonly manifest: PackManifest }>, revision = 0): SettingsCatalog {
+  return {
+    revision,
+    app: _appSettingsDefinition,
+    packs: Object.fromEntries(packs.flatMap(({ manifest: { id, settings } }) => (settings ? [[id, settings]] : []))),
+    features: Object.fromEntries(
+      packs.flatMap(({ manifest: { id, features } }) =>
+        Object.entries(features).flatMap(([featureId, { settings }]) => (settings ? [[resolveName(featureId, id), settings]] : [])),
+      ),
+    ),
+  };
+}
+
+/** Every pack's articles: by the pack's name, and each pack's in the order it gives them */
+function helpOf(packs: readonly CatalogEntry[]): HelpCatalog {
+  const articles = packs.flatMap(({ manifest: { id: packId, name: packName }, help = [] }) =>
+    help.map((article) => ({ ...article, packId, packName })),
+  );
+  return {
+    articles: articles.sort(
       (a, b) =>
         a.packName.localeCompare(b.packName)
         || a.packId.localeCompare(b.packId)
         || (a.order ?? Infinity) - (b.order ?? Infinity)
         || a.title.localeCompare(b.title),
-    );
-    const helpProjection = immutable({ articles, problems });
-    byId = new Map(next.packs.map((entry) => [entry.snapshot.manifest.id, entry]));
-    current = next;
-    refusedDestinations = refused;
-    settings = projection;
-    help = helpProjection;
-    for (const listener of listeners) {
-      try {
-        listener();
-      } catch (error) {
-        logger.error('Contribution catalog listener failed', error instanceof Error ? error : new Error(String(error)));
-      }
-    }
-  }
-
-  return {
-    setSettingsAdmission(check: (catalog: SettingsCatalog) => void): void {
-      checkSettings = check;
-    },
-    assertPackSettings(manifest: Readonly<PackManifest>): void {
-      const declarations = [
-        ...current.native.filter((pack) => pack.id !== manifest.id),
-        ...[...current.packs.map((pack) => pack.snapshot.manifest), ...current.sourcePacks.map((pack) => pack.manifest)]
-          .filter((pack) => pack.id !== manifest.id)
-          .map((pack) => ({ ...pack, settings: pack.extensions?.settings })),
-        { ...manifest, settings: manifest.extensions?.settings },
-      ];
-      checkSettings?.(settingsForDeclarations(app, declarations, settings.revision));
-    },
-    getSnapshot: (): PackCatalogSnapshot => current,
-    surfaces: () => surfaceCatalogEntries(current),
-    references: () => referenceCatalogEntries(current),
-    frontend: () => frontendCatalogEntries(current),
-    artifacts: () => artifactCatalogEntries(current),
-    blocks: () => blockCatalogEntries(current),
-    dsl: () => dslCatalogEntries(current, dslDefinitions(current)),
-    events: () => eventCatalogEntries(current),
-    get: (packId: string): PackCatalogEntry | undefined => byId.get(packId),
-    settings: (): SettingsCatalog => settings,
-    help: (): HelpCatalog => structuredClone(help) as HelpCatalog,
-    /** Source declarations persist across registration changes, like installed declarations. */
-    setSources(sources: readonly SourcePackDeclaration[]): void {
-      const next = sources.map((source) => {
-        const result = ManifestSchema.safeParse(source.manifest, { error: _namingRefusedValue });
-        if (!result.success)
-          throw new Error(`Source pack declarations in ${source.dir}: ${result.error.issues.map((issue) => issue.message).join('; ')}`);
-        const settingsIssues = settingsDeclarationDiagnostics(result.data);
-        if (settingsIssues.length)
-          throw new Error(`Source pack declarations in ${source.dir}: ${settingsIssues.map((issue) => issue.message).join('; ')}`);
-        if (_declarationRevision(result.data) !== source.declarationRevision)
-          throw new Error(`Source pack "${result.data.id}" has a stale declaration identity`);
-        if (source.eventContracts !== undefined) _parseEventContracts(source.eventContracts, result.data.features);
-        return { ...source, manifest: result.data };
-      });
-      publish({ sourcePacks: next });
-    },
-    /** Available app defaults are not active owners and never change settings/help definitions. */
-    setAppPackSources(input: AppPackSources): void {
-      const ids = new Set<string>();
-      const sources = input.sources.map((source) => {
-        const result = parseSnapshot(source.snapshot);
-        if (
-          !result.snapshot
-          || result.snapshot.manifest.id !== source.id
-          || ids.has(source.id)
-          || settingsDeclarationDiagnostics(result.snapshot.manifest).length > 0
-          || source.sourceRevision !== shippedPackRevision(source.files)
-        ) {
-          throw new Error(`Invalid or conflicting app source declarations: ${source.dir}`);
-        }
-        ids.add(source.id);
-        return { ...source, snapshot: result.snapshot };
-      });
-      publish({ appPackSources: sources, appPackSourceProblems: input.problems });
-    },
-    setNative(declarations: readonly CatalogData<NativePackDeclaration>[]): void {
-      const jsonProblems = _settingsJsonProblems(declarations);
-      if (jsonProblems.length)
-        throw new Error(
-          `Invalid native declarations: ${jsonProblems.map((problem) => `${problem.path.join('.')}: declarations must contain finite, acyclic JSON data properties`).join('; ')}`,
-        );
-      const accepted = immutable(declarations);
-      for (const declaration of accepted) {
-        const problem = _nativePackDeclarationProblem(declaration) ?? nativeDeclarationSettingsProblem(declaration);
-        if (problem) throw new Error(`Invalid native declarations: ${problem}`);
-      }
-      publish({ native: accepted });
-    },
-    packSettings: (packId: string): CatalogData<Record<string, SettingsDefinition>> =>
-      hasOwn(settings.packs, packId) ? settings.packs[packId] : emptySettings,
-
-    featureSettings: (ref: FeatureRef): CatalogData<SettingsDefinition> | undefined =>
-      hasOwn(settings.features, ref) ? settings.features[ref] : undefined,
-
-    /** Check a verified executable candidate before importing it or replacing incumbent bindings. */
-    assertPackDestinations(candidate: Pick<PackCatalogEntry, 'dir' | 'snapshot'>): void {
-      const packs = [...current.packs, ...refusedDestinations].filter(
-        (pack) => pack.snapshot.manifest.id !== candidate.snapshot.manifest.id,
-      );
-      assertCatalogClaims({ ...current, packs: [...packs, { ...candidate, enabled: true }] });
-    },
-
-    /** Check enablement before persisting it or constructing an executable provider. */
-    assertPackEnabled(packId: string, enabled: boolean): void {
-      if (!byId.has(packId)) throw new Error(`No accepted installed declarations for pack "${packId}"`);
-      assertCatalogClaims({
-        ...current,
-        packs: current.packs.map((pack) => (pack.snapshot.manifest.id === packId ? { ...pack, enabled } : pack)),
-      });
-    },
-
-    /**
-     * Explicit admission is atomic; discovery may instead report and withhold all conflicting owners. `admitSettings`
-     * false accepts declarations whatever they make of the stored settings: what boot's first discovery finds is
-     * what is installed, and a stored value it makes invalid is recovery's to settle, not a reason to refuse the pack
-     */
-    replace(
-      sources: readonly PackCatalogSource[],
-      problems: readonly PackCatalogProblem[] = [],
-      { reportConflicts = false, admitSettings = true }: { reportConflicts?: boolean; admitSettings?: boolean } = {},
-    ): void {
-      const next = new Map<string, PackCatalogEntry>();
-      for (const source of sources) {
-        const candidate = immutable(source);
-        const result = parseSnapshot(candidate.snapshot);
-        if (!result.snapshot)
-          throw new Error(`Pack declarations in ${source.dir}: ${result.diagnostics.map((issue) => issue.message).join('; ')}`);
-        const settingsDiagnostics = settingsDeclarationDiagnostics(result.snapshot.manifest, {
-          codePrefix: 'snapshot',
-          source: 'snapshot.json',
-          label: 'snapshot.json',
-          pathPrefix: ['manifest'],
-        });
-        if (settingsDiagnostics.length) {
-          throw new Error(`Pack declarations in ${source.dir}: ${settingsDiagnostics.map((issue) => issue.message).join('; ')}`);
-        }
-        const id = result.snapshot.manifest.id;
-        const other = next.get(id);
-        if (other) throw new Error(`Pack "${id}" is declared twice: ${other.dir} and ${source.dir}`);
-        if (candidate.integrity && (candidate.integrity.id !== id || candidate.integrity.version !== result.snapshot.manifest.version)) {
-          throw new Error(`Pack "${id}" asset receipt does not match its declarations`);
-        }
-        next.set(id, {
-          ...candidate,
-          snapshot: result.snapshot,
-          ...(candidate.integrity && { buildRevision: packBuildRevision(candidate.integrity) }),
-        });
-      }
-      let packs = [...next.values()];
-      let refused: PackCatalogEntry[] = [];
-      if (reportConflicts) {
-        const conflicts = catalogClaimConflicts({ ...current, packs });
-        problems = [
-          ...problems,
-          ...packs.flatMap((pack) => {
-            const message = conflicts.get(pack.snapshot.manifest.id);
-            return message ? [{ id: pack.snapshot.manifest.id, dir: pack.dir, enabled: pack.enabled, message }] : [];
-          }),
-        ];
-        refused = packs.filter((pack) => conflicts.has(pack.snapshot.manifest.id));
-        packs = packs.filter((pack) => !conflicts.has(pack.snapshot.manifest.id));
-      }
-      publish({ packs, problems }, refused, { admitSettings });
-    },
-
-    onChanged(listener: () => void): () => void {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
+    ),
   };
 }
 
-export type ContributionCatalog = ReturnType<typeof createContributionCatalog>;
-
-/** Offline tools refuse incomplete installed definitions instead of treating invalid packs as absent. */
-export function readInstalledContributionCatalog(packsDir: string, disabled: ReadonlySet<string>): ContributionCatalog {
-  const catalog = createContributionCatalog(appSettingsDefinition);
-  catalog.replace(
-    readInstalledPackBuilds(packsDir).map((entry) => {
-      if (!entry.build) throw new Error(`Pack "${entry.id}" declarations in ${entry.dir}: ${entry.problem}`);
-      const { snapshot, integrity } = entry.build;
-      return { snapshot, integrity, dir: entry.dir, enabled: !disabled.has(entry.id) };
-    }),
-  );
+/** The packs in `packsDir`, for a tool that needs every one that is on: it throws where the app would start without one */
+export function installedPackCatalog(packsDir: string, records: ReadonlyMap<string, PackRecord>): PackCatalog {
+  const catalog = createPackCatalog();
+  catalog.readInstalled(packsDir, records);
+  const problem = catalog.getSnapshot().problems.find(({ enabled }) => enabled);
+  if (problem) throw new Error(`Pack "${problem.id}" in ${problem.dir}: ${problem.message}`);
   return catalog;
 }

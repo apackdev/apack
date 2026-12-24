@@ -2,7 +2,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { validatePackGraphs } from '../src/validate-graphs.ts';
+import { validatePackGraphs, type MachineSource } from '../src/validate-graphs.ts';
 
 const dirs: string[] = [];
 const repoNodeModules = path.resolve(import.meta.dirname, '../../../node_modules');
@@ -57,6 +57,18 @@ afterEach(() => {
   for (const dir of dirs.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
 });
 
+/** The machines of these features, each by its file, or as `file#export` when the file doesn't export it by default */
+function machines(features: Record<string, { system?: string; surface?: string }>): MachineSource[] {
+  const machine = (ref: string, module: string, path: string[]): MachineSource => {
+    const [file, exportName = 'default'] = module.split('#');
+    return { ref, file, exportName, path };
+  };
+  return Object.entries(features).flatMap(([id, { system, surface }]) => [
+    ...(system ? [machine(id, system, ['features', id, 'system'])] : []),
+    ...(surface ? [machine(`surface:${id}`, surface, ['features', id, 'surface', 'state'])] : []),
+  ]);
+}
+
 describe('validatePackGraphs', () => {
   it('passes a clean composed system and surface pair without writing any files', () => {
     const root = makePack({
@@ -88,16 +100,10 @@ describe('validatePackGraphs', () => {
       `,
     });
     const before = listFilesRecursive(root);
-    const result = validatePackGraphs(root, {
-      id: 'demo',
-      features: {
-        notes: {
-          description: 'Notes',
-          system: { entry: 'src/features/notes/be/system.ts' },
-          surface: { label: 'Notes', state: 'src/features/notes/fe/state.ts', canvas: 'src/features/notes/fe/canvas.vue' },
-        },
-      },
-    });
+    const result = validatePackGraphs(
+      root,
+      machines({ notes: { system: 'src/features/notes/be/system.ts', surface: 'src/features/notes/fe/state.ts' } }),
+    );
     expect(result).toEqual({ status: 'valid', diagnostics: [], skippedChecks: [] });
     expect(listFilesRecursive(root)).toEqual(before);
   });
@@ -113,21 +119,12 @@ describe('validatePackGraphs', () => {
         });
       `,
     });
-    const result = validatePackGraphs(root, {
-      id: 'demo',
-      features: {
-        notes: {
-          description: 'Notes',
-          surface: { label: 'Notes', state: 'src/features/notes/fe/state.ts', canvas: 'src/features/notes/fe/canvas.vue' },
-        },
-      },
-    });
+    const result = validatePackGraphs(root, machines({ notes: { surface: 'src/features/notes/fe/state.ts' } }));
     expect(result.status).toBe('invalid');
     expect(result.diagnostics).toContainEqual(
       expect.objectContaining({
         code: 'state-graph.defect',
         severity: 'error',
-        packId: 'demo',
         path: ['features', 'notes', 'surface', 'state'],
       }),
     );
@@ -155,13 +152,14 @@ describe('validatePackGraphs', () => {
         export const memos = defineFeature({ description: 'Memos', system });
       `,
     });
-    const features = { notes: { description: 'Notes', system: true }, memos: { description: 'Memos', system: true } } as const;
-    const entry = { system: { entry: 'pack.ts#default' } };
-    const { status, diagnostics } = validatePackGraphs(root, {
-      id: 'demo',
-      features: { notes: { description: 'Notes', ...entry }, memos: { description: 'Memos', ...entry } },
-      definition: { id: 'demo', name: 'Demo', version: '1.0.0', features },
+    const systemOf = (id: string): MachineSource => ({
+      ref: id,
+      file: `src/features/${id}/feature.ts`,
+      exportName: id,
+      part: 'system',
+      path: ['features', id, 'system'],
     });
+    const { status, diagnostics } = validatePackGraphs(root, [systemOf('notes'), systemOf('memos')]);
     expect(status).toBe('invalid');
     expect(diagnostics.map(({ path: at }) => at.join('.')).sort()).toEqual(['features.memos.system', 'features.notes.system']);
   });
@@ -211,19 +209,15 @@ describe('validatePackGraphs', () => {
         });
       `,
     });
-    const result = validatePackGraphs(root, {
-      id: 'demo',
-      features: {
-        alpha: { description: 'Alpha', system: { entry: 'src/features/alpha/be/system.ts' } },
-        beta: { description: 'Beta', system: { entry: 'src/features/beta/be/system.ts' } },
-      },
-    });
+    const result = validatePackGraphs(
+      root,
+      machines({ alpha: { system: 'src/features/alpha/be/system.ts' }, beta: { system: 'src/features/beta/be/system.ts' } }),
+    );
     expect(result.status).toBe('invalid');
     expect(result.diagnostics).toContainEqual(
       expect.objectContaining({
         code: 'state-graph.defect',
         severity: 'error',
-        packId: 'demo',
       }),
     );
     expect(result.diagnostics.some((d) => d.message.includes('ask cycle'))).toBe(true);
@@ -259,16 +253,10 @@ describe('validatePackGraphs', () => {
         });
       `,
     });
-    const result = validatePackGraphs(root, {
-      id: 'demo',
-      features: {
-        notes: {
-          description: 'Notes',
-          system: { entry: 'src/features/notes/be/system.ts' },
-          surface: { label: 'Notes', state: 'src/features/notes/fe/state.ts', canvas: 'src/features/notes/fe/canvas.vue' },
-        },
-      },
-    });
+    const result = validatePackGraphs(
+      root,
+      machines({ notes: { system: 'src/features/notes/be/system.ts', surface: 'src/features/notes/fe/state.ts' } }),
+    );
     expect(result.status).toBe('invalid');
     expect(result.diagnostics.some((d) => d.code === 'state-graph.defect' && d.message.includes("only handles event 'NOTIFIED'"))).toBe(
       true,
@@ -291,19 +279,13 @@ describe('validatePackGraphs', () => {
         });
       `,
     });
-    const result = validatePackGraphs(root, {
-      id: 'demo',
-      features: {
-        first: {
-          description: 'First',
-          surface: { label: 'First', state: 'src/features/shared/states.ts#firstSurface', canvas: 'src/features/shared/a.vue' },
-        },
-        second: {
-          description: 'Second',
-          surface: { label: 'Second', state: 'src/features/shared/states.ts#secondSurface', canvas: 'src/features/shared/b.vue' },
-        },
-      },
-    });
+    const result = validatePackGraphs(
+      root,
+      machines({
+        first: { surface: 'src/features/shared/states.ts#firstSurface' },
+        second: { surface: 'src/features/shared/states.ts#secondSurface' },
+      }),
+    );
     expect(result.status).toBe('invalid');
     expect(result.diagnostics).toContainEqual(
       expect.objectContaining({
@@ -378,21 +360,15 @@ describe('validatePackGraphs', () => {
       `,
       'src/features/beta/be/system.ts': `import betaMachine from './impl.ts'; export default betaMachine;`,
     });
-    const result = validatePackGraphs(root, {
-      id: 'demo',
-      features: {
-        first: {
-          description: 'First',
-          surface: { label: 'First', state: 'src/features/shared/aliased.ts#firstAlias', canvas: 'src/features/shared/a.vue' },
-        },
-        second: {
-          description: 'Second',
-          surface: { label: 'Second', state: 'src/features/shared/aliased.ts#secondAlias', canvas: 'src/features/shared/b.vue' },
-        },
-        alpha: { description: 'Alpha', system: { entry: 'src/features/alpha/be/system.ts' } },
-        beta: { description: 'Beta', system: { entry: 'src/features/beta/be/system.ts' } },
-      },
-    });
+    const result = validatePackGraphs(
+      root,
+      machines({
+        first: { surface: 'src/features/shared/aliased.ts#firstAlias' },
+        second: { surface: 'src/features/shared/aliased.ts#secondAlias' },
+        alpha: { system: 'src/features/alpha/be/system.ts' },
+        beta: { system: 'src/features/beta/be/system.ts' },
+      }),
+    );
     expect(result.status).toBe('invalid');
     expect(result.diagnostics).toContainEqual(
       expect.objectContaining({
@@ -413,8 +389,8 @@ describe('validatePackGraphs', () => {
         (d) =>
           d.code === 'state-graph.defect'
           && d.message.includes('ask cycle')
-          && (JSON.stringify(d.path) === JSON.stringify(['features', 'alpha', 'system', 'entry'])
-            || JSON.stringify(d.path) === JSON.stringify(['features', 'beta', 'system', 'entry'])),
+          && (JSON.stringify(d.path) === JSON.stringify(['features', 'alpha', 'system'])
+            || JSON.stringify(d.path) === JSON.stringify(['features', 'beta', 'system'])),
       ),
     ).toBe(true);
   });
@@ -436,19 +412,13 @@ describe('validatePackGraphs', () => {
         export const notesSurface = state<ShapeA, never>()({ initial: 'ok', data: {}, states: { ok: {}, deadTypeCollision: {} } }), alphaSurface = state<ShapeB, never>()({ initial: 'ok', states: { ok: {}, deadSecond: {} } });
       `,
     });
-    const result = validatePackGraphs(root, {
-      id: 'demo',
-      features: {
-        notes: {
-          description: 'Notes',
-          surface: { label: 'Notes', state: 'src/features/notes/fe/state.ts#notesSurface', canvas: 'src/features/notes/fe/a.vue' },
-        },
-        alpha: {
-          description: 'Alpha',
-          surface: { label: 'Alpha', state: 'src/features/notes/fe/state.ts#alphaSurface', canvas: 'src/features/notes/fe/b.vue' },
-        },
-      },
-    });
+    const result = validatePackGraphs(
+      root,
+      machines({
+        notes: { surface: 'src/features/notes/fe/state.ts#notesSurface' },
+        alpha: { surface: 'src/features/notes/fe/state.ts#alphaSurface' },
+      }),
+    );
     expect(result.status).toBe('invalid');
     expect(result.diagnostics).toContainEqual(
       expect.objectContaining({
@@ -501,15 +471,7 @@ describe('validatePackGraphs', () => {
       },
       { packageJson: { name: 'demo', type: 'module', imports: { '#features/*': './src/features/*' } } },
     );
-    const result = validatePackGraphs(root, {
-      id: 'demo',
-      features: {
-        notes: {
-          description: 'Notes',
-          surface: { label: 'Notes', state: 'src/features/notes/fe/state.ts', canvas: 'src/features/notes/fe/canvas.vue' },
-        },
-      },
-    });
+    const result = validatePackGraphs(root, machines({ notes: { surface: 'src/features/notes/fe/state.ts' } }));
     expect(result.status).toBe('invalid');
     expect(result.diagnostics).toContainEqual(
       expect.objectContaining({
@@ -517,7 +479,7 @@ describe('validatePackGraphs', () => {
         severity: 'warning',
       }),
     );
-    expect(result.diagnostics.some((d) => d.code === 'state-graph.defect' && d.source?.startsWith('src/features/notes/fe/leaf.ts:'))).toBe(
+    expect(result.diagnostics.some((d) => d.code === 'state-graph.defect' && d.message.includes('src/features/notes/fe/leaf.ts:'))).toBe(
       true,
     );
   });
@@ -551,15 +513,7 @@ describe('validatePackGraphs', () => {
         });
       `,
     });
-    const result = validatePackGraphs(root, {
-      id: 'demo',
-      features: {
-        notes: {
-          description: 'Notes',
-          surface: { label: 'Notes', state: 'src/features/notes/fe/state.ts', canvas: 'src/features/notes/fe/canvas.vue' },
-        },
-      },
-    });
+    const result = validatePackGraphs(root, machines({ notes: { surface: 'src/features/notes/fe/state.ts' } }));
     expect(result.status).toBe('valid');
     expect(result.diagnostics).toHaveLength(1);
     expect(result.diagnostics[0]).toMatchObject({
@@ -578,15 +532,7 @@ describe('validatePackGraphs', () => {
         export default state<Shape, never>()({ data: { n: 0 } });
       `,
     });
-    const result = validatePackGraphs(root, {
-      id: 'demo',
-      features: {
-        notes: {
-          description: 'Notes',
-          surface: { label: 'Notes', state: 'src/features/notes/fe/state.ts', canvas: 'src/features/notes/fe/canvas.vue' },
-        },
-      },
-    });
+    const result = validatePackGraphs(root, machines({ notes: { surface: 'src/features/notes/fe/state.ts' } }));
     expect(result.status).toBe('valid');
     expect(result.diagnostics).toContainEqual(
       expect.objectContaining({
@@ -637,21 +583,13 @@ describe('validatePackGraphs', () => {
         export const s3 = state<Shape3, never>()({ initial: 'idle', states: { idle: {}, orphan3: {} } });
       `,
     });
-    const twoResult = validatePackGraphs(root, {
-      id: 'demo',
-      features: {
-        first: {
-          description: 'First',
-          system: { entry: 'src/features/first/be/system.ts' },
-          surface: { label: 'First', state: 'src/features/shared/two.ts#firstSurface', canvas: 'src/features/shared/a.vue' },
-        },
-        second: {
-          description: 'Second',
-          system: { entry: 'src/features/second/be/system.ts' },
-          surface: { label: 'Second', state: 'src/features/shared/two.ts#secondSurface', canvas: 'src/features/shared/b.vue' },
-        },
-      },
-    });
+    const twoResult = validatePackGraphs(
+      root,
+      machines({
+        first: { system: 'src/features/first/be/system.ts', surface: 'src/features/shared/two.ts#firstSurface' },
+        second: { system: 'src/features/second/be/system.ts', surface: 'src/features/shared/two.ts#secondSurface' },
+      }),
+    );
     expect(twoResult.status).toBe('invalid');
     expect(twoResult.diagnostics).toContainEqual(
       expect.objectContaining({
@@ -670,18 +608,18 @@ describe('validatePackGraphs', () => {
     expect(twoResult.diagnostics.filter((d) => d.message.includes("only handles event 'NOTIFIED'"))).toEqual([
       expect.objectContaining({
         code: 'state-graph.defect',
-        path: ['features', 'second', 'system', 'entry'],
+        path: ['features', 'second', 'system'],
       }),
     ]);
 
-    const threeResult = validatePackGraphs(root, {
-      id: 'demo',
-      features: {
-        one: { description: 'One', surface: { label: 'One', state: 'src/features/shared/three.ts#s1', canvas: 'a.vue' } },
-        two: { description: 'Two', surface: { label: 'Two', state: 'src/features/shared/three.ts#s2', canvas: 'b.vue' } },
-        three: { description: 'Three', surface: { label: 'Three', state: 'src/features/shared/three.ts#s3', canvas: 'c.vue' } },
-      },
-    });
+    const threeResult = validatePackGraphs(
+      root,
+      machines({
+        one: { surface: 'src/features/shared/three.ts#s1' },
+        two: { surface: 'src/features/shared/three.ts#s2' },
+        three: { surface: 'src/features/shared/three.ts#s3' },
+      }),
+    );
     expect(threeResult.status).toBe('invalid');
     expect(threeResult.diagnostics).toContainEqual(
       expect.objectContaining({
@@ -750,21 +688,13 @@ describe('validatePackGraphs', () => {
         export { implSurface as default } from './impl.ts';
       `,
     });
-    const result = validatePackGraphs(root, {
-      id: 'demo',
-      features: {
-        notes: {
-          description: 'Notes',
-          system: { entry: 'src/features/notes/be/system.ts' },
-          surface: { label: 'Notes', state: 'src/features/notes/fe/state.ts', canvas: 'a.vue' },
-        },
-        reexp: {
-          description: 'Reexp',
-          system: { entry: 'src/features/reexp/be/system.ts' },
-          surface: { label: 'Reexp', state: 'src/features/reexp/fe/state.ts', canvas: 'b.vue' },
-        },
-      },
-    });
+    const result = validatePackGraphs(
+      root,
+      machines({
+        notes: { system: 'src/features/notes/be/system.ts', surface: 'src/features/notes/fe/state.ts' },
+        reexp: { system: 'src/features/reexp/be/system.ts', surface: 'src/features/reexp/fe/state.ts' },
+      }),
+    );
     expect(result.diagnostics.some((d) => d.message.includes("only handles event 'NOTIFIED'"))).toBe(false);
     expect(result.diagnostics).toContainEqual(
       expect.objectContaining({
@@ -839,31 +769,15 @@ describe('validatePackGraphs', () => {
         export * from '@some-dep/shared';
       `,
     });
-    const result = validatePackGraphs(root, {
-      id: 'demo',
-      features: {
-        extDirect: {
-          description: 'Direct',
-          system: { entry: 'src/features/extDirect/be/system.ts' },
-          surface: { label: 'Direct', state: 'src/features/extDirect/fe/state.ts', canvas: 'a.vue' },
-        },
-        extImport: {
-          description: 'Import',
-          system: { entry: 'src/features/extImport/be/system.ts' },
-          surface: { label: 'Import', state: 'src/features/extImport/fe/state.ts', canvas: 'b.vue' },
-        },
-        extAlias: {
-          description: 'Alias',
-          system: { entry: 'src/features/extAlias/be/system.ts' },
-          surface: { label: 'Alias', state: 'src/features/extAlias/fe/state.ts', canvas: 'c.vue' },
-        },
-        extStar: {
-          description: 'Star',
-          system: { entry: 'src/features/extStar/be/system.ts' },
-          surface: { label: 'Star', state: 'src/features/extStar/fe/state.ts#externalSurface', canvas: 'd.vue' },
-        },
-      },
-    });
+    const result = validatePackGraphs(
+      root,
+      machines({
+        extDirect: { system: 'src/features/extDirect/be/system.ts', surface: 'src/features/extDirect/fe/state.ts' },
+        extImport: { system: 'src/features/extImport/be/system.ts', surface: 'src/features/extImport/fe/state.ts' },
+        extAlias: { system: 'src/features/extAlias/be/system.ts', surface: 'src/features/extAlias/fe/state.ts' },
+        extStar: { system: 'src/features/extStar/be/system.ts', surface: 'src/features/extStar/fe/state.ts#externalSurface' },
+      }),
+    );
     expect(result.diagnostics.some((d) => d.message.includes("only handles event 'NOTIFIED'"))).toBe(false);
   });
 
@@ -913,31 +827,15 @@ describe('validatePackGraphs', () => {
         export default buildSurface();
       `,
     });
-    const result = validatePackGraphs(root, {
-      id: 'demo',
-      features: {
-        extNs: {
-          description: 'ExtNs',
-          system: { entry: 'src/features/extNs/be/system.ts' },
-          surface: { label: 'ExtNs', state: 'src/features/extNs/fe/state.ts', canvas: 'a.vue' },
-        },
-        extMember: {
-          description: 'ExtMember',
-          system: { entry: 'src/features/extMember/be/system.ts' },
-          surface: { label: 'ExtMember', state: 'src/features/extMember/fe/state.ts', canvas: 'b.vue' },
-        },
-        extFactory: {
-          description: 'ExtFactory',
-          system: { entry: 'src/features/extFactory/be/system.ts' },
-          surface: { label: 'ExtFactory', state: 'src/features/extFactory/fe/state.ts', canvas: 'c.vue' },
-        },
-        suppressedFactory: {
-          description: 'SuppressedFactory',
-          system: { entry: 'src/features/suppressedFactory/be/system.ts' },
-          surface: { label: 'SuppressedFactory', state: 'src/features/suppressedFactory/fe/state.ts', canvas: 'd.vue' },
-        },
-      },
-    });
+    const result = validatePackGraphs(
+      root,
+      machines({
+        extNs: { system: 'src/features/extNs/be/system.ts', surface: 'src/features/extNs/fe/state.ts' },
+        extMember: { system: 'src/features/extMember/be/system.ts', surface: 'src/features/extMember/fe/state.ts' },
+        extFactory: { system: 'src/features/extFactory/be/system.ts', surface: 'src/features/extFactory/fe/state.ts' },
+        suppressedFactory: { system: 'src/features/suppressedFactory/be/system.ts', surface: 'src/features/suppressedFactory/fe/state.ts' },
+      }),
+    );
     expect(result.diagnostics.some((d) => d.message.includes("only handles event 'NOTIFIED'"))).toBe(false);
     expect(result.diagnostics).toContainEqual(
       expect.objectContaining({
@@ -998,13 +896,10 @@ describe('validatePackGraphs', () => {
         export default makeBeta('a');
       `,
     });
-    const result = validatePackGraphs(root, {
-      id: 'demo',
-      features: {
-        alpha: { description: 'Alpha', system: { entry: 'src/features/alpha/be/system.ts' } },
-        beta: { description: 'Beta', system: { entry: 'src/features/beta/be/system.ts' } },
-      },
-    });
+    const result = validatePackGraphs(
+      root,
+      machines({ alpha: { system: 'src/features/alpha/be/system.ts' }, beta: { system: 'src/features/beta/be/system.ts' } }),
+    );
     expect(result.status).toBe('invalid');
     expect(result.diagnostics.some((d) => d.code === 'state-graph.defect' && d.message.includes('ask cycle'))).toBe(true);
   });
@@ -1023,22 +918,14 @@ describe('validatePackGraphs', () => {
       },
       { packageJson: { name: 'demo', type: 'module', imports: { '#generated/*': './src/__generated__/*' } } },
     );
-    const manifest = {
-      id: 'demo',
-      features: {
-        notes: {
-          description: 'Notes',
-          surface: { label: 'Notes', state: 'src/features/notes/fe/state.ts', canvas: 'src/features/notes/fe/canvas.vue' },
-        },
-      },
-    };
-    const withoutGenerated = validatePackGraphs(root, manifest);
+    const surface = machines({ notes: { surface: 'src/features/notes/fe/state.ts' } });
+    const withoutGenerated = validatePackGraphs(root, surface);
     expect(withoutGenerated.status).toBe('incomplete');
     expect(withoutGenerated.skippedChecks).toContainEqual(expect.objectContaining({ check: 'state-graph' }));
 
     fs.mkdirSync(path.join(root, 'src', '__generated__'), { recursive: true });
     fs.writeFileSync(path.join(root, 'src', '__generated__', 'state.ts'), `export { state } from '@apackdev/state';\n`);
-    const withGenerated = validatePackGraphs(root, manifest);
+    const withGenerated = validatePackGraphs(root, surface);
     expect(withGenerated.status).toBe('invalid');
     expect(withGenerated.diagnostics).toContainEqual(
       expect.objectContaining({
@@ -1058,21 +945,13 @@ describe('validatePackGraphs', () => {
       },
       { tsconfig: false },
     );
-    const manifest = {
-      id: 'demo',
-      features: {
-        notes: {
-          description: 'Notes',
-          surface: { label: 'Notes', state: 'src/features/notes/fe/state.ts', canvas: 'src/features/notes/fe/canvas.vue' },
-        },
-      },
-    };
-    const skipped = validatePackGraphs(missingTsconfig, manifest);
+    const surface = machines({ notes: { surface: 'src/features/notes/fe/state.ts' } });
+    const skipped = validatePackGraphs(missingTsconfig, surface);
     expect(skipped.status).toBe('incomplete');
     expect(skipped.skippedChecks).toContainEqual(expect.objectContaining({ check: 'state-graph' }));
 
     fs.writeFileSync(path.join(missingTsconfig, 'tsconfig.json'), '{ invalid json');
-    const failed = validatePackGraphs(missingTsconfig, manifest);
+    const failed = validatePackGraphs(missingTsconfig, surface);
     expect(failed.status).toBe('invalid');
     expect(failed.diagnostics).toContainEqual(
       expect.objectContaining({
@@ -1176,22 +1055,14 @@ describe('validatePackGraphs', () => {
         });
       `,
     });
-    const result = validatePackGraphs(root, {
-      id: 'demo',
-      features: {
-        notes: {
-          description: 'Notes',
-          system: { entry: 'src/features/notes/be/system.ts' },
-        },
-      },
-    });
+    const result = validatePackGraphs(root, machines({ notes: { system: 'src/features/notes/be/system.ts' } }));
     expect(result.status).toBe('invalid');
     const extracted = result.diagnostics.filter(
-      (d) => d.code === 'state-graph.defect' && d.source?.startsWith('src/features/notes/be/handlers/extracted.ts:'),
+      (d) => d.code === 'state-graph.defect' && d.message.includes('src/features/notes/be/handlers/extracted.ts:'),
     );
     expect(extracted.length).toBeGreaterThanOrEqual(10);
     for (const diag of extracted) {
-      expect(diag.path).toEqual(['features', 'notes', 'system', 'entry']);
+      expect(diag.path).toEqual(['features', 'notes', 'system']);
     }
     const messages = extracted.map((d) => d.message);
     expect(messages.filter((m) => m.includes('Date.now()')).length).toBeGreaterThanOrEqual(2);
@@ -1279,16 +1150,10 @@ describe('validatePackGraphs', () => {
         });
       `,
     });
-    const result = validatePackGraphs(root, {
-      id: 'demo',
-      features: {
-        notes: {
-          description: 'Notes',
-          system: { entry: 'src/features/notes/be/system.ts' },
-          surface: { label: 'Notes', state: 'src/features/notes/fe/state.ts', canvas: 'src/features/notes/fe/canvas.vue' },
-        },
-      },
-    });
+    const result = validatePackGraphs(
+      root,
+      machines({ notes: { system: 'src/features/notes/be/system.ts', surface: 'src/features/notes/fe/state.ts' } }),
+    );
     expect(result.status).toBe('valid');
     expect(result.diagnostics.filter((d) => d.code === 'state-graph.defect')).toEqual([]);
   });

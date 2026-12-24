@@ -1,173 +1,136 @@
-// Each ask that keeps the panel busy is answered by the backend under its own call, and only that answer ends it:
-// a blame that fails says nothing about a push still running. An error shows its message whichever ask it answers,
-// and one answering no ask the panel holds ends nothing. A status that is read clears only a failure of the kind a
-// status read reports, never a write's.
-import { afterEach, expect, it, vi } from 'vitest';
-import { startCommit, type CommitHarness } from './_support.ts';
-
-const running: CommitHarness[] = [];
-const open = () => {
-  const h = startCommit();
-  running.push(h);
-  return h;
-};
-afterEach(() => {
-  for (const h of running.splice(0)) h.stop();
-});
-
-const STATUS = { files: [], truncated: false, branch: 'main', hasUpstream: true, commitsAhead: 1, commitsBehind: 0, watching: true };
+// Each ask that keeps the panel busy is ended by its own answer: a blame that fails says nothing about a push still
+// running. What git refused last is shown, whichever ask it answers. A status that is read clears only a failure of the
+// kind a status read reports, never a write's.
+import { expect, it, vi } from 'vitest';
+import { isWorking } from '#features/code/fe/features/commit/worktrees.ts';
+import { startCommit, statusOf, type CommitHarness } from './_support/commit.ts';
 
 it('ends a running push only on its own failure, not on a failed blame', async () => {
-  const h = open();
-  h.sendRemotes({ type: 'PUSH_BRANCH' });
+  const h = startCommit();
+  h.tell('remotes', { type: 'PUSH', commits: 1 });
   h.latestAsk('push').tell({ during: 'push', stage: 'Writing objects', percent: 42 });
   await vi.waitFor(() => expect(h.open().data.progress).toEqual({ during: 'push', stage: 'Writing objects', percent: 42 }));
   h.send({ type: 'commit.SHOW_BLAME', path: 'a.txt' });
 
   await h.latestAsk('readBlame').refuse('no such path in HEAD', { kind: 'git' });
 
-  expect(h.remotes().pending.push, 'the push goes on').toBe(true);
+  expect(h.part('remotes').pending.push, 'the push goes on').toBe(true);
   expect(h.open().data, 'the blame is let go of').toMatchObject({
     blame: null,
     progress: { during: 'push' },
-    gitError: 'no such path in HEAD',
+    failure: { message: 'no such path in HEAD' },
   });
 
   await h.latestAsk('push').refuse('Failed to push', { kind: 'git' });
-  expect(h.remotes().pending.push).toBe(false);
-  expect(h.open().data).toMatchObject({ progress: null, gitError: 'Failed to push' });
+  expect(h.part('remotes').pending.push).toBe(false);
+  expect(h.open().data).toMatchObject({ progress: null, failure: { message: 'Failed to push' } });
 });
 
 it('shows a failure of another ask, and ends nothing else with it', async () => {
-  const h = open();
-  h.sendRemotes({ type: 'PUSH_BRANCH' });
-  h.sendStashes({ type: 'STASH_DROP', index: 0 });
+  const h = startCommit();
+  h.tell('remotes', { type: 'PUSH', commits: 1 });
+  h.tell('stashes', { type: 'DROP', index: 0 });
 
   await h.latestAsk('dropStash').refuse('something else failed', { kind: 'git' });
 
-  expect(h.remotes().pending.push).toBe(true);
-  expect(h.open().data.gitError).toBe('something else failed');
+  expect(h.part('remotes').pending.push).toBe(true);
+  expect(h.open().data.failure?.message).toBe('something else failed');
 });
 
-it.each([
-  ['a stash', (h: CommitHarness) => h.sendStashes({ type: 'STASH_PUSH' }), 'stash', (h: CommitHarness) => h.stashes().pending.stash],
+const BUSY: [string, (h: CommitHarness) => void, string, (h: CommitHarness) => boolean][] = [
+  ['a stash', (h) => h.tell('stashes', { type: 'STASH' }), 'stash', (h) => h.part('stashes').pending.stash],
   [
     'a worktree added',
-    (h: CommitHarness) => h.sendWorktrees({ type: 'WORKTREE_ADD', path: '/work/two', branch: 'two' }),
+    (h) => h.tell('worktrees', { type: 'ADD', path: '/work/two', branch: 'two' }),
     'addWorktree',
-    (h: CommitHarness) => h.worktrees().at === 'adding',
+    (h) => isWorking(h.part('worktrees')),
   ],
   [
     'a worktree switch',
-    (h: CommitHarness) => h.sendWorktrees({ type: 'WORKTREE_SWITCH', path: '/work/two' }),
+    (h) => h.tell('worktrees', { type: 'SWITCH_TO', path: '/work/two' }),
     'switchWorktree',
-    (h: CommitHarness) => h.worktrees().at === 'switching',
+    (h) => isWorking(h.part('worktrees')),
   ],
+  ['speeding the status up', (h) => h.send({ type: 'commit.SPEED_UP_STATUS' }), 'speedUpStatus', (h) => h.open().pending.speedUp],
+  ['a checkout', (h) => h.tell('remotes', { type: 'CHECKOUT', branch: 'two' }), 'checkout', (h) => h.part('remotes').pending.checkout],
   [
-    'speeding the status up',
-    (h: CommitHarness) => h.send({ type: 'commit.SPEED_UP_STATUS' }),
-    'speedUpStatus',
-    (h: CommitHarness) => h.open().pending.speedUp,
+    'a message being written',
+    (h) => h.tell('composer', { type: 'GENERATE' }),
+    'generateMessage',
+    (h) => h.part('composer').pending.generate,
   ],
-  [
-    'a checkout',
-    (h: CommitHarness) => h.sendRemotes({ type: 'CHECKOUT_BRANCH' }),
-    'checkout',
-    (h: CommitHarness) => h.remotes().pending.checkout,
-  ],
-] as const)('is no longer busy with %s once it fails', async (_what, trigger, sent, isBusy) => {
-  const h = open();
-  h.sendRemotes({ type: 'UPDATE_BRANCH_INPUT', input: 'two' });
-  trigger(h);
+];
+
+it.each(BUSY)('is no longer busy with %s once it fails', async (_what, start, ask, isBusy) => {
+  const h = startCommit();
+  start(h);
   expect(isBusy(h)).toBe(true);
 
-  await h.latestAsk(sent).refuse('git refused', { kind: 'git' });
+  await h.latestAsk(ask).refuse('git refused', { kind: 'git' });
 
   expect(isBusy(h)).toBe(false);
-  expect(h.open().data.gitError).toBe('git refused');
+  expect(h.open().data.failure?.message).toBe('git refused');
 });
 
 it("stops reading a commit's message to reword it once the read fails", async () => {
-  const h = open();
-  h.sendHistory({ type: 'START_REWORD', hash: 'abc123' });
+  const h = startCommit();
+  h.tell('history', { type: 'START_REWORD', hash: 'abc123' });
 
   await h.latestAsk('readCommitMessage').refuse('bad object abc123', { kind: 'git' });
 
-  expect(h.history().data.rewording).toBeNull();
+  expect(h.part('history').data.rewording).toBeNull();
 });
 
 it('is no longer busy with a worktree switch once the backend says it switched', async () => {
-  const h = open();
-  h.sendWorktrees({ type: 'WORKTREE_SWITCH', path: '/work/two' });
+  const h = startCommit();
+  h.tell('worktrees', { type: 'SWITCH_TO', path: '/work/two' });
 
   await h.latestAsk('switchWorktree').answer(undefined);
 
-  expect(h.worktrees().at).toBe('idle');
+  expect(isWorking(h.part('worktrees'))).toBe(false);
 });
 
-it('cancels an in-flight worktree action when another worktree action starts', async () => {
-  const h = open();
-  h.sendWorktrees({ type: 'WORKTREE_ADD', path: '/work/two', branch: 'two' });
-  const addAsk = h.latestAsk('addWorktree');
-  expect(h.worktrees().at).toBe('adding');
+it('leaves what is done with a worktree for what is asked of another', async () => {
+  const h = startCommit();
+  h.tell('worktrees', { type: 'ADD', path: '/work/two', branch: 'two' });
+  const adding = h.latestAsk('addWorktree');
 
-  h.sendWorktrees({ type: 'WORKTREE_REMOVE', path: '/work/two' });
-  expect(addAsk.stopped).toBe(true);
-  expect(h.worktrees().at).toBe('removing');
+  h.tell('worktrees', { type: 'REMOVE', path: '/work/two' });
+  expect(adding.stopped).toBe(true);
+  expect(h.part('worktrees').pending).toMatchObject({ add: false, remove: true });
 
   await h.latestAsk('removeWorktree').answer(undefined);
-  expect(h.worktrees().at).toBe('idle');
+  expect(isWorking(h.part('worktrees'))).toBe(false);
 });
 
-function statusAsked(h: CommitHarness) {
-  h.send({ type: 'commit.REFRESH_STATUS' });
-  return h.latestAsk('readStatus');
-}
-
 it("keeps a failed push's error, and what can be done about it, through a status read", async () => {
-  const h = open();
-  h.sendRemotes({ type: 'PUSH_BRANCH' });
+  const h = startCommit();
+  h.tell('remotes', { type: 'PUSH', commits: 1 });
   const signIn = { host: 'github.com', kind: 'github' } as const;
   await h.latestAsk('push').refuse('the remote asked for a sign-in', { kind: 'git', code: 'authentication', during: 'push', signIn });
 
-  await statusAsked(h).answer(STATUS);
+  await h.refresh().answer(statusOf());
 
-  expect(h.open().data).toMatchObject({ gitError: 'the remote asked for a sign-in', gitFailure: { during: 'push', signIn } });
+  expect(h.open().data.failure).toMatchObject({ message: 'the remote asked for a sign-in', during: 'push', signIn });
 });
 
 it("clears the status read's own failure once a status is read", async () => {
-  const h = open();
-  await statusAsked(h).refuse('Not a git repository', { kind: 'git' });
-  expect(h.open().data.gitError).toBe('Not a git repository');
-  expect(h.open().data.statusLoadingShown, 'no longer shown as loading').toBe(false);
+  const h = startCommit();
+  await h.refresh().refuse('Not a git repository', { kind: 'git' });
+  expect(h.open().data.failure?.message).toBe('Not a git repository');
+  expect(h.open().data.isStatusAwaited, 'no longer shown as being read').toBe(false);
 
-  await statusAsked(h).answer(STATUS);
+  await h.refresh().answer(statusOf());
 
-  expect(h.open().data).toMatchObject({ gitError: null, gitFailure: null });
+  expect(h.open().data.failure).toBeNull();
 });
 
 it('clears a refusal of the kind a status read reports, whichever ask it answered, once a status is read', async () => {
-  const h = open();
-  h.sendStashes({ type: 'STASH_PUSH' });
+  const h = startCommit();
+  h.tell('stashes', { type: 'STASH' });
   await h.latestAsk('stash').refuse('Not trusted.', { kind: 'git', code: 'untrusted' });
 
-  await statusAsked(h).answer(STATUS);
+  await h.refresh().answer(statusOf());
 
-  expect(h.open().data).toMatchObject({ gitError: null, gitFailure: null });
-});
-
-it('holds no ask once each has ended, whether it was done or refused', async () => {
-  const h = open();
-  h.send({ type: 'commit.STAGE_FILES', paths: ['a.txt'] });
-  h.sendRecovery({ type: 'PREVIEW_DISCARD', paths: ['a.txt'] });
-  h.sendComposer({ type: 'GENERATE_MESSAGE' });
-
-  await h.latestAsk('previewDiscard').refuse('nothing to discard', { kind: 'git' });
-  await h.latestAsk('generateMessage').answer('feat: a thing');
-  await h.latestAsk('stage').answer(undefined);
-  await h.latestAsk('readStatus').answer(STATUS);
-
-  expect(h.open().pending.stage).toBe(0);
-  expect(h.open().pending.unstage).toBe(0);
-  expect(h.composer().pending.generateMessage).toBe(0);
+  expect(h.open().data.failure).toBeNull();
 });

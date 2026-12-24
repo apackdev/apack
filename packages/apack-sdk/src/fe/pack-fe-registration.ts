@@ -11,22 +11,19 @@ import type { BlockDefinition } from '../blocks/types.ts';
  */
 export interface PackFEFeature {
   surface?: SurfaceDefinition;
-  /** Checked reference bindings owned by this feature. Discovery uses its declaration separately. */
   references?: ReferenceBindings;
   /** Custom presentation for this feature's declared preferences, independent of its surface. */
   settingsForm?: Component;
   /** The components its settings page has parts from, by the path the page's `layout` names each by */
   settingsParts?: Readonly<Record<string, Component>>;
-  /** The role the feature plays (apack.json `features[].designation`) */
+  /** The role the feature plays */
   designation?: string;
   /** This pack's surface to open when the app starts; only a feature with a surface claims it */
   default?: true;
 }
 
-/** What a pack's generated FE entry registers with the host. */
+/** What a pack's frontend registers with the app. `frontendRegistrationOf` makes it of the pack's manifest and its bundle */
 export interface PackFERegistration {
-  /** Generated bindings identify the same declarations as the installed build. */
-  declarationRevision?: string;
   /** The pack this is the frontend of, as `PackRegistration.id` is for its backend */
   id: string;
   /** Feature id → its frontend, as `PackRegistration.features` is its backend. Each surface runs at `<packId>/<featureId>` */

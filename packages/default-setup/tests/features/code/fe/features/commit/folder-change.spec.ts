@@ -1,54 +1,45 @@
 // What the panel holds was read from one folder. When the code surface starts over another, what the first
 // was read as, the refusal git gave there and the discard it offered to undo are gone; starting again over the same folder,
 // as a reconnect does, keeps them.
-import { afterEach, expect, it } from 'vitest';
-import { startCommit, type CommitHarness } from './_support.ts';
-
-const running: CommitHarness[] = [];
-afterEach(() => {
-  for (const h of running.splice(0)) h.stop();
-});
+import { expect, it } from 'vitest';
+import { settle } from '@apackdev/sdk/testing/fe';
+import { startCommit, statusOf } from './_support/commit.ts';
 
 const trust = {
   repository: '/work/one/.git',
   asks: [{ kind: 'hook' as const, name: 'pre-commit', file: '/work/one/.git/hooks/pre-commit' }],
 };
 
-/** A panel over `/work/one` holding a refusal and an undone discard that left a file */
+/** A panel over `/work/one` holding a status, then a refusal, and an undone discard that left a file */
 async function held() {
-  const h = startCommit({ directory: null });
-  running.push(h);
-  h.send({ type: 'CODE_STARTED', directory: '/work/one', openedDirectory: '/work/one' });
-  h.sendRecovery({ type: 'REVERT_FILES', paths: ['a.txt', 'b.txt'] });
+  const h = startCommit();
+  h.tell('recovery', { type: 'DISCARD', paths: ['a.txt', 'b.txt'] });
+  await h.latestAsk('previewDiscard').answer([]);
+  await settle();
   await h.latestAsk('discard').answer({ id: 'abc123', notKept: [] });
-  h.sendRecovery({ type: 'UNDO_DISCARD' });
+  h.tell('recovery', { type: 'UNDO_DISCARD' });
   await h.latestAsk('restoreDiscarded').answer({ restored: ['a.txt'], left: ['b.txt'] });
-  await h.latestAsk('readStatus').refuse('Not trusted.', { kind: 'git', code: 'untrusted', trust });
+  await h.refresh().answer(statusOf({ branch: 'topic', files: [{ path: 'b.txt', status: 'modified', staged: false }] }));
+  await h.refresh().refuse('Not trusted.', { kind: 'git', code: 'untrusted', trust });
   return h;
 }
 
 it('keeps what it holds when the surface starts again over the same folder', async () => {
   const h = await held();
 
-  h.send({ type: 'CODE_STARTED', directory: '/work/one', openedDirectory: '/work/one' });
+  h.startOver('/work/one');
 
-  expect(h.recovery().data.discardLeft).toEqual(['b.txt']);
-  expect(h.open().data).toMatchObject({ gitError: 'Not trusted.', gitFailure: { trust } });
+  expect(h.part('recovery').data.discardLeft).toEqual(['b.txt']);
+  expect(h.open().data).toMatchObject({ status: { branch: 'topic' }, failure: { message: 'Not trusted.', trust } });
 });
 
 it('drops the refusal and the discard of one folder when the surface starts over another', async () => {
   const h = await held();
 
-  h.send({ type: 'CODE_STARTED', directory: '/work/two', openedDirectory: '/work/two' });
+  h.startOver('/work/two');
 
-  expect(h.open().data).toMatchObject({
-    gitStatus: [],
-    gitError: null,
-    gitFailure: null,
-    gitBranch: '',
-    hasUpstream: true,
-  });
-  expect(h.recovery().data).toMatchObject({ discardLeft: [], lastDiscard: null });
-  expect(h.remotes().data.availableBranches).toEqual([]);
-  expect(h.history().data.commitLog).toEqual([]);
+  expect(h.open().data).toMatchObject({ directory: '/work/two', status: null, files: [], failure: null, isStatusAwaited: true });
+  expect(h.part('recovery').data).toMatchObject({ discardLeft: [], lastDiscard: null });
+  expect(h.part('remotes').data.branches).toEqual([]);
+  expect(h.part('history').data.commits).toEqual([]);
 });

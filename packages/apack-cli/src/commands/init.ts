@@ -47,7 +47,7 @@ export const PACK_TSCONFIG = {
       '#generated/*': ['./src/__generated__/*'],
     },
   },
-  include: [PACK_FILE, 'src/**/*.ts', 'tests/**/*.ts'],
+  include: [PACK_FILE, 'src/**/*.ts', 'src/**/*.vue', 'tests/**/*.ts'],
 };
 
 /**
@@ -108,7 +108,8 @@ const packageJson = (name: string) => ({
     'dev': 'apack pack dev',
     'test': 'vitest run',
     'test:app': 'apack pack test',
-    'typecheck': 'tsc --noEmit',
+    // `tsc` reads no .vue file, so a slip in a page would only show in an editor
+    'typecheck': 'vue-tsc --noEmit',
   },
   dependencies: {
     '@apackdev/sdk': sdkRange(),
@@ -121,18 +122,18 @@ const packageJson = (name: string) => ({
     // The scaffold's tsconfig uses Node types
     '@types/node': '^24.12.0',
     'typescript': '^5.8.3',
+    'vue-tsc': '^3.0.4',
     ...wholeTestSetup().packages,
   },
 });
 
 // Not a file under `templates/` (`src/templates.ts` has the list and the reasons): electron-builder strips every `.d.ts`
 // from the packaged app, so the CLI the app installs would be without it.
-const ENV_DTS_TEMPLATE = `// Plain \`tsc\` can't read .vue files, so the pack's own single-file components resolve to a
-// generic component here. @apackdev/ui components ship declarations and keep their prop types.
-// Checking inside SFCs needs vue-tsc.
+const ENV_DTS_TEMPLATE = `// The pack's \`typecheck\` is vue-tsc, which reads what is in each component. To a plain TypeScript, which can't read .vue
+// files, one is a component whose props it doesn't know.
 declare module '*.vue' {
   import type { DefineComponent } from 'vue';
-  const component: DefineComponent<Record<string, unknown>, Record<string, unknown>, any>;
+  const component: DefineComponent<Record<string, unknown>, Record<string, unknown>, unknown>;
   export default component;
 }
 `;

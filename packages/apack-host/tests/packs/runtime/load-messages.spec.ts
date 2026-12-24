@@ -1,73 +1,48 @@
-// The loader's lines are what `@apackdev/testing` reads to tell whether a pack came up — the only signal a
-// backend-only pack leaves. A reword has to be a change to both sides, not a pack author's suite failing
-// later with the wrong reason, so the sentences live in one module and this pins that the loader uses it.
+// What the loader logs of a pack is what `@apackdev/testing` reads to tell whether it came up: a pack without a frontend
+// leaves no other sign. The sentences are in one module, and this holds the loader to them.
+import './test-host.ts';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { registry } from './test-host.ts';
-import { PACK_LOAD_MESSAGES, packRegistered } from '../../../src/packs/load-messages.ts';
-import { loadSingleExternalPack, registerExternalPacks } from '../../../src/packs/runtime/loader.ts';
+import { testPack } from '@apackdev/host/testing';
+import { onLog } from '@apackdev/sdk/logger';
+import { afterEach, beforeEach, expect, it } from 'vitest';
 import { PACK_LAYOUT } from '../../../src/packs/layout.ts';
-import { PACK_SNAPSHOT_FORMAT } from '@apackdev/pack-format';
-import { sealPack } from './build-fixture.ts';
-import { testRootEvents } from '@apackdev/sdk/testing';
+import { PACK_LOAD_MESSAGES, packRegistered } from '../../../src/packs/load-messages.ts';
+import { createPackRegistry } from '../../../src/packs/registry.ts';
+import { loadSingleExternalPack, registerExternalPacks } from '../../../src/packs/runtime/loader.ts';
+import { reseal, writeBuild } from '../../../src/testing/builds.ts';
 
 const PACK_ID = 'load-messages-pack';
-let tmpDir: string;
+const pack = testPack({ id: PACK_ID });
 let logged: string[];
 let stopListening: () => void;
 
 beforeEach(() => {
-  tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'load-messages-'));
   logged = [];
-  stopListening = testRootEvents.onLog((event) => void logged.push(event.message));
+  stopListening = onLog(({ message }) => void logged.push(message));
+});
+afterEach(() => stopListening());
+
+it('says that a pack is registered in the sentence the harness waits for', () => {
+  expect(registerExternalPacks(createPackRegistry(), [pack])).toEqual([pack]);
+  expect(logged).toEqual([packRegistered(PACK_ID, 0)]);
+  expect(logged[0].startsWith(PACK_LOAD_MESSAGES.registered)).toBe(true);
 });
 
-afterEach(() => {
-  stopListening();
+// The E2E fixture installs a pack before the app it starts has ever run, so nothing has told it which builds that app reads.
+// It leaves that to the app, and hears of it like this
+it('says that a pack isn’t loaded in one it waits for too', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'load-messages-'));
   try {
-    registry.unregisterPack(PACK_ID);
-  } catch {
-    /* not registered */
+    const dir = path.join(root, PACK_ID);
+    writeBuild(dir, pack.manifest);
+    fs.writeFileSync(path.join(dir, PACK_LAYOUT.snapshot), JSON.stringify({ format: 99 }));
+    reseal(dir);
+    expect(loadSingleExternalPack(createPackRegistry(), dir)).toEqual({ problem: expect.stringContaining('format 99') });
+    const awaited = new RegExp(`(${PACK_LOAD_MESSAGES.notLoaded.join('|')}) ${PACK_ID}\\b`);
+    expect(logged).toEqual([expect.stringMatching(awaited)]);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
   }
-  fs.rmSync(tmpDir, { recursive: true, force: true });
-});
-
-describe('what the loader says about a pack', () => {
-  it('registers with the sentence the harness watches for', () => {
-    const manifest = { id: PACK_ID, name: PACK_ID, version: '1.0.0' };
-    const pack = {
-      registration: { id: PACK_ID },
-      origin: { declarationRevision: 'fixture-revision', ...manifest, dir: tmpDir, manifest },
-    };
-
-    expect(registerExternalPacks(registry, [pack])).toHaveLength(1);
-
-    expect(logged).toContain(packRegistered(PACK_ID, 0));
-    // And the fragment the harness actually matches on is in it
-    expect(logged.some((line) => line.startsWith(PACK_LOAD_MESSAGES.registered))).toBe(true);
-  });
-
-  // The E2E fixture installs a pack before the app it launches has ever run, so it can't check the pack's build
-  // format against that app first — nothing outside the app knows which format it reads. It doesn't try: the app
-  // decides, and this is how its decision reaches the fixture. Matched exactly as the fixture matches it.
-  it('says a pack it will not load is not loaded, in the sentence the harness watches for', () => {
-    const packDir = path.join(tmpDir, PACK_ID);
-    const manifest = { id: PACK_ID, name: PACK_ID, version: '1.0.0' };
-    // An installed pack as `apack pack install` leaves one, except that another apack built it
-    fs.mkdirSync(path.join(packDir, PACK_LAYOUT.runtimeDir), { recursive: true });
-    fs.mkdirSync(path.join(packDir, PACK_LAYOUT.typesDir), { recursive: true });
-    fs.writeFileSync(path.join(packDir, PACK_LAYOUT.manifest), JSON.stringify(manifest));
-    fs.writeFileSync(path.join(packDir, PACK_LAYOUT.runtimeEntry), 'module.exports = {};');
-    fs.writeFileSync(path.join(packDir, PACK_LAYOUT.snapshot), JSON.stringify({ format: PACK_SNAPSHOT_FORMAT + 1 }));
-    sealPack(packDir);
-
-    const result = loadSingleExternalPack(registry, packDir);
-
-    expect(result).toHaveProperty('problem');
-    expect(result).toHaveProperty('problem', expect.stringContaining(`format ${PACK_SNAPSHOT_FORMAT + 1}`));
-    const watched = new RegExp(`(${PACK_LOAD_MESSAGES.notLoaded.join('|')}) ${PACK_ID}\\b`);
-    expect(logged.some((line) => watched.test(line))).toBe(true);
-  });
 });

@@ -81,7 +81,7 @@ beforeEach(() => {
   state.held = undefined;
   state.install = { status: 'delivered' };
   const manifest = JSON.stringify({ id: 'cancel-test', name: 'Cancel test', version: '1.0.0', features: {} });
-  fs.writeFileSync(path.join(state.root, 'apack.json'), manifest);
+  fs.writeFileSync(path.join(state.root, 'pack.ts'), "export default definePack({ id: 'cancel-test' });\n");
   fs.mkdirSync(path.join(state.root, 'dist'));
   fs.writeFileSync(path.join(state.root, 'dist/apack.json'), manifest);
   vi.spyOn(process, 'cwd').mockReturnValue(state.root);

@@ -5,6 +5,7 @@ import { startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import { provide as providePackState } from '#generated/fe.ts';
 import { mount, unmountAll } from '../../../../_support/page.ts';
 import { startCode, type CodeSurface } from '../_support/code-surface.ts';
+import { quietShell } from '../_support/shell.ts';
 
 const nothing = vi.hoisted(() => () => ({ default: { render: () => null } }));
 vi.mock('#features/code/fe/canvas/TextEditor.vue', nothing);
@@ -17,16 +18,12 @@ const { terminalPool, loadDrawing } = await import('#features/code/fe/utils/term
 await loadDrawing();
 const { default: Canvas } = await import('#features/code/fe/canvas/canvas.vue');
 
-const SHELL = {
-  at: 'running.connected',
-  data: { surfaceIds: [], activeSurfaceId: '', surfaceVisibility: {}, panelSizes: {} },
-};
 let h: CodeSurface;
 
 beforeEach(async () => {
   localStorage.clear();
   views.length = 0;
-  startFeTestRuntime({ stateSystem: { read: () => SHELL, subscribe: () => () => {}, send() {} } as never });
+  startFeTestRuntime({ stateSystem: quietShell() });
   Element.prototype.scrollIntoView = () => {};
   vi.stubGlobal('CSS', { escape: (text: string) => text });
   vi.stubGlobal('electronAPI', { fileUtils: { getPathForFile: (file: File) => `/notes/${file.name}` } });

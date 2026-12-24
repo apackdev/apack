@@ -9,9 +9,9 @@ import { acceptInstalledPack, type PackBusTarget } from './lifecycle.ts';
 /**
  * The running app's part in putting a build where its pack runs from. `options` go to whichever install places the
  * files: the build is accepted while the one it replaces is still there, so a refused one changes nothing. `start` then
- * runs it, once the files are in place.
+ * runs it, once the files are in place. `enables` is for an install that turns the pack on.
  */
-export function beginPlacement(registry: PackRegistry, bus: PackBusTarget) {
+export function beginPlacement(registry: PackRegistry, bus: PackBusTarget, { enables = false }: { enables?: boolean } = {}) {
   const { packsDir, installedPacksFile } = resolveAppEnvironment();
   let placed: { id: string; run?: () => boolean } | undefined;
   let unconfirmed: Error | undefined;
@@ -22,6 +22,9 @@ export function beginPlacement(registry: PackRegistry, bus: PackBusTarget) {
       packFormat: PACK_SNAPSHOT_FORMAT,
       onUnconfirmed(error) {
         unconfirmed = error;
+      },
+      beforePlace(manifest) {
+        registry.catalog.assertFits({ manifest, enabled: enables || readPackRecord(manifest.id).enabled });
       },
       accept({ id }) {
         placed = { id, run: readPackRecord(id).enabled ? acceptInstalledPack(registry, id, bus) : undefined };

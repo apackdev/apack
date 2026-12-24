@@ -5,7 +5,7 @@ import type { FeatureAsks, ViewsOf } from '@apackdev/sdk/define';
 import type { Confirmation } from '@apackdev/sdk/fe';
 import { byRole, fakePrompts, settle, startFeTestRuntime } from '@apackdev/sdk/testing/fe';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { developerSurface } from '@/views/developer/surface';
+import { hostFrontend } from '@/views/host-frontend';
 import { fakeFeature } from '../../_support/feature.ts';
 import { openSurface, windowSystem } from '../../_support/open-surface.ts';
 
@@ -70,7 +70,6 @@ function openWindow() {
     stateSystem: sys,
     client: feature.client,
     prompts,
-    catalog: { subscribe: () => () => {}, dsl: () => [] } as never,
   });
 }
 function closeWindow() {
@@ -80,7 +79,7 @@ function closeWindow() {
 }
 
 async function open() {
-  page = await openSurface(sys, HOST.developer, developerSurface);
+  page = await openSurface(sys, HOST.developer, hostFrontend.features!.developer!.surface!);
   await vi.dynamicImportSettled();
   await settle();
 }

@@ -1,22 +1,22 @@
-import { createNativePackTestRegistry } from '@apackdev/host/testing';
 // What a client tells a system reaches the bus only when a registered system accepts its type, with the connection it came
 // on beside it, and is logged by type, target and sender, never by payload
-import { afterAll, describe, expect, it } from 'vitest';
+import { testPack } from '@apackdev/host/testing';
+import { describe, expect, it } from 'vitest';
 import { state } from '@apackdev/state';
 import { testRootEvents } from '@apackdev/sdk/testing';
 import type { LogEvent } from '@apackdev/sdk/logger';
 import '../packs/runtime/test-host.ts';
 import { receiveClientEvent, UnknownClientEventError } from '../../src/bus/client-events.ts';
+import { hostPack } from '../../src/features/registration.ts';
+import { createPackRegistry } from '../../src/packs/registry.ts';
 
-const machine = state()({});
-const registry = createNativePackTestRegistry();
-const { registerPack, unregisterPack } = registry;
-registerPack({
-  id: 'host',
-  features: { ping: { system: { machine, receives: ['PING'], asks: { COUNT: [] } }, commands: { reset: { run: () => {} } } } },
+const registry = createPackRegistry();
+const memos = state<{}, { type: 'PING' } | { type: 'TERMINAL_INPUT' }, { COUNT: { args: {}; answer: number } }>()({
+  on: { PING: () => {}, TERMINAL_INPUT: () => {} },
+  answers: { COUNT: () => 1 },
 });
-registerPack({ id: 'client-events-pack', features: { any: { system: { machine, receives: ['*'] } } } });
-afterAll(() => unregisterPack('client-events-pack'));
+registry.registerPack(hostPack());
+registry.registerPack(testPack({ id: 'memo-pack', features: { memos: { system: memos, commands: { reset: () => {} } } } }));
 
 /** The incoming events and log events `run` produces */
 function during(run: () => void): { incoming: unknown[]; logs: LogEvent[] } {
@@ -40,17 +40,17 @@ function during(run: () => void): { incoming: unknown[]; logs: LogEvent[] } {
 
 describe('receiveClientEvent', () => {
   it('puts an accepted event on the bus as told on its connection, and logs its type and target', () => {
-    const message = { to: 'host/ping', event: { type: 'PING', note: 'hi' } };
+    const message = { to: 'memo-pack/memos', event: { type: 'PING', note: 'hi' } };
     const { incoming, logs } = during(() => receiveClientEvent(registry, message, 'window:1'));
     expect(incoming).toEqual([[message, 'window:1']]);
-    expect(logs).toEqual([expect.objectContaining({ level: 'info', source: 'app-events', meta: { to: 'host/ping' } })]);
+    expect(logs).toEqual([expect.objectContaining({ level: 'info', source: 'app-events', meta: { to: 'memo-pack/memos' } })]);
     expect(logs[0]!.message).toContain('PING');
   });
 
   it('logs who sent it, which is identity rather than payload', () => {
-    const message = { to: 'host/ping', event: { type: 'PING' }, by: 'memo-pack' };
+    const message = { to: 'memo-pack/memos', event: { type: 'PING' }, by: 'other-pack' };
     const { logs } = during(() => receiveClientEvent(registry, message));
-    expect(logs[0]!.meta).toEqual({ to: 'host/ping', by: 'memo-pack' });
+    expect(logs[0]!.meta).toEqual({ to: 'memo-pack/memos', by: 'other-pack' });
   });
 
   /**
@@ -64,7 +64,7 @@ describe('receiveClientEvent', () => {
   it('lets no part of a payload reach a log, by any field', () => {
     const sentinel = 'pa55word-sentinel';
     const message = {
-      to: 'client-events-pack/any',
+      to: 'memo-pack/memos',
       event: { type: 'TERMINAL_INPUT', data: sentinel, nested: { also: sentinel }, many: [sentinel, sentinel] },
     };
     const { logs } = during(() => receiveClientEvent(registry, message));
@@ -72,15 +72,10 @@ describe('receiveClientEvent', () => {
     expect(JSON.stringify(logs[0])).not.toContain(sentinel);
   });
 
-  it('accepts any type for a system that lists *', () => {
-    const { incoming } = during(() => receiveClientEvent(registry, { to: 'client-events-pack/any', event: { type: 'ANYTHING' } }));
-    expect(incoming).toEqual([[{ to: 'client-events-pack/any', event: { type: 'ANYTHING' } }, undefined]]);
-  });
-
   // Pack code may send the bus what HostSystemEvents declares, from a frontend as from a backend: typed for both, so
   // refused here, a send that compiled failed only on the client path
   it("accepts what the host's bus takes, and only that", () => {
-    const message = { to: 'host/bus', event: { type: 'PACK_CHANGED', packId: 'client-events-pack' } };
+    const message = { to: 'host/bus', event: { type: 'PACK_CHANGED', packId: 'memo-pack' } };
     expect(during(() => receiveClientEvent(registry, message)).incoming).toEqual([[message, undefined]]);
     expect(() => receiveClientEvent(registry, { to: 'host/bus', event: { type: 'RELOAD_PACK' } })).toThrow(
       'Unknown event "RELOAD_PACK" for system "host/bus"',
@@ -88,19 +83,16 @@ describe('receiveClientEvent', () => {
   });
 
   it.each([
-    [{ to: 'client-events.missing', event: { type: 'PING' } }, 'Unknown system: "client-events.missing"'],
+    [{ to: 'memo-pack/missing', event: { type: 'PING' } }, 'Unknown system: "memo-pack/missing"'],
+    [{ to: 'memo-pack/missing', event: { type: 'PING' }, by: 'other-pack' }, 'Unknown system: "memo-pack/missing" sent by "other-pack"'],
+    [{ to: 'memo-pack/memos', event: { type: 'PONG' } }, 'Unknown event "PONG" for system "memo-pack/memos"'],
     [
-      { to: 'client-events.missing', event: { type: 'PING' }, by: 'memo-pack' },
-      'Unknown system: "client-events.missing" sent by "memo-pack"',
-    ],
-    [{ to: 'host/ping', event: { type: 'PONG' } }, 'Unknown event "PONG" for system "host/ping"'],
-    [
-      { to: 'host/ping', event: { type: 'COUNT' } },
-      'Told "COUNT" to "host/ping", which does that when it is asked: nothing ran. Ask it (`ask`).',
+      { to: 'memo-pack/memos', event: { type: 'COUNT' } },
+      'Told "COUNT" to "memo-pack/memos", which does that when it is asked: nothing ran. Ask it (`ask`).',
     ],
     [
-      { to: 'host/ping', event: { type: 'reset' }, by: 'memo-pack' },
-      'Told "reset" by "memo-pack" to "host/ping", which does that when it is asked: nothing ran. Ask it (`ask`).',
+      { to: 'memo-pack/memos', event: { type: 'reset' }, by: 'other-pack' },
+      'Told "reset" by "other-pack" to "memo-pack/memos", which does that when it is asked: nothing ran. Ask it (`ask`).',
     ],
   ])('rejects %o, sending and logging nothing', (event, message) => {
     const { incoming, logs } = during(() => {

@@ -8,9 +8,10 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
+import { PACK_LAYOUT } from '@apackdev/pack-format';
 import type { AppDelivery } from '../../src/app/app-api.ts';
 import { backendRevision, readWatchedInputs, startPackBuildWatcher, type WatchOptions } from '../../src/build/watch.ts';
-import { sealedPack, sealDist } from '../_support/sealed-pack.ts';
+import { SEALED, sealedPack, sealDist } from '../_support/sealed-pack.ts';
 
 interface Watch {
   readonly directory: string;
@@ -43,7 +44,8 @@ let root: string;
 const build = vi.fn<NonNullable<WatchOptions['build']>>();
 
 /** What the stand-in build makes of the pack: a backend that is its source, and a manifest */
-const buildSources = async () => sealDist(root, { runtime: fs.readFileSync(path.join(root, SOURCE), 'utf8') });
+const buildSources = async () => sealDist(root, backendOf(fs.readFileSync(path.join(root, SOURCE), 'utf8')));
+const backendOf = (text: string) => ({ built: { [PACK_LAYOUT.runtimeEntry]: text } });
 
 let saves = 0;
 /** Writes a file as an editor would, at a time no save before it had */
@@ -96,7 +98,7 @@ beforeEach(() => {
   for (const level of ['log', 'warn', 'error'] as const) vi.spyOn(console, level).mockImplementation(() => {});
   // As the disk spells it, which is how a linked package is watched: a temporary folder on Windows may come by a short name
   parent = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'apack-watcher-')));
-  root = sealedPack(path.join(parent, 'pack'), { files: { [SOURCE]: 'first' }, runtime: 'first' });
+  root = sealedPack(path.join(parent, 'pack'), { files: { [SOURCE]: 'first' }, ...backendOf('first') });
 });
 afterEach(() => {
   vi.restoreAllMocks();
@@ -167,7 +169,7 @@ describe('a save', () => {
   it('nobody reported is found by the next pass, whatever asked for it', async () => {
     const watcher = await start();
     save(SOURCE, 'second');
-    event('apack.json');
+    event('pack.ts');
     await pass();
     expect(said('log')).toEqual([`[watch] ${SOURCE} — delivered to the app`]);
     await watcher.close();
@@ -176,8 +178,7 @@ describe('a save', () => {
 
 /** The backend a build of `source` has */
 async function revisionOf(source: string): Promise<string> {
-  const pack = sealedPack(path.join(parent, 'expected'), { files: {}, runtime: source });
-  return backendRevision(pack);
+  return backendRevision(sealedPack(path.join(parent, 'expected'), backendOf(source)));
 }
 
 describe('what the app is given', () => {
@@ -258,9 +259,9 @@ describe('what failed', () => {
 
   it('because the pack is another one now says to start again', async () => {
     const watcher = await start();
-    const manifest = JSON.parse(fs.readFileSync(path.join(root, 'apack.json'), 'utf8'));
-    save('apack.json', JSON.stringify({ ...manifest, id: 'renamed' }));
-    event('apack.json');
+    build.mockImplementationOnce(async () => sealDist(root, { manifest: { ...SEALED, id: 'renamed' } }));
+    save('pack.ts', '// renamed');
+    event('pack.ts');
     await pass();
     expect(said('error')).toEqual([expect.stringContaining("the pack's id changed, so start the development session again")]);
     expect(reloadPack).not.toHaveBeenCalled();
@@ -454,7 +455,7 @@ describe('the watches for each file it knows, which macOS and Linux need', () =>
   };
 
   it.each([
-    { platform: 'darwin', on: 'the file', watched: ['apack.json', SOURCE] },
+    { platform: 'darwin', on: 'the file', watched: ['pack.ts', 'package.json', SOURCE] },
     { platform: 'linux', on: 'its folder', watched: ['', 'src'] },
     { platform: 'win32', on: 'nothing', watched: [] },
   ] as const)('are on $on on $platform', async ({ platform, watched }) => {

@@ -5,8 +5,8 @@ import { createLogger } from '@apackdev/sdk/logger';
 import { boundEars } from '@apackdev/sdk/ears';
 import { PACK_LAYOUT, packContentFiles } from '../layout.ts';
 import { recordApplyOutcomes } from '../installed.ts';
-import type { PackManifest } from '@apackdev/pack-format';
-import { appliedContent, appState } from '../../app-state/index.ts';
+import type { PackContentTarget } from '../registry.ts';
+import { appliedContent } from '../../app-state/index.ts';
 import { applyRecord, importCompiledContent } from '@apackdev/sdk/utils';
 import { describeContentKey } from '@apackdev/sdk/content';
 import type { ContentOffer } from '@apackdev/sdk/utils';
@@ -17,8 +17,7 @@ const logger = createLogger('pack-content');
 /**
  * What a pack's compiled content is: their bytes, and the names of the files holding them. **Content only.**
  *
- * The names as well as the bytes, so a content file moved between files, added or dropped counts — the same reason
- * `fingerprintUnit` hashes a unit's declared paths beside its contents.
+ * The names as well as the bytes, so that a content file that is added, dropped or renamed counts.
  *
  * **File times are deliberately not in here.** `placePack` copies into a fresh directory and renames it over the old
  * one, so every install leaves new files whatever they contain: with their mtimes hashed, a reinstall of the identical
@@ -49,35 +48,6 @@ function applyErrors(result: Record<string, { errors?: string[] }> | undefined):
   return Object.entries(result ?? {}).flatMap(([key, counts]) => (counts?.errors ?? []).map((e) => `${key}: ${e}`));
 }
 
-/**
- * What applying a pack's content needs: which pack, where its compiled content is, and what it depends on.
- *
- * The manifest fields are `Pick`ed from `PackManifest` rather than restated, so this can't drift from what
- * a manifest actually holds — `dependencies` is optional here because a pack with none declares none, not
- * because a caller may leave it out. It is what the retry rule reads: an apply that failed is run again once
- * one of these has applied.
- */
-export interface PackContentTarget {
-  manifest: Pick<PackManifest, 'id' | 'dependencies'>;
-  /** The pack's own directory; its compiled content is at `runtime/content` under it */
-  dir: string;
-}
-
-/**
- * The applied state of the packs `dependencies` names, as one string.
- *
- * A pack's own revision says whether its data changed. This says whether anything it depends on has applied
- * since — the other thing that can turn a failed apply into one that would now succeed. A dependency that
- * has never applied reads the same as one with nothing to apply, which is what the deferred note in
- * `docs/archive/goals/goal-pack-apply-order-and-retry.md` is about.
- */
-function dependencyState(dependencies: Record<string, string> | undefined): string {
-  return Object.keys(dependencies ?? {})
-    .sort()
-    .map((id) => `${id}:${appliedContent.get(id).revision}`)
-    .join('|');
-}
-
 /** What each kind of offer says, in the one log line that reports them */
 const OFFER_SENTENCE: Record<ContentOffer['kind'], string> = {
   update: 'have your edits and a newer version waiting',
@@ -105,19 +75,12 @@ function reportOffers(packId: string, offers: ReadonlyMap<string, ContentOffer>)
 }
 
 /**
- * Apply the packs whose apply could have a different outcome than last time: their compiled data changed, or
- * their last apply failed and something they depend on has applied since. `packs` arrives in dependency order
- * (`packContentOrder`), so a pack sees what the packs it depends on applied in this same run.
+ * Applies the packs whose compiled content isn't what was last applied of them, each by the same rule, whoever ships it:
+ * one hash over the files in its content folder, and one record (`appliedContent`).
  *
- * **Every pack, by one rule**, whoever ships it: one hash over the files in its content directory, one record
- * (`appliedContent`) and one retry rule. Which
- * directory that is follows from where the pack lives, so a pack does not tell the host
- * where its compiled data is — the host knows, because it is the host that put the pack there.
- *
- * A pack whose apply reports errors (an invalid flow, say) is a failed apply: the error is recorded as the
- * installed-packs entry's `lastError`, and its revision is recorded like a successful apply's, so the same
- * failing data isn't re-imported on every boot. What is stored alongside it is the state its dependencies were in,
- * so the retry happens when that changes rather than never.
+ * An apply that reports errors (an invalid flow, say) failed: the error is the installed-packs entry's `lastError`. Its
+ * revision is recorded like that of one that went well, with the mark that it failed, since the same content would fail
+ * the same way at every start. It is applied again once the content changes.
  */
 export function applyPacks(
   packs: Iterable<PackContentTarget>,
@@ -127,21 +90,17 @@ export function applyPacks(
   const outcomes = new Map<string, string | undefined>();
 
   for (const pack of packs) {
-    const packId = pack.manifest.id;
+    const { id: packId } = pack;
     const contentDir = path.join(pack.dir, PACK_LAYOUT.contentDir);
     const currentHash = fs.existsSync(contentDir) ? contentRevision(contentDir) : '';
+    const applied = appliedContent.get(packId);
     if (!currentHash) {
-      // Nothing to apply: an earlier version's error no longer applies, and neither does what it faced
+      // Nothing to apply, so nothing of an earlier version's that failed
       outcomes.set(packId, undefined);
-      boundEars().transact(() => appState.updatePackEntry('failedAgainst', packId, undefined));
+      if (applied.failed) boundEars().transact(() => appliedContent.record(packId, { failed: false, wrote: new Map() }));
       continue;
     }
-
-    // Read per pack, not once: a pack earlier in this run may be one this pack depends on
-    const applied = appliedContent.get(packId);
-    const deps = dependencyState(pack.manifest.dependencies);
-    const failedAgainst = appState.get().failedAgainst[packId];
-    if (applied.revision === currentHash && (failedAgainst === undefined || failedAgainst === deps)) {
+    if (applied.revision === currentHash) {
       logger.info(`Pack apply skipped (unchanged): ${packId}`);
       continue;
     }
@@ -186,12 +145,12 @@ export function applyPacks(
     boundEars().transact(() => {
       appliedContent.record(packId, {
         revision: currentHash,
+        failed: errors.length > 0,
         wrote: record.written,
         dropped: record.removed,
         offers: record.offers,
         reached: record.defined,
       });
-      appState.updatePackEntry('failedAgainst', packId, errors.length > 0 ? deps : undefined);
     });
     reportOffers(packId, record.offers);
     if (errors.length > 0) {

@@ -1,213 +1,79 @@
+import type { PackManifest } from '@apackdev/sdk/framework';
 import { describe, expect, it } from 'vitest';
-import { PACK_SNAPSHOT_FORMAT, _snapshotFormatMismatch, type PackSnapshot, type PackDependencySnapshot } from '../src/manifest.ts';
-import { parseSnapshot, parseDependencySnapshot } from '../src/snapshot.ts';
-import { _declarationRevision } from '../src/declaration-revision.ts';
+import { _snapshotFormatMismatch, PACK_SNAPSHOT_FORMAT, parseSnapshot, type PackSnapshot } from '../src/index.ts';
 
-const snapshot = (): PackSnapshot => ({
-  declarationRevision: _declarationRevision({ id: 'fixture-pack', name: 'Fixture', version: '1.0.0' }),
+const manifest: PackManifest = {
+  id: 'fixture-pack',
+  name: 'Fixture',
+  version: '1.0.0',
+  features: { memos: { description: 'Short notes' } },
+  help: true,
+  dsl: { rows: {} },
+};
+const { help: _help, dsl: _dsl, ...plain } = manifest;
+const snapshot: PackSnapshot = {
   format: PACK_SNAPSHOT_FORMAT,
-  manifest: { id: 'fixture-pack', name: 'Fixture', version: '1.0.0' },
-  types: { entities: {}, relKinds: {}, roles: {} },
-  entityDestinations: {},
-  facades: {},
-});
+  sdkVersion: '0.4.0',
+  help: [{ id: 'memos/start', title: 'Start', body: 'Details', features: ['memos'], order: 1 }],
+  dslDefinitions: { rows: 'export interface Row {}' },
+};
 
-describe('snapshot data reader', () => {
-  it('requires compiled contracts for every declared endpoint and refuses foreign or malformed contracts', () => {
-    const data = snapshot();
-    data.manifest.features = { jobs: { description: 'Run jobs', system: { entry: 'src/jobs.ts' } } };
-    data.declarationRevision = _declarationRevision(data.manifest);
-    expect(parseSnapshot(data).diagnostics[0].code).toBe('snapshot.eventContracts');
-    data.eventContracts = { jobs: { system: { incoming: ['START'], outgoing: [] } } };
-    expect(parseSnapshot(data).status).toBe('valid');
-    expect(parseSnapshot({ ...data, eventContracts: { foreign: data.eventContracts.jobs } }).status).toBe('invalid');
-    expect(parseSnapshot({ ...data, eventContracts: { jobs: { surface: { receives: [] } } } }).status).toBe('invalid');
-    expect(parseSnapshot({ ...data, eventContracts: { jobs: { system: { incoming: ['START', 'START'], outgoing: [] } } } }).status).toBe(
-      'invalid',
-    );
-  });
-  it('requires complete, exclusively declared script definitions without requiring globals', () => {
-    const data = snapshot();
-    data.manifest.extensions = { dsl: { rows: { entry: 'src/rows.ts' } } };
-    data.declarationRevision = _declarationRevision(data.manifest);
-    expect(parseSnapshot(data).diagnostics).toMatchObject([{ code: 'snapshot.dslDefinitions', message: expect.stringContaining('rows') }]);
-    data.dslDefinitions = { rows: 'declare module "@app/defs/rows" { export interface Row {} }' };
-    expect(parseSnapshot(data).status).toBe('valid');
-    expect(parseDependencySnapshot(data).status).toBe('valid');
-    data.dslDefinitions.foreign = 'export {}';
-    expect(parseSnapshot(data).diagnostics[0].message).toContain('undeclared DSL "foreign"');
-    expect(parseSnapshot({ ...snapshot(), dslDefinitions: {} }).diagnostics[0].message).toContain('no declared "dsl"');
-    expect(parseSnapshot({ ...data, dslDefinitions: Object.create({ rows: 'inherited' }) }).diagnostics[0].message).toContain(
-      'Missing compiled',
-    );
+describe('the snapshot of a built pack', () => {
+  it('is read as it was written, with or without what a pack may have', () => {
+    expect(parseSnapshot(structuredClone(snapshot), manifest)).toEqual(snapshot);
+    expect(parseSnapshot({ format: PACK_SNAPSHOT_FORMAT }, plain)).toEqual({ format: PACK_SNAPSHOT_FORMAT });
   });
 
-  it('requires materialized help only for a declared contribution', () => {
-    const data = snapshot();
-    data.manifest.extensions = { help: { path: 'help' } };
-    data.declarationRevision = _declarationRevision(data.manifest);
-    expect(parseSnapshot(data).diagnostics[0].code).toBe('snapshot.help.incomplete');
-    data.help = [{ id: 'start', title: 'Start', body: 'Details' }];
-    expect(parseSnapshot(data).status).toBe('valid');
-    data.help.push({ id: 'start', title: 'Duplicate', body: '' });
-    expect(parseSnapshot(data).diagnostics[0].message).toContain('Duplicate help article');
-  });
-
-  it('refuses foreign feature filters and undeclared help data', () => {
-    const data = snapshot();
-    data.manifest.extensions = { help: { path: 'help' } };
-    data.declarationRevision = _declarationRevision(data.manifest);
-    data.help = [{ id: 'start', title: 'Start', body: '', features: ['foreign'] }];
-    expect(parseSnapshot(data).diagnostics[0].message).toContain('undeclared feature');
-    expect(parseSnapshot({ ...snapshot(), help: [] }).diagnostics[0].message).toContain('undeclared help');
-  });
-  it('rejects a manifest changed without rebuilding its bindings', () => {
-    const data = snapshot();
-    data.manifest.name = 'Changed';
-    expect(parseSnapshot(data).diagnostics).toMatchObject([{ code: 'snapshot.declarations' }]);
-    data.declarationRevision = _declarationRevision(data.manifest);
-    expect(parseSnapshot(data).status).toBe('valid');
-  });
-
-  it.each([undefined, 'old', 'a'.repeat(63)])('requires a complete declaration identity: %j', (declarationRevision) => {
-    expect(parseSnapshot({ ...snapshot(), declarationRevision }).status).toBe('invalid');
-  });
-
-  it('reads all supported fields without changing the snapshot', () => {
-    const data: PackSnapshot = {
-      ...snapshot(),
-      sdkVersion: '0.4.0',
-      provenance: { entities: { Memo: 'ancestor' }, surfaces: { 'fixture-pack/notes': 'fixture-pack' } },
-    };
-    const before = structuredClone(data);
-    expect(parseSnapshot(data)).toEqual({ status: 'valid', diagnostics: [], skippedChecks: [], snapshot: data });
-    expect(data).toEqual(before);
-  });
-
-  it.each([null, undefined, [], 'snapshot', 7])('refuses non-object snapshots: %j', (data) => {
-    expect(parseSnapshot(data).status).toBe('invalid');
-    expect(_snapshotFormatMismatch(data)?.problem).toContain('format (none)');
-  });
-
-  it('checks format before interpreting fields from another contract', () => {
-    const result = parseSnapshot({ format: PACK_SNAPSHOT_FORMAT + 1, sdkVersion: '9.0.0', manifest: 'new grammar' });
-    expect(result.snapshot).toBeUndefined();
-    expect(result.diagnostics).toMatchObject([{ code: 'snapshot.format', path: ['format'] }]);
-    expect(result.diagnostics[0].message).toContain('SDK 9.0.0');
-    expect(result.diagnostics[0].suggestion).toContain('Update');
-  });
-
-  it('preserves ordinary record names that resemble object prototype properties', () => {
-    const data = JSON.parse(JSON.stringify(snapshot()));
-    data.types.entities = JSON.parse('{"__proto__":"__proto__","constructor":"constructor"}');
-    data.provenance = { entities: JSON.parse('{"__proto__":"ancestor","constructor":"ancestor"}') };
-    expect(Object.keys(parseSnapshot(data).snapshot!.types.entities)).toEqual(['__proto__', 'constructor']);
-    expect(Object.keys(parseSnapshot(data).snapshot!.provenance!.entities!)).toEqual(['__proto__', 'constructor']);
-    data.types.entities.__proto__ = false;
-    expect(parseSnapshot(data).status).toBe('invalid');
-  });
-
-  it('checks entity grammar before decoding original record keys', () => {
-    const data = snapshot();
-    data.manifest.data = { entities: { Memo: {} } };
-    data.declarationRevision = _declarationRevision(data.manifest);
-    expect(parseSnapshot(data).status).toBe('valid');
-    // An own __proto__ key is read as the name it is, and refused as one: an entity name is PascalCase
-    data.manifest.data.entities = JSON.parse('{"__proto__":{}}');
-    expect(parseSnapshot(data).diagnostics.some((issue) => issue.message.includes('PascalCase entity wire name'))).toBe(true);
-    data.manifest.data.entities = { Memo: { shape: 'src/types.ts#' } };
-    expect(parseSnapshot(data).diagnostics.some((issue) => issue.message.includes('path#exportName'))).toBe(true);
-    data.manifest.data = { relations: { Contains: {} } };
-    expect(parseSnapshot(data).diagnostics.some((issue) => issue.path.join('.').startsWith('manifest.data.relations'))).toBe(true);
-  });
-
-  it.each([
-    ['manifest', { id: 'fixture-pack', version: '1.0.0' }, ['manifest', 'name']],
+  it.each<[string, unknown, string]>([
+    ['nothing', null, 'snapshot.json: '],
+    ['with a part it can not have', { ...snapshot, facades: {} }, '"facades"'],
+    ['with help that is no text', { ...snapshot, help: [{ id: 'start', title: 'Start', body: 1 }] }, 'snapshot.json help.0.body: '],
     [
-      'manifest',
-      { id: 'fixture-pack', name: 'Fixture', version: '1.0.0', features: { notes: { surface: {} } } },
-      ['manifest', 'features', 'notes', 'surface', 'label'],
+      'with help from outside its folder',
+      { ...snapshot, help: [{ id: '../start', title: 'Start', body: '' }] },
+      'snapshot.json help.0.id: ',
     ],
-    ['types', {}, ['types', 'entities']],
-    ['types', { entities: { Memo: 1 }, relKinds: {}, roles: {} }, ['types', 'entities', 'Memo']],
-    ['facades', { 'pack-types': false }, ['facades', 'pack-types']],
-    ['provenance', { unknownKind: {} }, ['provenance', 'unknownKind']],
-    ['provenance', { entities: { Memo: false } }, ['provenance', 'entities', 'Memo']],
-  ])('refuses malformed %s at its actual path', (field, value, path) => {
-    const result = parseSnapshot({ ...snapshot(), [field]: value });
-    expect(result.status).toBe('invalid');
-    expect(result.snapshot).toBeUndefined();
-    expect(result.diagnostics.some((issue) => JSON.stringify(issue.path) === JSON.stringify(path))).toBe(true);
+    ['without its help', { ...snapshot, help: undefined }, 'Its help articles are missing'],
+    ['with an article twice', { ...snapshot, help: [...snapshot.help!, ...snapshot.help!] }, 'It has two help articles "memos/start"'],
+    [
+      'with help about something else',
+      { ...snapshot, help: [{ ...snapshot.help![0], features: ['tasks'] }] },
+      'Help article "memos/start" is about "tasks", which is no feature of the pack',
+    ],
+    ['without the types of a language', { ...snapshot, dslDefinitions: {} }, 'The types of the language "rows" are missing'],
+    [
+      'with the types of another',
+      { ...snapshot, dslDefinitions: { ...snapshot.dslDefinitions, cells: '' } },
+      'It has the types of a language "cells" its manifest says nothing of',
+    ],
+  ])('is refused %s', (_, raw, problem) => {
+    expect(() => parseSnapshot(raw, manifest)).toThrow(problem);
   });
 
-  it.each(['../outside', '../../outside', 'nested/name', 'nested\\name', '/absolute', 'pack-types.d.ts', '', '..'])(
-    'refuses a facade name that cannot be a cache filename: %j',
-    (name) => {
-      const result = parseSnapshot({ ...snapshot(), facades: { [name]: 'export {};' } });
-      expect(result.status).toBe('invalid');
-      expect(result.snapshot).toBeUndefined();
-      expect(result.diagnostics.some((issue) => issue.path.join('.') === ['facades', name].join('.'))).toBe(true);
-    },
-  );
-
-  it('refuses unknown fields instead of silently stripping contributions', () => {
-    const result = parseSnapshot({ ...snapshot(), futureContribution: {} });
-    expect(result.status).toBe('invalid');
-    expect(result.diagnostics[0].message).toContain('futureContribution');
+  it('is refused with help its manifest says nothing of', () => {
+    expect(() => parseSnapshot({ format: 1, help: [] }, plain)).toThrow('It has help articles its manifest says nothing of');
   });
 });
 
-describe('dependency type-data reader', () => {
-  it.each([undefined, 0, PACK_SNAPSHOT_FORMAT, PACK_SNAPSHOT_FORMAT + 1])('retains an honest recorded stamp: %s', (format) => {
-    const data: PackDependencySnapshot = snapshot();
-    if (format === undefined) delete data.format;
-    else data.format = format;
-    const result = parseDependencySnapshot(data);
-    expect(result.status).toBe('valid');
-    expect(result.snapshot).toEqual(data);
-    expect(result.snapshot?.format).toBe(format);
-    expect(Object.hasOwn(result.snapshot!, 'format')).toBe(format !== undefined);
-    expect(result.diagnostics.length).toBe(format === PACK_SNAPSHOT_FORMAT ? 0 : 1);
-    if (format !== PACK_SNAPSHOT_FORMAT) expect(result.diagnostics[0].severity).toBe('warning');
-    expect(parseSnapshot(data).status).toBe(format === PACK_SNAPSHOT_FORMAT ? 'valid' : 'invalid');
+describe('the format of a build', () => {
+  it('is this one, or it is said which it is, by whom it was written and whether that one is newer', () => {
+    expect(_snapshotFormatMismatch(snapshot)).toBeUndefined();
+    expect(_snapshotFormatMismatch({ format: PACK_SNAPSHOT_FORMAT + 1, sdkVersion: '9.0.0' })).toEqual({
+      newer: true,
+      problem: `its snapshot is format ${PACK_SNAPSHOT_FORMAT + 1}, written by a newer apack CLI (SDK 9.0.0)`,
+    });
+    expect(_snapshotFormatMismatch({ format: 0 })).toEqual({
+      newer: false,
+      problem: 'its snapshot is format 0, written by an older apack CLI',
+    });
   });
 
-  it('uses the same current grammar, names, declaration revision and help checks', () => {
-    const { format: _format, ...data } = snapshot();
-    for (const fields of [
-      { facades: { '../escape': 'export {};' } },
-      { declarationRevision: '0'.repeat(64) },
-      { types: { entities: {}, relKinds: { bad: false }, roles: {} } },
-      { extra: true },
-      { manifest: { ...data.manifest, extensions: { help: { path: 'help' } } } },
-    ]) {
-      const result = parseDependencySnapshot({ ...data, ...fields });
-      expect(result.status).toBe('invalid');
-      expect(result.snapshot).toBeUndefined();
-    }
-  });
-});
-
-describe('compiled entity destinations', () => {
-  it('requires the data map in both complete and dependency snapshots', () => {
-    const { entityDestinations: _destinations, ...missing } = snapshot();
-    expect(parseSnapshot(missing).diagnostics[0].path).toEqual(['entityDestinations']);
-    expect(parseDependencySnapshot(missing).status).toBe('invalid');
+  it.each([null, undefined, [], 'snapshot', 7, { format: 'one' }])('is none for %j', (raw) => {
+    expect(_snapshotFormatMismatch(raw)).toEqual({ newer: false, problem: 'its snapshot is format (none), written by an older apack CLI' });
   });
 
-  it('accepts known entities only at an own declared surface feature', () => {
-    const data = snapshot();
-    data.manifest.features = { notes: { description: 'Opens notes', surface: { label: 'Notes', state: 'src/notes.ts' } } };
-    data.types.entities = { Note: 'Note', Page: 'Page' };
-    data.entityDestinations = { Note: 'notes', Page: 'notes' };
-    data.eventContracts = { notes: { surface: { receives: [] } } };
-    data.declarationRevision = _declarationRevision(data.manifest);
-    expect(parseSnapshot(data).snapshot?.entityDestinations).toEqual(data.entityDestinations);
-    for (const invalid of [{ Missing: 'notes' }, { Note: 'missing' }, { Note: 'constructor' }]) {
-      expect(parseSnapshot({ ...data, entityDestinations: invalid }).diagnostics[0].code).toBe('snapshot.entityDestinations');
-    }
-    data.manifest.features.notes = { description: 'No longer a surface' };
-    data.eventContracts = {};
-    expect(parseSnapshot(data).diagnostics[0].code).toBe('snapshot.entityDestinations');
+  it('can be asked for the format another app reads', () => {
+    expect(_snapshotFormatMismatch(snapshot, PACK_SNAPSHOT_FORMAT + 1)?.newer).toBe(false);
+    expect(_snapshotFormatMismatch({ format: 4 }, 4)).toBeUndefined();
   });
 });

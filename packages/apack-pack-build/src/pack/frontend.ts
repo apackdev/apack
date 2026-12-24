@@ -1,23 +1,21 @@
-// The two generated modules of a pack's frontend: `fe.ts`, the door its components go through, and `pack-entry-fe.ts`,
-// the entry of its bundle. Both need the paths its definition names, so they are written once that has been read.
+// The two generated modules of a pack's frontend: `fe.ts`, the door its components go through, and the entry of its
+// bundle. Both need the paths its definition names, so they are written once that has been read.
 import * as path from 'node:path';
-import { iconsOf, type BuiltPackManifest as PackManifest, type FrontendModule } from '@apackdev/sdk/framework';
-import { dataLiteral, propertyKey } from '../code-literals.ts';
-import { HEADER, generatedFile } from './doors.ts';
+import { FRONTEND_ENTRY } from '@apackdev/pack-format';
+import { hasFrontend, iconsOf, type FrontendModule, type PackManifest } from '@apackdev/sdk/framework';
+import { HEADER, generatedFile, quoted } from './doors.ts';
 import { moduleFile } from './paths.ts';
-
-export const FRONTEND_ENTRY = generatedFile('pack-entry-fe.ts');
 
 /** The frontend's generated modules, by path from the pack's root. A pack that draws nothing, not even an icon, has no frontend to enter */
 export function frontendModules(root: string, manifest: PackManifest, modules: readonly FrontendModule[]): Record<string, string> {
   const named = modules.map(({ at, onDemand, ...module }) => ({
     at,
     onDemand,
-    from: `'${path.posix.relative(path.posix.dirname(FRONTEND_ENTRY), moduleFile(root, { at, onDemand, ...module }))}'`,
+    from: quoted(path.posix.relative(path.posix.dirname(FRONTEND_ENTRY), moduleFile(root, { at, onDemand, ...module }))),
   }));
   return {
     [generatedFile('fe.ts')]: `${HEADER}${windowDoor(manifest, named)}`,
-    ...((named.length > 0 || iconsOf(manifest).length > 0) && { [FRONTEND_ENTRY]: `${HEADER}${frontendEntry(manifest, named)}` }),
+    ...(hasFrontend(manifest) && { [FRONTEND_ENTRY]: `${HEADER}${frontendEntry(manifest, named)}` }),
   };
 }
 
@@ -91,8 +89,8 @@ const paletteEntries = ({ features }: PackManifest, modules: readonly NamedModul
   modules.flatMap(({ at: [, id, part, module] }, index) => {
     if (part !== 'surface' || module !== 'state') return [];
     return (features[id].surface?.palette ?? []).map(({ event, released, when }) => {
-      const sent = [event, ...(released ? [released] : [])].map(dataLiteral).join(' | ');
-      return `PaletteEntryOf<typeof module${index}, { event: ${sent}${when === undefined ? '' : `; when: ${dataLiteral(when)}`} }>`;
+      const sent = [event, ...(released ? [released] : [])].map((one) => JSON.stringify(one)).join(' | ');
+      return `PaletteEntryOf<typeof module${index}, { event: ${sent}${when === undefined ? '' : `; when: ${JSON.stringify(when)}`} }>`;
     });
   });
 
@@ -109,6 +107,6 @@ function place(into: Placed, [key, ...rest]: readonly string[], expression: stri
 function literal(value: Placed | string, indent: string): string {
   if (typeof value === 'string') return value;
   const inner = `${indent}  `;
-  const entries = Object.entries(value).map(([key, item]) => `${inner}${propertyKey(key)}: ${literal(item, inner)},\n`);
+  const entries = Object.entries(value).map(([key, item]) => `${inner}${quoted(key)}: ${literal(item, inner)},\n`);
   return `{\n${entries.join('')}${indent}}`;
 }

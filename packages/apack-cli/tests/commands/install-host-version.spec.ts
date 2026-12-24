@@ -1,15 +1,15 @@
-import { _declarationRevision } from '@apackdev/pack-format';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { recordHostCompatibility, sealPackBuild } from '@apackdev/host/packs';
+import { recordHostCompatibility } from '@apackdev/host/packs';
 import { install } from '../../src/commands/pack-install';
 import { uninstall } from '../../src/commands/pack-uninstall';
 import { publishRunningApp, findDatabaseWriter } from '@apackdev/host/database';
 import { PACK_SNAPSHOT_FORMAT } from '@apackdev/pack-format';
 import { _appDirOf } from '@apackdev/sdk/env';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
+import { SEALED, sealedPack } from '../_support/sealed-pack.ts';
 
 let tmp: string;
 beforeEach(() => {
@@ -27,29 +27,9 @@ afterEach(() => {
   fs.rmSync(tmp, { recursive: true, force: true });
 });
 
-/** A pack dir as `apack pack build` leaves it. */
-function builtPack(hostVersion: string): string {
-  const root = path.join(tmp, 'pack');
-  const write = (rel: string, content: string) => {
-    fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
-    fs.writeFileSync(path.join(root, rel), content);
-  };
-  write('apack.json', JSON.stringify({ id: 'demo-pack', name: 'Demo Pack', version: '1.0.0', hostVersion }));
-  write('dist/runtime/index.cjs', 'module.exports = { registration: { id: "demo-pack" } };');
-  write(
-    'dist/types/snapshot.json',
-    JSON.stringify({
-      declarationRevision: _declarationRevision(JSON.parse(fs.readFileSync(path.join(root, 'apack.json'), 'utf-8'))),
-      format: PACK_SNAPSHOT_FORMAT,
-      manifest: JSON.parse(fs.readFileSync(path.join(root, 'apack.json'), 'utf-8')),
-      types: { entities: {}, relKinds: {}, roles: {} },
-      entityDestinations: {},
-      facades: {},
-    }),
-  );
-  sealPackBuild(path.join(root, 'dist'), JSON.parse(fs.readFileSync(path.join(root, 'apack.json'), 'utf8')));
-  return root;
-}
+/** A pack's folder as `apack pack build` leaves it */
+const builtPack = (hostVersion: string): string =>
+  sealedPack(path.join(tmp, 'pack'), { manifest: { ...SEALED, id: 'demo-pack', name: 'Demo Pack', hostVersion } });
 
 describe('apack pack install', () => {
   it('refuses install and uninstall while the selected app is running, preserving installed files', async () => {

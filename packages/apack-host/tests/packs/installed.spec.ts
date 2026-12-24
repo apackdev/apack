@@ -6,9 +6,12 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { resolveAppEnvironment } from '@apackdev/sdk/env';
 import {
   forgetPacksExcept,
+  packRecord,
   readInstalledPacks,
   recordApplyOutcomes,
+  recordInstalled,
   recordUpdateCheck,
+  recordUpdateInstalled,
   setPackEnabled,
   writeInstalledPacks,
 } from '../../src/packs/installed.ts';
@@ -87,4 +90,13 @@ it.each([
   fs.writeFileSync(file, original);
   expect(setPackEnabled('app-one', false)).toBe(false);
   expect(fs.readFileSync(file, 'utf8')).toBe(original);
+});
+
+it('has what an update check found until that update is installed, and where to install the next from', () => {
+  recordInstalled('new-one', 'owner/new-one');
+  recordUpdateCheck('new-one', { availableVersion: '2.0.0', availableTag: 'v2.0.0', updateCheckError: undefined });
+  expect(packRecord('new-one')).toMatchObject({ enabled: true, installedFrom: 'owner/new-one', availableVersion: '2.0.0' });
+  recordUpdateInstalled('new-one');
+  expect(packRecord('new-one')).toMatchObject({ installedFrom: 'owner/new-one' });
+  expect(packRecord('new-one').availableVersion).toBeUndefined();
 });

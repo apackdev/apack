@@ -3,13 +3,14 @@
 import fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { _declarationRevision, PACK_SNAPSHOT_FORMAT } from '@apackdev/pack-format';
+import { CONTENT_INDEX_FILE } from '@apackdev/sdk/content';
+import { resetTestData } from '@apackdev/sdk/testing';
 import { afterEach, beforeEach, expect, vi } from 'vitest';
-import type { DeclaredPacksView, PackListView, PacksAsks } from '../../../../src/features/packs/asks.ts';
+import type { PackCatalogUpdate, PackListView, PacksAsks } from '../../../../src/features/packs/asks.ts';
 import { createPacks } from '../../../../src/features/packs/be/index.ts';
 import { createPackArchive, PACK_LAYOUT, stagePack } from '../../../../src/packs/layout.ts';
 import { activatePack } from '../../../../src/packs/runtime/lifecycle.ts';
-import { eventContractsFixture, sealBuild } from '../../../packs/runtime/build-fixture.ts';
+import { runnablePack, writeBuild } from '../../../../src/testing/builds.ts';
 import { registry } from '../../../packs/runtime/test-host.ts';
 import { runHostFeatures } from '../../host-features.ts';
 
@@ -25,6 +26,7 @@ export function useDataDir(): () => string {
     before = { env: process.env.APACK_ENV, userDataDir: process.env.APACK_USER_DATA_DIR };
     process.env.APACK_ENV = 'test';
     process.env.APACK_USER_DATA_DIR = userDataDir;
+    resetTestData();
   });
   afterEach(() => {
     if (registry.getPackRegistration(PACK_ID)) registry.unregisterPack(PACK_ID);
@@ -39,41 +41,25 @@ export function useDataDir(): () => string {
   return () => userDataDir;
 }
 
-/** The directory `apack pack build` would leave, at `version`. `failsImport` gives it compiled content that can't be applied */
-export function packSource(version: string, { failsImport = false, id = PACK_ID, runtime = '', manifest = {} } = {}): string {
+/**
+ * The folder of a pack with its build at `version`. `definition` is more of what the pack is defined as and `prologue` what
+ * its code does before that, both in JavaScript. `failsImport` gives it content that can't be applied
+ */
+export function packSource(version: string, { failsImport = false, id = PACK_ID, definition = '', prologue = '' } = {}): string {
   const dir = path.join(userDataDir, 'source');
-  fs.rmSync(dir, { recursive: true, force: true });
-  fs.mkdirSync(path.join(dir, 'dist', 'runtime'), { recursive: true });
-  fs.mkdirSync(path.join(dir, 'dist', 'types'), { recursive: true });
-  const declared = { id, name: 'Reinstall Pack', version, ...manifest };
-  const declarationRevision = _declarationRevision(declared);
-  fs.writeFileSync(path.join(dir, 'apack.json'), JSON.stringify(declared));
-  fs.writeFileSync(
-    path.join(dir, 'dist', 'runtime', 'index.cjs'),
-    `module.exports = { registration: { id: ${JSON.stringify(id)} } };\n${runtime}
-if (module.exports.registration) module.exports.registration.declarationRevision = '${declarationRevision}';`,
-  );
-  fs.writeFileSync(
-    path.join(dir, 'dist', PACK_LAYOUT.snapshot),
-    JSON.stringify({
-      declarationRevision,
-      format: PACK_SNAPSHOT_FORMAT,
-      manifest: declared,
-      eventContracts: eventContractsFixture(declared),
-      types: { entities: {}, relKinds: {}, roles: {} },
-      entityDestinations: {},
-      facades: {},
-    }),
-  );
-  fs.writeFileSync(path.join(dir, 'dist', PACK_LAYOUT.feEntry), 'export {};');
-  if (failsImport) {
-    // Compiled data with no content.json: the applier can't tell whose records these are, so applying fails
-    fs.mkdirSync(path.join(dir, 'dist', 'runtime', 'content'), { recursive: true });
-    fs.writeFileSync(path.join(dir, 'dist', 'runtime', 'content', 'flows.content.json'), '[]');
-  }
-  sealBuild(dir);
+  const { manifest, files } = runnablePack({
+    version,
+    prologue,
+    definition: `{ id: '${id}', name: 'Reinstall Pack', features: {}, ${definition} }`,
+  });
+  writeBuild(path.join(dir, 'dist'), manifest, {
+    files: { ...files, ...(failsImport && { [`${PACK_LAYOUT.contentDir}/${CONTENT_INDEX_FILE}`]: '{' }) },
+  });
   return dir;
 }
+
+/** The pack of an id as the app runs it, if it does */
+export const runningPack = (id = PACK_ID) => registry.loadedPacks().find(({ manifest }) => manifest.id === id);
 
 /** A GitHub release of `source`, served to `fetch` from memory, with its published checksum */
 export async function stubRelease(source: string) {
@@ -137,7 +123,7 @@ export async function runPacks({ deferStops = false } = {}) {
     ran: () =>
       catalog.updates.map((update) => {
         if (!update.ok) throw new Error(update.error);
-        return (update.value as DeclaredPacksView).running.some((pack) => pack.id === PACK_ID);
+        return (update.value as PackCatalogUpdate).running.some((pack) => pack.id === PACK_ID);
       }),
     [Symbol.dispose]: () => host[Symbol.dispose](),
   };

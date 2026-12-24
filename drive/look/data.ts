@@ -438,7 +438,6 @@ export async function fill(app: AppDriver, page: Page): Promise<LookData> {
   await add("the agents' programs", () =>
     set(settingsOf('agents'), ['agents'], Object.fromEntries(Object.entries(agents.paths).map(([id, program]) => [id, { program }]))),
   );
-  await add('the sections of source control', () => set(settingsOf('code'), ['showWorktrees'], true));
   await add('the folder', () => app.send('default-setup/code', { type: 'SET_BASE_DIRECTORY', path: project }));
   await add('threads', () => {
     const directory = path.join(root, 'threads');

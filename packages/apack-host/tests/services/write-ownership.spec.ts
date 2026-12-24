@@ -1,515 +1,197 @@
+// Who may write outside a unit. The engine refuses every bare write once the app runs (`WROTE_OUTSIDE_A_STEP`), so what a
+// caller of the app's own services can't know, that there is a unit to open, those services do for it.
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { state } from '@apackdev/state';
-import { _declarationRevision, PACK_SNAPSHOT_FORMAT } from '@apackdev/pack-format';
-import { WROTE_OUTSIDE_A_STEP, WriteOutsideUnitError } from '@apackdev/sdk/ears';
-import { _packEntityTypes } from '@apackdev/sdk/framework';
-import { _createPackServices } from '@apackdev/sdk/services';
-import { _openTestDatabase, _openTestRunHistory, nativePackDeclarationFixture, testRootEvents } from '@apackdev/sdk/testing';
+import { state, type PortOutcome } from '@apackdev/state';
+import { testPack } from '@apackdev/host/testing';
+import { number } from '@apackdev/sdk/define';
+import { _packSettings } from '@apackdev/sdk/services';
+import { _openTestDatabase, _openTestRunHistory, testRootEvents } from '@apackdev/sdk/testing';
 import { bindHost } from '@apackdev/sdk/runtime';
-import { unbindHost } from '@apackdev/sdk/runtime/internals';
-import { createAppBus } from '../../src/bus/app.ts';
-import { createBus } from '../../src/bus/bus.ts';
+import { createBus, type BackendBus } from '../../src/bus/index.ts';
 import { openDatabaseStore } from '../../src/database/open.ts';
-import { PACK_LAYOUT } from '../../src/packs/layout.ts';
-import { eventContractsFixture, sealBuild } from '../packs/runtime/build-fixture.ts';
-import {
-  APPLICATION_SYSTEM_EVENTS,
-  createApplicationSystem,
-  createPacks,
-  hostDeclaration,
-  hostRegistration,
-} from '../../src/features/index.ts';
+import { runnablePack, writeBuild } from '../../src/testing/builds.ts';
+import { createApplicationSystem, createPacks, hostPack } from '../../src/features/index.ts';
 import { SettingsRefusedError } from '../../src/features/settings/document.ts';
 import { HOST_ENTITY_TYPES } from '../../src/app-state/index.ts';
 import { createPackRegistry } from '../../src/packs/registry.ts';
 import { createHostRuntime } from '../../src/services/index.ts';
 import { createViewHost } from '../../src/views/index.ts';
-import type { EarsDatabase } from '@elmdb/ears';
 
-const mockDatabase = (): EarsDatabase => ({ isOpen: true }) as unknown as EarsDatabase;
+const undo: Array<() => void> = [];
+afterEach(() => {
+  for (const step of undo.splice(0).reverse()) step();
+});
 
-function startRuntimeWithBus() {
-  const { database, engine } = _openTestDatabase({
-    entityTypes: [...HOST_ENTITY_TYPES, 'Widget'],
-  });
-  const packs = createPackRegistry({ nativeDeclarations: [hostDeclaration] });
+/** The app over a database in memory, or over one in `userDataDir`, whose schema is what the registered packs say it is */
+function startApp({ userDataDir }: { userDataDir?: string } = {}) {
+  const packs = createPackRegistry();
+  const { database, engine } = userDataDir
+    ? openDatabaseStore({ path: path.join(userDataDir, 'app.elmdb'), schema: packs })
+    : _openTestDatabase({ entityTypes: HOST_ENTITY_TYPES });
+  const runHistory = _openTestRunHistory();
   const runtime = createHostRuntime({
     database,
-    runHistory: _openTestRunHistory(),
+    runHistory,
     engine,
     transport: { rootEvents: testRootEvents },
     appVersion: '1.0.0',
     packs,
     stopPack: async () => {},
   });
-  bindHost(runtime);
-
-  packs.registerPack(hostRegistration({ application: { machine: createApplicationSystem(packs), receives: APPLICATION_SYSTEM_EVENTS } }));
-
-  const bus = createAppBus(packs).start();
-
-  return {
-    runtime,
-    packs,
-    bus,
-    cleanup() {
-      bus.stop();
-      unbindHost();
-    },
-  };
+  undo.push(bindHost(runtime));
+  const bus: BackendBus = createBus({
+    registry: packs,
+    transact: (fn) => runtime.ears.transact(fn),
+    onOutgoing: () => {},
+    listen: ({ send }) => testRootEvents.onSystemSend((message) => send({ type: 'INCOMING', message })),
+  });
+  packs.registerPack(
+    hostPack({ application: createApplicationSystem(packs), packs: createPacks(packs, { send: (event) => bus.send(event) }) }),
+  );
+  bus.start();
+  undo.push(() => {
+    bus.stop();
+    if (!userDataDir) return;
+    database.close();
+    runHistory.database.close();
+  });
+  const ask = (to: string, name: string, args: object = {}) =>
+    new Promise<PortOutcome>((resolve) => bus.ask({ to, name, args, onProgress: () => {}, onDone: resolve }));
+  return { runtime, packs, bus, ask };
 }
 
-const ask = (bus: ReturnType<typeof createBus>, to: string, name: string, args: Record<string, unknown> = {}) =>
-  new Promise<unknown>((resolve) => bus.ask({ to, name, args, onProgress: () => {}, onDone: resolve }));
+/** A user's data folder that the app of the case has as its own */
+function useDataDir(): string {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'write-ownership-'));
+  vi.stubEnv('APACK_ENV', 'test');
+  vi.stubEnv('APACK_USER_DATA_DIR', dir);
+  undo.push(() => {
+    vi.unstubAllEnvs();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  return dir;
+}
 
-let cleanup: (() => void) | undefined;
-afterEach(() => {
-  cleanup?.();
-  cleanup = undefined;
+const fields = { count: number({ default: 1 }) };
+const ownerPack = testPack({
+  id: 'owner-pack',
+  settings: { counting: { title: 'Counting', fields } },
+  features: {
+    caller: {
+      system: state<{}, never, { SET_COUNT: { args: { value: number }; answer: void }; COMPLETE_ONBOARDING: { args: {}; answer: void } }>()(
+        {
+          answers: { SET_COUNT: ({ value }) => counting.set({ path: ['count'], value }), COMPLETE_ONBOARDING: () => completeOnboarding() },
+        },
+      ),
+    },
+  },
+});
+const counting = _packSettings<{}, { counting: typeof fields }>('owner-pack').packSettingsOf('counting');
+let completeOnboarding = () => {};
+
+describe('what the app writes for a caller outside every unit', () => {
+  it('is that the user has been through the first steps', () => {
+    const { onboarding } = startApp().runtime.services;
+    expect(onboarding.isComplete()).toBe(false);
+    onboarding.complete();
+    expect(onboarding.isComplete()).toBe(true);
+  });
+
+  it('is a pack’s settings, except while the data is replaced, when only what replaces it may write them', async () => {
+    const { runtime, packs } = startApp();
+    packs.registerPack(ownerPack);
+    counting.set({ path: ['count'], value: 42 });
+    expect(counting.get()).toEqual({ count: 42 });
+    counting.reset();
+    expect(counting.get()).toEqual({ count: 1 });
+
+    const entered = Promise.withResolvers<void>();
+    const gate = Promise.withResolvers<void>();
+    const replacing = runtime.services.settings.whileReplacingData(async () => {
+      counting.set({ path: ['count'], value: 55 });
+      entered.resolve();
+      await gate.promise;
+    });
+    await entered.promise;
+    expect(() => counting.set({ path: ['count'], value: 99 })).toThrow(SettingsRefusedError);
+    gate.resolve();
+    await replacing;
+    expect(counting.get()).toEqual({ count: 55 });
+  });
+
+  it('is everything of a pack that is installed, from a window and by its author', async () => {
+    const userDataDir = useDataDir();
+    const { runtime, ask } = startApp({ userDataDir });
+    const packWith = (id: string, entityType: string) => {
+      const { manifest, files } = runnablePack({
+        definition: `{ id: '${id}', name: '${id}', features: { things: defineFeature({
+          description: 'Things', entities: { ${entityType}: entity({ label: text() }) },
+        }) } }`,
+      });
+      const source = path.join(userDataDir, `source-${id}`);
+      writeBuild(path.join(source, 'dist'), manifest, { files });
+      return source;
+    };
+    for (const [id, entityType, name, args] of [
+      ['fresh-pack', 'FreshGadget', 'install', (source: string) => ({ packSlug: source, sourceKind: 'local' })],
+      ['dev-pack', 'DevWidget', 'devInstall', (source: string) => ({ root: source })],
+    ] as const) {
+      expect(await ask('host/packs', name, args(packWith(id, entityType)))).toMatchObject({ ok: true, value: { packId: id } });
+      runtime.ears.transact(() => runtime.ears.create(entityType, { label: 'made' }));
+      expect(runtime.ears.query(entityType).ids(), 'an entity type the database knows from then on').toHaveLength(1);
+    }
+  });
+
+  it('is an empty database, when the app is reset', async () => {
+    const { runtime, ask } = startApp({ userDataDir: useDataDir() });
+    runtime.services.onboarding.complete();
+    expect(await ask('host/settings', 'resetApp')).toEqual({ ok: true, value: undefined });
+    expect(runtime.services.onboarding.isComplete()).toBe(false);
+  });
 });
 
-describe('host write ownership under enforced bare-write guard', () => {
-  it('commits services.onboarding.complete() outside a step under the enforced bare-write guard', () => {
-    const env = startRuntimeWithBus();
-    cleanup = env.cleanup;
+describe('what the app writes for a system in a step of it', () => {
+  it('is part of that step, and refused where it would be refused outside', async () => {
+    const { runtime, packs, bus, ask } = startApp();
+    packs.registerPack(ownerPack);
+    bus.send({ type: 'RELOAD_PACK', packId: 'owner-pack', systemIds: ['owner-pack/caller'] });
+    const setCount = (value: unknown) => ask('owner-pack/caller', 'SET_COUNT', { value });
 
-    expect(env.runtime.services.onboarding.isComplete()).toBe(false);
-    env.runtime.services.onboarding.complete();
-
-    expect(env.runtime.services.onboarding.isComplete()).toBe(true);
-  });
-
-  function registerOwnerPack(env: ReturnType<typeof startRuntimeWithBus>) {
-    const generated = _createPackServices();
-    const settingsDecl = {
-      schema: {
-        schema: {
-          type: 'object',
-          properties: {
-            count: { type: 'number', default: 1 },
-          },
-        },
-        defaults: { count: 1 },
-      },
-    };
-    const registration = {
-      id: 'owner-pack',
-      name: 'Owner Pack',
-      version: '1.0.0',
-      settings: settingsDecl,
-      bindServices: generated.bindServices,
-      repositories: {
-        widgetCommands: {
-          createWidget: (name: string) => env.runtime.ears.create('Widget', { name }).id(),
-        },
-      },
-    };
-    const declaration = {
-      ...nativePackDeclarationFixture(registration),
-      consumes: {
-        services: ['host/settings', 'host/repository'],
-      },
-    };
-    const beforeNative = env.packs.catalog.getSnapshot().native;
-    env.packs.catalog.setNative([...beforeNative, declaration as any]);
-    env.packs.registerPack(registration);
-
-    const actionServices = generated.servicesForAction('save-pref') as {
-      settings: typeof generated.services.settings;
-      repository: { widgetCommands: { createWidget: (name: string) => string } };
-    };
-
-    const target = { kind: 'pack' as const, packId: 'owner-pack', groupId: 'schema' };
-    return { actionServices, target };
-  }
-
-  it('commits pack/action services.settings writes under the enforced guard and refuses them during data replacement', async () => {
-    const env = startRuntimeWithBus();
-    cleanup = env.cleanup;
-    const { actionServices, target } = registerOwnerPack(env);
-
-    actionServices.settings.set(target, ['count'], 42);
-    expect(actionServices.settings.get<{ count: number }>(target)).toEqual({ count: 42 });
-
-    actionServices.settings.reset(target);
-    expect(actionServices.settings.get<{ count: number }>(target)).toEqual({ count: 1 });
-
-    // While settingsSystem is in replacingData:
-    // 1. Host-owned initialization/migration writes inside the active `whileReplacingData` scope succeed.
-    // 2. Unrelated callers outside the replacement scope are refused by the settings store with SettingsRefusedError.
-    let releaseReplacement!: () => void;
-    let enteredReplacement!: () => void;
-    const replacementEntered = new Promise<void>((resolve) => {
-      enteredReplacement = resolve;
-    });
-    const replacementGate = new Promise<void>((resolve) => {
-      releaseReplacement = resolve;
-    });
-    const replacing = env.runtime.services.settings.whileReplacingData(async () => {
-      actionServices.settings.set(target, ['count'], 55);
-      enteredReplacement();
-      await replacementGate;
-    });
-    await replacementEntered;
-    expect(() => actionServices.settings.set(target, ['count'], 99)).toThrow(SettingsRefusedError);
-    releaseReplacement();
+    expect(await setCount(7)).toEqual({ ok: true, value: undefined });
+    expect(await setCount('seven')).toMatchObject({ ok: false });
+    const gate = Promise.withResolvers<void>();
+    const replacing = runtime.services.settings.whileReplacingData(() => gate.promise);
+    expect(await setCount(99)).toMatchObject({ ok: false });
+    gate.resolve();
     await replacing;
-    expect(actionServices.settings.get<{ count: number }>(target)).toEqual({ count: 55 });
+    expect(counting.get()).toEqual({ count: 7 });
 
-    // Category B action repository calls execute inside an explicit transact() unit...
-    const widgetId = actionServices.repository.widgetCommands.createWidget('from-action');
-    expect(env.runtime.ears.query.ids(widgetId as any).pickOne()).toMatchObject({ name: 'from-action' });
-
-    // ...while a bare repository write outside a step is refused by WROTE_OUTSIDE_A_STEP.
-    const rawRepo = env.packs.repository('widgetCommands') as { createWidget: (name: string) => string };
-    let caught: unknown;
-    try {
-      rawRepo.createWidget('bare-outside-step');
-    } catch (error) {
-      caught = error;
-    }
-    expect(caught).toBeInstanceOf(WriteOutsideUnitError);
-    expect((caught as WriteOutsideUnitError).code).toBe(WROTE_OUTSIDE_A_STEP);
-  });
-
-  it('commits onboarding transactionally in headless runtimes with no running bus', () => {
-    const { engine } = _openTestDatabase({ entityTypes: [...HOST_ENTITY_TYPES] });
-    const packs = createPackRegistry({ nativeDeclarations: [hostDeclaration] });
-    const runtime = createHostRuntime({
-      database: mockDatabase(),
-      runHistory: _openTestRunHistory(),
-      engine,
-      transport: { rootEvents: testRootEvents },
-      appVersion: '1.0.0',
-      packs,
-      stopPack: async () => {},
-    });
-
-    expect(runtime.services.onboarding.isComplete()).toBe(false);
-    runtime.services.onboarding.complete();
+    completeOnboarding = () => runtime.services.onboarding.complete();
+    expect(await ask('owner-pack/caller', 'COMPLETE_ONBOARDING')).toEqual({ ok: true, value: undefined });
     expect(runtime.services.onboarding.isComplete()).toBe(true);
   });
+});
 
-  it('handles re-entrant services.settings.set and services.onboarding.complete inside a backend step', async () => {
-    const env = startRuntimeWithBus();
-    cleanup = env.cleanup;
+it('takes and shows settings after a reset of the app that something else held up', async () => {
+  useDataDir();
+  const { runtime, packs, ask } = startApp();
+  packs.registerPack(ownerPack);
+  const heard = vi.fn();
+  const views = createViewHost({ ears: () => runtime.ears, packs });
+  undo.push(() => views.close());
+  views.watch({ ref: 'host/settings', view: 'snapshot', args: {} }, heard);
+  await expect.poll(() => heard.mock.calls.length).toBe(1);
 
-    const generated = _createPackServices();
-    const settingsDecl = {
-      schema: {
-        schema: {
-          type: 'object',
-          properties: {
-            count: { type: 'number', default: 1 },
-          },
-          additionalProperties: false,
-        },
-        defaults: { count: 1 },
-      },
-    };
-    const target = { kind: 'pack' as const, packId: 'reentrant-pack', groupId: 'schema' };
+  using claim = packs.claimPackOperation('another-pack');
+  expect(claim).toBeTruthy();
+  expect(await ask('host/settings', 'resetApp')).toMatchObject({ ok: false, failure: { kind: 'busy' } });
 
-    type CallerAsks = {
-      SET_COUNT: { args: { value: unknown }; answer: { ok: boolean } };
-      COMPLETE_ONBOARDING_INLINE: { args: {}; answer: { complete: boolean } };
-    };
-    const callerMachine = state<{ states: { idle: {} } }, never, CallerAsks>()({
-      initial: 'idle',
-      answers: {
-        SET_COUNT: ({ value }) => {
-          generated.services.settings.set(target, ['count'], value);
-          return { ok: true };
-        },
-        COMPLETE_ONBOARDING_INLINE: () => {
-          env.runtime.services.onboarding.complete();
-          return { complete: env.runtime.services.onboarding.isComplete() };
-        },
-      },
-      states: { idle: {} },
-    });
-
-    const registration = {
-      id: 'reentrant-pack',
-      name: 'Reentrant Pack',
-      version: '1.0.0',
-      settings: settingsDecl,
-      bindServices: generated.bindServices,
-      features: {
-        caller: {
-          system: {
-            machine: callerMachine,
-            receives: ['SET_COUNT', 'COMPLETE_ONBOARDING_INLINE'],
-            asks: { SET_COUNT: [], COMPLETE_ONBOARDING_INLINE: [] },
-          },
-        },
-      },
-    };
-    const declaration = {
-      ...nativePackDeclarationFixture(registration),
-      consumes: { services: ['host/settings'] },
-    };
-    const beforeNative = env.packs.catalog.getSnapshot().native;
-    env.packs.catalog.setNative([...beforeNative, declaration as any]);
-    env.packs.registerPack(registration);
-    env.bus.send({ type: 'RELOAD_PACK', packId: 'reentrant-pack', systemIds: ['reentrant-pack/caller'] });
-
-    // Valid re-entrant settings write succeeds synchronously inside the outer step transaction.
-    const valid = await new Promise<any>((resolve) => {
-      env.bus.ask({
-        to: 'reentrant-pack/caller',
-        name: 'SET_COUNT',
-        args: { value: 7 },
-        onProgress: () => {},
-        onDone: resolve,
-      });
-    });
-    expect(valid).toEqual({ ok: true, value: { ok: true } });
-    expect(generated.services.settings.get<{ count: number }>(target)).toEqual({ count: 7 });
-
-    // Invalid re-entrant settings write throws synchronously (refused by schema validation), leaving value unchanged.
-    const invalid = await new Promise<any>((resolve) => {
-      env.bus.ask({
-        to: 'reentrant-pack/caller',
-        name: 'SET_COUNT',
-        args: { value: 'not-a-number' },
-        onProgress: () => {},
-        onDone: resolve,
-      });
-    });
-    expect(invalid.ok).toBe(false);
-    expect(generated.services.settings.get<{ count: number }>(target)).toEqual({ count: 7 });
-
-    // During replacingData, an unrelated re-entrant settings write (outside the replacement scope)
-    // is refused synchronously (not enqueued/bypassed).
-    let releaseReplacement!: () => void;
-    const replacementGate = new Promise<void>((resolve) => {
-      releaseReplacement = resolve;
-    });
-    const replacing = env.runtime.services.settings.whileReplacingData(() => replacementGate);
-    try {
-      const duringReplace = await new Promise<any>((resolve) => {
-        env.bus.ask({
-          to: 'reentrant-pack/caller',
-          name: 'SET_COUNT',
-          args: { value: 99 },
-          onProgress: () => {},
-          onDone: resolve,
-        });
-      });
-      expect(duringReplace.ok).toBe(false);
-    } finally {
-      releaseReplacement();
-      await replacing;
-    }
-    expect(generated.services.settings.get<{ count: number }>(target)).toEqual({ count: 7 });
-
-    // Re-entrant services.onboarding.complete() commits inside the active outer step transaction.
-    expect(env.runtime.services.onboarding.isComplete()).toBe(false);
-    const onboarded = await new Promise<any>((resolve) => {
-      env.bus.ask({
-        to: 'reentrant-pack/caller',
-        name: 'COMPLETE_ONBOARDING_INLINE',
-        args: {},
-        onProgress: () => {},
-        onDone: resolve,
-      });
-    });
-    expect(onboarded).toEqual({ ok: true, value: { complete: true } });
-    expect(env.runtime.services.onboarding.isComplete()).toBe(true);
-  });
-
-  it('declares the entity types of a pack that is installed outside every unit, from a window and by its author', async () => {
-    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'write-ownership-packs-'));
-    const origEnv = { env: process.env.APACK_ENV, userDataDir: process.env.APACK_USER_DATA_DIR };
-    process.env.APACK_ENV = 'test';
-    process.env.APACK_USER_DATA_DIR = tmpDir;
-
-    const packs = createPackRegistry({ nativeDeclarations: [hostDeclaration] });
-    const { database, engine } = openDatabaseStore({
-      path: path.join(tmpDir, 'app.elmdb'),
-      schema: packs,
-    });
-    const runHistory = _openTestRunHistory();
-    const runtime = createHostRuntime({
-      database,
-      runHistory,
-      engine,
-      transport: { rootEvents: testRootEvents },
-      appVersion: '1.0.0',
-      packs,
-      stopPack: async () => {},
-    });
-    let bus: ReturnType<typeof createBus> | undefined;
-    cleanup = () => {
-      bus?.stop();
-      unbindHost();
-      database.close();
-      runHistory.database.close();
-      for (const [key, value] of [
-        ['APACK_ENV', origEnv.env],
-        ['APACK_USER_DATA_DIR', origEnv.userDataDir],
-      ] as const) {
-        if (value === undefined) delete process.env[key];
-        else process.env[key] = value;
-      }
-      fs.rmSync(tmpDir, { recursive: true, force: true });
-    };
-    bindHost(runtime);
-
-    packs.registerPack(
-      hostRegistration({
-        application: { machine: createApplicationSystem(packs), receives: APPLICATION_SYSTEM_EVENTS },
-        packs: createPacks(packs, { send: (event) => bus!.send(event) }),
-      }),
-    );
-
-    bus = createBus({
-      registry: packs,
-      transact: (fn) => runtime.ears.transact(fn),
-      onOutgoing: () => {},
-      listen: ({ send }) => testRootEvents.onSystemSend((message) => send({ type: 'INCOMING', message })),
-    });
-    bus.start();
-
-    const writeLocalPack = (id: string, entityType: string) => {
-      const source = path.join(tmpDir, `src-${id}`);
-      const manifest = {
-        id,
-        name: id,
-        version: '1.0.0',
-        data: { entities: { [entityType]: {} } },
-      };
-      fs.mkdirSync(path.join(source, 'dist', 'runtime'), { recursive: true });
-      fs.mkdirSync(path.join(source, 'dist', 'types'), { recursive: true });
-      fs.writeFileSync(path.join(source, 'apack.json'), JSON.stringify(manifest));
-      const revision = _declarationRevision(manifest);
-      const declaredEntities = _packEntityTypes(manifest);
-      fs.writeFileSync(
-        path.join(source, 'dist', PACK_LAYOUT.runtimeEntry),
-        `module.exports = { registration: { id: '${id}', declarationRevision: '${revision}', ears: { entities: ${JSON.stringify(declaredEntities)}, relKinds: {}, roles: {} } } };`,
-      );
-      fs.writeFileSync(
-        path.join(source, 'dist', PACK_LAYOUT.snapshot),
-        JSON.stringify({
-          declarationRevision: revision,
-          format: PACK_SNAPSHOT_FORMAT,
-          manifest,
-          eventContracts: eventContractsFixture(manifest),
-          types: { entities: { [entityType]: `export interface ${entityType} { label: string }` }, relKinds: {}, roles: {} },
-          entityDestinations: {},
-          facades: {},
-        }),
-      );
-      sealBuild(source);
-      return { source, entityTypeName: Object.values(declaredEntities)[0]! };
-    };
-
-    const { source: installSource, entityTypeName: freshGadgetType } = writeLocalPack('fresh-install-pack', 'FreshGadget');
-    expect(await ask(bus, 'host/packs', 'install', { packSlug: installSource, sourceKind: 'local' })).toMatchObject({
-      ok: true,
-      value: { packId: 'fresh-install-pack' },
-    });
-    // Newly declared entity type is immediately writable inside a transaction.
-    runtime.ears.transact(() => {
-      runtime.ears.create(freshGadgetType, { label: 'installed' });
-    });
-    expect(runtime.ears.query(freshGadgetType).ids()).toHaveLength(1);
-
-    const { source: devSource, entityTypeName: devWidgetType } = writeLocalPack('fresh-dev-pack', 'DevWidget');
-    expect(await ask(bus, 'host/packs', 'devInstall', { root: devSource })).toMatchObject({
-      ok: true,
-      value: { packId: 'fresh-dev-pack' },
-    });
-    runtime.ears.transact(() => {
-      runtime.ears.create(devWidgetType, { label: 'dev-installed' });
-    });
-    expect(runtime.ears.query(devWidgetType).ids()).toHaveLength(1);
-  });
-
-  it('clears the real database outside every unit when the app is reset', async () => {
-    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'write-ownership-reset-'));
-    const origEnv = { env: process.env.APACK_ENV, userDataDir: process.env.APACK_USER_DATA_DIR };
-    process.env.APACK_ENV = 'test';
-    process.env.APACK_USER_DATA_DIR = tmpDir;
-    const packs = createPackRegistry({ nativeDeclarations: [hostDeclaration] });
-    const { database, engine } = openDatabaseStore({
-      path: path.join(tmpDir, 'app.elmdb'),
-      schema: packs,
-    });
-    const runHistory = _openTestRunHistory();
-    const runtime = createHostRuntime({
-      database,
-      runHistory,
-      engine,
-      transport: { rootEvents: testRootEvents },
-      appVersion: '1.0.0',
-      packs,
-      stopPack: async () => {},
-    });
-    let bus: ReturnType<typeof createBus> | undefined;
-    cleanup = () => {
-      bus?.stop();
-      unbindHost();
-      database.close();
-      runHistory.database.close();
-      for (const [key, value] of [
-        ['APACK_ENV', origEnv.env],
-        ['APACK_USER_DATA_DIR', origEnv.userDataDir],
-      ] as const) {
-        if (value === undefined) delete process.env[key];
-        else process.env[key] = value;
-      }
-      fs.rmSync(tmpDir, { recursive: true, force: true });
-    };
-    bindHost(runtime);
-
-    packs.registerPack(hostRegistration({ application: { machine: createApplicationSystem(packs), receives: APPLICATION_SYSTEM_EVENTS } }));
-
-    bus = createBus({
-      registry: packs,
-      transact: (fn) => runtime.ears.transact(fn),
-      onOutgoing: () => {},
-      listen: () => () => {},
-    });
-    bus.start();
-    runtime.services.onboarding.complete();
-    expect(runtime.services.onboarding.isComplete()).toBe(true);
-
-    expect(await ask(bus, 'host/settings', 'resetApp')).toEqual({ ok: true, value: undefined });
-    expect(runtime.services.onboarding.isComplete()).toBe(false);
-  });
-
-  it('takes and publishes settings writes after an app reset that another pack blocked', async ({ onTestFinished }) => {
-    using profile = fs.mkdtempDisposableSync(path.join(os.tmpdir(), 'write-ownership-busy-'));
-    vi.stubEnv('APACK_ENV', 'test');
-    vi.stubEnv('APACK_USER_DATA_DIR', profile.path);
-    onTestFinished(() => {
-      vi.unstubAllEnvs();
-    });
-
-    const env = startRuntimeWithBus();
-    cleanup = env.cleanup;
-    const { actionServices, target } = registerOwnerPack(env);
-    const heard = vi.fn();
-    const watching = createViewHost({ ears: () => env.runtime.ears, packs: env.packs }).watch(
-      { ref: 'host/settings', view: 'snapshot', args: {} },
-      heard,
-    );
-    onTestFinished(watching.stop);
-    await expect.poll(() => heard.mock.calls.length).toBe(1);
-
-    using claim = env.packs.claimPackOperation('another-pack');
-    expect(claim).toBeTruthy();
-    expect(await ask(env.bus, 'host/settings', 'resetApp')).toMatchObject({ ok: false, failure: { kind: 'busy' } });
-
-    actionServices.settings.set(target, ['count'], 42);
-    expect(actionServices.settings.get(target)).toEqual({ count: 42 });
-    expect(heard.mock.lastCall?.[0]).toMatchObject({
-      ok: true,
-      value: { snapshot: { values: { packs: { 'owner-pack': { schema: { count: 42 } } } } } },
-    });
+  counting.set({ path: ['count'], value: 42 });
+  expect(heard.mock.lastCall?.[0]).toMatchObject({
+    ok: true,
+    value: { snapshot: { values: { packs: { 'owner-pack': { counting: { count: 42 } } } } } },
   });
 });

@@ -7,7 +7,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterAll, afterEach, beforeAll, expect, it } from 'vitest';
-import { FIXTURE_DATA, FIXTURE_ENTITY, packFixture } from '@apackdev/sdk/testing/pack-fixture';
+import { packFixture } from '@apackdev/sdk/testing/pack-fixture';
 import { settles } from '@apackdev/sdk/testing/waiting';
 import { packagesBuiltOrRefuse, REPO_ROOT } from '@apackdev/host/build/packages-built';
 import { readPackReceipt } from '@apackdev/host/build/pack-receipt';
@@ -17,26 +17,33 @@ import { CLI, write } from '../_support/pack-builds.ts';
 
 await packagesBuiltOrRefuse();
 
-const MANIFEST = {
+const row = (title: string) => JSON.stringify([{ title }]);
+const packNamed = (name: string) => `import { definePack } from '@apackdev/sdk/define';
+import { memos } from './src/features/memos/feature.ts';
+import { apply } from './src/lifecycle.ts';
+import compile from './src/rows.ts';
+
+export default definePack({
   id: 'watched-pack',
-  name: 'Watched pack',
-  version: '1.0.0',
-  features: {},
-  data: FIXTURE_DATA,
-  content: {
-    formats: { rows: { compiler: 'src/rows.ts', entity: FIXTURE_ENTITY } },
-    sources: { rows: { path: 'content/rows', format: 'rows' } },
-  },
-  lifecycle: { onInit: 'src/lifecycle.ts#apply' },
-};
-const row = (title: string) => JSON.stringify({ entity: FIXTURE_ENTITY, title });
+  name: '${name}',
+  features: { memos },
+  content: { rows: { path: './content/rows.json', format: { compile, entity: 'Memo', identity: ['title'] } } },
+  onInit: () => void apply(),
+});
+`;
 const FILES = {
-  'src/lifecycle.ts': "export const apply = () => 'first backend';\n",
-  'src/rows.ts': `import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
-export default ({ path }: { path: string }) => readdirSync(path).map((file) => JSON.parse(readFileSync(join(path, file), 'utf8')));
+  'pack.ts': packNamed('Watched pack'),
+  'src/features/memos/feature.ts': `import { defineFeature, entity, text } from '@apackdev/sdk/define';
+
+export const Memo = entity({ title: text() });
+
+export const memos = defineFeature({ description: 'Fixture memos', entities: { Memo } });
 `,
-  'content/rows/first.json': row('first row'),
+  'src/lifecycle.ts': "export const apply = () => 'first backend';\n",
+  'src/rows.ts': `import { readFileSync } from 'node:fs';
+export default ({ path }: { path: string }) => JSON.parse(readFileSync(path, 'utf8'));
+`,
+  'content/rows.json': row('first row'),
 };
 
 let parent: string;
@@ -59,7 +66,6 @@ function watch(name: string, files: Record<string, string> = {}) {
   const root = packFixture({
     at: path.join(parent, name),
     nodeModules: path.join(REPO_ROOT, 'node_modules'),
-    manifest: MANIFEST,
     files: { ...FILES, ...files },
   });
   const child = fork(CLI, ['pack', 'build', '--watch'], {
@@ -76,7 +82,7 @@ function watch(name: string, files: Record<string, string> = {}) {
   return { root, child, output: () => output, messages };
 }
 
-it('builds the pack, and again after a save of its code, of its content and of its manifest', async () => {
+it('builds the pack, and again after a save of its code, of its content and of its definition', async () => {
   const { root, child, output, messages } = watch('saved');
   const built = (file: string) => fs.readFileSync(path.join(root, 'dist', file), 'utf8');
   await settles(() => expect(messages, output()).toEqual([{ type: 'ready' }]));
@@ -86,8 +92,8 @@ it('builds the pack, and again after a save of its code, of its content and of i
 
   for (const [file, text, made, holds] of [
     ['src/lifecycle.ts', "export const apply = () => 'saved backend';\n", 'runtime/index.cjs', 'saved backend'],
-    ['content/rows/first.json', row('saved row'), 'runtime/content/rows.content.json', 'saved row'],
-    ['apack.json', JSON.stringify({ ...MANIFEST, name: 'Saved pack' }), 'types/snapshot.json', 'Saved pack'],
+    ['content/rows.json', row('saved row'), 'runtime/content/rows.content.json', 'saved row'],
+    ['pack.ts', packNamed('Saved pack'), 'apack.json', 'Saved pack'],
   ] as const) {
     expect(built(made)).not.toContain(holds);
     write(root, { [file]: text });

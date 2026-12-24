@@ -6,34 +6,41 @@ import { Markdown } from 'tiptap-markdown';
 import { ReferenceNode } from '../../../../src/components/tiptap/extensions/reference-node.ts';
 
 import { startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing/fe';
-import { resolveName } from '@apackdev/sdk/ids';
-import type { ReferenceCatalogEntry } from '@apackdev/sdk/framework';
-import type { ReferenceBinding, ReferenceTypeConfig } from '@apackdev/sdk/fe/references';
+import type { FrontendBinding } from '@apackdev/sdk/fe';
+import type { ReferenceTypeConfig } from '@apackdev/sdk/fe/references';
+import type { CatalogPack } from '@apackdev/sdk/framework';
 
 const send = vi.fn();
 const listeners = new Set<() => void>();
-let entries: ReferenceCatalogEntry[];
-let bindings: Map<string, ReferenceBinding<ReferenceTypeConfig>>;
+/** Each kind of reference is of a pack of its own */
+let packs: CatalogPack[];
+let bindings: Map<string, FrontendBinding<ReferenceTypeConfig>>;
 let ready: boolean;
-function addType(name: string) {
-  const featureRef = resolveName('links', name + '-pack');
-  entries.push({
-    packId: name + '-pack',
-    featureRef,
-    origin: 'native',
-    enabled: true,
-    declaration: {
-      types: { [name]: { category: 'links', icon: 'Link', svgElements: [] } },
-      categories: {},
+type Drawing = ReferenceTypeConfig['svgElements'];
+/** The pack that has the references `name`, drawn as `svgElements` */
+const packOf = (name: string, svgElements: Drawing = []): CatalogPack => ({
+  enabled: true,
+  manifest: {
+    id: `${name}-pack`,
+    name,
+    version: '1.0.0',
+    features: {
+      links: {
+        description: `Links to a ${name}`,
+        references: { types: { [name]: { category: 'links', icon: 'Link', svgElements } }, categories: {} },
+      },
     },
-  });
-  bindings.set(name, { featureRef, binding: { category: 'links', icon: {}, svgElements: [] } });
+  },
+});
+function addType(name: string, svgElements?: Drawing) {
+  packs.push(packOf(name, svgElements));
+  bindings.set(name, { packId: `${name}-pack`, binding: { category: 'links', icon: {}, svgElements: [] } });
 }
 
 const editors: Editor[] = [];
 let dom: JSDOM;
 beforeEach(() => {
-  entries = [];
+  packs = [];
   bindings = new Map();
   ready = true;
   addType('thread');
@@ -43,13 +50,9 @@ beforeEach(() => {
     settings: {} as never,
     client: {} as never,
     catalog: {
-      frontend: () => [],
-      artifacts: () => [],
-      blocks: () => [],
-      events: () => [],
-      dsl: () => [],
       status: () => (ready ? 'ready' : 'disconnected'),
-      references: () => entries,
+      packs: () => packs,
+      dslDefinitions: () => ({}),
       subscribe(listener) {
         listeners.add(listener);
         return () => {
@@ -191,17 +194,7 @@ it('parses a new external reference in an already-created editor without startin
 it('refreshes presentation and requests opening independently of reference bindings', () => {
   const opened = editor(content(reference('Thread-one')));
   const pill = opened.view.dom.querySelector('.reference-pill')!;
-  entries = entries.map((entry) =>
-    entry.packId === 'thread-pack'
-      ? {
-          ...entry,
-          declaration: {
-            ...entry.declaration,
-            types: { thread: { ...entry.declaration.types.thread, svgElements: [['path', { d: 'M2 4h8' }]] } },
-          },
-        }
-      : entry,
-  );
+  packs = [packOf('thread', [['path', { d: 'M2 4h8' }]]), packOf('document')];
   const notified = [...listeners];
   for (const listener of notified) listener();
   expect(pill.querySelector('path')?.getAttribute('d')).toBe('M2 4h8');
@@ -225,7 +218,7 @@ it('retired node views release navigation handlers as well as declaration listen
 });
 
 it.each(['html', 'markdown'] as const)('preserves a cold %s target and updates presentation without replacing document state', (format) => {
-  entries = [];
+  packs = [];
   bindings.clear();
   ready = false;
   const href = 'apack-ref://memo/Memo-before-catalog';
@@ -234,11 +227,7 @@ it.each(['html', 'markdown'] as const)('preserves a cold %s target and updates p
   expect(markdown(opened)).toBe(`[Saved memo](${href})`);
   const state = opened.state;
   const node = opened.view.dom.querySelector('.reference-pill')!;
-  addType('memo');
-  entries = entries.map((entry) => ({
-    ...entry,
-    declaration: { ...entry.declaration, types: { memo: { ...entry.declaration.types.memo, svgElements: [['path', { d: 'M2 4h8' }]] } } },
-  }));
+  addType('memo', [['path', { d: 'M2 4h8' }]]);
   const notified = [...listeners];
   for (const listener of notified) listener();
   expect(opened.state).toBe(state);
@@ -249,14 +238,14 @@ it.each(['html', 'markdown'] as const)('preserves a cold %s target and updates p
   ready = true;
   node.dispatchEvent(new MouseEvent('click', { bubbles: true }));
   expect(send).toHaveBeenCalledWith({ type: 'OPEN_ENTITY', id: 'Memo-before-catalog' });
-  entries = [];
+  packs = [];
   bindings.clear();
   expect(markdown(opened)).toBe(`[Saved memo](${href})`);
   expect(opened.getHTML()).toContain(href);
 });
 
 it('keeps ordinary web/mail links separate from internal references', () => {
-  entries = [];
+  packs = [];
   bindings.clear();
   ready = false;
   const opened = editor('<p><a href="https://example.com/a">Web</a> <a href="mailto:hello@example.com">Mail</a></p>');

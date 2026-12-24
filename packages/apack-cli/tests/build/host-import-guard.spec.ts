@@ -13,21 +13,21 @@ afterEach(() => {
 });
 
 function pack(files: Record<string, string>): string {
-  const dir = packFixture({ manifest: { id: 'guard-pack', name: 'Guard' }, files, nodeModules: path.join(REPO_ROOT, 'node_modules') });
+  const dir = packFixture({ files, nodeModules: path.join(REPO_ROOT, 'node_modules') });
   tmpDirs.push(dir);
   return dir;
 }
 
 const bundleBackend = (dir: string) => bundlePackRuntime(dir, path.join(dir, 'dist'));
 const bundleFrontend = (dir: string) =>
-  bundlePackFE({ packDir: dir, outputDir: path.join(dir, 'dist'), entryPoint: path.join(dir, 'src', 'entry.ts'), build: undefined });
+  bundlePackFE({ packDir: dir, outputDir: path.join(dir, 'dist'), entryPoint: path.join(dir, 'src', 'entry.ts'), build: {} });
 
 const HOST_IMPORT = "import { edgeStore } from '@apackdev/host/ears';\nexport const registration = { edgeStore };\n";
 const HOST_ERROR = /@apackdev\/host\/ears is the app's private host package; packs import @apackdev\/sdk instead/;
 
 describe('apack pack build rejects @apackdev/host imports', () => {
   it('in the backend runtime', async () => {
-    const dir = pack({ 'src/__generated__/pack-entry.ts': HOST_IMPORT });
+    const dir = pack({ 'pack.ts': HOST_IMPORT });
     await expect(bundleBackend(dir)).rejects.toThrow(HOST_ERROR);
   });
 
@@ -38,22 +38,19 @@ describe('apack pack build rejects @apackdev/host imports', () => {
 
   it('rejects an export only the app loads, the elmdb databases', async () => {
     const dir = pack({
-      'src/__generated__/pack-entry.ts':
-        "import { openDatabase } from '@elmdb/ears/database';\nexport const registration = { openDatabase };\n",
+      'pack.ts': "import { openDatabase } from '@elmdb/ears/database';\nexport const registration = { openDatabase };\n",
     });
     await expect(bundleBackend(dir)).rejects.toThrow(/@elmdb\/ears\/database is only for the app[\s\S]*packs can't import it/);
   });
 
   it('rejects private @apackdev/pack-format and @apackdev/pack-build imports in backend and frontend bundles', async () => {
     const beFormatDir = pack({
-      'src/__generated__/pack-entry.ts':
-        "import { parseManifest } from '@apackdev/pack-format';\nexport const registration = { parseManifest };\n",
+      'pack.ts': "import { parseManifest } from '@apackdev/pack-format';\nexport const registration = { parseManifest };\n",
     });
     await expect(bundleBackend(beFormatDir)).rejects.toThrow(/@apackdev\/pack-format is a private apack tooling package/);
 
     const beBuildDir = pack({
-      'src/__generated__/pack-entry.ts':
-        "import { compilePack } from '@apackdev/pack-build';\nexport const registration = { compilePack };\n",
+      'pack.ts': "import { compileContent } from '@apackdev/pack-build';\nexport const registration = { compileContent };\n",
     });
     await expect(bundleBackend(beBuildDir)).rejects.toThrow(/@apackdev\/pack-build is a private apack tooling package/);
 
@@ -63,36 +60,33 @@ describe('apack pack build rejects @apackdev/host imports', () => {
 
   it('still bundles pack code that imports @apackdev/sdk', async () => {
     const dir = pack({
-      'src/__generated__/pack-entry.ts':
-        "import { findRelations } from '@apackdev/sdk/ears';\nexport const registration = { findRelations };\n",
+      'pack.ts': "import { findRelations } from '@apackdev/sdk/ears';\nexport const registration = { findRelations };\n",
     });
-    expect(await bundleBackend(dir)).toContain(path.join(dir, 'src/__generated__/pack-entry.ts'));
+    expect(await bundleBackend(dir)).toContain(path.join(dir, 'pack.ts'));
   });
 });
 
-/**
- * A package the host shares with pack frontends only is left external, so a backend import of one would build and then
- * fail as the backend loader, which provides none of them, loads the pack. A component imported by path is not that:
- * a definition names one for the renderer, and the backend gets an empty module.
- */
-describe('apack pack build rejects frontend-only packages in backend code', () => {
+// Each would build and then fail as the app loads the pack, which finds none of them outside a window
+describe('apack pack build rejects what only a window has in backend code', () => {
   it('fails the backend runtime that imports one, naming it', async () => {
-    const dir = pack({ 'src/__generated__/pack-entry.ts': "import { ref } from 'vue';\nexport const registration = { ref };\n" });
+    const dir = pack({ 'pack.ts': "import { ref } from 'vue';\nexport const registration = { ref };\n" });
     await expect(bundleBackend(dir)).rejects.toThrow(/vue is only for a pack's frontend; backend code can't import it/);
   });
 
   it('fails a subpath of one too', async () => {
     const dir = pack({
-      'src/__generated__/pack-entry.ts': "import * as dates from 'reka-ui/date';\nexport const registration = { dates };\n",
+      'pack.ts': "import * as dates from 'reka-ui/date';\nexport const registration = { dates };\n",
     });
     await expect(bundleBackend(dir)).rejects.toThrow(/reka-ui\/date is only for a pack's frontend/);
   });
 
-  it('still stubs a component a definition names by path', async () => {
+  it('fails a component imported where a definition names its path', async () => {
     const dir = pack({
-      'src/form.vue': '<template><div /></template>\n',
-      'src/__generated__/pack-entry.ts': "import form from '../form.vue';\nexport const registration = { form };\n",
+      'src/page.vue': '<template><div /></template>\n',
+      'pack.ts': "import page from './src/page.vue';\nexport const registration = { page };\n",
     });
-    expect(await bundleBackend(dir)).toContain(path.join(dir, 'src/__generated__/pack-entry.ts'));
+    await expect(bundleBackend(dir)).rejects.toThrow(
+      "./src/page.vue is only for a pack's frontend; backend code can't import it, and a definition names it by its path",
+    );
   });
 });

@@ -1,19 +1,24 @@
-import { createNativePackTestRegistry } from '@apackdev/host/testing';
-// A send to a system that declares no such event is reported, not ignored in silence.
+// A send to a system that takes no such event is reported, not ignored in silence.
+import { testPack } from '@apackdev/host/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { state } from '@apackdev/state';
 import { startTestRuntime, takeSystemErrors, testRootEvents } from '@apackdev/sdk/testing';
 import { untypedTell, type Message } from '@apackdev/sdk/events';
 import { createAppBus, type BackendBus } from '../../src/bus/index.ts';
 import { HOST_ENTITY_TYPES } from '../../src/app-state/index.ts';
+import { createPackRegistry } from '../../src/packs/registry.ts';
 
-const registry = createNativePackTestRegistry();
+const registry = createPackRegistry();
 startTestRuntime({ entityTypes: HOST_ENTITY_TYPES, packs: registry });
 
 const MEMOS = 'memo-pack/memos';
 
-/** A system that declares one event, which is what makes any other one undeclared */
-const memos = state<{}, { type: 'PING' }>()({ on: { PING: () => {} } });
+/** A system that takes one event at any time, and one in a state it isn't in */
+const memos = state<{ states: { closed: {}; open: {} } }, { type: 'PING' } | { type: 'CLOSE' }>()({
+  initial: 'closed',
+  on: { PING: () => {} },
+  states: { closed: {}, open: { on: { CLOSE: () => ({ at: 'closed' }) } } },
+});
 
 let bus: BackendBus;
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -24,7 +29,7 @@ const reported = () =>
     .map((error) => error.message);
 
 beforeEach(async () => {
-  registry.registerPack({ id: 'memo-pack', features: { memos: { system: { machine: memos, receives: ['PING'] } } } });
+  registry.registerPack(testPack({ id: 'memo-pack', features: { memos: { system: memos } } }));
   bus = createAppBus(registry).start();
   testRootEvents.emitConnected();
   await flush();
@@ -41,21 +46,21 @@ const send = (message: Message) => {
   bus.send({ type: 'INCOMING', message });
 };
 
-describe('a send to a system that declares no such event', () => {
+describe('a send to a system that takes no such event', () => {
   it('is reported, naming the system and the type', async () => {
     send({ to: MEMOS, event: { type: 'NOT_DECLARED' } });
     await flush();
 
     const [message] = reported();
     expect(message).toContain('Sent "NOT_DECLARED"');
-    expect(message).toContain(`to the "${MEMOS}" system, which declares no such event`);
+    expect(message).toContain(`to the "${MEMOS}" system, which takes no such event in any of its states`);
   });
 
   it('says what to do about it', async () => {
     send({ to: MEMOS, event: { type: 'NOT_DECLARED' } });
     await flush();
 
-    expect(reported()[0]).toContain('add it there, or send an event the system handles');
+    expect(reported()[0]).toContain('Handle it there, or send one that the system takes');
   });
 
   it('names who sent it when the send said', async () => {
@@ -74,8 +79,8 @@ describe('a send to a system that declares no such event', () => {
 });
 
 describe('what it leaves alone', () => {
-  it('says nothing about an event the system declares', async () => {
-    send({ to: MEMOS, event: { type: 'PING' } });
+  it('says nothing about an event the system takes, though not in the state it is in', async () => {
+    for (const type of ['PING', 'CLOSE']) send({ to: MEMOS, event: { type } });
     await flush();
 
     expect(reported()).toEqual([]);
@@ -88,62 +93,11 @@ describe('what it leaves alone', () => {
     expect(reported()).toEqual([]);
   });
 
-  it('says nothing to a system that declares a wildcard', async () => {
-    registry.unregisterPack('memo-pack');
-    registry.registerPack({
-      id: 'memo-pack',
-      features: { memos: { system: { machine: memos, receives: ['*'] } } },
-    });
-    bus.stop();
-    bus = createAppBus(registry).start();
-    testRootEvents.emitConnected();
-    await flush();
-    takeSystemErrors();
-
-    send({ to: MEMOS, event: { type: 'ANYTHING_AT_ALL' } });
-    await flush();
-
-    expect(reported()).toEqual([]);
-  });
-
   it('says nothing about a system that is not running', async () => {
     send({ to: 'memo-pack/absent', event: { type: 'NOT_DECLARED' } });
     await flush();
 
     expect(reported()).toEqual([]);
-  });
-
-  it('reports an undeclared event to a system that handles it, and still delivers it', async () => {
-    const seen: string[] = [];
-    registry.unregisterPack('memo-pack');
-    registry.registerPack({
-      id: 'memo-pack',
-      features: {
-        memos: {
-          system: {
-            machine: state<{}, { type: 'PING' } | { type: 'NOT_DECLARED' }>()({
-              on: {
-                PING: () => {},
-                NOT_DECLARED: (event) => {
-                  seen.push(event.type);
-                },
-              },
-            }),
-            receives: ['PING'],
-          },
-        },
-      },
-    });
-    bus.stop();
-    bus = createAppBus(registry).start();
-    testRootEvents.emitConnected();
-    await flush();
-
-    send({ to: MEMOS, event: { type: 'NOT_DECLARED' } });
-    await flush();
-
-    expect(seen, 'reported, and delivered as before').toContain('NOT_DECLARED');
-    expect(reported()[0]).toContain('Sent "NOT_DECLARED"');
   });
 });
 

@@ -2,7 +2,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { expect, it, onTestFinished } from 'vitest';
-import { definedPackFixture } from '@apackdev/sdk/testing/pack-fixture';
+import { packFixture } from '@apackdev/sdk/testing/pack-fixture';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
 import { callCli } from '../_support/pack-builds';
 import { runCommand } from '../_support/run-command.ts';
@@ -89,7 +89,7 @@ it('writes the content it ships', async () => {
 };
 
 it('tests what a pack defines: its commands, views, settings and content', async () => {
-  const root = fs.realpathSync(definedPackFixture({ files, nodeModules: path.join(REPO_ROOT, 'node_modules') }));
+  const root = fs.realpathSync(packFixture({ files, nodeModules: path.join(REPO_ROOT, 'node_modules') }));
   onTestFinished(() => fs.rmSync(root, { recursive: true, force: true }));
   // What the pack's `prepare` script runs: its own modules import the doors this writes
   expect(await callCli(root, 'codegen')).toMatchObject({ code: 0 });

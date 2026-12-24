@@ -51,14 +51,11 @@ describe('a running app', () => {
 
   /** Runs one with a pack that has something left to do when it stops, and that throws where nobody catches it once `fail` is there */
   async function runReadyServer(first?: string) {
-    await installPack(
-      {
+    await installPack({
+      definition: `{
         id: 'memo',
         name: 'Memo',
-        version: '1.0.0',
-        lifecycle: { onInit: 'src/lifecycle.ts#onInit', onShutdown: 'src/lifecycle.ts#onShutdown' },
-      },
-      `{ lifecycle: {
+        features: {},
         onInit() {
           const { existsSync } = require('node:fs');
           setInterval(() => { if (existsSync(${JSON.stringify(fail)})) throw new Error('nobody caught this'); }, 20);
@@ -69,8 +66,8 @@ describe('a running app', () => {
           await new Promise((resolve) => setImmediate(resolve));
           writeFileSync(${JSON.stringify(done)}, '');
         },
-      } }`,
-    );
+      }`,
+    });
     for (const file of [told, done, fail]) fs.rmSync(file, { force: true });
     const { child, ended } = runServer(first);
     await new Promise<void>((resolve, reject) => {

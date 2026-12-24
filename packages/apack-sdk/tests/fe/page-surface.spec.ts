@@ -110,6 +110,19 @@ describe('usePlace', () => {
     expect(place.at('Note')).toBeUndefined();
   });
 
+  it('shows where it was while its surface is started again, as a reconnect does', async () => {
+    const page = open();
+    place.go('Note', { id: 'Note-1' });
+    await nextTick();
+    sys.stop({ ref: REF } as never);
+    await nextTick();
+    expect(page.textContent).toBe('Note-1');
+    start();
+    place.go('Note', { id: 'Note-2' });
+    await nextTick();
+    expect(page.textContent).toBe('Note-2');
+  });
+
   it('is for a page: anywhere else it says so', () => {
     expect(() => createApp(Page).mount(document.createElement('div'))).toThrow('in no surface with a `page`');
   });

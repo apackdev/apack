@@ -11,15 +11,15 @@ import { installPack } from '../_support/installed-pack.ts';
 
 const dataDir = useDataDir('database-parity', { shipping: true });
 
-/** What a page must have beside its title. The app fills it in, and a tool doesn't */
-const PAGE = { content: '', tags: [], favorite: false, hideCompleted: false, links: [] };
-
 /** Installs a pack that declares a role. The shipped one declares none */
 const installJournal = () =>
-  installPack(
-    { id: 'journal', name: 'journal', version: '1.0.0', data: { roles: ['daily'] } },
-    `{ ears: { entities: {}, relKinds: {}, roles: { DAILY: 'daily' } } }`,
-  );
+  installPack({
+    definition: `{
+      id: 'journal',
+      name: 'Journal',
+      features: { journal: defineFeature({ description: 'Keeps a journal', roles: ['daily'] }) },
+    }`,
+  });
 
 /** Every entity with its attributes and roles, and every relation, in a stable order */
 function snapshot(ears: Ears) {
@@ -66,20 +66,28 @@ describe('a data dir opened by the app and by openAppDatabase', () => {
   });
 });
 
-// The tool writes through the schema the app declared, so a row it creates is held to the rules the app's packs hold
-// theirs to, and lands where the app reads it
+// The tool writes through the schema the app declared, and starts a row with what the packs' manifests say of it, so what it
+// creates is the row the app would have made
 describe('what the tool writes', () => {
-  it('lands where the app reads it', async () => {
+  it('lands where the app reads it, as the row the app would have made', async () => {
     await installJournal();
     await (await startApp()).stop();
+    // With its times, or each would have the ones it was made at
+    const page = { createdAt: 1, updatedAt: 1, title: 'the same' };
 
     const db = await openAppDatabase({ env: 'test', userDataDir: dataDir });
-    expect(() => untypedCreate('Document', { id: 'Document-bare' })).toThrow(expect.objectContaining({ code: 'REQUIRED_FIELD' }));
-    untypedCreate('Document', { ...PAGE, id: 'Document-tool', title: 'from the tool' }).grant('daily');
+    untypedCreate('Document', { id: 'Document-tool', ...page }).grant('daily');
     db.close();
 
     await using app = await startApp();
-    expect(app.engine.getRow('Document-tool')?.title).toBe('from the tool');
+    transact(() => {
+      untypedCreate('Document', { id: 'Document-app', ...page }).grant('daily');
+    });
+    /** All of it but what is its own: its id, and its number */
+    const rowOf = (id: string) => ({ ...app.engine.getRow(id), id: undefined, shortCode: undefined });
+    expect(rowOf('Document-tool')).toEqual(rowOf('Document-app'));
+    expect(rowOf('Document-tool')).toMatchObject({ title: 'the same', content: '', tags: [], favorite: false });
+    expect(app.engine.getRow('Document-tool')?.shortCode).toMatch(/^DOC-\d+$/);
     expect([...app.engine.getRoles('Document-tool')]).toEqual(['daily']);
   });
 });
@@ -88,10 +96,13 @@ describe('what the tool writes', () => {
 // its user's data like any other
 describe('an installed external pack', () => {
   it("is in the entity types the tool reconstructs, as it is in the app's registry", async () => {
-    await installPack(
-      { id: 'memo-pack', name: 'memo-pack', version: '1.0.0', data: { entities: { Memo: {} }, relations: {} } },
-      `{ ears: { entities: { Memo: 'Memo' }, relKinds: {}, roles: {} } }`,
-    );
+    await installPack({
+      definition: `{
+        id: 'memo-pack',
+        name: 'Memos',
+        features: { memos: defineFeature({ description: 'Keeps memos', entities: { Memo: entity({ title: text() }) } }) },
+      }`,
+    });
 
     const app = await startApp();
     const types = [...app.packs.getRegisteredEntityTypes()];

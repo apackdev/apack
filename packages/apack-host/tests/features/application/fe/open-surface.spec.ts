@@ -71,6 +71,10 @@ it('opens a registered surface and hands it the events, once it is open', async 
 
   expect(opened()).toBe('default-setup/settings');
   expect(eventsOf('default-setup/settings')).toEqual([{ surface: 'default-setup/settings', type: 'PAGE.OPEN', open: true }]);
+
+  // A pack's surface may ask for one with nothing to hand it, as its backend may
+  app.send({ type: 'OPEN_SURFACE', surface: 'default-setup/flows' });
+  expect(opened()).toBe('default-setup/flows');
 });
 
 it('shows the surface that is open from under a maximized chat, unless the chat is its own', () => {
@@ -79,6 +83,7 @@ it('shows the surface that is open from under a maximized chat, unless the chat 
     app.stop();
     shell = fakeShell({ surfaces: [surface] });
     app = createShell(shell.options).start();
+    shell.client.connect();
     app.send({ type: 'MAXIMIZE_CHAT' });
     app.send({ type: 'OPEN_SURFACE', surface: surface.id, events: [] });
     return isMaximized();

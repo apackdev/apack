@@ -3,13 +3,13 @@
 //
 // It is the pack's definition (`@apackdev/sdk/define`) as data, part for part: `describePack` makes it.
 import type { RankDeclaration, RelationRules, RowRules } from '@elmdb/ears';
-import type { BlockParts, MachineSurface, References, SettingsPart } from '../define/feature.ts';
+import type { BlockParts, MachineSurface, References } from '../define/feature.ts';
 import type { FlowDefinition } from '../define/flow.ts';
 import type { EditorLanguage } from '../define/pack.ts';
 import type { ParamSchema, ParamsSchema, ScriptDefinition } from '../define/script.ts';
 import type { StepDefinition } from '../define/step.ts';
-import type { ContentEditPolicy } from './declaration-types.ts';
-import type { SettingsSchema } from './settings-definition.ts';
+import type { ContentEditPolicy } from '../content/edit-policy.ts';
+import type { SettingsDefinition } from './settings-definition.ts';
 
 /** A part of a definition as data: everything it holds, and `true` where it holds code */
 export type AsData<T> = T extends (...args: never) => unknown ? true : T extends object ? { readonly [K in keyof T]: AsData<T[K]> } : T;
@@ -19,22 +19,14 @@ export interface EntityManifest extends RowRules {
   readonly defaults?: Readonly<Record<string, unknown>>;
 }
 
-export interface SettingsManifest {
-  /** What the values are checked against, and the page is drawn from */
-  readonly schema: SettingsSchema;
-  readonly defaults: Readonly<Record<string, unknown>>;
-  /** What the page is called: by the surface of the feature, or else by the feature */
-  readonly title: string;
-  /** The page in parts. The frontend has each `component` under the path it is named by here */
-  readonly layout?: readonly SettingsPart[];
-  /** The frontend has a component for the whole page */
-  readonly form?: true;
+/** An icon by its name, which the pack's frontend has it under */
+export interface Drawn {
+  readonly icon: string;
 }
 
 /** A surface: what the menu shows, and which modules the frontend has for it */
-export interface SurfaceManifest extends AsData<
-  Pick<MachineSurface, 'label' | 'icon' | 'default' | 'defaultVisible' | 'isPinned' | 'palette' | 'options'>
-> {
+export interface SurfaceManifest
+  extends Drawn, AsData<Pick<MachineSurface, 'label' | 'default' | 'defaultVisible' | 'isPinned' | 'palette' | 'options'>> {
   /** One component is all it is. Every other surface has a machine */
   readonly page?: true;
   /** One component, or one for each of these states */
@@ -48,12 +40,12 @@ export interface SurfaceManifest extends AsData<
 }
 
 export interface ReferencesManifest {
-  readonly types: References['types'];
-  readonly categories: Readonly<Record<string, Omit<References['categories'][string], 'useItems'>>>;
+  readonly types: Readonly<Record<string, Omit<References['types'][string], 'icon'> & Drawn>>;
+  readonly categories: Readonly<Record<string, Omit<References['categories'][string], 'icon' | 'useItems'> & Drawn>>;
 }
 
 /** A kind of step it adds to flows: the list of steps and the form of one are drawn from this */
-export interface StepManifest extends Pick<StepDefinition, 'label' | 'icon' | 'description'> {
+export interface StepManifest extends Pick<StepDefinition, 'label' | 'description'>, Drawn {
   readonly params: ParamsSchema;
   readonly output?: ParamSchema;
 }
@@ -66,7 +58,7 @@ export interface FeatureManifest {
   readonly relations?: Readonly<Record<string, RelationRules & { readonly weighted?: true }>>;
   readonly roles?: readonly string[];
   readonly ranks?: Readonly<Record<string, RankDeclaration>>;
-  readonly settings?: SettingsManifest;
+  readonly settings?: SettingsDefinition;
   readonly views?: readonly string[];
   readonly commands?: readonly string[];
   readonly system?: true;
@@ -80,7 +72,7 @@ export interface FeatureManifest {
   readonly flowEvents?: Readonly<Record<string, ParamSchema>>;
   readonly references?: ReferencesManifest;
   readonly steps?: Readonly<Record<string, StepManifest>>;
-  readonly artifacts?: Readonly<Record<string, { readonly icon: string; readonly fe?: true }>>;
+  readonly artifacts?: Readonly<Record<string, Drawn & { readonly fe?: true }>>;
   readonly blocks?: Readonly<Record<string, AsData<Omit<BlockParts, 'fe'>> & { readonly fe?: true }>>;
 }
 
@@ -88,8 +80,8 @@ export interface FeatureManifest {
 export interface ContentManifest {
   readonly onUserEdit?: ContentEditPolicy;
   /** The entities its items become, and what says which row an item is */
-  readonly entities?: readonly string[];
-  readonly identity?: readonly string[];
+  readonly entities: readonly string[];
+  readonly identity: readonly string[];
   /** The relation that nests one item in another */
   readonly relKind?: string;
   /** Its items link to files that come with it */
@@ -119,7 +111,7 @@ export interface PackManifest {
   /** By id, in the order of their icons */
   readonly features: Readonly<Record<string, FeatureManifest>>;
   /** Settings no feature owns, by group */
-  readonly settings?: Readonly<Record<string, SettingsManifest>>;
+  readonly settings?: Readonly<Record<string, SettingsDefinition>>;
   readonly scripts?: readonly ScriptManifest[];
   readonly flows?: ReadonlyArray<Pick<FlowDefinition, 'id' | 'label' | 'description'>>;
   readonly content?: Readonly<Record<string, ContentManifest>>;

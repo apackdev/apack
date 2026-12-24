@@ -3,7 +3,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { createApp, defineComponent, h, nextTick, type App } from 'vue';
 import { state, system, type AnyEvent } from '@apackdev/state';
-import { startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
+import { fakeSettings, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import { provide as providePackState } from '#generated/fe.ts';
 import { commitState } from '#features/code/fe/features/commit/state.ts';
 import { githubState } from '#features/code/fe/features/github/state.ts';
@@ -91,6 +91,7 @@ async function noPullRequestYet() {
 }
 
 startFeTestRuntime({
+  settings: fakeSettings(),
   stateSystem: {
     read: ({ ref }: { ref: string }) =>
       ref === 'host/application'

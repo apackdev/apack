@@ -1,9 +1,9 @@
-import { createNativePackTestRegistry } from '@apackdev/host/testing';
 // Asking a system to publish what it holds — the one thing every cause on this bus comes down to.
 //
 // A client connecting, a pack changing and the data being replaced are three facts with one consequence:
 // every system says what it holds now. That consequence has a name of its own (`SEND_STATE`), so a system
 // wires it once instead of once per cause, and a fact is left for what publishing cannot fix.
+import { testPack } from '@apackdev/host/testing';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { state } from '@apackdev/state';
 import { untypedTell } from '@apackdev/sdk/events';
@@ -11,8 +11,9 @@ import { startTestRuntime, testRootEvents } from '@apackdev/sdk/testing';
 import { createAppBus, type BackendBus } from '../../src/bus/index.ts';
 import { HOST } from '../../src/refs.ts';
 import { HOST_ENTITY_TYPES } from '../../src/app-state/index.ts';
+import { createPackRegistry } from '../../src/packs/registry.ts';
 
-const registry = createNativePackTestRegistry();
+const registry = createPackRegistry();
 startTestRuntime({ entityTypes: HOST_ENTITY_TYPES, packs: registry });
 
 const seen: Record<string, string[]> = {};
@@ -37,17 +38,17 @@ let bus: BackendBus | undefined;
 beforeEach(async () => {
   seen.watcher = [];
   seen.quiet = [];
-  registry.registerPack({
-    id: 'data-pack',
-    features: {
-      // One system with something to tear down, and one with nothing. The second is the case that matters:
-      // it is every system that never thought about any of this, and it must stay correct anyway
-      watcher: {
-        system: { machine: records('watcher', 'SEND_STATE', 'DATA_REPLACED', 'DATA_CHANGED_ELSEWHERE', 'CLIENT_CONNECTED'), receives: [] },
+  registry.registerPack(
+    testPack({
+      id: 'data-pack',
+      features: {
+        // One system with something to tear down, and one with nothing. The second is the case that matters:
+        // it is every system that never thought about any of this, and it must stay correct anyway
+        watcher: { system: records('watcher', 'SEND_STATE', 'DATA_REPLACED', 'DATA_CHANGED_ELSEWHERE', 'CLIENT_CONNECTED') },
+        quiet: { system: records('quiet', 'SEND_STATE') },
       },
-      quiet: { system: { machine: records('quiet', 'SEND_STATE'), receives: [] } },
-    },
-  });
+    }),
+  );
   bus = createAppBus(registry).start();
   await settle();
 });

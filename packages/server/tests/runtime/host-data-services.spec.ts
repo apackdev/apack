@@ -4,6 +4,8 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { appState } from '@apackdev/host/app-state';
+import { testPack } from '@apackdev/host/testing';
+import { entity, text } from '@apackdev/sdk/define';
 import { transact, untypedCreate, untypedQuery, untypedUpsert } from '@apackdev/sdk/ears';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { startApp } from '../../src/runtime/index.ts';
@@ -119,31 +121,25 @@ describe('services.appData', () => {
   it('reports rows of a type no installed pack declares, and keeps them', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'app-data-gone-pack-backup-'));
     dirs.push(dir);
-    // Backed up while the pack that declares Bookmark was installed
-    packs.catalog.setNative([
-      ...packs.catalog.getSnapshot().native,
-      { id: 'bookmarks', data: { entities: { Bookmark: {}, Tag: {} } } },
-      { id: 'tags', data: { entities: { Tag: {} } } },
-    ]);
-    packs.registerPack({
-      id: 'bookmarks',
-      ears: { entities: { Bookmark: 'Bookmark', Tag: 'Tag' }, relKinds: {}, roles: {} },
-    });
+    // Backed up while the pack that stores bookmarks was installed
+    const Tag = entity({ name: text() });
+    packs.registerPack(
+      testPack({ id: 'bookmarks', name: 'Bookmarks', features: { kept: { entities: { Bookmark: entity({ url: text() }), Tag } } } }),
+    );
     const bookmark = transact(() => {
-      const id = untypedCreate('Bookmark').set('url', 'https://example.com').id();
-      untypedCreate('Tag').set('name', 'reading');
-      return id;
+      untypedCreate('Tag', { name: 'reading' });
+      return untypedCreate('Bookmark', { url: 'https://example.com' }).id();
     });
     await new Promise((resolve) => setTimeout(resolve, 0));
     const backup = await services.appData.exportBackup(dir, { name: 'with-pack' });
     packs.unregisterPack('bookmarks');
     // Still installed, so its rows are not reported: only what nothing declares is
-    packs.registerPack({ id: 'tags', ears: { entities: { Tag: 'Tag' }, relKinds: {}, roles: {} } });
+    packs.registerPack(testPack({ id: 'tags', features: { kept: { entities: { Tag } } } }));
 
     try {
       // Restored without the other pack: the rows come back, and the app is told so it can say why nothing shows them
       const result = await services.appData.importBackup(backup);
-      expect(result.unknownEntityTypes).toContainEqual({ type: 'Bookmark', count: 1 });
+      expect(result.unknownEntityTypes).toContainEqual({ type: 'Bookmark', count: 1, pack: 'Bookmarks' });
       expect(result.unknownEntityTypes.map(({ type }) => type)).not.toContain('Tag');
       // The row is there, found by id: with no pack declaring the type, a query by type is refused
       expect(untypedQuery.ids(bookmark).pickOne(['url'])).toMatchObject({ url: 'https://example.com' });

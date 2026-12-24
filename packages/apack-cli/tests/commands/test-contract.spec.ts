@@ -15,7 +15,7 @@ const dirs: string[] = [];
 function pack(files: Record<string, string> = {}, { vitest = true } = {}): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'contract-test-'));
   dirs.push(dir);
-  fs.writeFileSync(path.join(dir, 'apack.json'), JSON.stringify({ id: 'a-pack', hostVersion: '*' }));
+  fs.writeFileSync(path.join(dir, 'pack.ts'), "export default definePack({ id: 'a-pack', hostVersion: '*' });\n");
   fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'a-pack' }));
   if (vitest) {
     const installed = path.join(dir, 'node_modules', 'vitest');
@@ -141,7 +141,6 @@ describe('a pack whose tests name no file', () => {
       'src/__generated__/ears.ts': 'export const findAll = 1;\n',
       'tests/memos.spec.ts': "import { findAll } from '#generated/ears';\n",
     });
-    fs.writeFileSync(path.join(dir, 'apack.json'), JSON.stringify({ id: 'a-pack', hostVersion: '*' }));
     fs.writeFileSync(
       path.join(dir, 'package.json'),
       JSON.stringify({ name: 'a-pack', imports: { '#generated/*': './src/__generated__/*' } }),
@@ -159,7 +158,6 @@ describe('a pack whose tests name no file', () => {
       'src/__generated__/ears.ts': 'export const findAll = 1;\n',
       'tests/memos.spec.ts': "import { findAll } from '#generated/ears.ts';\n",
     });
-    fs.writeFileSync(path.join(dir, 'apack.json'), JSON.stringify({ id: 'a-pack', hostVersion: '*' }));
     fs.writeFileSync(
       path.join(dir, 'package.json'),
       JSON.stringify({ name: 'a-pack', imports: { '#generated/*': './src/__generated__/*' } }),

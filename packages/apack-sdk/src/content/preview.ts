@@ -1,7 +1,8 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { PackContentPreview } from '../framework/preview-types.ts';
-import { registeredContentKeys, CONTENT_INDEX_FILE, _readContentIndex } from '../utils/apply.ts';
+import { registeredContentKeys, _readContentIndex } from '../utils/apply.ts';
+import { CONTENT_INDEX_FILE } from './content-index.ts';
 
 export type { PackContentPreview, PackContentPreviewItem } from '../framework/preview-types.ts';
 
@@ -21,11 +22,10 @@ export function previewPackContent(directory: string): PackContentPreview {
   if (registered.size === 0) {
     throw new Error(`Pack "${packId}" isn't installed, so its content can't be imported: install the pack first`);
   }
-  const written = index.entries.filter((entry) => entry.written);
   return {
     directory,
     packId,
-    content: Object.fromEntries(written.filter((entry) => registered.has(entry.key)).map((entry) => [entry.key, entry.items])),
-    unavailable: written.filter((entry) => !registered.has(entry.key)).map((entry) => entry.key),
+    content: Object.fromEntries(index.entries.filter((entry) => registered.has(entry.key)).map((entry) => [entry.key, entry.items])),
+    unavailable: index.entries.filter((entry) => !registered.has(entry.key)).map((entry) => entry.key),
   };
 }

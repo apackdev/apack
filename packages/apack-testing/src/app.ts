@@ -1,7 +1,7 @@
 // A test app: the pack's registered systems under the app's bus core, with a client the test drives.
 import type { Clock, Port, StepLog, System } from '@apackdev/state';
 import { createBus, findCommand, type BackendBus } from '@apackdev/host/bus';
-import { resolveName, resolveRegistered } from '@apackdev/sdk/ids';
+import { resolveName, resolveRegistered, type FeatureRef } from '@apackdev/sdk/ids';
 import type { PackLifecycleHooks, PackRegistration, PackSystemLogic, ViewRequest, ViewUpdate } from '@apackdev/sdk/framework';
 import { createViewHost } from '@apackdev/host/views';
 import { boundEars } from '@apackdev/sdk/ears';
@@ -40,7 +40,7 @@ export interface RunFlowOptions {
   timeoutMs?: number;
 }
 
-/** One subscription to a view, as a window's `useView` holds it */
+/** One subscription to a view, as a component's `useFeature(…).view` holds it */
 export interface TestView<Result = unknown> {
   /** Every update delivered so far, in order: results, and errors from a view that threw or a pack that isn't running */
   readonly updates: ReadonlyArray<ViewUpdate<Result>>;
@@ -75,7 +75,7 @@ export interface TestApp {
    */
   endConnection(client: string): Promise<void>;
   /**
-   * Tells a system an event, named as `tell` names it (the pack's own by feature id, a dependency's as
+   * Tells a system an event, named as `tell` names it (the pack's own by feature id, another's as
    * `<packId>/<featureId>`), whether or not a client connected. With `client` it comes on that connection, as from a
    * window, which any name stands for (`currentClient()` answers it); without, as from another system.
    */
@@ -126,7 +126,7 @@ export interface TestApp {
   /** A running backend system */
   system(systemId: string): TestSystem;
   /**
-   * Subscribes to a feature's view as a window does (`useView`), the feature named as `tell` names a
+   * Subscribes to a feature's view as a window does, the feature named as `tell` names a
    * system. Each call is its own subscriber, so two of them stand in for two windows; subscribers asking for the
    * same view with the same arguments share one watch, as the app's do. Ended when the app stops.
    */
@@ -149,13 +149,13 @@ export interface TestApp {
 interface AppPacks {
   getLifecycleHooks(): PackLifecycleHooks[];
   getRegisteredSystems(): Map<string, PackSystemLogic>;
-  getRegisteredPackSystemIds(packId: string): string[];
-  /** What each surface receives, so a test app drops a send no surface declares, as the app does */
-  getSurfaceEventValidationMap(): Map<string, Set<string>>;
-  /** And what each system accepts, so a send a system declares no event for is reported rather than ignored */
-  getEventValidationMap(): Map<string, Set<string>>;
-  /** Whether a system answers an ask, by the kinds it declares it may fail as, so one it doesn't is answered as the app answers it */
-  askKinds(ref: string, type: string): readonly string[] | undefined;
+  getRegisteredPackSystemIds(packId: string): FeatureRef[];
+  /** The features that have a surface, so a test app drops what is sent to any other, as the app does */
+  surfaceIds(): readonly FeatureRef[];
+  /** The events each system takes, so one it doesn't take is reported rather than ignored */
+  getEventValidationMap(): ReadonlyMap<string, ReadonlySet<string>>;
+  /** Whether a system answers an ask, so one it doesn't is answered as the app answers it */
+  answersAsk(ref: string, name: string): boolean;
   /** What a view's and a command's code is, which the view host and the bus read and follow */
   getPackRegistration(packId: string): PackRegistration | null;
   /** The flows the packs ship, by `<pack>/<id>` */
@@ -234,7 +234,7 @@ export async function stopRunningApps(): Promise<void> {
 const describeError = (error: unknown) => errorMessage(error);
 
 /**
- * Runs each registered pack's `lifecycle.onInit` in registration order (dependencies first), as the API does at boot
+ * Runs each registered pack's `lifecycle.onInit` in registration order, as the API does at boot
  * before it starts the systems. The first app of a test starts the packs and the last one to stop shuts them down,
  * so each test's apps run between one onInit and one onShutdown.
  */
@@ -276,8 +276,7 @@ const resolveSystemId = (name: string, registered: ReadonlyMap<string, PackSyste
  * The registered surface a name stands for, as the pack under test's own `broadcast` resolves it. A name no
  * surface is registered under throws at once, rather than leaving a wait for its events to time out.
  */
-const resolveSurfaceId = (name: string): string =>
-  resolveRegistered('surface', name, { packId, registered: [...packs().getSurfaceEventValidationMap().keys()] });
+const resolveSurfaceId = (name: string): string => resolveRegistered('surface', name, { packId, registered: packs().surfaceIds() });
 
 /** One event loop turn, after zero-delay timers already queued */
 const macrotask = () => new Promise<void>((resolve) => setTimeout(resolve, 0));

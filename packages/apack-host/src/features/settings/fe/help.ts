@@ -19,7 +19,7 @@ export type HelpEvent =
   | { type: 'HELP.SEARCH'; query: string };
 
 export function createHelpContext(): HelpContext {
-  return { catalog: { articles: [], problems: [] }, target: {}, query: '', history: [], loading: true };
+  return { catalog: { articles: [] }, target: {}, query: '', history: [], loading: true };
 }
 
 /** Help navigation stays with Settings; the catalog remains independent of persisted settings. */

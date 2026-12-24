@@ -4,7 +4,8 @@
 import { vi } from 'vitest';
 import { state } from '@apackdev/state';
 import type { FeatureRef } from '@apackdev/sdk/ids';
-import type { FeatureOffers, SurfaceCatalogEntry } from '../../../../src/packs/catalog.ts';
+import type { FeatureOffers } from '../../../../src/packs/offers.ts';
+import type { DeclaredSurface } from '../../../../src/fe/surface-selection.ts';
 import type { SurfaceFrontendBinding } from '../../../../src/fe/pack-store.ts';
 import type { Message } from '@apackdev/sdk/events';
 import type { Surface, ShellPanelSizes } from '@apackdev/sdk/fe';
@@ -62,6 +63,8 @@ export function fakeShell(start: {
   surfaces: Surface[];
   defaultSurface?: Surface | null;
   designations?: Record<string, FeatureRef>;
+  /** Whether the window knows the packs by now, without which it opens no surface but the app's own. Else it does once it connects */
+  status?: 'loading' | 'ready';
   welcome?: () => object | undefined;
 }) {
   const client = fakeClient();
@@ -81,33 +84,32 @@ export function fakeShell(start: {
       savedSizes = sizes;
     }),
   };
-  const declarations = new Map<string, SurfaceCatalogEntry>();
+  const declarations = new Map<string, DeclaredSurface>();
   const bindings = new Map<string, SurfaceFrontendBinding>();
   const declare = (value: Surface) => {
     if (declarations.has(value.id)) return;
     declarations.set(value.id, {
       featureRef: value.id as FeatureRef,
       packId: value.id.split('/')[0]!,
-      origin: 'native',
       enabled: true,
+      description: `What ${value.id} is for`,
       declaration: {
         label: value.label,
-        state: 'native/state.ts',
+        icon: 'Zap',
         ...(value.id === (start.defaultSurface === undefined ? start.surfaces[0] : start.defaultSurface)?.id && { default: true }),
       },
     });
   };
   const accept = (value: Surface) => {
     declare(value);
-    const { packId, declaration, opens } = declarations.get(value.id)!;
-    bindings.set(value.id, { packId, declaration, opens, binding: value });
+    bindings.set(value.id, { packId: declarations.get(value.id)!.packId, binding: value });
   };
   start.surfaces.forEach(accept);
   const catalogListeners = new Set<() => void>();
   let running: LoadedPackEntry[] = [];
   let offers: FeatureOffers[] = [];
   const catalog = {
-    status: vi.fn<() => 'loading' | 'ready' | 'disconnected'>(() => 'loading'),
+    status: vi.fn<() => 'loading' | 'ready' | 'disconnected'>(() => start.status ?? 'loading'),
     surfaces: () => [...declarations.values()],
     offers: () => offers,
     running: () => running,
@@ -125,8 +127,8 @@ export function fakeShell(start: {
   const settingsListeners = new Set<(ref: FeatureRef, value: unknown) => void>();
   const options: ShellOptions = {
     packs: {
-      getRegisteredSurfaces: () => [...bindings.values()].map(({ binding }) => binding),
-      getAppExtension: (slot) => (slot === 'welcome' ? (start.welcome ?? (() => ({})))() : undefined),
+      surfaces: () => [...bindings.values()].map(({ binding }) => binding),
+      appExtension: (slot) => (slot === 'welcome' ? (start.welcome ?? (() => ({})))() : undefined),
       surfaceBindings: () => bindings,
       designation: (role) => start.designations?.[role],
     },

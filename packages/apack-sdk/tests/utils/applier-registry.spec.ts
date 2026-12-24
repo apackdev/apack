@@ -5,8 +5,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { applyRecord, importCompiledContent, type ApplyRecord, type ContentApplier, type ApplyContext } from '../../src/utils/index.ts';
 import { startTestRuntime, testPacks } from '../../src/testing/index.ts';
 
-// The registered packs' appliers (a registration's `appliers`): the stand-in's, which the specs fill. The host's
-// registry refuses two appliers for one key (host tests/packs/registered-lookups.spec.ts).
+// The registered packs' appliers (a registration's `appliers`): the stand-in's, which the specs fill. In the app each
+// part of a pack's `content` has one (host tests/packs/registry.spec.ts).
 startTestRuntime();
 const registerAppliers = (packId: string, appliers: ContentApplier[]) => testPacks.appliers.set(packId, appliers);
 
