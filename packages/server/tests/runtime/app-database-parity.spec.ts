@@ -84,7 +84,7 @@ describe('what the tool writes', () => {
       untypedCreate('Document', { id: 'Document-app', ...page }).grant('daily');
     });
     /** All of it but what is its own: its id, and its number */
-    const rowOf = (id: string) => ({ ...app.engine.getRow(id), id: undefined, shortCode: undefined });
+    const rowOf = (id: `Document-${string}`) => ({ ...app.engine.getRow(id), id: undefined, shortCode: undefined });
     expect(rowOf('Document-tool')).toEqual(rowOf('Document-app'));
     expect(rowOf('Document-tool')).toMatchObject({ title: 'the same', content: '', tags: [], favorite: false });
     expect(app.engine.getRow('Document-tool')?.shortCode).toMatch(/^DOC-\d+$/);
