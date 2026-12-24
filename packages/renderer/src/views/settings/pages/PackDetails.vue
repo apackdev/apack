@@ -1,7 +1,7 @@
 <template>
   <div ref="root" class="flex min-w-0 flex-col gap-4 text-xs">
     <section v-if="pack.contentOffers.length" :aria-labelledby="`${id}-decisions`" class="flex flex-col gap-2">
-      <h4 :id="`${id}-decisions`" class="font-medium text-fg-muted">Changed by you and by the pack</h4>
+      <h4 :id="`${id}-decisions`" class="font-medium text-fg-muted">Changed by you and the pack</h4>
       <div
         v-for="offer in pack.contentOffers"
         :key="offer.key"
@@ -11,36 +11,36 @@
       >
         <p class="break-words text-sm font-medium text-fg">{{ offer.label }}</p>
         <p class="mt-0.5 max-w-prose text-fg-muted">
-          You changed {{ offer.parts.length ? listed(offer.parts) : 'it' }}.
+          You changed {{ offer.parts.length ? listed(offer.parts) : 'this item' }}.
           {{
             offer.kind === 'update'
-              ? `${pack.name}${pack.version ? ` ${pack.version}` : ''} has another version, which replaces all of it, your changes too.`
-              : `${pack.name} no longer brings it.`
+              ? `${pack.name}${pack.version ? ` ${pack.version}` : ''} comes with a different version. Using it replaces the whole item, including your changes.`
+              : `${pack.name} no longer includes this item.`
           }}
         </p>
         <div class="mt-2 flex flex-wrap items-center gap-1">
-          <Button v-if="offer.kind === 'update'" size="sm" :disabled="isDeciding" @click="take(offer)">Take the pack’s version</Button>
+          <Button v-if="offer.kind === 'update'" size="sm" :disabled="isDeciding" @click="take(offer)">Use the pack’s version</Button>
           <Button size="sm" :disabled="isDeciding" @click="keep(offer)">Keep mine</Button>
           <Button v-if="offer.kind === 'removed'" size="sm" variant="ghost" tone="danger" :disabled="isDeciding" @click="discard(offer)">
-            Delete it
+            Delete
           </Button>
         </div>
       </div>
     </section>
 
     <section v-if="pack.contentKept.length" :aria-labelledby="`${id}-kept`" class="flex flex-col gap-2">
-      <h4 :id="`${id}-kept`" class="font-medium text-fg-muted">Kept as you changed it</h4>
+      <h4 :id="`${id}-kept`" class="font-medium text-fg-muted">Kept with your changes</h4>
       <ul class="divide-y divide-line rounded-md border border-line">
         <li v-for="kept in pack.contentKept" :key="kept.key" class="flex min-w-0 items-center gap-2 py-1 pl-3 pr-1">
           <span class="min-w-0 flex-1 truncate text-sm text-fg" :title="kept.label">{{ kept.label }}</span>
           <Button
             size="sm"
             variant="ghost"
-            :aria-label="`Take the pack’s version of ${kept.label}`"
+            :aria-label="`Use the pack’s version of ${kept.label}`"
             :disabled="isDeciding"
             @click="take(kept)"
           >
-            Take the pack’s version
+            Use the pack’s version
           </Button>
         </li>
       </ul>
@@ -55,7 +55,7 @@
       </template>
     </dl>
 
-    <Disclosure heading label="What it brings" class="-ml-1.5">
+    <Disclosure heading label="Contents" class="-ml-1.5">
       <template #about><span class="truncate">{{ summary }}</span></template>
       <div class="mt-1 flex flex-col gap-3 pl-1.5">
         <ul v-if="pack.features.length" class="flex flex-col gap-2">
@@ -110,7 +110,7 @@ async function decide(what: string, { key, label }: Item, name: 'restoreContentI
   await props.attempt(`Couldn’t ${what} ${label}`, () => askPacks(name, { packId: props.pack.id, key }));
   isDeciding.value = false;
 }
-const take = (item: Item) => decide('take the pack’s version of', item, 'restoreContentItem');
+const take = (item: Item) => decide('use the pack’s version of', item, 'restoreContentItem');
 const keep = (item: Item) => decide('keep your version of', item, 'dismissContentOffer');
 const discard = (item: Item) => decide('delete', item, 'deleteContentItem');
 
@@ -128,13 +128,13 @@ watch(
 const facts = computed(() => {
   const { pack } = props;
   const all: { name: string; value?: string | false; isProblem?: boolean }[] = [
-    { name: 'Id', value: pack.id },
-    { name: 'Declarations', value: !pack.version && 'They can’t be read', isProblem: true },
-    { name: 'Updates', value: pack.updatesWith === 'app' ? 'With the app' : pack.installedFrom ? `From ${pack.installedFrom}` : 'By you' },
-    { name: 'Last check', value: pack.updateCheckError, isProblem: true },
-    { name: 'In the app', value: pack.appSourceProblem, isProblem: true },
-    { name: 'Needs', value: pack.hostVersion && `apack ${pack.hostVersion}` },
-    { name: 'May use', value: listed(pack.permissions), isProblem: true },
+    { name: 'ID', value: pack.id },
+    { name: 'Manifest', value: !pack.version && 'Couldn’t be read', isProblem: true },
+    { name: 'Updates', value: pack.updatesWith === 'app' ? 'With apack' : pack.installedFrom ? `From ${pack.installedFrom}` : 'Manually' },
+    { name: 'Update check', value: pack.updateCheckError, isProblem: true },
+    { name: 'Built-in version', value: pack.appSourceProblem, isProblem: true },
+    { name: 'Requires', value: pack.hostVersion && `apack ${pack.hostVersion}` },
+    { name: 'Permissions', value: listed(pack.permissions), isProblem: true },
     { name: 'Installed', value: pack.installedAt && formatDate(pack.installedAt) },
     { name: 'Folder', value: pack.dir },
   ];
@@ -174,7 +174,7 @@ const summary = computed(() => {
 const partsOf = ({ hasSystem, surface, references, services }: Feature) =>
   [
     hasSystem && 'system',
-    surface && 'surface',
+    surface && 'view',
     references && Object.keys(references.types).length > 0 && `references: ${Object.keys(references.types).join(', ')}`,
     services.length > 0 && `services: ${services.join(', ')}`,
   ]

@@ -186,7 +186,7 @@ describe('explicit installation ownership', () => {
     const records = readInstalledPacks(recordsFile(), { strict: true });
     const other = shipPack('other-pack');
     await expect(restoreShippedPack('shipped-pack', other, packsDir, { installedPacksFile: recordsFile() })).rejects.toThrow(
-      'Restore expected pack',
+      'This is the pack',
     );
     expect(readPackBuild(path.join(packsDir, 'shipped-pack'))).toEqual(before);
     expect(fs.existsSync(path.join(packsDir, 'other-pack'))).toBe(false);
@@ -354,7 +354,7 @@ describe('explicit installation ownership', () => {
     fs.chmodSync(parent, 0o500);
     try {
       expect(await installShippedPacks(shipped, packsDir, { installedPacksFile: recordsFile() })).toMatchObject([
-        { outcome: 'failed', error: expect.stringContaining('Cannot save installation decisions') },
+        { outcome: 'failed', error: expect.stringContaining("Couldn't save the list of installed packs") },
       ]);
       expect(readPackBuild(path.join(packsDir, 'shipped-pack'))).toEqual(before);
       expect(readInstalledPacks(recordsFile(), { strict: true })).toEqual(records);
@@ -395,7 +395,7 @@ describe('explicit installation ownership', () => {
     syncBuiltinESMExports();
     try {
       await expect(uninstallPack('shipped-pack', packsDir, { installedPacksFile: recordsFile() })).rejects.toThrow(
-        'Cannot save installation decisions',
+        "Couldn't save the list of installed packs",
       );
       expect(movedAside).toBe(true);
       expect(readInstalledPacks(recordsFile(), { strict: true })).toEqual(before);
@@ -486,7 +486,7 @@ it('refuses an app update when ownership changes during preparation, retaining i
         writeInstalledPacks([{ id: 'shipped-pack', enabled: false, updatesWith: 'user' }], installedPacksFile);
       },
     }),
-  ).rejects.toThrow('no longer app-managed');
+  ).rejects.toThrow('no longer updated with apack');
   expect(readPackBuild(path.join(packsDir, 'shipped-pack')).revision).toBe(before);
   expect(readInstalledPacks(installedPacksFile, { strict: true })).toEqual([{ id: 'shipped-pack', enabled: false, updatesWith: 'user' }]);
 });

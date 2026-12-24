@@ -54,7 +54,7 @@ export async function reloadPackById(registry: PackRegistry, packId: string, bus
     return;
   }
   const problem = await reloadInPlace(registry, packId, path.join(packsDir, packId), bus);
-  if (problem) throw new Error(`${packId} was reloaded but ${problem}`);
+  if (problem) throw new Error(`${packId} was reloaded, but ${problem}`);
 }
 
 /** Loads what is in the pack's directory now over what runs; answers what went wrong once it had, and throws before */

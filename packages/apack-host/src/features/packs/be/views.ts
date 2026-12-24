@@ -67,7 +67,8 @@ function summarize(registry: PackRegistry): InstalledPackSummary[] {
       availableVersion: record.updatesWith === 'app' ? undefined : record.availableVersion,
       updateCheckError: record.updatesWith === 'app' ? undefined : record.updateCheckError,
       appUpdate,
-      appSourceProblem: record.updatesWith === 'app' ? sourceProblem || (!source ? 'App source is unavailable' : undefined) : undefined,
+      appSourceProblem:
+        record.updatesWith === 'app' ? sourceProblem || (!source ? "This version of apack doesn't include it" : undefined) : undefined,
       loadProblem: registry.loadProblem(id),
       dependencyProblems: [],
       ...contentOffersOf(id),
@@ -87,17 +88,17 @@ function summarize(registry: PackRegistry): InstalledPackSummary[] {
     const extensions = manifest.extensions;
     const dependencyProblems = Object.entries(manifest.dependencies ?? {}).flatMap(([id, spec]) => {
       const { range } = parsePackDependency(spec);
-      const requires = `Requires ${id}${range === '*' ? '' : ` (${range})`}.`;
-      if (unusable.has(id)) return [`${requires} Its installed build is unavailable.`];
+      const requires = `Requires ${id}${range === '*' ? '' : ` (${range})`}`;
+      if (unusable.has(id)) return [`${requires}, but the installed version can't be used.`];
       const provider = installed.get(id);
-      if (!provider) return [`${requires} Install the named pack.`];
+      if (!provider) return [`${requires}, which isn't installed.`];
       const { version } = provider.snapshot.manifest;
       if (range !== '*' && !satisfies(version, range, { includePrerelease: true })) {
-        return [`${requires} Installed version ${version} is incompatible.`];
+        return [`${requires}, but version ${version} is installed.`];
       }
-      if (!provider.enabled) return [`${requires} Enable the installed pack.`];
+      if (!provider.enabled) return [`${requires}, which is turned off.`];
       const problem = registry.loadProblem(id);
-      return problem ? [`${requires} The installed pack failed to load. ${problem}`] : [];
+      return problem ? [`${requires}, which isn't running: ${problem}`] : [];
     });
     return {
       ...base(manifest.id, dir, enabled),

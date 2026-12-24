@@ -7,7 +7,7 @@ const SHIPPED = fileURLToPath(new URL('../../../../../packages/default-setup/', 
 test('a pack that comes with the app can be turned off, removed, replaced and restored', async ({ app, appPage }) => {
   await app.openSettings('packs');
   const pack = appPage.getByRole('group', { name: NAME, exact: true });
-  const what = pack.getByRole('button', { name: `What to do with ${NAME}` });
+  const what = pack.getByRole('button', { name: `Actions for ${NAME}` });
   const choose = async (action: string) => {
     await what.click();
     await appPage.getByRole('menuitem', { name: action }).click();
@@ -15,7 +15,7 @@ test('a pack that comes with the app can be turned off, removed, replaced and re
 
   // How it is moved to another version says whose it is
   await pack.getByRole('button', { name: NAME, exact: true }).click();
-  await expect(pack.getByText('With the app', { exact: true })).toBeVisible();
+  await expect(pack.getByText('With apack', { exact: true })).toBeVisible();
   const isOn = pack.getByRole('switch', { name: NAME });
   await expect(isOn).toBeChecked();
   await isOn.click();
@@ -35,20 +35,20 @@ test('a pack that comes with the app can be turned off, removed, replaced and re
   // The same verified bytes can be deliberately user-owned; ownership is never inferred by equality.
   await choose('Replace with your own…');
   const replacing = appPage.getByRole('dialog', { name: `Replace ${NAME}` });
-  await replacing.getByRole('textbox', { name: 'Where it is' }).fill(SHIPPED);
+  await replacing.getByRole('textbox', { name: 'Source' }).fill(SHIPPED);
   await replacing.getByRole('button', { name: 'Replace' }).click();
   await app.waitForSurface('default-setup/threads');
   await expect(replacing).toBeHidden();
   await pack.getByRole('button', { name: NAME, exact: true }).click();
-  await expect(pack.getByText('By you', { exact: true })).toBeVisible();
+  await expect(pack.getByText('Manually', { exact: true })).toBeVisible();
   await expect(isOn).toBeChecked();
 
-  await choose('Restore the app’s version…');
+  await choose('Restore the built-in version…');
   await appPage
-    .getByRole('alertdialog', { name: `Restore the app’s version of ${NAME}?` })
+    .getByRole('alertdialog', { name: `Restore the built-in version of ${NAME}?` })
     .getByRole('button', { name: 'Restore' })
     .click();
-  await expect(pack.getByText('With the app', { exact: true })).toBeVisible();
+  await expect(pack.getByText('With apack', { exact: true })).toBeVisible();
   await expect(isOn).toBeChecked();
   await app.waitForSurface('default-setup/threads');
 });

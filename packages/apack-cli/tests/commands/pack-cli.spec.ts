@@ -154,7 +154,7 @@ describe('pack CLI: install', () => {
     const noManifest = path.join(tmpDir, 'no-manifest');
     fs.mkdirSync(noManifest, { recursive: true });
 
-    await expect(install([noManifest])).rejects.toThrow(/No apack.json/);
+    await expect(install([noManifest])).rejects.toThrow(/no apack\.json/);
   });
 
   it('refuses symlinks in built output before replacing the installed copy', async () => {

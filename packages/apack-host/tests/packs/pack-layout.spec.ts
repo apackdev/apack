@@ -653,7 +653,7 @@ describe('what an archive may unpack', () => {
     const destination = path.join(tmp, 'extract/into');
 
     await expect(extractPackArchive(archiveOf(...pack, entry), destination)).rejects.toThrow(
-      `Pack archive crafted.tgz holds what a pack can't: ${named}`,
+      `crafted.tgz contains files that a pack can't include: ${named}`,
     );
 
     expect(fs.existsSync(destination)).toBe(false);
@@ -676,7 +676,7 @@ describe('what an archive may unpack', () => {
     const file = path.join(tmp, 'crafted.zip');
     fs.writeFileSync(file, zipOf(zippedPack, entry));
     await expect(installPackFromLocal(file, path.join(tmp, 'packs'))).rejects.toThrow(
-      `Pack archive crafted.zip holds what a pack can't: ${named}`,
+      `crafted.zip contains files that a pack can't include: ${named}`,
     );
   });
 
@@ -770,7 +770,7 @@ describe('verified installation candidate', () => {
       const beforePlace = vi.fn();
       try {
         await expect(installPackFromLocal(source, packsDir, { beforePlace })).rejects.toThrow(
-          kind === 'unsealed-change' ? 'checksum mismatch runtime/index.cjs' : 'Pack changed while preparing installation',
+          kind === 'unsealed-change' ? 'checksum mismatch runtime/index.cjs' : 'The pack changed while it was being installed',
         );
         expect(beforePlace).not.toHaveBeenCalled();
         expect(readPackBuild(installed.dir).revision).toBe(before);
@@ -829,7 +829,7 @@ describe('verified installation candidate', () => {
     const beforePlace = vi.fn();
     try {
       await expect(installPackFromLocal(source, packsDir, { hostVersion: '0.3.14', beforePlace })).rejects.toThrow(
-        field === 'hostVersion' ? '>=9.0.0' : 'Pack identity changed',
+        field === 'hostVersion' ? '>=9.0.0' : 'The pack changed while it was being installed',
       );
       expect(changed).toBe(true);
       expect(beforePlace).not.toHaveBeenCalled();

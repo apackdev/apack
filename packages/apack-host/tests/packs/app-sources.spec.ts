@@ -165,7 +165,7 @@ describe('app-shipped source declarations', () => {
         installedPacksFile: records,
         expectedSourceRevision: offer.sourceRevision,
       }),
-    ).rejects.toThrow('changed before restoration acceptance');
+    ).rejects.toThrow('that comes with apack has changed');
     expect(fs.readFileSync(records, 'utf8')).toBe(before);
     expect(readPackBuild(path.join(packs, 'default-pack')).revision).toBe(incumbent.revision);
   });

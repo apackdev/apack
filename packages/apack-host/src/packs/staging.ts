@@ -253,10 +253,9 @@ export class PlacementUnconfirmedError extends Error {
   readonly removedPath: string;
 
   constructor(id: string, removedPath: string, cause: Error) {
-    super(
-      `The change to "${id}" is visible but its durability is unconfirmed. ` + `Check the pack after restarting apack. ${cause.message}`,
-      { cause },
-    );
+    super(`"${id}" was changed, but the change may not survive a power loss. Check the pack after you restart apack. ${cause.message}`, {
+      cause,
+    });
     this.removedPath = removedPath;
   }
 }

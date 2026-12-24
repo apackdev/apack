@@ -213,7 +213,7 @@ export async function startApp(): Promise<App> {
     runtime.services.settings.enterRecovery();
     // This process stays host-only even once they are repaired: the packs start when the app does again
     packs.catalog.setSettingsAdmission(() => {
-      throw new Error('Restart the app after repairing settings before changing packs.');
+      throw new Error('Restart apack before you change packs. It was started to repair your settings.');
     });
   }
 

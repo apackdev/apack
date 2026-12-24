@@ -356,7 +356,7 @@ if (module.exports.registration) module.exports.registration.declarationRevision
     sealPack(dir);
     bus.send.mockClear();
     await expect(reloadPackById(registry, SHIPPED_ID, bus as never)).rejects.toThrow(
-      new RegExp(`${SHIPPED_ID} was reloaded but .*initialization failed`),
+      new RegExp(`${SHIPPED_ID} was reloaded, but .*initialization failed`),
     );
     expect(bus.send).toHaveBeenCalledWith({ type: 'RELOAD_PACK', packId: SHIPPED_ID, systemIds: [`${SHIPPED_ID}/widget`] });
     expect(bus.send).toHaveBeenCalledWith({ type: 'PACK_CHANGED', packId: SHIPPED_ID });

@@ -56,22 +56,20 @@ describe('what a pack declares, whether or not it runs', () => {
     using packs = await runPacks();
     const problems = async () => (await packs.readAgain())!.dependencyProblems;
     try {
-      expect(await problems()).toEqual(['Requires starter-a (^1.0.0). Install the named pack.']);
+      expect(await problems()).toEqual(["Requires starter-a (^1.0.0), which isn't installed."]);
       writeInstalledPackFixture(provider, { id: 'starter-a', name: 'Original starter', version: '2.0.0' });
-      expect(await problems()).toEqual(['Requires starter-a (^1.0.0). Installed version 2.0.0 is incompatible.']);
+      expect(await problems()).toEqual(['Requires starter-a (^1.0.0), but version 2.0.0 is installed.']);
       expect(setPackEnabled('starter-a', false)).toBe(true);
-      expect(await problems()).toEqual(['Requires starter-a (^1.0.0). Installed version 2.0.0 is incompatible.']);
+      expect(await problems()).toEqual(['Requires starter-a (^1.0.0), but version 2.0.0 is installed.']);
       writeInstalledPackFixture(provider, { id: 'starter-a', name: 'Original starter', version: '1.1.0' });
-      expect(await problems()).toEqual(['Requires starter-a (^1.0.0). Enable the installed pack.']);
+      expect(await problems()).toEqual(['Requires starter-a (^1.0.0), which is turned off.']);
       expect(setPackEnabled('starter-a', true)).toBe(true);
       registry.recordLoadProblem('starter-a', 'Its engine failed to initialize.');
-      expect(await problems()).toEqual([
-        'Requires starter-a (^1.0.0). The installed pack failed to load. Its engine failed to initialize.',
-      ]);
+      expect(await problems()).toEqual(["Requires starter-a (^1.0.0), which isn't running: Its engine failed to initialize."]);
       registry.clearLoadProblem('starter-a');
       expect(await problems()).toEqual([]);
       fs.rmSync(path.join(provider, PACK_LAYOUT.integrity));
-      expect(await problems()).toEqual(['Requires starter-a (^1.0.0). Its installed build is unavailable.']);
+      expect(await problems()).toEqual(["Requires starter-a (^1.0.0), but the installed version can't be used."]);
     } finally {
       registry.clearLoadProblem('starter-a');
     }

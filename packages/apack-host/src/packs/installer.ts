@@ -125,7 +125,7 @@ function readValidManifest(dir: string): PackManifest {
     throw new Error(
       fs.existsSync(path.join(dir, PACK_FILE))
         ? `The pack at ${dir} is not built. Run "apack pack build" first.`
-        : 'No apack.json found in pack source',
+        : "This isn't a pack: it has no apack.json",
     );
   }
 
@@ -258,10 +258,9 @@ export async function updateShippedPack(
   options: InstallOptions & { installedPacksFile: string; expectedSourceRevision: string },
 ): Promise<InstallResult> {
   const record = readInstalledPacks(options.installedPacksFile, { strict: true }).find((record) => record.id === id);
-  if (record?.updatesWith !== 'app') throw new Error(`Pack "${id}" is user-managed; use Restore to resume app updates`);
-  if (!fs.existsSync(path.join(packsDir, id))) throw new Error(`Pack "${id}" is not installed; use Restore`);
-  if (record.shippedRevision === options.expectedSourceRevision)
-    throw new Error(`App source "${id}" is unchanged; use Restore to reinstall`);
+  if (record?.updatesWith !== 'app') throw new Error(`"${id}" isn't updated with apack. To change that, restore the built-in version.`);
+  if (!fs.existsSync(path.join(packsDir, id))) throw new Error(`"${id}" isn't installed`);
+  if (record.shippedRevision === options.expectedSourceRevision) throw new Error(`"${id}" is already up to date`);
   return installAppPackSource(id, source, packsDir, options, 'update');
 }
 
@@ -275,8 +274,7 @@ function installAppPackSource(
   return installPackFromLocal(source, packsDir, {
     ...options,
     beforePlace: (manifest) => {
-      if (manifest.id !== id)
-        throw new Error(`${operation === 'restore' ? 'Restore' : 'Update'} expected pack "${id}", received "${manifest.id}"`);
+      if (manifest.id !== id) throw new Error(`This is the pack "${manifest.id}", not "${id}"`);
       options.beforePlace?.(manifest);
     },
     recordRow: (previous, candidate) => {
@@ -284,11 +282,9 @@ function installAppPackSource(
         options.expectedSourceRevision !== undefined
         && shippedPackRevision(candidate.integrity.files) !== options.expectedSourceRevision
       ) {
-        throw new Error(
-          `App source "${id}" changed before ${operation === 'restore' ? 'restoration' : 'update'} acceptance; retry the complete build`,
-        );
+        throw new Error(`The version of "${id}" that comes with apack has changed. Try again.`);
       }
-      if (operation === 'update' && previous.updatesWith !== 'app') throw new Error(`Pack "${id}" is no longer app-managed`);
+      if (operation === 'update' && previous.updatesWith !== 'app') throw new Error(`"${id}" is no longer updated with apack`);
       return appInstallationRecord(previous, candidate, operation === 'restore');
     },
   });
@@ -323,7 +319,7 @@ function withInstallationRecord(file: string, id: string, update: (record: PackR
   const next = previous.some((record) => record.id === id)
     ? previous.map((existing) => (existing.id === id ? record : existing))
     : [...previous, record];
-  if (!writeInstalledPacks(next, file)) throw new Error(`Cannot save installation decisions: ${file}`);
+  if (!writeInstalledPacks(next, file)) throw new Error(`Couldn't save the list of installed packs: ${file}`);
   return accept();
 }
 
@@ -344,7 +340,7 @@ function preparePack(sourceDir: string, packsDir: string, expected: PackIntegrit
   unwind.defer(() => fs.rmSync(incoming, { recursive: true, force: true }));
   fs.cpSync(fs.realpathSync(sourceDir), incoming, { recursive: true });
   if (!isDeepStrictEqual(verifyPack(incoming), expected)) {
-    throw new Error('Pack changed while preparing installation; retry with the complete pack');
+    throw new Error('The pack changed while it was being installed. Try again.');
   }
   unwind.move();
   return incoming;
@@ -376,8 +372,7 @@ async function installFromDirectory(dir: string, packsDir: string, options: Inst
     );
   }
   const integrity = verifyPack(layoutDir);
-  if (integrity.id !== manifestSource.id)
-    throw new Error('Pack identity changed while preparing installation; retry with the complete pack');
+  if (integrity.id !== manifestSource.id) throw new Error('The pack changed while it was being installed. Try again.');
   using incomingGuard = new DisposableStack();
   const incoming = preparePack(layoutDir, packsDir, integrity);
   incomingGuard.defer(() => fs.rmSync(incoming, { recursive: true, force: true }));
@@ -462,7 +457,7 @@ export async function installPackFromLocal(
     extractZip(resolved, tmpDir);
     root = findPackRoot(tmpDir);
   } else {
-    throw new Error('Source must be a directory, .zip, or .tgz file');
+    throw new Error('Choose a folder, a .tgz file or a .zip file');
   }
   return await installFromDirectory(root, packsDir, options);
 }
@@ -472,7 +467,7 @@ export async function installPackFromUrl(url: string, targetPacksDir?: string, o
   using tmp = fs.mkdtempDisposableSync(path.join(os.tmpdir(), 'apack-install-'));
   const filename = new URL(url).pathname.split('/').pop() || 'pack.tgz';
   if (!/\.(tgz|tar\.gz|zip)$/.test(filename)) {
-    throw new Error('URL must point to a .tgz or .zip file');
+    throw new Error('The URL must point to a .tgz or .zip file');
   }
   const downloadPath = path.join(tmp.path, filename);
   if (!options.sha256) {
@@ -494,7 +489,7 @@ export async function installPackFromGitHub(slug: string, targetPacksDir?: strin
   const [ownerRepo, tag] = slug.split('@');
   const [owner, repo] = ownerRepo.split('/');
   if (!owner || !repo) {
-    throw new Error('GitHub slug must be in the format owner/repo or owner/repo@tag');
+    throw new Error('Enter a GitHub repository as owner/repo or owner/repo@tag');
   }
 
   const apiUrl = tag
@@ -502,19 +497,16 @@ export async function installPackFromGitHub(slug: string, targetPacksDir?: strin
     : `https://api.github.com/repos/${owner}/${repo}/releases/latest`;
 
   const release = (await (await githubFetch(apiUrl)).json()) as { assets: GitHubReleaseAsset[] };
+  const asked = `${tag ? `Release ${tag}` : 'The latest release'} of ${owner}/${repo}`;
   const tgzAsset = release.assets.find((a) => a.name.endsWith('.tgz'));
-  if (!tgzAsset) {
-    throw new Error(`No .tgz asset found in release${tag ? ` ${tag}` : ' (latest)'}`);
-  }
+  if (!tgzAsset) throw new Error(`${asked} has no .tgz file`);
 
   // A release carries <archive>.sha256 beside its archive; without one, nothing says what was downloaded is the release
   let sha256 = options.sha256;
   if (!sha256) {
     const checksumAsset = release.assets.find((a) => a.name === `${tgzAsset.name}.sha256`);
     if (!checksumAsset) {
-      throw new Error(
-        `Release${tag ? ` ${tag}` : ' (latest)'} of ${owner}/${repo} has no ${tgzAsset.name}.sha256; attach one to the release, or install with a checksum you know`,
-      );
+      throw new Error(`${asked} has no ${tgzAsset.name}.sha256; attach one to the release, or install with a checksum you know`);
     }
     sha256 = (await (await fetchReleaseAsset(checksumAsset)).text()).trim().split(/\s+/)[0];
     if (!/^[0-9a-f]{64}$/i.test(sha256)) {
@@ -567,7 +559,7 @@ export async function uninstallPack(
   if (path.dirname(packDir) !== packsDir) throw new Error(`"${packId}" is not a pack in ${packsDir}`);
 
   if (!fs.existsSync(packDir)) {
-    throw new Error(`Pack "${packId}" is not installed`);
+    throw new Error(`"${packId}" isn't installed`);
   }
 
   runPlacement(
