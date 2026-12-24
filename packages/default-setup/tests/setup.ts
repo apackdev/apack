@@ -9,15 +9,12 @@
  */
 if (typeof globalThis.localStorage === 'undefined') {
   const store = new Map<string, string>();
-  // FE code guards browser-only paths with `typeof window === 'undefined'`
-  // (e.g. terminalEventBus.prunePersistedOutputs), so window must exist or
-  // those paths silently no-op.
-  globalThis.window ??= globalThis as unknown as Window & typeof globalThis;
-  // And a surface may *listen* on it: the threads surface follows the pointer for as long as it runs, in a
-  // child actor. Node's global is not an EventTarget, so without these the invoke throws as the surface
-  // starts and every other child of it is lost with the actor — which is how four specs failed at once.
+  // FE code leaves out what only a browser has where there is no window, or none that can be listened on (the
+  // threads surface follows the pointer for as long as it runs), so without these such a path would do nothing
+  // here and no spec would say so. Node's global is not an EventTarget.
   // Recording nothing: a spec that cares about the listeners spies on them (or runs in jsdom, where this
   // branch is not taken at all).
+  globalThis.window ??= globalThis as unknown as Window & typeof globalThis;
   const events = new EventTarget();
   globalThis.window.addEventListener ??= events.addEventListener.bind(events);
   globalThis.window.removeEventListener ??= events.removeEventListener.bind(events);

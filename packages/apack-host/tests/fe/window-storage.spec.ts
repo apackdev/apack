@@ -2,9 +2,8 @@
 // its storage, so it decides what moves and a window says where that is kept — which is why these cases run on
 // a fake rather than a window's `localStorage`.
 //
-// **There are no migrations to run today**, and that is the state these cases pin: the app has never shipped, so
-// the rename that would have needed the first one simply renamed the keys. What is left to check is the runner
-// around an empty list — that it records the version regardless, so a first real migration has a baseline, and
+// **There are no migrations to run today**, and that is the state these cases pin. What there is to check is the
+// runner around an empty list: that it records the version regardless, so a first real migration has a baseline, and
 // that it leaves a window alone when there is nothing to do.
 import { describe, expect, it } from 'vitest';
 import { runWindowStorageMigrations, type WindowStorage } from '../../src/fe/index.ts';

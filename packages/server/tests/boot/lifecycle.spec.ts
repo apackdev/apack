@@ -76,7 +76,7 @@ describe('boot lifecycle bridge', () => {
     portEmitter.emit('message', { data: { type: 'ping' } });
     expect(bridge.isShutdownRequested()).toBe(false);
 
-    // Shutdown arrives before WebSocket server is created
+    // Shutdown arrives before the start has registered its handler
     portEmitter.emit('message', { data: { type: 'shutdown' } });
     expect(bridge.isShutdownRequested()).toBe(true);
 

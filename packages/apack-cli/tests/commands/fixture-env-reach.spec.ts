@@ -11,9 +11,8 @@ import { fixtureEnv } from '../../src/commands/test';
  *
  * `apack pack test` is hermetic: it reads no machine state. `fixtureEnv` is where that is enforced, by
  * stripping the variables the fixture would otherwise read out of the caller's environment — and it is a
- * hand-written list of someone else's inputs, which is the shape that goes stale. It did: `E2E_DATA_DIR`
- * and `E2E_SCREENSHOT_DIR` were never added to it, so an exported one sent a test run at a directory the
- * user owns and, for the data dir, left it behind. `PACK_DIR` with no manifest was a third.
+ * hand-written list of someone else's inputs, which is the shape that goes stale. One that is missing from it,
+ * `E2E_DATA_DIR` say, would send a test run at a directory the user owns.
  *
  * So the list is checked against its subject rather than maintained. The subject is derived twice over:
  * the fixture's own module graph, walked from its entry, and the `process.env` reads in those files, taken

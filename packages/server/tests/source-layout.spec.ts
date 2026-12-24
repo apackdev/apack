@@ -5,8 +5,8 @@
 // in one is looked for in the same place in the other.
 //
 // A folder named for a layer rather than a job — core, shared, lib, utils, common, helpers — takes whatever nobody
-// placed: `core/shared/debug/` held the log output, three words deep, for one importer. This says a new file belongs
-// to one of the jobs, and that app runtime belongs in @apackdev/host rather than here at all.
+// placed. This says a new file belongs to one of the jobs, and that app runtime belongs in @apackdev/host rather than
+// here at all.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
