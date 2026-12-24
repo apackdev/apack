@@ -15,7 +15,7 @@ export { hostManifest } from '../features/manifest.ts';
 export type { PackFERegistration } from '@apackdev/sdk/fe';
 export { describeFailure, type ShellClient, type ShellConnection, type ShellFailure } from './client.ts';
 export type { LoadedPackEntry } from '../packs/layout-types.ts';
-export { runWindowStorageMigrations, type WindowStorageMigration, type WindowStorage } from './window-storage/index.ts';
+export { runWindowStorageMigrations, type WindowStorage } from './window-storage/index.ts';
 export type { ShellPackFrontends } from './pack-frontends.ts';
 
 // The app shell (`features/application/fe/`)
@@ -54,7 +54,7 @@ export {
 } from '../features/packs/fe/frontends.ts';
 
 // The Settings view's machine, as the renderer pairs it with the view's components (`features/settings/fe/`)
-export { default as settingsMachine, settingsChrome, type SettingsContext, type SettingsEvents } from '../features/settings/fe/machine.ts';
+export { default as settingsMachine, settingsChrome, type SettingsContext } from '../features/settings/fe/machine.ts';
 export type { DataEnd, DataWork, SettingsFeature } from '../features/settings/asks.ts';
 
 // The Developer page: what it asks and follows, and what it makes of rows, code and log lines (`features/developer/`)

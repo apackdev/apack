@@ -8,7 +8,6 @@ import type { _HOST_SERVICE_NAMES } from './names.ts';
 import type { SettingsAdmin } from './settings.ts';
 
 export { _packSettings, services, type AppServices } from './app-services.ts';
-export { _HOST_SERVICE_NAMES } from './names.ts';
 export { historyView } from './history-view.ts';
 export type { AppDataService, BackupDatabase, BackupSummary, RestoredBackup, UnknownEntityType } from './app-data.ts';
 export type { OnboardingService } from './onboarding.ts';

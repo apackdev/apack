@@ -11,7 +11,7 @@ export interface SettingsContext {
   help: HelpContext;
 }
 
-export type SettingsEvents = { type: 'PAGE.OPEN'; page: string } | { type: 'SEARCH'; query: string } | TrailClickEvent | HelpEvent;
+type SettingsEvents = { type: 'PAGE.OPEN'; page: string } | { type: 'SEARCH'; query: string } | TrailClickEvent | HelpEvent;
 
 type SettingsShape = {
   data: SettingsContext;
