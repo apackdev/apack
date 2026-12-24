@@ -97,7 +97,7 @@ import { isChatShut, useShell } from '@apackdev/sdk/fe';
 import Checkbox from '@apackdev/ui/design/Checkbox';
 import Dialog from '@apackdev/ui/design/Dialog';
 import ImageLightbox from '@apackdev/ui/design/ImageLightbox';
-import PanelResizer from '@apackdev/ui/layout/panel-resizer';
+import PanelResizer from '@apackdev/ui/design/PanelResizer';
 import Setup from '#extensions/app/Setup.vue';
 import type { Where } from '#features/agents/be/agents.ts';
 import { openSurface, useFeature, useSettings, useState } from '#generated/fe.ts';

@@ -30,7 +30,7 @@ import { codeFor, HOST, type CatalogItem, type DeveloperFeature } from '@apackde
 import { confirm, useFeature, usePlace } from '@apackdev/sdk/fe';
 import EmptyState from '@apackdev/ui/design/EmptyState';
 import LoadState from '@apackdev/ui/design/LoadState';
-import PanelResizer from '@apackdev/ui/layout/panel-resizer';
+import PanelResizer from '@apackdev/ui/design/PanelResizer';
 import { usePanelSize } from '../panel-size.ts';
 import type { DeveloperPlaces, RowsPlace } from '../places.ts';
 import CatalogList from './CatalogList.vue';

@@ -76,7 +76,7 @@ import EmptyState from '@apackdev/ui/design/EmptyState';
 import LoadState from '@apackdev/ui/design/LoadState';
 import SearchBox from '@apackdev/ui/design/SearchBox';
 import { formatCount } from '@apackdev/ui/format';
-import PanelResizer from '@apackdev/ui/layout/panel-resizer';
+import PanelResizer from '@apackdev/ui/design/PanelResizer';
 import { usePanelSize } from '../panel-size.ts';
 import { PAGE, type RowsPlace } from '../places.ts';
 import DataTable from './DataTable.vue';

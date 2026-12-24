@@ -246,6 +246,11 @@
       "types": "./dist/design/NumberField.d.ts",
       "default": "./dist/design/NumberField.js"
     },
+    "./design/PanelResizer": {
+      "@apackdev/source": "./src/design/PanelResizer.ts",
+      "types": "./dist/design/PanelResizer.d.ts",
+      "default": "./dist/design/PanelResizer.js"
+    },
     "./design/Picker": {
       "@apackdev/source": "./src/design/Picker.ts",
       "types": "./dist/design/Picker.d.ts",
@@ -365,11 +370,6 @@
       "@apackdev/source": "./src/format.ts",
       "types": "./dist/format.d.ts",
       "default": "./dist/format.js"
-    },
-    "./layout/panel-resizer": {
-      "@apackdev/source": "./src/layout/panel-resizer.ts",
-      "types": "./dist/layout/panel-resizer.d.ts",
-      "default": "./dist/layout/panel-resizer.js"
     },
     "./monaco/EditorFrame": {
       "@apackdev/source": "./src/monaco/EditorFrame.ts",

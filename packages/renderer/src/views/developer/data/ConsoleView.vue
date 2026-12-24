@@ -67,7 +67,7 @@ import Button from '@apackdev/ui/design/Button';
 import CodeEditor from '@apackdev/ui/design/CodeEditor';
 import Kbd from '@apackdev/ui/design/Kbd';
 import TextArea from '@apackdev/ui/design/TextArea';
-import PanelResizer from '@apackdev/ui/layout/panel-resizer';
+import PanelResizer from '@apackdev/ui/design/PanelResizer';
 import { useDslLibs } from '@apackdev/ui/monaco/scripts';
 import { usePanelSize } from '../panel-size.ts';
 import CodeResult from './CodeResult.vue';

@@ -37,31 +37,25 @@
 <script setup lang="ts">
 import { ref, computed, nextTick, onUnmounted } from 'vue';
 
-interface Props {
+/** The edge between two parts of a page, which moves it as it is dragged, or by the arrows */
+const { orientation } = defineProps<{
+  /** How the parts stand: `horizontal` is beside each other, and `vertical` one over the other */
   orientation: 'horizontal' | 'vertical';
-  min?: number;
-  max?: number;
-  collapsed?: boolean;
+  /** What it does: `Resize the list` */
+  label: string;
+  /** Takes no room of its own, and is seen while the pointer is on it */
   subtle?: boolean;
-  /** What a screen reader calls it */
-  label?: string;
-}
-
-const props = withDefaults(defineProps<Props>(), {
-  min: 200,
-  max: Infinity,
-  collapsed: false,
-  subtle: false,
-  label: 'Resize panel',
-});
-
-const emit = defineEmits<{
-  (e: 'resize', delta: number): void;
-  (e: 'click'): void;
-  (e: 'right-click'): void;
 }>();
 
-const isHorizontal = computed(() => props.orientation === 'horizontal');
+const emit = defineEmits<{
+  /** By how many pixels, which are fewer than none to the left and up */
+  'resize': [by: number];
+  /** It was pressed, and not dragged */
+  'click': [];
+  'right-click': [];
+}>();
+
+const isHorizontal = computed(() => orientation === 'horizontal');
 
 const barRef = ref<HTMLElement>();
 // How much of the space it divides is before it

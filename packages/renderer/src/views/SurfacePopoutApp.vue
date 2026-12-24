@@ -26,7 +26,6 @@
         v-if="canShowPanel"
         orientation="horizontal"
         label="Resize side panel"
-        :collapsed="!isPanelOpen"
         @resize="handleInspectionResize"
         @click="send({ type: 'TOGGLE_INSPECTION_PANEL' })"
       />
@@ -47,7 +46,7 @@ import { computed } from 'vue';
 import { PanelRight } from 'lucide-vue-next';
 import { applicationState } from '@/main';
 import InspectionPanel from '@/views/layout/InspectionPanel.vue';
-import PanelResizer from '@apackdev/ui/layout/panel-resizer';
+import PanelResizer from '@apackdev/ui/design/PanelResizer';
 import SurfaceHeader, { type HeaderMenuItem } from '@/views/layout/SurfaceHeader.vue';
 import SurfacePane from '@/views/layout/SurfacePane.vue';
 import WindowControls from '@/views/layout/WindowControls.vue';
