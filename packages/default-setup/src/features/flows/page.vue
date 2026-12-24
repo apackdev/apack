@@ -3,12 +3,12 @@
     <!-- It stays while something is open, so its search and what is selected are there when the person comes back -->
     <FlowsHome
       v-show="!open && !ran"
-      :section="place.at('runs') ? 'runs' : 'flows'"
+      :section="ran || place.at('runs') ? 'runs' : 'flows'"
       @section="$event === 'runs' ? place.go('runs') : place.home()"
       @open="openFlow"
       @added="openFlow($event, true)"
     >
-      <FlowRuns @open="openRun" />
+      <FlowRuns :opened="ran?.id" @open="openRun" />
     </FlowsHome>
     <FlowEditor
       v-if="open"

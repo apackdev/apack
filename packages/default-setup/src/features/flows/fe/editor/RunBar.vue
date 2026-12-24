@@ -18,7 +18,7 @@ import Button from '@apackdev/ui/design/Button';
 import IconButton from '@apackdev/ui/design/IconButton';
 import { formatDateTime } from '@apackdev/ui/format';
 import { X } from 'lucide-vue-next';
-import { eventInWords } from '../../model/catalog.ts';
+import { startInWords } from '../../model/catalog.ts';
 import { STATUS_WORDS } from '../../model/run-tree.ts';
 import RunState from '../RunState.vue';
 import { useEditor } from './use-editor.ts';
@@ -28,5 +28,5 @@ const props = defineProps<{ run: RunTree }>();
 const emit = defineEmits<{ open: []; close: [] }>();
 
 const { catalog } = useEditor();
-const startedOn = computed(() => props.run.kind === 'flow' && props.run.event && eventInWords(catalog.value, props.run.event.name));
+const startedOn = computed(() => props.run.kind === 'flow' && startInWords(catalog.value, props.run));
 </script>

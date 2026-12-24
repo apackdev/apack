@@ -97,10 +97,20 @@ interface PluginTools {
   ): void;
 }
 
+const widths = Object.values(containers);
+
+/**
+ * What makes a class that holds from a width on win over one that always holds, and a wider one over a narrower. The window
+ * has a stylesheet and each pack one of its own, with the classes that it uses, so of two that are as strong the one loaded
+ * last would win: a pack that writes `flex-col` would undo the window's `@lg:flex-row`. It holds for whatever has a class,
+ * and adds less than a state does, so `hover:` wins over them all.
+ */
+const strengthOf = (width: string): string => ':not(html)'.repeat(Math.max(widths.indexOf(width), 0) + 1);
+
 /** A pane is as wide as the person made it, whatever the window is, so what it holds is laid out by its own width */
 function containerQueries({ addUtilities, matchVariant }: PluginTools): void {
   addUtilities({ '.\\@container': { 'container-type': 'inline-size' } });
-  matchVariant('@', (width) => `@container (min-width: ${width})`, {
+  matchVariant('@', (width) => `@container (min-width: ${width}) { &${strengthOf(width)} }`, {
     values: containers,
     sort: (a, b) => parseFloat(a.value) - parseFloat(b.value),
   });

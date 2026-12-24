@@ -83,8 +83,8 @@ describe('what a step is offered to read', () => {
   it('has the result before be that of whichever step ran last', () => {
     const lastOf = (...steps: FlowStep[]) => pathsFor(flow([...steps, target]), catalog, 'target').find(({ path }) => path === '$.last');
     expect(lastOf()).toBeUndefined();
-    expect(lastOf(notify)).toMatchObject({ from: 'Notify me', schema: { properties: { seen: { type: 'number' } } } });
-    expect(lastOf(notify, branch([ask]))).toMatchObject({ from: 'Whichever step ran last', schema: {} });
+    expect(lastOf(notify)).toMatchObject({ description: 'Notify me', schema: { properties: { seen: { type: 'number' } } } });
+    expect(lastOf(notify, branch([ask]))).toMatchObject({ description: 'Whichever ran last', schema: {} });
     expect(lastOf(notify, branch([ask]))).not.toHaveProperty('isUnsure');
   });
 

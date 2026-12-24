@@ -222,6 +222,14 @@ describe('a context menu', () => {
     expect(items()).toEqual([]);
   });
 
+  it('is opened by a right click on the box of a row that can be checked', async () => {
+    const box = () => h('input', { id: 'done', type: 'checkbox' });
+    await mount(ContextMenu, { items: [{ label: 'Delete' }] }, { default: () => list(box) });
+    expect(rightClick(document.getElementById('done')!)).toBe(false);
+    await settle();
+    expect(items()).toEqual(['Delete']);
+  });
+
   it('is opened under an element, and closed again, by code', async () => {
     let menu!: InstanceType<typeof ContextMenu>;
     const closed = vi.fn();

@@ -19,6 +19,8 @@ export interface RunnableFlow extends FlowDocument {
 export interface FlowEvent {
   name: string;
   payload: unknown;
+  /** It didn't happen: a person runs the flow as if it had */
+  isByHand?: true;
 }
 
 export type RunEnd = 'completed' | 'failed' | 'stopped';

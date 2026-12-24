@@ -1,5 +1,5 @@
 import type { Component } from 'vue';
-import { CircleAlert, CircleCheck, CircleHelp, Hourglass, KeyRound, ShieldQuestion } from 'lucide-vue-next';
+import { Bell, CircleAlert, CircleCheck, CircleHelp, Hourglass, KeyRound, ShieldQuestion } from 'lucide-vue-next';
 import type { AttentionReason } from '@apackdev/sdk/define';
 
 /** What each reason looks like */
@@ -10,4 +10,5 @@ export const REASONS: Record<AttentionReason, { readonly icon: Component; readon
   waiting: { icon: Hourglass, tone: 'text-warning' },
   error: { icon: CircleAlert, tone: 'text-danger' },
   done: { icon: CircleCheck, tone: 'text-success' },
+  notice: { icon: Bell, tone: 'text-info' },
 };

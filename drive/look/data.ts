@@ -10,13 +10,23 @@ import * as path from 'node:path';
 import type { Page } from '@playwright/test';
 import type { AppDriver } from '@apackdev/testing';
 import { installFakeAgents, type FakeAgents } from '../../packages/default-setup/tests/_support/fake-agents/install.ts';
+import { addFlows, type LookFlows } from './flows.ts';
 
 export interface LookData {
   /** The project's folder, a git repository with work in it that isn't committed */
   readonly project: string;
+  /**
+   * Has Code show the project, another checkout of it in which a merge met a conflict, a repository from elsewhere that would
+   * have git run programs, a folder without a repository, or no folder
+   */
+  show(what: 'project' | 'merge' | 'borrowed' | 'no repository' | 'nothing'): Promise<void>;
   /** A page for the in-app browser, served on this machine */
   readonly page: string;
   readonly agents: FakeAgents;
+  /** Has Claude Code be nowhere on this computer, or there again */
+  hideAgent(isHidden: boolean): Promise<void>;
+  /** The flows, unless the app wouldn't take them */
+  readonly flows?: LookFlows;
   /** What the app wouldn't take, each with why */
   readonly missing: readonly string[];
   remove(): void;
@@ -100,21 +110,37 @@ export const stations: Station[] = [
 ];
 `;
 
-function makeProject(project: string) {
-  const git = (...args: string[]) =>
+/** Runs git in one folder */
+type Git = (...args: string[]) => unknown;
+
+const gitIn =
+  (cwd: string): Git =>
+  (...args) =>
     execFileSync('git', args, {
-      cwd: project,
+      cwd,
       env: { PATH: process.env.PATH, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' },
       stdio: 'pipe',
     });
+
+/** A repository as it may come from somebody else: a setting and a hook of its own have git run programs */
+function makeBorrowed(folder: string) {
+  fs.mkdirSync(path.join(folder, '.git/hooks'), { recursive: true });
+  gitIn(folder)('init', '-qb', 'main');
+  gitIn(folder)('config', 'core.sshCommand', 'sh tools/fetch.sh');
+  fs.writeFileSync(path.join(folder, '.git/hooks/pre-commit'), '#!/bin/sh\nnpm test\n', { mode: 0o755 });
+  fs.writeFileSync(path.join(folder, 'tables.csv'), 'station,datum\nBrest,4.13\n');
+}
+
+function makeProject(project: string, other: string) {
+  const git = gitIn(project);
   const write = (file: string, text: string) => {
     fs.mkdirSync(path.dirname(path.join(project, file)), { recursive: true });
     fs.writeFileSync(path.join(project, file), text);
   };
-  const commit = (message: string, author: string, ago: number) => {
-    git('add', '-A');
+  const commit = (message: string, author: string, ago: number, run: Git = git) => {
+    run('add', '-A');
     const date = new Date(Date.now() - ago).toISOString();
-    git(
+    run(
       '-c',
       `user.name=${author}`,
       '-c',
@@ -139,6 +165,11 @@ function makeProject(project: string) {
   commit('Start with the list of stations', 'Robin Vale', 21 * DAY);
   write('src/tides.ts', `export const heightAt = (hours: number, datum: number) => datum + Math.cos(hours / 6.21);\n`);
   write('docs/design.md', DESIGN);
+  write('docs/pier.svg', PICTURE);
+  write('docs/heights.md', '# Heights\n\nEach height is in metres above the datum of the chart.\n');
+  // As it came from the harbour office, in the bytes of another time
+  fs.writeFileSync(path.join(project, 'docs/heights-1987.txt'), Buffer.from('Saint-Malo, relevé du 3 février: 6,78 m\n', 'latin1'));
+  fs.writeFileSync(path.join(project, 'docs/tables.bin'), Buffer.from([0x54, 0x49, 0x44, 0x45, 0, 0, 0, 1, 0xff, 0xfe]));
   commit('Work a height out from the harmonic constants', 'Ines Moreau', 12 * DAY);
   write('src/search.ts', SEARCH_BEFORE);
   write(
@@ -152,15 +183,34 @@ function makeProject(project: string) {
   git('branch', 'fix/time-zones');
   write('src/tides.ts', `export const heightAt = (hours: number, datum: number) => datum + 1.4 * Math.cos(hours / 6.21);\n`);
   git('stash', 'push', '-qm', 'Heights as Brest publishes them');
-  git('worktree', 'add', '-q', `${project}-time-zones`, 'fix/time-zones');
-  // What is being worked on: a change to commit, one that isn't ready, and a file git doesn't know
+  git('worktree', 'add', '-q', other, 'fix/time-zones');
+  mergeWithConflict(other, gitIn(other), commit);
+  // What is being worked on: a change to commit, two that aren't ready, one of them a file that is gone, and a file git
+  // doesn't know
   write('src/search.ts', SEARCH_AFTER);
   git('add', 'src/search.ts');
   write('docs/design.md', DESIGN.replace('- [ ] The stations', '- [x] The stations').replace('4 cm', '3 cm'));
+  fs.rmSync(path.join(project, 'docs/heights.md'));
   write(
     'src/moon.ts',
     `/** How much of the moon is lit, from 0 to 1 */\nexport const moonlight = (days: number) => (1 - Math.cos((2 * Math.PI * days) / 29.53)) / 2;\n`,
   );
+}
+
+/** Leaves a checkout in the middle of a merge, in which both sides changed the same line */
+function mergeWithConflict(folder: string, git: Git, commit: (message: string, author: string, ago: number, run: Git) => void) {
+  const changeTides = (line: string) => fs.writeFileSync(path.join(folder, 'src/tides.ts'), `${line}\n`);
+  git('checkout', '-q', 'feature/moon-phases');
+  changeTides(`export const heightAt = (hours: number, datum: number, moon = 1) => datum + moon * Math.cos(hours / 6.21);`);
+  commit('Let the moon raise the tide', 'Ines Moreau', 20 * HOUR, git);
+  git('checkout', '-q', 'fix/time-zones');
+  changeTides(`export const heightAt = (hours: number, datum: number, zone = 0) => datum + Math.cos((hours - zone) / 6.21);`);
+  commit('Work the hours out in the time zone of the station', 'Robin Vale', 4 * HOUR, git);
+  try {
+    git('merge', '-q', 'feature/moon-phases');
+  } catch {
+    // Git ends a merge that met a conflict as one that failed
+  }
 }
 
 const PATCH = `diff --git a/src/search.ts b/src/search.ts
@@ -393,10 +443,23 @@ const WEB_PAGE = `<!doctype html><html lang="en"><meta charset="utf-8"><meta nam
 const CONVERSATIONS: Record<string, string> = {
   'read src/search.ts then say The specs come first then run npm test': 'npm test',
   'ask Which name should come first? The shorter one, The one that begins with the words': 'Which name should come first',
-  'plan Fold both sides of the search': 'Fold both sides',
+  'plan Fold both sides of the search': 'The plan is ready',
   'think Two names may be the same without their accents then say I am comparing the names now then read README.md then wait for ever':
     'I am comparing the names now',
+  'read src/search.ts then say A station is found however its name is typed': 'A station is found however its name is typed',
 };
+/** Said while the agent it goes to isn't on this computer */
+const TO_NOBODY = 'Which stations have no datum yet?';
+
+/** What the app says in the corner of the window */
+export const notices = (page: Page) => page.getByRole('region', { name: 'Notifications' });
+
+/** Has it said no longer, which it may be already */
+export const dismiss = (page: Page) =>
+  notices(page)
+    .getByRole('button', { name: 'Dismiss' })
+    .click({ timeout: 1_000 })
+    .catch(() => {});
 
 /** Where a message to an agent is written */
 export const composerIn = (page: Page) => page.getByRole('form', { name: 'New message' }).locator('.ProseMirror');
@@ -405,7 +468,10 @@ export const composerIn = (page: Page) => page.getByRole('form', { name: 'New me
 export async function fill(app: AppDriver, page: Page): Promise<LookData> {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'apack-look-')));
   const project = path.join(root, 'tideline');
-  makeProject(project);
+  const other = `${project}-time-zones`;
+  makeProject(project, other);
+  const borrowed = path.join(root, 'tide-tables');
+  makeBorrowed(borrowed);
   const agents = installFakeAgents(path.join(root, 'agents'));
   const server = await serve();
   const address = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
@@ -429,43 +495,89 @@ export async function fill(app: AppDriver, page: Page): Promise<LookData> {
       appSettings,
       ['projects'],
       [
-        { name: 'Tideline', directories: [project, `${project}-time-zones`], color: '#3B82F6' },
+        { name: 'Tideline', directories: [project, other], color: '#3B82F6' },
         { name: 'Notes', directories: [path.join(root, 'agents')], color: '#10B981' },
       ],
     ),
   );
   await add('a name', () => set(appSettings, ['personal'], { name: 'Robin Vale', address: { city: 'Brest', country: 'FR' } }));
-  await add("the agents' programs", () =>
-    set(settingsOf('agents'), ['agents'], Object.fromEntries(Object.entries(agents.paths).map(([id, program]) => [id, { program }]))),
-  );
-  await add('the folder', () => app.send('default-setup/code', { type: 'SET_BASE_DIRECTORY', path: project }));
+  // A test run looks for no agent but the one it is told of: this one is there, and can't be started
+  const none = path.join(root, 'claude');
+  fs.writeFileSync(none, '', { mode: 0o600 });
+  async function hideAgent(isHidden: boolean) {
+    const programs = { ...agents.paths, ...(isHidden && { 'claude-code': none }) };
+    const value = Object.fromEntries(Object.entries(programs).map(([id, program]) => [id, { program }]));
+    const outcome = await set(settingsOf('agents'), ['agents'], value);
+    if (!outcome.ok) throw new Error(outcome.failure.message);
+  }
+  const folders = { project, 'merge': other, borrowed, 'no repository': path.join(root, 'agents'), 'nothing': '' };
+  const show: LookData['show'] = (what) => app.send('default-setup/code', { type: 'SET_BASE_DIRECTORY', path: folders[what] });
+  await add('the folder', () => show('project'));
   await add('threads', () => {
     const directory = path.join(root, 'threads');
     fs.mkdirSync(directory);
     fs.writeFileSync(path.join(directory, 'exported-threads.json'), JSON.stringify({ version: 2, threads: threads() }));
     return app.ask('default-setup/threads', 'import', { directory });
   });
+  /** Adds a page, under another when there is one, and answers its id */
+  const addPage = async (page: object, target?: unknown) => {
+    const added = await app.ask('default-setup/pages', 'add', { page, target });
+    if (!added.ok) throw new Error(added.failure.message);
+    return added.value;
+  };
   for (const [title, content] of Object.entries(pagesWith(`${address}pier.svg`)))
-    await add(`the page "${title}"`, () => app.ask('default-setup/pages', 'add', { page: { title, content } }));
+    await add(`the page "${title}"`, () => addPage({ title, content }));
+  await add('a list of tasks', async () => {
+    const list = await addPage({ title: 'Before the next version', type: 'tasklist' });
+    for (const [title, completed] of Object.entries(TASKS)) await addPage({ title, completed }, list);
+  });
+  await add('a folder on disk among the pages', () =>
+    app.ask('default-setup/pages', 'linkFolder', { directory: path.join(project, 'docs') }),
+  );
+  await add('pages in the trash', async () => {
+    const page = await addPage({ title: 'Heights of last year' });
+    for (const title of ['Brest', 'Saint-Malo']) await addPage({ title }, page);
+    return app.ask('default-setup/pages', 'trash', { ids: [page] });
+  });
+  // The page that the built-in pack brings, which Settings then offers to bring back
+  await add('a page of a pack in the trash', async () => {
+    await app.navigate('default-setup/pages');
+    await page.getByRole('treeitem', { name: 'Welcome to apack' }).click({ timeout: 10_000, button: 'right' });
+    await page.getByRole('menuitem', { name: 'Delete' }).click({ timeout: 10_000 });
+    // What it says of that is over what starts a chat
+    await notices(page).getByRole('button', { name: 'Dismiss' }).click({ timeout: 10_000 });
+  });
 
   await app.navigate('default-setup/threads');
-  for (const [script, answer] of Object.entries(CONVERSATIONS))
-    await add(`the conversation "${script}"`, async () => {
-      // The chat's own: the list of threads beside it has one too, which opens a form
-      await page
-        .getByRole('button', { name: /^New( thread)?$/ })
-        .last()
-        .click({ timeout: 10_000 });
-      await page.waitForFunction(() => !document.querySelector('[data-message-id]'), undefined, { timeout: 10_000 });
-      await composerIn(page).fill(script, { timeout: 10_000 });
-      await page.keyboard.press('Enter');
-      await page.locator('[data-sender="assistant"]').getByText(answer).last().waitFor({ timeout: 60_000 });
-    });
+  /** Says something in a chat of its own, and waits for what it is answered with */
+  async function talk(text: string, answer: string) {
+    // The chat's own: the list of threads beside it has one too, which opens a form
+    const chat = page.getByRole('region', { name: 'Chat', exact: true });
+    await chat.getByRole('button', { name: /^New( thread)?$/ }).click({ timeout: 10_000 });
+    await page.waitForFunction(() => !document.querySelector('[data-message-id]'), undefined, { timeout: 10_000 });
+    await composerIn(page).fill(text, { timeout: 10_000 });
+    await page.keyboard.press('Enter');
+    await page.locator('[data-sender="assistant"]').getByText(answer).last().waitFor({ timeout: 60_000 });
+  }
+  await add('an agent that is not here', async () => {
+    await hideAgent(true);
+    await talk(TO_NOBODY, 'was not found');
+  });
+  await add("the agents' programs", () => hideAgent(false));
+  for (const [script, answer] of Object.entries(CONVERSATIONS)) await add(`the conversation "${script}"`, () => talk(script, answer));
+
+  let flows: LookFlows | undefined;
+  await add('scripts and flows', async () => {
+    flows = await addFlows(app, root);
+  });
 
   return {
     project,
+    show,
     page: address,
     agents,
+    hideAgent,
+    flows,
     missing,
     remove() {
       server.close();
@@ -474,11 +586,19 @@ export async function fill(app: AppDriver, page: Page): Promise<LookData> {
   };
 }
 
+/** What is to be done, and whether it is */
+const TASKS = {
+  'Read the tables of next year': true,
+  'Ask Brest which datum its heights are above': false,
+  'Say when the tables were last read': false,
+};
+
 const pagesWith = (picture: string): Record<string, string> => ({
   'What the harbour office said': `Call with the harbour office, **Thursday**.
 
 - Their heights are above the *chart datum*, ours above mean sea level
 - They publish on the first of March
+- A search there finds *Málaga* for malaga
 
 They asked for a page that can be printed, and for the pier on it:
 

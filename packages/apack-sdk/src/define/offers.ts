@@ -31,8 +31,9 @@ export interface PaletteEntry<Id extends string = string> {
   readonly everywhere?: true;
   /**
    * The field of its surface's data that has to hold something for this to apply, or one inside it: `when: 'tabs.active'`,
-   * while a tab is open. Until then its keys are left to whatever else takes them, and the palette leaves it out. `null`,
-   * `false`, `0`, an empty text and an empty list are nothing
+   * while a tab is open; of a page, `when: 'at.Prompt'`, while it is at that place. Until then its keys are left to
+   * whatever else takes them, and the palette leaves it out. `null`, `false`, `0`, an empty text and an empty list are
+   * nothing
    */
   readonly when?: string;
   readonly event: OpenEvent;
@@ -73,8 +74,11 @@ export interface SearchHit extends Opens {
   readonly detailMarks?: readonly Mark[];
 }
 
-/** Why something needs a person: it waits for them to do something, or it ended and they haven't seen it yet (`done`, `error`) */
-export type AttentionReason = 'permission' | 'question' | 'auth' | 'waiting' | 'done' | 'error';
+/**
+ * Why something needs a person: it waits for them to do something, it ended and they haven't seen it yet (`done`, `error`), or
+ * it is there to be read (`notice`), which is shown in its own words alone
+ */
+export type AttentionReason = 'permission' | 'question' | 'auth' | 'waiting' | 'done' | 'error' | 'notice';
 
 /** One thing that needs a person, for as long as it does */
 export interface AttentionItem extends Opens {

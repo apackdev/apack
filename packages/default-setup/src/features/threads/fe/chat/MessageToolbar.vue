@@ -1,7 +1,7 @@
 <template>
   <div class="flex items-center overflow-hidden rounded-lg border border-line bg-raised shadow-popover">
     <span class="whitespace-nowrap border-r border-line px-3 py-1.5 text-xs text-fg-muted">
-      {{ formatMessageTime(new Date(message.timestamp)) }}
+      {{ formatTime(message.timestamp) }}
     </span>
     <ContextMenu v-if="isUser && (isTail || !message.status)" :items="more" label="Revert" :disabled="!!message.status">
       <IconButton
@@ -26,10 +26,10 @@ import { ChevronsUpDown, GitFork, RotateCcw, Undo2, X } from 'lucide-vue-next';
 import ContextMenu from '@apackdev/ui/design/ContextMenu';
 import CopyButton from '@apackdev/ui/design/CopyButton';
 import IconButton from '@apackdev/ui/design/IconButton';
+import { formatTime } from '@apackdev/ui/format';
 import type { IdOf } from '@apackdev/sdk/define';
 import type { ShownMessage } from '../../be/types.ts';
 import { fork, unqueue } from './chat-actions.ts';
-import { formatMessageTime } from './message-time.ts';
 import { TURN_BACK, type TurnBack } from './turn-back.ts';
 
 /** When a message was said, and what can be done with it */

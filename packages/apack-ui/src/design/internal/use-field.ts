@@ -63,8 +63,9 @@ export const FIELD_BOX =
 
 export const fieldBorder = (error: string | undefined): string => (error ? 'border-danger' : 'border-line-strong');
 
-/** The input inside such a box */
-export const FIELD_INPUT = 'w-full min-w-0 bg-transparent text-fg outline-none placeholder:text-fg-subtle disabled:cursor-not-allowed';
+/** The input inside such a box, which says with "…" that what it shows goes on */
+export const FIELD_INPUT =
+  'w-full min-w-0 text-ellipsis bg-transparent text-fg outline-none placeholder:text-fg-subtle disabled:cursor-not-allowed';
 
 export type FieldSize = 'sm' | 'md';
 export const FIELD_SIZES: Record<FieldSize, string> = { sm: 'h-6 text-xs', md: 'h-7 text-sm' };

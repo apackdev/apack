@@ -1,9 +1,10 @@
 <template>
   <ContextMenu ref="context" :items="menuFor" :label="label" :disabled="!menu" @open="selectForMenu">
+    <!-- eslint-disable-next-line vuejs-accessibility/interactive-supports-focus -- empty, Tab goes on to what stands in place of the rows -->
     <div
       ref="tree"
       role="tree"
-      tabindex="0"
+      :tabindex="rows.length > 0 ? 0 : -1"
       class="group/tree min-h-full outline-none"
       :aria-label="label"
       :aria-multiselectable="multiple || undefined"
@@ -42,7 +43,7 @@ export type { TreeMove, TreeNode, TreePlace } from './internal/tree-rows.ts';
 </script>
 
 <script setup lang="ts" generic="T">
-import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useId, useTemplateRef } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useId, useTemplateRef, watch } from 'vue';
 import { announce } from '../composables/announce.ts';
 import { useMoveKeys, type MoveKey } from '../composables/useMoveKeys.ts';
 import ContextMenu from './ContextMenu.vue';
@@ -169,6 +170,12 @@ const active = ref<string>();
 const activeIndex = computed(() => (active.value === undefined ? -1 : ids.value.indexOf(active.value)));
 /** Where a selection made with Shift starts: what was chosen last, or with nothing chosen where the keys were */
 let anchor: string | undefined;
+
+// A row the keys are on can go: deleted, renamed to another id, in a branch that closes. They go on from where it was
+watch(ids, (now, before) => {
+  if (active.value === undefined || now.includes(active.value) || document.activeElement !== tree.value) return;
+  active.value = now[Math.min(before.indexOf(active.value), now.length - 1)];
+});
 
 function goTo(id: string) {
   active.value = id;

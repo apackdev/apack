@@ -2,6 +2,7 @@
 // flow is shown with come from here too, since a step only holds ids.
 import type { FlowStep, FlowTrigger, PackStep, ParamSchema, ParamsSchema } from '@apackdev/sdk/define';
 import type { ModelId } from '@apackdev/sdk/models';
+import type { FlowRunNode } from '@apackdev/sdk/services';
 import { NO_PARAMS } from '#features/scripts/model/params.ts';
 import { scheduleInWords, type ScheduledEvent } from './schedule.ts';
 
@@ -93,10 +94,12 @@ export function triggerInWords(catalog: FlowCatalog, on: FlowTrigger['on']): str
   return eventOf(catalog, on)?.label ?? on.event;
 }
 
-/** What a run started on, in words */
-export function eventInWords(catalog: FlowCatalog, name: string): string {
-  if (name === SCHEDULED) return 'On its schedule';
-  return name === BY_HAND ? 'Run by hand' : (eventOf(catalog, { event: name })?.label ?? name);
+/** What started a run, in words */
+export function startInWords(catalog: FlowCatalog, { event, parentId }: Pick<FlowRunNode, 'event' | 'parentId'>): string {
+  if (parentId !== undefined) return 'Run by another flow';
+  if (!event) return '';
+  if (event.isByHand) return 'Run by hand';
+  return event.name === SCHEDULED ? 'On its schedule' : triggerInWords(catalog, { event: event.name });
 }
 
 /** What a step is called: by its user, or else after what it does */

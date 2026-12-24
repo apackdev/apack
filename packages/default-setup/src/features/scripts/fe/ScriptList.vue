@@ -60,7 +60,7 @@
 <script setup lang="ts">
 import { computed, h, ref, type FunctionalComponent } from 'vue';
 import { Copy, Download, Ellipsis, Palette, Pencil, Plus, SquareFunction, Upload } from 'lucide-vue-next';
-import { notify } from '@apackdev/sdk/fe';
+import { notify, usePageCommands } from '@apackdev/sdk/fe';
 import type { TagNumber } from '@apackdev/ui/design/Badge';
 import Button from '@apackdev/ui/design/Button';
 import EmptyState from '@apackdev/ui/design/EmptyState';
@@ -151,10 +151,19 @@ const newItems: MenuItem[] = [
   { label: 'Action', icon: KIND_ICONS.action, run: () => void add('action') },
   { label: 'Prompt', icon: KIND_ICONS.prompt, run: () => void add('prompt') },
 ];
+const importSome = () => void importChosen('script', run.importFiles);
 const moreItems = (): MenuItem[] => [
-  { label: 'Import…', icon: Upload, run: () => void importChosen('script', run.importFiles) },
+  { label: 'Import…', icon: Upload, run: importSome },
   { label: query.value || kind.value !== 'all' ? 'Export these…' : 'Export all…', icon: Download, run: () => exportThese(shown.value) },
 ];
+
+// It is there while a script is open too, so another can be made then
+usePageCommands({
+  'new-action': () => void add('action'),
+  'new-prompt': () => void add('prompt'),
+  'import': importSome,
+  'export': () => exportThese(props.scripts ?? []),
+});
 
 function menuOf(node: TreeNode<Row> | undefined): MenuItem[] {
   if (!node) return [{ heading: 'New' }, ...newItems, { separator: true }, ...moreItems()];

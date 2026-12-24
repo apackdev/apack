@@ -4,7 +4,7 @@
       <Button variant="solid" tone="accent" @click="chooseFolder">Choose a folder…</Button>
     </EmptyState>
     <section v-if="projects.length > 0" class="mx-auto max-w-60 px-3 pb-6" aria-label="Projects">
-      <h3 class="px-2 pb-1 text-2xs font-semibold uppercase tracking-wide text-fg-subtle">Projects</h3>
+      <h3 class="px-2 pb-1 text-xs font-medium text-fg-subtle">Projects</h3>
       <RowButton v-for="{ name, color, directories } in projects" :key="name" @click="openFolder(directories[0]!)">
         <template #icon><span class="h-2 w-2 shrink-0 rounded-full" :style="{ backgroundColor: color }" /></template>
         {{ name }}
