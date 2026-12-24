@@ -24,7 +24,7 @@
             label="File name"
             hide-label
             bare
-            class="file-name ml-[3.25rem] font-bold"
+            class="ml-[3.25rem] text-[1.5rem]/[1.3] font-bold"
             spellcheck="false"
             @change="rename"
             @keydown="onNameKey"
@@ -174,10 +174,3 @@ function onNameKey(event: KeyboardEvent) {
   }
 }
 </script>
-
-<style scoped>
-.file-name {
-  font-size: 1.5rem;
-  line-height: 1.3;
-}
-</style>

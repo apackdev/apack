@@ -49,7 +49,7 @@
               hide-label
               bare
               :rows="1"
-              class="page-title min-w-0 flex-1 pt-1 font-bold"
+              class="min-w-0 flex-1 pt-1 text-[1.75rem]/[1.25] font-bold"
               placeholder="Untitled"
               :model-value="title.text"
               :disabled="isTrashed"
@@ -58,7 +58,8 @@
             />
           </div>
 
-          <div class="page-facts flex flex-col gap-1.5 pb-3">
+          <!-- In line with the text, which leaves room on its left for what moves a block -->
+          <div class="flex flex-col gap-1.5 pb-3 pl-[3.25rem]">
             <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-fg-subtle">
               <Checkbox
                 v-if="isTask(page)"
@@ -103,7 +104,7 @@
             @image-click="showImage"
           />
 
-          <div class="page-facts flex flex-col gap-4">
+          <div class="flex flex-col gap-4 pl-[3.25rem]">
             <section v-if="below.length > 0">
               <h2 class="flex items-center gap-1 pb-1 text-xs font-medium text-fg-subtle">
                 Subpages
@@ -244,15 +245,3 @@ function showImage(source: string) {
   isImageOpen.value = true;
 }
 </script>
-
-<style scoped>
-/* The title of what is written, which is larger than anything around it */
-.page-title {
-  font-size: 1.75rem;
-  line-height: 1.25;
-}
-/* In line with the text, which leaves room on its left for what moves a block */
-.page-facts {
-  padding-left: 3.25rem;
-}
-</style>
