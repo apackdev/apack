@@ -81,7 +81,7 @@ const said = () => document.querySelector('[role="status"]')!.textContent;
 it('opens in its field over what can be done, and Enter does what is selected', async () => {
   const { chosen } = await open();
   expect(document.activeElement).toBe(field());
-  expect(listed()).toEqual(['Code: Save | New terminal', 'Surfaces: Go to Pages']);
+  expect(listed()).toEqual(['Code: Save | New terminal', 'Views: Go to Pages']);
   expect(selected()).toBe('Save');
   await press('ArrowDown');
   await press('ArrowDown');
@@ -135,7 +135,7 @@ it('names a feature that could not look, beside what the others found', async ()
   await fail(PAGES, 'The index is being built');
   await find(THREADS, 'The plan');
   expect(listed()).toEqual(['Threads: The plan']);
-  expect(document.querySelector('ul')!.textContent).toBe('Pages could not be searched: The index is being built');
+  expect(document.querySelector('ul')!.textContent).toBe('Couldn’t search Pages: The index is being built');
 });
 
 it('says that nothing was found, once nobody looks any more', async () => {
@@ -144,7 +144,7 @@ it('says that nothing was found, once nobody looks any more', async () => {
   expect(document.body.textContent).not.toContain('Nothing found');
   await find(PAGES);
   await find(THREADS);
-  expect(said()).toBe('Nothing found for “zebra”');
+  expect(said()).toBe('No results for “zebra”');
   expect(selected()).toBeUndefined();
   expect(await press('Enter')).toBe(false);
 });

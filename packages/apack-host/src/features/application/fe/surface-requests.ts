@@ -101,8 +101,8 @@ export const surfaceRequestHandlers = ({ catalog, runtime, entityOpening, curren
           { peer: 'shellNotify' },
           {
             type: 'ERROR',
-            title: "Couldn't open a surface",
-            detail: `A pack asked the app to open "${String(surface)}" with events it can't deliver`,
+            title: "Couldn't open a view",
+            detail: `A pack asked to open "${String(surface)}" in a way that apack doesn't support.`,
           },
         );
         return;
@@ -117,7 +117,7 @@ export const surfaceRequestHandlers = ({ catalog, runtime, entityOpening, curren
         return;
       }
       if (!currentSurface(data, surface) || !runtime.hasSurface(surface)) {
-        refuse({ tell, child }, { surface, select: false }, `The surface "${surface}" is no longer ready.`);
+        refuse({ tell, child }, { surface, select: false }, 'The view is no longer available.');
         return;
       }
       for (const e of events) tell({ peer: 'shellDeliver' }, { type: 'DELIVER', ref: surface, event: e });

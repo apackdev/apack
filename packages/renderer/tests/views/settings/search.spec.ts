@@ -21,7 +21,7 @@ beforeEach(async () => {
         id: 'side-panel',
         surface: 'host/application',
         label: 'Window',
-        title: 'Show or hide the side panel',
+        title: 'Show or hide side panel',
         initial: 'cmd+b',
         shortcut: 'cmd+shift+b',
         everywhere: true,
@@ -76,7 +76,7 @@ it.each([
 it('finds a command by its keys too, and changes them where they are found', async () => {
   await search('cmd+shift+b');
   expect(found()).toEqual(['Shortcuts']);
-  byRole('button', 'Clear Show or hide the side panel').click();
+  byRole('button', 'Clear Show or hide side panel').click();
   await settle();
   expect(settingsWindow.backend.asked.map(({ name, args }) => [name, args])).toMatchObject([
     ['update', { target: { kind: 'app' }, path: ['shortcuts', 'host/application/side-panel'], value: null }],
@@ -112,7 +112,7 @@ describe('the search across everything', () => {
 
   it('names the settings that it finds on a page', () => {
     expect(find('order')).toEqual([['Tasks', 'Order']]);
-    expect(find('side panel')).toEqual([['Shortcuts', 'Show or hide the side panel']]);
+    expect(find('side panel')).toEqual([['Shortcuts', 'Show or hide side panel']]);
   });
 
   it('says whose page it is that is called as another is', async () => {

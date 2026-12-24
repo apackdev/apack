@@ -53,7 +53,7 @@ export interface PaletteContents extends PaletteInput {
 
 /** Everything there is to do, surfaces to go to among it. A `>` narrows the palette to it */
 export const COMMANDS: SearchSource = { ref: 'commands', label: 'Commands' };
-const SURFACES: SearchSource = { ref: 'surfaces', label: 'Surfaces' };
+const SURFACES: SearchSource = { ref: 'surfaces', label: 'Views' };
 
 /** How many rows a kind has where it stands among others, and how many by itself */
 const FEW = 5;

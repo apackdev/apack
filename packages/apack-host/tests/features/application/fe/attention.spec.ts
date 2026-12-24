@@ -153,10 +153,7 @@ it('says which feature can’t list anything, beside what that listed last', () 
   connect();
   lists('mine/board', item('a'));
   following.get('mine/board')!({ ok: false, error: 'No such table', commit: 0 });
-  expect([keys(), shown().attentionProblems]).toEqual([
-    ['mine/board/a'],
-    { 'mine/board': 'Board can’t say what needs you: No such table' },
-  ]);
+  expect([keys(), shown().attentionProblems]).toEqual([['mine/board/a'], { 'mine/board': 'Couldn’t check Board: No such table' }]);
   lists('mine/chat', item('b'));
   expect(shown().attentionProblems).toHaveProperty(['mine/board']);
   lists('mine/board', item('a'));

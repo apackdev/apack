@@ -46,7 +46,7 @@ test('host preferences and shortcuts work with default-setup disabled', async ({
   await appPage.getByRole('button', { name: 'Application', exact: true }).click();
   await appPage.getByRole('checkbox', { name: 'Developer' }).check();
   await appPage.getByRole('button', { name: 'Shortcuts', exact: true }).click();
-  const shortcut = appPage.getByRole('button', { name: /^Previous surface: / });
+  const shortcut = appPage.getByRole('button', { name: /^Previous view: / });
   await shortcut.click();
   await appPage.keyboard.press('Control+Alt+9');
   await expect(shortcut).toContainText('9');
@@ -196,7 +196,7 @@ test('a shortcut follows what another window stores, and is stored as it is pres
     });
     await second.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(second.getByText('Saved', { exact: true })).toBeVisible();
-    const shortcut = appPage.getByRole('button', { name: /^Previous surface: / });
+    const shortcut = appPage.getByRole('button', { name: /^Previous view: / });
     await expect(shortcut).toContainText('F8');
     await shortcut.click();
     await appPage.keyboard.press('F7');

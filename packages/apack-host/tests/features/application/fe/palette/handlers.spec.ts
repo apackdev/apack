@@ -190,12 +190,12 @@ it('goes from surface to surface, and shows and hides the side panel, as command
     return [shown().activeSurfaceId, shown().panelSizes.inspectionWidth > 0];
   };
   // With three, going on isn't the way back
-  expect(run('Next surface')).toEqual(['mine/board', true]);
-  expect(run('Next surface')).toEqual(['mine/maps', true]);
-  expect(run('Previous surface')).toEqual(['mine/board', true]);
-  expect(run('Previous surface')).toEqual(['mine/notes', true]);
-  expect(run('Show or hide the side panel')).toEqual(['mine/notes', false]);
-  expect(run('Show or hide the side panel')).toEqual(['mine/notes', true]);
+  expect(run('Next view')).toEqual(['mine/board', true]);
+  expect(run('Next view')).toEqual(['mine/maps', true]);
+  expect(run('Previous view')).toEqual(['mine/board', true]);
+  expect(run('Previous view')).toEqual(['mine/notes', true]);
+  expect(run('Show or hide side panel')).toEqual(['mine/notes', false]);
+  expect(run('Show or hide side panel')).toEqual(['mine/notes', true]);
 });
 
 it('gives the keyboard back to the page of the browser it opened over, before what was chosen is done', () => {

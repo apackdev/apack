@@ -33,7 +33,7 @@ const hasSettings = useHasSettings();
 
 const items = computed((): MenuItem[] => {
   const { id, label } = props.surface;
-  const popsOut: MenuItem = { label: 'Pop out', icon: ExternalLink, run: () => void popOut(props.surface) };
+  const popsOut: MenuItem = { label: 'Open in new window', icon: ExternalLink, run: () => void popOut(props.surface) };
   if (id === HOST.settings) return [popsOut];
   return [
     ...(hasHelp(id) ? [{ label: `${label} help`, icon: CircleHelp, run: () => openFeatureHelp(id) }] : []),

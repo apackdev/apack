@@ -45,14 +45,14 @@ it('goes to any of the places the surface is within, and says which is open', as
 
 it('has no menu where the surface has none', async () => {
   await draw({ menuItems: [] });
-  expect(() => byRole('button', 'Surface menu')).toThrow('0 elements');
+  expect(() => byRole('button', 'More actions')).toThrow('0 elements');
 });
 
 it('moves the window, but not while the menu is open, which a press on it closes', async () => {
   await draw();
   const header = document.querySelector('header')!;
   expect(header.className).toContain('window-drag');
-  byRole('button', 'Surface menu').focus();
+  byRole('button', 'More actions').focus();
   await press('Enter');
   await settle();
   expect(header.className).not.toContain('window-drag');
@@ -63,7 +63,7 @@ it('moves the window, but not while the menu is open, which a press on it closes
 
 describe('the menu', () => {
   const choose = async (label: string) => {
-    byRole('button', 'Surface menu').focus();
+    byRole('button', 'More actions').focus();
     await press('Enter');
     await settle();
     byRole('menuitem', label).focus();
@@ -88,7 +88,7 @@ describe('the menu', () => {
 
   it('says which keys do the same as a row', async () => {
     await draw({ menuItems: [{ label: 'Side panel', shortcut: 'cmd+b', event: { type: 'TOGGLE' } }] });
-    byRole('button', 'Surface menu').focus();
+    byRole('button', 'More actions').focus();
     await press('Enter');
     await settle();
     expect(document.querySelector('[role="menuitem"]')!.getAttribute('aria-keyshortcuts')).toMatch(/\+B$/);

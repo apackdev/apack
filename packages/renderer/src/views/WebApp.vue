@@ -44,7 +44,7 @@
             "
             :breadcrumbs="isOnboarding || isAwaited ? [] : trail.crumbs"
             :menu-items="isOnboarding || isAwaited ? [] : allMenuItems"
-            :label="`${canvasSurface.label} Canvas`"
+            :label="canvasSurface.label"
             :header-class="canvasSurface.options?.headerClass"
           >
             <SurfacePane v-if="!isAwaited" :surface="canvasSurface" area="canvas" :target="trail.target ?? ''" />
@@ -54,7 +54,7 @@
           <PanelResizer
             v-if="!isOnboarding"
             orientation="vertical"
-            label="Resize canvas"
+            label="Resize main area"
             :collapsed="chatMaximized || shell.data.panelSizes.canvasHeight >= 93"
             @resize="handleCanvasResize"
             @click="handleCanvasClick"
@@ -80,7 +80,7 @@
         <PanelResizer
           v-if="canShowPanel && !isOnboarding"
           orientation="horizontal"
-          label="Resize inspection panel"
+          label="Resize side panel"
           :collapsed="!isPanelOpen"
           @resize="handleInspectionResize"
           @click="handleInspectionClick"
@@ -90,7 +90,7 @@
         <InspectionPanel
           v-if="canShowPanel && shell.data.panelSizes.inspectionWidth > 0 && !isOnboarding"
           :style="{ width: `${shell.data.panelSizes.inspectionWidth}px` }"
-          :label="`${activeSurface.panel ? activeSurface.label : fallbackSurface?.label} Inspection`"
+          :label="`${activeSurface.panel ? activeSurface.label : fallbackSurface?.label} side panel`"
         >
           <SurfacePane v-if="activeSurface.panel" :surface="activeSurface" area="panel" />
           <SurfacePane v-else-if="fallbackShown && fallbackSurface" :surface="fallbackSurface" area="panel" />
@@ -186,7 +186,7 @@ const allMenuItems = computed<HeaderMenuItem[]>(() => {
       ? [{ label: 'Help', icon: CircleHelp, event: { type: 'APP_OPEN_SURFACE_HELP', surfaceId: currentSurfaceId.value } }]
       : []),
     {
-      label: 'Pop out',
+      label: 'Open in new window',
       icon: ExternalLink,
       event: { type: 'APP_POPOUT_SURFACE', surfaceId: currentSurfaceId.value },
       separator: surfaceItems.length > 0,
@@ -195,7 +195,7 @@ const allMenuItems = computed<HeaderMenuItem[]>(() => {
       ? [{ label: 'Settings', icon: SettingsIcon, event: { type: 'APP_OPEN_FEATURE_SETTINGS' } }]
       : []),
     {
-      label: 'Canvas',
+      label: 'Main area',
       icon: PanelTop,
       event: { type: 'APP_TOGGLE_CANVAS' },
       isActive: !chatMaximized.value,
