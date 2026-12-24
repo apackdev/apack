@@ -1,6 +1,6 @@
 // The code surface's `defaultBaseDirectory` is where the explorer opens. Changing it moves the explorer there at once;
-// any other change to the code settings, `baseDirectory` included (which the system writes itself as the explorer
-// moves), leaves the explorer where the user took it. Wherever it is, new threads work there too.
+// any other change to the code settings leaves the explorer where the user took it. Wherever it is, new threads work
+// there too, and without a default it is where the app starts the next time.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -9,6 +9,7 @@ import { GitWatcherService } from '@apackdev/git';
 import { getTestSettings, startApp } from '@apackdev/tools/testing/harness';
 import { cliService } from '#features/code/be/services/cli.ts';
 import { repositoryOf } from '#features/sourceControl/be/repositories.ts';
+import { query } from '#generated/ears.ts';
 
 const dirs: string[] = [];
 const tempDir = (): string => {
@@ -67,21 +68,30 @@ describe("the code explorer's directory", () => {
     expect(explorerDirectory()).toBe(defaultDir);
   });
 
-  it('stays where the user browsed when baseDirectory or another setting changes', async () => {
+  it('stays where the user browsed when another setting changes', async () => {
     app = await startApp({ systems: ['code'] });
     await app.connect();
-    const [defaultDir, browsed, elsewhere] = [tempDir(), tempDir(), tempDir()];
+    const [defaultDir, browsed] = [tempDir(), tempDir()];
     await setCodeSetting('defaultBaseDirectory', defaultDir);
-
-    // Browsing writes baseDirectory, so the code system hears its settings changed, with the same default
     await app.send('code', { type: 'SET_BASE_DIRECTORY', path: browsed });
     await app.settle();
     expect(explorerDirectory()).toBe(browsed);
 
-    await setCodeSetting('baseDirectory', elsewhere);
     await setCodeSetting('enablePreview', false);
-
     expect(explorerDirectory()).toBe(browsed);
+  });
+
+  it('is the last one the user opened as the app starts again, where the settings name none', async () => {
+    const both = () => [explorerDirectory(), cliService.workingFolder()];
+    const [first, last] = [tempDir(), tempDir()];
+    app = await startApp({ systems: ['code'] });
+    for (const path of [first, last]) await app.send('code', { type: 'SET_BASE_DIRECTORY', path });
+    await app.settle();
+    await app.stop();
+    app = await startApp({ systems: ['code'] });
+    await app.settle();
+    expect(both()).toEqual([last, last]);
+    expect(query('LastFolder').count()).toBe(1);
   });
 
   it('is where new threads work, whether the user opened it, made it the default one or starts in it', async () => {

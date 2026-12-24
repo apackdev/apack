@@ -7,6 +7,7 @@ import { services } from '@apackdev/sdk/services';
 import { settingsOf } from '#generated/settings.ts';
 import { state } from '#generated/state.ts';
 import type { Contract } from './contract.ts';
+import { lastFolder, rememberFolder } from './last-folder.ts';
 import { checkOpenFiles } from './open-files.ts';
 import type { CodeSettings } from './types.ts';
 import type { SystemOf } from '@apackdev/sdk/define';
@@ -14,23 +15,15 @@ import type { SystemOf } from '@apackdev/sdk/define';
 const settingsOfCode = () => settingsOf('code');
 
 /** Where the surface starts: the folder the settings name for it, else the last one it was over, else the first project's */
-function firstFolder({ defaultBaseDirectory, baseDirectory }: CodeSettings): string | null {
+function firstFolder({ defaultBaseDirectory }: CodeSettings): string | null {
   const { projects } = services.settings.get<AppSettings>({ kind: 'app' });
-  return defaultBaseDirectory || baseDirectory || projects[0]?.directories?.[0] || null;
-}
-
-/** Keeps which folder is open: the one it starts over next time, and where new threads work (`workingFolder`) */
-function remember(folder: string): void {
-  if (settingsOfCode().get().baseDirectory !== folder) settingsOfCode().set({ path: ['baseDirectory'], value: folder });
+  return defaultBaseDirectory || lastFolder() || projects[0]?.directories?.[0] || null;
 }
 
 type CodeShape = {
   data: {
     baseDirectory: string | null;
-    /**
-     * The default directory the settings named when this system last heard them. The settings arrive whenever any of
-     * the code settings change, the browsed `baseDirectory` included, so only a new default moves the explorer.
-     */
+    /** The one the settings named when this system last heard them. They arrive as any of Code's settings changes, and only a new one moves the explorer */
     defaultBaseDirectory: string | null;
     /**
      * The folder the user opened, which the repository picker lists the repositories under: the base directory, until
@@ -60,7 +53,7 @@ export const codeSystem: SystemOf<Contract, CodeShape> = state<CodeShape, CodeEv
         const baseDirectory = firstFolder(settings);
         const { defaultBaseDirectory = null } = settings;
         // Nobody chose to work in the first project's: a new thread still asks for a folder there
-        if (defaultBaseDirectory) remember(defaultBaseDirectory);
+        if (defaultBaseDirectory) rememberFolder(defaultBaseDirectory);
         return { at: 'ready', data: { baseDirectory, defaultBaseDirectory, openedDirectory: baseDirectory } };
       },
     },
@@ -85,7 +78,7 @@ export const codeSystem: SystemOf<Contract, CodeShape> = state<CodeShape, CodeEv
         },
 
         SET_BASE_DIRECTORY: ({ path, fromPicker }, { data, tell, broadcast }) => {
-          remember(path);
+          rememberFolder(path);
           if (path === data.baseDirectory) return;
 
           tell('sourceControl', { type: 'FOLDER_SHOWN', directory: path });

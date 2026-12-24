@@ -8,7 +8,7 @@ const set = (feature: FeatureName, path: string[], value: unknown) =>
   services.settings.set({ kind: 'feature', featureRef: ref(feature) }, path, value);
 
 it.each<[FeatureName, string[], unknown]>([
-  ['code', ['baseDirectory'], 1],
+  ['code', ['defaultBaseDirectory'], 1],
   ['terminal', ['max'], -1],
   ['terminal', ['max'], 1.5],
   ['terminal', ['bell'], true],
@@ -27,8 +27,8 @@ it.each<[FeatureName, string[], unknown]>([
 });
 
 it.each<[FeatureName, string[], unknown]>([
-  ['code', ['baseDirectory'], null],
-  ['code', ['baseDirectory'], '/tmp'],
+  ['code', ['defaultBaseDirectory'], null],
+  ['code', ['defaultBaseDirectory'], '/tmp'],
   ['pages', ['tags'], [{ name: 'Tag' }]],
 ])('takes %s %j = %j', (feature, path, value) => {
   set(feature, path, value);

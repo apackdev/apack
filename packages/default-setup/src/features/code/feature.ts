@@ -6,12 +6,12 @@ import { findOpenable } from './be/find.ts';
 import { noteOpened } from './be/recent-files.ts';
 import { cliService } from './be/services/cli.ts';
 import { codeSystem } from './be/system.ts';
-import { RecentFile } from './entities.ts';
+import { LastFolder, RecentFile } from './entities.ts';
 import { settings } from './settings.ts';
 
 export const code = defineFeature({
   description: 'Edit and search files, run terminals, and use source control and pull requests.',
-  entities: { RecentFile },
+  entities: { LastFolder, RecentFile },
   settings,
   settingsLayout: [
     { title: 'Editor', fields: ['defaultBaseDirectory', 'enablePreview', 'mdEditorDefault'] },

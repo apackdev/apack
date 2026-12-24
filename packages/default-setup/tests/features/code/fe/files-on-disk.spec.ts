@@ -6,11 +6,11 @@ import * as path from 'node:path';
 import type { AllStarts, Handle, HandleOf, Read } from '@apackdev/state';
 import { settles } from '@apackdev/sdk/testing';
 import { resetTestData, startApp, startShell } from '@apackdev/tools/testing/harness';
+import { rememberFolder } from '#features/code/be/last-folder.ts';
 import codeState, { type CodeEvent, type CodeShape } from '#features/code/fe/state.ts';
 import type { fileState } from '#features/code/fe/tabs/file.ts';
 import type { CodeTab } from '#features/code/fe/tabs/tabs.ts';
 import { ref } from '#generated/ref.ts';
-import { settingsOf } from '#generated/settings.ts';
 
 let folder: string;
 beforeEach(() => {
@@ -28,7 +28,7 @@ const bytesOf = (name: string) => fs.readFileSync(at(name));
 /** A window on the code surface, over the folder with these files in it */
 async function openWindow(files: Record<string, Buffer>) {
   for (const [name, bytes] of Object.entries(files)) fs.writeFileSync(at(name), bytes);
-  settingsOf('code').set({ path: ['baseDirectory'], value: folder });
+  rememberFolder(folder);
   await startApp({ systems: ['code'] });
   const shell = await startShell({ surfaces: { code: { state: codeState } } });
   const code: Handle<unknown, CodeEvent, {}, AllStarts<CodeShape>> = { ref: ref('code') };

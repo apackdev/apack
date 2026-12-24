@@ -1,17 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppGitRepository } from '#features/sourceControl/be/app-git-repository.ts';
 import * as githubFeature from '#features/pullRequests/be/on-github.ts';
+import { query, write } from '#generated/ears.ts';
 import { settingsOf } from '#generated/settings.ts';
+import { rememberFolder } from '#features/code/be/last-folder.ts';
 import { cliService } from '#features/code/be/services/cli.ts';
 
 describe('cliService repository lifecycle', () => {
-  const setFolder = (folder: string | null) => settingsOf('code').set({ path: ['baseDirectory'], value: folder });
   const setDefaultFolder = (folder: string | null) => settingsOf('code').set({ path: ['defaultBaseDirectory'], value: folder });
   const opened: AppGitRepository[] = [];
   const closed: AppGitRepository[] = [];
 
   beforeEach(() => {
-    setFolder('/repo-a');
+    rememberFolder('/repo-a');
     opened.length = 0;
     closed.length = 0;
 
@@ -34,7 +35,7 @@ describe('cliService repository lifecycle', () => {
 
   it('closes every opened AppGitRepository after each call, including across directory changes', async () => {
     expect(await cliService.git.readCurrentBranch()).toBe('main-/repo-a');
-    setFolder('/repo-b');
+    rememberFolder('/repo-b');
     expect(await cliService.git.readCurrentBranch()).toBe('main-/repo-b');
 
     expect(opened.map((repo) => repo.getWorkingDir())).toEqual(['/repo-a', '/repo-b']);
@@ -47,7 +48,7 @@ describe('cliService repository lifecycle', () => {
     expect(await cliService.git.readCurrentBranch()).toBe('main-/repo-a');
     expect(await cliService.git.readCurrentBranch({ cwd: '/named' })).toBe('main-/named');
 
-    setFolder(null);
+    for (const id of query('LastFolder').ids()) write(id).destroy();
     expect(cliService.workingFolder()).toBe('/default');
     expect(await cliService.git.readCurrentBranch()).toBe('main-/default');
 
@@ -57,7 +58,7 @@ describe('cliService repository lifecycle', () => {
   });
 
   it('closes the AppGitRepository even when the git operation throws', async () => {
-    setFolder('/repo-fail');
+    rememberFolder('/repo-fail');
     await expect(cliService.git.readDiff()).rejects.toThrow('no diff');
 
     expect(opened.map((repo) => repo.getWorkingDir())).toEqual(['/repo-fail']);

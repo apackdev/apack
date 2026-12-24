@@ -11,6 +11,7 @@ import { noteUserChange } from '#features/code/be/services/user-changes.ts';
 import type { TurnTakenBack } from '#features/threads/be/types.ts';
 import { getAttr, transact } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
+import { rememberFolder } from '#features/code/be/last-folder.ts';
 import { settingsOf } from '#generated/settings.ts';
 import { agentsAtWork } from './_support/agents-at-work.ts';
 import { AGENTS, chatWith, permit, scope, type Chat } from './_support/chats.ts';
@@ -100,7 +101,7 @@ it('asks before losing what was done to a file since the turn ended, and again a
 it("works on the thread's own repository, whichever folder the code panel has open", async () => {
   const { one, files } = await inRepository();
   const other = await repositoryFolder();
-  settingsOf('code').set({ path: ['baseDirectory'], value: other.directory });
+  rememberFolder(other.directory);
   settingsOf('code').set({ path: ['defaultBaseDirectory'], value: other.directory });
   const diff = await diffOf(one, 'write a.txt changed');
   other.write('a.txt', 'work in the other repository\n');

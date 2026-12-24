@@ -4,6 +4,7 @@ import type { AppGitRepository } from '#features/sourceControl/be/app-git-reposi
 import { withRepository } from '#features/sourceControl/be/repositories.ts';
 import { gitHubApiFor } from '#features/pullRequests/be/on-github.ts';
 import type { GhPullRequest, GhPRComment, GhReviewThread } from '#features/pullRequests/be/types.ts';
+import { lastFolder } from '../last-folder.ts';
 import { realPathOf } from '../utils/real-path.ts';
 import { userChangesSince } from './user-changes.ts';
 import path from 'path';
@@ -62,8 +63,7 @@ export interface CliServiceType {
 
 function createCliService(): CliServiceType {
   function workingFolder(): string | undefined {
-    const { baseDirectory, defaultBaseDirectory } = settingsOf('code').get() ?? {};
-    const folder = baseDirectory || defaultBaseDirectory;
+    const folder = lastFolder() || settingsOf('code').get().defaultBaseDirectory;
     return folder ? fromHome(folder) : undefined;
   }
 
