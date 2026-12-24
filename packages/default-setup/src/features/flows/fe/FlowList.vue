@@ -26,7 +26,7 @@
             <span role="img" aria-label="It can't work yet"><TriangleAlert :size="14" class="text-warning" aria-hidden="true" /></span>
           </Tooltip>
           <!-- Each as wide in every row, so that they are read down as columns -->
-          <span class="hidden w-48 truncate @2xl:inline">{{ data.starts.join(', ') || 'Nothing starts it' }}</span>
+          <span class="hidden w-48 truncate @2xl:inline">{{ data.starts.join(' · ') || 'Nothing starts it' }}</span>
           <span class="flex w-3.5 items-center gap-1.5 @md:w-20">
             <template v-if="last.data?.[data.id]">
               <RunState :status="last.data[data.id].status" :error="last.data[data.id].error" />

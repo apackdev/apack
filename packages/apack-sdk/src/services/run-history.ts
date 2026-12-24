@@ -34,8 +34,8 @@ export interface FlowRunNode extends RunNodeBase {
   flowId?: string;
   /** Which of its triggers fired */
   triggerId?: string;
-  /** What happened, with what that carried as recorded: bounded */
-  event?: { name: string; payload?: unknown };
+  /** What happened, with what that carried as recorded: bounded. `isByHand` where it didn't, and a person ran it as if it had */
+  event?: { name: string; payload?: unknown; isByHand?: boolean };
 }
 
 /** A step that a run took */

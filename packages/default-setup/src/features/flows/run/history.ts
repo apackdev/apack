@@ -30,8 +30,8 @@ export interface RunSummary {
   status: RunStatus;
   startedAt: number;
   completedAt?: number;
-  /** The name of what it started on */
-  event?: string;
+  /** What it started on */
+  event?: { name: string; isByHand?: true };
   error?: string;
   /** Of one that another flow ran: the run it was a part of */
   within?: { id: string; label: string };
@@ -47,7 +47,7 @@ function summaryOf(run: FlowRunNode): RunSummary {
     status,
     startedAt,
     ...(completedAt !== undefined && { completedAt }),
-    ...(run.event && { event: run.event.name }),
+    ...(run.event && { event: { name: run.event.name, ...(run.event.isByHand && { isByHand: true }) } }),
     ...(error !== undefined && { error }),
     ...(root && { within: { id: root.id, label: root.label } }),
   };

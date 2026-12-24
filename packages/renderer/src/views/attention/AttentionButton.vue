@@ -66,8 +66,8 @@ const hasFailed = computed(() => props.problems.length > 0 || props.items.some((
 
 /** The count is the first thing it says, since that is what one looks at it for */
 const says = computed(() => {
-  const ended = props.items.length > 0 ? `${props.items.length} finished or failed` : 'nothing';
-  const listed = waiting.value > 0 ? `${waiting.value} waiting` : ended;
+  const others = props.items.length > 0 ? `${props.items.length} new` : 'nothing';
+  const listed = waiting.value > 0 ? `${waiting.value} waiting` : others;
   return `Needs you: ${[listed, ...(props.problems.length > 0 ? [formatCount(props.problems.length, 'problem')] : [])].join(', ')}`;
 });
 </script>

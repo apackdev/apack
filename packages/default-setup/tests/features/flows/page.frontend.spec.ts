@@ -132,7 +132,7 @@ describe('what the flows did', () => {
     await runNow({ id: ANSWER, ...document('Answer the door', code('wait', 'await new Promise(() => {});')) });
     byRole('radio', 'Runs').click();
     const slow = await runRow('Answer the door');
-    expect(slow.textContent).toContain('Someone rang');
+    expect(slow.textContent).toContain('Run by hand');
     expect(stateOf(slow)).toBe('Running');
     byRole('button', 'Stop Answer the door').click();
     await settles(() => expect(stateOf(slow)).toBe('Stopped'));
@@ -168,6 +168,23 @@ describe('what the flows did', () => {
     expect(page()).toMatch(/What happened.*by\s*"Ana"/);
   });
 
+  it('is gone through with the keys, and left with Escape for where it stands among the others', async () => {
+    await openPage('flows');
+    const focused = () => window.document.activeElement!;
+    for (const label of ['First', 'Second']) {
+      await runNow({ id: ANSWER, ...document(label, { ...code('count', 'return { rings: 3 };'), label: 'Count the rings' }) });
+    }
+    byRole('radio', 'Runs').click();
+    (await runRow('First')).querySelector('button')!.focus();
+    await press('Enter');
+    await settles(() => expect(focused()).toBe(byRole('tree', 'Steps')));
+    await press('ArrowDown');
+    await settles(() => expect(page()).toMatch(/It answered.*rings\s*3/));
+    await press('Escape');
+    await settles(() => expect(focused().textContent).toContain('First'));
+    expect(window.document.querySelector('[role="tree"][aria-label="Steps"]')).toBeNull();
+  });
+
   it('needs the person until they have opened the run that failed', async () => {
     vi.spyOn(window.document, 'hasFocus').mockReturnValue(true);
     const { app } = await openPage('flows');
@@ -180,6 +197,7 @@ describe('what the flows did', () => {
     });
     byRole('radio', 'Runs').click();
     const failed = await runRow('Broken');
+    expect(failed.textContent).toContain('Someone rang');
     expect(attention.updates.at(-1)).toMatchObject({ value: [{ title: 'Broken' }] });
     failed.querySelector('button')!.click();
     await settles(() => expect(attention.updates.at(-1)).toMatchObject({ value: [] }));
