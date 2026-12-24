@@ -41,7 +41,7 @@ export function findOpeners(): Opener[] {
       if (found.has(kind) || !isReachable(element)) continue;
       found.add(kind);
       element.setAttribute(attribute, `${run}-${openers.length}`);
-      const isAround = element.closest('section[aria-label="Chat"]') !== null || !element.closest('section, aside');
+      const isAround = element.closest('section[aria-label="Chat"]') !== null || !element.closest('main, aside');
       openers.push({ selector: `[${attribute}="${run}-${openers.length}"]`, name: nameOf(element), by, kind, isAround });
     }
   };

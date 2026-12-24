@@ -1,5 +1,5 @@
 <template>
-  <section :aria-label="label" class="relative flex flex-col border-b border-line bg-surface">
+  <main :aria-label="label" class="relative flex flex-col border-b border-line bg-surface">
     <SurfaceHeader
       :breadcrumbs="breadcrumbs"
       :menu-items="menuItems"
@@ -8,7 +8,7 @@
       @menu-action="emit('menuAction', $event)"
     />
     <div v-if="!headerOnly" class="w-full flex-1 overflow-y-auto"><slot /></div>
-  </section>
+  </main>
 </template>
 
 <script setup lang="ts">

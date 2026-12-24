@@ -1,7 +1,8 @@
 <template>
   <div class="flex h-screen flex-col bg-base text-fg">
     <div class="flex flex-1 min-h-0 overflow-hidden">
-      <div
+      <main
+        :aria-label="activeSurface.label"
         class="flex min-w-0 flex-1 flex-col overflow-hidden border-b border-line bg-surface"
         :style="{
           width:
@@ -20,7 +21,7 @@
         <div class="min-h-0 flex-1 overflow-y-auto">
           <SurfacePane v-if="!isAwaited" :surface="activeSurface" area="canvas" :target="trail.target ?? ''" />
         </div>
-      </div>
+      </main>
 
       <PanelResizer
         v-if="canShowPanel"

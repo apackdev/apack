@@ -24,6 +24,7 @@ test('pops a built-in surface out into its own window, which renders it', async 
   await popout.waitForLoadState('domcontentloaded');
   await expect(popout.getByTestId('page-canvas')).toBeVisible();
   await expect(popout).toHaveTitle('Pages — apack');
+  await expect(popout.getByRole('main', { name: 'Pages', exact: true })).toBeVisible();
   expect(await popout.evaluate(() => (window as any).__errorPageShown ?? false)).toBe(false);
   expect(errors).toEqual([]);
   // The tests after this one share the app, and a second window with a shell in it is not theirs
