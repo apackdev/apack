@@ -2,6 +2,7 @@
 import '../../_support/backend-in-page.ts';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { settles } from '@apackdev/sdk/testing';
 import { byRole, mount, press, settle, unmountAll } from '@apackdev/sdk/testing/fe';
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { effectScope, nextTick } from 'vue';
@@ -579,8 +580,7 @@ describe('the tags', () => {
     await expect.poll(() => names()).toEqual(['Plans', 'Shopping', 'Taxes']);
 
     click(byRole('button', 'Change the tags'));
-    await expect.poll(isAsked).toBe(true);
-    const field = byRole('textbox', 'Name of shop') as HTMLInputElement;
+    const field = await settles(() => byRole('textbox', 'Name of shop') as HTMLInputElement);
     type(field, 'garden');
     field.dispatchEvent(new Event('change', { bubbles: true }));
     await expect.poll(() => tagsOf(shopping)).toEqual(['garden']);
