@@ -54,8 +54,10 @@ export function createPrompts(): WindowPrompts {
       // The same again is shown once, as if it had just been said
       const same = notices.find(({ kind, title, text }) => kind === notice.kind && title === notice.title && text === notice.text);
       if (same) dismiss(same);
-      notices.push({ ...notice, key: ++keys });
+      const shown: ShownNotice = { ...notice, key: ++keys };
+      notices.push(shown);
       if (notices.length > MOST_NOTICES) notices.shift();
+      return () => dismiss(shown);
     },
     confirm: (confirmation) => put<boolean>((key, settle) => ({ ...confirmation, kind: 'confirm', key, settle }), false),
     ask: (question) => put<string | undefined>((key, settle) => ({ ...question, kind: 'ask', key, settle }), undefined),

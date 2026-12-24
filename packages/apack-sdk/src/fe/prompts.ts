@@ -39,7 +39,8 @@ export interface Question {
 
 /** The window's part of the frontend's port that draws these. The renderer binds it as `prompts` with `bindFeHost` */
 export interface ShellPrompts {
-  notify(notice: Notice): void;
+  /** Answers what takes the notice away before its time, for when what it says or offers isn't so any more */
+  notify(notice: Notice): () => void;
   /** Whether the person did choose the action. `false` when they backed out, and when the window's shell stops first */
   confirm(confirmation: Confirmation): Promise<boolean>;
   /** What they wrote, trimmed and never empty. `undefined` when they backed out, and when the window's shell stops first */

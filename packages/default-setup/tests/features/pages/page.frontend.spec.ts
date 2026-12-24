@@ -316,6 +316,25 @@ describe('a page that is deleted', () => {
     const asked = { title: 'Delete “Plans” for good?', text: "1 page under it goes with it. This can't be undone." };
     expect(prompts.confirmations).toMatchObject([asked, asked, { title: 'Delete 1 page for good?' }]);
   });
+
+  it('is said to be in the trash, where that can be undone, for no longer than it is there', async () => {
+    const { prompts, run, send } = await openWindow({ confirm: true });
+    for (const title of ['Home', 'Plans', 'Shopping']) await answerOf(run.add({ page: { title } }));
+    for (const title of ['Home', 'Plans', 'Shopping']) {
+      await expect.poll(() => names()).toContain(title);
+      await choose(rowOf(title), 'Delete');
+    }
+    const told = () => prompts.notices.map(({ title }) => title);
+    await expect.poll(told).toEqual(['“Home” is in the trash', '“Plans” is in the trash', '“Shopping” is in the trash']);
+
+    send({ type: 'PAGE.GO', name: 'trash', params: {} });
+    click(await settles(() => byRole('button', 'Restore Plans')));
+    await expect.poll(told).toEqual(['“Home” is in the trash', '“Shopping” is in the trash']);
+    click(byRole('button', 'Delete Home for good'));
+    await expect.poll(told).toEqual(['“Shopping” is in the trash']);
+    click(byRole('button', 'Empty trash'));
+    await expect.poll(told).toEqual([]);
+  });
 });
 
 describe('a page that a pack ships', () => {

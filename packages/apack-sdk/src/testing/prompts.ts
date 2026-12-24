@@ -2,6 +2,7 @@ import type { Confirmation, Notice, Question, ShellPrompts } from '../fe/prompts
 
 /** The window's prompts in a test: what was told and asked, in order, and the answers the test gives */
 export interface FakePrompts extends ShellPrompts {
+  /** What was told and not taken away since */
   readonly notices: Notice[];
   readonly confirmations: Confirmation[];
   readonly questions: Question[];
@@ -21,7 +22,13 @@ export function fakePrompts(
     notices,
     confirmations,
     questions,
-    notify: (notice) => void notices.push(notice),
+    notify(notice) {
+      notices.push(notice);
+      return () => {
+        const at = notices.indexOf(notice);
+        if (at !== -1) notices.splice(at, 1);
+      };
+    },
     async confirm(confirmation) {
       confirmations.push(confirmation);
       return typeof answers.confirm === 'function' ? answers.confirm(confirmation) : (answers.confirm ?? false);

@@ -253,6 +253,16 @@ describe('notify', () => {
     expect(windowPrompts.notices).toEqual([]);
   });
 
+  it('goes before its time when whoever told it takes it away', async () => {
+    const takeAway = notify({ kind: 'info', title: '“Plans” is in the trash' });
+    notify({ kind: 'info', title: 'Synced' });
+    takeAway();
+    await settle();
+    expect(shown()).toEqual(['Synced']);
+    takeAway();
+    expect(windowPrompts.notices, 'it is gone, and no other goes in its place').toHaveLength(1);
+  });
+
   it('is dismissed over an open question without closing it, or taking the focus from it', async () => {
     const answered = vi.fn();
     void ask({ title: 'Name the folder', action: 'Create' }).then(answered);
