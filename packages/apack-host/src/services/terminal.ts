@@ -110,13 +110,10 @@ export function relaySocketPath(
  * **Two answers: `APACK_TERMINAL_BINARY`, then the `@apackdev/terminal` package.** The package is asked rather
  * than a path derived, because the package is what knows — the binary's name differs by platform, `cargo`
  * writing `apack-terminal.exe` on Windows, and it sits beside that package's own file wherever Node
- * resolved it from. A path built here was wrong about exactly that: `existsSync` answered false on Windows
- * and the caller got a refusal telling it to run `cargo build` in a checkout where `cargo build` had just
- * succeeded, so the terminal never started there at all.
+ * resolved it from.
  *
  * The override is how a contributor runs a build of their own — a debug broker, with its assertions and its
- * symbols — and is the reason there is no second path to guess at. It was the linked checkout's
- * `target/debug` build, derived from `SHIPPED_PACKS_DIR`, before the package existed.
+ * symbols — and is the reason there is no second path to guess at.
  */
 export function findBrokerBinary(): string | undefined {
   const named = process.env.APACK_TERMINAL_BINARY;

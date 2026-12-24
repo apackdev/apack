@@ -33,9 +33,8 @@ it('requires no @apackdev module that the app does not give a pack', () => {
   expect([...required].filter((name) => !given.has(name) && !/\/fe(\/|$)/.test(name))).toEqual([]);
 });
 
-// The bug this covers: an installed pack claiming a role the shipped pack designates took it, because the
-// shipped packs were still loading when the external ones registered. `loadAppPacks` holds the order, and
-// here it is held over the real packs and the real `flows` designation rather than a fixture's role name
+// A name that two packs claim stays with the one that comes with the app, which the catalog has before the others
+// (`claimProblems`, `packs/claims.ts`). Here over the real packs and the real `flows` designation, not a fixture's role
 it("keeps a shipped pack's role when an installed pack claims it", async () => {
   await installPack({
     definition: `{
