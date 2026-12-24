@@ -39,7 +39,7 @@
             <PageIcon :page="page" />
             <Highlight :text="titleOf(page)" :ranges="page.title.trim() ? page.titleMarks : []" class="min-w-0 flex-1 truncate" />
           </div>
-          <Highlight v-if="page.text" :text="page.text" :ranges="page.textMarks" class="mt-0.5 line-clamp-2 text-xs text-fg-muted" />
+          <Highlight v-if="page.text" :text="page.text" :ranges="page.textMarks" class="ml-5 mt-0.5 line-clamp-2 text-xs text-fg-muted" />
         </li>
       </ul>
       <p v-else-if="isAnswered" class="px-2 py-6 text-center text-sm text-fg-muted">No page has these words</p>
