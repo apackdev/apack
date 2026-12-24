@@ -709,6 +709,14 @@ export const SCENES: readonly Scene[] = [
     },
     leave: foldTerminals,
   },
+  {
+    at: 'default-setup/code',
+    name: 'scripts being written',
+    async open(page) {
+      await press(page, 'Run script');
+      await press(page, 'Edit scripts');
+    },
+  },
   { at: 'default-setup/code', name: 'terminals that say something', open: openSpeakingTerminals, leave: foldTerminals },
   { at: 'default-setup/code', name: 'go to a file', open: (page) => palette(page, 'station', { keys: 'ControlOrMeta+p' }) },
   { at: 'default-setup/code', name: 'needs you', open: haveProgramWait, leave: goOn },
