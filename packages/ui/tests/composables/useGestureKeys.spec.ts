@@ -2,9 +2,9 @@
 // What a mouse does with its right button and with a modifier held, from the keyboard
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { effectScope, h, nextTick, reactive, type EffectScope } from 'vue';
-import { ContextMenuContent, ContextMenuItem, ContextMenuPortal, ContextMenuRoot, ContextMenuTrigger } from 'reka-ui';
 import { byRole, mount, press, unmountAll } from '@apackdev/sdk/testing/fe';
 import { useGestureKeys } from '../../src/composables/useGestureKeys.ts';
+import ContextMenu from '../../src/design/ContextMenu.vue';
 
 let scope: EffectScope;
 const platform = (name: string) => vi.stubGlobal('navigator', { platform: name, userAgent: navigator.userAgent });
@@ -32,16 +32,11 @@ afterEach(() => {
 /** What has the focus, by what it says: two elements that differ are compared by printing the whole page */
 const focused = () => document.activeElement?.textContent?.trim();
 
-/** A row whose name can be focused, inside the trigger of a reka-ui menu */
+/** A row whose name can be focused, and that has a menu */
 const row = (onSelect: (item: string) => void) => () =>
-  h(ContextMenuRoot, null, () => [
-    h(ContextMenuTrigger, { asChild: true }, () => h('div', [h('button', 'Row')])),
-    h(ContextMenuPortal, () =>
-      h(ContextMenuContent, () =>
-        ['Open', 'Rename'].map((item) => h(ContextMenuItem, { key: item, onSelect: () => onSelect(item) }, () => item)),
-      ),
-    ),
-  ]);
+  h(ContextMenu, { items: ['Open', 'Rename'].map((label) => ({ label, run: () => onSelect(label) })) }, () =>
+    h('div', [h('button', 'Row')]),
+  );
 
 it.each([
   ['F10', { shiftKey: true }],
@@ -57,8 +52,8 @@ it.each([
   expect(focused()).toBe('Rename');
   await press('Enter');
 
-  await vi.waitFor(() => expect(focused()).toBe('Row'));
-  expect(selected).toHaveBeenCalledExactlyOnceWith('Rename');
+  await vi.waitFor(() => expect(selected).toHaveBeenCalledExactlyOnceWith('Rename'));
+  expect(document.activeElement === byRole('button', 'Row')).toBe(true);
 });
 
 it('closes the menu on Escape, and the focus is back on the row', async () => {
@@ -68,14 +63,14 @@ it('closes the menu on Escape, and the focus is back on the row', async () => {
   await vi.waitFor(() => expect(focused()).toBe('Open'));
 
   await press('Escape');
-  await vi.waitFor(() => expect(focused()).toBe('Row'));
+  await vi.waitFor(() => expect(document.activeElement === byRole('button', 'Row')).toBe(true));
   expect(document.querySelector('[role="menu"]')).toBeNull();
 });
 
 it('focuses the first item though the component that first used a menu is gone', async () => {
   const props = reactive({ first: true });
   const Row = { render: row(() => {}) };
-  await mount({ render: () => [props.first ? h(ContextMenuRoot, { key: 'first' }) : null, h(Row, { key: 'row' })] });
+  await mount({ render: () => [props.first ? h(ContextMenu, { key: 'first', items: [] }, () => h('p')) : null, h(Row, { key: 'row' })] });
   props.first = false;
   await nextTick();
   byRole('button', 'Row').focus();

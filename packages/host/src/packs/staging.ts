@@ -170,7 +170,8 @@ export interface PlacementOptions {
  */
 export function placePack(packsDir: string, id: string, candidate: string, { recordFile, accept }: PlacementOptions = {}): void {
   const dest = path.join(packsDir, id);
-  const candidateLink = fs.lstatSync(candidate);
+  // Exactly, as its number may have 64 bits: rounded, that of another directory could be the same
+  const candidateLink = fs.lstatSync(candidate, { bigint: true });
   syncTree(candidate);
   const hadIncumbent = entryExists(dest);
   const journal: Omit<PlacementJournal, 'writer'> = {
@@ -192,7 +193,7 @@ export function placePack(packsDir: string, id: string, candidate: string, { rec
     try {
       // Guarded: a racer that took `dest` between the two renames owns it now
       if (placed && entryExists(dest)) {
-        const current = fs.lstatSync(dest);
+        const current = fs.lstatSync(dest, { bigint: true });
         if (current.dev !== candidateLink.dev || current.ino !== candidateLink.ino) {
           throw new Error(`Pack directory changed before rollback: ${dest}`);
         }

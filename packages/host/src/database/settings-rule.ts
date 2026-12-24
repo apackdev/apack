@@ -28,8 +28,9 @@ interface Environment {
  */
 function catalogKey({ packsDir, installedPacksFile }: Environment): string {
   const stat = (file: string) => {
-    const found = fs.statSync(file, { throwIfNoEntry: false });
-    return found ? `${found.ino}:${found.mtimeMs}:${found.size}` : '-';
+    // Exactly: rounded, the number of a directory could be that of the one it replaced
+    const found = fs.statSync(file, { bigint: true, throwIfNoEntry: false });
+    return found ? `${found.ino}:${found.mtimeNs}:${found.size}` : '-';
   };
   return JSON.stringify([
     stat(installedPacksFile),

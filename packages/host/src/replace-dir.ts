@@ -62,7 +62,8 @@ export function replaceDir(staged: string, dest: string, accept?: (previous?: st
     // Named for what it is and whose it is, and the random suffix is what stops a recycled pid colliding with it
     const previous = fs.existsSync(dest) ? path.join(parent, stagingDirName(path.basename(dest), 'previous')) : null;
     const retired = previous ? path.join(parent, stagingDirName(path.basename(dest), 'retired')) : null;
-    const candidate = fs.lstatSync(staged);
+    // Exactly, as its number may have 64 bits: rounded, that of another directory could be the same
+    const candidate = fs.lstatSync(staged, { bigint: true });
     if (previous) fs.renameSync(dest, previous);
     let placed = false;
     try {
@@ -74,7 +75,7 @@ export function replaceDir(staged: string, dest: string, accept?: (previous?: st
       // between the two renames owns it now, and overwriting it would be the failure this exists to prevent
       try {
         if (placed && fs.existsSync(dest)) {
-          const current = fs.lstatSync(dest);
+          const current = fs.lstatSync(dest, { bigint: true });
           if (current.dev !== candidate.dev || current.ino !== candidate.ino) {
             throw new Error(`Replacement destination changed before rollback: ${dest}`);
           }

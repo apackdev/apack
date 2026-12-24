@@ -167,6 +167,21 @@ it('asks one after the other, and gives the focus back after the last', async ()
   expect(focused()).toBe(opener);
 });
 
+it('gives the focus to the list whose row it was asked from, once the row is gone', async () => {
+  const list = document.body.appendChild(document.createElement('ul'));
+  list.tabIndex = 0;
+  const row = list.appendChild(document.createElement('li'));
+  row.append(opener);
+  opener.focus();
+  const removed = confirm({ title: 'Delete the note?', action: 'Delete' });
+  await settle();
+  row.remove();
+  await press('Enter');
+  await expect(removed).resolves.toBe(true);
+  await settle();
+  expect(focused()).toBe(list);
+});
+
 describe('while something is drawn over every dialog', () => {
   const shell = reactive({ covered: true });
   beforeEach(async () => {
