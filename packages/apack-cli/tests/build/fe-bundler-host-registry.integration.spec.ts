@@ -121,8 +121,8 @@ describe('bundlePackFE host binding guard', () => {
       const css = outputs(packDir, '.css')
         .map((file) => fs.readFileSync(file, 'utf-8'))
         .join('\n');
-      // A class only @apackdev/ui templates use (TiptapSearchBar's input), not the pack's
-      expect(css.includes('.placeholder-neutral-500::')).toBe(generated);
+      // The pack's own module names no class, so the most common of all is there only when the kit's templates are read
+      expect(/\.flex\s*\{/.test(css)).toBe(generated);
     },
   );
 
