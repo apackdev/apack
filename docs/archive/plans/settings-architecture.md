@@ -652,8 +652,7 @@ working directory; directory order makes the first entry primary. There is no Pr
 project ID, project relation or independent lifecycle in the audited declarations and consumers.
 
 - `packages/renderer/src/views/settings/canvas/components/GeneralSettings/Projects.vue`
-  and Code's [useProjectActions.ts](../../../packages/default-setup/src/features/code/fe/features/explorer/composables/useProjectActions.ts)
-  create, rename, reorder and remove entries and write
+  and Code's `useProjectActions.ts` create, rename, reorder and remove entries and write
   the complete array. Code sometimes removes an entry when its final directory is removed.
 - [Code startup](../../../packages/default-setup/src/features/code/be/system.ts) picks the first configured
   directory when no explicit/current directory wins.
