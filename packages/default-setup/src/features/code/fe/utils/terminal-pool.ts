@@ -308,11 +308,6 @@ export interface TerminalAttachment {
   copyLastOutput(): Promise<boolean>;
   /** Copies what one command printed, answering whether there was any to copy */
   copyCommand(command: Command): Promise<boolean>;
-  /**
-   * Types a command's text into the shell and presses Enter, as the person would: it runs again. The shell is the one that
-   * decides what that means, which for a command with effects is the person's to choose here.
-   */
-  rerun(text: string): void;
   /** Folds a command's output away, or shows it again: its header is one row where the output starts */
   setFolded(command: Command, folded: boolean): void;
   /** Only where the user asked for it: an attach is not a request */
@@ -835,9 +830,6 @@ class TerminalPool {
         const others = [...entry.shown.folded].filter((id) => id !== command.id);
         entry.shown.folded = new Set(folded ? [...others, command.id] : others);
         this.applyFolds(entry);
-      },
-      rerun: (text) => {
-        entry.view?.typeText(`${text}\r`);
       },
       focus: () => {
         if (!released) this.focus(terminalId);

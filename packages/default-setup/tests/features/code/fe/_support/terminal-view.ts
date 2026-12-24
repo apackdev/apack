@@ -25,11 +25,8 @@ export interface FakeView {
   /** Whether a selection is copied as the pointer is let go, as the view was last told */
   readonly copyOnSelect: boolean;
   setCopyOnSelect(on: boolean): void;
-  /** What was typed into the program, as text, in order */
-  readonly typed: string[];
   /** The commands that were asked to have their output copied, by id, in order */
   readonly copiedCommands: number[];
-  typeText(text: string): void;
   /** The folds the view was last given: each run of lines, first to last */
   readonly folds: Array<{ first: number; last: number }>;
   setFolds(folds: Array<{ first: number; last: number }>): void;
@@ -285,11 +282,7 @@ export function viewModule(): Record<string, unknown> {
     setTheme(theme: Theme): void {
       this.themes.push(theme);
     }
-    readonly typed: string[] = [];
     readonly copiedCommands: number[] = [];
-    typeText(text: string): void {
-      this.typed.push(text);
-    }
     folds: Array<{ first: number; last: number }> = [];
     setFolds(folds: Array<{ first: number; last: number }>): void {
       this.folds = folds.map((fold) => ({ ...fold }));

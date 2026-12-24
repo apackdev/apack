@@ -114,6 +114,8 @@ export type CodeTerminalEvent =
   | { type: 'terminal.CLOSE'; ids: readonly string[] }
   | { type: 'terminal.RESTART'; terminalId: string }
   | { type: 'terminal.INPUT'; terminalId: string; data: string }
+  /** Types a command into a terminal and has its shell run it */
+  | { type: 'terminal.RUN'; terminalId: string; command: string }
   | { type: 'terminal.RENAME'; terminalId: string; customTitle: string }
   | { type: 'terminal.REFRESH_LIST' }
   | TerminalNews
@@ -214,22 +216,14 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
     }),
     create: many('terminal', 'CREATE', {
       args: (input) => input.args,
-      done: (outcome, { input, data, report, tell }) => {
+      done: (outcome, { input, data, report, raise }) => {
         if (!outcome.ok) return { data: { failures: withFailure(data.failures, outcome.failure.message) } };
         const terminalInfo = outcome.value;
         const terminals = [...data.terminals.filter(({ id }) => id !== terminalInfo.id), terminalInfo];
         report({ type: 'TERMINALS_CHANGED', terminals });
         report({ type: 'TERMINAL_CREATED_FOR_WINDOW', terminalInfo, target: input.target });
         if (input.keys !== null) terminalPool.focus(terminalInfo.id, { asked: input.keys });
-        // Run pending command if set. Ended the way this shell ends a line (X6): a window cannot know
-        // which shell is on the other end, so the descriptor carries it.
-        if (input.command) {
-          tell('terminal', {
-            type: 'INPUT',
-            terminalId: terminalInfo.id,
-            data: input.command + (terminalInfo.submit ?? '\n'),
-          });
-        }
+        if (input.command) raise({ type: 'terminal.RUN', terminalId: terminalInfo.id, command: input.command });
         return { data: { terminals } };
       },
     }),
@@ -322,6 +316,10 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
     },
     'terminal.INPUT': ({ terminalId, data: inputData }, { tell }) => {
       tell('terminal', { type: 'INPUT', terminalId, data: inputData });
+    },
+    'terminal.RUN': ({ terminalId, command }, { data, tell }) => {
+      const terminal = data.terminals.find(({ id }) => id === terminalId);
+      if (terminal) tell('terminal', { type: 'INPUT', terminalId, data: command + terminal.submit });
     },
     'terminal.RENAME': ({ terminalId, customTitle }, { call }) => {
       call('rename', { terminalId, customTitle });
