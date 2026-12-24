@@ -202,7 +202,8 @@ until blame is hidden.
 `whatCanBeDone(snapshot)`, from the window-safe entry `@apackdev/git/availability`, says whether a commit, a push, a pull
 and a sync can be done now and the first reason when not; the snapshot says whether git has a name and an email to
 commit with (`hasIdentity`). The commit panel decides with it from what it holds, and titles the Commit and sync
-buttons with the reason in its own words.
+buttons with the reason in its own words. `toSync` (`useCommit.ts`) says whether they offer the push or the pull: the
+pull where both sides have commits of their own, and neither in the middle of a merge or a rebase.
 
 ## What a merge or a pull would do
 
