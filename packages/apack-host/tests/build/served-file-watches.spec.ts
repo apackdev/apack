@@ -107,7 +107,8 @@ describe('on Linux', () => {
   const inotifyEnd = (ended: string) => {
     for (const watch of watches.filter(({ target, isOpen }) => isOpen && target === ended)) watch.report('rename', path.basename(ended));
   };
-  let texts = 0;
+  // Each save is of another length than what was there: on Windows two in a row can be of the same time
+  let texts = 1;
   const SAVES = {
     'written over'(file: string) {
       fs.writeFileSync(file, `${(texts += 1)}`.repeat(texts));
