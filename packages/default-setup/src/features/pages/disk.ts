@@ -99,6 +99,10 @@ export interface DiskEntry {
   kind: DiskKind;
   /** Where it is on this disk */
   path: string;
+  /** How many bytes a file has. A link that leads nowhere has neither this nor a time */
+  size?: number;
+  /** When it was changed last */
+  changedAt?: number;
 }
 
 const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
@@ -113,19 +117,19 @@ export async function listFiles(folder: string, within = ''): Promise<DiskEntry[
       .map(async (entry) => {
         const there = path.join(directory, entry.name);
         // A link is what it leads to. One that leads nowhere is still a file, which can be renamed and deleted
-        const isFolder = entry.isSymbolicLink() ? await isDirectory(there) : entry.isDirectory();
-        const kind = isFolder ? 'folder' : kindOf(entry.name);
-        return { file: inFolder(folder, there), name: entry.name, kind, path: there } satisfies DiskEntry;
+        const facts = await fs.stat(there).catch(() => undefined);
+        const isFolder = (facts ?? entry).isDirectory();
+        return {
+          file: inFolder(folder, there),
+          name: entry.name,
+          kind: isFolder ? 'folder' : kindOf(entry.name),
+          path: there,
+          ...(facts && { changedAt: facts.mtimeMs, ...(!isFolder && { size: facts.size }) }),
+        } satisfies DiskEntry;
       }),
   );
   return entries.toSorted((a, b) => Number(b.kind === 'folder') - Number(a.kind === 'folder') || byName.compare(a.name, b.name));
 }
-
-const isDirectory = (there: string) =>
-  fs.stat(there).then(
-    (found) => found.isDirectory(),
-    () => false,
-  );
 
 /** What a page shows of a file. Its lines end in `\n`, whatever they end in on the disk */
 export interface FileText {

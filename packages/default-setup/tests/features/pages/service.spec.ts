@@ -23,6 +23,7 @@ it('a script makes pages, finds them again, changes, moves and deletes them', as
   expect(pages.find(pages.find(log)!.shortCode!.toLowerCase())?.id).toBe(log);
   expect(pages.findByPath(['Work', 'Log'])?.id).toBe(log);
   expect(pages.findByPath(['Log'])?.id).toBe(other);
+  expect(new Set(pages.findByTitle('Log').map(({ id }) => id))).toEqual(new Set([log, other]));
   expect([pages.findByPath(['Work', 'None', 'Log']), pages.findByPath([]), pages.find('DOC-999')]).toEqual([
     undefined,
     undefined,
@@ -42,6 +43,7 @@ it('a script makes pages, finds them again, changes, moves and deletes them', as
   expect(() => pages.move([work], { target: log, position: 'inside' })).toThrow("A page can't be moved into itself");
   pages.trash([log]);
   expect(drawn()).toBe('Work');
+  expect(pages.findByTitle('Log')).toEqual([]);
   expect(() => pages.change(log, { title: 'Gone' })).toThrow('This page was deleted');
   expect(() => pages.add({ title: 'Lost' }, { target: 'Document-gone' as PageId, position: 'inside' })).toThrow('is gone');
 });

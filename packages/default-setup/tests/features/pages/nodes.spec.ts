@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DiskEntry } from '#features/pages/disk.ts';
 import type { PageId } from '#features/pages/entities.ts';
-import { moveOf, nodesOf, openFolders, type Listing, type Node } from '#features/pages/fe/nodes.ts';
+import { moveOf, newPlaceOf, nodesOf, openFolders, type Listing, type Node } from '#features/pages/fe/nodes.ts';
 import { shownUnder, treeOf, type PageEntry } from '#features/pages/tree.ts';
 
 const page = (title: string, more: Partial<PageEntry> = {}): PageEntry => ({
@@ -113,5 +113,15 @@ describe('putting rows somewhere', () => {
     expect(put(['Plan'], 'inside', 'Disk')).toBeUndefined();
     expect(put(['Plan'], 'after', 'a.md')).toBeUndefined();
     expect(put(['Plan', 'a.md'], 'inside', 'sub')).toBeUndefined();
+  });
+
+  it('makes a page of what comes from elsewhere wherever a page can be', () => {
+    const at = (position: 'before' | 'after' | 'inside', target?: string) =>
+      newPlaceOf(tree, { target: target === undefined ? undefined : row(target), position });
+    expect(at('before', 'Plan')).toEqual({ target: 'Document-Plan', position: 'before' });
+    expect(at('inside', 'Home')).toEqual({ target: 'Document-Home', position: 'inside' });
+    expect(at('after', 'Disk'), 'beside a folder on disk').toEqual({ target: 'Document-Disk', position: 'after' });
+    expect(at('inside')).toEqual({ position: 'inside' });
+    expect([at('inside', 'Disk'), at('before', 'a.md'), at('inside', 'sub')], 'among its files').toEqual([undefined, undefined, undefined]);
   });
 });
