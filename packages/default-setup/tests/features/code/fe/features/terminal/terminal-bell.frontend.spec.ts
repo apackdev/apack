@@ -8,7 +8,7 @@ import { terminalState } from '#features/code/fe/features/terminal/state.ts';
 import type { TerminalSettings } from '#features/terminal/be/types.ts';
 import { startMachine } from '../../_support/asks.ts';
 
-const aTerminal = (id: string) => ({ id, title: id, cwd: '/tmp', active: true }) as never;
+const aTerminal = (id: string, customTitle?: string) => ({ id, title: 'zsh', customTitle, cwd: '/tmp', active: true }) as never;
 let bellsSent = 0;
 const bellOf = (terminalId: string, bellId: string) => ({ type: 'terminal.BELL', data: { terminalId, bellId } }) as never;
 
@@ -22,7 +22,7 @@ async function window_(bell: TerminalSettings['bell'] = 'flash') {
   const h = startMachine(terminalState, { reports: ['TERMINALS_CHANGED'] });
   running.push(h);
   h.send({ type: 'terminal.REFRESH_LIST' });
-  await h.latestAsk('LIST').answer([aTerminal('t-1'), aTerminal('t-2')]);
+  await h.latestAsk('LIST').answer([aTerminal('t-1', 'api'), aTerminal('t-2')]);
 
   // A flash begins where the terminal stops not flashing and starts: a change to some other field is not one
   const flashing = (terminalId = 't-1') =>
@@ -113,11 +113,15 @@ describe('a bell on the window', () => {
     expect(w.flashing('t-2')).toBe(true);
   });
 
-  it('asks for a system notification when the window is not focused and the setting is on', async () => {
+  it('asks for a system notification when the window is not focused and the setting is on, by the name of the terminal', async () => {
     hasFocus.mockReturnValue(false);
-    (await window_('both')).bell();
-    expect(notify).toHaveBeenCalledTimes(1);
-    expect(notify).toHaveBeenCalledWith('Terminal', 'Rang the bell', expect.any(String));
+    const w = await window_('both');
+    w.bell('t-1');
+    w.bell('t-2');
+    expect(notify.mock.calls).toEqual([
+      ['api', 'Rang the bell', 't-1#1'],
+      ['zsh', 'Rang the bell', 't-2#2'],
+    ]);
   });
 
   it("passes the bell's own id as the notification tag, so each bell is its own notification", async () => {
@@ -204,7 +208,7 @@ describe('what a program says in words, on the window', () => {
     w.says('', 'and the tests');
     expect(notify.mock.calls).toEqual([
       ['Build', 'finished', 't-1#2'],
-      ['Terminal', 'and the tests', 't-1#3'],
+      ['api', 'and the tests', 't-1#3'],
     ]);
   });
 
@@ -224,7 +228,7 @@ describe('what a program says in words, on the window', () => {
     await w.advance(BELL_WINDOW_MS);
     w.bell();
     expect(notify.mock.calls.map(([title, body]) => [title, body])).toEqual([
-      ['Terminal', 'Rang the bell'],
+      ['api', 'Rang the bell'],
       ['Build', 'finished'],
     ]);
 
