@@ -129,18 +129,23 @@ drive('look at everything', async ({ app, appPage: page, electronApp }) => {
     const openEach = async (on: string, again: () => Promise<unknown>) => {
       if (width !== WIDTHS[0]) return;
       const taken = new Set<string>();
+      const named = new Map<string, number>();
       let openers = await page.evaluate(findOpeners);
       const drawAgain = async () => {
         await again();
         await page.evaluate(forgetOpeners);
         const drawn = await page.evaluate(findOpeners);
-        openers = openers.map((one) => drawn.find(({ name, by }) => name === one.name && by === one.by) ?? one);
+        openers = openers.map((one) => drawn.find(({ kind }) => kind === one.kind) ?? one);
       };
       for (let at = 0; at < openers.length; at++) {
         let opener = openers[at];
         // Without the time of day some rows begin with, a picture has the same name in every run
         const name = opener.name.replace(/\d+:\d\d(:\d\d)?( [AP]M)?/g, '').trim();
-        const picture = `${on}, ${opener.by === 'press' ? name.slice(0, 40) : `menu of ${name.slice(0, 24)}`}`;
+        const words = opener.by === 'press' ? name.slice(0, 40) : `menu of ${name.slice(0, 24)}`;
+        // Two can begin alike, as the row of a thread does and the name of the same thread under the message
+        const time = (named.get(words) ?? 0) + 1;
+        named.set(words, time);
+        const picture = `${on}, ${words}${time > 1 ? ` (${time})` : ''}`;
         let asking: string[] = [];
         await attempt(picture, async () => {
           if (!(await page.locator(opener.selector).isVisible())) {
