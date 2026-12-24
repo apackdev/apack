@@ -41,7 +41,7 @@ function* claimsOf({ id, features, dsl, textEditor, appExtensions }: PackManifes
 }
 
 /** What the app keeps for itself in the database that it shares with the packs */
-const OF_THE_APP: readonly Claim[] = HOST_ENTITY_TYPES.map((type) => [`Entity type "${type}"`, 'the app']);
+const OF_THE_APP: readonly Claim[] = HOST_ENTITY_TYPES.map((type) => [`Entity type "${type}"`, 'apack']);
 
 /**
  * Which of `packs` can't be on together with those before it, by id, each with a name of it that is taken and by whom. One
@@ -54,7 +54,7 @@ export function claimProblems(packs: Iterable<CatalogPack>): ReadonlyMap<string,
     if (!enabled) continue;
     const claims = [...claimsOf(manifest)];
     const taken = claims.find(([name]) => owners.has(name));
-    if (taken) problems.set(manifest.id, `${taken[0]} claimed by both ${owners.get(taken[0])} and ${taken[1]}`);
+    if (taken) problems.set(manifest.id, `${taken[0]} is claimed by both ${owners.get(taken[0])} and ${taken[1]}`);
     else for (const [name, by] of claims) owners.set(name, by);
   }
   return problems;

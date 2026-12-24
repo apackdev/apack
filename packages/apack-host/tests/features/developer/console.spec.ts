@@ -29,7 +29,7 @@ describe('running code', () => {
   });
 
   it('says that a query was put together and never asked, rather than showing an empty object', async () => {
-    await expect(query("return query('Document').limit(3)")).rejects.toThrow('This query was not run.');
+    await expect(query("return query('Document').limit(3)")).rejects.toThrow("This query wasn't run.");
   });
 
   it('stops a query that would hold up the app for good', async () => {

@@ -47,7 +47,7 @@ export function beginPlacement(registry: PackRegistry, bus: PackBusTarget, { ena
         bus.send({ type: 'PACK_CHANGED', packId: placed.id });
       }
       if (unconfirmed || problem) {
-        throw new Error([unconfirmed?.message, problem && `${did} but ${problem}`].filter(Boolean).join(' '));
+        throw new Error([unconfirmed?.message, problem && `${did}, but ${problem}`].filter(Boolean).join(' '));
       }
     },
   };

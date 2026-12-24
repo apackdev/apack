@@ -58,7 +58,7 @@ export function compileSettingsCatalog(catalog: SettingsCatalog) {
       const problems = settingsProblems(value);
       if (!isPlainObject(value)) throw new SettingsRefusedError(problems);
       for (const owner of ['app', 'packs', 'features']) {
-        if (!hasOwn(value, owner)) problems.push(`Missing settings owner ${owner}`);
+        if (!hasOwn(value, owner)) problems.push(`"${owner}" is missing`);
       }
       for (const validator of validators.values()) problems.push(...problemsFor(validator, getIn(value, validator.path)));
       if (problems.length) throw new SettingsRefusedError(problems);
@@ -73,7 +73,8 @@ export function compileSettingsCatalog(catalog: SettingsCatalog) {
         const path = settingsTargetPath(target);
         const validator = validators.get(JSON.stringify(path));
         if (!validator) {
-          if (before !== undefined && !isEqual(value, getIn(before, path))) problems.push(`Unavailable settings owner ${path.join('/')}`);
+          if (before !== undefined && !isEqual(value, getIn(before, path)))
+            problems.push(`"${path.join('/')}" can't be changed, because no installed pack has these settings`);
           return;
         }
         problems.push(...problemsFor(validator, value));

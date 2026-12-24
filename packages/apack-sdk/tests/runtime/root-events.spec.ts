@@ -66,6 +66,6 @@ it('asks the bus that said last that it answers, and without one says that nothi
   expect(ask()).toEqual([[{ ok: true, value: 'first' }]]);
   stopFirst();
   expect(ask()).toEqual([
-    [{ ok: false, failure: { kind: 'unavailable', message: 'No "memo-pack/memos" system is running to answer "count"' } }],
+    [{ ok: false, failure: { kind: 'unavailable', message: `"memo-pack/memos" isn't running, so it can't answer "count"` } }],
   ]);
 });

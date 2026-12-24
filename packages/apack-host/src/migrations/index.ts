@@ -79,7 +79,7 @@ export interface PackMigrationTarget extends AppMigrationTarget {
   readonly version: string;
 }
 
-/** A pack of which a migration failed. `problem` says which and why, said as Settings shows it after "It doesn't run:" */
+/** A pack of which a migration failed. `problem` says which and why, said as Settings shows it after "This pack isn’t running:" */
 export interface FailedPackMigration {
   readonly packId: string;
   readonly problem: string;

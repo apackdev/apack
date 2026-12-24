@@ -9,32 +9,32 @@ const appSettings = {
     default: 'dark',
     control: 'segmented',
     label: 'Appearance',
-    help: 'Whether the app is dark or light. System follows what this computer is set to.',
+    help: 'System matches your computer’s setting.',
   }),
   shortcuts: record(nullable(text()), {
     default: {},
     label: 'Shortcuts',
-    help: 'The keys of the commands that have others than they start with, by the name of each: cmd+shift+k, or null for none.',
+    help: 'The shortcuts that differ from their defaults, by the name of the command: cmd+shift+k, or null for no shortcut.',
   }),
   attention: object(
     {
       notifications: bool({
         default: true,
         label: 'Notifications',
-        help: 'While you are in another app, one for each thing. Click it to go there.',
+        help: 'Shown while you’re in another app. Click one to go to what it’s about.',
       }),
       dockBadge: bool({
         default: true,
-        label: 'Count on the app’s icon',
-        help: 'How many things wait for you. macOS shows it only if the app may send notifications; Windows never does.',
+        label: 'Badge on the app icon',
+        help: 'The number of things waiting for you. On macOS, apack needs permission to send notifications. Not available on Windows.',
       }),
     },
-    { label: 'What needs you', help: 'How you are told of what waits for you, has failed or is done.' },
+    { label: 'Needs you', help: 'How apack tells you that something is waiting for you, failed or finished.' },
   ),
   personal: object(
     {
       name: optional(text({ label: 'Full name', help: "How you'd like to be addressed.", placeholder: 'John Doe' })),
-      phoneNumber: optional(text({ label: 'Phone number', help: 'For important notifications.', placeholder: '(555) 123-4567' })),
+      phoneNumber: optional(text({ label: 'Phone number', placeholder: '(555) 123-4567' })),
       address: object(
         {
           street: optional(text({ label: 'Street address', placeholder: '123 Main Street' })),

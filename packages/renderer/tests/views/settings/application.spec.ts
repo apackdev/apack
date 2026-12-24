@@ -12,7 +12,7 @@ it('shows and hides every surface, those with no settings of their own too, but 
   await settingsWindow.draw();
   const developer = byRole('checkbox', 'Developer') as HTMLInputElement;
   expect(developer.checked, 'hidden until somebody asks for it').toBe(false);
-  expect(developer.closest('li')!.textContent).toContain("Look through the app's data and its logs.");
+  expect(developer.closest('li')!.textContent).toContain("Browse apack's data and logs.");
   developer.click();
   expect(settingsWindow.askedOfShell).toEqual([{ type: 'SET_SURFACE_VISIBILITY', surface: HOST.developer, visible: true }]);
   const settings = byRole('checkbox', 'Settings') as HTMLInputElement;

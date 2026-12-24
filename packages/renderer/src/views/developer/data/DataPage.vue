@@ -65,8 +65,8 @@ async function choose(item: CatalogItem) {
   // An editor that is open takes back what is put in it. One that isn't has nothing to undo
   if (!kind.value && consoles.query.isOwn()) {
     const isSure = await confirm({
-      title: 'Replace what the query console holds?',
-      text: `It is code of your own. What takes its place shows ${item.name}.`,
+      title: 'Replace your query?',
+      text: `The code you wrote is replaced with a query for ${item.name}. This can't be undone.`,
       action: 'Replace',
     });
     if (!isSure) return;

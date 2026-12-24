@@ -141,7 +141,7 @@ describe('which packs are loaded', () => {
   it('leaves out a pack in a folder of another name', () => {
     writeBuild(path.join(packsDir, 'local-pack'), testPack({ id: 'other-pack' }).manifest);
     expect(loadedIds()).toEqual([]);
-    expect(registry.loadProblem('local-pack')).toContain('Installed directory "local-pack" contains pack "other-pack"');
+    expect(registry.loadProblem('local-pack')).toContain('The folder "local-pack" contains another pack, "other-pack"');
   });
 
   it.each([
@@ -153,7 +153,7 @@ describe('which packs are loaded', () => {
       writeRunnableBuild(packsDir, { definition: `{ id: 'ranged', name: 'Ranged', hostVersion: '${hostVersion}', features: {} }` });
     else installUnrun({ id: 'ranged', hostVersion });
     expect(loadedIds()).toEqual(isLoaded ? ['ranged'] : []);
-    expect(registry.loadProblem('ranged')).toBe(isLoaded ? undefined : `requires host ${hostVersion}, running 1.0.0`);
+    expect(registry.loadProblem('ranged')).toBe(isLoaded ? undefined : `it requires apack ${hostVersion}, and this is version 1.0.0`);
   });
 
   it.each([
@@ -297,7 +297,7 @@ describe('the packs an app starts with', () => {
     }
     expect(loadAppPacks(registry).loaded.map(({ manifest }) => manifest.id)).toEqual(['a-pack']);
     expect(registry.designation('notes')).toBe('a-pack/notes');
-    expect(registry.loadProblem('z-pack')).toBe('Designation "notes" claimed by both "a-pack/notes" and "z-pack/notes"');
+    expect(registry.loadProblem('z-pack')).toBe('Designation "notes" is claimed by both "a-pack/notes" and "z-pack/notes"');
   });
 });
 

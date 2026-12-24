@@ -862,7 +862,7 @@ export const SCENES: readonly Scene[] = [
     name: 'one row, a notice',
     async open(page) {
       await openFirstRow(page);
-      await press(page, 'Copy the ID');
+      await press(page, 'Copy ID');
       await notices(page).getByRole('button', { name: 'Dismiss' }).waitFor(SOON);
     },
     leave: dismiss,
@@ -884,18 +884,18 @@ export const SCENES: readonly Scene[] = [
       await press(page, 'Query');
       await press(page, /^Run/);
       await page.getByRole('grid').getByRole('row').nth(1).click(SOON);
-      await page.getByRole('region', { name: 'One of them' }).waitFor(SOON);
+      await page.getByRole('region', { name: 'Selected result' }).waitFor(SOON);
     },
   },
   {
     at: 'host/developer',
-    name: 'query, asked for in words',
+    name: 'query, asked of an agent',
     async open(page) {
       await press(page, 'Query');
-      await press(page, 'Ask in words');
-      await page.getByRole('textbox', { name: 'What the code should do' }).waitFor(SOON);
+      await press(page, 'Ask an agent');
+      await page.getByRole('textbox', { name: 'Describe what you want to see' }).waitFor(SOON);
     },
-    leave: (page) => press(page, 'Ask in words'),
+    leave: (page) => press(page, 'Ask an agent'),
   },
   { at: 'host/developer', name: 'transaction', open: (page) => press(page, 'Transaction') },
   { at: 'host/developer', name: 'logs', open: (page) => press(page, 'Logs'), opensMore: true },
@@ -904,9 +904,9 @@ export const SCENES: readonly Scene[] = [
     name: 'logs, one line open',
     async open(page) {
       await press(page, 'Logs');
-      await press(page, 'What was logged with it');
+      await press(page, 'Details');
     },
-    leave: (page) => press(page, 'What was logged with it'),
+    leave: (page) => press(page, 'Details'),
   },
 
   { at: 'settings/application', name: 'search', open: (page) => type(page, 'Search settings', 'terminal') },

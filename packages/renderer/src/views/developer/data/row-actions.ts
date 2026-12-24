@@ -21,19 +21,19 @@ export function useRowActions(deleted: (id: string) => void = () => {}) {
   async function remove(id: string) {
     const isSure = await confirm({
       title: `Delete ${id}?`,
-      text: "The row goes for good, with all its links. This can't be undone.",
+      text: "The row and all its links are permanently deleted. This can't be undone.",
       action: 'Delete',
       danger: true,
     });
     if (!isSure) return;
     const outcome = await run.deleteRow({ id });
     if (outcome.ok) deleted(id);
-    else notify({ kind: 'error', title: `${id} isn't deleted`, text: outcome.failure.message });
+    else notify({ kind: 'error', title: `Couldn't delete ${id}`, text: outcome.failure.message });
   }
 
   const menuOf = (id: string): MenuItem[] => [
     { label: 'Copy as JSON', icon: Braces, run: () => void copyJson(id) },
-    { label: 'Copy the ID', icon: Copy, run: () => void copyId(id) },
+    { label: 'Copy ID', icon: Copy, run: () => void copyId(id) },
     { separator: true },
     { label: 'Delete…', icon: Trash2, danger: true, run: () => void remove(id) },
   ];

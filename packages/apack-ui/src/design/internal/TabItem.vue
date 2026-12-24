@@ -41,7 +41,7 @@
     <RenameField v-if="isRenaming" :name="tab.name" label="Tab name" @rename="emit('rename', $event)" @end="emit('renamed', $event)" />
     <span v-else class="min-w-0 truncate" :class="tab.isPreview && 'italic'">{{ tab.name }}</span>
     <slot v-if="!isRenaming" name="after" :tab="tab" />
-    <span v-if="tab.isUnsaved" class="h-1.5 w-1.5 shrink-0 rounded-full bg-warning" title="Not saved" aria-hidden="true" />
+    <span v-if="tab.isUnsaved" class="h-1.5 w-1.5 shrink-0 rounded-full bg-warning" title="Unsaved changes" aria-hidden="true" />
     <button
       v-if="tab.isPinned"
       type="button"

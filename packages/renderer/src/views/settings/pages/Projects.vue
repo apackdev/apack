@@ -24,7 +24,7 @@
               :model-value="project.name"
               @update:model-value="(name) => rename(project, name)"
             />
-            <Button variant="ghost" size="sm" :icon="Plus" @click="addDirectory(project)">Add directory…</Button>
+            <Button variant="ghost" size="sm" :icon="Plus" @click="addDirectory(project)">Add folder…</Button>
             <IconButton :icon="Trash2" :label="`Remove ${nameOf(project)}`" @click="remove(project)" />
           </div>
           <ul class="flex flex-wrap gap-2 p-3">
@@ -38,7 +38,7 @@
               <IconButton
                 size="sm"
                 :icon="X"
-                :label="project.directories.length === 1 ? 'A project keeps one directory' : `Remove ${shortPath(directory)}`"
+                :label="project.directories.length === 1 ? 'A project needs at least one folder' : `Remove ${shortPath(directory)}`"
                 :disabled="project.directories.length === 1"
                 @click="change(project, { directories: project.directories.filter((each) => each !== directory) })"
               />
@@ -51,7 +51,7 @@
       v-else
       :icon="FolderOpen"
       title="No projects yet"
-      text="Add a directory you work in, and the app offers it wherever one is asked for."
+      text="Add a folder you work in, and apack offers it wherever you choose a folder."
     />
   </SettingsPage>
 </template>
@@ -114,7 +114,7 @@ async function chooseDirectory(): Promise<string | undefined> {
   if (!directory) return undefined;
   const owner = projects.value.find(({ directories }) => directories.includes(directory));
   if (!owner) return directory;
-  notify({ kind: 'warning', title: `This directory is already in ${nameOf(owner)}` });
+  notify({ kind: 'warning', title: `This folder is already in ${nameOf(owner)}` });
 }
 
 async function addProject() {
@@ -130,7 +130,7 @@ async function addDirectory(project: AppProject) {
 }
 
 async function remove(project: AppProject) {
-  if (!(await confirm({ title: `Remove “${nameOf(project)}”?`, text: 'Its directories stay on disk.', action: 'Remove', danger: true })))
+  if (!(await confirm({ title: `Remove “${nameOf(project)}”?`, text: 'Its folders stay on disk.', action: 'Remove', danger: true })))
     return;
   // By what it is and not where: another window may have saved the list while the question was open
   const at = projects.value.findIndex((each) => isEqual(each, project));

@@ -1,7 +1,7 @@
 import type { EditorView } from '@tiptap/pm/view';
 
 /** What a screen reader adds to an editor's name, since nothing on screen says how to leave it */
-export const TAB_EXIT_HINT = 'Press Escape, then Tab, to leave the text';
+export const TAB_EXIT_HINT = 'Press Escape, then Tab to leave the editor';
 
 /**
  * DOM event handlers that let Tab leave an editor when it is pressed right after Escape, and the count of Escapes that

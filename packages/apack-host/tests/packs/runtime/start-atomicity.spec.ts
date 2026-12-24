@@ -201,7 +201,7 @@ describe('a prerelease of a pack', () => {
     failing.apply = true;
     bus.send.mockClear();
 
-    await expect(reloadPackById(registry, PACK_ID, bus)).rejects.toThrow("its data wasn't brought up to date: apply failed after writing");
+    await expect(reloadPackById(registry, PACK_ID, bus)).rejects.toThrow("its data couldn't be updated: apply failed after writing");
 
     expect(registry.getPackRegistration(PACK_ID)).not.toBeNull();
     expect(bus.send.mock.calls.map(([event]) => event.type)).toEqual(['TEARDOWN_PACK', 'RELOAD_PACK', 'PACK_CHANGED']);

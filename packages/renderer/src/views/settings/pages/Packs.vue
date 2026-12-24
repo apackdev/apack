@@ -18,24 +18,29 @@
     <EmptyState
       v-else-if="list.data"
       :icon="Blocks"
-      title="No packs are installed"
-      text="A pack brings the app its features. Install one from GitHub, an address or a folder."
+      title="No packs installed"
+      text="Packs add features to apack. Install one from GitHub, a URL or a folder."
     />
 
-    <Section v-if="missing.length" title="Not installed" help="These come with the app, and can be put back at any time." frame="lined">
+    <Section
+      v-if="missing.length"
+      title="Not installed"
+      help="These packs come with apack. You can install them at any time."
+      frame="lined"
+    >
       <div v-for="source in missing" :key="source.id" role="group" :aria-label="source.name" class="flex items-center gap-2 py-2 pl-4 pr-3">
         <p class="min-w-0 flex-1 truncate text-sm font-medium text-fg">
           {{ source.name }}<span class="ml-2 text-xs font-normal text-fg-subtle">{{ source.version }}</span>
         </p>
         <Button size="sm" :loading="packChanges.has(source.id)" @click="putBack(source)">Install</Button>
         <Menu align="end" :items="[{ label: 'Replace with your own…', run: () => (asked = { replaces: source }) }]">
-          <IconButton size="sm" :icon="Ellipsis" :label="`What to do with ${source.name}`" />
+          <IconButton size="sm" :icon="Ellipsis" :label="`Actions for ${source.name}`" />
         </Menu>
       </div>
     </Section>
     <ul v-if="sourceProblems.length" class="flex flex-col gap-1 text-xs text-warning">
       <li v-for="{ id, message } in sourceProblems" :key="`${id} ${message}`" class="break-words">
-        The app’s own version of {{ id }} can’t be used: {{ message }}
+        The version of {{ id }} that comes with apack can’t be used: {{ message }}
       </li>
     </ul>
 
@@ -84,7 +89,7 @@ const putBack = ({ id: packId, name, sourceRevision }: AppPackSourceSummary) =>
   attempt(
     `Couldn’t install ${name}`,
     () => changePack(packId, 'Installing', 'restore', { packId, sourceRevision }),
-    `${name} is installed`,
+    `${name} was installed`,
   );
 
 const isChecking = ref(false);
@@ -99,7 +104,7 @@ async function checkForUpdates() {
 const checked = computed(() => {
   if (!hasChecked.value) return '';
   const updates = packs.value.filter(({ appUpdate, availableVersion }) => appUpdate || availableVersion).length;
-  if (updates > 0) return formatCount(updates, 'update');
-  return packs.value.some(({ updateCheckError }) => updateCheckError) ? 'Not every pack could be checked' : 'Everything is up to date';
+  if (updates > 0) return `${formatCount(updates, 'update')} available`;
+  return packs.value.some(({ updateCheckError }) => updateCheckError) ? 'Couldn’t check every pack' : 'All packs are up to date';
 });
 </script>

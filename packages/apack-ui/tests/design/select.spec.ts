@@ -246,7 +246,7 @@ describe('a field of tags', () => {
       .getAttribute('aria-describedby')!
       .split(' ')
       .map((id) => document.getElementById(id)!.textContent);
-    expect(described).toContain('Chosen: later');
+    expect(described).toContain('Selected: later');
 
     await write(input, 'zzz');
     expect(await press('Enter')).toBe(false);

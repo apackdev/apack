@@ -4,8 +4,8 @@
       <h2 class="min-w-0 flex-1 truncate font-mono text-xs" :title="id">{{ id }}</h2>
       <template v-if="row">
         <IconButton :icon="Braces" label="Copy as JSON" size="sm" @click="emit('copy-json')" />
-        <IconButton :icon="Copy" label="Copy the ID" size="sm" @click="emit('copy-id')" />
-        <IconButton :icon="Trash2" label="Delete this row" tone="danger" size="sm" @click="emit('delete')" />
+        <IconButton :icon="Copy" label="Copy ID" size="sm" @click="emit('copy-id')" />
+        <IconButton :icon="Trash2" label="Delete row…" tone="danger" size="sm" @click="emit('delete')" />
       </template>
       <IconButton :icon="X" label="Close" size="sm" @click="emit('close')" />
     </header>
@@ -23,7 +23,7 @@
             <pre v-else-if="typeof field.value === 'string'" class="whitespace-pre-wrap font-sans">{{ field.value }}</pre>
             <DataRenderer v-else :data="field.value" />
             <p v-if="field.size !== undefined" class="mt-1 text-xs text-fg-subtle">
-              The start of {{ formatCount(field.size, 'character') }}. Copy as JSON has all of it.
+              Only the beginning of {{ formatCount(field.size, 'character') }} is shown. To get all of it, copy the row as JSON.
             </p>
           </dd>
         </div>
@@ -32,7 +32,7 @@
         <div v-for="link in row.links" :key="`${link.kind} ${link.direction}`">
           <h3 class="mb-1 flex items-center gap-1 text-xs text-fg-subtle">
             <component :is="link.direction === 'out' ? ArrowRight : ArrowLeft" :size="12" aria-hidden="true" />
-            <span class="sr-only">{{ link.direction === 'out' ? 'Leads to others by' : 'Others lead here by' }}</span>
+            <span class="sr-only">{{ link.direction === 'out' ? 'Outgoing links:' : 'Incoming links:' }}</span>
             <span class="font-mono">{{ link.kind }}</span>
             <span class="ml-auto tabular-nums">{{ formatCount(link.count) }}</span>
           </h3>
@@ -57,7 +57,7 @@
         </div>
       </div>
     </div>
-    <EmptyState v-else-if="row === null" title="There is no such row" text="It was deleted, or its pack is gone." />
+    <EmptyState v-else-if="row === null" title="Row not found" text="It was deleted, or its pack is turned off or removed." />
     <LoadState v-else class="min-h-0 flex-1" :of="view" what="the row" />
   </section>
 </template>

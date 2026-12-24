@@ -81,9 +81,9 @@ it.each([true, false])('goes back to its defaults once the person agrees (%s), a
   await settle();
   expect(document.body.textContent).toContain('Not now');
 
-  byRole('button', 'Reset to defaults').click();
+  byRole('button', 'Reset to defaults…').click();
   await settle();
-  expect(prompts.confirmations).toMatchObject([{ title: 'Forget your changes to First?', action: 'Reset', danger: true }]);
+  expect(prompts.confirmations).toMatchObject([{ title: 'Reset First settings?', action: 'Reset', danger: true }]);
   expect(asked().slice(1)).toEqual(agreed ? [['reset', { target: { kind: 'pack', packId: 'first', groupId: 'preferences' } }]] : []);
   if (agreed) settingsWindow.backend.asked[1].answer({ ok: true, value: undefined });
   await settle();

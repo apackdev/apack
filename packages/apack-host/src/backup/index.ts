@@ -246,7 +246,10 @@ export async function importDatabase(
           await restored?.();
         } catch (restoreError) {
           preserveRollback = true;
-          throw new AggregateError([error, restoreError], `Import and rollback failed; previous data is retained at ${rollback}`);
+          throw new AggregateError(
+            [error, restoreError],
+            `Couldn't restore the backup or put your previous data back. Your previous data is saved in ${rollback}`,
+          );
         }
         throw error;
       }

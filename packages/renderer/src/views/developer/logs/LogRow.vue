@@ -24,7 +24,7 @@
       </span>
       <IconButton
         :icon="isOpen ? ChevronDown : ChevronRight"
-        label="What was logged with it"
+        label="Details"
         size="sm"
         side="left"
         class="-my-0.5"
@@ -36,17 +36,17 @@
 
     <div v-if="isOpen" class="space-y-2 pb-3 pl-9 pr-8">
       <p class="text-xs text-fg-subtle">
-        {{ line.at === undefined ? 'It does not say when' : new Date(line.at).toLocaleString() }}
+        {{ line.at === undefined ? 'Unknown time' : new Date(line.at).toLocaleString() }}
         <template v-if="line.source"> from <span class="font-mono">{{ line.source }}</span></template>
       </p>
-      <p v-if="line.isPartial" class="text-xs text-warning">apack was stopped while it wrote this line, so the rest of it is missing.</p>
+      <p v-if="line.isPartial" class="text-xs text-warning">The rest of this line is missing because apack stopped while writing it.</p>
       <pre v-if="line.stack" class="whitespace-pre-wrap break-words font-mono text-xs text-fg-muted">{{ line.stack }}</pre>
       <pre v-if="typeof line.data === 'string'" class="whitespace-pre-wrap break-words font-mono text-xs text-fg-muted">{{
         line.data
       }}</pre>
       <DataRenderer v-else-if="line.data !== undefined" :data="line.data" />
       <p v-if="line.size !== undefined" class="text-xs text-fg-subtle">
-        Only the start of each part is shown. The file has all {{ formatCount(line.size, 'character') }} of it.
+        This line is shortened. The log file has all {{ formatCount(line.size, 'character') }}.
       </p>
     </div>
   </li>

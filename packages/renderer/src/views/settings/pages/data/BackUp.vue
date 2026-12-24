@@ -1,7 +1,7 @@
 <template>
   <Section
     title="Back up"
-    help="Copies what the app keeps into a new folder: what you made, your settings, and your pictures and files. Your API keys and the packs you installed are not in it."
+    help="Saves a copy of your content, settings, images and files in a new folder. API keys and installed packs aren’t included."
   >
     <form class="flex min-w-0 flex-col gap-4" @submit.prevent="emit('backUp')">
       <FolderField
@@ -14,10 +14,10 @@
         ref="nameField"
         v-model="name"
         label="Name"
-        hint="What its folder is called. Without one it is called by the time."
+        hint="The name of the backup’s folder. Leave empty to use the date and time."
         :error="refusal?.field === 'name' ? refusal.message : undefined"
       />
-      <Checkbox v-model="withRunHistory" label="With the history of flow runs" />
+      <Checkbox v-model="withRunHistory" label="Include flow run history" />
       <div class="min-w-0">
         <Button type="submit" :icon="Download" :loading="doing === 'backup'" :disabled="!folder.trim() || (!!doing && doing !== 'backup')">
           Back up

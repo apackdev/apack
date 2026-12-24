@@ -146,7 +146,7 @@ it('retains unavailable document data, restores it on re-enable and accepts an e
   const document = exposed().editor!.getJSON();
   const count = updates.mock.calls.length;
   registry.unregisterPackFE('tokens');
-  await vi.waitFor(() => expect(root.querySelector('[role=status]')?.textContent).toContain('unavailable editor contribution'));
+  await vi.waitFor(() => expect(root.querySelector('[role=status]')?.textContent).toContain("This text needs a pack that's turned off"));
   expect(exposed().editor).toBeUndefined();
   expect(updates).toHaveBeenCalledTimes(count);
   registry.registerPackFE(registration);

@@ -4,14 +4,14 @@
       <Button v-if="isRunning && kind === 'query'" variant="solid" size="sm" :icon="Square" @click="stop">Stop</Button>
       <!-- A transaction goes on to its end: stopped halfway, nobody could tell what it wrote -->
       <Button v-else variant="solid" tone="accent" size="sm" :icon="Play" :loading="isRunning" :disabled="!code?.trim()" @click="start()">
-        {{ isRunning ? 'Running' : 'Run' }}
+        {{ isRunning ? 'Running…' : 'Run' }}
       </Button>
       <Kbd v-if="!isRunning" shortcut="cmd+enter" class="mr-1" />
       <CodeShelf :saved="saved.filter((query) => query.kind === kind)" :examples="examples" @choose="put" @delete="deleteSaved" />
       <Button variant="ghost" size="sm" :icon="Save" :disabled="!code?.trim()" @click="save">Save…</Button>
       <Button variant="ghost" size="sm" :icon="Eraser" :disabled="!code" @click="put('')">Clear</Button>
       <span class="flex-1" />
-      <Button variant="ghost" size="sm" :icon="Sparkles" :aria-expanded="isAsking" @click="isAsking = !isAsking">Ask in words</Button>
+      <Button variant="ghost" size="sm" :icon="Sparkles" :aria-expanded="isAsking" @click="isAsking = !isAsking">Ask an agent</Button>
     </div>
 
     <form v-if="isAsking" class="flex shrink-0 items-start gap-2 border-b border-line p-2" @submit.prevent="write">
@@ -19,17 +19,17 @@
         ref="field"
         v-model="words"
         class="flex-1"
-        label="What the code should do"
+        :label="ASKED[kind]"
         hide-label
         :rows="1"
         :max-rows="6"
-        :placeholder="kind === 'query' ? 'What do you want to see?' : 'What should it change?'"
-        :hint="isWriting ? 'An agent is writing it…' : 'An agent writes the code. You run it.'"
+        :placeholder="ASKED[kind]"
+        :hint="isWriting ? 'An agent is writing the code…' : 'An agent writes the code. You check it and run it.'"
         :error="problem"
         @keydown="onWordsKey"
       />
       <Button v-if="isWriting" type="button" :icon="Square" @click="stopWriting">Stop</Button>
-      <Button v-else type="submit" :disabled="!words.trim()">Write it</Button>
+      <Button v-else type="submit" :disabled="!words.trim()">Write code</Button>
     </form>
 
     <!-- Where there is less room than the two of them have, the editor gives up its own first, down to the least it can do with -->
@@ -92,6 +92,11 @@ if (code.value === undefined) put(firstCode(props.kind, props.catalog));
 const examples = computed(() => examplesOf(props.kind, props.catalog));
 const { remove } = useRowActions(forget);
 
+const ASKED: Record<CodeKind, string> = {
+  query: 'Describe what you want to see',
+  transaction: 'Describe what you want to change',
+};
+
 /** What the code may name is declared by a pack, when one does */
 const libs = useDslLibs('database');
 const declarations = useDslDeclarations();
@@ -110,9 +115,9 @@ function onKey(event: KeyboardEvent) {
 
 async function runUnlimited() {
   const isSure = await confirm({
-    title: 'Let the query take as long as it needs?',
-    text: 'Nothing else in the app goes on before it is done, and it cannot be ended but by quitting apack.',
-    action: 'Run it',
+    title: 'Run the query without a time limit?',
+    text: 'Everything else in apack waits until the query is done. The only way to stop it is to quit apack.',
+    action: 'Run',
   });
   if (isSure) await start({ isUnlimited: true });
 }
@@ -120,22 +125,26 @@ async function runUnlimited() {
 async function save() {
   const text = code.value;
   if (!text?.trim()) return;
-  const name = await ask({ title: 'Save this code', label: 'Name', action: 'Save' });
+  const name = await ask({ title: `Save ${props.kind}`, label: 'Name', action: 'Save' });
   if (name === undefined) return;
   const held = props.saved.find((query) => query.kind === props.kind && query.name === name);
   if (held && held.code !== text) {
-    const isSure = await confirm({ title: `Replace “${name}”?`, text: 'Other code is saved under that name.', action: 'Replace' });
+    const isSure = await confirm({
+      title: `Replace “${name}”?`,
+      text: `This name is already used for another saved ${props.kind}.`,
+      action: 'Replace',
+    });
     if (!isSure) return;
   }
   const outcome = await run.saveQuery({ kind: props.kind, name, code: text });
   if (outcome.ok) notify({ kind: 'success', title: `Saved as “${name}”` });
-  else notify({ kind: 'error', title: "The code isn't saved", text: outcome.failure.message });
+  else notify({ kind: 'error', title: `Couldn't save the ${props.kind}`, text: outcome.failure.message });
 }
 
 async function deleteSaved({ id, name }: SavedQuery) {
   if (!(await confirm({ title: `Delete “${name}”?`, action: 'Delete', danger: true }))) return;
   const outcome = await run.deleteRow({ id });
-  if (!outcome.ok) notify({ kind: 'error', title: `“${name}” isn't deleted`, text: outcome.failure.message });
+  if (!outcome.ok) notify({ kind: 'error', title: `Couldn't delete “${name}”`, text: outcome.failure.message });
 }
 
 const isAsking = ref(words.value !== '');

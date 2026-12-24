@@ -134,7 +134,11 @@ it.each(['first install', 'replacement', 'removal'])(
     if (operation === 'first install') fs.rmSync(dest, { recursive: true });
     fault.afterRemoval = true;
     expect(() => (operation === 'removal' ? removePack(dir, id) : placePack(dir, id, candidate))).toThrow(
-      expect.objectContaining({ code: 'NOT_DURABLE', removedPath: fault.journal, message: expect.stringMatching(/unconfirmed/i) }),
+      expect.objectContaining({
+        code: 'NOT_DURABLE',
+        removedPath: fault.journal,
+        message: expect.stringContaining('may not survive a power loss'),
+      }),
     );
     fault.sync = false;
     expect(fs.existsSync(fault.journal)).toBe(false);

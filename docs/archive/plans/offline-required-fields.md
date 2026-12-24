@@ -1,6 +1,18 @@
 # Required fields when a data dir is opened outside the app
 
-Status: deferred by request, 2026-10-23. Notes to come back to; nothing designed.
+Status: **done**, 2026-12-23: see [the outcome](#outcome-2026-12-23). Deferred by request on 2026-10-23, as notes to
+come back to.
+
+## Outcome (2026-12-23)
+
+A pack's manifest carries the fields of its entities, which of them have to be there, what a new row starts with and the
+prefix of its short code. The build writes it from the definition, and `readInstalledSchema` reads it
+(`packages/apack-host/src/database/schema.ts`). So `apack db exec`, `db repl` and `db script` with the app closed start
+a row as the app does, number it, and refuse one without a field that has no default, by the field's name
+(`packages/apack-host/tests/database/open-app-database.spec.ts`).
+
+The question below is answered too: a pack that was built before is refused whole, by its name, and has to be built
+again. And `--schema-from` takes a manifest, a pack's folder or a folder of packs, never a snapshot.
 
 ## The gap
 

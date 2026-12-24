@@ -11,7 +11,7 @@
       />
       <Segmented
         v-if="mode !== 'logs'"
-        label="What is shown of the data"
+        label="Data view"
         hide-label
         size="sm"
         :model-value="mode"

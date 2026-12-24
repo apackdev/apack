@@ -31,7 +31,7 @@ export const dataKeyFile = (secretsFile: string): string => path.join(path.dirna
 /** The OS credential store can't be used on this system (no Secret Service, a keyring that refuses) */
 export class KeyVaultUnavailableError extends Error {
   constructor(backend: string, cause: unknown) {
-    super(`${backend} isn't available on this system: ${errorMessage(cause)}`, { cause });
+    super(`${backend} isn't available on this computer: ${errorMessage(cause)}`, { cause });
     this.name = 'KeyVaultUnavailableError';
   }
 }
@@ -76,7 +76,7 @@ export function fileKeyVault(file: string): KeyVault {
   const read = (): Record<string, string> => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf-8')) : {});
   const write = (keys: Record<string, string>) => writePrivateFile(file, JSON.stringify(keys));
   return {
-    backend: 'a file on this system',
+    backend: 'a file on this computer',
     protection: 'unprotected',
     get: (account) => read()[account],
     set: (account, value) => write({ ...read(), [account]: value }),

@@ -106,7 +106,9 @@ it.each([
   });
   syncBuiltinESMExports();
 
-  await expect(install()).rejects.toThrow(failInit ? /unconfirmed.*startup refused/ : /unconfirmed.*journal directory sync refused/);
+  await expect(install()).rejects.toThrow(
+    failInit ? /may not survive.*startup refused/ : /may not survive.*journal directory sync refused/,
+  );
   expect(readInstalledPacks(recordsFile())).toMatchObject([{ id: ID, enabled, updatesWith: shipped ? 'app' : 'user' }]);
   expect(registry.catalog.get(ID)).toMatchObject({ enabled, manifest: { version: '2.0.0' } });
   expect(bus.send).toHaveBeenCalledWith({ type: 'PACK_CHANGED', packId: ID });
@@ -123,7 +125,7 @@ it.each([
 it('places nothing while another operation holds the pack', async () => {
   using claim = registry.claimPackOperation(ID);
   expect(claim).not.toBeNull();
-  await expect(installDevPack(registry, source, bus as never)).rejects.toThrow(/Another operation on dev-pack is in progress/);
+  await expect(installDevPack(registry, source, bus as never)).rejects.toThrow(/Another change to dev-pack, .* is in progress/);
   expect(fs.existsSync(packDir())).toBe(false);
   expect(registry.getPackRegistration(ID)).toBeNull();
   // The other operation's claim is untouched

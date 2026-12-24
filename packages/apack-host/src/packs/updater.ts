@@ -122,11 +122,15 @@ export async function checkForUpdates(options: { hostVersion?: string } = {}): P
     if (unverified) logger.warn(`${entry.id} v${latestVersion}: couldn't read its hostVersion (${unverified}); installing it checks again`);
     // Nothing newer to offer, with a newer release out there: say the releases need a newer apack
     const noneCompatible =
-      !latest && options.hostVersion ? `No release of ${entry.installedFrom} supports this apack (${options.hostVersion})` : undefined;
+      !latest && options.hostVersion
+        ? `No release of ${entry.installedFrom} supports this version of apack (${options.hostVersion})`
+        : undefined;
     updatedEntries.set(entry.id, {
       availableVersion: latestVersion,
       availableTag: latestVersion ? latest!.tag : undefined,
-      updateCheckError: unverified ? `Couldn't confirm v${latestVersion} supports this apack: ${unverified}` : noneCompatible,
+      updateCheckError: unverified
+        ? `Couldn't confirm that version ${latestVersion} supports this version of apack: ${unverified}`
+        : noneCompatible,
     });
 
     if (latestVersion) {
