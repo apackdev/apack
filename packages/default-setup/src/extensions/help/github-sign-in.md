@@ -15,8 +15,8 @@ apack signs in to GitHub on its own, as the OAuth app **apack**. Nothing else ne
 **The access it asks for:** `repo` (your repositories and their pull requests, private ones included) and `workflow` (pushing a change to a repository's `.github/workflows`).
 
 **If the panel says the sign-in lacks access to a repository:**
-- **An organisation that uses single sign-on** must have apack authorised for it: on github.com, under Settings → Applications → Authorized OAuth Apps → apack, grant access for that organisation.
-- **An organisation that restricts OAuth apps** must approve apack. An owner of the organisation can, or you can request it from the same page.
+- **An organization that uses single sign-on** must have apack authorized for it: on github.com, under Settings → Applications → Authorized OAuth Apps → apack, grant access for that organization.
+- **An organization that restricts OAuth apps** must approve apack. An owner of the organization can, or you can request it from the same page.
 - **A repository GitHub says it cannot find** is one the account you signed in as cannot see.
 
 **To sign out:** choose **Sign out** in Settings → Code → GitHub. apack forgets the sign-in on this machine and has git forget it too. The sign-in stays valid at GitHub until you revoke it there, under Settings → Applications → Authorized OAuth Apps.
