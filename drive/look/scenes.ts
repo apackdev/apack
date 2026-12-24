@@ -597,7 +597,7 @@ export const SCENES: readonly Scene[] = [
     'markdown': ['design.md', '.ProseMirror'],
     'picture': ['pier.svg', 'img[alt="pier.svg"]'],
     'file, not UTF-8': ['heights-1987.txt', '[role="note"]'],
-    'file, no text': ['tables.bin', 'text=This is a binary file'],
+    'file, no text': ['tables.bin', "text=Binary files can't be shown"],
   }).map(([name, [file, drawnWith]]): Scene => ({
     at: 'default-setup/code',
     name,
@@ -635,7 +635,7 @@ export const SCENES: readonly Scene[] = [
     async open(page, data) {
       await data.show('merge');
       await openChange(page, 'tides.ts');
-      await page.getByRole('button', { name: 'Take ours' }).first().waitFor(SOON);
+      await page.getByRole('button', { name: 'Accept ours' }).first().waitFor(SOON);
     },
     async leave(page, data) {
       await closeTabs(page);

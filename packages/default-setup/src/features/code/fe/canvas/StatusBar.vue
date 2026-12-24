@@ -6,12 +6,12 @@
         <span class="truncate">{{ labelOf(tab) }}</span>
       </span>
       <span v-if="tab.isBehind" class="shrink-0 text-warning">Changed on disk</span>
-      <span v-else-if="tab.isUnsaved" class="shrink-0 text-info">Modified</span>
-      <span v-if="isRefreshed" role="status" class="shrink-0 text-success">File refreshed</span>
+      <span v-else-if="tab.isUnsaved" class="shrink-0 text-info">Unsaved changes</span>
+      <span v-if="isRefreshed" role="status" class="shrink-0 text-success">Reloaded from disk</span>
       <span v-if="failure" role="alert" class="truncate text-danger" :title="failure">{{ failure }}</span>
     </div>
     <div class="flex shrink-0 items-center gap-2">
-      <Button v-if="tab.isBehind" size="sm" @click="send({ type: 'TAKE_FROM_DISK', id: tab.id })">Load changes</Button>
+      <Button v-if="tab.isBehind" size="sm" @click="send({ type: 'TAKE_FROM_DISK', id: tab.id })">Reload from disk</Button>
       <Button v-if="tab.isUnsaved" size="sm" variant="solid" tone="accent" @click="send({ type: 'SAVE_TAB', id: tab.id })">
         {{ tab.isBehind ? 'Overwrite' : 'Save' }}
       </Button>

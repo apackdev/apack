@@ -86,14 +86,14 @@ export const diffState = state<DiffShape, DiffEvent>()({
       args: (hunk, { folder, path, isStaged }) => ({ directory: folder, path, staged: isStaged, hunk }),
       done: (outcome, { input: hunk, data, report }) => {
         if (outcome.ok) return { data: { applied: [...data.applied, hunk] } };
-        const title = `Could not ${data.isStaged ? 'unstage' : 'stage'} a change of ${data.path}`;
+        const title = `Couldn't ${data.isStaged ? 'unstage' : 'stage'} a change in ${data.path}`;
         report({ type: 'DIFF_FAILED', title, failure: outcome.failure });
       },
     }),
     resolve: single('sourceControl', 'resolveConflict', {
       args: (strategy, { folder, path }) => ({ directory: folder, path, strategy }),
       done: (outcome, { data, report }) => {
-        if (!outcome.ok) report({ type: 'DIFF_FAILED', title: `Could not resolve ${data.path}`, failure: outcome.failure });
+        if (!outcome.ok) report({ type: 'DIFF_FAILED', title: `Couldn't resolve the conflict in ${data.path}`, failure: outcome.failure });
       },
     }),
     /** One after the other, so the disk ends with what was saved last */

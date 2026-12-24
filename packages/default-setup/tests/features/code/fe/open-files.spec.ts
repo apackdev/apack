@@ -722,7 +722,7 @@ describe('an open change', () => {
 
     h.send({ type: 'SELECT_PANEL', panel: 'explorer' });
     await refused();
-    expect(prompts.notices).toMatchObject([{ title: 'Could not stage a change of a.ts', text: CHANGED }]);
+    expect(prompts.notices).toMatchObject([{ title: "Couldn't stage a change in a.ts", text: CHANGED }]);
   });
 
   it('that both sides of a merge made has one side taken in its own folder', async () => {

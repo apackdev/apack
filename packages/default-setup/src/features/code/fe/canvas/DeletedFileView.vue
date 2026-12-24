@@ -1,6 +1,6 @@
 <template>
   <div class="flex h-full items-center justify-center bg-surface">
-    <EmptyState :icon="FileX" title="File has been deleted" :text="`${filePath} no longer exists on disk.`">
+    <EmptyState :icon="FileX" title="This file was deleted" :text="`${filePath} no longer exists on disk.`">
       <Button size="sm" @click="emit('close')">Close tab</Button>
     </EmptyState>
   </div>

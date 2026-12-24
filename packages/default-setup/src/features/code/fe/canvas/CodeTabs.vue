@@ -70,7 +70,7 @@ function menuOf({ id }: StripTab): MenuItem[] {
   if (tab?.kind === 'terminal') {
     return [
       { label: 'Move to panel', icon: PanelBottom, run: () => send({ type: 'MOVE_TERMINAL_TO_PANEL', terminalId: id }) },
-      { label: 'Kill terminal', icon: Trash2, danger: true, run: () => sendTerminal({ type: 'terminal.CLOSE', terminalId: id }) },
+      { label: 'Close terminal', icon: Trash2, danger: true, run: () => sendTerminal({ type: 'terminal.CLOSE', terminalId: id }) },
       ...reopen,
     ];
   }
@@ -83,7 +83,7 @@ function menuOfFile(path: string): MenuItem[] {
   return [
     { label: 'Copy relative path', icon: Copy, run: () => void window.electronAPI?.clipboard.writeText(named) },
     {
-      label: 'Reveal in explorer',
+      label: 'Show in Explorer',
       icon: FolderOpen,
       run: () => {
         send({ type: 'SELECT_PANEL', panel: 'explorer' });
@@ -99,7 +99,7 @@ function menuOfFile(path: string): MenuItem[] {
       },
     },
     {
-      label: isBlamed ? 'Hide blame' : 'Blame',
+      label: isBlamed ? 'Hide blame' : 'Show blame',
       icon: UserPen,
       run: () => sendCommit(isBlamed ? { type: 'commit.CLEAR_BLAME' } : { type: 'commit.SHOW_BLAME', path: named }),
     },

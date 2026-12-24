@@ -32,7 +32,7 @@ const isSaving = computed(() => (closing.value?.saving.length ?? 0) > 0);
 const description = computed(() => {
   const names = code.value.data.tabs.tabs.filter((tab) => tab.isUnsaved && closing.value?.ids.includes(tab.id)).map(nameOf);
   return names.length === 1
-    ? `"${names[0]}" has changes that are not saved. They are lost if you don't save them.`
-    : `${names.length} tabs have changes that are not saved: ${names.join(', ')}. They are lost if you don't save them.`;
+    ? `“${names[0]}” has unsaved changes. They will be lost if you don't save them.`
+    : `${names.length} tabs have unsaved changes: ${names.join(', ')}. They will be lost if you don't save them.`;
 });
 </script>
