@@ -86,9 +86,7 @@ interface CreateExtensionsOptions {
 }
 
 function createFullExtensions(mode: TiptapMode): AnyExtension[] {
-  // Note: BlockquotePipe is NOT in this list anymore — it's pushed
-  // unconditionally in createExtensions below so the chat viewer can render
-  // `> …` blockquotes (which agents write, and notes on what a tool did).
+  // `BlockquotePipe` isn't one of these: `createExtensions` gives it to every kind of editor
   return [
     Table.configure({ resizable: mode !== 'viewer' }),
     TableRow,

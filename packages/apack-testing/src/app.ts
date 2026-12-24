@@ -136,7 +136,7 @@ export interface TestApp {
   /**
    * Stops the systems and ends pending `nextEmit`/`runFlow` waits with an "app stopped" error; later calls (`connect`,
    * `send`, `nextEmit`, `settle`, `runFlow`, `system`) fail with it too. Once no app runs, it runs each registered
-   * pack's `lifecycle.onShutdown`, as the app does when it stops a pack, so state its modules keep outside the stopped
+   * pack's `onShutdown`, as the app does when it stops a pack, so state its modules keep outside the stopped
    * actors (schedules, listeners) doesn't reach the next test. The harness stops apps after each test.
    *
    * All of that is done when it returns. The promise it returns settles when what was still to be done then has ended: a
@@ -234,9 +234,9 @@ export async function stopRunningApps(): Promise<void> {
 const describeError = (error: unknown) => errorMessage(error);
 
 /**
- * Runs each registered pack's `lifecycle.onInit` in registration order, as the API does at boot
- * before it starts the systems. The first app of a test starts the packs and the last one to stop shuts them down,
- * so each test's apps run between one onInit and one onShutdown.
+ * Runs each registered pack's `onInit` in registration order, as the app does before it starts the systems. The first
+ * app of a test starts the packs and the last one to stop shuts them down, so each test's apps run between one onInit
+ * and one onShutdown.
  */
 async function startPacks(): Promise<void> {
   for (const lifecycle of packs().getLifecycleHooks()) {
@@ -252,7 +252,7 @@ async function startPacks(): Promise<void> {
   }
 }
 
-/** Runs each registered pack's `lifecycle.onShutdown` at once, as the app does when it stops. Resolves with why any failed */
+/** Runs each registered pack's `onShutdown` at once, as the app does when it stops. Resolves with why any failed */
 async function shutDownPacks(): Promise<string[]> {
   const failures: string[] = [];
   const ends = packs()

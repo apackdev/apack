@@ -792,8 +792,7 @@ export function createAppDriver(page: Page, screenshotDir: string, appPid?: numb
     },
 
     screenshot: async (name) => {
-      // Made on first use, not at fixture setup: every run of every spec used to leave an empty
-      // `.apack/tests/screenshots/` behind, including suites that screenshot nothing
+      // Made for the first picture, so that a suite which takes none leaves no empty folder
       fs.mkdirSync(screenshotDir, { recursive: true });
       const filePath = path.join(screenshotDir, `${name}.png`);
       return page.screenshot({ path: filePath });
