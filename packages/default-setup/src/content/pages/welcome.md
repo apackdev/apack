@@ -11,7 +11,7 @@ apack is an AI-development environment and work platform. It features persistent
 
 - **Chat with a coding agent**, Claude Code or Codex, in threaded conversations that persist across sessions
   - **Import existing sessions** you had with it in a terminal
-  - **Approve or deny** file edits, bash commands, and other tool requests inline
+  - **Allow or deny** file edits, bash commands, and other tool requests inline
   - **Fork, revert, and rewind** conversations — branch from any message or roll back changes
   - **View diffs and plans** beside your conversation, with the session's settings and what it has used
 - **Organize work** with threads, tags, statuses, and a kanban board
@@ -37,7 +37,7 @@ The window has these parts:
 
 1. **Send your first message** — click `+ New thread` at the bottom of the chat, type a request, and hit Send
 2. **Choose a folder** — the agent works in the folder you last opened in Code, and the chat asks for one if there is none. The arrow beside `+ New thread` starts a thread in another project
-3. **Handle permissions** — when an agent wants to edit files, you'll see an approve/deny prompt inline
+3. **Handle permissions** — when an agent wants to edit files, it asks you in the chat: choose **Allow** or **Deny**
 4. **Review artifacts** — diffs and plans are under **Artifacts** in Threads, beside the session's settings and usage
 5. **Import past sessions** — use `/import` to bring in the sessions you had with the agent in a terminal
 
