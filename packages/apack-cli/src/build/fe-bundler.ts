@@ -5,8 +5,8 @@ import * as path from 'node:path';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import type { Config as TailwindConfig } from 'tailwindcss';
-import type { InlineConfig, Plugin as VitePlugin } from 'vite';
-import type { PackManifest } from '@apackdev/pack-format';
+import type { InlineConfig, Plugin as VitePlugin, ViteDevServer } from 'vite';
+import { PACK_LAYOUT, type PackManifest } from '@apackdev/pack-format';
 import {
   getSharedFeDeps,
   unresolvedSubpathPackages,
@@ -180,19 +180,23 @@ export function packExternalsPlugin(packDir: string, build: PackBuildSettings): 
   // SDK modules the host shares, by file. A bundled SDK module can import one of these barrels
   // by relative path (e.g. '../designations/index.js'); that import must get the host proxy too,
   // not an inlined copy.
-  let sharedModuleFiles: Promise<{ sdkRoot: string; bySpecifier: Map<string, string> } | null> | undefined;
-  function getSharedModuleFiles(ctx: ResolveContext) {
-    sharedModuleFiles ??= (async () => {
-      const manifest = await resolveSdkFile(ctx, '@apackdev/sdk/package.json');
-      if (!manifest) return null;
-      const bySpecifier = new Map<string, string>();
-      for (const specifier of Object.keys(sdkModules)) {
-        const file = await resolveSdkFile(ctx, specifier);
-        if (file) bySpecifier.set(file, specifier);
-      }
-      return { sdkRoot: path.dirname(manifest), bySpecifier };
-    })();
-    return sharedModuleFiles;
+  async function resolveSharedModules(ctx: ResolveContext): Promise<{ sdkRoot: string; bySpecifier: Map<string, string> } | null> {
+    const manifest = await resolveSdkFile(ctx, '@apackdev/sdk/package.json');
+    if (!manifest) return null;
+    const bySpecifier = new Map<string, string>();
+    for (const specifier of Object.keys(sdkModules)) {
+      const file = await resolveSdkFile(ctx, specifier);
+      if (file) bySpecifier.set(file, specifier);
+    }
+    return { sdkRoot: path.dirname(manifest), bySpecifier };
+  }
+  // Apart for a dev server's look through the pack for packages, which Vite marks as a `scan` and leaves out of its types.
+  // What a window asks for meanwhile is resolved once that is over, so the two would wait for each other over one answer
+  const sharedModules = new Map<boolean, ReturnType<typeof resolveSharedModules>>();
+  function getSharedModules(ctx: ResolveContext, { scan = false }: { isEntry: boolean; scan?: boolean }) {
+    const shared = sharedModules.get(scan) ?? resolveSharedModules(ctx);
+    sharedModules.set(scan, shared);
+    return shared;
   }
 
   return {
@@ -249,7 +253,7 @@ export function packExternalsPlugin(packDir: string, build: PackBuildSettings): 
       // A bundled SDK module can reach a shared barrel by relative path ('../designations/index.js'). That
       // import is the shared module under another name, so it leaves the bundle under the name the host
       // publishes rather than being inlined beside it.
-      const shared = source.startsWith('.') && importer ? await getSharedModuleFiles(this) : null;
+      const shared = source.startsWith('.') && importer ? await getSharedModules(this, options) : null;
       if (shared) {
         if (moduleFile(importer!)?.startsWith(shared.sdkRoot + path.sep)) {
           const resolved = await this.resolve(source, importer, { ...options, skipSelf: true });
@@ -341,8 +345,45 @@ function keepExternalsBarePlugin(packDir: string, build: PackBuildSettings): Vit
   };
 }
 
+/** What the dev server tells a window of a save that the page it has can't show */
+const NEEDS_LOAD = 'apack:needs-load';
+
+/**
+ * What the dev server answers with where a build has the pack's frontend: the pack's own entry, in a module that has the
+ * window load its page again for what can't be put into the page that is there.
+ *
+ * The Vue of a built app can't put an edited component in the place of the one it has, as that of `npm run dev` does. A
+ * style changes in place in either, unless it was wrong when a page was first opened with it: that page has failed, which
+ * Vite takes for one that nobody opened yet.
+ */
+async function windowEntryPlugin(entryUrl: string): Promise<VitePlugin> {
+  const { isCSSRequest } = await import('vite');
+  const id = '\0pack-window-entry';
+  const code = `const vue = (globalThis.__VUE_HMR_RUNTIME__ ??= { isStandIn: true, createRecord() {}, rerender() {}, reload() {} });
+if (vue.isStandIn) import.meta.hot.on(${JSON.stringify(NEEDS_LOAD)}, () => location.reload());
+export default (await import(${JSON.stringify(entryUrl)})).default;
+`;
+  return {
+    name: 'pack-window-entry',
+    enforce: 'pre',
+    resolveId: (source) => (source === `/${PACK_LAYOUT.feEntry}` ? id : undefined),
+    load: (source) => (source === id ? code : undefined),
+    hotUpdate: {
+      // Once Vue's plugin has left out the component whose styles alone have changed
+      order: 'post',
+      handler({ modules }) {
+        // One without an id is a file that Tailwind read, and one that isn't known to take an update was never served
+        const changesInPlace = modules.every(
+          (module) => module.id === null || (isCSSRequest(module.id) && module.isSelfAccepting !== undefined),
+        );
+        if (!changesInPlace) this.environment.hot.send(NEEDS_LOAD);
+      },
+    },
+  };
+}
+
 /** The first port `apack pack dev` asks for, and the one above it while that is taken */
-const DEV_SERVER_PORT = 5199;
+export const DEV_SERVER_PORT = 5199;
 
 /**
  * The dev server `apack pack dev` serves a pack's frontend from.
@@ -363,32 +404,26 @@ export async function packDevServerConfig(
   port = DEV_SERVER_PORT,
 ): Promise<InlineConfig> {
   const vue = (await import('@vitejs/plugin-vue')).default;
-  const entryUrl = `/${path.relative(root, feEntry).split(path.sep).join('/')}`;
+  const entry = path.relative(root, feEntry).split(path.sep).join('/');
   return {
     root,
     configFile: false,
     plugins: [
       servedFileWatchesPlugin(),
+      await windowEntryPlugin(`/${entry}`),
+      tailwindInjectPlugin(feEntry),
       packExternalsPlugin(root, build),
       keepExternalsBarePlugin(root, build),
       vue(),
-      {
-        name: 'pack-entry-redirect',
-        configureServer(srv) {
-          srv.middlewares.use((req, _res, next) => {
-            if (req.url === '/runtime/fe.js' || req.url === '/dist/fe.js' || req.url === '/@id/fe') {
-              req.url = entryUrl;
-            }
-            next();
-          });
-        },
-      },
     ],
+    css: { postcss: { plugins: await tailwindPostcssPlugins(root, build?.bundleUi === true) } },
     server: {
       host: DEV_SERVER_HOST,
       port,
       strictPort: false,
       cors: true,
+      // It would ask this server for the modules a window takes from the app, and report each as missing
+      preTransformRequests: false,
       hmr: { protocol: 'ws', host: DEV_SERVER_HOST },
       watch: {
         // A build stages its output in the one and renames it over the other, which a watch held there prevents on Windows
@@ -396,17 +431,41 @@ export async function packDevServerConfig(
       },
     },
     logLevel: 'info',
-    optimizeDeps: { exclude: packSharedSpecifiers(root, build) },
+    // Read from the entry, so the packages of a page are prepared before it opens. Preparing one then loads the window again
+    optimizeDeps: { entries: [entry], exclude: packSharedSpecifiers(root, build) },
   };
+}
+
+/**
+ * Makes that server, and leaves the end of this process to the session that runs it. Vite takes SIGTERM and the end of
+ * stdin for its own, and exits once its server is closed: before the session has closed its app and removed its profile.
+ */
+export async function createPackDevServer(config: InlineConfig): Promise<ViteDevServer> {
+  const { createServer } = await import('vite');
+  const others = new Set(process.listeners('SIGTERM'));
+  const server = await createServer(config);
+  for (const listener of process.listeners('SIGTERM')) {
+    if (others.has(listener)) continue;
+    process.off('SIGTERM', listener);
+    process.stdin.off('end', listener);
+  }
+  return server;
 }
 
 /**
  * What the dev server was configured from, as text to compare: a server started from other text has to be started again.
  * An edit to a source file isn't in it, since Vite follows those itself.
  */
-export function packDevServerInputs(root: string, build: PackBuildSettings): string {
+export async function packDevServerInputs(root: string, build: PackBuildSettings): Promise<string> {
   const directories = sharedResolveDirs(root);
-  return JSON.stringify([build?.bundleUi === true, findFEEntry(root), directories, sharedFeModules(...directories)]);
+  const tailwind = await readPackTailwindConfig(root);
+  return JSON.stringify([
+    build?.bundleUi === true,
+    findFEEntry(root),
+    directories,
+    sharedFeModules(...directories),
+    tailwind?.files.map((file) => fs.readFileSync(file, 'utf8')),
+  ]);
 }
 
 /**
@@ -426,22 +485,52 @@ async function appTheme(packDir: string): Promise<Partial<TailwindConfig>[]> {
 
 type TailwindContent = Extract<TailwindConfig['content'], { files: unknown }>;
 
-/** A pack's own Tailwind config, with its `content` in the form more files can be added to */
-async function packTailwindConfig(file: string): Promise<TailwindConfig & { content: TailwindContent }> {
+/** The pack's own Tailwind config file, if it has one */
+const findPackTailwindConfig = (packDir: string): string | undefined =>
+  ['tailwind.config.ts', 'tailwind.config.js'].map((name) => path.join(packDir, name)).find((file) => fs.existsSync(file));
+
+/** The modules this process holds, of which one is loaded from its file no second time */
+const { cache: loadedModules } = createRequire(import.meta.url);
+
+/**
+ * The pack's own Tailwind config as it says now, with its `content` in the form more files can be added to, and the files
+ * it is written in: itself, and what it imports that isn't installed.
+ */
+async function readPackTailwindConfig(
+  packDir: string,
+): Promise<{ config: TailwindConfig & { content: TailwindContent }; files: string[] } | undefined> {
+  const file = findPackTailwindConfig(packDir);
+  if (file === undefined) return undefined;
+  const name = path.basename(file);
   const loadConfig = (await import('tailwindcss/loadConfig.js')).default;
+  const others = new Set(Object.keys(loadedModules));
+  const added = () =>
+    Object.keys(loadedModules).filter((module) => !others.has(module) && !module.split(path.sep).includes('node_modules'));
   let config: TailwindConfig;
+  let files: string[];
   try {
-    config = loadConfig(file);
+    // By its URL, which leaves it to the loader Tailwind brings: Node, which it would ask first, never reads an ES module again
+    config = loadConfig(pathToFileURL(file).href);
+    files = added();
   } catch (err) {
-    throw new Error(`${path.basename(file)} couldn't be loaded: ${errorMessage(err)}`);
+    throw new Error(`${name} couldn't be loaded: ${errorMessage(err)}`);
+  } finally {
+    for (const module of added()) delete loadedModules[module];
   }
   const content = Array.isArray(config.content) ? { files: config.content } : config.content;
   if (!Array.isArray(content?.files)) {
     throw new Error(
-      `${path.basename(file)} must set \`content\` to an array of globs or to { files: [...] }, or Tailwind has no file to read this pack's classes from; got ${JSON.stringify(config.content)}`,
+      `${name} must set \`content\` to an array of globs or to { files: [...] }, or Tailwind has no file to read this pack's classes from; got ${JSON.stringify(config.content)}`,
     );
   }
-  return { ...config, content };
+  return { config: { ...config, content: { ...content, files: content.files.map((glob) => fromPack(packDir, glob)) } }, files };
+}
+
+/** One of a config's globs from the pack, which is what the config means, wherever this command was started */
+function fromPack(packDir: string, glob: TailwindContent['files'][number]): TailwindContent['files'][number] {
+  if (typeof glob !== 'string') return glob;
+  const [, without, pattern] = /^(!?)(.*)$/s.exec(glob)!;
+  return `${without}${path.resolve(packDir, pattern!)}`;
 }
 
 /** A PostCSS plugin as Vite's `css.postcss.plugins` takes one */
@@ -464,7 +553,7 @@ type PostcssPlugin = NonNullable<Exclude<NonNullable<NonNullable<InlineConfig['c
  *   together with what the bundle is missing.
  */
 async function tailwindPostcssPlugins(packDir: string, bundleUi: boolean): Promise<PostcssPlugin[]> {
-  const packTwConfig = [path.join(packDir, 'tailwind.config.ts'), path.join(packDir, 'tailwind.config.js')].find((f) => fs.existsSync(f));
+  const packTwConfig = findPackTailwindConfig(packDir);
   // Why a failure to load Tailwind can't be shrugged off for this pack, if it can't
   const needsTailwind = packTwConfig
     ? `This pack has ${path.basename(packTwConfig)}`
@@ -489,9 +578,10 @@ async function tailwindPostcssPlugins(packDir: string, bundleUi: boolean): Promi
   }
 
   const uiContent = bundleUi ? uiTailwindContent(packDir) : [];
-  const own = packTwConfig
-    ? await packTailwindConfig(packTwConfig)
-    : { content: { files: [path.join(packDir, 'src/**/*.{vue,js,ts,jsx,tsx}')] }, presets: undefined };
+  const { config: own, files } = (await readPackTailwindConfig(packDir)) ?? {
+    config: { content: { files: [path.join(packDir, 'src/**/*.{vue,js,ts,jsx,tsx}')] }, presets: undefined },
+    files: [],
+  };
   // The app's theme comes first, so what the pack writes in its own config wins over it. No list at all leaves
   // Tailwind's own theme, which an empty one would take away.
   const presets = [...(await appTheme(packDir)), ...(own.presets ?? [])];
@@ -500,21 +590,19 @@ async function tailwindPostcssPlugins(packDir: string, bundleUi: boolean): Promi
     content: { ...own.content, files: [...own.content.files, ...uiContent] },
     presets: presets.length > 0 ? presets : own.presets,
   };
-  const plugins: PostcssPlugin[] = [tailwindcss(config), autoprefixer()];
-  // Tailwind names the config file as an input only when it is the one that loads it
-  if (packTwConfig) {
-    plugins.push({
+  return [
+    tailwindcss(config),
+    autoprefixer(),
+    // Tailwind names a config's files as inputs only when it is the one that loads them
+    {
       postcssPlugin: 'apack-tailwind-config',
-      Once: (root, { result }) =>
-        void result.messages.push({
-          type: 'dependency',
-          plugin: 'apack-tailwind-config',
-          file: packTwConfig,
-          parent: root.source?.input.file,
-        }),
-    });
-  }
-  return plugins;
+      Once(root, { result }) {
+        for (const file of files) {
+          result.messages.push({ type: 'dependency', plugin: 'apack-tailwind-config', file, parent: root.source?.input.file });
+        }
+      },
+    },
+  ];
 }
 
 export interface BundleFEOptions extends BundleOptions {
@@ -525,15 +613,15 @@ export interface BundleFEOptions extends BundleOptions {
   build: PackBuildSettings;
 }
 
-/** `@tailwind utilities` added to the entry, so Tailwind writes the classes it finds in the pack's templates */
-function tailwindInjectPlugin(): VitePlugin {
+/** `@tailwind utilities` added to the pack's entry, so Tailwind writes the classes it finds in the pack's templates */
+function tailwindInjectPlugin(entryPoint: string): VitePlugin {
   const id = '\0virtual:tailwind-utils.css';
   return {
     name: 'tailwind-inject',
     resolveId: (source) => (source === 'virtual:tailwind-utils.css' ? id : undefined),
     load: (source) => (source === id ? '@tailwind utilities;' : undefined),
     transform(code, module) {
-      if (!this.getModuleInfo(module)?.isEntry) return undefined;
+      if (path.basename(module) !== path.basename(entryPoint) || moduleFile(module) !== moduleFile(entryPoint)) return undefined;
       return { code: `import 'virtual:tailwind-utils.css';${code}`, map: null };
     },
   };
@@ -578,7 +666,7 @@ export async function bundlePackFE({ packDir, outputDir, entryPoint, build, rele
     configFile: false,
     plugins: [
       rejectPrivatePackagesPlugin,
-      tailwindInjectPlugin(),
+      tailwindInjectPlugin(entryPoint),
       packExternalsPlugin(packDir, build),
       ...(opaque.length > 0 ? [opaqueVendorPlugin(opaque)] : []),
       vue(),

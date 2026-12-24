@@ -92,8 +92,12 @@ event builds nothing, and an edit made while a build ran is found by the pass af
 one place that watches: opening or closing a folder watch can drop another's events, and it asks for one more pass when
 it did. `npm run soak:watch` runs the loop for as long as you like and counts the edits it lost.
 
-`pack dev` builds, starts the app unless one runs on that data dir, installs the pack, and serves a checkout's app the
-frontend with Vite.
+`pack dev` builds, serves a checkout's app the frontend with Vite, starts the app unless one runs on that data dir, and
+installs the pack. **The dev server is there before the app has the pack**: the app reads its address as the pack starts
+in it, and not again until the pack changes. What is saved shows in the window at once. Vite changes a style in the page
+that is there, and for anything else the window loads its page again (`windowEntryPlugin`, `fe-bundler.ts`), because the
+Vue of a built app can't put an edited component in the place of the one it has.
+
 A checkout's app is asked to install each build itself (`installPackInApp`), because an app may load a pack while its files
 are replaced. A packaged app takes no such request, so it is stopped, given the build and started again. What a session
 holds has one owner (`src/app/dev-hold.ts`), taken before the first build because that is when Ctrl-C arrives.

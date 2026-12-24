@@ -346,7 +346,7 @@ it("leaves the frontend out of a development build only where the app's dev serv
   ]);
   expect(await build(root, '--dev', '--force')).toContain("left out: the app's dev server compiles it from source");
   const standIn = pathToFileURL(path.join(dist(root), 'runtime/fe.js')).href;
-  await expect(import(/* @vite-ignore */ standIn)).rejects.toThrow('only npm run dev serves. Run "apack pack build"');
+  await expect(import(/* @vite-ignore */ standIn)).rejects.toThrow('only npm run dev and apack pack dev serve. Run "apack pack build"');
   // Everything else is there
   expect(readPackBuild(dist(root)).snapshot.manifest.id).toBe(MANIFEST.id);
   expect(fs.existsSync(path.join(dist(root), 'runtime/index.cjs.map'))).toBe(true);

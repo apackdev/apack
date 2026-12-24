@@ -22,18 +22,21 @@ afterEach(() => {
 interface PackFiles {
   build?: PackManifest['build'];
   tailwindConfig?: string;
+  /** What the config imports */
+  theme?: string;
   entry?: string;
   /** Link the repo's node_modules, so @apackdev/ui and vue resolve (default: yes) */
   linkNodeModules?: boolean;
 }
 
-function makePack({ build, tailwindConfig, entry, linkNodeModules = true }: PackFiles): string {
+function makePack({ build, tailwindConfig, theme, entry, linkNodeModules = true }: PackFiles): string {
   const packDir = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-tw-'));
   tmpDirs.push(packDir);
   fs.writeFileSync(path.join(packDir, 'package.json'), JSON.stringify({ name: 'tw-pack', type: 'module' }));
   fs.writeFileSync(path.join(packDir, 'apack.json'), JSON.stringify({ id: 'tw-pack', name: 'TW Pack', version: '1.0.0', build }));
   if (linkNodeModules) fs.symlinkSync(path.join(REPO_ROOT, 'node_modules'), path.join(packDir, 'node_modules'), 'dir');
   if (tailwindConfig !== undefined) fs.writeFileSync(path.join(packDir, 'tailwind.config.ts'), tailwindConfig);
+  if (theme !== undefined) fs.writeFileSync(path.join(packDir, 'theme.ts'), theme);
   fs.mkdirSync(path.join(packDir, 'src'));
   fs.writeFileSync(path.join(packDir, 'src', 'entry.ts'), entry ?? "export const cls = 'text-[#abc123]';\n");
   return packDir;
@@ -95,7 +98,7 @@ describe('pack FE Tailwind setup', () => {
   it("adds the app's theme to a pack's own config, whose names win", async () => {
     const packDir = makePack({
       tailwindConfig:
-        "export default { content: ['./src/**/*.ts'].map((glob) => new URL(glob, import.meta.url).pathname), theme: { extend: { colors: { proof: '#123456', raised: '#abcdef' } } } };\n",
+        "export default { content: ['./src/**/*.ts'], theme: { extend: { colors: { proof: '#123456', raised: '#abcdef' } } } };\n",
       entry: "export const cls = 'bg-proof bg-raised bg-surface';\n",
     });
     await build(packDir);
@@ -103,6 +106,26 @@ describe('pack FE Tailwind setup', () => {
     expect(css).toContain('18 52 86');
     expect(css).toContain('171 205 239');
     expect(css).toContain('var(--surface)');
+  });
+
+  it("takes a pack's own config as it says now, wherever it was started, and names the files it is written in", async () => {
+    const packDir = makePack({
+      tailwindConfig:
+        "import { proof } from './theme.ts';\nexport default { content: ['./src/**/*.ts', '!./src/entry.spec.ts'], theme: { extend: { colors: { proof } } } };\n",
+      theme: "export const proof = '#123456';\n",
+      entry: "export const cls = 'bg-proof';\n",
+    });
+    fs.writeFileSync(path.join(packDir, 'src', 'entry.spec.ts'), "export const cls = 'text-proof';\n");
+    const read = new Set((await build(packDir)).map((file) => path.basename(file)));
+    expect([...read]).toEqual(expect.arrayContaining(['tailwind.config.ts', 'theme.ts']));
+    expect(emittedCss(packDir)).toContain('.bg-proof');
+    expect(emittedCss(packDir)).toContain('18 52 86');
+    expect(emittedCss(packDir)).not.toContain('.text-proof');
+
+    // The dev server asks again in the process that has read it
+    fs.writeFileSync(path.join(packDir, 'theme.ts'), "export const proof = '#abcdef';\n");
+    await build(packDir);
+    expect(emittedCss(packDir)).toContain('171 205 239');
   });
 
   it("builds a pack that does not depend on @apackdev/ui with Tailwind's own theme", async () => {
