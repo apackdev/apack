@@ -142,7 +142,7 @@ describe('a slash command', () => {
     one.say('say hello');
     await one.quiet();
     const sent: Array<{ client?: string; event: { type: string } }> = [];
-    const stopListening = testRootEvents.onSurfaceSend((message) => sent.push(message));
+    const stopListening = testRootEvents.onSurfaceSend(({ event }, client) => sent.push({ event, client }));
     await app.asked('slash', { threadId: one.thread, name: 'fork', text: '' });
     await settles(() => expect(one.shown().at(-1)).toMatch(/^assistant: Goes on in/));
     stopListening();
