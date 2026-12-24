@@ -17,8 +17,9 @@ module by its path (`@apackdev/ui/design/Button`) and runs on the app's copy of 
 | `src/format.ts` | Dates, durations, sizes and counts in words. A shortcut's are `@apackdev/sdk/utils/pure`'s |
 
 **To see them**, `gallery.html` of the window shows each in its variants, in both themes
-(`packages/renderer/src/views/gallery/`): on the server `npm run dev` starts, or in the built app, for a script run by
-`npm run dev:drive`: `await appPage.goto(new URL('gallery.html?theme=light', appPage.url()).href)`.
+(`packages/renderer/src/views/gallery/`): on the server of `npm run dev`, whose address
+`npm run dev:eval -- 'return location.origin'` answers, or in the built app, for a script run by `npm run dev:drive`:
+`await appPage.goto(new URL('gallery.html?theme=light', appPage.url()).href)`.
 
 `TrackedContextMenuRoot` is there for the screens that still use it. Anything new takes `ContextMenu` or `Menu`,
 `Disclosure` for a row that opens what is under it, and tells or asks the person with `notify`, `confirm` and `ask` of

@@ -1,3 +1,4 @@
+# For when the @apackdev packages are on npm, where they aren't yet: until then `npm ci` finds neither them nor a lockfile
 name: Checks
 
 on:

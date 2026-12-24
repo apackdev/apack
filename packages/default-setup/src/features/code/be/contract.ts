@@ -3,7 +3,7 @@
 import type { CodeConnectedData } from './types.ts';
 
 export type IncomingCodeEvents =
-  | { type: 'SET_BASE_DIRECTORY'; path: string; fromUserNavigation?: boolean; fromPicker?: boolean }
+  | { type: 'SET_BASE_DIRECTORY'; path: string; fromPicker?: boolean }
   /** Works in a repository under the folder the user opened: it becomes the base directory, and that folder is still what the repository picker lists */
   | { type: 'SELECT_REPOSITORY'; path: string }
   /**

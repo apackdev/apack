@@ -120,7 +120,7 @@ it('compares with a base the checkout has only on the remote', async () => {
   // The checkout's own branch against the remote's base, which is all there is of it here
   expect(await answered(running, 'readBranchDiff', { baseBranch: 'main' })).toEqual([]);
   expect(await refused(running, 'readBranchDiff', { baseBranch: 'gone', headBranch: 'feature' })).toMatchObject({
-    message: 'gone, the branch this is compared with, is not on the remote.',
+    message: "The base branch gone doesn't exist on the remote.",
   });
 });
 
@@ -141,7 +141,7 @@ it('opens a file of a comparison without fetching again, and says a fetch that f
     modifiedContent: 'one\nfeature\n',
   });
   expect(await refused(running, 'readBranchDiff', { baseBranch: 'main', headBranch: 'feature' })).toMatchObject({
-    message: expect.stringContaining('feature could not be fetched from origin'),
+    message: expect.stringContaining("Couldn't fetch feature from origin"),
   });
 });
 
@@ -149,6 +149,6 @@ it('says a comparison both of whose sides are gone, with nothing left unhandled'
   const { running } = await pullRequestOver();
 
   expect(await refused(running, 'readBranchDiff', { baseBranch: 'gone too', headBranch: 'gone' })).toMatchObject({
-    message: 'gone is no longer on the remote, so its changes cannot be compared.',
+    message: "gone is no longer on the remote, so its changes can't be compared.",
   });
 });

@@ -490,8 +490,10 @@ describe('what is known of the session', () => {
   });
 
   it('is why its last turn failed', async () => {
-    await open([rowOf('codex', { error: 'It ran out of tokens' })]);
-    expect(text()).toContain('The last turn failed: It ran out of tokens');
+    await open([rowOf('codex', { error: 'Codex wasn’t found. Install it with `npm install -g codex`.' })]);
+    const failure = byRole('region', 'The last turn failed');
+    expect(failure.textContent).toContain('Codex wasn’t found. Install it with npm install -g codex.');
+    expect(failure.querySelector('code')?.textContent).toBe('npm install -g codex');
   });
 });
 

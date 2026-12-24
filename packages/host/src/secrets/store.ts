@@ -5,16 +5,8 @@
 // also recorded as a digest, so logs can mask it (`rememberForRedaction`); no plaintext is kept.
 import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
-import {
-  _secretRules,
-  _secretProviderLabel,
-  _toSecretMetadata,
-  type ProviderName,
-  type SecretMetadata,
-  type SecretProvider,
-  type SecretsStatus,
-} from '@apackdev/sdk/services';
-import { errorMessage } from '@apackdev/sdk/utils/pure';
+import { _secretRules, _toSecretMetadata, type ProviderName, type SecretMetadata, type SecretsStatus } from '@apackdev/sdk/services';
+import { errorMessage, providerLabels } from '@apackdev/sdk/utils/pure';
 import { registerSecretValue } from './redaction.ts';
 import { writePrivateFile } from '../private-file.ts';
 import { dataKeyAccount, KeyVaultUnavailableError, type KeyVault } from './vault.ts';
@@ -64,7 +56,7 @@ export interface SecretsStore {
   select(id: string): void;
   rename(id: string, label: string): void;
   delete(id: string): void;
-  add(provider: SecretProvider, label: string, value: string): SecretMetadata;
+  add(provider: ProviderName, label: string, value: string): SecretMetadata;
   replaceValue(id: string, value: string): void;
   /** The selected key's value for a provider; throws naming the fix when there's none or it can't be read */
   keyFor(provider: ProviderName): string;
@@ -203,11 +195,11 @@ export function createSecretsStore(options: SecretsStoreOptions): SecretsStore {
     return key;
   };
 
-  const aad = (id: string, provider: SecretProvider) => `${id}:${provider}`;
+  const aad = (id: string, provider: ProviderName) => `${id}:${provider}`;
   /** What binds an owned value to its owner and name, so a value moved to another entry does not decrypt */
   const ownedAad = (owner: string, name: string) => `owned:${owner}:${name}`;
 
-  const encrypt = (file: SecretsFile, id: string, provider: SecretProvider, value: string): EncryptedValue =>
+  const encrypt = (file: SecretsFile, id: string, provider: ProviderName, value: string): EncryptedValue =>
     encryptFor(file, aad(id, provider), value);
 
   const encryptFor = (file: SecretsFile, additional: string, value: string): EncryptedValue => {
@@ -226,7 +218,7 @@ export function createSecretsStore(options: SecretsStoreOptions): SecretsStore {
       secret.value,
       aad(secret.id, secret.provider),
       new Error(
-        `The ${_secretProviderLabel(secret.provider)} key "${secret.label}" can't be read on this computer: enter it again in Settings → Providers`,
+        `The ${providerLabels[secret.provider]} key "${secret.label}" can't be read on this computer: enter it again in Settings → Providers`,
       ),
     );
 

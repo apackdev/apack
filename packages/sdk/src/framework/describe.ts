@@ -4,6 +4,7 @@ import type { RowRules } from '@elmdb/ears';
 import { defaultsOf, objectSchema } from '../define/fields.ts';
 import type { Entity } from '../define/entity.ts';
 import type { AnyFeature, Artifact, Block, References, SettingsPart } from '../define/feature.ts';
+import type { FlowStep } from '../define/flow.ts';
 import type { ContentSource, Pack, SettingsGroup } from '../define/pack.ts';
 import { SCRIPT_NAMES, scriptText } from '../define/script-text.ts';
 import { outputSchema, paramsSchema, type ParamSchema, type ScriptDefinition } from '../define/script.ts';
@@ -58,7 +59,14 @@ export class PackDefinitionError extends Error {
  */
 export function describePack(pack: Pack, from: PackPackage, known: readonly string[] = []): PackManifest {
   const manifest = describe(pack, from, () => {});
-  const problems = [...known, ...textlessScripts(pack), ..._manifestProblems(manifest), ...asksOfTwo(pack), ...projectionsOutOfStep(pack)];
+  const problems = [
+    ...known,
+    ...textlessScripts(pack),
+    ..._manifestProblems(manifest),
+    ...asksOfTwo(pack),
+    ...projectionsOutOfStep(pack),
+    ...unknownToFlows(pack),
+  ];
   if (problems.length > 0) throw new PackDefinitionError(manifest.id, problems);
   return manifest;
 }
@@ -99,6 +107,55 @@ function projectionsOutOfStep({ definition }: Pack): string[] {
         }),
     ),
   );
+}
+
+/**
+ * What a flow of the pack's names that the pack doesn't have. A build knows no other pack: what it names of one the app
+ * looks for, and says on the flow's page
+ */
+function unknownToFlows({ definition: { id, features, scripts = [], flows = [] } }: Pack): string[] {
+  const named = (names: readonly string[]) => names.map((name) => `${id}/${name}`);
+  const scriptsOf = (kind: ScriptDefinition['kind']) => named(scripts.filter((script) => script.kind === kind).map((script) => script.id));
+  const own: Record<InFlow, string[]> = {
+    'action': scriptsOf('action'),
+    'prompt': scriptsOf('prompt'),
+    'flow': named(flows.map((flow) => flow.id)),
+    'kind of step': named(Object.values(features).flatMap(({ definition: { steps = {} } }) => Object.keys(steps))),
+  };
+  return flows.flatMap(({ id: flow, triggers }) =>
+    [...namesIn(triggers.flatMap(({ steps }) => steps))]
+      .filter(({ what, name }) => (!name.includes('/') || name.startsWith(`${id}/`)) && !own[what].includes(name))
+      .map(
+        ({ what, name, step }) =>
+          `The flow "${flow}" names the ${what} "${name}" in its step "${step}", and the pack has ${own[what].join(', ') || 'none'}`,
+      ),
+  );
+}
+
+type InFlow = 'action' | 'prompt' | 'flow' | 'kind of step';
+
+/** What steps name, those in their branches too, each with the step that does */
+function* namesIn(steps: readonly FlowStep[]): Generator<{ what: InFlow; name: string; step: string }> {
+  for (const step of steps) {
+    if (step.type === 'branch') yield* namesIn([...step.branches.flatMap((branch) => branch.steps), ...(step.else ?? [])]);
+    else {
+      const [what, name] = nameIn(step);
+      if (name !== undefined) yield { what, name, step: step.id };
+    }
+  }
+}
+
+function nameIn(step: Exclude<FlowStep, { type: 'branch' }>): [what: InFlow, name: string | undefined] {
+  switch (step.type) {
+    case 'action':
+      return ['action', step.action];
+    case 'model':
+      return ['prompt', step.prompt];
+    case 'run-flow':
+      return ['flow', step.flow];
+    default:
+      return ['kind of step', step.type];
+  }
 }
 
 /** Every frontend module a pack names, each with where it names it */
@@ -286,13 +343,12 @@ const describeScript = ({ id, kind, label, description, category = 'General', pa
   code: scriptText(run) ?? '',
 });
 
-function describeContent({ onUserEdit, format }: ContentSource): ContentManifest {
+function describeContent({ format }: ContentSource): ContentManifest {
   const { entity, identity } = format;
   const files = 'format' in format && format.format === 'markdown-tree' ? format : undefined;
   const entities = typeof entity === 'string' ? [entity] : entity;
   const folders = files?.tree?.branchEntity;
   return {
-    onUserEdit,
     entities: folders === undefined ? entities : [...new Set([...entities, folders])],
     identity,
     relKind: files?.tree?.relKind,

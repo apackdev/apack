@@ -7,7 +7,7 @@ export const __FEATURE__ = defineFeature({
   entities: { __ENTITY__ },
   // What its page shows: read again after every change to what it reads
   views: {
-    all: () => query('__ENTITY__').orderBy('createdAt', 'desc').pickAll(),
+    all: () => query('__ENTITY__').orderBy('createdAt', 'desc').pick(['title', 'body']),
   },
   // What it can be asked. One that throws has changed nothing
   commands: {

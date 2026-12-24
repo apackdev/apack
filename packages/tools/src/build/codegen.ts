@@ -3,6 +3,7 @@ import { GENERATED_DIR } from '@apackdev/host/pack-format';
 import { readPackBuildInputs } from '@apackdev/host/build/pack-receipt';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { holdPackBuildLock } from './build-lock.ts';
+import { checkoutFor } from './checkout-packages.ts';
 import { isGenerated, replaceGenerated } from './generated-files.ts';
 import { readPackDefinition } from './pack-definition.ts';
 
@@ -28,8 +29,9 @@ export async function regenerateAfterScaffold(root: string): Promise<boolean> {
     return true;
   } catch (error) {
     // A name that doesn't resolve before `npm install` reads the same as a mistake in the pack, so say what happened and
-    // let `npm install` be the next step either way
-    console.log(`\n  ${GENERATED_DIR}/ not generated: ${errorMessage(error)}. Run: npm install (it generates them)`);
+    // let that be the next step either way. A checkout has the packages, and npm would look for them in the registry
+    const next = checkoutFor(root) ? 'apack pack build' : 'npm install';
+    console.log(`\n  ${GENERATED_DIR}/ not generated: ${errorMessage(error)}. Run: ${next} (it generates them)`);
     return false;
   }
 }

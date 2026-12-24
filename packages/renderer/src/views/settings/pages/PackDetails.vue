@@ -1,51 +1,5 @@
 <template>
-  <div ref="root" class="flex min-w-0 flex-col gap-4 text-xs">
-    <section v-if="pack.contentOffers.length" :aria-labelledby="`${id}-decisions`" class="flex flex-col gap-2">
-      <h4 :id="`${id}-decisions`" class="font-medium text-fg-muted">Changed by you and the pack</h4>
-      <div
-        v-for="offer in pack.contentOffers"
-        :key="offer.key"
-        role="group"
-        :aria-label="offer.label"
-        class="rounded-md border border-line p-3"
-      >
-        <p class="break-words text-sm font-medium text-fg">{{ offer.label }}</p>
-        <p class="mt-0.5 max-w-prose text-fg-muted">
-          You changed {{ offer.parts.length ? listed(offer.parts) : 'this item' }}.
-          {{
-            offer.kind === 'update'
-              ? `${pack.name} ${pack.manifest?.version ?? ''} comes with a different version. Using it replaces the whole item, including your changes.`
-              : `${pack.name} no longer includes this item.`
-          }}
-        </p>
-        <div class="mt-2 flex flex-wrap items-center gap-1">
-          <Button v-if="offer.kind === 'update'" size="sm" :disabled="isDeciding" @click="take(offer)">Use the pack's version</Button>
-          <Button size="sm" :disabled="isDeciding" @click="keep(offer)">Keep mine</Button>
-          <Button v-if="offer.kind === 'removed'" size="sm" variant="ghost" tone="danger" :disabled="isDeciding" @click="discard(offer)">
-            Delete
-          </Button>
-        </div>
-      </div>
-    </section>
-
-    <section v-if="pack.contentKept.length" :aria-labelledby="`${id}-kept`" class="flex flex-col gap-2">
-      <h4 :id="`${id}-kept`" class="font-medium text-fg-muted">Kept with your changes</h4>
-      <ul class="divide-y divide-line rounded-md border border-line">
-        <li v-for="kept in pack.contentKept" :key="kept.key" class="flex min-w-0 items-center gap-2 py-1 pl-3 pr-1">
-          <span class="min-w-0 flex-1 truncate text-sm text-fg" :title="kept.label">{{ kept.label }}</span>
-          <Button
-            size="sm"
-            variant="ghost"
-            :aria-label="`Use the pack's version of ${kept.label}`"
-            :disabled="isDeciding"
-            @click="take(kept)"
-          >
-            Use the pack's version
-          </Button>
-        </li>
-      </ul>
-    </section>
-
+  <div class="flex min-w-0 flex-col gap-4 text-xs">
     <DeletedPages v-if="pack.enabled && hasDesignation('pages')" :pack="pack" :attempt="attempt" />
 
     <dl class="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-1">
@@ -80,50 +34,23 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue';
+import { computed } from 'vue';
 import type { InstalledPackSummary } from '@apackdev/host/fe';
 import type { FeatureManifest } from '@apackdev/sdk/framework';
 import { hasDesignation } from '@apackdev/sdk/fe';
 import { inWords } from '@apackdev/sdk/utils/pure';
 import Badge from '@apackdev/ui/design/Badge';
-import Button from '@apackdev/ui/design/Button';
 import Disclosure from '@apackdev/ui/design/Disclosure';
 import { formatCount, formatDate } from '@apackdev/ui/format';
-import { askPacks } from '@/transport/packs';
 import type { useAttempts } from './attempts';
 import DeletedPages from './DeletedPages.vue';
 
-/** Everything about an installed pack: what the user has to decide about its content, where it is from, and what it brings */
+/** Everything about an installed pack: its pages that were deleted, where it is from, and what it brings */
 const props = defineProps<{
   pack: InstalledPackSummary;
   /** Tries something, and says why when it can't be done */
   attempt: ReturnType<typeof useAttempts>['attempt'];
 }>();
-type Item = { key: string; label: string };
-
-const id = useId();
-const listed = (names: readonly string[]) => new Intl.ListFormat('en').format(names);
-
-const isDeciding = ref(false);
-async function decide(what: string, { key, label }: Item, name: 'restoreContentItem' | 'dismissContentOffer' | 'deleteContentItem') {
-  isDeciding.value = true;
-  await props.attempt(`Couldn't ${what} ${label}`, () => askPacks(name, { packId: props.pack.id, key }));
-  isDeciding.value = false;
-}
-const take = (item: Item) => decide("use the pack's version of", item, 'restoreContentItem');
-const keep = (item: Item) => decide('keep your version of', item, 'dismissContentOffer');
-const discard = (item: Item) => decide('delete', item, 'deleteContentItem');
-
-// What was decided goes, and the button that was pressed with it: the first that is left takes the focus
-const root = useTemplateRef<HTMLElement>('root');
-watch(
-  () => [props.pack.contentOffers, props.pack.contentKept],
-  async () => {
-    if (!root.value?.contains(document.activeElement)) return;
-    await nextTick();
-    if (document.activeElement === document.body) root.value?.querySelector<HTMLElement>('button:enabled')?.focus();
-  },
-);
 
 const facts = computed(() => {
   const { pack } = props;

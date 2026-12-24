@@ -316,31 +316,31 @@ export function createGitHubApi({
   /** Why GitHub refused, from its status, its single sign-on and rate limit headers and what it said */
   const refusal = (status: number, response: Response, said: string): GitHubApiError => {
     if (status === 401)
-      return new GitHubApiError('signed-out', 'GitHub no longer takes this sign-in. Sign in to GitHub again in Settings → Code.');
+      return new GitHubApiError('signed-out', 'Your GitHub sign-in is no longer valid. Sign in again in Settings → Code.');
     if ((status === 403 || status === 429) && (response.headers.get('x-ratelimit-remaining') === '0' || /rate limit/i.test(said)))
       return rateLimited(response);
     if (response.headers.get('x-github-sso')) {
       return new GitHubApiError(
         'sso',
-        `${repo.owner} requires single sign-on: authorise apack for it at github.com, under Settings → Applications.`,
+        `${repo.owner} requires single sign-on. Authorize apack for it on github.com, under Settings → Applications.`,
       );
     }
     if (status === 403 && /not accessible by integration|scope|permission/i.test(said)) {
       return new GitHubApiError(
         'missing-scope',
-        `The GitHub sign-in lacks the access this needs (${said}). Sign out and sign in again in Settings → Code.`,
+        `Your GitHub sign-in doesn't have the access this needs (${said}). Sign out and sign in again in Settings → Code.`,
       );
     }
     if (status === 404)
-      return new GitHubApiError('not-found', `GitHub has no ${repo.owner}/${repo.name} this sign-in can see, or no such pull request.`);
+      return new GitHubApiError(
+        'not-found',
+        `GitHub couldn't find ${repo.owner}/${repo.name} or this pull request. Your sign-in may not have access to it.`,
+      );
     // What a merge naming a head says when the pull request's head is another commit now (REST's `sha`)
     if (status === 409 && /head branch was modified|sha/i.test(said)) {
-      return new GitHubApiError(
-        'head-moved',
-        'The pull request has new commits since it was shown, so nothing was merged: look at them, then merge again.',
-      );
+      return new GitHubApiError('head-moved', "The pull request has new commits, so it wasn't merged. Review them, then merge again.");
     }
-    return new GitHubApiError('failed', `GitHub refused it (${status}): ${said}`);
+    return new GitHubApiError('failed', `GitHub returned an error (${status}): ${said}`);
   };
 
   /**
@@ -352,8 +352,8 @@ export function createGitHubApi({
     const reset = Number(response.headers.get('x-ratelimit-reset'));
     const resetsAt = retryAfter > 0 ? Date.now() + retryAfter * 1000 : reset > 0 ? reset * 1000 : undefined;
     const when =
-      resetsAt === undefined ? 'in a while' : `at ${new Date(resetsAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
-    return new GitHubApiError('rate-limited', `GitHub has had as many asks from this sign-in as it takes for now; it takes more ${when}.`, {
+      resetsAt === undefined ? 'later' : `at ${new Date(resetsAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+    return new GitHubApiError('rate-limited', `You've reached GitHub's rate limit. Try again ${when}.`, {
       ...(resetsAt !== undefined && { resetsAt }),
     });
   };
@@ -362,7 +362,7 @@ export function createGitHubApi({
     try {
       return await fetch(url, { ...init, headers: { ...headers, ...init.headers }, signal: AbortSignal.timeout(REQUEST_MS) });
     } catch (error) {
-      throw new GitHubApiError('failed', `GitHub could not be reached: ${error instanceof Error ? error.message : String(error)}`);
+      throw new GitHubApiError('failed', `Couldn't reach GitHub: ${error instanceof Error ? error.message : String(error)}`);
     }
   };
 
@@ -414,9 +414,9 @@ export function createGitHubApi({
       const said = errors.map((error) => error.message).join('; ');
       if (errors.some((error) => error.type === 'RATE_LIMITED')) throw rateLimited(response);
       if (errors.some((error) => error.type === 'NOT_FOUND'))
-        throw new GitHubApiError('not-found', `GitHub has nothing this sign-in can see there: ${said}`);
+        throw new GitHubApiError('not-found', `GitHub couldn't find this, or your sign-in doesn't have access to it: ${said}`);
       if (errors.some((error) => error.type === 'FORBIDDEN' || error.type === 'INSUFFICIENT_SCOPES')) throw refusal(403, response, said);
-      throw new GitHubApiError('failed', `GitHub refused it: ${said}`);
+      throw new GitHubApiError('failed', `GitHub returned an error: ${said}`);
     }
     return parsed?.data ?? undefined;
   };

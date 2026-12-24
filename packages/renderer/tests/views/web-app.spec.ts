@@ -93,6 +93,7 @@ afterEach(() => {
   app.unmount();
   sys.stop();
   document.body.replaceChildren();
+  document.title = '';
 });
 
 it('has what needs the person in the toolbar with the keys for the next one, and goes to what is chosen there', () => {
@@ -120,4 +121,11 @@ it.each([
 
   sys.send({ ref: HOST.application }, { type: 'BROUGHT' });
   await expect.poll(areas).toContain('canvas');
+});
+
+it('names a popped-out window after the surface in it, once that is there', async () => {
+  open(SurfacePopoutApp, { pendingSurfaceId: 'fixture/board' });
+  expect(document.title).toBe('');
+  sys.send({ ref: HOST.application }, { type: 'BROUGHT' });
+  await expect.poll(() => document.title).toBe('Chat — apack');
 });

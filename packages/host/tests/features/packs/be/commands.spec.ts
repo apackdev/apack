@@ -3,16 +3,13 @@
 import fs from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import * as path from 'node:path';
-import type { EARS } from '@elmdb/ears';
 import { testPack } from '@apackdev/host/testing';
-import { contentFile, CONTENT_INDEX_FILE, createFormatApplier } from '@apackdev/sdk/content';
+import { createFormatApplier } from '@apackdev/sdk/content';
 import { transact, untypedCreate, untypedQuery, untypedWrite } from '@apackdev/sdk/ears';
 import { resolveAppEnvironment } from '@apackdev/sdk/utils';
-import { entity, text } from '@apackdev/sdk/define';
 import { resetTestData, startTestRuntime, takeSystemErrors, testPacks } from '@apackdev/sdk/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { appliedContent, appState } from '../../../../src/app-state/index.ts';
-import type { PacksAsks } from '../../../../src/features/packs/asks.ts';
 import { readAppPackSources } from '../../../../src/packs/app-sources.ts';
 import {
   forgetPacksExcept,
@@ -23,9 +20,8 @@ import {
 } from '../../../../src/packs/installed.ts';
 import { installPackFromLocal, restoreShippedPack } from '../../../../src/packs/installer.ts';
 import { PACK_LAYOUT, readPackBuild } from '../../../../src/packs/layout.ts';
-import { applyPacks } from '../../../../src/packs/runtime/apply.ts';
 import { recoverStagingDirs } from '../../../../src/packs/staging.ts';
-import { reseal, writeBuild } from '../../../../src/testing/builds.ts';
+import { reseal } from '../../../../src/testing/builds.ts';
 import { registry } from '../../../packs/runtime/test-host.ts';
 import { busy, PACK_ID, packSource, placed, refused, runningPack, runPacks, start, stubRelease, useDataDir } from './running-packs.ts';
 
@@ -959,19 +955,16 @@ describe('importing a pack’s content', () => {
     expect(packs.told).toEqual(['PACK_CHANGED']);
 
     const content = appliedContent.get(PACK_ID);
-    expect(Object.values(content.items), 'the item the import wrote, with a part per field').toEqual([
+    expect(Object.values(content.items), 'what the next apply has to know it by').toEqual([
       { entityType: 'Memo', contentHash: 'Intro-v1', parts: { body: expect.any(String), name: expect.any(String) } },
     ]);
     expect(content.revision, 'asking for the data again is not a change to what the pack declares').toBe('the-revision');
 
-    // **And the record it wrote is not one it reads.** The user destroys the entity and asks for the pack's content
-    // back: an apply would read the entry it just wrote and leave the deletion alone, which is exactly not what was
-    // asked for.
+    // An apply would leave a row that the user deleted. An import is them asking for it
     const memos = () => untypedQuery('Memo').pickAll();
     untypedWrite(memos()[0]!.id).destroy();
-    expect(memos(), 'a destroyed entity leaves nothing behind, which is the premise').toEqual([]);
     await importMemos();
-    expect(memos(), 'the content the user asked for').toHaveLength(1);
+    expect(memos()).toHaveLength(1);
   });
 
   it('takes what was chosen of it, and leaves what is there when that is to be kept', async () => {
@@ -1039,147 +1032,5 @@ describe('importing a pack’s content', () => {
       refused("Choose the runtime/content folder of a pack's build."),
     );
     expect(packs.told).toEqual([]);
-  });
-});
-
-/**
- * **The three answers a user gives to one content item**, which are the only requests in the app that write
- * a pack's content over what the user has made of it, or remove it.
- *
- * The fixture has two entries rather than one because the thing most worth holding here is what a request
- * about *one* item does to everything else, which nothing could say with a single entry.
- */
-describe('a user answering for one of a pack’s content items', () => {
-  const CONTENT_PACK = 'content-pack';
-  const SNIPPET_KEY = `${CONTENT_PACK}:pack-snippets/${encodeURIComponent(JSON.stringify(['PackSnippet', 'Echo']))}`;
-  const PROMPT_KEY = `${CONTENT_PACK}:pack-prompts/${encodeURIComponent(JSON.stringify(['PackPrompt', 'Greet']))}`;
-
-  const row = entity({ label: text(), description: text() });
-  const offered = (path: `./${string}`, type: string) =>
-    ({ path, onUserEdit: 'offer', format: { format: 'json', entity: type, identity: ['label'] } }) as const;
-  const pack = testPack({
-    id: CONTENT_PACK,
-    features: { texts: { entities: { PackSnippet: row, PackPrompt: row } } },
-    content: { 'pack-snippets': offered('./snippets', 'PackSnippet'), 'pack-prompts': offered('./prompts', 'PackPrompt') },
-  });
-
-  /** The pack's build, in the folder of the installed packs, which is where a restore looks */
-  function contentPack(version: 'v1' | 'v2'): string {
-    const dir = installedDir(CONTENT_PACK);
-    const items = [
-      { key: 'pack-snippets', entity: 'PackSnippet', label: 'Echo', contentHash: `echo-${version}` },
-      { key: 'pack-prompts', entity: 'PackPrompt', label: 'Greet', contentHash: `greet-${version}` },
-    ];
-    const index = {
-      version: 1,
-      packId: CONTENT_PACK,
-      entries: items.map(({ key, label }) => ({ key, count: 1, identity: ['label'], items: [{ key: label }] })),
-    };
-    writeBuild(dir, pack.manifest, {
-      files: {
-        [`${PACK_LAYOUT.contentDir}/${CONTENT_INDEX_FILE}`]: JSON.stringify(index),
-        ...Object.fromEntries(
-          items.map(({ key, ...record }) => [
-            `${PACK_LAYOUT.contentDir}/${contentFile(key)}`,
-            JSON.stringify({ records: [{ ...record, description: `theirs ${version}` }] }),
-          ]),
-        ),
-      },
-    });
-    return dir;
-  }
-
-  const describedBy = (id: string) => untypedQuery.ids(id as EARS.EntityId).pickOne(['description'])?.description as string | undefined;
-
-  let dir: string;
-  beforeEach(() => {
-    resetTestData();
-    startTestRuntime({ entityTypes: ['PackSnippet', 'PackPrompt'] });
-    dir = contentPack('v1');
-    const { revision, integrity } = readPackBuild(dir);
-    registry.registerPack({ ...pack, dir, build: { revision, files: integrity.files } });
-    // The apply that writes both items and records what it wrote, which is what makes the rest an answer
-    applyPacks([{ id: CONTENT_PACK, dir }]);
-  });
-
-  afterEach(() => {
-    if (registry.getPackRegistration(CONTENT_PACK)) registry.unregisterPack(CONTENT_PACK);
-  });
-
-  const entityOf = (key: string, entity: 'PackSnippet' | 'PackPrompt') =>
-    (untypedQuery(entity).where('contentKey', key).pickAll()[0] as { id: string } | undefined)?.id;
-  const answer = (packs: Awaited<ReturnType<typeof runPacks>>, name: keyof PacksAsks, key: string) =>
-    packs.ask(name, { packId: CONTENT_PACK, key });
-
-  /**
-   * **One item restored leaves every other entry alone**, which is the whole of what makes this request
-   * safe to put behind a button. A selection naming one entry says nothing about the others, and a run
-   * that read it as "everything else too" would write the pack's version over every item the user had
-   * edited under every other entry — on a click that asked for one.
-   */
-  it('writes the item the user asked for, and nothing of any other entry', async () => {
-    const prompt = entityOf(PROMPT_KEY, 'PackPrompt')!;
-    untypedWrite(prompt as EARS.EntityId).set('description', 'mine');
-    fs.rmSync(dir, { recursive: true, force: true });
-    contentPack('v2');
-
-    using packs = await runPacks();
-    expect(await answer(packs, 'restoreContentItem', SNIPPET_KEY)).toEqual({ ok: true, value: undefined });
-
-    expect(describedBy(entityOf(SNIPPET_KEY, 'PackSnippet')!), 'the item they asked for').toBe('theirs v2');
-    expect(describedBy(prompt), 'and the one they did not, which they had edited').toBe('mine');
-    expect(packs.told, 'the running systems read what it changed').toEqual(['PACK_CHANGED']);
-  });
-
-  it('is told of an item nothing can be restored for', async () => {
-    using packs = await runPacks();
-    expect(await answer(packs, 'restoreContentItem', 'not a content key')).toMatchObject(refused("doesn't name an item"));
-    expect(packs.told).toEqual([]);
-  });
-
-  it('removes an item the user no longer wants, and what is recorded of it', async () => {
-    using packs = await runPacks();
-    expect(await answer(packs, 'deleteContentItem', PROMPT_KEY)).toEqual({ ok: true, value: undefined });
-    expect(entityOf(PROMPT_KEY, 'PackPrompt')).toBeUndefined();
-    expect(appliedContent.get(CONTENT_PACK).items[PROMPT_KEY], 'and nothing is left for a later apply to describe').toBeUndefined();
-  });
-
-  /**
-   * **An offer the restore could not answer stays open.** A run that wrote nothing for the item has changed
-   * nothing about it, and clearing the offer anyway would mean the user is never asked again about a
-   * version they never received.
-   */
-  it('keeps the offer when the restore wrote nothing for that item', async () => {
-    const offer = { kind: 'update' as const, parts: ['description'], contentHash: 'echo-v2' };
-    appliedContent.record(CONTENT_PACK, { wrote: new Map(), offers: new Map([[SNIPPET_KEY, offer]]) });
-    // The content no longer holds an item under that label, so the selection matches no record
-    fs.writeFileSync(path.join(dir, PACK_LAYOUT.contentDir, contentFile('pack-snippets')), JSON.stringify({ records: [] }));
-    reseal(dir);
-
-    using packs = await runPacks();
-    await answer(packs, 'restoreContentItem', SNIPPET_KEY);
-    expect(appliedContent.get(CONTENT_PACK).items[SNIPPET_KEY]?.offer, 'still outstanding').toEqual(offer);
-  });
-
-  /** "Keep mine" records the version they declined, and the list then offers to reset it instead */
-  it('records the version the user declined, and lists the item as one they keep', async () => {
-    appliedContent.record(CONTENT_PACK, {
-      wrote: new Map(),
-      offers: new Map([[SNIPPET_KEY, { kind: 'update', parts: ['description'], contentHash: 'echo-v2' }]]),
-    });
-
-    using packs = await runPacks();
-    expect(await answer(packs, 'dismissContentOffer', SNIPPET_KEY)).toEqual({ ok: true, value: undefined });
-
-    const item = appliedContent.get(CONTENT_PACK).items[SNIPPET_KEY];
-    expect(item?.dismissed, 'the version they were shown').toBe('echo-v2');
-    expect(item?.offer, 'and the decision is taken').toBeUndefined();
-
-    const pack = await packs.readAgain(CONTENT_PACK);
-    expect(pack?.contentOffers, 'nothing outstanding').toEqual([]);
-    expect(
-      pack?.contentKept.map((k) => k.key),
-      'and an item to reset to factory',
-    ).toEqual([SNIPPET_KEY]);
   });
 });

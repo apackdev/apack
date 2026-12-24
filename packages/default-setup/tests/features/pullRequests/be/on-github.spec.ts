@@ -149,7 +149,7 @@ it('opens no pull request from a detached HEAD, and opens one from a branch unde
     { prepare: (directory) => git(directory, 'checkout', '--quiet', '--detach') },
   );
   expect(await refusal(detached.app, 'create', { title: 'Add the thing', body: '' })).toMatchObject({
-    message: expect.stringContaining('detached HEAD'),
+    message: expect.stringContaining('No branch is checked out'),
   });
   expect(await answered(detached.app, 'findForBranch')).toBeNull();
   expect(detached.requests, 'GitHub is asked nothing of a branch named HEAD').toEqual([]);
