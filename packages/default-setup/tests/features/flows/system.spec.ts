@@ -9,7 +9,7 @@ import { flows } from '#features/flows/services.ts';
 import { create } from '#generated/ears.ts';
 import { ask } from '#generated/events.ts';
 import { settingsOf } from '#generated/settings.ts';
-import { answerOf } from '../../_support/answered.ts';
+import { answered } from '../../_support/asks.ts';
 
 let app: TestApp;
 beforeEach(async () => {
@@ -36,7 +36,7 @@ async function seen(): Promise<void> {
     flows.emit('seen?');
     expect(runs({ flow: probe, limit: 1 })).toHaveLength(1);
   });
-  await answerOf(ask('flows', 'remove', { ids: [probe] }));
+  await answered(ask('flows', 'remove', { ids: [probe] }));
 }
 const of = (flow: string) => runs({ flow, limit: 200 }).map(({ status }) => status);
 
@@ -109,7 +109,7 @@ describe('a flow that is going on', () => {
     const two = await on('Two', [endless]);
     flows.emit('rang');
     await settles(() => expect([...of(one), ...of(two)]).toEqual(['active', 'active']));
-    await answerOf(ask('flows', 'remove', { ids: [one] }));
+    await answered(ask('flows', 'remove', { ids: [one] }));
     await settles(() => expect(of(one)).toEqual(['stopped']));
     expect(of(two)).toEqual(['active']);
     app.send('flows', { type: 'DATA_REPLACED' });
@@ -118,7 +118,7 @@ describe('a flow that is going on', () => {
 
   it('ends with its pack, which starts nothing more', async () => {
     registerPack({ id: 'my-pack', flows: [{ id: 'wait', ...document('Wait', [endless]) }] });
-    await answerOf(ask('flows', 'setEnabled', { id: 'my-pack/wait', enabled: true }));
+    await answered(ask('flows', 'setEnabled', { id: 'my-pack/wait', enabled: true }));
     await seen();
     flows.emit('rang');
     await settles(() => expect(of('my-pack/wait')).toEqual(['active']));
@@ -143,11 +143,11 @@ describe('running one now', () => {
   it('runs what is on the screen, saved or not, and can be stopped', async () => {
     const id = create('Flow', document('Mine', [])).id();
     const flow = { id, ...document('Mine', [code('say', 'return params.event.words;'), endless]) };
-    const started = await answerOf(ask('flows', 'runNow', { flow, trigger: 'start', payload: { words: 'hi' } }));
+    const started = await answered(ask('flows', 'runNow', { flow, trigger: 'start', payload: { words: 'hi' } }));
     await settles(() => expect(run({ id: started })!.children).toMatchObject([{ result: 'hi' }, { status: 'active' }]));
-    expect(await answerOf(ask('flows', 'stop', { run: started }))).toBe(true);
+    expect(await answered(ask('flows', 'stop', { run: started }))).toBe(true);
     await settles(() => expect(of(id)).toEqual(['stopped']));
-    expect(await answerOf(ask('flows', 'stop', { run: started }))).toBe(false);
+    expect(await answered(ask('flows', 'stop', { run: started }))).toBe(false);
     expect(await ask('flows', 'runNow', { flow, trigger: 'gone', payload: {} })).toMatchObject({ failure: { kind: 'not-found' } });
   });
 });
@@ -178,7 +178,7 @@ describe('what needs the person', () => {
     );
     const [ran] = runs({ flow: id, limit: 1 });
     expect(list().map(({ open }) => open)).toEqual([1, 2].map(() => ({ type: 'PAGE.GO', name: 'Run', params: { id: ran!.id } })));
-    await answerOf(ask('flows', 'seen', { run: ran!.id }));
+    await answered(ask('flows', 'seen', { run: ran!.id }));
     await settles(() => expect(list()).toEqual([]));
   });
 
@@ -192,7 +192,7 @@ describe('what needs the person', () => {
     await settles(() =>
       expect(list()).toMatchObject([{ reason: 'error', title: 'Broken', detail: expect.stringContaining("reading 'b'") }]),
     );
-    await answerOf(ask('flows', 'setEnabled', { id, enabled: false }));
+    await answered(ask('flows', 'setEnabled', { id, enabled: false }));
     await settles(() => expect(list()).toEqual([]));
   });
 });

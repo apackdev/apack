@@ -5,6 +5,7 @@ import { createReply } from '#features/agents/be/reply.ts';
 import { addSession, addTurn, turnById } from '#features/agents/be/repository.ts';
 import { query, transact } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
+import { blocksOf } from '#features/threads/be/repository/blocks.ts';
 import { threadCommands, chatQueries } from '#features/threads/be/repository/index.ts';
 import { enforceWriterUnits, measureStorage } from '../../../storage-work.ts';
 
@@ -35,7 +36,7 @@ it.each([10, 50, 100])('keeps %i tools in order through a question and a late re
 
   const measure = (phase: string, run: () => void, budget: Budget) => checkWork(`tools.${phase}-${size}`, measureStorage(run).work, budget);
   const check = (state: 'streaming' | 'done', output: string) => {
-    const blocks = chatQueries.blocksOf(id);
+    const blocks = blocksOf(id);
     expect(blocks).toMatchObject([{ type: 'tool-activity', props: { state } }]);
     expect(blocks[0]!.props).not.toHaveProperty('entryDetails');
     const { entries, blockId } = blocks[0]!.props;

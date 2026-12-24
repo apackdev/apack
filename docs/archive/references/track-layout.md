@@ -1,5 +1,9 @@
 # Track Layout System
 
+Status: **pointless** since 2026-12-23. A flow is a column of steps now, a branch's paths beside each other in it, and the
+page lays them out itself: `packages/default-setup/src/features/flows/fe/editor`. The canvas, its nodes and handles, and
+ELK are gone. What follows is as it stood then.
+
 How the flow canvas positions nodes using ELK's layered layout algorithm.
 
 ## Vocabulary

@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ask } from '#generated/events.ts';
 import { scriptFile } from '#features/scripts/model/transfer.ts';
 import { all, byId } from '#features/scripts/views.ts';
-import { answerOf } from '../../_support/answered.ts';
+import { answered } from '../../_support/asks.ts';
 
 const SAY = 'my-pack/say';
 const SAY_CODE = "return 'Said ' + params.words;";
@@ -101,7 +101,7 @@ describe('the list of scripts', () => {
   it('deletes what is selected with the key for it, once the person says so', async () => {
     let isMeant = false;
     const { prompts } = await openPage('scripts', { confirm: () => isMeant });
-    const mine = await answerOf(ask('scripts', 'add', { kind: 'action', label: 'Mine', category: 'Reach me' }));
+    const mine = await answered(ask('scripts', 'add', { kind: 'action', label: 'Mine', category: 'Reach me' }));
     await row('Mine');
     byRole('tree', 'Scripts').focus();
     await press('a', { ctrlKey: true });
@@ -119,7 +119,7 @@ describe('the list of scripts', () => {
 
   it('gives a category another name, unless all that is in it came built in', async () => {
     await openPage('scripts');
-    const mine = await answerOf(ask('scripts', 'add', { kind: 'action', label: 'Mine', category: 'My own' }));
+    const mine = await answered(ask('scripts', 'add', { kind: 'action', label: 'Mine', category: 'My own' }));
     const edit = async (category: string) => {
       (await row(category)).click();
       byRole('tree', 'Scripts').focus();
@@ -158,7 +158,7 @@ describe('a script', () => {
 
   it('keeps what was typed while it is being saved', async () => {
     await openPage('scripts');
-    const id = await answerOf(ask('scripts', 'add', { kind: 'action', label: 'Mine' }));
+    const id = await answered(ask('scripts', 'add', { kind: 'action', label: 'Mine' }));
     await open('Mine');
     await write(field('Code of Mine'), 'return 1;');
     byRole('button', 'Save').click();

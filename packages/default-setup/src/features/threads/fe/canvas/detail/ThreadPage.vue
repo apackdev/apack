@@ -43,7 +43,7 @@ import CopyButton from '@apackdev/ui/design/CopyButton';
 import IconButton from '@apackdev/ui/design/IconButton';
 import Menu, { type MenuItem } from '@apackdev/ui/design/Menu';
 import { formatDateTime } from '@apackdev/ui/format';
-import type { ThreadLink } from '#features/threads/be/commands.ts';
+import type { ThreadLink } from '#features/threads/be/types.ts';
 import type { ThreadRow } from '#features/threads/be/thread-list.ts';
 import { useFeature, useSettings, useState } from '#generated/fe.ts';
 import { change } from '../../thread-actions.ts';

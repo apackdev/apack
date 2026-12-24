@@ -74,24 +74,11 @@ export const Message = entity(
 export type Message = RowOf<typeof Message>;
 
 /**
- * One of a message's blocks, as a row of its own.
+ * One of a message's blocks. It is a row of its own because several write to a message at once: what one of them changes costs
+ * that block alone, and leaves the others' as they are. Its place among them is on the link to it (`has_block`).
  *
- * **A block is a record two writers mutate independently, so it is a row and not a field.** It was a field —
- * `Message.blocks`, the whole array — and an attribute is written whole, so a write to any block carried every
- * other block's bytes. With a thinking block growing through a turn and a tool-activity block written every
- * 250ms, what reached storage was the accumulated thinking text once per tool event: measured at 170x what the
- * turn left behind. The two writers also had to carry each other's block to avoid deleting it, which is the
- * coordination that no longer exists.
- *
- * The position is on the edge rather than here (`has_block`'s `info.index`), being a fact about the membership
- * and not about the block.
- *
- * **Five things in this feature are called a block, and only three are this one.** `BlockConfig` is this
- * row's `type` and `props` as a caller passes them to create one, `StoredBlock` is the same with the row's
- * id as every read hands it back, and `Block` and `has_block` are this entity and its edge. The `BLOCKS`
- * relation kind is unrelated — one *thread* blocking
- * another — and `blockResponse` is what the user sent back from an interactive block. Nothing may be
- * find-and-replaced across them.
+ * `BlockConfig` is what one is made of, `StoredBlock` what a read answers. That a thread *blocks* another is the relation
+ * `blocks`, which has nothing to do with this.
  */
 export const Block = entity(
   {
@@ -105,20 +92,9 @@ export const Block = entity(
 export type Block = RowOf<typeof Block>;
 
 /**
- * The next characters of a growing block's text, from the offset they start at.
- *
- * **The store's half of the shape the feed already sends.** A streamed block's text goes to the windows as
- * `(at, text)` and used to be *stored* whole, so every durable write re-wrote all of it and what reached
- * storage grew with the turn — 47.9x what the turn left behind, after a block became a row. A segment is
- * written once and never rewritten, so the text costs what the text is.
- *
- * `at` is absolute, so a segment is read by the same rule the window splices by: the text so far wins up to
- * `at` and the segment continues from there. The block's own `props.content` is the compacted prefix, and a
- * read is that followed by its segments in offset order.
- *
- * Segments are a turn's working state, not the record: `compactBlockText` folds them into `props.content`
- * when there are enough of them to read and again when the block finishes, so a finished block is exactly
- * what it was before this existed and costs nothing extra to read.
+ * The next characters of a block's text, and where in it they start. Text that grows is written piece by piece, so that writing
+ * it costs its length however often that is; the pieces become part of the block's own `props.content` once it is whole, and
+ * now and then before (`be/repository/blocks.ts`).
  */
 export const BlockText = entity({
   at: number(),
@@ -126,43 +102,27 @@ export const BlockText = entity({
 });
 export type BlockText = RowOf<typeof BlockText>;
 
-/**
- * The next characters of a message's own text, from the offset they start at.
- *
- * **The last growing thing in a turn that was stored whole.** A message's `text` is one attribute, so
- * every durable commit rewrote the whole reply and the cost grew with the turn — the shape `BlockText`
- * removed for a block's text and `ToolEntry` for its tool calls. This is the same move for the message,
- * and it is what lets the row's commit rate join the blocks' instead of being eight times slower to
- * afford the rewrite.
- *
- * `Message.text` stays the authoritative field — it is the one the text index reads — holding the
- * compacted prefix, with these carrying the tail. So `.search` is behind by at most one fold for a message
- * still streaming, where it used to be behind by one commit; a finished message is indexed whole.
- */
+/** The same for a message's own text (`be/repository/message-text.ts`), of which a search finds what is part of `Message.text` */
 export const MessageText = entity({
   at: number(),
   text: text(),
 });
 export type MessageText = RowOf<typeof MessageText>;
 
+/** What a tool does, whatever its agent calls it. The window sums up by it what a reply used */
+const TOOL_KINDS = ['read', 'write', 'edit', 'search', 'fetch', 'run', 'delegate'] as const;
+export type ToolKind = (typeof TOOL_KINDS)[number];
+
 /**
- * One tool call as the activity block lists it, as a row of its own.
- *
- * **An entry is patched, not appended to** — `running` to `ok`, `denied` or `error`, with its output
- * filled in when the tool answers — so it is an independently-mutating record, which is a row for the
- * same reason a block is one. It was a member of the block's `props.entries`, and an attribute is written
- * whole, so every later flush rewrote every entry: `details.output` holds the untruncated tool result, so
- * one read of a large file was written again once per subsequent tool event.
- *
- * `entryId` is the CLI's `tool_use_id`, which is what a patch arrives by and what the writer de-dupes on;
- * `id` is the engine's. The position is on the edge (`has_entry`'s `info.index`), as a block's is.
- *
- * The block keeps what is about the block — its label, state and artifact — and a read assembles these
- * into the `entries` its component draws.
+ * One use of a tool, in the block that lists them. It is a row while the agent works, because it changes by itself: it starts,
+ * and later has gone well or not, with what came of it, which may be a whole file. `entryId` is the agent's id of it, and its
+ * place among them is on the link to it (`has_entry`).
  */
 export const ToolEntry = entity({
   entryId: text(),
   tool: text(),
+  /** Absent where the tool does none of these things */
+  kind: optional(choice({ options: TOOL_KINDS })),
   summary: text(),
   status: choice({ options: ['running', 'ok', 'denied', 'error'] }),
   durationMs: optional(number()),

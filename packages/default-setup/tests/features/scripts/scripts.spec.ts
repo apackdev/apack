@@ -11,7 +11,7 @@ import type { ScriptItem } from '#features/scripts/model/items.ts';
 import { scriptFile } from '#features/scripts/model/transfer.ts';
 import * as services from '#features/scripts/services.ts';
 import { all, byId } from '#features/scripts/views.ts';
-import { answerOf } from '../../_support/answered.ts';
+import { answered } from '../../_support/asks.ts';
 
 const say: ScriptManifest = {
   id: 'say',
@@ -35,17 +35,17 @@ afterEach(() => unregisterPack('my-pack'));
 
 describe('a script of the user’s', () => {
   it('is written, changed, copied and deleted', async () => {
-    const id = await answerOf(ask('scripts', 'add', { kind: 'action', label: 'Mine' }));
+    const id = await answered(ask('scripts', 'add', { kind: 'action', label: 'Mine' }));
     expect(at(id)).toMatchObject({ origin: 'own', kind: 'action', label: 'Mine', category: 'General', code: '' });
 
-    await answerOf(ask('scripts', 'change', { id, changes: { code: 'return 1;', description: 'One' } }));
-    const copy = await answerOf(ask('scripts', 'duplicate', { id }));
+    await answered(ask('scripts', 'change', { id, changes: { code: 'return 1;', description: 'One' } }));
+    const copy = await answered(ask('scripts', 'duplicate', { id }));
     expect(at(copy)).toMatchObject({ label: 'Mine (copy)', code: 'return 1;', description: 'One' });
-    await answerOf(ask('scripts', 'change', { id: copy, changes: { description: null } }));
+    await answered(ask('scripts', 'change', { id: copy, changes: { description: null } }));
     expect(at(copy)).not.toHaveProperty('description');
     expect(at(id)).toHaveProperty('description', 'One');
 
-    await answerOf(ask('scripts', 'remove', { ids: [id] }));
+    await answered(ask('scripts', 'remove', { ids: [id] }));
     expect(mine().map((script) => script.id)).toEqual([copy]);
     expect(await ask('scripts', 'change', { id, changes: { code: '' } })).toMatchObject({ failure: { kind: 'not-found' } });
   });
@@ -53,7 +53,7 @@ describe('a script of the user’s', () => {
 
 describe('a shipped script', () => {
   it('is the user’s from the first change, under the id it had, until they reset it', async () => {
-    await answerOf(ask('scripts', 'change', { id: SAY, changes: { code: "return 'Mine';" } }));
+    await answered(ask('scripts', 'change', { id: SAY, changes: { code: "return 'Mine';" } }));
     expect(at(SAY)).toMatchObject({
       origin: 'edited',
       label: 'Say it',
@@ -62,20 +62,20 @@ describe('a shipped script', () => {
       shipped: { code: say.code },
     });
     // The second change is of the same row
-    await answerOf(ask('scripts', 'change', { id: SAY, changes: { label: 'Tell' } }));
+    await answered(ask('scripts', 'change', { id: SAY, changes: { label: 'Tell' } }));
     expect(at(SAY)).toMatchObject({ label: 'Tell', code: "return 'Mine';", startedFrom: say.code });
     expect(byId({ id: at(SAY).rowId! })).toEqual(at(SAY));
 
-    await answerOf(ask('scripts', 'remove', { ids: [SAY] }));
+    await answered(ask('scripts', 'remove', { ids: [SAY] }));
     expect(at(SAY)).toMatchObject({ origin: 'shipped', label: 'Say it', code: say.code });
     // There is nothing of the user's left to delete
-    await answerOf(ask('scripts', 'remove', { ids: [SAY] }));
+    await answered(ask('scripts', 'remove', { ids: [SAY] }));
     expect(at(SAY)).toMatchObject({ origin: 'shipped' });
   });
 
   it('stays in its pack’s category when the user renames theirs', async () => {
-    const id = await answerOf(ask('scripts', 'add', { kind: 'prompt', label: 'Mine', category: 'Reach me' }));
-    await answerOf(ask('scripts', 'renameCategory', { from: 'Reach me', to: 'Tell me' }));
+    const id = await answered(ask('scripts', 'add', { kind: 'prompt', label: 'Mine', category: 'Reach me' }));
+    await answered(ask('scripts', 'renameCategory', { from: 'Reach me', to: 'Tell me' }));
     expect(at(id).category).toBe('Tell me');
     expect(at(SAY).category).toBe('Reach me');
   });
@@ -145,20 +145,20 @@ describe('importing files', () => {
     expect(await ask('scripts', 'importFiles', { files })).toMatchObject({ failure: { kind: 'would-replace', labels: ['Say it'] } });
     expect(mine()).toEqual([]);
 
-    expect(await answerOf(ask('scripts', 'importFiles', { files, replace: true }))).toEqual(['Script-greet', SAY]);
+    expect(await answered(ask('scripts', 'importFiles', { files, replace: true }))).toEqual(['Script-greet', SAY]);
     expect(at('Script-greet')).toMatchObject({ origin: 'own', label: 'Greet' });
     expect(at(SAY)).toMatchObject({ origin: 'edited', code: "return 'Theirs';", startedFrom: say.code });
 
     // They are there as the files have them, so there is nothing to ask
-    await answerOf(ask('scripts', 'importFiles', { files }));
+    await answered(ask('scripts', 'importFiles', { files }));
     expect(mine()).toHaveLength(1);
   });
 
   it('changes one that is there only once the user agrees, to just what the file holds', async () => {
-    await answerOf(ask('scripts', 'importFiles', { files: [file('a.json', { ...greet, description: 'Says hello' })] }));
+    await answered(ask('scripts', 'importFiles', { files: [file('a.json', { ...greet, description: 'Says hello' })] }));
     const files = [file('a.json', { ...greet, label: 'Welcome' })];
     expect(await ask('scripts', 'importFiles', { files })).toMatchObject({ failure: { kind: 'would-replace', labels: ['Greet'] } });
-    await answerOf(ask('scripts', 'importFiles', { files, replace: true }));
+    await answered(ask('scripts', 'importFiles', { files, replace: true }));
     expect(at('Script-greet').label).toBe('Welcome');
     expect(at('Script-greet')).not.toHaveProperty('description');
   });
@@ -182,12 +182,12 @@ describe('exporting', () => {
 
   it('writes each as a file of its own, over what was exported from it before and nothing else', async () => {
     writeFileSync(path.join(folder, 'say-it.json'), 'notes of my own');
-    const id = await answerOf(ask('scripts', 'add', { kind: 'action', label: 'Say it' }));
-    await answerOf(ask('scripts', 'exportTo', { ids: [id, SAY], folder }));
+    const id = await answered(ask('scripts', 'add', { kind: 'action', label: 'Say it' }));
+    await answered(ask('scripts', 'exportTo', { ids: [id, SAY], folder }));
     expect(readdirSync(folder).toSorted()).toEqual(['say-it-2.json', 'say-it-3.json', 'say-it.json']);
 
-    await answerOf(ask('scripts', 'change', { id, changes: { code: 'return 2;' } }));
-    await answerOf(ask('scripts', 'exportTo', { ids: [id], folder }));
+    await answered(ask('scripts', 'change', { id, changes: { code: 'return 2;' } }));
+    await answered(ask('scripts', 'exportTo', { ids: [id], folder }));
     expect(written().toSorted()).toEqual(['notes of my own', scriptFile(at(id)), scriptFile(at(SAY))].toSorted());
   });
 
@@ -202,12 +202,12 @@ describe('exporting', () => {
 describe('what scripts call', () => {
   it('runs another by its id or its name, as the user has it now', async () => {
     expect(await services.scripts.run(SAY, { words: 'hi' })).toBe('Said hi');
-    await answerOf(ask('scripts', 'change', { id: SAY, changes: { code: "return 'Mine ' + params.words;" } }));
+    await answered(ask('scripts', 'change', { id: SAY, changes: { code: "return 'Mine ' + params.words;" } }));
     expect(await services.scripts.run('Say it', { words: 'hi' })).toBe('Mine hi');
     await expect(services.scripts.run('Say it')).rejects.toThrow('"Words" is needed');
     await expect(services.scripts.run('Sing')).rejects.toThrow('There is no script "Sing"');
-    await answerOf(ask('scripts', 'duplicate', { id: SAY }));
-    await answerOf(ask('scripts', 'change', { id: mine()[0]!.id, changes: { label: 'Say it' } }));
+    await answered(ask('scripts', 'duplicate', { id: SAY }));
+    await answered(ask('scripts', 'change', { id: mine()[0]!.id, changes: { label: 'Say it' } }));
     await expect(services.scripts.run('Say it', { words: 'hi' })).rejects.toThrow('Several scripts are called "Say it"');
   });
 

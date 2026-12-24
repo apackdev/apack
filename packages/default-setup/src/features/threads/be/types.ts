@@ -1,15 +1,12 @@
 export type * from './export-types.ts';
 import type { PackShapes } from '#generated/ears.ts';
 import type { IdOf, Held } from '@apackdev/sdk/define';
-type Simplify<T> = { [K in keyof T]: T[K] } & {};
 import type { Turn } from '#features/agents/entities.ts';
 
-import type { Message, Thread } from '../entities.ts';
+import type { Message, ToolKind } from '../entities.ts';
 import type { settings } from '../settings.ts';
 
-// Block-based interaction system (composable architecture)
-export type BlockType = string;
-
+/** A block of a message as it is made: its kind, by which the window knows what draws it, and what that is given */
 export interface BlockConfig {
   type: string;
   props: Record<string, unknown>;
@@ -31,49 +28,18 @@ export interface StoredBlock extends BlockConfig {
 export interface ToolActivityEntry {
   /** What the agent calls this use of it */
   id: string;
-  /** The tool, as the agent calls it */
+  /** The tool, as the agent calls it, and what it does, where that is one of the things most do */
   tool: string;
-  /** One-line human summary of the input (e.g. a truncated file path). */
+  kind?: ToolKind;
+  /** What it was given, in a line: a file's path, a command */
   summary: string;
-  /** Row status drives the per-row icon and label. */
   status: 'running' | 'ok' | 'denied' | 'error';
-  /** Wall-clock duration once the tool has reported progress/completion. */
+  /** How long it took, or has taken so far, where the agent says so */
   durationMs?: number;
-  /** One-line output summary if the tool reported one (e.g. "3 matches"). */
+  /** What came of it, in a line, where the agent says so: "3 matches" */
   outputSummary?: string;
-  /** Optional full details revealed when the row is expanded. */
+  /** All it was given and gave back, which is read once somebody opens it */
   details?: { input?: unknown; output?: string; error?: string };
-}
-
-export interface ToolActivityBlockProps {
-  /** Tool entries in arrival order. Append-only during the turn. */
-  entries: ToolActivityEntry[];
-  /**
-   * Live status label shown when collapsed (e.g. "Reading 3 files…").
-   *
-   * **Derived, so nothing writes it.** It is `computeLabel(entries, state, phase)`, which the block that
-   * shows it computes; storing it made every tool event a write of the block's row. Optional because a
-   * block written before that was true may still carry one.
-   */
-  label?: string;
-  /** Group state — drives spinner visibility and label tense. */
-  state: 'streaming' | 'done' | 'error';
-  /** Initial open/closed state. User toggles win after first interaction. */
-  defaultOpen?: boolean;
-  /** Optional pointer to a promoted artifact (Phase C). */
-  artifactRef?: { artifactId: string; label: string };
-}
-
-// Thinking block — collapsible display of what an agent thought.
-export interface ThinkingBlockProps {
-  /** Accumulated thinking text. */
-  content: string;
-  /** Collapsed header label (e.g. "Thinking…" or "Thought for 3s"). */
-  label: string;
-  /** Block state — drives spinner visibility. */
-  state: 'streaming' | 'done';
-  /** Initial open/closed state. Collapsed by default. */
-  defaultOpen?: boolean;
 }
 
 export interface FileReference {
@@ -149,45 +115,21 @@ export type ThreadRelation = (typeof ThreadRelations)[number];
  */
 export type ThreadLinkRelation = ThreadRelation | 'blocked by';
 
-export type ThreadLinkItem = Pick<ThreadEntity, 'id' | 'status' | 'timestamp' | 'topic'> & {
-  shortCode: ThreadTypeShortCode;
+/** A thread to link to, and how */
+export interface ThreadLink {
   relation: ThreadLinkRelation;
-};
+  id: IdOf;
+}
 
-export type ThreadEditFields = Simplify<
-  Pick<ThreadEntity, 'topic' | 'instructions'> & { status?: ThreadEntity['status']; tags?: string[] } & ThreadLinkedFields
->;
-export type ThreadLinkedFields = {
-  linkedThreads?: ThreadLinkItem[];
-};
+/** A thread that another one links to, as a list of them shows it */
+export type LinkedThread = { relation: ThreadLinkRelation } & Pick<ThreadEntity, 'id' | 'shortCode' | 'topic' | 'status' | 'timestamp'>;
 
-export type ThreadCreateData = Simplify<
-  ThreadEditFields & {
-    pinned?: boolean; // Pin the thread tab in the UI
-  }
->;
-export type ThreadExtendedData = ThreadLinkedFields & {
-  messages?: Partial<Message>[];
-  tags?: string[]; // Tag names from thread entity
-  // Core fields included so SET_VIEW_DATA can populate the view even when
-  // the thread isn't in the frontend's context.threads list.
-  topic?: string;
-  instructions?: string;
-  status?: string;
-  pinned?: boolean;
-  archived?: boolean;
-  shortCode?: ThreadTypeShortCode;
-  timestamp?: number;
-  lastMessageTimestamp?: number;
-};
+/** What a thread is made of. Without a status it gets the first there is */
+export type ThreadCreateData = Pick<ThreadEntity, 'topic' | 'instructions'>
+  & Partial<Pick<ThreadEntity, 'status' | 'tags' | 'pinned'>> & { linkedThreads?: readonly ThreadLink[] };
 
 /** A thread as a read gives it back: its declared fields and its short code */
 export type ThreadEntity = PackShapes['Thread'];
-
-/** A thread's short code, `THR-<n>`: the engine numbers it with the prefix the entity declares */
-export type ThreadTypeShortCode = Thread['shortCode'];
-
-// ---- Chat/Agent types (merged from agent system) ----
 
 /** What goes on in a thread, by the ids the settings give a name and a colour to (`chatStates`) */
 export type ChatState = 'idle' | 'working' | 'paused' | 'error' | 'success';
@@ -206,7 +148,7 @@ export type ShownMessage = Message & {
 /** A thread as the chat shows it, but for its messages */
 export type AgentThreadData = {
   id?: ThreadEntity['id'];
-  shortCode?: ThreadTypeShortCode;
+  shortCode?: ThreadEntity['shortCode'];
   topic: ThreadEntity['topic'];
   instructions: ThreadEntity['instructions'];
   status: ThreadEntity['status'];
@@ -232,9 +174,12 @@ export type ChatPage = AgentThreadData & {
   hasMore: boolean;
 };
 
-/** A thread as its detail page shows it: its fields, its links, and its messages' ids (the `detail` view) */
-export type ThreadDetailView = Omit<ThreadExtendedData, 'messages'> & {
-  id: ThreadEntity['id'];
+/** A thread as its own page shows it: what it says of itself, its links, and the ids of its messages (the `detail` view) */
+export type ThreadDetailView = Pick<
+  ThreadEntity,
+  'id' | 'topic' | 'instructions' | 'status' | 'tags' | 'pinned' | 'archived' | 'shortCode' | 'timestamp' | 'lastMessageTimestamp'
+> & {
+  linkedThreads: LinkedThread[];
   messageIds: IdOf[];
 };
 
@@ -272,70 +217,42 @@ export type TurnTakenBack =
   /** They may hold the user's own work: they were changed again `since` the turn ended, or by others `during` it */
   | { outcome: 'asked'; since: string[]; during: string[] }
   | { outcome: 'failed'; why: string };
+
+/** What a diff's artifact holds */
 export interface DiffArtifactContent {
   files: Array<{
     path: string;
-    /** Unified diff text for this file. */
+    /** What changed in it, as a unified diff */
     patch: string;
     added: number;
     removed: number;
     changeType: 'added' | 'modified' | 'deleted' | 'renamed';
   }>;
-  /** Aggregate summary e.g. "12 files, +420 -87". */
+  /** All of them in a line: "12 files, +420 -87" */
   summary: string;
   /** For an agent's turn, what it changed, and what came of asking to take it back last */
   turn?: AgentTurnChanges & { taken?: TurnTakenBack };
 }
 
-/** A plan artifact's status: the plan-approval block moves it from draft */
+/** What became of a plan: a draft until the user has answered it */
 export type PlanStatus = 'draft' | 'approved' | 'in-progress' | 'completed' | 'rejected';
 
-/** A plan artifact's content, as the plan action helper writes it and the plan viewer reads it */
+/** What a plan's artifact holds */
 export interface PlanArtifactContent {
-  /** Raw markdown notes body. Phase D-min uses this as the only content field. */
+  /** The plan, as Markdown */
   notes: string;
-  /** Overall plan status. Approve/Reject buttons mutate this. */
   status: PlanStatus;
-  /** Structured steps. Phase D-min leaves this empty; full Phase D will parse from notes. */
-  steps: Array<{
-    id: string;
-    title: string;
-    description?: string;
-    status: 'pending' | 'in-progress' | 'done' | 'skipped';
-  }>;
-  /** Git branch the plan was created on. */
+  /** The branch that was checked out as it was made, and the number of that one's pull request */
   branch?: string;
-  /** PR number associated with this plan. */
   prNumber?: string;
 }
 
-// ── This feature's settings ───────────────────────────────────────────────
-// Its own shape, which the app stores without knowing: the app owns the document, each feature its slice.
-export interface QuickPrompt {
-  id: string;
-  text: string;
-}
-
-// ── Settings types ────────────────────────────────────────────────────────
-
-export interface ThreadStatusOption {
-  label: string;
-  color: string; // Hex color value
-}
-
-export interface ThreadTagOption {
-  name: string;
-  color?: string; // Optional hex color value
-}
-
-export interface ChatStateConfig {
-  id: string;
-  label: string;
-  color: string;
-  busy: boolean;
-}
-
 export type ThreadsSettings = Held<typeof settings>;
+export type QuickPrompt = ThreadsSettings['chat']['quickPrompts'][number];
+export type ThreadStatusOption = ThreadsSettings['statuses'][number];
+export type ThreadTagOption = ThreadsSettings['tags'][number];
+/** The name and the colour of what goes on in a thread */
+export type ChatStateConfig = ThreadsSettings['chatStates'][number];
 
 /**
  * A message a search of the threads matched: where it is, and a window of its text around the first match, with each
@@ -355,7 +272,8 @@ export interface MessageSearchResult {
 }
 
 export type IncomingThreadsEvents =
-  | { type: 'VIEW_THREAD'; threadId: string }
+  /** A window shows it, in place of the one that was `left`, which was looked at until now */
+  | { type: 'VIEW_THREAD'; threadId: string; left?: string }
   | { type: 'INTERACTIVE_MSG_RESPONSE'; messageId: string; threadId: string; response: BlockResponse }
   | { type: 'TOGGLE_COMPACTED'; markerId: string; compacted: boolean }
   | { type: 'DELETE_MESSAGE'; messageId: string };

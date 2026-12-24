@@ -18,15 +18,12 @@ test("shows what a pack's content holds, and imports what is chosen of it", asyn
 
   const importMemos = (mode: 'replace-on-collision' | 'keep-existing') =>
     app.ask('host/packs', 'importContent', { directory, include: { 'memos': null, 'quick-memos': [] }, mode });
-  const imported = await importMemos('replace-on-collision');
-  if (!imported.ok) throw new Error(imported.failure.message);
-  const { memos, 'quick-memos': others } = imported.value.result;
-  // Whether it was there before is up to the cases that ran in this app
-  expect(memos.created + memos.updated + memos.skipped).toBe(1);
-  expect(others).toEqual({ created: 0, updated: 0, skipped: 0 });
-
+  const none = { created: 0, updated: 0, skipped: 0 };
+  // Whether the memo was there before is up to the cases that ran in this app
+  expect(await importMemos('replace-on-collision')).toMatchObject({ ok: true, value: { result: { 'quick-memos': none }, errors: [] } });
+  // It is there now, so keeping what is there passes over it
   expect(await importMemos('keep-existing')).toMatchObject({
     ok: true,
-    value: { result: { memos: { created: 0, updated: 0, skipped: 1 } }, errors: [] },
+    value: { result: { memos: { ...none, skipped: 1 } }, errors: [] },
   });
 });

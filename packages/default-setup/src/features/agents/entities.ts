@@ -45,6 +45,7 @@ export const Turn = entity(
     session: id(),
     /** Its place among the thread's turns */
     index: number(),
+    /** `queued` waits for the thread's turn under way, and `waiting` for the user's answer. The last three are how one ends */
     state: choice({ options: ['queued', 'running', 'waiting', 'done', 'stopped', 'failed'] }),
     /** The user's message it answers; absent for one the app started, to go on with a goal or to compact the session */
     message: optional(id()),

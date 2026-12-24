@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { resetTestData, startApp } from '@apackdev/testing/harness';
 import { recordingBroker } from './_support/recording-broker.ts';
-import { answered } from '../../../_support/answered.ts';
+import { answered } from '../../../_support/asks.ts';
 import type { TerminalInfo } from '#features/terminal/be/types.ts';
 
 const WINDOW = 'c-main';
@@ -13,7 +13,7 @@ describe('a bell and a notification are identified where they are emitted', () =
     const broker = recordingBroker({ pidBase: 4242 });
     const app = await startApp({ systems: ['terminal'] });
     await app.connect();
-    const opened = answered<TerminalInfo>(await app.ask('terminal', 'CREATE', { title: 'one' }, { client: WINDOW }));
+    const opened = await answered<TerminalInfo>(app.ask('terminal', 'CREATE', { title: 'one' }, { client: WINDOW }));
     await app.settle();
     const terminalId = opened.id;
     const session = broker.opened[0]!.id;

@@ -5,7 +5,8 @@ import type { PageId } from '#features/pages/entities.ts';
 import { pagesIn, type FolderPage } from '#features/pages/folder.ts';
 import { applyShipped, resetShipped, restoreShipped } from '#features/pages/pack-pages.ts';
 import { views } from '#features/pages/views.ts';
-import { answerOf, drawn, startPages } from '../../_support/pages.ts';
+import { answered } from '../../_support/asks.ts';
+import { drawn, startPages } from '../../_support/pages.ts';
 
 /** What a pack ships: its files, by path */
 const pagesOf = (files: Record<string, string>, pack = 'setup'): FolderPage[] =>
@@ -22,7 +23,7 @@ const page = (title: string) => views.byId({ id: idOf(title) })!;
 /** The app with a page of the user's and a pack's pages */
 async function installed() {
   const { run } = await startPages();
-  await answerOf(run.add({ page: { title: 'Mine' } }));
+  await answered(run.add({ page: { title: 'Mine' } }));
   applyShipped('setup', pagesOf(GUIDE));
   return run;
 }
@@ -37,9 +38,9 @@ describe('the pages of a pack', () => {
 
   it('stay where the user puts them, and as the user writes them', async () => {
     const run = await installed();
-    await answerOf(run.move({ ids: [idOf('start')], target: idOf('Mine'), position: 'before' }));
-    await answerOf(run.change({ id: idOf('tips'), changes: { favorite: true } }));
-    await answerOf(run.save({ id: idOf('end'), field: 'content', text: 'My end', base: 'That is all' }));
+    await answered(run.move({ ids: [idOf('start')], target: idOf('Mine'), position: 'before' }));
+    await answered(run.change({ id: idOf('tips'), changes: { favorite: true } }));
+    await answered(run.save({ id: idOf('end'), field: 'content', text: 'My end', base: 'That is all' }));
     expect(page('end').isChanged).toBe(true);
     applyShipped(
       'setup',
@@ -58,7 +59,7 @@ describe('the pages of a pack', () => {
 
   it('go with the pack, but for those the user made their own', async () => {
     const run = await installed();
-    await answerOf(run.save({ id: idOf('start'), field: 'content', text: 'Mine now', base: 'Begin here' }));
+    await answered(run.save({ id: idOf('start'), field: 'content', text: 'Mine now', base: 'Begin here' }));
     applyShipped('setup', []);
     expect(drawn()).toBe('Mine start');
     applyShipped('setup', []);
@@ -86,9 +87,9 @@ describe('a page of a pack', () => {
   it('is put back to what the pack ships, and follows it again', async () => {
     const run = await installed();
     const id = idOf('start');
-    await answerOf(run.save({ id, field: 'content', text: 'Mine now', base: 'Begin here' }));
-    await answerOf(run.save({ id, field: 'title', text: 'My start', base: 'start' }));
-    await answerOf(run.change({ id, changes: { icon: '👋', favorite: true } }));
+    await answered(run.save({ id, field: 'content', text: 'Mine now', base: 'Begin here' }));
+    await answered(run.save({ id, field: 'title', text: 'My start', base: 'start' }));
+    await answered(run.change({ id, changes: { icon: '👋', favorite: true } }));
     const newer = pagesOf({ ...GUIDE, 'guide/start.md': 'Begin there' });
     applyShipped('setup', newer);
     expect(page('My start').content).toBe('Mine now');
@@ -111,19 +112,19 @@ describe('a page of a pack', () => {
 
   it('follows the pack in the trash too', async () => {
     const run = await installed();
-    await answerOf(run.trash({ ids: [idOf('tips')] }));
+    await answered(run.trash({ ids: [idOf('tips')] }));
     applyShipped('setup', pagesOf({ ...GUIDE, 'tips.md': 'More' }));
     expect(drawn()).toBe('Mine guide(end start)');
-    await answerOf(run.restore({ ids: [idOf('tips')] }));
+    await answered(run.restore({ ids: [idOf('tips')] }));
     expect(page('tips')).toMatchObject({ content: 'More', isChanged: false });
   });
 
   it('that was deleted stays so, until it is brought back', async () => {
     const run = await installed();
-    await answerOf(run.save({ id: idOf('tips'), field: 'content', text: 'Mine', base: 'Some' }));
-    await answerOf(run.trash({ ids: [idOf('guide')] }));
-    await answerOf(run.emptyTrash());
-    await answerOf(run.trash({ ids: [idOf('tips')] }));
+    await answered(run.save({ id: idOf('tips'), field: 'content', text: 'Mine', base: 'Some' }));
+    await answered(run.trash({ ids: [idOf('guide')] }));
+    await answered(run.emptyTrash());
+    await answered(run.trash({ ids: [idOf('tips')] }));
     applyShipped('setup', pagesOf({ ...GUIDE, 'guide/start.md': 'Begin there' }));
     expect(drawn()).toBe('Mine');
 

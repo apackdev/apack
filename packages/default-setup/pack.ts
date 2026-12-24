@@ -12,7 +12,6 @@ import { terminal } from './src/features/terminal/feature.ts';
 import { threads } from './src/features/threads/feature.ts';
 import { flows as shippedFlows } from './src/flows/index.ts';
 import { scripts as shippedScripts } from './src/scripts/index.ts';
-import { assistant } from './src/settings.ts';
 
 export default definePack({
   id: 'default-setup',
@@ -32,7 +31,6 @@ export default definePack({
     flows,
     scripts,
   },
-  settings: { assistant: { title: 'Assistant', fields: assistant } },
   scripts: shippedScripts,
   flows: shippedFlows,
   documents: './src/content/pages',

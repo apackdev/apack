@@ -7,7 +7,7 @@ import type { ProgramStatusRecord } from '@apackdev/sdk/services';
 import { testRootEvents } from '@apackdev/sdk/testing';
 import type { TerminalStatus } from '#features/terminal/be/types.ts';
 import { recordingBroker } from './recording-broker.ts';
-import { answered } from '../../../../_support/answered.ts';
+import { answered } from '../../../../_support/asks.ts';
 
 export const WINDOW = 'c-main';
 
@@ -49,7 +49,7 @@ export async function aTerminal(systems: string[] = ['terminal']) {
     },
   }));
   await app.connect();
-  const opened = answered<{ id: string }>(await app.ask('terminal', 'CREATE', { title: 'one' }, { client: WINDOW }));
+  const opened = await answered<{ id: string }>(app.ask('terminal', 'CREATE', { title: 'one' }, { client: WINDOW }));
   await app.settle();
   return { app, broker, terminalId: opened.id, session: broker.opened[0]!.id };
 }

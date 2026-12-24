@@ -31,7 +31,7 @@ export async function writePages(branches: readonly PageBranch[], into: string):
     const content = replacePictures(page.content, (address) => {
       const picture = storedPicture(address);
       if (!picture) return undefined;
-      const found = resolveMedia({ ...picture, alt: '', originalUrl: address });
+      const found = resolveMedia(picture);
       if (!found) {
         problems.push(`${file}: a picture it shows is gone`);
         return undefined;

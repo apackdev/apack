@@ -10,14 +10,10 @@ import type { pages } from '#features/pages/feature.ts';
 import { readPages } from '#features/pages/transfer.ts';
 import { treeOf, titleOf } from '#features/pages/tree.ts';
 import { views } from '#features/pages/views.ts';
+import type { Refusal } from './asks.ts';
 
 type Asks = FeatureAsks<typeof pages>;
-type Answered = { readonly [Name in keyof Asks]: (args?: Asks[Name]['args']) => Promise<Outcome<Asks[Name]['answer'], Refused>> };
-interface Refused {
-  kind: string;
-  message: string;
-  [detail: string]: unknown;
-}
+type Answered = { readonly [Name in keyof Asks]: (args?: Asks[Name]['args']) => Promise<Outcome<Asks[Name]['answer'], Refusal>> };
 
 /** Leaves out the pages this pack ships, as if the user had deleted them, so a test has those it makes and no others */
 async function leaveOutShipped() {
@@ -45,20 +41,6 @@ export async function startPages({ client, clock }: { client?: string } & Pick<S
     send: (event: { type: string; [field: string]: unknown }) => app.send('pages', event),
     settle: () => app.settle(),
   };
-}
-
-/** What a command answered. One that was refused fails the test, saying why */
-export async function answerOf<T>(asked: Promise<Outcome<T, Refused>>): Promise<T> {
-  const outcome = await asked;
-  if (!outcome.ok) throw new Error(`Refused as ${outcome.failure.kind}: ${outcome.failure.message}`);
-  return outcome.value;
-}
-
-/** Why a command was refused, which it had to be */
-export async function refusalOf(asked: Promise<Outcome<unknown, Refused>>): Promise<Refused> {
-  const outcome = await asked;
-  if (outcome.ok) throw new Error('It was done, and should have been refused');
-  return outcome.failure;
 }
 
 /** The tree in one line: `Home(Plans(Now) Later) Ideas` */

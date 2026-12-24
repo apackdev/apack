@@ -1,9 +1,24 @@
 // The tools a turn uses, read from the lines of its conversation: each as a row of the reply, and the files they change.
+import type { ToolKind } from '#features/threads/entities.ts';
 import type { ToolUse, TurnSink } from '../../provider.ts';
 import type { ToolProgressLine, ToolSummaryLine, ToolUseBlock, UserLine } from './protocol.ts';
 
-/** The tools that change a file, which they are told in one of these fields */
-const EDITS = new Set(['Write', 'Edit', 'NotebookEdit']);
+/** What its own tools do. The others have been given to it, or do nothing that a person would count */
+const KINDS: ReadonlyMap<string, ToolKind> = new Map([
+  ['Read', 'read'],
+  ['Write', 'write'],
+  ['Edit', 'edit'],
+  ['NotebookEdit', 'edit'],
+  ['Glob', 'search'],
+  ['Grep', 'search'],
+  ['WebSearch', 'search'],
+  ['WebFetch', 'fetch'],
+  ['Bash', 'run'],
+  ['Agent', 'delegate'],
+  ['Task', 'delegate'],
+]);
+
+/** Those that are given a file have it in one of these fields */
 const FILE_FIELDS = ['file_path', 'notebook_path', 'path'];
 
 /** What says most of a tool's call, the first of them it has */
@@ -12,7 +27,12 @@ const TELLING_FIELDS = [...FILE_FIELDS, 'command', 'pattern', 'url', 'query', 'd
 /** The tools by which it asks the user something: what they ask is shown, and not that a tool was used for it */
 const QUESTIONS = new Set(['ExitPlanMode', 'AskUserQuestion']);
 
-export const isEdit = (tool: string) => EDITS.has(tool);
+/** Whether it changes a file */
+export function isEdit(tool: string): boolean {
+  const kind = KINDS.get(tool);
+  return kind === 'write' || kind === 'edit';
+}
+
 export const asksTheUser = (tool: string) => QUESTIONS.has(tool);
 
 export function createToolReader(sink: Pick<TurnSink, 'tool' | 'changed'>) {
@@ -30,7 +50,8 @@ export function createToolReader(sink: Pick<TurnSink, 'tool' | 'changed'>) {
       const file = FILE_FIELDS.map((field) => input[field]).find((value) => typeof value === 'string');
       running.set(id, isEdit(name) ? (file as string | undefined) : undefined);
       shown.add(id);
-      sink.tool(id, { tool: name, summary: summaryOf(input), status: 'running', details: { input } });
+      const kind = KINDS.get(name);
+      sink.tool(id, { tool: name, ...(kind && { kind }), summary: summaryOf(input), status: 'running', details: { input } });
     },
 
     progressed({ tool_use_id: id, elapsed_time_seconds: seconds }: ToolProgressLine): void {
