@@ -13,17 +13,13 @@
 //
 // Driven against a script that fails on purpose, since what is in question is the service's counting and not
 // any real broker's behaviour.
-import { afterEach, describe, expect, it } from 'vitest';
-import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
-import { service } from '../_support/terminal-service.ts';
+import { ownDataFolder, service } from '../_support/terminal-service.ts';
 
-// Set before `socketPath()` is ever asked, as this file's neighbour does: one broker per data dir is the
-// rule, so a data dir of its own is what keeps these cases off the developer's own broker
-const dataDir = mkdtempSync(path.join(tmpdir(), 'terminal-start-budget-'));
-process.env.APACK_ENV = 'test';
-process.env.APACK_USER_DATA_DIR = dataDir;
+ownDataFolder();
 
 /** What the broker said on its way out, which the failure the user sees has to carry */
 const SAID = 'the pty could not be opened';
@@ -48,7 +44,9 @@ afterEach(() => {
 
 /** The binary the service will find, written fresh so each case owns its count */
 function brokerThatFails(body = failing()): { binary: string; counted: () => number } {
-  const binary = path.join(mkdtempSync(path.join(tmpdir(), 'failing-broker-')), 'apack-terminal');
+  const folder = mkdtempSync(path.join(tmpdir(), 'failing-broker-'));
+  onTestFinished(() => rmSync(folder, { recursive: true, force: true }));
+  const binary = path.join(folder, 'apack-terminal');
   writeFileSync(binary, body);
   chmodSync(binary, 0o755);
   process.env.APACK_TERMINAL_BINARY = binary;

@@ -3,7 +3,7 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { expect, it } from 'vitest';
+import { expect, it, onTestFinished } from 'vitest';
 import { parse } from 'yaml';
 import { addCommand } from '../../src/commands/add/command.ts';
 import { openDefinition } from '../../src/commands/add/definition.ts';
@@ -14,6 +14,7 @@ import { addFlow } from '../../src/commands/add/flow.ts';
 /** A pack with no feature, and what else its `pack.ts` says */
 function pack(more: Record<string, string> = {}): string {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'add-command-'));
+  onTestFinished(() => fs.rmSync(root, { recursive: true, force: true }));
   const parts = ["id: 'memo-pack'", "name: 'Memos'", 'features: {}', ...Object.entries(more).map(([name, code]) => `${name}: ${code}`)];
   fs.writeFileSync(
     path.join(root, 'pack.ts'),

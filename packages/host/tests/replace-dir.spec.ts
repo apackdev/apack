@@ -5,12 +5,13 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 import { recoverReplacedDir, replaceDir, stagingDirName } from '../src/replace-dir.ts';
 
 /** The shape every build caller has: a staging directory off in a place the caller has arranged to be ignored */
 function tree(): { root: string; staged: string; dest: string; stagingParent: string } {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'replace-dir-'));
+  onTestFinished(() => fs.rmSync(root, { recursive: true, force: true }));
   const stagingParent = path.join(root, '.temp');
   const staged = path.join(stagingParent, 'build');
   const dest = path.join(root, 'dist');

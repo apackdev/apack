@@ -236,10 +236,11 @@ test('a shell is told the theme of the computer where the app follows it', async
   };
   await appearance('system');
   try {
+    // The theme and what asks for a terminal reach the backend by two ways, and the second may be there first
     await computerIs('light');
-    expect(await toldToAShell()).toBe('0;15');
+    await expect.poll(toldToAShell).toBe('0;15');
     await computerIs('dark');
-    expect(await toldToAShell()).toBe('15;0');
+    await expect.poll(toldToAShell).toBe('15;0');
   } finally {
     await computerIs('system');
     await appearance('dark');
