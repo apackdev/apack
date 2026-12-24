@@ -27,7 +27,11 @@
         </div>
       </Section>
 
-      <Section title="Projects" help="The folders you work in. New threads start in the first one you choose." frame="none">
+      <Section
+        title="Projects"
+        help="The folders you work in. The first one you choose opens in Code, and new threads work there."
+        frame="none"
+      >
         <template v-if="selectDirectory" #actions>
           <Button size="sm" variant="ghost" :icon="FolderPlus" @click="addFolder">Add folder…</Button>
         </template>

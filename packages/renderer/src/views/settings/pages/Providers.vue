@@ -2,7 +2,7 @@
   <SettingsPage v-bind="$props">
     <LoadState inset :of="stored" what="the keys" />
     <template v-if="status">
-      <Section title="Model providers" help="Add a key for each account you have, and choose which one to use." frame="lined">
+      <Section frame="lined">
         <p class="flex items-start gap-2 px-4 py-3 text-xs text-fg-muted" data-testid="secrets-protection">
           <ShieldCheck v-if="status.protection === 'os-keystore'" :size="14" class="mt-px shrink-0 text-success" aria-hidden="true" />
           <ShieldAlert v-else :size="14" class="mt-px shrink-0 text-warning" aria-hidden="true" />
@@ -13,24 +13,18 @@
         </p>
         <div v-for="provider in PROVIDERS" :key="provider.id" class="px-4 py-3" :data-testid="`secrets-provider-${provider.id}`">
           <div class="flex items-center gap-2">
-            <h4 class="text-sm font-medium text-fg">{{ provider.label }}</h4>
+            <h3 class="text-sm font-medium text-fg">{{ provider.label }}</h3>
             <span class="truncate text-xs text-fg-subtle">{{ provider.models }}</span>
             <div class="ml-auto flex shrink-0 items-center gap-1">
               <IconButton :icon="ExternalLink" :label="`Get a key from ${provider.label}`" @click="openLink(API_KEY_URLS[provider.id])" />
               <Button size="sm" :icon="Plus" :aria-label="`Add a key for ${provider.label}…`" @click="addKey(provider)">Add key…</Button>
             </div>
           </div>
-          <KeyList :keys="keysFor(provider.id)" is-one-used @use="use" @rename="rename" @replace="replace" @delete="remove" />
+          <KeyList :keys="keysFor(provider.id)" @use="use" @rename="rename" @replace="replace" @delete="remove" />
           <p v-if="isNoneUsed(provider.id)" class="mt-1 text-xs text-warning">
             No key in use. Requests to {{ provider.label }} fail until you choose one.
           </p>
         </div>
-      </Section>
-
-      <Section title="Custom keys" help="Keys for other services.">
-        <template #actions><Button size="sm" :icon="Plus" @click="addKey({ id: 'custom' })">Add custom key…</Button></template>
-        <KeyList v-if="keysFor('custom').length" :keys="keysFor('custom')" @rename="rename" @replace="replace" @delete="remove" />
-        <p v-else class="text-xs text-fg-subtle">No custom keys yet.</p>
       </Section>
     </template>
 
@@ -44,7 +38,7 @@ import { ExternalLink, Plus, ShieldAlert, ShieldCheck } from 'lucide-vue-next';
 import { HOST } from '@apackdev/host/fe';
 import { ask, confirm, notify, openLink, untypedUseView } from '@apackdev/sdk/fe';
 import { providerLabels, type ProviderName, errorMessage } from '@apackdev/sdk/utils/pure';
-import type { SecretMetadata, SecretProvider, SecretsProtection, SecretsSnapshot } from '@apackdev/sdk/services';
+import type { SecretMetadata, SecretsProtection, SecretsSnapshot } from '@apackdev/sdk/services';
 import Button from '@apackdev/ui/design/Button';
 import IconButton from '@apackdev/ui/design/IconButton';
 import LoadState from '@apackdev/ui/design/LoadState';
@@ -76,8 +70,8 @@ const PROTECTION: Record<SecretsProtection, (backend: string) => string> = {
 
 const stored = untypedUseView<SecretsSnapshot>(HOST.secrets, 'stored');
 const status = computed(() => stored.data?.status);
-const keysFor = (provider: SecretProvider) => (stored.data?.secrets ?? []).filter((key) => key.provider === provider);
-const isNoneUsed = (provider: SecretProvider) => {
+const keysFor = (provider: ProviderName) => (stored.data?.secrets ?? []).filter((key) => key.provider === provider);
+const isNoneUsed = (provider: ProviderName) => {
   const keys = keysFor(provider);
   return keys.length > 0 && !keys.some(({ selected }) => selected);
 };
@@ -91,13 +85,13 @@ const asked = shallowRef<{
   store: (key: { value: string; name: string }) => Promise<unknown>;
 }>();
 
-function addKey({ id, label }: { id: SecretProvider; label?: string }) {
+function addKey({ id, label }: { id: ProviderName; label: string }) {
   asked.value = {
-    title: label ? `Add a key for ${label}` : 'Add a custom key',
+    title: `Add a key for ${label}`,
     action: 'Add',
     // The only one needs no other name than its provider's
-    suggestedName: label && keysFor(id).length === 0 ? label : '',
-    nameHint: label ? `Tells this key apart from your other ${label} keys, for example “Work”.` : 'What the key is for.',
+    suggestedName: keysFor(id).length === 0 ? label : '',
+    nameHint: `Tells this key apart from your other ${label} keys, for example “Work”.`,
     store: ({ value, name }) => changeSecrets('add', { provider: id, label: name, value }),
   };
 }

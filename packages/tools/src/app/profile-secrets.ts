@@ -7,7 +7,7 @@
  * into Settings — every single run.
  *
  * **Secrets, not keys.** The store was always meant to hold any secret a user has; that it holds only model
- * API keys today, keyed by `SecretProvider`, is an early prototype requirement rather than the design. So
+ * API keys today, keyed by `ProviderName`, is an early prototype requirement rather than the design. So
  * nothing here narrows its vocabulary to "keys" — a reader who adds the next class of secret should find
  * no wording telling them this was for API keys.
  *

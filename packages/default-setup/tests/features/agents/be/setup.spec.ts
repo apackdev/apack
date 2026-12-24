@@ -9,6 +9,7 @@ import { startApp } from '@apackdev/tools/testing/harness';
 import type { AgentProvider } from '#features/agents/be/provider.ts';
 import { findSession } from '#features/agents/be/repository.ts';
 import type { CheckedAgent, FoundFolder, SetUp, SetUpArgs } from '#features/agents/be/setup.ts';
+import { cliService } from '#features/code/be/services/cli.ts';
 import { query } from '#generated/ears.ts';
 import { settingsOf } from '#generated/settings.ts';
 import { answered, refused } from '../../../_support/asks.ts';
@@ -95,8 +96,11 @@ describe('setting the app up', () => {
       .pick(['agent'] as const)
       .map(({ id, agent }) => [agent, findSession(id, agent!)!.cwd]);
 
+  /** The folder that is open in Code, which new threads work in */
+  const workingFolder = () => cliService.workingFolder();
+
   async function open() {
-    const app = await startApp({ systems: ['threads'] });
+    const app = await startApp({ systems: ['threads', 'code'] });
     return { ...app, setUp: (args: Partial<SetUpArgs>) => app.ask('agents', 'setUp', { folders: [], importFrom: [], ...args }) };
   }
 
@@ -121,7 +125,7 @@ describe('setting the app up', () => {
       ].toSorted(),
     );
     expect(projects()).toEqual([known, { name: path.basename(work.folder), directories: [work.folder], color: expect.any(String) }]);
-    expect(settingsOf('code').get().defaultBaseDirectory).toBe(work.folder);
+    expect(workingFolder()).toBe(work.folder);
     expect(settingsOf('agents').get().defaultAgent).toBe(codex.id);
     expect(services.onboarding.isComplete()).toBe(true);
     expect(app.emitted('host/application')).toContainEqual(expect.objectContaining({ type: 'ONBOARDING_COMPLETE' }));
@@ -138,9 +142,9 @@ describe('setting the app up', () => {
   it('leaves all as it is where nothing was chosen', async () => {
     await elsewhere(claude, work.folder);
     const app = await open();
-    const before = settingsOf('code').get().defaultBaseDirectory;
+    const before = workingFolder();
     expect(await answered(app.setUp({}))).toEqual({ threads: 0, failed: 0 });
-    expect([threads(), projects(), settingsOf('code').get().defaultBaseDirectory]).toEqual([[], [], before]);
+    expect([threads(), projects(), workingFolder()]).toEqual([[], [], before]);
     expect(settingsOf('agents').get().defaultAgent).toBeUndefined();
     expect(services.onboarding.isComplete()).toBe(true);
   });

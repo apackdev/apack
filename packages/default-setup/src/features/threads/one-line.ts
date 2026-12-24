@@ -14,8 +14,16 @@ interface Rewritten {
   as: string;
 }
 
-/** What the editor writes so that a sign stays one in Markdown (`1\.`, `&lt;`), and space, with its `&nbsp;` for an empty line */
-const SIGN_OR_SPACE = /\\([!-/:-@[-`{-~])|&(lt|gt);|(?:\s|&nbsp;)+/g;
+/** What the editor writes so that a sign stays one in Markdown: `1\.`, `&lt;` */
+const SIGN = /\\([!-/:-@[-`{-~])|&(lt|gt);/g;
+/** The same, and space, with its `&nbsp;` for an empty line */
+const SIGN_OR_SPACE = new RegExp(`${SIGN.source}|(?:\\s|&nbsp;)+`, 'g');
+
+const signOf = (sign?: string, name?: string): string | undefined => sign ?? (name && (name === 'lt' ? '<' : '>'));
+
+/** What was typed for a message, sign by sign, for what takes it exactly, such as the name of a folder */
+export const asTyped = (markdown: string): string =>
+  markdown.replace(SIGN, (_written, sign?: string, name?: string) => signOf(sign, name)!);
 
 /**
  * What a message says, in one line, as a label or a name has it: with the words alone of what it refers to, and without
@@ -30,7 +38,7 @@ export function markedInOneLine(message: Marked): Marked {
   const signs = [...words.text.matchAll(SIGN_OR_SPACE)].map(({ 0: whole, 1: sign, 2: name, index: from }) => {
     const to = from + whole.length;
     const space = from === 0 || to === words.text.length ? '' : ' ';
-    return { from, to, as: sign ?? (name === 'lt' ? '<' : name === 'gt' ? '>' : space) };
+    return { from, to, as: signOf(sign, name) ?? space };
   });
   return rewritten(words, signs);
 }

@@ -15,7 +15,7 @@ test('a program in a terminal that waits is listed until it goes on, and its key
   const folder = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-attention-')));
   try {
     await app.navigate(CODE);
-    await app.send(CODE, { type: 'SET_BASE_DIRECTORY', path: folder, fromUserNavigation: false });
+    await app.send(CODE, { type: 'SET_BASE_DIRECTORY', path: folder });
     const terminalId = await openTerminal(appPage);
     const status = (state: string) => `printf '\\033]7501;state=${state}\\033\\\\'`;
     await type(appPage, terminalId, `${status('blocked:kind=permission')}; read; ${status('working')}; echo went$((1+1))on\n`);

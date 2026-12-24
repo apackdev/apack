@@ -92,8 +92,8 @@ function plugin(editor: Editor, commands: () => readonly SlashCommand[]): Plugin
         }
 
         const query = text.slice(1);
-        // A path, as `/Users/foo`
-        if (query.includes('/')) return inactive;
+        // A path, as `/Users/foo`. What follows a name may have one
+        if (query.split(' ')[0]!.includes('/')) return inactive;
         if (!query.includes(' ')) return { ...prev, active: true, query };
 
         const isNamed = ({ name }: SlashCommand) => query.startsWith(`${name} `);

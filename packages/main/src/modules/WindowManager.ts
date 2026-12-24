@@ -10,9 +10,8 @@ import { onAsk, onTell } from '../ipc.ts';
 import type { ApiServer } from './api-server/ApiServer.ts';
 import type { SplashScreen } from './splash-screen/SplashScreen.ts';
 
-/** The title is the window's until its page has one, and what is left out is every window's (`#create`) */
+/** What is left out is every window's (`#create`) */
 const MAIN_WINDOW: BrowserWindowConstructorOptions = {
-  title: 'apack',
   ...(import.meta.env.DEV ? { width: 1400, height: 900 } : { width: 1920, height: 1200 }),
   minWidth: 900,
   minHeight: 600,
@@ -69,7 +68,7 @@ export class WindowManager {
   async start(app: App): Promise<void> {
     if (!app.isPackaged) app.dock?.setIcon(SOURCE_ICON);
 
-    onAsk('surface:popout', (_window, ref, title) => this.#popOut(ref, title));
+    onAsk('surface:popout', (_window, ref) => this.#popOut(ref));
     onTell('renderer:ready', (window) => this.#ready.get(window)?.());
 
     try {
@@ -108,18 +107,18 @@ export class WindowManager {
   }
 
   /** Shows the surface `ref` in a window of its own, which is the one it is in already if there is one */
-  async #popOut(ref: string, title?: string): Promise<void> {
+  async #popOut(ref: string): Promise<void> {
     // A page sent it, and it becomes part of an address
     if (!splitRef(ref)) throw new Error('Invalid surface id');
     let popout = this.#popouts.get(ref);
-    if (!popout) this.#popouts.set(ref, (popout = this.#openPopout(ref, title)));
+    if (!popout) this.#popouts.set(ref, (popout = this.#openPopout(ref)));
     showWindow(await popout);
   }
 
-  #openPopout(ref: string, title?: string): Promise<BrowserWindow> {
-    const window = this.#create({ ...POPOUT, title: `apack-Popout-${ref}` });
+  #openPopout(ref: string): Promise<BrowserWindow> {
+    const window = this.#create(POPOUT);
     window.once('closed', () => this.#popouts.delete(ref));
-    return this.#load(window, { popout: 'surface', surfaceId: ref, ...(title ? { title } : {}) });
+    return this.#load(window, { popout: 'surface', surfaceId: ref });
   }
 
   /**
@@ -128,6 +127,8 @@ export class WindowManager {
    */
   #create(options: BrowserWindowConstructorOptions): BrowserWindow {
     const window = new BrowserWindow({
+      // The window's until its page has one: a popout's names the surface it shows
+      title: 'apack',
       show: false,
       center: true,
       ...(app.isPackaged ? {} : { icon: SOURCE_ICON }),

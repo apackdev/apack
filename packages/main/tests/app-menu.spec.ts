@@ -14,6 +14,13 @@ const acceleratorsOf = (items: Electron.MenuItemConstructorOptions[]): string[] 
     ...(Array.isArray(item.submenu) ? acceleratorsOf(item.submenu) : []),
   ]);
 
+/** Every label a template gives, which an item with a role leaves to Electron */
+const labelsOf = (items: Electron.MenuItemConstructorOptions[]): string[] =>
+  items.flatMap((item) => [
+    ...(typeof item.label === 'string' ? [item.label] : []),
+    ...(Array.isArray(item.submenu) ? labelsOf(item.submenu) : []),
+  ]);
+
 /** The roles a template names, which is how the macOS menu declares most of its items */
 const rolesOf = (items: Electron.MenuItemConstructorOptions[]): string[] =>
   items.flatMap((item) => [...(item.role ? [item.role] : []), ...(Array.isArray(item.submenu) ? rolesOf(item.submenu) : [])]);
@@ -75,16 +82,12 @@ describe('the application menu on macOS', () => {
     const accelerators = acceleratorsOf(template);
     expect(accelerators).toContain('CommandOrControl+Q');
     expect(accelerators).toContain('CommandOrControl+Shift+Q');
+    // Electron calls its own item, which has Cmd+H, "Hide apack"
+    expect(labelsOf(template)).not.toContain('Hide apack');
   });
 
   it('offers the CLI install only in a packaged build, which is the only one that bundles it', () => {
-    const labels = (items: Electron.MenuItemConstructorOptions[]): string[] =>
-      items.flatMap((item) => [
-        ...(typeof item.label === 'string' ? [item.label] : []),
-        ...(Array.isArray(item.submenu) ? labels(item.submenu) : []),
-      ]);
-
-    expect(labels(template).some((label) => label.includes('command in PATH'))).toBe(false);
-    expect(labels(appMenuTemplate('darwin', { ...env, isPackaged: true })).some((label) => label.includes('command in PATH'))).toBe(true);
+    expect(labelsOf(template).some((label) => label.includes('command in PATH'))).toBe(false);
+    expect(labelsOf(appMenuTemplate('darwin', { ...env, isPackaged: true })).some((label) => label.includes('command in PATH'))).toBe(true);
   });
 });

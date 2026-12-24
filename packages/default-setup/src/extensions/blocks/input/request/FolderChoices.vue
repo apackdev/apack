@@ -1,5 +1,6 @@
 <template>
   <div class="space-y-3">
+    <p class="text-sm text-fg-muted">The folder you choose opens in Code too, and new threads work there.</p>
     <Switch
       v-if="request.worktree"
       v-model="inWorktree"

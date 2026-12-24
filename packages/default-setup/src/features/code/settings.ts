@@ -53,7 +53,7 @@ export const settings = {
   defaultBaseDirectory: nullable(
     text({
       label: 'Default folder',
-      help: 'Code opens this folder on startup instead of the last one you used.',
+      help: 'Code opens this folder on startup instead of the last one you used, and new threads work there until you open another.',
       placeholder: 'Last opened folder',
       control: 'directory',
     }),

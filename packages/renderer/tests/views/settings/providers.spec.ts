@@ -73,7 +73,7 @@ describe('API keys', () => {
     tell({ ok: false, error: 'secrets.json can’t be read', commit: 0 });
     await nextTick();
     expect(root.querySelector('[role="alert"]')?.textContent).toMatch(/Couldn't load the keys.*secrets\.json can’t be read/);
-    expect(root.textContent).not.toContain('No custom keys');
+    expect(provider('openai')).toBeNull();
     // It is read afresh, and what is there then is shown
     await click('button', 'Try again');
     tellOf({ secrets: [key('Work', { selected: true })], status: osKeystore });
@@ -149,16 +149,6 @@ describe('API keys', () => {
     changeSecrets.mockRejectedValueOnce(new Error('The backend is gone'));
     await click('button', 'Use Home');
     expect(prompts.notices).toMatchObject([{ kind: 'error', title: "Couldn't use “Home”", text: 'The backend is gone' }]);
-  });
-
-  it('keeps custom keys apart, which nothing is chosen of', async () => {
-    await show([key('GitHub', { provider: 'custom', selected: true })]);
-    expect(document.querySelector('[data-testid="secret-GitHub"]')!.textContent).not.toContain('In use');
-    await click('button', 'Add custom key…');
-    await type('Name', 'Linear');
-    await type('Key', 'lin_1');
-    await click('button', 'Add');
-    expect(changeSecrets.mock.calls).toEqual([['add', { provider: 'custom', label: 'Linear', value: 'lin_1' }]]);
   });
 
   it('stores keys without the system’s protection only when the person says so', async () => {

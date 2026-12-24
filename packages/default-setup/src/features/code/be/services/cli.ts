@@ -15,7 +15,7 @@ export interface GitFolderOptions {
 }
 
 export interface CliServiceType {
-  /** The folder work that names none runs in: the one last opened in the code panel, then the default one; nothing when neither is set */
+  /** The folder work that names none runs in, new threads included: the one the user has open in Code, which its system keeps */
   workingFolder(): string | undefined;
   git: {
     readCurrentBranch(opts?: GitFolderOptions): Promise<string>;
