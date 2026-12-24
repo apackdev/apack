@@ -8,6 +8,7 @@ import { provide as providePackState } from '#generated/fe.ts';
 import { fake } from '../../../../_support/monaco.ts';
 import { button, mount, unmountAll } from '../../../../_support/page.ts';
 import { startCode, type CodeSurface } from '../_support/code-surface.ts';
+import { pressButton } from '../_support/on-screen.ts';
 
 vi.mock('monaco-editor', async () => (await import('../../../../_support/monaco.ts')).monaco);
 vi.mock('#features/code/fe/features/terminal/TerminalHost.vue', () => ({ default: { render: () => null } }));
@@ -176,12 +177,10 @@ describe('texts and changes', () => {
     const id = await openChange('src/index.ts', false, { hunks: [piece('first', 1), piece('second', 9)] });
     await draw();
     const pieces = () => document.querySelector('[data-testid="diff-hunks"]')?.textContent ?? '';
-    const apply = () => document.querySelector<HTMLButtonElement>('[data-testid="apply-hunk"]');
     expect(pieces()).toContain('Change 1 of 2');
 
-    apply()!.click();
-    await settle();
-    expect(apply()!.disabled).toBe(true);
+    await pressButton('Stage this change');
+    expect(button('Stage this change').disabled).toBe(true);
     expect(h.latestAsk('applyHunk').event).toMatchObject({ directory: FOLDER, path: 'src/index.ts', hunk: 'first' });
     await h.latestAsk('applyHunk').answer(undefined);
     await settle();
@@ -189,8 +188,8 @@ describe('texts and changes', () => {
 
     h.tell('diff', { type: 'TYPED', text: 'typed' }, id);
     await settle();
-    expect(apply()).toBeNull();
     expect(pieces()).toContain('Save the file');
+    expect(pieces()).not.toContain('Stage this change');
   });
 
   it('draws the three sides of a file that both sides of a merge changed, and takes one of them', async () => {
