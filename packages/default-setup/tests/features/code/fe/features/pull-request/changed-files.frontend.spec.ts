@@ -50,6 +50,14 @@ it('opens the change of a file in a tab, and marks the one whose tab is in front
   expect(row(FILES, 'b.ts').getAttribute('aria-selected')).toBe('false');
 });
 
+it('opens the change of a renamed file from where that was', async () => {
+  const panel = await openPanel({ pr: PR, files: [{ ...fileOf('src/now.ts', 'renamed'), originalPath: 'src/before.ts' }] });
+  row(FILES, 'now.ts').click();
+  await settle();
+  expect(panel.data().tabs.tabs).toMatchObject([{ path: 'src/now.ts', originalPath: 'src/before.ts' }]);
+  expect(row(FILES, 'now.ts').getAttribute('aria-selected')).toBe('true');
+});
+
 it('opens the file itself, but for one that what is checked out has deleted', async () => {
   const panel = await openPanel({ pr: PR, files: CHANGED });
   expect(await menuOf(FILES, 'old.ts')).toEqual(['Copy path', 'Copy relative path']);

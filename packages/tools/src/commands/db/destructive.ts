@@ -7,7 +7,7 @@ import type { EARS } from '@elmdb/ears';
 import { databaseBackupStore, importDatabase, readBackup, type BackupLog } from '@apackdev/host/backup';
 import { findRunningApp, openRunHistory, resetRunHistoryInPlace, type AppDatabase } from '@apackdev/host/database';
 import { createSecretsStore } from '@apackdev/host/secrets';
-import { _secretProviderLabel } from '@apackdev/sdk/services';
+import { providerLabels } from '@apackdev/sdk/utils/pure';
 import { installedPacksOf, openTarget, parseDbArgs, TARGET_USAGE, withDatabase, type DbIo } from './target';
 
 const FORCE = { force: { type: 'boolean', default: false } } as const;
@@ -42,7 +42,7 @@ function countLines(counts: Array<[string, number]>): string[] {
 function keyLines(secrets: ReturnType<typeof secretsStoreAt>): string[] {
   return secrets
     .list()
-    .map(({ provider, label, selected }) => `  ${_secretProviderLabel(provider)} — ${label}${selected ? ' (selected)' : ''}`)
+    .map(({ provider, label, selected }) => `  ${providerLabels[provider]} — ${label}${selected ? ' (selected)' : ''}`)
     .sort();
 }
 

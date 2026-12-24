@@ -1003,12 +1003,12 @@ export const SCENES: readonly Scene[] = [
     open: (page) => type(page, 'Search commands and keys', 'tab'),
     leave: (page) => type(page, 'Search commands and keys', ''),
   },
-  { at: 'settings/shortcuts', name: 'recording', open: (page) => press(page, /^Go to a file: /) },
+  { at: 'settings/shortcuts', name: 'recording', open: (page) => press(page, /^Go to file: /) },
   {
     at: 'settings/shortcuts',
     name: 'the same keys twice',
-    open: (page) => record(page, 'Go to a file', 'ControlOrMeta+s'),
-    leave: (page) => record(page, 'Go to a file', 'ControlOrMeta+p'),
+    open: (page) => record(page, 'Go to file', 'ControlOrMeta+s'),
+    leave: (page) => record(page, 'Go to file', 'ControlOrMeta+p'),
   },
   { at: 'settings/packs', name: 'one', open: (page) => press(page, /^Default/), opensMore: true },
   {

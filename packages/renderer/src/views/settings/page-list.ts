@@ -84,10 +84,10 @@ const APP_PAGES: Record<Exclude<AppSettingsPage, 'packs'>, Omit<SettingsPageEntr
   },
   providers: {
     title: 'Providers',
-    description: 'API keys for model providers and other services.',
+    description: 'API keys for model providers. Add a key for each account you have, and choose which one to use.',
     icon: KeyRound,
     page: Providers,
-    words: 'secrets anthropic openai google groq mistral cohere custom keys',
+    words: 'secrets anthropic openai google groq mistral cohere',
   },
   projects: {
     title: 'Projects',

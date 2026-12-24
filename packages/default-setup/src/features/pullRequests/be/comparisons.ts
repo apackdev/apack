@@ -50,10 +50,10 @@ export async function compareAgain(repository: AppGitRepository, ask: Comparison
   } else if (!(await repository.commitsExist(baseBranch))) {
     const remote = await repository.readRemote();
     base = remote && (await repository.commitsExist(`${remote.name}/${baseBranch}`)) ? `${remote.name}/${baseBranch}` : '';
-    if (!base) throw new Error(`${baseBranch}, the branch this is compared with, is not a branch here or on the remote.`);
+    if (!base) throw new Error(`The base branch ${baseBranch} doesn't exist here or on the remote.`);
   }
   const original = await repository.mergeBase(base, head);
-  if (!original) throw new Error(`${headBranch ?? 'This branch'} and ${baseBranch} share no commit, so there is nothing to compare.`);
+  if (!original) throw new Error(`${headBranch ?? 'This branch'} and ${baseBranch} have no commits in common, so they can't be compared.`);
 
   const comparison = { original, head };
   const ofRepository = compared.get(repository) ?? new Map<string, Comparison>();
@@ -70,7 +70,7 @@ async function remotesOf(repository: AppGitRepository): Promise<{ remote: string
   const known = await gitHubOf(repository).catch(() => undefined);
   if (known) return known;
   const remote = await repository.readRemote();
-  if (!remote) throw new Error("This repository has no remote, so a pull request's branches cannot be fetched.");
+  if (!remote) throw new Error("This repository has no remote, so a pull request's branches can't be fetched.");
   return { remote: remote.name, baseRemote: remote.name };
 }
 
@@ -80,7 +80,7 @@ export async function baseRemoteOf(repository: AppGitRepository, remotes: { base
   const { github } = await gitHubOf(repository);
   const parent = `${github.repo.owner}/${github.repo.name}`;
   throw new Error(
-    `This checkout is of a fork of ${parent}, and no remote here names ${parent}: add one (git remote add upstream ${githubService.endpoints.web}/${parent}.git) to read its pull requests' changes.`,
+    `This repository is a fork of ${parent} and has no remote for it. To see the changes in its pull requests, run "git remote add upstream ${githubService.endpoints.web}/${parent}.git".`,
   );
 }
 
@@ -92,11 +92,11 @@ export async function fetchSide(repository: AppGitRepository, branch: string, re
   try {
     return await repository.fetchRemoteBranch(branch, remote);
   } catch (error) {
-    if (!notOnRemote(error)) throw new Error(`${branch} could not be fetched from ${remote}: ${errorMessage(error)}`);
+    if (!notOnRemote(error)) throw new Error(`Couldn't fetch ${branch} from ${remote}: ${errorMessage(error)}`);
     throw new Error(
       side === 'head'
-        ? `${branch} is no longer on the remote, so its changes cannot be compared.`
-        : `${branch}, the branch this is compared with, is not on the remote.`,
+        ? `${branch} is no longer on the remote, so its changes can't be compared.`
+        : `The base branch ${branch} doesn't exist on the remote.`,
     );
   }
 }

@@ -26,7 +26,7 @@
           <component :is="isFile(node.data) ? FileCode : Folder" :size="14" class="shrink-0 text-fg-subtle" aria-hidden="true" />
         </template>
         <template #name="{ node }">
-          <Tooltip :text="node.data.path" side="right" repeats>
+          <Tooltip :text="isFile(node.data) ? wholeName(node.data.file) : node.data.path" side="right" repeats>
             <span class="min-w-0 flex-1 truncate text-fg">{{ node.name }}</span>
           </Tooltip>
         </template>
@@ -56,6 +56,7 @@ import Tree, { type TreeNode } from '@apackdev/ui/design/Tree';
 import { formatCount } from '@apackdev/ui/format';
 import { useCopyGitPath } from '../../composables/useCopyGitPath.ts';
 import { pullRequestTab } from '../../tabs/tabs.ts';
+import { wholeName } from '../../utils/file-paths.ts';
 import ChangeLetter from '../ChangeLetter.vue';
 import RowActions, { type RowAction } from '../commit/RowActions.vue';
 import type { Comparison } from './comparison.ts';
@@ -87,7 +88,7 @@ const EXPAND = 'Expand all folders';
 function view(changed: Changed) {
   if (!isFile(changed)) return;
   shell.restoreChat();
-  send({ type: 'pr.VIEW_DIFF', path: changed.path });
+  send({ type: 'pr.VIEW_DIFF', path: changed.path, originalPath: changed.file.originalPath });
 }
 
 /** The way to the file itself, which is not there where what is checked out has it deleted */

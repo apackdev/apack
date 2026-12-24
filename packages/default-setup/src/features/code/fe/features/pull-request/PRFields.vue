@@ -30,8 +30,10 @@ const { state: remotes, send } = useState(() => ofCommit('remotes'));
 // One made elsewhere is among them by the time they are looked at
 send({ type: 'READ' });
 
+/** What was fetched of a pull request to compare it, which git lists beside the branches */
+const PULL_REQUEST = /^(?:remotes\/[^/]+\/)?pull\/\d+$/;
 const branches = computed(() => {
-  const names = [usualBase, ...(remotes.value?.data.branches ?? [])].filter(Boolean);
-  return [...new Set(names)].map((name) => ({ value: name, label: name }));
+  const there = (remotes.value?.data.branches ?? []).filter((name) => !PULL_REQUEST.test(name));
+  return [...new Set([usualBase, ...there])].filter(Boolean).map((name) => ({ value: name, label: name }));
 });
 </script>

@@ -117,7 +117,7 @@ export type PullRequestEvent =
   | { type: 'pr.BACK_TO_BRANCH' }
   | { type: 'pr.VIEW_FILES' }
   | { type: 'pr.VIEW_DETAILS' }
-  | { type: 'pr.VIEW_DIFF'; path: string }
+  | { type: 'pr.VIEW_DIFF'; path: string; originalPath?: string }
   | { type: 'pr.OPEN_FILE'; path: string }
   | { type: 'pr.NEW_PR' }
   | ({ type: 'pr.CREATE' } & NewAsked)
@@ -279,8 +279,8 @@ export const pullRequestState = state<PullRequestShape, PullRequestEvent>()({
           cancel('pick');
           return { at: 'open.create', data: { failure: null, suggested: null } };
         },
-        'pr.VIEW_DIFF': ({ path }, { data: { directory, baseBranch }, report }) => {
-          report({ type: 'PR_OPEN_DIFF', of: { folder: directory, path, ...comparisonWith(baseBranch).input } });
+        'pr.VIEW_DIFF': ({ path, originalPath }, { data: { directory, baseBranch }, report }) => {
+          report({ type: 'PR_OPEN_DIFF', of: { folder: directory, path, originalPath, ...comparisonWith(baseBranch).input } });
         },
         'pr.OPEN_FILE': ({ path }, { data: { directory }, report }) => {
           report({ type: 'PR_OPEN_FILE', path, checkoutOf: directory });
@@ -494,8 +494,8 @@ export const pullRequestState = state<PullRequestShape, PullRequestEvent>()({
             },
             'pr.VIEW_FILES': () => ({ at: 'open.selected.files', data: { failure: null } }),
             'pr.VIEW_DETAILS': () => ({ at: 'open.selected.detail', data: { failure: null } }),
-            'pr.VIEW_DIFF': ({ path }, { data: { directory, pr }, report }) => {
-              report({ type: 'PR_OPEN_DIFF', of: { folder: directory, path, ...comparisonOf(pr).input } });
+            'pr.VIEW_DIFF': ({ path, originalPath }, { data: { directory, pr }, report }) => {
+              report({ type: 'PR_OPEN_DIFF', of: { folder: directory, path, originalPath, ...comparisonOf(pr).input } });
             },
             'pr.SAVE_EDIT': ({ edit }, { data: { pr }, snapshot, call }) => {
               if (snapshot.pending.update) return;

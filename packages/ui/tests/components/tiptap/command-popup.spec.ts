@@ -127,6 +127,12 @@ it('answers what is written after a command, whatever its name would be in Markd
   expect(commandIn(editor)).toEqual({ command, text: 'that **is** broken\n\nand this' });
 });
 
+// As it does when it is pasted, or is a message sent before
+it.each(['all of it', '/usr/lib', 'https://example.com/lib and more'])('takes a command that comes whole, before %s', (text) => {
+  editor.commands.setContent(`/review ${text}`);
+  expect(commandIn(editor)).toEqual({ command: { name: 'review' }, text });
+});
+
 it('makes a command that is chosen text again with Escape', async () => {
   await type('/review it');
   expect(chosen()).toBe('review');

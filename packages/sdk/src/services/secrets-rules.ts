@@ -1,11 +1,7 @@
 // The rules every store of the user's keys keeps: the host's encrypted store and the test host's in-memory one.
 // Pure functions over key metadata; each returns the next list.
-import type { SecretMetadata, SecretProvider } from './secrets.ts';
+import type { SecretMetadata } from './secrets.ts';
 import { providerLabels, type ProviderName } from './models.ts';
-
-/** @internal A provider's display name, for messages and default labels */
-export const _secretProviderLabel = (provider: SecretProvider): string =>
-  provider === 'custom' ? 'Custom' : providerLabels[provider as ProviderName];
 
 function find<T extends SecretMetadata>(secrets: readonly T[], id: string): T {
   const secret = secrets.find((candidate) => candidate.id === id);
@@ -13,14 +9,13 @@ function find<T extends SecretMetadata>(secrets: readonly T[], id: string): T {
   return secret;
 }
 
-function checkLabel(secrets: readonly SecretMetadata[], provider: SecretProvider, label: string, exceptId?: string): string {
+function checkLabel(secrets: readonly SecretMetadata[], provider: ProviderName, label: string, exceptId?: string): string {
   const trimmed = label.trim();
   if (!trimmed) throw new Error('Enter a name for the key');
   const taken = secrets.some(
     (secret) => secret.id !== exceptId && secret.provider === provider && secret.label.toLowerCase() === trimmed.toLowerCase(),
   );
-  if (taken)
-    throw new Error(`There's already a key named "${trimmed}"${provider === 'custom' ? '' : ` for ${_secretProviderLabel(provider)}`}`);
+  if (taken) throw new Error(`There's already a key named "${trimmed}" for ${providerLabels[provider]}`);
   return trimmed;
 }
 
@@ -62,7 +57,7 @@ export const _secretRules = {
   /** The key a provider uses, or why there's none, naming the fix */
   selectedFor<T extends SecretMetadata>(secrets: readonly T[], provider: ProviderName): T {
     const keys = secrets.filter((secret) => secret.provider === provider);
-    const label = _secretProviderLabel(provider);
+    const label = providerLabels[provider];
     if (keys.length === 0) throw new Error(`No ${label} key: add one in Settings → Providers`);
     const selected = keys.find((secret) => secret.selected);
     if (!selected)

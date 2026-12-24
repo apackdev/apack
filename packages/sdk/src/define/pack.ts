@@ -1,6 +1,5 @@
 // A pack: its features, and what belongs to none of them.
 import type { ContentCompilerModule, ContentFieldSpec, ContentTreeSpec } from '../build/content-types.ts';
-import type { ContentEditPolicy } from '../content/edit-policy.ts';
 import type { PackChecks } from '../framework/pack-checks.ts';
 import type { AnyFeature, SettingFields, SettingsPart } from './feature.ts';
 import type { FlowDefinition } from './flow.ts';
@@ -48,11 +47,9 @@ export type ContentFormat = {
     }
 );
 
-/** Content the pack ships and the app writes when it is installed or updated */
+/** Content the pack ships and the app writes when it is installed or updated. An item that the user changes is theirs from then on */
 export interface ContentSource {
   readonly path: FilePath;
-  /** What to do with an item the user changed: leave it theirs, or `offer` them the newer version */
-  readonly onUserEdit?: ContentEditPolicy;
   readonly format: ContentFormat;
 }
 

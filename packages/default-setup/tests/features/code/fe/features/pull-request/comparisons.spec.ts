@@ -109,14 +109,15 @@ describe('the files that differ', () => {
 it('names the comparison a file is looked at in, for a tab to read, and the checkout one is opened from', async () => {
   const h = startPullRequests();
   await h.onBranchOfNone('main');
-  h.send({ type: 'pr.VIEW_DIFF', path: 'a.ts' });
+  h.send({ type: 'pr.VIEW_DIFF', path: 'a.ts', originalPath: 'was.ts' });
   await h.pick(prOf(1, { baseRefName: 'develop' }));
-  h.send({ type: 'pr.VIEW_DIFF', path: 'a.ts' });
+  h.send({ type: 'pr.VIEW_DIFF', path: 'a.ts', originalPath: 'was.ts' });
   h.send({ type: 'pr.OPEN_FILE', path: 'a.ts' });
 
+  const changed = { folder: '/repo', path: 'a.ts', originalPath: 'was.ts' };
   expect(h.reports).toEqual([
-    { type: 'PR_OPEN_DIFF', of: { folder: '/repo', path: 'a.ts', baseBranch: 'main' } },
-    { type: 'PR_OPEN_DIFF', of: { folder: '/repo', path: 'a.ts', baseBranch: 'develop', headBranch: 'feature-1', prNumber: 1 } },
+    { type: 'PR_OPEN_DIFF', of: { ...changed, baseBranch: 'main' } },
+    { type: 'PR_OPEN_DIFF', of: { ...changed, baseBranch: 'develop', headBranch: 'feature-1', prNumber: 1 } },
     { type: 'PR_OPEN_FILE', path: 'a.ts', checkoutOf: '/repo' },
   ]);
 });

@@ -38,7 +38,6 @@ export {
   type PackCatalogView,
 } from './pack-catalog.ts';
 export { ALLOWABLE_PACK_CHECKS, type AllowablePackCheck, type PackChecks } from './pack-checks.ts';
-export { CONTENT_EDIT_POLICIES, type ContentEditPolicy } from '../content/edit-policy.ts';
 export type { SettingsDefinition, SettingsSchema, SettingsProblem, SettingsValidator } from './settings-definition.ts';
 export { _settingsJsonProblems } from './settings-json.ts';
 export { getSettingsCatalog, type SettingsCatalog } from './pack-settings.ts';

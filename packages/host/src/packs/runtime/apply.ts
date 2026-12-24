@@ -8,8 +8,6 @@ import { recordApplyOutcomes } from '../installed.ts';
 import type { PackContentTarget } from '../registry.ts';
 import { appliedContent } from '../../app-state/index.ts';
 import { applyRecord, importCompiledContent } from '@apackdev/sdk/utils';
-import { describeContentKey } from '@apackdev/sdk/content';
-import type { ContentOffer } from '@apackdev/sdk/utils';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 
 const logger = createLogger('pack-content');
@@ -48,32 +46,6 @@ function applyErrors(result: Record<string, { errors?: string[] }> | undefined):
   return Object.entries(result ?? {}).flatMap(([key, counts]) => (counts?.errors ?? []).map((e) => `${key}: ${e}`));
 }
 
-/** What each kind of offer says, in the one log line that reports them */
-const OFFER_SENTENCE: Record<ContentOffer['kind'], string> = {
-  update: 'have your edits and a newer version waiting',
-  removed: 'you edited and the pack no longer ships',
-};
-
-/**
- * One line per kind of decision the user now has, so an apply says what it left outstanding even when
- * nobody opens the page that asks for them.
- *
- * Named rather than keyed, because a content key is `%5B%22Memo%22...` and nobody reads that: the key
- * holds the entity type and the item's identity, and `describeContentKey` is what renders them. The keys
- * are in the event's meta for whoever is tracing one.
- */
-function reportOffers(packId: string, offers: ReadonlyMap<string, ContentOffer>): void {
-  for (const kind of Object.keys(OFFER_SENTENCE) as ContentOffer['kind'][]) {
-    const of = [...offers].filter(([, offer]) => offer.kind === kind);
-    if (of.length === 0) continue;
-    const named = of.map(([key, offer]) => `${describeContentKey(key)} (${offer.parts.join(', ')})`);
-    logger.warn(`${of.length} of ${packId}'s items ${OFFER_SENTENCE[kind]}:\n  ${named.join('\n  ')}`, {
-      packId,
-      items: Object.fromEntries(of),
-    });
-  }
-}
-
 /**
  * Applies the packs whose compiled content isn't what was last applied of them, each by the same rule, whoever ships it:
  * one hash over the files in its content folder, and one record (`appliedContent`).
@@ -106,54 +78,22 @@ export function applyPacks(
     }
 
     logger.info(`Applying content for pack: ${packId}`);
-    let errors: string[];
-    /**
-     * The record that makes this an apply rather than an import: what the last one wrote per item, the keys
-     * this run's content declares, and what this run then did. It is the only thing that says that the user
-     * destroyed an entity, or changed a field of one that the pack has changed as well.
-     *
-     * An import that the user asks for (`importContent`) starts with an empty one, which is what makes asking for a
-     * pack's data back ask for the entities to come back.
-     */
+    // What makes this an apply and not an import: what the last one wrote, which tells what the user changed or deleted from
+    // what the pack did
     let record = applyRecord(new Map(Object.entries(applied.items)));
+    let errors: string[];
     try {
-      // `replace-on-collision` is what the appliers do by default — they branch only on `keep-existing` and
-      // `wipe-and-replace` — so naming it changes nothing and says what this is
-      errors = applyErrors(
-        boundEars().transact(() =>
-          importContent({
-            compiledDir: contentDir,
-            mode: 'replace-on-collision',
-            applied: record,
-          }),
-        ),
-      );
+      errors = applyErrors(boundEars().transact(() => importContent({ compiledDir: contentDir, applied: record })));
     } catch (err) {
       errors = [errorMessage(err)];
       // All of it is undone. An item noted as written would read as one that the user deleted, and never be written again
       record = applyRecord();
     }
-    /**
-     * **Recorded whether or not the run succeeded, because what it wrote is written either way.** A run that
-     * imported fifty items and failed on the next has changed fifty entities, and the revision moves with
-     * them — so nothing re-imports them until the content changes again, and leaving them out would make a
-     * later apply read all fifty as the user's.
-     *
-     * The revision is also the skip gate, which is why it belongs with the items rather than beside them:
-     * a revision recorded without the items it describes, or the other way round, is the state in which
-     * every item of a pack reads as the user's.
-     */
-    boundEars().transact(() => {
-      appliedContent.record(packId, {
-        revision: currentHash,
-        failed: errors.length > 0,
-        wrote: record.written,
-        dropped: record.removed,
-        offers: record.offers,
-        reached: record.defined,
-      });
-    });
-    reportOffers(packId, record.offers);
+    // Of one that failed too: the items that it could write are there, and the next apply has to know them for the pack's
+    const { written, removed } = record;
+    boundEars().transact(() =>
+      appliedContent.record(packId, { revision: currentHash, failed: errors.length > 0, wrote: written, dropped: removed }),
+    );
     if (errors.length > 0) {
       logger.error(`Failed to apply pack ${packId}:\n  ${errors.join('\n  ')}`);
       failures.push({ packId, errors });

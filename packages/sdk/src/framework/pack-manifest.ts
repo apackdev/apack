@@ -8,7 +8,6 @@ import type { FlowDefinition } from '../define/flow.ts';
 import type { EditorLanguage } from '../define/pack.ts';
 import type { ParamSchema, ParamsSchema, ScriptDefinition } from '../define/script.ts';
 import type { StepDefinition } from '../define/step.ts';
-import type { ContentEditPolicy } from '../content/edit-policy.ts';
 import type { SettingsDefinition } from './settings-definition.ts';
 
 /** A part of a definition as data: everything it holds, and `true` where it holds code */
@@ -77,13 +76,13 @@ export interface FeatureManifest {
 
 /** One kind of content the pack ships compiled, and what the app does with each item of it */
 export interface ContentManifest {
-  readonly onUserEdit?: ContentEditPolicy;
-  /** The entities its items become, and what says which row an item is */
+  /** The entities its items become */
   readonly entities: readonly string[];
+  /** The fields that say which row an item is. `parent` is the item it is in */
   readonly identity: readonly string[];
-  /** The relation that nests one item in another */
+  /** The relation from a row to each of those in it */
   readonly relKind?: string;
-  /** Its items link to files that come with it */
+  /** Its items link to files that come with it (`media/<file>`), which are copied to the row's own media */
   readonly media?: true;
 }
 

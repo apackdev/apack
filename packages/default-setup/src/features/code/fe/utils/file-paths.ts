@@ -1,3 +1,5 @@
+import type { GitStatusFile } from '@apackdev/git';
+
 /** Whether a path is that of `place`, or of something in the folder `place` is, however deep */
 export const isAtOrUnder = (path: string, place: string): boolean =>
   // The top of a disk ends with the sign that parts it from what is in it
@@ -43,3 +45,7 @@ export function movedPath(path: string, moved: ReadonlyArray<{ readonly from: st
   const move = moved.find(({ from }) => isAtOrUnder(path, from));
   return move ? move.to + path.slice(move.from.length) : path;
 }
+
+/** Where a changed file is, and where it was before that where it was renamed */
+export const wholeName = ({ path, originalPath }: Pick<GitStatusFile, 'path' | 'originalPath'>): string =>
+  originalPath ? `${originalPath} → ${path}` : path;

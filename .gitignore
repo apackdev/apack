@@ -8,6 +8,9 @@ dist
 .claude
 .apack/
 
+# The packs you write, each a project of its own (docs/authoring-packs.md)
+/packs/
+
 # Stale tsc output in source dirs (preload has no outDir)
 packages/preload/src/**/*.js
 

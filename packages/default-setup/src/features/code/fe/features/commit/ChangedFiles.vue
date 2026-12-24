@@ -60,6 +60,7 @@ import type { MenuItem } from '@apackdev/ui/design/Menu';
 import Tooltip from '@apackdev/ui/design/Tooltip';
 import Tree, { type TreeNode } from '@apackdev/ui/design/Tree';
 import { diffTab } from '../../tabs/tabs.ts';
+import { wholeName } from '../../utils/file-paths.ts';
 import ChangeLetter from '../ChangeLetter.vue';
 import LineCount from './LineCount.vue';
 import RowActions, { type RowAction } from './RowActions.vue';
@@ -83,7 +84,6 @@ const lastSlash = (path: string) => path.replace(/\/$/, '').lastIndexOf('/');
 /** A folder's name keeps the slash git ends it with */
 const nameOf = (path: string) => path.slice(lastSlash(path) + 1);
 const directoryOf = (path: string) => path.slice(0, Math.max(lastSlash(path), 0));
-const wholeName = ({ path, originalPath }: GitStatusFile) => (originalPath ? `${originalPath} → ${path}` : path);
 
 const openFolders = computed(() => commit.value?.data.openFolders ?? {});
 const cutShort = computed(() => files.map(({ path }) => path).filter((path) => openFolders.value[path]?.truncated));

@@ -13,6 +13,9 @@ An [apack](https://github.com/spankyed/apack) pack.
 | `src/scripts/`, `src/flows/` | The actions, prompts and flows it brings, which the user can change |
 | `src/__generated__/` | Written by the build from the files above, so that every name is checked where it is used. Not committed |
 
+What it begins with goes together: the entity of its first feature, the rows for it in `src/content/examples/`,
+`content.examples` in `pack.ts`, and `tests/content.spec.ts`. Change or delete them as one.
+
 `apack pack add feature <name>` adds a feature (with `--system-only`, one that is a machine in the backend and has no
 page). `apack pack add --help` lists what else there is: steps, artifacts, blocks, actions, prompts, flows, pages, slash
 commands, services, migrations.
@@ -23,10 +26,10 @@ commands, services, migrations.
 |---|---|
 | `npm run build` | Compile the pack to `dist/` |
 | `npm test` | Unit tests, against the pack's own runtime in memory |
-| `npm run test:app -- --host <path>` | The Playwright suite in `tests/e2e/`, in an apack checkout or `.app` with this pack installed |
+| `npm run test:app` | The Playwright suite in `tests/e2e/`, in the app with this pack installed: that of the checkout the pack is in, or with `-- --host <path>` another checkout or an `.app` |
 | `npm run typecheck` | The types, the pages' as well |
 | `npm run validate` | Check what the pack defines and what its code may say, without building |
-| `npm run dev` | Build, install into the development app, and reload it on a change |
+| `npm run dev` | Open the app with this pack in it, and follow each edit |
 
 ## Releasing
 

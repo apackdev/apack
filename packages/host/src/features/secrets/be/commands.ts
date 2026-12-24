@@ -7,7 +7,7 @@ import type { SecretsAsks } from '../asks.ts';
 
 const LABEL_LENGTH = 100;
 const VALUE_LENGTH = 10_000;
-const providers: ReadonlySet<string> = new Set([...Object.keys(providerLabels), 'custom']);
+const providers: ReadonlySet<string> = new Set(Object.keys(providerLabels));
 
 function assertLength(value: unknown, what: string, most: number): asserts value is string {
   if (typeof value !== 'string' || value.length < 1 || value.length > most) {

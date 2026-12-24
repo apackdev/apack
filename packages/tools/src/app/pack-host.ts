@@ -32,8 +32,7 @@ function sourceAppProblems(root: string): string[] {
   if (!fs.existsSync(path.join(root, 'packages', 'entry-point.mjs'))) return ['not an apack checkout (no packages/entry-point.mjs)'];
   if (!fs.existsSync(path.join(root, 'node_modules', 'electron'))) problems.push('node_modules/electron is missing (run npm install)');
   for (const pkg of ['main', 'renderer']) {
-    if (!fs.existsSync(path.join(root, 'packages', pkg, 'dist')))
-      problems.push(`packages/${pkg}/dist is missing (run npm run build:default-setup && npm run build:runtime)`);
+    if (!fs.existsSync(path.join(root, 'packages', pkg, 'dist'))) problems.push(`packages/${pkg}/dist is missing (run npm run build:app)`);
   }
   return problems;
 }

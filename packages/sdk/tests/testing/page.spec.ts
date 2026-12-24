@@ -93,7 +93,7 @@ it('finds an element by the name a screen reader has for it, and only where ther
     h('input', { id: 'port' }),
     h('button', 'Save'),
     h('button', { 'aria-label': 'Save' }, 'x'),
-    h('section', { 'role': 'region', 'aria-labelledby': 'proxy' }, h('h3', { id: 'proxy' }, 'Proxy')),
+    h('section', { 'aria-labelledby': 'proxy' }, h('h3', { id: 'proxy' }, 'Proxy')),
     h('button', { 'id': 'more', 'aria-label': 'More' }, '…'),
     h('ul', { 'role': 'menu', 'aria-labelledby': 'more' }),
     h('ul', { 'role': 'menu', 'aria-labelledby': '', 'aria-label': 'Image' }),

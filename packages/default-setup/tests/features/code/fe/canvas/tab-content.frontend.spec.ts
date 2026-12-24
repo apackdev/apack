@@ -285,7 +285,9 @@ describe("a pull request's change", () => {
   });
 
   it('offers to download what the clone was not given, and asks again, allowed to fetch, when that is taken up', async () => {
-    await h.latestAsk('readFileDiff').refuse('a.ts needs content this clone was not given', { kind: 'content-missing' });
+    await h
+      .latestAsk('readFileDiff')
+      .refuse("This clone doesn't have the version of a.ts that is needed here", { kind: 'content-missing' });
     await settle();
     expect(missing()?.textContent).toContain("a.ts hasn't been downloaded");
 

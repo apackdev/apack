@@ -12,9 +12,9 @@ only `// …` stands for what is left out, and `npm run check:links` holds every
 
 ```sh
 npm run build:app                        # once, at the root: an app to run the pack in
-cd packages && npx apack pack init my-pack
-cd .. && npm install                     # links the pack to the packages it is built on
-cd packages/my-pack
+mkdir packs && cd packs                  # git ignores this folder
+npx apack pack init my-pack
+cd my-pack
 npm test
 npm run dev
 ```
@@ -22,10 +22,14 @@ npm run dev
 `init` writes a pack that works: a feature with a page, its specs, and a suite that runs it in the app. `npm run dev`
 builds it, opens the app with it and follows your edits. A changed style shows in the page as it is, any other change of
 the frontend loads the window's page again, and one of the backend loads that again. It takes the app that is open on
-the same data, so `npm run dev` at the root can go on beside it.
+the same data, so `npm run dev` at the root can go on beside it. In a linked worktree that one has data of its own: give
+the pack's the profile that it prints, `npm run dev -- --profile <name>`.
 
-The `@apackdev` packages are published nowhere, so for now a pack lives in this repository's `packages/`. Nothing in the
-pack knows that: it is built and tested against their `dist`, as one in a repository of its own would be.
+The `@apackdev` packages are published nowhere, so for now a pack is written in a checkout of this repository, and has
+nothing to install: a folder in there finds what the checkout has. `packs/` is the place for it. Git ignores that
+folder, so a pack in it can be a repository of its own, and the checkout's checks don't take it for one of the app's
+packages, which they would in `packages/`. Nothing in the pack knows where it is: it is built and tested against the
+`dist` of those packages, as one that has them from npm would be.
 
 `npx apack pack add feature <name> --description "What it does"` writes the next feature, with `--system-only` one that
 has no page. `npx apack pack add --help` lists what else it writes: steps, artifacts, message blocks, scripts, flows,
@@ -79,6 +83,9 @@ first one small.
 
 ```ts
 // tests/packs/bundled-ui-pack/src/features/scribbles/feature.ts
+import { defineFeature, entity, text, type ChangesOf, type CommandScope, type IdOf, type ServicesOf } from '@apackdev/sdk/define';
+import { create, query, transact, update, write } from '#generated/ears.ts';
+// …
 export const Scribble = entity({ title: text(), body: text({ default: '' }) }, { search: ['title', 'body'] });
 
 export const scribbles = defineFeature({
@@ -145,8 +152,17 @@ doesn't compile.
 | `ref.ts` | both | `packId`, `ref('scribbles')` |
 | `workers.ts` | the backend | `workerPath('name')` |
 
-The build writes them from the folders and files there are. After adding one by hand, run
-`npx apack pack build --codegen`; `npm run dev` and `apack pack add` do it for you. Never edit or commit them.
+The build writes them from the folders and files there are. After adding one of those files by hand, a `settings.ts` for
+one, run `npx apack pack build --codegen`; `npm run dev`, `npm run validate` and `apack pack add` do it for you. Never
+edit or commit them.
+
+**When the compiler says that a feature "is referenced directly or indirectly in its own type annotation"**, one of two
+things is so:
+
+- A file was added, and the doors weren't written again.
+- Something the feature lists uses a door of that same feature, and its own type isn't written down, so each is worked
+  out from the other. Write it down: with `export const stamp: StepDefinition = defineStep(…)` a step may `ask` the
+  feature it belongs to. A machine is a `SystemOf<…>`, and what `attention` answers is `AttentionItem[]`.
 
 A page runs in a window, and `feature.ts` in the backend. So a page takes types from the feature, and shares code with
 it only through a module that needs neither Node nor the database.
@@ -155,10 +171,10 @@ it only through a module that needs neither Node nor the database.
 
 | Field | |
 |---|---|
-| `text`, `number`, `bool`, `choice` | A value. Their options say what a form draws and what is refused: `default`, `label`, `help`, `min`, `pattern`, `control` |
+| `text`, `number`, `bool`, `choice` | A value. Their options say what it starts as and what a form draws: `default`, `label`, `help`, `min`, `max`, `pattern`, `control` |
 | `id('Scribble')` | The id of such an entity |
 | `list(of)`, `record(of)`, `object({…})` | Several. `json<T>()` is a value that nothing checks, for what these can't say |
-| `optional(…)`, `nullable(…)` | It may be absent; it is always there, and may be `null` |
+| `optional(…)`, `nullable(…)` | It may be absent; it is always there, and may be `null`. A text that may be empty is neither, but `text({ default: '' })`, which the kit's fields take as it is |
 
 Every row also has `id`, `entityType`, `createdAt` and `updatedAt`. What `entity` takes after the fields:
 
@@ -180,7 +196,10 @@ export const relations = {
 };
 ```
 
-An entity's name is `PascalCase`, a field's `lowerCamelCase`, a relation's and a role's `snake_case`.
+An entity's name is `PascalCase`, a field's `lowerCamelCase`, a relation's and a role's `snake_case`. **All packs that
+are on share one set of names** for entities, relations, roles, services, flow events, artifacts and message blocks. A
+pack with a name that is taken isn't loaded, and Settings → Installed packs says whose it is. Among the shipped pack's
+are `Thread`, `Document` and `Script`.
 
 ```ts
 // tests/packs/bundled-ui-pack/tests/data.spec.ts
@@ -202,6 +221,10 @@ An entity's name is `PascalCase`, a field's `lowerCamelCase`, a relation's and a
 - **Reads and writes are synchronous. Never `await` one.**
 - A new row is given whole: every field without a default that may not be absent. `update` changes the fields it is
   given, and `null` clears one that may be absent.
+- **A row is held to the kind of each field and to nothing more**: a text, a number, one of a `choice`'s names, the id
+  of such an entity, a list of those. `min`, `max` and `pattern` are for a setting, and the first two also for what a
+  script or a flow's step is started with. What is inside an `object` or a `record` only the types say. So what else has
+  to be true of a row, the command that writes it checks.
 - Rows that belong together are written in one unit, `transact(() => …)`: when it throws, nothing in it is kept. A
   command is one already, and so is each step of a machine. Elsewhere in the backend a write outside of one is refused.
   In a spec a write may stand alone, and each write of `services.data`, which scripts have, is a unit of its own.
@@ -251,6 +274,13 @@ services](#what-the-app-does-for-it).
 
 ```vue
 <!-- tests/packs/bundled-ui-pack/src/features/scribbles/page.vue -->
+import type { IdOf } from '@apackdev/sdk/define';
+import { useDraft, usePageCommands, usePlace } from '@apackdev/sdk/fe';
+<!-- … -->
+import Button from '@apackdev/ui/design/Button';
+<!-- … -->
+import { useFeature } from '#generated/fe.ts';
+
 const place = usePlace<{ Scribble: { id: IdOf<'Scribble'> } }>();
 const { view, run } = useFeature('scribbles');
 
@@ -306,12 +336,12 @@ and *Reset* for what goes to its default.
 Markdown goes through the editor's viewer (`TiptapEditor`, `mode="viewer"`), which draws no HTML that is in the text,
 and nothing goes through `v-html`.
 
-From `@apackdev/sdk/fe` comes the rest that a window has:
+`@apackdev/sdk/fe` has more for a window, beside `usePlace`, `useDraft` and `usePageCommands`:
 
 | | |
 |---|---|
 | `notify`, `confirm`, `ask` | Tells the person, asks for a yes, asks for a line of text. `notify` answers a function that takes the notice away, for when what it says is no longer so |
-| `openEntity(id)`, `openLink(url)`, `openSettings(page)`, `openHelp(…)` | Goes to a thing in whatever surface opens it, to an address, a page of Settings, an article. `openSurface` of `#generated/fe.ts` opens a surface by name |
+| `openEntity(id)`, `openLink(url)`, `openSettings(page)`, `openHelp(…)` | Goes to a thing in whatever surface opens it, to an address, a page of Settings, an article. The page of a feature's settings is `{ kind: 'feature', featureRef: ref('scribbles') }`. `openSurface` of `#generated/fe.ts` opens a surface by name |
 | `useShell()` | The window: its surfaces, which one is open, how large its parts are |
 | `surfaceStorage(ref('scribbles'))` | What this window remembers for the surface. Never `localStorage`: its keys are one space for all packs |
 
@@ -334,7 +364,8 @@ no form, and give no default anywhere else.
 - The backend reads `settingsOf('scribbles').get()`, and a component has `useFeature('scribbles').settings`.
   `useSettings` is for one that changes them. Each follows what is stored until its component goes, so call it in setup
   and never inside a `computed`.
-- A feature with a machine hears of a change by `FEATURE_SETTINGS_UPDATED`.
+- A machine of the feature's, in the backend or in a window, hears of a change by `FEATURE_SETTINGS_UPDATED`, which
+  brings all `settings` as they are then.
 - What is secret is no setting: `ownSecrets` keeps a token of the pack's. The person's own API keys are
   `services.secrets`, by name and never by value.
 
@@ -352,8 +383,42 @@ it('shows what is written as it is saved', async () => {
 ```
 
 A spec asks the feature what its page would, and follows its views, in an app without windows over an empty database.
-Nothing has to be built for it. A suite in `tests/e2e/` runs in the real app, with `npm run test:app`. [The testing
-guide](../packages/tools/src/testing/CLAUDE.md) has both.
+Nothing has to be built for it. `settingsOf('scribbles').set({ path: ['order'], value: 'title' })` is the person
+changing a setting.
+
+A page is drawn in the same process, once `vitest.config.ts` has `definePackTestConfig({ vue: true })` and the pack has
+`jsdom` among its `devDependencies`:
+
+```ts
+// tests/packs/bundled-ui-pack/tests/page.spec.ts
+// @vitest-environment jsdom
+// …
+import { pageSurface } from '@apackdev/sdk/fe';
+import { byRole, mount, settle, unmountAll } from '@apackdev/sdk/testing/fe';
+import { startApp, startShell } from '@apackdev/tools/testing/harness';
+// …
+afterEach(unmountAll);
+// …
+  await startApp();
+  const scribbles = pageSurface({ ref: ref('scribbles'), label: 'Scribbles', page, opens: ['Scribble'] });
+  await startShell({ surfaces: { scribbles } });
+  await mount(scribbles.canvas);
+
+  byRole('button', 'New scribble').click();
+  const title = await vi.waitFor(() => byRole('textbox', 'Title') as HTMLInputElement);
+  title.value = 'Milk';
+  title.dispatchEvent(new Event('input'));
+  await settle();
+  byRole('button', 'Save').click();
+  await vi.waitFor(() => byRole('button', 'Milk'));
+```
+
+`settle()` gives the page a moment to draw: a button that is still disabled does nothing when it is pressed.
+`vi.waitFor` waits up to two minutes, so that a busy machine fails no test, and what never comes is reported as late as
+that.
+
+A suite in `tests/e2e/` runs in the real app, with `npm run test:app`. [The testing
+guide](../packages/tools/src/testing/CLAUDE.md) has all of it.
 
 ## What goes on over time
 
@@ -468,6 +533,18 @@ What a feature offers to the rest of the app is data in `feature.ts`. No feature
     scribbles: { write: (title: string, body: string) => transact(() => create('Scribble', { title, body }).id()) },
   },
 });
+
+declare module '@apackdev/sdk/define' {
+  interface ScriptServices extends ServicesOf<typeof scribbles> {}
+}
+```
+
+```ts
+// tests/packs/bundled-ui-pack/src/features/scribbles/flow-events.ts
+/** What a flow can start on here, each with what it is handed as `$.event` */
+export const flowEvents = {
+  'scribble.saved': object({ scribble: id('Scribble'), title: text() }, { label: 'A scribble was saved' }),
+};
 ```
 
 | | |
@@ -476,7 +553,7 @@ What a feature offers to the rest of the app is data in `feature.ts`. No feature
 | `surface.palette`, `search`, `attention` | What it does by name, what a search finds in it, and what of it needs the person: [three lists](#the-palette-the-search-and-what-needs-the-person) that the window draws |
 | `references` | What the text editor's `@` offers |
 | `flowEvents` | What flows can start on. `emitFlowEvent('scribble.saved', { … })` says that it happened, and goes out once the write is committed |
-| `services` | What a person's own scripts call, as `services.scribbles.write(…)`: one object with what they use, no factory and no type of a library in it. Each opens its own unit. Code of the pack imports the module instead |
+| `services` | What scripts call, the person's own as well, as `services.scribbles.write(…)`: one object with what they use, no factory and no type of a library in it. Each opens its own unit. The `declare module` is what types it there. Code of the pack imports the module instead |
 | `designation` | The part it plays for the app, which looks for the role and not for a name |
 
 ### The palette, the search and what needs the person
@@ -539,15 +616,18 @@ export const writeScribble = defineAction({
 ```
 
 ```ts
-// tests/packs/bundled-ui-pack/src/flows/note-the-day.ts
-export const noteTheDay = defineFlow({
-  id: 'note-the-day',
-  label: 'Note the day',
+// tests/packs/external-pack/src/flows/stamp.ts
+export const stampFlow = defineFlow({
+  id: 'stamp',
+  label: 'Stamp each memo',
   triggers: [
     {
-      id: 'weekdays-at-eight',
-      on: { schedule: '0 8 * * 1-5' },
-      steps: [{ id: 'write', type: 'action', action: 'bundled-ui-fixture/write-scribble', params: { title: 'Today' } }],
+      id: 'added',
+      on: { event: 'memo.added' },
+      steps: [
+        { id: 'stamp', type: 'e2e-fixture/stamp', params: { note: 'stamped by the shipped flow' } },
+        { id: 'add', type: 'action', action: 'e2e-fixture/add-memo', params: { text: '$.event.text' } },
+      ],
     },
   ],
 });
@@ -556,18 +636,20 @@ export const noteTheDay = defineFlow({
 - **An action** (`defineAction`) or **a prompt** (`definePrompt`) is a script: its `params` are the form it is started
   with, and what it returns is what a flow's later steps read. **`run` uses nothing but what it is handed**, since a
   script runs from its text, and a person may change it: what they see is what you wrote, comments too, without its
-  types. A build refuses one that uses a name from outside. Its services are typed once the feature says so:
-  `interface ScriptServices extends ServicesOf<typeof scribbles> {}`, in a `declare module '@apackdev/sdk/define'`.
-- **A flow** is off until the person turns it on. What starts it is an `event` or a `schedule`; a step runs an action,
-  asks a `model`, takes a `branch`, runs another flow, or is a kind that a pack adds. A value may be a path, to what the
-  event carried or to what an earlier step answered: `'Hello {{ $.event.title }}'`, `$.steps.write.scribble`. [How flows
-  run](references/flow-runtime.md) has every path, and what ends a run.
+  types. A build refuses one that uses a name from outside.
+- **A flow** is off until the person turns it on. What starts it is an `event`, by the name its feature gave it, or a
+  `schedule`, as `'0 8 * * 1-5'` is weekdays at eight. A step runs an action, asks a `model`, takes a `branch`, runs
+  another flow, or is a kind that a pack adds. A value may be a path, to what the event carried or to what an earlier
+  step answered: `'Hello {{ $.event.title }}'`, `$.steps.add.memoId`. [How flows run](references/flow-runtime.md) has
+  every path, and what ends a run.
+- A build refuses a flow that names an action, a prompt, a step or a flow of its own pack that isn't there. For another
+  pack's, the flow's page in the app says so. Nothing tells of an event that nobody sends: the flow just never starts.
 - **Pages** are a folder of Markdown files (`documents`). One that the person changes or deletes is theirs from then on.
 - **Rows of its own entities** (`content`) are made from files as the pack is built: a JSON file, a folder of Markdown
   files, or anything that a function of the pack reads. `identity` names the fields that say which row an item is. A row
-  that the person changed is theirs too, the whole of it; with `onUserEdit: 'offer'` Settings shows them that the pack
-  has a newer one, and they choose. The name of a source stays: under a new one its rows are written again, beside those
-  there are. [The fixture pack](../tests/packs/external-pack/pack.ts) ships memos in two ways.
+  that the person changed is theirs too, the whole of it, whatever the pack ships later. The name of a source stays:
+  under a new one its rows are written again, beside those there are. [The fixture
+  pack](../tests/packs/external-pack/pack.ts) ships memos in two ways.
 - **Help** is a folder of Markdown articles, found under Settings → Help. It says what the interface can't.
 - Everyone else calls what a pack ships `<pack>/<id>`.
 
@@ -592,6 +674,9 @@ export const stamp = defineStep({
 });
 ```
 
+Nothing opens a unit for it: what it calls to write has a `transact` of its own, as `memoStamp.write` does, or it asks a
+command of the feature.
+
 What it adds to the app's text editor is listed in `pack.ts` (`textEditor`), one file for each extension.
 
 ## Data over time
@@ -599,6 +684,9 @@ What it adds to the app's text editor is listed in `pack.ts` (`textEditor`), one
 - **A migration changes what is stored when a new version needs it**: `npx apack pack add migration 0.2.0` writes it. It
   changes only what still needs it, since it can run again. [When each runs](../packages/host/src/migrations/CLAUDE.md),
   and what happens when one fails.
+- **A row keeps the fields it was written with.** One that was added or renamed since is missing from it, whatever its
+  type says, and nothing reports that; a `default` is given to a new row only. A migration is what gives the older ones
+  theirs. While nobody else has the pack, begin with new data instead: `npm run dev -- --fresh`.
 - **Rows made of other rows are a projection**, never kept in step by whoever writes the others. It runs in the unit of
   the write, whoever made that, and again for rows it has seen; some may be gone:
 

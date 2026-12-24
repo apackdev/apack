@@ -28,8 +28,8 @@ drive('open the pages and look', async ({ app, appPage }) => {
 
 - **It drives the built app.** `npm run build:app` builds what you changed, and a run warns about a build that is older
   than its source. The dev servers of `npm run dev` have no part in it.
-- **Its data is its own**, new for each run and thrown away. A linked worktree has a profile that is kept, and
-  `--profile <name>` keeps one anywhere; `--fresh --rm` starts clean.
+- **Its data is its own.** In the main checkout it is new for each run and thrown away after; a linked worktree has a
+  profile that is kept. `--profile <name>` keeps one anywhere, and `--fresh --rm` starts clean.
 - Pictures land in `.apack/drive/screenshots/`. `app.report(name, value)` writes `.apack/drive/results/<name>.json` and
   prints one line, `[drive:report] <name> <json>`: the way to read an answer rather than look at it.
 - The window is as large as the app opens it.

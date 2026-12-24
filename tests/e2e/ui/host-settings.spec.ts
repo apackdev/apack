@@ -167,7 +167,7 @@ test('an open editor follows installed pack activation without losing its draft'
 test('a shortcut follows what another window stores, and is stored as it is pressed', async ({ app, appPage, electronApp }) => {
   await app.openSettings('shortcuts');
   const opened = electronApp.waitForEvent('window');
-  await appPage.evaluate(() => (window as any).electronAPI.surfaces.popout('host/settings', 'Settings'));
+  await appPage.evaluate(() => (window as any).electronAPI.surfaces.popout('host/settings'));
   const second = await opened;
   try {
     await second.waitForLoadState('domcontentloaded');

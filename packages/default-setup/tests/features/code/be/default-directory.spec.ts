@@ -1,12 +1,13 @@
 // The code surface's `defaultBaseDirectory` is where the explorer opens. Changing it moves the explorer there at once;
-// any other change to the code settings, `baseDirectory` included (which the explorer writes itself as the user
-// browses), leaves the explorer where the user took it.
+// any other change to the code settings, `baseDirectory` included (which the system writes itself as the explorer
+// moves), leaves the explorer where the user took it. Wherever it is, new threads work there too.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { GitWatcherService } from '@apackdev/git';
 import { getTestSettings, startApp } from '@apackdev/tools/testing/harness';
+import { cliService } from '#features/code/be/services/cli.ts';
 import { repositoryOf } from '#features/sourceControl/be/repositories.ts';
 
 const dirs: string[] = [];
@@ -31,7 +32,7 @@ const setCodeSetting = async (key: string, value: unknown) => {
 const explorerDirectory = () => (app!.system('code').read().data as { baseDirectory: string | null }).baseDirectory;
 
 describe("the code explorer's directory", () => {
-  it('retains the repository and its watches for repeated selection while remembering an explicit choice', async () => {
+  it('retains the repository and its watches for repeated selection', async () => {
     const watched = vi.spyOn(GitWatcherService.prototype, 'startWatching');
     app = await startApp({ systems: ['code', 'sourceControl'] });
     await app.connect();
@@ -45,17 +46,12 @@ describe("the code explorer's directory", () => {
     const refreshes = () => app!.emitted('code').filter((event) => event.type === 'BASE_DIRECTORY_CHANGED').length;
     const originalRefreshes = refreshes();
     const revision = getTestSettings().getSnapshot().revision;
-    expect(getTestSettings().getOverrides().features?.['default-setup/code']).not.toHaveProperty('baseDirectory');
 
     for (let i = 0; i < 3; i++) {
-      await app.send('code', { type: 'SET_BASE_DIRECTORY', path: directory, fromUserNavigation: false });
+      await app.send('code', { type: 'SET_BASE_DIRECTORY', path: directory });
     }
     await app.settle();
     expect(getTestSettings().getSnapshot().revision).toBe(revision);
-
-    await app.send('code', { type: 'SET_BASE_DIRECTORY', path: directory });
-    await app.settle();
-    expect(getTestSettings().getOverrides().features?.['default-setup/code']).toHaveProperty('baseDirectory', directory);
     expect(repositoryOf(directory)).toBe(before);
     expect(watched).toHaveBeenCalledTimes(1);
     expect(refreshes()).toBe(originalRefreshes);
@@ -86,5 +82,34 @@ describe("the code explorer's directory", () => {
     await setCodeSetting('enablePreview', false);
 
     expect(explorerDirectory()).toBe(browsed);
+  });
+
+  it('is where new threads work, whether the user opened it, made it the default one or starts in it', async () => {
+    app = await startApp({ systems: ['code'] });
+    const [defaultDir, browsed] = [tempDir(), tempDir()];
+    const browse = async () => {
+      await app!.send('code', { type: 'SET_BASE_DIRECTORY', path: browsed });
+      await app!.settle();
+    };
+    const both = () => [explorerDirectory(), cliService.workingFolder()];
+    await browse();
+    expect(both()).toEqual([browsed, browsed]);
+    await setCodeSetting('defaultBaseDirectory', defaultDir);
+    expect(both()).toEqual([defaultDir, defaultDir]);
+
+    await browse();
+    await app.stop();
+    app = await startApp({ systems: ['code'] });
+    await app.settle();
+    expect(both()).toEqual([defaultDir, defaultDir]);
+  });
+
+  it("is the first project's until the user opens one, and new threads ask for theirs", async () => {
+    const project = tempDir();
+    getTestSettings().set({ kind: 'app' }, ['projects'], [{ name: 'A project', directories: [project], color: '#3B82F6' }]);
+    app = await startApp({ systems: ['code'] });
+    await app.settle();
+    expect(explorerDirectory()).toBe(project);
+    expect(cliService.workingFolder()).toBeUndefined();
   });
 });
