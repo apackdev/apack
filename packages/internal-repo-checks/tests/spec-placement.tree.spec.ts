@@ -1,7 +1,7 @@
 // A spec is in the workspace whose source it is about, where a change to that source finds it: every workspace with
 // source has a suite, and a directory of specs is named after what it covers. One that asks something of the whole
-// repository runs after a change to any of it. And every spec is run: one that no configuration of vitest finds reads as
-// coverage and never runs.
+// repository runs after a change to any of it, and one over the pack that the app ships after that pack's build. And every
+// spec is run: one that no configuration of vitest finds reads as coverage and never runs.
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { population } from '@apackdev/sdk/testing';
+import { isUnder } from '../../../scripts/lib/runner.ts';
 import { suiteOf, SUITES, WORKSPACES } from '../../../scripts/lib/steps.ts';
 import { repoFiles } from './_support/repo-files.ts';
 
@@ -79,8 +80,8 @@ async function foundUnder(config: string): Promise<string[]> {
 it('every spec is one that vitest finds', async () => {
   // The root's two configurations have those of every suite but the pack's and the halves that are neither of the two
   const apart = SUITES.filter(({ ofPack, half }) => ofPack || (half !== 'unit' && half !== 'integration'));
-  const configs = ['vitest.config.ts', 'vitest.integration.config.ts', ...apart.map(({ cwd, config }) => path.join(cwd, config))];
-  const found = new Set((await Promise.all(configs.map(foundUnder))).flat());
+  const configs = new Set(['vitest.config.ts', 'vitest.integration.config.ts', ...apart.map(({ cwd, config }) => path.join(cwd, config))]);
+  const found = new Set((await Promise.all([...configs].map(foundUnder))).flat());
   expect(population('specs', specs(), { atLeast: 300 }).filter((spec) => !found.has(spec))).toEqual([]);
 });
 
@@ -138,5 +139,44 @@ describe('a spec that lists the files of the repository', () => {
     const file = path.join(temporary.path, 'a.spec.ts');
     fs.writeFileSync(file, text);
     expect(lists(file)).toBe(expected);
+  });
+});
+
+describe('a spec over the pack that the app ships', () => {
+  /** The strings of a module that name the pack's folder, by itself or within a path. A comment is no string */
+  const namesOfPack = (text: string): string[] => {
+    const named: string[] = [];
+    const visit = (node: ts.Node): void => {
+      if (ts.isStringLiteralLike(node) || ts.isTemplateHead(node) || ts.isTemplateMiddleOrTemplateTail(node)) {
+        if (/(^|[\\/])default-setup([\\/]|$)/.test(node.text)) named.push(node.text);
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(ts.createSourceFile('spec.ts', text, ts.ScriptTarget.Latest));
+    return named;
+  };
+
+  it('is in the half that waits for its build, and no other module beside it names the pack', () => {
+    const { cwd } = SUITES.find(({ half }) => half === 'shipped')!;
+    const modules = population(
+      `the modules of the specs in ${cwd}`,
+      repoFiles((file) => isUnder(file, `${cwd}/tests`) && file.endsWith('.ts')),
+      { atLeast: 50 },
+    );
+    expect(
+      modules.filter((file) => namesOfPack(fs.readFileSync(path.join(REPO_ROOT, file), 'utf8')).length > 0),
+      'name the spec *.shipped.spec.ts, or give it a pack of its own',
+    ).toEqual(modules.filter((file) => file.endsWith('.shipped.spec.ts')));
+  });
+
+  it('is known however it names it', () => {
+    const module = [
+      "const joined = path.join(REPO_ROOT, 'packages', 'default-setup', 'dist');",
+      "const relative = new URL('../../../default-setup/', import.meta.url);",
+      'const text = `${REPO_ROOT}/packages/default-setup/dist`;',
+      "const script = 'npm run build:default-setup';",
+      '// packages/default-setup/dist',
+    ];
+    expect(namesOfPack(module.join('\n'))).toEqual(['default-setup', '../../../default-setup/', '/packages/default-setup/dist']);
   });
 });

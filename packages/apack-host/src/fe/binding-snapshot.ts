@@ -42,8 +42,6 @@ export function captureFrontendBindings(
           surface.canvas = Object.freeze({ ...surface.canvas });
         }
         if (isPlainObject(surface.options)) surface.options = Object.freeze({ ...surface.options });
-        if (Array.isArray(surface.hotkeys))
-          surface.hotkeys = Object.freeze(surface.hotkeys.map((hotkey) => (isPlainObject(hotkey) ? Object.freeze({ ...hotkey }) : hotkey)));
         if (isPlainObject(surface.fallbackPanel))
           surface.fallbackPanel = Object.freeze({
             ...surface.fallbackPanel,

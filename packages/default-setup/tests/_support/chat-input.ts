@@ -28,9 +28,8 @@ const AGENT: AgentInfo = {
 
 let sys: ReturnType<typeof system>;
 
-/** Draws the field. `pages` are the slash commands the user wrote */
-export async function openChatInput(given: Record<string, unknown> = {}, pages: readonly PageCommand[] = []): Promise<void> {
-  // What a browser has and jsdom does not
+/** Stands in for what the text field asks of a browser and jsdom does not have */
+export function standInForLayout(): void {
   const observer = class {
     observe() {}
     unobserve() {}
@@ -40,6 +39,11 @@ export async function openChatInput(given: Record<string, unknown> = {}, pages: 
   vi.stubGlobal('IntersectionObserver', observer);
   Element.prototype.scrollIntoView = () => {};
   Object.assign(Range.prototype, { getClientRects: () => [], getBoundingClientRect: () => new DOMRect() });
+}
+
+/** Draws the field. `pages` are the slash commands the user wrote */
+export async function openChatInput(given: Record<string, unknown> = {}, pages: readonly PageCommand[] = []): Promise<void> {
+  standInForLayout();
   localStorage.clear();
   const views = new Map<string, unknown>([
     [`${ref('agents')} agents`, [AGENT]],
@@ -65,6 +69,7 @@ export async function openChatInput(given: Record<string, unknown> = {}, pages: 
     isWorking: false,
     canStop: false,
     quickPromptsAt: null,
+    isDictating: false,
     say: vi.fn(async () => true),
     ...given,
   });

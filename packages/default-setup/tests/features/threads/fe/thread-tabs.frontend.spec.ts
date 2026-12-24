@@ -99,6 +99,8 @@ describe('the tabs of a window', () => {
     const own = ['Rename', 'Pin', 'Add to group'];
     const ofThread = ['Details', 'Artifacts', 'Status', 'Copy short code', 'Archive', 'Delete'];
     expect(await menuOf(await tab('One'))).toEqual([...own, ...ofThread, 'Close', 'Close others']);
+    const withKeys = [...document.querySelectorAll('[role="menuitem"][aria-keyshortcuts]')];
+    expect(withKeys.map((row) => row.getAttribute('aria-keyshortcuts'))).toEqual(['Control+W']);
   });
 });
 
@@ -141,20 +143,15 @@ describe('a tab', () => {
   });
 
   it.each([
-    ['the main window, and has used the key', true, ['Two'], 1],
-    ['a popout, which draws no chat and closes by that key', false, ['Two One'], 0],
-  ])('that is up is closed by its own key in %s', async (_window, isMain, left, used) => {
+    ['the main window, and has used them', true, ['Two']],
+    ['a popout, which draws no chat and closes by those keys', false, ['Two One']],
+  ])('that is up is closed by its own keys in %s', async (_window, isMain, left) => {
     const [one] = [thread('One'), thread('Two')];
     const { send } = await openThreads(ThreadTabs, {}, {}, isMain);
     await openEach(send, one);
     await shows(['Two One']);
-    const closeTab = { key: 'w', modifiers: ['ctrl'] };
-    send({ type: 'FEATURE_SETTINGS_UPDATED', settings: { chat: { modes: [], hotkeys: { closeTab } } } });
-
-    const preventDefault = vi.fn();
-    send({ type: 'HOTKEY_PRESSED', key: 'w', ctrlKey: true, metaKey: false, altKey: false, shiftKey: false, preventDefault });
+    expect(await press('w', { ctrlKey: true })).toBe(isMain);
     await shows(left);
-    expect(preventDefault).toHaveBeenCalledTimes(used);
   });
 });
 

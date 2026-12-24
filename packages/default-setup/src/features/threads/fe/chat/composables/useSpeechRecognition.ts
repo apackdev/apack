@@ -15,7 +15,8 @@ interface SpeechRecognitionOptions {
 export function useSpeechRecognition(options: SpeechRecognitionOptions = {}) {
   const isSupported = ref(false);
   const isListening = ref(false);
-  const pending = ref(false);
+  /** Whether what it was asked last was to listen, of which it says a moment later that it does */
+  let isAsked = false;
   let removeListener: (() => void) | null = null;
   let durationTimeoutId: ReturnType<typeof setTimeout> | null = null;
 
@@ -40,9 +41,7 @@ export function useSpeechRecognition(options: SpeechRecognitionOptions = {}) {
     if (typeof raw !== 'number' || !Number.isFinite(raw) || raw <= 0) return;
     durationTimeoutId = setTimeout(() => {
       durationTimeoutId = null;
-      if (api && isListening.value) {
-        api.stop().catch(() => {});
-      }
+      void stop();
     }, raw);
   }
 
@@ -60,18 +59,16 @@ export function useSpeechRecognition(options: SpeechRecognitionOptions = {}) {
               break;
             case 'started':
               isListening.value = true;
-              pending.value = false;
               scheduleDurationTimer();
               break;
+            // On a Mac it says so as it starts too, of what was before
             case 'stopped':
               isListening.value = false;
-              pending.value = false;
               clearDurationTimer();
               break;
             case 'error':
               options.onError?.(event.message || event.code || 'Unknown error');
               isListening.value = false;
-              pending.value = false;
               clearDurationTimer();
               break;
             case 'ready':
@@ -89,34 +86,20 @@ export function useSpeechRecognition(options: SpeechRecognitionOptions = {}) {
     }
   });
 
-  async function toggle() {
-    if (!api || !isSupported.value) return;
-    try {
-      if (isListening.value) {
-        await api.stop();
-      } else {
-        pending.value = true;
-        await api.start(options.lang || 'en-US');
-      }
-    } catch (err) {
-      pending.value = false;
-      handleError(err, 'Speech recognition error');
-    }
-  }
-
   async function start() {
-    if (!api || !isSupported.value || isListening.value || pending.value) return;
+    if (!api || !isSupported.value || (isAsked && isListening.value)) return;
+    isAsked = true;
     try {
-      pending.value = true;
       await api.start(options.lang || 'en-US');
     } catch (err) {
-      pending.value = false;
       handleError(err, 'Speech recognition error');
     }
   }
 
+  /** Also before it began to listen */
   async function stop() {
-    if (!api || !isListening.value) return;
+    if (!api || !isAsked) return;
+    isAsked = false;
     try {
       await api.stop();
     } catch (err) {
@@ -124,11 +107,11 @@ export function useSpeechRecognition(options: SpeechRecognitionOptions = {}) {
     }
   }
 
+  const toggle = () => (isListening.value ? stop() : start());
+
   onUnmounted(() => {
+    void stop();
     clearDurationTimer();
-    if (api && (isListening.value || pending.value)) {
-      api.stop().catch(() => {});
-    }
     removeListener?.();
   });
 

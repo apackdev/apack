@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import { paramsSchema, text } from '@apackdev/sdk/define';
 import type { ScriptManifest } from '@apackdev/sdk/framework';
-import { registerPack, startApp, unregisterPack } from '@apackdev/testing/harness';
+import { mockInference, registerPack, startApp, unregisterPack } from '@apackdev/testing/harness';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ask } from '#generated/events.ts';
 import type { ScriptItem } from '#features/scripts/model/items.ts';
@@ -99,6 +99,33 @@ describe('running one', () => {
       ok: false,
       failure: { kind: 'threw', message: expect.stringMatching(/reading 'b'\) \(line 2\)$/) },
     });
+  });
+
+  it('can have a model use tools of its own and answer in parts, both described as data', async () => {
+    const { calls } = mockInference((call) =>
+      call.messages.some(({ role }) => role === 'tool')
+        ? JSON.stringify({ kind: 'bug' })
+        : { toolCalls: [{ toolName: 'search', input: { words: 'crash' } }] },
+    );
+    const code = `
+      const searched = [];
+      const { output } = await services.inference.generateText({
+        model: 'openai:gpt-5',
+        prompt: params.n,
+        tools: {
+          search: {
+            description: 'Search the issues',
+            inputSchema: { type: 'object', properties: { words: { type: 'string' } } },
+            execute: ({ words }) => (searched.push(words), ['#12 It crashes']),
+          },
+        },
+        stopWhen: ({ steps }) => steps.length >= 3,
+        output: { type: 'object', schema: { type: 'object', properties: { kind: { type: 'string' } } } },
+      });
+      return { ...output, searched };`;
+    const answer = await answered(ask('scripts', 'run', { script: { ...script, code }, params: { n: 'Is this known?' } }));
+    expect(answer).toEqual({ kind: 'bug', searched: ['crash'] });
+    expect(calls).toHaveLength(2);
   });
 });
 

@@ -1,12 +1,12 @@
 <template>
   <div class="h-full min-h-0" :data-contribution-owner="owner" :data-contribution-area="area">
-    <EmptyState v-if="failure" key="failure" role="alert" :title="`${owner}: ${area} couldn't be displayed.`" :text="failure.message">
-      <Button :disabled="!eligible" @click="retry">Retry</Button>
+    <EmptyState v-if="failure" key="failure" role="alert" title="Something went wrong here" :text="failure.message">
+      <Button :disabled="!eligible" @click="retry">Try again</Button>
       <!-- For one that could not be loaded, which a page has no second try at -->
-      <Button variant="ghost" @click="reloadWindow">Reload the window</Button>
+      <Button variant="ghost" @click="reloadWindow">Reload window</Button>
     </EmptyState>
     <div v-else-if="eligible" :key="`view-${attempt}`" class="h-full min-h-0"><slot /></div>
-    <EmptyState v-else title="This contribution is no longer available." />
+    <EmptyState v-else title="This view is no longer available" />
   </div>
 </template>
 

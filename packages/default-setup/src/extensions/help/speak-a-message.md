@@ -9,7 +9,7 @@ Click the microphone in the message box, speak, and click it again. Or hold **Cm
 What you said is put where the cursor is, at the latest when you stop, and you can change it before you send the message.
 
 - apack understands American English only.
-- It stops listening after three minutes, and as soon as you press another key. The time and the key to hold are in the settings of Threads.
+- It stops listening after three minutes, and as soon as you press another key. The time is under Settings → Threads, and the keys to hold are under Settings → Shortcuts.
 - One window listens at a time.
 
 **If nothing happens,** your system may keep apack from listening:

@@ -39,7 +39,10 @@ const asksFor = ({ on, steps }: FlowTrigger) => 'event' in on && readsEvent({ st
 const asks = computed(() => trigger.value !== undefined && asksFor(trigger.value));
 
 const { view } = useFeature('flows');
-const last = view.lastEvent(() => (isOpen.value && asks.value ? { flow: props.flow, trigger: chosen.value! } : undefined));
+const toTry = view.eventToTry(() => {
+  const { id, on } = trigger.value ?? {};
+  return isOpen.value && asks.value && id && on && 'event' in on ? { flow: props.flow, trigger: id, event: on.event } : undefined;
+});
 
 /** What the event carries. Where nobody says what that is, all of it is written as JSON */
 const payload = computed(() => (trigger.value ? payloadOf(catalog.value, trigger.value.on) : {}));
@@ -49,16 +52,16 @@ const schema = computed((): JsonSchema =>
 );
 const description = computed(() => {
   if (!asks.value) return undefined;
-  return `As if this had happened: ${nameOf(chosen.value!)}. ${last.data === null ? 'Say what it carries.' : 'It carries what it did the last time.'}`;
+  return `As if this had happened: ${nameOf(chosen.value!)}. ${toTry.data?.isReal ? 'It carries what it did the last time.' : 'Say what it carries.'}`;
 });
 
 const event = ref<unknown>();
-const isReady = computed(() => trigger.value !== undefined && (!asks.value || last.data !== undefined));
+const isReady = computed(() => trigger.value !== undefined && (!asks.value || toTry.data !== undefined));
 watch(
-  () => (isOpen.value && asks.value ? last.data : undefined),
-  (before) => {
-    if (before === undefined) return;
-    event.value = isKnown.value ? (before ?? sampleOf(payload.value)) : { event: before ?? {} };
+  () => (isOpen.value && asks.value ? toTry.data : undefined),
+  (sample) => {
+    if (sample === undefined) return;
+    event.value = isKnown.value ? (sample?.payload ?? sampleOf(payload.value)) : { event: sample?.payload ?? {} };
   },
 );
 

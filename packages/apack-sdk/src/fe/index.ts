@@ -42,7 +42,7 @@ export { _surfaceRunning, _readSurfaceData, _useSurfaceData } from './surface-da
 export { untypedUseView, type UseViewOptions, type ViewState } from './views.ts';
 export { freshKey } from './fresh-key.ts';
 export type { ViewRequest, ViewUpdate } from '../framework/views.ts';
-export { useShell, type Shell, type HostShellEvent, type HostShellState, type ShellPanelSizes } from './shell.ts';
+export { isChatShut, useShell, type Shell, type HostShellEvent, type HostShellState, type ShellPanelSizes } from './shell.ts';
 export { ask, confirm, notify, type Confirmation, type Notice, type Question, type ShellPrompts } from './prompts.ts';
 export { _setNoticesCorner, isAnyMenuOpen, noticesCorner, onMenuOpenChange, useTrackedMenuOpen, type NoticesCorner } from './menu-state.ts';
 export { useDslDeclarations } from './dsl-reader.ts';
@@ -58,17 +58,6 @@ export { default, default as breadcrumb, breadcrumbWithParams, breadcrumbList, s
 export { safeEvents, safeEvents as feSafeEvents, type ExtractEvent } from './safe-events.ts';
 export { contextMenu, contextMenuFn, type ContextMenuItem, type ContextMenuMeta } from './context-menu.ts';
 export { createNavHistory, pushNavHistory, goBack, goForward, canGoBack, canGoForward, type NavHistory } from './nav-history.ts';
-export {
-  createHotkeyProcessor,
-  hotkeyOf,
-  matchesHotkey,
-  processHotkeys,
-  shortcutOfHotkey,
-  type HotkeyEvent,
-  type HotkeysMap,
-  type KeyboardShortcut,
-  type SurfaceHotkeyDefinition,
-} from './hotkeys.ts';
 export { getNextAvailableColor, ALL_COLORS, type TabGroupColor } from './tab-groups.ts';
 export type { TrailClickEvent } from './route-trailer.ts';
 export { getDesignated, hasDesignation } from '../designations/index.ts';

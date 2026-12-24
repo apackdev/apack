@@ -224,8 +224,11 @@ export default /** @type import('electron-builder').Configuration */
   // Files configuration
   files: [
     'LICENSE*',
+    // Of `packages` the app has what is named: its entry, and each workspace's manifest and build, further down. What
+    // else a folder there holds, as its specs or what a tool keeps in it, would come along with anything wider:
+    // electron-builder reads no .gitignore
     pkg.main,
-    'packages/**/*',
+    'packages/*/package.json',
     'node_modules/**/*',
     '!**/test/**',
     // **Every license and notice file ships**, the root's and each dependency's, which their licenses ask a
@@ -251,23 +254,17 @@ export default /** @type import('electron-builder').Configuration */
     '!**/.turbo/**',
     '!**/.claude/**',
     '!**/local_cache/**',
-    '!packages/*/src/**',
-    '!packages/renderer/public/**',
-    // Include compiled output
+    // Compiled output, whole: last match wins, so what is left out above comes along here, as the CLI's templates do,
+    // which are .ts files that `apack pack init` reads
     'packages/*/dist/**',
     ...APP_WORKSPACES.map((name) => `!packages/${name}/dist/**`),
-    // ...but not a pack's working directory: `apack pack build` keeps its staging, its lock and its generation record
-    // in `.apack/` (@apackdev/host/build/pack-workdir), none of which the app loads — and `packages/**/*` above takes
-    // all of it, dotted directories and all, because electron-builder reads no .gitignore.
-    '!packages/*/.apack/**',
-    // The CLI's scaffold templates, which are .ts and .vue files it reads at run time rather than code the
-    // app loads — so the exclusions above would strip every one of them and `apack pack init` from the CLI this
-    // app installs (bin/app-launcher.sh) would scaffold nothing. Last match wins, so this comes after them.
-    'packages/apack-cli/dist/package/templates/**',
     // Include the server's local node_modules
     'packages/server/node_modules/**/*',
     // Exclude dev tool output
     '!**/node_modules/.bin',
+    '!**/node_modules/.vite/**',
+    // The app's own workspaces, which run from `packages`. The root's manifest names them, so they would be there twice
+    '!**/node_modules/@app/**',
     '!**/node_modules/@types/**',
     '!**/node_modules/**/docs/**',
     '!**/node_modules/**/CHANGELOG*',

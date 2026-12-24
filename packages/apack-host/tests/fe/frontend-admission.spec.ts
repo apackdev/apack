@@ -61,7 +61,6 @@ it('captures every metadata container while retaining machines, components and c
     icon: component,
     canvas: { list: component },
     panel: component,
-    hotkeys: [{ action: 'OPEN', global: true }],
     options: { headerClass: 'initial' },
     fallbackPanel: { label: 'Fallback', toggle: { type: 'TOGGLE' }, isShown },
   };
@@ -88,7 +87,6 @@ it('captures every metadata container while retaining machines, components and c
           icon: 'Box',
           canvas: { routes: { list: 'native/list.vue' } },
           panel: 'native/panel.vue',
-          hotkeys: [{ action: 'OPEN', global: true }],
           options: { headerClass: 'initial' },
           fallbackPanel: { label: 'Fallback', toggle: { type: 'TOGGLE' }, isShown: 'native/state.ts#isShown' },
         },
@@ -106,7 +104,6 @@ it('captures every metadata container while retaining machines, components and c
   expect(registry.stepIcon('owner/say')).toBeUndefined();
   surface.label = 'Changed';
   surface.canvas.list = replacement;
-  surface.hotkeys[0].action = 'CHANGED';
   surface.options.headerClass = 'changed';
   surface.fallbackPanel.label = 'Changed';
   surface.fallbackPanel.toggle.type = 'CHANGED';
@@ -123,7 +120,6 @@ it('captures every metadata container while retaining machines, components and c
   const accepted = registry.getRegisteredSurfaces()[0];
   expect(accepted).toMatchObject({
     label: 'Items',
-    hotkeys: [{ action: 'OPEN', global: true }],
     options: { headerClass: 'initial' },
     fallbackPanel: { label: 'Fallback', toggle: { type: 'TOGGLE' }, isShown },
   });

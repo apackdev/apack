@@ -3,7 +3,7 @@
     <img v-if="kind === 'image'" :src="content" :alt="name" class="max-h-full max-w-full object-contain p-4" />
     <VideoPlayer v-else-if="isPlayable" :key="path" :file-path="path" />
     <EmptyState v-else-if="kind === 'video'" :icon="Video" title="This video format is not supported for in-app playback" :text="name">
-      <Button size="sm" @click="openOutside">Open in Video Player</Button>
+      <Button size="sm" @click="openOutside">Open in video player</Button>
     </EmptyState>
     <EmptyState v-else :icon="FileWarning" title="This is a binary file and cannot be displayed" :text="name" />
   </div>

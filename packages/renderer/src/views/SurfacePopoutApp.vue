@@ -25,7 +25,7 @@
       <PanelResizer
         v-if="canShowPanel"
         orientation="horizontal"
-        label="Resize inspection panel"
+        label="Resize side panel"
         :collapsed="!isPanelOpen"
         @resize="handleInspectionResize"
         @click="send({ type: 'TOGGLE_INSPECTION_PANEL' })"
@@ -34,7 +34,7 @@
       <InspectionPanel
         v-if="canShowPanel && shell.data.panelSizes.inspectionWidth > 0"
         :style="{ width: `${shell.data.panelSizes.inspectionWidth}px` }"
-        :label="`${activeSurface.label} Inspection`"
+        :label="`${activeSurface.label} side panel`"
       >
         <SurfacePane :surface="activeSurface" area="panel" />
       </InspectionPanel>

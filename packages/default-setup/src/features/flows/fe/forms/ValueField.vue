@@ -65,6 +65,7 @@ const isText = computed(
   () =>
     props.schema.type === 'string'
     && !props.schema.enum
+    && !props.schema.examples
     && ['textarea', undefined].includes(props.schema['x-control'] as string | undefined),
 );
 

@@ -31,7 +31,10 @@ it('tells the user after half a minute without a connection, and not before', as
   await vi.advanceTimersByTimeAsync(1_000);
   await vi.advanceTimersByTimeAsync(0);
 
-  expect(shell.notify.errorPage).toHaveBeenCalledWith('Unable to connect', '127.0.0.1 refused the connection');
+  expect(shell.notify.errorPage).toHaveBeenCalledWith("Couldn't connect", {
+    message: expect.stringContaining('30 seconds'),
+    stack: '127.0.0.1 refused the connection',
+  });
 });
 
 it('takes the page down and carries on when the backend answers after that', async () => {
@@ -42,7 +45,7 @@ it('takes the page down and carries on when the backend answers after that', asy
   backendAnswers();
 
   expect(app.read()!.at).toBe('running.connected');
-  expect(shell.notify.clearErrorPage).toHaveBeenCalledWith('Unable to connect');
+  expect(shell.notify.clearErrorPage).toHaveBeenCalledWith("Couldn't connect");
 });
 
 it('starts a user who has not onboarded there, however late the backend answers', async () => {
@@ -51,7 +54,7 @@ it('starts a user who has not onboarded there, however late the backend answers'
   backendAnswers(false);
 
   expect(within(app.read()!, 'onboarding')).toBe(true);
-  expect(shell.notify.clearErrorPage).toHaveBeenCalledWith('Unable to connect');
+  expect(shell.notify.clearErrorPage).toHaveBeenCalledWith("Couldn't connect");
 });
 
 it('puts no page up for a connection that arrived while it was reading why there was none', async () => {

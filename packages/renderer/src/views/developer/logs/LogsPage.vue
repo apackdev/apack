@@ -43,7 +43,7 @@
       :title="after === undefined ? 'Nothing was logged yet' : 'Nothing was logged since'"
       text="What is logged from now on is shown here as it comes."
     />
-    <EmptyState v-else-if="lines.length === 0" class="flex-1" :title="isLookingFor ? 'No line has that' : 'All of it is left out'">
+    <EmptyState v-else-if="lines.length === 0" class="flex-1" :title="nothing">
       <Button v-if="isLookingFor" @click="showEvery">Show every line</Button>
       <Button v-else @click="hidden = []">Leave nothing out</Button>
     </EmptyState>
@@ -175,6 +175,11 @@ const levels = computed(() => {
 });
 
 const isLookingFor = computed(() => lookedFor.value.trim() !== '' || level.value !== 'all' || after.value !== undefined);
+/** Why there is no line, where there are some that aren't shown */
+const nothing = computed(() => {
+  if (lookedFor.value.trim()) return `Nothing matches “${lookedFor.value.trim()}”`;
+  return isLookingFor.value ? 'There are none' : 'All of it is left out';
+});
 function showEvery() {
   text.value = lookedFor.value = '';
   level.value = 'all';

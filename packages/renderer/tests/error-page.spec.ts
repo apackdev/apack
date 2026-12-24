@@ -64,7 +64,7 @@ describe('the page of a window that failed', () => {
 
     window.__hideErrorPage('The backend stopped');
     window.__showErrorPage('Something went wrong', 'Error: at main.ts');
-    expect(at('error-subtitle').textContent).toBe('The application encountered an unexpected error.');
+    expect(at('error-subtitle').textContent).toBe('apack ran into an unexpected error.');
     expect(at('error-detail').textContent).toBe('Error: at main.ts');
     expect(at('error-detail').closest('details')!.style.display).toBe('');
   });
@@ -103,7 +103,7 @@ describe('the page of a window that failed', () => {
     expect(click.defaultPrevented).toBe(true);
     await vi.advanceTimersByTimeAsync(0);
     expect(copied.mock.calls).toEqual([['It was killed'], ['Error: at main.ts']]);
-    expect(at('copy-stack-btn').textContent).toBe('Copied!');
+    expect(at('copy-stack-btn').textContent).toBe('Copied');
     await vi.advanceTimersByTimeAsync(1500);
     expect(at('copy-stack-btn').textContent).toBe('Copy');
   });

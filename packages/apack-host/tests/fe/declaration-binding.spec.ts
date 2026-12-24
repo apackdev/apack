@@ -304,7 +304,6 @@ it('checks declared presentation and panes without resolving a component or pred
     canvas: { routes: { list: 'src/list.vue', view: { entry: 'src/view.vue', load: 'lazy' } } },
     panel: 'src/panel.vue',
     chat: 'src/chat.vue',
-    hotkeys: [{ action: 'open', global: false }],
     options: { headerClass: 'notes' },
     fallbackPanel: { label: 'Inspect', toggle: { type: 'INSPECT' }, isShown: 'src/predicate.ts#isShown' },
   });
@@ -316,7 +315,6 @@ it('checks declared presentation and panes without resolving a component or pred
     canvas: { list: component, view: component },
     panel: component,
     chat: component,
-    hotkeys: [{ action: 'open', global: false }],
     options: { headerClass: 'notes' },
     fallbackPanel: { label: 'Inspect', toggle: { type: 'INSPECT' }, isShown },
   });
@@ -332,7 +330,6 @@ it('checks declared presentation and panes without resolving a component or pred
     ['canvas', { list: component }],
     ['panel', undefined],
     ['chat', undefined],
-    ['hotkeys', [{ action: 'other' }]],
     ['options', { headerClass: 'other' }],
     ['fallbackPanel', { label: 'Inspect', toggle: { type: 'OTHER' }, isShown }],
     ['undeclared', true],

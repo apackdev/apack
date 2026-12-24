@@ -2,7 +2,8 @@
   <!-- data-active-surface is the active surface as rendered. Vue writes it in the same flush that swaps the
      canvas below, so a test can wait for a navigation to be on screen rather than sleep after it. -->
   <div class="flex flex-col h-screen" :data-active-surface="shell.data.activeSurfaceId">
-    <div class="flex flex-grow overflow-hidden">
+    <!-- `min-h-0 flex-1`: sized by its content, it would have a long list laid out twice for each letter typed beside it -->
+    <div class="flex min-h-0 flex-1 overflow-hidden">
       <!-- Left Toolbar (hidden during onboarding) -->
       <Toolbar
         v-if="!isOnboarding"
@@ -25,6 +26,7 @@
         :style="{ paddingRight: canShowPanel && shell.data.panelSizes.inspectionWidth === 0 ? '2px' : '0' }"
       >
         <div
+          ref="area"
           class="flex flex-col flex-grow overflow-hidden"
           :style="{
             minWidth: '350px',
@@ -36,15 +38,14 @@
         >
           <!-- Only its header is drawn while the chat has the rest of the window, and an empty one while onboarding -->
           <CanvasArea
-            :header-only="isOnboarding || chatMaximized"
+            :header-only="isCanvasShut"
+            :class="isShut ? 'flex-1' : 'flex-none'"
+            :style="{ height: isShut || isCanvasShut ? undefined : `${shell.data.panelSizes.canvasHeight}%` }"
             @crumb-click="(target: string, info?: unknown) => send({ type: 'TRAIL_CLICK', target, info })"
             @menu-action="handleMenuAction"
-            :style="
-              isOnboarding || chatMaximized ? { flex: '0 0 auto', height: 'auto' } : { height: `${shell.data.panelSizes.canvasHeight}%` }
-            "
             :breadcrumbs="isOnboarding || isAwaited ? [] : trail.crumbs"
             :menu-items="isOnboarding || isAwaited ? [] : allMenuItems"
-            :label="`${canvasSurface.label} Canvas`"
+            :label="canvasSurface.label"
             :header-class="canvasSurface.options?.headerClass"
           >
             <SurfacePane v-if="!isAwaited" :surface="canvasSurface" area="canvas" :target="trail.target ?? ''" />
@@ -54,23 +55,15 @@
           <PanelResizer
             v-if="!isOnboarding"
             orientation="vertical"
-            label="Resize canvas"
-            :collapsed="chatMaximized || shell.data.panelSizes.canvasHeight >= 93"
+            label="Resize main area"
+            :collapsed="chatMaximized || isShut"
             @resize="handleCanvasResize"
             @click="handleCanvasClick"
             @right-click="chatMaximized ? handleChatRestore() : handleChatMaximize()"
           />
 
-          <!-- The chat has what is left below the canvas -->
-          <section
-            aria-label="Chat"
-            class="relative flex flex-col bg-surface"
-            :style="
-              isOnboarding || chatMaximized
-                ? { flex: '1 1 0%', minHeight: 0 }
-                : { height: `calc(${100 - shell.data.panelSizes.canvasHeight}% - 4px)` }
-            "
-          >
+          <!-- The chat has what is left below the canvas. One that is shut is as tall as what it leaves there itself -->
+          <section aria-label="Chat" class="relative flex flex-col bg-surface" :class="isShut ? 'flex-none' : 'min-h-0 flex-1'">
             <!-- The chat is the default pack's, so there is none until a pack has claimed the default -->
             <SurfacePane v-if="defaultSurface" :surface="defaultSurface" area="chat" />
           </section>
@@ -80,7 +73,7 @@
         <PanelResizer
           v-if="canShowPanel && !isOnboarding"
           orientation="horizontal"
-          label="Resize inspection panel"
+          label="Resize side panel"
           :collapsed="!isPanelOpen"
           @resize="handleInspectionResize"
           @click="handleInspectionClick"
@@ -90,7 +83,7 @@
         <InspectionPanel
           v-if="canShowPanel && shell.data.panelSizes.inspectionWidth > 0 && !isOnboarding"
           :style="{ width: `${shell.data.panelSizes.inspectionWidth}px` }"
-          :label="`${activeSurface.panel ? activeSurface.label : fallbackSurface?.label} Inspection`"
+          :label="`${activeSurface.panel ? activeSurface.label : fallbackSurface?.label} side panel`"
         >
           <SurfacePane v-if="activeSurface.panel" :surface="activeSurface" area="panel" />
           <SurfacePane v-else-if="fallbackShown && fallbackSurface" :surface="fallbackSurface" area="panel" />
@@ -101,7 +94,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onScopeDispose, shallowRef, watch } from 'vue';
+import { computed, onScopeDispose, shallowRef, useTemplateRef, watch } from 'vue';
 import { within } from '@apackdev/state';
 import { CircleHelp, Settings as SettingsIcon, ExternalLink, PanelRight, PanelTop, Terminal } from 'lucide-vue-next';
 import Toolbar from '@/views/layout/Toolbar.vue';
@@ -113,7 +106,7 @@ import InspectionPanel from '@/views/layout/InspectionPanel.vue';
 import PanelResizer from '@apackdev/ui/layout/panel-resizer';
 import { applicationState } from '@/main';
 import { NEXT_ATTENTION_COMMAND, PALETTE_COMMAND, SIDE_PANEL_COMMAND, useHostState } from '@apackdev/host/fe';
-import { openSettings } from '@apackdev/sdk/fe';
+import { isChatShut, openSettings } from '@apackdev/sdk/fe';
 import { useHasSettings } from '@/runtime/settings';
 import SurfacePane from '@/views/layout/SurfacePane.vue';
 import { useSurfaceAwaited } from '@/views/layout/useSurfaceAwaited';
@@ -130,6 +123,9 @@ const shortcutOf = (command: string) => shell.value.data.windowCommands.find(({ 
 const hasSettings = useHasSettings();
 const chatMaximized = computed(() => shell.value.data.panelSizes.chatMaximized ?? false);
 const isOnboarding = computed(() => within(shell.value, 'onboarding'));
+/** The canvas is no more than its header, or the chat no more than its bar: never both */
+const isCanvasShut = computed(() => isOnboarding.value || chatMaximized.value);
+const isShut = computed(() => !isCanvasShut.value && isChatShut(shell.value.data.panelSizes));
 const isAwaited = useSurfaceAwaited();
 
 const activeSurface = computed(() => {
@@ -186,7 +182,7 @@ const allMenuItems = computed<HeaderMenuItem[]>(() => {
       ? [{ label: 'Help', icon: CircleHelp, event: { type: 'APP_OPEN_SURFACE_HELP', surfaceId: currentSurfaceId.value } }]
       : []),
     {
-      label: 'Pop out',
+      label: 'Open in new window',
       icon: ExternalLink,
       event: { type: 'APP_POPOUT_SURFACE', surfaceId: currentSurfaceId.value },
       separator: surfaceItems.length > 0,
@@ -195,7 +191,7 @@ const allMenuItems = computed<HeaderMenuItem[]>(() => {
       ? [{ label: 'Settings', icon: SettingsIcon, event: { type: 'APP_OPEN_FEATURE_SETTINGS' } }]
       : []),
     {
-      label: 'Canvas',
+      label: 'Main area',
       icon: PanelTop,
       event: { type: 'APP_TOGGLE_CANVAS' },
       isActive: !chatMaximized.value,
@@ -268,9 +264,10 @@ const handleMenuAction = (event: ContextMenuItem['event']) => {
   applicationState.sendToSurface(canvasSurface.value.id, event);
 };
 
-const MIN_CHAT_HEIGHT = 180; // px — enough for chat input to remain visible
+/** What the chat keeps at least of the height they share, in pixels: room for what a message is written in */
+const MIN_CHAT_HEIGHT = 180;
 
-const getMainAreaHeight = () => window.innerHeight - 50; // Approximate, accounting for toolbar
+const area = useTemplateRef('area');
 
 // Guard so drag-to-restore only fires once per maximized drag
 let maxRestored = false;
@@ -284,13 +281,13 @@ const handleCanvasResize = (delta: number) => {
     return;
   }
   maxRestored = false;
-  const mainAreaHeight = getMainAreaHeight();
-  const currentHeightPx = (shell.value.data.panelSizes.canvasHeight / 100) * mainAreaHeight;
-  const newHeightPx = currentHeightPx + delta;
-  const maxCanvasPercent = ((mainAreaHeight - MIN_CHAT_HEIGHT) / mainAreaHeight) * 100;
-  const newHeightPercent = Math.min(maxCanvasPercent, (newHeightPx / mainAreaHeight) * 100);
-  send({ type: 'RESIZE_PANEL', panel: 'canvas', size: newHeightPercent });
+  const { clientHeight } = area.value!;
+  const canvas = (shell.value.data.panelSizes.canvasHeight / 100) * clientHeight + delta;
+  resizeCanvas(Math.min(canvas, clientHeight - MIN_CHAT_HEIGHT));
 };
+
+/** Gives the canvas so many pixels of the height it shares with the chat */
+const resizeCanvas = (height: number) => send({ type: 'RESIZE_PANEL', panel: 'canvas', size: (height / area.value!.clientHeight) * 100 });
 
 const handleInspectionResize = (delta: number) => {
   const newWidth = shell.value.data.panelSizes.inspectionWidth - delta;
@@ -302,17 +299,14 @@ const handleCanvasClick = () => {
     handleChatRestore();
     return;
   }
-  const isCollapsed = shell.value.data.panelSizes.canvasHeight >= 93;
-  send({ type: 'RESIZE_PANEL', panel: 'canvas', size: isCollapsed ? 50 : 95 });
+  if (isShut.value) send({ type: 'SHOW_CHAT' });
+  else send({ type: 'RESIZE_PANEL', panel: 'canvas', size: 95 });
 };
 
 const handleChatMaximize = () => send({ type: 'MAXIMIZE_CHAT' });
 const handleChatRestore = (maxChat = false) => {
   send({ type: 'RESTORE_CHAT' });
-  if (maxChat) {
-    const minCanvasPercent = (MIN_CHAT_HEIGHT / getMainAreaHeight()) * 100;
-    send({ type: 'RESIZE_PANEL', panel: 'canvas', size: minCanvasPercent });
-  }
+  if (maxChat) resizeCanvas(MIN_CHAT_HEIGHT);
 };
 
 const handleInspectionClick = () => {

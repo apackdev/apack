@@ -13,8 +13,14 @@ export function appWindowOf({
   return window?.webContents === sender ? window : null;
 }
 
-/** Whether this run's windows appear at all: Playwright's stay off the person's screen unless it says otherwise */
-export const windowsAppear = (): boolean => process.env.PLAYWRIGHT_TEST !== 'true' || process.env.PLAYWRIGHT_VISIBLE === '1';
+/**
+ * Whether this run's windows appear at all. `PLAYWRIGHT_VISIBLE` says so where it is set, which a test does for an app it
+ * starts as a person would. Otherwise a test run's own stay off the person's screen, and every other app's appear.
+ */
+export function windowsAppear(): boolean {
+  const { PLAYWRIGHT_TEST, PLAYWRIGHT_VISIBLE } = process.env;
+  return PLAYWRIGHT_VISIBLE === undefined ? PLAYWRIGHT_TEST !== 'true' : PLAYWRIGHT_VISIBLE === '1';
+}
 
 /** Brings `window` to the front, unless it has been closed or this run's windows don't appear */
 export function showWindow(window: BrowserWindow): void {

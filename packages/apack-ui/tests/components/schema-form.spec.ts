@@ -46,6 +46,37 @@ const PAUSE = 500;
 
 const interval = { type: 'number', title: 'Interval', minimum: 60, 'x-unit': 'seconds' };
 
+describe('a text that some are offered for', () => {
+  const draw = (modelValue: Record<string, unknown>, required: string[] = []) =>
+    mountHeld(SchemaForm, {
+      schema: { type: 'object', properties: { model: { type: 'string', title: 'Model', examples: ['small', 'large'] } }, required },
+      modelValue,
+    });
+  const options = () => [...document.querySelectorAll('[role="option"]')].map((option) => option.textContent!.trim());
+
+  it('is chosen from them, or written in the search', async () => {
+    const { changes } = await draw({ model: 'small' });
+    await click('combobox', 'Model');
+    expect(options()).toEqual(['None', 'small', 'large']);
+    await click('option', 'large');
+    expect(changes).toEqual([['modelValue', { model: 'large' }]]);
+
+    await click('combobox', 'Model');
+    await type(document.activeElement as HTMLElement, 'their own');
+    await click('option', 'their own');
+    expect(changes.at(-1)).toEqual(['modelValue', { model: 'their own' }]);
+    // It is there to go back to beside the others, and only once
+    await click('combobox', 'Model');
+    expect(options()).toEqual(['None', 'their own', 'small', 'large']);
+  });
+
+  it('is none only where there may be none', async () => {
+    await draw({}, ['model']);
+    await click('combobox', 'Model');
+    expect(options()).toEqual(['small', 'large']);
+  });
+});
+
 describe('a form its owner holds', () => {
   const schema = {
     type: 'object',

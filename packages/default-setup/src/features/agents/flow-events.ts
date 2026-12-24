@@ -1,17 +1,19 @@
 import { bool, choice, id, json, list, object, optional, text } from '@apackdev/sdk/define';
 import type { MessageReferences } from '#features/threads/be/types.ts';
 
+const threadId = id('Thread');
+
 const ofTurn = {
-  threadId: id(),
-  turnId: id(),
+  threadId,
+  turnId: id('Turn'),
   /** The agent, by its id */
   agent: text(),
 };
 
 /** What the user said, by the thread and the message it is in */
 const ofMessage = {
-  threadId: id(),
-  messageId: id(),
+  threadId,
+  messageId: id('Message'),
   text: text(),
   /** The agent it was said to, by its id, and whether that one is to plan */
   agent: text(),
@@ -35,13 +37,13 @@ export const flowEvents = {
     { label: 'An agent ended', help: 'It is done, was stopped, or failed.' },
   ),
   'thread.fork': object(
-    { sourceThreadId: id(), sourceMessageId: id(), newThreadId: id() },
+    { sourceThreadId: threadId, sourceMessageId: id('Message'), newThreadId: threadId },
     { label: 'A thread was forked', help: 'A new one goes on from one of its messages.' },
   ),
   'thread.revert': object(
     {
-      threadId: id(),
-      messageId: id(),
+      threadId,
+      messageId: id('Message'),
       kind: choice({ options: ['revert', 'rewind', 'summarize'] }),
       deletedMessageIds: list(text()),
     },

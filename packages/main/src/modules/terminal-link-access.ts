@@ -62,11 +62,11 @@ export async function openTerminalLink(url: unknown, parent: BrowserWindow): Pro
     return false;
   }
   if (decision.action === 'ask') {
-    const shown = (url as string).length > SHOWN_LENGTH ? `${(url as string).slice(0, SHOWN_LENGTH)}...` : (url as string);
+    const shown = (url as string).length > SHOWN_LENGTH ? `${(url as string).slice(0, SHOWN_LENGTH)}…` : (url as string);
     const { response } = await dialog.showMessageBox(parent, {
       type: 'question',
       title: 'Open link',
-      message: `Open this ${decision.scheme} link in another program?`,
+      message: `Open this ${decision.scheme} link in another app?`,
       detail: `${decision.scheme}:\n${shown}`,
       buttons: ['Cancel', 'Open'],
       defaultId: 0,

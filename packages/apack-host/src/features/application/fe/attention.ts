@@ -21,7 +21,7 @@ const SAYS: Record<AttentionReason, string> = {
   permission: 'Needs permission',
   question: 'Has a question',
   auth: 'Needs you to sign in',
-  waiting: 'Waiting on you',
+  waiting: 'Waiting for you',
   error: 'Failed',
   done: 'Finished',
 };
@@ -62,7 +62,7 @@ export function attentionLeft(
 export const attentionHandlers = {
   ATTENTION_LISTED: ({ from, label, update }, { data, raise }) => {
     if (!update.ok) {
-      const problem = `${label} can’t say what needs you: ${update.error}`;
+      const problem = `Couldn’t check ${label}: ${update.error}`;
       return { data: { attentionProblems: { ...data.attentionProblems, [from]: problem } } };
     }
     const { [from]: _over, ...attentionProblems } = data.attentionProblems;

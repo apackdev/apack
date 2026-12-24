@@ -2,6 +2,7 @@
 // A page in the trash keeps its place, so that it comes back to it.
 import type { CommandScope, NewOf } from '@apackdev/sdk/define';
 import { create, query, write } from '#generated/ears.ts';
+import { tellOf } from './changes.ts';
 import { TOP, type Document, type PageId } from './entities.ts';
 import type { FolderPage } from './folder.ts';
 import { moveProblem, outermost, placed, placedAsFiled, treeOf, type PagePlace, type PageTree } from './tree.ts';
@@ -33,6 +34,7 @@ export function addPage(page: NewOf<typeof Document>, place: PagePlace, scope: R
   const tree = checkPlace([], place, scope);
   const id = create('Document', page).id();
   put([id], place, tree);
+  tellOf('page.created', id);
   return id;
 }
 

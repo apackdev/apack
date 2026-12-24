@@ -3,6 +3,7 @@ import { sourceControlCommands } from './be/commands.ts';
 import { sourceControlSystem } from './be/system.ts';
 import { trustedRepositories } from './be/trust.ts';
 import { TrustedRepository } from './entities.ts';
+import { flowEvents } from './flow-events.ts';
 import { settings } from './settings.ts';
 
 export const sourceControl = defineFeature({
@@ -18,5 +19,6 @@ export const sourceControl = defineFeature({
   ],
   views: { trustedRepositories },
   commands: sourceControlCommands,
+  flowEvents,
   system: sourceControlSystem,
 });

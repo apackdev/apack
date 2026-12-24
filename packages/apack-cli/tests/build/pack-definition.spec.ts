@@ -100,6 +100,27 @@ export const memos = defineFeature({
   expect(required.filter((file) => file.includes('/apack-sdk/src/'))).toEqual([]);
 });
 
+it('takes the text of a script with the names it has, though a module of the pack has the same at its top', async () => {
+  write(root, {
+    'pack.ts': packOf('scripts: [greet], onInit: () => log(services)', "import { greet, log, services } from './src/greet.ts';"),
+    'src/greet.ts': `import { defineAction, text } from '@apackdev/sdk/define';
+import { services } from '@apackdev/sdk/services';
+export { services };
+export const log = (given: unknown) => void given;
+export const greet = defineAction({
+  id: 'greet',
+  label: 'Greet',
+  params: { name: text() },
+  run({ params, services, log }) {
+    log.info(params.name, { services });
+  },
+});
+`,
+  });
+  const { manifest } = await readPackDefinition(root);
+  expect(manifest.definition?.scripts?.[0]?.code).toBe('log.info(params.name, { services });');
+});
+
 it('refuses a script that uses what its text will not have, by the names its author gave them', async () => {
   write(root, {
     'pack.ts': packOf('scripts: [greet]', "import { greet } from './src/greet.ts';"),

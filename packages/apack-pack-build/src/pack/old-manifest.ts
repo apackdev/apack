@@ -166,22 +166,8 @@ const oldSettings = ({ schema, defaults, title, layout, form }: SettingsManifest
 });
 
 function oldSurface(surface: NonNullable<FeatureManifest['surface']>, pathAt: PathAt): NonNullable<PackFeatureEntry['surface']> {
-  const {
-    label,
-    icon,
-    default: opensFirst,
-    defaultVisible,
-    isPinned,
-    options,
-    hotkeys,
-    page,
-    canvas,
-    panel,
-    chat,
-    chrome,
-    fallbackPanel,
-  } = surface;
-  const shared = { label, icon, default: opensFirst, defaultVisible, isPinned, options, hotkeys };
+  const { label, icon, default: opensFirst, defaultVisible, isPinned, options, page, canvas, panel, chat, chrome, fallbackPanel } = surface;
+  const shared = { label, icon, default: opensFirst, defaultVisible, isPinned, options };
   if (page) return { ...shared, state: pathAt('page'), canvas: pathAt('page') };
   return {
     ...shared,

@@ -16,6 +16,11 @@ describe('the code of a script', () => {
     expect(await run("const { basename } = await import('node:path');\nreturn basename('/a/b.txt');")).toBe('b.txt');
   });
 
+  it('is shut off from the names around the code that runs it, so it does the same as a pack’s and as a copy', async () => {
+    const around = ['body', 'names', 'file', 'compile', 'compileScript', 'require'];
+    expect(await run(`return [${around.map((name) => `typeof ${name}`).join()}];`)).toEqual(around.map(() => 'undefined'));
+  });
+
   it('may declare names of its own that the scope has', async () => {
     expect(await run('const { params: own } = { params: 2 }; { const params = own; return params; }')).toBe(2);
   });

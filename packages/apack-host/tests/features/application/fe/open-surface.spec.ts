@@ -113,7 +113,7 @@ it('refuses a surface no pack provides once the window knows the packs, naming i
   await settle();
 
   expect(opened()).toBe('default-setup/flows');
-  expect(shell.notify.error).toHaveBeenCalledWith("Couldn't open memo-pack/memoz", 'No surface is declared at "memo-pack/memoz".');
+  expect(shell.notify.error).toHaveBeenCalledWith("Couldn't open memo-pack/memoz", 'No installed pack has this view.');
 });
 
 it('refuses at once a surface no pack provides when no pack frontend is loading', async () => {
@@ -122,7 +122,7 @@ it('refuses at once a surface no pack provides when no pack frontend is loading'
 
   app.send({ type: 'OPEN_SURFACE', surface: 'memo-pack/memos', events: [] });
 
-  expect(shell.notify.error).toHaveBeenCalledWith("Couldn't open memo-pack/memos", 'No surface is declared at "memo-pack/memos".');
+  expect(shell.notify.error).toHaveBeenCalledWith("Couldn't open memo-pack/memos", 'No installed pack has this view.');
 });
 
 it('drops a request whose pack is unloaded while it waits', async () => {
@@ -213,7 +213,7 @@ it('reports a send to a surface no pack provides once the window knows the packs
 
   expect(shell.notify.error).toHaveBeenCalledWith(
     "Couldn't reach memo-pack/memoz",
-    'No surface is declared at "memo-pack/memoz". Sent by "other-pack".',
+    'No installed pack has this view. Requested by "other-pack".',
   );
 });
 
@@ -260,7 +260,7 @@ describe('a request from the app to open a surface', () => {
 
     expect(opened()).toBe('default-setup/flows');
     expect(eventsOf('default-setup/settings')).toEqual([]);
-    expect(shell.notify.error).toHaveBeenCalledWith("Couldn't open a surface", expect.stringContaining('default-setup/settings'));
+    expect(shell.notify.error).toHaveBeenCalledWith("Couldn't open a view", expect.stringContaining('default-setup/settings'));
     expect(app.read()).toBeDefined();
   });
 

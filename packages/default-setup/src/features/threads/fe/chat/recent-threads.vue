@@ -37,7 +37,7 @@
         <IconButton
           :icon="PanelLeft"
           label="Threads beside the chat"
-          shortcut="cmd+e"
+          :shortcut="shortcuts['threads-list']"
           size="sm"
           :pressed="hasSidebar"
           @mousedown.prevent
@@ -85,7 +85,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref, useTemplateRef } from 'vue';
+import { computed, nextTick, ref, useTemplateRef } from 'vue';
 import { ChevronDown, ChevronUp, FolderOpen, GitBranchPlus, History, PanelLeft, PanelTop, Plus, Shapes } from 'lucide-vue-next';
 import { openSettings } from '@apackdev/sdk/fe';
 import Button from '@apackdev/ui/design/Button';
@@ -123,7 +123,8 @@ const emit = defineEmits<{
 const { value: settings } = useSettings('threads');
 const { value: app } = useAppSettings();
 
-const list = useFeature('threads').view.threads(
+const { view, shortcuts } = useFeature('threads');
+const list = view.threads(
   () =>
     settings.value && {
       filter: { archived: false },
@@ -135,13 +136,16 @@ const list = useFeature('threads').view.threads(
 const recent = computed(() => list.data?.threads ?? []);
 
 const { child } = useState('threads');
-const { state: activeChat } = useState(() => child('activeChat'));
+const { state: activeChat, send: sendChat } = useState(() => child('activeChat'));
 const openId = computed(() => activeChat.value?.data.currentThread.id);
-const open = useFeature('threads').view.threads(() => (openId.value ? { filter: { ids: [openId.value] } } : null));
+const open = view.threads(() => (openId.value ? { filter: { ids: [openId.value] } } : null));
 const current = computed(() => open.data?.threads[0]);
 
 const bar = useTemplateRef('bar');
-const isOpen = ref(false);
+const isOpen = computed({
+  get: () => activeChat.value?.data.isRecentOpen ?? false,
+  set: (shown) => sendChat({ type: 'SHOW_RECENT_THREADS', isOpen: shown }),
+});
 /** Whether the list was open when the pointer went down on the bar, which shuts it as a press beside it does */
 const wasOpen = ref(false);
 
@@ -203,19 +207,4 @@ function placesForNew(): MenuItem[] {
     },
   ];
 }
-
-/** Whether something is being written elsewhere than to an agent, whose keys are its own */
-const isWritingElsewhere = () => {
-  const at = document.activeElement;
-  return at !== null && !at.closest('.ProseMirror') && at.closest('input, textarea, [contenteditable="true"], .monaco-editor') !== null;
-};
-
-function onKey(event: KeyboardEvent) {
-  if (event.key !== ' ' || !event.ctrlKey || event.metaKey || event.shiftKey) return;
-  if (!isOpen.value && isWritingElsewhere()) return;
-  event.preventDefault();
-  isOpen.value = !isOpen.value;
-}
-onMounted(() => window.addEventListener('keydown', onKey));
-onUnmounted(() => window.removeEventListener('keydown', onKey));
 </script>

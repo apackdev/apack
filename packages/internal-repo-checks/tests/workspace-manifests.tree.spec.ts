@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { population } from '@apackdev/sdk/testing';
 import { REPO_ROOT } from '../../../scripts/lib/packaged-app.ts';
 import { isUnder } from '../../../scripts/lib/runner.ts';
-import { STARTED_FROM_DISK, SUITES, WORKSPACES, namesOf } from '../../../scripts/lib/steps.ts';
+import { namesOf, SUITES, WORKSPACES } from '../../../scripts/lib/steps.ts';
 import { repoFiles } from './_support/repo-files.ts';
 import { OTHER_REPOSITORY_PACKAGES, isFirstParty } from '@apackdev/host/build/bundled-packages';
 import { REPOSITORIES, releaseOf, releaseUrl, repositoryOf } from '../../../scripts/lib/external-packages.mjs';
@@ -119,38 +119,45 @@ const MAY_NAME: Record<string, readonly string[]> = {
   '@app/server': ['@apackdev/sdk', '@apackdev/pack-format', '@apackdev/host'],
   '@app/renderer': ['@apackdev/sdk', '@apackdev/ui', '@apackdev/host'],
   '@app/preload': ['@apackdev/sdk', '@app/internal-electron-versions'],
-  '@app/main': ['@apackdev/sdk', '@apackdev/host', '@app/preload', '@app/internal-electron-versions', ...STARTED_FROM_DISK],
+  // And it starts the server, the renderer and the CLI from their place on disk, which `namesOf` leaves out
+  '@app/main': ['@apackdev/sdk', '@apackdev/host', '@app/preload', '@app/internal-electron-versions'],
   '@app/internal-electron-versions': [],
   '@app/internal-repo-checks': ['@apackdev/sdk', '@apackdev/pack-format', '@apackdev/host'],
 };
 
-it('a workspace names those that are under it, and none beside or above', () => {
-  const workspaces = [...WORKSPACES.values()] as { name: string; [field: string]: unknown }[];
-  expect(workspaces.map(({ name }) => name).sort(), 'every workspace is in the table').toEqual(Object.keys(MAY_NAME).sort());
-  const named = workspaces.flatMap((manifest) =>
-    DEPENDENCY_FIELDS.flatMap((field) => Object.keys((manifest[field] ?? {}) as Record<string, string>))
-      .filter((dependency) => dependency in MAY_NAME)
-      .map((dependency) => ({ workspace: manifest.name, dependency })),
-  );
-  expect(
-    population('dependencies between workspaces', named, { atLeast: 20 }).filter(
-      ({ workspace, dependency }) => !MAY_NAME[workspace]!.includes(dependency),
-    ),
-  ).toEqual([]);
-});
+describe('a workspace', () => {
+  type Manifest = Parameters<typeof namesOf>[0];
+  const workspacesIn = (manifest: Manifest) => namesOf(manifest).filter((name) => name in MAY_NAME);
+  const aboveIn = (manifest: Manifest) => workspacesIn(manifest).filter((name) => !MAY_NAME[manifest.name]!.includes(name));
+  const unusedIn = (manifest: Manifest, texts: readonly string[]) =>
+    workspacesIn(manifest).filter((name) => !texts.some((text) => text.includes(name)));
 
-// The steps of `npm run chain` run again for what a manifest names, so one that names too much runs them for nothing
-it('a workspace names none that it has no use for', () => {
-  const code = repoFiles((file) => !/package\.json$|\.md$/.test(file) && !file.endsWith(THIS_FILE));
-  const unused = [...WORKSPACES].flatMap(([dir, manifest]) => {
-    const texts = code
-      .filter((file) => isUnder(file, `packages/${dir}`))
-      .map((file) => fs.readFileSync(path.join(REPO_ROOT, file), 'utf8'));
-    return namesOf(manifest)
-      .filter((name) => name in MAY_NAME && !texts.some((text) => text.includes(name)))
-      .map((name) => `packages/${dir}/package.json: ${name}`);
+  it('names those that are under it, and none beside or above', () => {
+    const workspaces = [...WORKSPACES.values()];
+    expect(workspaces.map(({ name }) => name).sort(), 'every workspace is in the table').toEqual(Object.keys(MAY_NAME).sort());
+    population('dependencies between workspaces', workspaces.flatMap(workspacesIn), { atLeast: 20 });
+    expect(workspaces.map((manifest) => [manifest.name, aboveIn(manifest)]).filter(([, above]) => above!.length > 0)).toEqual([]);
   });
-  expect(unused).toEqual([]);
+
+  // The steps of `npm run chain` run again for what a manifest names, so one that names too much runs them for nothing
+  it('names none that it has no use for', () => {
+    const code = repoFiles((file) => !/package\.json$|\.md$/.test(file) && !file.endsWith(THIS_FILE));
+    const unused = [...WORKSPACES].flatMap(([dir, manifest]) => {
+      const texts = code
+        .filter((file) => isUnder(file, `packages/${dir}`))
+        .map((file) => fs.readFileSync(path.join(REPO_ROOT, file), 'utf8'));
+      return unusedIn(manifest, texts).map((name) => `packages/${dir}/package.json: ${name}`);
+    });
+    expect(unused).toEqual([]);
+  });
+
+  it('is asked about every field that names a package', () => {
+    for (const field of DEPENDENCY_FIELDS) {
+      const kit = { name: '@apackdev/ui', [field]: { '@apackdev/sdk': '*', '@apackdev/host': '*', vue: '*' } };
+      expect(aboveIn(kit), field).toEqual(['@apackdev/host']);
+      expect(unusedIn(kit, ["import { useShell } from '@apackdev/sdk/fe';"]), field).toEqual(['@apackdev/host']);
+    }
+  });
 });
 
 describe("the workspaces' type checks", () => {

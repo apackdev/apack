@@ -81,25 +81,39 @@ it('pauses on an Escape that has nothing else to do: not the one that lets Tab l
   expect(paused).toHaveBeenCalledOnce();
 });
 
-it.each([
-  ['a page', { mode: 'editor' }],
-  ['a message', { mode: 'input', variant: 'chat' }],
-])('underlines the text of %s with ⌘U, and leaves ⇧⌘U to the window', async (_kind, props) => {
-  const text = await textOf({ ...props, modelValue: 'Hello' });
-  const { editor } = text as unknown as { editor: Editor };
-  editor.commands.selectAll();
-  /** Presses U with ⌘, or with Ctrl off a Mac: whether the editor took it, and whether the text is underlined then */
-  const pressed = (key: string, shiftKey = false) => {
-    const held = primaryModifierIsMeta() ? { metaKey: true } : { ctrlKey: true };
-    const event = new KeyboardEvent('keydown', { key, keyCode: 85, shiftKey, ...held, bubbles: true, cancelable: true });
-    text.dispatchEvent(event);
-    return { isTaken: event.defaultPrevented, isUnderlined: editor.isActive('underline') };
-  };
+describe('a letter pressed with ⌘, or with Ctrl off a Mac', () => {
+  const PAGE = { mode: 'editor' };
+  const MESSAGE = { mode: 'input', variant: 'chat' };
 
-  expect(pressed('U', true)).toEqual({ isTaken: false, isUnderlined: false });
-  expect(pressed('u')).toEqual({ isTaken: true, isUnderlined: true });
-  // Caps Lock is on
-  expect(pressed('U')).toEqual({ isTaken: true, isUnderlined: false });
+  /** Writes a text and selects it. Answers what comes of a letter: whether the editor took it, and whether the text has `mark` then */
+  async function selected(kind: Record<string, unknown>, mark: string) {
+    const text = await textOf({ ...kind, modelValue: 'Hello' });
+    const { editor } = text as unknown as { editor: Editor };
+    editor.commands.selectAll();
+    return (key: string, shiftKey = false) => {
+      const held = primaryModifierIsMeta() ? { metaKey: true } : { ctrlKey: true };
+      const keyCode = key.toUpperCase().charCodeAt(0);
+      const event = new KeyboardEvent('keydown', { key, keyCode, shiftKey, ...held, bubbles: true, cancelable: true });
+      text.dispatchEvent(event);
+      return { isTaken: event.defaultPrevented, isMarked: editor.isActive(mark) };
+    };
+  }
+
+  it.each([
+    ['a page', PAGE],
+    ['a message', MESSAGE],
+  ])('underlines the text of %s with U, and is left to the window with Shift', async (_kind, kind) => {
+    const pressed = await selected(kind, 'underline');
+    expect(pressed('U', true)).toEqual({ isTaken: false, isMarked: false });
+    expect(pressed('u')).toEqual({ isTaken: true, isMarked: true });
+    // Caps Lock is on
+    expect(pressed('U')).toEqual({ isTaken: true, isMarked: false });
+  });
+
+  it('makes code of a page’s text with E, which a message leaves to the window', async () => {
+    expect((await selected(PAGE, 'code'))('e')).toEqual({ isTaken: true, isMarked: true });
+    expect((await selected(MESSAGE, 'code'))('e')).toEqual({ isTaken: false, isMarked: false });
+  });
 });
 
 describe('what a text is for', () => {

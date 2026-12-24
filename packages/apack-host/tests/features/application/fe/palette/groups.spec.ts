@@ -62,7 +62,7 @@ it('lists with nothing typed what is used most, what needs the person, and every
     ['Needs you', ['THR-1 (Has a question: Which branch?)']],
     ['Code', ['New terminal']],
     ['Browser', ['New tab']],
-    ['Surfaces', ['Go to Pages', 'Go to Code']],
+    ['Views', ['Go to Pages', 'Go to Code']],
   ]);
 });
 
@@ -118,7 +118,7 @@ it('lists a few of each kind, and the rest of one once it is narrowed to that', 
 
 it('lists only what can be done once it is narrowed to that', () => {
   const some = { within: COMMANDS, attention: [attention('New')], uses: { 'core/code/Save': 1 } };
-  expect(Object.keys(written(list(some)))).toEqual(['Recent', 'Code', 'Pages', 'Browser', 'Surfaces']);
+  expect(Object.keys(written(list(some)))).toEqual(['Recent', 'Code', 'Pages', 'Browser', 'Views']);
   expect(written(list({ ...some, text: 'new' }))).toEqual({
     Commands: ['New terminal (Code)', 'New page (Pages)', 'New tab (Browser)'],
   });

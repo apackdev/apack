@@ -26,14 +26,14 @@ describe('what a link may ask for', () => {
   });
 
   it.each([
-    ['no pack', {}, 'names no pack'],
-    ['a checksum that is none', { pack: 'acme/memos', sha256: 'abc' }, 'not a checksum'],
+    ['no pack', {}, 'doesn’t name a pack'],
+    ['a checksum that is none', { pack: 'acme/memos', sha256: 'abc' }, 'isn’t valid'],
     ['a folder', { pack: '/packs/memos', sourceKind: 'local' }, '“local”'],
-    ['a folder that it calls a repository', { pack: '../memos/x' }, 'not an owner/repo'],
-    ['plain http', { pack: 'http://example.com/memos.tgz', sha256: HASH }, 'not an https one'],
-    ['another protocol', { pack: 'file:///packs/memos.tgz', sourceKind: 'url', sha256: HASH }, 'not an https one'],
-    ['an address without a checksum', { pack: 'https://example.com/memos.tgz' }, 'without the sha256'],
-    ['a name that is no repository', { pack: 'memos' }, 'not an owner/repo'],
+    ['a folder that it calls a repository', { pack: '../memos/x' }, 'isn’t a GitHub repository'],
+    ['plain http', { pack: 'http://example.com/memos.tgz', sha256: HASH }, 'must start with https'],
+    ['another protocol', { pack: 'file:///packs/memos.tgz', sourceKind: 'url', sha256: HASH }, 'must start with https'],
+    ['an address without a checksum', { pack: 'https://example.com/memos.tgz' }, 'doesn’t include the pack’s checksum'],
+    ['a name that is no repository', { pack: 'memos' }, 'isn’t a GitHub repository'],
   ])('is not %s', (_what, params, problem) => {
     expect(readInstallLink(params as Record<string, string>)).toEqual({ problem: expect.stringContaining(problem) });
   });
@@ -109,7 +109,7 @@ describe('what a window does with one', () => {
     await settle();
     expect(prompts.notices).toEqual([
       { kind: 'error', title: 'Couldn’t install memos', text: 'no release has a build' },
-      { kind: 'error', title: 'The pack that a link asks for can’t be installed', text: '“memos” is not an owner/repo.' },
+      { kind: 'error', title: 'Couldn’t install the pack from the link', text: '“memos” isn’t a GitHub repository (owner/repo).' },
     ]);
     expect(prompts.confirmations).toHaveLength(1);
   });

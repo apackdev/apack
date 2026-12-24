@@ -2,11 +2,10 @@
 //
 // A leaf: it imports no machine and no other feature. `#generated/state` takes it from here, and the type of every machine
 // is worked out from that.
-import type { HotkeysMap, NavHistory, SurfaceInbox } from '@apackdev/sdk/fe';
+import type { NavHistory, SurfaceInbox } from '@apackdev/sdk/fe';
 
 export interface ThreadsContext {
   navHistory: NavHistory<string>;
-  hotkeys: HotkeysMap;
 }
 
 /** What the artifact viewers, the dashboard, the search and the tiptap command items ask of the threads surface */

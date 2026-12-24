@@ -290,7 +290,7 @@ function act(event: KeyboardEvent, at: number, row: (typeof rows.value)[number] 
   else if (key === 'ArrowLeft') walkTo(row.parent?.id);
   else if (key === 'Enter' && isModified && props.multiple) toggle(row.node.id);
   else if ((key === 'F2' || (key === 'Enter' && props.enterRenames)) && isAmong(props.renamable, row.node)) renamingId.value = row.node.id;
-  else if (key === 'Enter' || key === ' ') open(row.node, row.isBranch, row.isOpen);
+  else if (key === 'Enter' || (key === ' ' && !isModified)) open(row.node, row.isBranch, row.isOpen);
   else if (key === 'Delete' || key === 'Backspace') emit('remove', acted(row.node));
   else if (key === 'ContextMenu' || (key === 'F10' && event.shiftKey)) return openMenu(at);
   else if (key.length === 1 && !isModified) goToTyped(key.toLowerCase());

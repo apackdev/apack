@@ -184,5 +184,5 @@ it('is not offered where the system has no helper', async () => {
   fs.rmSync(path.join(folder, 'native'), { recursive: true });
   expect(await window.ask('speech:is-available')).toEqual({ available: false });
   await window.ask('speech:start');
-  expect(window.told).toEqual([event({ event: 'error', code: 'spawn_failed', message: 'There is no speech helper for this system' })]);
+  expect(window.told).toEqual([event({ event: 'error', code: 'spawn_failed', message: "Voice input isn't available on this computer" })]);
 });

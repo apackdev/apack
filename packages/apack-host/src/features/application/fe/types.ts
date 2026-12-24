@@ -3,7 +3,7 @@ import type { OpenEntity } from '@apackdev/sdk/events';
 // The app shell's state, events and the I/O it's given. Its machine (machine.ts) reads the rest of the app only
 // through these ports, so it runs the same in the renderer, over the API and the window, and in a pack's tests.
 import type { AttentionItem } from '@apackdev/sdk/define';
-import type { HotkeyEvent, SurfaceEvent, ShellPanelSizes, _HostBridge } from '@apackdev/sdk/fe';
+import type { SurfaceEvent, ShellPanelSizes, _HostBridge } from '@apackdev/sdk/fe';
 import type { ViewUpdate } from '@apackdev/sdk/framework';
 import type { HostSurfaceEvents, Message } from '@apackdev/sdk/events';
 import type { ShellClient, ShellFailure } from '../../../fe/client.ts';
@@ -227,8 +227,6 @@ export type ShellEvent =
   | { type: 'SWITCH_SURFACE_DOWN' }
   | { type: 'NAVIGATE_BACK' }
   | { type: 'NAVIGATE_FORWARD' }
-  /** Keys that no command took, for the hotkeys that features keep among their settings */
-  | { type: 'FORWARD_HOTKEY'; event: HotkeyEvent }
   | { type: 'PAUSE_SHORTCUTS' }
   | { type: 'RESUME_SHORTCUTS' }
   // What the host's application system and pack systems send this surface; their OPEN_SURFACE arrives as

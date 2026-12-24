@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { PACKAGES_PREBUILT_ENV, REPO_ROOT } from '@apackdev/host/build/packages-built';
+import { PACKAGES_PREBUILT_ENV, packagesBuiltOrRefuse, REPO_ROOT } from '@apackdev/host/build/packages-built';
 import { openRunner, Refusal, runCommand } from './lib/run-steps.ts';
 import { isUnder, readsFile, treePaths, withBinariesOf, withNeeds, type Step } from './lib/runner.ts';
 import { STEPS, suiteOf, SUITES, type Suite } from './lib/steps.ts';
@@ -104,26 +104,30 @@ interface Run {
 /** The runs that answer for `files`, specs and others */
 function planRuns(files: readonly string[]): Run[] {
   const specs = Map.groupBy(files.filter(isSpec), suiteOf);
-  const units = SUITES.filter(({ half }) => half === 'unit');
-  const pools = [units.filter(({ ofPack }) => ofPack), units.filter(({ ofPack }) => !ofPack)].map((suites): Run => {
+  const ofHost = SUITES.filter(({ ofPack }) => !ofPack);
+  const pools = [SUITES.filter(({ ofPack }) => ofPack), ofHost.filter(({ half }) => half === 'unit')].map((suites): Run => {
     const imported = files.filter((file) => !isSpec(file) && suites.some((suite) => imports(suite, file)));
     const asked = [...suites.flatMap((suite) => specs.get(suite) ?? []), ...imported];
     return { suites: suites.filter((suite) => asked.some((file) => imports(suite, file))), related: imported.length > 0, files: asked };
   });
-  const others = SUITES.filter(({ half }) => half !== 'unit').map((suite) => ({
-    suites: [suite],
-    related: false,
-    files: specs.get(suite) ?? [],
-  }));
+  const others = ofHost
+    .filter(({ half }) => half !== 'unit')
+    .map((suite) => ({
+      suites: [suite],
+      related: false,
+      files: specs.get(suite) ?? [],
+    }));
   return [...pools, ...others].filter((run) => run.files.length > 0);
 }
 
 /** Where a run's vitest starts, and the arguments that choose its configuration and projects */
 function vitestOf({ suites }: Run): { cwd: string; choice: string[]; withSource: boolean } {
-  const [first] = suites;
-  if (first!.half !== 'unit' || first!.ofPack) return { cwd: first!.cwd, choice: ['--config', first!.config], withSource: !first!.ofPack };
+  const { half, ofPack, cwd, config } = suites[0]!;
+  const projects = suites.flatMap(({ project }) => ['--project', project]);
+  if (ofPack) return { cwd, choice: ['--config', config, ...projects], withSource: false };
+  if (half !== 'unit') return { cwd, choice: ['--config', config], withSource: true };
   // The root's configuration has the unit specs of every workspace that resolves source, each a project of its name
-  return { cwd: '.', choice: suites.flatMap(({ workspace }) => ['--project', workspace]), withSource: true };
+  return { cwd: '.', choice: projects, withSource: true };
 }
 
 /** How a run ended: whether it passed, how many specs it had, and how many of their cases ran */
@@ -210,8 +214,14 @@ await runCommand(async () => {
 
   const ended: Ended[] = [];
   if (dry) {
+    // What a spec of the pack imports is told by the packages as they are built
+    if (runs.some(({ suites: [suite] }) => suite!.ofPack)) {
+      await packagesBuiltOrRefuse().catch((error: Error) => {
+        throw new Refusal(error.message);
+      });
+    }
     const planned = await Promise.all(
-      runs.map(async (each) => ({ of: each.suites.map(({ cwd }) => cwd).join(', '), specs: await specsOf(each) })),
+      runs.map(async (each) => ({ of: [...new Set(each.suites.map(({ cwd }) => cwd))].join(', '), specs: await specsOf(each) })),
     );
     for (const { of, specs } of [...planned, { of: 'the app', specs: ofApp }].filter((each) => each.specs.length > 0)) {
       console.log(`${specs.length} of ${of}\n${listed(specs)}`);

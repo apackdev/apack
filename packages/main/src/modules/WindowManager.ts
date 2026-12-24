@@ -82,8 +82,7 @@ export class WindowManager {
 
     // Launched again, or its dock icon clicked. Before now its window was on its way already. One that can't be opened
     // doesn't end the app, which may have popouts open, and is tried again the next time.
-    const comeBack = () =>
-      void this.openMainWindow().catch((error: unknown) => sayFailure('The window could not be opened', error, ['OK']));
+    const comeBack = () => void this.openMainWindow().catch((error: unknown) => sayFailure("Couldn't open the window", error, ['OK']));
     app.on('second-instance', comeBack);
     app.on('activate', comeBack);
   }
@@ -184,10 +183,10 @@ export class WindowManager {
 
   /** Says why the app can't start, and quits, starting it again if that is what the person chooses */
   async #giveUp(app: App, error: unknown): Promise<void> {
-    const failure = 'The app could not start';
+    const failure = "apack couldn't start";
     this.#args.splashScreen.updateStatus(failure);
-    const chosen = await sayFailure(failure, error, ['Relaunch', 'Quit']);
-    if (chosen === 'Relaunch') app.relaunch();
+    const chosen = await sayFailure(failure, error, ['Restart', 'Quit']);
+    if (chosen === 'Restart') app.relaunch();
     // Only now: off macOS an app without a window quits, and would take the question with it
     await this.#args.splashScreen.close();
     app.quit();
