@@ -73,7 +73,7 @@ it('runs for a component of the pack only its specs that render', () => {
 it('runs for a spec the suite that it is in, and none of the others beside it', () => {
   expect(suitesOver('packages/apack-cli/tests/build/pack-rules.spec.ts')).toEqual(['test:unit:apack-cli']);
   expect(suitesOver('packages/apack-cli/tests/build/pack-build.integration.spec.ts')).toEqual(['test:integration:apack-cli']);
-  expect(suitesOver('packages/default-setup/tests/registries.spec.ts')).toEqual(['test:unit:default-setup:backend']);
+  expect(suitesOver('packages/default-setup/tests/features/sourceControl/be/why-not.spec.ts')).toEqual(['test:unit:default-setup:backend']);
   expect(suitesOver('packages/default-setup/tests/extensions/app/setup.frontend.spec.ts')).toEqual(['test:unit:default-setup:frontend']);
 });
 
