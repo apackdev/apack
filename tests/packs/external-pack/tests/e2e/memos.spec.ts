@@ -89,7 +89,6 @@ test('pack surface renders with its own styles', async ({ appPage, app }) => {
   try {
     await appPage.reload();
     await waitForAppReady(appPage);
-    await app.waitForSurface('memos');
     await app.navigate('memos');
 
     const canvas = appPage.getByTestId('memos-canvas');
@@ -111,7 +110,6 @@ test('pack surface renders with its own styles', async ({ appPage, app }) => {
 });
 
 test('add memo round-trip through the pack backend', async ({ appPage, app }) => {
-  await app.waitForSurface('memos');
   await app.navigate('memos');
 
   const text = `memo ${Date.now()}`;
@@ -131,7 +129,6 @@ test("answers from the worker the pack's build carries", async ({ app }) => {
 });
 
 test("renders the host's @apackdev/ui editor inside the pack", async ({ appPage, app }) => {
-  await app.waitForSurface('memos');
   await app.navigate('memos');
 
   const preview = appPage.getByTestId('memo-preview');
@@ -141,7 +138,6 @@ test("renders the host's @apackdev/ui editor inside the pack", async ({ appPage,
 });
 
 test('memos the pack ships: a markdown entry and one of its compiler module', async ({ appPage, app }) => {
-  await app.waitForSurface('memos');
   await app.navigate('memos');
 
   const list = appPage.getByTestId('memo-list');
@@ -287,7 +283,6 @@ test('host personal settings follow edits in another window', async ({ appPage, 
 });
 
 test('external reference declarations feed the existing editor and picker with canonical navigation', async ({ appPage, app }) => {
-  await app.waitForSurface('memos');
   await app.navigate('memos');
   const editor = appPage.getByTestId('memo-reference-editor').locator('.tiptap');
   await expect(editor).toBeVisible();

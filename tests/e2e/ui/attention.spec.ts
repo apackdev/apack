@@ -5,9 +5,8 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import type { Page } from '@playwright/test';
 import { test, expect } from '@apackdev/testing';
+import { PAGES } from '../pages-window.ts';
 import { CODE, openTerminal, screen, type } from '../terminal.ts';
-
-const PAGES = 'default-setup/pages';
 
 /** The list's button, which says how much waits before it is opened */
 const buttonIn = (page: Page) => page.getByRole('button', { name: /^Needs you: / });
@@ -15,7 +14,6 @@ const buttonIn = (page: Page) => page.getByRole('button', { name: /^Needs you: /
 test('a program in a terminal that waits is listed until it goes on, and its key goes there', async ({ app, appPage }) => {
   const folder = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-attention-')));
   try {
-    await app.waitForSurface(CODE);
     await app.navigate(CODE);
     await app.send(CODE, { type: 'SET_BASE_DIRECTORY', path: folder, fromUserNavigation: false });
     const terminalId = await openTerminal(appPage);

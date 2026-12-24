@@ -107,7 +107,8 @@ describe('on Linux', () => {
   const inotifyEnd = (ended: string) => {
     for (const watch of watches.filter(({ target, isOpen }) => isOpen && target === ended)) watch.report('rename', path.basename(ended));
   };
-  let texts = 0;
+  // Each save is of another length than what was there: on Windows two in a row can be of the same time
+  let texts = 1;
   const SAVES = {
     'written over'(file: string) {
       fs.writeFileSync(file, `${(texts += 1)}`.repeat(texts));
@@ -148,25 +149,27 @@ describe('on Linux', () => {
     expect(fs.watch).toHaveBeenCalledTimes(1);
   });
 
-  it('tells of a file that was gone for a while once it is back', async () => {
-    const server = serverOn('linux');
-    const file = source('a.ts');
-    server.load(file);
-    fs.rmSync(file);
-    inotify(file, 'rename');
-    expect(await server.told()).toEqual([]);
-
-    fs.writeFileSync(file, 'back');
-    inotify(file, 'rename', 'change');
-    expect(await server.told()).toEqual(['change a.ts']);
-  });
-
-  it("tells of a file that is back as it was, when Vite's own watcher told that it is gone", async () => {
+  // Vite's own watcher says nothing in this: it has lost the file to an earlier save
+  it('tells that a file is gone, and of it again once it is back, as it was too', async () => {
     const server = serverOn('linux');
     const file = source('a.ts');
     server.load(file);
     fs.renameSync(file, `${file}.aside`);
     inotify(file, 'rename');
+    expect(await server.told()).toEqual(['unlink a.ts']);
+    inotify(file, 'rename');
+    expect(await server.told()).toEqual([]);
+
+    fs.renameSync(`${file}.aside`, file);
+    inotify(file, 'rename');
+    expect(await server.told()).toEqual(['change a.ts']);
+  });
+
+  it("tells of a file that is back as it was, when it was Vite's own watcher that told that it is gone", async () => {
+    const server = serverOn('linux');
+    const file = source('a.ts');
+    server.load(file);
+    fs.renameSync(file, `${file}.aside`);
     await server.report('unlink', file);
     expect(await server.told()).toEqual(['unlink a.ts']);
 

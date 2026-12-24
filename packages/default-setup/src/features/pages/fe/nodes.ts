@@ -76,6 +76,12 @@ export function moveOf(tree: PageTree, nodes: readonly Node[], { target, positio
   return isThere ? undefined : { files, into };
 }
 
+/** Where something that isn't among the rows becomes a page when it is put there: wherever a page can be */
+export function newPlaceOf(tree: PageTree, at: TreePlace<Item>): PagePlace | undefined {
+  const asked = moveOf(tree, [], at);
+  return asked && 'place' in asked ? asked.place : undefined;
+}
+
 /** The folder something is put in when it is put at a row. Files stand in it by name, whatever they were put beside */
 function folderAt({ data }: Node, position: PagePlace['position']): PageFile | undefined {
   if ('page' in data) return data.page.path !== undefined && position === 'inside' ? { id: data.page.id, file: '' } : undefined;

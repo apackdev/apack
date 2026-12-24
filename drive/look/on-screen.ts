@@ -7,6 +7,8 @@ export interface Opener {
   /** What it is called, or the row a right click opens the menu of. With "…" at its end it asks something before it acts */
   name: string;
   by: 'press' | 'right-click';
+  /** The same for all that open the same thing, of which a screen has one that is opened */
+  kind: string;
 }
 
 /**
@@ -37,7 +39,7 @@ export function findOpeners(): Opener[] {
       if (element.hasAttribute(attribute) || found.has(kind) || !isReachable(element)) continue;
       found.add(kind);
       element.setAttribute(attribute, `${run}-${openers.length}`);
-      openers.push({ selector: `[${attribute}="${run}-${openers.length}"]`, name: nameOf(element), by });
+      openers.push({ selector: `[${attribute}="${run}-${openers.length}"]`, name: nameOf(element), by, kind });
     }
   };
   const OPENS = '[aria-haspopup]:not([aria-haspopup="false"]), [role="combobox"]:not(input)';

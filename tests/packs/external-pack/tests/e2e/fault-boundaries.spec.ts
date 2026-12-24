@@ -2,7 +2,6 @@ import { test, expect } from '@apackdev/testing';
 import { openSettingsJson } from './_support/settings-json.ts';
 
 test('pack pane and form failures leave other panes and host settings usable', async ({ appPage, app }) => {
-  await app.waitForSurface('faults');
   await app.navigate('faults');
   const canvas = appPage.locator('[data-contribution-owner="e2e-fixture/faults"][data-contribution-area="canvas"]');
   const panel = appPage.locator('[data-contribution-owner="e2e-fixture/faults"][data-contribution-area="panel"]');

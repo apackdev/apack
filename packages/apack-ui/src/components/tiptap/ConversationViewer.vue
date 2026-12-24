@@ -5,11 +5,11 @@
 </template>
 
 <script setup lang="ts">
-import { defineComponent, h, nextTick, onMounted, shallowRef, watch, type Component } from 'vue';
+import { defineComponent, h, inject, nextTick, onMounted, shallowRef, watch, type Component } from 'vue';
 import { Node, type Editor } from '@tiptap/core';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import type { MarkdownSerializerState } from 'prosemirror-markdown';
-import { EditorContent, NodeViewContent, NodeViewWrapper, VueNodeViewRenderer, nodeViewProps } from '@tiptap/vue-3';
+import { EditorContent, NodeViewWrapper, VueNodeViewRenderer, nodeViewProps } from '@tiptap/vue-3';
 import { createLogger } from '@apackdev/sdk/logger';
 import { createExtensions, conversationMessageNodeName } from './extensions.ts';
 import { createViewerClickHandler } from './composables/createEditorClickHandler.ts';
@@ -31,8 +31,19 @@ const logger = createLogger('conversation-viewer');
 let mountedEditor: Editor | undefined;
 let renderRevision = 0;
 
+/**
+ * Where the text of a message goes. The editor asks for this element once, as it adds the message, and writes into it from
+ * then on. So it is handed over as it is made: the library's own `NodeViewContent` does that once it is mounted, which is
+ * too late for a message that comes in while Vue is updating the page, and its text would grow in an element nobody sees.
+ */
 const MessageContent = defineComponent({
-  setup: () => () => h('div', { class: 'tiptap-wrapper tiptap-viewer tiptap-viewer-chat' }, [h(NodeViewContent, { class: 'tiptap-body' })]),
+  setup() {
+    const handOver = inject<(element: unknown) => void>('nodeViewContentRef');
+    return () =>
+      h('div', { class: 'tiptap-wrapper tiptap-viewer tiptap-viewer-chat' }, [
+        h('div', { ref: (element) => handOver?.(element), class: 'tiptap-body', style: { whiteSpace: 'pre-wrap' } }),
+      ]);
+  },
 });
 const MessageView = defineComponent({
   props: nodeViewProps,

@@ -80,8 +80,8 @@ const props = withDefaults(
     nests?: boolean;
     /** Whether these can go there, when more than a node's own children decides it */
     canMove?: (nodes: readonly TreeNode<T>[], place: TreePlace<T>) => boolean;
-    /** Takes files dragged in from outside the app, with `drop-files` */
-    takesFiles?: boolean;
+    /** Takes files dragged in from outside the app, with `drop-files`: anywhere, or at the places it says */
+    takesFiles?: boolean | ((place: TreePlace<T>) => boolean);
     /** The menu of a node, or of the space under them all. `chosen` is all that is selected, the node among them */
     menu?: (node: TreeNode<T> | undefined, chosen: TreeNode<T>[]) => readonly MenuItem[];
     /** A press anywhere on a branch opens and closes it, as folders do; else only its arrow does, as for pages */
@@ -126,7 +126,7 @@ const emit = defineEmits<{
   'move': [move: TreeMove<T>];
   /** They are being dragged: for adding to `event.dataTransfer` what another place can take them as */
   'drag': [event: DragEvent, nodes: TreeNode<T>[]];
-  'drop-files': [files: File[], into: TreeNode<T> | undefined];
+  'drop-files': [files: File[], place: TreePlace<T>];
 }>();
 
 defineSlots<{
@@ -298,8 +298,8 @@ function act(event: KeyboardEvent, at: number, row: (typeof rows.value)[number] 
   return true;
 }
 
-const isAmong = (which: boolean | ((node: TreeNode<T>) => boolean) | undefined, node: TreeNode<T>) =>
-  typeof which === 'function' ? which(node) : which === true;
+const isAmong = <One>(which: boolean | ((one: One) => boolean) | undefined, one: One) =>
+  typeof which === 'function' ? which(one) : which === true;
 
 /** What something done to a node is done to: all that is selected when it is one of them */
 const acted = (node: TreeNode<T>) => (selected.value.has(node.id) ? topmost(rows.value, selected.value) : [node]);
@@ -413,12 +413,12 @@ function canPut(nodes: readonly TreeNode<T>[], place: TreePlace<T>): boolean {
 }
 
 /** The places the pointer may mean, the likeliest first */
-function placesAt(event: DragEvent, areFiles: boolean): TreePlace<T>[] {
+function placesAt(event: DragEvent): TreePlace<T>[] {
   const element = (event.target as Element).closest<HTMLElement>('[role="treeitem"]');
   const row = element && rows.value[Number(element.dataset.index)];
   if (!row) return [{ target: undefined, position: 'inside' }];
   const { node } = row;
-  if (!props.ordered || areFiles) return [{ target: row.isBranch || props.nests ? node : row.parent, position: 'inside' }];
+  if (!props.ordered) return [{ target: row.isBranch || props.nests ? node : row.parent, position: 'inside' }];
   const { top, height } = element.getBoundingClientRect();
   const part = (event.clientY - top) / height;
   // The line under an open branch is over the first of its children
@@ -434,7 +434,7 @@ function dragOver(event: DragEvent) {
   const areFiles = dragged.value.length === 0 && dataTransfer.types.includes('Files');
   if (areFiles ? !props.takesFiles : dragged.value.length === 0) return;
   event.preventDefault();
-  const place = placesAt(event, areFiles).find((other) => areFiles || canPut(dragged.value, other));
+  const place = placesAt(event).find((other) => (areFiles ? isAmong(props.takesFiles, other) : canPut(dragged.value, other)));
   dataTransfer.dropEffect = !place ? 'none' : areFiles ? 'copy' : 'move';
   if (place?.target?.id === drop.value?.target?.id && place?.position === drop.value?.position && place && drop.value) return;
   drop.value = place;
@@ -458,7 +458,7 @@ function putDown(event: DragEvent) {
   event.stopPropagation();
   endDrag();
   if (nodes.length > 0) emit('move', { nodes, ...place });
-  else emit('drop-files', Array.from(event.dataTransfer?.files ?? []), place.target);
+  else emit('drop-files', Array.from(event.dataTransfer?.files ?? []), place);
 }
 
 function endDrag() {

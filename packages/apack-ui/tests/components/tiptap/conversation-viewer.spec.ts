@@ -113,6 +113,20 @@ it('uses one editor, updates bodies and retains unchanged rows across prepend, r
   expect(f.editors).toHaveLength(1);
 });
 
+it('goes on drawing a message that came in while the page was shown, as it grows by a paragraph, a list and code', async () => {
+  const f = await fixture();
+  f.messages.value.push({ id: 'c', text: 'Looking' });
+  await settle();
+  const drawn = () => Array.from(f.root.querySelectorAll('[data-message="c"] .tiptap-body > *'), (block) => block.textContent?.trim());
+  expect(drawn()).toEqual(['Looking']);
+  f.messages.value[2].text += '\n\nFound two';
+  await settle();
+  expect(drawn()).toEqual(['Looking', 'Found two']);
+  f.messages.value[2].text += '\n\n- one\n- two\n\n```js\nlet a;\n```';
+  await settle();
+  expect(drawn()).toEqual(['Looking', 'Found two', 'onetwo', 'let a;']);
+});
+
 it('keeps a selection in an unchanged message and copies Markdown using the existing serializer', async () => {
   const f = await fixture();
   const editor = f.editors[0];

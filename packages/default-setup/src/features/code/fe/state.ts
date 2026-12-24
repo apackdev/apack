@@ -235,21 +235,20 @@ const opened = (data: Data, tab: CodeTab) => ({
   data: withTabs(data, openTab(data.tabs, { ...tab, isPreview: data.settings?.enablePreview ?? true })),
 });
 
-/** Opens a tab that stays. The preview there is goes with it, as with any other */
-const openedToStay = (data: Data, tab: CodeTab) => ({
-  data: withTabs(data, keepTab(openTab(data.tabs, { ...tab, isPreview: true }), tab.id)),
-});
-
-/** Opens the code of an action or a prompt, and reads it again where it is open: it is edited elsewhere in the app too */
+/**
+ * Opens the code of an action or a prompt to stay, in place of the preview there is, and reads it again where it is open:
+ * it is edited elsewhere in the app too
+ */
 function openScript({ data, tell, child }: CodeScope, tab: TabOf<'script'>) {
   const there = data.tabs.tabs.find(({ id }) => id === tab.id);
   if (there) tell(child('script', tab.id), { type: 'READ' });
-  return openedToStay(data, there ? { ...tab, name: nameOf(there) } : tab);
+  const inPlaceOfPreview = openTab(data.tabs, { ...tab, name: there ? nameOf(there) : tab.name, isPreview: true });
+  return { data: withTabs(data, keepTab(inPlaceOfPreview, tab.id)) };
 }
 
-/** Opens a terminal in a tab, and gives the panel another where it had that one */
+/** Opens a terminal in a tab beside the others, and gives the panel another where it had that one */
 function terminalInTab(data: Data, terminal: Read<TerminalInfo>, terminals: readonly Read<TerminalInfo>[] = []) {
-  const next = openedToStay(data, terminalTab(terminal)).data;
+  const next = withTabs(data, openTab(data.tabs, terminalTab(terminal)));
   return { data: { ...next, panelTerminal: { ...data.panelTerminal, id: panelTerminalOf(terminals, next.tabs, data.panelTerminal.id) } } };
 }
 

@@ -181,6 +181,36 @@ describe('showing a terminal that needs the person', () => {
   });
 });
 
+describe('a preview', () => {
+  const withPreview = async () => {
+    const h = await start({ settings: { enablePreview: true } });
+    h.click('/work/a.ts');
+    await h.landed('/work/a.ts', 'on disk\n');
+    expect(h.tab('/work/a.ts').isPreview).toBe(true);
+    return h;
+  };
+
+  it('gives way to the code of an action, which stays', async () => {
+    const h = await withPreview();
+    h.send({ type: 'codeActions.OPEN_ACTION', actionId: 'Action-1' });
+    await h.latestAsk('readScript').answer({ name: 'Greet', code: 'one', params: {} });
+
+    expect(h.names()).toEqual(['Greet']);
+    expect(h.tab('Action-1').isPreview).toBeFalsy();
+  });
+
+  it('stays where a terminal is opened in a tab, a new one or one of the panel', async () => {
+    const h = await withPreview();
+    await h.openTerminal('Terminal-1');
+    await h.listTerminals('Terminal-1', 'Terminal-2');
+    h.send({ type: 'OPEN_TERMINAL_IN_TAB', terminalId: 'Terminal-2' });
+
+    expect(h.names()).toEqual(['a.ts', 'zsh', 'zsh']);
+    expect(h.tab('/work/a.ts').isPreview).toBe(true);
+    expect(h.tab('Terminal-2').isPreview).toBeFalsy();
+  });
+});
+
 describe('moving a terminal from a tab into the panel', () => {
   it('takes the group along that it was alone in', async () => {
     const h = await start();

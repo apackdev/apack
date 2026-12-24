@@ -2,7 +2,6 @@ import { test, expect } from '@apackdev/testing';
 
 // What stands beside what is a matter of layout, which only a real window works out
 test('cuts the name of the open thread off where the bar under the chat has no room for it', async ({ app, appPage }) => {
-  await app.waitForSurface('default-setup/threads');
   await app.navigate('default-setup/threads');
   const topic = `A name longer than the bar is wide, ${'and then longer '.repeat(15)}still`;
   const made = await app.ask('default-setup/threads', 'create', { topic });

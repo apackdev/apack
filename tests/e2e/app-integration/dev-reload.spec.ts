@@ -54,7 +54,6 @@ test.afterEach(async ({ app, appPage }) => {
 });
 
 test('a rebuilt built-in pack reloads with the pages the rebuild changed', async ({ app, appPage, electronApp }) => {
-  await app.waitForSurface(PAGES);
   await app.navigate(PAGES);
   await expect(rowOf(appPage, SHIPPED)).toBeVisible();
 
