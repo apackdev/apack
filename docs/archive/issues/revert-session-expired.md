@@ -1,5 +1,27 @@
 # Revert Flow — "Session Expired" & Broken Conversation State
 
+Status: **closed**, 2026-12-23: see [the outcome](#outcome-2026-12-23). Everything below it is the issue as it was found, in
+code that is gone.
+
+## Outcome (2026-12-23)
+
+The agents were written anew (`packages/default-setup/src/features/agents/be`), and a session that is gone no longer costs
+the conversation.
+
+| What was to be done | What became of it |
+|---|---|
+| 1. The session's folder is always kept, and used to go on | A session has its folder before its first turn starts, and a thread without one asks for it (`turn.ts`). Every turn runs there |
+| 2. Why Claude Code deletes session files | It does so itself, and nothing here can prevent it. Whether the file is there is looked at before a turn goes on with it (`providers/claude-code/sessions.ts`) |
+| 3. No fresh session in silence | The thread says it: "⚠️ Claude Code no longer has its session, so it starts a new one here and is told what was said." |
+| 4. The context rebuilt from the app's own messages | It is: a session that starts over is told everything that was said in the thread, by whichever agent (`said.ts`). What the agent did with its tools is not in it |
+
+Finding 5 is as it was meant to be: going back to the first message leaves an empty thread and an agent that knows nothing of
+it. The specs that hold this are `turns.spec.ts`, `providers.spec.ts` and `turn-back.spec.ts` in
+`packages/default-setup/tests/features/agents/be`.
+
+The third row is not what the issue asked for, which was a choice between starting afresh and leaving things as they are. A
+new session that knows what was said is what that choice was to protect, so the turn goes on and says so.
+
 ## Symptom
 
 When reverting to a previous message in a Claude Code thread, the session sometimes errors with **"Session expired — the conversation file was deleted or is invalid"**. The thread enters a broken state showing "Session X not found" in a red banner. Sending a new message silently starts a fresh session with zero context — catastrophic data loss.
