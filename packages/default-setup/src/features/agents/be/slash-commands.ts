@@ -112,7 +112,7 @@ const everyAgents: Readonly<Record<string, SlashCommand>> = {
   },
 
   'config': {
-    description: "Read or change the agent's own configuration, which applies outside apack too",
+    description: "Read or change the agent's own settings, which apply outside apack too",
     usage: 'get <key> | set <key> <value>',
     async run(text, { session: id }) {
       const session = sessionById(id)!;
@@ -170,7 +170,7 @@ const everyAgents: Readonly<Record<string, SlashCommand>> = {
   },
 
   'rename': {
-    description: 'Rename the thread and its session, or generate a name from the conversation',
+    description: 'Rename the thread and its session, or generate a name',
     usage: '[name]',
     async run(name, { thread, session: id, meanwhile, signal }) {
       if (!name) meanwhile('Thinking of a name…');
