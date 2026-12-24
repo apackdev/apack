@@ -111,7 +111,7 @@ describe('contribution catalog data', () => {
         format: PACK_SNAPSHOT_FORMAT,
         manifest,
         eventContracts: eventContractsFixture(manifest),
-        types: { entities: {}, relKinds: {}, roles: {} },
+        types: { entities: { Document: 'Document' }, relKinds: {}, roles: {} },
         entityDestinations: { Document: 'notes' },
         facades: {},
         dslDefinitions: { cold: 'declare module "@app/defs/cold" { export interface Cold {} }' },

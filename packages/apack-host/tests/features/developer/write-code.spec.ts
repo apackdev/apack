@@ -84,8 +84,9 @@ describe('the agent is told', () => {
     expect((await kinds())?.toSorted()).toEqual(links);
 
     // More rows without a link than it looks at, in front of the ones that have it
-    for (let at = 0; at < 60; at++) untypedCreate('Tag', { name: `Tag ${at}` });
-    untypedWrite(untypedCreate('Tag', { name: 'First' }).id()).link('replaces', work);
+    const tag = (name: string) => untypedCreate('Tag', { name }).id();
+    for (let at = 0; at < 60; at++) tag(`Tag ${at}`);
+    untypedWrite(tag('First')).link('replaces', tag('Second'));
     expect((await kinds())?.toSorted()).toEqual([...links, 'replaces (1)']);
   });
 

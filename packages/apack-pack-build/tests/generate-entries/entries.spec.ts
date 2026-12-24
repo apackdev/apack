@@ -250,12 +250,16 @@ describe('generated registrations', () => {
   it("carry the pack's appliers, whose module only exports them", async () => {
     const files = await generate({
       features: [{ id: 'memos', surface: { label: 'Fixture', state: writeSurfaceState('src/features/memos/fe/surface.ts') } }],
-      content: { sources: { actions: 'src/content/actions' } },
+      data: { entities: { Memo: {} } },
+      content: {
+        formats: { memos: { format: 'markdown-tree', entity: 'Memo' } },
+        sources: { memos: { path: 'src/content/memos', format: 'memos' } },
+      },
       dsl: { memo: { entry: 'src/defs/memo.ts', globals: { memos: 'typeof _dsl.memos' } } },
     });
     expect(files['src/__generated__/pack-entry.ts']).toContain('\n  appliers,\n');
     expect(files['src/__generated__/appliers.ts']).toContain('export const appliers: ContentApplier[] = [');
-    expect(files['src/__generated__/appliers.ts']).toContain('createFormatApplier({"key":"actions",');
+    expect(files['src/__generated__/appliers.ts']).toContain('createFormatApplier({"key":"memos",');
     for (const [file, content] of Object.entries(files)) {
       expect(content, file).not.toMatch(/^import '[^']+';$/m);
     }

@@ -17,7 +17,7 @@ import { resetTestData, startTestRuntime } from '../../src/testing/index.ts';
 
 process.env.APACK_ENV ??= 'test';
 process.env.APACK_USER_DATA_DIR ??= os.tmpdir();
-startTestRuntime({ entityTypes: ['Memo'], roles: ['daily'] });
+startTestRuntime({ entityTypes: ['Memo'], relationKinds: ['contains'], roles: ['daily'] });
 
 beforeEach(() => resetTestData());
 

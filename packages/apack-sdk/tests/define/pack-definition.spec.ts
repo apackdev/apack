@@ -300,17 +300,10 @@ describe('describePack', () => {
     ]);
   });
 
-  it('refuses what every pack has already, and the id of the app', () => {
-    const taking = defineFeature({
-      description: 'x',
-      entities: { Collection: Note },
-      relations: { parent_of: relation() },
-      services: { logger: {}, repository: {} },
-    });
+  it('refuses a service that every pack has already, and the id of the app', () => {
+    const taking = defineFeature({ description: 'x', services: { logger: {}, repository: {} } });
     expect(problemsOf(definePack({ id: 'host', name: 'Mine', features: { taking } }))).toEqual([
       'The pack "host" is the app itself: pick another id',
-      'The entity "Collection" is the app\'s own, and every pack has it: take it out of features.taking.entities',
-      'The relation "parent_of" is the app\'s own, and every pack has it: take it out of features.taking.relations',
       'The service "logger" is the app\'s own, and every pack has it: take it out of features.taking.services',
     ]);
   });
