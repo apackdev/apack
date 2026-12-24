@@ -66,10 +66,10 @@ other is the person's. One they deleted stays deleted, and can be asked back.
   `packages/host/src/app-state/applied-content.ts`). That record tells a row the person deleted, which stays
   deleted, from one that never was, and a field they changed from one the pack did.
 - **A row of which they changed any field is theirs from then on, the whole of it**, whether the pack ships another
-  version of it or none any more. With `onUserEdit: 'offer'` in `pack.ts` they are told so: the page Packs of Settings
+  version of it or none any more. With `onUserEdit: 'offer'` in `pack.ts` they are told so: Settings → Installed packs
   shows what they changed, and they keep theirs, take the pack's, or delete one that is no longer shipped.
 - One that failed would fail again with the same files, so it is applied again once the pack ships others.
-- **Bringing them in on purpose** is "Import pack content", on the page Application of Settings. It reads the folder a
+- **Bringing them in on purpose** is "Import pack content", under Settings → Application. It reads the folder a
   pack's content was built into (`runtime/content/` of an installed pack, `dist/runtime/content/` of one built from
   source), shows what is in it, and imports what is chosen. A row that was deleted is there again. For one that is still
   there, in the trash or not, *Keep* leaves it as it is. *Replace* writes the pack's version over it, whatever the
