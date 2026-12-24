@@ -113,8 +113,8 @@ it('looks for an agent where the user just wrote that it is', async () => {
 
 it.each([
   ['who is signed in', { account: 'user@example.com' }, 'Signed in: user@example.com', undefined],
-  ['that nobody is, and how one is', {}, 'Nobody is signed in to it', 'codex login'],
-  ['why it can not say who', { problem: 'It gave no answer' }, 'It does not say who is signed in: It gave no answer', undefined],
+  ['that nobody is, and how one is', {}, 'Not signed in', 'codex login'],
+  ['why it can not say who', { problem: 'It gave no answer' }, "Couldn't tell who is signed in: It gave no answer", undefined],
 ])('says %s', async (_what, found, said, typed) => {
   check.mockResolvedValue({ ok: true, value: { program: '/bin/codex', ...found } });
   await open({});

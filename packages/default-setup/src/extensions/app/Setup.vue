@@ -3,12 +3,12 @@
     <div class="mx-auto flex max-w-2xl flex-col gap-8 px-6 py-10" :inert="isStarting">
       <header>
         <h2 :id="id" class="text-xl font-semibold text-fg">Set up apack</h2>
-        <p class="mt-1 text-sm text-fg-muted">You can leave any of this as it is, and change all of it later in Settings.</p>
+        <p class="mt-1 text-sm text-fg-muted">Everything here is optional, and you can change it later in Settings.</p>
       </header>
 
       <Section
         title="Agents"
-        help="You talk to the coding agents that are installed on this computer. If one isn't found, set its path in Settings."
+        help="apack works with the coding agents installed on this computer. If one isn't found, set its program in Settings → Agents."
         frame="lined"
       >
         <div v-for="agent in agents.data" :key="agent.id" class="flex min-w-0 items-start gap-4 px-4 py-3">
@@ -16,20 +16,15 @@
             <p class="text-sm font-medium text-fg">{{ agent.name }}</p>
             <AgentState :agent="agent" :check="checks[agent.id]" />
           </div>
-          <Button
-            size="sm"
-            :loading="checks[agent.id] === 'checking'"
-            :aria-label="`Look for ${agent.name} again`"
-            @click="check(agent.id)"
-          >
-            Look again
+          <Button size="sm" :loading="checks[agent.id] === 'checking'" :aria-label="`Check ${agent.name} again`" @click="check(agent.id)">
+            Check again
           </Button>
         </div>
       </Section>
 
       <Section title="Projects" help="The folders you work in. New threads start in the first one you choose." frame="none">
         <template v-if="selectDirectory" #actions>
-          <Button size="sm" variant="ghost" :icon="FolderPlus" @click="addFolder">Add a folder…</Button>
+          <Button size="sm" variant="ghost" :icon="FolderPlus" @click="addFolder">Add folder…</Button>
         </template>
         <OptionList
           v-if="folders.length > 0"
@@ -41,29 +36,29 @@
           @choose="(path) => toggle(chosen, path)"
         />
         <p v-else-if="isLooking" role="status" class="flex items-center gap-2 text-sm text-fg-muted">
-          <Spinner size="sm" />Looking for the folders you worked in with your agents…
+          <Spinner size="sm" />Looking for folders your agents have worked in…
         </p>
-        <p v-else class="text-sm text-fg-muted">Your agents have not worked in a folder yet. Add one, or say where to work later.</p>
+        <p v-else class="text-sm text-fg-muted">No folders yet. Add one now or later.</p>
       </Section>
 
       <Section
         v-if="found.length > 0"
         title="Earlier sessions"
-        help="Each becomes a thread, which goes on where the session was left."
+        help="Each session becomes a thread that continues where you left off."
         frame="none"
       >
         <OptionList
           label="Sessions to import"
           multiple
-          :options="found.map(({ id: agent, name, count }) => ({ id: agent, label: `${formatCount(count, 'session')} of ${name}` }))"
+          :options="found.map(({ id: agent, name, count }) => ({ id: agent, label: formatCount(count, `${name} session`) }))"
           :selected="importing"
           @choose="(agent) => toggle(importing, agent)"
         />
       </Section>
 
-      <Section v-if="there.length > 1" title="New threads" help="The agent that a new thread talks to." frame="none">
+      <Section v-if="there.length > 1" title="New threads" help="The agent that new threads start with." frame="none">
         <OptionList
-          label="Agent of new threads"
+          label="Agent for new threads"
           :options="there.map(({ id: agent, name }) => ({ id: agent, label: name }))"
           :selected="answering ? [answering] : []"
           @choose="(agent) => (wanted = agent)"
@@ -119,7 +114,7 @@ const chosen = ref<string[]>([]);
 onMounted(async () => {
   const outcome = await run.findFolders();
   isLooking.value = false;
-  if (!outcome.ok) return notify({ kind: 'error', title: 'Your folders could not be looked for', text: outcome.failure.message });
+  if (!outcome.ok) return notify({ kind: 'error', title: "Couldn't look for your folders", text: outcome.failure.message });
   // One the user added meanwhile stays
   const added = folders.value.map(({ path }) => path);
   folders.value.push(...outcome.value.filter(({ path }) => !added.includes(path)));
@@ -163,10 +158,14 @@ async function start() {
     agent: answering.value,
   });
   isStarting.value = false;
-  if (!outcome.ok) return notify({ kind: 'error', title: 'The app was not set up', text: outcome.failure.message });
+  if (!outcome.ok) return notify({ kind: 'error', title: "Couldn't finish setting up apack", text: outcome.failure.message });
   const { threads, failed } = outcome.value;
   if (failed > 0) {
-    notify({ kind: 'warning', title: `${formatCount(threads, 'session')} imported`, text: `${failed} could not be read` });
+    notify({
+      kind: 'warning',
+      title: `${formatCount(threads, 'session')} imported`,
+      text: `${formatCount(failed, 'session')} couldn't be read.`,
+    });
   } else if (threads > 0) {
     notify({ kind: 'success', title: `${formatCount(threads, 'session')} imported` });
   }
