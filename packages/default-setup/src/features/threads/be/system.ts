@@ -9,7 +9,7 @@ import type { IdOf, SystemOf } from '@apackdev/sdk/define';
 import { threadQueries, threadCommands, chatQueries, chatCommands } from './repository/index.ts';
 import type { Contract } from './contract.ts';
 import { toMap, toIdentifierSet, mapScalar, mapArray } from '@apackdev/sdk/utils';
-import { generateAsideText } from './services/chat.ts';
+import { generateAsideText } from './services/aside-text.ts';
 import { createLogger } from '@apackdev/sdk/logger';
 
 const logger = createLogger('threads');

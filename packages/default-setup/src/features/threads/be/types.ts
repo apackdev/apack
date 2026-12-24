@@ -1,7 +1,6 @@
 export type * from './export-types.ts';
 import type { PackShapes } from '#generated/ears.ts';
 import type { IdOf, Held } from '@apackdev/sdk/define';
-type Simplify<T> = { [K in keyof T]: T[K] } & {};
 import type { Turn } from '#features/agents/entities.ts';
 
 import type { Message, Thread } from '../entities.ts';
@@ -149,37 +148,18 @@ export type ThreadRelation = (typeof ThreadRelations)[number];
  */
 export type ThreadLinkRelation = ThreadRelation | 'blocked by';
 
-export type ThreadLinkItem = Pick<ThreadEntity, 'id' | 'status' | 'timestamp' | 'topic'> & {
-  shortCode: ThreadTypeShortCode;
+/** A thread to link to, and how */
+export interface ThreadLink {
   relation: ThreadLinkRelation;
-};
+  id: IdOf;
+}
 
-export type ThreadEditFields = Simplify<
-  Pick<ThreadEntity, 'topic' | 'instructions'> & { status?: ThreadEntity['status']; tags?: string[] } & ThreadLinkedFields
->;
-export type ThreadLinkedFields = {
-  linkedThreads?: ThreadLinkItem[];
-};
+/** A thread that another one links to, as a list of them shows it */
+export type LinkedThread = { relation: ThreadLinkRelation } & Pick<ThreadEntity, 'id' | 'shortCode' | 'topic' | 'status' | 'timestamp'>;
 
-export type ThreadCreateData = Simplify<
-  ThreadEditFields & {
-    pinned?: boolean; // Pin the thread tab in the UI
-  }
->;
-export type ThreadExtendedData = ThreadLinkedFields & {
-  messages?: Partial<Message>[];
-  tags?: string[]; // Tag names from thread entity
-  // Core fields included so SET_VIEW_DATA can populate the view even when
-  // the thread isn't in the frontend's context.threads list.
-  topic?: string;
-  instructions?: string;
-  status?: string;
-  pinned?: boolean;
-  archived?: boolean;
-  shortCode?: ThreadTypeShortCode;
-  timestamp?: number;
-  lastMessageTimestamp?: number;
-};
+/** What a thread is made of. Without a status it gets the first there is */
+export type ThreadCreateData = Pick<ThreadEntity, 'topic' | 'instructions'>
+  & Partial<Pick<ThreadEntity, 'status' | 'tags' | 'pinned'>> & { linkedThreads?: readonly ThreadLink[] };
 
 /** A thread as a read gives it back: its declared fields and its short code */
 export type ThreadEntity = PackShapes['Thread'];
@@ -232,9 +212,12 @@ export type ChatPage = AgentThreadData & {
   hasMore: boolean;
 };
 
-/** A thread as its detail page shows it: its fields, its links, and its messages' ids (the `detail` view) */
-export type ThreadDetailView = Omit<ThreadExtendedData, 'messages'> & {
-  id: ThreadEntity['id'];
+/** A thread as its own page shows it: what it says of itself, its links, and the ids of its messages (the `detail` view) */
+export type ThreadDetailView = Pick<
+  ThreadEntity,
+  'id' | 'topic' | 'instructions' | 'status' | 'tags' | 'pinned' | 'archived' | 'shortCode' | 'timestamp' | 'lastMessageTimestamp'
+> & {
+  linkedThreads: LinkedThread[];
   messageIds: IdOf[];
 };
 
