@@ -412,7 +412,7 @@ async function snapshotLiveHelperPids(app: ElectronApplication): Promise<readonl
 
 /** How `launchApp` starts an app */
 export interface LaunchAppOptions {
-  /** The data dir it runs on, which the caller made and removes */
+  /** The data dir it runs on, which the caller made and deletes (`removeDataDir`) */
   readonly userDataDir: string;
   /**
    * The environment the app resolves: `test`, as the fixture launches it, or `development`, for what only a
@@ -585,6 +585,15 @@ export async function closeApp(app: ElectronApplication, { userDataDir, keepProf
       await new Promise((resolve) => setTimeout(resolve, 10));
     }
   }
+}
+
+/**
+ * Deletes the data dir of an app that was closed. Tried again while the system refuses, for a helper's last write landing
+ * as its folder is emptied. The promise form, whose retries wait what they are told to: the synchronous one's wait a
+ * thousandth of it
+ */
+export function removeDataDir(userDataDir: string): Promise<void> {
+  return fs.promises.rm(userDataDir, { recursive: true, force: true, maxRetries: 20, retryDelay: 50 });
 }
 
 /**
@@ -1013,9 +1022,7 @@ export function createTest(options: CreateTestOptions = {}) {
           } else if (process.env.E2E_KEEP_DATA) {
             console.log(`[e2e] kept test data dir: ${userDataDir}`);
           } else {
-            // Tried again while the system refuses, for a helper's last write landing as its folder is emptied. The
-            // promise form, whose retries wait what they are told to: the synchronous one's wait a thousandth of it
-            await fs.promises.rm(userDataDir, { recursive: true, force: true, maxRetries: 20, retryDelay: 50 });
+            await removeDataDir(userDataDir);
           }
         }
         // No clock of Playwright's on it: what starts the app is bounded by Playwright's own wait for a launch, and
