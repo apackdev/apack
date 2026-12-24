@@ -254,10 +254,12 @@ export default /** @type import('electron-builder').Configuration */
     '!**/.turbo/**',
     '!**/.claude/**',
     '!**/local_cache/**',
-    // Compiled output, whole: last match wins, so what is left out above comes along here, as the CLI's templates do,
-    // which are .ts files that `apack pack init` reads
-    'packages/*/dist/**',
-    ...APP_WORKSPACES.map((name) => `!packages/${name}/dist/**`),
+    // The pack the app ships and the `apack` command, as they were built: last match wins, so what is left out above
+    // comes along here, as the command's templates do, which are .ts files that `apack pack init` reads
+    'packages/default-setup/dist/**',
+    'packages/tools/dist/package/**',
+    // What a pack's tests run on, which a pack has its own of
+    '!packages/tools/dist/package/dist/testing/**',
     // Include the server's local node_modules
     'packages/server/node_modules/**/*',
     // Exclude dev tool output
@@ -265,6 +267,11 @@ export default /** @type import('electron-builder').Configuration */
     '!**/node_modules/.vite/**',
     // The app's own workspaces, which run from `packages`. The root's manifest names them, so they would be there twice
     '!**/node_modules/@app/**',
+    // Our packages, which the app's builds and the command have inside. Of the SDK the command reads the manifest: its version
+    '!**/node_modules/@apackdev/{host,tools,ui}/**',
+    '!**/node_modules/@apackdev/sdk/dist/**',
+    // esbuild's command line, which is a second copy of the binary that its API starts
+    '!**/node_modules/esbuild/bin/**',
     '!**/node_modules/@types/**',
     '!**/node_modules/**/docs/**',
     '!**/node_modules/**/CHANGELOG*',

@@ -166,7 +166,9 @@ function dependencyRootFiles(): string[] {
 const packageShips = (file: string): boolean => dependencyShipsUnder(patterns, path.join(path.dirname(file), 'package.json'));
 
 const TEMPLATES = 'packages/tools/templates';
-const PACKED_TEMPLATES = 'packages/tools/dist/package/templates';
+/** The `apack` command, as it is built */
+const COMMAND = 'packages/tools/dist/package';
+const PACKED_TEMPLATES = `${COMMAND}/templates`;
 
 describe("the packaged app's file list", () => {
   /**
@@ -183,7 +185,7 @@ describe("the packaged app's file list", () => {
 
   /** The mutation: some are TypeScript, which the list leaves out before it takes what was built */
   it('would lose its TypeScript templates if what was built were taken first', () => {
-    const built = 'packages/*/dist/**';
+    const built = `${COMMAND}/**`;
     const typescript = packedTemplates().filter((file) => file.endsWith('.ts'));
     const first = [built, ...without(built)];
     expect(population('the TypeScript templates', typescript).filter((file) => shipsUnder(first, file))).toEqual([]);
@@ -214,6 +216,14 @@ describe("the packaged app's file list", () => {
         .filter((file) => file.startsWith(platformPackage))
         .filter((file) => dependencyShipsUnder([...patterns, '!**/node_modules/@apackdev/terminal-*/**'], file)),
     ).toEqual([]);
+  });
+
+  /** Both are there once esbuild is installed: what its API starts, and the copy that is its command line */
+  it("carries esbuild's binary once, where its API starts it", () => {
+    const binaries = filesUnder('node_modules/@esbuild').filter((file) => /\/esbuild(\.exe)?$/.test(file));
+    expect(population("esbuild's binary", binaries).filter((file) => !dependencyShipsUnder(patterns, file))).toEqual([]);
+    const commandLine = population("esbuild's command line", filesUnder('node_modules/esbuild/bin'));
+    expect(commandLine.filter((file) => dependencyShipsUnder(patterns, file))).toEqual([]);
   });
 
   describe('of the workspaces', () => {
@@ -305,8 +315,26 @@ describe("the packaged app's file list", () => {
   });
 
   describe('over the built trees', () => {
-    it("ships every file of a package's compiled output", () => {
-      expect(population("@apackdev/sdk's dist", filesUnder('packages/sdk/dist')).filter((file) => !ships(file))).toEqual([]);
+    /** What a pack's tests run on, which a pack has its own of: it is built into the command's folder */
+    const forTests = (file: string) => file.startsWith(`${COMMAND}/dist/testing/`);
+
+    it.each([COMMAND, 'packages/default-setup/dist'])('ships every file of %s, which the app starts from there', (dir) => {
+      const built = population(dir, filesUnder(dir)).filter((file) => !forTests(file));
+      expect(built.filter((file) => !ships(file))).toEqual([]);
+    });
+
+    /** The app's builds and the command have them inside, and a pack is built with the packages of its own folder */
+    it("leaves out our own packages but the SDK's manifest, where the command reads its version", () => {
+      const ours = [...WORKSPACES].filter(([, { name }]) => name.startsWith('@apackdev/'));
+      const built = ours.flatMap(([dir]) => filesUnder(`packages/${dir}/dist`));
+      const notStarted = built.filter((file) => !file.startsWith(COMMAND) || forTests(file));
+      expect(population('what is built of our packages', notStarted).filter(ships)).toEqual([]);
+      // Each is linked into node_modules, where electron-builder finds all of it
+      const whole = [...repoFiles((file) => file.startsWith('packages/')), ...built];
+      const linked = ours.flatMap(([dir, { name }]) =>
+        whole.filter((file) => file.startsWith(`packages/${dir}/`)).map((file) => file.replace(`packages/${dir}`, `node_modules/${name}`)),
+      );
+      expect(linked.filter((file) => dependencyShipsUnder(patterns, file))).toEqual(['node_modules/@apackdev/sdk/package.json']);
     });
 
     /** The mapping the templates cases derive: what `bundle-package` copied is what they assumed it would */
