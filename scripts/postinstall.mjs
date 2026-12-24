@@ -26,18 +26,9 @@ const ASKS = 5;
 const FIRST_WAIT_MS = 20_000;
 
 /**
- * Whether this install wants the binary at all.
- *
- * **Nothing else in the tree downloads it.** `electron@44.9.3` ships `scripts: null` — no postinstall of its
- * own — and no file in the package reads `ELECTRON_SKIP_BINARY_DOWNLOAD`, so the variable is inert there and
- * installing the package fetches nothing. The download happens here and only here, because requiring the
- * package is what triggers it. That makes the gate ours to implement, and the ecosystem's name the one to
- * implement it under: a future Electron that honours the variable agrees with this rather than fighting it.
- *
- * **For a job that never launches the app**, which would otherwise fetch 180MB and can fail on somebody else's
- * gateway. Skipping is not an optimisation there, it is the removal of a dependency the job never had.
- *
- * Only `1` and `true` skip, so a `0` from a workflow expression downloads rather than silently not.
+ * `ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm install` leaves the binary out, which is 180 MB, on a machine that never starts the
+ * app. Electron 44 has no install script and reads no such variable, so it is asked here, where the download is. Only `1`
+ * and `true` skip: a `0` that a script passes on downloads.
  */
 const skip = ['1', 'true'].includes((process.env.ELECTRON_SKIP_BINARY_DOWNLOAD ?? '').toLowerCase());
 
