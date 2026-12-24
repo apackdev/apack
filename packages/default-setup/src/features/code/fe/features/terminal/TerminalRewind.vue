@@ -16,7 +16,9 @@
       <div class="relative min-h-0 flex-1 px-2 py-1">
         <!-- No program takes Tab here, so it goes on to what is under the recording -->
         <div ref="container" class="h-full" @keydown.capture.tab.stop></div>
-        <TerminalFindBar ref="findBar" class="absolute right-2 top-2 z-panel" :shown="shown" :terminal="attachment" />
+        <div class="pointer-events-none absolute inset-x-2 top-2 z-panel flex flex-col items-end">
+          <TerminalFindBar ref="findBar" class="pointer-events-auto" :shown="shown" :terminal="attachment" />
+        </div>
       </div>
       <div class="flex items-center gap-3 border-t border-line px-3 py-2">
         <History :size="14" class="shrink-0 text-fg-subtle" aria-hidden="true" />
