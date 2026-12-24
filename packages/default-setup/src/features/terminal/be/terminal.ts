@@ -7,12 +7,13 @@ import * as path from 'node:path';
 import { answered, given, type EventScope, type State, type Value } from '@apackdev/state';
 import type { IdOf } from '@apackdev/sdk/define';
 import { createLogger, reportError } from '@apackdev/sdk/events';
-import type { ProgramStatusRecord, TerminalEvent, TerminalSession } from '@apackdev/sdk/services';
+import type { ProgramStatusRecord, TerminalEvent, TerminalListeners, TerminalSession } from '@apackdev/sdk/services';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { emitFlowEvent } from '#generated/events.ts';
 import { settingsOf } from '#generated/settings.ts';
 import { state, type BackendNet } from '#generated/state.ts';
 import type { Terminal } from '../entities.ts';
+import { terminalSpokenOf } from '../terminal-name.ts';
 import { submitFor } from './known-shells.ts';
 import { cwdAsReported } from './osc-cwd.ts';
 import { terminalCommands } from './repository/index.ts';
@@ -160,6 +161,16 @@ async function endShell({ at, data }: Value<TerminalShape>): Promise<void> {
   if (at === 'running.starting') await data.replaces?.terminate();
   if (data.resumes !== undefined) await endSession(data.resumes, data.target?.id);
 }
+
+/**
+ * Ends a shell that its terminal has no use for any more: it was closed meanwhile, or couldn't take it. Nobody waits for
+ * this one, so a person is told of one that may go on running
+ */
+const endUnused = (session: TerminalSession, terminal: TerminalData): Promise<void> =>
+  session.terminate().catch((error: unknown) => {
+    const userMessage = `A shell that was started for ${terminalSpokenOf(terminal)} couldn't be ended and may still be running.`;
+    reportError({ error, title: 'Terminal error', userMessage, source: 'terminal', operation: 'end', entityId: terminal.id });
+  });
 
 function notStarted(error: unknown, { data, broadcast }: RunningScope) {
   logger.error(`Could not start a shell for terminal ${data.title} (${data.id})`, { error });
@@ -333,14 +344,16 @@ export const terminalState: State<TerminalShape, TerminalEvents, TerminalAsks, k
         }
         const { code, signal } = await outside(async (left) => {
           const end = Promise.withResolvers<{ code: number | null; signal: string | null }>();
-          const session = await startShell(data, data.reason !== 'created', {
+          const listeners: TerminalListeners = {
             onEvent: (event) => raise({ type: 'SAID', event }),
             onExit: (endCode, endSignal) => end.resolve({ code: endCode, signal: endSignal }),
-          });
+          };
+          const session = await startShell(data, data.reason !== 'created', listeners, left);
           // Told before anything the shell says, nothing being waited for in between
           raise({ type: 'STARTED', session });
-          // Closed meanwhile, or the backend stops. One that ran before is not this one's to end
-          if (left.aborted && session.id !== data.resumes) await session.terminate();
+          // Closed meanwhile, or its row can't be written, or the backend stops. One that ran before is ended by what closes
+          // the terminal, or goes on
+          if (left.aborted && session.id !== data.resumes) await endUnused(session, data);
           return end.promise;
         });
         raise({ type: 'ENDED', code, signal });
@@ -381,11 +394,7 @@ export const terminalState: State<TerminalShape, TerminalEvents, TerminalAsks, k
             if (reason === 'restarted') broadcast(SURFACE, { type: 'terminal.RESTARTED', data: publishedTerminal(snapshot) });
             data.start.resolve(undefined);
           },
-          failed: (error, scope) => {
-            const { session, resumes } = scope.data;
-            if (session.id !== resumes) session.terminate().catch(() => {});
-            return notStarted(error, scope);
-          },
+          failed: notStarted,
           on: {
             INPUT: ({ data: text }, { data }) => void data.session.write(text).catch(inputFailed),
             SETTINGS_CHANGED: (_event, { data }) => void arrangeCursor(data.session),
