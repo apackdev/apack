@@ -170,8 +170,8 @@ drive('look at everything', async ({ app, appPage: page, electronApp }) => {
           hasLedAway = false;
           return open(openers[index]);
         };
-        // Without the time of day some rows begin with, a picture has the same name in every run
-        const name = opener.name.replace(/\d+:\d\d(:\d\d)?( [AP]M)?/g, '').trim();
+        // Without the time of day and this run's own folder, which some rows name, a picture is called the same in every run
+        const name = opener.name.replace(/\d+:\d\d(:\d\d)?( [AP]M)?|apack-look-\w+/g, '').trim();
         const words = opener.by === 'press' ? name.slice(0, 40) : `menu of ${name.slice(0, 24)}`;
         // Two can begin alike, as the row of a thread does and the name of the same thread under the message
         const time = (named.get(words) ?? 0) + 1;

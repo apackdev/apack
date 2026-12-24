@@ -39,7 +39,9 @@ export function findOpeners(): Opener[] {
     for (const element of elements) {
       const attribute = `data-look-${by}`;
       const words = by === 'press' && element.textContent?.trim();
-      const kind = [by, words || classOf(element.querySelector('svg')), classOf(element), classOf(element.parentElement)].join();
+      // The rows of two trees may be drawn alike, and still not have the same menu
+      const tree = by === 'right-click' && element.closest('[role="tree"]')?.getAttribute('aria-label');
+      const kind = [by, tree, words || classOf(element.querySelector('svg')), classOf(element), classOf(element.parentElement)].join();
       if (found.has(kind) || !isReachable(element)) continue;
       found.add(kind);
       element.setAttribute(attribute, `${run}-${openers.length}`);

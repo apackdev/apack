@@ -314,6 +314,19 @@ async function chooseFrom(from: Locator, what: string, button: 'left' | 'right' 
     .click(SOON);
 }
 
+/** Opens what can be done with the last commit of the branch that is checked out */
+async function showCheckedOut(page: Page) {
+  await press(page, SOURCE_CONTROL);
+  await press(page, 'Commits');
+  const commits = page.getByRole('tree', { name: 'Commits' });
+  await commits.getByRole('treeitem', { name: 'Say how many stations there are' }).click({ ...SOON, button: 'right' });
+}
+
+async function foldCommits(page: Page) {
+  await page.keyboard.press('Escape');
+  await press(page, 'Commits');
+}
+
 /** Opens a terminal, and has it write its colors under the commits of the project */
 async function writeInTerminal(page: Page) {
   const terminal = await openTerminal(page);
@@ -771,6 +784,26 @@ export const SCENES: readonly Scene[] = [
       if (section === 'Worktrees') await showWorktrees(page);
     },
   })),
+  // The commits that are not under the branch that is checked out come first, and are given less to do
+  {
+    at: 'default-setup/code',
+    name: 'source control, commits, one that is checked out',
+    async open(page) {
+      await showCheckedOut(page);
+      await page.getByRole('menuitem', { name: 'Reword this commit…' }).waitFor(SOON);
+    },
+    leave: foldCommits,
+  },
+  {
+    at: 'default-setup/code',
+    name: 'source control, commits, one to reword',
+    async open(page) {
+      await showCheckedOut(page);
+      await page.getByRole('menuitem', { name: 'Reword this commit…' }).click(SOON);
+      await page.getByRole('dialog').waitFor(SOON);
+    },
+    leave: foldCommits,
+  },
   {
     at: 'default-setup/code',
     name: 'terminal',
