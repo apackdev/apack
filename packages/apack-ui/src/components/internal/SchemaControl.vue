@@ -76,6 +76,16 @@
     :placeholder="placeholder"
     @update:model-value="type"
   />
+  <Select
+    v-else-if="offered"
+    v-bind="given"
+    :model-value="shown as string"
+    :options="texts"
+    searchable
+    :other="written"
+    :placeholder="placeholder"
+    @update:model-value="choose"
+  />
   <TextField v-else v-bind="given" :model-value="shown as string" :placeholder="placeholder" @update:model-value="type" />
 </template>
 
@@ -86,7 +96,7 @@ import ColorPicker from '../../design/ColorPicker.vue';
 import DirectoryField from '../../design/DirectoryField.vue';
 import NumberField from '../../design/NumberField.vue';
 import Segmented from '../../design/Segmented.vue';
-import Select from '../../design/Select.vue';
+import Select, { type SelectOption } from '../../design/Select.vue';
 import ShortcutField from '../../design/ShortcutField.vue';
 import Slider from '../../design/Slider.vue';
 import Switch from '../../design/Switch.vue';
@@ -126,6 +136,22 @@ const given = computed(() => ({
   'error': props.error,
   'aria-describedby': props.describedby,
 }));
+
+/** What a text can be chosen from, where its schema names any */
+const offered = computed(() => (props.field.kind === 'text' ? props.field.offered : undefined));
+
+/** That, after what is there now where it is none of them. First comes none, where there may be none */
+const texts = computed((): SelectOption<string>[] => {
+  const now = props.shown as string;
+  const none = props.field.none ? [{ value: '', label: placeholder.value ?? 'None' }] : [];
+  const there = offered.value ?? [];
+  const all = now === '' || there.includes(now) ? there : [now, ...there];
+  return [...none, ...all.map((text) => ({ value: text, label: text }))];
+});
+
+/** The words of a search as the text itself, unless they are one of those offered */
+const written = (words: string): SelectOption<string> | undefined =>
+  words && !offered.value?.includes(words) ? { value: words, label: words } : undefined;
 
 const placeholder = computed(() => {
   const own = 'placeholder' in props.field ? props.field.placeholder : undefined;

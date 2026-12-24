@@ -2,9 +2,10 @@
 // done nothing.
 import type { ChangesOf, CommandScope, NewOf } from '@apackdev/sdk/define';
 import { mergeText } from '@apackdev/sdk/utils/pure';
-import { create, now, query, update, write } from '#generated/ears.ts';
+import { create, now, query, write } from '#generated/ears.ts';
 import { settingsOf } from '#generated/settings.ts';
 import { readPageFile } from './codec.ts';
+import { changePage, tellOf, userChanged } from './changes.ts';
 import type { Document, PageId } from './entities.ts';
 import { addPage, checkPlace, DELETED, movePages, put } from './places.ts';
 import { destroy, putInTrash, takeOut, withWhatWentAlong } from './trash.ts';
@@ -35,6 +36,7 @@ export const commands = {
       return create('Document', { title, content, type, icon, tags, completed, description, favorite, hideCompleted }).id();
     });
     put(ids, { target, position }, tree);
+    for (const id of ids) tellOf('page.created', id);
     return ids;
   },
 
@@ -55,6 +57,7 @@ export const commands = {
     if (merged !== stored) {
       if (!merged && field === 'description') write(id).delete(field);
       else write(id).set(field, merged);
+      userChanged(id);
     }
     return { text: merged };
   },
@@ -62,7 +65,8 @@ export const commands = {
   /** Changes what a page is besides its text. `null` clears what it may be without: `{ completed: null }` is no task */
   change: ({ id, changes }: { id: PageId; changes: PageChanges }, { refuse }: CommandScope<'not-found'>): void => {
     if (!query.ids(id).exists()) throw refuse('not-found', DELETED);
-    update(id, changes);
+    changePage(id, changes);
+    userChanged(id);
   },
 
   /** Notes that a page was opened */

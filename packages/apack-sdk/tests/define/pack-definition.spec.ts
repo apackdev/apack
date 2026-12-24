@@ -167,7 +167,7 @@ describe('describePack', () => {
             'note.added': {
               title: 'A note was added',
               type: 'object',
-              properties: { note: { type: 'string' }, title: { type: 'string' } },
+              properties: { note: { 'type': 'string', 'x-entity': ['Note'] }, title: { type: 'string' } },
               required: ['note', 'title'],
               additionalProperties: false,
             },

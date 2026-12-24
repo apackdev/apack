@@ -8,7 +8,11 @@ import {
   type RunStatus,
   type RunTree,
 } from '@apackdev/sdk/services';
+import type { ParamSchema } from '@apackdev/sdk/define';
+import { untypedQuery } from '@apackdev/sdk/ears';
+import { getFlowEvents } from '@apackdev/sdk/framework';
 import { isPlainObject, isTruncated } from '@apackdev/sdk/utils/pure';
+import { sampleOf } from '../model/shapes.ts';
 import type { RunLog } from './runner.ts';
 
 export const historyLog: RunLog = {
@@ -67,13 +71,39 @@ export const lastRuns = historyView(({ flows }: { flows: string[] }): Record<str
 /** How far back a trigger's last event is looked for, among the runs that others of its flow started */
 const LOOKED_AT = 50;
 
-/** What a trigger last started on, to try the flow with, or null when nothing of it is kept */
-export const lastEvent = historyView(({ flow, trigger }: { flow: string; trigger: string }): unknown => {
-  for (const found of runsOf(flow, LOOKED_AT)) {
-    if (found.triggerId === trigger && found.event) return unmarked(found.event.payload) ?? null;
+/** What an event carries, to try a flow with, and whether it is what it carried once */
+export interface EventToTry {
+  payload: unknown;
+  isReal: boolean;
+}
+
+/** What a trigger last started on or, when nothing of that is kept, what its event could carry. Null when nobody says what that is */
+export const eventToTry = historyView(({ flow, trigger, event }: { flow: string; trigger: string; event: string }): EventToTry | null => {
+  for (const { triggerId, event: started } of runsOf(flow, LOOKED_AT)) {
+    if (triggerId === trigger && started?.name === event) return { payload: unmarked(started.payload) ?? null, isReal: true };
   }
-  return null;
+  const schema = getFlowEvents().get(event);
+  return schema ? { payload: eventAbout(schema), isReal: false } : null;
 });
+
+/** An event as it could be: about the row of each type it names that was changed last, with what that row says of itself */
+function eventAbout(schema: ParamSchema): unknown {
+  const properties = schema.properties ?? {};
+  const known = Object.entries(properties).map(([name, { 'x-entity': types }]) => {
+    const row =
+      types
+      && untypedQuery([...types])
+        .orderBy('updatedAt', 'desc')
+        .limit(1)
+        .pickAll()[0];
+    if (!row) return {};
+    return {
+      ...Object.fromEntries(Object.keys(properties).flatMap((field) => (field in row ? [[field, row[field]]] : []))),
+      [name]: row.id,
+    };
+  });
+  return Object.assign(sampleOf(schema) as object, ...known);
+}
 
 /** A value from the history without the notes on what was too long to keep, so it is of the shape it had */
 function unmarked(value: unknown): unknown {

@@ -10,6 +10,7 @@ import { scripts } from './src/features/scripts/feature.ts';
 import { sourceControl } from './src/features/sourceControl/feature.ts';
 import { terminal } from './src/features/terminal/feature.ts';
 import { threads } from './src/features/threads/feature.ts';
+import { flows as shippedFlows } from './src/flows/index.ts';
 import { scripts as shippedScripts } from './src/scripts/index.ts';
 import { assistant } from './src/settings.ts';
 
@@ -33,6 +34,7 @@ export default definePack({
   },
   settings: { assistant: { title: 'Assistant', fields: assistant } },
   scripts: shippedScripts,
+  flows: shippedFlows,
   documents: './src/content/pages',
   help: './src/extensions/help',
   dsl: {

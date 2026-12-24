@@ -1,23 +1,44 @@
 import type { SystemOf } from '@apackdev/sdk/define';
 import { state } from '#generated/state.ts';
+import { tellOf } from './changes.ts';
+import type { PageId } from './entities.ts';
 import { followPacks } from './pack-pages.ts';
 import { emptyOfOld } from './trash.ts';
 
-/** What the app tells it. Nothing else sends it anything */
-type Events = { type: 'PACK_CHANGED'; packId: string } | { type: 'DATA_REPLACED' };
+/** What the feature tells it of itself (`userChanged`) */
+export type PagesIncoming = { type: 'USER_CHANGED'; id: PageId };
+
+type Events = PagesIncoming | { type: 'PACK_CHANGED'; packId: string } | { type: 'DATA_REPLACED' };
+
+/** How long the user has to leave a page alone for the flows to hear that it was changed */
+const LEFT_ALONE_MS = 30_000;
 
 /**
- * What the pages need done though nobody asks: the trash is cleared of what is too old each time the app starts, and those
- * that packs ship follow the packs
+ * What the pages need done though nobody asks: the trash is cleared of what is too old each time the app starts, those that
+ * packs ship follow the packs, and the flows hear of a page that was changed
  */
-export const pagesSystem: SystemOf<{}> = state<{ loads: { shipped: 'single' } }, Events>()({
+export const pagesSystem: SystemOf<{ incoming: PagesIncoming }> = state<
+  { loads: { shipped: 'single' }; arms: { leftAlone: 'each' } },
+  Events
+>()({
   run: () => {
     emptyOfOld();
   },
+  arms: ({ each }) => ({
+    leftAlone: each({
+      after: LEFT_ALONE_MS,
+      expired: ({ key }) => {
+        tellOf('page.changed', key as PageId);
+      },
+    }),
+  }),
   loads: (load) => ({
     shipped: load({ work: (_args, { signal }) => followPacks(signal), done: () => {} }),
   }),
   on: {
+    USER_CHANGED: ({ id }, { arm }) => {
+      arm('leftAlone', id);
+    },
     PACK_CHANGED: (_event, { reload }) => {
       reload('shipped');
     },

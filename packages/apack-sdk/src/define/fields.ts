@@ -76,7 +76,7 @@ export function text<D extends string | undefined = undefined>(
     placeholder?: string;
     /** What a setting of it must look like, as a regular expression: `^[A-Za-z0-9-]+$` */
     pattern?: string;
-    /** Offered in a list of them, beside what a person writes: `list(text({ suggestions: ['debug.*'] }))` */
+    /** Offered to choose from, beside what a person writes, for one text and in a list of them: `list(text({ suggestions: ['debug.*'] }))` */
     suggestions?: readonly string[];
     /** Edited with something other than a text field. A shortcut is recorded, and held as `cmd+shift+p` */
     control?: 'color' | 'directory' | 'shortcut';
@@ -145,7 +145,8 @@ export function choice<const K extends string, D extends NoInfer<K> | undefined 
 
 /** The id of another entity: `thread: id('Thread')`, or of one of several types: `id('Thread', 'Note')` */
 export function id<E extends string>(...of: readonly E[]): Field<IdOf<E>> {
-  return field<IdOf<E>, undefined>({ type: 'ref', to: of.toSorted() }, { type: 'string' }, {});
+  const types = of.toSorted();
+  return field<IdOf<E>, undefined>({ type: 'ref', to: types }, { 'type': 'string', 'x-entity': of.length > 0 ? types : undefined }, {});
 }
 
 /**
