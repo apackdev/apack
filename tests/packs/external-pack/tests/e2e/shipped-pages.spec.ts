@@ -3,7 +3,6 @@
 import { test, expect } from '@apackdev/testing';
 
 test("this pack's pages are among the user's, and its slash command in the chat", async ({ app, appPage }) => {
-  await app.waitForSurface('default-setup/pages');
   await app.navigate('default-setup/pages');
   const tree = appPage.getByRole('tree', { name: 'Pages' });
   const folder = tree.getByRole('treeitem', { name: 'How memos are kept' });
