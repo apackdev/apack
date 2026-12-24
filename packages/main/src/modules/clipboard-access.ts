@@ -15,11 +15,11 @@ export function clipboardTextProblem(text: unknown): string | undefined {
 }
 
 /**
- * Writes `text` to the system clipboard, answering whether it was written. Every window showing the code surface asks
- * for the same write, so a text the clipboard already holds is not written again: the second ask finds it there.
+ * Writes `text` to the system clipboard, answering whether it was written. Every window that shows the code surface asks
+ * for the same write, and each is made: what the clipboard holds is the person's, and isn't read to spare one.
  */
-export function writeClipboardText(text: unknown): boolean {
+export async function writeClipboardText(text: unknown): Promise<boolean> {
   if (clipboardTextProblem(text) !== undefined) return false;
-  if (clipboard.readText() !== text) clipboard.writeText(text as string);
+  await clipboard.writeText(text as string);
   return true;
 }

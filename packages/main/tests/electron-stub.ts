@@ -40,7 +40,6 @@ export function resetElectronStub(): void {
   notifications.shown.length = 0;
   notifications.left.length = 0;
   notifications.supported = true;
-  clipboard.current = '';
   ipcMain.handlers.clear();
   ipcMain.listeners.clear();
   protocol.schemes.clear();
@@ -87,14 +86,9 @@ export const net = {
 /** What this process put on the clipboard, in order, so a test reads the write rather than the call */
 export const clipboard = {
   written: [] as string[],
-  /** What the clipboard holds now: what a write put there, or what a test set as if a person copied it */
-  current: '',
-  readText(): string {
-    return clipboard.current;
-  },
-  writeText(text: string): void {
+  writeText(text: string): Promise<void> {
     clipboard.written.push(text);
-    clipboard.current = text;
+    return Promise.resolve();
   },
 };
 /** What this process asked the OS to open, so a test reads the decision rather than the call */
