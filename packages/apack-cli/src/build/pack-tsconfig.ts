@@ -7,6 +7,8 @@ export interface PackTsconfig {
   readonly options: ts.CompilerOptions;
   /** The files that say so: the pack's own first, then each one it extends */
   readonly files: readonly [string, ...string[]];
+  /** The declaration files among those it includes, which TypeScript reads though no module imports them */
+  readonly declarations: readonly string[];
 }
 
 /** What the pack's tsconfig.json says, or undefined when it has none */
@@ -21,5 +23,9 @@ export function readPackTsconfig(root: string): PackTsconfig | undefined {
     .filter(({ category, code }) => category === ts.DiagnosticCategory.Error && code !== 18003)
     .map(({ messageText }) => ts.flattenDiagnosticMessageText(messageText, ' '));
   if (problems.length > 0) throw new Error(`tsconfig.json could not be read: ${problems.join('; ')}`);
-  return { options: parsed.options, files: [file, ...(source.extendedSourceFiles ?? [])] };
+  return {
+    options: parsed.options,
+    files: [file, ...(source.extendedSourceFiles ?? [])],
+    declarations: parsed.fileNames.filter((name) => /\.d\.[cm]?ts$/.test(name)),
+  };
 }

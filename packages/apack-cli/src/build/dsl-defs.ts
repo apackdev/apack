@@ -4,10 +4,11 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { isBuiltin } from 'node:module';
 import type { Plugin } from 'rollup';
-import type ts from 'typescript';
+import ts from 'typescript';
 import type { PackManifest } from '@apackdev/pack-format';
+import { isPackInputPath } from '@apackdev/host/build/pack-inputs';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
-import { readPackTsconfig } from './pack-tsconfig.ts';
+import { readPackTsconfig, type PackTsconfig } from './pack-tsconfig.ts';
 
 /** A package specifier (`vue`, `node:fs`), rather than a path or one of the pack's own `#` subpaths */
 const isPackageSpecifier = (id: string): boolean => !/^[.#\0]/.test(id) && !path.isAbsolute(id);
@@ -59,8 +60,8 @@ const withAnyIcon = (code: string): string =>
  * included, which a definitions bundle neither needs nor can afford: these options let it follow the entry's imports
  * alone.
  */
-function resolutionOptions(packDir: string): ts.CompilerOptions {
-  const { baseUrl, paths, pathsBasePath, module, moduleResolution, target, jsx } = readPackTsconfig(packDir)?.options ?? {};
+function resolutionOptions(tsconfig?: PackTsconfig): ts.CompilerOptions {
+  const { baseUrl, paths, pathsBasePath, module, moduleResolution, target, jsx } = tsconfig?.options ?? {};
   // The `@apackdev` packages' own declarations name .ts files
   return { baseUrl, paths, pathsBasePath, module, moduleResolution, target, jsx, allowImportingTsExtensions: true, skipLibCheck: true };
 }
@@ -72,18 +73,15 @@ function resolutionOptions(packDir: string): ts.CompilerOptions {
  */
 const readInOrder: Plugin = {
   name: 'read-in-order',
-  load(id) {
-    this.addWatchFile(id);
-    return fs.readFileSync(id, 'utf8');
-  },
+  load: (id) => fs.readFileSync(id, 'utf8'),
 };
 
-/** One entry's declarations with the modules it imports inlined, but for those `isExternal` leaves as imports, and the files it read */
+/** One entry's declarations with the modules it imports inlined, but for those `isExternal` leaves as imports */
 async function bundleDeclarations(
   input: string,
   isExternal: (id: string) => boolean,
   compilerOptions: ts.CompilerOptions,
-): Promise<{ code: string; read: string[] }> {
+): Promise<string> {
   const { rollup } = await import('rollup');
   const { dts } = await import('rollup-plugin-dts');
   await using bundle = await rollup({
@@ -97,40 +95,62 @@ async function bundleDeclarations(
     },
   });
   const { output } = await bundle.generate({ format: 'es' });
-  return { code: withAnyIcon(withValuesOfTypes(output[0].code)), read: bundle.watchFiles };
+  return withAnyIcon(withValuesOfTypes(output[0].code));
+}
+
+/**
+ * The files TypeScript reads for these entries, the tsconfig's own among them. Rollup's list has fewer: a module that a type
+ * was only inferred from, or a declaration file that the tsconfig includes, is in it only when it lies in the folder of a
+ * module that was bundled, or below that.
+ */
+function filesRead(packDir: string, entries: readonly string[], tsconfig?: PackTsconfig): string[] {
+  // One in `tests/` is no part of what is built
+  const ambient = (tsconfig?.declarations ?? []).filter((file) => isPackInputPath(path.relative(packDir, file)));
+  // The bundler's programs resolve JSON whatever the tsconfig says
+  const program = ts.createProgram([...entries, ...ambient], { ...tsconfig?.options, resolveJsonModule: true });
+  return [...(tsconfig?.files ?? []), ...program.getSourceFiles().map(({ fileName }) => fileName)];
 }
 
 /** The packages every pack's definitions are written with: ours, and the engine, whose types `@apackdev/sdk/ears` passes on */
 const INLINED = ['@apackdev', '@elmdb/ears'];
 
+/** What the script editors of a pack complete against */
+export interface DslDefinitions {
+  /** Each DSL type's text, by its name */
+  readonly definitions: Record<string, string>;
+  /** Every file they were made from */
+  readonly read: readonly string[];
+}
+
 /**
  * The definitions of each DSL type an editor edits, by name, each wrapped as the `@app/defs/<name>` module that editor
- * compiles its code against. With them, the files they were read from.
+ * compiles its code against. With them, the files they were made from.
  *
  * Monaco has no node_modules, so a declaration it can't resolve is a silently missing completion: the
  * pack's own modules and `INLINED` are inlined, and `inline` adds further packages (the AI SDK's, for
  * `services.inference`). Everything else stays an import.
  */
-export async function bundleDslDefs(
-  packDir: string,
-  manifest: PackManifest,
-): Promise<{ definitions: Record<string, string>; read: string[] }> {
+export async function bundleDslDefs(packDir: string, manifest: PackManifest): Promise<DslDefinitions> {
   const entries = Object.entries(manifest.extensions?.dsl ?? {});
   const definitions: Record<string, string> = {};
-  const files: string[] = [];
-  if (entries.length === 0) return { definitions, read: files };
-  const compilerOptions = resolutionOptions(packDir);
+  if (entries.length === 0) return { definitions, read: [] };
+  const tsconfig = readPackTsconfig(packDir);
+  const compilerOptions = resolutionOptions(tsconfig);
   for (const [name, { entry, inline = [] }] of entries) {
     const inlined = [...INLINED, ...inline];
     const isExternal = (id: string) =>
       isBuiltin(id) || (isPackageSpecifier(id) && !inlined.some((pkg) => id === pkg || id.startsWith(`${pkg}/`)));
     try {
-      const { code, read } = await bundleDeclarations(path.join(packDir, entry), isExternal, compilerOptions);
+      const code = await bundleDeclarations(path.join(packDir, entry), isExternal, compilerOptions);
       definitions[name] = `declare module "@app/defs/${name}" {\n${withoutRenameSuffixes(code)}\n}\n`;
-      files.push(...read);
     } catch (error) {
       throw new Error(`${name}: ${errorMessage(error)}`);
     }
   }
-  return { definitions, read: files };
+  const read = filesRead(
+    packDir,
+    entries.map(([, { entry }]) => path.join(packDir, entry)),
+    tsconfig,
+  );
+  return { definitions, read };
 }

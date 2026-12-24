@@ -17,6 +17,7 @@ import { packagesBuiltOrRefuse, REPO_ROOT } from '@apackdev/host/build/packages-
 import { PACK_RECEIPT_FILE, readPackReceipt } from '@apackdev/host/build/pack-receipt';
 import { readPackBuild } from '@apackdev/host/packs';
 import { buildHeld, HELD_COMPILER, HELD_MODULE, letBuildGo } from '../_support/held-build.ts';
+import { bundleDslDefs } from '../../src/build/dsl-defs.ts';
 import { backendRevision } from '../../src/build/watch.ts';
 import { callCli, CLI, write } from '../_support/pack-builds.ts';
 import { runCommand } from '../_support/run-command.ts';
@@ -24,6 +25,8 @@ import { runCommand } from '../_support/run-command.ts';
 // Which packs the app's dev server compiles from source is that function's answer (`dev-pack-frontends.spec.ts`); a pack
 // in a temporary folder is never one of them, so a case says so
 vi.mock('@apackdev/host/build/discover', { spy: true });
+// Whether a build made the definitions, or kept those of the one before
+vi.mock('../../src/build/dsl-defs.ts', { spy: true });
 
 await packagesBuiltOrRefuse();
 
@@ -87,6 +90,7 @@ beforeAll(async () => {
 });
 afterEach(() => {
   vi.mocked(discoverDevPackFrontends).mockReset();
+  vi.mocked(bundleDslDefs).mockClear();
 });
 afterAll(() => {
   // Windows removes no folder that a process is in, so this fails there when a case leaves one behind. A build that a case
@@ -351,4 +355,39 @@ it("leaves the frontend out of a development build only where the app's dev serv
   expect(await build(root, '--dev', '--frontend')).not.toContain('left out');
   expect(fs.existsSync(path.join(dist(root), 'runtime/fe.js.map'))).toBe(true);
   expect(await build(root, '--dev')).toContain('up to date');
+});
+
+it("keeps a development build's definitions until something they are made from changes", async () => {
+  // `./kind` means the folder's index for as long as there is no file of that name
+  const root = copy({
+    'src/row.ts': "import type { Kind } from './kind';\nexport interface Row { kind: Kind }\n",
+    'src/kind/index.ts': "export type Kind = 'of a folder';\n",
+  });
+  const rows = () => readPackBuild(dist(root)).snapshot.dslDefinitions!.rows;
+  await build(root, '--dev');
+  expect(rows()).toContain('of a folder');
+  vi.mocked(bundleDslDefs).mockClear();
+
+  write(root, { 'src/Canvas.vue': '<template><button>Another page</button></template>\n' });
+  expect(await build(root, '--dev')).toContain('kept: nothing they are made from changed');
+  expect(bundleDslDefs).not.toHaveBeenCalled();
+  expect(rows()).toContain('of a folder');
+
+  write(root, { 'src/row.ts': "import type { Kind } from './kind';\nexport interface Row { kind: Kind; edited: true }\n" });
+  await build(root, '--dev');
+  expect(rows()).toContain('edited: true');
+
+  write(root, { 'src/kind.ts': "export type Kind = 'of a file';\n" });
+  await build(root, '--dev');
+  expect(rows()).toContain('of a file');
+});
+
+it('makes the definitions of a whole build, and of a forced one, though there are some it could keep', async () => {
+  const root = copy({ 'src/row.ts': 'export interface Row { edited: true }\n' });
+  await build(root, '--dev');
+  vi.mocked(bundleDslDefs).mockClear();
+  await build(root);
+  expect(bundleDslDefs).toHaveBeenCalledTimes(1);
+  await build(root, '--dev', '--force');
+  expect(bundleDslDefs).toHaveBeenCalledTimes(2);
 });
