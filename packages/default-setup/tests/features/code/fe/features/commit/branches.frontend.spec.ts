@@ -105,7 +105,7 @@ it('merges and rebases from the buttons of a row, but nothing while git is in th
 it('renames a branch to what the person then writes, starting from what it is called', async () => {
   const h = await openPanel({ ask: 'trunk' });
   await openPicker(h);
-  buttonOf('Branches', 'main', 'Rename main').click();
+  buttonOf('Branches', 'main', 'Rename main…').click();
   await settle();
 
   expect(h.prompts.questions).toMatchObject([{ title: 'Rename main', value: 'main' }]);
@@ -115,12 +115,12 @@ it('renames a branch to what the person then writes, starting from what it is ca
 it('leaves a branch that is given the name it has, and makes one of the name that is written', async () => {
   const h = await openPanel({ ask: 'main' });
   await openPicker(h);
-  buttonOf('Branches', 'main', 'Rename main').click();
+  buttonOf('Branches', 'main', 'Rename main…').click();
   await settle();
   expect(h.prompts.questions).toHaveLength(1);
   expect(h.asked()).not.toContain('renameBranch');
 
-  await pressButton('New branch');
+  await pressButton('New branch…');
   expect(h.latestAsk('createBranch').event).toMatchObject({ branch: 'main' });
 });
 
@@ -128,17 +128,17 @@ it('pushes a tag only once that is confirmed, shows it busy, and says when it is
   const h = await openPanel({ confirm: true });
   await openPicker(h);
   expect(said()).toContain('abcdef1');
-  buttonOf('Tags', 'v1', 'Push tag v1').click();
+  buttonOf('Tags', 'v1', 'Push tag v1…').click();
   expect(h.asked(), 'asked first').not.toContain('pushTag');
   await settle();
   expect(h.prompts.confirmations).toMatchObject([{ title: 'Push tag v1?' }]);
   expect(h.latestAsk('pushTag').event).toMatchObject({ name: 'v1' });
 
   await openPicker(h);
-  expect(buttonOf('Tags', 'v1', 'Push tag v1').getAttribute('aria-busy')).toBe('true');
-  expect(buttonOf('Tags', 'v1', 'Delete local tag v1').disabled).toBe(true);
+  expect(buttonOf('Tags', 'v1', 'Push tag v1…').getAttribute('aria-busy')).toBe('true');
+  expect(buttonOf('Tags', 'v1', 'Delete local tag v1…').disabled).toBe(true);
   await h.answer('pushTag');
-  expect(buttonOf('Tags', 'v1', 'Push tag v1').getAttribute('aria-busy')).toBeNull();
+  expect(buttonOf('Tags', 'v1', 'Push tag v1…').getAttribute('aria-busy')).toBeNull();
   expect(h.prompts.notices).toMatchObject([{ title: 'Pushed tag v1' }]);
 });
 
@@ -147,7 +147,7 @@ it('deletes a tag here from its menu, unless the person thinks better of it', as
   await openPicker(h);
   row('Tags', 'v1').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
   await settle();
-  await choose('Delete local tag v1');
+  await choose('Delete local tag v1…');
   expect(h.prompts.confirmations).toMatchObject([{ title: 'Delete tag v1?', danger: true }]);
   expect(h.asked()).not.toContain('deleteTag');
 });

@@ -8,7 +8,7 @@
     :found="words ? found.length : undefined"
   >
     <template #beside>
-      <IconButton :icon="Trash2" label="Drop all stashes" size="sm" @click="clear" />
+      <IconButton :icon="Trash2" label="Drop all stashes…" size="sm" @click="clear" />
     </template>
     <Tree
       label="Stashes"
@@ -99,7 +99,7 @@ const actionsOf = (stash: Stash): RowAction[] => [
   { label: 'Copy message', icon: Copy, run: () => void window.electronAPI?.clipboard.writeText(messageOf(stash)) },
   { label: 'Apply (keep the stash)', icon: Check, run: () => send({ type: 'APPLY', index: stash.index }) },
   { label: 'Pop (apply and remove)', icon: ArrowDownToLine, run: () => send({ type: 'POP', index: stash.index }) },
-  { label: 'Drop', icon: Trash2, danger: true, run: () => void drop(stash.index) },
+  { label: 'Drop…', icon: Trash2, danger: true, run: () => void drop(stash.index) },
 ];
 
 const drop = (index: number) =>

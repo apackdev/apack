@@ -132,7 +132,7 @@ function actionsOf({ hash, parents }: Commit): RowAction[] {
     // A merge, or the first commit of all, has no one commit before it to be written upon anew
     ...(isHeld && parents.length === 1
       ? [
-          { label: 'Reword this commit', icon: Pencil, run: () => send({ type: 'START_REWORD', hash }) },
+          { label: 'Reword this commit…', icon: Pencil, run: () => send({ type: 'START_REWORD', hash }) },
           {
             label: 'Squash into the previous commit, keeping its message',
             icon: FoldVertical,
@@ -145,7 +145,7 @@ function actionsOf({ hash, parents }: Commit): RowAction[] {
           },
         ]
       : []),
-    { label: 'Tag this commit', icon: Tag, run: () => void tag(hash) },
+    { label: 'Tag this commit…', icon: Tag, run: () => void tag(hash) },
     ...(isHeld
       ? []
       : [
@@ -155,9 +155,9 @@ function actionsOf({ hash, parents }: Commit): RowAction[] {
             run: () => sendRemotes({ type: 'START_OPERATION', kind: 'cherry-pick', target: hash }),
           },
         ]),
-    { label: 'Revert this commit', icon: Undo2, run: () => void revert(hash) },
+    { label: 'Revert this commit…', icon: Undo2, run: () => void revert(hash) },
     {
-      label: 'Reset to this commit',
+      label: 'Reset to this commit…',
       icon: RotateCw,
       isBusy: resettingTo === hash,
       disabled: Boolean(resettingTo) && resettingTo !== hash,

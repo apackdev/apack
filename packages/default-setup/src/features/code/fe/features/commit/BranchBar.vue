@@ -25,7 +25,7 @@
         />
       </template>
     </Popover>
-    <IconButton :icon="GitBranchPlus" label="New branch" size="sm" @click="create" />
+    <IconButton :icon="GitBranchPlus" label="New branch…" size="sm" @click="create" />
     <IconButton
       :icon="ahead > 0 ? ArrowUpFromLine : ArrowDownToLine"
       :label="syncLabel"

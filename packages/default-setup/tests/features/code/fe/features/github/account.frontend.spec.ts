@@ -59,7 +59,7 @@ it('says a code is copied once it is, and offers to copy the next one GitHub giv
     value: { writeText: async (text: string) => void copied.push(text) },
   });
   const { send } = await draw('signingIn', { ...NOBODY, code: codeOf('AAAA-1111') });
-  byRole('button', 'Copy the code').click();
+  byRole('button', 'Copy code').click();
   await settle();
   expect(copied).toEqual(['AAAA-1111']);
   expect(byRole('button', 'Copied')).toBeTruthy();
@@ -69,7 +69,7 @@ it('says a code is copied once it is, and offers to copy the next one GitHub giv
   await nextTick();
 
   expect(document.body.textContent).toContain('BBBB-2222');
-  expect(byRole('button', 'Copy the code')).toBeTruthy();
+  expect(byRole('button', 'Copy code')).toBeTruthy();
 });
 
 it('signs in, with how the last sign-in ended beside it', async () => {

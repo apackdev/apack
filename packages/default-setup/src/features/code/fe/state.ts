@@ -65,7 +65,7 @@ import {
   type CodeTab,
   type TabOf,
 } from './tabs/tabs.ts';
-import { isAtOrUnder, movedPath, patternOf } from './utils/file-paths.ts';
+import { isAtOrUnder, lastNameOf, movedPath, patternOf } from './utils/file-paths.ts';
 import { terminalPool, viewSettingsOf } from './utils/terminal-pool.ts';
 
 const storage = surfaceStorage(ref('code'));
@@ -354,7 +354,7 @@ const codeState = state<CodeShape, CodeEvent>()({
       args: ({ path, checkoutOf }) => ({ path, checkoutOf }),
       done: (outcome, { input: { path, at, editorMode }, raise }) => {
         if (outcome.ok) raise({ type: 'OPEN_FILE', path: outcome.value, at, editorMode });
-        else notify({ kind: 'error', title: `Could not open ${path.split('/').at(-1)}`, text: outcome.failure.message });
+        else notify({ kind: 'error', title: `Couldn't open ${lastNameOf(path)}`, text: outcome.failure.message });
       },
     }),
     // One that isn't remembered is only found further down the next time
@@ -445,7 +445,7 @@ const codeState = state<CodeShape, CodeEvent>()({
     },
     SAVED: ({ from, failure }, { data }) => {
       const tab = tabWith(data.tabs, from);
-      const title = `Could not save ${tab ? nameOf(tab) : 'the file'}`;
+      const title = `Couldn't save ${tab ? nameOf(tab) : 'the file'}`;
       if (!data.closing?.saving.includes(from)) {
         if (failure !== undefined) notify({ kind: 'error', title, text: failure });
         return;
