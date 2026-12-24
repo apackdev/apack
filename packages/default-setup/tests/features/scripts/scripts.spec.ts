@@ -123,7 +123,7 @@ describe('running one', () => {
         output: { type: 'object', schema: { type: 'object', properties: { kind: { type: 'string' } } } },
       });
       return { ...output, searched };`;
-    const answer = await answerOf(ask('scripts', 'run', { script: { ...script, code }, params: { n: 'Is this known?' } }));
+    const answer = await answered(ask('scripts', 'run', { script: { ...script, code }, params: { n: 'Is this known?' } }));
     expect(answer).toEqual({ kind: 'bug', searched: ['crash'] });
     expect(calls).toHaveLength(2);
   });
