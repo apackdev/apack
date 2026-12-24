@@ -22,12 +22,12 @@ export function cliDirs(): CliDirs {
 }
 
 /** `~/apack` → the home directory's apack. */
-export function expandHome(input: string): string {
+function expandHome(input: string): string {
   return input === '~' || input.startsWith('~/') ? path.join(os.homedir(), input.slice(1)) : input;
 }
 
 /** Missing pieces of a monorepo checkout needed to launch a pack in it; empty when usable. */
-export function sourceAppProblems(root: string): string[] {
+function sourceAppProblems(root: string): string[] {
   const problems: string[] = [];
   if (!fs.existsSync(path.join(root, 'packages', 'entry-point.mjs'))) return ['not an apack checkout (no packages/entry-point.mjs)'];
   if (!fs.existsSync(path.join(root, 'node_modules', 'electron'))) problems.push('node_modules/electron is missing (run npm install)');

@@ -719,7 +719,7 @@ async function awaitShell(page: Page, condition: ShellCondition, timeout: number
 }
 
 /** The state a ready app is in, as the dot-path `waitForState` takes. */
-export const APP_READY_STATE = 'running.connected';
+const APP_READY_STATE = 'running.connected';
 
 /**
  * Waits until the app is ready to be driven, dismissing onboarding on the way.

@@ -133,7 +133,7 @@ export const privatePackageProblem = (specifier: string): string | undefined =>
  * Fails the bundle when pack code imports a private apack package or an export only the app loads (`APP_ONLY_EXPORTS`,
  * the elmdb databases): installed apack doesn't provide them to packs, so they would only fail later, at load.
  */
-export const rejectHostImportsPlugin = (): Plugin =>
+const rejectHostImportsPlugin = (): Plugin =>
   rejectImports(
     'reject-host-imports',
     new RegExp(`^(?:@apackdev/(?:host|pack-format|pack-build)(?:/.*)?|${Object.keys(APP_ONLY_EXPORTS).map(escapeRegExp).join('|')})$`),

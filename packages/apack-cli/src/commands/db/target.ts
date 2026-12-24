@@ -305,7 +305,7 @@ export async function withDatabase<T>(db: AppDatabase, use: () => Promise<T> | T
  * (its condition is "no pack was read", not "the rows are accounted for"). The types are only knowable from the
  * data, which is why this is asked of the open database rather than of the schema.
  */
-export function undeclaredEntityTypes(db: AppDatabase): Array<{ type: string; rows: number }> {
+function undeclaredEntityTypes(db: AppDatabase): Array<{ type: string; rows: number }> {
   const declared = db.schema.getRegisteredEntityTypes();
   return Object.entries(db.ears.getSchemaStats().entities)
     .filter(([type]) => !declared.has(type))

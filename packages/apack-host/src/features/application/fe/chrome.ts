@@ -7,11 +7,8 @@ import type {
   ContextMenuItem,
   MenuSpec,
   SurfaceChrome,
-  SurfaceStateChrome,
   SurfaceStateValue,
 } from '@apackdev/sdk/fe';
-
-export type { BreadcrumbItem, ComputedTrail, SurfaceChrome, SurfaceStateChrome, SurfaceStateValue };
 
 function isReadonlyArray<T>(value: T | readonly T[]): value is readonly T[] {
   return Array.isArray(value);

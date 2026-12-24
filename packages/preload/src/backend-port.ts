@@ -45,7 +45,7 @@ function toBytes(value: unknown): Uint8Array | undefined {
  * Uses the same `null` EOF sentinel as `@apackdev/link`'s `port()`, buffers early frames arriving before the
  * first `onData` listener attaches, and supports immediate host-notified close when main detects backend exit.
  */
-export function wrapMessagePort(port: BackendPortLike): {
+function wrapMessagePort(port: BackendPortLike): {
   transport: _BackendPortTransport;
   closeFromHost: () => void;
 } {

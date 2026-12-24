@@ -65,7 +65,7 @@ export function installedVersion(appPath: string): string | null {
 }
 
 /** Quit this bundle gracefully, including instances using nondefault profiles. Never kill it. */
-export async function quitApp(
+async function quitApp(
   product: string,
   log: (message: string) => void,
   appPath = path.join('/Applications', `${product}.app`),

@@ -11,7 +11,6 @@ import type settingsMachineRef from '../features/settings/fe/machine.ts';
 export type { Surface } from '@apackdev/sdk/fe';
 export { createFePackRegistry, type FePackRegistry } from './pack-store.ts';
 export { HOST } from '../refs.ts';
-export { hostState, type HostNet } from '../state.ts';
 export { hostManifest } from '../features/manifest.ts';
 export type { PackFERegistration } from '@apackdev/sdk/fe';
 export { describeFailure, type ShellClient, type ShellConnection, type ShellFailure } from './client.ts';
@@ -21,20 +20,12 @@ export type { ShellPackFrontends } from './pack-frontends.ts';
 
 // The app shell (`features/application/fe/`)
 export { createShell, type ShellRuntime } from '../features/application/fe/shell.ts';
-export { createShellState, type ShellState } from '../features/application/fe/machine.ts';
+export type { ShellState } from '../features/application/fe/machine.ts';
 export type { ShellShape } from '../features/application/fe/shell-scope.ts';
 export { withHostLast } from '../features/application/fe/surfaces.ts';
 export type { DeclaredSurface } from './surface-selection.ts';
 export { surfaceNavigationItems, type SurfaceNavigationItem } from './surface-navigation.ts';
 export { computeCrumbs, type BreadcrumbItem, type TrailSurfaceState, type UpdateData } from '../features/application/fe/trail.ts';
-export {
-  computeTrail,
-  topLevelState,
-  type ComputedTrail,
-  type SurfaceChrome,
-  type SurfaceStateChrome,
-  type SurfaceStateValue,
-} from '../features/application/fe/chrome.ts';
 export type { ShellNotify, ShellOptions, ShellParams, ShellStorage } from '../features/application/fe/types.ts';
 
 // What the palette lists and searches, and what needs the person (`features/application/fe/{palette,attention.ts}`)

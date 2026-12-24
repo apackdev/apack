@@ -43,4 +43,4 @@ export {
 } from './layout.ts';
 export type { LoadedPackEntry, PackArchive, PackBuild, PackIntegrity } from './layout.ts';
 
-export { compileSettingsDefinition, settingsDefinitionProblems } from '../features/settings/compile.ts';
+export { settingsDefinitionProblems } from '../features/settings/compile.ts';
