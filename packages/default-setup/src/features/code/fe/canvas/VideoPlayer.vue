@@ -9,7 +9,8 @@
     @can-play="restoreSavedTime"
   >
     <media-provider />
-    <media-video-layout color-scheme="dark" />
+    <!-- Its other layout, for a small player, is made for touch: its menu comes up at the foot of the window -->
+    <media-video-layout color-scheme="dark" small-when="never" />
   </media-player>
 </template>
 
@@ -59,3 +60,10 @@ const source = computed(() => ({
   type: MIME_TYPES[props.filePath.split('.').pop()?.toLowerCase() ?? ''] ?? 'video/mp4',
 }));
 </script>
+
+<style scoped>
+/* Casting needs a script from Google, and the window loads none but the app's own */
+:deep(.vds-google-cast-button) {
+  display: none;
+}
+</style>
