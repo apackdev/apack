@@ -6,13 +6,13 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { describePack, frontendModulesOf } from '@apackdev/sdk/framework';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import mini from '../../../sdk/tests/generated/mini/pack.ts';
-import { typedDoors } from '../../src/pack/doors.ts';
+import mini from '../../../../sdk/tests/generated/mini/pack.ts';
+import { typedDoors } from '../../../src/pack-build/pack/doors.ts';
 import { FRONTEND_ENTRY } from '@apackdev/host/pack-format';
-import { frontendModules } from '../../src/pack/frontend.ts';
-import { listPack, readPackText } from '../../src/pack/listing.ts';
+import { frontendModules } from '../../../src/pack-build/pack/frontend.ts';
+import { listPack, readPackText } from '../../../src/pack-build/pack/listing.ts';
 
-const miniRoot = path.join(import.meta.dirname, '../../../sdk/tests/generated/mini');
+const miniRoot = path.join(import.meta.dirname, '../../../../sdk/tests/generated/mini');
 
 it('writes the doors whose types and behavior the SDK proves', async () => {
   const modules = frontendModulesOf(mini).map((module) => ({ ...module, file: `${miniRoot}/src/features/${module.at[1]}/feature.ts` }));

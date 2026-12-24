@@ -10,7 +10,7 @@ import {
   type PackDiagnostic,
   type PackValidation,
   type SkippedPackCheck,
-} from '@apackdev/pack-build';
+} from '../pack-build/index.ts';
 import { GENERATED_DIR, PACK_FILE } from '@apackdev/host/pack-format';
 import { readPackBuild } from '@apackdev/host/packs';
 import { readPackReceipt, staleBuildReason } from '@apackdev/host/build/pack-receipt';

@@ -78,7 +78,7 @@ const BY_PATH: Record<string, readonly string[]> = {
     ]),
   ),
   // The generated doors that the SDK's type tests are written over, which it holds to what the generator writes
-  'apack-pack-build': ['packages/sdk/tests/generated/mini'],
+  'tools': ['packages/sdk/tests/generated/mini'],
   'internal-repo-checks': [
     'scripts',
     'build',
@@ -104,8 +104,8 @@ const around = (files: readonly string[]) =>
     });
 
 /**
- * What an import of a workspace reads: what its `exports` name, and how that is compiled. Of source beside its build a
- * pack takes the build, others the source. A bundle is no build of the source that is exported beside it: it is a package
+ * What an import of a workspace reads: what its `exports` name, and how that is compiled. Of source beside a build a
+ * pack takes the build. Others take the source, and with it a bundle, which is no build of that source: it is a package
  * (`dist/package`), with a manifest of its own
  */
 function exportedBy(dir: string, toPack: boolean): string[] {
@@ -119,8 +119,9 @@ function exportedBy(dir: string, toPack: boolean): string[] {
     named.filter((file) => file.includes('/')),
     (file) => file.split('/')[0]!,
   );
-  const isBuildOfSource = folders.has('src') && folders.get('dist')?.some((file) => !file.startsWith('dist/package/'));
-  if (isBuildOfSource) folders.delete(toPack ? 'src' : 'dist');
+  const built = folders.get('dist') ?? [];
+  if (toPack && built.length > 0) folders.delete('src');
+  else if (folders.has('src') && built.some((file) => !file.startsWith('dist/package/'))) folders.delete('dist');
   return [...files, ...[...folders.values()].map(around)].map((name) => `packages/${dir}/${name}`);
 }
 

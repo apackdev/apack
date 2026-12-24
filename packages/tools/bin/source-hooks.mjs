@@ -4,7 +4,7 @@
 // included: the condition is taken away from it, for a process whose NODE_OPTIONS sets it for every import.
 const SOURCE_CONDITION = '@apackdev/source';
 /** A workspace package's source, relative to the checkout */
-const OWN_CODE = /^packages\/(?:apack-[^/]+|sdk|ui|host|tools)\/(?!dist\/)/;
+const OWN_CODE = /^packages\/(?:sdk|ui|host|tools)\/(?!dist\/)/;
 
 let checkout = '';
 

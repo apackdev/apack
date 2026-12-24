@@ -12,7 +12,7 @@ The engine's types are `@elmdb/ears`' (elmdb's [`packages/ears`](https://github.
 - `packages/sdk/src/types/entities.ts`: the SDK's `EARS`, aliasing the engine's types
 - `packages/sdk/src/define/{fields,entity}.ts`: the field builders, `RowOf` (what a stored row of an entity is) and `NewOf` (what a new one takes, where a field with a default may be left out)
 - `packages/sdk/src/generated/index.ts`: `SchemaOf`, `PackEars` and what a door reads off a module (`EntitiesIn`, `RelationsIn`, `RolesIn`, `RanksIn`)
-- `packages/apack-pack-build/src/pack/doors.ts`: the door itself, `#generated/ears`, which names the modules that store something and no fact of theirs
+- `packages/tools/src/pack-build/pack/doors.ts`: the door itself, `#generated/ears`, which names the modules that store something and no fact of theirs
 
 ## The contract
 
@@ -130,7 +130,7 @@ The engine's types are `@elmdb/ears`' (elmdb's [`packages/ears`](https://github.
    - default-setup: `tests/typed-query-builder.spec.ts`, `branded-entity-id.spec.ts`, `entity-shape-registry.spec.ts`, `sdk-type-safety.spec.ts`, and `npm run typecheck:pack`
    - `@apackdev/sdk`: `tests/generated/doors.spec.ts`, over the doors of a small pack, as a build writes them
 3. **Mutation-check every rule you touch.** Break it on purpose and confirm a test fails.
-4. **Check editor completions and error messages.** `packages/apack-pack-build/tests/pack/completions.spec.ts` asks the TypeScript language service what it offers at the positions below, over that same small pack's doors. Extend it when you add a field or name parameter, and still look at anything it doesn't cover.
+4. **Check editor completions and error messages.** `packages/tools/tests/pack-build/pack/completions.spec.ts` asks the TypeScript language service what it offers at the positions below, over that same small pack's doors. Extend it when you add a field or name parameter, and still look at anything it doesn't cover.
    - Field positions should list the entity's fields: `query('X').pick(['|'])`, `.where('|')`, `.orderBy('|')` and `getAttr(id, '|')`.
    - Entity-name positions should list entity names: `query('|')`, `newId('|')`, `.out(kind, '|')`, `.ofType('|')`.
    - Relation-kind positions should list the pack's kinds: `.out('|')`, `.link('|', id)`, `.linkedTo('|', id)`.
@@ -146,7 +146,7 @@ The engine's types are `@elmdb/ears`' (elmdb's [`packages/ears`](https://github.
 - **Union field typing (2026-09-14).**
   - What happened: to make brain's trigger queries compile against the new `Node` union, the field parameters were rewritten as conditional and mapped types. That added runtime field names and union-member fields to every field-keyed API.
   - Why tests missed it: everything compiled and every type test passed. But field completions disappeared from `pick`, `pickOne`, `getAttr` and every other field-keyed call, and typo errors became "not assignable to type 'never'".
-  - Resolution: reverted, and the two queries use the untyped `untypedQuery` (`@apackdev/sdk/ears`). `packages/apack-pack-build/tests/pack/completions.spec.ts` guards these positions.
+  - Resolution: reverted, and the two queries use the untyped `untypedQuery` (`@apackdev/sdk/ears`). `packages/tools/tests/pack-build/pack/completions.spec.ts` guards these positions.
 - **`query('user-note')` compiled: the dash heuristic (investigated 2026-09-18; resolved by the split below).**
   - What it was: `EntityId<E>` is `` `${string}-${string}` `` with an *optional* `__entity` brand. The query and
     write entry points each took a name *or* an id, and the dash was the only thing telling those apart. So a misspelled

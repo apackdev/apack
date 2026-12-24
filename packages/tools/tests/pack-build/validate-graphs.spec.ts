@@ -2,10 +2,10 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { validatePackGraphs, type MachineSource } from '../src/validate-graphs.ts';
+import { validatePackGraphs, type MachineSource } from '../../src/pack-build/validate-graphs.ts';
 
 const dirs: string[] = [];
-const repoNodeModules = path.resolve(import.meta.dirname, '../../../node_modules');
+const repoNodeModules = path.resolve(import.meta.dirname, '../../../../node_modules');
 
 function listFilesRecursive(dir: string, base = dir): string[] {
   const out: string[] = [];

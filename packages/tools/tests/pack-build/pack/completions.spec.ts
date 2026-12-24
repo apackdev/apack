@@ -7,11 +7,11 @@ import { definePack, type PaletteEntry } from '@apackdev/sdk/define';
 import { describePack, frontendModulesOf } from '@apackdev/sdk/framework';
 import ts from 'typescript';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { notes } from '../../../sdk/tests/generated/mini/src/features/notes/feature.ts';
+import { notes } from '../../../../sdk/tests/generated/mini/src/features/notes/feature.ts';
 import { FRONTEND_ENTRY } from '@apackdev/host/pack-format';
-import { frontendModules } from '../../src/pack/frontend.ts';
+import { frontendModules } from '../../../src/pack-build/pack/frontend.ts';
 
-const SDK = path.join(import.meta.dirname, '../../../sdk');
+const SDK = path.join(import.meta.dirname, '../../../../sdk');
 const MINI = path.join(SDK, 'tests/generated/mini');
 
 /** `|name|` marks a position, and what is offered there goes by that name below */

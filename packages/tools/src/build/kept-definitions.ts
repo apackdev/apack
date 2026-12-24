@@ -8,7 +8,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { hash } from 'node:crypto';
 import ts from 'typescript';
-import type { LanguageSource } from '@apackdev/pack-build';
+import type { LanguageSource } from '../pack-build/index.ts';
 import { GENERATED_DIR } from '@apackdev/host/pack-format';
 import { packInputFiles } from '@apackdev/host/build/pack-inputs';
 import { changedPackBuildInputs, readPackBuildInputs, type PackBuildInputs } from '@apackdev/host/build/pack-receipt';

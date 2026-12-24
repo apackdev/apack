@@ -5,7 +5,7 @@ import * as path from 'node:path';
 import { defineFeature, definePack, entity, object, relation, text, type Pack } from '@apackdev/sdk/define';
 import { frontendModulesOf } from '@apackdev/sdk/framework';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { definitionProblems } from '../../src/pack/checks.ts';
+import { definitionProblems } from '../../../src/pack-build/pack/checks.ts';
 
 let root: string;
 const write = (files: Record<string, string>) => {

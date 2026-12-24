@@ -7,7 +7,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
-import { compileContent } from '@apackdev/pack-build';
+import { compileContent } from '../pack-build/index.ts';
 import { PACK_SNAPSHOT_FORMAT, type PackSnapshot } from '@apackdev/host/pack-format';
 import { discoverDevPackFrontends } from '@apackdev/host/build/discover';
 import {

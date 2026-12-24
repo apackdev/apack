@@ -22,7 +22,7 @@ describe('a workspace with source', () => {
     const withSource = population(
       'workspaces with source',
       [...WORKSPACES.keys()].filter((dir) => fs.existsSync(inPackages(dir, 'src'))),
-      { atLeast: 10 },
+      { atLeast: 7 },
     );
     const withSuite = new Set(SUITES.map(({ cwd }) => path.basename(cwd)));
     expect(withSource.filter((dir) => !withSuite.has(dir))).toEqual([]);

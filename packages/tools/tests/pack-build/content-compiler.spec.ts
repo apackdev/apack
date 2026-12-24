@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { ContentCompileContext } from '@apackdev/sdk/build';
 import { CONTENT_INDEX_FILE } from '@apackdev/sdk/content';
 import type { ContentFormat } from '@apackdev/sdk/define';
-import { compileContent, type ContentToCompile } from '../src/content-compiler.ts';
+import { compileContent, type ContentToCompile } from '../../src/pack-build/content-compiler.ts';
 
 let root: string;
 let out: string;

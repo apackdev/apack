@@ -3,7 +3,7 @@ import * as path from 'node:path';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { createRequire } from 'node:module';
 import type { ViteDevServer } from 'vite';
-import { readPackText } from '@apackdev/pack-build';
+import { readPackText } from '../pack-build/index.ts';
 import { packHostVersion } from '../app/host-version';
 import { findPackRoot } from '../utils';
 import {

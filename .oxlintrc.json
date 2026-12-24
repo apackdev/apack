@@ -21,7 +21,7 @@
     // Not written this way yet: `npm run lint:fix` does it for all of them at once
     { "files": ["packages/{tools,preload,renderer}/**"], "rules": { "apack/file-names": "off" } },
     // These of the tools' folders are
-    { "files": ["packages/tools/{src,tests}/testing/**"], "rules": { "apack/file-names": "error" } },
+    { "files": ["packages/tools/{src,tests}/{pack-build,testing}/**"], "rules": { "apack/file-names": "error" } },
     { "files": ["packages/*/tests/**"], "rules": { "apack/test-waits": "error" } },
     // Programs that stand in for the agents' own, and no tests
     { "files": ["packages/default-setup/tests/_support/fake-agents/**"], "rules": { "apack/test-waits": "off" } },

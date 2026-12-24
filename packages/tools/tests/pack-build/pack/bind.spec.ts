@@ -1,5 +1,5 @@
 // A pack that its `pack.ts` defines, taken by the app: what its build wrote down of it, and the code it holds.
-import { describeImportedPack } from '../../../apack-pack-build/src/index.ts';
+import { describeImportedPack } from '../../../src/pack-build/index.ts';
 import { defineFeature, definePack, entity, relation, text, type AnyFeature } from '@apackdev/sdk/define';
 import { state } from '@apackdev/state';
 import * as fs from 'node:fs';

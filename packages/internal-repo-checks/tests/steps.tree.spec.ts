@@ -40,7 +40,7 @@ it('runs what a feature is compiled into, and nothing of a package below it', ()
       'test:e2e',
     ]),
   );
-  for (const dir of ['sdk', 'host', 'ui', 'apack-pack-build', 'main', 'renderer']) {
+  for (const dir of ['sdk', 'host', 'ui', 'tools', 'main', 'renderer']) {
     expect(reached).not.toContain(`test:unit:${dir}`);
     expect(reached).not.toContain(`typecheck:${dir}`);
   }
@@ -86,7 +86,12 @@ it('reads of a workspace what its importers read, and nothing of what the app st
 it('reads for the pack the packages it names as they are published, and nothing of what those are made of', () => {
   for (const step of stepsNamed('typecheck:default-setup,test:unit:default-setup:*')) {
     expect(readsFile(step, 'packages/tools/dist/package/dist/testing/harness.js'), step.name).toBe(true);
-    for (const file of ['tools/src/testing/harness.ts', 'host/src/bus/index.ts', 'tools/dist/package/dist/index.js'])
+    for (const file of [
+      'tools/src/testing/harness.ts',
+      'tools/src/pack-build/index.ts',
+      'host/src/bus/index.ts',
+      'tools/dist/package/dist/index.js',
+    ])
       expect(readsFile(step, `packages/${file}`), `${step.name}: ${file}`).toBe(false);
   }
 });

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { packValidation, type PackDiagnostic } from '../src/diagnostics.ts';
+import { packValidation, type PackDiagnostic } from '../../src/pack-build/diagnostics.ts';
 
 it('never calls a pack valid when something could not be looked at, and always invalid for an error', () => {
   const skipped = [{ check: 'state graphs', reason: 'There is no tsconfig.json' }];

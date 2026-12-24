@@ -5,7 +5,7 @@ import * as path from 'node:path';
 import { definePack, type ScriptDefinition } from '@apackdev/sdk/define';
 import { afterAll, describe, expect, it } from 'vitest';
 import { scriptText } from '@apackdev/sdk/framework';
-import { asWritten, atTheEdge, scriptProblems } from '../../src/pack/scripts.ts';
+import { asWritten, atTheEdge, scriptProblems } from '../../../src/pack-build/pack/scripts.ts';
 
 const shout = (word: string) => word.toUpperCase();
 /** A script as the bundle of its pack has it */

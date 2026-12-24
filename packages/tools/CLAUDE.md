@@ -16,6 +16,7 @@ src/command-args.ts    the refusal of an argument a command doesn't take
 src/utils.ts           the pack a command is in, the data dir it means, versions
 src/commands/          one module per command; add/ per `apack pack add` entity, db/ per `apack db` command
 src/build/             the build, the development loop, and the rules a pack is held to
+src/pack-build/        what a pack's sources are compiled to: its generated modules and its content (its own guide)
 src/testing/           what a pack is tested with, which is a bundle of its own (its own guide)
 src/app/               the app a command runs against, its data dirs, and what a session holds
 templates/             the files `init` and `add` write, as ordinary pack code (`src/templates.ts`)
@@ -34,7 +35,7 @@ is one process, which does this in order, printing what each stage took:
 |---|---|
 | | Takes the pack's build lock (`build-lock.ts`). A second build says whom it waits for; `export` takes the lock too |
 | `inputs` | Hashes what the build is made from: the pack's own files, npm's record of the install, and the packages a checkout links (`@apackdev/host/build/pack-receipt`). `tests/`, `drive/` and `CLAUDE.md` files are none of it |
-| `codegen` | Writes the typed doors of `src/__generated__/`, which the pack's own modules import, or leaves them when they are what the sources ask for. What they need is read in the pack's files, not run (`listPack`, `@apackdev/pack-build`) |
+| `codegen` | Writes the typed doors of `src/__generated__/`, which the pack's own modules import, or leaves them when they are what the sources ask for. What they need is read in the pack's files, not run (`listPack`, `@apackdev/tools/pack-build`) |
 | | Ends here when `dist` is already this build: its receipt names these inputs, and no output changed |
 | `rules` | The pack's source rules (`pack-rules.ts`) |
 | `backend` | esbuild: `runtime/index.cjs`, and each of `build.workers` whole (`be-bundler.ts`). That bundle is then run, in this process, and what it exports is the pack (`pack-definition.ts`): the manifest, the frontend entry of `src/__generated__/` and every later stage are made from it. When it fails, nothing after it runs |
@@ -139,7 +140,7 @@ through `scripts/app-dev.mjs`, so a pack's session and the app's own have one im
 `pack validate` reports them, over the source and the tests, and `pack test` applies them to `tests/`. The pack the app ships
 is held to them by `check:default-setup`, a step of `npm run chain`. A pack may leave one of the switchable ones out through
 `checks.allow` in its `pack.ts`. `pack-features.ts` has the rule on how features reach each other. What a state machine may do is checked with types,
-by `@apackdev/pack-build`.
+by `@apackdev/tools/pack-build`.
 
 A pack names its own modules through `#` imports in its `package.json`, each naming a file that is there, so esbuild,
 Vite and Node resolve them without help from here. It compiles against the `@apackdev` packages' `dist` like any pack

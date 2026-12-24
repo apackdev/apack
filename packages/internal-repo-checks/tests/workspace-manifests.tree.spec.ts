@@ -102,9 +102,8 @@ describe('workspace manifests', () => {
 const MAY_NAME: Record<string, readonly string[]> = {
   '@apackdev/sdk': [],
   '@apackdev/ui': ['@apackdev/sdk'],
-  '@apackdev/pack-build': ['@apackdev/sdk', '@apackdev/host'],
   '@apackdev/host': ['@apackdev/sdk'],
-  '@apackdev/tools': ['@apackdev/sdk', '@apackdev/pack-build', '@apackdev/host', '@apackdev/ui'],
+  '@apackdev/tools': ['@apackdev/sdk', '@apackdev/host', '@apackdev/ui'],
   // The published packages, as any pack
   '@app/default-setup': ['@apackdev/sdk', '@apackdev/ui', '@apackdev/tools'],
   '@app/server': ['@apackdev/sdk', '@apackdev/host'],

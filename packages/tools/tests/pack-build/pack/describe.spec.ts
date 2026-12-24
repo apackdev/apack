@@ -4,7 +4,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { defineAction, defineFeature, definePack, entity, text } from '@apackdev/sdk/define';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { describeImportedPack } from '../../src/pack/describe.ts';
+import { describeImportedPack } from '../../../src/pack-build/pack/describe.ts';
 
 let root: string;
 beforeEach(() => {

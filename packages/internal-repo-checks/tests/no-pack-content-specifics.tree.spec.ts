@@ -5,7 +5,7 @@ import { expect, it } from 'vitest';
 import { population } from '@apackdev/sdk/testing';
 
 const PACKAGES = path.resolve(import.meta.dirname, '../..');
-const SCANNED = ['sdk/src/build', 'sdk/src/content', 'apack-pack-build/src'];
+const SCANNED = ['sdk/src/build', 'sdk/src/content', 'tools/src/pack-build'];
 
 /** The entity types of the pack the app ships */
 const ENTITY_TYPES = population(

@@ -1,5 +1,5 @@
 // `apack pack validate`: which checks it makes of a pack, which it can't make, and what it says of the result. What each
-// check finds is its own spec's: `@apackdev/pack-build`'s, and `pack-rules.spec.ts` here.
+// check finds is its own spec's: `@apackdev/tools/pack-build`'s, and `pack-rules.spec.ts` here.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';

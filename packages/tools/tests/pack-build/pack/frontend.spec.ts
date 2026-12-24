@@ -11,7 +11,7 @@ import { frontendRegistrationOf, type PackFrontend } from '@apackdev/sdk/fe';
 import { describePack, frontendModulesOf } from '@apackdev/sdk/framework';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { FRONTEND_ENTRY } from '@apackdev/host/pack-format';
-import { frontendModules } from '../../src/pack/frontend.ts';
+import { frontendModules } from '../../../src/pack-build/pack/frontend.ts';
 
 const pack = definePack({
   id: 'mine',
@@ -70,7 +70,7 @@ async function importEntry(): Promise<PackFrontend> {
     loader: { '.vue': 'js' },
     // The same Vue as draws it below
     alias: { vue: import.meta.resolve('vue').replace('file://', '') },
-    nodePaths: [path.join(import.meta.dirname, '../../../../node_modules')],
+    nodePaths: [path.join(import.meta.dirname, '../../../../../node_modules')],
     logLevel: 'silent',
   });
   return ((await import(pathToFileURL(path.join(outdir, 'fe.mjs')).href)) as { default: PackFrontend }).default;

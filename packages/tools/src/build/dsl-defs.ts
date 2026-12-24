@@ -5,7 +5,7 @@ import * as path from 'node:path';
 import { isBuiltin } from 'node:module';
 import type { Plugin } from 'rollup';
 import ts from 'typescript';
-import type { LanguageSource } from '@apackdev/pack-build';
+import type { LanguageSource } from '../pack-build/index.ts';
 import { isPackInputPath } from '@apackdev/host/build/pack-inputs';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { readPackTsconfig, type PackTsconfig } from './pack-tsconfig.ts';

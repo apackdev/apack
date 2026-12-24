@@ -1,5 +1,5 @@
 // The files of a pack's `src/__generated__/`: which of them are the ones its sources ask for, and writing those that
-// aren't. What each says is `@apackdev/pack-build`'s.
+// aren't. What each says is `@apackdev/tools/pack-build`'s.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { hash } from 'node:crypto';

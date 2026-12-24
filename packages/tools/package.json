@@ -4,6 +4,7 @@
   "private": true,
   "description": "The apack command line: scaffolds, builds, tests and installs packs, and looks after an installed app. With it comes what a pack's tests run on",
   "type": "module",
+  "sideEffects": false,
   "bin": {
     "apack": "bin/apack.mjs"
   },
@@ -42,7 +43,8 @@
     "./testing/harness": {
       "types": "./dist/package/dist/testing/harness.d.ts",
       "default": "./dist/package/dist/testing/harness.js"
-    }
+    },
+    "./pack-build": "./src/pack-build/index.ts"
   },
   "peerDependencies": {
     "@playwright/test": ">=1.40.0",
@@ -67,14 +69,17 @@
   "dependencies": {
     "@apackdev/host": "*",
     "@apackdev/link": "0.1.0",
-    "@apackdev/pack-build": "*",
     "@apackdev/sdk": "*",
+    "@apackdev/state": "0.1.0",
+    "@elmdb/ears": "0.1.0",
     "@octokit/rest": "^21.1.1",
     "@vitejs/plugin-vue": "^6.0.1",
     "ajv": "^8.20.0",
     "autoprefixer": "^10.4.14",
     "env-paths": "^3.0.0",
     "esbuild": "^0.25.0",
+    "mdast-util-from-markdown": "^2.0.2",
+    "mdast-util-to-markdown": "^2.1.2",
     "rollup": "^4.60.1",
     "rollup-plugin-dts": "^6.4.1",
     "semver": "^7.8.6",
@@ -82,16 +87,16 @@
     "typescript": "^5.8.3",
     "vite": "^7.3.8",
     "vue": "^3.5.18",
+    "yaml": "^2.9.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@apackdev/ui": "*",
-    "@elmdb/ears": "0.1.0",
+    "@types/mdast": "^4.0.4",
     "@types/semver": "^7.8.0",
     "chokidar": "^3.6.0",
     "es-module-lexer": "^1.7.0",
     "tsx": "^4.23.15",
-    "vitest": "^4.1.12",
-    "yaml": "^2.9.1"
+    "vitest": "^4.1.12"
   }
 }

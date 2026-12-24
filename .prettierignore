@@ -8,7 +8,7 @@ docs/
 
 # Written by a tool, which would write it back its own way
 package-lock.json
-# apack pack build, as packages/apack-pack-build/tests/pack/doors.spec.ts holds it
+# apack pack build, as packages/tools/tests/pack-build/pack/doors.spec.ts holds it
 packages/sdk/tests/generated/mini/src/__generated__/
 # npm run sdk-modules:update -w @apackdev/host
 packages/host/src/packs/runtime/sdk-modules.ts

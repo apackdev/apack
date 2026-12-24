@@ -3,7 +3,7 @@ import { defineFeature, definePack, entity, id, relation, text, type Entity } fr
 import { describePack } from '@apackdev/sdk/framework';
 import type { RankDeclaration } from '@elmdb/ears';
 import { expect, it } from 'vitest';
-import { databaseProblems } from '../../src/pack/database.ts';
+import { databaseProblems } from '../../../src/pack-build/pack/database.ts';
 
 function problemsOf(entities: Record<string, Entity>, ranks?: Record<string, RankDeclaration>): string[] {
   const notes = defineFeature({ description: 'Notes', entities, relations: { cites: relation() }, ranks });

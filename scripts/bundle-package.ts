@@ -150,17 +150,11 @@ const FROM_RELEASES = [
   ]),
 ];
 const inlinedPkgs = [...SHARED_INSTANCE_PACKAGES, ...FROM_RELEASES].map((name) => ({ name, manifest: workspaceManifest(name) }));
-const PRIVATE_INLINED = [
-  ['@apackdev/host', 'host'],
-  ['@apackdev/pack-build', 'apack-pack-build'],
-] as const;
-const privateInlinedPkgs = PRIVATE_INLINED.map(([, dir]) =>
-  JSON.parse(fs.readFileSync(path.join(repoRoot, 'packages', dir, 'package.json'), 'utf-8')),
-);
-const PRIVATE_NAMES = PRIVATE_INLINED.map(([name]) => name);
-const PRIVATE_SET = new Set<string>(PRIVATE_NAMES);
+/** Private to the app and in no registry, so it is inlined from source */
+const HOST = '@apackdev/host';
+const hostManifest = JSON.parse(fs.readFileSync(path.join(repoRoot, 'packages/host/package.json'), 'utf-8'));
 const SHARED = new Set<string>(SHARED_INSTANCE_PACKAGES);
-const INLINED = new Set([...SHARED, ...FROM_RELEASES, ...PRIVATE_NAMES]);
+const INLINED = new Set([...SHARED, ...FROM_RELEASES, HOST]);
 
 const builtins = new Set([...builtinModules, ...builtinModules.map((m) => `node:${m}`)]);
 
@@ -175,24 +169,24 @@ const externalizeAllButInlined: Plugin = {
 };
 
 function versionOf(name: string): string {
-  // The package's own ranges win; inlined shared-instance and private workspace code brings their ranges
+  // The package's own ranges win; what is inlined of the shared-instance packages and of the host brings theirs
   const sources: Array<Record<string, string> | undefined> = [
     pkg.dependencies,
     pkg.peerDependencies,
     ...inlinedPkgs.flatMap(({ manifest }) => [manifest.dependencies, manifest.peerDependencies]),
-    ...privateInlinedPkgs.map((manifest) => manifest.dependencies),
+    hostManifest.dependencies,
   ];
   for (const source of sources) {
     if (source?.[name]) return source[name];
   }
-  throw new Error(`${pkg.name} bundle imports ${name}, which neither ${pkg.name}, the inlined packages nor private workspaces declare`);
+  throw new Error(`${pkg.name} bundle imports ${name}, which neither ${pkg.name}, the inlined packages nor the host declare`);
 }
 
 const externalizeAllButHost: Plugin = {
   name: 'externalize-all-but-host',
   setup(b) {
     b.onResolve({ filter: /^[^./]/ }, (args) => {
-      if (args.kind === 'entry-point' || PRIVATE_SET.has(packageName(args.path))) return undefined;
+      if (args.kind === 'entry-point' || packageName(args.path) === HOST) return undefined;
       return { path: args.path, external: true };
     });
   },
@@ -260,8 +254,8 @@ async function main(): Promise<void> {
       dependencies[shared.name] = shared.version;
     }
   }
-  // Private workspace packages and what the SDK takes from a release are inlined, never installed
-  for (const name of PRIVATE_NAMES) delete dependencies[name];
+  // The host and what the SDK takes from a release are inlined, never installed
+  delete dependencies[HOST];
   for (const name of FROM_RELEASES) delete dependencies[name];
 
   for (const file of config.copy ?? []) {

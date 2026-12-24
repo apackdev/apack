@@ -32,7 +32,7 @@ const NEVER_READ = new Set([
   '.eslintcache',
   '.turbo',
   '.vite',
-  // Guidance for whoever works on the pack. Content and help leave it out as well (`@apackdev/pack-build`)
+  // Guidance for whoever works on the pack. Content and help leave it out as well (`@apackdev/tools/pack-build`)
   'CLAUDE.md',
 ]);
 

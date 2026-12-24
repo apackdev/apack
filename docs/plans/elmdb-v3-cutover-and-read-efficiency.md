@@ -102,7 +102,7 @@ and the affected store in UI, CLI and diagnostics. Retire assumptions about `isO
 
 Generate one pack-facing model from the [manifest](../../packages/sdk/src/framework/pack-manifest.ts),
 [declarations](../../packages/sdk/src/define/entity.ts) and
-[host schema](../../packages/host/src/database/schema.ts). Port the [generator](../../packages/apack-pack-build/src/pack/doors.ts)
+[host schema](../../packages/host/src/database/schema.ts). Port the [generator](../../packages/tools/src/pack-build/pack/doors.ts)
 and its callers together. V3 returns `{ id, typeName, trashed, fields }` and has explicit create,
 patch, link and batch operations. Keep engine administration out of pack code. A permanent facade
 emulating the old fluent API would hide missing semantics. Fail generation on an unsupported
