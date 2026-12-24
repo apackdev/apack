@@ -4,7 +4,6 @@ import type { BlockDefinition } from '../blocks/types.ts';
 import type { ContentWriter } from '../content/writers.ts';
 import { _appSettingsDefinition } from '../define/app-settings.ts';
 import type { CatalogPack } from '../framework/pack-catalog.ts';
-import type { HelpArticle } from '../framework/pack-help.ts';
 import type { SettingsCatalog } from '../framework/pack-settings.ts';
 import type { ProjectionDefinition } from '../framework/projections.ts';
 import type { FeatureRef } from '../ids/refs.ts';
@@ -31,13 +30,10 @@ export interface TestPacks {
   readonly contentWriters: Map<string, ContentWriter>;
   /** Appliers by pack id */
   readonly appliers: Map<string, ContentApplier[]>;
-  readonly help: Map<string, HelpArticle[]>;
   /** Entity types by the name they're declared under, over the registered packs' */
   readonly earsEntities: Map<string, string>;
   /** Relation kinds by the name they're declared under, over the registered packs' */
   readonly earsRelKinds: Map<string, string>;
-  /** Roles by the name they're declared under, over the registered packs' */
-  readonly earsRoles: Map<string, string>;
   /** Empties every lookup */
   clear(): void;
 }
@@ -51,10 +47,8 @@ function createTestPacks(): TestPacks {
     services: new Map<string, unknown>(),
     contentWriters: new Map<string, ContentWriter>(),
     appliers: new Map<string, ContentApplier[]>(),
-    help: new Map<string, HelpArticle[]>(),
     earsEntities: new Map<string, string>(),
     earsRelKinds: new Map<string, string>(),
-    earsRoles: new Map<string, string>(),
   };
   const projections: TestPacks['projections'] = [];
   const catalog: CatalogPack[] = [];
@@ -108,13 +102,13 @@ export function testPacksView(registered?: PackRegistryView): PackRegistryView {
     settingsCatalog: () => registered?.settingsCatalog() ?? appSettings,
     onCatalogChanged: (listener) => registered?.onCatalogChanged(listener) ?? (() => {}),
     surfaceDefaults: () => registered?.surfaceDefaults() ?? {},
-    help: () => ({ articles: [...(registered?.help().articles ?? []), ...[...testPacks.help.values()].flat()] }),
+    help: () => registered?.help() ?? { articles: [] },
     earsNames: () => {
       const base = registered?.earsNames() ?? { entities: {}, relKinds: {}, roles: {} };
       return {
         entities: { ...base.entities, ...Object.fromEntries(testPacks.earsEntities) },
         relKinds: { ...base.relKinds, ...Object.fromEntries(testPacks.earsRelKinds) },
-        roles: { ...base.roles, ...Object.fromEntries(testPacks.earsRoles) },
+        roles: base.roles,
       };
     },
   };

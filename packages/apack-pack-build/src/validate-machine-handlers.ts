@@ -97,7 +97,7 @@ function isDateGlobal(expr: ts.Expression): boolean {
 
 /**
  * Structurally identifies `@apackdev/state`'s `State<S, E, A, G>` return type without relying on a
- * `node_modules/@apackdev/state/` path regex (so linked checkouts and compiled `.d.ts` facades work).
+ * `node_modules/@apackdev/state/` path regex (so linked checkouts and compiled declarations work).
  */
 function stateTypeDeclFile(type: ts.Type): string | undefined {
   const symbol = type.getSymbol();
@@ -114,8 +114,8 @@ function isStateDefinitionCall(call: ts.CallExpression, checker: ts.TypeChecker)
   const sigDecl = sig?.getDeclaration();
   if (!sigDecl) return false;
   const sigFile = sigDecl.getSourceFile();
-  // Accept calls whose signature is declared in @apackdev/state's types file OR in a compiled .d.ts
-  // facade (where tsc inlined the FunctionTypeNode), while rejecting user .ts factory wrappers.
+  // Accept calls whose signature is declared in @apackdev/state's types file OR in a compiled
+  // declaration (where tsc inlined the FunctionTypeNode), while rejecting user .ts factory wrappers.
   return sigFile.fileName === stateFile || sigFile.isDeclarationFile;
 }
 
@@ -502,7 +502,7 @@ function isEventsNamespaceExpr(expr: ts.Expression, checker: ts.TypeChecker): bo
   return false;
 }
 
-/** True when a callee expression invokes module-level `tell` / `broadcast` imported from an `events` facade. */
+/** Which of `#generated/events.ts`' `tell` and `broadcast`, imported by the module, a callee is, if either */
 function importedAmbientEventSend(callee: ts.Expression, checker: ts.TypeChecker): 'tell' | 'broadcast' | undefined {
   const inner = unwrapExpr(callee);
 

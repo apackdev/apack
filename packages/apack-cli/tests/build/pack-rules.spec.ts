@@ -46,7 +46,7 @@ describe('internal-package-imports', () => {
     expect(problems(pack({ [file]: content }), 'internal-package-imports')).toEqual([problem]);
   });
 
-  it('accepts public API, a pack-local underscore and the generated facades', () => {
+  it('accepts public API, a pack-local underscore and what is generated', () => {
     const dir = pack({
       'src/system.ts': [
         "import { importCompiledContent, ensureDirectoryExists } from '@apackdev/sdk/utils';",

@@ -111,12 +111,10 @@ export function isolatedDataDir(prefix = 'apack-tests-'): IsolatedDataDir {
 /**
  * What a pack's SFCs become in its tests, and why they are not compiled.
  *
- * A spec of a pack's backend renders nothing. What it needs is a module graph that *resolves*: a backend
- * module may name a component (a step's node is one), and `vitest related` and `--changed` walk the graph from
- * the file you edited. Without this they die on the first `.vue` they reach.
- *
- * `apack pack init`'s `env.d.ts` answers the same question for `tsc`, which can't read one either, by declaring
- * `*.vue` as a generic component. A stubbed SFC is also never *parsed*, so nothing inside one has to resolve.
+ * A spec of a pack's backend renders nothing. What it needs is a module graph that *resolves*: a spec may import a
+ * module of a window that imports a component, and `vitest related` and `--changed` walk the graph from the file you
+ * edited. Without this they die on the first `.vue` they reach. A stubbed SFC is also never *parsed*, so nothing
+ * inside one has to resolve.
  *
  * It throws when rendered rather than returning an empty component, because a component test that silently
  * asserts against nothing is worse than one that fails.

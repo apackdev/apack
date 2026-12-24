@@ -48,7 +48,6 @@ interface ChromiumConnect {
 /**
  * What a reader is told when the optional peer is absent — the install, rather than a module-not-found
  * from inside a bundle, which is what a missing optional peer otherwise looks like to whoever hits it.
- * `@apackdev/sdk` uses this pattern for `typescript` and `esbuild`.
  */
 export const INSTALL_PLAYWRIGHT_CORE =
   'Attaching to a running app needs `playwright-core`, which is an'
