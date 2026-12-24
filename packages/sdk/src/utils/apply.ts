@@ -62,6 +62,7 @@ export function importCompiledContent(options: {
     );
   }
 
+  const wiped = new Set<string>();
   for (const applier of boundHost().packs.appliers(packId)) {
     const inc = options.include?.[applier.key];
     if (inc instanceof Set && inc.size === 0) {
@@ -73,6 +74,7 @@ export function importCompiledContent(options: {
       compiledDir: options.compiledDir,
       include: inc,
       mode: options.mode,
+      wiped,
       applied: options.applied,
       ...(options.force === true && { force: true }),
       log,

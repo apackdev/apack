@@ -1,7 +1,7 @@
 # Documentation
 
-Start with the [README](../README.md) for using apack and authoring packs.
-For repository implementation and validation rules, read [CLAUDE.md](../CLAUDE.md).
+The [README](../README.md) says what apack is and how to run it, and [how packs are written](authoring-packs.md) how to
+add to it. [CLAUDE.md](../CLAUDE.md) has the rules for changing this repository, and what to run after a change.
 
 ## Where to look
 
@@ -12,6 +12,7 @@ For repository implementation and validation rules, read [CLAUDE.md](../CLAUDE.m
 | [references/adr/](references/adr/) | Decisions that shape the code | What was decided and why, what it gives up, and when to look at it again. One that was reversed stays, and names what took its place |
 | [goals/](goals/) | Delivery scope and completion | Required outcomes, execution order, remaining checkpoints and acceptance |
 | [plans/](plans/) | Intended designs | Proposed contracts, decisions, dependencies and acceptance cases |
+| [plans/deferred/](plans/deferred/), [deferred/](deferred/) | Designs that wait | What nobody works on yet. Each says what would have it taken up |
 | [references/evidence/](references/evidence/) | What happened | Evidence for active investigations; archive completed or superseded records with their attached data |
 | [issues/](issues/) | Problems awaiting resolution | Reproductions, observed impact and unresolved findings |
 | [archive/](archive/) | Historical work and decisions | Completed, superseded, absorbed, abandoned or rejected documents with explicit status |

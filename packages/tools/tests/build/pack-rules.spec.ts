@@ -98,7 +98,6 @@ const FIRES: Record<PackRuleKey, { onFile?: [code: string, problem: string][]; e
     ],
     elsewhere: 'raw-transport allows unrelated backendPort accesses, other electronAPI members, and similarly named packages',
   },
-  // Two shapes and eleven allowed ones, transcribed when the repo script's console rule moved here
   'window-storage': {
     onFile: [
       ["const raw = localStorage.getItem('open-tabs');\n", 'src/f.ts:1: localStorage'],

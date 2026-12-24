@@ -58,9 +58,8 @@ describe('the driving scripts a pack has', () => {
 /**
  * The help text and the behaviour, held together.
  *
- * This text and the CLI's `CLAUDE.md` table are two hand-kept copies, and nothing checks either. These are
- * the claims a reader acts on directly — the flag, where the address is, and how to end a session — so they are
- * the ones pinned.
+ * Nothing else checks this text. These are the claims a reader acts on directly — the flag, where the address is, and
+ * how to end a session — so they are the ones pinned.
  */
 describe('the help text', () => {
   const help = driveHelp('app');

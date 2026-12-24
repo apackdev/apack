@@ -58,7 +58,9 @@ export const flowsSystem: SystemOf<Contract, FlowsShape> = state<
     };
   },
   on: {
-    FLOW_EVENT: ({ name, payload, flow }) => engine?.emit({ name, payload }, flow),
+    FLOW_EVENT: ({ name, payload, flow }) => {
+      engine?.emit({ name, payload }, flow);
+    },
     NOTICE: ({ title, text, run }, { data }) => ({ data: { notices: withNotice(data.notices, { title, text, run }) } }),
     CLIENT_CONNECTED: (_event, { data }) => {
       // A window that opens later, or connects again, is no start of the app
@@ -66,10 +68,16 @@ export const flowsSystem: SystemOf<Contract, FlowsShape> = state<
       emitFlowEvent('app.started', {});
       return { data: { isAppStarted: true } };
     },
-    PACK_CHANGED: () => engine?.setFlows(findFlows()),
+    PACK_CHANGED: () => {
+      engine?.setFlows(findFlows());
+    },
     // What a run holds of the old rows is gone
-    DATA_REPLACED: () => engine?.stopAll(),
-    FEATURE_SETTINGS_UPDATED: () => engine?.setPaused(settingsOf('flows').get().isPaused),
+    DATA_REPLACED: () => {
+      engine?.stopAll();
+    },
+    FEATURE_SETTINGS_UPDATED: () => {
+      engine?.setPaused(settingsOf('flows').get().isPaused);
+    },
   },
   internal: {
     RUN_FAILED: ({ flow, trigger, error, run }, { data }) => ({

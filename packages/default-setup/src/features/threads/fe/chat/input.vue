@@ -283,10 +283,11 @@ const hadKeys = useSurfaceDraft(featureRef('threads'), 'message-keys', true);
 onBeforeUnmount(() => {
   hadKeys.value = card.value!.contains(document.activeElement);
 });
-// Its text is there a moment after the rest of it, and as it is made it has the place to write at its start
+// Its text is there a moment after the rest of it, and as it is made it has the place to write at its start. What the user has
+// gone to meanwhile keeps them
 watch(
   () => field.value?.editor,
-  (editor) => editor?.on('create', () => hadKeys.value && focus()),
+  (editor) => editor?.on('create', () => hadKeys.value && document.activeElement === document.body && focus()),
   { once: true },
 );
 

@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { test, expect } from '@playwright/test';
-import { launchApp, waitForAppReady, type LaunchedApp } from '@apackdev/tools/testing';
+import { launchApp, waitForAppReady, removeDataDir, type LaunchedApp } from '@apackdev/tools/testing';
 import { LINKED_PAGES, linksOf, PAGE_FIELDS } from './linked-pages.ts';
 
 const root = path.resolve(import.meta.dirname, '../../..');
@@ -95,6 +95,6 @@ test('an app starts while a script writes rows, and both come through', async ()
   } finally {
     fs.writeFileSync(stop, '');
     await app?.close({ keepProfile: false });
-    fs.rmSync(userDataDir, { recursive: true, force: true });
+    await removeDataDir(userDataDir);
   }
 });

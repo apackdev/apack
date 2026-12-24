@@ -117,7 +117,9 @@ export type ThreadsShape = {
 type ThreadsScope = EventScope<ThreadsShape, '', ThreadsEvents, PackNet>;
 
 /** Hands on what is the chat's to hear */
-const toChat = (event: ActiveChatEvent, { tell, child }: ThreadsScope): void => tell(child('activeChat'), event);
+function toChat(event: ActiveChatEvent, { tell, child }: ThreadsScope): void {
+  tell(child('activeChat'), event);
+}
 
 const createStart = (parentThreadId?: string): ThreadsCreateStateData => ({
   parentThreadId: parentThreadId as ThreadRow['id'] | undefined,
@@ -273,7 +275,9 @@ const threadsState = state<ThreadsShape, ThreadsEvents>()({
     TOGGLE_QUICK_PROMPTS: (event, scope) => toChat({ ...event, cursor: { x: mouseX, y: mouseY } }, scope),
     TOGGLE_THREADS: toChat,
     TOGGLE_RECENT_THREADS: toChat,
-    CLOSE_ACTIVE_TAB: (event, { tell, child }) => tell(child('tabBar'), event),
+    CLOSE_ACTIVE_TAB: (event, { tell, child }) => {
+      tell(child('tabBar'), event);
+    },
     // External broadcasts & inbox events fanned out to owning orthogonal children
     SELECT_ARTIFACT: (event, { tell, child }) => {
       tell(child('tabBar'), event);

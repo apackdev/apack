@@ -135,12 +135,24 @@ const address = computed(() => {
   return (going && going.tab === tab.value?.id ? going.url : page.value.url) || (tab.value?.url ?? '');
 });
 
-/** What Chromium’s names for the commonest reasons mean, for whoever doesn’t know them */
+/** What Chromium's names for the commoner reasons mean, for whoever doesn't know them */
 const REASONS: Readonly<Record<string, string>> = {
   ERR_INTERNET_DISCONNECTED: "You're not connected to the internet",
+  ERR_NETWORK_CHANGED: 'Your network changed while the page was loading',
+  ERR_PROXY_CONNECTION_FAILED: "The proxy server couldn't be reached",
   ERR_NAME_NOT_RESOLVED: 'No site was found at this address',
+  ERR_ADDRESS_UNREACHABLE: "This address can't be reached",
   ERR_CONNECTION_REFUSED: 'The server refused the connection',
+  ERR_CONNECTION_RESET: 'The connection was closed before the page arrived',
+  ERR_CONNECTION_CLOSED: 'The connection was closed before the page arrived',
+  ERR_EMPTY_RESPONSE: "The server didn't send anything",
   ERR_CONNECTION_TIMED_OUT: 'The server took too long to respond',
+  ERR_TIMED_OUT: 'The server took too long to respond',
+  ERR_TOO_MANY_REDIRECTS: 'The site redirected too many times',
+  ERR_SSL_PROTOCOL_ERROR: "The server couldn't set up a secure connection",
+  ERR_CERT_AUTHORITY_INVALID: "This computer doesn't trust the site's certificate",
+  ERR_CERT_DATE_INVALID: "The site's certificate has expired or isn't valid yet",
+  ERR_CERT_COMMON_NAME_INVALID: "The site's certificate is for another address",
 };
 const whyNotShown = computed(() => {
   const problem = page.value.problem ?? undefined;

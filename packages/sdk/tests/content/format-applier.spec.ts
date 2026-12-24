@@ -5,7 +5,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { dropAttribute, resetTestData, startTestRuntime } from '../../src/testing/index.ts';
+import { dropAttribute, resetTestData, startTestRuntime, testPacks } from '../../src/testing/index.ts';
 import {
   childContentKey,
   createFormatApplier,
@@ -13,7 +13,7 @@ import {
   driftedFieldParts,
   contentKeyPrefix,
 } from '../../src/content/format-applier.ts';
-import { _getMediaPath, applyRecord, type ApplyRecord, type ImportMode } from '../../src/utils/index.ts';
+import { _getMediaPath, applyRecord, importCompiledContent, type ApplyRecord, type ImportMode } from '../../src/utils/index.ts';
 import type { ContentItem } from '../../src/content/item-types.ts';
 import type { EARS } from '../../src/types/entities.ts';
 import { defineEars, type UntypedSchema } from '@elmdb/ears';
@@ -753,6 +753,21 @@ describe('wipe-and-replace', () => {
     expect(memos('old memo')).toEqual([]);
   });
 
+  it('removes them once, so that an entry keeps what the one before it wrote of the same type', () => {
+    ears().create('Memo' as EARS.Entity, { name: 'old memo', body: 'mine' });
+    const entry = (key: string) => createFormatApplier({ key, entities: ['Memo'], identity: ['name'] });
+    testPacks.appliers.set('pack-a', [entry('memos'), entry('quick-memos')]);
+    const dir = compiled('pack-a', [{ name: 'Intro', body: 'Hello' }]);
+    fs.writeFileSync(
+      path.join(dir, 'quick-memos.content.json'),
+      JSON.stringify({ records: [{ entity: 'Memo', name: 'Quick', body: 'Hi', contentHash: 'quick' }] }),
+    );
+
+    const added = { created: 1, updated: 0, skipped: 0 };
+    expect(importCompiledContent({ compiledDir: dir, mode: 'wipe-and-replace' })).toEqual({ 'memos': added, 'quick-memos': added });
+    expect(['old memo', 'Intro', 'Quick'].map((name) => memos(name).length)).toEqual([0, 1, 1]);
+  });
+
   it("leaves entity types the entry doesn't name", () => {
     const memosOnly = createFormatApplier({ key: 'memos', entities: ['Memo'], identity: ['name'] });
     ears().create('Folder' as EARS.Entity, { name: 'kept folder' });
@@ -825,6 +840,27 @@ describe('an item the database refuses', () => {
 
     expect(apply(compiled('demo', [{ name: 'Intro', mood: 'glad', version: 'v2' }]), after(first))).toEqual(refused);
     expect(memo('Intro')).toMatchObject({ body: 'Hello', mood: 'calm', contentHash: 'Intro-v1' });
+  });
+});
+
+describe('an item that says the id of its row and when it was made', () => {
+  const written = { id: 'Memo-intro', createdAt: 1, updatedAt: 1, name: 'Intro' };
+
+  it('is made so, and brought to its next version, which a row can be given neither of', () => {
+    const first = applyRecord();
+    expect(apply(compiled('demo', [{ ...written, body: 'Hello' }]), first)).toEqual({ created: 1, updated: 0, skipped: 0 });
+    expect(memo('Intro')).toMatchObject({ ...written, body: 'Hello' });
+
+    const next = compiled('demo', [{ ...written, body: 'Hello v2', version: 'v2' }]);
+    expect(apply(next, after(first))).toEqual({ created: 0, updated: 1, skipped: 0 });
+    expect(memo('Intro')).toMatchObject({ id: 'Memo-intro', createdAt: 1, body: 'Hello v2' });
+  });
+
+  it('isn’t the user’s for a time that the engine changes', () => {
+    const record = applyRecord();
+    apply(compiled('demo', [{ ...written, body: 'Hello' }]), record);
+    edit('Intro', { pinned: true });
+    expect(driftedFieldParts([...record.written.values()][0]!, memo('Intro').id)).toEqual([]);
   });
 });
 

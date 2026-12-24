@@ -98,6 +98,11 @@ const E2E_DOOR_MISSING =
 
 export interface CreateTestOptions extends TestHostOptions {
   screenshotDir?: string;
+  /**
+   * Puts into the data dir what the app is to find there the first time it starts, such as a record of installed packs.
+   * The dir is always one that the fixture made, whatever `E2E_DATA_DIR` names.
+   */
+  prepareDataDir?(userDataDir: string): void;
 }
 
 function resolveScreenshotDir(override?: string): string {
@@ -407,7 +412,7 @@ async function snapshotLiveHelperPids(app: ElectronApplication): Promise<readonl
 
 /** How `launchApp` starts an app */
 export interface LaunchAppOptions {
-  /** The data dir it runs on, which the caller made and removes */
+  /** The data dir it runs on, which the caller made and deletes (`removeDataDir`) */
   readonly userDataDir: string;
   /**
    * The environment the app resolves: `test`, as the fixture launches it, or `development`, for what only a
@@ -580,6 +585,15 @@ export async function closeApp(app: ElectronApplication, { userDataDir, keepProf
       await new Promise((resolve) => setTimeout(resolve, 10));
     }
   }
+}
+
+/**
+ * Deletes the data dir of an app that was closed. Tried again while the system refuses, for a helper's last write landing
+ * as its folder is emptied. The promise form, whose retries wait what they are told to: the synchronous one's wait a
+ * thousandth of it
+ */
+export function removeDataDir(userDataDir: string): Promise<void> {
+  return fs.promises.rm(userDataDir, { recursive: true, force: true, maxRetries: 20, retryDelay: 50 });
 }
 
 /**
@@ -892,10 +906,11 @@ export function createTest(options: CreateTestOptions = {}) {
         // runs against a profile whose state survives the session. An environment variable rather than a
         // `createTest` option because the `test` every spec imports is built at module scope with no
         // options, so an option could never reach it.
-        const givenDataDir = process.env.E2E_DATA_DIR;
+        const givenDataDir = options.prepareDataDir ? undefined : process.env.E2E_DATA_DIR;
         const userDataDir = givenDataDir ?? fs.mkdtempSync(path.join(os.tmpdir(), 'apack-e2e-'));
         // Removed however the worker ends, including a failed pack build or launch
         try {
+          options.prepareDataDir?.(userDataDir);
           if (process.env.PACK_DIR) {
             const packDir = path.resolve(process.env.PACK_DIR);
             if (process.env.APACK_PACK_PREBUILT) {
@@ -1007,9 +1022,7 @@ export function createTest(options: CreateTestOptions = {}) {
           } else if (process.env.E2E_KEEP_DATA) {
             console.log(`[e2e] kept test data dir: ${userDataDir}`);
           } else {
-            // Tried again while the system refuses, for a helper's last write landing as its folder is emptied. The
-            // promise form, whose retries wait what they are told to: the synchronous one's wait a thousandth of it
-            await fs.promises.rm(userDataDir, { recursive: true, force: true, maxRetries: 20, retryDelay: 50 });
+            await removeDataDir(userDataDir);
           }
         }
         // No clock of Playwright's on it: what starts the app is bounded by Playwright's own wait for a launch, and

@@ -11,6 +11,7 @@ import { scriptFile } from '#features/scripts/model/transfer.ts';
 import { palette } from '#features/scripts/offers.ts';
 import { all, byId } from '#features/scripts/views.ts';
 import { answered } from '../../_support/asks.ts';
+import { openPopover } from '../../_support/popover.ts';
 
 const SAY = 'my-pack/say';
 const pack = definePack({
@@ -61,6 +62,14 @@ function choosing(files: Record<string, string>) {
 
 const fileOf = (script: { id: string; label: string }) =>
   scriptFile({ kind: 'action', category: 'Reach me', params: paramsSchema({ words: text() }), code: SAY_CODE, ...script });
+
+it('leaves the keys in what is open over the window as a script comes up, which would close', async () => {
+  await openPage('scripts');
+  const over = await openPopover();
+  await open('Say it');
+  await settle();
+  expect(over.hasKeys()).toBe(true);
+});
 
 describe('the list of scripts', () => {
   it('makes one, whose name is what is written first', async () => {

@@ -76,12 +76,11 @@ restore must coordinate with this owner too.
 
 ### One app transaction boundary
 
-The [action proxy](../../packages/sdk/src/services/index.ts) infers a query from a repository
-suffix and an asynchronous operation from a function constructor. The
-[guard](../../packages/sdk/src/ears/write-unit-guard.ts) changes engine methods.
-Replace those conventions with generated declarations for queries, commands and orchestration.
-Give each entry point only the operations it may use. Test a misleading name, an ordinary function
-returning a promise, thenables and a command invoked through a nested repository.
+A feature declares its queries as `views` and its writes as `commands`. Two conventions are left. The
+[bus](../../packages/host/src/bus/commands.ts) tells an asynchronous command by the kind of its function, and the
+[guard](../../packages/sdk/src/ears/write-unit-guard.ts) changes engine methods. Replace both with
+declarations, and give each entry point only the operations it may use. Test an ordinary function
+returning a promise, thenables and a command that calls another.
 
 | Caller | Boundary | Proof |
 | --- | --- | --- |

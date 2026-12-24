@@ -216,7 +216,7 @@ function mergeWithConflict(folder: string, git: Git, commit: (message: string, a
 const PATCH = `diff --git a/src/search.ts b/src/search.ts
 --- a/src/search.ts
 +++ b/src/search.ts
-@@ -1,12 +1,8 @@
+@@ -1,11 +1,14 @@
  import { stations } from './stations.ts';
  
 -const cache = new Map<string, string[]>();
@@ -226,8 +226,17 @@ const PATCH = `diff --git a/src/search.ts b/src/search.ts
  export function search(text: string): string[] {
 -  const known = cache.get(text);
 -  if (known) return known;
+-  const found = stations.filter((station) => station.name.includes(text)).map((station) => station.name);
+-  cache.set(text, found);
+-  return found;
 +  const words = plain(text.trim());
 +  if (!words) return [];
++  return stations
++    .map((station) => ({ name: station.name, at: plain(station.name).indexOf(words) }))
++    .filter(({ at }) => at >= 0)
++    .sort((a, b) => a.at - b.at || a.name.localeCompare(b.name))
++    .map(({ name }) => name);
+ }
 `;
 const PLAN = `## Find a station however its name is typed
 
@@ -332,22 +341,22 @@ function threads() {
         'Somebody who types *malaga* finds nothing. The names should be found **without their accents**, in any case.\n\n- [x] Read how the search works\n- [ ] Change it, with a spec',
       artifacts: [
         {
-          id: 'look-plan',
+          id: 'Artifact-look-plan',
           artifactType: 'plan',
           title: 'Find a station however its name is typed',
           content: { status: 'approved', notes: PLAN, branch: 'feature/search' },
         },
         {
-          id: 'look-diff',
+          id: 'Artifact-look-diff',
           artifactType: 'diff',
           title: 'Changes',
           content: {
             summary: '1 file changed',
-            files: [{ path: 'src/search.ts', changeType: 'modified', added: 8, removed: 6, patch: PATCH }],
+            files: [{ path: 'src/search.ts', changeType: 'modified', added: 9, removed: 6, patch: PATCH }],
           },
         },
         {
-          id: 'look-text',
+          id: 'Artifact-look-text',
           artifactType: 'markdown',
           title: 'What was measured',
           content: '## Two hundred names\n\nA search takes **0.3 ms** without the cache and 0.1 ms with it.',
@@ -537,11 +546,14 @@ export async function fill(app: AppDriver, page: Page): Promise<LookData> {
   const folders = { project, 'merge': other, borrowed, 'no repository': path.join(root, 'agents'), 'nothing': '' };
   const show: LookData['show'] = (what) => app.send('default-setup/code', { type: 'SET_BASE_DIRECTORY', path: folders[what] });
   await add('the folder', () => show('project'));
-  await add('threads', () => {
+  await add('threads', async () => {
     const directory = path.join(root, 'threads');
     fs.mkdirSync(directory);
     fs.writeFileSync(path.join(directory, 'exported-threads.json'), JSON.stringify({ version: 2, threads: threads() }));
-    return app.ask('default-setup/threads', 'import', { directory });
+    const outcome = await app.ask('default-setup/threads', 'import', { directory });
+    // What it had to leave out of those that came in
+    if (outcome.ok) missing.push(...(outcome.value as { errors: string[] }).errors);
+    return outcome;
   });
   /** Adds a page, under another when there is one, and answers its id */
   const addPage = async (page: object, target?: unknown) => {
@@ -585,7 +597,7 @@ export async function fill(app: AppDriver, page: Page): Promise<LookData> {
   }
   await add('an agent that is not here', async () => {
     await hideAgent(true);
-    await talk(TO_NOBODY, 'was not found');
+    await talk(TO_NOBODY, "wasn't found");
   });
   await add("the agents' programs", () => hideAgent(false));
   for (const [script, answer] of Object.entries(CONVERSATIONS)) await add(`the conversation "${script}"`, () => talk(script, answer));

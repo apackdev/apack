@@ -1,8 +1,8 @@
 // How the sidebar of the chat parts the threads: the pinned ones, the tabs' groups, and the rest by when they were last used.
 import type { Read } from '@apackdev/state';
 import { ALL_COLORS } from '@apackdev/sdk/fe';
+import { dotOf } from '@apackdev/ui/design/dot-of';
 import type { ThreadRow } from '#features/threads/be/thread-list.ts';
-import { dotOf } from '../components/dot-of.ts';
 import type { ThreadBranch, ThreadItem } from '../components/ThreadList.vue';
 import type { ThreadsTabBarData } from '../state/tab-bar.ts';
 

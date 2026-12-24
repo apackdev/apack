@@ -1,5 +1,5 @@
 // What the parts of the editor share: the flow on the screen, the card that is chosen, and what is done to either.
-import { computed, inject, nextTick, provide, ref, shallowRef, useId, type InjectionKey } from 'vue';
+import { computed, inject, nextTick, provide, ref, shallowRef, useId, watch, type InjectionKey } from 'vue';
 import type { FlowDocument } from '@apackdev/sdk/define';
 import { useMoveKeys } from '@apackdev/ui/composables/useMoveKeys';
 import { cardLeftBy, placeInWords, type Direction } from '../../model/cards.ts';
@@ -22,6 +22,9 @@ interface EditorOptions {
 
 type Editor = ReturnType<typeof createEditor>;
 const EDITOR: InjectionKey<Editor> = Symbol('flow editor');
+
+/** Moves the cards alone, and what is beside them stays where it is */
+const AMONG_THE_CARDS = { block: 'nearest', inline: 'nearest', container: 'nearest' } as const;
 
 export function provideEditor(options: EditorOptions): Editor {
   const editor = createEditor(options);
@@ -47,6 +50,17 @@ function createEditor({ document: drawn, catalog: offered, edit, runs }: EditorO
   const cards = useId();
   const cardId = (id: string) => `${cards}-${id}`;
   const cardOf = (id: string) => window.document.getElementById(cardId(id));
+
+  // A run that is shown is followed: the step it came to last is in view
+  const reached = computed(() => [...(runs()?.values() ?? [])].at(-1));
+  watch(
+    () => reached.value?.id,
+    () => {
+      const step = reached.value?.stepId;
+      if (step !== undefined) cardOf(step)?.scrollIntoView(AMONG_THE_CARDS);
+    },
+    { flush: 'post' },
+  );
 
   /** Puts the focus on a card, once it is there, and chooses it */
   async function goTo(id: string | undefined) {

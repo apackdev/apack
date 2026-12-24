@@ -100,17 +100,23 @@ export const stashesState = state<StashesShape, StashesEvent>()({
     }),
     drop: many('sourceControl', 'dropStash', {
       args: inFolder,
-      done: (outcome, { report }) =>
-        outcome.ok ? report({ type: 'UNDOABLE_WRITTEN', after: outcome.value }) : failed(outcome, { report }),
+      done: (outcome, { report }) => {
+        if (outcome.ok) report({ type: 'UNDOABLE_WRITTEN', after: outcome.value });
+        else failed(outcome, { report });
+      },
     }),
     clear: many('sourceControl', 'clearStashes', {
       args: folderOf,
-      done: (outcome, { report }) =>
-        outcome.ok ? report({ type: 'UNDOABLE_WRITTEN', after: outcome.value }) : failed(outcome, { report }),
+      done: (outcome, { report }) => {
+        if (outcome.ok) report({ type: 'UNDOABLE_WRITTEN', after: outcome.value });
+        else failed(outcome, { report });
+      },
     }),
   }),
   on: {
-    READ: (_event, { reload }) => reload('list'),
+    READ: (_event, { reload }) => {
+      reload('list');
+    },
     TOGGLE_FILES: ({ index }, { data, cancel, call }) => {
       const key = String(index);
       if (!(key in data.files)) {

@@ -1,12 +1,12 @@
 <template>
   <div class="min-h-0 flex-1 overflow-y-auto">
-    <EmptyState :icon="FolderOpen" title="No folder open" text="Choose one to work in, or open a project.">
-      <Button variant="solid" tone="accent" @click="chooseFolder">Choose a folder…</Button>
+    <EmptyState :icon="FolderOpen" title="No folder open" text="Choose a folder to work in, or open a project.">
+      <Button variant="solid" tone="accent" @click="chooseFolder">Choose folder…</Button>
     </EmptyState>
     <section v-if="projects.length > 0" class="mx-auto max-w-60 px-3 pb-6" aria-label="Projects">
       <h3 class="px-2 pb-1 text-xs font-medium text-fg-subtle">Projects</h3>
       <RowButton v-for="{ name, color, directories } in projects" :key="name" @click="openFolder(directories[0]!)">
-        <template #icon><span class="h-2 w-2 shrink-0 rounded-full" :style="{ backgroundColor: color }" /></template>
+        <template #icon><component :is="dotOf(color)" /></template>
         {{ name }}
       </RowButton>
     </section>
@@ -17,6 +17,7 @@
 import { computed } from 'vue';
 import { FolderOpen } from 'lucide-vue-next';
 import Button from '@apackdev/ui/design/Button';
+import { dotOf } from '@apackdev/ui/design/dot-of';
 import EmptyState from '@apackdev/ui/design/EmptyState';
 import RowButton from '@apackdev/ui/design/RowButton';
 import { useAppSettings } from '#generated/fe.ts';

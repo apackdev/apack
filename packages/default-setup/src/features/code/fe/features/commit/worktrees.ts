@@ -45,11 +45,17 @@ export const worktreesState = state<WorktreesShape, WorktreesEvent>()({
   calls: ({ single }) => ({
     add: single('sourceControl', 'addWorktree', {
       args: inFolder,
-      done: (outcome, { report, reload }) => (outcome.ok ? reload('list') : failed(outcome, { report })),
+      done: (outcome, { report, reload }) => {
+        if (outcome.ok) reload('list');
+        else failed(outcome, { report });
+      },
     }),
     remove: single('sourceControl', 'removeWorktree', {
       args: inFolder,
-      done: (outcome, { report, reload }) => (outcome.ok ? reload('list') : failed(outcome, { report })),
+      done: (outcome, { report, reload }) => {
+        if (outcome.ok) reload('list');
+        else failed(outcome, { report });
+      },
     }),
     // The folder it is over is then another, which starts this again
     switchTo: single('sourceControl', 'switchWorktree', {
@@ -58,7 +64,9 @@ export const worktreesState = state<WorktreesShape, WorktreesEvent>()({
     }),
   }),
   on: {
-    READ: (_event, { reload }) => reload('list'),
+    READ: (_event, { reload }) => {
+      reload('list');
+    },
     ADD: ({ path, branch, createBranch }, scope) => {
       leaveOther(scope);
       scope.call('add', { path, branch, createBranch });

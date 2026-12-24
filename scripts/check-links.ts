@@ -1,15 +1,15 @@
 #!/usr/bin/env node
 // `npm run check:links`: what a document sends its reader to is there: the file a relative link leads to, the heading
-// it names, and the script of an `npm run <script> -w <workspace>`. Nothing else fails when one of them moves.
+// it names, and the script of an `npm run`. And a sample whose first line is a comment with a file's path stands in that
+// file as it is shown. Nothing else fails when one of them moves or changes.
 //
-// Every Markdown file is read but the archive's, which say what was so on their day, and a test fixture's, which are
-// data. A link from a live document into the archive is held like any other. A path in backticks is not, so one that a
-// reader is meant to follow is written as a link.
+// Every Markdown file is read but the archive's and the changelog, which say what was so on their day, and a test
+// fixture's, which are data. A link from a live document into the archive is held like any other. A path in backticks is
+// not, so one that a reader is meant to follow is written as a link.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
 import { treePaths } from './lib/runner.ts';
-import { WORKSPACES } from './lib/steps.ts';
 
 /** Every path a link may lead to, folders included, and the text of each document */
 interface Repository {
@@ -56,25 +56,96 @@ export function deadLinks(file: string, { paths, read }: Repository): string[] {
   });
 }
 
-/** Each workspace's scripts, by its name and by its directory, since `-w` takes either */
+/** The first line of a sample that is taken from a file: a comment with its path from the root, and nothing else */
+const TAKEN_FROM = /^(?:\/\/|<!--) (\S+\.\w+)(?: -->)?$/;
+/** A line that stands for what a sample leaves out */
+const LEFT_OUT = /^[ \t]*(?:\/\/ …|<!-- … -->)\n/m;
+
+interface Sample {
+  readonly line: number;
+  readonly language: string;
+  /** The file it is taken from, for one that names it */
+  readonly source?: string;
+  readonly code: string;
+}
+
+export const samplesOf = (text: string): Sample[] =>
+  [...text.matchAll(FENCE)].map((fence) => {
+    const [opening = '', ...lines] = fence[0].split('\n').slice(0, -1);
+    const source = TAKEN_FROM.exec(lines[0] ?? '')?.[1];
+    return {
+      line: text.slice(0, fence.index).split('\n').length,
+      language: opening.replace(/^[ \t]*[`~]+/, '').trim(),
+      source,
+      code: lines.slice(source === undefined ? 0 : 1).join('\n'),
+    };
+  });
+
+/** `file:line: source: what is not so` for each sample of `file` that its source doesn't have, part by part and in its order */
+export const staleSamples = (file: string, { paths, read }: Repository): string[] =>
+  samplesOf(read(file)).flatMap(({ line, source, code }) => {
+    if (source === undefined) return [];
+    const at = `${file}:${line}: ${source}`;
+    if (!paths.has(source)) return [`${at}: no such file`];
+    let rest = `\n${read(source)}`;
+    for (const part of `${code}\n`.split(LEFT_OUT).filter((text) => text.trim() !== '')) {
+      const found = rest.indexOf(`\n${part}`);
+      if (found < 0) {
+        const lines = part.split('\n').slice(0, -1);
+        const other = lines.find((_, n) => !rest.includes(`\n${lines.slice(0, n + 1).join('\n')}\n`))!;
+        return [`${at}: not there as it is shown, from “${other.trim()}” on`];
+      }
+      rest = rest.slice(found + part.length);
+    }
+    return [];
+  });
+
+/** The guide whose samples are all code of this repository, which its reader can open, run and break */
+const TAKEN_WHOLLY = 'docs/authoring-packs.md';
+
+export const inventedSamples = (file: string, text: string): string[] =>
+  samplesOf(text)
+    .filter(({ language, source }) => ['ts', 'vue'].includes(language) && source === undefined)
+    .map(({ line }) => `${file}:${line}: a sample that names no file`);
+
+/** The scripts of every package, by its name and by its folder, since `-w` takes either */
 export type Scripts = ReadonlyMap<string, readonly string[]>;
 
-/** Each command of `text` that asks a workspace for a script it does not have, which npm answers by doing nothing */
-export const missingScripts = (file: string, text: string, scripts: Scripts): string[] =>
-  [...text.matchAll(/npm (run [\w:-]+|test) +-w ([\w@/.-]+)/g)]
-    .filter(([, script, workspace]) => !scripts.get(workspace!)?.includes(script!.replace('run ', '')))
+/**
+ * Each command of `text` that asks for a script which isn't there. One that names a workspace asks that one. Any other may be
+ * run in whichever package its document speaks of, so it is enough that one has it
+ */
+export function missingScripts(file: string, text: string, scripts: Scripts): string[] {
+  const all = [...scripts.values()].flat();
+  return [...text.matchAll(/npm (run [\w:-]+|test)(?![\w:*<-]| +-w +<)(?: +-w ([\w@/.-]+))?/g)]
+    .filter(([, script, workspace]) => !(workspace ? scripts.get(workspace) : all)?.includes(script!.replace('run ', '')))
     .map(([command]) => `${file}: ${command}: no such script`);
+}
 
 if (import.meta.main) {
   const files = treePaths(REPO_ROOT);
   const read = (file: string): string => fs.readFileSync(path.join(REPO_ROOT, file), 'utf8');
   const repository = repositoryOf(files, read);
+  const packages = files.filter((file) => path.posix.basename(file) === 'package.json' && !file.includes('/fixtures/'));
   const scripts: Scripts = new Map(
-    [...WORKSPACES].flatMap(([dir, { name, scripts = {} }]) => [name, `packages/${dir}`].map((by) => [by, Object.keys(scripts)] as const)),
+    packages.flatMap((file) => {
+      const { name, scripts = {} } = JSON.parse(read(file)) as { name: string; scripts?: Record<string, string> };
+      return [name, path.posix.dirname(file)].map((by) => [by, Object.keys(scripts)] as const);
+    }),
   );
-  const documents = files.filter((file) => file.endsWith('.md') && !file.startsWith('docs/archive/') && !file.includes('/fixtures/'));
+  const isRead = (file: string): boolean => file !== 'CHANGELOG.md' && !file.startsWith('docs/archive/') && !file.includes('/fixtures/');
+  const documents = files.filter((file) => file.endsWith('.md') && isRead(file));
 
-  const problems = documents.flatMap((file) => [...deadLinks(file, repository), ...missingScripts(file, read(file), scripts)]);
-  console.log(problems.length > 0 ? problems.join('\n') : `Every link in ${documents.length} documents leads somewhere`);
+  const problems = [
+    ...documents.flatMap((file) => [
+      ...deadLinks(file, repository),
+      ...staleSamples(file, repository),
+      ...missingScripts(file, read(file), scripts),
+    ]),
+    ...inventedSamples(TAKEN_WHOLLY, read(TAKEN_WHOLLY)),
+  ];
+  const samples = documents.flatMap((file) => samplesOf(read(file))).filter(({ source }) => source !== undefined);
+  const fine = `Every link in ${documents.length} documents leads somewhere, and ${samples.length} samples are as their files have them`;
+  console.log(problems.length > 0 ? problems.join('\n') : fine);
   process.exitCode = problems.length > 0 ? 1 : 0;
 }
