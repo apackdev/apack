@@ -147,7 +147,7 @@ export interface ShellContext {
   /** Monotonic per-surface generation bumped on each start/reload so Vue panes remount cleanly. */
   surfaceGenerations: Record<string, number>;
   panelSizes: ShellPanelSizes;
-  hotkeysDisabled: boolean;
+  shortcutsPaused: boolean;
   /** A main window's: it opens on the surface last open and records the one it opens. A popout's surface isn't the app's */
   ownsLastActiveSurface: boolean;
   /**
@@ -231,8 +231,8 @@ export type ShellEvent =
   | { type: 'NAVIGATE_FORWARD' }
   /** Keys that no command took, for the hotkeys that features keep among their settings */
   | { type: 'FORWARD_HOTKEY'; event: HotkeyEvent }
-  | { type: 'HOTKEYS_RECORDING_START' }
-  | { type: 'HOTKEYS_RECORDING_END' }
+  | { type: 'PAUSE_SHORTCUTS' }
+  | { type: 'RESUME_SHORTCUTS' }
   // What the host's application system and pack systems send this surface; their OPEN_SURFACE arrives as
   // OPEN_SURFACE_FROM_APP, which only a main window acts on
   | Exclude<HostSurfaceEvents['host/application'], { type: 'OPEN_SURFACE' }>

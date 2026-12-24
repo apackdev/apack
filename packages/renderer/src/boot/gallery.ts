@@ -16,7 +16,7 @@ const shell = state<
     data: { surfaceIds: string[]; activeSurfaceId: string; surfaceVisibility: object; commands: unknown[]; panelSizes: object };
     states: { running: object };
   },
-  { type: 'HOTKEYS_RECORDING_START' } | { type: 'HOTKEYS_RECORDING_END' }
+  { type: 'PAUSE_SHORTCUTS' } | { type: 'RESUME_SHORTCUTS' }
 >()({
   initial: 'running',
   data: { surfaceIds: [], activeSurfaceId: '', surfaceVisibility: {}, commands: [], panelSizes: {} },
