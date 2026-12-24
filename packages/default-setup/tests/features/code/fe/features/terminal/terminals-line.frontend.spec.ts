@@ -16,7 +16,7 @@ type Terminals = Parameters<CodeSurface['listTerminals']>;
 
 /** The line under a panel, with these terminals and one script. The person says yes to what they are asked */
 async function show(terminals: Terminals = [], given: PanelGiven = {}, panel: PanelType = 'explorer') {
-  const h = await showPanel(panel, TerminalsLine, { confirm: true, ...given, code: { terminalScripts: [DEV], ...given.code } });
+  const h = await showPanel(panel, TerminalsLine, { confirm: true, ...given, terminal: { scripts: [DEV], ...given.terminal } });
   await h.listTerminals(...terminals);
   await settle();
   const focus = vi.spyOn(terminalPool, 'focus');
@@ -41,7 +41,7 @@ it('folds the terminals away, and shows them again', async () => {
 });
 
 it('makes a terminal here, or on a target of the settings, and shows it once it is there', async () => {
-  const h = await show([], { code: { terminalTargets: [{ id: 'devbox', label: 'staging', command: 'ssh devbox' }] } });
+  const h = await show([], { terminal: { targets: [{ id: 'devbox', label: 'staging', command: 'ssh devbox' }] } });
   await pressButton('New terminal');
   expect(h.latestAsk('CREATE').event).toMatchObject({ cwd: '/work/repo' });
   expect(isOpen(), 'there is nothing to show yet').toBe(false);
@@ -98,7 +98,7 @@ it('runs a script in a terminal of its own where there is none, or where that is
   ]);
 });
 
-it('keeps the scripts among the settings of Code', async () => {
+it('keeps the scripts among the settings of the terminals', async () => {
   const h = await show();
   await pressButton('Run script');
   await pressButton('Edit scripts');
@@ -106,8 +106,8 @@ it('keeps the scripts among the settings of Code', async () => {
   input('Command of Dev').dispatchEvent(new Event('change', { bubbles: true }));
   expect(h.settings.updates).toEqual([
     {
-      target: { kind: 'feature', featureRef: 'default-setup/code' },
-      path: ['terminalScripts'],
+      target: { kind: 'feature', featureRef: 'default-setup/terminal' },
+      path: ['scripts'],
       value: [{ ...DEV, command: 'npm start' }],
     },
   ]);
@@ -133,7 +133,7 @@ it('closes all there were when the person was asked, but for one that ended sinc
 });
 
 it('offers to close them all where there are any, and asks nothing where the settings say so', async () => {
-  const h = await show([], { code: { confirmTerminalClose: false } });
+  const h = await show([], { terminal: { confirmClose: false } });
   await openMenu(button('More actions'));
   expect(offered()).toEqual(['Close all terminals']);
   expect(document.querySelector('[role="menuitem"]')?.getAttribute('aria-disabled')).toBe('true');

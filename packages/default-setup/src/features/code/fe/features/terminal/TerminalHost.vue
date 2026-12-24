@@ -33,7 +33,7 @@
               :commands="shown.commands"
               :folded="shown.folded"
               @copy="attachment?.copyCommand($event)"
-              @rerun="attachment?.rerun($event)"
+              @rerun="runAgain"
               @fold="(command, folded) => attachment?.setFolded(command, folded)"
             />
           </div>
@@ -56,7 +56,7 @@ import { useState } from '#generated/fe.ts';
 import { nameOfTerminal } from '#features/terminal/terminal-name.ts';
 import { dropShellOf, dropText } from '../../utils/drop-text.ts';
 import { inGroups } from '../../utils/menu-groups.ts';
-import { FIND_SHORTCUT, terminalPool, type TerminalAttachment } from '../../utils/terminal-pool.ts';
+import { FIND_SHORTCUT, lastWithOutput, terminalPool, type TerminalAttachment } from '../../utils/terminal-pool.ts';
 import CommandBlocks from './CommandBlocks.vue';
 import PasteQuestion from './PasteQuestion.vue';
 import type { TerminalInfo } from './state.ts';
@@ -135,7 +135,7 @@ function menuItems(): MenuItem[] {
       {
         label: 'Copy last command output',
         icon: ClipboardCopy,
-        disabled: shown.commands.length === 0,
+        disabled: !lastWithOutput(shown.commands),
         run: () => void terminal?.copyLastOutput(),
       },
     ],
@@ -153,6 +153,12 @@ function menuItems(): MenuItem[] {
     ],
     [{ label: 'Restart terminal', icon: RotateCcw, run: () => send({ type: 'terminal.RESTART', terminalId: id }) }, closing(id)],
   );
+}
+
+/** What it prints comes at the end, wherever the person had gone back to */
+function runAgain(command: string) {
+  send({ type: 'terminal.RUN', terminalId: terminalInfo.id, command });
+  attachment.value?.followOutput();
 }
 
 /** What happened to it has been read, by somebody who goes on in it */

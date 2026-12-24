@@ -3,7 +3,7 @@
 // real states.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
-import { startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
+import { fakeSettings, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import { provide as providePackState } from '#generated/fe.ts';
 import { fake } from '../../../../_support/monaco.ts';
 import { button, mount, unmountAll } from '../../../../_support/page.ts';
@@ -25,7 +25,7 @@ const OTHER_ENCODING = "This file isn't UTF-8 text, so it's read-only here. Savi
 let h: CodeSurface;
 beforeEach(async () => {
   localStorage.clear();
-  startFeTestRuntime();
+  startFeTestRuntime({ settings: fakeSettings() });
   fake.empty();
   h = await startCode({ baseDirectory: FOLDER });
 });

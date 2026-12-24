@@ -29,16 +29,20 @@ test("a surface setting changed in Settings reaches the feature's surface, once"
   expect((await events()).filter((type) => type === 'FEATURE_SETTINGS_UPDATED')).toHaveLength(1);
 });
 
-test('a surface setting changed in Settings is what its canvas reads', async ({ app, appPage }) => {
+// The terminals have no surface of their own: Code, which draws them, follows their settings
+test('a setting of a feature without a surface is what the surface that follows it reads', async ({ app, appPage }) => {
   await app.waitForSurface('default-setup/code');
-  await app.openSettings({ kind: 'feature', featureRef: 'default-setup/code' });
+  await app.openSettings({ kind: 'feature', featureRef: 'default-setup/terminal' });
   const terminals = appPage.getByLabel('Maximum number of terminals', { exact: true });
   const before = await terminals.inputValue();
   await terminals.fill('7');
   await terminals.press('Enter');
-  // The accepted value, as the receiving feature has it
+  // The accepted value, as the state that follows it has it
   const stored = () =>
-    appPage.evaluate(() => (window as any).applicationState.readSurface('default-setup/code').data.settings.maxTerminals);
+    appPage.evaluate(() => {
+      const { system } = (window as any).applicationState;
+      return system.read(system.child({ ref: 'default-setup/code' }, 'terminal')).data.settings.max;
+    });
   await expect.poll(stored).toBe(7);
   await app.navigate('default-setup/code');
   await app.navigate('host/settings');

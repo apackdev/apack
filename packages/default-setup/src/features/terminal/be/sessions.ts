@@ -5,34 +5,13 @@ import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promise
 import type { AppSettings } from '@apackdev/sdk';
 import { createLogger } from '@apackdev/sdk/events';
 import { services } from '@apackdev/sdk/services';
-import type {
-  TerminalCursorBlink,
-  TerminalCursorStyle,
-  TerminalListeners,
-  TerminalSession,
-  TerminalSessions,
-} from '@apackdev/sdk/services';
+import type { TerminalListeners, TerminalSession, TerminalSessions } from '@apackdev/sdk/services';
 import { resolveAppEnvironment } from '@apackdev/sdk/utils';
 import { settingsOf } from '#generated/settings.ts';
 import { directoryToStart, shellToStart } from './known-shells.ts';
 import { integrationDirectory, integrationFor, MARKS_KEY_VARIABLE } from './shell-integration.ts';
-import type { TerminalSettings } from './types.ts';
 
 const logger = createLogger('terminal');
-
-/**
- * The cursor a session starts with and returns to on a reset, from the code settings.
- */
-export function cursorDefaultsOf(settings: TerminalSettings | undefined): {
-  style: TerminalCursorStyle;
-  blink: TerminalCursorBlink;
-} {
-  const blink = settings?.cursorBlink;
-  return {
-    style: settings?.cursorStyle ?? 'bar',
-    blink: blink === 'on' || blink === 'off' ? blink : 'program',
-  };
-}
 
 /** Where the recordings are: a folder for each terminal that has one, named by its id */
 const recordings = (): string => path.join(resolveAppEnvironment().userDataDir, 'apack', 'terminal-recordings');
@@ -85,24 +64,22 @@ export function commandArguments(line: string): string[] {
   return parts;
 }
 
-/** Whether a terminal started on this machine under `settings` is recorded */
-export function recordsTerminals(settings = settingsOf('code').get()): boolean {
-  return settings?.restoreTerminals !== false;
-}
+/** Whether terminals come back at the next start, for which those on this machine are recorded */
+export const recordsTerminals = (): boolean => settingsOf('terminal').get().restore;
 
 /** The target the settings have by this id */
 export const targetSetting = (id: string) =>
-  settingsOf('code')
+  settingsOf('terminal')
     .get()
-    ?.terminalTargets?.find((target) => target.id === id);
+    .targets.find((target) => target.id === id);
 
 /** Where a terminal is to run that names a target of the settings, or `undefined` for this machine. Throws what is wrong with one that can't be run */
 export function targetNamed(id: string | undefined) {
   if (id === undefined) return undefined;
   const found = targetSetting(id);
-  if (!found) throw new Error(`Settings → Code has no terminal target ${JSON.stringify(id)}`);
+  if (!found) throw new Error(`Settings → Terminal has no target ${JSON.stringify(id)}`);
   const command = commandArguments(found.command);
-  if (command.length === 0) throw new Error(`The terminal target ${found.label} has no command. Add one in Settings → Code.`);
+  if (command.length === 0) throw new Error(`The terminal target ${found.label} has no command. Add one in Settings → Terminal.`);
   return { id: found.id, label: found.label, command };
 }
 
@@ -131,11 +108,11 @@ export function sanitizeTitle(title: string): string {
   return title.replace(/[\x00-\x1F\x7F]/g, '').substring(0, 100);
 }
 
-/** Sends a session the cursor default the settings give */
+/** Gives a session the cursor of the settings, which it starts with and returns to on a reset */
 export async function arrangeCursor(session: TerminalSession): Promise<void> {
-  const { style, blink } = cursorDefaultsOf(settingsOf('code').get());
+  const { cursorStyle, cursorBlink } = settingsOf('terminal').get();
   await session
-    .setCursorDefaults(style, blink)
+    .setCursorDefaults(cursorStyle, cursorBlink)
     .catch((error: unknown) => logger.error('Could not set the cursor default of a terminal', { error }));
 }
 
@@ -149,8 +126,8 @@ async function writeHook(hook: string, contents: string): Promise<void> {
 }
 
 /** What a shell is started with to tell where it is and what it runs, where that is wanted and known for `shell` */
-async function arrangeIntegration(shell: string, settings: TerminalSettings | undefined) {
-  if (settings?.enableShellIntegration === false) return undefined;
+async function arrangeIntegration(shell: string) {
+  if (!settingsOf('terminal').get().shellIntegration) return undefined;
 
   const directory = integrationDirectory();
   const arrangement = integrationFor(shell, directory);
@@ -209,8 +186,7 @@ export async function startShell(
 
   const env = { COLORFGBG: groundToTell() };
   if (target) return sessions.open({ ...START_SIZE, env }, listeners);
-  const settings = settingsOf('code').get();
-  const integration = await arrangeIntegration(shell, settings);
+  const integration = await arrangeIntegration(shell);
   const marksKey = integration?.keyed ? randomBytes(16).toString('hex') : undefined;
   return sessions.open(
     {
@@ -220,7 +196,7 @@ export async function startShell(
       args: integration?.args,
       env: { ...env, ...integration?.env, ...(marksKey && { [MARKS_KEY_VARIABLE]: marksKey }) },
       ...(marksKey && { marksKey }),
-      ...(recordsTerminals(settings) && { record: recordingFor(id), restore }),
+      ...(recordsTerminals() && { record: recordingFor(id), restore }),
     },
     listeners,
   );

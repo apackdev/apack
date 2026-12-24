@@ -100,10 +100,9 @@ const command = (id: number, text: string, outcome: CommandRecord['outcome'], mo
   outcome,
   ...more,
 });
-/** Has the shell mark these, which the view holds before it tells of them */
+/** Has the shell mark these, which is all that it has marked by then */
 async function marks(...commands: CommandRecord[]) {
-  lastView().commands = commands;
-  lastView().options.onCommands?.(commands);
+  lastView().reportCommands(...commands);
   await nextTick();
 }
 
@@ -281,8 +280,20 @@ describe('the commands that were run in a terminal', () => {
     expect(actions(rows()[6]!)).toEqual(['Copy output', 'Run again', 'Hide output']);
   });
 
+  it('are listed as each comes, and say how it ended once it has', async () => {
+    await showTerminal({}, { listsCommands: true });
+    const [ls, make] = [command(1, 'ls', { kind: 'exited', code: 0 }), command(2, 'make', { kind: 'running' })];
+    await marks(ls);
+    await pressButton('Commands (1)');
+    await marks(ls, make);
+    expect(rows().map(says)).toEqual(['make Running', 'ls Exit code 0']);
+    await marks(ls, { ...make, outcome: { kind: 'exited', code: 2 } });
+    expect(rows().map(says)).toEqual(['make Exit code 2', 'ls Exit code 0']);
+  });
+
   it('have their output copied or hidden and are run again, and what is hidden stays so while another tab is in front', async () => {
-    const h = await showTerminal({}, { listsCommands: true });
+    // Its shell is one that a carriage return alone sends nothing to, as Windows' own is
+    const h = await showTerminal({ submit: '\r\n' }, { listsCommands: true });
     await marks(command(1, 'ls', { kind: 'exited', code: 0 }), command(2, 'make', { kind: 'exited', code: 2 }));
     await pressButton('Commands (2)');
 
@@ -290,7 +301,8 @@ describe('the commands that were run in a terminal', () => {
     await pressIn(rows()[0]!, 'Run again');
     await pressIn(rows()[1]!, 'Hide output');
     expect(lastView().copiedCommands).toEqual([2]);
-    expect(lastView().typed).toEqual(['make\r']);
+    expect(h.tellsOf('INPUT').map(({ event }) => [event.terminalId, event.data])).toEqual([[h.info.id, 'make\r\n']]);
+    expect(lastView().followed, 'what it prints is out of sight').toBe(1);
     expect(lastView().folds).toEqual([{ first: 1, last: 8 }]);
 
     h.hide();
@@ -552,18 +564,28 @@ describe('the menu of a terminal', () => {
   it.each([
     ['not where the person says no', { confirm: false }, 'Close terminal…', { closed: [], asked: ASKED }],
     ['once the person agreed', { confirm: true }, 'Close terminal…', { closed: ['term-1'], asked: ASKED }],
-    [
-      'at once where the settings say so',
-      { settings: { confirmTerminalClose: false } },
-      'Close terminal',
-      { closed: ['term-1'], asked: [] },
-    ],
+    ['at once where the settings say so', { settings: { confirmClose: false } }, 'Close terminal', { closed: ['term-1'], asked: [] }],
   ])('closes it, %s', async (_when, given, label, expected) => {
     const h = await showTerminal({}, given);
     await h.menu();
     await choose(label);
     const closed = h.asksOf('CLOSE').map(({ event }) => event.terminalId);
     expect({ closed, asked: h.prompts.confirmations.map(({ title }) => title) }).toEqual(expected);
+  });
+
+  it('copies the output of the last command that ended with some, and offers that only once there is one', async () => {
+    const h = await showTerminal();
+    const isOffered = async () => {
+      await h.menu();
+      return byRole('menuitem', 'Copy last command output').getAttribute('aria-disabled') === null;
+    };
+    await marks(command(1, 'cd app', { kind: 'exited', code: 0 }, { outputLine: null }), command(2, 'npm run dev', { kind: 'running' }));
+    expect(await isOffered(), 'one that printed nothing, and one that runs on').toBe(false);
+    await marks(command(2, 'npm run dev', { kind: 'exited', code: 130 }), command(3, 'sleep 60', { kind: 'running' }));
+    expect(await isOffered()).toBe(true);
+    await choose('Copy last command output');
+    expect(lastView().selectedOutputs).toEqual([2]);
+    expect(lastView().copies).toBe(1);
   });
 
   it('pastes what is on the clipboard, as a paste', async () => {

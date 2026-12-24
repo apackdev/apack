@@ -25,11 +25,8 @@ export interface FakeView {
   /** Whether a selection is copied as the pointer is let go, as the view was last told */
   readonly copyOnSelect: boolean;
   setCopyOnSelect(on: boolean): void;
-  /** What was typed into the program, as text, in order */
-  readonly typed: string[];
   /** The commands that were asked to have their output copied, by id, in order */
   readonly copiedCommands: number[];
-  typeText(text: string): void;
   /** The folds the view was last given: each run of lines, first to last */
   readonly folds: Array<{ first: number; last: number }>;
   setFolds(folds: Array<{ first: number; last: number }>): void;
@@ -70,8 +67,10 @@ export interface FakeView {
   /** Which match it is on, from one */
   current: number;
   /** The commands the session's shell is said to have marked, and the ones whose output was selected */
-  commands: CommandRecord[];
+  readonly commands: CommandRecord[];
   readonly selectedOutputs: number[];
+  /** The shell has marked these by now. As a real view does, it writes them in the one list it has, and hands that over each time */
+  reportCommands(...commands: CommandRecord[]): void;
   /** Its host has room for this many cells, as a real view measures it */
   reportFit(cols: number, rows: number): void;
   reportFollowing(following: boolean): void;
@@ -214,7 +213,7 @@ export function viewModule(): Record<string, unknown> {
     readonly matchCases: boolean[] = [];
     matches = 0;
     current = 0;
-    commands: CommandRecord[] = [];
+    readonly commands: CommandRecord[] = [];
     readonly selectedOutputs: number[] = [];
     /** Whether a selection is copied as the pointer is let go, as the view was last told */
     copyOnSelect: boolean;
@@ -283,14 +282,14 @@ export function viewModule(): Record<string, unknown> {
     setTheme(theme: Theme): void {
       this.themes.push(theme);
     }
-    readonly typed: string[] = [];
     readonly copiedCommands: number[] = [];
-    typeText(text: string): void {
-      this.typed.push(text);
-    }
     folds: Array<{ first: number; last: number }> = [];
     setFolds(folds: Array<{ first: number; last: number }>): void {
       this.folds = folds.map((fold) => ({ ...fold }));
+    }
+    reportCommands(...commands: CommandRecord[]): void {
+      this.commands.splice(0, this.commands.length, ...commands);
+      this.options.onCommands?.(this.commands);
     }
     async copyCommand(command: { id: number }): Promise<boolean> {
       this.copiedCommands.push(command.id);

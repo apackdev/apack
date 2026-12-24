@@ -1,9 +1,9 @@
+import { effectScope, toRaw, watch } from 'vue';
 import type { Read } from '@apackdev/state';
-import { state, type PackNet } from '#generated/fe.ts';
-import type { CodeSettings } from '../../../be/types.ts';
-import type { TerminalInfo, TerminalNews } from '#features/terminal/be/types.ts';
+import { state, useSettings, type PackNet } from '#generated/fe.ts';
+import type { TerminalInfo, TerminalNews, TerminalSettings } from '#features/terminal/be/types.ts';
 import { nameOfTerminal } from '#features/terminal/terminal-name.ts';
-import { terminalPool } from '../../utils/terminal-pool.ts';
+import { terminalPool, viewSettingsOf } from '../../utils/terminal-pool.ts';
 import { asksBeforeClosing, confirmClose } from './closing.ts';
 import { needsLooking } from './status.ts';
 
@@ -59,11 +59,9 @@ export interface TerminalAskFailure {
   message: string;
 }
 
-/** The settings that go by here: what a bell does, and whether a terminal is closed without a question */
-type TerminalSettings = Partial<Pick<CodeSettings, 'bellFlash' | 'bellNotification' | 'confirmTerminalClose'>>;
-
 export interface CodeTerminalData {
   baseDirectory: string;
+  /** The terminals' settings, once the window has them */
   settings: TerminalSettings | undefined;
   terminals: TerminalInfo[];
   /** By terminal, for the ones whose program has said something */
@@ -106,14 +104,15 @@ type CreateCallInput = {
 
 export type CodeTerminalEvent =
   /** The surface started over its folder: the panel asks for the running terminals */
-  | { type: 'CODE_STARTED'; baseDirectory?: string; settings?: TerminalSettings }
+  | { type: 'CODE_STARTED'; baseDirectory?: string }
   | { type: 'SYNC_BASE_DIRECTORY'; baseDirectory: string }
-  | { type: 'SYNC_SETTINGS'; settings: TerminalSettings | undefined }
   | { type: 'terminal.CREATE'; title?: string; cwd?: string; target?: 'tab'; command?: string; on?: string }
   /** The one way in which a person closes terminals. They are asked before, where the settings say so */
   | { type: 'terminal.CLOSE'; ids: readonly string[] }
   | { type: 'terminal.RESTART'; terminalId: string }
   | { type: 'terminal.INPUT'; terminalId: string; data: string }
+  /** Types a command into a terminal and has its shell run it */
+  | { type: 'terminal.RUN'; terminalId: string; command: string }
   | { type: 'terminal.RENAME'; terminalId: string; customTitle: string }
   | { type: 'terminal.REFRESH_LIST' }
   | TerminalNews
@@ -129,7 +128,7 @@ export type CodeTerminalEvent =
 type CodeTerminalShape = {
   data: CodeTerminalData;
   reports: CodeTerminalReport;
-  internal: { type: 'CLOSE_AGREED'; ids: readonly string[] };
+  internal: { type: 'SETTINGS_READ'; settings: TerminalSettings | undefined } | { type: 'CLOSE_AGREED'; ids: readonly string[] };
   arms: {
     bellFlash: 'each';
     bellWindow: 'each';
@@ -214,22 +213,14 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
     }),
     create: many('terminal', 'CREATE', {
       args: (input) => input.args,
-      done: (outcome, { input, data, report, tell }) => {
+      done: (outcome, { input, data, report, raise }) => {
         if (!outcome.ok) return { data: { failures: withFailure(data.failures, outcome.failure.message) } };
         const terminalInfo = outcome.value;
         const terminals = [...data.terminals.filter(({ id }) => id !== terminalInfo.id), terminalInfo];
         report({ type: 'TERMINALS_CHANGED', terminals });
         report({ type: 'TERMINAL_CREATED_FOR_WINDOW', terminalInfo, target: input.target });
         if (input.keys !== null) terminalPool.focus(terminalInfo.id, { asked: input.keys });
-        // Run pending command if set. Ended the way this shell ends a line (X6): a window cannot know
-        // which shell is on the other end, so the descriptor carries it.
-        if (input.command) {
-          tell('terminal', {
-            type: 'INPUT',
-            terminalId: terminalInfo.id,
-            data: input.command + (terminalInfo.submit ?? '\n'),
-          });
-        }
+        if (input.command) raise({ type: 'terminal.RUN', terminalId: terminalInfo.id, command: input.command });
         return { data: { terminals } };
       },
     }),
@@ -274,7 +265,22 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
       },
     }),
   }),
+  // The settings are those of the feature `terminal`, which has no surface that the window would tell of a change
+  setup: ({ raise }) => {
+    const following = effectScope(true);
+    following.run(() => {
+      const { value: settings } = useSettings('terminal');
+      watch(settings, (now) => raise({ type: 'SETTINGS_READ', settings: toRaw(now) }), { immediate: true, flush: 'sync' });
+    });
+    return () => following.stop();
+  },
   internal: {
+    // The views of the terminals are pooled for the whole window
+    SETTINGS_READ: ({ settings }) => {
+      terminalPool.setCopyOnSelect(settings?.copyOnSelect === true);
+      terminalPool.setViewSettings(viewSettingsOf(settings));
+      return { data: { settings } };
+    },
     CLOSE_AGREED: ({ ids: agreed }, { data, call, report }) => {
       // One may have ended by itself before the answer
       const ids = agreed.filter((id) => data.terminals.some((terminal) => terminal.id === id));
@@ -286,17 +292,9 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
     CODE_STARTED: (event, { cancel, call }) => {
       cancel('list');
       call('list');
-      if (event.baseDirectory !== undefined || event.settings !== undefined) {
-        return {
-          data: {
-            ...(event.baseDirectory !== undefined ? { baseDirectory: event.baseDirectory } : {}),
-            ...(event.settings !== undefined ? { settings: event.settings } : {}),
-          },
-        };
-      }
+      if (event.baseDirectory !== undefined) return { data: { baseDirectory: event.baseDirectory } };
     },
     SYNC_BASE_DIRECTORY: ({ baseDirectory }) => ({ data: { baseDirectory } }),
-    SYNC_SETTINGS: ({ settings }) => ({ data: { settings } }),
     'terminal.CREATE': (ev, { data, call }) => {
       const baseDir = data.baseDirectory;
       call('create', {
@@ -322,6 +320,10 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
     },
     'terminal.INPUT': ({ terminalId, data: inputData }, { tell }) => {
       tell('terminal', { type: 'INPUT', terminalId, data: inputData });
+    },
+    'terminal.RUN': ({ terminalId, command }, { data, tell }) => {
+      const terminal = data.terminals.find(({ id }) => id === terminalId);
+      if (terminal) tell('terminal', { type: 'INPUT', terminalId, data: command + terminal.submit });
     },
     'terminal.RENAME': ({ terminalId, customTitle }, { call }) => {
       call('rename', { terminalId, customTitle });
@@ -378,19 +380,20 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
       void window.electronAPI?.clipboard.writeText(text).catch(() => false);
     },
     'terminal.BELL': ({ data: { terminalId, bellId } }, { data, arm }) => {
+      const bell = data.settings?.bell;
       const before = data.activity[terminalId] ?? {};
       const activity = { ...data.activity, [terminalId]: { ...before, bell: true } };
 
       let bells: Record<string, 'flashing' | 'quiet'> | undefined;
       if (data.bells[terminalId] === undefined) {
-        const flash = data.settings?.bellFlash !== false;
+        const flash = bell === 'flash' || bell === 'both';
         bells = { ...data.bells, [terminalId]: flash ? 'flashing' : 'quiet' };
         if (flash) arm('bellFlash', terminalId);
         arm('bellWindow', terminalId);
       }
 
       let notifying: CodeTerminalData['notifying'] | undefined;
-      if (data.notifying[terminalId] === undefined && data.settings?.bellNotification === true && !document.hasFocus()) {
+      if (data.notifying[terminalId] === undefined && (bell === 'notify' || bell === 'both') && !document.hasFocus()) {
         notifying = { ...data.notifying, [terminalId]: 'bell' };
         arm('notify', terminalId);
         showNotification('Terminal', 'Rang the bell', bellId);
