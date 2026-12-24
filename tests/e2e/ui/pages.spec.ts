@@ -5,11 +5,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { createAppDriver, launchApp, waitForAppReady, type LaunchedApp } from '@apackdev/testing';
-import { PAGES, rowOf, textOf, titleOf, treeOf } from '../pages-window.ts';
+import { PAGES, panelOf, rowOf, textOf, titleOf, treeOf } from '../pages-window.ts';
 
 /** Makes a page and types into it, as a person does: its name first, which is selected, and then its text */
 async function write(page: Page, name: string, words: string) {
-  await page.getByRole('button', { name: 'New page', exact: true }).click();
+  await panelOf(page).getByRole('button', { name: 'New page', exact: true }).click();
   await expect(titleOf(page)).toBeFocused();
   await page.keyboard.type(name);
   await page.keyboard.press('Enter');
@@ -28,7 +28,6 @@ test('a page outlives the app, moves under another, and comes back from the tras
     app = await launchApp({ userDataDir, logFile: test.info().outputPath(`app-${Date.now()}.log`) });
     await waitForAppReady(app.page);
     const driver = createAppDriver(app.page, test.info().outputDir, app.app.process().pid);
-    await driver.waitForSurface(PAGES);
     await driver.navigate(PAGES);
     return app.page;
   };
@@ -53,7 +52,9 @@ test('a page outlives the app, moves under another, and comes back from the tras
 
     await treeOf(page).press('Delete');
     await expect(rowOf(page, 'Bread')).toHaveCount(0);
-    await page.getByRole('button', { name: /^Trash/ }).click();
+    await panelOf(page)
+      .getByRole('button', { name: /^Trash/ })
+      .click();
     await page.getByRole('button', { name: 'Restore Bread' }).click();
     await expect(rowOf(page, 'Bread')).toHaveAttribute('aria-level', '2');
     await rowOf(page, 'Bread').click();
