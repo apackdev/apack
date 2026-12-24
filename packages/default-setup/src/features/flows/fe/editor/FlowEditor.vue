@@ -8,7 +8,7 @@
   >
     <Button @click="emit('close')">All flows</Button>
   </EmptyState>
-  <!-- It takes the focus, so that its keys are heard after a press beside a field too -->
+  <!-- It can have the focus, so that Tab goes on from here once nothing in it has it -->
   <section
     v-else-if="document && stored.data && catalog.data"
     ref="editor"
@@ -30,8 +30,8 @@
       <OriginBadge :origin="stored.data.origin" />
       <Switch label="On" :model-value="stored.data.enabled" @update:model-value="turn" />
       <span class="flex shrink-0">
-        <IconButton :icon="Undo2" label="Undo" shortcut="cmd+z" size="sm" :disabled="!canUndo" @click="undo" />
-        <IconButton :icon="Redo2" label="Redo" shortcut="cmd+shift+z" size="sm" :disabled="!canRedo" @click="redo" />
+        <IconButton :icon="Undo2" label="Undo" :shortcut="shortcuts.undo" size="sm" :disabled="!canUndo" @click="undo" />
+        <IconButton :icon="Redo2" label="Redo" :shortcut="shortcuts.redo" size="sm" :disabled="!canRedo" @click="redo" />
       </span>
       <Button
         v-if="stored.data.shipped"
@@ -101,7 +101,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
-import { notify, usePlace } from '@apackdev/sdk/fe';
+import { notify, usePageCommands, usePlace } from '@apackdev/sdk/fe';
 import { isEqual } from '@apackdev/sdk/utils/pure';
 import Button from '@apackdev/ui/design/Button';
 import EmptyState from '@apackdev/ui/design/EmptyState';
@@ -112,7 +112,7 @@ import TextField from '@apackdev/ui/design/TextField';
 import { Copy, Download, Ellipsis, GitCompare, Hash, Play, Redo2, Square, Undo2 } from 'lucide-vue-next';
 import { removalItem } from '#features/scripts/shared/ask-to-remove.ts';
 import OriginBadge from '#features/scripts/shared/OriginBadge.vue';
-import { usePageKeys } from '#features/scripts/shared/page-keys.ts';
+import { useRunKeys } from '#features/scripts/shared/run-keys.ts';
 import { useFeature } from '#generated/fe.ts';
 import { findStep } from '../../model/document.ts';
 import { documentOf } from '../../model/items.ts';
@@ -137,7 +137,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ 'open': [id: string]; 'open-run': [id: string]; 'close': [] }>();
 
-const { view, run } = useFeature('flows');
+const { view, run, shortcuts } = useFeature('flows');
 const actions = useFlowActions();
 const stored = view.byId(() => ({ id: props.id }));
 const catalog = view.catalog();
@@ -218,25 +218,21 @@ watch(
   { immediate: true },
 );
 
-/** A field undoes what was typed in it by itself */
-const TYPED_IN = 'textarea, [contenteditable="true"], [role="textbox"], input:not([type="checkbox"], [type="radio"], [type="range"])';
-const unlessTyping = (act: () => void) => () => {
-  if (window.document.activeElement?.matches(TYPED_IN)) return false;
+/** What had the focus may be gone with what was undone */
+async function keepingFocus(act: () => void) {
   act();
-  // What had the focus may be gone with what was undone
-  void nextTick(() => {
-    if (window.document.activeElement !== window.document.body) return;
-    if (chosen.value === undefined) editor.value?.focus();
-    else void goTo(chosen.value);
-  });
-  return true;
-};
-usePageKeys(editor, {
-  'cmd+s': () => void save(),
-  'cmd+enter': () => void tryIt(),
-  'cmd+z': unlessTyping(undo),
-  'cmd+shift+z': unlessTyping(redo),
+  await nextTick();
+  if (window.document.activeElement !== window.document.body) return;
+  if (chosen.value === undefined) editor.value?.focus();
+  else void goTo(chosen.value);
+}
+usePageCommands({
+  'save': () => void save(),
+  'run-now': tryIt,
+  'undo': () => void keepingFocus(undo),
+  'redo': () => void keepingFocus(redo),
 });
+useRunKeys(editor, () => shortcuts['run-now'], tryIt);
 
 const menuItems = (): MenuItem[] => {
   const about = stored.data;

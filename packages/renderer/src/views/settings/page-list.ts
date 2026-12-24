@@ -13,6 +13,7 @@ import {
   User,
 } from 'lucide-vue-next';
 import { useShell, type AppSettingsPage } from '@apackdev/sdk/fe';
+import type { SettingsDefinition } from '@apackdev/sdk/framework';
 import { settingsTargetPath, type SettingsTarget } from '@apackdev/sdk/types';
 import { useWindowSettingsSnapshot } from '@/runtime/settings';
 import type { DrawnSettings } from './forms';
@@ -136,6 +137,13 @@ const installedPacks: SettingsPageEntry = {
   standsAlone: true,
 };
 
+/** Whether a feature keeps all of these by itself, so that a page of them would have nothing to set */
+function isKept({ schema, layout = [], form }: SettingsDefinition): boolean {
+  const settings = Object.values((schema.properties ?? {}) as Record<string, { readOnly?: boolean }>);
+  const isDrawnByPack = form !== undefined || layout.some((part) => 'component' in part);
+  return settings.length > 0 && !isDrawnByPack && settings.every(({ readOnly }) => readOnly);
+}
+
 /** All pages there are now: the app's own, and one for each feature and each group that a pack declares settings of */
 export function useSettingsPages() {
   const snapshot = useWindowSettingsSnapshot();
@@ -150,11 +158,13 @@ export function useSettingsPages() {
       const path = settingsTargetPath(target);
       return { id: path.join('/'), title: title ?? path.at(-1)!, description, icon, page: Owner, props: { target }, settings: { target } };
     };
-    const featurePages = Object.entries(features).map(([ref, definition]) => {
-      const featureRef = ref as `${string}/${string}`;
-      const surface = surfaces.value.find(({ id }) => id === ref);
-      return { ...ownerPage({ kind: 'feature', featureRef }, definition, surface?.icon ?? Puzzle), surface: surface?.id };
-    });
+    const featurePages = Object.entries(features)
+      .filter(([, definition]) => !isKept(definition))
+      .map(([ref, definition]) => {
+        const featureRef = ref as `${string}/${string}`;
+        const surface = surfaces.value.find(({ id }) => id === ref);
+        return { ...ownerPage({ kind: 'feature', featureRef }, definition, surface?.icon ?? Puzzle), surface: surface?.id };
+      });
     const packPages = Object.entries(packs).flatMap(([packId, groups]) =>
       Object.entries(groups).map(([groupId, definition]) => ownerPage({ kind: 'pack', packId, groupId }, definition, Package)),
     );

@@ -8,7 +8,7 @@ import { createApp, defineComponent, h, nextTick, ref, useTemplateRef, type App 
 import type { FeatureRef } from '../../src/ids/index.ts';
 import type { BreadcrumbItem } from '../../src/fe/chrome.ts';
 import { pageSurface } from '../../src/fe/page-surface.ts';
-import { usePageCommands, usePlace, type Place } from '../../src/fe/place.ts';
+import { usePageCommands, usePlace, type PageData, type Place } from '../../src/fe/place.ts';
 import { startFeTestRuntime } from '../../src/testing/fe-runtime.ts';
 
 type Places = { Note: { id: string }; archive: { year?: number } };
@@ -156,6 +156,21 @@ describe('what a page is asked to do', () => {
 });
 
 describe('a page in the shell', () => {
+  it('says under its name which place is open, for the commands that are only for one', () => {
+    const at = () => (sys.read({ ref: REF }) as { data: PageData }).data.at;
+    open();
+    expect(at()).toEqual({});
+    place.go('Note', { id: 'Note-1' });
+    expect(at()).toEqual({ Note: { id: 'Note-1' } });
+    close();
+    start();
+    expect(at(), 'where it was, before it is drawn').toEqual({ Note: { id: 'Note-1' } });
+    place.go('archive');
+    expect(at()).toEqual({ archive: {} });
+    place.home();
+    expect(at()).toEqual({});
+  });
+
   it('opens the entities it says it opens, each at the place named after it', () => {
     open();
     shell({ type: 'OPEN_ENTITY', id: 'Note-7' });

@@ -24,11 +24,11 @@ To put the selected files somewhere, open the menu of the place they go: it offe
 
 **Moving an item**
 - **Alt+Left and Alt+Right** move a tab along its bar, a card on the thread board to the next column, and a page or a task out of the page it is under or under the one above it.
-- **Alt+Up and Alt+Down** move a page or a task up or down its list. On the grip of a project, a quick prompt or a run script they move that.
+- **Alt+Up and Alt+Down** move a page, a task or a step of a flow up or down its list. On the grip of a project, a quick prompt or a run script they move that.
 
 **Closing and opening**
-- **Delete or Backspace** closes a tab. In the file explorer and in a list of threads it asks whether to delete the item with the focus.
-- **F2** renames the thread, the page or the tab with the focus where it stands.
+- **Delete or Backspace** closes a tab. In the file explorer and in a list of threads, flows or scripts it asks whether to delete the item with the focus.
+- **F2** renames the thread, the page, the flow, the script or the tab with the focus where it stands.
 - **Cmd or Ctrl+Down** opens a task as a page of its own.
 - **Cmd or Ctrl+Enter** opens the address in a tab of its own, in the browser's address bar.
 - **Escape** closes what is open in the chat, and pauses the agent when nothing is. In the message box the first press lets Tab leave the editor, and the second pauses the agent.

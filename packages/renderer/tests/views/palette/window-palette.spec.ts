@@ -81,7 +81,11 @@ const Frame = defineComponent({
     const part = (area: string, owner: string, inside: VNodeChild) =>
       h('div', { 'data-contribution-area': area, 'data-contribution-owner': owner }, [inside]);
     return () => [
-      part('canvas', 'mine/board', [h('input', { 'aria-label': 'Title' }), h('button', 'Card')]),
+      part('canvas', 'mine/board', [
+        h('input', { 'aria-label': 'Title' }),
+        h('button', 'Card'),
+        h('input', { 'type': 'checkbox', 'aria-label': 'Done' }),
+      ]),
       part('chat', 'mine/chat', h('textarea', { 'aria-label': 'Message' })),
       over.value(),
       h(WindowPalette),
@@ -244,8 +248,12 @@ it('leaves a text the keys it is written with, and has the rest', async () => {
   expect([await command('ArrowLeft'), await command('n')]).toEqual([false, true]);
   focus('button', 'Card');
   expect(await command('ArrowLeft')).toBe(true);
+  // An input in which nothing is written
+  focus('checkbox', 'Done');
+  expect(await command('ArrowLeft')).toBe(true);
   expect(heard).toEqual([
     ['NEW', 'mine/board'],
+    ['LEFT', 'mine/board'],
     ['LEFT', 'mine/board'],
   ]);
 });

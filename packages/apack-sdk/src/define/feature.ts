@@ -56,8 +56,8 @@ interface SurfaceText<Entry extends string> {
 export interface PageSurface<Opens extends string = string, Entry extends string = string> extends SurfaceText<Entry> {
   /** The component: `./page.vue` */
   page: FilePath;
-  /** As every surface's, but none can say `when` it applies: what a page holds is its components' */
-  palette?: readonly (PaletteEntry<Entry> & { readonly when?: never })[];
+  /** As every surface's. What a page holds is its components', so one can say only which of its places it is for */
+  palette?: readonly (PaletteEntry<Entry> & { readonly when?: `at.${string}` })[];
   /**
    * The entity types it opens, from a link anywhere in the app. Each has the place named after it: with `['Prompt']`, a
    * link to a prompt goes where `place.at('Prompt')` answers its `{ id }`

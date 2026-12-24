@@ -12,10 +12,11 @@
       <Button v-if="tree.data.status === 'active'" size="sm" :icon="Square" @click="stop({ run: id })">Stop</Button>
       <Button v-if="flowId" size="sm" :icon="FlowIcon" @click="emit('open-flow', flowId)">Open the flow</Button>
     </header>
-    <div class="@container min-h-0 flex-1 overflow-y-auto">
+    <div role="presentation" class="@container min-h-0 flex-1 overflow-y-auto" @keydown.esc="onEscape">
       <div class="flex min-h-full flex-col @3xl:h-full @3xl:flex-row">
         <div class="min-w-0 shrink-0 p-2 @3xl:w-80 @3xl:overflow-y-auto @3xl:border-r @3xl:border-line @4xl:w-96">
           <Tree
+            ref="steps"
             :selection="chosen ? [chosen.id] : []"
             label="Steps"
             :nodes="nodes"
@@ -43,7 +44,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, useTemplateRef, watch } from 'vue';
 import { usePlace } from '@apackdev/sdk/fe';
 import type { RunTree } from '@apackdev/sdk/services';
 import Button from '@apackdev/ui/design/Button';
@@ -105,4 +106,12 @@ const chosen = computed(
     ?? rows.value.findLast(({ kind, error }) => kind === 'step' && error !== undefined)
     ?? tree.data,
 );
+
+// The arrows go through the steps from the start
+const steps = useTemplateRef('steps');
+watch(steps, (drawn) => drawn?.focus());
+
+function onEscape(event: KeyboardEvent) {
+  if (!event.defaultPrevented) emit('close');
+}
 </script>

@@ -15,6 +15,12 @@ import { windowMemory } from './window-memory.ts';
 
 const HOME: VisitedPlace = { params: {}, breadcrumbs: [] };
 
+/** The page at the last place of this history */
+function pageAt(history: NavHistory<VisitedPlace>): Pick<PageData, 'history' | 'at'> {
+  const { name, params } = currentPlace(history);
+  return { history, at: name === undefined ? {} : { [name]: params } };
+}
+
 /** Every crumb's target. The shell mounts a surface again when its last one changes, and a page is one component throughout */
 const TARGET = 'page';
 
@@ -42,7 +48,7 @@ export function pageSurface({ ref, label, page, opens = [] }: PageSurfaceOptions
   const moved = (history: NavHistory<VisitedPlace>, { isStored }: PageData): { data: Partial<PageData> } => {
     windowMemory().set(name, history);
     if (isStored) surfaceStorage(ref).set('place', JSON.stringify(currentPlace(history)));
-    return { data: { history } };
+    return { data: pageAt(history) };
   };
   /** What the page was asked to do where it was isn't meant for where it is now */
   const elsewhere = (history: NavHistory<VisitedPlace>, data: PageData) => ({ data: { ...moved(history, data).data, command: undefined } });
@@ -57,9 +63,9 @@ export function pageSurface({ ref, label, page, opens = [] }: PageSurfaceOptions
       { data: PageData },
       PageEvent | OpenEntity | TrailClickEvent<PlaceData> | SurfaceLifecycleEvent | { type: 'NAVIGATE_BACK' } | { type: 'NAVIGATE_FORWARD' }
     >()({
-      data: { history: createNavHistory(HOME), isStored: false, command: undefined },
+      data: { ...pageAt(createNavHistory(HOME)), isStored: false, command: undefined },
       on: {
-        SURFACE_STARTED: ({ ownsAppLayout }) => ({ data: { history: kept(), isStored: ownsAppLayout } }),
+        SURFACE_STARTED: ({ ownsAppLayout }) => ({ data: { ...pageAt(kept()), isStored: ownsAppLayout } }),
         'PAGE.GO': ({ name, params, replace }, { data }) => go({ name, params }, data, replace),
         TRAIL_CLICK: ({ info }, { data }) => (info ? go(info, data) : undefined),
         OPEN_ENTITY: ({ id }, { data }) => {

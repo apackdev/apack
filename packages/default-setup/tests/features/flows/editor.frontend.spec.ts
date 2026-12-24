@@ -6,6 +6,7 @@ import { byRole, press, settle, unmountAll } from '@apackdev/sdk/testing/fe';
 import { registerPack, unregisterPack } from '@apackdev/testing/harness';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { documentOf } from '#features/flows/model/items.ts';
+import { palette } from '#features/flows/offers.ts';
 import { runs } from '#features/flows/run/history.ts';
 import { flows } from '#features/flows/services.ts';
 import { all, byId } from '#features/flows/views.ts';
@@ -160,6 +161,19 @@ describe('a flow', () => {
     await settles(() => expect(focused()).toBe(card('Nothing starts it yet')));
   });
 
+  it('is made while another is open, which keeps what was changed in it', async () => {
+    const { shell } = await openPage('flows');
+    const id = await add('Mine');
+    await open('Mine');
+    await write(field('Name'), 'Mine too');
+    shell.sendToSurface('flows', { type: 'PAGE.RUN', name: 'new-flow' });
+    await settles(() => expect(field('Name').value).toBe('New flow'));
+    await settles(() => expect(focused()).toBe(field('Name')));
+    shell.sendToSurface('flows', { type: 'NAVIGATE_BACK' });
+    await settles(() => expect(field('Name').value).toBe('Mine too'));
+    expect(at(id).label).toBe('Mine');
+  });
+
   it('keeps what was typed while it is being saved', async () => {
     await openPage('flows');
     const id = await add('Mine');
@@ -229,6 +243,23 @@ describe('a flow', () => {
     await settles(() => expect(byId({ id: ANSWER })).toMatchObject({ origin: 'shipped' }));
     expect(prompts.confirmations).toHaveLength(1);
     await settles(() => expect(field('Name').value).toBe('Answer the door'));
+  });
+});
+
+describe('what the palette lists', () => {
+  afterEach(() => delete (window as { electronAPI?: unknown }).electronAPI);
+
+  it('is done by the page, all of it, while a flow is open', async () => {
+    // The person chooses no file and no folder
+    Object.assign(window, { electronAPI: { fileUtils: { selectPath: async () => [], selectDirectory: async () => null } } });
+    const { shell } = await openPage('flows');
+    const id = await add('Mine', NOTE);
+    for (const { event, title } of palette) {
+      shell.sendToSurface('flows', { type: 'OPEN_ENTITY', id });
+      await settles(() => expect(field('Name').value).toBe('Mine'));
+      shell.sendToSurface('flows', event);
+      await settles(() => expect(shell.readSurface<{ command?: unknown }>('flows').data.command, title).toBeUndefined());
+    }
   });
 });
 

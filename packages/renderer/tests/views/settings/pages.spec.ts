@@ -3,6 +3,7 @@
 import { afterEach, expect, it } from 'vitest';
 import { state } from '@apackdev/state';
 import { openHelp, openSettings, type PackFERegistration } from '@apackdev/sdk/fe';
+import type { SettingsDefinition } from '@apackdev/sdk/framework';
 import { byRole, press, settle } from '@apackdev/sdk/testing/fe';
 import { openSettingsWindow, settingsOf, textSettings, type SettingsWindow } from './settings-window.ts';
 
@@ -30,6 +31,19 @@ it('lists the app’s pages and one for all that a pack declares settings of, an
   await settingsWindow.draw();
   const own = ['Application', 'Shortcuts', 'Providers', 'Projects', 'Personal', 'Your data', 'JSON', 'Help'];
   expect(rows()).toEqual([...own, 'Tasks', 'Notes first', 'Notes second', 'Installed packs', 'Assistant']);
+});
+
+it('lists no page of settings that a feature keeps by itself, unless the pack draws them', async () => {
+  const kept: SettingsDefinition = {
+    title: 'Colors',
+    schema: { type: 'object', properties: { colors: { type: 'object', readOnly: true } } },
+    defaults: { colors: {} },
+  };
+  const drawn: SettingsDefinition = { ...kept, title: 'Tags', layout: [{ component: './TagList.vue' }] };
+  settingsWindow = await openSettingsWindow({ settings: settingsOf({ features: { 'first/colors': kept, 'first/tags': drawn } }) });
+  await settingsWindow.draw();
+  expect(rows().slice(-2)).toEqual(['Tags', 'Installed packs']);
+  expect(rows()).not.toContain('Colors');
 });
 
 it.each([
