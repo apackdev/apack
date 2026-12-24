@@ -49,6 +49,9 @@ const JOURNAL = /^\.(.+)\.placing\.json$/;
 const JOURNAL_TEMP = /^\.(.+)\.placing\.json\.(\d+)\.[a-f0-9]{12}\.tmp$/;
 const journalName = (id: string) => `.${id}.placing.json`;
 
+/** Said where neither a change nor taking it back went through. The journal stays, so the next start does the rest */
+const notUndone = (id: string) => `The change to "${id}" failed and couldn't be undone. apack undoes it the next time it starts.`;
+
 /**
  * The journals this process is writing to, with the writer it signed each with. A journal on disk is this
  * process's only when it is in here and signed the same: a pid says nothing, the OS reuses them.
@@ -203,7 +206,7 @@ export function placePack(packsDir: string, id: string, candidate: string, { rec
     } catch (rollback) {
       // The journal stays, so the next boot puts this back
       placing.delete(journalFile);
-      throw new AggregateError([error, rollback], 'Pack placement was refused and rollback failed');
+      throw new AggregateError([error, rollback], notUndone(id));
     }
     throw error;
   }
@@ -240,7 +243,7 @@ export function removePack(packsDir: string, id: string, { recordFile, accept }:
       endPlacement(journalFile);
     } catch (rollback) {
       placing.delete(journalFile);
-      throw new AggregateError([error, rollback], 'Pack removal was refused and rollback failed');
+      throw new AggregateError([error, rollback], notUndone(id));
     }
     throw error;
   }
@@ -279,8 +282,7 @@ function commitPlacement(packsDir: string, journal: Omit<PlacementJournal, 'writ
       throw new PlacementUnconfirmedError(journal.id, journalFile, error as Error);
     }
     throw new Error(
-      `"${journal.id}" was accepted but its journal remains. `
-        + `Recovery will retry rollback at the next start. ${(error as Error).message}`,
+      `"${journal.id}" was changed, but the change couldn't be completed. apack undoes it the next time it starts. ${(error as Error).message}`,
       { cause: error },
     );
   }

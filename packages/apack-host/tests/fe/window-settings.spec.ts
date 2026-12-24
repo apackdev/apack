@@ -126,7 +126,7 @@ it('changes what this window shows, unless the form says what it was editing', a
 
 it('asks for nothing while the settings have not loaded or the connection is gone', async () => {
   const { settings, ask, connect } = window();
-  const notLoaded = { status: 'refused', problems: ['Settings have not loaded.'] };
+  const notLoaded = { status: 'refused', problems: ["The settings aren't available right now. Try again in a moment."] };
   expect(await settings.port.update(app, ['projects'], [])).toEqual(notLoaded);
   expect(await settings.port.reset(app)).toEqual(notLoaded);
   await connect();
