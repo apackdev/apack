@@ -93,10 +93,10 @@ export function isStoredTab(row: OpenTab): row is CodeTab {
 
 /** The terminal the panel shows: the one chosen for it while that runs in no tab, and else the first that is in none */
 export function panelTerminalOf(
-  terminals: readonly Read<Pick<TerminalInfo, 'id'>>[],
+  terminals: Readonly<Record<string, unknown>>,
   { tabs }: Read<Tabs<CodeTab>>,
   chosen: string | undefined,
 ): string | undefined {
-  const free: string[] = terminals.filter(({ id }) => !tabs.some((tab) => tab.id === id)).map(({ id }) => id);
+  const free = Object.keys(terminals).filter((id) => !tabs.some((tab) => tab.id === id));
   return chosen !== undefined && free.includes(chosen) ? chosen : free[0];
 }

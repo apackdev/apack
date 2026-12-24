@@ -41,8 +41,8 @@ const { state: code, send: sendCode, child } = useState('code');
 const { state: terminal, send } = useState(() => child('terminal'));
 const { value: settings, set } = useSettings('terminal');
 const isOpen = computed(() => code.value.data.panelTerminal.isExpanded);
-const terminals = computed(() => terminal.value?.data.terminals ?? []);
-const shown = computed(() => terminals.value.find(({ id }) => id === code.value.data.panelTerminal.id));
+const terminals = computed(() => terminal.value?.data.terminals ?? {});
+const shown = computed(() => terminals.value[code.value.data.panelTerminal.id ?? '']);
 
 /** The parts of source control, which end here: while it is the panel above, this line says too which of them are shown */
 const sections = useSectionsMenu();
@@ -64,6 +64,6 @@ const actions = computed((): MenuItem[] => [
     icon: Server,
     run: () => send({ type: 'terminal.CREATE', on: id }),
   })),
-  { ...closingAll(), disabled: terminals.value.length === 0 },
+  { ...closingAll(), disabled: Object.keys(terminals.value).length === 0 },
 ]);
 </script>
