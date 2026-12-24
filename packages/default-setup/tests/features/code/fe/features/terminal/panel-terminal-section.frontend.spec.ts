@@ -1,7 +1,7 @@
 // The terminals under the panels: which of them is drawn, and who has the keys.
 //
 // **A second mount draws, and that is a case here rather than a note.** The container is a child of the element
-// reka-ui's `as-child` trigger clones, since a template ref on that element is bound for the first instance of a
+// that the menu around it copies, since a template ref on that element is bound for the first instance of a
 // component in the process and no later one: a panel that is mounted again, as after a pack's reload, would stay
 // blank until the window is reloaded.
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -44,32 +44,31 @@ describe('the panel terminal host', () => {
     surface = startCodeSurface({ terminals: [info], panelTerminalId: info.id, panelTerminalExpanded: true });
     surface.mount(PanelTerminalSection);
     await surface.settle();
-    const entry = terminalPool.ensure(info);
-    expect(entry.attachedContainer, 'the panel is not drawing the terminal').not.toBeNull();
+    expect(terminalPool.isShown(info.id), 'the panel is not drawing the terminal').toBe(true);
 
     // The backend published a list without it — killed from a tab, from another window, or its shell exited
     // — and nothing cleared the selection
     await surface.setTerminals([]);
 
-    expect(entry.attachedContainer, 'the panel still holds a terminal that is gone').toBeNull();
+    expect(terminalPool.isShown(info.id), 'the panel still holds a terminal that is gone').toBe(false);
   });
 
   /**
    * **The remount, which is what the ref's position decides.** A pack's reload and this section being `v-if`'d
-   * out and back are both this. Put the ref on the element `as-child` clones and this case fails while the one
+   * out and back are both this. Put the ref on the element that the menu copies and this case fails while the one
    * above still passes, which is the whole reason it is here: a single-mount file could not see it.
    */
   it('draws again after a remount, which is what a pack reload is', async () => {
     surface = startCodeSurface({ terminals: [info], panelTerminalId: info.id, panelTerminalExpanded: true });
     surface.mount(PanelTerminalSection);
     await surface.settle();
-    expect(terminalPool.ensure(info).attachedContainer, 'the first mount is not drawing').not.toBeNull();
+    expect(terminalPool.isShown(info.id), 'the first mount is not drawing').toBe(true);
 
     surface.unmount();
     surface.mount(PanelTerminalSection);
     await surface.settle();
 
-    expect(terminalPool.ensure(info).attachedContainer, 'the remounted panel drew nothing').not.toBeNull();
+    expect(terminalPool.isShown(info.id), 'the remounted panel drew nothing').toBe(true);
   });
 
   it('gives the keys to the terminal that is pressed in the list, and to none that is drawn for another reason', async () => {

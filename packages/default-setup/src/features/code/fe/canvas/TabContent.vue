@@ -4,7 +4,7 @@
       <EmptyState :icon="FileCode" title="Open a file from the Explorer to start editing" />
     </div>
     <!-- Its terminal is in the list a moment after the window starts -->
-    <TerminalView v-else-if="front.kind === 'terminal' && terminal" :key="front.id" :terminal-info="terminal" class="h-full" />
+    <TerminalHost v-else-if="front.kind === 'terminal' && terminal" :key="front.id" :terminal-info="terminal" lists-commands />
     <DeletedFileView v-else-if="front.kind === 'deleted'" :file-path="front.path" @close="send({ type: 'CLOSE_TABS', ids: [front.id] })" />
     <ChangeView
       v-else-if="front.kind === 'diff'"
@@ -47,6 +47,7 @@ import { FileCode } from 'lucide-vue-next';
 import EmptyState from '@apackdev/ui/design/EmptyState';
 import LoadState from '@apackdev/ui/design/LoadState';
 import { useState } from '#generated/fe.ts';
+import TerminalHost from '../features/terminal/TerminalHost.vue';
 import { nameOf } from '../tabs/tabs.ts';
 import ChangeView from './ChangeView.vue';
 import DeletedFileView from './DeletedFileView.vue';
@@ -54,7 +55,6 @@ import FilePreview from './FilePreview.vue';
 import OtherEncodingNote from './OtherEncodingNote.vue';
 import PullRequestChangeView from './PullRequestChangeView.vue';
 import RichText from './RichText.vue';
-import TerminalView from './TerminalView.vue';
 import TextEditor from './TextEditor.vue';
 
 /** A longer text is slow to draw as rich text, and is edited as it is written */

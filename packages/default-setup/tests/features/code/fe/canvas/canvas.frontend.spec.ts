@@ -11,7 +11,7 @@ import { quietShell } from '../_support/shell.ts';
 const nothing = vi.hoisted(() => () => ({ default: { render: () => null } }));
 vi.mock('#features/code/fe/canvas/TextEditor.vue', nothing);
 vi.mock('@apackdev/ui/design/DiffEditor', nothing);
-vi.mock('#features/code/fe/canvas/TerminalView.vue', nothing);
+vi.mock('#features/code/fe/features/terminal/TerminalHost.vue', nothing);
 vi.mock('@apackdev/ui/components/tiptap/TiptapEditor', nothing);
 vi.mock('#features/code/fe/utils/terminal-pool.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('#features/code/fe/utils/terminal-pool.ts')>()),

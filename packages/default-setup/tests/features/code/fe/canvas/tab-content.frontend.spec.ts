@@ -10,7 +10,7 @@ import { button, mount, unmountAll } from '../../../../_support/page.ts';
 import { startCode, type CodeSurface } from '../_support/code-surface.ts';
 
 vi.mock('monaco-editor', async () => (await import('../../../../_support/monaco.ts')).monaco);
-vi.mock('#features/code/fe/canvas/TerminalView.vue', () => ({ default: { render: () => null } }));
+vi.mock('#features/code/fe/features/terminal/TerminalHost.vue', () => ({ default: { render: () => null } }));
 vi.mock('@apackdev/ui/components/tiptap/TiptapEditor', async () => {
   const { h: element } = await import('vue');
   return { default: { render: () => element('div', { 'data-rich-text': '' }) } };
