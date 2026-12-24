@@ -64,14 +64,16 @@ describe.skipIf(!RUNS_SHELLS)("a terminal's recording", () => {
   ])('leaves the terminal %s, and nothing of what the shell before it was doing', async (_, name) => {
     const record = recording();
     const terminals = service();
-    const says = (id: string, called: string) => running(`printf '\\033]7501;state=done:id=${id}\\033\\\\'; ${title(called)}; read rest`);
+    const says = (id: string, called: string) => `printf '\\033]7501;state=done:id=${id}\\033\\\\'; ${title(called)}; read rest`;
     const first = holder();
-    const before = await terminals.open({ ...says('old', 'old'), record }, first.listeners);
+    // So long that the new shell has said all this while the recording is still being replayed
+    const long = "yes 'a line of some words' | head -c 1500000";
+    const before = await terminals.open({ ...running(`${long}; ${says('old', 'old')}`), record }, first.listeners);
     await first.isTitled('old');
     await before.terminate();
 
     const heard = holder();
-    await terminals.open({ ...says('new', name), record, restore: true }, heard.listeners);
+    await terminals.open({ ...running(says('new', name)), record, restore: true }, heard.listeners);
     await heard.isTitled(name);
     await heard.hears((event) => event.kind === 'programStatus' && event.record.id === 'new', 'What it is doing');
     expect(heard.events.filter(({ kind }) => kind === 'programStatus')).toHaveLength(1);
