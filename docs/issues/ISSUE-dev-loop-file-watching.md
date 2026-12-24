@@ -4,7 +4,8 @@ A handoff. It holds what is proven, what is merged or open, the code involved, a
 with the reasons it is weak. The next owner should propose a better path, not continue that plan.
 
 **On 2026-12-23** a save reaches the pack's watcher and both dev servers though file events stall: each has a watch on
-every file it builds from or has served. A new file waits for its event everywhere ([open items](#open-items)).
+every file it builds from or has served. A new file waits for its event everywhere ([open items](#open-items)). Linux has no
+such stall, but the dev servers lost files there too, in another way ([what was seen](#on-linux)), which is repaired as well.
 
 ## The problem
 
@@ -84,6 +85,23 @@ The last row was counted later the same day, when the window and the pack had gr
   | The two options, folder events arriving, file inside the root | 1 of 12 | 0 of 12 |
   | A watch on each file served, folder events arriving or not | 0 of 144 | 0 of 144, and the window told once of each |
 
+### On Linux
+
+**A dev server lost a file that a save deleted and wrote anew**, as git saves. Seen on GitHub's `ubuntu-24.04` with Node 24.22.2
+(2026-12-23, `pack-build.yml` at `9399e14e25`), where Vite's own watcher was all there was. Five saves went to a file inside
+the server's root and to one outside it, as every package and the shipped pack are: written over, replaced, replaced, deleted
+and written anew, written over. The window was told of all ten but the last. On Windows it was told of all ten.
+
+- **Why, as chokidar 3 reads** (`_handleFile`; not seen at work): outside the root it watches the file and not its folder. That
+  watch ends with the file. chokidar opens another when the new file has another inode number, and ext4 often gives a deleted
+  file's number to the next one made. The new file then looks like the old, and nothing watches it.
+- **A folder's watch has no such end.** inotify reports whatever happens to an entry of a watched folder, by its name. So on
+  Linux both dev servers now watch the folder of every file they served, by the same plugin. The files that the window and the
+  shipped pack load are in about 240 folders.
+- **A file that is gone for a moment:** a look between the deletion and the new file finds nothing. On Linux the folder's
+  watch reports the new file. On macOS nothing does while file events stall, so the window is told that the file is gone, asks
+  for it again, and that has it looked at. Before, the plugin lost such a file there.
+
 ## Merged work
 
 | PR | What | State |
@@ -121,10 +139,11 @@ dev servers got a watch on each file they serve the same day.
 - **`packages/apack-host/src/build/served-file-watches.ts`:** `servedFileWatchesPlugin`, a Vite plugin that both dev servers
   have: the renderer's (`packages/renderer/vite.config.ts`) and `apack pack dev`'s (`packDevServerConfig` in
   `packages/apack-cli/src/build/fe-bundler.ts`).
-  - On macOS it opens an `fs.watch` on each file the server has read, which is kqueue. Vite's own watcher stays as it comes,
-    and is what notices a new file, a deleted one and a folder.
-  - A watch's event only asks for a look. The file's inode, time and size say whether it was saved, so a replaced file gets a
-    new watch, and a save that both watchers report reaches the window once.
+  - On macOS it opens an `fs.watch` on each file the server has read, which is kqueue, and on Linux one on each folder of
+    those (`folder-watches.ts` beside it). Vite's own watcher stays as it comes, and is what notices a new file, a deleted one
+    and a folder.
+  - A watch's event only asks for a look. The file's inode, time and size say whether it was saved, and a save that both
+    watchers report reaches the window once.
 - **`packages/dev-mode.js`:** `npm run dev`. **Three processes** each watch on their own:
   - the pack's watcher, `apack pack build --watch`;
   - this one, with the renderer's Vite server, which serves the window and the shipped pack's frontend from their sources;
@@ -184,9 +203,10 @@ dev servers got a watch on each file they serve the same day.
   - `watcher.spec.ts`: the watcher's rules, one event at a time. `watch.integration.spec.ts`: the real process and real watches.
   - `input-subscriptions.spec.ts`: the watches, with `fs.watch` faked. `input-subscriptions-live.integration.spec.ts`: on
     macOS, with real saves.
-  - `fe-bundler-dev-server.integration.spec.ts`: what a pack's dev server watches, and that it tells the window of each save,
-    however the file was saved. On macOS no folder reports anything there. `packages/renderer/tests/dev-pack-hmr.integration.spec.ts`
-    asks the same of the window's own server.
+  - `fe-bundler-dev-server.integration.spec.ts`: what a pack's dev server watches, and that its window has each save, however
+    the file was saved. On macOS no folder reports anything there. `packages/renderer/tests/dev-pack-hmr.integration.spec.ts`
+    asks the same of the window's own server, and `packages/apack-host/tests/build/served-file-watches.spec.ts` of the plugin
+    alone, with `fs.watch` faked, for macOS and Linux on whichever system it runs.
 
 **Library versions in this tree:**
 - Vite 7.3.8 bundles chokidar 3.6.0, which uses the `fsevents` package on macOS unless told otherwise. Told otherwise, it
@@ -201,7 +221,11 @@ dev servers got a watch on each file they serve the same day.
    - **Why it matters:** default-setup's content sources are picked up by folder (`content` in its `pack.ts`). A new prompt or action file is therefore a real case, not only a code file waiting for its import.
    - **What we have:** Node has no kqueue watch on a directory, so a new file arrives through FSEvents, which is subject to the same stalls, or with the next pass that anything else asks for.
 2. **Window-focus check.** Not built.
-3. **Linux and Windows.** The stall has not been observed there. `pack-build.yml` runs the watcher's specs on both.
+3. **Linux and Windows.** The stall has not been observed there. `pack-build.yml` runs the watcher's specs and the pack dev
+   server's on both.
+   - **On Windows the dev servers have Vite's own watcher alone.** A watch on a file is one on its folder there, and outlives
+     the file. Two things it leaves: of two saves within 50 ms it tells of the first alone, and a file that was gone for a
+     moment is watched again only some time after a window asked for it.
 
 ## The rejected plan, and why it is weak
 
@@ -210,7 +234,7 @@ script on tsup's build API in place of `tsup --watch`, and for new files a re-sc
 events. About four days.
 
 - **It builds infrastructure before checking configuration.** Checked since: Vite's own two options are not enough on macOS
-  ([measured](#evidence)), and one plugin of about 120 lines of code is.
+  ([measured](#evidence)), and one plugin of about 200 lines of code is.
 - **The "hub" spans three processes** (`dev-mode.js`, the pack build, `tsup`). "One owner" then means an IPC channel and a lifecycle that does not exist today, which is a bigger change than it sounds.
 - **It hand-rolls a second watcher inside Vite** by reaching into `server.watcher`. That is version-coupled, and duplicating events is the main risk.
   The plugin there is now does emit on `server.watcher`. That and everything else it uses is in Vite's documented interface,

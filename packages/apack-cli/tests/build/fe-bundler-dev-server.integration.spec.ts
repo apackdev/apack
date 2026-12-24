@@ -38,6 +38,8 @@ let entry: string;
 /** A module of a linked package, which is outside the pack and so outside the server's root */
 let linked: string;
 let origin: string;
+/** The text of the two, by file */
+const sources = new Map<string, string>();
 
 beforeAll(async () => {
   linked = path.join(fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'linked-'))), 'linked.ts');
@@ -57,6 +59,7 @@ beforeAll(async () => {
     }),
   );
   entry = path.join(packDir, 'src', 'entry.ts');
+  for (const file of [entry, linked]) sources.set(file, fs.readFileSync(file, 'utf8'));
 
   const vite = await import('vite');
   if (process.platform === 'darwin') {
@@ -131,31 +134,66 @@ const SAVES = {
     fs.writeFileSync(file, text);
   },
 };
+/** What a file holds after a save, which the save is known by */
+const textOf = (file: string, save: string) => `${sources.get(file)}export const saved = '${save}';\n`;
 
-// On macOS that is by a watch on each file, since here no folder reports anything (`beforeAll`). Such a watch stays with
-// the file it was opened on, so each save is followed by another
-it('tells the window of every save, wherever the file is and however it was saved', async () => {
+/** A window that has loaded both modules, and asks for them again only when the server tells it that something changed */
+async function openWindow() {
   const sent = vi.spyOn(server.environments.client.hot, 'send');
-  // What the window acts on. Vue's plugin sends a notice of its own beside each
+  // Vue's plugin sends a notice of its own beside each change
   const told = () =>
     sent.mock.calls.filter(
       ([message]: readonly [string | HotPayload, ...unknown[]]) => typeof message === 'object' && message.type !== 'custom',
-    );
-  const urls = [`${origin}/runtime/fe.js`, `${origin}/@fs/${linked.split(path.sep).join('/').replace(/^\//, '')}`];
-  // In this order: a file outside the root is served once something that was served imports it
+    ).length;
+  const urls = new Map([
+    // In this order: a file outside the root is served once something that was served imports it
+    [entry, `${origin}/runtime/fe.js`],
+    [linked, `${origin}/@fs/${linked.split(path.sep).join('/').replace(/^\//, '')}`],
+  ]);
+  const held = new Map<string, string>();
+  let heard: number;
   const load = async () => {
-    for (const url of urls) expect((await fetch(url)).ok, url).toBe(true);
+    heard = told();
+    for (const [file, url] of urls) held.set(file, await (await fetch(url)).text());
   };
   await load();
+  return {
+    told,
+    has: (file: string, save: string) =>
+      settles(async () => {
+        if (told() > heard) await load();
+        expect(held.get(file)?.includes(`"${save}"`), `the window has ${path.basename(file)} as it was ${save}`).toBe(true);
+      }),
+  };
+}
+
+// On macOS that is by a watch on each file, since here no folder reports anything (`beforeAll`), and on Linux by one on each
+// folder. A watch that ends with a file would miss what follows, so each save is followed by another
+it('tells the window of every save, wherever the file is and however it was saved', async () => {
+  const window = await openWindow();
   for (const file of [entry, linked]) {
-    const text = fs.readFileSync(file, 'utf8');
     const saves = ['written over', 'replaced', 'replaced', 'deleted and written anew', 'written over'] as const;
-    for (const [index, save] of saves.entries()) {
-      sent.mockClear();
-      SAVES[save](file, `${text}// ${index}\n`);
-      await settles(() => expect(told(), `${path.basename(file)} ${save}, save ${index}`).not.toEqual([]));
-      await load();
-      if (process.platform === 'darwin') expect(told(), 'once for a save').toHaveLength(1);
+    for (const [index, way] of saves.entries()) {
+      const before = window.told();
+      const save = `${way}, save ${index}`;
+      SAVES[way](file, textOf(file, save));
+      await window.has(file, save);
+      if (process.platform !== 'win32') expect(window.told() - before, `told once that ${path.basename(file)} was ${save}`).toBe(1);
+    }
+  }
+});
+
+// As it is for a moment when git or an editor saves: the server may look just then. On Windows that is left to Vite's own
+// watcher, which takes up a file that is back only some time after a window asked for it
+it.skipIf(process.platform === 'win32')('tells the window of the saves of a file that was gone', async () => {
+  const window = await openWindow();
+  for (const file of [entry, linked]) {
+    const before = window.told();
+    fs.rmSync(file);
+    await settles(() => expect(window.told(), `the window was told that ${path.basename(file)} is gone`).toBeGreaterThan(before));
+    for (const save of ['written anew', 'written over']) {
+      fs.writeFileSync(file, textOf(file, save));
+      await window.has(file, save);
     }
   }
 });
