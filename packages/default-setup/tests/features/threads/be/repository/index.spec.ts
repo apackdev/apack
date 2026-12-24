@@ -17,6 +17,12 @@ it('clears a field given null, and writes the rest of the update', () => {
   expect(() => threadCommands.update(id, { forcedMode: null })).not.toThrow();
 });
 
+it('names a thread after the words of its first message, without the address of what it refers to', () => {
+  const nameFor = (text: string) => threadQueries.byId(chatCommands.createThreadFromMessage(text).threadId)?.topic;
+  expect(nameFor('Read [Bread](apack-ref://page/Document-bread) first')).toBe('Read Bread first');
+  expect(nameFor('[Bread](apack-ref://page/Document-bread)')).toBe('Bread');
+});
+
 it('copies a cancelled message into a fork as cancelled, being one the agent was never sent', () => {
   const source = thread();
   const target = thread();
