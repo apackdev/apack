@@ -170,7 +170,7 @@ it('has the system tell of each, and how many wait, as far as the settings say',
   const items = [item('command', 'permission', 1, 'npm run build'), item('morning', 'notice', 0, 'Two open'), item('reply', 'done')];
   lists('mine/board', ...items);
   const notices = [
-    { key: 'mine/board/command', title: 'The command', body: 'Needs permission: npm run build' },
+    { key: 'mine/board/command', title: 'The command', body: 'Needs your permission: npm run build' },
     { key: 'mine/board/morning', title: 'The morning', body: 'Two open' },
     { key: 'mine/board/reply', title: 'The reply', body: 'Finished' },
   ];

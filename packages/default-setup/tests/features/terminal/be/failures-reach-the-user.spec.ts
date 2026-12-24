@@ -49,7 +49,11 @@ describe('a terminal failure', () => {
 
     const reported = takeSystemErrors();
     expect(reported).toHaveLength(1);
-    expect(reported[0]).toMatchObject({ source: 'terminal', operation: 'input' });
+    expect(reported[0]).toMatchObject({
+      title: "Couldn't send input to the terminal",
+      message: 'This terminal is no longer open',
+      operation: 'input',
+    });
     expect(app.emitted('code'), 'and nothing is sent to any window').toEqual([]);
   });
 });

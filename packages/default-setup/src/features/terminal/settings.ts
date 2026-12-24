@@ -59,9 +59,9 @@ export const settings = {
     default: true,
   }),
   bell: choice({
-    options: { mark: 'Only mark it', flash: 'Flash it', notify: 'Notify me', both: 'Flash it and notify me' },
+    options: { mark: 'Mark only', flash: 'Flash', notify: 'Notify me', both: 'Flash and notify me' },
     label: 'When a terminal rings the bell',
-    help: 'The terminal is marked in its tab and in the list until you look at it. It flashes at most twice a second, and you are notified only while apack is in the background.',
+    help: "The terminal is marked in its tab and in the list until you look at it. It flashes at most twice a second, and you're notified only while apack is in the background.",
     default: 'flash',
   }),
   scripts: list(

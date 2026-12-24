@@ -71,14 +71,14 @@ it('goes on saying for how long while it is open', async () => {
 it('lists each as it is given, with why, its own words as they are, and for how long', async () => {
   await open([ASKS, WAITS, FAILED, DONE, TOLD, { ...TOLD, detail: undefined }]);
   expect(rows().map((row) => row.getAttribute('aria-label'))).toEqual([
-    'Parser, Needs permission: npm run **build**, 5m ago',
+    'Parser, Needs your permission: npm run **build**, 5m ago',
     'Terminal 2, Waiting for you, 5m ago',
     'Release notes, Failed: The connection was closed, 5m ago',
     'Sign-in, Finished, 5m ago',
     'Good morning, Three threads are open, 5m ago',
     'Good morning, 5m ago',
   ]);
-  expect(rows()[0]!.textContent).toContain('Needs permission: npm run **build**');
+  expect(rows()[0]!.textContent).toContain('Needs your permission: npm run **build**');
 });
 
 it('goes through them with the arrows, and opens one once the list is closed and the focus is back', async () => {

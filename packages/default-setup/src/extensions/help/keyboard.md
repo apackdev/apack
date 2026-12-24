@@ -29,10 +29,10 @@ To move the selected files, open their menu: **Move to** has the folders that th
 
 **In a terminal**
 - **Cmd+F** on a Mac, and **Ctrl+Shift+F** elsewhere, finds words in what the terminal has printed. Enter goes to the place above, Shift+Enter to the one below, and Escape brings you back to the terminal.
-- **Cmd+Up and Cmd+Down** on a Mac, and **Ctrl+Shift+Up and Ctrl+Shift+Down** elsewhere, go to the command before and to the next one.
+- **Cmd+Up and Cmd+Down** on a Mac, and **Ctrl+Shift+Up and Ctrl+Shift+Down** elsewhere, go to the previous command and to the next one.
 
 **Closing and opening**
-- **Delete or Backspace** closes a tab, and moves a page to the trash. In the list of terminals it closes one, and asks first unless you turned that off in the settings. In the file explorer and in a list of threads, flows or scripts it asks before it deletes. If the item with the focus is one of several you selected, it takes them all.
+- **Delete or Backspace** closes a tab, and moves a page to the trash. On a terminal, in the list or on its tab, it closes the terminal and asks first, unless you turned that off in Settings → Terminal. In the file explorer and in a list of threads, flows or scripts it asks before it deletes. If the item with the focus is one of several you selected, it takes them all.
 - **F2** renames the file, the thread, the page, the flow, the script, the terminal or the tab with the focus where it stands. In the file explorer Enter does so too, and Space opens the file.
 - **Cmd or Ctrl+Down** opens a task as a page of its own.
 - **Cmd or Ctrl+Enter** opens the address in a tab of its own, in the browser's address bar. On a view's button in the toolbar it opens the view in a window of its own.
