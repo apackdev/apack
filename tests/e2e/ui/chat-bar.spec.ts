@@ -6,7 +6,7 @@ test('cuts the name of the open thread off where the bar under the chat has no r
   await app.navigate('default-setup/threads');
   const topic = `A name longer than the bar is wide, ${'and then longer '.repeat(15)}still`;
   const made = await app.ask('default-setup/threads', 'create', { topic });
-  if (!made.ok) throw new Error(made.message);
+  if (!made.ok) throw new Error(made.failure.message);
   await app.sendEvent({
     type: 'SEND_TO_SURFACE',
     surface: 'default-setup/threads',
