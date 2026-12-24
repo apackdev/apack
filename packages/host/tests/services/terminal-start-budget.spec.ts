@@ -33,12 +33,13 @@ const SAID = 'the pty could not be opened';
  *
  * It counts into a file beside itself rather than one named in its environment, because the environment a
  * service-started broker gets is the service's to decide (`brokerEnvironment`) and not a test's to inject.
- * A script knows its own path, which is enough.
+ * A script knows its own path, which is enough. It is one of the shell's, since every start here counts: on a
+ * machine so busy that Node takes longer to start than a broker is waited for, it would be ended uncounted.
  */
-const failing = (padding = '') => `#!/usr/bin/env node
-require('node:fs').appendFileSync(process.argv[1] + '.count', 'x');
-process.stderr.write(${JSON.stringify(`${SAID}\n`)});
-process.exit(1);
+const failing = (padding = '') => `#!/bin/sh
+printf x >> "$0.count"
+echo '${SAID}' >&2
+exit 1
 ${padding}`;
 
 afterEach(() => {
@@ -91,7 +92,7 @@ describe('a broker that will not start', () => {
     expect(counted()).toBe(3);
 
     // A rebuild, as a contributor's would be: the same path, different bytes
-    writeFileSync(binary, failing('// built again\n'));
+    writeFileSync(binary, failing('# built again\n'));
     chmodSync(binary, 0o755);
 
     expect(await openOne(held)).toBeInstanceOf(Error);
