@@ -82,7 +82,7 @@ describe('pack FE Tailwind setup', () => {
   });
 
   it("makes a class of every colour of the app's theme, and leaves what the colour is to the window", async () => {
-    const names = Object.entries(uiTailwindPreset.theme.extend.colors).flatMap(([name, value]) =>
+    const names = Object.entries(uiTailwindPreset.theme.colors).flatMap(([name, value]) =>
       typeof value === 'string' ? [name] : Object.keys(value).map((shade) => (shade === 'DEFAULT' ? name : `${name}-${shade}`)),
     );
     expect(names).toEqual(expect.arrayContaining(['raised', 'fg-muted', 'danger']));

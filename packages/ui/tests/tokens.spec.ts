@@ -121,6 +121,9 @@ async function cssOf(classes: string[]): Promise<Root> {
   return result.root as Root;
 }
 
+/** One of each kind of name that Tailwind has and the app doesn't */
+const TAILWINDS_OWN = ['bg-neutral-800', 'text-white', 'border-blue-500', 'text-2xl', 'z-50', 'duration-200', 'shadow-lg'];
+
 describe('the preset', () => {
   let css: Root;
   const declarations = (selector: string) => {
@@ -137,9 +140,9 @@ describe('the preset', () => {
       'shadow-popover',
       'border-line',
       'text-fg-muted',
-      'bg-neutral-800',
-      'bg-neutral-850',
-      'hover:bg-neutral-750',
+      'transition-colors',
+      'dark:hidden',
+      ...TAILWINDS_OWN,
     ]);
   });
 
@@ -149,10 +152,18 @@ describe('the preset', () => {
     expect(named.filter((name) => !(name in dark))).toEqual([]);
   });
 
-  it("has the grays some screens name beside Tailwind's own", () => {
-    expect(Object.keys(declarations('.bg-neutral-800'))).toContain('background-color');
-    expect(Object.keys(declarations('.bg-neutral-850'))).toContain('background-color');
-    expect(Object.keys(declarations(String.raw`.hover\:bg-neutral-750:hover`))).toContain('background-color');
+  it.each(TAILWINDS_OWN)("makes no CSS of a name that is Tailwind's own: %s", (name) => {
+    expect(declarations(`.${name}`)).toEqual({});
+  });
+
+  it('gives a change that names no duration one', () => {
+    expect(declarations('.transition-colors')['transition-duration']).toBe('150ms');
+  });
+
+  it("takes `dark:` for the window's theme, and not for the machine's", () => {
+    const hidden = [];
+    css.walkRules(/dark/, (rule) => void hidden.push([rule.selector, rule.parent?.type]));
+    expect(hidden).toEqual([[String.raw`.dark\:hidden:where([data-theme="dark"], [data-theme="dark"] *)`, 'root']]);
   });
 
   it('takes a size by its name, and no colour with it', () => {
