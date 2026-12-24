@@ -26,8 +26,9 @@
     <FilePreview v-else-if="picture" :path="picture.path" :kind="picture.kind" :content="picture.content" />
     <NotRead v-else-if="view === 'none' && holder" :name="nameOf(front)" :failure="holder.data.failure" @retry="retry" />
 
-    <!-- The text of every open file and script, which stays while the tab in front holds something else -->
-    <div v-if="hasTexts" v-show="view === 'text'" class="flex h-full flex-col overflow-hidden">
+    <!-- The text of every open file and script, which stays while the tab in front holds something else. Not hidden by
+         `v-show`, which takes effect after the editor has been laid out for the text it is to show: with no size -->
+    <div v-if="hasTexts" class="flex h-full flex-col overflow-hidden" :style="{ display: view === 'text' ? undefined : 'none' }">
       <OtherEncodingNote v-if="file?.data.kind === 'other-encoding' && !file.data.text" />
       <div class="min-h-0 flex-1">
         <TextEditor ref="textEditor" :shown="view === 'text' ? front?.id : undefined" @show="showWhereChangeWas" />

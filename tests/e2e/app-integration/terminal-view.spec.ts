@@ -172,16 +172,8 @@ test('a terminal keeps its screen when its shell is replaced, and can be looked 
   await lookingBack.locator('[data-terminal-rewind-close]').click();
   await expect(lookingBack).toHaveCount(0);
 
-  await appPage.evaluate(
-    ({ code, id }) => {
-      (window as unknown as DrivenWindow).applicationState.send({
-        type: 'SEND_TO_SURFACE',
-        surface: code,
-        events: [{ type: 'terminal.RESTART', terminalId: id }],
-      });
-    },
-    { code: CODE, id: terminalId },
-  );
+  await terminal.click({ button: 'right' });
+  await appPage.getByRole('menuitem', { name: 'Restart Terminal' }).click();
   await expect(
     appPage
       .locator(`[data-apack-terminal="${terminalId}"] ~ [data-terminal-notice="restarted"], [data-terminal-notice="restarted"]`)
