@@ -1,10 +1,6 @@
-// `services.repository` of scripts: for the actions of `src/content/actions` and those a person wrote. Goes with `features/actions`
-import { actionCommands, actionQueries } from '#features/actions/be/repository/index.ts';
-import { brainCommands, brainQueries } from '#features/brain/be/repository/index.ts';
-import { flowsCommands, flowsQueries } from '#features/flows/be/repository/index.ts';
+// `services.repository` of the actions of `src/content/actions`. Goes with the last of them
 import { libraryCommands, libraryQueries } from '#features/library/be/repository/index.ts';
 import { noteCommands, noteQueries } from '#features/notes/be/repository/index.ts';
-import { promptCommands, promptQueries } from '#features/prompts/be/repository/index.ts';
 import { terminalCommands, terminalQueries } from '#features/terminal/be/repository/index.ts';
 import { chatCommands, chatQueries, threadCommands, threadQueries } from '#features/threads/be/repository/index.ts';
 import { transact } from '#generated/ears.ts';
@@ -49,29 +45,5 @@ export const scriptRepositories = {
   },
   get libraryCommands() {
     return inUnits(libraryCommands);
-  },
-  get flowsQueries() {
-    return flowsQueries;
-  },
-  get flowsCommands() {
-    return inUnits(flowsCommands);
-  },
-  get actionQueries() {
-    return actionQueries;
-  },
-  get actionCommands() {
-    return inUnits(actionCommands);
-  },
-  get promptQueries() {
-    return promptQueries;
-  },
-  get promptCommands() {
-    return inUnits(promptCommands);
-  },
-  get brainQueries() {
-    return brainQueries;
-  },
-  get brainCommands() {
-    return inUnits(brainCommands);
   },
 };

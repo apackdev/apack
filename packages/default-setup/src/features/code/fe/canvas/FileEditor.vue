@@ -205,13 +205,11 @@ import Tabs from './Tabs.vue';
 import { isEditableDiff, type OpenFile, type TerminalTab, type TabGroup } from '#features/code/fe/state.ts';
 import { nativeVideoExtensions } from '#features/code/fe/utils/file-icons.ts';
 import type { TabGroupColor } from '@apackdev/sdk/fe';
-import type { ActionTab } from '#features/code/fe/features/actions/state.ts';
-import type { PromptTab } from '#features/code/fe/features/prompts/state.ts';
 import { useState } from '#generated/fe.ts';
 
 // Props
 const props = defineProps<{
-  openFiles: readonly (OpenFile | TerminalTab | ActionTab | PromptTab)[];
+  openFiles: readonly (OpenFile | TerminalTab)[];
   activeFilePath: string | null;
   baseDirectory?: string;
   tabGroups: readonly TabGroup[];
@@ -256,17 +254,17 @@ const emit = defineEmits<{
 }>();
 
 // Helper to check if a file is a terminal
-const isTerminal = (file: OpenFile | TerminalTab | ActionTab | PromptTab): file is TerminalTab => {
+const isTerminal = (file: OpenFile | TerminalTab): file is TerminalTab => {
   return 'isTerminal' in file && file.isTerminal === true;
 };
 
 // Helper to check if a file is an image
-const isImage = (file: OpenFile | TerminalTab | ActionTab | PromptTab): boolean => {
+const isImage = (file: OpenFile | TerminalTab): boolean => {
   return 'isImage' in file && file.isImage === true;
 };
 
 // Helper to check if a file is a video
-const isVideoFile = (file: OpenFile | TerminalTab | ActionTab | PromptTab): boolean => {
+const isVideoFile = (file: OpenFile | TerminalTab): boolean => {
   return 'isVideo' in file && file.isVideo === true;
 };
 
@@ -278,7 +276,7 @@ const isNativeVideo = computed(() => {
 });
 
 // Helper to check if a file should use rich text editor
-const isRichText = (file: OpenFile | TerminalTab | ActionTab | PromptTab): boolean => {
+const isRichText = (file: OpenFile | TerminalTab): boolean => {
   return 'isRichText' in file && file.isRichText === true;
 };
 
@@ -309,7 +307,7 @@ const blameLabels = computed(() => {
 // Computed
 const activeFile = computed(() => props.openFiles.find((f) => f.path === props.activeFilePath));
 
-/** Whether a tab holds text: a file's, an action's or a prompt's. A diff is drawn in an editor of its own. */
+/** Whether a tab holds text. A diff is drawn in an editor of its own. */
 const isText = (file: (typeof props.openFiles)[number]): boolean =>
   !isTerminal(file)
   && !file.isDiff
@@ -319,14 +317,7 @@ const isText = (file: (typeof props.openFiles)[number]): boolean =>
   && !('isBinary' in file && file.isBinary)
   && !('deletedFilePath' in file && file.deletedFilePath);
 
-const textTabs = computed(() =>
-  props.openFiles.filter(isText).map((file): TextTab => {
-    const { path, content } = file;
-    if ('isAction' in file) return { path, content, script: { type: 'action', params: file.actionEntity.input } };
-    if ('isPrompt' in file) return { path, content, script: { type: 'prompt', params: file.promptEntity.inputs } };
-    return { path, content };
-  }),
-);
+const textTabs = computed(() => props.openFiles.filter(isText).map(({ path, content }): TextTab => ({ path, content })));
 
 /** The diff the active tab shows: of two texts, of two images, or of a conflicted file, whose three sides are shown instead */
 const activeDiff = computed(() => {

@@ -4,16 +4,12 @@ import { ref as featureRef } from '#generated/ref.ts';
 /** This surface's window storage: the prefix is its ref, so these names are scoped to it. */
 const storage = surfaceStorage(featureRef('code'));
 import type { OpenFile, TerminalTab } from '../state.ts';
-import type { ActionTab } from '../features/actions/state.ts';
-import type { PromptTab } from '../features/prompts/state.ts';
 
 // Simplified interface for persisted tabs
 export interface PersistedTab {
   path: string;
-  type: 'file' | 'terminal' | 'action' | 'prompt';
+  type: 'file' | 'terminal';
   terminalId?: string;
-  actionId?: string;
-  promptId?: string;
   order: number; // Track original position
   isPinned?: boolean; // Track pinned state
   groupId?: string; // Track group membership
@@ -41,7 +37,7 @@ function sanitizePanelTerminalId(tabs: PersistedTab[], panelTerminalId: string |
  *
  * **Storage is the authority for a tab that has not arrived, because nothing else holds its row.** The
  * surface keeps a path, an order and the three fields a late arrival is hydrated from — not the tab's
- * `type`, nor the `terminalId`, `actionId` or `promptId` that say what it *is* — so a row cannot be rebuilt
+ * `type`, nor the `terminalId` that says what it *is* — so a row cannot be rebuilt
  * from what the restore has in hand. What can be done is to leave the stored one alone, which is what this
  * is: a read of the key about to be written, keeping the rows whose tabs are still coming.
  *
@@ -63,7 +59,7 @@ function withUnarrived(live: PersistedTab[], stillExpected: ReadonlySet<string>)
 }
 
 export function saveOpenTabs(
-  openFiles: (OpenFile | TerminalTab | ActionTab | PromptTab)[],
+  openFiles: (OpenFile | TerminalTab)[],
   activeFilePath: string | null,
   panelTerminalId: string | null = null,
   panelTerminalExpanded: boolean = false,
@@ -91,28 +87,6 @@ export function saveOpenTabs(
             path: tab.path,
             type: 'terminal' as const,
             terminalId: tab.terminalInfo.id,
-            order: index,
-            isPinned: tab.isPinned,
-            groupId: tab.groupId,
-            isPreview,
-          };
-        }
-        if ('isAction' in tab && tab.isAction) {
-          return {
-            path: tab.path,
-            type: 'action' as const,
-            actionId: tab.path.replace('action:', ''),
-            order: index,
-            isPinned: tab.isPinned,
-            groupId: tab.groupId,
-            isPreview,
-          };
-        }
-        if ('isPrompt' in tab && tab.isPrompt) {
-          return {
-            path: tab.path,
-            type: 'prompt' as const,
-            promptId: tab.path.replace('prompt:', ''),
             order: index,
             isPinned: tab.isPinned,
             groupId: tab.groupId,
@@ -149,8 +123,6 @@ function isPersistedTab(tab: unknown): tab is PersistedTab {
   if (typeof t.path !== 'string') return false;
   if (t.type === 'file') return true;
   if (t.type === 'terminal') return typeof t.terminalId === 'string';
-  if (t.type === 'action') return typeof t.actionId === 'string';
-  if (t.type === 'prompt') return typeof t.promptId === 'string';
   return false;
 }
 

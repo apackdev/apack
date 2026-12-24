@@ -43,7 +43,7 @@ import type { FeatureClient, FeSettingsHandle } from '../fe/index.ts';
 import type { NetViews } from '../framework/views.ts';
 import type { OwnSecrets } from '../services/secrets.ts';
 import type { AppSettings, SettingsHandle } from '../types/index.ts';
-import type { SDK_REL_KINDS, SDK_ROLES, SdkEntityShapes } from '../types/sdk-entities.ts';
+import type { SDK_REL_KINDS, SdkEntityShapes } from '../types/sdk-entities.ts';
 
 type ValueOf<T> = T[keyof T];
 
@@ -65,14 +65,14 @@ export interface PackEarsSchema extends EarsSchema {
   created: EntityShapes;
 }
 
-/** The schema of a pack that has these, and the SDK's own entities, relations and roles beside them */
+/** The schema of a pack that has these, and the SDK's own entities and relations beside them */
 export interface SchemaOf<Entities, Relations, Role extends string, Rank extends string> extends PackEarsSchema {
   shapes: SdkEntityShapes & { [Name in keyof Entities]: RowOf<Entities[Name]> };
   created: SdkEntityShapes & { [Name in keyof Entities]: BaseEntity & NewOf<Entities[Name]> };
   names: (keyof Entities | keyof SdkEntityShapes) & string;
   relKinds: (keyof Relations & string) | ValueOf<typeof SDK_REL_KINDS>;
   weightedKinds: WeightedIn<Relations> & string;
-  roles: Role | ValueOf<typeof SDK_ROLES>;
+  roles: Role;
   rankIndexes: Rank;
 }
 

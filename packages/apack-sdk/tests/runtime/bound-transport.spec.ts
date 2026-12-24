@@ -135,17 +135,17 @@ describe('with a frontend bound too', () => {
       settings: {} as never,
       prompts: {} as never,
       client: { send: (message) => sentByFrontend.push(message), watchView: () => () => {} },
-      packs: { designation: (role: string) => (role === 'brain' ? 'brain-surface' : undefined) } as never,
+      packs: { designation: (role: string) => (role === 'flows' ? 'flows-system' : undefined) } as never,
     });
     try {
       const sent = onBus(() => {
         untypedTell('memos', { type: 'ADD_MEMO' });
-        untypedTell({ role: 'brain' }, { type: 'TRIGGER_BRAIN_EVENT', eventType: 'user.message' });
+        untypedTell({ role: 'flows' }, { type: 'FLOW_EVENT', name: 'app.started' });
       });
       expect(sent.incoming).toEqual([]);
       expect(sentByFrontend).toEqual([
         { to: 'memos', call: expect.any(String), event: { type: 'ADD_MEMO' } },
-        { to: 'brain-surface', call: expect.any(String), event: { type: 'TRIGGER_BRAIN_EVENT', eventType: 'user.message' } },
+        { to: 'flows-system', call: expect.any(String), event: { type: 'FLOW_EVENT', name: 'app.started' } },
       ]);
     } finally {
       unbindFeHost();

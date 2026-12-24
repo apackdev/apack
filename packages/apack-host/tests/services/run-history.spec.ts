@@ -63,20 +63,20 @@ describe.each(Object.keys(STORES))('the run history %s', (where) => {
   it('builds a tree with each node once, under its own parent', () => {
     const history = fresh();
     const session = node(history, { kind: 'flow' });
-    const event = node(history, { kind: 'event', parentId: session });
-    const s1 = node(history, { kind: 'step', parentId: event });
+    const nested = node(history, { kind: 'flow', parentId: session });
+    const s1 = node(history, { kind: 'step', parentId: nested });
     const s2 = node(history, { kind: 'step', parentId: s1 });
     const s3 = node(history, { kind: 'step', parentId: s2 });
     const shape = (tree: { id: string; children: unknown[] }): unknown => [tree.id, (tree.children as (typeof tree)[]).map(shape)];
     // A chain, not a fan: each node appears once, under the node it ran under
-    expect(shape(history.tree(event)!)).toEqual([event, [[s1, [[s2, [[s3, []]]]]]]]);
+    expect(shape(history.tree(nested)!)).toEqual([nested, [[s1, [[s2, [[s3, []]]]]]]]);
     expect(history.get(s3)?.rootId).toBe(session);
   });
 
   it("lists a node's children in the order they began, and pages them", () => {
     const history = fresh();
     const parent = node(history, { kind: 'flow' });
-    const children = Array.from({ length: 4 }, () => node(history, { kind: 'event', parentId: parent }));
+    const children = Array.from({ length: 4 }, () => node(history, { kind: 'step', parentId: parent }));
     expect(history.findChildren(parent).map((child) => child.id)).toEqual(children);
     expect(history.findChildren(parent, { limit: 2, cursor: children[1] }).map((child) => child.id)).toEqual(children.slice(2));
     expect(history.findChildren(parent, { reverse: true, limit: 1 }).map((child) => child.id)).toEqual([children[3]]);
@@ -84,17 +84,16 @@ describe.each(Object.keys(STORES))('the run history %s', (where) => {
 
   it('finds flow runs newest first, of one flow or of every flow', () => {
     const history = fresh();
-    const session = node(history, { kind: 'flow', flowId: 'Flow-root' });
-    const first = node(history, { kind: 'flow', flowId: 'Flow-a', parentId: session });
-    node(history, { kind: 'step', flowId: 'Flow-a', parentId: first });
-    const second = node(history, { kind: 'flow', flowId: 'Flow-b', parentId: session });
+    const first = node(history, { kind: 'flow', flowId: 'Flow-a' });
+    node(history, { kind: 'step', parentId: first });
+    const second = node(history, { kind: 'flow', flowId: 'Flow-b' });
     expect(history.findRuns({ flowId: 'Flow-a' }).map((run) => run.id)).toEqual([first]);
-    expect(history.findRuns().map((run) => run.id)).toEqual([second, first, session]);
+    expect(history.findRuns().map((run) => run.id)).toEqual([second, first]);
     // What a record carries only to be found by is not part of the node
     expect(Object.keys(history.get(first)!)).not.toContain('runOf');
   });
 
-  it('finds the runs no other run started, as many as were asked for and from where the last page ended', () => {
+  it('finds of every flow the runs no other run started, as many as were asked for and from where the last page ended', () => {
     const history = fresh();
     const roots = Array.from({ length: 4 }, () => {
       const root = node(history, { kind: 'flow', flowId: 'my-pack/greet' });
@@ -102,9 +101,9 @@ describe.each(Object.keys(STORES))('the run history %s', (where) => {
       for (let nested = 0; nested < 3; nested++) node(history, { kind: 'flow', flowId: 'my-pack/log', parentId: step });
       return root;
     }).reverse();
-    expect(history.findRuns({ roots: true }).map((run) => run.id)).toEqual(roots);
-    expect(history.findRuns({ roots: true, limit: 2 }).map((run) => run.id)).toEqual(roots.slice(0, 2));
-    expect(history.findRuns({ roots: true, limit: 2, cursor: roots[1] }).map((run) => run.id)).toEqual(roots.slice(2));
+    expect(history.findRuns().map((run) => run.id)).toEqual(roots);
+    expect(history.findRuns({ limit: 2 }).map((run) => run.id)).toEqual(roots.slice(0, 2));
+    expect(history.findRuns({ limit: 2, cursor: roots[1] }).map((run) => run.id)).toEqual(roots.slice(2));
     expect(history.findRuns({ flowId: 'my-pack/log' })).toHaveLength(12);
   });
 
@@ -177,7 +176,7 @@ describe.each(Object.keys(STORES))('the run history %s', (where) => {
     const step = history.start({
       kind: 'step',
       label: 'Step',
-      stepNodeType: 'llm',
+      type: 'model',
       parentId: session.id,
       input: { text: 'x'.repeat(20_000) },
     });
@@ -226,11 +225,12 @@ describe("the app's run history", () => {
     const runs = onDisk();
     // Inserted newest id first, so the order the store holds them in is not the order of their ids
     const ids = ['RunNode-c', 'RunNode-b', 'RunNode-a'] as RunNodeId[];
-    const parent = recorded(runs, { kind: 'flow', startedAt: Date.now() });
+    const parent = recorded(runs, { kind: 'flow', flowId: 'my-pack/count', startedAt: Date.now() });
     for (const id of ids) {
       runs.engine.create('RunNode', {
         id: id as unknown as EARS.EntityId,
         kind: 'flow',
+        flowId: 'my-pack/count',
         label: 'flow',
         status: 'completed',
         startedAt: Date.now(),
@@ -246,7 +246,12 @@ describe("the app's run history", () => {
     };
     expect(pages((cursor) => history.findChildren(parent, { limit: 1, cursor }))).toEqual(['RunNode-a', 'RunNode-b', 'RunNode-c']);
     // The parent's id, `RunNode-old…`, sorts after the others
-    expect(pages((cursor) => history.findRuns({ limit: 1, cursor }))).toEqual([parent, 'RunNode-c', 'RunNode-b', 'RunNode-a']);
+    expect(pages((cursor) => history.findRuns({ flowId: 'my-pack/count', limit: 1, cursor }))).toEqual([
+      parent,
+      'RunNode-c',
+      'RunNode-b',
+      'RunNode-a',
+    ]);
   });
 
   it('removes a session that ended past the retention period, with everything it ran', () => {
@@ -254,13 +259,13 @@ describe("the app's run history", () => {
     const runs = openRunHistory(dir);
     const old = Date.now() - RUN_HISTORY_RETENTION_MS - 60_000;
     const session = recorded(runs, { kind: 'flow', startedAt: old, completedAt: old });
-    const event = recorded(runs, { kind: 'event', parentId: session, startedAt: old });
-    const subflow = recorded(runs, { kind: 'flow', parentId: event, startedAt: old });
-    const step = recorded(runs, { kind: 'step', parentId: subflow, startedAt: old });
+    const step = recorded(runs, { kind: 'step', parentId: session, startedAt: old });
+    const nested = recorded(runs, { kind: 'flow', parentId: step, startedAt: old });
+    const its = recorded(runs, { kind: 'step', parentId: nested, startedAt: old });
     runs.database.close();
 
     const history = createRunHistory(onDisk(dir).engine);
-    expect([session, event, subflow, step].map((id) => history.get(id))).toEqual([undefined, undefined, undefined, undefined]);
+    expect([session, step, nested, its].map((id) => history.get(id))).toEqual([undefined, undefined, undefined, undefined]);
   });
 
   it('keeps a running session and one that ended within the period whole, their oldest nodes included', () => {

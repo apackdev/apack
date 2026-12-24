@@ -222,13 +222,12 @@ describe('registerPack entities', () => {
     );
   });
 
-  it('rejects a role another pack registered, and refuses one the SDK declares', () => {
+  it('rejects a role another pack registered', () => {
     registerEntities('first-pack', {}, {}, { STARRED: 'starred' });
     expect(getRegisteredRoles()).toContain('starred');
     expect(() => registerEntities('second-pack', {}, {}, { STARRED: 'starred' })).toThrow(
       'EARS collision: role "STARRED": "starred" — pack "second-pack" vs "first-pack"',
     );
-    expect(() => registerEntities('second-pack', {}, {}, { ROOT_FLOW: 'root_flow' })).toThrow('root_flow');
     expect(getPackRegistration('second-pack')).toBeNull();
   });
 
@@ -292,7 +291,7 @@ describe('registerPack entities', () => {
   });
 
   it('refuses SDK entity declarations before native runtime registration', () => {
-    expect(() => registerEntities('first-pack', { Flow: 'Flow' })).toThrow('data.entities: "Flow" is defined by the SDK');
+    expect(() => registerEntities('first-pack', { Document: 'Document' })).toThrow('data.entities: "Document" is defined by the SDK');
     expect(getPackRegistration('first-pack')).toBeNull();
   });
 

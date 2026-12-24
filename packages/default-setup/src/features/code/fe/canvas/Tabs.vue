@@ -347,11 +347,9 @@
 
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue';
-import { X, GitCompare, Terminal, Play, Sparkle } from 'lucide-vue-next';
+import { X, GitCompare, Terminal } from 'lucide-vue-next';
 import type { OpenFile, TerminalTab, TabGroup as TabGroupType } from '#features/code/fe/state.ts';
 import type { TabGroupColor } from '@apackdev/sdk/fe';
-import type { ActionTab } from '#features/code/fe/features/actions/state.ts';
-import type { PromptTab } from '#features/code/fe/features/prompts/state.ts';
 import { getFileIcon } from '../utils/file-icons.ts';
 import GroupLabel from '../components/GroupLabel.vue';
 import TabContextMenu from '../components/TabContextMenu.vue';
@@ -362,7 +360,7 @@ import { ContextMenuRoot, ContextMenuTrigger, ContextMenuPortal } from 'reka-ui'
 
 // Props
 const props = defineProps<{
-  tabs: readonly (OpenFile | TerminalTab | ActionTab | PromptTab)[];
+  tabs: readonly (OpenFile | TerminalTab)[];
   activeTabPath: string | null;
   baseDirectory?: string;
   tabGroups: readonly TabGroupType[];
@@ -396,7 +394,7 @@ const emit = defineEmits<{
   'promote-preview': [path: string];
 }>();
 
-const draggable = (tab: OpenFile | TerminalTab | ActionTab | PromptTab): DraggableTab => ({
+const draggable = (tab: OpenFile | TerminalTab): DraggableTab => ({
   id: tab.path,
   pinned: tab.isPinned,
   groupId: tab.groupId,
@@ -474,17 +472,17 @@ const {
 // Terminal tab rename
 const renamingTabPath = ref<string | null>(null);
 
-const startTabRename = (tab: OpenFile | TerminalTab | ActionTab | PromptTab) => {
+const startTabRename = (tab: OpenFile | TerminalTab) => {
   if (isTerminal(tab)) renamingTabPath.value = tab.path;
 };
 
-const finishTabRename = (tab: OpenFile | TerminalTab | ActionTab | PromptTab, name: string) => {
+const finishTabRename = (tab: OpenFile | TerminalTab, name: string) => {
   emit('rename-terminal', tab.path, name);
   renamingTabPath.value = null;
 };
 
 // Helper to check if a file is a terminal
-const isTerminal = (file: OpenFile | TerminalTab | ActionTab | PromptTab): file is TerminalTab => {
+const isTerminal = (file: OpenFile | TerminalTab): file is TerminalTab => {
   return 'isTerminal' in file && file.isTerminal === true;
 };
 
@@ -493,12 +491,10 @@ const getFileName = (path: string) => {
   return path.split('/').pop() || path;
 };
 
-const getTabLabel = (file: OpenFile | TerminalTab | ActionTab | PromptTab) => {
+const getTabLabel = (file: OpenFile | TerminalTab) => {
   if (isTerminal(file)) {
     return file.terminalInfo.customTitle || file.terminalInfo.title;
   }
-  if ('isAction' in file) return file.actionEntity.label;
-  if ('isPrompt' in file) return file.promptEntity.label;
   if (file.isDiff && file.gitFile) {
     const fileName = getFileName(file.gitFile.path);
     const status = file.gitFile.staged ? 'staged' : 'unstaged';
@@ -507,11 +503,9 @@ const getTabLabel = (file: OpenFile | TerminalTab | ActionTab | PromptTab) => {
   return getFileName(file.path);
 };
 
-const getTabIcon = (file: OpenFile | TerminalTab | ActionTab | PromptTab) => {
+const getTabIcon = (file: OpenFile | TerminalTab) => {
   if (isTerminal(file)) return Terminal;
   if ('isDiff' in file && file.isDiff) return GitCompare;
-  if ('isAction' in file && file.isAction) return Play;
-  if ('isPrompt' in file && file.isPrompt) return Sparkle;
   return getFileIcon(getFileExtension(file.path));
 };
 
@@ -521,7 +515,7 @@ const getFileExtension = (path: string) => {
 };
 
 // Context menu actions
-const copyRelativePath = async (tab: OpenFile | TerminalTab | ActionTab | PromptTab) => {
+const copyRelativePath = async (tab: OpenFile | TerminalTab) => {
   try {
     let relativePath = tab.path;
     if (props.baseDirectory) {
@@ -540,19 +534,19 @@ const copyRelativePath = async (tab: OpenFile | TerminalTab | ActionTab | Prompt
   }
 };
 
-const revealInExplorer = (tab: OpenFile | TerminalTab | ActionTab | PromptTab) => {
+const revealInExplorer = (tab: OpenFile | TerminalTab) => {
   emit('reveal-in-explorer', tab.path);
 };
 
-const pinTab = (tab: OpenFile | TerminalTab | ActionTab | PromptTab) => {
+const pinTab = (tab: OpenFile | TerminalTab) => {
   emit('pin-tab', tab.path);
 };
 
-const unpinTab = (tab: OpenFile | TerminalTab | ActionTab | PromptTab) => {
+const unpinTab = (tab: OpenFile | TerminalTab) => {
   emit('unpin-tab', tab.path);
 };
 
-const createNewGroupWithTab = (tab: OpenFile | TerminalTab | ActionTab | PromptTab) => {
+const createNewGroupWithTab = (tab: OpenFile | TerminalTab) => {
   // Create a new group with this tab
   const groupName = `Group ${props.tabGroups.length + 1}`;
   emit('create-group', groupName, [tab.path]);

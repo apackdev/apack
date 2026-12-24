@@ -1,5 +1,5 @@
 // Resetting the app (services.appData.reset()) leaves it as a fresh boot does: an onboarded app whose settings and
-// flows were changed comes back with default settings, the shipped pack's written flows and the migrations applied
+// notes were changed comes back with default settings, the shipped pack's written notes and the migrations applied
 // (its data at the app version, nothing pending; tests/services/host-runtime.spec.ts in @apackdev/host shows the reset's
 // order). Runs the shipped pack's built runtime (npm run build:default-setup).
 import { appState } from '@apackdev/host/app-state';
@@ -7,7 +7,6 @@ import { HOST } from '@apackdev/host/bus';
 import { transact, untypedQuery, untypedWrite } from '@apackdev/sdk/ears';
 import { getAppVersion } from '@apackdev/sdk/env';
 import { onIncoming } from '@apackdev/sdk/events';
-import { flowRepository } from '@apackdev/sdk/repositories';
 import type { EARS } from '@elmdb/ears';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { startApp, type App } from '../../src/runtime/index.ts';
@@ -25,34 +24,34 @@ afterEach(() => app.stop());
 /** What the user changed from the defaults — the whole of what a reset has to undo */
 const storedSettings = () => app.services.settings.getOverrides();
 
-/** The flows' ids and labels, sorted */
-const flows = () =>
-  (untypedQuery('Flow').pickAll() as Array<{ id: EARS.EntityId; label?: string }>)
-    .map(({ id, label }) => ({ id, label }))
+/** The notes' ids and titles, sorted */
+const notes = () =>
+  (untypedQuery('Note').pickAll() as Array<{ id: EARS.EntityId; title?: string }>)
+    .map(({ id, title }) => ({ id, title }))
     .sort((a, b) => a.id.localeCompare(b.id));
 
 describe('services.appData.reset()', () => {
-  it('leaves an onboarded app with default settings, written flows and migrations applied', async () => {
+  it('leaves an onboarded app with default settings, written notes and migrations applied', async () => {
     const { services } = app;
-    const fresh = { settings: storedSettings(), flows: flows() };
-    // The start applied flows, and its data is at the app version
-    expect(fresh.flows.length).toBeGreaterThan(0);
+    const fresh = { settings: storedSettings(), notes: notes() };
+    // The start applied notes, and its data is at the app version
+    expect(fresh.notes.length).toBeGreaterThan(0);
     expect(appState.get()).toMatchObject({ hasOnboarded: false, version: getAppVersion() });
 
-    // The user onboards, changes settings and deletes a flow; the data records an older version
+    // The user onboards, changes settings and deletes a note; the data records an older version
     services.onboarding.complete();
     transact(() => {
       appState.update({ version: '0.0.1' });
       services.settings.set({ kind: 'app' }, ['personal', 'name'], 'Ada');
     });
     expect(storedSettings()).not.toEqual(fresh.settings);
-    const [deleted] = fresh.flows;
-    transact(() => flowRepository.deleteFlow(deleted.id, { allowRoot: true }));
-    expect(flows()).not.toContainEqual(deleted);
+    const [deleted] = fresh.notes;
+    transact(() => untypedWrite(deleted.id).destroy());
+    expect(notes()).not.toContainEqual(deleted);
 
     await services.appData.reset();
 
-    expect(flows()).toEqual(fresh.flows);
+    expect(notes()).toEqual(fresh.notes);
     expect(storedSettings()).toEqual(fresh.settings);
     expect(appState.get()).toMatchObject({ hasOnboarded: false, version: getAppVersion() });
     expect(services.onboarding.isComplete()).toBe(false);
@@ -72,7 +71,7 @@ describe('services.appData.reset()', () => {
   });
 });
 
-it('restores unfinished onboarding and resumes it only after an explicit restart', async () => {
+it('goes on with an unfinished onboarding from where a restored backup has it', async () => {
   const { bus, services } = app;
   const opened: unknown[] = [];
   const unsubscribe = rootEvents.onOutgoing(({ to, event }) => {
@@ -96,17 +95,10 @@ it('restores unfinished onboarding and resumes it only after an explicit restart
     services.onboarding.complete();
 
     await services.appData.importBackup(backup);
-    const brain = bus.getSystem('default-setup/brain')!;
-    expect(brain.read()?.at).toBe('stopped');
-    expect(context()).toEqual(progress);
-    expect(services.onboarding.isComplete()).toBe(false);
-    clientReady();
-    expect(opened).toHaveLength(1);
-
-    brain.send({ type: 'START_BRAIN' });
     await expect.poll(() => opened.length).toBe(2);
     expect(threadId()).toBe(id);
     expect(context()).toEqual(progress);
+    expect(services.onboarding.isComplete()).toBe(false);
     clientReady();
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(opened).toHaveLength(2);

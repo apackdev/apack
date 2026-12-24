@@ -10,32 +10,32 @@ beforeEach(() => resetTestData());
 
 const query = (code: string, more: Partial<CodeRequest> = {}) => runCode({ kind: 'query', code, ...more });
 const transaction = (code: string) => runCode({ kind: 'transaction', code });
-const addFlow = (label: string) => boundEars().create('Flow', { label, flowType: 'workflow' }).id();
+const addFolder = (name: string) => boundEars().create('Collection', { name }).id();
 
 describe('running code', () => {
   it('answers what a query returns, and how long it took', async () => {
-    addFlow('Main');
-    const { result, count, ms } = await query('return query(EARS.Entity.Flow).pick(["label"]).map((flow) => flow.label)');
+    addFolder('Main');
+    const { result, count, ms } = await query('return query(EARS.Entity.Collection).pick(["name"]).map((folder) => folder.name)');
     expect({ result, count }).toEqual({ result: ['Main'], count: 1 });
     expect(ms).toBeGreaterThan(0);
   });
 
   it('lets a transaction write and a query only read', async () => {
-    const write = `return create(EARS.Entity.Flow, { label: 'New', flowType: 'workflow' }).id()`;
+    const write = `return create(EARS.Entity.Collection, { name: 'New' }).id()`;
     await expect(query(write)).rejects.toThrow('create is not defined');
     const { result } = await transaction(write);
-    expect(boundEars().query('Flow').ids()).toEqual([result]);
+    expect(boundEars().query('Collection').ids()).toEqual([result]);
   });
 
   it('says that a query was put together and never asked, rather than showing an empty object', async () => {
-    await expect(query('return query(EARS.Entity.Flow).limit(3)')).rejects.toThrow('This query was not run.');
+    await expect(query('return query(EARS.Entity.Collection).limit(3)')).rejects.toThrow('This query was not run.');
   });
 
   it('stops a query that would hold up the app for good', async () => {
     await expect(runCode({ kind: 'query', code: 'while (true) {}' }, 100)).rejects.toThrow(QueryTooLongError);
     // The engine still answers and takes writes
-    addFlow('After');
-    await expect(query('return query(EARS.Entity.Flow).count()')).resolves.toMatchObject({ result: 1 });
+    addFolder('After');
+    await expect(query('return query(EARS.Entity.Collection).count()')).resolves.toMatchObject({ result: 1 });
   });
 
   it('waits for a query that waits itself', async () => {
@@ -113,8 +113,8 @@ describe('how a result is shown', () => {
   });
 
   it('is how the database found the rows, for an explained query', async () => {
-    addFlow('Main');
-    const { result } = await query('return query(EARS.Entity.Flow).orderBy("label").explain()');
+    addFolder('Main');
+    const { result } = await query('return query(EARS.Entity.Collection).orderBy("name").explain()');
     expect(show(result)).toMatchObject({
       kind: 'explanation',
       found: 1,

@@ -28,7 +28,7 @@ describe('the code system’s child systems', () => {
 
     expect(keys, `children were ${JSON.stringify(keys)}`).not.toContain('undefined');
     expect(new Set(keys).size, 'each child holds its own id').toBe(keys.length);
-    expect(keys).toEqual(expect.arrayContaining(['explorer', 'search', 'codeActions', 'codePrompts']));
+    expect(keys).toEqual(expect.arrayContaining(['explorer', 'search']));
 
     sys.stop();
     expect(Object.keys(sys.snapshot())).toEqual([]);

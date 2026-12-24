@@ -1,4 +1,3 @@
-import type { StepFrontendBinding } from '../fe/step-bindings.ts';
 import type { ArtifactFrontendBinding, BlockFrontendBinding } from '../fe/viewer-bindings.ts';
 import type { PackCatalogView } from '../framework/catalog-view.ts';
 // The frontend's port: what the SDK's frontend code reaches in the renderer, bound once per window
@@ -40,8 +39,8 @@ export interface FePackRegistryView extends PackExtensionsView {
   /** Every registered surface, in registration order */
   surfaces(): Surface[];
   textEditor(): TextEditorExtensionsBinding[];
-  /** Accepted step bindings; catalog declarations can outlive their implementations. */
-  stepBindings(): ReadonlyMap<string, StepFrontendBinding>;
+  /** The icon of a kind of step a pack adds to flows, by `<pack>/<name>` */
+  stepIcon(type: string): Component | undefined;
   artifactBindings(): ReadonlyMap<string, ArtifactFrontendBinding>;
   blockBindings(): ReadonlyMap<string, BlockFrontendBinding>;
   /** Accepted executable reference bindings; declarations have a separate catalog lifetime. */

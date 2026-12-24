@@ -12,13 +12,15 @@ const LINE_WIDTH = 120;
 export interface Definition {
   /** From the pack's root */
   readonly file: string;
-  /** What is written at `at`, such as `['content', 'actions']`, or nothing */
+  /** What is written at `at`, such as `['content', 'commands']`, or nothing */
   read(at: readonly string[]): ts.Expression | undefined;
   /**
    * Adds `name` to the object at `at`, and that object where there is none yet. `code` is its value, left out where that
    * goes by the same name. Refuses a name that is there
    */
   add(at: readonly string[], name: string, code?: string): void;
+  /** Adds `item` to the list `name`, and that list where there is none yet. Refuses one that is there */
+  append(name: string, item: string): void;
   /** Imports `name` from the pack's module `module` */
   import(name: string, module: string): void;
   save(): void;
@@ -28,6 +30,9 @@ export function openDefinition(root: string, file: string): Definition {
   let text = fs.readFileSync(path.join(root, file), 'utf8');
   const parse = () => ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
 
+  const fromElsewhere = (name: string, value: ts.Expression) =>
+    new Error(`${file} takes its \`${name}\` from elsewhere (\`${value.getText()}\`), so add this one there yourself`);
+
   /** The object at `at` as far as it is written, and the names from there on that are not */
   function follow(at: readonly string[]): { object: ts.ObjectLiteralExpression; missing: readonly string[] } {
     let object = definitionIn(parse());
@@ -36,9 +41,7 @@ export function openDefinition(root: string, file: string): Definition {
     for (const [depth, name] of at.entries()) {
       const value = valueOf(object, name);
       if (!value) return { object, missing: at.slice(depth) };
-      if (!ts.isObjectLiteralExpression(value)) {
-        throw new Error(`${file} takes its \`${name}\` from elsewhere (\`${value.getText()}\`), so add this one there yourself`);
-      }
+      if (!ts.isObjectLiteralExpression(value)) throw fromElsewhere(name, value);
       object = value;
     }
     return { object, missing: [] };
@@ -57,8 +60,19 @@ export function openDefinition(root: string, file: string): Definition {
       text = withPart(
         text,
         object,
-        missing.reduceRight((inner, key) => `${keyOf(key)}: ${objectOf([inner])}`, part),
+        missing.reduceRight((inner, key) => `${keyOf(key)}: ${enclosed([inner], '{}')}`, part),
       );
+    },
+    append(name, item) {
+      const { object } = follow([]);
+      const list = valueOf(object, name);
+      if (!list) {
+        text = withPart(text, object, `${keyOf(name)}: ${enclosed([item], '[]')}`);
+        return;
+      }
+      if (!ts.isArrayLiteralExpression(list)) throw fromElsewhere(name, list);
+      if (list.elements.some((element) => element.getText() === item)) throw new Error(`${file} already lists ${item} in its \`${name}\``);
+      text = withPart(text, list, item);
     },
     import(name, module) {
       const from = path.posix.relative(path.posix.dirname(file), module);
@@ -127,31 +141,34 @@ const keyOf = (name: string): string => (/^[A-Za-z_$][\w$]*$/.test(name) ? name 
 
 const indented = (code: string, by: string): string => code.replaceAll(/^(?=.)/gm, by);
 
-/** An object of `parts`, on one line where that is short enough after `before` characters */
-function objectOf(parts: readonly string[], before = 0, indent = ''): string {
-  const line = `{ ${parts.join(', ')} }`;
+/** `parts` in brackets, on one line where that is short enough after `before` characters */
+function enclosed(parts: readonly string[], [open, close]: '{}' | '[]', before = 0, indent = ''): string {
+  const space = open === '{' ? ' ' : '';
+  const line = `${open}${space}${parts.join(', ')}${space}${close}`;
   if (!line.includes('\n') && before + line.length <= LINE_WIDTH) return line;
-  return `{\n${parts.map((part) => `${indented(part, `${indent}  `)},\n`).join('')}${indent}}`;
+  return `${open}\n${parts.map((part) => `${indented(part, `${indent}  `)},\n`).join('')}${indent}${close}`;
 }
 
-/** `text` with `part` last in `object` */
-function withPart(text: string, object: ts.ObjectLiteralExpression, part: string): string {
-  const start = object.getStart();
+/** `text` with `part` last in `holder` */
+function withPart(text: string, holder: ts.ObjectLiteralExpression | ts.ArrayLiteralExpression, part: string): string {
+  const start = holder.getStart();
   const lineStart = text.lastIndexOf('\n', start) + 1;
   const indent = /^\s*/.exec(text.slice(lineStart, start))![0];
-  const { properties } = object;
-  if (!object.getText().includes('\n')) {
-    const parts = [...properties.map((property) => property.getText()), part];
-    return text.slice(0, start) + objectOf(parts, start - lineStart, indent) + text.slice(object.end);
+  const [parts, brackets]: [ts.NodeArray<ts.Node>, '{}' | '[]'] = ts.isArrayLiteralExpression(holder)
+    ? [holder.elements, '[]']
+    : [holder.properties, '{}'];
+  if (!holder.getText().includes('\n')) {
+    const all = [...parts.map((each) => each.getText()), part];
+    return text.slice(0, start) + enclosed(all, brackets, start - lineStart, indent) + text.slice(holder.end);
   }
-  if (properties.length === 0) {
-    return `${text.slice(0, object.end - 1).trimEnd()}\n${indented(part, `${indent}  `)},\n${indent}${text.slice(object.end - 1)}`;
+  if (parts.length === 0) {
+    return `${text.slice(0, holder.end - 1).trimEnd()}\n${indented(part, `${indent}  `)},\n${indent}${text.slice(holder.end - 1)}`;
   }
   // After what is said of the last part on its line
-  const comment = /^[^\S\n]*(?:\/\/.*|\/\*.*\*\/)?/.exec(text.slice(properties.end))![0].trimEnd();
-  const rest = text.slice(properties.end + comment.length);
+  const comment = /^[^\S\n]*(?:\/\/.*|\/\*.*\*\/)?/.exec(text.slice(parts.end))![0].trimEnd();
+  const rest = text.slice(parts.end + comment.length);
   return [
-    text.slice(0, properties.end) + (properties.hasTrailingComma ? '' : ',') + comment,
+    text.slice(0, parts.end) + (parts.hasTrailingComma ? '' : ',') + comment,
     `${indented(part, `${indent}  `)},${rest.startsWith('\n') ? '' : `\n${indent}`}${rest.replace(/^[^\S\n]+/, '')}`,
   ].join('\n');
 }

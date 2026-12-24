@@ -5,7 +5,7 @@ these. They read what the build made, which no import leads to, so `npm run spec
 
 ## What this is
 
-Writing is the step that writes a pack's shipped content — notes, library documents, actions, prompts, flows —
+Writing is the step that writes a pack's shipped content — notes and library documents —
 into a user's database, and then *keeps doing it* on every upgrade without destroying what the user changed. That
 second half is the hard part, and it is what these specs exist for.
 
@@ -24,7 +24,6 @@ vocabulary — *content* is the content, *import* is the act — and `src/conten
 | `content-parity.spec.ts` | the gate itself: fresh content and re-applies in each import mode, against `__golden__/` |
 | `applied-content.spec.ts` | what an apply records for all of this pack's content, and what a second one then decides |
 | `edited-rows.spec.ts` | an entity the **user edited** survives a content change — the apply skips it and names the part |
-| `edited-flows.spec.ts` | the same for flows, matched by content key rather than label |
 | `notes-change-tracking.spec.ts` | notes' own change-tracking rules (goal-generic-content-compiler Decision 10) |
 | `harness.ts` | compiles, runs, and snapshots rows with ids and timestamps normalized |
 
@@ -44,32 +43,14 @@ This is the part that is easy to get wrong twice, so the rule is explicit:
 
 | Field | In the golden? | Why |
 |---|---|---|
-| `label`, `description`, `category` | yes | move only when someone means them to |
-| `input` / `inputs` (the parameter schema) | yes | a contract; a silent change to it is exactly what this should catch |
+| `title`, `name`, `tags`, `content` | yes | move only when someone means them to |
 | relations, media, counts, display order | yes | the shape writing produced |
-| `actionFn` / `templateFn` (compiled body) | **no** | changes on every edit to the source |
-| an action's, a prompt's or a note's `contentHash` | **no** | hashes what the compiler wrote, so it changes with the body — *and* with a bundler or TypeScript upgrade where nothing was edited |
-
-`content-parity.spec.ts`'s `forGolden` records an action or prompt **by exclusion** — everything except the compiled
-body and its hash — so a field added to an action later is covered without anyone remembering to add it.
-
-### Why the volatile fields are left out
-
-With them this would be a build-output lock wearing a parity test's name. An action inlines its `_helpers/` at compile
-time, so an edit to one helper moves the row of every action that imports it, a cosmetic edit included. A test
-that fails on every correct change stops being read; you re-record reflexively and the signal is gone.
-
-What the exclusion does *not* cover is that the compiler emitted a usable body and a hash at all.
-`compiled-bodies.spec.ts` beside it does: every action and prompt has a non-empty body that parses, and a hash of the
-compiler's shape. That check is stable under content changes and catches the failure that is
-otherwise silent — the content imports, the row looks right, and the action dies when a flow reaches it. What a row
-with no hash means — it is the user's for good (`packages/apack-sdk/src/content/merge.ts`) — is the applier's rule, and
-its spec's.
+| a note's `contentHash` | **no** | hashes what the compiler wrote, so a change to the compiler moves it where nothing was edited |
 
 ## When the golden legitimately moves
 
-Any change to what writing *produces*: a new or removed action, a renamed label, an edited description or parameter
-schema, a change to the applier or a format.
+Any change to what writing *produces*: a new or removed note, a renamed one, an edited text, a change to the
+applier or a format.
 
 ```bash
 npm run content-parity:check  -w @app/default-setup    # compare

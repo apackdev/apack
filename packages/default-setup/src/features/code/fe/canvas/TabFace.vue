@@ -52,12 +52,10 @@
 import { computed, nextTick, ref, useTemplateRef, watch, type Component } from 'vue';
 import { Pin } from 'lucide-vue-next';
 import type { OpenFile, TerminalTab } from '#features/code/fe/state.ts';
-import type { ActionTab } from '#features/code/fe/features/actions/state.ts';
-import type { PromptTab } from '#features/code/fe/features/prompts/state.ts';
 import TerminalTabBadge from '../features/terminal/TerminalTabBadge.vue';
 
 const props = defineProps<{
-  tab: OpenFile | TerminalTab | ActionTab | PromptTab;
+  tab: OpenFile | TerminalTab;
   icon: Component;
   label: string;
   isActive: boolean;

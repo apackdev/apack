@@ -15,12 +15,6 @@ export const GENERATED_ENTITY_DESTINATIONS_FILE = 'src/__generated__/entity-dest
 /** Generated endpoint data shared by the snapshot producer and source runtime harness. */
 export const GENERATED_EVENT_CONTRACTS_FILE = 'src/__generated__/event-contracts.json';
 
-/**
- * The module codegen writes the build-time step facets into, which `apack pack build` bundles to
- * `dist/build/steps.build.mjs` — what a dependent pack's build validates its flows with.
- */
-export const STEPS_BUILD_MODULE = 'src/__generated__/steps-build.ts';
-
 /** The directory under a pack's runtime directory that `apack pack build` writes its `build.workers` entries to */
 export const WORKERS_DIR = 'workers';
 
@@ -34,13 +28,6 @@ export const PACK_TYPES_FACADE = 'pack-types';
  */
 export function _depTypesFile(depId: string): string {
   return `src/__generated__/deps/${depId}.d.ts`;
-}
-
-export const FLOW_HELPERS_SUFFIX = '.flow-helpers';
-
-/** A dependency's flow helpers module (`.js`) or its declarations (`.d.ts`) in a pack, relative to the pack root */
-export function depFlowHelpersFile(depId: string, extension: '.js' | '.d.ts'): string {
-  return `src/__generated__/deps/${depId}${FLOW_HELPERS_SUFFIX}${extension}`;
 }
 
 /** The line naming the dependency version a facade types file was generated from */
@@ -97,11 +84,6 @@ export function toIdentifier(key: string): string {
 
 export function toPascalCase(id: string): string {
   return id.replace(/(^|-)(\w)/g, (_, _sep, c) => c.toUpperCase());
-}
-
-/** A step type or track field as a helper name: `-` and `_` separate words (`keep_alive`, `keep-alive` → `keepAlive`) */
-export function toCamelCase(s: string): string {
-  return s.replace(/[-_]+([A-Za-z0-9])/g, (_, c: string) => c.toUpperCase());
 }
 
 // Local bindings for a feature's default exports start with `__`, which a feature id can't, so they don't

@@ -33,6 +33,16 @@ export interface FlowEngineOptions {
   clock?: FlowClock;
   /** Hears what nobody waits for an answer to: a run that failed, an event that was let go */
   warn?: (message: string, details: object) => void;
+  /** Hears of each run that started by itself and failed, which nobody was looking at */
+  failed?: (run: FailedRun) => void;
+}
+
+export interface FailedRun {
+  flow: { id: string; label: string };
+  trigger: string;
+  error: string;
+  /** The run. One that couldn't even be started has none */
+  run?: string;
 }
 
 interface KnownFlow extends RunnableFlow {
@@ -60,14 +70,14 @@ interface Lane {
   waiting: Fired[];
 }
 
-export function createFlowEngine({ tools, clock = realClock, warn = () => {} }: FlowEngineOptions): FlowEngine {
+export function createFlowEngine({ tools, clock = realClock, warn = () => {}, failed = () => {} }: FlowEngineOptions): FlowEngine {
   /** Runs something as no part of what called it: a run is not in the script whose event started it */
   const apart = AsyncLocalStorage.snapshot();
   let flows: ReadonlyMap<string, KnownFlow> = new Map();
   let isClosed = false;
   let pause: PromiseWithResolvers<void> | undefined;
   const lanes = new Map<string, Lane>();
-  const runs = new Map<string, { flowId: string; stop: AbortController; ended: Promise<void> }>();
+  const runs = new Map<string, { flowId: string; stop: AbortController; ended: Promise<unknown> }>();
   const scheduler = createScheduler(clock, (key) => {
     const found = findTrigger(key);
     // One that comes while flows are paused is missed, as it is while the app is closed
@@ -95,14 +105,17 @@ export function createFlowEngine({ tools, clock = realClock, warn = () => {} }: 
     return flow && trigger && { flow, trigger };
   }
 
-  function start(flow: RunnableFlow, trigger: FlowTrigger, { event, chain }: Fired): { id: string; ended: Promise<void> } {
+  /** Starts a run. `ended` answers why it failed, if it did */
+  function start(flow: RunnableFlow, trigger: FlowTrigger, { event, chain }: Fired): { id: string; ended: Promise<string | undefined> } {
     const stop = new AbortController();
     const { id, ended } = apart(() => chainOf.run([...chain, flow.label], () => startRun(flow, trigger, event, runTools, stop.signal)));
     const settled = ended
       .then(
-        () => {},
+        () => undefined,
         (error: unknown) => {
-          if (!stop.signal.aborted) warn(`"${flow.label}" failed: ${errorMessage(error)}`, { error, flowId: flow.id, runId: id });
+          if (stop.signal.aborted) return undefined;
+          warn(`"${flow.label}" failed: ${errorMessage(error)}`, { error, flowId: flow.id, runId: id });
+          return errorMessage(error);
         },
       )
       .finally(() => runs.delete(id));
@@ -110,12 +123,16 @@ export function createFlowEngine({ tools, clock = realClock, warn = () => {} }: 
     return { id, ended: settled };
   }
 
-  /** A run from its start to its end. One that couldn't even be started is over, and told of */
+  /** A run that starts by itself, to its end. One that couldn't even be started is over, and told of */
   async function runWhole(flow: RunnableFlow, trigger: FlowTrigger, fired: Fired): Promise<void> {
+    const tell = (error: string, run?: string) => failed({ flow: { id: flow.id, label: flow.label }, trigger: trigger.id, error, run });
     try {
-      await start(flow, trigger, fired).ended;
+      const { id, ended } = start(flow, trigger, fired);
+      const error = await ended;
+      if (error !== undefined) tell(error, id);
     } catch (error) {
       warn(`"${flow.label}" could not be started: ${errorMessage(error)}`, { error, flowId: flow.id, event: fired.event.name });
+      tell(errorMessage(error));
     }
   }
 
@@ -145,7 +162,7 @@ export function createFlowEngine({ tools, clock = realClock, warn = () => {} }: 
   }
 
   /** Ends the runs of these flows, with what waits for them */
-  function stopRuns(isOne: (flowId: string) => boolean): Promise<void>[] {
+  function stopRuns(isOne: (flowId: string) => boolean): Promise<unknown>[] {
     for (const [key, lane] of lanes) if (isOne((JSON.parse(key) as [string])[0])) lane.waiting = [];
     const ended = [...runs.values()].filter(({ flowId }) => isOne(flowId));
     for (const { stop } of ended) stop.abort(new Error('The run was stopped'));

@@ -1,4 +1,5 @@
 // One run of a flow: the steps of the trigger that fired, one after the other, from what happened to its end.
+import { AsyncLocalStorage } from 'node:async_hooks';
 import type { BranchStep, FlowCondition, FlowDocument, FlowStep, FlowTrigger, RunFlowStep } from '@apackdev/sdk/define';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { compileExpression, withLine } from '#features/scripts/run/compile.ts';
@@ -67,6 +68,12 @@ export interface RunTools {
 /** How deep flows may run each other, so one that runs itself ends with an error rather than never */
 const DEEPEST = 10;
 
+/** The run whose steps are being done, by the id of the outermost, for as long as their code runs */
+const goingOn = new AsyncLocalStorage<string>();
+
+/** The run that the code which asks is a part of, if it is in one */
+export const currentRun = (): string | undefined => goingOn.getStore();
+
 interface Run {
   tools: RunTools;
   signal: AbortSignal;
@@ -95,11 +102,12 @@ export function startRun(
     ...(within && { parentId: within.parentId }),
   });
   // Once it is in the log, all it does is part of what is recorded, so whatever goes wrong the run has an end
-  const ended = recorded(tools.log, id, signal, async () => {
+  const work = async () => {
     const data: FlowData = { event: ownCopy(event), steps: {}, last: undefined, flow: { id: flow.id, label: flow.label } };
     await takeSteps(trigger.steps, data, { tools, signal, flows: [...(within?.flows ?? []), flow.label] }, id);
     return data.last;
-  });
+  };
+  const ended = recorded(tools.log, id, signal, within ? work : () => goingOn.run(id, work));
   return { id, ended };
 }
 

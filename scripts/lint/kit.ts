@@ -26,25 +26,12 @@ export const NOT_ON_THE_KIT: Readonly<Record<string, readonly string[]>> = {
     'packages/default-setup/src/features/threads/fe/settings.vue',
   ],
   'rework/code': ['packages/default-setup/src/features/code/**'],
-  'rework/flows': [
-    'packages/apack-ui/src/components/BaseForm.vue',
-    'packages/apack-ui/src/components/BaseNode.vue',
-    'packages/apack-ui/src/components/JsonSchemaEditor.vue',
-    'packages/apack-ui/src/components/RunNodeListItem.vue',
-    'packages/apack-ui/src/components/TipSection.vue',
-    'packages/apack-ui/src/components/node-styles.ts',
+  'rework/pages': [
     'packages/apack-ui/src/design/Autocomplete.vue',
-    'packages/apack-ui/src/design/CategoryFilter.vue',
     'packages/apack-ui/src/design/CollapsibleSection.vue',
-    'packages/apack-ui/src/design/ParameterRow.vue',
-    'packages/default-setup/src/extensions/steps/**',
-    'packages/default-setup/src/features/actions/**',
-    'packages/default-setup/src/features/brain/**',
-    'packages/default-setup/src/features/flows/fe/canvas/**',
-    'packages/default-setup/src/features/flows/fe/settings.vue',
-    'packages/default-setup/src/features/prompts/**',
+    'packages/default-setup/src/features/library/**',
+    'packages/default-setup/src/features/notes/**',
   ],
-  'rework/pages': ['packages/default-setup/src/features/library/**', 'packages/default-setup/src/features/notes/**'],
 };
 
 /** What there is for each element a browser has a control for */

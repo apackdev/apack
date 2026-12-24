@@ -11,7 +11,7 @@ import { errorMessage, isPlainObject } from '@apackdev/sdk/utils/pure';
 import type { LoadedPackEntry } from '../packs/layout-types.ts';
 import type { frontendBindingProblem } from './declaration-binding.ts';
 
-const NATIVE_RECORD_FIELDS = ['features', 'settings', 'steps', 'artifacts', 'blocks', 'dsl', 'textEditor', 'appExtensions'] as const;
+const NATIVE_RECORD_FIELDS = ['features', 'settings', 'artifacts', 'blocks', 'dsl', 'textEditor', 'appExtensions'] as const;
 
 /**
  * Lightweight frontend boundary check for static native declarations (authoritative full Zod schema
@@ -81,10 +81,10 @@ export function captureFrontendAdmission(admission: FrontendAdmission): Accepted
   if (admission.kind === 'native') {
     const problem = nativeFrontendDeclarationProblem(admission.declaration);
     if (problem) throw new Error(`Invalid native declarations: ${problem}`);
-    const { id, features, settings, steps, artifacts, blocks, dsl, textEditor, appExtensions } = admission.declaration;
+    const { id, features, settings, artifacts, blocks, dsl, textEditor, appExtensions } = admission.declaration;
     return {
       entityDestinations: ownData(admission.declaration.entityDestinations ?? {}),
-      declarations: ownData({ id, features, extensions: { settings, steps, artifacts, blocks, dsl, textEditor, appExtensions } }),
+      declarations: ownData({ id, features, extensions: { settings, artifacts, blocks, dsl, textEditor, appExtensions } }),
     };
   }
   if (admission.kind !== 'loaded') throw new Error('Frontend registration requires accepted native or loaded declarations');

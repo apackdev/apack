@@ -1,4 +1,5 @@
 import type { Contract } from './contract.ts';
+import { emitFlowEvent } from '#generated/events.ts';
 import { state } from '#generated/state.ts';
 import type { ContractAsks, IncomingOnlyEventsOf, NormalizeAsks } from '@apackdev/sdk/events';
 import type { HostLifecycleEvents } from '@apackdev/sdk/framework';
@@ -16,6 +17,7 @@ export const memosSystem: SystemOf<Contract> = state<{}, MemosEvent, NormalizeAs
     },
     ADD_MEMO: ({ text }, { broadcast }) => {
       broadcast('memos', { type: 'MEMO_ADDED', memo: memoCommands.add(text) });
+      emitFlowEvent('memo.added', { text });
     },
   },
   answers: {

@@ -10,7 +10,7 @@ import {
   type BackupSummary,
   type RestoredBackup,
 } from '@apackdev/sdk/services';
-import { startTestRuntime, takeSystemErrors, testRootEvents } from '@apackdev/sdk/testing';
+import { startTestRuntime, takeSystemErrors } from '@apackdev/sdk/testing';
 import { createNativePackTestRegistry } from '@apackdev/host/testing';
 import { runHostFeatures } from '../../host-features.ts';
 
@@ -44,9 +44,6 @@ startTestRuntime({
 });
 
 let host: ReturnType<typeof runHostFeatures>;
-/** What the systems were told, as `<ref> <event>`, among what a case notes itself */
-let told: string[];
-let stopHearing: () => void;
 
 beforeEach(() => {
   does = {
@@ -55,20 +52,14 @@ beforeEach(() => {
     importBackup: async () => RESTORED,
     readBackupSummary: async () => SUMMARY,
   };
-  [asked, told] = [[], []];
+  asked = [];
   host = runHostFeatures(registry);
-  registry.registerPack({ id: 'brain-pack', features: { brain: { designation: 'brain' } } });
-  stopHearing = testRootEvents.onIncoming(({ to, event }) => told.push(`${to} ${event.type}`));
 });
 
 afterEach(() => {
-  stopHearing();
   host[Symbol.dispose]();
-  if (registry.getPackRegistration('brain-pack')) registry.unregisterPack('brain-pack');
   expect(takeSystemErrors(), 'errors of the app, each expected by its case').toEqual([]);
 });
-
-const RESTARTED = 'brain-pack/brain RESTART_BRAIN';
 
 /** What a window that looks at the folder is shown. Throws when it can't be looked at */
 async function backupIn(folder: string): Promise<unknown> {
@@ -79,14 +70,14 @@ async function backupIn(folder: string): Promise<unknown> {
 }
 
 describe('emptying the app', () => {
-  it('starts the brain over once it is done, where a pack plays it', async () => {
-    does.reset = async () => void told.push('emptied');
+  it('is answered once it is done', async () => {
+    let isEmpty = false;
+    does.reset = async () => {
+      await Promise.resolve();
+      isEmpty = true;
+    };
     expect(await host.ask('settings', 'resetApp')).toEqual({ ok: true, value: undefined });
-    expect(told).toEqual(['emptied', RESTARTED]);
-
-    registry.unregisterPack('brain-pack');
-    expect(await host.ask('settings', 'resetApp')).toEqual({ ok: true, value: undefined });
-    expect(told).toEqual(['emptied', RESTARTED, 'emptied']);
+    expect(isEmpty).toBe(true);
   });
 
   it('says when it cannot be done now, and what went wrong when it broke', async () => {
@@ -101,7 +92,6 @@ describe('emptying the app', () => {
     };
     expect(await host.ask('settings', 'resetApp')).toEqual({ ok: false, failure: { kind: 'failed', message: 'disk full' } });
     expect(takeSystemErrors()).toMatchObject([{ operation: 'resetApp', severity: 'diagnostic' }]);
-    expect(told).toEqual([]);
   });
 });
 
@@ -129,7 +119,6 @@ describe('the folder a person wrote', () => {
     expect(await host.ask('settings', 'importBackup', { folder: written })).toEqual(refused);
     expect(await backupIn(written)).toBeNull();
     expect(asked).toEqual([]);
-    expect(told).toEqual([]);
   });
 });
 
@@ -140,7 +129,6 @@ describe('a backup', () => {
       value: path.join(FOLDER, 'weekly'),
     });
     expect(asked).toEqual([['exportBackup', FOLDER, { name: 'weekly', withRunHistory: true }]]);
-    expect(told, 'nothing changed').toEqual([]);
   });
 
   it('is refused by its name when there is something of that name', async () => {
@@ -167,18 +155,14 @@ describe('a backup', () => {
 });
 
 describe('restoring', () => {
-  it('answers what came back, and starts the brain over once it has', async () => {
+  it('answers what came back', async () => {
     const restored: RestoredBackup = {
       databases: ['lmdb'],
       missingDatabases: ['runHistory'],
       unknownEntityTypes: [{ type: 'Bookmark', count: 3, pack: 'Bookmarks' }],
     };
-    does.importBackup = async () => {
-      told.push('restored');
-      return restored;
-    };
+    does.importBackup = async () => restored;
     expect(await host.ask('settings', 'importBackup', { folder: FOLDER })).toEqual({ ok: true, value: restored });
-    expect(told).toEqual(['restored', RESTARTED]);
   });
 
   it('asks before it leaves out what this apack has no store for, naming it, and then does', async () => {
@@ -190,15 +174,13 @@ describe('restoring', () => {
       ok: false,
       failure: { kind: 'unknown-databases', message: expect.stringContaining('searchIndex'), databases: ['searchIndex'] },
     });
-    expect(told).toEqual([]);
     expect(await host.ask('settings', 'importBackup', { folder: FOLDER, skipUnknownDatabases: true })).toEqual({
       ok: true,
       value: RESTORED,
     });
-    expect(told).toEqual([RESTARTED]);
   });
 
-  it('says when it cannot be done now, and what went wrong when it broke, and leaves the brain be', async () => {
+  it('says when it cannot be done now, and what went wrong when it broke', async () => {
     does.importBackup = async () => {
       throw new AppDataBusyError('A pack is being installed');
     };
@@ -216,7 +198,6 @@ describe('restoring', () => {
       failure: { kind: 'failed', message: "isn't a backup" },
     });
     expect(takeSystemErrors()).toMatchObject([{ operation: 'importBackup' }]);
-    expect(told).toEqual([]);
   });
 });
 

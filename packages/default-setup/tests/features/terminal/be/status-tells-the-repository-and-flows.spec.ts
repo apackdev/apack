@@ -4,17 +4,18 @@
 // Neither answers the program. A record naming a program other than the one in front is drawn as such and
 // tells no flow, since a flow acts on what it hears.
 import { describe, expect, it } from 'vitest';
-import { importFlows, takeSystemErrors } from '@apackdev/testing/harness';
+import { takeSystemErrors } from '@apackdev/testing/harness';
+import { services } from '@apackdev/sdk/services';
 import { settles } from '@apackdev/sdk/testing';
-import { fire, on } from '#extensions/steps/flow-helpers.ts';
 import { aTerminal, record, running, sentToSystems, stopsAfterEach } from './_support/statuses.ts';
+import { answered } from '../../../_support/answered.ts';
 
 stopsAfterEach();
 
 describe('what follows from a change', () => {
   const checks = (sent: Array<{ type: string }>) => sent.filter((event) => event.type === 'CHECK_FOR_EXTERNAL_CHANGES').length;
   const flowEvents = (sent: Array<{ type: string } & Record<string, unknown>>) =>
-    sent.filter((event) => event.type === 'TRIGGER_BRAIN_EVENT' && event.eventType === 'terminal.status').map((event) => event.payload);
+    sent.filter((event) => event.type === 'FLOW_EVENT' && event.name === 'terminal.status').map((event) => event.payload);
 
   it('checks the repository when a record leaves working, as a finished command does', async () => {
     const { broker, session } = await aTerminal();
@@ -71,21 +72,23 @@ describe('what follows from a change', () => {
   });
 
   it('runs a flow that listens, and is no error where none does', async () => {
-    importFlows({ Listens: { root: true, tracks: [on('terminal.status', [[fire('terminal.status.heard', { label: 'heard' })]])] } });
-    const { broker, session } = await aTerminal(['terminal', 'brain']);
-    broker.happens(session, { kind: 'programStatus', statuses: [record({ state: 'done' })] });
+    const { broker, session } = await aTerminal(['terminal', 'flows']);
+    broker.happens(session, { kind: 'programStatus', statuses: [record()] });
+    await running.app!.settle();
+    expect(services.runHistory.findRuns()).toEqual([]);
+
+    const listens = answered<string>(
+      await running.app!.ask('flows', {
+        type: 'add',
+        document: { label: 'Listens', enabled: true, triggers: [{ id: 'on', on: { event: 'terminal.status' }, steps: [] }] },
+      }),
+    );
+    broker.happens(session, { kind: 'programStatus', statuses: [record({ state: 'done', changed: 2 })] });
     await settles(() =>
-      expect(running.app!.flowSteps('Listens')).toContainEqual(expect.objectContaining({ label: 'heard', status: 'completed' })),
+      expect(services.runHistory.findRuns({ flowId: listens })).toMatchObject([
+        { status: 'completed', event: { name: 'terminal.status', payload: { app: 'codex', state: 'done', previous: 'working' } } },
+      ]),
     );
     expect(takeSystemErrors()).toEqual([]);
-  });
-
-  it('is no error with no flow listening', async () => {
-    importFlows({ Deaf: { root: true, tracks: [on('something.else', [[fire('never', { label: 'never' })]])] } });
-    const { broker, session } = await aTerminal(['terminal', 'brain']);
-    broker.happens(session, { kind: 'programStatus', statuses: [record({ state: 'done' })] });
-    await running.app!.settle();
-    expect(takeSystemErrors()).toEqual([]);
-    expect(running.app!.flowSteps('Deaf')).toEqual([]);
   });
 });

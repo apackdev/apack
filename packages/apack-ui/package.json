@@ -16,16 +16,6 @@
   },
   "exports": {
     "./package.json": "./package.json",
-    "./components/BaseForm": {
-      "@apackdev/source": "./src/components/BaseForm.ts",
-      "types": "./dist/components/BaseForm.d.ts",
-      "default": "./dist/components/BaseForm.js"
-    },
-    "./components/BaseNode": {
-      "@apackdev/source": "./src/components/BaseNode.ts",
-      "types": "./dist/components/BaseNode.d.ts",
-      "default": "./dist/components/BaseNode.js"
-    },
     "./components/DataRenderer": {
       "@apackdev/source": "./src/components/DataRenderer.ts",
       "types": "./dist/components/DataRenderer.d.ts",
@@ -36,25 +26,10 @@
       "types": "./dist/components/JsonHoverPopup.d.ts",
       "default": "./dist/components/JsonHoverPopup.js"
     },
-    "./components/JsonSchemaEditor": {
-      "@apackdev/source": "./src/components/JsonSchemaEditor.ts",
-      "types": "./dist/components/JsonSchemaEditor.d.ts",
-      "default": "./dist/components/JsonSchemaEditor.js"
-    },
-    "./components/RunNodeListItem": {
-      "@apackdev/source": "./src/components/RunNodeListItem.ts",
-      "types": "./dist/components/RunNodeListItem.d.ts",
-      "default": "./dist/components/RunNodeListItem.js"
-    },
     "./components/SchemaForm": {
       "@apackdev/source": "./src/components/SchemaForm.ts",
       "types": "./dist/components/SchemaForm.d.ts",
       "default": "./dist/components/SchemaForm.js"
-    },
-    "./components/TipSection": {
-      "@apackdev/source": "./src/components/TipSection.ts",
-      "types": "./dist/components/TipSection.d.ts",
-      "default": "./dist/components/TipSection.js"
     },
     "./components/TransferEnd": {
       "@apackdev/source": "./src/components/TransferEnd.ts",
@@ -65,21 +40,6 @@
       "@apackdev/source": "./src/components/TransferPanel.ts",
       "types": "./dist/components/TransferPanel.d.ts",
       "default": "./dist/components/TransferPanel.js"
-    },
-    "./components/node-dimensions": {
-      "@apackdev/source": "./src/components/node-dimensions.ts",
-      "types": "./dist/components/node-dimensions.d.ts",
-      "default": "./dist/components/node-dimensions.js"
-    },
-    "./components/node-handles": {
-      "@apackdev/source": "./src/components/node-handles.ts",
-      "types": "./dist/components/node-handles.d.ts",
-      "default": "./dist/components/node-handles.js"
-    },
-    "./components/node-styles": {
-      "@apackdev/source": "./src/components/node-styles.ts",
-      "types": "./dist/components/node-styles.d.ts",
-      "default": "./dist/components/node-styles.js"
     },
     "./components/tiptap/ConversationViewer": {
       "@apackdev/source": "./src/components/tiptap/ConversationViewer.ts",
@@ -256,11 +216,6 @@
       "types": "./dist/composables/useNow.d.ts",
       "default": "./dist/composables/useNow.js"
     },
-    "./composables/usePopupKeys": {
-      "@apackdev/source": "./src/composables/usePopupKeys.ts",
-      "types": "./dist/composables/usePopupKeys.d.ts",
-      "default": "./dist/composables/usePopupKeys.js"
-    },
     "./composables/useTabDragDrop": {
       "@apackdev/source": "./src/composables/useTabDragDrop.ts",
       "types": "./dist/composables/useTabDragDrop.d.ts",
@@ -290,11 +245,6 @@
       "@apackdev/source": "./src/design/Button.ts",
       "types": "./dist/design/Button.d.ts",
       "default": "./dist/design/Button.js"
-    },
-    "./design/CategoryFilter": {
-      "@apackdev/source": "./src/design/CategoryFilter.ts",
-      "types": "./dist/design/CategoryFilter.d.ts",
-      "default": "./dist/design/CategoryFilter.js"
     },
     "./design/Checkbox": {
       "@apackdev/source": "./src/design/Checkbox.ts",
@@ -395,11 +345,6 @@
       "@apackdev/source": "./src/design/NumberField.ts",
       "types": "./dist/design/NumberField.d.ts",
       "default": "./dist/design/NumberField.js"
-    },
-    "./design/ParameterRow": {
-      "@apackdev/source": "./src/design/ParameterRow.ts",
-      "types": "./dist/design/ParameterRow.d.ts",
-      "default": "./dist/design/ParameterRow.js"
     },
     "./design/Picker": {
       "@apackdev/source": "./src/design/Picker.ts",
@@ -597,8 +542,6 @@
     "@tiptap/pm": "^3.32.0",
     "@tiptap/starter-kit": "^3.32.0",
     "@tiptap/vue-3": "^3.32.0",
-    "@vue-flow/core": "^1.44.0",
-    "elkjs": "^0.9.0",
     "lucide-vue-next": "^0.503.0",
     "monaco-editor": "^0.55.1",
     "reka-ui": "^2.2.1",
@@ -606,9 +549,6 @@
     "vue": "^3.5.18"
   },
   "peerDependenciesMeta": {
-    "elkjs": {
-      "optional": true
-    },
     "monaco-editor": {
       "optional": true
     },

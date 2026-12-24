@@ -9,13 +9,6 @@ export type { Simplify } from './helpers/index.ts';
 export {
   EARS,
   type SdkEntityShapes,
-  type FlowEntity,
-  type NodeBase,
-  type RunNodeKind,
-  type ActionEntity,
-  type ActionParameter,
-  type PromptEntity,
-  type TemplateInput,
   type DocumentEntity,
   type CollectionEntity,
   type DocumentShortCode,

@@ -6,7 +6,6 @@ import * as path from 'node:path';
 import {
   generatePackFiles,
   hasDeclaredStateEntries,
-  inspectContentReferences,
   isDefinedPack,
   validateManifest,
   validatePackGraphs,
@@ -166,37 +165,39 @@ function declarations(manifest: PackManifest): [kind: string, names: string[]][]
     ...extensions,
     content: { ...manifest.content?.sources, ...manifest.content?.datasets },
     lifecycle: manifest.lifecycle,
+    steps: Object.assign({}, ...Object.values(manifest.definition?.features ?? {}).map(({ steps }) => steps)),
     'app migrations': manifest.migrations?.app,
     'pack migrations': manifest.migrations?.pack,
   };
   return [
     ...Object.entries(declared).map(([kind, entries]): [string, string[]] => [kind, Object.keys(entries ?? {})]),
     ['roles', manifest.data?.roles ?? []] satisfies [string, string[]],
+    ['scripts', idsOf(manifest.definition?.scripts)] satisfies [string, string[]],
+    ['flows', idsOf(manifest.definition?.flows)] satisfies [string, string[]],
     ['help', help ? [help.path] : []] satisfies [string, string[]],
   ].filter((entry): entry is [string, string[]] => entry[1]!.length > 0);
 }
 
-/** The events that cross each feature's edge, and every compiled item with what it uses */
-function printContents({ events, content }: CurrentBuild): void {
+const idsOf = (shipped: ReadonlyArray<{ readonly id: string }> = []) => shipped.map(({ id }) => id);
+
+/** The events that cross each feature's edge, every script and flow, and every compiled item */
+function printContents({ definition }: PackManifest, { events, content }: CurrentBuild): void {
   const names = (types: readonly string[]) => types.join(', ') || 'nothing';
   for (const [feature, { system, surface }] of Object.entries(events)) {
     console.log(`\nfeature ${feature}`);
     if (system) console.log(`  its system takes ${names(system.incoming)}\n  and sends ${names(system.outgoing)}`);
     if (surface) console.log(`  its surface takes ${names(surface.receives)}`);
   }
-  const uses = new Map<string, Set<string>>();
-  const itemId = (key: string, item: string) => JSON.stringify([key, item]);
-  for (const { source, target, status } of content ? inspectContentReferences(content) : []) {
-    const used = `${target.key}: ${target.item ?? 'one it picks as it runs'}${status === 'not-indexed' ? ', which this pack does not hold' : ''}`;
-    const id = itemId(source.key, source.item);
-    uses.set(id, (uses.get(id) ?? new Set()).add(used));
+  for (const [kind, shipped = []] of [
+    ['scripts', definition?.scripts],
+    ['flows', definition?.flows],
+  ] as const) {
+    if (shipped.length > 0) console.log(`\n${kind}: ${shipped.length}`);
+    for (const { id, label, description } of shipped) console.log(`  ${id}: ${[label, description].filter(Boolean).join('. ')}`);
   }
   for (const { key, count, items } of content?.entries ?? []) {
     console.log(`\ncontent ${key}: ${count}`);
-    for (const item of items) {
-      console.log(`  ${item.key}${item.description ? `: ${item.description}` : ''}`);
-      for (const used of uses.get(itemId(key, item.key)) ?? []) console.log(`    uses ${used}`);
-    }
+    for (const item of items) console.log(`  ${item.key}${item.description ? `: ${item.description}` : ''}`);
   }
 }
 
@@ -207,7 +208,7 @@ function printReport({ root, manifest, status, diagnostics, skippedChecks, build
     for (const [id, { description }] of Object.entries(manifest.features ?? {})) console.log(`  feature ${id}: ${description}`);
     for (const [kind, names] of declarations(manifest)) console.log(`  ${kind}: ${names.join(', ')}`);
   } else console.log(`The pack at ${root}`);
-  if (contents && build.status === 'current') printContents(build);
+  if (manifest && contents && build.status === 'current') printContents(manifest, build);
 
   for (const [severity, heading, symbol] of [
     ['warning', 'Warnings', '!'],

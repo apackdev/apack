@@ -80,7 +80,7 @@ const document = (name: string, command: string) => ({
 const dependentPackCommands = (documentName: string, command: string) => dependentPack([document(documentName, command)], 'commands');
 
 /** The systems a command case needs: the owner, the app that publishes, and what the owner's boot reaches */
-const SYSTEMS = ['library', 'threads', 'brain', 'host/application'];
+const SYSTEMS = ['library', 'threads', 'host/application'];
 
 async function appliedApp(): Promise<TestApp> {
   importCompiledContent({ compiledDir: DIST, include: { commands: true } });
@@ -191,7 +191,6 @@ describe('slash commands from the library commands folder', () => {
       directory: dir,
       include: nothing,
       mode: 'replace-on-collision',
-      restartBrain: false,
     });
 
     expect(imported).toMatchObject({ ok: false, failure: { kind: 'refused', message: expect.stringContaining('packId') } });
@@ -211,7 +210,6 @@ describe('slash commands from the library commands folder', () => {
       directory: dir,
       include: { notes: null },
       mode: 'replace-on-collision',
-      restartBrain: false,
     });
 
     expect(imported).toMatchObject({
@@ -229,7 +227,6 @@ describe('slash commands from the library commands folder', () => {
       directory: DIST,
       include: { commands: null },
       mode: 'replace-on-collision',
-      restartBrain: false,
     });
     expect(commandNames(await app.nextEmit('host/application', 'COMMANDS_UPDATED'))).toContain('cdx-goal');
   });

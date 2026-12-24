@@ -1,6 +1,6 @@
 /*───────────────────────────────────────────────────────────────────────────
- * The SDK's EARS namespace: the engine's (@elmdb/ears) with the entity types,
- * relation kinds and roles the SDK owns (sdk-entities.ts). Packs add theirs in their
+ * The SDK's EARS namespace: the engine's (@elmdb/ears) with the entity types
+ * and relation kinds the SDK owns (sdk-entities.ts). Packs add theirs in their
  * generated EARS.
  *
  * CHANGE CONTROL: these types are a specified contract, and editor completions and error messages
@@ -8,13 +8,12 @@
  * Read packages/apack-sdk/TYPED-EARS.md (the contract and the pre-change checklist) first.
  *───────────────────────────────────────────────────────────────────────────*/
 import { EARS as Core } from '@elmdb/ears';
-import { SDK_ENTITIES, SDK_REL_KINDS, SDK_ROLES } from './sdk-entities.ts';
+import { SDK_ENTITIES, SDK_REL_KINDS } from './sdk-entities.ts';
 
 export const EARS = {
   // The SDK's own entities; packs add theirs in their generated EARS
   Entity: SDK_ENTITIES,
   RelKind: SDK_REL_KINDS,
-  RoleKind: SDK_ROLES,
   AttrKindValues: Core.AttrKindValues,
   AttrKind: Core.AttrKind,
 } as const;

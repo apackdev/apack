@@ -4,7 +4,6 @@
 // is worked out from that.
 // The tab shapes live here too, because the published state holds them.
 import type { HotkeysMap, NavHistory, SurfaceInbox, TabGroup } from '@apackdev/sdk/fe';
-import type { ActionEntity, PromptEntity } from '@apackdev/sdk';
 import type { GitStatusFile } from '@apackdev/git';
 import type { CodeSettings } from '../be/types.ts';
 import type { GitDiff } from '#features/sourceControl/be/types.ts';
@@ -52,38 +51,6 @@ export interface QuickOpenResult {
   matchRanges?: Array<[number, number]>; // For highlighting matches
 }
 
-export interface ActionTab {
-  path: string;
-  content: string;
-  modified: boolean;
-  isAction: true;
-  actionEntity: ActionEntity;
-  // Include OpenFile properties to satisfy type constraints
-  isDiff?: boolean;
-  externallyModified?: boolean;
-  externalModificationTime?: Date;
-  pendingSaveConflict?: boolean;
-  isPinned?: boolean;
-  groupId?: string;
-  isPreview?: boolean;
-}
-
-export interface PromptTab {
-  path: string;
-  content: string;
-  modified: boolean;
-  isPrompt: true;
-  promptEntity: PromptEntity;
-  // Include OpenFile properties to satisfy type constraints
-  isDiff?: boolean;
-  externallyModified?: boolean;
-  externalModificationTime?: Date;
-  pendingSaveConflict?: boolean;
-  isPinned?: boolean;
-  groupId?: string;
-  isPreview?: boolean;
-}
-
 export type CodeContext = {
   /**
    * Whether this window is the one that keeps the app's layout (M5).
@@ -95,7 +62,7 @@ export type CodeContext = {
    */
   ownsAppLayout: boolean;
   baseDirectory: string;
-  openFiles: (OpenFile | TerminalTab | ActionTab | PromptTab)[];
+  openFiles: (OpenFile | TerminalTab)[];
   activeFilePath: string | null;
   isLoading: boolean;
   error: string | null;

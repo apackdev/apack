@@ -46,16 +46,12 @@ import {
   type PackPermission,
   type ReferenceDeclarations,
   type SettingsDefinition,
-  type StepDSLMeta,
-  type StepEntry,
-  type StepFrontendDeclaration,
-  type StepLayoutDeclaration,
   type SurfaceDeclaration,
   type TextEditorExtensionsDeclaration,
 } from '@apackdev/sdk/framework';
 import { FEATURE_ID_PATTERN, HOST_PACK_ID, PACK_ID_PATTERN } from '@apackdev/sdk/ids';
 import { providerCapabilities, type EmbeddingModelId } from '@apackdev/sdk/models';
-import { SDK_ENTITIES, SDK_REL_KINDS, SDK_ROLES, SDK_SHORT_CODES, _reservedEntries } from '@apackdev/sdk/types';
+import { SDK_ENTITIES, SDK_REL_KINDS, SDK_SHORT_CODES, _reservedEntries } from '@apackdev/sdk/types';
 import { hasOwn } from '@apackdev/sdk/utils/pure';
 import { RESERVED_ATTRIBUTES, RESERVED_ENTITY_TYPES } from '@elmdb/ears';
 import { z } from 'zod';
@@ -340,12 +336,12 @@ const RolesSchema = z
   .array(z.string().regex(_WIRE_NAME_PATTERN, 'Must be a snake_case role name'))
   .superRefine((roles, ctx) => {
     try {
-      notSdkOwned(SDK_ROLES)(_packRoles({ data: { roles } }), ctx);
+      _packRoles({ data: { roles } });
     } catch (error) {
       ctx.addIssue({ code: 'custom', message: error instanceof Error ? error.message : String(error) });
     }
   })
-  .describe('Pack-level role names; generated EARS constants are their uppercase names. Do not repeat or redeclare SDK-owned roles.');
+  .describe('Pack-level role names; generated EARS constants are their uppercase names.');
 const RankDeclarationSchema = z
   .object({
     types: z
@@ -529,7 +525,6 @@ export const _NativePackDeclarationSchema = z
     data: DataSchema.optional(),
     lifecycle: z.lazy(() => LifecycleConfigSchema).optional(),
     content: z.lazy(() => NativeContentConfigSchema).optional(),
-    steps: z.lazy(() => ExtensionsSchema.shape.steps),
     artifacts: z.lazy(() => ExtensionsSchema.shape.artifacts),
     blocks: z.lazy(() => ExtensionsSchema.shape.blocks),
     dsl: z.lazy(() => ExtensionsSchema.shape.dsl),
@@ -614,127 +609,6 @@ function checkApiClaims(
     }
   }
 }
-
-export const StepDSLMetaSchema = z
-  .object({
-    references: declarationRecord(z.string().regex(/^[A-Za-z_$][\w$]*$/, 'Must name a DSL field'), z.string().min(1))
-      .describe('DSL field to compiled content key, for static dependency and rename inspection. Computed targets are recorded as dynamic.')
-      .optional(),
-    primaryField: z
-      .string()
-      .regex(/^[A-Za-z_$][\w$]*$/, 'Must be a field identifier')
-      .describe('The field whose value becomes the step label in the flow editor.')
-      .optional(),
-    defaultLabel: z.string().describe('Default label argument for the generated label-only helper.').optional(),
-    helpers: ModulePathSchema.describe('Pack-root-relative module whose custom flow helpers are re-exported.').optional(),
-  })
-  .strict();
-
-/**
- * What a step's runtime facet is: the flags the brain reads before it runs anything, and the handler it
- * runs, named as a `"path#exportName"` so the module holding it is loaded on the step's first run rather
- * than at pack load. A step whose whole behaviour is a flag (`subflow`) declares no handler; one with no
- * handler at all is completed for it, so a step that means to wait declares the handler that waits.
- */
-const StepRuntimeSchema = z
-  .object({
-    handler: ExportTargetSchema.describe(
-      '"path#exportName" of the function that runs the step. Loaded on its first run, unless `sync`.',
-    ).optional(),
-    sync: z
-      .literal(true)
-      .describe(
-        "The handler's sends have to land in the brain's own dispatch, so its module is imported with the pack entry rather than on the step's first run. For a handler that both ends the flow and completes itself, where the two sends must be ordered with the transition that called it.",
-      )
-      .optional(),
-    isAsync: z.literal(true).describe("The handler returns a promise, so the brain reports a rejection as the step's error.").optional(),
-    waits: z.literal(true).describe('The step holds the flow at this node instead of completing.').optional(),
-    spawnsSubflow: z.literal(true).describe('The step runs another flow, which the brain spawns in place of a step node.').optional(),
-  })
-  .strict()
-  .superRefine((runtime, ctx) => {
-    if (runtime.sync && runtime.isAsync) {
-      ctx.addIssue({
-        code: 'custom',
-        message: "`sync` and `isAsync` are opposites: a handler whose sends must land in the brain's dispatch cannot be awaited",
-      });
-    }
-    if (runtime.sync && !runtime.handler) {
-      ctx.addIssue({ code: 'custom', message: '`sync` describes how a handler is loaded, so it needs one' });
-    }
-  });
-
-const StepBuildSchema = z
-  .object({
-    compile: ExportTargetSchema.describe('Exported function that compiles a DSL step into an entity and relations.'),
-    validate: ExportTargetSchema.describe('Exported function that validates a DSL step before compilation.'),
-    getLabel: ExportTargetSchema.describe('Exported function that computes the label of a compiled step.'),
-    decompile: ExportTargetSchema.describe('Exported function that restores a DSL step from a stored node.').optional(),
-    branches: ExportTargetSchema.describe('Exported function that lists nested DSL branches.').optional(),
-    relation: z
-      .object({
-        field: z.string().regex(/\S/).describe('Node field containing the related entity ID.'),
-        targetEntity: z.string().regex(/\S/).describe('Entity wire name targeted by the instance_of relation.'),
-      })
-      .strict()
-      .describe('Static relation metadata, available without loading compiler callbacks.')
-      .optional(),
-  })
-  .strict();
-
-/** Trigger data is independent of compiler callbacks and lazy runtime registration. */
-const StepTriggerSchema = z
-  .object({
-    trackField: z
-      .string()
-      .regex(/^[A-Za-z_$][\w$]*$/, 'Must be a field identifier')
-      .refine((value) => !RESERVED_FEATURE_IDS.has(value), 'Must not be a reserved identifier')
-      .describe('DSL track field owned by this trigger; also names its generated flow helper.'),
-    persistent: z.boolean().describe('Whether the flow stays alive after all tracks drain.').optional(),
-    queryFields: z.array(z.string().regex(/\S/)).describe('Additional node fields required when querying this trigger.').optional(),
-    compile: ExportTargetSchema.describe('Exported function that compiles a DSL track into a trigger node.'),
-    decompile: ExportTargetSchema.describe('Exported function that restores DSL track fields from a trigger node.'),
-    validateTrack: ExportTargetSchema.describe('Exported function that validates a DSL track before compilation.').optional(),
-    validate: ExportTargetSchema.describe('Exported function that validates a trigger node before persistence.').optional(),
-    register: ExportTargetSchema.describe(
-      '"path#exportName" of the function that starts the trigger. Loaded when it is first registered.',
-    ).optional(),
-  })
-  .strict();
-
-/** Node data is shared; executable facets go only to the processes that use them. */
-export const StepEntrySchema = z
-  .object({
-    kind: z.enum(['step', 'trigger']).describe('Whether this is a regular step or a trigger. "step" is the default.').optional(),
-    node: z
-      .object({
-        label: z.string().regex(/\S/, 'Node label must not be blank').describe('Label a new node starts with, also shown on its canvas.'),
-        defaultLabel: z.string().describe('Palette label when different from the node label.').optional(),
-        defaults: JsonObjectSchema.describe('Initial JSON node fields; these must satisfy the step or trigger validation.').optional(),
-      })
-      .strict()
-      .describe('Node labels and initial values, available without importing step code. Both generated registrations carry this data.'),
-    build: StepBuildSchema.describe('Compiler callbacks and static relation metadata. A trigger declares `trigger` instead.').optional(),
-    trigger: StepTriggerSchema.describe('Trigger metadata, compiler callbacks and optional lazy registration.').optional(),
-    fe: z
-      .lazy(() => StepFrontendSchema)
-      .describe('Static editor presentation and explicit component/layout bindings.')
-      .optional(),
-    types: ModulePathSchema.describe(
-      'Type-only module declaring this step’s node and DSL types. No conventional file is inferred.',
-    ).optional(),
-    runtime: StepRuntimeSchema.describe('What the brain runs, and the flags it reads before running it.').optional(),
-    dsl: StepDSLMetaSchema.describe('DSL configuration for flow-helper generation.').optional(),
-  })
-  .strict()
-  .superRefine((entry, ctx) => {
-    if (entry.kind === 'trigger' && entry.build) {
-      ctx.addIssue({ code: 'custom', message: 'A trigger declares `trigger`, not `build`' });
-    }
-    if (entry.kind !== 'trigger' && entry.trigger) {
-      ctx.addIssue({ code: 'custom', message: 'Only a step with `"kind": "trigger"` declares `trigger`' });
-    }
-  });
 
 export const DslEntrySchema = z
   .object({
@@ -974,40 +848,6 @@ function checkReferenceClaims(features: Record<string, { references?: ReferenceD
 
 const ReferenceNameSchema = z.string().regex(/^[a-z][a-z0-9_-]*$/, 'Must be a lowercase reference name');
 const IconSchema = z.union([z.string().regex(/^[A-Z][A-Za-z0-9]*$/, 'Must name a lucide-vue-next export'), ComponentModuleSchema]);
-const StepLayoutShape = {
-  getHeight: ExportTargetSchema.describe('Named function calculating node height from the node and layout context.').optional(),
-  getPorts: ExportTargetSchema.describe('Named function calculating ports from the node and layout context.').optional(),
-  hasInput: z.boolean().describe('Whether this layout has an input port.').optional(),
-  usesExitCount: z.boolean().describe('Whether layout calculations consume the track exit count.').optional(),
-} satisfies Record<keyof StepLayoutDeclaration, z.ZodTypeAny>;
-const StepNodeConfigShape = {
-  icon: IconSchema.describe('Lucide export name or declared custom icon component.'),
-  connectionRules: z
-    .object({
-      inputs: z.number().int().min(-1).describe('Maximum incoming connections; -1 means unlimited.'),
-      outputs: z.number().int().min(-1).describe('Maximum outgoing connections; -1 means unlimited.'),
-    })
-    .strict()
-    .describe('Static connection limits for this node type.'),
-  category: z.enum(['trigger', 'action', 'logic', 'data', 'ai']).describe('Palette category for this node type.'),
-  isImplemented: z.boolean().describe('Whether the palette offers this node for creation; only true enables it.').optional(),
-  isDisabled: z.boolean().describe('Disable this palette entry.').optional(),
-} satisfies Record<keyof StepFrontendDeclaration['nodeConfig'], z.ZodTypeAny>;
-const StepFrontendShape = {
-  nodeConfig: z.object(StepNodeConfigShape).strict().describe('Palette and connection metadata, independent of component activation.'),
-  colorKey: z.string().min(1).describe('Editor color token; unknown tokens use the editor’s neutral color.').optional(),
-  components: z
-    .object({
-      node: ComponentTargetSchema.describe('Custom node component; omission uses the generic node.').optional(),
-      form: ComponentTargetSchema.describe('Node configuration form component.').optional(),
-    })
-    .strict()
-    .describe('Named component slots and their loading modes.')
-    .optional(),
-  layout: z.object(StepLayoutShape).strict().describe('Static layout flags and executable calculation targets.').optional(),
-  handlePrefix: z.string().min(1).describe('Prefix for indexed output handles, such as branch-0.').optional(),
-} satisfies Record<keyof StepFrontendDeclaration, z.ZodTypeAny>;
-const StepFrontendSchema = z.object(StepFrontendShape).strict();
 const ReferencesSchema = z
   .object({
     types: declarationRecord(
@@ -1242,7 +1082,7 @@ export const ArtifactEntrySchema = z
 export const ContentConfigSchema = z
   .object({
     sources: ContentSourcesSchema.describe(
-      'Content this pack writes into the database. Keys name the content; the specialty keys (actions, prompts, flows, documents, commands) take a path, other keys an entry object.',
+      'Content this pack writes into the database. Keys name the content; the specialty keys (documents, commands) take a path, other keys an entry object.',
     ).optional(),
     datasets: ContentDatasetsSchema.describe(
       'Compiled datasets the pack reads back itself, never written to the database. Each names a format declaring no entity.',
@@ -1486,10 +1326,6 @@ const ExtensionsSchema = z
       .strict()
       .describe('Markdown help articles compiled into the snapshot for inspection without loading pack code.')
       .optional(),
-    steps: extensionPoint(
-      StepEntrySchema,
-      'Flow step types this pack contributes. Inline node and editor data with explicit build, component, layout, type and runtime bindings.',
-    ),
     artifacts: extensionPoint(ArtifactEntrySchema, 'Artifact types this pack contributes. Each names its icon and viewer.'),
     blocks: extensionPoint(BlockEntrySchema, 'Message blocks this pack contributes. Each names where its code lives.'),
     services: ServicesSchema.describe(
@@ -1499,7 +1335,7 @@ const ExtensionsSchema = z
     ...FrontendConfigSchema.shape,
   })
   .strict()
-  .describe('What the pack contributes to the app: steps, artifacts, blocks, services, DSL types, help articles and frontend extensions.');
+  .describe('What the pack contributes to the app: artifacts, blocks, services, DSL types, help articles and frontend extensions.');
 
 // ── Main manifest schema ────────────────────────────────────────────
 
@@ -1754,7 +1590,6 @@ export type _ExactReadonly<A, B> =
 export type _DeclarationSchemasMatchPlainTypes = [
   _Asserted<_Exact<z.infer<typeof ManifestSchema>, PackManifest>>,
   _Asserted<_Exact<z.infer<typeof PackConsumptionSchema>, PackConsumption>>,
-  _Asserted<_Exact<z.infer<typeof StepFrontendSchema>, StepFrontendDeclaration>>,
   _Asserted<_Exact<z.infer<typeof ReferencesSchema>, ReferenceDeclarations>>,
   _Asserted<_Exact<z.infer<typeof SurfaceSchema>, SurfaceDeclaration>>,
   _Asserted<_Exact<z.infer<typeof FeatureEntrySchema>, PackFeatureEntry>>,
@@ -1763,8 +1598,6 @@ export type _DeclarationSchemasMatchPlainTypes = [
   _Asserted<_Exact<z.infer<typeof MigrationsSchema>, PackMigrationsDeclaration>>,
   _Asserted<_Exact<z.infer<typeof ContentSourceSchema>, ContentSourceConfig>>,
   _Asserted<_Exact<z.infer<typeof ContentFormatSchema>, ContentFormatConfig>>,
-  _Asserted<_Exact<z.infer<typeof StepEntrySchema>, StepEntry>>,
-  _Asserted<_Exact<z.infer<typeof StepDSLMetaSchema>, StepDSLMeta>>,
   _Asserted<_Exact<z.infer<typeof DslEntrySchema>, DslDeclaration>>,
   _Asserted<_Exact<z.infer<typeof ArtifactEntrySchema>, ArtifactDeclaration>>,
   _Asserted<_Exact<z.infer<typeof BlockEntrySchema>, BlockDeclaration>>,

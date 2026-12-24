@@ -195,7 +195,7 @@ describe('messages', () => {
 
   it('refuses what no feature takes', () => {
     const right = () => {
-      tell({ role: 'brain' }, { type: 'ANYTHING' });
+      tell({ role: 'flows' }, { type: 'ANYTHING' });
       broadcast('notes', { type: 'TAB.OPEN', tab: 'x' });
       sendToWindow('client', 'notes', { type: 'SHOW' });
       sendToSurface('host/settings', { type: 'HELP.OPEN', target: {} });

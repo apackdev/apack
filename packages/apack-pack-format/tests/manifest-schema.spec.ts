@@ -14,23 +14,6 @@ describe('parseManifest', () => {
     expect(services.items.anyOf[0].enum).toEqual(_HOST_SERVICE_NAMES.map((name) => `host/${name}`));
     expect(services.description).toContain('directly declare the service');
   });
-  it('validates inline node labels and JSON defaults without a code target', () => {
-    const pack = { id: 'nodes', name: 'Nodes', version: '1.0.0' };
-    const parse = (node: unknown) => parseManifest({ ...pack, extensions: { steps: { memo: { node } } } });
-    expect(parse({ label: 'Memo', defaults: { tags: ['draft'], ready: false, nested: { value: null } } }).status).toBe('valid');
-    for (const node of [
-      {},
-      { label: ' ' },
-      { label: 'Memo', extra: true },
-      { label: 'Memo', defaults: { value: undefined } },
-      { label: 'Memo', defaults: { value: Infinity } },
-      { label: 'Memo', defaults: { value() {} } },
-    ]) {
-      const result = parse(node);
-      expect(result.status).toBe('invalid');
-      expect(result.diagnostics[0].path.slice(0, 4)).toEqual(['extensions', 'steps', 'memo', 'node']);
-    }
-  });
   it('documents and enforces the same inline check allowances', () => {
     const schema = JSON.parse(readFileSync(resolve(__dirname, '../apack.schema.json'), 'utf8'));
     expect(schema.properties.checks.properties.allow.items.enum).toEqual([...ALLOWABLE_PACK_CHECKS]);
@@ -119,11 +102,11 @@ describe('parseManifest', () => {
   it("rejects declaring the SDK's entities or relation kinds, by name or value, naming each", () => {
     const pack = { id: 'test-pack', name: 'Test', version: '0.1.0' };
     const errorsOf = (field: object) => messagesOf(parseManifest({ ...pack, ...field }));
-    expect(errorsOf({ data: { entities: { Flow: {}, Memo: {} } } })).toEqual([
-      'apack.json "data.entities": "Flow" is defined by the SDK and available to every pack: remove it',
+    expect(errorsOf({ data: { entities: { Document: {}, Memo: {} } } })).toEqual([
+      'apack.json "data.entities": "Document" is defined by the SDK and available to every pack: remove it',
     ]);
-    expect(errorsOf({ data: { relations: { contains: {}, transitions_to: {}, holds: {}, pinned: {} } } })).toEqual([
-      'apack.json "data.relations": "CONTAINS": "contains", "TRANSITIONS_TO": "transitions_to" are defined by the SDK and available to every pack: remove them',
+    expect(errorsOf({ data: { relations: { contains: {}, parent_of: {}, holds: {}, pinned: {} } } })).toEqual([
+      'apack.json "data.relations": "CONTAINS": "contains", "PARENT_OF": "parent_of" are defined by the SDK and available to every pack: remove them',
     ]);
     expect(errorsOf({ data: { relations: { holds: {} } } })).toEqual([]);
     // A name only an object's prototype has isn't the SDK's: it is refused for its case alone
@@ -137,9 +120,9 @@ describe('parseManifest', () => {
 
   it("reports a reserved entity name beside the manifest's other errors, its dictionary's own included", () => {
     const errorsOf = (field: object) => messagesOf(parseManifest({ id: 'test-pack', name: 'Test', version: '0.1.0', ...field }));
-    expect(errorsOf({ data: { entities: { Flow: {} } }, checks: { allow: ['nope'] } })).toEqual(
+    expect(errorsOf({ data: { entities: { Document: {} } }, checks: { allow: ['nope'] } })).toEqual(
       expect.arrayContaining([
-        'apack.json "data.entities": "Flow" is defined by the SDK and available to every pack: remove it',
+        'apack.json "data.entities": "Document" is defined by the SDK and available to every pack: remove it',
         expect.stringContaining('apack.json "checks.allow.0": Invalid option'),
       ]),
     );
@@ -362,8 +345,8 @@ describe('content.formats, content.sources and content.datasets', () => {
     expect(
       errorsFor(
         {
-          actions: 'src/content/actions',
-          flows: { path: 'src/content/flows' },
+          documents: 'src/content/documents',
+          commands: { path: 'src/content/commands' },
           memos: { path: 'src/content/memos', format: 'memos' },
           tags: { path: 'src/content/tags.json', format: 'tags' },
           docs: { path: 'src/content/docs', format: 'docs' },
@@ -430,9 +413,7 @@ describe('content.formats, content.sources and content.datasets', () => {
 
   it("treats settings as a pack's own content key: a source, in any pack", () => {
     expect(errorsFor({ settings: 'src/content/default-settings.ts' })).toEqual([
-      expect.stringMatching(
-        /"content\.sources\.settings": Unknown content key "settings": only actions, prompts, flows, documents, commands take a path/,
-      ),
+      expect.stringMatching(/"content\.sources\.settings": Unknown content key "settings": only documents, commands take a path/),
     ]);
     expect(errorsFor({ settings: { path: 'src/content/settings.json', format: 'memos', applier: 'src/content/settings.ts' } })).toEqual([]);
   });
@@ -493,8 +474,8 @@ describe('content.formats, content.sources and content.datasets', () => {
   });
 
   it('rejects anything but a path on a specialty key', () => {
-    expect(errorsFor({ actions: { path: 'src/content/actions', format: 'memos' } })).toEqual([
-      expect.stringMatching(/"actions" is compiled by the SDK/),
+    expect(errorsFor({ commands: { path: 'src/content/commands', format: 'memos' } })).toEqual([
+      expect.stringMatching(/"commands" is compiled by the SDK/),
     ]);
   });
 
@@ -605,8 +586,8 @@ describe('content.writers', () => {
   });
 
   it("rejects a writer for an entity type the pack doesn't declare", () => {
-    expect(messagesOf(parseManifest({ ...pack, content: { writers: { Action: 'src/writers.ts#actionWriter' } } }))).toEqual([
-      expect.stringMatching(/A content writer for "Action": only entity types this pack declares/),
+    expect(messagesOf(parseManifest({ ...pack, content: { writers: { Card: 'src/writers.ts#cardWriter' } } }))).toEqual([
+      expect.stringMatching(/A content writer for "Card": only entity types this pack declares/),
     ]);
   });
 
@@ -665,15 +646,12 @@ it('preserves opaque JSON default keys across authored and native declaration de
     version: '1.0.0',
     extensions: {
       settings: { preferences: settings },
-      steps: { memo: { node: { label: 'Memo', defaults } } },
     },
   };
   const parsed = ManifestSchema.parse(source);
-  expect(Object.hasOwn(parsed.extensions!.steps!.memo.node.defaults!, '__proto__')).toBe(true);
   expect(Object.hasOwn(parsed.extensions!.settings!.preferences.defaults, '__proto__')).toBe(true);
-  expect(parsed.extensions!.steps!.memo.node.defaults).toEqual(defaults);
-  expect(parsed.extensions!.steps!.memo.node.defaults).not.toBe(defaults);
-  const native = _NativePackDeclarationSchema.parse({ id: 'native', settings: { preferences: settings }, steps: source.extensions.steps });
-  expect(native.steps!.memo.node.defaults).toEqual(defaults);
+  expect(parsed.extensions!.settings!.preferences.defaults).toEqual(defaults);
+  expect(parsed.extensions!.settings!.preferences.defaults).not.toBe(defaults);
+  const native = _NativePackDeclarationSchema.parse({ id: 'native', settings: { preferences: settings } });
   expect(native.settings!.preferences.defaults).toEqual(defaults);
 });

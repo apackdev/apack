@@ -27,7 +27,6 @@ it('selects owned static definitions without consulting activation and follows c
       status: () => 'disconnected',
       references: () => [],
       frontend: () => [],
-      steps: () => [],
       artifacts: () => [],
       blocks: () => [],
       events: () => [],

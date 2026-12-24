@@ -70,19 +70,16 @@ describe('the agent is told', () => {
     const kinds = async () => (await told('query')).match(/^\w+ \(\d+\).*$/gm);
     expect(await kinds()).toBeNull();
 
-    const prompt = (label: string) => untypedCreate('Prompt', { label, inputs: {}, templateFn: '' }).id();
-    const work = untypedCreate('Collection', { name: 'Work' }).id();
+    const collection = (name: string) => untypedCreate('Collection', { name }).id();
+    const work = collection('Work');
     for (const name of ['One', 'Two']) untypedWrite(work).link('contains', untypedCreate('Document', { name, content: {} }).id());
-    untypedWrite(work).link('contains', prompt('Summary'));
-    const flow = untypedCreate('Flow', { label: 'Morning', flowType: 'sequence' }).id();
-    untypedWrite(flow).link('contains', untypedCreate('Node', { nodeType: 'event', label: 'Start' }).id());
-    const contains = 'contains (4): Collection → Document, Flow → Node, Collection → Prompt';
+    const contains = 'contains (2): Collection → Document';
     expect(await kinds()).toEqual([contains]);
 
     // More rows without a link than it looks at, in front of the ones that have it
-    for (let at = 0; at < 60; at++) prompt(`Prompt ${at}`);
-    untypedWrite(prompt('First')).link('instance_of', prompt('Second'));
-    expect(await kinds()).toEqual([contains, 'instance_of (1)']);
+    for (let at = 0; at < 60; at++) collection(`Folder ${at}`);
+    untypedWrite(collection('First')).link('parent_of', collection('Second'));
+    expect(await kinds()).toEqual([contains, 'parent_of (1)']);
   });
 
   it('names that the code can call, and those that write only where it can', async () => {

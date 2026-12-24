@@ -1,9 +1,8 @@
 // The `documents` and `commands` content keys: a directory of markdown compiled into the SDK's document model.
 // Directories become Collections (named by their _meta.md frontmatter) and markdown files Documents, with their
 // content parsed into sections. `commands` is the same compiler with a default document type.
-import { contentHash } from '../compile-utils.ts';
 import { compileMarkdownTree, type MarkdownItem } from '../content/markdown-tree.ts';
-import { countRecords, itemLabel, type ContentItem } from '../content/items.ts';
+import { contentHash, countRecords, itemLabel, type ContentItem } from '../content/items.ts';
 import { parseDocumentSections } from '@apackdev/sdk/content';
 import { COMMANDS_DOCUMENT_TYPE } from '@apackdev/sdk/commands';
 import { SDK_ENTITIES } from '@apackdev/sdk/types';

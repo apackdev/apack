@@ -136,15 +136,21 @@ for (const agent of AGENTS) {
       await expect(chat.replies.getByText('Never said')).toHaveCount(0);
     });
 
-    // TODO(agents): true once chat calls the agent itself, instead of through a flow
-    test.fail('answers a message sent while the flow engine is stopped', async ({ app, chat }) => {
+    test('answers a message sent while flows are paused', async ({ app, chat }) => {
+      const pause = (value: boolean) =>
+        app.ask('host/settings', {
+          type: 'update',
+          target: { kind: 'feature', featureRef: 'default-setup/flows' },
+          path: ['isPaused'],
+          value,
+        });
       await chat.start(agent);
-      await app.send('default-setup/brain', { type: 'KILL_BRAIN' });
+      expect(await pause(true)).toMatchObject({ ok: true });
       try {
         await chat.send('say Still here');
         await expect(chat.replies.getByText('Still here')).toBeVisible();
       } finally {
-        await app.send('default-setup/brain', { type: 'RESTART_BRAIN' });
+        await pause(false);
       }
     });
   });

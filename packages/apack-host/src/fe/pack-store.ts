@@ -7,12 +7,11 @@ import type {
   PackFERegistration,
   TextEditorExtensions,
   TextEditorExtensionsBinding,
-  StepFrontendBinding,
   ArtifactFrontendBinding,
   BlockFrontendBinding,
 } from '@apackdev/sdk/fe';
 import type { FePackRegistryView } from '@apackdev/sdk/runtime';
-import { createDesignationStore, createOwnedStepStore } from '../packs/extensions.ts';
+import { createDesignationStore } from '../packs/extensions.ts';
 import { resolveName, type FeatureRef } from '@apackdev/sdk/ids';
 import { checkFeatureIds } from '../packs/feature-ids.ts';
 import { settingsTargetPath, type SettingsTarget } from '@apackdev/sdk/types';
@@ -135,7 +134,7 @@ interface FrontendContributions {
   surfaceBindings: SurfaceFrontendBinding[];
   roles: Record<string, FeatureRef>;
   settingsPages: Array<readonly [string, SettingsPageComponents]>;
-  steps: Array<DefinitionEntry<StepFrontendBinding>>;
+  stepIcons: Array<readonly [string, PackComponent]>;
   artifacts: Array<DefinitionEntry<ArtifactFrontendBinding>>;
   blocks: Array<DefinitionEntry<BlockFrontendBinding>>;
   textEditor: Array<[string, TextEditorExtensions]>;
@@ -214,10 +213,7 @@ function capture(registration: PackFERegistration, identity: AcceptedFrontendAdm
         },
       ];
     }),
-    steps: (reg.steps ?? []).map((value) => [
-      value.type,
-      Object.freeze({ packId: reg.id, ...revisions, declaration: identity.declarations.extensions!.steps![value.type]!, binding: value }),
-    ]),
+    stepIcons: Object.entries(reg.steps ?? {}).map(([name, icon]) => [`${reg.id}/${name}`, icon]),
     artifacts: (reg.artifacts ?? []).map((value) => [
       value.type,
       Object.freeze({
@@ -240,7 +236,7 @@ function buildTables(packs: Iterable<FrontendContributions>) {
   const surfaces: Surface[] = [];
   const surfaceBindings = new Map<string, SurfaceFrontendBinding>();
   const designations = createDesignationStore();
-  const steps = createOwnedStepStore<StepFrontendBinding>();
+  const stepIcons = new Map<string, PackComponent>();
   const artifacts = new Map<string, ArtifactFrontendBinding>();
   const blocks = new Map<string, BlockFrontendBinding>();
   const appExtensions = new Map<string, PackComponent>();
@@ -270,9 +266,7 @@ function buildTables(packs: Iterable<FrontendContributions>) {
     surfaces.push(...pack.addressed.map(({ surface }) => surface));
     for (const binding of pack.surfaceBindings) surfaceBindings.set(binding.binding.id, binding);
     for (const [key, value] of pack.settingsPages) settingsPages.set(key, value);
-    for (const [key, value] of pack.steps) {
-      steps.set(key, value, pack.id);
-    }
+    for (const [key, value] of pack.stepIcons) stepIcons.set(key, value);
     for (const [key, value] of pack.artifacts) artifacts.set(key, value);
     for (const [key, value] of pack.blocks) blocks.set(key, value);
     for (const [key, value] of pack.appExtensions) appExtensions.set(key, value);
@@ -290,7 +284,7 @@ function buildTables(packs: Iterable<FrontendContributions>) {
     surfaces,
     surfaceBindings,
     designations,
-    steps,
+    stepIcons,
     artifacts,
     blocks,
     appExtensions,
@@ -401,7 +395,7 @@ export function createFePackRegistry(): FePackRegistry {
       };
     },
     designation: (key) => tables.designations.get(key),
-    stepBindings: () => new Map(tables.steps.entries()),
+    stepIcon: (type) => tables.stepIcons.get(type),
     artifactBindings: () => new Map(tables.artifacts.entries()),
     artifact: (key) => tables.artifacts.get(key)?.binding,
     artifacts: () => [...tables.artifacts.values()].map((entry) => entry.binding),

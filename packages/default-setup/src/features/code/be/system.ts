@@ -27,8 +27,6 @@ import { createLogger } from '@apackdev/sdk/logger';
 // The child systems, whose events and asks the contract declares
 import { explorerSystem } from './features/explorer.ts';
 import { searchSystem } from './features/search.ts';
-import { actionsSystem } from './features/actions.ts';
-import { promptsSystem } from './features/prompts.ts';
 import type { CodeSettings, CodeSystemContext } from './types.ts';
 import type { SystemOf } from '@apackdev/sdk/define';
 
@@ -62,8 +60,6 @@ function resolveInitialDirectory(codeSettings: CodeSettings | undefined, project
 type CodeStarts = {
   explorer: typeof explorerSystem;
   search: typeof searchSystem;
-  codeActions: typeof actionsSystem;
-  codePrompts: typeof promptsSystem;
 };
 
 type TestCliCallInput = {
@@ -147,14 +143,6 @@ const DELEGATED_CHILD_ASKS: DelegatedAskHandlers = {
       ),
       { data: () => {} },
     ),
-  'codeActions.OPEN_ACTION': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('codeActions'), 'codeActions.OPEN_ACTION', args), refuse), { data: () => {} }),
-  'codeActions.SAVE_ACTION': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('codeActions'), 'codeActions.SAVE_ACTION', args), refuse), { data: () => {} }),
-  'codePrompts.OPEN_PROMPT': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('codePrompts'), 'codePrompts.OPEN_PROMPT', args), refuse), { data: () => {} }),
-  'codePrompts.SAVE_PROMPT': async (args, { ask, child, refuse }) =>
-    answered(unwrapChildOutcome(await ask(child('codePrompts'), 'codePrompts.SAVE_PROMPT', args), refuse), { data: () => {} }),
 };
 
 export const codeSystem: SystemOf<Contract> = state<CodeShape, CodeEvent, CodeNormalizedAsks>()({
@@ -187,8 +175,6 @@ export const codeSystem: SystemOf<Contract> = state<CodeShape, CodeEvent, CodeNo
       starts: (start) => ({
         explorer: start(explorerSystem, { given: (data) => ({ baseDirectory: data.baseDirectory }) }),
         search: start(searchSystem, { given: (data) => ({ baseDirectory: data.baseDirectory }) }),
-        codeActions: actionsSystem,
-        codePrompts: promptsSystem,
       }),
       calls: ({ each }) => ({
         testCli: each({

@@ -4,6 +4,8 @@ import { faults } from './src/features/faults/feature.ts';
 import { onInit, onShutdown } from './src/features/hooks.ts';
 import { memos } from './src/features/memos/feature.ts';
 import { notes } from './src/features/notes/feature.ts';
+import { stampFlow } from './src/flows/stamp.ts';
+import { addMemo } from './src/scripts/add-memo.ts';
 import { assistant } from './src/settings.ts';
 
 export default definePack({
@@ -18,9 +20,9 @@ export default definePack({
       form: './src/extensions/settings/assistant.vue',
     },
   },
+  scripts: [addMemo],
+  flows: [stampFlow],
   content: {
-    actions: './src/content/actions',
-    flows: './src/content/flows',
     memos: {
       path: './src/content/memos',
       format: {

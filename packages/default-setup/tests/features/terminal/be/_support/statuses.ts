@@ -72,11 +72,11 @@ export async function sentToSystems(during: () => Promise<void>): Promise<Array<
     }
   };
   stepListeners.add(onStep);
-  const brainSpy = sys.start(
-    'default-setup/brain',
-    state<{}, { type: 'TRIGGER_BRAIN_EVENT'; eventType: string; payload: unknown }>()({
+  const flows = sys.start(
+    'default-setup/flows',
+    state<{}, { type: 'FLOW_EVENT'; name: string; payload: unknown }>()({
       on: {
-        TRIGGER_BRAIN_EVENT: (ev) => {
+        FLOW_EVENT: (ev) => {
           sent.push(ev as { type: string } & Record<string, unknown>);
         },
       },
@@ -87,7 +87,7 @@ export async function sentToSystems(during: () => Promise<void>): Promise<Array<
     await running.app!.settle();
   } finally {
     stepListeners.delete(onStep);
-    sys.stop(brainSpy);
+    sys.stop(flows);
   }
   return sent;
 }

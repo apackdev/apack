@@ -11,11 +11,10 @@ import { createModuleExports, type ModuleExports } from '../module-exports.ts';
 import { resolve } from 'path';
 import { emitEARS, mergeRegistries } from './registry.ts';
 import { depTypeImports, exportTarget, moduleReader } from './targets.ts';
-import { stepNodeTypes } from './services.ts';
 import { toImportPath } from './output.ts';
 import type { GenerationContext } from './context.ts';
 
-// The generated PackShapes, EntityName and Node override are part of the typed EARS contract
+// The generated PackShapes and EntityName are part of the typed EARS contract
 // (packages/apack-sdk/TYPED-EARS.md)
 export function packRegistry(context: GenerationContext) {
   const { depSnapshots, manifest } = context;
@@ -36,10 +35,6 @@ export function generateEars(context: GenerationContext, checkShapes = true): st
   const depShapes = depTypeImports(context, 'PackEntityShapes');
   // The type names rows carry (the values; apack.json requires each key to equal its value)
   const entityNames = [...registry.entities.values()].map(({ value }) => `'${value}'`);
-  const ownNodes = stepNodeTypes(context).length > 0;
-  // Each dependency's facade names its step node types (never when it defines none)
-  const depNodes = depTypeImports(context, 'PackStepNodes');
-  const packNodes = [ownNodes ? 'NodeEntity' : 'never', ...depNodes.aliases].join(' | ');
   return `${emitEARS(manifest.id, registry)}
 // ── Typed EARS helpers ──────────────────────────────────────────
 // The query helpers typed against this pack's entity shapes (its own and its
@@ -48,25 +43,17 @@ export function generateEars(context: GenerationContext, checkShapes = true): st
 
 import { boundEars, defineEars, type EarsSchema, type ShapeOf, type ShortCode } from '@apackdev/sdk/ears';
 import type { SdkEntityShapes } from '@apackdev/sdk';
-${ownNodes ? "import type { NodeEntity } from './types.ts';\n" : ''}${shapeImports.join('\n')}
+${shapeImports.join('\n')}
 
-${[...depShapes.imports, ...depNodes.imports].join('\n')}
+${depShapes.imports.join('\n')}
 
 /** Entity shapes this pack declares */
 export type OwnEntityShapes = {
 ${shapeEntries.join('\n')}
 };
 
-/** The step node types of this pack and its dependencies; never when none defines one */
-export type PackStepNodes = ${packNodes};
-
-/**
- * Every entity shape this pack can read: the SDK's, its own and its dependencies'. Node is the union of
- * the step node types (NodeBase when no step defines one), not an intersection of each pack's.
- */
-export type PackShapes = Omit<SdkEntityShapes & OwnEntityShapes${depShapes.aliases.map((a) => ` & ${a}`).join('')}, 'Node'> & {
-  Node: [PackStepNodes] extends [never] ? SdkEntityShapes['Node'] : PackStepNodes;
-};
+/** Every entity shape this pack can read: the SDK's, its own and its dependencies' */
+export type PackShapes = SdkEntityShapes & OwnEntityShapes${depShapes.aliases.map((a) => ` & ${a}`).join('')};
 
 /** An entity type's shape in this pack; undeclared types read as base fields plus \`unknown\` values. */
 export type EntityShape<E extends string> = ShapeOf<PackShapes, E>;

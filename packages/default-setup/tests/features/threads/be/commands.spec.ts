@@ -4,6 +4,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { startApp, takeSystemErrors } from '@apackdev/testing/harness';
+import { testRootEvents } from '@apackdev/sdk/testing';
 import { sessionsOf, turnsOf } from '#features/agents/be/repository.ts';
 import { isHeld } from '#features/agents/be/turn.ts';
 import * as claudeTurns from '#features/code/be/services/claude-code/handle-store.ts';
@@ -13,7 +14,7 @@ import { query } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { threadCommands, threadQueries, chatCommands } from '#features/threads/be/repository/index.ts';
 import { agentsAtWork } from '../../agents/be/_support/agents-at-work.ts';
-import { AGENTS, chatWith, toldToFlows } from '../../agents/be/_support/chats.ts';
+import { AGENTS, chatWith } from '../../agents/be/_support/chats.ts';
 
 /** The connection of the window that asks */
 const window = { client: 'c-main' };
@@ -95,14 +96,12 @@ describe('what a thread says of itself', () => {
   it('is told to the flows where it is the status', async () => {
     const app = await openApp();
     const id = thread('One');
-    const told = await toldToFlows(async () => {
-      await app.asked('update', { id, topic: 'Renamed' });
-      await app.asked('update', { id, status: 'Done' });
-      await app.settle();
-    });
-    expect(told).toEqual([
-      expect.objectContaining({ eventType: 'thread.status.changed', payload: { threadId: id, status: 'Done', userInduced: true } }),
-    ]);
+    const told: unknown[] = [];
+    onTestFinished(testRootEvents.onIncoming(({ event }) => event.type === 'FLOW_EVENT' && told.push(event)));
+    await app.asked('update', { id, topic: 'Renamed' });
+    await app.asked('update', { id, status: 'Done' });
+    await app.settle();
+    expect(told).toMatchObject([{ name: 'thread.status.changed', payload: { threadId: id, status: 'Done' } }]);
   });
 });
 

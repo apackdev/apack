@@ -1,7 +1,7 @@
 // The host's `@apackdev/state` network: flat, concrete `HostNet` and `hostState = forNet<HostNet>(resolve)`.
 //
 // Its own features by their bare names, resolved against `HOST_PACK_ID`, and role-addressed peers for what the packs do
-// (`role:brain`, `role:code`).
+// (`role:code`).
 import { forNet } from '@apackdev/state';
 import type { HostSurfaceEvents, HostSystemEvents, Message, _Asker } from '@apackdev/sdk/events';
 import type { SurfaceEvent } from '@apackdev/sdk/fe';
@@ -75,9 +75,6 @@ export interface HostNet {
   peers: {
     bus: {
       events: ReloadPackEvent | TeardownPackEvent | ActivatePackEvent | PackChangedEvent;
-    };
-    'role:brain': {
-      events: { type: 'RESTART_BRAIN' };
     };
     'role:code': {
       events: { type: 'TEST_CLI_PROVIDER'; provider: string };

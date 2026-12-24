@@ -6,12 +6,12 @@ import { paramsSchema, text } from '@apackdev/sdk/define';
 import type { ScriptManifest } from '@apackdev/sdk/framework';
 import { registerPack, startApp, unregisterPack } from '@apackdev/testing/harness';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { ask } from '#features/scripts/doors.ts';
+import { ask } from '#generated/events.ts';
 import type { ScriptItem } from '#features/scripts/model/items.ts';
 import { scriptFile } from '#features/scripts/model/transfer.ts';
 import * as services from '#features/scripts/services.ts';
 import { all, byId } from '#features/scripts/views.ts';
-import { answerOf } from '../../_support/flows-pack.ts';
+import { answerOf } from '../../_support/answered.ts';
 
 const say: ScriptManifest = {
   id: 'say',

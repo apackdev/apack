@@ -1,6 +1,5 @@
 import { chatCommands } from '#features/threads/be/repository/index.ts';
 import { createLogger } from '@apackdev/sdk/logger';
-import { services } from '@apackdev/sdk/services';
 import { endAllTurns as endClaudeTurns } from './code/be/services/claude-code/handle-store.ts';
 import { stopCodex } from './code/be/services/codex/index.ts';
 
@@ -23,11 +22,9 @@ export const onInit = () => {
 
 /**
  * The pack's backend stopped (the app exiting or unloading the pack, a test app stopping): stop the agent child
- * processes held outside state actors, and mark any unfinished runs stopped in run history (schedule arms are
- * owned by each flow state and disarm automatically when the system stops).
+ * processes, which no system's state holds.
  */
 export const onShutdown = () => {
-  services.runHistory.stopActive();
   // **Nothing here ends a terminal, and nothing in this process may.** A session outlives the API on
   // purpose: restarting it must not take a user's shells down, which is the whole of the lifetime rule.
   // What ends them is the app's own hold on the broker closing — a descriptor closes on process death

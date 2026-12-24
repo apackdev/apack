@@ -2,7 +2,7 @@
  * The names a pack's data declarations and its dependencies' add up to, and the `EARS` namespace written from them.
  */
 import type { PackManifest, PackProvenance, PackTypeManifest, ProvenanceKind } from '@apackdev/pack-format';
-import { _reservedEntries, SDK_ENTITIES, SDK_REL_KINDS, SDK_ROLES } from '@apackdev/sdk/types';
+import { _reservedEntries, SDK_ENTITIES, SDK_REL_KINDS } from '@apackdev/sdk/types';
 import { hasOwn } from '@apackdev/sdk/utils/pure';
 import {
   _packEntities,
@@ -40,14 +40,14 @@ export function mergeRegistries(
   const KINDS = {
     entity: { sdkOwned: SDK_ENTITIES, fromDep: (dep: PackTypeManifest) => dep.entities, provenance: 'entities' },
     relKind: { sdkOwned: SDK_REL_KINDS, fromDep: (dep: PackTypeManifest) => dep.relKinds, provenance: 'relKinds' },
-    role: { sdkOwned: SDK_ROLES, fromDep: (dep: PackTypeManifest) => dep.roles, provenance: 'roles' },
+    role: { sdkOwned: {}, fromDep: (dep: PackTypeManifest) => dep.roles, provenance: 'roles' },
   } as const satisfies Record<
     string,
     { sdkOwned: Record<string, string>; fromDep: (dep: PackTypeManifest) => Record<string, string>; provenance: ProvenanceKind }
   >;
 
   function merge(own: Record<string, string> = {}, kind: keyof typeof KINDS) {
-    // The SDK's own entities, relation kinds and roles are in every pack, and no pack declares them
+    // The SDK's own entities and relation kinds are in every pack, and no pack declares them
     const { sdkOwned, fromDep, provenance: provenanceKind } = KINDS[kind];
     const errors = _reservedEntries(own, sdkOwned).map((entry) => `${kind} ${entry} is defined by the SDK; remove it from apack.json`);
     for (const [depId, dep] of depManifests) {

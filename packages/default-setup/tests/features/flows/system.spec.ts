@@ -6,12 +6,14 @@ import { registerPack, startApp, unregisterPack, type TestApp } from '@apackdev/
 import { beforeEach, describe, expect, it, onTestFinished } from 'vitest';
 import { lastEvent, lastRuns, run, runs } from '#features/flows/run/history.ts';
 import { flows } from '#features/flows/services.ts';
-import { ask, create, settingsOf } from '#features/scripts/doors.ts';
-import { answerOf } from '../../_support/flows-pack.ts';
+import { create } from '#generated/ears.ts';
+import { ask } from '#generated/events.ts';
+import { settingsOf } from '#generated/settings.ts';
+import { answerOf } from '../../_support/answered.ts';
 
 let app: TestApp;
 beforeEach(async () => {
-  app = await startApp({ systems: ['flows/flows'] });
+  app = await startApp({ systems: ['flows'] });
 });
 
 const code = (id: string, text: string): FlowStep => ({ id, type: 'action', code: text });
@@ -110,7 +112,7 @@ describe('a flow that is going on', () => {
     await answerOf(ask('flows', 'remove', { ids: [one] }));
     await settles(() => expect(of(one)).toEqual(['stopped']));
     expect(of(two)).toEqual(['active']);
-    app.send('flows/flows', { type: 'DATA_REPLACED' });
+    app.send('flows', { type: 'DATA_REPLACED' });
     await settles(() => expect(of(two)).toEqual(['stopped']));
   });
 
@@ -121,7 +123,7 @@ describe('a flow that is going on', () => {
     flows.emit('rang');
     await settles(() => expect(of('my-pack/wait')).toEqual(['active']));
     unregisterPack('my-pack');
-    app.send('flows/flows', { type: 'PACK_CHANGED', packId: 'my-pack' });
+    app.send('flows', { type: 'PACK_CHANGED', packId: 'my-pack' });
     flows.emit('rang');
     await settles(() => expect(of('my-pack/wait')).toEqual(['stopped']));
   });
@@ -150,11 +152,53 @@ describe('running one now', () => {
   });
 });
 
+describe('what needs the person', () => {
+  const told = () => {
+    const attention = app.watchView('flows', 'attention');
+    onTestFinished(() => attention.stop());
+    return () => attention.updates.at(-1) as Array<{ reason: string; title: string; detail?: string; open: { params: object } }>;
+  };
+
+  it('is what a step tells them, from wherever in the run, until they look at it', async () => {
+    const list = told();
+    const inner = create('Flow', document('Inner', [code('tell', "await 0; services.flows.notify('Inner done');")])).id();
+    const id = await on('Outer', [
+      code('tell', "services.flows.notify('Half way', 'So far');"),
+      { id: 'inner', type: 'run-flow', flow: inner },
+    ]);
+    flows.emit('rang');
+    await settles(() =>
+      expect(list().map(({ title, detail }) => [title, detail])).toEqual([
+        ['Half way', 'So far'],
+        ['Inner done', undefined],
+      ]),
+    );
+    const [ran] = runs({ flow: id, limit: 1 });
+    expect(list().map(({ open }) => open)).toEqual([1, 2].map(() => ({ type: 'PAGE.GO', name: 'Run', params: { id: ran!.id } })));
+    await answerOf(ask('flows', 'seen', { run: ran!.id }));
+    await settles(() => expect(list()).toEqual([]));
+  });
+
+  it('is a flow that failed by itself, for as long as it is on', async () => {
+    const list = told();
+    const id = await on('Broken', [code('read', 'return params.event.a.b;')]);
+    flows.emit('rang');
+    await settles(() => expect(of(id)).toEqual(['failed']));
+    flows.emit('rang');
+    await settles(() => expect(of(id)).toEqual(['failed', 'failed']));
+    await settles(() =>
+      expect(list()).toMatchObject([{ reason: 'error', title: 'Broken', detail: expect.stringContaining("reading 'b'") }]),
+    );
+    await answerOf(ask('flows', 'setEnabled', { id, enabled: false }));
+    await settles(() => expect(list()).toEqual([]));
+  });
+});
+
 describe('what a window sees of the runs', () => {
   it('is the newest of all flows, and of one also those within another’s', async () => {
     const inner = await on('Inner', [], { event: 'never' });
     const outer = await on('Outer', [{ id: 'call', type: 'run-flow', flow: inner }]);
-    const list = app.watchView('flows/flows', 'runs', { limit: 2 });
+    const list = app.watchView('flows', 'runs', { limit: 2 });
     flows.emit('rang');
     await settles(() =>
       expect(list.updates.at(-1)).toMatchObject({ ok: true, value: [{ flow: outer, status: 'completed' }, { label: 'Probe' }] }),

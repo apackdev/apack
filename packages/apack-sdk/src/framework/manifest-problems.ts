@@ -2,7 +2,7 @@
 // that names nothing, or one that two of its parts share. Whoever asks by such a name would get something else, or nothing,
 // and nobody would hear why. What the database won't take of a pack is the database's to say, when a build asks it.
 import { FEATURE_ID_PATTERN, PACK_ID_PATTERN } from '../ids/refs.ts';
-import { SDK_ENTITIES, SDK_REL_KINDS, SDK_ROLES } from '../types/sdk-entities.ts';
+import { SDK_ENTITIES, SDK_REL_KINDS } from '../types/sdk-entities.ts';
 import type { PackManifest, SettingsManifest } from './pack-manifest.ts';
 import { _HOST_SERVICE_NAMES } from './service-consumption.ts';
 
@@ -46,7 +46,8 @@ function* namesWithRules({ id, features, scripts, flows, content }: PackManifest
   for (const [featureId, feature] of Object.entries(features)) {
     yield ['feature', featureId, FEATURE];
     for (const name of feature.services ?? []) yield [SHARED.services, name, IN_CODE];
-    for (const part of ['steps', 'artifacts', 'blocks'] as const) {
+    for (const name of namesIn(feature.steps)) yield [SHARED.steps, name, DASHED];
+    for (const part of ['artifacts', 'blocks'] as const) {
       for (const name of namesIn(feature[part])) yield [SHARED[part], name, KIND];
     }
   }
@@ -60,18 +61,16 @@ function* namesWithRules({ id, features, scripts, flows, content }: PackManifest
 const EVERY_PACK_HAS = {
   entities: Object.values<string>(SDK_ENTITIES),
   relations: Object.values<string>(SDK_REL_KINDS),
-  roles: Object.values<string>(SDK_ROLES),
   // A pack may gather its rows' operations under `repository`, which is what the user's scripts reach them by
   services: _HOST_SERVICE_NAMES.filter((name) => name !== 'repository') as readonly string[],
 } satisfies Partial<Record<keyof typeof SHARED, readonly string[]>>;
 
 type OfTheSdk<Names> = Names[keyof Names];
 /**
- * What the shipped pack's next `flows` and `pages` store, whose specs describe a pack that declares it, while the app still
- * has it for the features they replace. A name the SDK lets go of doesn't compile here any more, and the list goes with the
- * last of them
+ * What the shipped pack's `pages` store, whose specs describe a pack that declares it, while the app still has it for the
+ * features they replace. A name the SDK lets go of doesn't compile here any more, and the list goes with the last of them
  */
-const CHANGING_HANDS: ReadonlyArray<OfTheSdk<typeof SDK_ENTITIES> | OfTheSdk<typeof SDK_REL_KINDS>> = ['Flow', 'Document', 'contains'];
+const CHANGING_HANDS: ReadonlyArray<OfTheSdk<typeof SDK_ENTITIES> | OfTheSdk<typeof SDK_REL_KINDS>> = ['Document', 'contains'];
 const isTaken = (part: keyof typeof EVERY_PACK_HAS, name: string) =>
   EVERY_PACK_HAS[part].includes(name) && !CHANGING_HANDS.some((one) => one === name);
 

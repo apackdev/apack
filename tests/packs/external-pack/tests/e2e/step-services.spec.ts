@@ -1,34 +1,41 @@
-import { entry } from '@apackdev/sdk/build';
 import { test, expect } from '@apackdev/testing';
+import { togglePack } from './_support/pack-frontend.ts';
 
-test("a flow runs an external pack's step, which writes with the pack's own code", async ({ app, appPage }) => {
+test("a flow runs an external pack's step, which writes with the pack's own code, for as long as the pack is on", async ({
+  app,
+  appPage,
+}) => {
   await app.waitForSurface('memos');
-  await app.navigate('default-setup/flows');
-  // A flow someone made in the app, of a trigger the app ships and this pack's step
-  const imported = await app.ask('default-setup/flows', {
-    type: 'IMPORT_DSL',
-    dsl: { 'Stamp On Entry': [entry([{ type: 'stamp', note: 'stamped by the step' }])] },
+  const made = await app.ask('default-setup/flows', {
+    type: 'add',
+    document: {
+      label: 'Stamp by hand',
+      enabled: true,
+      triggers: [
+        { id: 'hand', on: { event: 'flow.run' }, steps: [{ id: 'stamp', type: 'e2e-fixture/stamp', params: { note: 'by a flow' } }] },
+      ],
+    },
   });
-  if (!imported.ok) throw new Error(imported.failure.message);
-  const [flowId] = (imported.value as { flowIds: string[] }).flowIds;
-  if (!flowId) throw new Error('The flows system made no flow of the one imported');
-  const originalRoot = await appPage.evaluate(
-    () => (window as any).applicationState.readSurface('default-setup/flows').data.rootFlowId as string | undefined,
-  );
+  if (!made.ok) throw new Error(made.failure.message);
+
+  await app.navigate('default-setup/flows');
+  await appPage.getByText('Stamp by hand', { exact: true }).click();
+  const card = appPage.getByText('Stamp a memo', { exact: true }).first();
+  await expect(card).toBeVisible();
+  await appPage.getByRole('button', { name: 'Run now' }).click();
+  await app.navigate('memos');
+  await expect(async () => {
+    await app.send('memos', { type: 'SEND_STATE' });
+    await expect(appPage.getByTestId('memo-list').getByText('by a flow', { exact: true })).toBeVisible();
+  }).toPass();
+
+  // The flow stays, and says what it lacks
+  await togglePack(app, 'e2e-fixture');
   try {
-    await app.send('default-setup/flows', { type: 'SET_ROOT_FLOW', flowId });
-    await expect
-      .poll(() => appPage.evaluate(() => (window as any).applicationState.readSurface('default-setup/flows').data.rootFlowId))
-      .toBe(flowId);
-    await app.send('default-setup/brain', { type: 'RESTART_BRAIN' });
-    await app.navigate('memos');
-    // The flow stamps as it starts. Ask for fresh memo state after the step writes: a write alone tells the surface nothing
-    await expect(async () => {
-      await app.send('memos', { type: 'SEND_STATE' });
-      await expect(appPage.getByTestId('memo-list').getByText('stamped by the step', { exact: true })).toBeVisible();
-    }).toPass();
+    await app.navigate('default-setup/flows');
+    await expect(appPage.getByText('The pack it comes from is off, or gone').first()).toBeVisible();
   } finally {
-    await app.send('default-setup/flows', { type: 'SET_ROOT_FLOW', flowId: originalRoot ?? null });
-    await app.send('default-setup/brain', { type: 'RESTART_BRAIN' });
+    await togglePack(app, 'e2e-fixture');
+    await app.waitForSurface('e2e-fixture/memos');
   }
 });

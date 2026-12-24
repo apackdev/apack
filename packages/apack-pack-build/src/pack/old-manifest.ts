@@ -14,7 +14,6 @@ import {
   type PackManifest,
   type SettingsDefinition,
   type SettingsManifest,
-  type StepEntry,
 } from '@apackdev/sdk/framework';
 import { PACK_FILE } from '@apackdev/pack-format';
 import { moduleFile, packPath } from './paths.ts';
@@ -28,7 +27,6 @@ export interface OldManifest {
 }
 
 type FeatureManifest = BuiltPackManifest['features'][string];
-type StepManifest = NonNullable<FeatureManifest['steps']>[string];
 /** The path of the frontend module that a definition names at a place */
 type PathAt = (...at: string[]) => string;
 
@@ -42,12 +40,6 @@ export function oldManifest(root: string, pack: Pack, definition: BuiltPackManif
   const features = Object.entries(definition.features);
   const gathered = <T>(part: (feature: FeatureManifest) => Readonly<Record<string, T>> | undefined): Record<string, T> =>
     Object.assign({}, ...features.map(([, feature]) => part(feature) ?? {}));
-  const steps = features.flatMap(([featureId, feature]) =>
-    Object.entries(feature.steps ?? {}).map(([type, step]): [string, StepEntry] => [
-      type,
-      oldStep(step, (...at) => pathAt('features', featureId, 'steps', type, ...at)),
-    ]),
-  );
 
   const manifest: PackManifest = {
     id,
@@ -67,7 +59,6 @@ export function oldManifest(root: string, pack: Pack, definition: BuiltPackManif
     extensions: {
       settings: each(settings, (group, groupId) => oldSettings(group, (...at) => pathAt('settings', groupId, ...at))),
       help: help && { path: fromPack(help) },
-      steps: Object.fromEntries(steps),
       artifacts: Object.fromEntries(
         features.flatMap(([featureId, { artifacts = {} }]) =>
           Object.entries(artifacts).map(([type, { icon, fe }]) => [
@@ -205,29 +196,6 @@ function oldSurface(surface: NonNullable<FeatureManifest['surface']>, pathAt: Pa
     fallbackPanel: fallbackPanel && { ...fallbackPanel, isShown: `${pathAt('fallbackPanel', 'isShown')}#default` },
   };
 }
-
-function oldStep({ node, build, runtime, trigger, dsl, fe }: StepManifest, pathAt: PathAt): StepEntry {
-  const { components, layout: _layout, ...drawn } = fe;
-  return {
-    kind: trigger ? 'trigger' : 'step',
-    node: node as StepEntry['node'],
-    build: withCode(build, ['compile', 'validate', 'getLabel', 'decompile', 'branches']) as StepEntry['build'],
-    trigger: withCode(trigger, ['compile', 'decompile', 'validateTrack', 'validate', 'register']) as StepEntry['trigger'],
-    runtime: withCode(runtime, ['handler']) as StepEntry['runtime'],
-    dsl: dsl as StepEntry['dsl'],
-    fe: {
-      ...drawn,
-      components: components && {
-        node: components.node && pathAt('components', 'node'),
-        form: components.form && pathAt('components', 'form'),
-      },
-    },
-  };
-}
-
-/** A part with its code named, where the definition's manifest says `true` for it */
-const withCode = (part: object | undefined, code: readonly string[]) =>
-  part && Object.fromEntries(Object.entries(part).map(([key, value]) => [key, code.includes(key) ? CODE : (value as unknown)]));
 
 /** What each system takes and answers. A surface takes whatever it is sent: its machine is what knows */
 const eventContractsOf = ({ definition }: Pack): PackEventContracts =>

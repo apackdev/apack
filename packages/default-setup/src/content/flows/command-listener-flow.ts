@@ -1,9 +1,7 @@
-import type { FlowDSL } from '@apackdev/sdk/build';
-import { entry, on, keepAlive, action, branch } from '#extensions/steps/flow-helpers.ts';
+import { on, action, branch, type FlowDSL } from '#features/brain/be/words.ts';
 
 export default {
   'Command Listener': [
-    entry([keepAlive()]),
     on(
       'user.command',
       [

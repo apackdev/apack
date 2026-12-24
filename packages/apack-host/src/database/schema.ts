@@ -14,15 +14,7 @@ import * as path from 'node:path';
 import type { AppEnvironment } from '@apackdev/sdk/env';
 import { parseManifest, parseSnapshot, type PackManifest } from '@apackdev/pack-format';
 import { readInstalledPacks } from '../packs/installed.ts';
-import {
-  SDK_ENTITIES,
-  SDK_REL_KINDS,
-  SDK_RELATION_RULES,
-  SDK_ROW_RULES,
-  SDK_ROLES,
-  SDK_SHORT_CODES,
-  _withSdkIndexes,
-} from '@apackdev/sdk/types';
+import { SDK_ENTITIES, SDK_REL_KINDS, SDK_RELATION_RULES, SDK_ROW_RULES, SDK_SHORT_CODES, _withSdkIndexes } from '@apackdev/sdk/types';
 import { HOST_ENTITY_TYPES } from '../app-state/index.ts';
 import type { EngineSchema, RankDeclaration, RelationRules, RowRules } from '@elmdb/ears';
 import { PACK_LAYOUT } from '../packs/layout.ts';
@@ -271,7 +263,7 @@ export function readInstalledSchema(context: SchemaContext, options: { schemaFro
     ...Object.fromEntries(HOST_ENTITY_TYPES.map((type) => [type, type])),
   };
   const relKinds: Record<string, string> = { ...SDK_REL_KINDS };
-  const roles: Record<string, string> = { ...SDK_ROLES };
+  const roles: Record<string, string> = {};
   const entityOwners = new Map<string, string>(Object.keys(entities).map((name) => [name, 'apack']));
   const relKindOwners = new Map<string, string>(
     Object.entries(relKinds).flatMap(

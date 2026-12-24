@@ -71,11 +71,12 @@ import SearchBox from '@apackdev/ui/design/SearchBox';
 import Segmented from '@apackdev/ui/design/Segmented';
 import Tree, { type TreeNode } from '@apackdev/ui/design/Tree';
 import { TAG_NAMES, tagOf } from '../model/categories.ts';
+import { hasWords } from '../model/search.ts';
 import { askToRemove, removalItem } from '../shared/ask-to-remove.ts';
 import { exportChosen, importChosen } from '../shared/choose-files.ts';
 import OriginBadge from '../shared/OriginBadge.vue';
 import type { ScriptSummary } from '../views.ts';
-import { useFeature, useSettings } from '../window.ts';
+import { useFeature, useSettings } from '#generated/fe.ts';
 import CategoryDot from './CategoryDot.vue';
 import { FIRST_LINES, KIND_ICONS } from './kinds.ts';
 
@@ -100,14 +101,13 @@ interface Row {
   script?: ScriptSummary;
 }
 
-const shown = computed(() => {
-  const words = query.value.toLowerCase().split(/\s+/).filter(Boolean);
-  return (props.scripts ?? []).filter((script) => {
-    if (kind.value !== 'all' && script.kind !== kind.value) return false;
-    const text = `${script.label} ${script.description ?? ''} ${script.category} ${script.id}`.toLowerCase();
-    return words.every((word) => text.includes(word));
-  });
-});
+const shown = computed(() =>
+  (props.scripts ?? []).filter(
+    (script) =>
+      (kind.value === 'all' || script.kind === kind.value)
+      && hasWords(query.value, script.label, script.description, script.category, script.id),
+  ),
+);
 
 const idOf = (category: string) => `category ${category}`;
 const nodes = computed((): TreeNode<Row>[] =>

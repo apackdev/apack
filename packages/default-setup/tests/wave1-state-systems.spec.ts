@@ -2,15 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { system, type State } from '@apackdev/state';
 import { defectGuard } from '@apackdev/state/testing';
 import { isState } from '@apackdev/sdk/framework';
-import actionsSystem from '#features/actions/be/system.ts';
-import promptsSystem from '#features/prompts/be/system.ts';
-import flowsSystem from '#features/flows/be/system.ts';
+import { flowsSystem } from '#features/flows/be/system.ts';
 import notesSystem from '#features/notes/be/system.ts';
 import librarySystem from '#features/library/be/system.ts';
 
 const WAVE1_SYSTEMS = [
-  ['default-setup/actions', actionsSystem],
-  ['default-setup/prompts', promptsSystem],
   ['default-setup/flows', flowsSystem],
   ['default-setup/notes', notesSystem],
   ['default-setup/library', librarySystem],

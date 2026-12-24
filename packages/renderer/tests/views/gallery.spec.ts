@@ -19,10 +19,8 @@ vi.mock('@apackdev/ui/monaco/load', () => ({ loadMonaco: () => new Promise(() =>
 /** Still drawn with by a screen that is about to be replaced, and to go with it */
 const LEAVING = [
   'Autocomplete',
-  'CategoryFilter',
   'CollapsibleSection',
   'NameSaveHeader',
-  'ParameterRow',
   'ScrollToBottomFob',
   'ToastNotification',
   'TrackedContextMenuRoot',

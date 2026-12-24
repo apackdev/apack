@@ -8,11 +8,11 @@ const ENTITIES: Record<string, CommandArgs & { load: () => Promise<(args: string
     values: ['--description', '--label', '--icon', '--designation'],
     load: async () => (await import('./add/feature')).addFeature,
   },
-  'step': { flags: ['--trigger'], values: ['--feature'], load: async () => (await import('./add/step')).addStep },
+  'step': { values: ['--feature'], load: async () => (await import('./add/step')).addStep },
   'artifact': { values: ['--icon', '--feature'], load: async () => (await import('./add/artifact')).addArtifact },
   'block': { flags: ['--input'], values: ['--feature'], load: async () => (await import('./add/block')).addBlock },
-  'action': { values: ['--category'], load: async () => (await import('./add/action')).addAction },
-  'prompt': { load: async () => (await import('./add/prompt')).addPrompt },
+  'action': { values: ['--category'], load: async () => (await import('./add/script')).addAction },
+  'prompt': { values: ['--category'], load: async () => (await import('./add/script')).addPrompt },
   'flow': { load: async () => (await import('./add/flow')).addFlow },
   'command': { values: ['--placeholder', '--document', '--folder'], load: async () => (await import('./add/command')).addCommand },
   'document': { values: ['--content', '--section', '--folder', '--tag'], load: async () => (await import('./add/document')).addDocument },
@@ -25,12 +25,12 @@ Usage: apack pack add <entity> <name> [options]
 
 Entities:
   feature <name>     A feature: a page and what is behind it, or with --system-only a machine alone
-  step <type>        A kind of step flows can have, or with --trigger a kind of thing that starts one
+  step <type>        A kind of step flows can have, which runs the pack's own code
   artifact <type>    A kind of artifact, and what shows it
   block <type>       A kind of block in chat messages
-  action <name>      An action
-  prompt <name>      A prompt
-  flow <name>        A flow
+  action <name>      Something a flow can do, which the user can read and change
+  prompt <name>      Text to ask a model, which the user can read and change
+  flow <name>        What happens on its own: when it starts, and the steps it takes
   command <name>     A chat slash command
   document <name>    A library document
   service <name>     Functions the user's scripts can call

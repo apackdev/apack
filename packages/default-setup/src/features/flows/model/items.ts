@@ -1,7 +1,7 @@
 // The flows there are: what the packs ship, and what the user made or changed of those.
 import type { FlowDefinition, FlowDocument } from '@apackdev/sdk/define';
 import { isEqual } from '@apackdev/sdk/utils/pure';
-import type { Flow } from '../next/entities.ts';
+import type { Flow } from '../entities.ts';
 
 /**
  * What is stored of one. Made of a shipped flow, it takes the place of that, and keeps the document it started from: while the

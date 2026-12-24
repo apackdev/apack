@@ -35,21 +35,21 @@ it('requires no @apackdev module that the app does not give a pack', () => {
 
 // The bug this covers: an installed pack claiming a role the shipped pack designates took it, because the
 // shipped packs were still loading when the external ones registered. `loadAppPacks` holds the order, and
-// here it is held over the real packs and the real `brain` designation rather than a fixture's role name
+// here it is held over the real packs and the real `flows` designation rather than a fixture's role name
 it("keeps a shipped pack's role when an installed pack claims it", async () => {
   await installPack(
     {
       id: 'role-taker',
       name: 'role-taker',
       version: '1.0.0',
-      features: { taker: { description: 'Feature declaration fixture.', designation: 'brain' } },
+      features: { taker: { description: 'Feature declaration fixture.', designation: 'flows' } },
     },
-    `{ features: { taker: { designation: 'brain' } } }`,
+    `{ features: { taker: { designation: 'flows' } } }`,
   );
 
   await using app = await startApp();
 
-  expect(getDesignated('brain')).toBe('default-setup/brain');
+  expect(getDesignated('flows')).toBe('default-setup/flows');
   expect(app.packs.loadedPacks().map(({ id }) => id)).toEqual(['default-setup']);
-  expect(app.packs.loadProblem('role-taker')).toContain('brain');
+  expect(app.packs.loadProblem('role-taker')).toContain('flows');
 });

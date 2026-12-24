@@ -8,8 +8,7 @@ import type { editor } from 'monaco-editor';
 import EditorFrame from '@apackdev/ui/monaco/EditorFrame';
 import { getLanguageFromPath } from '@apackdev/ui/monaco/languages';
 import type { Monaco } from '@apackdev/ui/monaco/load';
-import { editorOptions, FILE_OPTIONS, SCRIPT_OPTIONS } from '@apackdev/ui/monaco/options';
-import { setScriptLibs, useDslLibs, type ScriptParams } from '@apackdev/ui/monaco/scripts';
+import { editorOptions, FILE_OPTIONS } from '@apackdev/ui/monaco/options';
 import { bindModelText } from '@apackdev/ui/monaco/text';
 import { insertConsoleLog } from '../utils/insert-console-log.ts';
 
@@ -17,8 +16,6 @@ import { insertConsoleLog } from '../utils/insert-console-log.ts';
 export interface TextTab {
   path: string;
   content: string;
-  /** What the text is a script of, when it is one, and the parameters it is given */
-  script?: { type: string; params?: ScriptParams };
 }
 
 /**
@@ -49,7 +46,7 @@ const tabAt = (path: string | undefined) => props.tabs.find((tab) => tab.path ==
 
 function create(monaco: Monaco, element: HTMLElement) {
   const frame = getCurrentScope()!;
-  const editor = monaco.editor.create(element, { ...editorOptions({}), model: null });
+  const editor = monaco.editor.create(element, { ...editorOptions({}), ...FILE_OPTIONS, model: null });
   // Monaco lists an editor's actions for the whole window, and one that stays listed keeps its editor
   const action = editor.addAction(insertConsoleLog(monaco));
   instance.value = editor;
@@ -78,10 +75,10 @@ function create(monaco: Monaco, element: HTMLElement) {
       })),
     );
 
-  function read({ path, content, script }: TextTab): Text {
+  function read({ path, content }: TextTab): Text {
     // Within the frame's own scope, so that a text goes after the editor does
     const scope = frame.run(() => effectScope())!;
-    const model = monaco.editor.createModel(content, script ? 'typescript' : getLanguageFromPath(path), monaco.Uri.file(path));
+    const model = monaco.editor.createModel(content, getLanguageFromPath(path), monaco.Uri.file(path));
     scope.run(() => {
       onScopeDispose(() => model.dispose());
       bindModelText(
@@ -89,9 +86,6 @@ function create(monaco: Monaco, element: HTMLElement) {
         () => tabAt(path)?.content ?? model.getValue(),
         (text) => emit('change', path, text),
       );
-      if (!script) return;
-      const libs = useDslLibs(script.type, () => tabAt(path)?.script?.params);
-      watch(libs, (declared) => setScriptLibs(monaco, model, declared), { immediate: true });
     });
     return { model, view: null, scope };
   }
@@ -107,7 +101,6 @@ function create(monaco: Monaco, element: HTMLElement) {
     }
     const text = texts.get(tab.path) ?? read(tab);
     texts.set(tab.path, text);
-    editor.updateOptions(tab.script ? SCRIPT_OPTIONS : FILE_OPTIONS);
     // It may have been hidden until now, with no size to scroll in
     editor.layout();
     editor.setModel(text.model);

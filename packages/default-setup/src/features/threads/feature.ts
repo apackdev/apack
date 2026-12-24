@@ -8,6 +8,7 @@ import { threadsService } from './be/services/threads.ts';
 import { threadsSystem } from './be/system.ts';
 import { threadViews } from './be/views.ts';
 import { Artifact, Block, BlockText, Message, MessageText, relations, roles, Thread, ToolEntry } from './entities.ts';
+import { flowEvents } from './flow-events.ts';
 import { settings } from './settings.ts';
 import { scriptRepositories } from '../../replaced/repositories.ts';
 
@@ -44,6 +45,7 @@ export const threads = defineFeature({
     ],
   },
   designation: 'threads',
+  flowEvents,
   services: { chat: chatService, artifact: artifactService, threads: threadsService, repository: scriptRepositories },
   references: {
     types: {

@@ -1,7 +1,5 @@
 // Parity gate for applying: does importing default-setup's content still produce the database it produced before?
-// It compiles the pack's documents, notes, actions and prompts, imports them into a scratch database the test
-// discards,
-// and compares the rows against the snapshots in `__golden__/`.
+// It compiles the pack's documents and notes, imports them into a scratch database the test discards, and compares the rows against the snapshots in `__golden__/`.
 //
 // **If this failed and you are wondering what to do, read `CLAUDE.md` in this folder first.** It says what belongs
 // in a golden and what must not, and why re-recording one is safe. The short version: a golden moves when what
@@ -53,29 +51,12 @@ afterAll(() => {
 
 /**
  * A step's record in the golden file. Notes' contentHash and counts are omitted (intended difference).
- * Action and prompt rows are large (function bodies), so they're recorded as a digest of the whole
- * normalized row plus the fields that identify them: still an exact comparison.
  */
 function forGolden(step: Step, withNotes: boolean) {
   const rows = Object.fromEntries(
     Object.entries(step.snapshot.rows)
       .filter(([alias]) => withNotes || !alias.startsWith('Note:'))
       .map(([alias, row]) => {
-        // Actions and prompts drop the compiled body and its hash, as notes drop theirs below: both move on any
-        // edit to any source — a cosmetic one included — and on a bundler or tsc change with none, because an
-        // action inlines its `_helpers/`. Two helper edits once moved 75 of these rows. What is left is what a
-        // deliberate change moves: the label, description, category and the input schema.
-        //
-        // What the hash used to cover by accident is covered on purpose now: compiled-bodies.spec.ts asserts every
-        // record has a body that parses and a hash of the compiler's shape, and the user-owned rule a missing hash
-        // triggers is the applier's, tested once in @apackdev/sdk's applier.spec.ts.
-        if (alias.startsWith('Action:') || alias.startsWith('Prompt:')) {
-          const { actionFn, templateFn, contentHash, ...stable } = row;
-          void actionFn;
-          void templateFn;
-          void contentHash;
-          return [alias, stable];
-        }
         if (!alias.startsWith('Note:')) return [alias, row];
         const { contentHash: _omitted, ...rest } = row;
         return [alias, rest];
@@ -153,8 +134,8 @@ function resolveId(alias: string): IdOf {
   for (const id of entityIds() as IdOf[]) {
     if (!id.startsWith(`${type}-`)) continue;
     const row = (untypedQuery.ids(id).pickAll() as Array<Record<string, unknown>>)[0];
-    const label = row?.name ?? row?.title ?? row?.label;
-    if (label === (target.name ?? target.title ?? target.label)) return id;
+    const name = row?.name ?? row?.title;
+    if (name === (target.name ?? target.title)) return id;
   }
   throw new Error(`no row for ${alias}`);
 }
@@ -182,10 +163,7 @@ describe('content parity (golden snapshots)', () => {
         name: 'untracked',
         sources: 'v2',
         mode: 'replace-on-collision',
-        before: () => {
-          untrack('Document:Getting Started')();
-          untrack('Action:Set Instructions')();
-        },
+        before: untrack('Document:Getting Started'),
       },
     ]);
     checkGolden('untracked', steps);
@@ -199,15 +177,13 @@ describe('content parity (golden snapshots)', () => {
         include: {
           documents: new Set(['Guides']),
           notes: new Set(['Projects']),
-          actions: new Set(['Set Instructions']),
-          prompts: new Set<string>(),
         },
       },
     ]);
     checkGolden('include', steps);
   });
 
-  it("content default-setup's own notes, actions, prompts and commands", async () => {
+  it("content default-setup's own notes and commands", async () => {
     const steps = await run([{ name: 'fresh', sources: 'default-setup' }]);
     checkGolden('default-setup', steps);
   });

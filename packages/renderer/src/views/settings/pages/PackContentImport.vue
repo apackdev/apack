@@ -50,7 +50,6 @@
         </li>
       </ul>
       <Segmented v-model="mode" label="What is there already" :options="MODES" :hint="MODES.find(({ value }) => value === mode)!.hint" />
-      <Checkbox v-model="restartsBrain" label="Restart the brain afterwards" />
     </template>
   </TransferPanel>
 </template>
@@ -81,7 +80,6 @@ const HINTS: Record<string, string | undefined> = {
 const chosen = ref<Record<string, string[]>>({});
 const opened = ref<string[]>([]);
 const mode = ref<(typeof MODES)[number]['value']>('replace-on-collision');
-const restartsBrain = ref(false);
 const count = computed(() => Object.values(chosen.value).reduce((sum, keys) => sum + keys.length, 0));
 
 const toggled = (keys: string[], key: string) => (keys.includes(key) ? keys.filter((each) => each !== key) : [...keys, key]);
@@ -102,7 +100,6 @@ async function bringIn({ path: directory, found }: { path: string; found: PackCo
     directory,
     include: Object.fromEntries(include),
     mode: mode.value,
-    restartBrain: restartsBrain.value,
   });
   return {
     done: errors.length ? 'Imported, but for what is listed here' : 'Imported',

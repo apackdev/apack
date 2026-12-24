@@ -9,8 +9,8 @@ import { documentOf } from '#features/flows/model/items.ts';
 import { runs } from '#features/flows/run/history.ts';
 import { flows } from '#features/flows/services.ts';
 import { all, byId } from '#features/flows/views.ts';
-import { ask } from '#features/scripts/doors.ts';
-import { answerOf } from '../../_support/flows-pack.ts';
+import { ask } from '#generated/events.ts';
+import { answerOf } from '../../_support/answered.ts';
 
 const ANSWER = 'my-pack/answer';
 const NOTE: FlowStep = { id: 'note', type: 'action', action: 'my-pack/note', params: { title: 'It rang' } };

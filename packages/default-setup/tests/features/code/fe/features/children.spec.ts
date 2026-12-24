@@ -36,12 +36,12 @@ const panels = () => {
   return { selectedPanel, history: panelNavHistory.stack };
 };
 
-it('starts all eight panel children natively and routes child asks through the system port', async () => {
+it('starts all six panel children natively and routes child asks through the system port', async () => {
   h = startMachine(codeState, { id: 'default-setup/code' });
   h.send({ type: 'SURFACE_STARTED', ownsAppLayout: true });
   await h.latestAsk('GET_CODE_START').answer({ baseDirectory: '/work', openedDirectory: '/work' });
 
-  for (const name of ['explorer', 'terminal', 'search', 'commit', 'pr', 'codeActions', 'codePrompts', 'github'] as const) {
+  for (const name of ['explorer', 'terminal', 'search', 'commit', 'pr', 'github'] as const) {
     expect(h.child(name), `child ${name} is running`).toBeDefined();
   }
 

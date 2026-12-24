@@ -12,8 +12,8 @@
 // named as the one thing a single variable could not do.
 //
 // **What is given up is a label on four sends.** Across both packages, four sends are made after an `await`
-// inside one action — `database`'s `resetDatabase`, which fires `RESTART_BRAIN` and three surface
-// notifications. None of them is answered, so none needs a return address, and `Message.from` still names the
+// inside one action — `database`'s `resetDatabase`, which fires three surface notifications and one to a
+// system. None of them is answered, so none needs a return address, and `Message.from` still names the
 // pack because that is stamped from the pack's identity rather than from here.
 //
 // **What is gained is more than one mechanism instead of two.** An async store is inherited by anything the

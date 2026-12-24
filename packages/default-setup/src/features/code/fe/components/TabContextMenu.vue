@@ -177,10 +177,8 @@ import {
 import { within } from '@apackdev/state';
 import { useState } from '#generated/fe.ts';
 import type { OpenFile, TerminalTab, TabGroup as TabGroupType } from '#features/code/fe/state.ts';
-import type { ActionTab } from '#features/code/fe/features/actions/state.ts';
-import type { PromptTab } from '#features/code/fe/features/prompts/state.ts';
 
-type TabType = OpenFile | TerminalTab | ActionTab | PromptTab;
+type TabType = OpenFile | TerminalTab;
 
 const { state: code, send: sendCode, child } = useState('code');
 const { state: git, send, child: commitChild } = useState(() => child('commit'));
@@ -230,8 +228,6 @@ const isTerminalTab = computed(() => 'isTerminal' in props.tab && props.tab.isTe
 const showFileOperations = computed(() => {
   if (isTerminalTab.value) return false;
   if ('isDiff' in props.tab && props.tab.isDiff) return false;
-  if ('isAction' in props.tab && props.tab.isAction) return false;
-  if ('isPrompt' in props.tab && props.tab.isPrompt) return false;
   return true;
 });
 </script>

@@ -108,7 +108,7 @@ import { exportChosen } from '../shared/choose-files.ts';
 import OriginBadge from '../shared/OriginBadge.vue';
 import { usePageKeys } from '../shared/page-keys.ts';
 import type { ScriptSummary } from '../views.ts';
-import { useFeature } from '../window.ts';
+import { useFeature } from '#generated/fe.ts';
 import { KIND_ICONS } from './kinds.ts';
 import ScriptChanges from './ScriptChanges.vue';
 import ScriptDetails from './ScriptDetails.vue';

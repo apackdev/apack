@@ -614,7 +614,7 @@ describe('a decision that could not be saved', () => {
   });
 
   it('refuses to enable a pack that opens what another opens, before it is saved or its code runs', async () => {
-    const feature = { description: 'Open actions', surface: { label: 'Actions', state: 'missing.ts' } };
+    const feature = { description: 'Open documents', surface: { label: 'Documents', state: 'missing.ts' } };
     const marker = path.join(dataDir(), 'conflicting-runtime-imported');
     for (const id of ['incumbent', PACK_ID]) {
       const source = packSource('1.0.0', {
@@ -624,7 +624,7 @@ describe('a decision that could not be saved', () => {
       });
       const file = path.join(source, 'dist', PACK_LAYOUT.snapshot);
       const snapshot = JSON.parse(fs.readFileSync(file, 'utf8'));
-      snapshot.entityDestinations = { Action: 'view' };
+      snapshot.entityDestinations = { Document: 'view' };
       fs.writeFileSync(file, JSON.stringify(snapshot));
       sealBuild(source);
       await installPackFromLocal(source);
@@ -633,7 +633,7 @@ describe('a decision that could not be saved', () => {
     using packs = await runPacks();
     registry.refreshCatalog(resolveAppEnvironment().packsDir);
     const before = registry.catalog.getSnapshot();
-    expect(await packs.ask('toggleEnabled', { packId: PACK_ID })).toMatchObject(refused(/Action.*incumbent\/view.*reinstall-pack\/view/));
+    expect(await packs.ask('toggleEnabled', { packId: PACK_ID })).toMatchObject(refused(/Document.*incumbent\/view.*reinstall-pack\/view/));
     expect(record()?.enabled).toBe(false);
     expect(registry.catalog.getSnapshot()).toBe(before);
     expect(registry.getPackRegistration(PACK_ID)).toBeNull();
@@ -979,14 +979,14 @@ describe('importing a pack’s content', () => {
  * **The three answers a user gives to one content item**, which are the only requests in the app that write
  * a pack's content over what the user has made of it, or remove it.
  *
- * The fixture has two entries: an SDK action and a pack-owned prompt with its own writer, one that offers
+ * The fixture has two entries: snippets, and prompts with a writer of their own, one that offers
  * and one that does not. Two entries rather than one because the thing most worth holding here is what a
  * request about *one* item does to everything else — the answer was "overwrites all of it", and nothing
  * could have said so with a single entry.
  */
 describe('a user answering for one of a pack’s content items', () => {
   const CONTENT_PACK = 'content-pack';
-  const ACTION_KEY = `${CONTENT_PACK}:actions/${encodeURIComponent(JSON.stringify(['Action', 'Echo']))}`;
+  const SNIPPET_KEY = `${CONTENT_PACK}:pack-snippets/${encodeURIComponent(JSON.stringify(['PackSnippet', 'Echo']))}`;
   const PROMPT_KEY = `${CONTENT_PACK}:pack-prompts/${encodeURIComponent(JSON.stringify(['PackPrompt', 'Greet']))}`;
 
   /**
@@ -1002,10 +1002,16 @@ describe('a user answering for one of a pack’s content items', () => {
       id: CONTENT_PACK,
       name: 'Content Pack',
       version: '1.0.0',
-      data: { entities: { PackPrompt: {} } },
+      data: { entities: { PackSnippet: {}, PackPrompt: {} } },
       content: {
-        sources: { actions: 'src/actions', 'pack-prompts': { path: 'src/prompts', format: 'pack-prompts', onUserEdit: 'offer' } },
-        formats: { 'pack-prompts': { format: 'json', entity: 'PackPrompt', identity: ['label'] } },
+        sources: {
+          'pack-snippets': { path: 'src/snippets', format: 'pack-snippets', onUserEdit: 'offer' },
+          'pack-prompts': { path: 'src/prompts', format: 'pack-prompts', onUserEdit: 'offer' },
+        },
+        formats: {
+          'pack-snippets': { format: 'json', entity: 'PackSnippet', identity: ['label'] },
+          'pack-prompts': { format: 'json', entity: 'PackPrompt', identity: ['label'] },
+        },
         writers: { PackPrompt: 'src/writers.ts#promptWriter' },
       },
     });
@@ -1015,21 +1021,19 @@ describe('a user answering for one of a pack’s content items', () => {
         version: 1,
         packId: CONTENT_PACK,
         entries: [
-          { key: 'actions', written: true, count: 1, identity: ['label'], items: [{ key: 'Echo' }] },
+          { key: 'pack-snippets', written: true, count: 1, identity: ['label'], items: [{ key: 'Echo' }] },
           { key: 'pack-prompts', written: true, count: 1, identity: ['label'], items: [{ key: 'Greet' }] },
         ],
       }),
     );
     fs.writeFileSync(
-      path.join(content, 'actions.content.json'),
+      path.join(content, 'pack-snippets.content.json'),
       JSON.stringify({
         records: [
           {
-            entity: 'Action',
+            entity: 'PackSnippet',
             label: 'Echo',
             description: `theirs ${version}`,
-            input: {},
-            actionFn: 'return params',
             contentHash: `echo-${version}`,
           },
         ],
@@ -1058,7 +1062,7 @@ describe('a user answering for one of a pack’s content items', () => {
         ears: { entities: { ..._packEntityTypes(manifest) }, relKinds: {}, roles: {} },
         id: CONTENT_PACK,
         appliers: [
-          createFormatApplier({ key: 'actions', entities: ['Action'], identity: ['label'], onUserEdit: 'offer' }),
+          createFormatApplier({ key: 'pack-snippets', entities: ['PackSnippet'], identity: ['label'], onUserEdit: 'offer' }),
           createFormatApplier({ key: 'pack-prompts', entities: ['PackPrompt'], identity: ['label'], onUserEdit: 'offer' }),
         ],
         contentWriters: {
@@ -1089,7 +1093,7 @@ describe('a user answering for one of a pack’s content items', () => {
   beforeEach(() => {
     resetTestData();
     removed.length = 0;
-    startTestRuntime({ entityTypes: ['PackPrompt'] });
+    startTestRuntime({ entityTypes: ['PackSnippet', 'PackPrompt'] });
     dir = contentPack('v1');
     registerContentPack();
     // The apply that writes both items and records what it wrote, which is what makes the rest an answer
@@ -1100,7 +1104,7 @@ describe('a user answering for one of a pack’s content items', () => {
     if (registry.getPackRegistration(CONTENT_PACK)) registry.unregisterPack(CONTENT_PACK);
   });
 
-  const entityOf = (key: string, entity: 'Action' | 'PackPrompt') =>
+  const entityOf = (key: string, entity: 'PackSnippet' | 'PackPrompt') =>
     (untypedQuery(entity).where('contentKey', key).pickAll()[0] as { id: string } | undefined)?.id;
   const answer = (packs: Awaited<ReturnType<typeof runPacks>>, name: keyof PacksAsks, key: string) =>
     packs.ask(name, { packId: CONTENT_PACK, key });
@@ -1118,9 +1122,9 @@ describe('a user answering for one of a pack’s content items', () => {
     contentPack('v2');
 
     using packs = await runPacks();
-    expect(await answer(packs, 'restoreContentItem', ACTION_KEY)).toEqual({ ok: true, value: undefined });
+    expect(await answer(packs, 'restoreContentItem', SNIPPET_KEY)).toEqual({ ok: true, value: undefined });
 
-    expect(describedBy(entityOf(ACTION_KEY, 'Action')!), 'the item they asked for').toBe('theirs v2');
+    expect(describedBy(entityOf(SNIPPET_KEY, 'PackSnippet')!), 'the item they asked for').toBe('theirs v2');
     expect(describedBy(prompt), 'and the one they did not, which they had edited').toBe('mine');
     expect(packs.told, 'the running systems read what it changed').toEqual(['PACK_CHANGED']);
   });
@@ -1133,9 +1137,8 @@ describe('a user answering for one of a pack’s content items', () => {
 
   /**
    * **Deleting goes through the owner's own delete.** The entity types a pack writes are removed by whoever
-   * declared them — a flow through its repository, which takes its nodes and wiring with it, and anything
-   * with a `remove` writer the way that pack removes one. Destroying the entity here would orphan the first
-   * and skip the second, which for a note is the user's undo.
+   * declared them: one with a `remove` writer the way that pack removes one. Destroying the entity here would
+   * skip that, which for a note is the user's undo.
    */
   it('removes a deleted item through its pack’s own writer', async () => {
     const prompt = entityOf(PROMPT_KEY, 'PackPrompt')!;
@@ -1152,27 +1155,27 @@ describe('a user answering for one of a pack’s content items', () => {
    */
   it('keeps the offer when the restore wrote nothing for that item', async () => {
     const offer = { kind: 'update' as const, parts: ['description'], contentHash: 'echo-v2' };
-    appliedContent.record(CONTENT_PACK, { wrote: new Map(), offers: new Map([[ACTION_KEY, offer]]) });
+    appliedContent.record(CONTENT_PACK, { wrote: new Map(), offers: new Map([[SNIPPET_KEY, offer]]) });
     // The content no longer holds an item under that label, so the selection matches no record
-    fs.writeFileSync(path.join(dir, PACK_LAYOUT.contentDir, 'actions.content.json'), JSON.stringify({ records: [] }));
+    fs.writeFileSync(path.join(dir, PACK_LAYOUT.contentDir, 'pack-snippets.content.json'), JSON.stringify({ records: [] }));
     sealPack(dir);
 
     using packs = await runPacks();
-    await answer(packs, 'restoreContentItem', ACTION_KEY);
-    expect(appliedContent.get(CONTENT_PACK).items[ACTION_KEY]?.offer, 'still outstanding').toEqual(offer);
+    await answer(packs, 'restoreContentItem', SNIPPET_KEY);
+    expect(appliedContent.get(CONTENT_PACK).items[SNIPPET_KEY]?.offer, 'still outstanding').toEqual(offer);
   });
 
   /** "Keep mine" records the version they declined, and the list then offers to reset it instead */
   it('records the version the user declined, and lists the item as one they keep', async () => {
     appliedContent.record(CONTENT_PACK, {
       wrote: new Map(),
-      offers: new Map([[ACTION_KEY, { kind: 'update', parts: ['description'], contentHash: 'echo-v2' }]]),
+      offers: new Map([[SNIPPET_KEY, { kind: 'update', parts: ['description'], contentHash: 'echo-v2' }]]),
     });
 
     using packs = await runPacks();
-    expect(await answer(packs, 'dismissContentOffer', ACTION_KEY)).toEqual({ ok: true, value: undefined });
+    expect(await answer(packs, 'dismissContentOffer', SNIPPET_KEY)).toEqual({ ok: true, value: undefined });
 
-    const item = appliedContent.get(CONTENT_PACK).items[ACTION_KEY];
+    const item = appliedContent.get(CONTENT_PACK).items[SNIPPET_KEY];
     expect(item?.dismissed, 'the version they were shown').toBe('echo-v2');
     expect(item?.offer, 'and the decision is taken').toBeUndefined();
 
@@ -1181,6 +1184,6 @@ describe('a user answering for one of a pack’s content items', () => {
     expect(
       pack?.contentKept.map((k) => k.key),
       'and an item to reset to factory',
-    ).toEqual([ACTION_KEY]);
+    ).toEqual([SNIPPET_KEY]);
   });
 });

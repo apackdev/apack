@@ -1,7 +1,7 @@
 // The names and rules the app's database is held to: the SDK's, the host's and every registered pack's.
 import type { RankDeclaration, RelationRules, RowRules } from '@elmdb/ears';
 import { _shortCodeTypes, type PackEARS, type PackRegistration } from '@apackdev/sdk/framework';
-import { SDK_ENTITIES, SDK_REL_KINDS, SDK_RELATION_RULES, SDK_ROLES, SDK_ROW_RULES } from '@apackdev/sdk/types';
+import { SDK_ENTITIES, SDK_REL_KINDS, SDK_RELATION_RULES, SDK_ROW_RULES } from '@apackdev/sdk/types';
 import { HOST_ENTITY_TYPES } from '../app-state/index.ts';
 
 /** Entity types no pack may declare: the SDK's and the host's */
@@ -10,7 +10,7 @@ const RESERVED_ENTITIES: readonly string[] = [...Object.values(SDK_ENTITIES), ..
 export const appEARS = (): PackEARS => ({
   entities: { ...SDK_ENTITIES, ...Object.fromEntries(HOST_ENTITY_TYPES.map((type) => [type, type])) },
   relKinds: SDK_REL_KINDS,
-  roles: SDK_ROLES,
+  roles: {},
 });
 
 /**
@@ -26,8 +26,7 @@ export function createRegisteredEars(registered: () => Iterable<PackRegistration
       new Set<string>([...Object.values(SDK_REL_KINDS), ...[...registered()].flatMap((reg) => Object.values(reg.ears?.relKinds ?? {}))]),
   );
   const roles = derived(
-    (): ReadonlySet<string> =>
-      new Set<string>([...Object.values(SDK_ROLES), ...[...registered()].flatMap((reg) => Object.values(reg.ears?.roles ?? {}))]),
+    (): ReadonlySet<string> => new Set<string>([...registered()].flatMap((reg) => Object.values(reg.ears?.roles ?? {}))),
   );
   const rowRules = derived(
     (): ReadonlyMap<string, RowRules> =>

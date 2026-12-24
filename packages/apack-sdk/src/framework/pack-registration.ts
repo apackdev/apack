@@ -9,6 +9,7 @@ import type { AnyState } from '@apackdev/state';
 import type { RankDeclaration, RelationRules, RowRules } from '@elmdb/ears';
 import type { FlowDefinition } from '../define/flow.ts';
 import type { ParamSchema } from '../define/script.ts';
+import type { StepDefinition } from '../define/step.ts';
 import type { FeatureCommands } from './commands.ts';
 import type { ScriptManifest } from './pack-manifest.ts';
 
@@ -132,7 +133,8 @@ export interface PackRegistration {
    * concept stays one key — and because `appMigrations` is already the host's own list of them.
    */
   migrations?: PackMigrations;
-  steps?: import('../steps/types.ts').StepDefinition[];
+  /** The kinds of step the pack adds to flows, by name */
+  steps?: Readonly<Record<string, StepDefinition>>;
   artifacts?: import('../artifacts/types.ts').ArtifactDefinition[];
   blocks?: import('../blocks/types.ts').BlockDefinition[];
   /** The actions and prompts the pack ships, each by its id in the pack */

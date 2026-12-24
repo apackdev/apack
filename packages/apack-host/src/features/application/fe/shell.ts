@@ -35,7 +35,7 @@ import type { ShellRuntimeBridge, ShellShape } from './shell-scope.ts';
 import { withHostLast } from './surfaces.ts';
 import type { ShellEvent, ShellOptions, ShellParams, SurfaceRequest } from './types.ts';
 
-const ROLE_PEERS = ['role:brain', 'role:code'] as const;
+const ROLE_PEERS = ['role:code'] as const;
 
 function resolveWindowClock(override?: Clock): Clock {
   if (override) return override;

@@ -106,10 +106,6 @@
             "pattern": "^[A-Z][A-Za-z0-9]*$",
             "not": {
               "enum": [
-                "Flow",
-                "Node",
-                "Action",
-                "Prompt",
                 "Document",
                 "Collection"
               ]
@@ -250,8 +246,6 @@
             "not": {
               "enum": [
                 "contains",
-                "transitions_to",
-                "instance_of",
                 "parent_of"
               ]
             }
@@ -285,15 +279,9 @@
           "type": "array",
           "items": {
             "type": "string",
-            "pattern": "^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$",
-            "not": {
-              "enum": [
-                "root_flow",
-                "entry_event"
-              ]
-            }
+            "pattern": "^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$"
           },
-          "description": "Pack-level role names; generated EARS constants are their uppercase names. Do not repeat or redeclare SDK-owned roles.",
+          "description": "Pack-level role names; generated EARS constants are their uppercase names.",
           "uniqueItems": true
         },
         "ranks": {
@@ -382,10 +370,6 @@
               "pattern": "^[A-Z][A-Za-z0-9]*$",
               "not": {
                 "enum": [
-                  "Flow",
-                  "Node",
-                  "Action",
-                  "Prompt",
                   "Document",
                   "Collection"
                 ]
@@ -1334,427 +1318,6 @@
           "additionalProperties": false,
           "description": "Markdown help articles compiled into the snapshot for inspection without loading pack code."
         },
-        "steps": {
-          "type": "object",
-          "propertyNames": {
-            "type": "string",
-            "pattern": "^[a-z][a-z0-9_-]*$"
-          },
-          "additionalProperties": {
-            "type": "object",
-            "properties": {
-              "kind": {
-                "type": "string",
-                "enum": [
-                  "step",
-                  "trigger"
-                ],
-                "description": "Whether this is a regular step or a trigger. \"step\" is the default."
-              },
-              "node": {
-                "type": "object",
-                "properties": {
-                  "label": {
-                    "type": "string",
-                    "pattern": "\\S",
-                    "description": "Label a new node starts with, also shown on its canvas."
-                  },
-                  "defaultLabel": {
-                    "type": "string",
-                    "description": "Palette label when different from the node label."
-                  },
-                  "defaults": {
-                    "description": "Initial JSON node fields; these must satisfy the step or trigger validation.",
-                    "type": "object",
-                    "additionalProperties": {}
-                  }
-                },
-                "required": [
-                  "label"
-                ],
-                "additionalProperties": false,
-                "description": "Node labels and initial values, available without importing step code. Both generated registrations carry this data."
-              },
-              "build": {
-                "type": "object",
-                "properties": {
-                  "compile": {
-                    "type": "string",
-                    "pattern": "^([^#]+)#([A-Za-z_$][\\w$]*)$",
-                    "description": "Exported function that compiles a DSL step into an entity and relations."
-                  },
-                  "validate": {
-                    "type": "string",
-                    "pattern": "^([^#]+)#([A-Za-z_$][\\w$]*)$",
-                    "description": "Exported function that validates a DSL step before compilation."
-                  },
-                  "getLabel": {
-                    "type": "string",
-                    "pattern": "^([^#]+)#([A-Za-z_$][\\w$]*)$",
-                    "description": "Exported function that computes the label of a compiled step."
-                  },
-                  "decompile": {
-                    "type": "string",
-                    "pattern": "^([^#]+)#([A-Za-z_$][\\w$]*)$",
-                    "description": "Exported function that restores a DSL step from a stored node."
-                  },
-                  "branches": {
-                    "type": "string",
-                    "pattern": "^([^#]+)#([A-Za-z_$][\\w$]*)$",
-                    "description": "Exported function that lists nested DSL branches."
-                  },
-                  "relation": {
-                    "type": "object",
-                    "properties": {
-                      "field": {
-                        "type": "string",
-                        "pattern": "\\S",
-                        "description": "Node field containing the related entity ID."
-                      },
-                      "targetEntity": {
-                        "type": "string",
-                        "pattern": "\\S",
-                        "description": "Entity wire name targeted by the instance_of relation."
-                      }
-                    },
-                    "required": [
-                      "field",
-                      "targetEntity"
-                    ],
-                    "additionalProperties": false,
-                    "description": "Static relation metadata, available without loading compiler callbacks."
-                  }
-                },
-                "required": [
-                  "compile",
-                  "validate",
-                  "getLabel"
-                ],
-                "additionalProperties": false,
-                "description": "Compiler callbacks and static relation metadata. A trigger declares `trigger` instead."
-              },
-              "trigger": {
-                "type": "object",
-                "properties": {
-                  "trackField": {
-                    "type": "string",
-                    "pattern": "^[A-Za-z_$][\\w$]*$",
-                    "description": "DSL track field owned by this trigger; also names its generated flow helper."
-                  },
-                  "persistent": {
-                    "type": "boolean",
-                    "description": "Whether the flow stays alive after all tracks drain."
-                  },
-                  "queryFields": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "pattern": "\\S"
-                    },
-                    "description": "Additional node fields required when querying this trigger."
-                  },
-                  "compile": {
-                    "type": "string",
-                    "pattern": "^([^#]+)#([A-Za-z_$][\\w$]*)$",
-                    "description": "Exported function that compiles a DSL track into a trigger node."
-                  },
-                  "decompile": {
-                    "type": "string",
-                    "pattern": "^([^#]+)#([A-Za-z_$][\\w$]*)$",
-                    "description": "Exported function that restores DSL track fields from a trigger node."
-                  },
-                  "validateTrack": {
-                    "type": "string",
-                    "pattern": "^([^#]+)#([A-Za-z_$][\\w$]*)$",
-                    "description": "Exported function that validates a DSL track before compilation."
-                  },
-                  "validate": {
-                    "type": "string",
-                    "pattern": "^([^#]+)#([A-Za-z_$][\\w$]*)$",
-                    "description": "Exported function that validates a trigger node before persistence."
-                  },
-                  "register": {
-                    "type": "string",
-                    "pattern": "^([^#]+)#([A-Za-z_$][\\w$]*)$",
-                    "description": "\"path#exportName\" of the function that starts the trigger. Loaded when it is first registered."
-                  }
-                },
-                "required": [
-                  "trackField",
-                  "compile",
-                  "decompile"
-                ],
-                "additionalProperties": false,
-                "description": "Trigger metadata, compiler callbacks and optional lazy registration."
-              },
-              "fe": {
-                "description": "Static editor presentation and explicit component/layout bindings.",
-                "type": "object",
-                "properties": {
-                  "nodeConfig": {
-                    "type": "object",
-                    "properties": {
-                      "icon": {
-                        "anyOf": [
-                          {
-                            "type": "string",
-                            "pattern": "^[A-Z][A-Za-z0-9]*$"
-                          },
-                          {
-                            "type": "object",
-                            "properties": {
-                              "entry": {
-                                "type": "string",
-                                "pattern": "^[^#]+(?:#[A-Za-z_$][\\w$]*)?$",
-                                "description": "Pack-root-relative component module, using its default export unless #exportName selects a binding."
-                              },
-                              "load": {
-                                "type": "string",
-                                "const": "lazy",
-                                "description": "Load the component on demand; omission uses the normal eager component binding."
-                              }
-                            },
-                            "required": [
-                              "entry"
-                            ],
-                            "additionalProperties": false
-                          }
-                        ],
-                        "description": "Lucide export name or declared custom icon component."
-                      },
-                      "connectionRules": {
-                        "type": "object",
-                        "properties": {
-                          "inputs": {
-                            "type": "integer",
-                            "minimum": -1,
-                            "maximum": 9007199254740991,
-                            "description": "Maximum incoming connections; -1 means unlimited."
-                          },
-                          "outputs": {
-                            "type": "integer",
-                            "minimum": -1,
-                            "maximum": 9007199254740991,
-                            "description": "Maximum outgoing connections; -1 means unlimited."
-                          }
-                        },
-                        "required": [
-                          "inputs",
-                          "outputs"
-                        ],
-                        "additionalProperties": false,
-                        "description": "Static connection limits for this node type."
-                      },
-                      "category": {
-                        "type": "string",
-                        "enum": [
-                          "trigger",
-                          "action",
-                          "logic",
-                          "data",
-                          "ai"
-                        ],
-                        "description": "Palette category for this node type."
-                      },
-                      "isImplemented": {
-                        "type": "boolean",
-                        "description": "Whether the palette offers this node for creation; only true enables it."
-                      },
-                      "isDisabled": {
-                        "type": "boolean",
-                        "description": "Disable this palette entry."
-                      }
-                    },
-                    "required": [
-                      "icon",
-                      "connectionRules",
-                      "category"
-                    ],
-                    "additionalProperties": false,
-                    "description": "Palette and connection metadata, independent of component activation."
-                  },
-                  "colorKey": {
-                    "type": "string",
-                    "minLength": 1,
-                    "description": "Editor color token; unknown tokens use the editor’s neutral color."
-                  },
-                  "components": {
-                    "type": "object",
-                    "properties": {
-                      "node": {
-                        "anyOf": [
-                          {
-                            "type": "string",
-                            "pattern": "^[^#]+(?:#[A-Za-z_$][\\w$]*)?$"
-                          },
-                          {
-                            "type": "object",
-                            "properties": {
-                              "entry": {
-                                "type": "string",
-                                "pattern": "^[^#]+(?:#[A-Za-z_$][\\w$]*)?$",
-                                "description": "Pack-root-relative component module, using its default export unless #exportName selects a binding."
-                              },
-                              "load": {
-                                "type": "string",
-                                "const": "lazy",
-                                "description": "Load the component on demand; omission uses the normal eager component binding."
-                              }
-                            },
-                            "required": [
-                              "entry"
-                            ],
-                            "additionalProperties": false
-                          }
-                        ],
-                        "description": "Custom node component; omission uses the generic node."
-                      },
-                      "form": {
-                        "anyOf": [
-                          {
-                            "type": "string",
-                            "pattern": "^[^#]+(?:#[A-Za-z_$][\\w$]*)?$"
-                          },
-                          {
-                            "type": "object",
-                            "properties": {
-                              "entry": {
-                                "type": "string",
-                                "pattern": "^[^#]+(?:#[A-Za-z_$][\\w$]*)?$",
-                                "description": "Pack-root-relative component module, using its default export unless #exportName selects a binding."
-                              },
-                              "load": {
-                                "type": "string",
-                                "const": "lazy",
-                                "description": "Load the component on demand; omission uses the normal eager component binding."
-                              }
-                            },
-                            "required": [
-                              "entry"
-                            ],
-                            "additionalProperties": false
-                          }
-                        ],
-                        "description": "Node configuration form component."
-                      }
-                    },
-                    "additionalProperties": false,
-                    "description": "Named component slots and their loading modes."
-                  },
-                  "layout": {
-                    "type": "object",
-                    "properties": {
-                      "getHeight": {
-                        "type": "string",
-                        "pattern": "^([^#]+)#([A-Za-z_$][\\w$]*)$",
-                        "description": "Named function calculating node height from the node and layout context."
-                      },
-                      "getPorts": {
-                        "type": "string",
-                        "pattern": "^([^#]+)#([A-Za-z_$][\\w$]*)$",
-                        "description": "Named function calculating ports from the node and layout context."
-                      },
-                      "hasInput": {
-                        "type": "boolean",
-                        "description": "Whether this layout has an input port."
-                      },
-                      "usesExitCount": {
-                        "type": "boolean",
-                        "description": "Whether layout calculations consume the track exit count."
-                      }
-                    },
-                    "additionalProperties": false,
-                    "description": "Static layout flags and executable calculation targets."
-                  },
-                  "handlePrefix": {
-                    "type": "string",
-                    "minLength": 1,
-                    "description": "Prefix for indexed output handles, such as branch-0."
-                  }
-                },
-                "required": [
-                  "nodeConfig"
-                ],
-                "additionalProperties": false
-              },
-              "types": {
-                "type": "string",
-                "pattern": "^[^#]+$",
-                "description": "Type-only module declaring this step’s node and DSL types. No conventional file is inferred."
-              },
-              "runtime": {
-                "type": "object",
-                "properties": {
-                  "handler": {
-                    "type": "string",
-                    "pattern": "^([^#]+)#([A-Za-z_$][\\w$]*)$",
-                    "description": "\"path#exportName\" of the function that runs the step. Loaded on its first run, unless `sync`."
-                  },
-                  "sync": {
-                    "type": "boolean",
-                    "const": true,
-                    "description": "The handler's sends have to land in the brain's own dispatch, so its module is imported with the pack entry rather than on the step's first run. For a handler that both ends the flow and completes itself, where the two sends must be ordered with the transition that called it."
-                  },
-                  "isAsync": {
-                    "type": "boolean",
-                    "const": true,
-                    "description": "The handler returns a promise, so the brain reports a rejection as the step's error."
-                  },
-                  "waits": {
-                    "type": "boolean",
-                    "const": true,
-                    "description": "The step holds the flow at this node instead of completing."
-                  },
-                  "spawnsSubflow": {
-                    "type": "boolean",
-                    "const": true,
-                    "description": "The step runs another flow, which the brain spawns in place of a step node."
-                  }
-                },
-                "additionalProperties": false,
-                "description": "What the brain runs, and the flags it reads before running it."
-              },
-              "dsl": {
-                "type": "object",
-                "properties": {
-                  "references": {
-                    "type": "object",
-                    "propertyNames": {
-                      "type": "string",
-                      "pattern": "^[A-Za-z_$][\\w$]*$"
-                    },
-                    "additionalProperties": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "description": "DSL field to compiled content key, for static dependency and rename inspection. Computed targets are recorded as dynamic."
-                  },
-                  "primaryField": {
-                    "type": "string",
-                    "pattern": "^[A-Za-z_$][\\w$]*$",
-                    "description": "The field whose value becomes the step label in the flow editor."
-                  },
-                  "defaultLabel": {
-                    "type": "string",
-                    "description": "Default label argument for the generated label-only helper."
-                  },
-                  "helpers": {
-                    "type": "string",
-                    "pattern": "^[^#]+$",
-                    "description": "Pack-root-relative module whose custom flow helpers are re-exported."
-                  }
-                },
-                "additionalProperties": false,
-                "description": "DSL configuration for flow-helper generation."
-              }
-            },
-            "required": [
-              "node"
-            ],
-            "additionalProperties": false
-          },
-          "description": "Flow step types this pack contributes. Inline node and editor data with explicit build, component, layout, type and runtime bindings. The type is the key, so a pack cannot declare one twice."
-        },
         "artifacts": {
           "type": "object",
           "propertyNames": {
@@ -1936,7 +1499,7 @@
         }
       },
       "additionalProperties": false,
-      "description": "What the pack contributes to the app: steps, artifacts, blocks, services, DSL types, help articles and frontend extensions."
+      "description": "What the pack contributes to the app: artifacts, blocks, services, DSL types, help articles and frontend extensions."
     },
     "lifecycle": {
       "type": "object",
@@ -1999,7 +1562,7 @@
               }
             ]
           },
-          "description": "Content this pack writes into the database. Keys name the content; the specialty keys (actions, prompts, flows, documents, commands) take a path, other keys an entry object."
+          "description": "Content this pack writes into the database. Keys name the content; the specialty keys (documents, commands) take a path, other keys an entry object."
         },
         "datasets": {
           "type": "object",

@@ -85,14 +85,7 @@
       </div>
       <div class="flex items-center gap-2">
         <button
-          v-if="
-            activeFile
-            && !isTerminal(activeFile)
-            && activeFile.pendingSaveConflict
-            && (!activeFile.isDiff || isActiveEditableDiff)
-            && !isAction(activeFile)
-            && !isPrompt(activeFile)
-          "
+          v-if="activeFile && !isTerminal(activeFile) && activeFile.pendingSaveConflict && (!activeFile.isDiff || isActiveEditableDiff)"
           @click="loadExternalChanges"
           class="px-2 py-0.5 bg-neutral-600 hover:bg-neutral-700 text-white rounded transition-colors"
         >
@@ -417,8 +410,6 @@ const loadExternalChanges = () => {
 // Helper functions
 type Tab = (typeof code.value.data.openFiles)[number];
 const isTerminal = (file: Tab) => 'isTerminal' in file;
-const isAction = (file: Tab) => 'isAction' in file;
-const isPrompt = (file: Tab) => 'isPrompt' in file;
 
 const getStatusIcon = (file: Tab) => {
   if (isTerminal(file)) return Terminal;

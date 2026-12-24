@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { z } from 'zod';
 import { ManifestSchema } from '../src/declaration-schema.ts';
-import { SDK_ENTITIES, SDK_REL_KINDS, SDK_ROLES } from '@apackdev/sdk/types';
+import { SDK_ENTITIES, SDK_REL_KINDS } from '@apackdev/sdk/types';
 
 // What an author writes, so the input side: a dictionary renders as its record grammar, not the decoding behind it
 const options: Parameters<typeof z.toJSONSchema>[1] = {
@@ -38,12 +38,7 @@ const feature = properties.features.additionalProperties as {
 };
 Object.assign(feature.properties.settings.properties.schema, { $ref: 'http://json-schema.org/draft-07/schema#' });
 // Defaults are opaque JSON objects: runtime validation clones them without Zod record decoding.
-const step = extensions.steps.additionalProperties as { properties: { node: { properties: { defaults: Record<string, unknown> } } } };
-for (const defaults of [
-  settingsDefinition.properties.defaults,
-  feature.properties.settings.properties.defaults,
-  step.properties.node.properties.defaults,
-]) {
+for (const defaults of [settingsDefinition.properties.defaults, feature.properties.settings.properties.defaults]) {
   Object.assign(defaults, { type: 'object', additionalProperties: {} });
 }
 const data = properties.data.properties as {
@@ -58,10 +53,7 @@ for (const entities of [data.entities, feature.properties.entities]) {
 Object.assign(data.relations, {
   propertyNames: { ...(data.relations.propertyNames as object), not: { enum: Object.values(SDK_REL_KINDS) } },
 });
-Object.assign(data.roles, {
-  uniqueItems: true,
-  items: { ...(data.roles.items as object), not: { enum: Object.values(SDK_ROLES) } },
-});
+Object.assign(data.roles, { uniqueItems: true });
 
 Object.assign(jsonSchema, {
   $schema: 'https://json-schema.org/draft/2020-12/schema',

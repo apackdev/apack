@@ -81,7 +81,7 @@ function describe(root: string, pack: Pack, modules: readonly FrontendModule[], 
   const { documents } = pack.definition;
   return {
     ...oldManifest(root, pack, manifest, modules),
-    content: contentConfig(root, pack, manifest),
+    content: contentConfig(root, pack),
     ...(documents && { documents: packPath(root, pack, documents) }),
   };
 }

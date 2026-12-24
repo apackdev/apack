@@ -8,8 +8,8 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { FlowItem } from '#features/flows/model/items.ts';
 import { flowFile } from '#features/flows/model/transfer.ts';
 import { all, byId, catalog } from '#features/flows/views.ts';
-import { ask } from '#features/scripts/doors.ts';
-import { answerOf } from '../../_support/flows-pack.ts';
+import { ask } from '#generated/events.ts';
+import { answerOf } from '../../_support/answered.ts';
 
 const document = (label: string, more: Partial<FlowDocument> = {}): FlowDocument => ({
   label,

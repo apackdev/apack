@@ -1,7 +1,6 @@
 // What a pack's backend registers with the app: the facts its manifest states, and the code its definition holds for them.
 import type { AnyFeature } from '../define/feature.ts';
 import type { Migration, Pack } from '../define/pack.ts';
-import type { StepDefinition } from '../steps/types.ts';
 import type { FeatureManifest, PackManifest, SettingsManifest } from './pack-manifest.ts';
 import type { SettingsDefinition } from './settings-definition.ts';
 import type { PackEARS, PackFeature, PackMigration, PackRegistration } from './pack-registration.ts';
@@ -51,17 +50,7 @@ export function registrationOf({ definition }: Pack, manifest: PackManifest): Pa
       ...(definition.onShutdown && { onShutdown: definition.onShutdown }),
     },
     migrations: { pack: migrations('pack'), app: migrations('app') },
-    steps: features.flatMap(({ feature, declared, inBoth }) =>
-      inBoth('steps', declared.steps, feature.steps).map(([type, { node, build, runtime, trigger, dsl }]): StepDefinition => ({
-        type,
-        kind: trigger ? 'trigger' : 'step',
-        node,
-        ...(build && { build }),
-        ...(runtime && { runtime }),
-        ...(trigger && { trigger }),
-        ...(dsl && { dsl }),
-      })),
-    ),
+    steps: Object.fromEntries(features.flatMap(({ feature, declared, inBoth }) => inBoth('steps', declared.steps, feature.steps))),
     artifacts: features.flatMap(({ feature, declared, inBoth }) =>
       inBoth('artifacts', declared.artifacts, feature.artifacts).map(([type]) => ({ type })),
     ),

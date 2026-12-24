@@ -8,7 +8,6 @@ import { _declarationRevision } from '@apackdev/pack-format';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { transformSync } from 'esbuild';
-import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import { PROVENANCE_KINDS, _buildProvenance } from '@apackdev/pack-format';
 import { SDK_ENTITIES, SDK_REL_KINDS } from '@apackdev/sdk/types';
@@ -389,13 +388,16 @@ describe("the SDK's entities and relation kinds", () => {
   });
 
   it("rejects a dependency whose types still declare the SDK's names, asking to rebuild it", async () => {
-    const base = { ...dependency({}), types: { entities: { Flow: 'Flow', Tag: 'Tag' }, relKinds: { NEXT: 'transitions_to' }, roles: {} } };
+    const base = {
+      ...dependency({}),
+      types: { entities: { Document: 'Document', Tag: 'Tag' }, relKinds: { HOLDS: 'contains' }, roles: {} },
+    };
     await expect(generate({ dependencies: { 'base-pack': '*' } }, { 'base-pack': base })).rejects.toThrow(
-      'Type conflicts:\n  entity "Flow" from "base-pack" is defined by the SDK: rebuild "base-pack" with the current apack CLI',
+      'Type conflicts:\n  entity "Document" from "base-pack" is defined by the SDK: rebuild "base-pack" with the current apack CLI',
     );
-    const relKindsOnly = { ...dependency({}), types: { entities: { Tag: 'Tag' }, relKinds: { NEXT: 'transitions_to' }, roles: {} } };
+    const relKindsOnly = { ...dependency({}), types: { entities: { Tag: 'Tag' }, relKinds: { HOLDS: 'contains' }, roles: {} } };
     await expect(generate({ dependencies: { 'base-pack': '*' } }, { 'base-pack': relKindsOnly })).rejects.toThrow(
-      'relKind "NEXT": "transitions_to" from "base-pack" is defined by the SDK',
+      'relKind "HOLDS": "contains" from "base-pack" is defined by the SDK',
     );
   });
 
@@ -495,10 +497,10 @@ describe("the SDK's entities and relation kinds", () => {
   });
 
   it("rejects a pack's own declaration of the SDK's names", async () => {
-    await expect(generate({ data: { entities: { Flow: {} } } })).rejects.toThrow(/entity "Flow" is defined by the SDK/);
-    await expect(generate({ data: { entities: { Action: {} } } })).rejects.toThrow(/entity "Action" is defined by the SDK/);
-    await expect(generate({ data: { relations: { transitions_to: {} } } })).rejects.toThrow(
-      /relKind "TRANSITIONS_TO": "transitions_to" is defined by the SDK/,
+    await expect(generate({ data: { entities: { Document: {} } } })).rejects.toThrow(/entity "Document" is defined by the SDK/);
+    await expect(generate({ data: { entities: { Collection: {} } } })).rejects.toThrow(/entity "Collection" is defined by the SDK/);
+    await expect(generate({ data: { relations: { parent_of: {} } } })).rejects.toThrow(
+      /relKind "PARENT_OF": "parent_of" is defined by the SDK/,
     );
   });
 });
@@ -514,20 +516,13 @@ describe('generated appliers', () => {
           help: { compiler: 'src/content/compilers/help.ts' },
         },
         sources: {
-          actions: { path: 'src/content/actions', onUserEdit: 'offer' },
-          flows: { path: 'src/content/flows' },
+          documents: { path: 'src/content/documents' },
           memos: { path: 'src/content/memos', format: 'memos', onUserEdit: 'offer' },
         },
         datasets: { help: { path: 'src/content/help', format: 'help' } },
       },
     });
     const appliers = files['src/__generated__/appliers.ts'];
-    // `onUserEdit` reaches the applier for a specialty key and a format entry alike, which is what makes the
-    // policy the manifest's rather than a property of whichever compiler writes the entry
-    expect(appliers).toContain(
-      `export const appliers: ContentApplier[] = [\n  createFormatApplier({"key":"actions","entities":["Action"],"identity":["label"],"onUserEdit":"offer"}),`,
-    );
-    expect(appliers).toContain('  createFlowApplier(),');
     expect(appliers).toContain(
       '  createFormatApplier({"key":"memos","entities":["Memo"],"identity":["title","parent"],"relKind":"has_memo","media":true,"onUserEdit":"offer"}),',
     );
@@ -589,7 +584,7 @@ describe('generated appliers', () => {
           content: {
             formats: {
               notes: { format: 'markdown-tree', entity: 'Note' },
-              actions2: { format: 'json', entity: 'Action', identity: ['label'] },
+              papers: { format: 'json', entity: 'Document', identity: ['title'] },
             },
           },
         },
@@ -601,7 +596,7 @@ describe('generated appliers', () => {
       `Content format "notes": entity "Memo" isn't declared by this pack, its dependencies or the SDK`,
     );
     await expect(
-      generate({ content: { formats: { notes: { format: 'markdown-tree', entity: 'Action', tree: { branchEntity: 'Folder' } } } } }),
+      generate({ content: { formats: { notes: { format: 'markdown-tree', entity: 'Document', tree: { branchEntity: 'Folder' } } } } }),
     ).rejects.toThrow(`entity "Folder" isn't declared`);
   });
 
@@ -630,166 +625,6 @@ describe('generated appliers', () => {
   });
 });
 
-describe('generated flow helpers', () => {
-  const helpers = (exports: string[], name: string) => ({ exports, module: `// ${name} module`, types: `// ${name} types` });
-
-  it("types a step helper's options with the step's DSL node fields", async () => {
-    write(
-      'src/steps/pour/types.ts',
-      "export interface DSLPourNode { type: 'pour'; cup: string; size?: 'small' | 'large'; [key: string]: unknown }\n",
-    );
-    write(
-      'src/steps/pour/build.ts',
-      "export const compile = () => ({ entity: {}, relations: [] });\nexport const validate = () => [];\nexport const getLabel = () => '';\n",
-    );
-    const files = await generate({
-      steps: {
-        pour: {
-          node: { label: 'Pour' },
-          build: {
-            compile: 'src/steps/pour/build.ts#compile',
-            validate: 'src/steps/pour/build.ts#validate',
-            getLabel: 'src/steps/pour/build.ts#getLabel',
-          },
-          types: 'src/steps/pour/types.ts',
-          dsl: { primaryField: 'cup' },
-        },
-      },
-    });
-
-    expect(files['src/__generated__/flow-helpers.ts']).toContain(
-      "export function pour(cup: string, opts?: { [K in keyof DSLPourNode as K extends 'type' | 'cup' ? never : K]: DSLPourNode[K] }): DSLStepNode {",
-    );
-  });
-
-  it('names helpers in camelCase, splitting step types and track fields on - and _', async () => {
-    write('src/steps/pour-cup/types.ts', "export interface DSLPourCupNode { type: 'pour-cup'; cup: string; [key: string]: unknown }\n");
-    for (const dir of ['pour-cup', 'keep-alive', 'stop-now'])
-      write(
-        `src/steps/${dir}/build.ts`,
-        "export const compile = () => ({ entity: {}, relations: [] });\nexport const validate = () => [];\nexport const getLabel = () => '';\n",
-      );
-    write('src/steps/every-day/build.ts', 'export function compile() { return {}; } export function decompile() { return {}; }\n');
-    const files = await generate({
-      steps: {
-        'pour-cup': {
-          node: { label: 'Pour cup' },
-          build: {
-            compile: 'src/steps/pour-cup/build.ts#compile',
-            validate: 'src/steps/pour-cup/build.ts#validate',
-            getLabel: 'src/steps/pour-cup/build.ts#getLabel',
-          },
-          types: 'src/steps/pour-cup/types.ts',
-          dsl: { primaryField: 'cup' },
-        },
-        keep_alive: {
-          node: { label: 'Keep alive' },
-          build: {
-            compile: 'src/steps/keep-alive/build.ts#compile',
-            validate: 'src/steps/keep-alive/build.ts#validate',
-            getLabel: 'src/steps/keep-alive/build.ts#getLabel',
-          },
-          dsl: {},
-        },
-        'stop-now': {
-          node: { label: 'Stop' },
-          build: {
-            compile: 'src/steps/stop-now/build.ts#compile',
-            validate: 'src/steps/stop-now/build.ts#validate',
-            getLabel: 'src/steps/stop-now/build.ts#getLabel',
-          },
-          dsl: { defaultLabel: 'Stop' },
-        },
-        'every-day': {
-          node: { label: 'Every day' },
-          kind: 'trigger',
-          trigger: {
-            trackField: 'every_day',
-            compile: 'src/steps/every-day/build.ts#compile',
-            decompile: 'src/steps/every-day/build.ts#decompile',
-          },
-        },
-      },
-    });
-    const flowHelpers = files['src/__generated__/flow-helpers.ts'];
-
-    expect(flowHelpers).toContain('export function pourCup(cup: string, opts?:');
-    expect(flowHelpers).toContain("return { type: 'pour-cup', cup, ...opts };");
-    expect(flowHelpers).toContain('export function keepAlive(label?: string): DSLStepNode {');
-    expect(flowHelpers).toContain('export function stopNow(label: string = "Stop"): DSLStepNode {');
-    expect(flowHelpers).toContain('export function everyDay(every_day: string, exits: DSLStepNode[][], label?: string): Track {');
-    const { diagnostics } = ts.transpileModule(flowHelpers, { reportDiagnostics: true, compilerOptions: { module: ts.ModuleKind.ESNext } });
-    expect(diagnostics?.map((d) => ts.flattenDiagnosticMessageText(d.messageText, '\n'))).toEqual([]);
-  });
-
-  it("re-exports each dependency's flow helpers from the module its snapshot carries, except names already exported", async () => {
-    write('src/steps/pour/types.ts', "export interface DSLPourNode { type: 'pour'; cup: string }\n");
-    write(
-      'src/steps/pour/build.ts',
-      "export const compile = () => ({ entity: {}, relations: [] });\nexport const validate = () => [];\nexport const getLabel = () => '';\n",
-    );
-    const files = await generate(
-      {
-        steps: {
-          pour: {
-            node: { label: 'Pour' },
-            build: {
-              compile: 'src/steps/pour/build.ts#compile',
-              validate: 'src/steps/pour/build.ts#validate',
-              getLabel: 'src/steps/pour/build.ts#getLabel',
-            },
-            types: 'src/steps/pour/types.ts',
-            dsl: { primaryField: 'cup' },
-          },
-        },
-      },
-      {
-        'base-pack': { ...dependency({}), flowHelpers: helpers(['branch', 'entry', 'on', 'pour', 'schedule'], 'base-pack') },
-        'other-pack': { ...dependency({ id: 'other-pack' }), flowHelpers: helpers(['branch', 'every'], 'other-pack') },
-        'untyped-pack': dependency({ id: 'untyped-pack' }),
-      },
-    );
-    const flowHelpers = files['src/__generated__/flow-helpers.ts'];
-
-    expect(flowHelpers).toContain("export { branch, schedule } from './deps/base-pack.flow-helpers.js';");
-    expect(flowHelpers).toContain("export { every } from './deps/other-pack.flow-helpers.js';");
-    expect(flowHelpers).not.toContain('untyped-pack');
-    expect(flowHelpers).not.toContain('Record<string, unknown>');
-    expect(files['src/__generated__/deps/base-pack.flow-helpers.js']).toContain('// base-pack module');
-    expect(files['src/__generated__/deps/base-pack.flow-helpers.d.ts']).toContain('// base-pack types');
-  });
-
-  // An explicit re-export wins over the `export *` a custom helpers module arrives through, so one of the same name
-  // would hand this pack's flows the dependency's helper
-  it("keeps a step's custom helpers, whatever a dependency calls its own", async () => {
-    write(
-      'src/steps/pour/build.ts',
-      "export const compile = () => ({ entity: {}, relations: [] });\nexport const validate = () => [];\nexport const getLabel = () => '';\n",
-    );
-    write('src/steps/pour/helpers.ts', "export function pour() { return { type: 'pour' }; }\nexport * from './more';\n");
-    write('src/steps/pour/more.ts', "const branch = () => ({ type: 'pour' });\nexport { branch };\n");
-    const files = await generate(
-      {
-        steps: {
-          pour: {
-            node: { label: 'Pour' },
-            build: {
-              compile: 'src/steps/pour/build.ts#compile',
-              validate: 'src/steps/pour/build.ts#validate',
-              getLabel: 'src/steps/pour/build.ts#getLabel',
-            },
-            dsl: { helpers: 'src/steps/pour/helpers.ts' },
-          },
-        },
-      },
-      { 'base-pack': { ...dependency({}), flowHelpers: helpers(['branch', 'pour', 'schedule'], 'base-pack') } },
-    );
-
-    expect(files['src/__generated__/flow-helpers.ts']).toContain("export * from '../steps/pour/helpers.ts';");
-    expect(files['src/__generated__/flow-helpers.ts']).toContain("export { schedule } from './deps/base-pack.flow-helpers.js';");
-  });
-});
-
 /**
  * What `PACK_SNAPSHOT_FORMAT` covers: the snapshot's fields, the manifest's, the provenance kinds, the facade exports
  * a dependent's generated code imports, and the registration the app loads. When this fails, the snapshot's contract changed. If a CLI on the
@@ -811,7 +646,6 @@ describe('the snapshot format', () => {
     format: true,
     sdkVersion: true,
     provenance: true,
-    flowHelpers: true,
   };
   /** The snapshot's manifest, which a dependent's codegen reads (features, services, content formats, version…) */
   const MANIFEST_FIELDS: Record<keyof PackManifest, true> = {
@@ -846,7 +680,6 @@ describe('the snapshot format', () => {
     help: true,
     services: true,
     settings: true,
-    steps: true,
   };
   // No `id`: a feature's id is the key its entry sits under, which is what makes a duplicate unrepresentable
   const MANIFEST_FEATURE_FIELDS: Record<keyof PackFeatureEntry, true> = {
@@ -981,7 +814,6 @@ describe('the snapshot format', () => {
         'entityDestinations',
         'eventContracts',
         'facades',
-        'flowHelpers',
         'format',
         'help',
         'manifest',
@@ -1011,7 +843,7 @@ describe('the snapshot format', () => {
           'permissions',
           'version',
         ],
-        extensions: ['appExtensions', 'artifacts', 'blocks', 'commands', 'dsl', 'help', 'services', 'settings', 'steps', 'textEditor'],
+        extensions: ['appExtensions', 'artifacts', 'blocks', 'commands', 'dsl', 'help', 'services', 'settings', 'textEditor'],
         feature: [
           'commands',
           'description',
@@ -1089,7 +921,6 @@ describe('the snapshot format', () => {
         'PackEntityShapes',
         'PackFeatureSettings',
         'PackGroupSettings',
-        'PackStepNodes',
         'PackSurfaceEvents',
         'PackSurfaceState',
         'PackSystemAsks',

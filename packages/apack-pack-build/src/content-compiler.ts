@@ -1,17 +1,8 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import type { PackConfig, CompilePackOptions, CompilePackResult, PackModuleLoader } from './types.ts';
-import type { StepDefinition } from '@apackdev/sdk/steps';
 import type { PackContentPreviewItem } from '@apackdev/sdk/framework';
-import type { ValidationError, ValidationResult } from '@apackdev/sdk/build';
-import {
-  CONTENT_INDEX_FILE,
-  contentFile,
-  parseContentIndex,
-  type ContentIndex,
-  type ContentIndexEntry,
-  type ContentReference,
-} from '@apackdev/pack-format';
+import { CONTENT_INDEX_FILE, contentFile, parseContentIndex, type ContentIndex, type ContentIndexEntry } from '@apackdev/pack-format';
 import { importPackModule } from './module-loader.ts';
 import { EARS } from '@apackdev/sdk/types';
 import { COMMANDS_DOCUMENT_TYPE } from '@apackdev/sdk/commands';
@@ -31,34 +22,21 @@ import {
   type ContentItem,
 } from './content/items.ts';
 
-export type { ContentIndex, ContentIndexEntry, ValidationError, ValidationResult };
+export type { ContentIndex, ContentIndexEntry };
 
 // ============================================================================
 // Compiler interface
 // ============================================================================
 
-export interface CompilationContext {
-  /** Another specialty key's compiled data (flows validate against actions and prompts) */
-  getCompiled<T = unknown>(key: string): T | undefined;
-  /** The step definitions the pack compiles with (flows validate against them) */
-  steps: StepDefinition[];
-}
-
 export interface SpecialtyCompileContext {
   packDir: string;
-  /** The build owner's module loader, shared with formats and step definitions. */
+  /** The build owner's module loader, shared with formats. */
   importModule: PackModuleLoader;
 }
 
-/** The SDK's compiler for a specialty content key (actions, prompts, flows, documents, commands) */
+/** The SDK's compiler for a specialty content key (documents, commands) */
 export interface SpecialtyCompiler<T = unknown> {
   compile(sourcePath: string, context: SpecialtyCompileContext): Promise<T>;
-  /**
-   * Hard failures from `compile` that dropped entries. Reported and thrown before validation, so a
-   * dropped entry surfaces at its own source rather than as a downstream cross-entry reference error.
-   */
-  collectErrors?(data: T): string[];
-  validate?(data: T, context: CompilationContext): ValidationResult;
   /** What `<key>.content.json` holds; the compiled data itself when omitted */
   output?(data: T): unknown;
   /** The fields an item is matched on when its content key finds nothing; absent for a key matched only by content key */
@@ -69,8 +47,6 @@ export interface SpecialtyCompiler<T = unknown> {
   count(data: T): number;
   /** The items the import dialog lists, named as include sets name them */
   items(data: T): PackContentPreviewItem[];
-  /** Static dependency inspection; absence means analysis is unavailable, never that there are no references. */
-  references?(data: T, context: CompilationContext): ContentReference[];
 }
 
 export { CONTENT_INDEX_FILE };
@@ -144,8 +120,7 @@ async function loadCompiler(
 }
 
 /**
- * Compiles a pack's `content.sources` entries into `outputDir`, with the definitions it's given (or its pack config
- * loads): `<key>.content.json` for each entry,
+ * Compiles a pack's `content.sources` entries into `outputDir`, `<key>.content.json` for each entry,
  * `media/<key>/` for entries whose format has media, and `content.json` indexing them. Earlier
  * output there is removed first, including when compiling fails.
  */
@@ -156,12 +131,9 @@ export async function compilePack(options: CompilePackOptions): Promise<CompileP
   const log = options.log ?? console.log;
   const packConfig = await loadPackConfig(options);
 
-  const definitions = options.definitions ?? (await packConfig.loadDefinitions?.(importModule));
-
   log(`Compiling pack: ${packConfig.name}`);
   fs.mkdirSync(outputDir, { recursive: true });
 
-  const specialtyData = new Map<string, unknown>();
   const compiled: Array<{ key: string; media?: string; output: unknown; index: ContentIndexEntry }> = [];
   const errors: string[] = [];
 
@@ -205,8 +177,6 @@ export async function compilePack(options: CompilePackOptions): Promise<CompileP
     if (source.kind === 'specialty') {
       const specialty = SPECIALTY_COMPILERS[key];
       const data = await specialty.compile(sourcePath, { packDir, importModule });
-      for (const message of specialty.collectErrors?.(data) ?? []) errors.push(`${key}: ${message}`);
-      specialtyData.set(key, data);
       compiled.push({
         key,
         ...(specialty.media && { media: path.join(sourcePath, specialty.media) }),
@@ -264,19 +234,6 @@ export async function compilePack(options: CompilePackOptions): Promise<CompileP
 
   if (errors.length > 0) {
     throw new Error(`${errors.length} content source(s) failed to compile:\n${errors.map((e) => `  ✗ ${e}`).join('\n')}`);
-  }
-
-  const context: CompilationContext = {
-    getCompiled: <T>(key: string) => specialtyData.get(key) as T | undefined,
-    steps: definitions?.steps ?? [],
-  };
-  for (const [key, data] of specialtyData) {
-    const compiler = SPECIALTY_COMPILERS[key];
-    const result = compiler.validate?.(data, context);
-    if (result && !result.valid) {
-      throw new Error(`${key} validation errors:\n${result.errors.map((e) => `  ${e.path}: ${e.message}`).join('\n')}`);
-    }
-    if (compiler.references) compiled.find((entry) => entry.key === key)!.index.references = compiler.references(data, context);
   }
 
   const index: ContentIndex = { version: 1, packId: packConfig.name, entries: compiled.map(({ index }) => index) };

@@ -6,8 +6,6 @@ import { documentRepository } from '@apackdev/sdk/repositories';
 import { query } from '#generated/ears.ts';
 import { noteCommands, noteQueries } from '#features/notes/be/repository/index.ts';
 import { threadCommands, chatCommands } from '#features/threads/be/repository/index.ts';
-import { actionCommands, actionQueries } from '#features/actions/be/repository/index.ts';
-import { promptCommands, promptQueries } from '#features/prompts/be/repository/index.ts';
 import { libraryCommands, libraryQueries } from '#features/library/be/repository/index.ts';
 import { state } from '#generated/state.ts';
 import { libraryService } from '#features/library/be/services/library.ts';
@@ -101,58 +99,6 @@ describe('multi-row step transaction rollback across default-setup systems', () 
     } finally {
       app.stateSystem.stop(probe);
     }
-  });
-
-  it('actions: throwing mid-FEATURE_SETTINGS_UPDATED rolls back earlier action renames', async () => {
-    const first = actionCommands.create({ label: 'A1', actionFn: 'return 1', category: 'OldCat' });
-    const second = actionCommands.create({ label: 'A2', actionFn: 'return 2', category: 'OldCat' });
-    const app = await startApp({ systems: ['actions'] });
-
-    setTestWriteUnitEnforcement(true);
-    const realUpdate = actionCommands.update;
-    let calls = 0;
-    vi.spyOn(actionCommands, 'update').mockImplementation((...args) => {
-      calls++;
-      if (calls === 2) throw new Error('simulated failure on second action');
-      return realUpdate(...args);
-    });
-
-    await app.send('actions', {
-      type: 'FEATURE_SETTINGS_UPDATED',
-      settings: { categories: [{ name: 'NewCat' }] },
-      changes: { categories: { renames: [{ from: 'OldCat', to: 'NewCat' }], removed: [], added: [] } },
-    });
-
-    expect(calls).toBe(2);
-    expect(actionQueries.byId(first.id)?.category).toBe('OldCat');
-    expect(actionQueries.byId(second.id)?.category).toBe('OldCat');
-    expect(takeSystemErrors().length).toBeGreaterThan(0);
-  });
-
-  it('prompts: throwing mid-FEATURE_SETTINGS_UPDATED rolls back earlier prompt renames', async () => {
-    const first = promptCommands.create({ label: 'P1', templateFn: 'return "1"', category: 'OldCat' });
-    const second = promptCommands.create({ label: 'P2', templateFn: 'return "2"', category: 'OldCat' });
-    const app = await startApp({ systems: ['prompts'] });
-
-    setTestWriteUnitEnforcement(true);
-    const realUpdate = promptCommands.update;
-    let calls = 0;
-    vi.spyOn(promptCommands, 'update').mockImplementation((...args) => {
-      calls++;
-      if (calls === 2) throw new Error('simulated failure on second prompt');
-      return realUpdate(...args);
-    });
-
-    await app.send('prompts', {
-      type: 'FEATURE_SETTINGS_UPDATED',
-      settings: { categories: [{ name: 'NewCat' }] },
-      changes: { categories: { renames: [{ from: 'OldCat', to: 'NewCat' }], removed: [], added: [] } },
-    });
-
-    expect(calls).toBe(2);
-    expect(promptQueries.byId(first.id)?.category).toBe('OldCat');
-    expect(promptQueries.byId(second.id)?.category).toBe('OldCat');
-    expect(takeSystemErrors().length).toBeGreaterThan(0);
   });
 
   it('library: throwing mid-DELETE_ITEMS rolls back earlier document deletions and enforces step writes', async () => {

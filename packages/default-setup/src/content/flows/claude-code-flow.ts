@@ -1,22 +1,18 @@
-import type { FlowDSL } from '@apackdev/sdk/build';
-import { entry, on, keepAlive, action, branch } from '#extensions/steps/flow-helpers.ts';
+import { entry, on, action, branch, type FlowDSL } from '#features/brain/be/words.ts';
 
 /**
  * Claude Code mode flow.
  *
  * Listens for `user.message` events and routes to the Claude Code Chat
  * action only when the user is in `Claude Code` mode. Any other mode (`chat`,
- * `note`, `Birth`, …) flows past this track untouched — the switch node
- * emits a `noMatch` completion and the chain ends without firing any
- * action. See `src/extensions/steps/switch/runtime.ts`
- * for the runtime semantics of "no condition matched, no else".
+ * `note`, `Birth`, …) passes this track untouched.
  *
  * The `phase` sub-value (the phase's id, `plan` / `edit`) is passed through so
  * the chat action can prefix a phase-aware system prompt hint.
  */
 export default {
   'Claude Code': [
-    entry([action('CC: Reconcile State', { label: 'reconcile' })], [keepAlive()]),
+    entry([action('CC: Reconcile State', { label: 'reconcile' })]),
     on(
       'user.message',
       [

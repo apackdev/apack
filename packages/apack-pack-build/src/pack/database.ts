@@ -3,7 +3,7 @@
 import type { EngineSchema } from '@elmdb/ears';
 import { createTemporaryDatabases } from '@elmdb/ears/database';
 import type { BuiltPackManifest } from '@apackdev/sdk/framework';
-import { _withSdkIndexes, SDK_ENTITIES, SDK_REL_KINDS, SDK_RELATION_RULES, SDK_ROLES, SDK_ROW_RULES } from '@apackdev/sdk/types';
+import { _withSdkIndexes, SDK_ENTITIES, SDK_REL_KINDS, SDK_RELATION_RULES, SDK_ROW_RULES } from '@apackdev/sdk/types';
 
 /** What the database doesn't take of what a pack stores, each as the engine says it */
 export function databaseProblems({ features }: BuiltPackManifest): string[] {
@@ -30,7 +30,7 @@ function schemaWith(features: ReadonlyArray<BuiltPackManifest['features'][string
   return {
     types: { ...Object.fromEntries(sdkTypes), ...declared('entities') },
     relations: { ...Object.fromEntries(sdkRelations), ...declared('relations') },
-    roles: [...Object.values(SDK_ROLES), ...features.flatMap(({ roles = [] }) => roles)],
+    roles: features.flatMap(({ roles = [] }) => roles),
     ranks: declared('ranks'),
   };
 }

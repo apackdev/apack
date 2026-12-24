@@ -37,18 +37,6 @@ function fixture() {
         parted: { schema: { type: 'object' }, defaults: {}, layout: [{ component: 'src/Cache.vue' }, { component: 'src/Backup.vue' }] },
         drawn: { schema: { type: 'object', properties: { name: { type: 'string' } } }, defaults: {}, layout: [{ fields: ['name'] }] },
       },
-      steps: {
-        note: {
-          node: { label: 'Note' },
-          fe: {
-            colorKey: 'blue',
-            nodeConfig: { icon: 'File', category: 'data', connectionRules: { inputs: 1, outputs: 1 } },
-            components: { form: 'src/form.vue' },
-            layout: { hasInput: true, getHeight: 'src/layout.ts#getHeight' },
-          },
-        },
-        trigger: { kind: 'trigger', node: { label: 'Trigger' } },
-      },
       artifacts: { text: { icon: 'File', fe: 'src/text.vue' } },
       blocks: { note: { kind: 'input', fe: 'src/block.vue' } },
       appExtensions: { toolbar: 'src/toolbar.vue' },
@@ -72,19 +60,6 @@ function fixture() {
     },
     settingsForms: { preferences: component },
     settingsParts: { parted: { 'src/Cache.vue': component, 'src/Backup.vue': component } },
-    steps: [
-      {
-        type: 'note',
-        node: { label: 'Note' },
-        fe: {
-          colorKey: 'blue',
-          nodeConfig: { icon: component, category: 'data', connectionRules: { inputs: 1, outputs: 1 } },
-          components: { form: component },
-          layout: { hasInput: true, getHeight },
-        },
-      },
-      { type: 'trigger', kind: 'trigger', node: { label: 'Trigger' } },
-    ],
     artifacts: [{ type: 'text', fe: { icon: component, component } }],
     blocks: [{ type: 'note', kind: 'input', fe: { component } }],
     appExtensions: { toolbar: component },
@@ -128,7 +103,7 @@ describe('frontend declaration binding', () => {
     [
       'foreign role',
       (r: Record<string, unknown>) => {
-        r.features = { ...(r.features as object), notes: { designation: 'brain' } };
+        r.features = { ...(r.features as object), notes: { designation: 'other' } };
       },
       'designation',
     ],
@@ -215,62 +190,6 @@ describe('frontend declaration binding', () => {
         r.settingsForms = null;
       },
       'settingsForms',
-    ],
-    [
-      'missing step',
-      (r: Record<string, unknown>) => {
-        r.steps = [];
-      },
-      'steps',
-    ],
-    [
-      'duplicate step',
-      (r: Record<string, unknown>) => {
-        r.steps = [{ type: 'note' }, { type: 'note' }];
-      },
-      'steps',
-    ],
-    [
-      'undeclared runtime facet',
-      (r: Record<string, unknown>) => {
-        (r.steps as Record<string, unknown>[])[0].runtime = {};
-      },
-      'runtime',
-    ],
-    [
-      'missing node facet',
-      (r: Record<string, unknown>) => {
-        delete (r.steps as Record<string, unknown>[])[0].node;
-      },
-      'node',
-    ],
-    [
-      'changed node label',
-      (r: Record<string, unknown>) => {
-        (r.steps as Record<string, unknown>[])[0].node = { label: 'Different' };
-      },
-      'node',
-    ],
-    [
-      'changed node defaults',
-      (r: Record<string, unknown>) => {
-        (r.steps as Record<string, unknown>[])[0].node = { label: 'Note', defaults: { foreign: true } };
-      },
-      'node',
-    ],
-    [
-      'missing frontend facet',
-      (r: Record<string, unknown>) => {
-        delete (r.steps as Record<string, unknown>[])[0].fe;
-      },
-      '.fe',
-    ],
-    [
-      'changed step kind',
-      (r: Record<string, unknown>) => {
-        (r.steps as Record<string, unknown>[])[0].kind = 'trigger';
-      },
-      'kind',
     ],
     [
       'foreign artifact',
@@ -498,85 +417,6 @@ it('captures editor membership while preserving executable extension objects', (
   expect(registry.textEditor()[0].binding.extensions!.example).toBe(extension);
   expect(Object.isFrozen(registry.textEditor()[0].binding.extensions)).toBe(true);
   expect(Object.isFrozen(extension)).toBe(false);
-});
-
-it('checks step presentation, component membership and callable layouts without invoking bindings', () => {
-  const { manifest, registration, component, getHeight } = fixture();
-  const step = registration.steps[0].fe!;
-  const changes: [string, unknown, string][] = [
-    ['colorKey', 'red', 'fe.colorKey'],
-    ['nodeConfig', { ...step.nodeConfig, category: 'logic' }, 'fe.nodeConfig.category'],
-    ['nodeConfig', { ...step.nodeConfig, icon: 'File' }, 'fe.nodeConfig.icon'],
-    ['nodeConfig', { ...step.nodeConfig, connectionRules: { inputs: 0, outputs: 1 } }, 'fe.nodeConfig.connectionRules'],
-    ['components', {}, 'fe.components'],
-    ['components', { form: 'src/form.vue' }, 'fe.components'],
-    ['components', { form: component, node: component }, 'fe.components'],
-    ['layout', { hasInput: false, getHeight }, 'fe.layout.hasInput'],
-    ['layout', { hasInput: true, getHeight: 'src/layout.ts#getHeight' }, 'fe.layout.getHeight'],
-    ['layout', { hasInput: true, getHeight, getPorts: vi.fn() }, 'fe.layout'],
-  ];
-  for (const [key, value, path] of changes) {
-    expect(
-      frontendBindingProblem(manifest, {
-        ...registration,
-        steps: [{ ...registration.steps[0], fe: { ...step, [key]: value } }, registration.steps[1]],
-      }),
-      key,
-    ).toContain(`steps.note.${path}`);
-  }
-  expect(frontendBindingProblem(manifest, registration)).toBeUndefined();
-  expect(component.render).not.toHaveBeenCalled();
-  expect(getHeight).not.toHaveBeenCalled();
-});
-
-it('checks admitted native steps and owns their data while preserving executable component identities', () => {
-  const render = vi.fn();
-  const component = { render };
-  const getHeight = vi.fn(() => 70);
-  const node = { label: 'Memo', defaults: { tags: ['draft'] } };
-  const config = { icon: component, category: 'data' as const, connectionRules: { inputs: 1, outputs: 1 } };
-  const registration = {
-    id: 'native',
-    steps: [
-      {
-        type: 'memo',
-        node,
-        fe: { colorKey: 'blue', nodeConfig: config, components: { form: component }, layout: { hasInput: true, getHeight } },
-      },
-    ],
-  };
-  const declaration = {
-    id: 'native',
-    steps: {
-      memo: {
-        node: structuredClone(node),
-        fe: {
-          colorKey: 'blue',
-          nodeConfig: { ...config, icon: 'Box' },
-          components: { form: 'native.vue' },
-          layout: { hasInput: true, getHeight: 'native.ts#getHeight' },
-        },
-      },
-    },
-  };
-  const packs = createNativeFrontendTestRegistry([declaration]);
-  packs.registerFixture(registration);
-  const accepted = packs.stepBindings().get('memo')!.binding;
-  expect(accepted.fe!.nodeConfig.icon).toBe(component);
-  expect(accepted.fe!.components!.form).toBe(component);
-  expect(accepted.fe!.layout!.getHeight).toBe(getHeight);
-  node.defaults.tags.push('Caller mutation');
-  config.connectionRules.inputs = 99;
-  registration.steps[0].fe.components.form = { render: vi.fn() };
-  registration.steps.length = 0;
-  expect(accepted.node!.defaults!.tags).toEqual(['draft']);
-  expect(accepted.fe!.nodeConfig.connectionRules.inputs).toBe(1);
-  expect(accepted.fe!.components!.form).toBe(component);
-  expect(Reflect.set(accepted.fe!.layout!, 'hasInput', false)).toBe(false);
-  expect(() => packs.replaceFixture({ id: 'native', steps: [{ type: 'memo', node: { label: 'Changed' } }] })).toThrow('steps.memo.node');
-  expect(packs.stepBindings().get('memo')?.binding).toBe(accepted);
-  expect(render).not.toHaveBeenCalled();
-  expect(getHeight).not.toHaveBeenCalled();
 });
 
 it('admits declared native artifacts, blocks and feature designations', () => {

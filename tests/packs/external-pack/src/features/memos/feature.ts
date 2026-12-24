@@ -1,15 +1,16 @@
-import { defineFeature } from '@apackdev/sdk/define';
+import { defineFeature, type ServicesOf } from '@apackdev/sdk/define';
 import { artifacts } from '../../extensions/artifacts/artifacts.ts';
 import { blocks } from '../../extensions/blocks/blocks.ts';
-import { steps } from '../../extensions/steps/steps.ts';
 import { memoQueries } from './be/repository.ts';
 import { memoStamp } from './be/stamp-service.ts';
 import { memosSystem } from './be/system.ts';
 import { Memo } from './entities.ts';
+import { flowEvents } from './flow-events.ts';
 import { settings } from './settings.ts';
+import { stamp } from './steps/stamp.ts';
 
 export const memos = defineFeature({
-  description: 'Write memos and run reminder flows.',
+  description: 'Write memos, and have flows write them.',
   entities: { Memo },
   settings,
   settingsForm: './fe/settings.vue',
@@ -34,7 +35,12 @@ export const memos = defineFeature({
     },
     categories: { memos: { label: 'Memos', icon: 'StickyNote', useItems: './fe/references.ts' } },
   },
-  steps,
+  flowEvents,
+  steps: { stamp },
   artifacts,
   blocks,
 });
+
+declare module '@apackdev/sdk/define' {
+  interface ScriptServices extends ServicesOf<typeof memos> {}
+}

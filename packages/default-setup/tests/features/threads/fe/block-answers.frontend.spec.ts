@@ -51,7 +51,6 @@ beforeEach(() => {
       status: () => 'ready',
       references: () => [],
       frontend: () => [],
-      steps: () => [],
       artifacts: () => [],
       blocks: () => declared,
       events: () => [],

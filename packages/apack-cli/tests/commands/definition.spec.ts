@@ -41,6 +41,18 @@ it('adds to what is there, in the form it is written in', () => {
   expect(changed('\n  features: {\n    // none yet\n  },\n', add)).toBe('\n  features: {\n    // none yet\n    git,\n  },\n');
 });
 
+it('adds to a list, and writes one where there is none yet', () => {
+  const append = (definition: Definition) => definition.append('scripts', 'greet');
+  expect(changed("\n  id: 'demo',\n", append)).toBe("\n  id: 'demo',\n  scripts: [greet],\n");
+  expect(changed(' scripts: [] ', append)).toBe(' scripts: [greet] ');
+  expect(changed('\n  scripts: [notify],\n', append)).toBe('\n  scripts: [notify, greet],\n');
+  expect(changed('\n  scripts: [\n    notify, // the first\n  ],\n', append)).toBe(
+    '\n  scripts: [\n    notify, // the first\n    greet,\n  ],\n',
+  );
+  expect(() => changed(' scripts: [notify, greet] ', append)).toThrow('pack.ts already lists greet in its `scripts`');
+  expect(() => changed(' scripts: shipped ', append)).toThrow('pack.ts takes its `scripts` from elsewhere (`shipped`)');
+});
+
 it('makes the objects on the way to it, and gives each part its line where one is too long', () => {
   const added = changed("\n  id: 'demo',\n", (definition) => {
     definition.add(['migrations', 'pack'], '0.2.0', 'pack_0_2_0');
@@ -105,18 +117,18 @@ it("finds the feature to add to: the one asked for, or the pack's first", () => 
 it('finds the folder the pack keeps its content of a kind in, and names one where there is none', () => {
   const folderOf = (inside: string) => {
     const root = pack({ 'pack.ts': `export default definePack({${inside}});\n` });
-    return [contentFolder(root, 'prompts'), read(root)];
+    return [contentFolder(root, 'documents'), read(root)];
   };
-  expect(folderOf(" content: { prompts: './src/templates' } ")[0]).toEqual({ folder: 'src/templates', added: false });
-  expect(folderOf(" content: { prompts: { path: './src/templates', onUserEdit: 'offer' } } ")[0]).toEqual({
+  expect(folderOf(" content: { documents: './src/templates' } ")[0]).toEqual({ folder: 'src/templates', added: false });
+  expect(folderOf(" content: { documents: { path: './src/templates', onUserEdit: 'offer' } } ")[0]).toEqual({
     folder: 'src/templates',
     added: false,
   });
   expect(folderOf(" id: 'demo' ")).toEqual([
-    { folder: 'src/content/prompts', added: true },
-    "export default definePack({ id: 'demo', content: { prompts: './src/content/prompts' } });\n",
+    { folder: 'src/content/documents', added: true },
+    "export default definePack({ id: 'demo', content: { documents: './src/content/documents' } });\n",
   ]);
-  expect(() => folderOf(' content: { prompts: folder } ')).toThrow("pack.ts doesn't write out where its prompts are");
+  expect(() => folderOf(' content: { documents: folder } ')).toThrow("pack.ts doesn't write out where its documents are");
 });
 
 it('writes text as code that says the same', () => {

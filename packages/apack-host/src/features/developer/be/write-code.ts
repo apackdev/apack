@@ -39,10 +39,10 @@ query.trashed('Thread')            those in the trash. query.withTrashed('Thread
 These follow, and what they answer can be narrowed again:
   .where('field', value)           it is the value, or a list that has it
   .where('field', (value) => …)    a test of the whole value
-  .has('field')  .lacks('field')  .ofType('Thread')  .withRole('root_flow')  .within(ids)
+  .has('field')  .lacks('field')  .ofType('Thread')  .withRole('pinned')  .within(ids)
   .linkedTo('contains', id)        it has that link to id. Without an id: to anything
   .linkedFrom('contains', id)      id has that link to it. .unlinkedTo and .unlinkedFrom are the opposites
-  .out('contains', 'Message')      the rows it is linked to. .in('contains', 'Flow'): the rows linked to it
+  .out('contains', 'Message')      the rows it is linked to. .in('contains', 'Thread'): the rows linked to it
   .orderBy('field', 'desc')  .reverse()  .distinct('field')  .limit(20)
 
 One of these comes last, and answers a plain value:
@@ -67,7 +67,7 @@ These follow each of the three, one after another:
   .set('field', value)  .setMany({ … })  .delete('field')  .merge('object', { … })
   .append('list', item)  .removeAt('list', index)  .removeValue('list', item)
   .link('contains', otherId)  .link('contains', otherId, { info })  .unlink('contains', otherId)  .unlinkAll()
-  .grant('root_flow')  .revoke('root_flow')  .grantExclusive('root_flow', idsThatHaveIt)
+  .grant('pinned')  .revoke('pinned')  .grantExclusive('pinned', idsThatHaveIt)
   .trash()  .restore()
   .id()                                    its id, and nothing after it
   .destroy()                               deletes it for good, and nothing after it

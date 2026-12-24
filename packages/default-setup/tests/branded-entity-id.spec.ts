@@ -11,16 +11,16 @@ describe('Branded EntityId — phantom type parameter', () => {
     expectTypeOf<IdOf>().toEqualTypeOf<IdOf<string>>();
   });
 
-  it('EntityId<"Action"> is assignable to EntityId<string>', () => {
-    expectTypeOf<IdOf<'Action'>>().toMatchTypeOf<IdOf>();
+  it('EntityId<"Script"> is assignable to EntityId<string>', () => {
+    expectTypeOf<IdOf<'Script'>>().toMatchTypeOf<IdOf>();
   });
 
   it('EntityId retains template literal pattern', () => {
     expectTypeOf<'act-123'>().toMatchTypeOf<IdOf>();
   });
 
-  it('EntityId<"Action"> is distinct from EntityId<"Thread">', () => {
-    expectTypeOf<IdOf<'Action'>>().not.toEqualTypeOf<IdOf<'Thread'>>();
+  it('EntityId<"Script"> is distinct from EntityId<"Thread">', () => {
+    expectTypeOf<IdOf<'Script'>>().not.toEqualTypeOf<IdOf<'Thread'>>();
   });
 
   it("a plain id is accepted where a tagged one is expected; another entity's id is not", () => {
@@ -45,8 +45,8 @@ describe('Branded EntityId — phantom type parameter', () => {
 // ─── newId overloads ────────────────────────────────────────────
 
 describe('Branded EntityId — newId overloads', () => {
-  it('newId(Entity.Action) returns EntityId<"Action">', () => {
-    expectTypeOf(newId('Action')).toEqualTypeOf<IdOf<'Action'>>();
+  it('newId(Entity.Script) returns EntityId<"Script">', () => {
+    expectTypeOf(newId('Script')).toEqualTypeOf<IdOf<'Script'>>();
   });
 
   it('newId(Entity.Thread) returns EntityId<"Thread">', () => {
@@ -72,8 +72,8 @@ describe('Branded EntityId — newId overloads', () => {
 
 describe('Branded EntityId — the row with an id', () => {
   it("pickOne() on a branded id returns that entity's shape", () => {
-    const row = (id: IdOf<'Action'>) => query.ids(id).pickOne();
-    expectTypeOf(row).returns.toEqualTypeOf<ShapeOf<PackShapes, 'Action'> | undefined>();
+    const row = (id: IdOf<'Script'>) => query.ids(id).pickOne();
+    expectTypeOf(row).returns.toEqualTypeOf<ShapeOf<PackShapes, 'Script'> | undefined>();
   });
 
   it('an unbranded id is typed by ofType, which checks the entity rather than asserting its shape', () => {
@@ -85,9 +85,9 @@ describe('Branded EntityId — the row with an id', () => {
 // ─── branded id flows through QueryBuilder ─────────────────────────────
 
 describe('Branded EntityId — integration with QueryBuilder', () => {
-  it('query(Entity.Action) ids are tagged with Action', () => {
-    type Result = ReturnType<QueryBuilder<'Action', PackSchema>['ids']>;
-    expectTypeOf<Result>().toEqualTypeOf<IdOf<'Action'>[]>();
+  it('query(Entity.Script) ids are tagged with Script', () => {
+    type Result = ReturnType<QueryBuilder<'Script', PackSchema>['ids']>;
+    expectTypeOf<Result>().toEqualTypeOf<IdOf<'Script'>[]>();
   });
 
   it('an id from a query types the next lookup without an explicit shape', () => {
@@ -104,7 +104,7 @@ describe('Branded EntityId — integration with QueryBuilder', () => {
   });
 
   it('newId returns branded id compatible with query input', () => {
-    type CreatedId = ReturnType<typeof newId<'Action'>>;
+    type CreatedId = ReturnType<typeof newId<'Script'>>;
     expectTypeOf<CreatedId>().toMatchTypeOf<IdOf>();
   });
 });

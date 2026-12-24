@@ -9,7 +9,6 @@ import { manualClock } from '@apackdev/state/testing';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { resetTestData } from '@apackdev/testing/harness';
 import browserState from '#features/browser/fe/state.ts';
-import flowsState from '#features/flows/fe/state.ts';
 import { explorerState } from '#features/code/fe/features/explorer/state.ts';
 import codeState from '#features/code/fe/state.ts';
 import { codeSystem as code, type CodeShape } from '#features/code/be/system.ts';
@@ -76,7 +75,7 @@ describe('state snapshot plain-data purity', () => {
     assertPlainData(codeSnap!.data, 'code.data');
     expect(() => JSON.stringify(codeSnap!.data)).not.toThrow();
 
-    const childSlots = ['explorer', 'search', 'codeActions', 'codePrompts'] as const;
+    const childSlots = ['explorer', 'search'] as const;
 
     let inspected = 0;
     for (const slot of childSlots) {
@@ -96,7 +95,7 @@ describe('state snapshot plain-data purity', () => {
     expect(() => JSON.stringify(fileWatcherSnap!.data)).not.toThrow();
     inspected++;
 
-    expect(inspected).toBe(5);
+    expect(inspected).toBe(3);
 
     const sourceControlHandle = sys.start('default-setup/sourceControl', sourceControlSystem);
     sys.send(sourceControlHandle, { type: 'FOLDER_SHOWN', directory: dir });
@@ -128,7 +127,6 @@ describe('state snapshot plain-data purity', () => {
         follow: () => ({ stop: () => {} }),
       });
 
-      const flowsHandle = sys.start('default-setup/flows', flowsState);
       const browserHandle = sys.start('default-setup/browser', browserState);
       const explorerHandle = sys.start('default-setup/code/explorer', explorerState);
       const codeHandle = sys.start('default-setup/code', codeState);
@@ -149,7 +147,6 @@ describe('state snapshot plain-data purity', () => {
       expect(codeSnap.data.pendingPersistedMetadata?.['/src/a.ts']).toMatchObject({ isPinned: true, groupId: 'g-1' });
 
       const allSnapshots = [
-        ['flows', sys.read(flowsHandle)],
         ['browser', browserSnap],
         ['explorer', explorerSnap],
         ['code', codeSnap],

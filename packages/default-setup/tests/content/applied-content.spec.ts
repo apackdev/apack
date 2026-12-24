@@ -1,6 +1,6 @@
 // The applied content over this pack's real compiled content: what an apply records for all of it, and what a
-// second apply then decides. This is the gate that says the merge is right about 80-odd real items, which no
-// table of constructed cases can (`apack-sdk/tests/content/merge.spec.ts` is that table).
+// second apply then decides: a note, and the folder of the chat's commands with a document for each part of it. The
+// table of constructed cases is `apack-sdk/tests/content/merge.spec.ts`.
 //
 // The subject is derived from the compiled index rather than listed here: a spec that reports nothing may have
 // looked at nothing, and the index is what declares what there is to look at.
@@ -35,16 +35,13 @@ const made = new Map<string, string>();
 interface Variant {
   /** Every `contentHash` made different, so a re-apply has something to write; a string names the suffix */
   bump?: true | string;
-  /** One field of the first action, given a new value */
+  /** One field of the first note, given a new value */
   change?: [field: string, value: string];
   /** One content key emptied of its items, as a pack dropping that content would leave it */
   drop?: string;
 }
 
-/**
- * The built artifacts in a scratch directory, in a given variant. Copied rather than compiled: `compilePack`
- * would run esbuild once per action and once per prompt for content the build has already produced.
- */
+/** What the build wrote, in a scratch directory and in a given variant */
 function compiledDir(variant: Variant = {}): string {
   const memo = made.get(JSON.stringify(variant));
   if (memo) return memo;
@@ -61,7 +58,7 @@ function compiledDir(variant: Variant = {}): string {
 function vary(file: string, body: string, { bump, change, drop }: Variant): string {
   const parsed = JSON.parse(body) as { records?: Array<Record<string, unknown>> };
   if (drop && file === `${drop}.content.json`) return JSON.stringify({ records: [] });
-  if (change && file === 'actions.content.json' && parsed.records?.[0]) parsed.records[0][change[0]] = change[1];
+  if (change && file === 'notes.content.json' && parsed.records?.[0]) parsed.records[0][change[0]] = change[1];
   return JSON.stringify(parsed, (key, value) =>
     bump && key === 'contentHash' && typeof value === 'string' ? `${value}-${bump === true ? 'bumped' : bump}` : value,
   );
@@ -76,7 +73,8 @@ function apply(dir: string, previous?: ApplyRecord) {
 const attr = <T>(id: IdOf, name: string): T | null =>
   ((query.ids([id]).pickAll()[0] as Record<string, unknown> | undefined)?.[name] as T | null) ?? null;
 
-const isFlow = (item: AppliedItem) => item.entityType === 'Flow';
+/** One of the chat's commands: the user is offered what the pack makes of one they changed */
+const firstCommand = ({ written }: ApplyRecord) => [...written].find(([, { entityType }]) => entityType === 'Document')!;
 
 /** The parts whose hash differs between two runs' records of the same item */
 function moved(before: Map<string, AppliedItem>, after: Map<string, AppliedItem>): Record<string, string[]> {
@@ -112,14 +110,8 @@ describe('the applied content over this pack’s real content', () => {
     const entries = writtenEntries();
     const declared = entries.reduce((total, entry) => total + (entry.count ?? 0), 0);
 
-    expect(entries.map((entry) => entry.key).sort(), 'the pack stopped applying a key this spec covers').toEqual([
-      'actions',
-      'commands',
-      'flows',
-      'notes',
-      'prompts',
-    ]);
-    expect(declared, 'the index declares nothing, so every case here would pass over nothing').toBeGreaterThan(50);
+    expect(entries.map((entry) => entry.key).sort(), 'the pack stopped applying a key this spec covers').toEqual(['commands', 'notes']);
+    expect(declared, 'the index declares nothing, so every case here would pass over nothing').toBeGreaterThan(1);
     expect(first.record.written.size, 'an entry per declared item').toBe(declared);
     expect(
       [...first.record.written].filter(([, item]) => Object.keys(item.parts).length === 0),
@@ -145,7 +137,6 @@ describe('the applied content over this pack’s real content', () => {
     const disagree: Record<string, { parts: string[]; fields: string[] }> = {};
     let compared = 0;
     for (const [key, item] of first.record.written) {
-      if (isFlow(item)) continue;
       const id = contentEntity(item.entityType, key)?.id;
       if (!id) continue;
       compared++;
@@ -153,26 +144,8 @@ describe('the applied content over this pack’s real content', () => {
       const missing = Object.keys(item.parts).filter((part) => !stored.includes(part));
       if (missing.length > 0) disagree[key] = { parts: Object.keys(item.parts).sort(), fields: stored.sort() };
     }
-    expect(compared, 'no entity was found to compare against').toBeGreaterThan(50);
+    expect(compared, 'an entity for every item').toBe(first.record.written.size);
     expect(disagree, 'a part names a field its entity does not hold').toEqual({});
-  });
-
-  /** And for a flow, the three shapes its parts take: its own fields, a part per node, and the wiring */
-  it('records a flow’s own fields, each of its nodes, and its wiring', () => {
-    const flows = [...first.record.written].filter(([, item]) => isFlow(item));
-    expect(flows.length, 'no flow was recorded').toBeGreaterThan(0);
-
-    for (const [key, item] of flows) {
-      const id = contentEntity(item.entityType, key)!.id;
-      const nodes = Object.keys(item.parts).filter((part) => part.startsWith('node:'));
-      const live = query
-        .ids(id)
-        .out('contains' as string, 'Node' as string)
-        .ids();
-      expect(nodes.map((part) => part.slice('node:'.length)).sort(), `${key}'s node parts`).toEqual([...live].sort());
-      expect(item.parts.fields, `${key} records its own fields`).toBeDefined();
-      expect(item.parts.edges, `${key} records its wiring`).toBeDefined();
-    }
   });
 
   /**
@@ -193,11 +166,11 @@ describe('the applied content over this pack’s real content', () => {
    * parts add over a digest over the item, which can only say that something in it changed.
    */
   it('moves one part when one field of the content changes', () => {
-    const again = apply(compiledDir({ bump: true, change: ['description', 'rewritten upstream'] }), first.record);
+    const again = apply(compiledDir({ bump: true, change: ['content', 'rewritten upstream'] }), first.record);
 
     const changes = moved(first.record.written, again.record.written);
     expect(Object.keys(changes), 'one item changed, so one item has a moved part').toHaveLength(1);
-    expect(Object.values(changes)[0], 'and only the field that changed').toEqual(['description']);
+    expect(Object.values(changes)[0], 'and only the field that changed').toEqual(['content']);
   });
 
   /**
@@ -212,29 +185,29 @@ describe('the applied content over this pack’s real content', () => {
   });
 
   /**
-   * **The user's edit to one field of one item is kept, and named** — and nothing else of this pack's 80-odd
-   * items is held back by it, which is the freeze the plan was written to end.
+   * **The user's edit to one field of one item is kept, and named** — and nothing else of this pack is held back
+   * by it.
    */
   it('keeps the user’s edit to one item, names the part, and applies the rest', () => {
-    const [key, item] = [...first.record.written].find(([, value]) => !isFlow(value) && 'description' in value.parts)!;
+    const [key, item] = firstCommand(first.record);
     const id = contentEntity(item.entityType, key)!.id;
-    untypedWrite(id).set('description' as string, 'mine');
+    untypedWrite(id).set('tags' as string, ['mine']);
 
     const again = apply(compiledDir({ bump: true }), first.record);
 
-    // The item is an action, whose entry declares `onUserEdit: 'offer'`, so the edit is a decision to put
+    // The item is a command, whose entry declares `onUserEdit: 'offer'`, so the edit is a decision to put
     // to the user rather than their own writing — which is what makes it appear here at all
     expect(Object.fromEntries(again.record.offers), 'the edited item, and the part that differs').toEqual({
-      [key]: { kind: 'update', parts: ['description'], contentHash: expect.any(String) },
+      [key]: { kind: 'update', parts: ['tags'], contentHash: expect.any(String) },
     });
-    expect(attr<string>(id, 'description'), 'the user’s value was overwritten').toBe('mine');
+    expect(attr<string[]>(id, 'tags'), 'the user’s value was overwritten').toEqual(['mine']);
     expect(again.record.written.size, 'the rest of the pack was held back by one edit').toBe(first.record.written.size - 1);
   });
 
   /**
    * **An upgrade from a version that recorded no parts adopts this pack's whole content, once.** This is
    * the path every existing install takes on the boot after the record arrives: nothing is known about any
-   * of the 80-odd items, so each is written again and recorded, and edits are honoured from the next apply.
+   * item, so each is written again and recorded, and edits are honoured from the next apply.
    */
   it('adopts every item on an apply whose record has never seen this pack', () => {
     const upgrade = apply(compiledDir({ bump: true }));
@@ -244,8 +217,8 @@ describe('the applied content over this pack’s real content', () => {
     expect(moved(first.record.written, upgrade.record.written), 'and the parts are the same content').toEqual({});
 
     // Recorded now, so the next apply sees the user's edit rather than adopting over it
-    const [key, item] = [...upgrade.record.written].find(([, value]) => !isFlow(value) && 'description' in value.parts)!;
-    untypedWrite(contentEntity(item.entityType, key)!.id).set('description' as string, 'mine');
+    const [key, item] = firstCommand(upgrade.record);
+    untypedWrite(contentEntity(item.entityType, key)!.id).set('tags' as string, ['mine']);
     const again = apply(compiledDir({ bump: 'again' }), upgrade.record);
     expect([...again.record.offers.keys()]).toEqual([key]);
   });
@@ -255,14 +228,14 @@ describe('the applied content over this pack’s real content', () => {
    * it, an item a pack stopped shipping stayed in the user's database for good.
    */
   it('removes an item the content no longer declares', () => {
-    const dropped = writtenEntries().find((entry) => entry.key === 'prompts')!;
-    expect(dropped.count ?? 0, 'the prompts entry writes nothing, so this removes nothing').toBeGreaterThan(0);
+    const dropped = writtenEntries().find((entry) => entry.key === 'commands')!;
+    expect(dropped.count ?? 0, 'the commands entry writes nothing, so this removes nothing').toBeGreaterThan(0);
 
-    const again = apply(compiledDir({ bump: true, drop: 'prompts' }), first.record);
+    const again = apply(compiledDir({ bump: true, drop: 'commands' }), first.record);
 
-    const promptKeys = [...first.record.written.keys()].filter((key) => key.includes(':prompts/'));
-    expect(promptKeys.length).toBe(dropped.count);
-    expect([...again.record.removed].sort(), 'every prompt the pack dropped').toEqual(promptKeys.sort());
-    expect(query('Prompt' as string).pickAll(), 'the entities went with the content').toEqual([]);
+    const keys = [...first.record.written.keys()].filter((key) => key.includes(':commands/'));
+    expect(keys.length).toBe(dropped.count);
+    expect([...again.record.removed].sort(), 'every command the pack dropped').toEqual(keys.sort());
+    expect(query('Document' as string).pickAll(), 'the entities went with the content').toEqual([]);
   });
 });

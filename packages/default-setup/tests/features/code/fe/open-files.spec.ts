@@ -55,16 +55,6 @@ async function open(path: string, content = 'on disk\n') {
 }
 const changedOnDisk = (path: string) =>
   h.send({ type: 'explorer.FILE_CHANGED_EXTERNALLY', data: { path, changeType: 'change', modifiedAt: new Date(0) } });
-const showAction = () =>
-  h.send({
-    type: 'CODE_ACTIONS_SHOW_TAB',
-    tab: { path: 'action:Action-1', content: 'one', modified: false, isAction: true, actionEntity: { id: 'Action-1', label: 'Greet' } },
-  } as never);
-const showPrompt = () =>
-  h.send({
-    type: 'CODE_PROMPTS_SHOW_TAB',
-    tab: { path: 'prompt:Prompt-1', content: 'one', modified: false, isPrompt: true, promptEntity: { id: 'Prompt-1', label: 'Ask' } },
-  } as never);
 
 it('counts the first thing typed into a file as a change, however it is edited, and the first after a save', async () => {
   for (const editorMode of ['richText', 'plainText']) {
@@ -318,22 +308,6 @@ describe('typing while a save is on its way', () => {
     expect(tab('/work/a.ts')).toMatchObject({ content: 'two\nthree\n', originalContent: 'two\n', modified: true });
   });
 
-  it('leaves an action and a prompt edited, too', async () => {
-    showAction();
-    type('action:Action-1', 'two');
-    h.send({ type: 'SAVE_ACTIVE_FILE' });
-    type('action:Action-1', 'three');
-    await h.latestAsk('codeActions.SAVE_ACTION').answer({ id: 'Action-1', label: 'Greet' });
-    expect(tab('action:Action-1')).toMatchObject({ content: 'three', modified: true });
-
-    showPrompt();
-    type('prompt:Prompt-1', 'two');
-    h.send({ type: 'SAVE_ACTIVE_FILE' });
-    type('prompt:Prompt-1', 'three');
-    await h.latestAsk('codePrompts.SAVE_PROMPT').answer({ id: 'Prompt-1', label: 'Ask' });
-    expect(tab('prompt:Prompt-1')).toMatchObject({ content: 'three', modified: true });
-  });
-
   it('keeps the tab and its text when the save fails, and says why', async () => {
     await open('/work/a.ts', 'one\n');
     type('/work/a.ts', 'two\n');
@@ -410,18 +384,6 @@ describe('closing an edited tab', () => {
       saving: [],
       failure: expect.stringContaining('Permission denied'),
     });
-  });
-
-  it('asks about an edited action, and closes it once it is saved', async () => {
-    showAction();
-    type('action:Action-1', 'two');
-    h.send({ type: 'CLOSE_TAB', path: 'action:Action-1' });
-    expect(data().pendingEditedClose).toMatchObject({ edited: ['action:Action-1'] });
-
-    h.send({ type: 'SAVE_CLOSE_EDITED' });
-    await h.latestAsk('codeActions.SAVE_ACTION').answer({ id: 'Action-1', label: 'Greet' });
-
-    expect(paths()).toEqual([]);
   });
 
   it('asks about every edited tab of a group being closed, and closes the group once all are saved', async () => {

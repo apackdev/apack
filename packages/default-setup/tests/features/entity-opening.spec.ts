@@ -3,11 +3,8 @@ import { system, type AnyState, type State } from '@apackdev/state';
 import { defectGuard } from '@apackdev/state/testing';
 import type { OpenEntity } from '@apackdev/sdk/events';
 import type { NoteSummary } from '#features/notes/be/types.ts';
-import actions from '#features/actions/fe/state.ts';
-import prompts from '#features/prompts/fe/state.ts';
 import notes from '#features/notes/fe/state.ts';
 import threads from '#features/threads/fe/state.ts';
-import flows from '#features/flows/fe/state.ts';
 import { librarySystem as library } from '#features/library/fe/state.ts';
 
 vi.hoisted(() => {
@@ -60,11 +57,8 @@ function startStateSurface(ref: string, def: AnyState): DestinationActor {
   };
 }
 const destinations: Array<[string, () => DestinationActor]> = [
-  ['actions', () => startStateSurface('default-setup/actions', actions)],
-  ['prompts', () => startStateSurface('default-setup/prompts', prompts)],
   ['notes', () => startStateSurface('default-setup/notes', notes)],
   ['threads', () => startStateSurface('default-setup/threads', threads)],
-  ['flows', () => startStateSurface('default-setup/flows', flows)],
   ['library', () => startStateSurface('default-setup/library', library)],
 ];
 

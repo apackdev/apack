@@ -1,5 +1,5 @@
 import type { RunTree } from '@apackdev/sdk/services';
-import { truncateResult } from '@apackdev/sdk/steps';
+import { truncateResult } from '@apackdev/sdk/utils/pure';
 import { expect, it } from 'vitest';
 import { keptOf, splitAnswer, stepRuns } from '#features/flows/model/run-tree.ts';
 

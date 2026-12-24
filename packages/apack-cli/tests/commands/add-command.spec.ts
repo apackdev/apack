@@ -8,8 +8,8 @@ import { expect, it } from 'vitest';
 import { addCommand } from '../../src/commands/add/command.ts';
 import { openDefinition } from '../../src/commands/add/definition.ts';
 import { addDocument } from '../../src/commands/add/document.ts';
-import { addAction } from '../../src/commands/add/action.ts';
-import { addPrompt } from '../../src/commands/add/prompt.ts';
+import { addAction, addPrompt } from '../../src/commands/add/script.ts';
+import { addFlow } from '../../src/commands/add/flow.ts';
 
 /** A pack with no feature, and `content` where it has some */
 function pack(content?: string): string {
@@ -146,25 +146,26 @@ it('explains the section convention when given no body', async () => {
   expect(read(root, 'src/content/documents/notes.md')).toContain('A `<!-- section:<type> -->` marker starts a section');
 });
 
-// A scaffolded file is only read when `pack.ts` names its folder
-it.each([
-  ['prompts', addPrompt, 'src/content/prompts/greet.ts'],
-  ['actions', addAction, 'src/content/actions/memo-pack/greet.ts'],
-])("names the folder of the pack's %s with the first file in it", async (key, scaffold, file) => {
+// What the pack ships as code is a list in `pack.ts`, which each of these adds its own to
+it('lists the scripts and flows it writes in what the pack ships', async () => {
   const root = pack();
-
-  await scaffold(['greet'], root);
-
-  expect(contentOf(root)).toBe(`{ ${key}: './src/content/${key}' }`);
-  expect(read(root, file)).toContain("label: 'Greet'");
-});
-
-it('writes a prompt where the pack keeps them', async () => {
-  const kept = "{ prompts: { path: './src/content/templates', onUserEdit: 'offer' } }";
-  const root = pack(kept);
-
   await addPrompt(['greet'], root);
+  await addAction(['say-it', '--category', 'speech'], root);
+  await addFlow(['every-morning'], root);
+  const definition = read(root, 'pack.ts');
+  expect(definition).toContain('scripts: [greet, sayIt]');
+  expect(definition).toContain('flows: [everyMorningFlow]');
+  for (const [name, file] of [
+    ['greet', 'scripts/greet'],
+    ['sayIt', 'scripts/say-it'],
+    ['everyMorningFlow', 'flows/every-morning'],
+  ]) {
+    expect(definition).toContain(`import { ${name} } from './src/${file}.ts';`);
+    expect(read(root, `src/${file}.ts`)).toContain(`export const ${name} = define`);
+  }
+  expect(read(root, 'src/scripts/greet.ts')).toContain("category: 'memo-pack'");
+  expect(read(root, 'src/scripts/say-it.ts')).toContain("category: 'speech'");
 
-  expect(contentOf(root)).toBe(kept);
-  expect(read(root, 'src/content/templates/greet.ts')).toContain("label: 'Greet'");
+  // A second of one name would be two of one id
+  await expect(addAction(['greet'], root)).rejects.toThrow('pack.ts already lists greet in its `scripts`');
 });

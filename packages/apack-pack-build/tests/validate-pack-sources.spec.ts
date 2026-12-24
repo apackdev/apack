@@ -55,28 +55,6 @@ describe('validatePackSources', () => {
       },
       extensions: {
         services: { queries: 'src/hooks#queries' },
-        steps: {
-          test: {
-            node: { label: 'Example' },
-            build: { compile: 'src/hooks#compile', validate: 'src/hooks#validate', getLabel: 'src/hooks#getLabel' },
-            fe: {
-              nodeConfig: { icon: 'Box', category: 'logic', connectionRules: { inputs: 1, outputs: 1 } },
-              components: { form: 'src/view.vue' },
-              layout: { getHeight: 'src/hooks#getHeight' },
-            },
-            runtime: { handler: 'src/hooks#handler' },
-          },
-          signal: {
-            kind: 'trigger',
-            node: { label: 'Example' },
-            trigger: {
-              trackField: 'event',
-              compile: 'src/hooks#compile',
-              decompile: 'src/hooks#decompile',
-              register: 'src/hooks#register',
-            },
-          },
-        },
         blocks: { text: { be: 'src/hooks#block', fe: 'src/view.vue' } },
         artifacts: { text: { icon: 'File', fe: 'src/view.vue' } },
         dsl: { test: { entry: 'src/types', targets: ['monaco'] } },
@@ -105,12 +83,6 @@ describe('validatePackSources', () => {
     expect(report.status).toBe('invalid');
     expect(report.diagnostics.map((issue) => issue.path)).toEqual([
       ['extensions', 'services', 'queries'],
-      ...['compile', 'validate', 'getLabel'].map((name) => ['extensions', 'steps', 'test', 'build', name]),
-      ['extensions', 'steps', 'test', 'runtime', 'handler'],
-      ['extensions', 'steps', 'test', 'fe', 'components', 'form'],
-      ['extensions', 'steps', 'test', 'fe', 'layout', 'getHeight'],
-      ...['compile', 'decompile'].map((name) => ['extensions', 'steps', 'signal', 'trigger', name]),
-      ['extensions', 'steps', 'signal', 'trigger', 'register'],
       ['extensions', 'blocks', 'text', 'be'],
       ['extensions', 'blocks', 'text', 'fe'],
       ['extensions', 'artifacts', 'text', 'fe'],
@@ -322,11 +294,11 @@ describe('pack settings forms', () => {
   it('reports each content source and dataset whose path nothing is at, and none for an empty folder', () => {
     const root = pack(['src/terms.json']);
     fs.mkdirSync(path.join(root, 'src/memos'));
-    const content = (memos: string, actions: string, terms: string): Partial<PackManifest> => ({
+    const content = (memos: string, commands: string, terms: string): Partial<PackManifest> => ({
       id: 'demo',
       content: {
         formats: { memos: { format: 'markdown-tree', entity: 'Memo' }, terms: { format: 'json' } },
-        sources: { memos: { path: memos, format: 'memos' }, actions },
+        sources: { memos: { path: memos, format: 'memos' }, commands },
         datasets: { terms: { path: terms, format: 'terms' } },
       },
     });
@@ -334,7 +306,7 @@ describe('pack settings forms', () => {
     expect(validatePackSources(root, content('src/moved', 'src/gone', 'src/terms.yml')).diagnostics).toEqual(
       [
         ['sources', 'memos', 'src/moved'],
-        ['sources', 'actions', 'src/gone'],
+        ['sources', 'commands', 'src/gone'],
         ['datasets', 'terms', 'src/terms.yml'],
       ].map(([section, key, source]) => ({
         code: 'content.missing-source',

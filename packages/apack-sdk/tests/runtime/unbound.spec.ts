@@ -17,11 +17,10 @@ import type { PackServiceAccess } from '../../src/services/index.ts';
 import type { SettingsService } from '../../src/services/settings.ts';
 import { getAppVersion } from '../../src/env/index.ts';
 import { getDesignated, hasDesignation } from '../../src/designations/index.ts';
-import { stepRegistry } from '../../src/steps/registry.ts';
 import { artifactRegistry } from '../../src/artifacts/registry.ts';
 import { blockRegistry } from '../../src/blocks/registry.ts';
 import { _contentWriterRegistry } from '../../src/content/writers.ts';
-import { getSettingsCatalog, onPackCatalogChanged } from '../../src/framework/index.ts';
+import { getSettingsCatalog, getShippedSteps, onPackCatalogChanged } from '../../src/framework/index.ts';
 import { getCommands } from '../../src/commands/index.ts';
 import { importCompiledContent, registeredContentKeys } from '../../src/utils/apply.ts';
 import { useDslDeclarations } from '../../src/fe/dsl-reader.ts';
@@ -125,8 +124,8 @@ describe('with no app bound', () => {
     fs.writeFileSync(path.join(contentDir, 'content.json'), JSON.stringify({ version: 1, packId: 'memo-pack', entries: [] }));
     onTestFinished(() => fs.rmSync(contentDir, { recursive: true, force: true }));
     const lookups: Array<[string, () => unknown]> = [
-      ['getDesignated', () => getDesignated('brain')],
-      ['hasDesignation', () => hasDesignation('brain')],
+      ['getDesignated', () => getDesignated('agents')],
+      ['hasDesignation', () => hasDesignation('agents')],
       ['artifactRegistry.get', () => artifactRegistry.get('code')],
       ['artifactRegistry.all', () => artifactRegistry.all()],
       ['blockRegistry.get', () => blockRegistry.get('choice')],
@@ -136,9 +135,7 @@ describe('with no app bound', () => {
       expect(use, name).toThrow(/bindHost\(runtime\).*\(the renderer with bindFeHost\(runtime\)\)/);
     }
     const backendLookups: Array<[string, () => unknown]> = [
-      ['stepRegistry.get', () => stepRegistry.get('action')],
-      ['stepRegistry.all', () => stepRegistry.all()],
-      ['stepRegistry.triggers', () => stepRegistry.triggers()],
+      ['getShippedSteps', () => getShippedSteps()],
       ['_contentWriterRegistry.get', () => _contentWriterRegistry.get('Memo')],
       ['importCompiledContent', () => importCompiledContent({ compiledDir: contentDir })],
       ['registeredContentKeys', () => registeredContentKeys('memo-pack')],

@@ -1,9 +1,8 @@
-import type { FlowDSL } from '@apackdev/sdk/build';
-import { entry, on, keepAlive, action, branch, kill } from '#extensions/steps/flow-helpers.ts';
+import { entry, on, action, branch, kill, type FlowDSL } from '#features/brain/be/words.ts';
 
 export default {
   'Onboarding Flow': [
-    entry([action('Init Onboarding', { label: 'setup onboarding' }), keepAlive()]),
+    entry([action('Init Onboarding', { label: 'setup onboarding' })]),
     on(
       'interactive.message.response',
       [
@@ -80,7 +79,7 @@ export default {
             },
             {
               if: "$.lastStep.result.step == 'complete'",
-              steps: [kill('Onboarding Complete')],
+              steps: [kill()],
             },
           ]),
         ],

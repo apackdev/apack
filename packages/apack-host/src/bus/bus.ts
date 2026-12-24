@@ -31,7 +31,7 @@ import { createRouter } from './routing.ts';
 
 type StateEvent = { type: string; [key: string]: unknown };
 
-const ROLE_PEERS = ['role:brain', 'role:code'] as const;
+const ROLE_PEERS = ['role:code'] as const;
 
 const defaultClock: Clock = {
   now: () => Date.now(),

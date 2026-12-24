@@ -11,4 +11,5 @@ export * from './change-mapping.ts';
 export * from './change-detection.ts';
 export { mergeText, keepSpelling } from './merge-text.ts';
 export * from './shortcut.ts';
+export { truncateResult, isTruncated, type TruncatedResult } from './truncate-result.ts';
 export { redactSecrets, redactSecretText, REDACTED } from './redact.ts';

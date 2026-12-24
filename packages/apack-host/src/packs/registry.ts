@@ -25,7 +25,6 @@ import {
 import { HOST_SYSTEM_EVENT_TYPES } from '@apackdev/sdk/events';
 import { HOST_PACK_ID, type FeatureRef } from '@apackdev/sdk/ids';
 import type { PackRegistryView } from '@apackdev/sdk/runtime';
-import { scriptServices } from '@apackdev/sdk/services';
 import type { ContentApplier, ContentOffer } from '@apackdev/sdk/utils';
 import { appSettingsDefinition } from '../features/settings/be/app-definition.ts';
 import type { AppMigrationTarget, PackMigrationTarget } from '../migrations/index.ts';
@@ -45,7 +44,6 @@ import { createRegisteredEars } from './registered-ears.ts';
 import type { PackContentTarget } from './runtime/apply.ts';
 import { createPackServiceBinding } from './service-binding.ts';
 import { assertPackServiceRequirements, packServiceDeclaration, type PackServiceOwner } from './service-requirements.ts';
-import { captureStepBinding } from './step-bindings.ts';
 
 export type { PackRegistration, PackLifecycleHooks, PackEARS, PackMigration };
 
@@ -477,11 +475,9 @@ export function createPackRegistry({
     if (origin && (origin.id !== registration.id || (origin.manifest && origin.manifest.id !== registration.id))) {
       throw new Error(`Pack "${registration.id}" runtime identity does not match its accepted origin "${origin.id}"`);
     }
-    const stepBindings = Array.isArray(registration.steps) ? registration.steps.map(captureStepBinding) : registration.steps;
-    const checked = { ...registration, steps: stepBindings };
     checkFeatureIds(registration.id, Object.keys(registration.features ?? {}));
     const declarations = catalog.getSnapshot();
-    checkAdmission({ registration: checked, origin, declarations, checkBinding });
+    checkAdmission({ registration, origin, declarations, checkBinding });
     const staying = [...registrations.values()].filter((other) => other.id !== registration.id);
     checkEARS(registration, staying);
     checkProjections(registration, staying, registrations.get(registration.id));
@@ -502,22 +498,11 @@ export function createPackRegistry({
     const selection = serviceOwner && assertPackServiceRequirements(declarations, serviceOwner);
     candidate.set(
       registration.id,
-      admitContributions(
-        checked,
-        {
-          steps: origin ? origin.manifest?.extensions?.steps : native?.steps,
-          eventContracts: origin ? origin.eventContracts : native?.eventContracts,
-          migrationOwner: origin ? origin.manifest : native,
-          serviceOwner,
-          servicesForAction: (label) => {
-            // A pack declared by its `pack.ts` binds nothing: its steps run a script as any other code of it does
-            if (!registration.bindServices) return scriptServices({ from: registration.id, via: `action:${label}` });
-            if (!binding) throw new Error(`Pack "${registration.id}" has no accepted service binding for its steps`);
-            return binding.servicesForAction(label);
-          },
-        },
-        origin,
-      ),
+      admitContributions(registration, {
+        eventContracts: origin ? origin.eventContracts : native?.eventContracts,
+        migrationOwner: origin ? origin.manifest : native,
+        serviceOwner,
+      }),
     );
     const nextTables = buildContributionTables(candidate.values());
     try {
@@ -710,6 +695,14 @@ export function createPackRegistry({
     getPackRegistration: (packId) => registrations.get(packId) ?? null,
     scripts: shipped((pack) => pack.scripts),
     flows: shipped((pack) => pack.flows),
+    steps: derived(
+      () =>
+        new Map(
+          [...registrations].flatMap(([packId, { steps }]) =>
+            Object.entries(steps ?? {}).map(([name, step]) => [`${packId}/${name}`, step] as const),
+          ),
+        ),
+    ),
     documents: () => new Map([...origins].map(([id, { documents }]) => [id, documents])),
     flowEvents: derived(
       () =>
@@ -746,10 +739,6 @@ export function createPackRegistry({
 
     // The SDK's lookups (PackRegistryView)
     designation: (key) => tables.designations.get(key),
-    stepDeclarations: catalog.steps,
-    stepBindings: () => new Map(tables.steps.entries()),
-    step: (key) => tables.steps.get(key)?.binding,
-    steps: () => tables.steps.all().map((row) => row.binding),
     artifact: (key) => tables.artifacts.get(key),
     artifacts: () => [...tables.artifacts.values()],
     block: (key) => tables.blocks.get(key),

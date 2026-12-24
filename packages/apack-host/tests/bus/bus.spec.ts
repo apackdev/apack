@@ -10,11 +10,11 @@ import { createAppBus, createBus, HOST, type BackendBus } from '../../src/bus/in
 
 const PACK_ID = 'bus-state-pack';
 const COUNTER = `${PACK_ID}/counter`;
-const BRAIN = `${PACK_ID}/brain`;
+const CODE = `${PACK_ID}/code`;
 
 type CounterContract = {
   context: { count: number };
-  incoming: { type: 'OPEN' } | { type: 'CLOSE' } | { type: 'INCREMENT' } | { type: 'PING_BRAIN' } | { type: 'BAD_BROADCAST' };
+  incoming: { type: 'OPEN' } | { type: 'CLOSE' } | { type: 'INCREMENT' } | { type: 'PING_CODE' } | { type: 'BAD_BROADCAST' };
   outgoing: { type: 'COUNTED'; count: number };
   asks: {
     READ: { answer: { count: number } };
@@ -43,7 +43,7 @@ interface TestNet {
   };
   views: {};
   peers: {
-    'role:brain': { events: { type: 'RESTART_BRAIN' } };
+    'role:code': { events: { type: 'TEST_CLI_PROVIDER'; provider: string } };
   };
 }
 
@@ -79,8 +79,8 @@ function buildCounterState() {
       },
       CLIENT_CONNECTED: () => {},
       INCREMENT: (_ev, { data }) => ({ data: { count: data.count + 1 } }),
-      PING_BRAIN: (_ev, { tell }) => {
-        tell({ peer: 'role:brain' }, { type: 'RESTART_BRAIN' });
+      PING_CODE: (_ev, { tell }) => {
+        tell({ peer: 'role:code' }, { type: 'TEST_CLI_PROVIDER', provider: 'claude-code' });
       },
       BAD_BROADCAST: (_ev, { broadcast }) => {
         broadcast('counter', { type: 'UNDECLARED_EVENT' });
@@ -139,16 +139,16 @@ const registry = createNativePackTestRegistry();
 startTestRuntime({ entityTypes: HOST_ENTITY_TYPES, packs: registry });
 
 let bus: BackendBus;
-const brainEvents: Array<{ type: string }> = [];
+const codeEvents: Array<{ type: string }> = [];
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 const send = (message: Message) => {
   bus.send({ type: 'INCOMING', message });
 };
 
-const brainState = state<{}, { type: 'RESTART_BRAIN' }>()({
+const codeState = state<{}, { type: 'TEST_CLI_PROVIDER'; provider: string }>()({
   on: {
-    RESTART_BRAIN: (event) => {
-      brainEvents.push(event);
+    TEST_CLI_PROVIDER: (event) => {
+      codeEvents.push(event);
     },
   },
 });
@@ -157,7 +157,7 @@ function registerCounterPack() {
   const counterState = buildCounterState();
   expect(isState(counterState)).toBe(true);
   const sys = packSystem(counterState, {
-    incoming: ['OPEN', 'CLOSE', 'INCREMENT', 'PING_BRAIN', 'BAD_BROADCAST', 'READ', 'COUNT', 'FIND', 'WAIT', 'STREAM'],
+    incoming: ['OPEN', 'CLOSE', 'INCREMENT', 'PING_CODE', 'BAD_BROADCAST', 'READ', 'COUNT', 'FIND', 'WAIT', 'STREAM'],
   });
   registry.registerPack({
     id: PACK_ID,
@@ -169,9 +169,9 @@ function registerCounterPack() {
         },
         surface: { receives: ['COUNTED'] },
       },
-      brain: {
-        designation: 'brain',
-        system: { machine: brainState, receives: ['RESTART_BRAIN'] },
+      code: {
+        designation: 'code',
+        system: { machine: codeState, receives: ['TEST_CLI_PROVIDER'] },
       },
     },
   });
@@ -182,7 +182,7 @@ beforeEach(async () => {
   releaseStream = undefined;
   streamAborted = undefined;
   exitCount = 0;
-  brainEvents.length = 0;
+  codeEvents.length = 0;
   registerCounterPack();
   bus = createAppBus(registry).start();
   testRootEvents.emitConnected();
@@ -328,10 +328,10 @@ describe('native @apackdev/state backend bus', () => {
   });
 
   it('routes role peer tells to the designated system on the bus', async () => {
-    send({ to: COUNTER, event: { type: 'PING_BRAIN' } });
+    send({ to: COUNTER, event: { type: 'PING_CODE' } });
     await flush();
-    expect(brainEvents).toEqual([{ type: 'RESTART_BRAIN' }]);
-    expect(bus.getSystem(BRAIN)).toBeDefined();
+    expect(codeEvents).toEqual([{ type: 'TEST_CLI_PROVIDER', provider: 'claude-code' }]);
+    expect(bus.getSystem(CODE)).toBeDefined();
   });
 
   it('stops cleanly on RELOAD_PACK and TEARDOWN_PACK, invoking onExit and afterStop', async () => {
@@ -377,7 +377,7 @@ describe('native @apackdev/state backend bus', () => {
       };
       views: {};
       peers: {
-        'role:brain': { events: { type: 'RESTART_BRAIN' } };
+        'role:code': { events: { type: 'TEST_CLI_PROVIDER'; provider: string } };
       };
     }
     const cascadeState = forNet<CascadeNet>();
@@ -396,7 +396,7 @@ describe('native @apackdev/state backend bus', () => {
       on: {
         FROM_ALPHA: (_ev, { broadcast, tell }) => {
           broadcast('beta/worker', { type: 'BETA_BROADCAST' });
-          tell({ peer: 'role:brain' }, { type: 'RESTART_BRAIN' });
+          tell({ peer: 'role:code' }, { type: 'TEST_CLI_PROVIDER', provider: 'claude-code' });
         },
       },
     });
@@ -411,7 +411,7 @@ describe('native @apackdev/state backend bus', () => {
       internal: {
         EXTERNAL_FIRED: (_ev, { broadcast, tell }) => {
           broadcast('gamma/watcher', { type: 'GAMMA_BROADCAST' });
-          tell({ peer: 'role:brain' }, { type: 'RESTART_BRAIN' });
+          tell({ peer: 'role:code' }, { type: 'TEST_CLI_PROVIDER', provider: 'claude-code' });
         },
       },
     });
@@ -439,16 +439,16 @@ describe('native @apackdev/state backend bus', () => {
         },
       },
     });
-    const roleBrain = state<{}, { type: 'RESTART_BRAIN' }>()({
-      on: { RESTART_BRAIN: () => {} },
+    const roleCode = state<{}, { type: 'TEST_CLI_PROVIDER'; provider: string }>()({
+      on: { TEST_CLI_PROVIDER: () => {} },
     });
     localReg.registerPack({
-      id: 'host-brain',
-      features: { brain: { designation: 'brain', system: { machine: roleBrain, receives: ['RESTART_BRAIN'] } } },
+      id: 'host-code',
+      features: { code: { designation: 'code', system: { machine: roleCode, receives: ['TEST_CLI_PROVIDER'] } } },
     });
 
     const outgoing: Message[] = [];
-    const incomingToBrain: Message[] = [];
+    const incomingToCode: Message[] = [];
     const steps: StepLog[] = [];
     const cascadeBus = createBus({
       registry: localReg,
@@ -456,15 +456,15 @@ describe('native @apackdev/state backend bus', () => {
       listen: () => () => {},
       onStep: (step) => steps.push(step),
       onEvent: (ev) => {
-        if (ev.type === 'INCOMING' && ev.message.to === 'host-brain/brain') {
-          incomingToBrain.push(ev.message);
+        if (ev.type === 'INCOMING' && ev.message.to === 'host-code/code') {
+          incomingToCode.push(ev.message);
         }
       },
     }).start();
     cascadeBus.send({ type: 'CLIENT_CONNECTED' });
 
     try {
-      // Cross-system synchronous tell cascade: alpha/driver -> beta/worker -> broadcast & role:brain
+      // Cross-system synchronous tell cascade: alpha/driver -> beta/worker -> broadcast & role:code
       steps.length = 0;
       cascadeBus.send({ type: 'INCOMING', message: { to: 'alpha/driver', event: { type: 'TRIGGER_TELL' } } });
       await flush();
@@ -476,23 +476,23 @@ describe('native @apackdev/state backend bus', () => {
         }),
       );
       expect(outgoing.find((m) => m.to === 'beta/worker')?.sender, 'must not misattribute to alpha/driver').toBeUndefined();
-      expect(incomingToBrain[0]).toMatchObject({
-        to: 'host-brain/brain',
-        event: { type: 'RESTART_BRAIN' },
+      expect(incomingToCode[0]).toMatchObject({
+        to: 'host-code/code',
+        event: { type: 'TEST_CLI_PROVIDER', provider: 'claude-code' },
       });
-      expect(incomingToBrain[0]?.sender, 'must not misattribute to alpha/driver').toBeUndefined();
+      expect(incomingToCode[0]?.sender, 'must not misattribute to alpha/driver').toBeUndefined();
       expect(
         steps.some(
           (step) =>
             step.handled.some((h) => h.ref === 'beta/worker' && h.name === 'FROM_ALPHA')
             && step.sent.some((s) => s.kind === 'broadcast' && s.to === 'beta/worker' && s.name === 'BETA_BROADCAST')
-            && step.sent.some((s) => s.kind === 'peer' && s.to === 'role:brain' && s.name === 'RESTART_BRAIN'),
+            && step.sent.some((s) => s.kind === 'peer' && s.to === 'role:code' && s.name === 'TEST_CLI_PROVIDER'),
         ),
       ).toBe(true);
 
-      // Setup cascade triggered synchronously inside alpha/driver's delivery: gamma/watcher -> broadcast & role:brain
+      // Setup cascade triggered synchronously inside alpha/driver's delivery: gamma/watcher -> broadcast & role:code
       outgoing.length = 0;
-      incomingToBrain.length = 0;
+      incomingToCode.length = 0;
       steps.length = 0;
       cascadeBus.send({ type: 'INCOMING', message: { to: 'alpha/driver', event: { type: 'TRIGGER_LISTEN' } } });
       await flush();
@@ -504,22 +504,22 @@ describe('native @apackdev/state backend bus', () => {
         }),
       );
       expect(outgoing.find((m) => m.to === 'gamma/watcher')?.sender).toBeUndefined();
-      expect(incomingToBrain[0]).toMatchObject({
-        to: 'host-brain/brain',
-        event: { type: 'RESTART_BRAIN' },
+      expect(incomingToCode[0]).toMatchObject({
+        to: 'host-code/code',
+        event: { type: 'TEST_CLI_PROVIDER', provider: 'claude-code' },
       });
       expect(
         steps.some(
           (step) =>
             step.handled.some((h) => h.ref === 'gamma/watcher' && h.name === 'EXTERNAL_FIRED')
             && step.sent.some((s) => s.kind === 'broadcast' && s.to === 'gamma/watcher' && s.name === 'GAMMA_BROADCAST')
-            && step.sent.some((s) => s.kind === 'peer' && s.to === 'role:brain' && s.name === 'RESTART_BRAIN'),
+            && step.sent.some((s) => s.kind === 'peer' && s.to === 'role:code' && s.name === 'TEST_CLI_PROVIDER'),
         ),
       ).toBe(true);
 
       // Setup cascade triggered completely outside any delivery
       outgoing.length = 0;
-      incomingToBrain.length = 0;
+      incomingToCode.length = 0;
       steps.length = 0;
       fireExternal();
       await flush();
@@ -530,9 +530,9 @@ describe('native @apackdev/state backend bus', () => {
           event: { type: 'GAMMA_BROADCAST' },
         }),
       );
-      expect(incomingToBrain[0]).toMatchObject({
-        to: 'host-brain/brain',
-        event: { type: 'RESTART_BRAIN' },
+      expect(incomingToCode[0]).toMatchObject({
+        to: 'host-code/code',
+        event: { type: 'TEST_CLI_PROVIDER', provider: 'claude-code' },
       });
       expect(
         steps.some(

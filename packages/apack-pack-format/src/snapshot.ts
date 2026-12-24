@@ -37,10 +37,6 @@ const SnapshotShape = {
     z.enum(Object.keys(PROVENANCE_KINDS) as [ProvenanceKind, ...ProvenanceKind[]]),
     declarationRecord(z.string()),
   ).optional(),
-  flowHelpers: z
-    .object({ exports: z.array(z.string()), module: z.string(), types: z.string() })
-    .strict()
-    .optional(),
 } satisfies Record<keyof PackSnapshot, z.ZodTypeAny>;
 const SnapshotSchema: z.ZodType<PackSnapshot, unknown> = z.object(SnapshotShape).strict();
 const DependencySnapshotSchema: z.ZodType<PackDependencySnapshot, unknown> = z

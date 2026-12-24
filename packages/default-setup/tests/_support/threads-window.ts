@@ -30,7 +30,6 @@ const catalog: PackCatalogView = {
   status: () => 'ready',
   references: () => [],
   frontend: () => [],
-  steps: () => [],
   artifacts: () => [],
   blocks: () => [],
   dsl: () => [],

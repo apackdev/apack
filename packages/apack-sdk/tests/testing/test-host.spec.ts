@@ -21,20 +21,20 @@ describe('the test host', () => {
     const toSurfaces: unknown[] = [];
     const incoming: unknown[] = [];
     const stop = [testRootEvents.onSurfaceSend((e) => toSurfaces.push(e)), testRootEvents.onIncoming((e) => incoming.push(e))];
-    testPacks.designations.set('brain', 'brain-system');
+    testPacks.designations.set('flows', 'flows-system');
     try {
       untypedBroadcast('memos', { type: 'MEMO_ADDED' });
       untypedTell('memos', { type: 'ADD_MEMO' });
-      untypedTell({ role: 'brain' }, { type: 'TRIGGER_BRAIN_EVENT', eventType: 'user.message' });
+      untypedTell({ role: 'flows' }, { type: 'FLOW_EVENT', name: 'app.started' });
       _rootEvents.emitIncoming({ to: 'memos', event: { type: 'PING' } });
     } finally {
       stop.forEach((unsubscribe) => unsubscribe());
-      testPacks.designations.delete('brain');
+      testPacks.designations.delete('flows');
     }
     expect(toSurfaces).toEqual([{ to: 'memos', call: expect.any(String), event: { type: 'MEMO_ADDED' } }]);
     expect(incoming).toEqual([
       { to: 'memos', call: expect.any(String), event: { type: 'ADD_MEMO' } },
-      { to: 'brain-system', call: expect.any(String), event: { type: 'TRIGGER_BRAIN_EVENT', eventType: 'user.message' } },
+      { to: 'flows-system', call: expect.any(String), event: { type: 'FLOW_EVENT', name: 'app.started' } },
       { to: 'memos', event: { type: 'PING' } },
     ]);
   });

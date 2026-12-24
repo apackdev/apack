@@ -1,14 +1,13 @@
 import { computed, getCurrentScope, onScopeDispose, shallowRef, type ComputedRef } from 'vue';
 import { boundFeHost } from '../runtime/fe-host.ts';
 import { declarationJson } from '../framework/declaration-data.ts';
-import type { ArtifactCatalogEntry, BlockCatalogEntry, StepCatalogEntry } from '../framework/catalog-view.ts';
-import type { StepFrontendBinding } from './step-bindings.ts';
+import type { ArtifactCatalogEntry, BlockCatalogEntry } from '../framework/catalog-view.ts';
 import type { ArtifactFrontendBinding, BlockFrontendBinding } from './viewer-bindings.ts';
 
 /** An executable frontend must belong to the currently enabled declaration and accepted build. */
 export function matchesFrontendDeclaration(
-  owner: ArtifactCatalogEntry | BlockCatalogEntry | StepCatalogEntry | undefined,
-  accepted: ArtifactFrontendBinding | BlockFrontendBinding | StepFrontendBinding | undefined,
+  owner: ArtifactCatalogEntry | BlockCatalogEntry | undefined,
+  accepted: ArtifactFrontendBinding | BlockFrontendBinding | undefined,
 ): boolean {
   if (
     !owner

@@ -113,11 +113,6 @@
       "types": "./dist/blocks/index.d.ts",
       "default": "./dist/blocks/index.js"
     },
-    "./steps": {
-      "@apackdev/source": "./src/steps/index.ts",
-      "types": "./dist/steps/index.d.ts",
-      "default": "./dist/steps/index.js"
-    },
     "./build": {
       "@apackdev/source": "./src/build/index.ts",
       "types": "./dist/build/index.d.ts",
@@ -132,11 +127,6 @@
       "@apackdev/source": "./src/logger/index.ts",
       "types": "./dist/logger/index.d.ts",
       "default": "./dist/logger/index.js"
-    },
-    "./templates": {
-      "@apackdev/source": "./src/templates/index.ts",
-      "types": "./dist/templates/index.d.ts",
-      "default": "./dist/templates/index.js"
     },
     "./progress": {
       "@apackdev/source": "./src/progress.ts",

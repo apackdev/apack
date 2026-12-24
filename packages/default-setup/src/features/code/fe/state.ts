@@ -21,7 +21,7 @@ import { ref as featureRef } from '#generated/ref.ts';
 import { state } from '#generated/state.ts';
 import type { CodeSettings } from '../be/types.ts';
 import type { OutgoingCodeEvents } from '#features/code/be/contract.ts';
-import type { ActionTab, CodeContext, OpenFile, PromptTab, TerminalTab } from './contract.ts';
+import type { CodeContext, OpenFile, TerminalTab } from './contract.ts';
 import type { CodeInboxEvent, PanelType } from './inbox.ts';
 export type { OpenFile, TerminalTab, QuickOpenResult, CodeContext } from './contract.ts';
 export type { PanelType } from './inbox.ts';
@@ -41,8 +41,6 @@ import { searchState } from './features/search/state.ts';
 import { commitState, type CommitReport, type OpenDiffRef } from './features/commit/state.ts';
 import { pullRequestState, type CodePullRequestReport } from './features/pull-request/state.ts';
 import { terminalState, type CodeTerminalEvent, type CodeTerminalReport, type TerminalInfo } from './features/terminal/state.ts';
-import { actionsState, type CodeActionsReport } from './features/actions/state.ts';
-import { promptsState, type CodePromptsReport } from './features/prompts/state.ts';
 import { githubState } from './features/github/state.ts';
 
 /** This surface's window storage: the prefix is its ref, so these names are scoped to it. */
@@ -57,9 +55,9 @@ export function setEditorSelectionGetter(getter: (() => string) | null) {
   _editorSelectionGetter = getter;
 }
 
-const ALL_PANELS: PanelType[] = ['explorer', 'search', 'commit', 'pr', 'actions', 'prompts'];
+const ALL_PANELS: PanelType[] = ['explorer', 'search', 'commit', 'pr'];
 
-type CodeTab = OpenFile | TerminalTab | ActionTab | PromptTab;
+type CodeTab = OpenFile | TerminalTab;
 
 /** IDs of terminals currently open as canvas tabs */
 function getTabbedTerminalIds(openFiles: readonly Read<CodeTab>[]): Set<string> {
@@ -83,11 +81,9 @@ function holdsFileText(tab: Read<CodeTab>): boolean {
   return !('isTerminal' in tab) && !isImage && !isVideo && !isBinary && deletedFilePath === undefined;
 }
 
-/** What a tab is called where it is spoken of: its file's name, its action's or prompt's label, or the terminal's title */
+/** What a tab is called where it is spoken of: its file's name, or the terminal's title */
 export function tabName(tab: Read<CodeTab>): string {
   if ('isTerminal' in tab) return tab.terminalInfo.customTitle || tab.terminalInfo.title;
-  if ('isAction' in tab) return tab.actionEntity.label;
-  if ('isPrompt' in tab) return tab.promptEntity.label;
   const path = tab.gitFile?.path ?? tab.path;
   return path.split('/').pop() || path;
 }
@@ -278,7 +274,7 @@ function addTabPatch(
   if (existingIndex >= 0) {
     openFiles[existingIndex] = { ...openFiles[existingIndex], ...incomingTab };
   } else {
-    const isSpecialTab = 'isTerminal' in incomingTab || 'isAction' in incomingTab || 'isPrompt' in incomingTab;
+    const isSpecialTab = 'isTerminal' in incomingTab;
     const shouldPreview = !isRestoring && enablePreview && !isSpecialTab && !replacePreview;
 
     if (shouldPreview || replacePreview) {
@@ -384,8 +380,6 @@ function extractHotkeys(settings: CodeSettings | undefined, fallback: Read<Hotke
 }
 
 type CodeChildReports =
-  | (CodeActionsReport & { from?: string })
-  | (CodePromptsReport & { from?: string })
   | (CodeExplorerReport & { from?: string })
   | (CodeTerminalReport & { from?: string })
   | (CommitReport & { from?: string })
@@ -481,8 +475,6 @@ export type CodeShape = {
     search: typeof searchState;
     commit: typeof commitState;
     pr: typeof pullRequestState;
-    codeActions: typeof actionsState;
-    codePrompts: typeof promptsState;
     github: typeof githubState;
   };
   states: {
@@ -528,8 +520,6 @@ const codeState = state<CodeShape, CodeEvent>()({
     search: searchState,
     commit: commitState,
     pr: pullRequestState,
-    codeActions: actionsState,
-    codePrompts: promptsState,
     github: githubState,
   }),
   /**
@@ -588,25 +578,15 @@ const codeState = state<CodeShape, CodeEvent>()({
     if (persistedTabs.length > 0) {
       const fileTabs = persistedTabs.filter((tab) => tab.type === 'file');
       const terminalTabs = persistedTabs.filter((tab) => tab.type === 'terminal');
-      const actionTabs = persistedTabs.filter((tab) => tab.type === 'action');
-      const promptTabs = persistedTabs.filter((tab) => tab.type === 'prompt');
 
       console.log('[Code Surface] tabs to restore:', {
-        actionCount: actionTabs.length,
         fileCount: fileTabs.length,
         terminalCount: terminalTabs.length,
-        promptCount: promptTabs.length,
         totalCount: persistedTabs.length,
       });
 
       if (fileTabs.length > 0) {
         tell(child('explorer'), { type: 'explorer.OPEN_FILES', paths: fileTabs.map((t) => t.path) });
-      }
-      if (actionTabs.length > 0) {
-        tell(child('codeActions'), { type: 'codeActions.OPEN_TABS', actionIds: actionTabs.map((t) => t.actionId!) });
-      }
-      if (promptTabs.length > 0) {
-        tell(child('codePrompts'), { type: 'codePrompts.OPEN_TABS', promptIds: promptTabs.map((t) => t.promptId!) });
       }
     }
 
@@ -711,12 +691,6 @@ const codeState = state<CodeShape, CodeEvent>()({
       tell(child('explorer'), event);
       raise({ type: 'SELECT_PANEL', panel: 'explorer' });
     },
-    'codeActions.OPEN_ACTION': (event, { tell, child }) => {
-      tell(child('codeActions'), event);
-    },
-    'codePrompts.OPEN_PROMPT': (event, { tell, child }) => {
-      tell(child('codePrompts'), event);
-    },
     'explorer.FILE_CHANGED_EXTERNALLY': (ev, { data, tell, child }) => {
       const file = data.openFiles.find((f) => f.path === ev.data.path);
       if (!file || file.isDiff || ev.data.changeType === 'unlink') return;
@@ -794,58 +768,6 @@ const codeState = state<CodeShape, CodeEvent>()({
     },
 
     // ── Reports from children ─────────────────────────────────────────────────────────
-    CODE_ACTIONS_SHOW_TAB: ({ tab }, { data }) => {
-      if (data.openFiles.some((f) => f.path === tab.path)) {
-        const next: Partial<CodeContext> = {
-          activeFilePath: tab.path,
-          tabViewHistory: pushTabViewHistory(data.tabViewHistory as string[], tab.path),
-        };
-        saveTabs({ ...data, ...next });
-        return { data: next };
-      }
-      const patch = addTabPatch(data, tab, true);
-      saveTabs({ ...data, ...patch });
-      return { data: patch };
-    },
-    CODE_ACTIONS_ACTION_SAVED: ({ action, content }, { data, raise }) => {
-      const openFiles = (data.openFiles as CodeTab[]).map((file) =>
-        'isAction' in file && file.isAction && file.actionEntity.id === action.id
-          ? { ...file, actionEntity: action, modified: file.content !== content }
-          : file,
-      );
-      saveTabs({ ...data, openFiles });
-      raise({ type: 'TAB_SAVE_ENDED', path: `action:${action.id}` });
-      return { data: { openFiles } };
-    },
-    CODE_ACTIONS_SAVE_FAILED: ({ actionId, message }, { raise }) => {
-      raise({ type: 'TAB_SAVE_ENDED', path: `action:${actionId}`, failure: message });
-    },
-    CODE_PROMPTS_SHOW_TAB: ({ tab }, { data }) => {
-      if (data.openFiles.some((f) => f.path === tab.path)) {
-        const next: Partial<CodeContext> = {
-          activeFilePath: tab.path,
-          tabViewHistory: pushTabViewHistory(data.tabViewHistory as string[], tab.path),
-        };
-        saveTabs({ ...data, ...next });
-        return { data: next };
-      }
-      const patch = addTabPatch(data, tab, true);
-      saveTabs({ ...data, ...patch });
-      return { data: patch };
-    },
-    CODE_PROMPTS_PROMPT_SAVED: ({ prompt, content }, { data, raise }) => {
-      const openFiles = (data.openFiles as CodeTab[]).map((file) =>
-        'isPrompt' in file && file.isPrompt && file.promptEntity.id === prompt.id
-          ? { ...file, promptEntity: prompt, modified: file.content !== content }
-          : file,
-      );
-      saveTabs({ ...data, openFiles });
-      raise({ type: 'TAB_SAVE_ENDED', path: `prompt:${prompt.id}` });
-      return { data: { openFiles } };
-    },
-    CODE_PROMPTS_SAVE_FAILED: ({ promptId, message }, { raise }) => {
-      raise({ type: 'TAB_SAVE_ENDED', path: `prompt:${promptId}`, failure: message });
-    },
     EXPLORER_LOADING: () => ({ data: { isLoading: true, error: null } }),
     EXPLORER_LISTED: () => ({ data: { isLoading: false, error: null } }),
     EXPLORER_FILE_READ: ({ file, reason, editorMode, superseded }, { data, tell, child, now }) => {
@@ -1653,13 +1575,7 @@ const codeState = state<CodeShape, CodeEvent>()({
         return;
       }
 
-      if ('isAction' in tab && tab.isAction) {
-        const actionId = path.replace('action:', '');
-        tell(child('codeActions'), { type: 'codeActions.SAVE_ACTION', actionId, content: tab.content });
-      } else if ('isPrompt' in tab && tab.isPrompt) {
-        const promptId = path.replace('prompt:', '');
-        tell(child('codePrompts'), { type: 'codePrompts.SAVE_PROMPT', promptId, content: tab.content });
-      } else if (holdsFileText(tab)) {
+      if (holdsFileText(tab)) {
         tell(child('explorer'), { type: 'explorer.WRITE_FILE', tab: path, path, content: tab.content });
       }
     },

@@ -97,22 +97,6 @@ it('lets a text go with its tab, and reads it in again when it is opened again',
   expect(fake.models.every((model) => model.disposed)).toBe(true);
 });
 
-it('gives a script what it may name, and suggests in it and not in a file', async () => {
-  const script: TextTab = { path: 'action:one', content: '', script: { type: 'action', params: { thread: { type: 'string' } } } };
-  const { props, editor, modelOf } = await open([script, NOTES], script.path);
-  expect(modelOf(script.path)!.language).toBe('typescript');
-  expect([...fake.libs.values()].join()).toContain('const params: { "thread": string;');
-  expect(editor.options).toMatchObject({ suggestOnTriggerCharacters: true });
-
-  props.tabs = [{ ...script, script: { type: 'action', params: { note: { type: 'string' } } } }, NOTES];
-  await nextTick();
-  expect([...fake.libs.values()].join()).toContain('const params: { "note": string;');
-
-  props.shown = NOTES.path;
-  await nextTick();
-  expect(editor.options).toMatchObject({ suggestOnTriggerCharacters: false });
-});
-
 it('says a text is there to go to a line of, and names who last changed each line of it', async () => {
   const { props, editor, show } = await open([NOTES, CODE], NOTES.path);
   expect(show).toHaveBeenCalledOnce();

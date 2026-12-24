@@ -1,5 +1,5 @@
 import type { PackConsumption } from './service-consumption.ts';
-import type { ArtifactDeclaration, BlockDeclaration, DslDeclaration, PackMigrationsDeclaration, StepEntry } from './declaration-types.ts';
+import type { ArtifactDeclaration, BlockDeclaration, DslDeclaration, PackMigrationsDeclaration } from './declaration-types.ts';
 import type { PackLifecycleDeclaration } from './lifecycle-declaration.ts';
 import type { PackDataDeclarations, PackEntityDeclaration } from './data-declaration.ts';
 import { _boundBackendHost } from '../runtime/backend-port.ts';
@@ -22,7 +22,6 @@ export interface NativePackDeclaration extends PackDataDeclarations, FrontendDec
     writers?: Record<string, string>;
     sources?: Record<string, { applier: string }>;
   };
-  steps?: Record<string, StepEntry>;
   artifacts?: Record<string, ArtifactDeclaration>;
   blocks?: Record<string, BlockDeclaration>;
   dsl?: Record<string, DeclarationData<DslDeclaration>>;

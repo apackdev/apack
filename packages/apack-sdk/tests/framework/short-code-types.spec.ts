@@ -6,7 +6,7 @@ import { SDK_ROW_RULES } from '../../src/types/sdk-entities.ts';
 const typeOf = _shortCodeTypes([...Object.entries(SDK_ROW_RULES), ['Thread', { shortCode: 'THR' }], ['Message', {}]]);
 
 it("answers the type that numbers a code's prefix, the SDK's and a pack's alike", () => {
-  expect([typeOf('THR-41'), typeOf('DOC-1'), typeOf('FLW-12'), typeOf('PRM-3')]).toEqual(['Thread', 'Document', 'Flow', 'Prompt']);
+  expect([typeOf('THR-41'), typeOf('DOC-1')]).toEqual(['Thread', 'Document']);
 });
 
 it("answers nothing for a code that isn't <prefix>-<n>, or whose prefix no type numbers with", () => {

@@ -1,16 +1,14 @@
 // The run history: what a run writes there as it goes, and how the screens read it back. Each view is read again as runs go on.
-import type { IdOf } from '@apackdev/sdk/define';
 import {
   historyView,
   services,
-  type RunNode,
+  type FlowRunNode,
   type RunNodeId,
   type RunNodeStart,
   type RunStatus,
   type RunTree,
 } from '@apackdev/sdk/services';
-import { isTruncated } from '@apackdev/sdk/steps';
-import { isPlainObject } from '@apackdev/sdk/utils/pure';
+import { isPlainObject, isTruncated } from '@apackdev/sdk/utils/pure';
 import type { RunLog } from './runner.ts';
 
 export const historyLog: RunLog = {
@@ -35,7 +33,7 @@ export interface RunSummary {
   within?: { id: string; label: string };
 }
 
-function summaryOf(run: RunNode): RunSummary {
+function summaryOf(run: FlowRunNode): RunSummary {
   const { id, flowId = '', label, status, startedAt, completedAt, error, parentId, rootId } = run;
   const root = parentId === undefined ? undefined : services.runHistory.get(rootId);
   return {
@@ -45,17 +43,17 @@ function summaryOf(run: RunNode): RunSummary {
     status,
     startedAt,
     ...(completedAt !== undefined && { completedAt }),
-    ...(run.kind === 'flow' && run.event && { event: run.event.name }),
+    ...(run.event && { event: run.event.name }),
     ...(error !== undefined && { error }),
     ...(root && { within: { id: root.id, label: root.label } }),
   };
 }
 
-const runsOf = (flow: string, limit: number): RunNode[] => services.runHistory.findRuns({ flowId: flow as IdOf, limit });
+const runsOf = (flow: string, limit: number): FlowRunNode[] => services.runHistory.findRuns({ flowId: flow, limit });
 
 /** The newest runs: of one flow, those within a run of another included, or of all, each with what it ran in it */
 export const runs = historyView(({ flow, limit }: { flow?: string; limit: number }): RunSummary[] =>
-  (flow === undefined ? services.runHistory.findRuns({ roots: true, limit }) : runsOf(flow, limit)).map(summaryOf),
+  (flow === undefined ? services.runHistory.findRuns({ limit }) : runsOf(flow, limit)).map(summaryOf),
 );
 
 /** A run with all that ran in it, or null for one that is no longer kept */
@@ -72,7 +70,7 @@ const LOOKED_AT = 50;
 /** What a trigger last started on, to try the flow with, or null when nothing of it is kept */
 export const lastEvent = historyView(({ flow, trigger }: { flow: string; trigger: string }): unknown => {
   for (const found of runsOf(flow, LOOKED_AT)) {
-    if (found.kind === 'flow' && found.triggerId === trigger && found.event) return unmarked(found.event.payload) ?? null;
+    if (found.triggerId === trigger && found.event) return unmarked(found.event.payload) ?? null;
   }
   return null;
 });

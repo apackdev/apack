@@ -5,11 +5,11 @@ import { settles } from '@apackdev/sdk/testing';
 import { startApp, startShell } from '@apackdev/testing/harness';
 import { effectScope } from 'vue';
 import { expect, it } from 'vitest';
-import { answerOf } from './_support/flows-pack.ts';
-import { useFeature } from '#features/scripts/window.ts';
+import { answerOf } from './_support/answered.ts';
+import { useFeature } from '#generated/fe.ts';
 
 it('answers a command once the views it changed show it', async () => {
-  await startApp({ systems: ['flows/flows'] });
+  await startApp({ systems: ['flows'] });
   await startShell({ surfaces: { browser: { state: state<Record<string, never>, never>()({}) } } });
   const scope = effectScope();
   const { view, run } = scope.run(() => useFeature('scripts'))!;

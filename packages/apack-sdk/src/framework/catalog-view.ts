@@ -1,4 +1,4 @@
-import type { ArtifactDeclaration, BlockDeclaration, DslDeclaration, StepEntry } from './declaration-types.ts';
+import type { ArtifactDeclaration, BlockDeclaration, DslDeclaration } from './declaration-types.ts';
 import type { FeatureRef } from '../ids/refs.ts';
 import type { ReferenceDeclarations } from './reference-declaration.ts';
 import type { FrontendDeclaration } from './frontend-declaration.ts';
@@ -23,17 +23,6 @@ export interface FrontendCatalogEntry {
   readonly packId: string;
   readonly origin: 'native' | 'installed' | 'source';
   readonly declaration: DeclarationData<FrontendDeclaration>;
-  readonly declarationRevision?: string;
-  readonly buildRevision?: string;
-  readonly enabled?: boolean;
-}
-
-/** Step wire identity belongs to its declaring pack; runtime readiness is a separate concern. */
-export interface StepCatalogEntry {
-  readonly type: string;
-  readonly packId: string;
-  readonly origin: 'native' | 'installed' | 'source';
-  readonly declaration: DeclarationData<StepEntry>;
   readonly declarationRevision?: string;
   readonly buildRevision?: string;
   readonly enabled?: boolean;
@@ -90,7 +79,6 @@ export interface PackCatalogView {
   status(): 'loading' | 'ready' | 'disconnected';
   references(): readonly ReferenceCatalogEntry[];
   frontend(): readonly FrontendCatalogEntry[];
-  steps(): readonly StepCatalogEntry[];
   artifacts(): readonly ArtifactCatalogEntry[];
   blocks(): readonly BlockCatalogEntry[];
   /** The first call has a window sent the definitions, which are most of what the packs declare and of use only to an editor */

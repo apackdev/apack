@@ -1,7 +1,6 @@
 // The code system's contract: what it receives, what its own children send it, what it sends its surface,
 // and its context. It imports no machine: `#generated/state` takes it from here, and the type of every machine is
 // worked out from that.
-import type { ActionEntity, PromptEntity } from '@apackdev/sdk';
 import type {
   CodeConnectedData,
   CodeSystemContext,
@@ -87,34 +86,6 @@ export type SearchAsks = {
   };
 };
 
-// ── actions ─────────────────────────────────────────────────────────
-
-/** What a window asks of an action's code, answered by the code system's actions child (`actionsSystem`) */
-export type ActionsAsks = {
-  /** The action, with its code to edit in a tab */
-  'codeActions.OPEN_ACTION': {
-    args: { actionId: string };
-    answer: ActionEntity & { actionFnContent?: string };
-    refuses: { 'not-found': {} };
-  };
-  /** Saves the tab's code into the action, answered with the action as it is now */
-  'codeActions.SAVE_ACTION': { args: { actionId: string; actionFn: string }; answer: ActionEntity; refuses: { 'not-found': {} } };
-};
-
-// ── prompts ─────────────────────────────────────────────────────────
-
-/** What a window asks of a prompt's template, answered by the code system's prompts child (`promptsSystem`) */
-export type PromptsAsks = {
-  /** The prompt, with its template to edit in a tab */
-  'codePrompts.OPEN_PROMPT': {
-    args: { promptId: string };
-    answer: PromptEntity & { templateFnContent?: string };
-    refuses: { 'not-found': {} };
-  };
-  /** Saves the tab's template into the prompt, answered with the prompt as it is now */
-  'codePrompts.SAVE_PROMPT': { args: { promptId: string; templateFn: string }; answer: PromptEntity; refuses: { 'not-found': {} } };
-};
-
 // ── The system's own ─────────────────────────────────────────────────────────────────────────────
 
 export type IncomingCodeEvents =
@@ -153,7 +124,7 @@ export type CodeSystemAsks = {
  * Every ask the code system answers. A child's asks are named for it (`explorer.*`), which is the panel that takes
  * their answers; the system answers them all, each child's handlers beside that child's machine
  */
-export type CodeAsks = CodeSystemAsks & ExplorerAsks & SearchAsks & ActionsAsks & PromptsAsks;
+export type CodeAsks = CodeSystemAsks & ExplorerAsks & SearchAsks;
 
 export type Contract = {
   context: CodeSystemContext;

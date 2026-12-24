@@ -56,9 +56,9 @@ describe('packs declaring the same name', () => {
     });
     expect(() => readInstalledSchema(schemaContext(colliding))).toThrow('Two packs declare the entity type Shared: "a" and "b"');
 
-    const overApp = dataDirWithPacks({ external: [{ id: 'a', entities: { Flow: 'Flow' } }] });
+    const overApp = dataDirWithPacks({ external: [{ id: 'a', entities: { Document: 'Document' } }] });
     expect(() => readInstalledSchema(schemaContext(overApp))).toThrow(
-      '"Flow" is defined by the SDK and available to every pack: remove it',
+      '"Document" is defined by the SDK and available to every pack: remove it',
     );
   });
 });

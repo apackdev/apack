@@ -24,7 +24,7 @@ describe('currentClient', () => {
     expect(_runDelivery({ receiver: 'default-setup/notes' }, () => currentClient())).toBeUndefined();
 
     expect(
-      _runDelivery({ receiver: 'default-setup/notes', asker: { kind: 'bus', ref: 'default-setup/brain' } }, () => currentClient()),
+      _runDelivery({ receiver: 'default-setup/notes', asker: { kind: 'bus', ref: 'default-setup/agents' } }, () => currentClient()),
     ).toBeUndefined();
 
     expect(
@@ -55,7 +55,7 @@ describe('currentClient', () => {
           _runDelivery(
             {
               receiver: 'default-setup/code',
-              asker: { kind: 'bus', ref: 'default-setup/brain' },
+              asker: { kind: 'bus', ref: 'default-setup/agents' },
             },
             () => {
               expect(currentClient()).toBeUndefined();

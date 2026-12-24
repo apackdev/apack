@@ -44,7 +44,7 @@ export const applyAfter = (previous?: ApplyRecord): ApplyRecord => {
  * `documents` key, which any pack may declare, while default-setup's own documents are its commands. A key
  * neither side has is skipped rather than compiled from nothing.
  */
-export const PARITY_KEYS = ['actions', 'prompts', 'documents', 'notes', 'commands'] as const;
+export const PARITY_KEYS = ['documents', 'notes', 'commands'] as const;
 
 /**
  * default-setup ships no documents, so it registers no `documents` applier for the fixtures' documents to be
@@ -62,7 +62,7 @@ function importParityContent(options: Parameters<typeof importCompiledContent>[0
       : documentsApplier.apply({ compiledDir: options.compiledDir, include, mode: options.mode, applied: options.applied, log: () => {} });
   return result;
 }
-const SNAPSHOT_TYPES = ['Action', 'Prompt', 'Document', 'Collection', 'Note'];
+const SNAPSHOT_TYPES = ['Document', 'Collection', 'Note'];
 
 /** How the pack's own content is compiled */
 const own = describeImportedPack(PACK_DIR, pack).content;
@@ -164,7 +164,7 @@ export function snapshot(): Snapshot {
   );
   const identity = (id: string): string => {
     const row = rows.get(id)!;
-    const own = String(row.name ?? row.title ?? row.label);
+    const own = String(row.name ?? row.title);
     const parent = parentOf.get(id);
     return parent && typeOf(id) === 'Note' ? `${identity(parent)}/${own}` : own;
   };
