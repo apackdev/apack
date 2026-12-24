@@ -1,5 +1,6 @@
 <template>
-  <div class="flex h-full items-center justify-center overflow-auto bg-sunken">
+  <!-- A picture and a video have a ground of their own to stand out from. What says that there is nothing to show has the page's -->
+  <div class="flex h-full items-center justify-center overflow-auto" :class="(kind === 'image' || isPlayable) && 'bg-sunken'">
     <img v-if="kind === 'image'" :src="content" :alt="name" class="max-h-full max-w-full object-contain p-4" />
     <VideoPlayer v-else-if="isPlayable" :key="path" :file-path="path" />
     <EmptyState v-else-if="kind === 'video'" :icon="Video" title="This video format is not supported for in-app playback" :text="name">

@@ -4,6 +4,7 @@
       ref="field"
       v-model="words"
       :label="label"
+      :hide-label="hideLabel"
       :hint="hint"
       :rows="2"
       :disabled="sending"
@@ -26,6 +27,8 @@ import TextArea from '@apackdev/ui/design/TextArea';
 const { sending } = defineProps<{
   /** What the words are to say */
   label: string;
+  /** What is over it says the same already */
+  hideLabel?: boolean;
   hint?: string;
   /** What sending them does */
   action: string;
