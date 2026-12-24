@@ -1,7 +1,7 @@
 // A file of Markdown edited as what it says: which place a line of the file is there, and who has the keys once it is
 // gone to. Over the kit's own editor and the surface's real states.
 import type { TiptapEditorHTMLElement } from '@tiptap/core';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it } from 'vitest';
 import { settles, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import { byRole } from '@apackdev/sdk/testing/fe';
 import RichText from '#features/code/fe/canvas/RichText.vue';
@@ -9,14 +9,6 @@ import { provide } from '#generated/fe.ts';
 import { mount, unmountAll } from '../../../../_support/page.ts';
 import { openPopover } from '../../../../_support/popover.ts';
 import { startCode, type CodeSurface } from '../_support/code-surface.ts';
-
-vi.mock('#features/code/fe/utils/terminal-pool.ts', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('#features/code/fe/utils/terminal-pool.ts')>()),
-  terminalPool: { dispose: vi.fn(), syncProcesses: vi.fn(), disposeAll: vi.fn(), setCopyOnSelect: vi.fn(), setViewSettings: vi.fn() },
-}));
-
-// jsdom lays nothing out, and the editor asks where its cursor is
-Object.assign(Range.prototype, { getClientRects: () => [], getBoundingClientRect: () => new DOMRect() });
 
 const NOTES = '/work/notes.md';
 const TEXT = 'The first line\n\nThe second, which is looked for\n';
@@ -61,7 +53,7 @@ it('leaves the keys in what was opened over the window while the file was read',
   const over = await openPopover();
   await landed();
   await settles(() => expect(cursor()).toBe('The second, which is looked for'));
-  // The editor takes them a frame after it is told to
+  // Nor does the text take them a moment later
   for (let frame = 0; frame < 3; frame += 1) await new Promise(requestAnimationFrame);
   expect(over.hasKeys()).toBe(true);
 });

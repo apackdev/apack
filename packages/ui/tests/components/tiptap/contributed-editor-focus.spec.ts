@@ -7,9 +7,6 @@ import { startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing/fe'
 import type { TextEditorExtensionsBinding } from '@apackdev/sdk/fe';
 import TiptapEditor from '../../../src/components/tiptap/TiptapEditor.vue';
 
-// jsdom lays nothing out, so a range of it has no box for the editor's bubble menu to be put by
-Object.assign(Range.prototype, { getClientRects: () => [], getBoundingClientRect: () => new DOMRect() });
-
 let app: App | undefined;
 afterEach(() => {
   app?.unmount();

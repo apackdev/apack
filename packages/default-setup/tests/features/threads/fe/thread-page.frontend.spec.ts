@@ -182,7 +182,7 @@ describe('the page of a thread', () => {
     button('More actions').click();
     await settle();
     const offered = Array.from(document.querySelectorAll('[role="menuitem"] .truncate'), (label) => label.textContent?.trim());
-    expect(offered).toEqual(['Open artifacts', 'Copy short code', 'Pin', 'Archive', 'Delete']);
+    expect(offered).toEqual(['Open artifacts', 'Copy short code', 'Pin', 'Archive…', 'Delete…']);
     await choose('Pin');
     await settles(() => expect(stored(id).pinned).toBe(true));
     button('Open chat').click();

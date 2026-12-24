@@ -46,7 +46,7 @@ watch(
     }
     if (found !== undefined) {
       editor.chain().setTextSelection(found).scrollIntoView().run();
-      focusUnlessCovered(() => editor.commands.focus());
+      focusUnlessCovered(() => tiptap.value?.focus());
     }
     send({ type: 'WENT' });
   },

@@ -41,7 +41,7 @@ export function findOpeners(): Opener[] {
       if (found.has(kind) || !isReachable(element)) continue;
       found.add(kind);
       element.setAttribute(attribute, `${run}-${openers.length}`);
-      const isAround = element.closest('section[aria-label="Chat"]') !== null || !element.closest('section, aside');
+      const isAround = element.closest('section[aria-label="Chat"]') !== null || !element.closest('main, aside');
       openers.push({ selector: `[${attribute}="${run}-${openers.length}"]`, name: nameOf(element), by, kind, isAround });
     }
   };
@@ -53,13 +53,11 @@ export function findOpeners(): Opener[] {
     'press',
     pressed.filter((element) => element.matches(OPENS) || nameOf(element).endsWith('…')),
   );
-  // The second is reka-ui's own, which says nothing else of an element that has a context menu. A list with one for all its
-  // rows has it on a row: on the second, as the first is the head of a table, and what a tree keeps the others under. In a
-  // tree the first that has no others under it may have another menu
-  const HAS_MENU = '[data-context-menu], [data-state="closed"][style*="pointer-events: auto"]:not([aria-haspopup])';
+  // A list with one menu for all its rows has it on a row: on the second, as the first is the head of a table, and what a tree
+  // keeps the others under. In a tree the first that has no others under it may have another menu
   find(
     'right-click',
-    [...document.querySelectorAll(HAS_MENU)].flatMap((element) => {
+    [...document.querySelectorAll('[data-context-menu]')].flatMap((element) => {
       const [first, second = first] = element.querySelectorAll('tr, [role="row"], [role="treeitem"]');
       const leaf = element.querySelector('[role="treeitem"]:not([aria-expanded])');
       return second ? [second, ...(leaf ? [leaf] : [])] : [element];

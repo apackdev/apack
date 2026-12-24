@@ -7,7 +7,7 @@
           size="sm"
           :icon="GitBranch"
           :loading="isMoving"
-          :aria-label="`Branch: ${branch || 'none'}`"
+          :aria-label="branch ? `Branch: ${branch}` : undefined"
           class="min-w-0 flex-1 !shrink !justify-start"
         >
           <span class="min-w-0 flex-1 truncate text-left">{{ said }}</span>
@@ -25,21 +25,21 @@
         />
       </template>
     </Popover>
-    <IconButton :icon="GitBranchPlus" label="New branch" size="sm" @click="create" />
+    <IconButton :icon="GitBranchPlus" label="New branch…" size="sm" @click="create" />
     <IconButton
-      :icon="ahead > 0 ? ArrowUpFromLine : ArrowDownToLine"
+      :icon="toSync?.type === 'PUSH' ? ArrowUpFromLine : ArrowDownToLine"
       :label="syncLabel"
       :loading="remotes?.pending.push || remotes?.pending.pull"
-      :disabled="!status?.hasUpstream"
+      :disabled="!status?.hasUpstream || Boolean(status.operation)"
       size="sm"
-      @click="send(ahead > 0 ? { type: 'PUSH', commits: ahead } : { type: 'PULL', commits: behind })"
+      @click="send(toSync ?? { type: 'PULL', commits: 0 })"
     >
       <span
-        v-if="ahead > 0 || behind > 0"
+        v-if="toSync?.commits"
         class="absolute -right-0.5 -top-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full px-0.5 text-2xs font-semibold leading-none text-fg-on-accent"
-        :class="ahead > 0 ? 'bg-success' : 'bg-info'"
+        :class="toSync.type === 'PUSH' ? 'bg-success' : 'bg-info'"
         aria-hidden="true"
-        >{{ ahead || behind }}</span
+        >{{ toSync.commits }}</span
       >
     </IconButton>
   </div>
@@ -57,20 +57,18 @@ import { useState } from '#generated/fe.ts';
 import BranchPicker from './BranchPicker.vue';
 import { confirmWrite } from './confirmations.ts';
 import { foretell } from './remotes.ts';
-import { useCommit } from './useCommit.ts';
+import { DETACHED, useCommit } from './useCommit.ts';
 
 /** The branch that is checked out, the way to another, and what there is to push or to pull */
-const { status, whyNot, progressOf, whenAnswered, part } = useCommit();
+const { status, isDetached, whyNot, toSync, progressOf, whenAnswered, part } = useCommit();
 const { state: remotes, send } = useState(() => part('remotes'));
 
-const branch = computed(() => status.value?.branch);
-const ahead = computed(() => status.value?.commitsAhead ?? 0);
-const behind = computed(() => status.value?.commitsBehind ?? 0);
+const branch = computed(() => (isDetached.value ? undefined : status.value?.branch));
 
 const isMoving = computed(() => remotes.value?.pending.checkout || remotes.value?.pending.createBranch);
 const said = computed(() => {
   if (remotes.value?.pending.checkout) return `Checking out${progressOf('checkout')}`;
-  return branch.value || 'Choose a branch';
+  return isDetached.value ? DETACHED : branch.value || 'Choose a branch…';
 });
 
 const isPicking = ref(false);
@@ -112,12 +110,15 @@ const deleteTag = (name: string) =>
     () => send({ type: 'DELETE_TAG', name }),
   );
 
-/** What the button does, or why git can't do it now */
+/** What the button does, or why git can't do it now. With nothing to do it asks the remote for news, which is a pull */
 const syncLabel = computed(() => {
-  if (ahead.value > 0) return whyNot.value.push ?? `Push (${formatCount(ahead.value, 'commit')})`;
-  if (whyNot.value.pull) return whyNot.value.pull;
+  const { type, commits } = toSync.value ?? { type: 'PULL', commits: 0 };
+  const why = type === 'PUSH' ? whyNot.value.push : whyNot.value.pull;
+  if (why) return why;
+  if (type === 'PUSH') return `Push (${formatCount(commits ?? 0, 'commit')})`;
+  if (!commits) return 'Pull';
   const foretold = foretell(status.value?.pullPreview);
-  const pull = behind.value > 0 ? `Pull (${formatCount(behind.value, 'commit')} behind)` : 'Pull';
+  const pull = `Pull (${formatCount(commits, 'commit')} behind)`;
   return foretold ? `${pull}: ${foretold}` : pull;
 });
 </script>

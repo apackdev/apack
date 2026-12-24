@@ -121,7 +121,7 @@ it.each([true, false])('removes a project once the person agrees (%s), though th
     settings.set({ app: { projects: [project('New', '/work/new'), project('Site', '/work/site'), project('App', '/work/app')] } });
     return confirm(confirmation);
   };
-  await click('Remove App');
+  await click('Remove App…');
   expect(prompts.confirmations).toMatchObject([{ title: 'Remove “App”?', danger: true }]);
   expect(saved()).toEqual(
     agreed

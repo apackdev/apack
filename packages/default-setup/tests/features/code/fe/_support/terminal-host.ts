@@ -5,6 +5,7 @@ import { state, system, type AnyEvent } from '@apackdev/state';
 import { fakeSettings, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import { provide as providePackState } from '#generated/fe.ts';
 import type { CodeSettings } from '#features/code/be/types.ts';
+import { terminalPool } from '#features/code/fe/utils/terminal-pool.ts';
 import { fakeStream, settled } from './terminal-view.ts';
 import type { TerminalActivity, TerminalInfo, TerminalRewindView } from '#features/code/fe/features/terminal/state.ts';
 
@@ -126,6 +127,7 @@ export function startCodeSurface(options: CodeSurfaceOptions = {}): CodeSurfaceH
   });
 
   type FakeCodeEvent =
+    | { type: 'SHOW_TERMINAL'; terminalId: string }
     | { type: 'SELECT_PANEL_TERMINAL'; terminalId: string | null }
     | { type: 'TOGGLE_PANEL_TERMINAL' }
     | { type: 'OPEN_FILE'; path: string; at?: { line: number; column: number } }
@@ -150,6 +152,11 @@ export function startCodeSurface(options: CodeSurfaceOptions = {}): CodeSurfaceH
     },
     starts: () => ({ terminal: fakeTerminal }),
     on: {
+      // The panel's part of what the surface does, which goes to the tab of one that is in a tab
+      SHOW_TERMINAL: ({ terminalId }) => {
+        terminalPool.focus(terminalId);
+        return { data: { panelTerminal: { id: terminalId, isExpanded: true } } };
+      },
       SELECT_PANEL_TERMINAL: ({ terminalId }, { data }) => ({
         data: { panelTerminal: { ...data.panelTerminal, id: terminalId ?? undefined } },
       }),

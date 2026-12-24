@@ -1,13 +1,9 @@
-// What the panel host does with the attachment the pool hands it.
-//
-// This host picks which of several terminals it is drawing, so its attachment is held across changes to the
-// list and to the selection, and what can go wrong is in that bookkeeping rather than in the pool.
+// The terminals under the panels: which of them is drawn, and who has the keys.
 //
 // **A second mount draws, and that is a case here rather than a note.** The container is a child of the element
-// reka-ui's `as-child` trigger clones, since a template ref on that element is bound for the first instance of a
-// component in the process and no later one: a remount would reach `attachTerminal` with `container.value`
-// undefined, return at its own guard and draw nothing — no error, no warning, a blank panel until the window is
-// reloaded. A pack's reload remounts it, and so does its own `v-if`.
+// that the menu around it copies, since a template ref on that element is bound for the first instance of a
+// component in the process and no later one: a panel that is mounted again, as after a pack's reload, would stay
+// blank until the window is reloaded.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@apackdev/terminal-view', async () => (await import('../../_support/terminal-view.ts')).viewModule());
@@ -19,6 +15,8 @@ const PanelTerminalSection = (await import('#features/code/fe/features/terminal/
 
 let surface: ReturnType<typeof startCodeSurface> | undefined;
 const info = terminalInfo('panel-1');
+/** The rows of the list beside the terminal that is drawn */
+const rows = () => [...surface!.root.querySelectorAll<HTMLElement>('[role="treeitem"]')];
 
 afterEach(() => {
   surface?.stop();
@@ -43,42 +41,63 @@ describe('the panel terminal host', () => {
     expect(terminalPool.isShown(info.id)).toBe(false);
   });
 
-  /**
-   * The watcher's `else` is every case that is not a terminal to draw, of which there are three: the panel
-   * collapsed, nothing selected, and this one — a terminal gone from the list while its id is still the selected
-   * one. An `else` that named the first two would leave this one out, and the host would go on holding an
-   * attachment to a session that no longer exists, in a container no longer in the document.
-   */
+  /** The id of one that is gone stays the selected one, and a host that went by it alone would go on holding its session */
   it('lets go of a terminal that leaves the list while it is still the selected one', async () => {
     surface = startCodeSurface({ terminals: [info], panelTerminalId: info.id, panelTerminalExpanded: true });
     surface.mount(PanelTerminalSection);
     await surface.settle();
-    const entry = terminalPool.ensure(info);
-    expect(entry.attachedContainer, 'the panel is not drawing the terminal').not.toBeNull();
+    expect(terminalPool.isShown(info.id), 'the panel is not drawing the terminal').toBe(true);
 
     // The backend published a list without it — killed from a tab, from another window, or its shell exited
     // — and nothing cleared the selection
     await surface.setTerminals([]);
 
-    expect(entry.attachedContainer, 'the panel still holds a terminal that is gone').toBeNull();
+    expect(terminalPool.isShown(info.id), 'the panel still holds a terminal that is gone').toBe(false);
   });
 
   /**
    * **The remount, which is what the ref's position decides.** A pack's reload and this section being `v-if`'d
-   * out and back are both this. Put the ref on the element `as-child` clones and this case fails while the one
+   * out and back are both this. Put the ref on the element that the menu copies and this case fails while the one
    * above still passes, which is the whole reason it is here: a single-mount file could not see it.
    */
   it('draws again after a remount, which is what a pack reload is', async () => {
     surface = startCodeSurface({ terminals: [info], panelTerminalId: info.id, panelTerminalExpanded: true });
     surface.mount(PanelTerminalSection);
     await surface.settle();
-    expect(terminalPool.ensure(info).attachedContainer, 'the first mount is not drawing').not.toBeNull();
+    expect(terminalPool.isShown(info.id), 'the first mount is not drawing').toBe(true);
 
     surface.unmount();
     surface.mount(PanelTerminalSection);
     await surface.settle();
 
-    expect(terminalPool.ensure(info).attachedContainer, 'the remounted panel drew nothing').not.toBeNull();
+    expect(terminalPool.isShown(info.id), 'the remounted panel drew nothing').toBe(true);
+  });
+
+  it('gives the keys to the terminal that is pressed in the list, and to none that is drawn for another reason', async () => {
+    const { views } = await import('../../_support/terminal-view.ts');
+    const other = terminalInfo('panel-3');
+    const timesFocused = ({ session }: typeof info) => views.findLast((view) => session!.startsWith(`${view.session}-`))!.focused;
+    surface = startCodeSurface({ terminals: [info, other], panelTerminalId: info.id, panelTerminalExpanded: true });
+    surface.mount(PanelTerminalSection);
+    await surface.settle();
+    expect(timesFocused(info), 'it was drawn as the panel was').toBe(0);
+
+    const pressOther = async () => {
+      rows()[1]!.click();
+      await surface!.settle();
+    };
+    await pressOther();
+    expect([timesFocused(info), timesFocused(other)]).toEqual([0, 1]);
+    await pressOther();
+    expect(timesFocused(other), 'it is drawn already').toBe(2);
+
+    // What is pressed to close the section takes the keys
+    (document.activeElement as HTMLElement).blur();
+    await surface.togglePanel();
+    await surface.togglePanel();
+    expect(terminalPool.isShown(other.id)).toBe(true);
+    expect(timesFocused(other), 'opening the section asks for nobody').toBe(2);
+    terminalPool.dispose(other.id);
   });
 
   it("shows beside a terminal's name what its program said, and that it keeps running", async () => {
@@ -86,22 +105,11 @@ describe('the panel terminal host', () => {
     surface = startCodeSurface({ terminals: [{ ...info, kept: true }, other], panelTerminalId: info.id, panelTerminalExpanded: true });
     surface.mount(PanelTerminalSection);
     await surface.settle();
-    const rows = () => [...surface!.root.querySelectorAll('[data-terminal-row]')];
-    const marks = (row: Element) => ({
-      kept: row.querySelector('[data-terminal-kept]') !== null,
-      attention: row.querySelector('[data-terminal-attention]') !== null,
-      progress: row.querySelector('[data-terminal-progress]')?.textContent ?? null,
-    });
-    expect(rows().map(marks)).toEqual([
-      { kept: true, attention: false, progress: null },
-      { kept: false, attention: false, progress: null },
-    ]);
+    const marks = () => rows().map((row) => [...row.querySelectorAll('[role="img"]')].map((mark) => mark.getAttribute('aria-label')));
+    expect(marks()).toEqual([['Keeps running after apack quits'], []]);
 
     await surface.setActivity({ [other.id]: { bell: true, progress: { state: 'running', percent: 40 } } });
-    expect(rows().map(marks)).toEqual([
-      { kept: true, attention: false, progress: null },
-      { kept: false, attention: true, progress: '40%' },
-    ]);
+    expect(marks()).toEqual([['Keeps running after apack quits'], ['Working, 40% done', 'Rang the bell']]);
     terminalPool.dispose(other.id);
   });
 

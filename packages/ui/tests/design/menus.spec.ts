@@ -2,7 +2,7 @@
 // What opens over the page: menus from a button and from a right click, popovers and dialogs
 import { isAnyMenuOpen } from '@apackdev/sdk/fe';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { h, nextTick } from 'vue';
+import { h, nextTick, ref } from 'vue';
 import { byRole, mount, mountHeld, press, settle, unmountAll } from '@apackdev/sdk/testing/fe';
 import Button from '../../src/design/Button.vue';
 import ContextMenu from '../../src/design/ContextMenu.vue';
@@ -200,6 +200,41 @@ describe('a context menu', () => {
     expect(closed).toHaveBeenCalled();
     expect(focused()).toBe(a);
     expect(isAnyMenuOpen.value).toBe(false);
+  });
+
+  it('stays about what was clicked while others come before it, where what is offered is found by its place', async () => {
+    const files = ref(['a', 'b']);
+    const ran: string[] = [];
+    const offer = (clicked: Element) => {
+      const file = files.value[[...clicked.parentElement!.children].indexOf(clicked)];
+      return [{ label: `Delete ${file}`, run: () => ran.push(file) }];
+    };
+    const drawn = () =>
+      h(
+        'ul',
+        files.value.map((file) => h('li', { key: file, id: file }, file)),
+      );
+    await mount(ContextMenu, { items: offer }, { default: drawn });
+    rightClick(document.getElementById('b')!);
+    await settle();
+    files.value = ['new', 'a', 'b'];
+    await settle();
+    expect(document.querySelectorAll('li')).toHaveLength(3);
+    expect(items()).toEqual(['Delete b']);
+    byRole('menuitem', 'Delete b').click();
+    await settle();
+    expect(ran).toEqual(['b']);
+  });
+
+  it('shows what changes in the list it is given while it is open', async () => {
+    const { props } = await mountHeld(ContextMenu, { items: [{ label: 'Bold', checked: false, staysOpen: true }] }, [], {
+      default: () => list(),
+    });
+    rightClick(document.getElementById('a')!);
+    await settle();
+    props.items = [{ label: 'Bold', checked: true, staysOpen: true }];
+    await settle();
+    expect(byRole('menuitemcheckbox', 'Bold').getAttribute('aria-checked')).toBe('true');
   });
 
   it('is not found, and leaves the click to the system, while it is turned off', async () => {

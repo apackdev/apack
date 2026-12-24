@@ -97,11 +97,6 @@
       "types": "./dist/composables/announce.d.ts",
       "default": "./dist/composables/announce.js"
     },
-    "./composables/useClickOutside": {
-      "@apackdev/source": "./src/composables/useClickOutside.ts",
-      "types": "./dist/composables/useClickOutside.d.ts",
-      "default": "./dist/composables/useClickOutside.js"
-    },
     "./composables/useDebounce": {
       "@apackdev/source": "./src/composables/useDebounce.ts",
       "types": "./dist/composables/useDebounce.d.ts",
@@ -356,11 +351,6 @@
       "@apackdev/source": "./src/design/Tooltip.ts",
       "types": "./dist/design/Tooltip.d.ts",
       "default": "./dist/design/Tooltip.js"
-    },
-    "./design/TrackedContextMenuRoot": {
-      "@apackdev/source": "./src/design/TrackedContextMenuRoot.ts",
-      "types": "./dist/design/TrackedContextMenuRoot.d.ts",
-      "default": "./dist/design/TrackedContextMenuRoot.js"
     },
     "./design/Tree": {
       "@apackdev/source": "./src/design/Tree.ts",

@@ -100,18 +100,28 @@ onBeforeUnmount(() => {
   _setNoticesCorner(undefined);
 });
 
-/** Where the person was when the first of these was asked. A later one opens when that dialog is gone, and with it the focus */
-let before: Element | null = null;
+/**
+ * Where the person was when the first of these was asked, with all that this stands in. A later one opens when that dialog
+ * is gone, and with it the focus.
+ */
+let before: Element[] = [];
 watch(
   open,
   (_now, last) => {
-    if (!last) before = document.activeElement;
+    if (last) return;
+    before = [];
+    for (let at = document.activeElement; at; at = at.parentElement) before.push(at);
   },
   { flush: 'sync' },
 );
 
 function giveFocusBack(event: Event) {
   event.preventDefault();
-  if (!open.value && before instanceof HTMLElement) before.focus();
+  if (open.value) return;
+  // A button that is drawn only under the pointer, or went with its row, can't have it: what it stood in does
+  for (const element of before) {
+    if (element instanceof HTMLElement) element.focus({ preventScroll: true });
+    if (document.activeElement === element) return;
+  }
 }
 </script>

@@ -3,7 +3,7 @@
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { randomNonce32 } from '@apackdev/terminal-view';
 import { settles } from '@apackdev/sdk/testing/waiting';
 import { findBroker, holdBrokerSessions, reachBroker, type BrokerConnection } from '../../src/broker/connection.ts';
@@ -128,20 +128,15 @@ describe("something else at the broker's address", () => {
   });
 });
 
-/** A program started in place of the broker, which does what `body` says and may `say` something for the case to read */
-function brokerThat(body: string) {
+/**
+ * A program started in place of the broker: `lines` of shell, which may add to the file `$said` for the case to read. A shell
+ * is there within milliseconds, also on a machine so busy that Node takes longer to start than a broker is waited for.
+ */
+function brokerThat(...lines: string[]) {
   const { directory, socket } = place();
-  const binary = path.join(directory, 'broker.cjs');
-  const file = path.join(directory, 'said');
+  const [binary, file] = ['broker', 'said'].map((name) => path.join(directory, name));
   writeFileSync(file, '');
-  writeFileSync(
-    binary,
-    `#!/usr/bin/env node
-const fs = require('node:fs');
-const say = (text) => fs.appendFileSync(${JSON.stringify(file)}, text);
-const said = () => fs.readFileSync(${JSON.stringify(file)}, 'utf8');
-${body}`,
-  );
+  writeFileSync(binary, ['#!/bin/sh', `said='${file}'`, ...lines, ''].join('\n'));
   chmodSync(binary, 0o755);
   return { broker: { binary, socket }, said: () => readFileSync(file, 'utf8') };
 }
@@ -149,19 +144,27 @@ ${body}`,
 // The program is a script with a shebang, which Windows doesn't start
 describe.skipIf(process.platform === 'win32')('a broker that does not come up', () => {
   it('is given up on when it never listens, and ended', async () => {
-    const { broker, said } = brokerThat('say(String(process.pid)); setInterval(() => {}, 1_000);');
+    const { broker } = brokerThat('exec sleep 600');
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    ends.push(() => warned.mockRestore());
 
-    // Long enough for a busy machine to have started it: what becomes of it is the subject, and not the bound
-    await expect(reachBroker({ ...broker, startMs: 3_000 })).rejects.toThrow(/didn't answer within 3 s/);
+    await expect(reachBroker({ ...broker, startMs: 300 })).rejects.toThrow(/didn't answer within 0\.3 s/);
 
-    // Nobody has a handle on it any more, and left running it could still take the address
+    // Nobody has a handle on it any more, and left running it could still take the address. It may not have come to a line of
+    // its own by then, so which process it was the app has to say
+    const [, pid] =
+      warned.mock.calls
+        .flat()
+        .join(' ')
+        .match(/started as (\d+) never answered, and was ended/) ?? [];
+    expect(pid, 'nothing was ended').toBeDefined();
     await settles(() => {
-      if (isAlive(Number(said()))) throw new Error(`the broker (${said()}) is still running`);
+      if (isAlive(Number(pid))) throw new Error(`the broker (${pid}) is still running`);
     });
   });
 
   it('is told of in its own words when it ends, and not started again', async () => {
-    const { broker, said } = brokerThat("say('x'); process.stderr.write('no socket for me\\n'); process.exitCode = 7;");
+    const { broker, said } = brokerThat('printf x >> "$said"', 'echo "no socket for me" >&2', 'exit 7');
 
     await expect(reachBroker(broker)).rejects.toThrow('The terminal broker ended (status 7): no socket for me');
     expect(said()).toBe('x');
@@ -174,7 +177,7 @@ describe.skipIf(process.platform === 'win32')('a broker that does not come up', 
 
   it('is started again when another one had the address and has left it', async () => {
     // 3 is what the second of two brokers ends with, and 0 what one does that somebody else found and left
-    const { broker, said } = brokerThat("say('x'); process.exitCode = [3, 0, 9][said().length - 1];");
+    const { broker, said } = brokerThat('printf x >> "$said"', 'case $(cat "$said") in x) exit 3;; xx) exit 0;; *) exit 9;; esac');
 
     await expect(reachBroker(broker)).rejects.toThrow('The terminal broker ended (status 9)');
     expect(said()).toBe('xxx');

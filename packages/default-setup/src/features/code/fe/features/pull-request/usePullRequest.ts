@@ -15,8 +15,8 @@ export function usePullRequest() {
   const pr = computed(() => selected.value?.data.pr);
 
   const status = computed(() => (commit.value && within(commit.value, 'open') ? commit.value.data.status : undefined));
-  /** The branch that is checked out, once git has named it: empty where none is */
-  const branch = computed(() => status.value?.branch);
+  /** The branch that is checked out, once git has named it: empty where a commit is without one, which git names `HEAD` */
+  const branch = computed(() => (status.value?.branch === 'HEAD' ? '' : status.value?.branch));
   /** Whether it is the branch of the pull request shown, which goes by a name of its own where that is another repository's */
   const isCheckedOut = computed(() => {
     if (!pr.value) return false;

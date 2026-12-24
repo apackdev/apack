@@ -19,10 +19,8 @@ import { useOpenFile } from '../../composables/useOpenFile.ts';
 import { useProjectItems } from '../../composables/useProjectItems.ts';
 import { isVideo } from '../../utils/file-icons.ts';
 import { isAtOrUnder, lastNameOf, parentOf, pathFrom } from '../../utils/file-paths.ts';
+import { inGroups } from '../../utils/menu-groups.ts';
 import type { FileNode } from './nodes.ts';
-
-const inGroups = (...groups: MenuItem[][]): MenuItem[] =>
-  groups.filter(({ length }) => length > 0).flatMap((items, index) => (index === 0 ? items : [{ separator: true } as const, ...items]));
 
 /** Without what is in a folder that is among them, which goes where that goes */
 const outermost = (chosen: readonly FileNode[]): FileNode[] =>

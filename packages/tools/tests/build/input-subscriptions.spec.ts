@@ -16,8 +16,10 @@ const opened = vi.hoisted(
 );
 vi.mock('node:fs', async (importOriginal) => {
   const { EventEmitter } = await import('node:events');
+  const real = await importOriginal<typeof import('node:fs')>();
   return {
-    ...(await importOriginal<typeof import('node:fs')>()),
+    ...real,
+    statSync: vi.fn(real.statSync),
     watch: vi.fn((directory: string, _options: unknown, deliver: (event: string, file: string) => void) => {
       const watcher = Object.assign(new EventEmitter(), { close: vi.fn() });
       opened.push({ directory, deliver, watcher });
@@ -121,6 +123,20 @@ describe('file watches', () => {
     expect(opened.map((entry) => path.basename(entry.directory))).toEqual(['a.ts', 'b.ts', 'b.ts']);
     expect(opened[0]!.watcher.close).not.toHaveBeenCalled();
     expect(opened[1]!.watcher.close).toHaveBeenCalledTimes(1);
+    watches.close();
+  });
+
+  it('tells a file from the one it replaced by the whole of its number, of which a double holds the first 53 bits', () => {
+    const file = known('a.ts');
+    const stats = fs.statSync(file, { bigint: true });
+    const watches = createFileWatches(() => {}, 'darwin');
+    for (const ino of [2n ** 60n, 2n ** 60n + 1n]) {
+      vi.mocked(fs.statSync).mockImplementationOnce((_file, options) =>
+        Object.assign(Object.create(stats), { ino: options?.bigint ? ino : Number(ino) }),
+      );
+      watches.hold([{ file, receive() {} }]);
+    }
+    expect(opened).toHaveLength(2);
     watches.close();
   });
 

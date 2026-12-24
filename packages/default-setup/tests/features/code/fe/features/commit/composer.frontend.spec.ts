@@ -109,6 +109,8 @@ it.each([
   ['Push (2 commits)', 'push', { commitsAhead: 2 }],
   ['Publish branch', 'push', { hasUpstream: false }],
   ['Pull (1 commit behind)', 'pull', { commitsBehind: 1 }],
+  // Both have moved on: the remote refuses a push before that
+  ['Pull (1 commit behind)', 'pull', { commitsAhead: 2, commitsBehind: 1 }],
 ])('has %s in place of Commit where nothing is staged, and Commit again where something is', async (name, asked, status) => {
   const h = await openPanel({ status: { ...status, files: [unstaged] } });
   expect(isThere('Commit')).toBe(false);
@@ -118,6 +120,27 @@ it.each([
   await h.reread(status);
   await pressWide(name);
   expect(h.asked()).toContain(asked);
+});
+
+it.each([
+  ['a branch that nobody published', { hasUpstream: false }],
+  ['a branch that is behind', { commitsBehind: 1 }],
+])('has Commit alone in the middle of a merge into %s, which can be pressed once the conflicts are settled', async (_name, status) => {
+  const merging = { ...status, operation: { kind: 'merge', subject: 'side' } } as const;
+  const h = await openPanel({ status: { ...merging, files: [{ path: 'c.ts', status: 'unmerged', staged: false }] } });
+  await write('Merge');
+  expect(wide('Commit')?.title).toBe('Resolve the conflicts first.');
+  expect(button('Commit').disabled).toBe(true);
+
+  // Settled with what was there before, so that nothing is staged: it is the commit that ends the merge
+  await h.reread(merging);
+  await pressWide('Commit');
+  expect(messages(h)).toEqual(['Merge']);
+});
+
+it('offers nothing to publish where a commit is checked out and no branch', async () => {
+  await openPanel({ status: { branch: 'HEAD', hasUpstream: false } });
+  expect([isThere('Commit'), isThere('Publish branch')]).toEqual([true, false]);
 });
 
 it('has a push stopped that waits on the network, which it says of it, and not that it was pushed', async () => {

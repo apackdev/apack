@@ -12,7 +12,7 @@ import type { CommandRecord } from '@apackdev/terminal-view';
 
 vi.mock('@apackdev/terminal-view', async () => (await import('../_support/terminal-view.ts')).viewModule());
 
-const { views, lastView, sources, connections, broker, settled, fakeStream } = await import('../_support/terminal-view.ts');
+const { views, lastView, sources, connections, broker, settled, fakeStream, WireError } = await import('../_support/terminal-view.ts');
 type FakeStream = ReturnType<typeof fakeStream>;
 const { terminalInfo } = await import('../_support/terminal-host.ts');
 const { terminalPool, loadDrawing, RESIZE_SETTLE_MS, viewSettingsOf } = await import('#features/code/fe/utils/terminal-pool.ts');
@@ -30,9 +30,9 @@ function terminal(fields: Parameters<typeof terminalInfo>[1] = {}) {
 const host = () => document.body.appendChild(document.createElement('div'));
 /** Asks for a terminal and waits for what draws it, which is there once its broker has answered for its session */
 async function drawn(info: ReturnType<typeof terminalInfo>) {
-  const entry = terminalPool.ensure(info);
+  const shown = terminalPool.ensure(info);
   await settled();
-  return entry;
+  return shown;
 }
 /** A runtime whose connections a case holds the far end of, newest last */
 function streams(): FakeStream[] {
@@ -69,8 +69,8 @@ afterEach(() => {
 describe('a terminal in the pool', () => {
   it('is drawn by one view of its session, made once however often it is asked for', async () => {
     const info = terminal();
-    const entry = await drawn(info);
-    expect(terminalPool.ensure(info)).toBe(entry);
+    const shown = await drawn(info);
+    expect(terminalPool.ensure(info)).toBe(shown);
     expect(views.map((view) => view.session)).toEqual([numberOf(info)]);
     expect(lastView().element.dataset.apackTerminal, 'a page cannot find the terminal by its id').toBe(info.id);
   });
@@ -148,7 +148,7 @@ describe('a terminal in the pool', () => {
 });
 
 describe('a shell replaced under a terminal', () => {
-  it('is drawn by a new view of the new session, in the host the old one was in, and said to be new', async () => {
+  it('is drawn by a new view of the new session, in the host the old one was in', async () => {
     const info = terminal();
     await drawn(info);
     const shown = host();
@@ -162,8 +162,6 @@ describe('a shell replaced under a terminal', () => {
     expect(sources[0]!.disposed, 'the broker goes on sending what no view draws').toBe(true);
     expect(lastView().session).toBe(numberOf(ANOTHER));
     expect(shown.contains(lastView().element), 'the new shell is not drawn where the old one was').toBe(true);
-    const notice = shown.querySelector<HTMLElement>('[data-terminal-notice="restarted"]');
-    expect(notice?.textContent).toContain('pid 9001');
   });
 
   it('leaves its last screen until the broker has answered for the new one', async () => {
@@ -231,39 +229,26 @@ describe('a shell replaced under a terminal', () => {
 
   it('begins at the end of its output, wherever the one before it was scrolled to', async () => {
     const info = terminal();
-    await drawn(info);
-    const heard: boolean[] = [];
-    terminalPool.attach(info.id, host(), { onFollowingChange: (following) => heard.push(following) });
+    const shown = await drawn(info);
+    terminalPool.attach(info.id, host());
     lastView().reportFollowing(false);
+    lastView().reportSelection(true);
+    marks(lastView(), [command(4)]);
+    expect(shown).toMatchObject({ following: false, hasSelection: true, commands: [{ id: 4 }] });
 
     terminalPool.describe({ ...info, ...ANOTHER });
     await settled();
 
-    expect(heard).toEqual([true, false, true]);
-    expect(terminalPool.isFollowingOutput(info.id)).toBe(true);
+    expect(shown, 'what was so of the shell before it is said of this one').toMatchObject({
+      following: true,
+      hasSelection: false,
+      commands: [],
+    });
   });
 
-  it('that ended and was kept says so over the screen it left, and has no view once it is listed without a session', async () => {
-    const info = terminal();
-    await drawn(info);
-    const shown = host();
-    terminalPool.attach(info.id, shown);
-
-    terminalPool.noteExit(info.id, 139);
-    expect(shown.querySelector('[data-terminal-notice="ended"]')?.textContent).toContain('status 139');
-    expect(lastView().disposed, 'the screen a crashed shell left was taken away with it').toBe(false);
-
-    terminalPool.noteExit(info.id, null);
-    expect(shown.querySelector('[data-terminal-notice="ended"]')?.textContent).toContain('a signal');
-  });
-
-  it('that had already ended when the window first saw it is said to have', async () => {
-    const info = terminal({ session: undefined, active: false, exited: { code: 2 } });
-    await drawn(info);
-    const shown = host();
-    terminalPool.attach(info.id, shown);
-    expect(views, 'a view was made of a terminal with no session').toEqual([]);
-    expect(shown.querySelector('[data-terminal-notice="ended"]')?.textContent).toContain('status 2');
+  it('is drawn by nothing where its terminal had none any more as the window first saw it', async () => {
+    await drawn(terminal({ session: undefined, active: false, exited: { code: 2 } }));
+    expect(views).toEqual([]);
   });
 });
 
@@ -289,7 +274,7 @@ const marks = (view: ReturnType<typeof lastView>, commands: CommandRecord[]) => 
 describe('the output of a command, folded away', () => {
   it('is one header row where the output starts, and never while it is still arriving', async () => {
     const info = terminal();
-    await drawn(info);
+    const shown = await drawn(info);
     const attachment = terminalPool.attach(info.id, host())!;
     const done = command(4);
     const running = command(6, { outcome: { kind: 'running' }, finishedMs: null, promptLine: 9, outputLine: 10, endLine: null });
@@ -297,10 +282,11 @@ describe('the output of a command, folded away', () => {
 
     attachment.setFolded(done, true);
     attachment.setFolded(running, true);
-    expect(attachment.isFolded(done)).toBe(true);
+    expect([...shown.folded]).toEqual([4, 6]);
     expect(lastView().folds).toEqual([{ first: 1, last: 8 }]);
 
     attachment.setFolded(done, false);
+    expect([...shown.folded]).toEqual([6]);
     expect(lastView().folds).toEqual([]);
   });
 
@@ -308,7 +294,7 @@ describe('the output of a command, folded away', () => {
     terminalPool.disposeAll();
     const opened = streams();
     const info = terminal();
-    await drawn(info);
+    const shown = await drawn(info);
     const attachment = terminalPool.attach(info.id, host())!;
     marks(lastView(), [command(4)]);
     attachment.setFolded(command(4), true);
@@ -326,7 +312,7 @@ describe('the output of a command, folded away', () => {
     marks(lastView(), [command(4)]);
     expect(views).toHaveLength(3);
     expect(lastView().folds).toEqual([]);
-    expect(attachment.isFolded(command(4))).toBe(false);
+    expect(shown.folded.size).toBe(0);
   });
 
   it('is the earlier of two that overlap, since the view refuses an overlap and a command callback must not throw', async () => {
@@ -346,17 +332,12 @@ describe('the output of a command, folded away', () => {
 });
 
 describe('the commands of a terminal, as its host draws them', () => {
-  it('are heard by the host as the shell marks them, and running one again types its text and Enter', async () => {
+  it('are there as the shell marks them, and running one again types its text and Enter', async () => {
     const info = terminal();
-    await drawn(info);
-    const heard: number[][] = [];
-    const attachment = terminalPool.attach(info.id, host(), {
-      onCommands: (commands) => {
-        heard.push(commands.map(({ id }) => id));
-      },
-    })!;
+    const shown = await drawn(info);
+    const attachment = terminalPool.attach(info.id, host())!;
     marks(lastView(), [command(4, { outcome: { kind: 'exited', code: 2 } })]);
-    expect(heard).toEqual([[4]]);
+    expect(shown.commands.map(({ id }) => id)).toEqual([4]);
 
     attachment.rerun('make');
     expect(lastView().typed).toEqual(['make\r']);
@@ -509,40 +490,24 @@ describe('the room a terminal has', () => {
   });
 });
 
-describe('what a host is told', () => {
-  it('is whether the terminal is following its output, starting from where the last host left it', async () => {
+describe('what a host shows and asks of a terminal', () => {
+  it('is as the host before it left it: scrolled back, and with what was selected', async () => {
     const info = terminal();
-    await drawn(info);
-    const heard: boolean[] = [];
-    const first = terminalPool.attach(info.id, host(), {
-      onFollowingChange: (following) => {
-        heard.push(following);
-      },
-    })!;
+    const shown = await drawn(info);
+    expect(shown).toMatchObject({ following: true, hasSelection: false });
+    const first = terminalPool.attach(info.id, host())!;
     lastView().reportFollowing(false);
+    lastView().reportSelection(true);
     first.release();
 
-    const again: boolean[] = [];
-    terminalPool.attach(info.id, host(), {
-      onFollowingChange: (following) => {
-        again.push(following);
-      },
-    });
-    expect(heard).toEqual([true, false]);
-    expect(again, 'a host that takes a scrolled-back terminal was told it is following').toEqual([false]);
-    expect(terminalPool.isFollowingOutput(info.id)).toBe(false);
+    terminalPool.attach(info.id, host());
+    expect(terminalPool.ensure(info)).toMatchObject({ following: false, hasSelection: true });
   });
 
-  it('reaches the view for everything else a host can ask of a terminal', async () => {
+  it('reaches the view', async () => {
     const info = terminal();
     await drawn(info);
-    const selected: boolean[] = [];
-    const attachment = terminalPool.attach(info.id, host(), {
-      onSelectionChange: (has) => {
-        selected.push(has);
-      },
-    })!;
-    lastView().reportSelection(true);
+    const attachment = terminalPool.attach(info.id, host())!;
 
     attachment.focus();
     attachment.refit();
@@ -555,181 +520,198 @@ describe('what a host is told', () => {
     const view = lastView();
     expect([view.focused, view.fits, view.followed, view.cleared, view.selectedAll, view.copies]).toEqual([1, 1, 1, 1, 1, 1]);
     expect(view.pasted).toEqual(['pasted text']);
-    expect(selected).toEqual([true]);
   });
 });
 
-it('takes Escape as no to a paste that would run, and keeps it from the rest of the window', async () => {
+it('asks its host about a paste that could run something, and pastes none that there is nobody to ask about', async () => {
   const info = terminal();
   await drawn(info);
-  const mountedIn = host();
-  terminalPool.attach(info.id, mountedIn);
-  const answered = lastView().options.confirmPaste!('one\ntwo');
-  const cancel = mountedIn.querySelector('[data-terminal-paste-answer="cancel"]')!;
-  const left = cancel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
-  expect([await answered, left]).toEqual([false, false]);
+  const onPaste = vi.fn(async () => true);
+  const attachment = terminalPool.attach(info.id, host(), { onPaste })!;
+  expect(await lastView().options.confirmPaste!('one\ntwo')).toBe(true);
+  expect(onPaste).toHaveBeenCalledWith('one\ntwo');
+
+  attachment.release();
+  expect(await lastView().options.confirmPaste!('one\ntwo')).toBe(false);
+  expect(onPaste).toHaveBeenCalledOnce();
 });
 
-describe('finding text in a terminal', () => {
-  const bar = (within: HTMLElement) => within.querySelector<HTMLElement>('[data-terminal-find]');
-  const typeInto = (input: HTMLInputElement, text: string) => {
-    input.value = text;
-    input.dispatchEvent(new Event('input'));
-  };
-  const press = (target: HTMLElement, key: string, init: KeyboardEventInit = {}) =>
-    target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init }));
+describe('who types in a terminal', () => {
+  const hasKeys = (view: ReturnType<typeof lastView>) => view.element.contains(document.activeElement);
 
-  it('asks the session, says which match of how many, and steps through them', async () => {
+  it('goes on doing so in the shell that comes after it, and in what is drawn anew', async () => {
     const info = terminal();
     await drawn(info);
-    const mountedIn = host();
-    const attachment = terminalPool.attach(info.id, mountedIn)!;
+    const attachment = terminalPool.attach(info.id, host())!;
+    attachment.focus();
+    terminalPool.describe({ ...info, ...ANOTHER });
+    await settled();
+    expect(views).toHaveLength(2);
+    expect(hasKeys(lastView()), 'the shell that came after it lost them').toBe(true);
+
+    attachment.release();
+    expect(hasKeys(lastView())).toBe(false);
+    terminalPool.attach(info.id, host());
+    expect(hasKeys(lastView()), 'they went with the host that was drawn anew').toBe(true);
+  });
+
+  it('does not take them from another that was asked for as its host went', async () => {
+    const [left, next] = [terminal(), terminal()];
+    await drawn(left);
+    const attachment = terminalPool.attach(left.id, host())!;
+    attachment.focus();
+    const typedIn = lastView();
+    terminalPool.focus(next.id);
+    attachment.release();
+    terminalPool.attach(left.id, host());
+    expect(hasKeys(typedIn)).toBe(false);
+
+    await drawn(next);
+    terminalPool.attach(next.id, host());
+    expect(hasKeys(lastView())).toBe(true);
+  });
+
+  it('has them in one with no shell once another starts there, and not where nothing was asked to', async () => {
+    const gone = { session: undefined, active: false, exited: { code: null, unreached: true } } as const;
+    const [left, started] = [terminal(gone), terminal(gone)];
+    for (const info of [left, started]) {
+      await drawn(info);
+      terminalPool.attach(info.id, host());
+    }
+    terminalPool.focus(left.id);
+    terminalPool.describe({ ...left, session: '9001-1700000000000', exited: undefined });
+    await settled();
+    expect(hasKeys(lastView())).toBe(false);
+
+    terminalPool.focus(started.id, { isStarting: true });
+    terminalPool.describe({ ...started, session: '9002-1700000000000', exited: undefined });
+    await settled();
+    expect(hasKeys(lastView())).toBe(true);
+  });
+});
+
+describe('what happens to a terminal that the person is told of', () => {
+  const pressed = (key: string) => lastView().options.onKey!(new KeyboardEvent('keydown', { key }));
+
+  it('is another shell in the place of the one that was here, until a key is pressed in it', async () => {
+    const info = terminal();
+    const shown = await drawn(info);
+    expect(shown.news, 'its first shell was said to be another').toBeNull();
+
+    terminalPool.describe({ ...info, ...ANOTHER, pid: 4242 });
+    await settled();
+    expect(shown.news).toEqual({ kind: 'restarted', pid: 4242 });
+    expect(pressed('l'), 'the key was kept from the program').toBe(false);
+    expect(shown.news).toBeNull();
+  });
+
+  it.each([
+    ['more than fits in one message', new WireError('LimitExceeded'), 'too-large'],
+    ['a connection that has gone', new Error('connection closed before broker answered'), 'not-taken'],
+    ['an answer that is none', new WireError('InvalidTag'), 'not-taken'],
+  ])('is a paste that failed because of %s, from the menu and by the keys', async (_name, failure, why) => {
+    const info = terminal();
+    const shown = await drawn(info);
+    const attachment = terminalPool.attach(info.id, host())!;
+    lastView().pasteFailure = failure;
+    attachment.paste('one');
+    await settled();
+    expect(shown.news).toEqual({ kind: 'not-pasted', why });
+
+    attachment.dismissNews();
+    expect(shown.news).toBeNull();
+    lastView().options.onPasteError!(failure);
+    expect(shown.news).toEqual({ kind: 'not-pasted', why });
+  });
+
+  it('is a paste into one that nothing draws yet', async () => {
+    broker.holds = true;
+    const info = terminal();
+    const shown = await drawn(info);
+    terminalPool.attach(info.id, host())!.paste('one');
+    await settled();
+    expect(shown.news).toEqual({ kind: 'not-pasted', why: 'not-taken' });
+  });
+});
+
+describe('finding words in a terminal', () => {
+  const error = { text: 'error', matchCase: false };
+
+  it('asks the session, says at which of how many places it is, and goes from the newest to the older ones', async () => {
+    const info = terminal();
+    const shown = await drawn(info);
+    const attachment = terminalPool.attach(info.id, host())!;
     const view = lastView();
     view.matches = 3;
+    attachment.find(error);
+    expect(shown.found, 'it says how many there are before the session has').toBeUndefined();
+    await settled();
+    expect([view.searches, view.matchCases]).toEqual([['error'], [false]]);
+    expect(shown).toMatchObject({ finding: error, found: { current: 1, total: 3, more: false } });
 
-    attachment.find();
-    const input = bar(mountedIn)!.querySelector('input')!;
-    expect(document.activeElement, 'the person has to click before they can type what to find').toBe(input);
-    typeInto(input, 'error');
-    await vi.waitFor(() => {
-      expect(bar(mountedIn)!.querySelector('[data-terminal-find-count]')!.textContent).toBe('1 of 3');
-    });
-    expect(view.searches).toEqual(['error']);
-
-    press(input, 'Enter');
-    expect(bar(mountedIn)!.querySelector('[data-terminal-find-count]')!.textContent).toBe('2 of 3');
-    press(input, 'Enter', { shiftKey: true });
-    expect(bar(mountedIn)!.querySelector('[data-terminal-find-count]')!.textContent).toBe('1 of 3');
-
-    view.matches = 0;
-    typeInto(input, 'nowhere');
-    await vi.waitFor(() => {
-      expect(bar(mountedIn)!.querySelector('[data-terminal-find-count]')!.textContent).toBe('No results');
-    });
-  });
-
-  it('announces the count, matches the case the person asked for, and says 1000+ past the thousand it holds', async () => {
-    const info = terminal();
-    await drawn(info);
-    const mountedIn = host();
-    const attachment = terminalPool.attach(info.id, mountedIn)!;
-    const view = lastView();
-    view.matches = 1500;
-    attachment.find();
-    const input = bar(mountedIn)!.querySelector('input')!;
-    const count = bar(mountedIn)!.querySelector<HTMLElement>('[data-terminal-find-count]')!;
-    expect(count.getAttribute('role')).toBe('status');
-    expect(count.getAttribute('aria-live')).toBe('polite');
-
-    typeInto(input, 'Error');
-    await vi.waitFor(() => {
-      expect(count.textContent).toBe('1 of 1000+');
-    });
-    expect(view.matchCases).toEqual([false]);
-
-    const toggle = bar(mountedIn)!.querySelector<HTMLButtonElement>('button[aria-label="Match case"]')!;
-    toggle.click();
-    expect(toggle.getAttribute('aria-pressed')).toBe('true');
-    await vi.waitFor(() => {
-      expect(view.matchCases.at(-1)).toBe(true);
-    });
-    expect(view.searches.at(-1), 'the toggle searched again for what was typed').toBe('Error');
-
-    // Shift+Enter from the newest goes round to the oldest held match, which is the thousandth
-    press(input, 'Enter', { shiftKey: true });
-    expect(count.textContent).toBe('1000 of 1000+');
-    press(input, 'Enter');
-    expect(count.textContent).toBe('1 of 1000+');
-  });
-
-  it('says a search that stopped short found none in the newest output, and counts what it did find as not all there may be', async () => {
-    const info = terminal();
-    await drawn(info);
-    const mountedIn = host();
-    const attachment = terminalPool.attach(info.id, mountedIn)!;
-    const view = lastView();
-    attachment.find();
-    const input = bar(mountedIn)!.querySelector('input')!;
-    const count = bar(mountedIn)!.querySelector<HTMLElement>('[data-terminal-find-count]')!;
-
-    // Nothing found by a search that did not look through everything is not nothing there
-    view.matches = 0;
-    view.stoppedShort = true;
-    typeInto(input, 'Error');
-    await vi.waitFor(() => {
-      expect(count.textContent).toBe('None in the newest output');
-    });
-
-    view.matches = 2;
-    typeInto(input, 'Errors');
-    await vi.waitFor(() => {
-      expect(count.textContent).toBe('1 of 2+');
-    });
-
-    // And one that looked through everything says there are none
-    view.matches = 0;
-    view.stoppedShort = false;
-    typeInto(input, 'Errorz');
-    await vi.waitFor(() => {
-      expect(count.textContent).toBe('No results');
-    });
-  });
-
-  it('counts again when output changes what was found, while the bar is open', async () => {
-    const info = terminal();
-    await drawn(info);
-    const mountedIn = host();
-    const attachment = terminalPool.attach(info.id, mountedIn)!;
-    const view = lastView();
-    view.matches = 1;
-    attachment.find();
-    const input = bar(mountedIn)!.querySelector('input')!;
-    const count = bar(mountedIn)!.querySelector<HTMLElement>('[data-terminal-find-count]')!;
-    typeInto(input, 'error');
-    await vi.waitFor(() => {
-      expect(count.textContent).toBe('1 of 1');
-    });
+    attachment.stepTo('next');
+    expect(shown.found!.current).toBe(2);
+    attachment.stepTo('previous');
+    expect(shown.found!.current).toBe(1);
 
     view.reportFound(4);
-    expect(count.textContent, 'the count stayed as the last search left it').toBe('1 of 4');
+    expect(shown.found!.total, 'the count stayed as the search left it while output went on').toBe(4);
 
-    press(input, 'Escape');
-    // A bar that is gone says nothing, and a change after it closed throws nothing
-    view.reportFound(6);
-    expect(bar(mountedIn)).toBeNull();
+    // Found nowhere, which a view that found nothing before tells of only as its answer
+    view.matches = 0;
+    attachment.find({ text: 'Error', matchCase: true });
+    await settled();
+    expect(view.matchCases.at(-1)).toBe(true);
+    expect(shown.found).toMatchObject({ total: 0 });
   });
 
-  it('closes on Escape, with nothing left marked and the terminal typed at again', async () => {
+  it('says nothing of places once there are no words to find, whatever is still answered of those before', async () => {
     const info = terminal();
-    await drawn(info);
-    const mountedIn = host();
-    const attachment = terminalPool.attach(info.id, mountedIn)!;
-    const view = lastView();
-    attachment.find();
-    typeInto(bar(mountedIn)!.querySelector('input')!, 'x');
-    const left = press(bar(mountedIn)!.querySelector('input')!, 'Escape');
+    const shown = await drawn(info);
+    const attachment = terminalPool.attach(info.id, host())!;
+    lastView().matches = 3;
+    attachment.find(error);
+    attachment.find({ text: '', matchCase: false });
+    await settled();
+    expect(shown).toMatchObject({ finding: { text: '' }, found: undefined });
 
-    expect(bar(mountedIn)).toBeNull();
-    expect(left, 'used here, so nothing else in the window acts on it').toBe(false);
-    expect(view.searches.at(-1), 'the matches of a search nobody is looking at stayed marked').toBe('');
-    expect(view.focused).toBe(1);
-    // Asked for again, there is one bar and not two
-    attachment.find();
-    attachment.find();
-    expect(mountedIn.querySelectorAll('[data-terminal-find]')).toHaveLength(1);
+    attachment.find(error);
+    attachment.find(null);
+    await settled();
+    expect(shown).toMatchObject({ finding: null, found: undefined });
+    expect(lastView().searches.at(-1), 'the places of a search nobody is looking at stayed marked').toBe('');
+    lastView().reportFound(6);
+    expect(shown.found).toBeUndefined();
   });
 
-  it("opens on the app's key and leaves the shell's own Control-F to the shell", async () => {
+  it('goes on in the shell that replaced the one it began in', async () => {
+    const info = terminal();
+    const shown = await drawn(info);
+    lastView().matches = 3;
+    terminalPool.attach(info.id, host())!.find(error);
+    await settled();
+
+    terminalPool.describe({ ...info, ...ANOTHER });
+    await settled();
+    expect(lastView().session).toBe(9001);
+    expect(lastView().searches).toEqual(['error']);
+    expect(shown.found, 'what was found in the shell before is said of this one').toMatchObject({ total: 0 });
+  });
+
+  it("is asked for by the app's keys, and the shell's own Control-F is left to the shell", async () => {
     const info = terminal();
     await drawn(info);
-    const mountedIn = host();
-    terminalPool.attach(info.id, mountedIn);
-    const key = (init: KeyboardEventInit) => lastView().options.onKey!(new KeyboardEvent('keydown', { code: 'KeyF', ...init }));
+    const onFind = vi.fn();
+    terminalPool.attach(info.id, host(), { onFind });
+    const isTaken = (type: 'keydown' | 'keyup', init: KeyboardEventInit) =>
+      lastView().options.onKey!(new KeyboardEvent(type, { key: 'f', code: 'KeyF', ...init }));
 
-    expect(key({ ctrlKey: true }), 'readline never saw its own key').toBe(false);
-    expect(bar(mountedIn)).toBeNull();
-    expect(key({ ctrlKey: true, shiftKey: true })).toBe(true);
-    expect(bar(mountedIn)).not.toBeNull();
+    expect(isTaken('keydown', { ctrlKey: true }), 'readline never saw its own key').toBe(false);
+    expect(isTaken('keydown', { ctrlKey: true, shiftKey: true, altKey: true })).toBe(false);
+    expect(onFind).not.toHaveBeenCalled();
+    expect(isTaken('keydown', { key: 'F', ctrlKey: true, shiftKey: true })).toBe(true);
+    expect(isTaken('keyup', { key: 'F', ctrlKey: true, shiftKey: true })).toBe(false);
+    expect(onFind).toHaveBeenCalledOnce();
   });
 });
 
@@ -772,7 +754,7 @@ describe('what a program printed', () => {
     expect(opened).toEqual(['/work/app/sub/src/a.ts']);
   });
 
-  it('keeps the screen of a shell that ended, and is drawn as ended by a host that mounts it later', async () => {
+  it('keeps the screen of a shell that ended, and is not drawn once it is gone', async () => {
     const info = terminal();
     await drawn(info);
     const view = lastView();
@@ -788,9 +770,8 @@ describe('what a program printed', () => {
     const { session: _other, ...otherRest } = other;
     terminalPool.describe({ ...otherRest, active: false, exited: { code: 1 } });
     const before = views.length;
-    const entry = await drawn(other);
+    await drawn(other);
     expect(views.length, 'a view was made for a session the broker has forgotten').toBe(before);
-    expect(entry.notice.dataset.terminalNotice).toBe('ended');
   });
 
   it('is copied as the output of the last command that finished', async () => {
@@ -798,12 +779,10 @@ describe('what a program printed', () => {
     await drawn(info);
     const attachment = terminalPool.attach(info.id, host())!;
     const view = lastView();
-    expect(attachment.hasCommands()).toBe(false);
     expect(await attachment.copyLastOutput(), 'a shell that marks no commands had one to copy').toBe(false);
 
     // However a command ended, and whoever said so, it has printed all it will: only one still running has not
     view.commands = [command(2), command(4, { outcome: { kind: 'claimed', code: null } }), command(6, { outcome: { kind: 'running' } })];
-    expect(attachment.hasCommands()).toBe(true);
     expect(await attachment.copyLastOutput()).toBe(true);
     // The one still running has printed only part of what it will
     expect(view.selectedOutputs).toEqual([4]);
@@ -867,9 +846,8 @@ describe("the window's connection to the broker", () => {
     terminalPool.disposeAll();
     const opened = streams();
     const info = terminal();
-    const entry = await drawn(info);
-    const shown = host();
-    terminalPool.attach(info.id, shown);
+    const shown = await drawn(info);
+    terminalPool.attach(info.id, host());
 
     opened[0]!.answer();
     opened[0]!.drop();
@@ -879,45 +857,51 @@ describe("the window's connection to the broker", () => {
     await settled();
 
     expect(opened, 'a peer that answers and leaves was asked for a third time').toHaveLength(2);
-    expect(entry.notice.dataset.terminalNotice).toBe('unreachable');
+    expect(shown.undrawn).toBe('disconnected');
 
     // A person showing it again is a reason to try
-    terminalPool.attach(info.id, host());
+    const again = terminalPool.attach(info.id, host())!;
     await settled();
     expect(opened).toHaveLength(3);
-    expect(entry.notice.style.display).toBe('none');
+    expect(shown.undrawn).toBeNull();
+
+    // And so is one who asks for it
+    opened[2]!.drop();
+    await settled();
+    expect(shown.undrawn).toBe('disconnected');
+    again.reconnect();
+    await settled();
+    expect(opened).toHaveLength(4);
+    expect(shown.undrawn).toBeNull();
   });
 
   it('is not asked for again when it ends without ever having answered, and the terminal says it cannot be reached', async () => {
     terminalPool.disposeAll();
     const opened = streams();
-    const info = terminal();
-    const entry = await drawn(info);
+    const shown = await drawn(terminal());
 
     opened[0]!.drop();
     await settled();
 
     expect(opened, 'a broker that is not there was asked again').toHaveLength(1);
-    expect(entry.notice.dataset.terminalNotice).toBe('unreachable');
-    expect(entry.notice.style.display).toBe('block');
+    expect(shown.undrawn).toBe('disconnected');
   });
 
   it('leaves a terminal whose shell has ended as it was when it ends, screen and all', async () => {
     terminalPool.disposeAll();
     const opened = streams();
     const info = terminal();
-    const entry = await drawn(info);
-    const shown = host();
-    terminalPool.attach(info.id, shown);
+    const shown = await drawn(info);
+    const place = host();
+    terminalPool.attach(info.id, place);
     const { session: _gone, ...rest } = info;
     terminalPool.describe({ ...rest, active: false, exited: { code: 1 } });
-    terminalPool.noteExit(info.id, 1);
 
     opened[0]!.drop();
     await settled();
 
-    expect(shown.contains(lastView().element) && !lastView().disposed, 'what its shell last said was taken off the screen').toBe(true);
-    expect(entry.notice.dataset.terminalNotice).toBe('ended');
+    expect(place.contains(lastView().element) && !lastView().disposed, 'what its shell last said was taken off the screen').toBe(true);
+    expect(shown.undrawn, 'nothing is to be drawn of it, so nothing failed').toBeNull();
   });
 });
 

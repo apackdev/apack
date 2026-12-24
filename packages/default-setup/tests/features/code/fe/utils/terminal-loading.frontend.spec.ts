@@ -35,8 +35,8 @@ const host = () => document.body.appendChild(document.createElement('div'));
 /** Shows a terminal as a host does */
 function show(id: string) {
   const shownIn = host();
-  pool.ensure(terminalInfo(id as `${string}-${string}`));
-  return { shownIn, attachment: pool.attach(id, shownIn)! };
+  const shown = pool.ensure(terminalInfo(id as `${string}-${string}`));
+  return { shownIn, shown, attachment: pool.attach(id, shownIn)! };
 }
 
 it('asks for the drawing with the first terminal that is shown, and not for one that is only described', async () => {
@@ -75,18 +75,37 @@ it('gives it to the one a person went to before it was on the screen', async () 
   await vi.waitFor(() => expect(views.map((view) => view.focused)).toEqual([0, 1]));
 });
 
-it('gives it to none whose host has let go, and draws none that is gone', async () => {
-  const [left, closed] = [show('load-1'), show('load-2')];
-  left.attachment.focus();
-  left.attachment.release();
-  // The host that shows it next doesn't ask for the keyboard
+// Its host is drawn anew for much that happens as a terminal opens: a panel that comes in, a surface that connects again
+it('keeps it for one whose host has let go, and gives it where that is shown next', async () => {
+  const { attachment } = show('load-1');
+  attachment.focus();
+  attachment.release();
   const next = host();
   pool.attach('load-1', next);
-  pool.dispose('load-2');
   (await request()).arrive();
   await vi.waitFor(() => expect(views).toHaveLength(1));
   expect(next.contains(views[0]!.element)).toBe(true);
-  expect(views[0]!.focused).toBe(0);
+  expect(views[0]!.focused).toBe(1);
+});
+
+it.each([
+  ['nor waits for it once the person has pressed somewhere else', () => document.body, 0],
+  ['and goes on waiting for it after a press in its own place', (shownIn: HTMLElement) => shownIn, 1],
+] as const)('takes a press for what the person means: %s', async (_name, where, focused) => {
+  const { shownIn, attachment } = show('load-1');
+  attachment.focus();
+  where(shownIn).dispatchEvent(new Event('pointerdown', { bubbles: true }));
+  (await request()).arrive();
+  await vi.waitFor(() => expect(views).toHaveLength(1));
+  expect(views[0]!.focused).toBe(focused);
+});
+
+it('draws none that is gone', async () => {
+  const closed = show('load-2');
+  show('load-1');
+  pool.dispose('load-2');
+  (await request()).arrive();
+  await vi.waitFor(() => expect(views).toHaveLength(1));
   expect(closed.shownIn.childElementCount).toBe(0);
 });
 
@@ -100,15 +119,14 @@ it('leaves the keyboard where it is when a terminal that had no shell gets one',
   expect(views[0]!.focused).toBe(0);
 });
 
-it('says on a terminal that it can not be drawn', async () => {
-  const { shownIn } = show('load-1');
-  const notice = (inside: HTMLElement) => inside.querySelector<HTMLElement>('[data-terminal-notice="unreachable"]')?.textContent;
+it('says of a terminal that it can not be drawn', async () => {
+  const { shown } = show('load-1');
   (await request()).fail();
-  await vi.waitFor(() => expect(notice(shownIn)).toContain('could not be loaded'));
+  await vi.waitFor(() => expect(shown.undrawn).toBe('not-loaded'));
 
-  // A page has one try, so the next terminal says the same
+  // A page has one try, so it is said of the next terminal too
   const next = show('load-2');
-  await vi.waitFor(() => expect(notice(next.shownIn)).toContain('could not be loaded'));
+  await vi.waitFor(() => expect(next.shown.undrawn).toBe('not-loaded'));
   expect(requests).toHaveLength(1);
   expect(views).toHaveLength(0);
 });

@@ -65,7 +65,7 @@ import {
   type CodeTab,
   type TabOf,
 } from './tabs/tabs.ts';
-import { isAtOrUnder, movedPath, patternOf } from './utils/file-paths.ts';
+import { isAtOrUnder, lastNameOf, movedPath, patternOf } from './utils/file-paths.ts';
 import { terminalPool, viewSettingsOf } from './utils/terminal-pool.ts';
 
 const storage = surfaceStorage(ref('code'));
@@ -354,7 +354,7 @@ const codeState = state<CodeShape, CodeEvent>()({
       args: ({ path, checkoutOf }) => ({ path, checkoutOf }),
       done: (outcome, { input: { path, at, editorMode }, raise }) => {
         if (outcome.ok) raise({ type: 'OPEN_FILE', path: outcome.value, at, editorMode });
-        else notify({ kind: 'error', title: `Could not open ${path.split('/').at(-1)}`, text: outcome.failure.message });
+        else notify({ kind: 'error', title: `Couldn't open ${lastNameOf(path)}`, text: outcome.failure.message });
       },
     }),
     // One that isn't remembered is only found further down the next time
@@ -445,7 +445,7 @@ const codeState = state<CodeShape, CodeEvent>()({
     },
     SAVED: ({ from, failure }, { data }) => {
       const tab = tabWith(data.tabs, from);
-      const title = `Could not save ${tab ? nameOf(tab) : 'the file'}`;
+      const title = `Couldn't save ${tab ? nameOf(tab) : 'the file'}`;
       if (!data.closing?.saving.includes(from)) {
         if (failure !== undefined) notify({ kind: 'error', title, text: failure });
         return;
@@ -622,6 +622,7 @@ const codeState = state<CodeShape, CodeEvent>()({
       if (id !== undefined && terminalPool.isShown(id)) return { data: { panelTerminal: { id, isExpanded: false } } };
       showSidePanel(scope);
       if (id === undefined) tell(child('terminal'), { type: 'terminal.CREATE', cwd: data.baseDirectory });
+      else terminalPool.focus(id);
       return { data: { panelTerminal: { id, isExpanded: true } } };
     },
     OPEN_TERMINAL_TAB: (_event, { data, tell, child }) => {
@@ -648,11 +649,16 @@ const codeState = state<CodeShape, CodeEvent>()({
     OPEN_TERMINAL_IN_TAB: ({ terminalId }, { data, read, child }) => {
       const terminals = read(child('terminal'))?.data.terminals;
       const terminal = terminals?.find(({ id }) => id === terminalId);
-      return terminal && terminalInTab(data, terminal, terminals);
+      if (!terminal) return;
+      terminalPool.focus(terminalId);
+      return terminalInTab(data, terminal, terminals);
     },
-    MOVE_TERMINAL_TO_PANEL: ({ terminalId }, { data }) => ({
-      data: { ...withTabs(data, dropTabs(data.tabs, [terminalId], 'seen')), panelTerminal: { id: terminalId, isExpanded: true } },
-    }),
+    MOVE_TERMINAL_TO_PANEL: ({ terminalId }, { data }) => {
+      terminalPool.focus(terminalId);
+      return {
+        data: { ...withTabs(data, dropTabs(data.tabs, [terminalId], 'seen')), panelTerminal: { id: terminalId, isExpanded: true } },
+      };
+    },
 
     // ── The panel beside the tabs ─────────────────────────────────────────────────────
     SELECT_PANEL: ({ panel: asked }, scope) => {

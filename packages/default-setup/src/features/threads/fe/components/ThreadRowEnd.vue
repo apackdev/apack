@@ -37,11 +37,11 @@
       />
       <IconButton
         :icon="thread.archived ? ArchiveRestore : Archive"
-        :label="thread.archived ? 'Unarchive' : 'Archive'"
+        :label="thread.archived ? 'Unarchive' : isAsked ? 'Archive…' : 'Archive'"
         :class="['hidden @sm:inline-flex', thread.pinned ? 'invisible' : ON_HOVER]"
         size="sm"
         tabindex="-1"
-        @click="thread.archived ? bringBack([thread]) : archive([thread], !settings?.skipArchiveConfirm)"
+        @click="thread.archived ? bringBack([thread]) : archive([thread], isAsked)"
       />
       <slot />
     </span>
@@ -76,6 +76,7 @@ defineSlots<{ /** A button that only this list has */ default?(): unknown }>();
 
 const ON_HOVER = 'opacity-0 focus-visible:opacity-100 group-hover/row:opacity-100';
 
+const isAsked = computed(() => !props.settings?.skipArchiveConfirm);
 const colorOfStatus = computed(() => props.settings?.statuses.find(({ label }) => label === props.thread.status)?.color);
 
 const lastUsed = computed(() => {

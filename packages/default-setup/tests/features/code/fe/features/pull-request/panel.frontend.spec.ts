@@ -10,19 +10,19 @@ import { fileOf, prOf } from './_support/pull-requests.ts';
 
 it('has the pull request being written after its files were looked at and after a reconnect, until it is created', async () => {
   const panel = await openPanel();
-  await pressButton('Create PR');
+  await pressButton('New pull request');
   await panel.answer('suggestText', { title: 'the commit', body: 'what it did' });
   expect([textIn('Title'), textIn('Description')]).toEqual(['the commit', 'what it did']);
   await write('Title', 'what I call it');
 
   await pressButton('Back to files');
   expect(textIn('Title')).toBeUndefined();
-  await pressButton('Create PR');
+  await pressButton('New pull request');
   expect(textIn('Title')).toBe('what I call it');
 
   await write('Description', 'and why');
   await panel.reconnect();
-  await pressButton('Create PR');
+  await pressButton('New pull request');
   expect([textIn('Title'), textIn('Description')]).toEqual(['what I call it', 'and why']);
 
   await pressButton('Create pull request');
@@ -31,13 +31,13 @@ it('has the pull request being written after its files were looked at and after 
   expect(said()).toContain('what I call it #3');
 
   await panel.reconnect();
-  await pressButton('Create PR');
+  await pressButton('New pull request');
   expect(textIn('Title'), 'which leaves the next one to be written from the start').toBe('');
 });
 
 it('leaves a field that was emptied empty, and one that nobody touched to what is suggested', async () => {
   const panel = await openPanel();
-  await pressButton('Create PR');
+  await pressButton('New pull request');
   await write('Title', 'typed');
   await write('Title', '');
   await panel.answer('suggestText', { title: 'the commit', body: 'what it did' });
@@ -51,12 +51,12 @@ it('leaves a field that was emptied empty, and one that nobody touched to what i
 
 it.each([
   ['Publish branch', 'one that was not pushed', { hasUpstream: false }],
-  ['Create PR', 'one that was pushed', {}],
+  ['New pull request', 'one that was pushed', {}],
   [undefined, 'the one others are merged into', { branch: 'main' }],
-  [undefined, 'none, a commit being checked out', { branch: '' }],
+  [undefined, 'none, a commit being checked out', { branch: 'HEAD', hasUpstream: false }],
 ])('offers "%s" on %s', async (offered, _branch, status) => {
   await openPanel({ status });
-  expect(buttons().filter((name) => name === 'Publish branch' || name === 'Create PR')).toEqual(offered ? [offered] : []);
+  expect(buttons().filter((name) => name === 'Publish branch' || name === 'New pull request')).toEqual(offered ? [offered] : []);
 });
 
 it('publishes the branch, for a pull request to be of it', async () => {
@@ -75,7 +75,7 @@ it('goes by the branch that is checked out as that changes, though Source Contro
   await panel.answer('readStatus', statusOf({ branch: 'two' }));
   await panel.answer('findForBranch', null);
   await panel.answer('suggestBase', 'main');
-  expect(buttons()).toContain('Create PR');
+  expect(buttons()).toContain('New pull request');
   expect(buttons()).not.toContain('Publish branch');
 });
 

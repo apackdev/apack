@@ -10,7 +10,7 @@
       v-if="failure?.code === 'not-a-repository'"
       :icon="GitPullRequest"
       title="No Git repository"
-      text="Open a folder with a Git repository to create and view pull requests"
+      text="Open a folder with a Git repository to create and view pull requests."
     />
     <NoDirectoryState v-else-if="!code.data.baseDirectory" />
     <template v-else-if="open">

@@ -199,13 +199,13 @@ it('keeps a message body mounted when its aside is expanded and collapsed', asyn
   await nextTick();
   const body = f.root.querySelector('[data-body]')!;
   expect(body).not.toBeNull();
-  const bubble = body.closest<HTMLElement>('.group')!;
-  expect(bubble.style.display).toBe('none');
+  const isHidden = () => body.closest('[style*="display: none"]') !== null;
+  expect(isHidden()).toBe(true);
   f.root.querySelector<HTMLElement>('[aria-expanded="false"]')!.click();
   await nextTick();
-  expect(bubble.style.display).toBe('');
+  expect(isHidden()).toBe(false);
   f.root.querySelector<HTMLButtonElement>('[aria-label="Collapse"]')!.click();
   await nextTick();
-  expect(bubble.style.display).toBe('none');
+  expect(isHidden()).toBe(true);
   expect(f.root.querySelector('[data-body]')).toBe(body);
 });

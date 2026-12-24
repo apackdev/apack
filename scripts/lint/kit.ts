@@ -8,12 +8,7 @@ import pluginVue from 'eslint-plugin-vue';
  * holds each to be so: one that is converted leaves this list with the change that converts it. A new screen never enters it.
  */
 export const NOT_ON_THE_KIT: Readonly<Record<string, readonly string[]>> = {
-  'rework/code': [
-    'packages/default-setup/src/features/code/fe/canvas/TerminalView.vue',
-    'packages/default-setup/src/features/code/fe/composables/useTerminalActions.ts',
-    'packages/default-setup/src/features/code/fe/features/explorer/constants.ts',
-    'packages/default-setup/src/features/code/fe/features/terminal/**',
-  ],
+  'rework/code': ['packages/default-setup/src/features/code/fe/features/terminal/TerminalRewind.vue'],
 };
 
 /** What there is for each element a browser has a control for */

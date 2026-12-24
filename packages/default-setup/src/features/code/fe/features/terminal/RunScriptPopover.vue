@@ -1,331 +1,156 @@
 <template>
-  <PopoverRoot v-model:open="open">
-    <PopoverTrigger as-child>
-      <button type="button" class="p-1 hover:bg-neutral-700 rounded transition-colors" title="Run Script">
-        <Play class="w-3.5 h-3.5 text-neutral-400" />
-      </button>
-    </PopoverTrigger>
-    <PopoverPortal>
-      <PopoverContent
-        side="top"
-        :side-offset="8"
-        align="end"
-        class="w-fit max-w-72 bg-neutral-900 border border-neutral-700 rounded-lg shadow-xl z-50 overflow-hidden"
-        @escape-key-down="noteEscape"
-        @close-auto-focus="leaveFocus"
-      >
-        <!-- Header -->
-        <div class="flex items-center justify-between px-3 py-2 border-b border-neutral-700/50">
-          <span class="text-sm font-medium text-neutral-300">Scripts</span>
-          <button
-            type="button"
-            aria-label="Edit scripts"
-            :aria-pressed="editing"
-            class="p-1 rounded"
-            :class="editing ? 'text-blue-400 hover:text-blue-300' : 'text-neutral-500 hover:text-neutral-300'"
-            @click="editing = !editing"
-          >
-            <Pencil :size="14" />
-          </button>
-        </div>
+  <Popover v-model:open="open" label="Scripts" side="top" align="end" content-class="w-80">
+    <template #trigger><IconButton :icon="Play" label="Run script" size="sm" /></template>
+    <template #default="{ close }">
+      <div class="flex items-center justify-between border-b border-line py-1.5 pl-3 pr-2">
+        <h2 class="text-sm font-medium">Scripts</h2>
+        <IconButton :icon="Pencil" label="Edit scripts" size="sm" :pressed="isEditing" @click="isEditing = !isEditing" />
+      </div>
 
-        <!-- Script list -->
-        <div class="max-h-60 overflow-y-auto select-none">
-          <!-- View mode -->
-          <template v-if="!editing">
-            <div v-for="script in localScripts" :key="script.id" class="group flex items-center hover:bg-neutral-800">
-              <button
-                type="button"
-                class="flex-1 min-w-0 text-left px-3 py-2 text-sm truncate flex items-center gap-2"
-                :title="script.command"
-                @click="runScript(script)"
-              >
-                <span class="text-neutral-300 group-hover:text-white">{{ script.label }}</span>
-                <span class="text-neutral-600 text-xs font-mono truncate">{{ script.command }}</span>
-              </button>
-              <button
-                type="button"
-                class="px-1.5 py-2 text-neutral-500 hover:text-white opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0"
-                title="Run in new terminal"
-                @click.stop="runScriptInNew(script)"
-              >
-                <SquarePlus :size="14" />
-              </button>
-              <button
-                type="button"
-                class="px-1.5 py-2 text-neutral-500 hover:text-white opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0"
-                title="Copy command"
-                @click.stop="copyCommand(script)"
-              >
-                <Check v-if="copiedId === script.id" :size="14" class="text-green-400" />
-                <Copy v-else :size="14" />
-              </button>
+      <template v-if="isEditing">
+        <ReorderList :items="scripts" :name-of="({ label }) => label" class="max-h-72 gap-1 overflow-y-auto p-2" @reorder="change">
+          <template #default="{ item: script, handle }">
+            <div class="flex items-start gap-2 rounded bg-raised px-2 py-1.5">
+              <ReorderHandle v-bind="handle" class="mt-1" />
+              <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+                <TextField
+                  v-for="{ field, name, look } in FIELDS"
+                  :key="field"
+                  bare
+                  hide-label
+                  :label="`${name} of ${script.label}`"
+                  :class="look"
+                  :model-value="written[script.id]?.[field] ?? script[field]"
+                  @update:model-value="(text) => (written[script.id] = { ...written[script.id], [field]: text })"
+                  @change="keepWritten"
+                  @keydown.esc="drop($event, script)"
+                />
+              </div>
+              <IconButton :icon="X" size="sm" :label="`Delete ${script.label}`" @click="remove(script, $event)" />
             </div>
-            <div v-if="localScripts.length === 0" class="px-3 py-4 text-sm text-neutral-600 text-center"> No scripts saved </div>
           </template>
-
-          <!-- Edit mode -->
-          <template v-else>
-            <ArrangeableList
-              :identifier="'terminal-scripts'"
-              :group="reorderGroup"
-              :targets="[reorderGroup]"
-              :list="localScripts"
-              list-key="id"
-              :options="arrangeableOptions"
-              class="terminal-scripts-list"
-              @drop-item="reorderScript"
-            >
-              <template #default="{ item: script }">
-                <div class="flex items-center gap-1 px-1 py-1.5 bg-neutral-900 rounded-md">
-                  <ReorderHandle
-                    class="p-1"
-                    :name="script.label"
-                    :index="localScripts.findIndex(({ id }) => id === script.id)"
-                    :count="localScripts.length"
-                    @move="(from, to) => changeScripts(moved(localScripts, from, to))"
-                  />
-                  <div class="flex-1 min-w-0 flex flex-col gap-0.5">
-                    <input
-                      v-if="editingId === script.id"
-                      ref="editLabelInput"
-                      v-model="editLabel"
-                      type="text"
-                      aria-label="Label"
-                      placeholder="Label"
-                      class="w-full px-1 py-0.5 text-xs bg-transparent border border-neutral-700 rounded text-neutral-200 focus:outline-none focus:border-primary-500"
-                      @keydown.enter="finishEdit(script.id)"
-                      @keydown.escape="cancelEdit"
-                    />
-                    <button
-                      v-else
-                      type="button"
-                      :aria-label="`Edit ${script.label}`"
-                      class="text-left text-sm text-neutral-300 truncate cursor-text hover:text-white"
-                      @click="startEdit(script, 'label')"
-                      >{{ script.label }}</button
-                    >
-
-                    <input
-                      v-if="editingId === script.id"
-                      ref="editCommandInput"
-                      v-model="editCommand"
-                      type="text"
-                      aria-label="Command"
-                      placeholder="Command"
-                      class="w-full px-1 py-0.5 text-xs bg-transparent border border-neutral-700 rounded text-neutral-400 focus:outline-none focus:border-primary-500 font-mono"
-                      @keydown.enter="finishEdit(script.id)"
-                      @keydown.escape="cancelEdit"
-                    />
-                    <button
-                      v-else
-                      type="button"
-                      :aria-label="`Edit ${script.command}`"
-                      class="text-left text-xs text-neutral-500 truncate cursor-text font-mono"
-                      @click="startEdit(script, 'command')"
-                      >{{ script.command }}</button
-                    >
-                  </div>
-                  <button
-                    type="button"
-                    :aria-label="`Delete ${script.label}`"
-                    class="p-1 mr-2 text-neutral-500 hover:text-red-400 flex-shrink-0"
-                    @click="deleteScript(script.id)"
-                  >
-                    <X :size="14" />
-                  </button>
-                </div>
-              </template>
-            </ArrangeableList>
-          </template>
-        </div>
-
-        <!-- Add script input — pinned below scrollable list -->
-        <div v-if="editing" class="flex items-center gap-1 px-2 py-2 border-t border-neutral-700/50">
-          <div class="flex-1 min-w-0 flex flex-col gap-0.5">
-            <input
-              v-model="newLabel"
-              type="text"
-              aria-label="New script's label"
-              placeholder="Label"
-              class="w-full px-1 py-0.5 text-xs bg-transparent border border-neutral-700 rounded text-neutral-200 placeholder-neutral-600 focus:outline-none focus:border-primary-500"
-              @keydown.enter="addScript"
-            />
-            <input
-              v-model="newCommand"
-              type="text"
-              aria-label="New script's command"
-              placeholder="Command"
-              class="w-full px-1 py-0.5 text-xs bg-transparent border border-neutral-700 rounded text-neutral-400 placeholder-neutral-600 focus:outline-none focus:border-primary-500 font-mono"
-              @keydown.enter="addScript"
-            />
+        </ReorderList>
+        <form class="flex items-center gap-2 border-t border-line py-2 pl-3 pr-2" @submit.prevent="add">
+          <div class="flex min-w-0 flex-1 flex-col gap-1">
+            <TextField ref="newName" v-model="added.label" size="sm" hide-label label="New script's name" placeholder="Name" />
+            <TextField v-model="added.command" size="sm" hide-label class="font-mono" label="New script's command" placeholder="Command" />
           </div>
-          <button
-            type="button"
-            aria-label="Add script"
-            class="p-1 rounded flex-shrink-0"
-            :class="canAdd ? 'text-neutral-400 hover:text-white hover:bg-neutral-700/50' : 'text-neutral-700 cursor-not-allowed'"
-            :disabled="!canAdd"
-            @click="addScript"
-          >
-            <Plus :size="14" />
-          </button>
-        </div>
-      </PopoverContent>
-    </PopoverPortal>
-  </PopoverRoot>
+          <IconButton type="submit" :icon="Plus" size="sm" label="Add script" :disabled="!isComplete(added)" />
+        </form>
+      </template>
+
+      <ul v-else-if="scripts.length" class="max-h-72 overflow-y-auto p-1">
+        <li v-for="(script, index) in scripts" :key="script.id" class="flex items-center gap-1">
+          <Tooltip :text="script.command" side="left" repeats>
+            <RowButton :autofocus="index === 0" @click="close(() => emit('run', script))">
+              {{ script.label }} <span class="ml-1 font-mono text-xs text-fg-subtle">{{ script.command }}</span>
+            </RowButton>
+          </Tooltip>
+          <IconButton
+            :icon="SquarePlus"
+            size="sm"
+            :label="`Run ${script.label} in a new terminal`"
+            @click="close(() => emit('run-new', script))"
+          />
+          <CopyButton :text="script.command" :label="`Copy the command of ${script.label}`" />
+        </li>
+      </ul>
+      <p v-else class="px-3 py-4 text-center text-sm text-fg-subtle">No scripts yet. Click the pencil to add one.</p>
+    </template>
+  </Popover>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, nextTick, useTemplateRef, watch } from 'vue';
-import { Play, Pencil, X, Plus, Copy, Check, SquarePlus } from 'lucide-vue-next';
-import { PopoverRoot, PopoverTrigger, PopoverPortal, PopoverContent } from 'reka-ui';
-import { ArrangeableList, type MovingItem } from 'vue-arrange';
-import { moved } from '@apackdev/ui/composables/useMoveKeys';
-import ReorderHandle from '@apackdev/ui/design/ReorderHandle';
-import { useSavedSetting } from '@apackdev/sdk/fe';
+import { nextTick, ref, useTemplateRef, watch } from 'vue';
+import { Pencil, Play, Plus, SquarePlus, X } from 'lucide-vue-next';
 import type { SettingsWriteResult } from '@apackdev/sdk';
+import { useSavedSetting } from '@apackdev/sdk/fe';
+import { randomId } from '@apackdev/sdk/utils/pure';
+import CopyButton from '@apackdev/ui/design/CopyButton';
+import IconButton from '@apackdev/ui/design/IconButton';
+import Popover from '@apackdev/ui/design/Popover';
+import ReorderHandle from '@apackdev/ui/design/ReorderHandle';
+import ReorderList from '@apackdev/ui/design/ReorderList';
+import RowButton from '@apackdev/ui/design/RowButton';
+import TextField from '@apackdev/ui/design/TextField';
+import Tooltip from '@apackdev/ui/design/Tooltip';
 import type { TerminalScript } from '../../../be/types.ts';
 
+/** The commands the person saved to run in a terminal, and where they write them */
 const props = defineProps<{
   scripts: TerminalScript[];
   save: (scripts: TerminalScript[]) => Promise<SettingsWriteResult>;
 }>();
 
 const emit = defineEmits<{
-  (e: 'run', script: TerminalScript): void;
-  (e: 'run-new', script: TerminalScript): void;
+  /** In the terminal that is shown, and in one of its own */
+  'run': [script: TerminalScript];
+  'run-new': [script: TerminalScript];
 }>();
 
 const open = ref(false);
-const editing = ref(false);
-const { value: localScripts, change: changeScripts } = useSavedSetting(
+const isEditing = ref(false);
+const { value: scripts, change } = useSavedSetting(
   () => props.scripts,
   (scripts) => props.save(scripts),
 );
 
-// Edit existing script
-const editingId = ref<string | null>(null);
-const editLabel = ref('');
-const editCommand = ref('');
-const editLabelInput = useTemplateRef<HTMLInputElement>('editLabelInput');
-const editCommandInput = useTemplateRef<HTMLInputElement>('editCommandInput');
+type Written = Pick<TerminalScript, 'label' | 'command'>;
+const FIELDS = [
+  { field: 'label', name: 'Name', look: 'text-sm' },
+  { field: 'command', name: 'Command', look: 'font-mono text-xs' },
+] as const;
 
-// Escape gives the focus back to the button that opened it; however else it closes, the focus stays where it was put
-let closedByEscape = false;
-function noteEscape() {
-  closedByEscape = true;
-}
-function leaveFocus(event: Event) {
-  if (!closedByEscape) event.preventDefault();
-  closedByEscape = false;
-}
+/** What is being written of a script, by its id: kept once its field is left, and dropped with Escape */
+const written = ref<Record<string, Partial<Written>>>({});
+const added = ref<Written>({ label: '', command: '' });
+const newName = useTemplateRef('newName');
+const isComplete = ({ label, command }: Written) => Boolean(label.trim() && command.trim());
 
-// Add new script
-const newLabel = ref('');
-const newCommand = ref('');
-const canAdd = computed(() => newLabel.value.trim() && newCommand.value.trim());
-
-// Reorder
-const reorderGroup = Symbol('terminal-scripts');
-const arrangeableOptions = {
-  handle: true,
-  liftDelay: 100,
-  hoverClass: 'shadow-lg shadow-black/40 scale-[1.02] cursor-grabbing',
-  pickedItemClass: 'opacity-30',
-};
-
-// Copy feedback
-const copiedId = ref<string | null>(null);
-
-function copyCommand(script: TerminalScript) {
-  navigator.clipboard.writeText(script.command);
-  copiedId.value = script.id;
-  setTimeout(() => {
-    copiedId.value = null;
-  }, 1500);
-}
-
-// Reset when popover closes
-watch(open, (isOpen) => {
-  if (!isOpen) {
-    editing.value = false;
-    editingId.value = null;
-    newLabel.value = '';
-    newCommand.value = '';
-  }
-});
-
-function runScript(script: TerminalScript) {
-  emit('run', script);
-  open.value = false;
-}
-
-function runScriptInNew(script: TerminalScript) {
-  emit('run-new', script);
-  open.value = false;
-}
-
-async function startEdit(script: TerminalScript, field: 'label' | 'command') {
-  editingId.value = script.id;
-  editLabel.value = script.label;
-  editCommand.value = script.command;
-  await nextTick();
-  (field === 'label' ? editLabelInput : editCommandInput).value?.focus();
-}
-
-function finishEdit(id: string) {
-  const label = editLabel.value.trim();
-  const command = editCommand.value.trim();
-  if (label && command) {
-    const script = localScripts.value.find((s) => s.id === id);
-    if (script && (script.label !== label || script.command !== command)) {
-      changeScripts(localScripts.value.map((each) => (each.id === id ? { ...each, label, command } : each)));
+/** A script is changed where it is: its row is drawn from this very object, and keeps the focus. What was emptied stays as it was */
+function keepWritten() {
+  let isOther = false;
+  for (const script of scripts.value) {
+    for (const { field } of FIELDS) {
+      const text = written.value[script.id]?.[field]?.trim();
+      if (!text || text === script[field]) continue;
+      script[field] = text;
+      isOther = true;
     }
   }
-  editingId.value = null;
+  written.value = {};
+  if (isOther) change([...scripts.value]);
 }
 
-function cancelEdit() {
-  editingId.value = null;
+/** Escape closes the whole of it where nothing was being written */
+function drop(event: KeyboardEvent, { id }: TerminalScript) {
+  if (!written.value[id]) return;
+  event.preventDefault();
+  delete written.value[id];
 }
 
-function deleteScript(id: string) {
-  changeScripts(localScripts.value.filter((s) => s.id !== id));
+/** Its button goes with it, so the focus moves to that of the next, or to where one is added */
+async function remove(script: TerminalScript, { currentTarget }: Event) {
+  const row = (currentTarget as HTMLElement).closest('li')!;
+  const next = row.nextElementSibling ?? row.previousElementSibling;
+  change(scripts.value.filter((each) => each !== script));
+  await nextTick();
+  const other = next && [...next.querySelectorAll('button')].at(-1);
+  if (other) other.focus();
+  else newName.value?.focus();
 }
 
-function reorderScript(moving: MovingItem<TerminalScript>) {
-  if (moving.destination?.listItems) changeScripts([...moving.destination.listItems]);
+function add() {
+  const { label, command } = added.value;
+  change([...scripts.value, { id: randomId(), label: label.trim(), command: command.trim() }]);
+  added.value = { label: '', command: '' };
+  newName.value?.focus();
 }
 
-function addScript() {
-  const label = newLabel.value.trim();
-  const command = newCommand.value.trim();
-  if (!label || !command) return;
-  const newScript: TerminalScript = {
-    id: `ts_${Date.now()}`,
-    label,
-    command,
-  };
-  changeScripts([...localScripts.value, newScript]);
-  newLabel.value = '';
-  newCommand.value = '';
-}
+watch(open, (isOpen) => {
+  if (isOpen) return;
+  keepWritten();
+  isEditing.value = false;
+  added.value = { label: '', command: '' };
+});
 </script>
-
-<style scoped>
-.terminal-scripts-list {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-}
-
-:deep(.cursor-grabbing) {
-  position: fixed !important;
-  border-radius: 0.375rem;
-}
-
-:deep(.arrangeable-list__transition-all) {
-  transition-duration: 0s;
-}
-</style>

@@ -17,6 +17,7 @@
       :modified="text ?? diff.modifiedContent"
       :language="getLanguageFromPath(diff.path)"
       :readonly="text === undefined"
+      :label="`Changes to ${diff.path}`"
       :options="{ wordWrap: 'off' }"
       @update:modified="(typed) => emit('typed', typed)"
     />

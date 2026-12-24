@@ -73,9 +73,9 @@ describe('a shell ending under its terminal', () => {
 
 describe('restarting a terminal', () => {
   /**
-   * **T6.** The id is what every tab, pin, group and position is keyed by, so a restart that mints a new
-   * one loses all of them — and loses the transcript of the shell that just failed, which is usually what
-   * the user restarted it to read.
+   * The id is what every tab, pin, group and position is keyed by, so a restart that mints a new one loses all
+   * of them — and loses the transcript of the shell that just failed, which is usually what the user restarted
+   * it to read.
    */
   it('keeps the terminal and starts another shell under it', async () => {
     const { broker, app, info, list } = await aTerminal();

@@ -1,15 +1,10 @@
 // The files open in the code surface against what happens to them: opened again, saved while more is typed, changed or
 // moved on disk, and closed with text nobody saved. The surface's children are the real ones, so what a case answers is
 // what the backend is asked.
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { RepositoryChange } from '@apackdev/git';
 import { fakePrompts, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import { FOLDER, startCode, type CodeSurface } from './_support/code-surface.ts';
-
-vi.mock('#features/code/fe/utils/terminal-pool.ts', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('#features/code/fe/utils/terminal-pool.ts')>()),
-  terminalPool: { dispose: vi.fn(), syncProcesses: vi.fn(), disposeAll: vi.fn(), setCopyOnSelect: vi.fn(), setViewSettings: vi.fn() },
-}));
 
 let h: CodeSurface;
 let prompts: ReturnType<typeof fakePrompts>;
@@ -380,7 +375,7 @@ describe('typing while a save is on its way', () => {
 
     expect(h.held('/work/a.ts').text?.text).toBe('two\n');
     expect(isUnsaved('/work/a.ts')).toBe(true);
-    expect(prompts.notices).toMatchObject([{ kind: 'error', title: 'Could not save a.ts', text: 'File not found' }]);
+    expect(prompts.notices).toMatchObject([{ kind: 'error', title: "Couldn't save a.ts", text: 'File not found' }]);
   });
 });
 
@@ -467,7 +462,7 @@ describe('closing an edited tab', () => {
     await h.latestAsk('writeFile').refuse('Permission denied', locked);
 
     expect(h.held('/work/a.ts').text?.text).toBe('typed, not saved\n');
-    expect(asked()).toMatchObject({ saving: [], failure: 'Could not save a.ts: Permission denied' });
+    expect(asked()).toMatchObject({ saving: [], failure: "Couldn't save a.ts: Permission denied" });
   });
 
   it('asks about every edited tab of a group being closed, and closes them once all are saved', async () => {

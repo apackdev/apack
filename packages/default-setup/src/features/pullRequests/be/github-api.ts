@@ -85,8 +85,7 @@ export const sameRepo = (one: GitHubRepo | null | undefined, other: GitHubRepo |
   !!one && !!other && one.owner.toLowerCase() === other.owner.toLowerCase() && one.name.toLowerCase() === other.name.toLowerCase();
 
 /** Which pull requests a list shows */
-export const PR_LIST_STATES = ['open', 'closed', 'merged', 'all'] as const;
-export type PRListState = (typeof PR_LIST_STATES)[number];
+export type PRListState = 'open' | 'closed' | 'merged' | 'all';
 
 /** A page of a list of pull requests, newest first, and the cursor of the next where there is one */
 export interface PRListPage {
@@ -352,7 +351,7 @@ export function createGitHubApi({
     const reset = Number(response.headers.get('x-ratelimit-reset'));
     const resetsAt = retryAfter > 0 ? Date.now() + retryAfter * 1000 : reset > 0 ? reset * 1000 : undefined;
     const when =
-      resetsAt === undefined ? 'later' : `at ${new Date(resetsAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+      resetsAt === undefined ? 'later' : `at ${new Date(resetsAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
     return new GitHubApiError('rate-limited', `You've reached GitHub's rate limit. Try again ${when}.`, {
       ...(resetsAt !== undefined && { resetsAt }),
     });

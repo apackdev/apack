@@ -66,7 +66,7 @@ async function giveFolder(directory: string, action: string): Promise<HTMLInputE
   click(byRole('button', action));
   return field;
 }
-/** A page that is gone to has the keys two frames after it is drawn: in the first it tells its editor, which takes them in the next */
+/** A page that is gone to has the keys a frame after it is drawn */
 async function twoFrames(): Promise<void> {
   for (let frame = 0; frame < 2; frame += 1) await new Promise(requestAnimationFrame);
 }
@@ -358,13 +358,13 @@ describe('a page that is deleted', () => {
 
     send({ type: 'PAGE.GO', name: 'trash', params: {} });
     await expect.poll(shown).toMatch(/Untitled.*Plans and 1 subpage/);
-    click(byRole('button', 'Delete Plans permanently'));
+    click(byRole('button', 'Delete Plans permanently…'));
     await settle();
     expect(stored(plans), 'the person backed out').toBeDefined();
     isSure = true;
-    click(byRole('button', 'Delete Plans permanently'));
+    click(byRole('button', 'Delete Plans permanently…'));
     await expect.poll(shown).not.toContain('Plans');
-    click(byRole('button', 'Empty trash'));
+    click(byRole('button', 'Empty trash…'));
     await expect.poll(shown).toContain('Trash is empty');
 
     expect([stored(plans), stored(untitled)]).toEqual([undefined, undefined]);
@@ -385,9 +385,9 @@ describe('a page that is deleted', () => {
     send({ type: 'PAGE.GO', name: 'trash', params: {} });
     click(await settles(() => byRole('button', 'Restore Plans')));
     await expect.poll(told).toEqual(['Moved “Home” to the trash', 'Moved “Shopping” to the trash']);
-    click(byRole('button', 'Delete Home permanently'));
+    click(byRole('button', 'Delete Home permanently…'));
     await expect.poll(told).toEqual(['Moved “Shopping” to the trash']);
-    click(byRole('button', 'Empty trash'));
+    click(byRole('button', 'Empty trash…'));
     await expect.poll(told).toEqual([]);
   });
 });
@@ -549,7 +549,7 @@ describe('a folder on disk', () => {
     vi.stubGlobal('electronAPI', { shell: { trashItem } });
     click(rowOf('plan.md', FILES));
     await expect.poll(focused).toBe('File text');
-    const remove = () => choose(byRole('button', 'File actions'), 'Move to trash');
+    const remove = () => choose(byRole('button', 'File actions'), 'Move to trash…');
     await remove();
     expect(trashItem).not.toHaveBeenCalled();
     expect(prompts.confirmations).toMatchObject([{ title: 'Move “plan.md” to the system trash?' }]);
@@ -580,7 +580,7 @@ describe('a folder on disk', () => {
     await expect.poll(() => names()).toEqual(['notes', '  plans', '    later.md', '    now.md', '    other.md']);
     await chooseAlso('now.md');
     await chooseAlso('plans');
-    await choose(rowOf('now.md'), 'Move to trash');
+    await choose(rowOf('now.md'), 'Move to trash…');
     expect(prompts.confirmations, 'the folder takes along what is in it').toMatchObject([{ title: 'Move “plans” to the system trash?' }]);
     await expect.poll(() => names(FILES)).toEqual([]);
     expect(prompts.notices).toEqual([]);
@@ -718,7 +718,7 @@ describe('the tags', () => {
     type(field, 'garden');
     field.dispatchEvent(new Event('change', { bubbles: true }));
     await expect.poll(() => tagsOf(shopping)).toEqual(['garden']);
-    click(byRole('button', 'Remove home'));
+    click(byRole('button', 'Remove home…'));
     await expect.poll(() => tagsOf(plans)).toEqual(['garden']);
     expect(prompts.confirmations).toMatchObject([{ title: 'Merge “shop” into “garden”?' }, { title: 'Remove “home” from 1 page?' }]);
 

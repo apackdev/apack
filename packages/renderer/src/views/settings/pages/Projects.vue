@@ -25,7 +25,7 @@
               @update:model-value="(name) => rename(project, name)"
             />
             <Button variant="ghost" size="sm" :icon="Plus" @click="addDirectory(project)">Add folder…</Button>
-            <IconButton :icon="Trash2" :label="`Remove ${nameOf(project)}`" @click="remove(project)" />
+            <IconButton :icon="Trash2" :label="`Remove ${nameOf(project)}…`" @click="remove(project)" />
           </div>
           <ul class="flex flex-wrap gap-2 p-3">
             <li

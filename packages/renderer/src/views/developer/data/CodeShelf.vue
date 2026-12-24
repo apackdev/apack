@@ -6,7 +6,7 @@
         <h3 class="px-2 py-1 text-xs font-medium text-fg-subtle">Saved</h3>
         <div v-for="query in saved" :key="query.id" class="flex items-center gap-1">
           <RowButton @click="(emit('choose', query.code), close())">{{ query.name }}</RowButton>
-          <IconButton :icon="Trash2" :label="`Delete ${query.name}`" tone="danger" size="sm" @click="emit('delete', query)" />
+          <IconButton :icon="Trash2" :label="`Delete ${query.name}…`" tone="danger" size="sm" @click="emit('delete', query)" />
         </div>
       </section>
       <section v-if="examples.length > 0" aria-label="Examples">

@@ -1,12 +1,9 @@
 // What a terminal's tab shows that its screen does not — a bell, a notification, progress, that it keeps
 // running — and the recording a window opens to look back through one.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { terminalState } from '#features/code/fe/features/terminal/state.ts';
+import { terminalPool } from '#features/code/fe/utils/terminal-pool.ts';
 import { startMachine } from '../../_support/asks.ts';
-
-const pool = vi.hoisted(() => ({ dispose: vi.fn(), syncProcesses: vi.fn(), noteExit: vi.fn(), describe: vi.fn() }));
-vi.mock('#features/code/fe/utils/terminal-pool.ts', () => ({ terminalPool: pool }));
-
-const { terminalState } = await import('#features/code/fe/features/terminal/state.ts');
 
 const TERMINAL_REPORTS = [
   'TERMINAL_LIST_LOADED',
@@ -35,9 +32,7 @@ async function started() {
   };
 }
 
-beforeEach(() => {
-  pool.dispose.mockReset();
-});
+beforeEach(() => {});
 afterEach(() => {
   for (const h of running.splice(0)) h.stop();
   vi.unstubAllGlobals();
@@ -77,6 +72,20 @@ describe("what a terminal's program says off its screen", () => {
     h.send({ type: 'terminal.BELL', data: { terminalId: 't-1', bellId: 't-1#1' } });
     h.send({ type: 'terminal.CLOSED', data: { terminalId: 't-1' } });
     expect(activity()).toEqual({});
+  });
+
+  // A program that died has nobody left to say that it is no longer at 40 percent
+  it('goes as the terminal is restarted, but for a name, which the new shell may have told by then', async () => {
+    const { h, activity } = await started();
+    for (const terminalId of ['t-1', 't-2']) {
+      h.send({ type: 'terminal.PROGRESS', data: { terminalId, state: 'running', percent: 40 } });
+      h.send({ type: 'terminal.BELL', data: { terminalId, bellId: `${terminalId}#1` } });
+      h.send({ type: 'terminal.NOTIFIED', data: { terminalId, notificationId: `${terminalId}#2`, title: 'Build', body: 'half way' } });
+    }
+    h.send({ type: 'terminal.TITLED', data: { terminalId: 't-1', title: 'me@devbox' } });
+    const other = activity()['t-2'];
+    h.send({ type: 'terminal.RESTARTED', data: aTerminal('t-1') });
+    expect(activity()).toEqual({ 't-1': { title: 'me@devbox' }, 't-2': other });
   });
 });
 
@@ -119,9 +128,10 @@ describe('looking back through a terminal', () => {
     expect(data().rewind?.at).toBe(450);
 
     h.reset();
+    const dispose = vi.spyOn(terminalPool, 'dispose');
     h.send({ type: 'terminal.REWIND_CLOSE' });
     expect(sent()).toEqual([{ type: 'REWIND_CLOSE', session: 'r-4' }]);
-    expect(pool.dispose).toHaveBeenCalledWith('rewind:r-4');
+    expect(dispose).toHaveBeenCalledWith('rewind:r-4');
     expect(data().rewind).toBeNull();
     // And closing what is not open asks nothing
     h.reset();

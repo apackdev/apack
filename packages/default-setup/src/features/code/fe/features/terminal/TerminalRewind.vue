@@ -5,7 +5,8 @@
 -->
 <template>
   <div v-if="rewind" data-terminal-rewind class="absolute inset-0 z-10 flex flex-col bg-surface">
-    <div ref="container" class="min-h-0 flex-1 p-2"></div>
+    <TerminalNotice v-if="drawn" :terminal-info="{}" :shown="drawn" @reconnect="attachment?.reconnect()" />
+    <div class="min-h-0 flex-1 p-2"><div ref="container" class="h-full"></div></div>
     <div class="flex items-center gap-3 border-t border-neutral-700 bg-neutral-900 px-3 py-2 text-xs text-neutral-300">
       <History class="h-3.5 w-3.5 flex-shrink-0 text-neutral-400" />
       <input
@@ -31,11 +32,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import { History } from 'lucide-vue-next';
 import { rewindViewId, type TerminalInfo } from '#features/code/fe/features/terminal/state.ts';
-import { terminalPool } from '#features/code/fe/utils/terminal-pool.ts';
+import { terminalPool, type ShownTerminal, type TerminalAttachment } from '#features/code/fe/utils/terminal-pool.ts';
 import { useState } from '#generated/fe.ts';
+import TerminalNotice from './TerminalNotice.vue';
 
 /** How often a drag of the moment asks for another: each is a screen rebuilt and sent */
 const SEEK_EVERY_MS = 50;
@@ -46,6 +48,8 @@ const { child } = useState('code');
 const { state: terminals, send } = useState(() => child('terminal'));
 const rewind = computed(() => (terminals.value?.data.rewind?.terminalId === props.terminalInfo.id ? terminals.value.data.rewind : null));
 const container = ref<HTMLElement>();
+const drawn = shallowRef<Readonly<ShownTerminal>>();
+const attachment = shallowRef<TerminalAttachment | null>(null);
 
 const shown = computed(() => (rewind.value ? new Date(rewind.value.at).toLocaleTimeString() : ''));
 
@@ -58,11 +62,18 @@ watch(
     if (!container.value) return;
     const id = rewindViewId(session);
     // A recording is on this machine's broker and has no shell under it, whatever the terminal it is of has
-    terminalPool.ensure({ ...props.terminalInfo, id: id as TerminalInfo['id'], session, exited: undefined, target: undefined });
+    drawn.value = terminalPool.ensure({
+      ...props.terminalInfo,
+      id: id as TerminalInfo['id'],
+      session,
+      exited: undefined,
+      target: undefined,
+    });
     // Drawn in the size the terminal had at the moment shown
-    const attachment = terminalPool.attach(id, container.value);
+    const opened = terminalPool.attach(id, container.value);
+    attachment.value = opened;
     onCleanup(() => {
-      attachment?.release();
+      opened?.release();
     });
   },
   { immediate: true },

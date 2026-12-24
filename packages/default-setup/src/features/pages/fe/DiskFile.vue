@@ -146,7 +146,7 @@ useKeptScroll(() => nodeIdOf(props), useTemplateRef<HTMLElement>('scroller'));
 
 function focusText() {
   if (plain.value) plain.value.focus();
-  else editor.value?.editor?.commands.focus('start', { scrollIntoView: false });
+  else editor.value?.focus('start', { scrollIntoView: false });
 }
 /** A file that was just made gets its name first, and one that is gone to is typed in, once it can be */
 watch(

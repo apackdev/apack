@@ -117,6 +117,8 @@ export const SHARED_DEPS: Record<string, SharedDep> = {
   '@tiptap/core': { globalKey: 'tiptapCore', target: 'fe' },
   '@tiptap/vue-3': { globalKey: 'tiptapVue3', target: 'fe' },
   '@tiptap/starter-kit': { globalKey: 'tiptapStarterKit', target: 'fe' },
+  // It holds which of the open dialogs has the focus. A pack with a kit of its own asks with the window's dialog over one
+  // it drew itself, and with two of these each would take the focus back from the other without end
   'reka-ui': { globalKey: 'rekaUi', target: 'fe' },
   'monaco-editor': { globalKey: 'monacoEditor', target: 'fe', loadedBy: 'loadMonaco (@apackdev/ui/monaco/load)' },
 };

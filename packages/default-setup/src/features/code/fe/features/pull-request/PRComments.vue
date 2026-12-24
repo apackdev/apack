@@ -12,7 +12,7 @@
       @update:model-value="send({ type: 'pr.SET_COMMENT_TAB', tab: $event })"
     />
     <template v-if="open.data.commentTab === 'discussion'">
-      <p v-if="comments.length === 0 && !isOpen" class="text-xs text-fg-subtle">No comments yet</p>
+      <p v-if="comments.length === 0 && !isOpen" class="text-xs text-fg-subtle">No comments</p>
       <CommentCard
         v-for="{ comment, id } in comments"
         :key="comment.id"

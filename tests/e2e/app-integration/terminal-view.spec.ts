@@ -76,10 +76,10 @@ test('a paste that could run a command is shown to the person, and runs nothing 
     );
 
   await paste('echo held\x1b[201~\recho IN$((40+2))J\r');
-  const asking = appPage.locator('[data-terminal-paste-confirm]');
+  const asking = appPage.getByRole('alertdialog', { name: 'Paste this text?' });
   await expect(asking).toBeVisible();
   await expect(asking).toContainText('echo held');
-  await asking.locator('[data-terminal-paste-answer="cancel"]').click();
+  await asking.getByRole('button', { name: 'Cancel' }).click();
   await expect(asking).toHaveCount(0);
 
   // Something after it, so there is an end to wait for
@@ -132,18 +132,18 @@ test('the commands a shell runs are marked, and text on its screen is found', as
   await type(appPage, terminalId, 'echo mar$((1+1))ked\n');
   await expect.poll(() => screen(appPage, terminalId)).toContain('mar2ked');
 
-  const copyOutput = appPage.locator('[data-terminal-menu="copy-output"]');
+  const copyOutput = appPage.getByRole('menuitem', { name: 'Copy last command output' });
   await expect(async () => {
     await terminal.click({ button: 'right' });
     await expect(copyOutput).toBeVisible();
-    await expect(copyOutput, 'no finished command reached the window').not.toHaveAttribute('data-disabled');
+    await expect(copyOutput, 'no finished command reached the window').toBeEnabled();
   }).toPass();
 
-  await appPage.locator('[data-terminal-menu="find"]').click();
-  const find = appPage.locator('[data-terminal-find]');
-  await find.locator('input').fill('mar2ked');
-  await expect(find.locator('[data-terminal-find-count]')).toHaveText(/^1 of \d+$/);
-  await find.locator('input').press('Escape');
+  await appPage.getByRole('menuitem', { name: 'Find…' }).click();
+  const find = appPage.getByRole('search', { name: 'Find in terminal' });
+  await find.getByRole('searchbox').fill('mar2ked');
+  await expect(find.getByText(/^1 of \d+$/)).toBeVisible();
+  await find.getByRole('searchbox').press('Escape');
   await expect(find).toHaveCount(0);
 });
 
@@ -158,7 +158,7 @@ test('a terminal keeps its screen when its shell is replaced, and can be looked 
   await expect.poll(() => screen(appPage, terminalId)).toContain('bef2ore');
 
   await terminal.click({ button: 'right' });
-  await appPage.locator('[data-terminal-menu="rewind"]').click();
+  await appPage.getByRole('menuitem', { name: 'Rewind…' }).click();
   const lookingBack = appPage.locator('[data-terminal-rewind]');
   await expect(lookingBack).toBeVisible();
   await expect.poll(() => lookedBackAt(appPage)).toContain('bef2ore');
@@ -172,14 +172,12 @@ test('a terminal keeps its screen when its shell is replaced, and can be looked 
   await expect(lookingBack).toHaveCount(0);
 
   await terminal.click({ button: 'right' });
-  await appPage.getByRole('menuitem', { name: 'Restart Terminal' }).click();
-  await expect(
-    appPage
-      .locator(`[data-apack-terminal="${terminalId}"] ~ [data-terminal-notice="restarted"], [data-terminal-notice="restarted"]`)
-      .first(),
-  ).toBeVisible();
+  await appPage.getByRole('menuitem', { name: 'Restart terminal' }).click();
+  const isNew = appPage.getByText(/^New shell \(pid \d+\)\. The previous session ended\./);
+  await expect(isNew).toBeVisible();
   // The new shell is typed at, under what the old one printed
   await type(appPage, terminalId, 'echo aft$((1+2))er\n');
+  await expect(isNew).toHaveCount(0);
   await expect.poll(() => screen(appPage, terminalId)).toContain('aft3er');
   expect(await screen(appPage, terminalId), 'the shell that replaced it started on an empty screen').toContain('bef2ore');
 });
@@ -236,12 +234,13 @@ test('a terminal on a target is drawn and typed at like any other', async ({ app
   const drawn = appPage.locator('[data-apack-terminal]');
   const ids = (): Promise<string[]> => drawn.evaluateAll((all) => all.map((el) => (el as HTMLElement).dataset.apackTerminal!));
   const before = await ids();
-  await appPage.locator('button[title="Terminal actions"]').click();
-  await appPage.locator('[data-terminal-target]').click();
+  // The line's own menu is the button after this one: others have a button of its name too
+  await appPage.getByRole('button', { name: 'New terminal', exact: true }).locator('xpath=following-sibling::button').click();
+  await appPage.getByRole('menuitem', { name: 'New terminal on elsewhere' }).click();
   let terminalId: string | undefined;
   await expect.poll(async () => (terminalId = (await ids()).find((id) => !before.includes(id)))).toBeTruthy();
   await expect(appPage.locator(`[data-apack-terminal="${terminalId!}"][data-terminal-drawn]`)).toBeVisible();
-  await expect(appPage.locator('[data-terminal-on]').last()).toHaveText('elsewhere');
+  await expect(appPage.getByRole('tree', { name: 'Terminals' }).getByRole('treeitem').last()).toContainText('elsewhere');
 
   await type(appPage, terminalId!, 'echo fa$((1+1))r\n');
   await expect.poll(() => screen(appPage, terminalId!)).toContain('fa2r');

@@ -86,8 +86,8 @@ export function threadMenu(threads: readonly ThreadRow[], settings: Settings | u
           : { label: 'Pin', icon: Pin, run: () => void setPinned(threads, true) }),
       areArchived
         ? { label: 'Unarchive', icon: ArchiveRestore, run: () => void bringBack(threads) }
-        : !isAnyPinned && { label: 'Archive', icon: Archive, run: () => void archive(threads, isAsked) },
-      !isAnyPinned && { label: 'Delete', icon: Trash2, danger: true, run: () => void remove(threads) },
+        : !isAnyPinned && { label: isAsked ? 'Archive…' : 'Archive', icon: Archive, run: () => void archive(threads, isAsked) },
+      !isAnyPinned && { label: 'Delete…', icon: Trash2, danger: true, run: () => void remove(threads) },
     ],
   );
 }

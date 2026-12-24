@@ -143,13 +143,16 @@
   border: 1.5px solid rgb(var(--fg-subtle));
   border-radius: 3px;
   background: transparent;
-  cursor: pointer;
   vertical-align: middle;
   display: grid;
   place-content: center;
   transition:
     background-color 0.15s ease,
     border-color 0.15s ease;
+}
+
+.tiptap-wrapper :is(.ProseMirror, .tiptap-body) ul[data-type='taskList'] li label input[type='checkbox']:enabled {
+  cursor: pointer;
 }
 
 .tiptap-wrapper :is(.ProseMirror, .tiptap-body) ul[data-type='taskList'] li label input[type='checkbox']::before {

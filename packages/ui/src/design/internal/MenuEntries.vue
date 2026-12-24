@@ -12,7 +12,8 @@
       tabindex="-1"
       class="px-1 py-1 outline-none"
       @focus.self="focusField"
-      @keydown="leaveField"
+      @keydown.capture="leaveField"
+      @keydown="keepInField"
     >
       <slot :name="item.slot" />
     </div>
@@ -86,15 +87,19 @@ function focusField(event: FocusEvent) {
   (event.currentTarget as HTMLElement).querySelector<HTMLElement>('input, textarea, button')?.focus();
 }
 
-/** Keys pressed in a row's field: up and down leave it for the next row, and those that edit text stay the field's own */
+/** Up, down and Tab leave a row's field for the next row. They are taken ahead of the field, which may let no key out of it */
 function leaveField(event: KeyboardEvent) {
-  const isStep = event.key === 'ArrowDown' || event.key === 'ArrowUp';
-  if (!isStep && !['ArrowLeft', 'ArrowRight', 'Home', 'End', ' '].includes(event.key)) return;
-  event.stopPropagation();
-  if (!isStep) return;
+  if (event.isComposing || !['ArrowDown', 'ArrowUp', 'Tab'].includes(event.key)) return;
   event.preventDefault();
+  event.stopPropagation();
+  const step = event.key === 'ArrowUp' || (event.key === 'Tab' && event.shiftKey) ? -1 : 1;
   const row = event.currentTarget as HTMLElement;
   const rows = Array.from(row.closest('[role="menu"]')?.querySelectorAll<HTMLElement>(ROWS) ?? []);
-  rows.at((rows.indexOf(row) + (event.key === 'ArrowDown' ? 1 : -1)) % rows.length)?.focus();
+  rows.at((rows.indexOf(row) + step) % rows.length)?.focus();
+}
+
+/** What edits text would press a row of the menu, or go to one */
+function keepInField(event: KeyboardEvent) {
+  if (['ArrowLeft', 'ArrowRight', 'Home', 'End', ' '].includes(event.key)) event.stopPropagation();
 }
 </script>

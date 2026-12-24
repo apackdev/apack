@@ -7,10 +7,10 @@ type StatusCheck = Read<NonNullable<GhPullRequest['statusCheckRollup']>[number]>
 const FAILED = new Set(['FAILURE', 'CANCELLED', 'TIMED_OUT', 'ACTION_REQUIRED']);
 const RUNNING = new Set(['QUEUED', 'IN_PROGRESS', 'PENDING']);
 
-export const isFailing = ({ conclusion, state }: StatusCheck): boolean =>
+const isFailing = ({ conclusion, state }: StatusCheck): boolean =>
   (!!conclusion && FAILED.has(conclusion)) || state === 'FAILURE' || state === 'ERROR';
 
-export const isPending = ({ status, conclusion, state }: StatusCheck): boolean =>
+const isPending = ({ status, conclusion, state }: StatusCheck): boolean =>
   status ? RUNNING.has(status) && !conclusion : state === 'PENDING';
 
 /** What stands in the way of a merge */
@@ -47,7 +47,7 @@ export function hindranceOf(pr: Read<GhPullRequest>): Hindrance | undefined {
       'neutral',
       "Can't merge: this is a draft",
       'Draft pull request',
-      "Drafts can't be merged. Select “Ready” to mark this one as ready for review.",
+      "Drafts can't be merged. Click “Ready” to mark this one as ready for review.",
     );
   }
   if (mergeable === 'CONFLICTING' || mergeStateStatus === 'DIRTY') {
@@ -83,10 +83,10 @@ export function hindranceOf(pr: Read<GhPullRequest>): Hindrance | undefined {
     );
   }
   if (failing.length > 0) {
-    return because('danger', "Can't merge: checks failed", 'Checks failed', 'One or more required checks failed.');
+    return because('danger', "Can't merge: checks failed", 'Checks failed', 'Push a fix, or run the checks again on GitHub.');
   }
   if (pending.length > 0) {
-    return because('warning', "Can't merge: checks are still running", 'Checks running', 'Waiting for the required checks to finish.');
+    return because('warning', "Can't merge: checks are still running", 'Checks running', 'You can merge once the checks have passed.');
   }
   if (mergeStateStatus === 'BLOCKED') {
     return because(

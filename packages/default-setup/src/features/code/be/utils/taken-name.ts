@@ -9,8 +9,9 @@ export const looseSpelling = (path: string): string => path.normalize('NFC').toL
  * that file.
  */
 export async function isNameTaken(source: string, target: string): Promise<boolean> {
-  const there = await fs.lstat(target).catch(() => undefined);
+  // Exactly: on Windows a file's number has 64 bits, and rounded two files may have the same
+  const there = await fs.lstat(target, { bigint: true }).catch(() => undefined);
   if (!there) return false;
-  const moving = await fs.lstat(source);
+  const moving = await fs.lstat(source, { bigint: true });
   return !(looseSpelling(source) === looseSpelling(target) && there.dev === moving.dev && there.ino === moving.ino);
 }

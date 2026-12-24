@@ -2,7 +2,7 @@
 // it opens a menu, a list or a popover, or ends with "…", needs no line here. One for a surface the app hasn't is passed over.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { composerIn, dismiss, notices, type LookData } from './data.ts';
 
 export interface Scene {
@@ -281,11 +281,18 @@ async function openSite(page: Page, data: LookData) {
   await page.getByText('Tides at Brest').first().waitFor(SOON);
 }
 
+/** The menu of the line over the terminals in Code's panel, which is the button after this one: others have one of its name */
+const terminalsMenu = (page: Page) =>
+  page.getByRole('button', { name: 'New terminal', exact: true }).locator('xpath=following-sibling::button');
+/** The terminals in the list, of which a new one is the last */
+const terminalRows = (page: Page) => page.getByRole('tree', { name: 'Terminals', exact: true }).getByRole('treeitem');
+
 /** Opens a terminal in Code's panel, and answers what draws it once it can be typed into */
-async function openTerminal(page: Page) {
+async function openTerminal(page: Page, target?: string) {
   // The panel goes on drawing the one it has until the new one is there
   const drawn = await page.locator('[data-apack-terminal]').evaluateAll((all) => all.map((one) => one.getAttribute('data-apack-terminal')));
-  await press(page, 'New Terminal');
+  if (target) await chooseFrom(terminalsMenu(page), `New terminal on ${target}`);
+  else await press(page, 'New terminal');
   const others = drawn.map((id) => `:not([data-apack-terminal="${id}"])`).join('');
   const terminal = page.locator(`[data-apack-terminal][data-terminal-drawn]${others}`);
   // Until its shell is there the panel may still put it elsewhere, which takes the focus from it
@@ -297,18 +304,85 @@ async function openTerminal(page: Page) {
   return terminal;
 }
 
+/** Chooses from the menu of a button, or from the one a row has for a right click. One with a shortcut is called by that too */
+async function chooseFrom(from: Locator, what: string, button: 'left' | 'right' = 'left') {
+  await from.click({ ...SOON, button });
+  const page = from.page();
+  await page
+    .getByRole('menuitem')
+    .filter({ has: page.getByText(what, { exact: true }) })
+    .click(SOON);
+}
+
+/** Begins to rename the terminal that was opened last, and answers the field its name is typed in */
+async function renameTerminal(page: Page) {
+  await chooseFrom(terminalRows(page).last(), 'Rename', 'right');
+  const field = terminalRows(page).getByRole('textbox');
+  await field.waitFor(SOON);
+  return field;
+}
+
+/** Opens terminals as there may be after a while: one with a name of its own, one in a tab, one whose shell is gone, one elsewhere */
+async function openTerminals(page: Page) {
+  // They are still there if something that was opened over them led to another surface
+  await closeTerminals(page);
+  await openTerminal(page);
+  const field = await renameTerminal(page);
+  await field.fill('server');
+  await field.press('Enter');
+  await openTerminal(page);
+  await chooseFrom(terminalRows(page).last(), 'Open in tab', 'right');
+  // In its tab, and the one before it in the panel once more
+  await page.locator('[data-apack-terminal][data-terminal-drawn]').nth(1).waitFor(SOON);
+  await openTerminal(page);
+  await page.keyboard.type('exit 3\n');
+  await terminalRows(page)
+    .getByRole('img', { name: /^The shell exited with code 3/ })
+    .waitFor(SOON);
+  await openTerminal(page, 'staging');
+}
+
+/** Ends them all, which leaves none for the next picture, and folds their part, which in a narrow window takes the lists' height */
+async function closeTerminals(page: Page) {
+  if (!(await terminalRows(page).first().isVisible())) return;
+  await chooseFrom(terminalsMenu(page), 'Close all terminals…');
+  await page
+    .getByRole('alertdialog')
+    .getByRole('button', { name: /^Close (all|terminal)$/ })
+    .click(SOON);
+  await terminalRows(page)
+    .first()
+    .waitFor({ ...SOON, state: 'detached' });
+  await press(page, 'Terminal');
+}
+
 /** Shows what needs the person, once that is among it */
 async function openAttention(page: Page, what: Name) {
   await page.getByRole('button', { name: /^Needs you: \d+ waiting/ }).click(SOON);
   await page.getByRole('dialog').getByRole('button', { name: what }).first().waitFor(SOON);
 }
 
+/** Has a program write what tells the terminal something and is not on its screen */
+const tells = (what: string) => `printf "\\033]${what}\\033\\\\"`;
+/** Has it say what it is doing */
+const says = (state: string) => tells(`7501;state=${state}`);
+
 /** Has a program in a terminal say that it waits for the person, who goes to see what does */
 async function haveProgramWait(page: Page) {
   await openTerminal(page);
-  const says = (state: string) => `printf "\\033]7501;state=${state}\\033\\\\"`;
   await page.keyboard.type(`sh -c '${says('blocked:kind=permission')}; read go; ${says('working')}'\n`);
   await openAttention(page, /permission/i);
+}
+
+/** Opens some terminals whose programs say something each, once another is shown: to look at one is to have seen it */
+async function openSpeakingTerminals(page: Page) {
+  const all = [says('blocked:kind=permission'), `${says('working')}; ${tells('9;4;1;40')}`, says('done'), 'printf "\\a"'];
+  for (const what of all) {
+    await openTerminal(page);
+    await page.keyboard.type(`sh -c 'sleep 6; ${what}; read rest'\n`);
+  }
+  await openTerminal(page);
+  await page.getByRole('img', { name: 'Rang the bell' }).first().waitFor(SOON);
 }
 
 /** Lets it go on, after which it waits no more */
@@ -316,11 +390,8 @@ async function goOn(page: Page) {
   await page.keyboard.press('Escape');
   await page.locator('[data-apack-terminal][data-terminal-drawn]').last().locator('textarea').focus(SOON);
   await page.keyboard.press('Enter');
-  await foldTerminals(page);
+  await closeTerminals(page);
 }
-
-/** In a narrow window an open terminal leaves the lists over it no height */
-const foldTerminals = (page: Page) => press(page, 'TERMINAL');
 
 /** Gives a command other keys, on the page that lists them */
 async function record(page: Page, command: string, keys: string) {
@@ -692,7 +763,29 @@ export const SCENES: readonly Scene[] = [
         .last()
         .waitFor({ ...SOON, state: 'attached' });
     },
-    leave: foldTerminals,
+    leave: closeTerminals,
+  },
+  { at: 'default-setup/code', name: 'terminals', open: openTerminals, opensMore: true, leave: closeTerminals },
+  {
+    at: 'default-setup/code',
+    name: 'terminals, a name being typed',
+    async open(page) {
+      await openTerminal(page);
+      await renameTerminal(page);
+    },
+    async leave(page) {
+      await page.keyboard.press('Escape');
+      await closeTerminals(page);
+    },
+  },
+  { at: 'default-setup/code', name: 'terminals that say something', open: openSpeakingTerminals, leave: closeTerminals },
+  {
+    at: 'default-setup/code',
+    name: 'scripts being written',
+    async open(page) {
+      await press(page, 'Run script');
+      await press(page, 'Edit scripts');
+    },
   },
   { at: 'default-setup/code', name: 'go to a file', open: (page) => palette(page, 'station', { keys: 'ControlOrMeta+p' }) },
   { at: 'default-setup/code', name: 'needs you', open: haveProgramWait, leave: goOn },
@@ -773,6 +866,7 @@ export const SCENES: readonly Scene[] = [
       await page.keyboard.type('station');
       await page.locator('mark').first().waitFor(SOON);
     },
+    leave: (page) => type(page, 'Search pages', ''),
   },
   {
     at: 'default-setup/pages',

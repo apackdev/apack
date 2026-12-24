@@ -4,17 +4,25 @@ import { within } from '@apackdev/state';
 import { useState } from '#generated/fe.ts';
 import type { ProgressDuring } from '#features/sourceControl/be/types.ts';
 
-/** Why something can't be done now, which the git engine decides and is worded here */
-const REASONS: Record<UnavailableReason, string> = {
+/** What stands in place of a branch where a commit is checked out without one */
+export const DETACHED = 'Detached HEAD';
+
+/**
+ * Why something can't be done now, which the git engine decides and is worded here. That there is nothing to pull is no
+ * reason: it is what was known when the remote was asked last, and a pull asks it again
+ */
+const REASONS: Record<Exclude<UnavailableReason, 'up-to-date'>, string> = {
   'nothing-staged': 'Nothing is staged to commit.',
   'conflicts': 'Resolve the conflicts first.',
   'no-identity': "Git doesn't know your name and email. Set user.name and user.email.",
   'operation-in-progress': 'Finish or abort the operation in progress first.',
   'no-upstream': 'This branch has no remote branch yet. Publish it first.',
   'diverged': 'This branch and its remote branch have diverged. Pull first.',
-  'up-to-date': 'Already up to date.',
 };
-const reasonOf = (availability: Availability) => (availability.possible ? undefined : REASONS[availability.reason]);
+const reasonOf = (availability: Availability, isDetached: boolean) => {
+  if (availability.possible || availability.reason === 'up-to-date') return undefined;
+  return isDetached && availability.reason === 'no-upstream' ? 'No branch is checked out.' : REASONS[availability.reason];
+};
 
 /** What the parts of the source control panel read of the checkout that is open */
 export function useCommit() {
@@ -29,6 +37,9 @@ export function useCommit() {
   const conflicts = computed(() => files.value.filter((file) => file.status === 'unmerged'));
   const unstaged = computed(() => files.value.filter((file) => !file.staged && file.status !== 'unmerged'));
 
+  /** A commit is checked out without a branch, for which git gives `HEAD` as the name */
+  const isDetached = computed(() => status.value?.branch === 'HEAD');
+
   /** Why git can't commit, push or pull now, where it can't */
   const whyNot = computed(() => {
     const { truncated, branch, hasUpstream, commitsAhead, commitsBehind, hasIdentity, operation } = status.value ?? {};
@@ -42,7 +53,20 @@ export function useCommit() {
       hasIdentity: hasIdentity ?? true,
       ...(operation && { operation }),
     });
-    return { commit: reasonOf(can.commit), push: reasonOf(can.push), pull: reasonOf(can.pull) };
+    const of = (availability: Availability) => reasonOf(availability, isDetached.value);
+    return { commit: of(can.commit), push: of(can.push), pull: of(can.pull) };
+  });
+
+  /**
+   * What there is to do with the remote, with how many commits: `null` publishes the branch. Where both have moved on it is
+   * the pull, without which the remote refuses a push. In the middle of a merge or a rebase there is nothing before that is over
+   */
+  const toSync = computed((): { type: 'PUSH' | 'PULL'; commits: number | null } | undefined => {
+    if (!status.value || status.value.operation) return undefined;
+    const { hasUpstream, commitsAhead, commitsBehind } = status.value;
+    if (!hasUpstream) return isDetached.value ? undefined : { type: 'PUSH', commits: null };
+    if (commitsBehind > 0) return { type: 'PULL', commits: commitsBehind };
+    return commitsAhead > 0 ? { type: 'PUSH', commits: commitsAhead } : undefined;
   });
 
   /** How far along git says it is with something, to go after its name: `: Writing objects 42%` */
@@ -66,5 +90,5 @@ export function useCommit() {
     goOn(answer as T);
   }
 
-  return { code, commit, status, files, staged, conflicts, unstaged, whyNot, progressOf, whenAnswered, send, part };
+  return { code, commit, status, isDetached, files, staged, conflicts, unstaged, whyNot, toSync, progressOf, whenAnswered, send, part };
 }

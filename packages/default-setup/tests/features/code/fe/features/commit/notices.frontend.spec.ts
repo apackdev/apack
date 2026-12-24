@@ -14,7 +14,7 @@ it.each([
 ])('says that it may be behind where the checkout %s, and nothing of it otherwise', async (_what, status, words) => {
   const h = await openPanel({ status });
   expect(saidBy('watch-notice')).toContain(words);
-  expect(saidBy('watch-notice')).toContain('click Refresh');
+  expect(saidBy('watch-notice')).toContain('click “Refresh”');
 
   await h.reread({});
   expect(saidBy('watch-notice')).toBeUndefined();
@@ -77,7 +77,7 @@ it('offers to take back the last write that can be, until that is dismissed', as
 
 it('offers to put back what was discarded, saying what was too large to keep, and then what it left alone', async () => {
   const h = await openPanel({ status: { files: [{ path: 'a.ts', status: 'modified', staged: false }] }, confirm: true });
-  await pressButton('Discard changes');
+  await pressButton('Discard changes…');
   await h.answer('previewDiscard', []);
   await h.answer('discard', { id: 'd1', notKept: ['big.bin'] });
   expect(saidBy('discard-undo')).toContain('Discarded a.ts. A copy is kept for 14 days. One file was too large to keep a copy of.');
@@ -100,7 +100,7 @@ it('says what git is in the middle of, and carries on with it once nothing is in
   await h.reread({ operation });
   await pressButton('Continue');
   expect(h.latestAsk('moveOperation').event).toMatchObject({ move: 'continue' });
-  expect([button('Skip commit').disabled, button('Abort').disabled], 'one move at a time').toEqual([true, true]);
+  expect([button('Skip commit').disabled, button('Abort…').disabled], 'one move at a time').toEqual([true, true]);
   await h.refuse('moveOperation', 'The rebase stopped again');
   expect(saidBy('repository-operation'), 'it is still in the middle of it, whatever else went wrong').toContain('Rebasing topic');
 
@@ -114,7 +114,7 @@ it.each([
   [false, []],
 ])('gives up what git is in the middle of only once the person says so: %s', async (confirm, moves) => {
   const h = await openPanel({ status: { operation: { kind: 'merge', subject: 'side' } }, confirm });
-  await pressButton('Abort');
+  await pressButton('Abort…');
   expect(h.prompts.confirmations).toMatchObject([{ title: 'Abort the merge?', danger: true }]);
   expect(h.asksOf('moveOperation').map(({ event }) => event.move)).toEqual(moves);
 });

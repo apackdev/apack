@@ -52,6 +52,8 @@ export interface FakeView {
   cleared: number;
   selectedAll: number;
   readonly pasted: string[];
+  /** What a paste fails with, where it does */
+  pasteFailure: Error | undefined;
   copies: number;
   /** What the view was asked to find, in order, and how many matches each search is said to have */
   readonly searches: string[];
@@ -132,6 +134,13 @@ export const lastView = (): FakeView => {
   return view;
 };
 
+/** What can't be written to a broker, such as more text than fits in one message */
+export class WireError extends Error {
+  constructor(readonly kind: string) {
+    super(kind);
+  }
+}
+
 /** What `vi.mock('@apackdev/terminal-view', …)` answers with */
 export function viewModule(): Record<string, unknown> {
   class TerminalClient {
@@ -169,6 +178,8 @@ export function viewModule(): Record<string, unknown> {
   class TerminalView implements FakeView {
     readonly session: number;
     readonly element = document.createElement('div');
+    /** What has the keys while the terminal has them */
+    private readonly field = this.element.appendChild(document.createElement('textarea'));
     mountedIn: HTMLElement | null = null;
     mounts = 0;
     disposed = false;
@@ -178,6 +189,7 @@ export function viewModule(): Record<string, unknown> {
     cleared = 0;
     selectedAll = 0;
     readonly pasted: string[] = [];
+    pasteFailure: Error | undefined;
     copies = 0;
     readonly searches: string[] = [];
     readonly matchCases: boolean[] = [];
@@ -197,6 +209,7 @@ export function viewModule(): Record<string, unknown> {
     ) {
       this.copyOnSelect = options.copyOnSelect ?? false;
       this.session = source.sessionId;
+      this.field.setAttribute('aria-label', 'Terminal input');
       this.themes.push(options.theme);
       views.push(this);
     }
@@ -227,6 +240,7 @@ export function viewModule(): Record<string, unknown> {
     }
     focus(): void {
       this.focused += 1;
+      this.field.focus();
     }
     setCopyOnSelect(on: boolean): void {
       this.copyOnSelect = on;
@@ -269,6 +283,7 @@ export function viewModule(): Record<string, unknown> {
       this.selectedAll += 1;
     }
     async paste(text: string): Promise<void> {
+      if (this.pasteFailure) throw this.pasteFailure;
       this.pasted.push(text);
     }
     async copy(): Promise<boolean> {
@@ -282,10 +297,12 @@ export function viewModule(): Record<string, unknown> {
       this.matchCases.push(options.matchCase ?? false);
       const total = needle === '' ? 0 : Math.min(this.matches, 1000);
       this.current = total > 0 ? 1 : 0;
+      // The end of a search is told as one that found nothing. The first answer of one is not, where it is nothing
+      if (needle === '') this.options.onFound?.(this.found);
       return total;
     }
     get found(): { current: number; total: number; more: boolean } {
-      const searched = this.searches.at(-1) !== undefined;
+      const searched = Boolean(this.searches.at(-1));
       return {
         current: this.current,
         total: searched ? Math.min(this.matches, 1000) : 0,
@@ -294,7 +311,9 @@ export function viewModule(): Record<string, unknown> {
     }
     findNext(direction: -1 | 1 = 1): void {
       const held = Math.min(this.matches, 1000);
-      if (held > 0) this.current = ((this.current - 1 + direction + held) % held) + 1;
+      if (held === 0) return;
+      this.current = ((this.current - 1 + direction + held) % held) + 1;
+      this.options.onFound?.(this.found);
     }
     selectOutput(command: CommandRecord): boolean {
       this.selectedOutputs.push(command.id);
@@ -318,5 +337,5 @@ export function viewModule(): Record<string, unknown> {
     }
   }
 
-  return { TerminalClient, ImageCache, TerminalView, xtermPalette: (ansi: readonly number[]) => [...ansi] };
+  return { TerminalClient, ImageCache, TerminalView, WireError, xtermPalette: (ansi: readonly number[]) => [...ansi] };
 }

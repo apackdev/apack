@@ -12,7 +12,7 @@ export const MAX_TERMINAL_LINK_LENGTH = 8192;
 const OPENS = new Set(['http:', 'https:', 'mailto:']);
 
 /** Why `url` does not open as a terminal's link, or `undefined` for one that does */
-export function terminalLinkProblem(url: unknown): string | undefined {
+function terminalLinkProblem(url: unknown): string | undefined {
   if (typeof url !== 'string') return 'it is not text';
   if (url.length > MAX_TERMINAL_LINK_LENGTH) return `it is longer than ${MAX_TERMINAL_LINK_LENGTH} characters`;
   const parsed = URL.parse(url);

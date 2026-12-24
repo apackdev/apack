@@ -157,7 +157,7 @@ stash in the panel's list opens to show its files before it is applied (`readSta
 `history({ refs, cursor, path, limit })` pages the log in topological order, each commit with its parents and the refs
 at it; the cursor walks from where the first page stood, so a ref moving between pages neither repeats nor drops a
 commit, and `path` follows a file across its renames. The commit panel's log reads it a hundred commits a page
-(`readHistory`, with `cursor` for Load more), draws lanes beside the commits (`laneRows`), and shows one file's history
+(`readHistory`, with `cursor` for Show more), draws lanes beside the commits (`laneRows`), and shows one file's history
 when an editor tab asks for it. The panel's whole history is of every local branch with what is checked out, so another
 branch's commits are there to pick; a file's is of what is checked out.
 
@@ -171,12 +171,12 @@ each commit that what is checked out does not hold (`startOperation`, whose answ
 
 ## Rewriting the last commits
 
-`amend({ message })` amends the last commit with what is staged, and `rewrite(base, steps)` rewords, folds, reorders or
-drops the commits after `base` by a rebase whose list the engine writes; each is refused with `published` for a commit
-a remote branch holds unless `evenIfPublished`, and each is written in the journal, so undo takes it back.
+`amend({ message })` amends the last commit with what is staged, and `rewrite(base, steps)` rewords, squashes, reorders
+or drops the commits after `base` by a rebase whose list the engine writes; each is refused with `published` for a
+commit a remote branch holds unless `evenIfPublished`, and each is written in the journal, so undo takes it back.
 `commitMessage(commit)` reads a commit's whole message. The commit panel amends from under its Commit button, and its
-history rewords (over the whole message), folds into the commit before or drops a commit of what is checked out
-(`rewriteCommit`), refusing a fold of the first commit and a range with a merge in it; a commit a remote branch
+history rewords (over the whole message), squashes into the commit before or drops a commit of what is checked out
+(`rewriteCommit`). It refuses to squash the first commit, and a range with a merge in it; a commit a remote branch
 holds is refused as `published`, which the panel asks about, and is rewritten once the user says to go on.
 
 ## Branches, remotes and tags
@@ -202,7 +202,8 @@ until blame is hidden.
 `whatCanBeDone(snapshot)`, from the window-safe entry `@apackdev/git/availability`, says whether a commit, a push, a pull
 and a sync can be done now and the first reason when not; the snapshot says whether git has a name and an email to
 commit with (`hasIdentity`). The commit panel decides with it from what it holds, and titles the Commit and sync
-buttons with the reason in its own words.
+buttons with the reason in its own words. `toSync` (`useCommit.ts`) says whether they offer the push or the pull: the
+pull where both sides have commits of their own, and neither in the middle of a merge or a rebase.
 
 ## What a merge or a pull would do
 

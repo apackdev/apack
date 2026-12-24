@@ -2,18 +2,18 @@
   <div v-if="github?.at === 'signingIn'" class="flex flex-col items-start gap-3">
     <template v-if="code">
       <p class="text-sm">
-        The code is copied, and
+        Your code is copied. Paste it at
         <Button variant="link" tone="accent" @click="openInBrowser(code.verificationUri)">{{ code.verificationUri }}</Button>
-        is open in your browser: paste it there and approve apack.
+        in your browser, then approve apack.
       </p>
       <div class="flex items-center gap-2">
         <code class="select-all rounded-md bg-sunken px-3 py-1 text-lg tracking-widest">{{ code.userCode }}</code>
-        <CopyButton :key="code.userCode" :text="code.userCode" label="Copy the code" size="md" />
+        <CopyButton :key="code.userCode" :text="code.userCode" label="Copy code" size="md" />
       </div>
     </template>
     <p role="status" class="flex items-center gap-2 text-xs text-fg-subtle">
       <Spinner size="sm" />
-      {{ code ? 'Waiting for GitHub to say you approved it' : 'Asking GitHub for a code' }}
+      {{ code ? 'Waiting for your approval on GitHub…' : 'Getting a code from GitHub…' }}
     </p>
     <Button @click="send({ type: 'github.CANCEL_SIGN_IN' })">Cancel</Button>
   </div>
@@ -24,14 +24,14 @@
       <ActionRow
         class="flex-1"
         :label="`Signed in as ${account.login}`"
-        help="Signing out forgets the sign-in here. It stays valid at GitHub until you revoke it under Settings → Applications there."
+        help="Signing out removes the sign-in from apack. It stays valid on GitHub until you revoke it there under Settings → Applications."
       >
         <Button @click="send({ type: 'github.SIGN_OUT' })">Sign out</Button>
       </ActionRow>
     </div>
     <ActionRow
       v-else
-      :label="account === undefined ? 'Reading the sign-in…' : 'Not signed in'"
+      :label="account === undefined ? 'Checking sign-in…' : 'Not signed in'"
       help="Sign in to open and review pull requests, and to push to GitHub over HTTPS."
     >
       <Button :disabled="account === undefined" @click="send({ type: 'github.SIGN_IN' })">Sign in to GitHub</Button>

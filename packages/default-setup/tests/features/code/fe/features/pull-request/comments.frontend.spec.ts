@@ -104,7 +104,7 @@ it('has the reply and the change of a review when it is drawn again, their threa
   const panel = await openComments();
   await pressChoice('Reviews (1)');
   expect(buttons(), 'a thread is folded until it is opened').not.toContain('Reply');
-  part('Thread on a.ts').querySelector('button')!.click();
+  part('Review comments on a.ts').querySelector('button')!.click();
   await settle();
   await pressIn('Comment by me', 'Edit comment');
   await write('Comment', 'why not?');
@@ -161,7 +161,7 @@ it('takes no comment on one that is over', async () => {
   const merged = { ...PR, state: 'MERGED' as const };
   const panel = await openPanel({ pr: merged });
   await panel.showDetails(merged);
-  expect(part('Comments').textContent).toContain('No comments yet');
+  expect(part('Comments').textContent).toContain('No comments');
   expect(textIn('New comment')).toBeUndefined();
 });
 
@@ -175,7 +175,7 @@ it.each([
   const panel = await openPanel({ pr: PR });
   await panel.showDetails(PR, [], [threadOf('T1', undefined, { ...more, diffHunk: '@@ -1 +1 @@\n-was\n+is' })]);
   await pressChoice('Reviews (1)');
-  const thread = part('Thread on a.ts');
+  const thread = part('Review comments on a.ts');
   expect(thread.textContent).toContain(place);
   expect(thread.textContent).toContain('Unresolved');
 
@@ -187,11 +187,11 @@ it.each([
 it('folds a thread as it is resolved', async () => {
   const panel = await openComments();
   await pressChoice('Reviews (1)');
-  part('Thread on a.ts').querySelector('button')!.click();
+  part('Review comments on a.ts').querySelector('button')!.click();
   await settle();
   await pressButton('Resolve');
 
   expect(panel.latestAsk('resolveThread').event).toMatchObject({ threadId: 'T1', isResolved: true });
-  expect(part('Thread on a.ts').textContent).toContain('Resolved');
+  expect(part('Review comments on a.ts').textContent).toContain('Resolved');
   expect(buttons()).not.toContain('Unresolve');
 });

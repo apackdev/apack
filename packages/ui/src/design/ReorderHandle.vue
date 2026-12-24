@@ -1,8 +1,6 @@
 <template>
-  <!-- vue-arrange lifts a row by what has `data-handle`, and only by a press on that very element -->
   <button
     type="button"
-    data-handle
     class="inline-flex shrink-0 cursor-grab items-center justify-center rounded text-fg-subtle hover:text-fg"
     :aria-label="`Move ${name}`"
     :aria-keyshortcuts="shortcuts"
@@ -10,7 +8,7 @@
     @click.stop
     @keydown="onMoveKey($event, 0)"
   >
-    <GripVertical :size="size" class="pointer-events-none" />
+    <GripVertical :size="size" />
   </button>
 </template>
 

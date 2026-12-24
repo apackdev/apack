@@ -35,22 +35,24 @@ export const pullRequestAsMarkdown = (
     return { number, title: pullRequest.title, text: asMarkdown(pullRequest, pullRequest.comments, threads) };
   });
 
+const STANDING: Record<GhPullRequest['state'], string> = { OPEN: 'Open', CLOSED: 'Closed', MERGED: 'Merged' };
+
 const saidBy = ({ author, createdAt }: Pick<GhPRComment, 'author' | 'createdAt'>) => `@${author.login} — ${createdAt.slice(0, 10)}`;
 
-export function asMarkdown(
+function asMarkdown(
   { number, title, headRefName, baseRefName, author, state, isDraft, url, body }: GhPullRequest,
   comments: readonly GhPRComment[],
   threads: readonly GhReviewThread[],
 ): string {
   return [
     `# PR #${number}: ${title}`,
-    `**Branch:** ${headRefName} → ${baseRefName} | **Author:** @${author.login} | **Status:** ${state}${isDraft ? ' (Draft)' : ''}`,
+    `**Branch:** ${headRefName} → ${baseRefName} | **Author:** @${author.login} | **Status:** ${STANDING[state]}${isDraft ? ' (draft)' : ''}`,
     `**URL:** ${url}`,
     '',
     ...(body.trim() ? ['## Description', body.trim(), ''] : []),
     ...(comments.length > 0 ? [`## Comments (${comments.length})`] : []),
     ...comments.flatMap((comment) => [`### ${saidBy(comment)}`, comment.body, '']),
-    ...(threads.length > 0 ? [`## Review Threads (${threads.length})`] : []),
+    ...(threads.length > 0 ? [`## Review comments (${threads.length})`] : []),
     ...threads.flatMap(linesOfThread),
   ].join('\n');
 }
@@ -59,7 +61,7 @@ export function asMarkdown(
 function linesOfThread({ path, startLine, line, isResolved, diffHunk, comments: [first, ...answers] }: GhReviewThread): string[] {
   const lines = line ? `:${startLine ? `${startLine}-` : ''}${line}` : '';
   return [
-    `### ${path}${lines} (${isResolved ? 'resolved' : 'active'})`,
+    `### ${path}${lines} (${isResolved ? 'resolved' : 'unresolved'})`,
     ...(diffHunk ? ['', '```diff', diffHunk, '```', ''] : []),
     ...(first ? [`**${saidBy(first)}**`, first.body, ''] : []),
     ...answers.flatMap((answer) => [`**${saidBy(answer)}**`, ...answer.body.split('\n')].map((said) => `> ${said}`).concat('')),

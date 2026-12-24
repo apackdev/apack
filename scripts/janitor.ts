@@ -261,7 +261,7 @@ function authoringCheckoutExists(dir: string): boolean | undefined {
   return checkout.length > 0 ? fs.existsSync(checkout) : undefined;
 }
 
-/** Makes every directory under `dir` owner-writable so read-only compiler stores inside a work dir can be removed */
+/** Lets a tree be removed: every directory under `dir` made writable by its owner, since one that isn't can't be emptied */
 function makeWritable(dir: string): void {
   let stat: fs.Stats;
   try {
@@ -479,10 +479,9 @@ else if (process.argv.includes('--uninstall')) {
   const before = freeBytes();
   const limits = limitsFor(before);
   say(`--- ${new Date().toISOString()}${dry ? ' (dry)' : ''}: ${gb(before)} free`);
-  // **A refusal is reported into the log this writes, not thrown past it.** `rustCheckouts` refuses an
-  // empty set on purpose, and thrown from here that refusal escaped before `writeLog()` — the only
-  // thing that trims the log to `LOG_LINES`. So an hourly launchd run with no link appended a stack trace to
-  // the one file this script exists to keep bounded, for ever, and swept nothing while doing it.
+  // **A refusal is reported into the log this writes, not thrown past it.** `rustCheckouts` refuses an empty set on
+  // purpose. Thrown from here, that would end the run before `writeLog()`, the only thing that trims the log, and every
+  // hour launchd would add a stack trace to the one file this script keeps bounded.
   let checkouts: string[] = [];
   let refused: unknown;
   try {

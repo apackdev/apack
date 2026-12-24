@@ -16,14 +16,11 @@ const complaints = vi.hoisted(() => {
 // It needs a browser that lays text out, and what its editors do is held by the kit's own specs
 vi.mock('@apackdev/ui/monaco/load', () => ({ loadMonaco: () => new Promise(() => {}) }));
 
-/** Still drawn with by a screen that is about to be replaced, and to go with it */
-const LEAVING = ['TrackedContextMenuRoot'];
-
 it('shows every control there is, and none of them complains', async () => {
   await settle();
   const shown = Array.from(document.querySelectorAll('h3'), (heading) => heading.textContent.split(',')[0]);
   const controls = Object.keys(kit.exports).flatMap((path) => /^\.\/design\/(\w+)$/.exec(path)?.[1] ?? []);
   expect(shown).toContain('Button');
-  expect(controls.filter((name) => !shown.includes(name))).toEqual(LEAVING);
+  expect(controls.filter((name) => !shown.includes(name))).toEqual([]);
   expect(complaints).toEqual([]);
 });

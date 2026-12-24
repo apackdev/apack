@@ -111,7 +111,7 @@
 import { computed, onBeforeUnmount, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue';
 import type { Editor } from '@tiptap/core';
 import { CornerDownLeft, EllipsisVertical, Hash, Mic, MicOff, Paperclip, Sparkle, Square } from 'lucide-vue-next';
-import { notify, useSurfaceDraft } from '@apackdev/sdk/fe';
+import { focusUnlessCovered, notify, useSurfaceDraft } from '@apackdev/sdk/fe';
 import { useExternalFileDrag } from '@apackdev/ui/composables/useExternalFileDrag';
 import { DOUBLE_ESC_MS } from '@apackdev/ui/components/tiptap/composables/createEditorKeyboard';
 import { commandIn } from '@apackdev/ui/components/tiptap/extensions/command-suggestion';
@@ -276,7 +276,7 @@ function addReference() {
 }
 
 // ─── Where the keys go ──────────────────────────────────────────────
-const focus = () => field.value?.editor?.commands.focus('end');
+const focus = () => field.value?.focus('end');
 
 /** Whether they were in it as it was taken away, to be drawn anew once the server was restarted. A window opens with them here */
 const hadKeys = useSurfaceDraft(featureRef('threads'), 'message-keys', true);
@@ -287,7 +287,7 @@ onBeforeUnmount(() => {
 // gone to meanwhile keeps them
 watch(
   () => field.value?.editor,
-  (editor) => editor?.on('create', () => hadKeys.value && document.activeElement === document.body && focus()),
+  (editor) => editor?.on('create', () => hadKeys.value && document.activeElement === document.body && focusUnlessCovered(focus)),
   { once: true },
 );
 

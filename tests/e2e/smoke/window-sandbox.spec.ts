@@ -30,7 +30,11 @@ test('every surface opens, in the window and out of it, without asking for what 
 }) => {
   const { surfaceIds } = await app.getContext();
   expect(surfaceIds.length).toBeGreaterThan(0);
-  for (const surface of surfaceIds) await app.navigate(surface);
+  for (const surface of surfaceIds) {
+    await app.navigate(surface);
+    // Where a screen reader goes for what a surface draws. A page has one, so none may bring another
+    await expect(appPage.getByRole('main'), surface).toHaveCount(1);
+  }
   const popout = await popOut(electronApp, appPage);
   await popout.close();
   expect(await refusals(appPage)).toEqual([]);

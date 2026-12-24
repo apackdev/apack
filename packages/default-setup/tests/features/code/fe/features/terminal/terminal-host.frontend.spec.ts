@@ -1,0 +1,496 @@
+// A terminal where it is drawn, in a tab and under the panels: what stands over its rows, what its menu offers and does, and
+// that it lets go of the terminal and doesn't end it.
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { nextTick } from 'vue';
+// oxlint-disable-next-line apack/terminal-view -- what a view tells a host has its types
+import type { CommandRecord } from '@apackdev/terminal-view';
+import { sessionNumber } from '@apackdev/sdk/fe';
+import { byRole, settle } from '@apackdev/sdk/testing/fe';
+import { terminalPool } from '#features/code/fe/utils/terminal-pool.ts';
+import { button, focused, press } from '../../../../../_support/page.ts';
+import { choose, pressButton, writeIn } from '../../_support/on-screen.ts';
+import { terminalInfo } from '../../_support/terminal-host.ts';
+import { showTerminal } from '../../_support/terminals.ts';
+import { lastView } from '../../_support/terminal-view.ts';
+
+afterEach(() => vi.useRealTimers());
+
+const page = () => document.body;
+
+describe('a terminal that is shown', () => {
+  it('is let go of as its place goes, and shown again with what it had', async () => {
+    const h = await showTerminal();
+    const view = lastView();
+    expect(page().contains(view.element)).toBe(true);
+    view.reportFollowing(false);
+
+    h.hide();
+    expect(terminalPool.isShown(h.info.id)).toBe(false);
+    expect(view.disposed, 'going to another tab ended it').toBe(false);
+    expect(view.mountedIn, 'it is still mounted, and so still sent what it draws').toBeNull();
+
+    await h.show();
+    expect(lastView(), 'it was drawn anew').toBe(view);
+    expect(page().contains(view.element)).toBe(true);
+    // It was scrolled back when it was left
+    expect(byRole('button', 'Scroll to bottom')).toBeTruthy();
+  });
+
+  // It is drawn for much that nobody asked for: a tab was gone to, a panel was opened, the backend came back
+  it('has the keys only where somebody goes to it', async () => {
+    const h = await showTerminal();
+    expect(lastView().focused).toBe(0);
+    terminalPool.focus(h.info.id);
+    expect(lastView().focused).toBe(1);
+  });
+
+  it('flashes for a moment as its bell rings', async () => {
+    const h = await showTerminal();
+    vi.useFakeTimers();
+    const isFlashing = () => page().querySelector('[data-bell-flash]')?.contains(lastView().element) ?? false;
+    expect(isFlashing()).toBe(false);
+
+    h.tell('terminal', { type: 'terminal.BELL', data: { terminalId: h.info.id, bellId: 'bell-1' } });
+    await nextTick();
+    expect(isFlashing()).toBe(true);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(isFlashing()).toBe(false);
+  });
+
+  it('leads back to the end of its output once somebody has scrolled away from it', async () => {
+    await showTerminal();
+    const leadsBack = () => page().querySelector('[aria-label="Scroll to bottom"]') !== null;
+    expect(leadsBack()).toBe(false);
+    lastView().reportFollowing(false);
+    await nextTick();
+    expect(leadsBack()).toBe(true);
+
+    await pressButton('Scroll to bottom');
+    expect(lastView().followed).toBe(1);
+    expect(leadsBack()).toBe(false);
+  });
+
+  it('counts as looked at once it is there, and as soon as somebody presses in it', async () => {
+    const done = { id: '', state: 'done', kind: null, app: 'codex', seen: false } as never;
+    const h = await showTerminal({ statuses: [done] });
+    expect(h.tellsOf('STATUS_SEEN').map(({ event }) => event.terminalId)).toEqual([h.info.id]);
+    lastView().element.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    expect(h.tellsOf('STATUS_SEEN')).toHaveLength(2);
+  });
+
+  it('opens the file that a program named, where it named it', async () => {
+    const h = await showTerminal({ cwd: '/work/app' });
+    lastView().options.onLink!({ kind: 'path', target: 'src/main.ts:12:5', start: 0, end: 0 } as never, new MouseEvent('click'));
+    await h.landed('/work/app/src/main.ts', 'text');
+    expect(h.held('/work/app/src/main.ts').goTo).toMatchObject({ line: 12, column: 5 });
+  });
+});
+
+/** A command that was run, but for what a case says of it */
+const command = (id: number, text: string, outcome: CommandRecord['outcome'], more: Partial<CommandRecord> = {}): CommandRecord => ({
+  id,
+  command: text,
+  cwd: null,
+  startedMs: 1,
+  finishedMs: 2,
+  promptLine: 0,
+  outputLine: 1,
+  endLine: 9,
+  outcome,
+  ...more,
+});
+/** Has the shell mark these, which the view holds before it tells of them */
+async function marks(...commands: CommandRecord[]) {
+  lastView().commands = commands;
+  lastView().options.onCommands?.(commands);
+  await nextTick();
+}
+
+describe('a terminal that somebody opens', () => {
+  const NEXT = terminalInfo('term-2');
+  const hasKeys = () => lastView().element.contains(document.activeElement);
+  const leaveIt = () => (document.activeElement as HTMLElement).blur();
+
+  it.each([
+    ['in the panel', {}],
+    ['in a tab', { target: 'tab' }],
+    ['in a tab, for a command', { target: 'tab', command: 'claude --resume 1' }],
+  ])('has the keys as soon as it is there: %s', async (_name, more) => {
+    const h = await showTerminal();
+    h.tell('terminal', { type: 'terminal.CREATE', ...more });
+    await h.latestAsk('CREATE').answer(NEXT);
+    await settle();
+    expect(lastView().session).toBe(sessionNumber(NEXT.session!));
+    expect(hasKeys()).toBe(true);
+  });
+
+  it('leaves them where they are for a script in the panel, and once somebody has gone on elsewhere', async () => {
+    const h = await showTerminal();
+    h.tell('terminal', { type: 'terminal.CREATE', command: 'npm test' });
+    await h.latestAsk('CREATE').answer(NEXT);
+    await settle();
+    expect(lastView().session).toBe(sessionNumber(NEXT.session!));
+    expect(hasKeys()).toBe(false);
+
+    h.tell('terminal', { type: 'terminal.CREATE' });
+    page().dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    const third = terminalInfo('term-3');
+    await h.latestAsk('CREATE').answer(third);
+    await settle();
+    expect(lastView().session).toBe(sessionNumber(third.session!));
+    expect(hasKeys()).toBe(false);
+  });
+
+  it('has them where it is moved to, and where another shell starts in it', async () => {
+    const h = await showTerminal();
+    h.send({ type: 'OPEN_TERMINAL_IN_TAB', terminalId: h.info.id });
+    await settle();
+    expect(hasKeys()).toBe(true);
+    leaveIt();
+    h.send({ type: 'MOVE_TERMINAL_TO_PANEL', terminalId: h.info.id });
+    await settle();
+    expect(hasKeys()).toBe(true);
+
+    leaveIt();
+    await h.menu();
+    await choose('Restart terminal');
+    h.tell('terminal', { type: 'terminal.RESTARTED', data: { ...h.info, session: '9001-1700000000000' } });
+    await settle();
+    expect(lastView().session).toBe(9001);
+    expect(hasKeys()).toBe(true);
+  });
+
+  it('has none once it comes to be shown, where it was restarted while nobody saw it', async () => {
+    const h = await showTerminal();
+    await h.list(h.info, NEXT);
+    h.tell('terminal', { type: 'terminal.RESTART', terminalId: NEXT.id });
+    h.tell('terminal', { type: 'terminal.CLOSED', data: { terminalId: h.info.id } });
+    await settle();
+    expect(lastView().session).toBe(sessionNumber(NEXT.session!));
+    expect(hasKeys()).toBe(false);
+  });
+});
+
+describe('the commands that were run in a terminal', () => {
+  const rows = () => [...page().querySelectorAll('ul[aria-label="Commands"] > li')].map((row) => row as HTMLElement);
+  const says = (row: HTMLElement) => [...row.querySelectorAll('span')].map((part) => part.textContent!.trim()).join(' ');
+  const actions = (row: HTMLElement) =>
+    [...row.querySelectorAll('button')].map((one) => `${one.getAttribute('aria-label')}${one.disabled ? ' (off)' : ''}`);
+  const pressIn = async (row: HTMLElement, name: string) => {
+    row.querySelector<HTMLElement>(`button[aria-label="${name}"]`)!.click();
+    await settle();
+  };
+
+  it('are listed in a tab, the newest first, each with how it ended', async () => {
+    await showTerminal({}, { listsCommands: true });
+    expect(page().textContent).not.toContain('Commands');
+    await marks(
+      command(1, 'ls', { kind: 'exited', code: 0 }),
+      command(2, 'make', { kind: 'exited', code: 2 }),
+      command(3, 'sh', { kind: 'claimed', code: null }),
+      command(4, 'sh -c x', { kind: 'claimed', code: 1 }),
+      command(5, 'top', { kind: 'unknown', reason: 'abandoned' } as never),
+      command(6, 'npm run dev', { kind: 'running' }, { endLine: null }),
+      command(7, 'x', { kind: 'exited', code: 0 }, { command: null, outputLine: null }),
+    );
+    expect(rows(), 'the list covers the terminal before anybody asked for it').toEqual([]);
+
+    await pressButton('Commands (7)');
+    expect(button('Commands (7)').getAttribute('aria-expanded')).toBe('true');
+    expect(rows().map(says)).toEqual([
+      'Unknown command Exit code 0',
+      'npm run dev Running',
+      'top Unknown status',
+      'sh -c x Exit code 1 (unverified)',
+      'sh Finished',
+      'make Exit code 2',
+      'ls Exit code 0',
+    ]);
+    // What there is nothing of can't be copied, run again or hidden
+    expect(actions(rows()[0]!)).toEqual(['Copy output (off)', 'Run again (off)', 'Hide output (off)']);
+    expect(actions(rows()[1]!)).toEqual(['Copy output', 'Run again', 'Hide output (off)']);
+    expect(actions(rows()[6]!)).toEqual(['Copy output', 'Run again', 'Hide output']);
+  });
+
+  it('have their output copied or hidden and are run again, and what is hidden stays so while another tab is in front', async () => {
+    const h = await showTerminal({}, { listsCommands: true });
+    await marks(command(1, 'ls', { kind: 'exited', code: 0 }), command(2, 'make', { kind: 'exited', code: 2 }));
+    await pressButton('Commands (2)');
+
+    await pressIn(rows()[0]!, 'Copy output');
+    await pressIn(rows()[0]!, 'Run again');
+    await pressIn(rows()[1]!, 'Hide output');
+    expect(lastView().copiedCommands).toEqual([2]);
+    expect(lastView().typed).toEqual(['make\r']);
+    expect(lastView().folds).toEqual([{ first: 1, last: 8 }]);
+
+    h.hide();
+    await h.show();
+    await pressButton('Commands (2)');
+    await pressIn(rows()[1]!, 'Show output');
+    expect(lastView().folds).toEqual([]);
+  });
+
+  it('are not listed under the panels, where there is no room for them', async () => {
+    await showTerminal();
+    await marks(command(1, 'ls', { kind: 'exited', code: 0 }));
+    expect(page().textContent).not.toContain('Commands');
+  });
+});
+
+describe('the find bar of a terminal', () => {
+  const field = () => byRole('searchbox', 'Find in terminal') as HTMLInputElement;
+  const isOpen = () => page().querySelector('[role="search"]') !== null;
+  /** What it says of where the words are */
+  const count = () => page().querySelector('[role="search"] [aria-live]')?.textContent?.trim();
+  async function opened() {
+    const h = await showTerminal();
+    await h.menu();
+    await choose('Find…');
+    return h;
+  }
+
+  it('says at which of how many places it is, from the newest up, and whether there may be more', async () => {
+    await opened();
+    expect(focused(), 'it takes a press before the words can be typed').toBe('Find in terminal');
+    lastView().matches = 3;
+    await writeIn(field(), 'error');
+    expect(count()).toBe('1 of 3');
+    await press('Enter');
+    expect(count()).toBe('2 of 3');
+    await press('Enter', { shiftKey: true });
+    await pressButton('Newer');
+    expect(count()).toBe('3 of 3');
+    await pressButton('Older');
+    expect(count()).toBe('1 of 3');
+
+    lastView().matches = 1500;
+    await writeIn(field(), 'err');
+    expect(count()).toBe('1 of 1000+');
+    lastView().matches = 0;
+    await writeIn(field(), 'errors');
+    expect(count()).toBe('No results');
+    // A search that did not look through everything can't say that there are none
+    lastView().stoppedShort = true;
+    await writeIn(field(), 'errorz');
+    expect(count()).toBe('None in recent output');
+  });
+
+  it('matches the case once that is asked for', async () => {
+    await opened();
+    await writeIn(field(), 'Error');
+    await pressButton('Match case');
+    expect(button('Match case').getAttribute('aria-pressed')).toBe('true');
+    await writeIn(field(), 'Errors');
+    expect(lastView().searches).toEqual(['', 'Error', 'Error', 'Errors']);
+    expect(lastView().matchCases).toEqual([false, false, true, true]);
+  });
+
+  it('is opened by its keys too, which lead back to what is written in it while it is open', async () => {
+    await showTerminal();
+    const pressKeys = async () => {
+      lastView().options.onKey!(new KeyboardEvent('keydown', { key: 'F', code: 'KeyF', ctrlKey: true, shiftKey: true }));
+      await settle();
+    };
+    await pressKeys();
+    await writeIn(field(), 'error');
+    const { searches } = lastView();
+    field().setSelectionRange(5, 5);
+    field().blur();
+
+    await pressKeys();
+    expect(focused()).toBe('Find in terminal');
+    expect([field().selectionStart, field().selectionEnd]).toEqual([0, 5]);
+    expect(searches, 'it began again at the newest place').toEqual(['', 'error']);
+  });
+
+  it('closes with Escape, with nothing left marked and the keys given back to the terminal', async () => {
+    await opened();
+    await writeIn(field(), 'error');
+    const before = lastView().focused;
+    await press('Escape');
+    expect(isOpen()).toBe(false);
+    expect(lastView().searches.at(-1)).toBe('');
+    expect(lastView().focused).toBe(before + 1);
+  });
+
+  it('is still there after another tab was in front, and does not take the keys then', async () => {
+    const h = await opened();
+    lastView().matches = 2;
+    await writeIn(field(), 'error');
+    h.hide();
+    await h.show();
+    expect([field().value, count()]).toEqual(['error', '1 of 2']);
+    expect(focused()).not.toBe('Find in terminal');
+  });
+});
+
+describe('a paste that could run a command', () => {
+  const question = () => page().querySelector<HTMLElement>('[role="alertdialog"]');
+  /** What the view asks before it pastes one, and what it is told */
+  async function pasted(text: string) {
+    const answered = lastView().options.confirmPaste!(text);
+    await settle();
+    return { answered };
+  }
+
+  it('is shown whole, with what it hides written out, and nothing is pasted by pressing Enter at once', async () => {
+    await showTerminal();
+    const { answered } = await pasted('git status\r\nrm -rf \u0008\u001b[2K~\u007f\tdone\n');
+    expect(question()!.querySelector('pre')!.textContent).toBe('git status\nrm -rf \u2408\u241b[2K~\u2421\tdone\n');
+    expect(question()!.textContent).toContain('This text has 2 lines, and commands in it will run as soon as you paste it.');
+    expect(focused()).toBe('Cancel');
+    await pressButton('Paste');
+    expect(await answered).toBe(true);
+  });
+
+  it.each([
+    ['Cancel', () => pressButton('Cancel')],
+    ['Escape', () => press('Escape')],
+  ])('is not made after %s', async (_name, refuse) => {
+    await showTerminal();
+    const { answered } = await pasted('one\ntwo');
+    await refuse();
+    expect(await answered).toBe(false);
+    expect(question()).toBeNull();
+  });
+
+  it('leaves the keys with the terminal, whatever had them as it was asked about', async () => {
+    await showTerminal();
+    const other = page().appendChild(document.createElement('button'));
+    other.focus();
+    const { answered } = await pasted('one\ntwo');
+    await pressButton('Paste');
+    await answered;
+    expect(focused()).toBe('Terminal input');
+    other.remove();
+  });
+
+  it('is not made where the terminal is taken off the page before anybody answered', async () => {
+    const h = await showTerminal();
+    const { answered } = await pasted('one\ntwo');
+    h.hide();
+    expect(await answered).toBe(false);
+    expect(question()).toBeNull();
+    // Nor does the terminal ask for the keys, where it is shown again
+    await h.show();
+    expect(focused()).not.toBe('Terminal input');
+  });
+});
+
+describe('what is said over a terminal', () => {
+  /** The line over it, once `text` is in it */
+  const line = (text: string) => [...page().querySelectorAll('div')].findLast((one) => one.textContent?.includes(text));
+  const DEVBOX = { id: 'tt_1', label: 'devbox', key: 'aaaaaaaaaaaa' } as const;
+
+  it.each([
+    ['its shell exited', { exited: { code: 3 } }, 'The shell exited with code 3.'],
+    ['its shell was stopped', { exited: { code: null } }, 'The shell was stopped by a signal.'],
+    ['its shell never started', { exited: { code: null, unreached: true } }, "The shell couldn't be started."],
+    ['its target is not reached', { exited: { code: null, unreached: true }, target: DEVBOX }, 'Not connected to devbox.'],
+  ] as const)('is that %s, with a way to restart it', async (_name, now, text) => {
+    const h = await showTerminal();
+    expect(line('shell'), 'something was said of a shell that runs').toBeUndefined();
+    await h.list({ ...h.info, active: false, ...now });
+    expect(line(text)).toBeTruthy();
+    // What it wrote last stays there to be read
+    expect(page().contains(lastView().element)).toBe(true);
+    await pressButton('Restart');
+    expect(h.latestAsk('RESTART').event).toMatchObject({ terminalId: h.info.id });
+  });
+
+  it('is that its connection was lost, with a way to draw it again that ends nothing in it', async () => {
+    const h = await showTerminal();
+    h.streams.at(-1)!.drop();
+    await settle();
+    expect(line('The connection to this terminal was lost.')).toBeTruthy();
+    await pressButton('Try again');
+    expect(h.streams).toHaveLength(2);
+    expect(line('The connection to this terminal was lost.')).toBeUndefined();
+    expect(h.asksOf('RESTART')).toEqual([]);
+  });
+
+  it('is that another shell is in its place, until that was read', async () => {
+    const h = await showTerminal();
+    h.tell('terminal', { type: 'terminal.RESTARTED', data: { ...h.info, session: '9001-1700000000000', pid: 4242 } });
+    await settle();
+    expect(line('New shell (pid 4242). The previous session ended.')).toBeTruthy();
+    await pressButton('Dismiss');
+    expect(line('New shell')).toBeUndefined();
+    expect(focused()).toBe('Terminal input');
+  });
+
+  it("is that the clipboard couldn't be read, where it was to be pasted", async () => {
+    const h = await showTerminal();
+    withClipboard(() => Promise.reject(new Error('Document is not focused')));
+    await h.menu();
+    await choose('Paste');
+    expect(line("Couldn't read the clipboard, so nothing was pasted.")).toBeTruthy();
+    expect(lastView().pasted).toEqual([]);
+  });
+});
+
+/** What the clipboard answers with, for the test that calls it */
+function withClipboard(readText: () => Promise<string>) {
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { readText } });
+  onTestFinished(() => void Reflect.deleteProperty(navigator, 'clipboard'));
+}
+
+describe('the menu of a terminal', () => {
+  const ALWAYS = ['Paste', 'Select all', 'Clear', 'Find…', 'Copy last command output'];
+
+  it('offers what can be done with it as it is now', async () => {
+    const h = await showTerminal();
+    expect(await h.menu()).toEqual([...ALWAYS, 'Restart terminal', 'Close terminal']);
+    expect(byRole('menu', 'Actions for tmp')).toBeTruthy();
+    expect(byRole('menuitem', 'Copy last command output').getAttribute('aria-disabled')).toBe('true');
+    await choose('Select all');
+
+    lastView().reportSelection(true);
+    await marks(command(1, 'ls', { kind: 'exited', code: 0 }));
+    await h.list({ ...h.info, recorded: true });
+    expect(await h.menu()).toEqual(['Copy', ...ALWAYS, 'Keep running after apack quits', 'Rewind…', 'Restart terminal', 'Close terminal']);
+    expect(byRole('menuitem', 'Copy last command output').getAttribute('aria-disabled')).toBeNull();
+    await choose('Copy');
+    expect(lastView().copies).toBe(1);
+
+    // One on another machine is kept by the broker there, and nothing is recorded of it here
+    await h.list({ ...h.info, kept: true, target: { id: 'tt_1', label: 'devbox', key: 'aaaaaaaaaaaa' } });
+    expect((await h.menu()).slice(-3)).toEqual(['Stop when apack quits', 'Restart terminal', 'Close terminal']);
+    await choose('Clear');
+
+    // Its shell has ended, so nothing is left to keep, and what it printed can still be gone back to
+    await h.list({ ...h.info, recorded: true, active: false, exited: { code: 0 } });
+    expect((await h.menu()).slice(-3)).toEqual(['Rewind…', 'Restart terminal', 'Close terminal']);
+  });
+
+  it('asks the backend for what is its to do', async () => {
+    const h = await showTerminal({ recorded: true });
+    const does = async (label: string) => {
+      await h.menu();
+      h.made.length = 0;
+      await choose(label);
+      return h.made.map(({ to, event }) => [to, event]);
+    };
+    const terminalId = h.info.id;
+    const to = 'default-setup/terminal';
+    expect(await does('Keep running after apack quits')).toEqual([[to, { type: 'KEEP', terminalId, kept: true }]]);
+    expect(await does('Rewind…')).toEqual([[to, { type: 'REWIND', terminalId }]]);
+    expect(await does('Restart terminal')).toEqual([[to, { type: 'RESTART', terminalId }]]);
+    expect(await does('Close terminal')).toEqual([[to, { type: 'CLOSE', terminalId }]]);
+  });
+
+  it('pastes what is on the clipboard, as a paste', async () => {
+    const readText = vi.fn(async () => 'one\ntwo');
+    withClipboard(readText);
+    const h = await showTerminal();
+    await h.menu();
+    await choose('Paste');
+    expect(lastView().pasted).toEqual(['one\ntwo']);
+
+    readText.mockResolvedValue('');
+    await h.menu();
+    await choose('Paste');
+    expect(lastView().pasted, 'an empty clipboard was pasted').toHaveLength(1);
+  });
+});

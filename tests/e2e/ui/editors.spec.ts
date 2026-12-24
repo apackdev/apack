@@ -192,6 +192,21 @@ test('what a diff in one column says was removed has the colors of its language,
   });
 });
 
+// Monaco drops both names as it makes a diff, and in one column still has a field for the text before, of no width
+test('a diff names its two sides, and Tab stops only where one has a place', async ({ appPage }) => {
+  await onTheKitsPage(appPage, async () => {
+    await appPage.setViewportSize({ width: 1500, height: 900 });
+    const diffs = appPage.locator('#editors .monaco-diff-editor');
+    const stops = (at: number) =>
+      diffs
+        .nth(at)
+        .getByRole('textbox')
+        .evaluateAll((fields) => fields.map((field) => `${field.getAttribute('aria-label')} (${field.getAttribute('tabindex')})`));
+    await expect.poll(() => stops(0), 'in one column').toEqual(['Changes: before (-1)', 'Changes (0)']);
+    await expect.poll(() => stops(1), 'side by side').toEqual(['Changes: before (0)', 'Changes (0)']);
+  });
+});
+
 test('an editor that was closed is let go of', async ({ app, appPage }) => {
   write('greet.ts', "export const greeting = 'hello';\n");
   await git('init', '--quiet');

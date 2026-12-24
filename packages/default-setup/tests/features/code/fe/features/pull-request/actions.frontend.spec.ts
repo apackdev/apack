@@ -37,6 +37,9 @@ it('says what is in the way of a merge, with the checks that are', async () => {
     ...['build', 'lint', 'types', 'unit', 'e2e'].map((name) => `${name}timed out`),
     '+1 more',
   ]);
+  expect(said(), 'which of them GitHub asks for is not known, so none is called required').toContain(
+    'Push a fix, or run the checks again on GitHub.',
+  );
 });
 
 it('checks out a pull request that is not, once', async () => {

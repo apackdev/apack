@@ -38,7 +38,6 @@ export function standInForLayout(): void {
   vi.stubGlobal('ResizeObserver', observer);
   vi.stubGlobal('IntersectionObserver', observer);
   Element.prototype.scrollIntoView = () => {};
-  Object.assign(Range.prototype, { getClientRects: () => [], getBoundingClientRect: () => new DOMRect() });
 }
 
 /** Draws the field. `pages` are the slash commands the user wrote */

@@ -85,7 +85,7 @@ describe('the threads beside the chat', () => {
     button('Archived threads').click();
     await lists(['Away']);
     const offered = await menuOf(await row('Away'));
-    expect(offered).toEqual(expect.arrayContaining(['Open chat', 'Unarchive', 'Delete']));
+    expect(offered).toEqual(expect.arrayContaining(['Open chat', 'Unarchive', 'Delete…']));
     expect(offered, 'the tabs have no place for what is put away').not.toContain('Add to group');
     await choose('Unarchive');
     await lists([]);

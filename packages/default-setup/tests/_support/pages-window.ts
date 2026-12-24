@@ -9,9 +9,6 @@ import { expect } from 'vitest';
 import page from '#features/pages/page.vue';
 import { startPages } from './pages.ts';
 
-// jsdom lays nothing out, and the text editor asks where its cursor is
-Object.assign(Range.prototype, { getClientRects: () => [], getBoundingClientRect: () => new DOMRect() });
-
 /** Opens a window at the page's start. `answers` is what the person says to `confirm` and `ask` */
 export async function openWindow(answers?: Parameters<typeof fakePrompts>[0]) {
   localStorage.clear();

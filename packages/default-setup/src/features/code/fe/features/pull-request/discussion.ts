@@ -88,7 +88,7 @@ const placeholder = (key: string, { body, at }: { body: string; at: number }) =>
 });
 
 /** What is said once `write` is in it: to show, where GitHub has not answered it, and to hold where it has taken it */
-export function applied({ comments, threads }: Read<Said>, key: string, write: Read<WriteUnderWay>): Read<Said> {
+function applied({ comments, threads }: Read<Said>, key: string, write: Read<WriteUnderWay>): Read<Said> {
   const inComments = (change: (all: readonly Read<GhPRComment>[]) => readonly Read<GhPRComment>[]) => ({
     comments: comments && change(comments),
     threads,

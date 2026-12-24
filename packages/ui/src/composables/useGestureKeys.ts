@@ -35,7 +35,7 @@ function askForMenu(element: Element) {
  * - Shift+F10 and the ContextMenu key ask for the context menu of whatever has the focus, so a menu opened by a
  *   `contextmenu` event has a key wherever its trigger holds something that can be focused. Its first item gets the focus.
  * - Enter with Cmd or Ctrl held clicks the focused button with that key held, as Enter with Shift held does by itself,
- *   so what a Cmd+click or a Shift+click selects can be selected from the keyboard.
+ *   so what a button does on a Cmd+click can be done from the keyboard. A list of the kit has keys of its own (`Tree`).
  */
 export function useGestureKeys() {
   const lastInputWasKey = useLastInputWasKey();
