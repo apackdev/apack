@@ -3,7 +3,8 @@
 // The pack
 export { listPack, readPackText, type PackListing } from './pack/listing.ts';
 export { typedDoors } from './pack/doors.ts';
-export { describeImportedPack, describePackSource, type DescribedPack, type LanguageSource, type PackDescription } from './pack/read.ts';
+export { describeImportedPack, type PackDescription } from './pack/describe.ts';
+export { describePackSource, type DescribedPack, type LanguageSource } from './pack/read.ts';
 export type { SourcePlace } from './pack/scripts.ts';
 
 // Its machines, held to what one may do and to each other

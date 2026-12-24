@@ -111,17 +111,12 @@ function storedBy({ registration: { ears } }: LoadedPack) {
 }
 
 /** Registers a pack as the app does one that is installed. `packDir` has its `pack.ts`, and `documents` is from there */
-function register(
-  pack: Pack,
-  { manifest, help, documents }: Pick<PackDescription, 'manifest' | 'help' | 'documents'>,
-  packDir?: string,
-): LoadedPack {
+function register(pack: Pack, { manifest, documents }: Pick<PackDescription, 'manifest' | 'documents'>, packDir?: string): LoadedPack {
   const loaded = {
     manifest,
     registration: bindPack(manifest, pack),
     // Where the app would find what its build made: of what a test reaches, its workers alone
     ...(packDir && { dir: path.join(packDir, 'dist') }),
-    ...(help && { help }),
   };
   registry.registerPack(loaded);
   if (packDir && documents) pages.set(manifest.id, path.join(packDir, documents));

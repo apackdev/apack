@@ -5,11 +5,12 @@ import { Script } from 'node:vm';
 import ts from 'typescript';
 import { SCRIPT_NAMES, type Pack, type ScriptDefinition } from '@apackdev/sdk/define';
 import { scriptText } from '@apackdev/sdk/framework';
+import { withText } from './describe.ts';
 
 /** As TypeScript says of a name it doesn't find, whichever remedy it goes on to suggest */
 const NOT_FOUND = /^(?:Cannot find name|No value exists in scope for the shorthand property) '([^']+)'/;
-/** What becomes of an imported name: `import_define.text` in a pack's bundle, `__vite_ssr_import_0__.text` where vitest runs it */
-const IMPORTED = /^(?:import_|__vite_ssr_import_)\w+\.(\w+)/;
+/** What becomes of an imported name in the bundle that a pack is loaded from: `import_define.text` */
+const IMPORTED = /^import_\w+\.(\w+)/;
 
 /** Where a function is in the pack's own source, its line and column from 1 */
 export interface SourcePlace {
@@ -17,15 +18,6 @@ export interface SourcePlace {
   readonly line: number;
   readonly column: number;
 }
-
-const withText = ({ run, ...script }: ScriptDefinition, text: string): ScriptDefinition => ({
-  ...script,
-  run: Object.assign(run.bind(undefined), { toString: () => text }),
-});
-
-/** A script of a pack that vitest loaded, whose loader has a name of its own for `import()` */
-export const asLoaded = (script: ScriptDefinition): ScriptDefinition =>
-  withText(script, script.run.toString().replaceAll('__vite_ssr_dynamic_import__(', 'import('));
 
 /**
  * A script as its author wrote it, which is what a person reads who opens it in the app. The bundle a pack is loaded from has

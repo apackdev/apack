@@ -4,7 +4,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { defineAction, defineFeature, definePack, entity, text } from '@apackdev/sdk/define';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { describeImportedPack } from '../../src/pack/read.ts';
+import { describeImportedPack } from '../../src/pack/describe.ts';
 
 let root: string;
 beforeEach(() => {
@@ -35,10 +35,29 @@ it('takes the text of a script as it was written, though what loads a test has c
   expect(manifest.scripts?.[0]?.code).toMatch(/^return \(await import\(['"]node:os['"]\)\)\.hostname\(\);$/);
 });
 
-it('says what keeps it from being a pack', () => {
-  expect(() => describeImportedPack(root, definePack({ id: 'mine', name: 'Mine', features: { notes: undefined as never } }))).toThrow(
-    /features\.notes is undefined/,
-  );
+it('takes it at its word where only its build looks further: at its page, its help and what a script names', () => {
+  const given = 'from outside';
+  const say = defineAction({ id: 'say', label: 'Say', run: () => given });
+  const { manifest } = describeImportedPack(root, definePack({ ...pack.definition, help: './nowhere', scripts: [say] }));
+  expect(manifest).toMatchObject({ help: true, scripts: [{ id: 'say', code: 'return given;' }] });
+});
+
+it('says that the version is missing, which is the only thing that a definition has from another file', () => {
   fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'mine' }));
   expect(() => describeImportedPack(root, pack)).toThrow('package.json has to say the version of the pack');
+});
+
+it('says which part is undefined, as one is that comes from a module still being read', () => {
+  const later = undefined as never;
+  const holed = { ...notes, definition: { ...notes.definition, system: later, commands: { add: () => {}, remove: later } } };
+  const features = { notes: holed, boards: later };
+  const problems = [
+    expect.stringMatching(/^help is undefined/),
+    expect.stringMatching(/^features\.notes\.system is undefined/),
+    expect.stringMatching(/^features\.notes\.commands\.remove is undefined/),
+    expect.stringMatching(/^features\.boards is undefined/),
+  ];
+  expect(() => describeImportedPack(root, { definition: { ...pack.definition, help: later, features } })).toThrow(
+    expect.objectContaining({ problems }),
+  );
 });

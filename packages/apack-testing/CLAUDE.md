@@ -163,9 +163,9 @@ the last build.
 
 ## Unit test harness (`@apackdev/testing/harness`)
 
-A pack's unit tests run its code without the app and without a build: `setupPackTests` takes what the pack's `pack.ts` exports, describes it as a build does, and registers it as the app does one that is installed. The registered packs are the test file's own: `harness.ts` creates a registry (`createPackRegistry()` from `@apackdev/host/packs`) per test file, registers the app's own features and the pack in it, binds it for the SDK's lookups and hands it to `startApp` (`setAppPacks`). `apack pack init` scaffolds the setup (`vitest.config.ts` with `isolatedDataDir`, `tests/setup.ts` passing the pack, a test of its example content and one of its feature); `apack pack add feature` scaffolds a test of the feature, adding `tests/setup.ts` (and `vitest.config.ts` when vitest has no config, devDependencies) to a pack without it. Its built declarations import only what a pack may (`Message` from `@apackdev/sdk/events`, never `@apackdev/host`).
+A pack's unit tests run its code without the app and without a build: `setupPackTests` takes what the pack's `pack.ts` exports, describes it, and registers it as the app does one that is installed, without its help. The registered packs are the test file's own: `harness.ts` creates a registry (`createPackRegistry()` from `@apackdev/host/packs`) per test file, registers the app's own features and the pack in it, binds it for the SDK's lookups and hands it to `startApp` (`setAppPacks`). `apack pack init` scaffolds the setup (`vitest.config.ts` with `isolatedDataDir`, `tests/setup.ts` passing the pack, a test of its example content and one of its feature); `apack pack add feature` scaffolds a test of the feature, adding `tests/setup.ts` (and `vitest.config.ts` when vitest has no config, devDependencies) to a pack without it. Its built declarations import only what a pack may (`Message` from `@apackdev/sdk/events`, never `@apackdev/host`).
 
-- **`setupPackTests({ pack, packDir?, clock? })`** — from a vitest setup file, once: `import pack from '../pack.ts'`. `packDir` is the folder of that file, by default the nearest one at or above the injected vitest project root (else the working directory). A pack that a build would refuse is refused here, with everything that is wrong with it.
+- **`setupPackTests({ pack, packDir?, clock? })`** — from a vitest setup file, once: `import pack from '../pack.ts'`. `packDir` is the folder of that file, by default the nearest one at or above the injected vitest project root (else the working directory). A pack whose definition is wrong is refused here, with everything that is. What its files have to be beyond that (its pages, its help, the text of its scripts) `apack pack validate` and a build say.
   - Starts `@apackdev/sdk/testing`'s runtime (`startTestRuntime`), which creates and binds an EARS engine over a temporary elmdb database (`createEarsEngine`; `resetTestData` before each test binds a fresh one) that holds the app's own rows (`AppState`, `@apackdev/host/app-state`) and the pack's to what each entity, relation and role says of itself, and the in-memory app it binds (`@apackdev/sdk/src/testing/host.ts`): `testRootEvents` as the root events behind `broadcast`/`tell`/`ask`/`onConnected`, loggers and `onLog` (each log event printed to the console), the `SYSTEM_ERROR` events `reportError` sends (recorded for `takeSystemErrors`), version `0.0.0-test`, `onboarding` (`isComplete`/`complete` over the host's `AppState` row, as in the app), the app's own settings store, a run history in memory, emptied by `resetTestData`, `secrets` (metadata only, emptied by `resetTestData`), and an `inference` that fails until a test mocks it with `mockInference`.
   - A test that needs a database of its own (tooling, a compiler) creates it with `createEarsEngine` from `@elmdb/ears`, leaving the bound engine alone.
   - Binds it (`bindHost`) with `packs`: the test file's registry, with the current test's `mockService` mocks over its services (`@apackdev/sdk/testing`'s `testPacks` stand-in sits over it).
@@ -204,17 +204,18 @@ A pack's unit tests run its code without the app and without a build: `setupPack
 **What a pack's suite pays for the harness, and where that cost is.** More than half of what the shipped pack's backend
 specs cost is their setup file, which runs once for each: `isolate: true` gives every spec file a process of its own, and
 the harness keeps one registry, database and set of mocks in it and throws when it is set up twice. CPU a file, the median
-of five on 2026-12-23:
+of every eighth one on 2026-12-24:
 
 | phase | per file |
 |---|---|
-| evaluating the `@apackdev/testing/harness` bundle | 780ms |
-| `pack.ts`, with every feature it lists | 370ms |
-| `setupPackTests()` running | 250ms |
+| evaluating the `@apackdev/testing/harness` bundle | 360ms |
+| `pack.ts`, with every feature it lists | 265ms |
+| `setupPackTests()` running | 75ms |
 
-TypeScript is 160ms of the first, more than any other package in it: `setupPackTests` holds the pack's scripts against
-what a script may name (`scriptProblems`), as a build does. The suite is the longest step of the chain and has about 245
-such files, so a tenth of a second in this setup is 25s of CPU there. Ruled out, each by measurement:
+The suite is the longest step of the chain and has about 245 such files, so a tenth of a second in this setup is 25s of CPU
+there. So the harness loads no compiler: TypeScript alone would be 170ms of the first, and what it is for, holding a script
+to what it may name, a build does (`apack-cli/tests/harness/defined-pack.integration.spec.ts` holds the harness to that).
+Ruled out, each by measurement:
 
 - **`isolate: false`** is not available: the harness throws on a second `setupPackTests` in a process and the
   message says why. It is a correctness boundary, not a performance knob.
