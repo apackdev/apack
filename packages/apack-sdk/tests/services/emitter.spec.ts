@@ -13,7 +13,7 @@ process.env.APACK_ENV ??= 'test';
 process.env.APACK_USER_DATA_DIR ??= os.tmpdir();
 // No registry: the refs a test declares are what the sends resolve against
 startTestRuntime();
-for (const ref of ['default-setup/notes', 'ext/notes', 'host/packs']) testPacks.systems.add(ref);
+for (const ref of ['default-setup/pages', 'ext/pages', 'host/packs']) testPacks.systems.add(ref);
 for (const ref of ['default-setup/threads', 'host/application']) testPacks.surfaces.add(ref);
 
 function sent(send: () => void): unknown[] {
@@ -34,12 +34,12 @@ describe('services.emitter', () => {
   it('sends to the system a <packId>/<featureId> name resolves to', () => {
     expect(
       sent(() => {
-        createActionEmitter().tell('default-setup/notes', { type: 'GET_NOTES' });
-        createActionEmitter().tell('ext/notes', { type: 'GET_NOTES' });
+        createActionEmitter().tell('default-setup/pages', { type: 'GET_PAGES' });
+        createActionEmitter().tell('ext/pages', { type: 'GET_PAGES' });
       }),
     ).toEqual([
-      { to: 'default-setup/notes', event: { type: 'GET_NOTES' } },
-      { to: 'ext/notes', event: { type: 'GET_NOTES' } },
+      { to: 'default-setup/pages', event: { type: 'GET_PAGES' } },
+      { to: 'ext/pages', event: { type: 'GET_PAGES' } },
     ]);
   });
 
@@ -69,8 +69,8 @@ describe('services.emitter', () => {
         expect(() => createActionEmitter().broadcast('threads', { type: 'SET_PHASE', phase: 'Edit' })).toThrow(
           'No registered surface is named "threads": actions name a surface "<packId>/<featureId>" — did you mean "default-setup/threads"?',
         );
-        expect(() => createActionEmitter().tell('notes', { type: 'GET_NOTES' })).toThrow(
-          'No registered system is named "notes": actions name a system "<packId>/<featureId>"',
+        expect(() => createActionEmitter().tell('pages', { type: 'GET_PAGES' })).toThrow(
+          'No registered system is named "pages": actions name a system "<packId>/<featureId>"',
         );
       }),
     ).toEqual([]);
@@ -78,7 +78,7 @@ describe('services.emitter', () => {
 
   it('throws for a name no pack registered', () => {
     expect(() => createActionEmitter().broadcast('ext/threads', { type: 'X' })).toThrow('No registered surface is named "ext/threads"');
-    expect(() => createActionEmitter().tell('other/notes', { type: 'X' })).toThrow('No registered system is named "other/notes"');
+    expect(() => createActionEmitter().tell('other/pages', { type: 'X' })).toThrow('No registered system is named "other/pages"');
   });
 });
 
@@ -92,11 +92,11 @@ describe('createActionEmitter', () => {
     expect(
       sent(() => {
         emitter.broadcast('default-setup/threads', { type: 'SET_PHASE', phase: 'Edit' });
-        emitter.tell('ext/notes', { type: 'GET_NOTES' });
+        emitter.tell('ext/pages', { type: 'GET_PAGES' });
       }),
     ).toEqual([
       { to: 'default-setup/threads', event: { type: 'SET_PHASE', phase: 'Edit' }, by: 'default-setup (action:Summarise Thread)' },
-      { to: 'ext/notes', event: { type: 'GET_NOTES' }, by: 'default-setup (action:Summarise Thread)' },
+      { to: 'ext/pages', event: { type: 'GET_PAGES' }, by: 'default-setup (action:Summarise Thread)' },
     ]);
   });
 

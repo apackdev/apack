@@ -24,7 +24,7 @@ it('loads the page that lets in a dev server only in the development environment
 });
 
 it("loads the dev server's page, which is told the same things", async () => {
-  await loadAppPage(window, new URL('http://127.0.0.1:5173/'), { popout: 'surface', surfaceId: 'default-setup/notes' });
-  expect(loadURL.mock.calls).toEqual([['http://127.0.0.1:5173/?popout=surface&surfaceId=default-setup%2Fnotes']]);
+  await loadAppPage(window, new URL('http://127.0.0.1:5173/'), { popout: 'surface', surfaceId: 'default-setup/pages' });
+  expect(loadURL.mock.calls).toEqual([['http://127.0.0.1:5173/?popout=surface&surfaceId=default-setup%2Fpages']]);
   expect(loadFile).not.toHaveBeenCalled();
 });
