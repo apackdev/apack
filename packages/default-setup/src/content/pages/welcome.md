@@ -16,7 +16,7 @@ apack is an AI-development environment and work platform. It features persistent
   - **View diffs, plans, and session stats** as artifacts alongside your conversation
 - **Organize work** with threads, tags, statuses, and a kanban board
 - **Write pages** in a tree of your own, with tasks, slash commands, and folders on disk among them
-- **Build automation flows** — write arbitrary javascript and orchestrate logic visually with a node-based editor
+- **Build automation flows** — steps that run when something happens or at a time you choose: your own JavaScript, a model, another flow
 - **Edit code** with a built-in code editor — including source control, a file explorer, and a terminal
 
 ---
@@ -47,8 +47,8 @@ The interface has four areas:
 
 - **Thread** — a conversation container. Each thread carries its own artifacts, tags, and status.
 - **Artifact** — rich content attached to a thread: code diffs, plans, session stats, pages, and more.
-- **Flow** — a visual, node-based automation. Flows define how the system reacts to events — routing messages, handling permissions, running actions.
-- **Action** — a reusable function invoked by flows. The actual logic behind each step.
+- **Flow** — steps that run when something happens, or at a time you choose. Each has a switch, and a button that runs it now.
+- **Script** — an action that does something, or a prompt that says something to a model. Flows are made of them, and you can change the ones that come with the app.
 - **Mode** — threads operate in modes that determine how messages are routed and processed.
 
 ---
@@ -58,4 +58,4 @@ The interface has four areas:
 - **Resize the chat** by dragging the divider between canvas and chat. Right-click the divider to maximize chat.
 - **Use commands** like `/cc-resume`, `/cc-fork`, `/cc-compact`, and `/cc-context` directly in chat. A page can be a command of your own.
 - **Fork a conversation** from any message to explore a different approach without losing your original thread.
-- **Check the Brain surface** to see how flows execute in real time — useful for understanding and debugging automation.
+- **Look at a flow's runs** to see what each of its steps did, as it happens — useful when one doesn't do what you meant.

@@ -9,7 +9,6 @@ import { eventCatalogEntries } from '../packs/catalog-events.ts';
 import { frontendCatalogEntries } from '../packs/catalog-frontend.ts';
 import { offerCatalogEntries } from '../packs/catalog-offers.ts';
 import { referenceCatalogEntries } from '../packs/catalog-references.ts';
-import { stepCatalogEntries } from '../packs/catalog-steps.ts';
 import { nativeSurfaceCatalogEntries, surfaceCatalogEntries } from '../packs/catalog-surfaces.ts';
 import type { DeclaredPacks, DslDefinitions } from '../packs/catalog-types.ts';
 import { captureData } from '../packs/captured-data.ts';
@@ -23,7 +22,6 @@ const project = (packs: DeclaredPacksView) => ({
   offers: offerCatalogEntries(packs, packs.running),
   references: referenceCatalogEntries(packs),
   frontend: frontendCatalogEntries(packs),
-  steps: stepCatalogEntries(packs),
   artifacts: artifactCatalogEntries(packs),
   blocks: blockCatalogEntries(packs),
   events: eventCatalogEntries(packs),
@@ -80,7 +78,6 @@ export function createWindowPackCatalog(
     subscribe,
     references: () => projection()?.references ?? [],
     frontend: () => projection()?.frontend ?? [],
-    steps: () => projection()?.steps ?? [],
     artifacts: () => projection()?.artifacts ?? [],
     blocks: () => projection()?.blocks ?? [],
     dsl() {

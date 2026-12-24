@@ -2,7 +2,6 @@
 // that names nothing, or one that two of its parts share. Whoever asks by such a name would get something else, or nothing,
 // and nobody would hear why. What the database won't take of a pack is the database's to say, when a build asks it.
 import { FEATURE_ID_PATTERN, PACK_ID_PATTERN } from '../ids/refs.ts';
-import { SDK_ENTITIES, SDK_REL_KINDS, SDK_ROLES } from '../types/sdk-entities.ts';
 import type { PackManifest, SettingsManifest } from './pack-manifest.ts';
 import { _HOST_SERVICE_NAMES } from './service-consumption.ts';
 
@@ -46,7 +45,8 @@ function* namesWithRules({ id, features, scripts, flows, content }: PackManifest
   for (const [featureId, feature] of Object.entries(features)) {
     yield ['feature', featureId, FEATURE];
     for (const name of feature.services ?? []) yield [SHARED.services, name, IN_CODE];
-    for (const part of ['steps', 'artifacts', 'blocks'] as const) {
+    for (const name of namesIn(feature.steps)) yield [SHARED.steps, name, DASHED];
+    for (const part of ['artifacts', 'blocks'] as const) {
       for (const name of namesIn(feature[part])) yield [SHARED[part], name, KIND];
     }
   }
@@ -57,38 +57,17 @@ function* namesWithRules({ id, features, scripts, flows, content }: PackManifest
 
 // ── A name every pack has already ────────────────────────────────────────────
 
-const EVERY_PACK_HAS = {
-  entities: Object.values<string>(SDK_ENTITIES),
-  relations: Object.values<string>(SDK_REL_KINDS),
-  roles: Object.values<string>(SDK_ROLES),
-  // A pack may gather its rows' operations under `repository`, which is what the user's scripts reach them by
-  services: _HOST_SERVICE_NAMES.filter((name) => name !== 'repository') as readonly string[],
-} satisfies Partial<Record<keyof typeof SHARED, readonly string[]>>;
+/** The app's own services. `repository` is where a pack may gather its rows' operations, which the user's scripts reach them by */
+const APP_SERVICES: readonly string[] = _HOST_SERVICE_NAMES.filter((name) => name !== 'repository');
 
-type OfTheSdk<Names> = Names[keyof Names];
-/**
- * What the shipped pack's next `flows` stores, whose specs describe a pack that declares it, while the app still has it for
- * the feature it replaces. A name the SDK lets go of doesn't compile here any more, and the list goes with the last of them
- */
-const CHANGING_HANDS: ReadonlyArray<OfTheSdk<typeof SDK_ENTITIES> | OfTheSdk<typeof SDK_REL_KINDS>> = ['Flow'];
-const isTaken = (part: keyof typeof EVERY_PACK_HAS, name: string) =>
-  EVERY_PACK_HAS[part].includes(name) && !CHANGING_HANDS.some((one) => one === name);
-
-function takenNames({ id, features }: PackManifest): string[] {
-  const parts = Object.keys(EVERY_PACK_HAS) as Array<keyof typeof EVERY_PACK_HAS>;
-  return [
-    ...(id === 'host' ? ['The pack "host" is the app itself: pick another id'] : []),
-    ...Object.entries(features).flatMap(([featureId, feature]) =>
-      parts.flatMap((part) =>
-        namesIn(feature[part])
-          .filter((name) => isTaken(part, name))
-          .map(
-            (name) => `The ${SHARED[part]} "${name}" is the app's own, and every pack has it: take it out of features.${featureId}.${part}`,
-          ),
-      ),
-    ),
-  ];
-}
+const takenNames = ({ id, features }: PackManifest): string[] => [
+  ...(id === 'host' ? ['The pack "host" is the app itself: pick another id'] : []),
+  ...Object.entries(features).flatMap(([featureId, { services }]) =>
+    namesIn(services)
+      .filter((name) => APP_SERVICES.includes(name))
+      .map((name) => `The service "${name}" is the app's own, and every pack has it: take it out of features.${featureId}.services`),
+  ),
+];
 
 // ── A name that names nothing ────────────────────────────────────────────────
 

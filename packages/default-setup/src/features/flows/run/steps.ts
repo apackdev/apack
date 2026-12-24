@@ -1,5 +1,5 @@
 // What the steps that do something do: run an action, ask a model, or run what a pack added.
-import type { ActionStep, ModelStep, ParamSchema, PromptMessage, ScriptServices } from '@apackdev/sdk/define';
+import type { ActionStep, ModelStep, PackStep, ParamSchema, PromptMessage, ScriptServices } from '@apackdev/sdk/define';
 import { isModelId } from '@apackdev/sdk/models';
 import { isPlainObject } from '@apackdev/sdk/utils/pure';
 import { NO_PARAMS } from '#features/scripts/model/params.ts';
@@ -14,7 +14,7 @@ export interface StepTools {
   /** An action or a prompt by its id. `output` is what a prompt has the model answer with */
   script(id: string): (RunnableScript & { output?: ParamSchema }) | undefined;
   /** What a pack added, by `<pack>/<type>` */
-  packStep(type: string): RunnableScript | undefined;
+  packStep(type: PackStep['type']): RunnableScript | undefined;
   /** The app's services, for code that `source` names in the log */
   servicesFor(source: string): ScriptServices;
 }

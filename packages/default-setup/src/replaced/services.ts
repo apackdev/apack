@@ -1,4 +1,4 @@
-// For scripts written against `services`: src/content/actions, src/content/flows, src/content/prompts, src/extensions/steps, src/features/actions, src/features/brain. Goes with the last of them
+// What the actions of `src/content/actions` are handed as `services`. Goes with the last of them
 import type { IdOf } from '@apackdev/sdk/define';
 import type {
   HostSurfaceEvents,
@@ -11,16 +11,12 @@ import type {
 } from '@apackdev/sdk/events';
 import type { Logger } from '@apackdev/sdk/logger';
 import { type AppServices, scriptServices, type SecretsService } from '@apackdev/sdk/services';
-import type { Contract as ActionsSystem } from '#features/actions/be/contract.ts';
-import type { actionService } from '#features/actions/be/services/action.ts';
 import type { Contract as BrainSystem } from '#features/brain/be/contract.ts';
+import type { action, prompt } from '#features/brain/be/run.ts';
 import type { Contract as CodeSystem } from '#features/code/be/contract.ts';
 import type { cliService } from '#features/code/be/services/cli.ts';
 import type { codexService } from '#features/code/be/services/codex/index.ts';
-import type { Contract as FlowsSystem } from '#features/flows/be/contract.ts';
 import type { pagesService } from '#features/pages/service.ts';
-import type { Contract as PromptsSystem } from '#features/prompts/be/contract.ts';
-import type { promptService } from '#features/prompts/be/services/prompt.ts';
 import type { Contract as PullRequestsSystem } from '#features/pullRequests/be/contract.ts';
 import type { githubService } from '#features/pullRequests/be/github.ts';
 import type { Contract as SourceControlSystem } from '#features/sourceControl/be/contract.ts';
@@ -35,17 +31,13 @@ import type { scriptRepositories } from './repositories.ts';
 /** An entity's id, as scripts say it */
 export type EntityId = IdOf;
 
-// What each feature takes and shows, as its system's contract has it. Not `PackNet`: the action editor is given these types as
-// text, which would then hold every feature of the pack whole
+// What each feature takes and shows, as its system's contract has it
 interface Systems {
   threads: ThreadsSystem;
   code: CodeSystem;
   sourceControl: SourceControlSystem;
   pullRequests: PullRequestsSystem;
   terminal: TerminalSystem;
-  flows: FlowsSystem;
-  actions: ActionsSystem;
-  prompts: PromptsSystem;
   brain: BrainSystem;
 }
 /**
@@ -74,12 +66,7 @@ interface Asked {
     | 'SELECT_PANEL'
     | 'terminal.CREATE'
     | 'explorer.SET_BASE_DIRECTORY'
-    | 'explorer.OPEN_FILE'
-    | 'codeActions.OPEN_ACTION'
-    | 'codePrompts.OPEN_PROMPT';
-  flows: 'FLOW.SELECT' | 'NODE.DOUBLE_CLICK' | 'NODE.REVEAL';
-  actions: 'ACTION.CREATE' | 'ACTION.UPDATE_INPUT' | 'ACTION.UPDATE_LABEL' | 'ACTION.DELETE' | 'ACTION.CREATE_INLINE' | 'ACTION.SELECT';
-  prompts: 'PROMPT.UPDATE_INPUTS' | 'PROMPT.UPDATE_LABEL' | 'PROMPT.DELETE' | 'PROMPT.CREATE_INLINE' | 'PROMPT.SELECT';
+    | 'explorer.OPEN_FILE';
 }
 /** By the name a script calls a feature: `default-setup/<feature>`, and the host's as `host/<feature>` */
 type Taken = HostSystemEvents & { [Id in keyof Systems as `default-setup/${Id}`]: IncomingOnlyEventsOf<Systems[Id]> };
@@ -107,8 +94,8 @@ export type Services = Omit<AppServices, 'secrets'> & {
   codex: typeof codexService;
   github: typeof githubService;
   pages: typeof pagesService;
-  action: typeof actionService;
-  prompt: typeof promptService;
+  action: typeof action;
+  prompt: typeof prompt;
 };
 
 /** The services of the script called `label` */

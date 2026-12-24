@@ -26,7 +26,6 @@ const GENERATED_MODULES = [
   'ears',
   'events',
   'fe',
-  'flow-helpers',
   'pack-entry',
   'pack-entry-fe',
   'pack-types',
@@ -41,8 +40,6 @@ const GENERATED_MODULES = [
   'settings-fe',
   'state',
   'state-fe',
-  'step-types',
-  'steps-build',
   'system-specs',
   'types',
 ];
@@ -65,8 +62,8 @@ const ENTRIES = ['src/features/memos/be/system.ts', 'src/features/memos/fe/surfa
 
 /**
  * A pack that makes codegen emit **all** of `GENERATED_MODULES`. A minimal one-feature manifest emits fifteen, and
- * a module the fixture does not emit is a module this check never looks at — so the three conditional ones are
- * bought deliberately: `repositories` by a declared repository, `step-types` by a step with a declared types module, `steps-build` by any declared step.
+ * a module the fixture does not emit is a module this check never looks at — so the conditional one is
+ * bought deliberately: `repositories` by a declared repository.
  *
  * The contracts are plain declared types with no imports, which is all codegen reads them as — the temp dir has no
  * `node_modules` for an import to resolve against.
@@ -77,9 +74,7 @@ function fixture(): PackManifest {
   write(ENTRIES[0]!, 'export default { spec: undefined as never, machine: undefined as never };\n');
   write(ENTRIES[1]!, 'declare const surface: { label: string };\nexport default surface;\n');
   write('src/features/memos/be/repository/index.ts', 'export const memoQueries = { all: () => [] };\n');
-  write('src/extensions/steps/tick/types.ts', 'export type TickNode = { every: string };\n');
   write('src/defs/action.ts', 'export interface NoteDTO { text: string }');
-  write('src/extensions/steps/tick/build.ts', 'export function compile() { return {}; } export function decompile() { return {}; }\n');
   return {
     id: 'demo-pack',
     name: 'Demo',
@@ -93,18 +88,6 @@ function fixture(): PackManifest {
       },
     },
     extensions: {
-      steps: {
-        tick: {
-          node: { label: 'Tick' },
-          types: 'src/extensions/steps/tick/types.ts',
-          kind: 'trigger',
-          trigger: {
-            trackField: 'every',
-            compile: 'src/extensions/steps/tick/build.ts#compile',
-            decompile: 'src/extensions/steps/tick/build.ts#decompile',
-          },
-        },
-      },
       dsl: { action: { entry: 'src/defs/action.ts', globals: { memos: 'NoteDTO' } } },
     },
   };

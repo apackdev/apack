@@ -10,8 +10,8 @@ import type { Message } from '#features/threads/entities.ts';
 import { transact } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { threadQueries, threadCommands } from '#features/threads/be/repository/index.ts';
-import { promptCommands } from '#features/prompts/be/repository/index.ts';
 import { settingsOf } from '#generated/settings.ts';
+import { writeAnew } from '../../../_support/shipped-scripts.ts';
 import { agentsAtWork } from './_support/agents-at-work.ts';
 import { AGENTS, chatWith, inThread, scope, toldToFlows, type Chat } from './_support/chats.ts';
 
@@ -304,8 +304,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     const one = chat();
     expect((await one.types('/recap')).text).toBe('Nothing was said in this thread yet.');
     await one.hears('read notes.txt then say done');
-    expect((await one.types('/recap')).text).toContain('There is no prompt "Recap System" any more');
-    transact(() => promptCommands.create({ label: 'Recap System', inputs: {}, templateFn: 'return "Sum it up"' }));
+    writeAnew('recap', 'return "Sum it up"');
     work.fakes.answerOneShotsWith('It read the notes.');
     expect((await one.types('/recap')).text).toBe('It read the notes.');
     const [asked] = work.fakes.journal().flatMap((entry) => entry.asked ?? []);

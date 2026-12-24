@@ -1,6 +1,6 @@
 // A turn of Claude Code: a process of its own, told one message, and read line by line until it is gone.
 import { describeEnd, startAgent, type AgentProcess } from '../../agent-process.ts';
-import { findPrompt } from '../../prompts.ts';
+import { promptText } from '../../prompts.ts';
 import type { RunningTurn, TurnEnd, TurnImage, TurnInput, TurnSink } from '../../provider.ts';
 import { claude, claudeEnv } from './program.ts';
 import type { AssistantLine, ClaudeLine, ControlRequestLine, PermissionResult, ResultLine, UserLine } from './protocol.ts';
@@ -44,7 +44,7 @@ interface Opening {
 export async function startTurn(turn: TurnInput, sink: TurnSink): Promise<RunningTurn> {
   const { ref, cwd, images, text } = turn;
   const { model, effort, permissionMode, worktree } = turn.settings();
-  const advice = findPrompt(turn.plan ? 'Plan Phase Tips System' : 'Edit Phase Tips System');
+  const advice = await promptText(turn.plan ? 'advice-planning' : 'advice-editing');
   const instructions = [turn.instructions, advice].filter(Boolean).join('\n\n');
   const args = [
     ...(model ? ['--model', String(model)] : []),

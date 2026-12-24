@@ -1,4 +1,3 @@
-export { _stepBackendParts } from './step-backend-declaration.ts';
 export {
   SYSTEM_EVENT_TYPES,
   type HostLifecycleEvents,
@@ -25,7 +24,7 @@ export type { PackManifest as BuiltPackManifest, ScriptManifest, SettingsManifes
 export { registrationOf } from './registration.ts';
 export { _withDefinitionFiles } from '../define/source.ts';
 export { scriptText } from '../define/script-text.ts';
-export { getFlowEvents, getShippedDocuments, getShippedFlows, getShippedScripts } from './shipped.ts';
+export { getFlowEvents, getShippedDocuments, getShippedFlows, getShippedScripts, getShippedSteps } from './shipped.ts';
 export { systemAnswers, systemTakes } from './system-takes.ts';
 export type { ContentRuntime } from './content-runtime.ts';
 export { defineProjections, type ProjectionDefinition, type ProjectionDefinitions } from './projections.ts';
@@ -75,7 +74,6 @@ export type {
   PackEntityEntry,
   PackExtensionsDeclaration,
   PackFeatureEntry,
-  PackFlowHelpers,
   PackLifecycleConfig,
   PackManifest,
   PackMigrationDeclaration,
@@ -89,11 +87,6 @@ export type {
   PackSystemEntry,
   PackTypeManifest,
   ProvenanceKind,
-  StepBuildDeclaration,
-  StepDSLMeta,
-  StepEntry,
-  StepRuntimeDeclaration,
-  StepTriggerDeclaration,
 } from './declaration-types.ts';
 export type { PackContentPreview, PackContentPreviewItem } from './preview-types.ts';
 export { _assertSettingsDefinitionStructure, _settingsJsonProblems, _settingsParts } from './settings-json.ts';
@@ -121,7 +114,6 @@ export type {
   DslDeclaration,
   ReferenceCatalogEntry,
   FrontendCatalogEntry,
-  StepCatalogEntry,
   ArtifactCatalogEntry,
   BlockCatalogEntry,
   ArtifactDeclaration,
@@ -157,7 +149,6 @@ export {
 
 export { LIFECYCLE_HOOK_NAMES, type PackLifecycleDeclaration } from './lifecycle-declaration.ts';
 export type { FrontendDeclaration, TextEditorExtensionsDeclaration } from './frontend-declaration.ts';
-export { _stepFrontendTargets, type StepFrontendDeclaration, type StepLayoutDeclaration } from './step-frontend-declaration.ts';
 
 export {
   _HOST_SERVICE_NAMES,

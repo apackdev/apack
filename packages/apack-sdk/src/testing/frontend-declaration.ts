@@ -2,9 +2,6 @@ import type { Component } from 'vue';
 import type { PackFERegistration, SurfaceDefinition } from '../fe/index.ts';
 import type { NativePackDeclaration } from '../framework/pack-catalog.ts';
 import type { SurfaceDeclaration } from '../framework/surface-declaration.ts';
-import type { StepFrontendDeclaration } from '../framework/step-frontend-declaration.ts';
-import type { StepFEFacet } from '../steps/types.ts';
-import type { StepEntry } from '../framework/declaration-types.ts';
 
 /** Declare an authored frontend fixture before admitting its runtime stand-ins; never calls its code. */
 export function nativeFrontendDeclarationFixture(fixture: PackFERegistration): NativePackDeclaration {
@@ -54,22 +51,6 @@ export function nativeFrontendDeclarationFixture(fixture: PackFERegistration): N
         ];
       }),
     ),
-    ...(fixture.steps && {
-      steps: Object.fromEntries(
-        fixture.steps.map((step) => {
-          if (step.node === undefined) throw new Error(`Native step fixture "${fixture.id}/${step.type}" needs declared node data`);
-          const fe = step.fe;
-          return [
-            step.type,
-            {
-              node: step.node,
-              ...(step.kind !== undefined && { kind: step.kind }),
-              ...(fe && { fe: frontendDeclaration(fe) }),
-            } satisfies StepEntry,
-          ];
-        }),
-      ),
-    }),
     ...(fixture.artifacts && {
       artifacts: Object.fromEntries(
         fixture.artifacts.map((value) => [
@@ -118,24 +99,6 @@ function surfaceDeclaration(surface: SurfaceDefinition): SurfaceDeclaration {
     ...(surface.options !== undefined && { options: surface.options }),
     ...(surface.fallbackPanel !== undefined && {
       fallbackPanel: { label: surface.fallbackPanel.label, toggle: surface.fallbackPanel.toggle, isShown: 'fixtures/frontend.ts#isShown' },
-    }),
-  };
-}
-
-function frontendDeclaration(fe: StepFEFacet): StepFrontendDeclaration {
-  const component = 'fixtures/frontend.ts#Component';
-  return {
-    nodeConfig: { ...fe.nodeConfig, icon: 'Box' },
-    ...(fe.colorKey !== undefined && { colorKey: fe.colorKey }),
-    ...(fe.handlePrefix !== undefined && { handlePrefix: fe.handlePrefix }),
-    ...(fe.components && { components: Object.fromEntries(Object.keys(fe.components).map((name) => [name, component])) }),
-    ...(fe.layout && {
-      layout: {
-        ...(fe.layout.getHeight !== undefined && { getHeight: 'fixtures/layout.ts#getHeight' }),
-        ...(fe.layout.getPorts !== undefined && { getPorts: 'fixtures/layout.ts#getPorts' }),
-        ...(fe.layout.hasInput !== undefined && { hasInput: fe.layout.hasInput }),
-        ...(fe.layout.usesExitCount !== undefined && { usesExitCount: fe.layout.usesExitCount }),
-      },
     }),
   };
 }

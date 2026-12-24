@@ -32,7 +32,6 @@ test('real onboarding writes app and feature preferences without a settings asse
     values.app.projects = [{ name: 'Acceptance project', directories: [directory], color: '#3B82F6' }];
     values.features['default-setup/code'].cliPaths = { 'claude-code': cli, codex: cli };
     await settings.save(JSON.stringify(values, null, 2));
-    await app.send('default-setup/brain', { type: 'START_BRAIN' });
     await app.navigate('default-setup/threads');
     await expect(appPage.getByText('Welcome! Ready to get started?', { exact: true })).toBeVisible();
     await appPage.getByText("Let's go", { exact: true }).click();
@@ -48,8 +47,6 @@ test('real onboarding writes app and feature preferences without a settings asse
     expect(before.threads[0].context.onboarding.step).toBe('complete');
     // Restoring preferences must not undo completion or manufacture another lifecycle owner.
     await (await openJson()).save(original);
-    expect(await lifecycle()).toEqual(before);
-    await app.send('default-setup/brain', { type: 'RESTART_BRAIN' });
     expect(await lifecycle()).toEqual(before);
   } catch (error) {
     failed = true;

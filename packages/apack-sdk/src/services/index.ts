@@ -33,7 +33,6 @@ export {
   type RunNode,
   type RunNodeBase,
   type FlowRunNode,
-  type EventRunNode,
   type StepRunNode,
   type RunNodeId,
   type RunNodeStart,
@@ -128,8 +127,8 @@ export interface HostServices {
   logger: Logger;
   /**
    * Sends to surfaces and systems. Both name a feature `<packId>/<featureId>` — the action's own pack included,
-   * and the host's (`host/application`); `tell` also takes a role (`{ role: 'brain' }`), which reaches
-   * whichever system plays it — a flow event goes to the brain as `TRIGGER_BRAIN_EVENT`. A pack's `Services`
+   * and the host's (`host/application`); `tell` also takes a role (`{ role: 'agents' }`), which reaches
+   * whichever system plays it. A pack's `Services`
    * types them with its own and its dependencies' events.
    *
    * Naming its own pack is the point, not a gap left by the action having no pack scope.

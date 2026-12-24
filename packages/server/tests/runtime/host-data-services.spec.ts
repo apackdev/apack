@@ -60,13 +60,13 @@ describe('services.appData', () => {
     const metadata = JSON.parse(fs.readFileSync(metadataPath, 'utf-8'));
     fs.writeFileSync(metadataPath, JSON.stringify({ ...metadata, databases: ['lmdb', 'unknownLmdb'] }));
     fs.mkdirSync(path.join(backup, 'unknownLmdb'));
-    transact(() => untypedCreate('Prompt', { id: 'Prompt-kept', label: 'still here', inputs: {}, templateFn: 'return ""' }));
+    transact(() => untypedCreate('SavedQuery', { id: 'SavedQuery-kept', name: 'still here', kind: 'query', code: '' }));
 
     // A partial restore of a backup a newer apack made would cost the user their data to learn that
     const refused = services.appData.importBackup(backup);
     await expect(refused).rejects.toThrow("The backup holds data this apack doesn't have: unknownLmdb");
     await expect(refused).rejects.toMatchObject({ name: 'UnknownBackupDatabasesError', databases: ['unknownLmdb'] });
-    expect(untypedQuery.ids('Prompt-kept').pickOne(['label'])).toMatchObject({ label: 'still here' });
+    expect(untypedQuery.ids('SavedQuery-kept').pickOne(['name'])).toMatchObject({ name: 'still here' });
 
     // The app asks the user first, and imports it without that store when they say to
     expect(await services.appData.importBackup(backup, { skipUnknownDatabases: true })).toEqual({
@@ -74,7 +74,7 @@ describe('services.appData', () => {
       missingDatabases: [],
       unknownEntityTypes: [],
     });
-    expect(untypedQuery.ids('Prompt-kept').pickOne(['label'])).toBeUndefined();
+    expect(untypedQuery.ids('SavedQuery-kept').pickOne(['name'])).toBeUndefined();
   });
 
   it('restores current preferences, onboarding completion and unavailable feature overrides', async () => {

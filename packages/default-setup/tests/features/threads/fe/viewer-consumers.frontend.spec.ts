@@ -44,7 +44,6 @@ function fixture(views: Record<string, unknown> = {}) {
       status: () => 'ready',
       references: () => [],
       frontend: () => [],
-      steps: () => [],
       artifacts: () => state.artifacts,
       blocks: () => state.blocks,
       events: () => [],

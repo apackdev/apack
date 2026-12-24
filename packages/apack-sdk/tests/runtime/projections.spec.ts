@@ -176,7 +176,7 @@ it("takes a chunk's unit for its own only once it commits, so a commit that take
 it('applies in the write what the write changed, and nothing for a write to anything else', () => {
   const second = aPaper();
   expect(applied).toEqual([[second]]);
-  untypedCreate('Flow', { label: 'f', flowType: 'root' });
+  untypedCreate('Document', { title: 'd' });
   expect(applied).toEqual([[second]]);
   expect(resets).toBe(0);
 });

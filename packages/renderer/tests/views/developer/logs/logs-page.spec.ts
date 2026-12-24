@@ -11,7 +11,7 @@ const line = (id: string, more: Partial<LogLine> = {}): LogLine => ({
   id,
   at: NOW,
   level: 'info',
-  source: 'brain',
+  source: 'flows',
   message: `Line ${id}`,
   run: 'b',
   ...more,
@@ -136,7 +136,7 @@ describe('the lines shown', () => {
     await look('broke');
     expect(messages()).toEqual(['It broke here']);
     expect([...root.querySelectorAll('mark')].map((mark) => mark.textContent)).toEqual(['broke']);
-    await look('source:brain');
+    await look('source:flows');
     expect([...root.querySelectorAll('mark')].map((mark) => mark.textContent)).toEqual([]);
 
     await look('');
@@ -257,7 +257,7 @@ describe('a line', () => {
     const { lines } = await logs();
     await menuFor(lines()[1]!);
     await choose('menuitem', 'Copy the line');
-    expect(copied).toEqual(['2026-12-23T12:00:00.000Z INFO [brain] Line 2\n{\n  "depth": 3\n}\nat here']);
+    expect(copied).toEqual(['2026-12-23T12:00:00.000Z INFO [flows] Line 2\n{\n  "depth": 3\n}\nat here']);
     await menuFor(lines()[1]!);
     await choose('menuitem', 'Copy as JSON');
     const { run, ...said } = held[1]!;
@@ -270,8 +270,8 @@ describe('a line', () => {
     await choose('button', 'Copy');
     expect(copied[1]!.split('\n').filter((text) => text.startsWith('2026'))).toEqual([
       '2026-12-23T12:00:00.000Z INFO [link] Line 1',
-      '2026-12-23T12:00:00.000Z INFO [brain] Line 2',
-      '2026-12-23T12:00:00.000Z ERROR [brain] It broke here',
+      '2026-12-23T12:00:00.000Z INFO [flows] Line 2',
+      '2026-12-23T12:00:00.000Z ERROR [flows] It broke here',
     ]);
     expect(prompts.notices.map(({ title }) => title)).toEqual(['Copied the line', 'Copied the line as JSON', 'Copied 3 lines']);
   });
@@ -286,8 +286,8 @@ describe('a line', () => {
     expect(asked().hidden, 'the next time too').toEqual(['app-events', 'link']);
     byRole('button', '2 left out');
     await menuFor(document.querySelector<HTMLElement>('[data-row]')!);
-    byRole('menuitem', 'Show only brain').click();
-    await vi.waitFor(() => expect(asked().text).toBe('source:"brain"'));
+    byRole('menuitem', 'Show only flows').click();
+    await vi.waitFor(() => expect(asked().text).toBe('source:"flows"'));
   });
 });
 

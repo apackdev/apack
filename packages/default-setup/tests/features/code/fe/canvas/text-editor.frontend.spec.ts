@@ -22,7 +22,7 @@ const CODE = '/work/index.ts';
 let h: CodeSurface;
 beforeEach(async () => {
   localStorage.clear();
-  startFeTestRuntime({ catalog: { dsl: () => [], subscribe: () => () => {} } as never });
+  startFeTestRuntime();
   fake.empty();
   h = await startCode({ baseDirectory: FOLDER });
 });
@@ -54,10 +54,6 @@ const modelOf = (path: string) => fake.models.find((model) => model.uri.toString
 const openBoth = async () => {
   await h.open(NOTES, 'notes');
   await h.open(CODE, 'code');
-};
-const showAction = async (params: object) => {
-  h.send({ type: 'codeActions.OPEN_ACTION', actionId: 'Action-1' });
-  await h.latestAsk('readScript').answer({ name: 'Greet', code: '', params });
 };
 
 it('keeps a text as it was left: what can be undone in it, and where it was scrolled to', async () => {
@@ -134,22 +130,6 @@ it('reads a text in anew under the name its file was given, with what was typed'
   expect(editor.model).toBe(modelOf(CODE));
   expect(editor.model).toMatchObject({ language: 'typescript' });
   expect(editor.model!.getValue()).toBe('notes!');
-});
-
-it('gives a script what it may name, and suggests in it and not in a file', async () => {
-  await h.open(NOTES, 'notes');
-  await showAction({ thread: { type: 'string' } });
-  const { editor, show } = await draw('Action-1');
-  expect(editor.model!.language).toBe('typescript');
-  expect([...fake.libs.values()].join()).toContain('const params: { "thread": string;');
-  expect(editor.options).toMatchObject({ suggestOnTriggerCharacters: true });
-
-  await showAction({ note: { type: 'string' } });
-  await settle();
-  expect([...fake.libs.values()].join()).toContain('const params: { "note": string;');
-
-  await show(NOTES);
-  expect(editor.options).toMatchObject({ suggestOnTriggerCharacters: false });
 });
 
 it('goes to the line a file was opened at, once it is there and also when it is in front already', async () => {

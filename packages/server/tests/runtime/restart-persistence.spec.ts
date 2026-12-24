@@ -10,13 +10,11 @@ const dataDir = useDataDir('restart-persistence');
 it('reads what the previous run committed', async () => {
   const first = await startApp();
   expect(_getLmdbPath().startsWith(dataDir)).toBe(true);
-  transact(() =>
-    untypedCreate('Prompt', { id: 'Prompt-restart', label: 'written before the restart', inputs: {}, templateFn: 'return ""' }),
-  );
+  transact(() => untypedCreate('SavedQuery', { id: 'SavedQuery-restart', name: 'written before the restart', kind: 'query', code: '' }));
   await first.stop();
 
   await using second = await startApp();
   expect(second.engine).not.toBe(first.engine);
-  expect(untypedQuery.withTrashed('Prompt').ids()).toEqual(['Prompt-restart']);
-  expect(second.engine.getRow('Prompt-restart')?.label).toBe('written before the restart');
+  expect(untypedQuery.withTrashed('SavedQuery').ids()).toEqual(['SavedQuery-restart']);
+  expect(second.engine.getRow('SavedQuery-restart')?.name).toBe('written before the restart');
 });

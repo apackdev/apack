@@ -1,22 +1,20 @@
-// What becomes of an answer the user gives to something a Codex turn asked: the Codex flow run on the brain, as the
-// threads system fires it, over the app server's stand-in and the app's own thread rows and messages
+// What becomes of an answer the user gives to something a Codex turn asked: the Codex flow, told as the
+// threads system tells it, over the app server's stand-in and the app's own thread rows and messages
 import { beforeEach, describe, expect, it } from 'vitest';
-import { startApp, type TestApp } from '@apackdev/testing/harness';
+import { startApp } from '@apackdev/testing/harness';
 import { services } from '../../../_support/script-services.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { chatQueries, chatCommands } from '#features/threads/be/repository/index.ts';
 import type { BlockResponse } from '#features/threads/be/types.ts';
 import * as turns from '#features/code/be/services/codex/handle-store.ts';
 import { action as reconcileState } from '../../../../src/content/actions/codex/reconcile-state.ts';
-import { actionLabel, writeDefaultFlows } from '../../../_support/flows.ts';
+import { runFlow } from '../../../_support/chat-flows.ts';
 import { codexQuestion, codexState, codexThread, sendToCodex, standInCodex } from '../_support/stand-in-codex.ts';
 
 type Codex = ReturnType<typeof standInCodex>;
 
-let app: TestApp;
 beforeEach(async () => {
-  writeDefaultFlows();
-  app = await startApp({ systems: ['brain'] });
+  await startApp({ systems: ['brain'] });
 });
 
 async function turnOn(codex: Codex, params: Record<string, unknown> = {}) {
@@ -33,8 +31,8 @@ const messageOf = (messageId: IdOf) => chatQueries.messageById(messageId);
 /** Answers a message of the thread, and gives the actions the flow ran for it */
 async function answer(threadId: IdOf, messageId: IdOf, response: BlockResponse) {
   chatCommands.updateMessageBlockResponse({ messageId, response });
-  const run = await app.runFlow('Codex', { event: 'interactive.message.response', data: { threadId, messageId, response } });
-  return run.steps.map(actionLabel).filter((label) => label && label !== 'CDX: Route Response');
+  const ran = await runFlow('Codex', 'interactive.message.response', { threadId, messageId, response });
+  return ran.map(({ action }) => action).filter((action) => action !== 'CDX: Route Response');
 }
 
 /** What a question block is answered with where the user takes SQLite for the store, and calls it apack */
@@ -157,7 +155,7 @@ it('a turn that asked something shows as waiting, unless it had its answer by th
   const codex = standInCodex();
   const threadId = await turnOn(codex);
   codex.askQuestions(0, [codexQuestion('name')]);
-  const paused = () => app.runFlow('Codex', { event: 'cdx.stream.paused', data: codex.brainEvents.at(-1)!.payload });
+  const paused = () => runFlow('Codex', 'cdx.stream.paused', codex.brainEvents.at(-1)!.payload);
 
   await paused();
   expect(codexState(threadId).chatState).toBe('paused');

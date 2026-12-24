@@ -14,23 +14,10 @@ afterEach(() => {
   roots.splice(0).forEach((root) => fs.rmSync(root, { recursive: true, force: true }));
 });
 
-it('builds declared editor members and step presentation, then reads and loads a copy of the build without its source', async () => {
+it('builds declared editor members, then reads and loads a copy of the build without its source', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-editor-declarations-'));
   roots.push(root);
   const extensions = {
-    steps: {
-      memo: {
-        node: { label: 'Memo' },
-        types: 'src/model.ts',
-        dsl: { helpers: 'src/helpers.ts' },
-        fe: {
-          nodeConfig: { icon: 'Box', category: 'data' as const, connectionRules: { inputs: 1, outputs: 1 } },
-          colorKey: 'blue',
-          components: { form: { entry: 'src/Popup.vue', load: 'lazy' as const } },
-          layout: { hasInput: true, getHeight: 'src/layout.ts#getHeight' },
-        },
-      },
-    },
     textEditor: {
       suggestions: {
         extensions: { mention: 'src/editor.ts#Mention' },
@@ -49,11 +36,6 @@ it('builds declared editor members and step presentation, then reads and loads a
 import type { EditorState } from '@tiptap/pm/state';
 export const Mention = Extension.create({ name: 'mention' });
 export function isSuggestionActive(state: EditorState): boolean { return state.selection.empty; }`,
-      'src/model.ts': `import type { NodeBase } from '@apackdev/sdk';
-export interface MemoNode extends NodeBase { nodeType: 'memo'; text?: string }`,
-      'src/helpers.ts': "export const memo = (text: string) => ({ type: 'memo' as const, text });",
-      'src/layout.ts': `import type { StepLayoutDescriptor } from '@apackdev/sdk/steps';
-export const getHeight: NonNullable<StepLayoutDescriptor['getHeight']> = node => String(node.label ?? '').length + 60;`,
       'src/Popup.vue': '<template><div>Suggestions</div></template>',
       'src/Welcome.vue': '<template><div>Welcome</div></template>',
     },
@@ -99,11 +81,8 @@ export const getHeight: NonNullable<StepLayoutDescriptor['getHeight']> = node =>
     registrationId: 'accepted-runtime',
     feEntry: 'runtime/fe.js',
   });
-  expect(packs.stepBindings().get('memo')?.binding.fe?.colorKey).toBe('blue');
-  expect(registration.steps[0].fe.layout.getHeight({ label: 'Memo' }, {})).toBe(64);
-  expect(registration.steps[0].fe.components.form.__asyncLoader).toBeTypeOf('function');
-  expect((await registration.steps[0].fe.components.form.__asyncLoader()).render).toBeTypeOf('function');
+  expect(packs.appExtension('welcome')).toBe(registration.appExtensions.welcome);
   frontends.unload(manifest.id);
-  expect(packs.stepBindings().get('memo')).toBeUndefined();
+  expect(packs.appExtension('welcome')).toBeUndefined();
   expect(fs.existsSync(path.join(installed, 'src'))).toBe(false);
 });

@@ -1,4 +1,4 @@
-// A content action run by the action step reaches the app through `services`: it sends through services.emitter, logs
+// An action of the chat's reaches the app through `services`: it sends through services.emitter, logs
 // through services.logger and writes through services.repository, all on the runtime the harness binds
 import { expect, it, vi } from 'vitest';
 import { mockService, startApp } from '@apackdev/testing/harness';
@@ -8,10 +8,10 @@ import type { IdOf } from '@apackdev/sdk/define';
 import { threadCommands, threadQueries } from '#features/threads/be/repository/index.ts';
 import type { Services } from '../../../src/replaced/services.ts';
 import * as turns from '#features/code/be/services/claude-code/handle-store.ts';
-import { actionLabel, writeDefaultFlows } from '../../_support/flows.ts';
+import { START } from '#features/brain/be/words.ts';
+import { runFlow } from '../../_support/chat-flows.ts';
 
 it("pauses a running Claude Code turn: CC: Pause Turn's log entry and thread row", async () => {
-  writeDefaultFlows();
   // No CLI process runs in the test
   mockService<Services, 'cli'>('cli', { claudeCode: turns } as never);
   mockService<Services, 'threads'>('threads', { updateChatState: vi.fn() });
@@ -20,8 +20,8 @@ it("pauses a running Claude Code turn: CC: Pause Turn's log entry and thread row
   const threadId = id as IdOf;
   const app = await startApp({ systems: ['brain'] });
   await app.connect();
-  // The Claude Code flow's entry track clears run state left over from a previous process: the turn starts after it
-  await app.runFlow('Claude Code');
+  // As it starts, the flow clears run state left over from a previous process: the turn starts after it
+  await runFlow('Claude Code', START);
   threadCommands.update(threadId, { context: { claudeCode: { sessionId: 'session-1' } } });
   turns.claimTurn(threadId);
 
@@ -29,9 +29,9 @@ it("pauses a running Claude Code turn: CC: Pause Turn's log entry and thread row
   const stopLogs = testRootEvents.onLog((event) => {
     logs.push(event);
   });
-  const run = await app.runFlow('Claude Code', { event: 'user.thread.pause', data: { threadId } }).finally(stopLogs);
+  const ran = await runFlow('Claude Code', 'user.thread.pause', { threadId }).finally(stopLogs);
 
-  expect(run.steps.map((step) => [actionLabel(step), step.status])).toEqual([['CC: Pause Turn', 'completed']]);
+  expect(ran.map(({ action }) => action)).toEqual(['CC: Pause Turn']);
   expect(logs).toContainEqual(
     expect.objectContaining({
       level: 'info',

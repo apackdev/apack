@@ -9,14 +9,11 @@ import type { SurfaceInboxOf } from '@apackdev/sdk/events';
 import { ask, broadcast, tell } from '#generated/events.ts';
 import { openSurface } from '#generated/fe.ts';
 import type { PackNet } from '#generated/state.ts';
-import type { OutgoingFlowsEvents } from '#features/flows/be/types.ts';
 import type { OutgoingThreadsEvents } from '#features/threads/be/types.ts';
 import type { Contract as ThreadsContract } from '#features/threads/fe/contract.ts';
-import type { Contract as FlowsContract } from '#features/flows/fe/contract.ts';
 
-// The inbox each surface's contract declares
+// The inbox the surface's contract declares
 type ThreadsAccepts = SurfaceInboxOf<ThreadsContract>;
-type FlowsAccepts = SurfaceInboxOf<FlowsContract>;
 
 // What a content action receives
 declare const services: Services;
@@ -27,7 +24,6 @@ describe('what a surface is sent', () => {
   it('maps each surface to exactly the events it receives', () => {
     // A surface receives its own feature's system's events, plus the inbox its `Contract` declares
     expectTypeOf<SentTo<'threads'>>().toEqualTypeOf<OutgoingThreadsEvents | ThreadsAccepts>();
-    expectTypeOf<SentTo<'flows'>>().toEqualTypeOf<OutgoingFlowsEvents | FlowsAccepts>();
     expectTypeOf<SentTo<'host/application'>>().toEqualTypeOf<HostSurfaceEvents['host/application']>();
   });
 
@@ -42,7 +38,6 @@ describe('broadcast', () => {
   it('accepts an event the surface receives', () => {
     expectTypeOf(() => {
       broadcast('threads', { type: 'SHOW_THREAD', threadId: 't1' as IdOf });
-      broadcast('flows', { type: 'FLOW.SELECT', flowId: 'Flow-1' as IdOf });
       broadcast('host/application', { type: 'ONBOARDING_COMPLETE' });
       broadcast('host/application', { type: 'SURFACE_VISIBILITY_UPDATED', surfaceVisibility: { 'default-setup/pages': false } });
     }).toBeFunction();
@@ -50,8 +45,8 @@ describe('broadcast', () => {
 
   it('rejects an event the surface does not receive', () => {
     expectTypeOf(() => {
-      // @ts-expect-error the threads surface doesn't receive the flows surface's events
-      broadcast('threads', { type: 'FLOW.SELECT', flowId: 'Flow-1' as IdOf });
+      // @ts-expect-error the threads surface doesn't receive the shell's events
+      broadcast('threads', { type: 'COMMANDS_UPDATED', commands: [] });
       // @ts-expect-error not an application event
       broadcast('host/application', { type: 'SETTINGS_LOADED' });
       // @ts-expect-error unknown surface
@@ -65,20 +60,20 @@ describe('tell', () => {
   it('accepts an event the system receives', () => {
     expectTypeOf(() => {
       // System to system, as a backend system sends another: the same typed send
-      tell('brain', { type: 'TRIGGER_BRAIN_EVENT', eventType: 'thread.fork' });
+      tell('threads', { type: 'VIEW_THREAD', threadId: 'Thread-1' });
       // A role reaches whichever system plays it
-      tell({ role: 'brain' }, { type: 'TRIGGER_BRAIN_EVENT', eventType: 'thread.fork' });
+      tell({ role: 'flows' }, { type: 'NOTICE', title: 'Done', text: '' });
       // The host's systems, by ref
       tell('host/bus', { type: 'PACK_CHANGED', packId: 'default-setup' });
     }).toBeFunction();
   });
 
   it('rejects an unknown system, an unknown event type, a missing field, an ask and a union system or type', () => {
-    expectTypeOf((systemId: 'threads' | 'terminal', brainIsDead: boolean) => {
+    expectTypeOf((systemId: 'threads' | 'terminal', isNotice: boolean) => {
       // @ts-expect-error not a system of this pack or its dependencies
       tell('unknown-system', { type: 'VIEW_THREAD', threadId: 'Thread-1' });
-      // @ts-expect-error the brain doesn't receive what threads does, so a system can't send it one
-      tell('brain', { type: 'VIEW_THREAD', threadId: 'Thread-1' });
+      // @ts-expect-error the flows don't receive what threads does, so a system can't send them one
+      tell('flows', { type: 'VIEW_THREAD', threadId: 'Thread-1' });
       // @ts-expect-error VIEW_THREAD needs an id
       tell('threads', { type: 'VIEW_THREAD' });
       // @ts-expect-error what a feature answers is asked of it: `ask('pages', 'trash', …)`
@@ -86,7 +81,7 @@ describe('tell', () => {
       // @ts-expect-error one system per send
       tell(systemId, { type: 'VIEW_THREAD', threadId: 'Thread-1' });
       // @ts-expect-error one event type per send
-      tell('brain', { type: brainIsDead ? 'START_BRAIN' : 'RESTART_BRAIN' });
+      tell('flows', { type: isNotice ? 'NOTICE' : 'FLOW_EVENT' });
       // @ts-expect-error the bus receives only PACK_CHANGED from pack code
       tell('host/bus', { type: 'CLIENT_CONNECTED' });
     }).toBeFunction();
@@ -129,7 +124,7 @@ describe('services.emitter in actions', () => {
     expectTypeOf(() => {
       services.emitter.broadcast('default-setup/threads', { type: 'SHOW_THREAD', threadId: 't1' as IdOf });
       services.emitter.tell('default-setup/threads', { type: 'VIEW_THREAD', threadId: 'Thread-1' });
-      services.emitter.tell({ role: 'brain' }, { type: 'TRIGGER_BRAIN_EVENT', eventType: 'user.message' });
+      services.emitter.tell({ role: 'flows' }, { type: 'NOTICE', title: 'Done', text: '' });
     }).toBeFunction();
   });
 

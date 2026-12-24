@@ -1,5 +1,4 @@
-import type { FlowDSL } from '@apackdev/sdk/build';
-import { entry, on, keepAlive, action, branch } from '#extensions/steps/flow-helpers.ts';
+import { entry, on, action, branch, type FlowDSL } from '#features/brain/be/words.ts';
 
 /**
  * Codex mode flow.
@@ -10,7 +9,7 @@ import { entry, on, keepAlive, action, branch } from '#extensions/steps/flow-hel
  */
 export default {
   'Codex': [
-    entry([action('CDX: Reconcile State', { label: 'reconcile' }), action('CDX: Start Server', { label: 'start-server' })], [keepAlive()]),
+    entry([action('CDX: Reconcile State', { label: 'reconcile' }), action('CDX: Start Server', { label: 'start-server' })]),
     on(
       'user.message',
       [

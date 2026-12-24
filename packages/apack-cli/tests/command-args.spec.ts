@@ -104,7 +104,7 @@ describe('apack pack add', () => {
 
   it.each([
     [['feature', 'notes', '--description', 'Manage notes.', '--systemonly']],
-    [['step', 'my-step', '--triger']],
+    [['step', 'my-step', '--featur', 'x']],
     [['artifact', 'chart', '--ikon', 'Box']],
     [['block', 'rating', '--inputs']],
     [['action', 'greet', '--categry', 'x']],
@@ -122,7 +122,7 @@ describe('apack pack add', () => {
 
   it('reads a value written with an equals sign', async () => {
     await add(['action', 'greet', '--category=social']);
-    expect(fs.readFileSync(path.join(root, 'src/content/actions/social/greet.ts'), 'utf-8')).toContain("category: 'social'");
+    expect(fs.readFileSync(path.join(root, 'src/scripts/greet.ts'), 'utf-8')).toContain("category: 'social'");
   });
 
   it.each(['feature', 'step', 'artifact', 'block', 'action', 'prompt', 'flow', 'command', 'document', 'service', 'migration'])(

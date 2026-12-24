@@ -1,7 +1,7 @@
-import { type DeclarationData, type NativePackDeclaration, _stepBackendParts } from '@apackdev/sdk/framework';
+import { type DeclarationData, type NativePackDeclaration } from '@apackdev/sdk/framework';
 import { _packEntityTypes, _packRelationTypes, _packRoles } from '@apackdev/sdk/framework';
 import { lifecycleBindingProblem } from './lifecycle-binding.ts';
-import type { PackManifest, StepEntry } from '@apackdev/pack-format';
+import type { PackManifest } from '@apackdev/pack-format';
 import { isPlainObject } from '@apackdev/sdk/utils/pure';
 import { namedBindings, sameKeys, sameNames } from './binding-shape.ts';
 import { isDeepStrictEqual } from 'node:util';
@@ -131,60 +131,10 @@ export function backendBindingProblem(
   const viewerProblem = backendViewerBindingProblem(manifest.extensions ?? {}, registration);
   if (viewerProblem) return problem(viewerProblem);
 
-  const stepProblem = backendStepBindingProblem(manifest.extensions?.steps, registration.steps);
-  if (stepProblem) return problem(stepProblem);
-
   const migrationProblem = migrationBindingProblem(manifest.migrations, registration.migrations);
   if (migrationProblem) return problem(migrationProblem);
   const lifecycleProblem = lifecycleBindingProblem(manifest.lifecycle, registration.lifecycle);
   if (lifecycleProblem) return problem(lifecycleProblem);
-}
-
-/** Compare declared step data and executable slot membership without invoking any facet. */
-export function backendStepBindingProblem(
-  declarations: DeclarationData<Record<string, StepEntry>> | undefined,
-  actual: unknown,
-): string | undefined {
-  const steps = namedBindings(actual, 'type', Object.keys(declarations ?? {}));
-  if (!steps) return 'steps';
-  for (const [type, declaration] of Object.entries(declarations ?? {})) {
-    const step = steps.get(type)!;
-    if ((step.kind === undefined ? 'step' : step.kind) !== (declaration.kind ?? 'step')) return `steps.${type}.kind`;
-    if (step.fe !== undefined) return `steps.${type}.fe`;
-    if (!isDeepStrictEqual(step.node, declaration.node)) return `steps.${type}.node`;
-    const parts = _stepBackendParts(declaration);
-    for (const facet of ['build', 'trigger'] as const) {
-      const expected = parts[facet];
-      const actual = step[facet];
-      if ((actual !== undefined) !== (expected !== undefined)) return `steps.${type}.${facet}`;
-      if (!expected) continue;
-      if (!isPlainObject(actual)) return `steps.${type}.${facet}`;
-      const declaredKeys = [...Object.keys(expected.data), ...Object.keys(expected.callbacks)];
-      for (const [name, value] of Object.entries(expected.data)) {
-        if (!isDeepStrictEqual(actual[name], value)) return `steps.${type}.${facet}.${name}`;
-      }
-      for (const name of Object.keys(expected.callbacks)) {
-        if (typeof actual[name] !== 'function') return `steps.${type}.${facet}.${name}`;
-      }
-      const extra = Object.keys(actual).find((name) => !declaredKeys.includes(name));
-      if (extra !== undefined) return `steps.${type}.${facet}.${extra}`;
-    }
-    const runtime = declaration.runtime;
-    const hasRuntime = Boolean(runtime?.handler || runtime?.isAsync || runtime?.waits || runtime?.spawnsSubflow);
-    if ((step.runtime !== undefined) !== hasRuntime) return `steps.${type}.runtime`;
-    if (hasRuntime) {
-      if (!isPlainObject(step.runtime)) return `steps.${type}.runtime`;
-      if (
-        (step.runtime.handler !== undefined) !== (runtime?.handler !== undefined)
-        || (step.runtime.handler !== undefined && typeof step.runtime.handler !== 'function')
-      )
-        return `steps.${type}.runtime.handler`;
-      for (const flag of ['isAsync', 'waits', 'spawnsSubflow'] as const) {
-        if ((step.runtime[flag] === undefined ? false : step.runtime[flag]) !== (runtime?.[flag] ?? false))
-          return `steps.${type}.runtime.${flag}`;
-      }
-    }
-  }
 }
 
 /** Backend viewers share declared identities and facets across native and built packs. */

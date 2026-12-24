@@ -19,13 +19,11 @@ import { expect, it } from 'vitest';
 import { oldManifest } from '../../src/pack/old-manifest.ts';
 
 const root = '/packs/mine';
-const fe = { nodeConfig: { icon: 'Stamp', category: 'action', connectionRules: { inputs: 1, outputs: 1 } } } as const;
 const machine = state<{ data: { n: number } }, { type: 'RUN' }, { count: { args: object; answer: number } }>()({
   data: { n: 0 },
   on: { RUN: () => undefined },
   answers: { count: () => 1 },
 });
-const handled = { compile: () => ({}), decompile: () => ({}) };
 
 const notes = defineFeature({
   description: 'Notes',
@@ -44,16 +42,7 @@ const notes = defineFeature({
     types: { note: { category: 'notes', icon: 'Notebook', svgElements: [] } },
     categories: { notes: { label: 'Notes', icon: 'Notebook', useItems: './fe/use-notes.ts' } },
   },
-  steps: {
-    stamp: defineStep({
-      node: { label: 'Stamp' },
-      build: { compile: () => ({ entity: {}, relations: [] }), validate: () => [], getLabel: () => 'Stamp' },
-      runtime: { handler: () => {}, isAsync: true },
-      dsl: { primaryField: 'title' },
-      fe: { ...fe, components: { form: './StampForm.vue' }, layout: './layout.ts' },
-    }),
-    pulse: defineStep({ node: { label: 'Pulse' }, trigger: { trackField: 'pulse', ...handled } as never, fe }),
-  },
+  steps: { stamp: defineStep({ label: 'Stamp', icon: 'Stamp', run: () => null }) },
   artifacts: defineArtifacts({ page: { icon: 'File', fe: './PageArtifact.vue' }, plain: { icon: 'File' } }),
   blocks: defineBlocks({ ask: { kind: 'input', fe: './Ask.vue' }, aside: { generateAsideText: () => 'aside' } }),
 });
@@ -118,7 +107,6 @@ it('names every file from the root of the pack, whichever file named it', () => 
     help: { path: 'src/help' },
     dsl: { action: { entry: 'src/defs/action.ts' } },
     settings: { shared: { form: 'src/shared.vue' } },
-    steps: { stamp: { fe: { components: { form: 'src/features/notes/StampForm.vue' } } } },
   });
   expect(manifest.content!.sources).toMatchObject({ notes: { path: 'src/content/notes', format: 'notes' } });
   expect(manifest.build!.workers).toEqual({ count: 'src/count.worker.ts' });

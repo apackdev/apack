@@ -191,15 +191,6 @@ pre code.hljs {
   color: rgb(var(--danger-text));
 }
 
-/* Vue Flow reads its colours from these, set on its own element so they win over the `:root` ones it ships */
-.vue-flow {
-  --vf-node-bg: rgb(var(--raised));
-  --vf-node-text: rgb(var(--fg));
-  --vf-node-color: rgb(var(--line-strong));
-  --vf-connection-path: rgb(var(--fg-subtle));
-  --vf-handle: rgb(var(--fg-subtle));
-}
-
 /* Mosaic thinking-state animation (status indicator dot) */
 .mosaic-dot {
   background: conic-gradient(from var(--thinking-angle, 0deg), rgb(var(--tag-4)), rgb(var(--tag-3)), rgb(var(--tag-1)), rgb(var(--tag-4)));

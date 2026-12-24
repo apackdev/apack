@@ -104,8 +104,7 @@ export {
   type SurfaceEvent,
 } from './navigation.ts';
 
-export { getStepFrontendBindings, type StepFrontendBinding } from './step-bindings.ts';
-export { getStepDeclarations, getStepDeclaration, getStepBinding, onStepsChanged, useStepDeclarations } from './step-reader.ts';
+export { stepIcon } from './step-icon.ts';
 
 export type { ArtifactFrontendBinding, BlockFrontendBinding } from './viewer-bindings.ts';
 export { getArtifactDeclarations, getArtifactDeclaration, getArtifactBinding, useArtifactDeclarations } from './artifact-reader.ts';

@@ -11,9 +11,7 @@
       <span v-if="failure" role="alert" class="truncate text-danger" :title="failure">{{ failure }}</span>
     </div>
     <div class="flex shrink-0 items-center gap-2">
-      <Button v-if="tab.isBehind && tab.kind !== 'script'" size="sm" @click="send({ type: 'TAKE_FROM_DISK', id: tab.id })">
-        Load changes
-      </Button>
+      <Button v-if="tab.isBehind" size="sm" @click="send({ type: 'TAKE_FROM_DISK', id: tab.id })">Load changes</Button>
       <Button v-if="tab.isUnsaved" size="sm" variant="solid" tone="accent" @click="send({ type: 'SAVE_TAB', id: tab.id })">
         {{ tab.isBehind ? 'Override' : 'Save' }}
       </Button>
@@ -33,14 +31,9 @@ const tab = computed(() => code.value.data.tabs.tabs.find(({ id }) => id === cod
 const id = computed(() => tab.value?.id ?? '');
 const { state: file } = useState(() => child('file', id.value));
 const { state: diff } = useState(() => child('diff', id.value));
-const { state: script } = useState(() => child('script', id.value));
 
 const isRefreshed = computed(() => Boolean(file.value?.armed.refreshed || diff.value?.armed.refreshed));
 
 /** Why what is shown may not be what is there now. Where nothing could be read, the tab itself says why */
-const failure = computed(() => {
-  if (file.value?.data.kind) return file.value.data.failure;
-  if (diff.value?.data.diff) return diff.value.data.failure;
-  return script.value?.data.text && script.value.data.failure;
-});
+const failure = computed(() => (file.value?.data.kind ? file.value.data.failure : diff.value?.data.diff && diff.value.data.failure));
 </script>

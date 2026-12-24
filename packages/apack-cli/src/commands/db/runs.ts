@@ -2,7 +2,7 @@
 import * as fs from 'node:fs';
 import { _appDataPaths } from '@apackdev/sdk/utils';
 import type { EARS } from '@elmdb/ears';
-import { _createRunHistory, type RunNode, type RunNodeId } from '@apackdev/sdk/services';
+import { _createRunHistory, type FlowRunNode, type RunNodeId } from '@apackdev/sdk/services';
 import { findRunningApp, openRunHistory } from '@apackdev/host/database';
 import { toJSON } from './output';
 import { parseDbArgs, TARGET_USAGE, type DbIo } from './target';
@@ -17,8 +17,8 @@ const OPTIONS = {
 export const RUNS_USAGE = [
   'Usage: apack db runs [--run <id>] [options]',
   '',
-  "Lists the flow runs in the run history, newest first: each session's root and every flow it ran. With --run,",
-  'prints that run and everything under it as JSON.',
+  'Lists the flow runs in the run history, newest first: those that no other flow started, or with --flow every run of',
+  'that flow. With --run, prints that run and everything under it as JSON.',
   '',
   'Options:',
   '  --run <id>             One run node and its whole tree, as JSON',
@@ -29,7 +29,7 @@ export const RUNS_USAGE = [
 ].join('\n');
 
 /** One line per run: its id, status, when it started, its label and the flow it ran */
-export function runLine(run: RunNode): string {
+export function runLine(run: FlowRunNode): string {
   const flow = run.flowId ? `  (${run.flowId})` : '';
   return `${run.id}  ${run.status.padEnd(9)}  ${new Date(run.startedAt).toISOString()}  ${run.label}${flow}`;
 }

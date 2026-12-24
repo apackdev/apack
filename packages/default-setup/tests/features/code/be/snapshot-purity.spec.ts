@@ -8,7 +8,6 @@ import { manualClock } from '@apackdev/state/testing';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { resetTestData } from '@apackdev/testing/harness';
 import browserState from '#features/browser/fe/state.ts';
-import flowsState from '#features/flows/fe/state.ts';
 import { explorerState } from '#features/code/fe/features/explorer/state.ts';
 import codeState from '#features/code/fe/state.ts';
 import codeSystem from '#features/code/be/system.ts';
@@ -103,7 +102,6 @@ describe('state snapshot plain-data purity', () => {
         follow: () => ({ stop: () => {} }),
       });
 
-      const flowsHandle = sys.start('default-setup/flows', flowsState);
       const browserHandle = sys.start('default-setup/browser', browserState);
       const explorerHandle = sys.start('default-setup/code/explorer', explorerState);
       const codeHandle = sys.start('default-setup/code', codeState);
@@ -125,7 +123,6 @@ describe('state snapshot plain-data purity', () => {
       expect(codeSnap.data.tabs.tabs).toMatchObject([{ path: '/src/a.ts', isPinned: true, group: 'g-1' }]);
 
       const allSnapshots = [
-        ['flows', sys.read(flowsHandle)],
         ['browser', browserSnap],
         ['explorer', explorerSnap],
         ['code', codeSnap],

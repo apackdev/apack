@@ -44,7 +44,6 @@ export interface ContentSource {
   readonly path: FilePath;
   /** What to do with an item the user changed: leave it theirs, or `offer` them the newer version */
   readonly onUserEdit?: ContentEditPolicy;
-  /** For any content but `actions`, `prompts` and `flows`, which the SDK knows how to read */
   readonly format?: ContentFormat;
 }
 

@@ -1,5 +1,4 @@
 import { definePack } from '@apackdev/sdk/define';
-import { actions } from './src/features/actions/feature.ts';
 import { agents } from './src/features/agents/feature.ts';
 import { brain } from './src/features/brain/feature.ts';
 import { browser } from './src/features/browser/feature.ts';
@@ -7,11 +6,12 @@ import { code } from './src/features/code/feature.ts';
 import { flows } from './src/features/flows/feature.ts';
 import { onInit, onShutdown } from './src/features/hooks.ts';
 import { pages } from './src/features/pages/feature.ts';
-import { prompts } from './src/features/prompts/feature.ts';
 import { pullRequests } from './src/features/pullRequests/feature.ts';
+import { scripts } from './src/features/scripts/feature.ts';
 import { sourceControl } from './src/features/sourceControl/feature.ts';
 import { terminal } from './src/features/terminal/feature.ts';
 import { threads } from './src/features/threads/feature.ts';
+import { scripts as shippedScripts } from './src/scripts/index.ts';
 import { assistant } from './src/settings.ts';
 
 export default definePack({
@@ -30,27 +30,23 @@ export default definePack({
     pages,
     browser,
     flows,
-    actions,
-    prompts,
+    scripts,
     brain,
   },
   settings: { assistant: { title: 'Assistant', fields: assistant } },
-  content: {
-    actions: { path: './src/content/actions', onUserEdit: 'offer' },
-    prompts: { path: './src/content/prompts', onUserEdit: 'offer' },
-    flows: { path: './src/content/flows', onUserEdit: 'offer' },
-  },
+  scripts: shippedScripts,
   documents: './src/content/pages',
   help: './src/extensions/help',
   dsl: {
-    action: {
-      entry: './src/defs/action.ts',
+    script: {
+      entry: './src/defs/script.ts',
       inline: ['ai', '@ai-sdk/provider', '@ai-sdk/provider-utils', '@ai-sdk/gateway', '@standard-schema/spec', 'json-schema', 'zod'],
-      globals: { services: 'typeof _dsl.services', z: 'typeof _dsl.z', flowId: 'string' },
-    },
-    prompt: {
-      entry: './src/defs/prompt.ts',
-      globals: { usePrompt: 'typeof _dsl.usePrompt' },
+      globals: {
+        services: 'typeof _dsl.services',
+        signal: 'typeof _dsl.signal',
+        progress: 'typeof _dsl.progress',
+        log: 'typeof _dsl.log',
+      },
     },
     database: {
       entry: './src/defs/database.ts',
@@ -83,7 +79,6 @@ export default definePack({
     },
   },
   appExtensions: { welcome: './src/extensions/app/Welcome.vue' },
-  build: { opaqueDeps: ['elkjs'] },
   onInit,
   onShutdown,
 });

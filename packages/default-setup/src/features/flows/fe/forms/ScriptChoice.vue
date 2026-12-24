@@ -10,7 +10,7 @@
       @update:model-value="emit('update:modelValue', $event || undefined)"
     />
     <div class="flex gap-1">
-      <Button v-if="chosen" size="sm" variant="ghost" :icon="Pencil" @click="openPlace('scripts', 'Script', { id: chosen.id })">
+      <Button v-if="chosen" size="sm" variant="ghost" :icon="Pencil" @click="edit(chosen.id)">
         Edit {{ kind === 'action' ? 'the action' : 'the prompt' }}
       </Button>
       <Button size="sm" variant="ghost" :icon="Plus" @click="make">New {{ kind }}</Button>
@@ -20,11 +20,12 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { notify } from '@apackdev/sdk/fe';
+import { notify, untypedOpenSurface } from '@apackdev/sdk/fe';
 import Button from '@apackdev/ui/design/Button';
 import Select, { type SelectItems } from '@apackdev/ui/design/Select';
 import { Pencil, Plus } from 'lucide-vue-next';
-import { openPlace, useFeature } from '#features/scripts/window.ts';
+import { useFeature } from '#generated/fe.ts';
+import { ref } from '#generated/ref.ts';
 import type { CatalogScript } from '../../model/catalog.ts';
 
 /** Which action or prompt a step runs. One can be changed, or made, from here */
@@ -46,11 +47,14 @@ const options = computed((): SelectItems<string> => [
     .flatMap(([heading, scripts]) => [{ heading }, ...scripts.map(({ id, label, description }) => ({ value: id, label, description }))]),
 ]);
 
+// By name: no feature's types hold another's places
+const edit = (id: string) => untypedOpenSurface(ref('scripts'), { type: 'PAGE.GO', name: 'Script', params: { id } });
+
 const { run } = useFeature('scripts');
 async function make() {
   const made = await run.add({ kind: props.kind, label: `New ${props.kind}` });
   if (!made.ok) return notify({ kind: 'error', title: 'It could not be made', text: made.failure.message });
   emit('update:modelValue', made.value);
-  openPlace('scripts', 'Script', { id: made.value });
+  edit(made.value);
 }
 </script>
