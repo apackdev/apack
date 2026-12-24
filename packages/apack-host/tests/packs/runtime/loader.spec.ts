@@ -226,7 +226,7 @@ describe('the code of a pack', () => {
       `require('@apackdev/sdk/rpc');`,
       "@apackdev/sdk/rpc isn't provided by this apack: rebuild the pack with the current @apackdev/cli",
     ],
-    ['an error of its own', `throw new Error('no such luck');`, 'its runtime (runtime/index.cjs) threw: no such luck'],
+    ['an error of its own', `throw new Error('no such luck');`, 'its code (runtime/index.cjs) failed: no such luck'],
   ])('that ends in %s is that pack’s problem alone', (_what, prologue, problem) => {
     install('bad-pack', prologue);
     install('good-pack');

@@ -42,7 +42,7 @@ class SpeechHelper: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
 
         recognitionRequest = SFSpeechAudioBufferRecognitionRequest()
         guard let recognitionRequest = recognitionRequest else {
-            emitEvent(["event": "error", "code": "request_failed", "message": "Could not create recognition request"])
+            emitEvent(["event": "error", "code": "request_failed", "message": "Speech recognition couldn't be started"])
             return
         }
 
@@ -63,7 +63,7 @@ class SpeechHelper: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
 
         guard let mic = AVCaptureDevice.default(for: .audio),
               let input = try? AVCaptureDeviceInput(device: mic) else {
-            emitEvent(["event": "error", "code": "mic_failed", "message": "There is no microphone that can be used"])
+            emitEvent(["event": "error", "code": "mic_failed", "message": "No microphone is available"])
             return
         }
 
@@ -77,7 +77,7 @@ class SpeechHelper: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
         output.setSampleBufferDelegate(self, queue: captureQueue)
 
         guard session.canAddOutput(output) else {
-            emitEvent(["event": "error", "code": "capture_failed", "message": "The microphone can't be recorded from"])
+            emitEvent(["event": "error", "code": "capture_failed", "message": "apack couldn't record from the microphone"])
             return
         }
         session.addOutput(output)
@@ -131,7 +131,7 @@ class SpeechHelper: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
         requestAuthorization { [weak self] authorized in
             guard let self = self else { return }
             if !authorized {
-                self.emitEvent(["event": "error", "code": "not_authorized", "message": "apack may not use the microphone or speech recognition. Turn it on under both in System Settings → Privacy & Security."])
+                self.emitEvent(["event": "error", "code": "not_authorized", "message": "apack isn't allowed to use the microphone or speech recognition. Allow both in System Settings → Privacy & Security."])
                 exit(1)
             }
             self.emitEvent(["event": "ready"])
