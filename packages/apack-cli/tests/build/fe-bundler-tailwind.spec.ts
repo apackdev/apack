@@ -209,17 +209,9 @@ describe('pack FE Tailwind setup', () => {
   });
 
   /**
-   * An unparseable tsconfig fails the build, and nothing in this build reads that file to say so.
-   *
-   * The case has been rewritten twice for the same reason each time — it was pinning a *mechanism* rather
-   * than a property. It began as a block comment, because the alias reader's line-comment stripping could
-   * not parse one and the build carried on without the aliases; when that reader moved to TypeScript's own
-   * (`c9033ebd7`) it became a tsconfig no reader can make sense of, warning and then failing; and now the
-   * reader is gone entirely, packs naming their own modules with `#` subpath imports, so there is no warning
-   * left to assert.
-   *
-   * What survived all three is the property worth having: **Vite parses the pack's tsconfig itself and
-   * refuses it.** That does not depend on anything this repo wrote.
+   * An unparseable tsconfig fails the build, though nothing of this repo's reads that file: a pack names its own
+   * modules with `#` subpath imports, so there is no alias to take from it. **Vite parses the pack's tsconfig itself
+   * and refuses it.**
    */
   it('does not build a pack whose tsconfig cannot be parsed', async () => {
     const packDir = makePack({});

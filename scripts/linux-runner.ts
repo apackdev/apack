@@ -91,13 +91,11 @@ if (docker(['image', 'inspect', IMAGE]).status !== 0) {
 /**
  * Work volumes whose checkout is gone.
  *
- * A volume is keyed by a hash of the checkout's path, so nothing could tell an abandoned volume from a live one
- * — a deleted worktree's `node_modules` and platform builds simply stayed for ever, and one of them reached
- * 40 GB. `CHECKOUT_FILE` carries the path, so "that directory no longer exists" is a fact this can check rather
- * than a guess about age or size.
+ * A volume is keyed by a hash of the checkout's path, which tells nobody whose it is, and a deleted worktree's holds
+ * its `node_modules` and platform builds for ever: one reached 40 GB. `CHECKOUT_FILE` carries the path, so "that
+ * directory no longer exists" is a fact this can check rather than a guess about age or size.
  *
- * A volume with no such file yet is left alone: it has not synced since this was added, so nothing says whose it
- * is. One run of its own checkout names it, and it becomes prunable like the rest.
+ * A volume without that file is left alone, since nothing says whose it is. A run of its own checkout writes it.
  *
  * **Removal is left to Docker to refuse.** A volume a container still has mounted cannot be removed and the
  * error is ignored, so a run in another checkout is never disturbed by this one tidying up.

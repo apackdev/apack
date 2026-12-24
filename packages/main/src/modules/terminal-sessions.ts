@@ -19,9 +19,8 @@ import { holdTerminalSessions } from '@apackdev/host/services';
  *
  * **A failure here is logged and nothing else.** The broker binary is absent in a checkout that has not
  * staged it into its package, and refusing to start the app over a terminal would be wildly out of
- * proportion. What is lost is persistence across an API restart, not safety: with no owner the broker ends its sessions when the
- * last client leaves, which is what it has always done and is why getting this wrong cannot leave a shell
- * running after the app is gone.
+ * proportion. What is lost is persistence across an API restart, not safety: with no owner the broker ends its
+ * sessions when the last client leaves, so getting this wrong cannot leave a shell running after the app is gone.
  */
 export async function holdTerminalSessionsForTheApp(app: App): Promise<void> {
   try {

@@ -79,13 +79,11 @@ describe('the environment rows', () => {
 /**
  * **Which data dirs have a live app, on the rows that are not profiles.**
  *
- * The live evidence for this was one `development` row, and launching an app on each of the four is not
- * available: `production` is the user's real data. So the `resolve` seam answers for all four here, each
- * with a real session file and a real `api-runtime.json`, and the live run covers the one row a person can safely
- * have an app on.
+ * No app can be launched on each of the four: `production` is the user's real data. So the `resolve` seam answers for
+ * all four here, each with a real session file and a real `api-runtime.json`.
  *
  * It is the same two fields a profile row reads, so a reader learns one rule — which is why the assertion
- * is on the printed line rather than on the row object: the wording is the thing that scrolled away.
+ * is on the printed line rather than on the row object: the wording is what a person reads.
  */
 describe('a live app on an environment row', () => {
   /** What makes a dir look occupied: the API's `api-runtime.json`, which is what `dataDirInUse` reads. */
@@ -247,8 +245,7 @@ describe('the listing', () => {
     fs.writeFileSync(path.join(ephemeralDir, '.apack-profile.json'), JSON.stringify({ created: '', pid: 4242 }));
 
     list(dirs, { sizes: false, all: false, resolve, bytes });
-    // The full name: the command's own hint says "the throwaway ones", and the first version of this case
-    // matched that instead of the profile
+    // By its whole name, since the command's own hint says "the throwaway ones"
     expect(printed()).not.toContain('4242-throwaway');
 
     vi.mocked(console.log).mockClear();
