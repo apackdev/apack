@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { isEqual, removeIn, SettingsRefusedError, settingsProblems, setIn } from '../../../src/features/settings/document.ts';
+import { isEqual } from '@apackdev/sdk/utils/pure';
+import { removeIn, SettingsRefusedError, settingsProblems, setIn } from '../../../src/features/settings/document.ts';
 
 const check = settingsProblems;
 

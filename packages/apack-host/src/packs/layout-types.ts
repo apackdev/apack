@@ -1,22 +1,17 @@
 import type { PackManifest } from '@apackdev/sdk/framework';
 
-/** A pack whose frontend a window loads (the `catalog` view of `host/packs`) */
+/** A pack whose code runs, as the windows are told of it */
 export interface LoadedPackEntry {
   id: string;
-  /** Host-issued accepted runtime identity, independent of build content identity. */
+  /** Made anew each time the pack's code is registered, so a window tells a pack that was started again from the one it knew */
   registrationId: string;
-  /** Declaration identity of the active backend; frontend bindings must match it. */
-  declarationRevision: string;
-  /** Accepted declarations of the active backend, used to validate frontend binding membership. */
-  manifest?: PackManifest;
-  /** Verified accepted build identity; native host registrations have no installed build. */
+  /** What its running code was bound to, which a window binds its frontend to */
+  manifest: PackManifest;
+  /** Which build of it runs. The app's own pack has none */
   buildRevision?: string;
-  name: string;
-  version: string;
-  /** The pack's runtime/fe.js, when it has one */
+  /** Its frontend and its styles, for a pack that has them, in its folder */
   feEntry?: string;
-  /** The pack's runtime/fe.css, when it has one */
   feStyles?: string;
-  /** Explicit source delivery for apack pack dev; never used by an installed build request. */
+  /** Where `apack pack dev` serves its frontend from source */
   developmentBaseUrl?: string;
 }

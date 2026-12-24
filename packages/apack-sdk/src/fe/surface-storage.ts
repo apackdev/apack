@@ -6,8 +6,6 @@ export interface SurfaceStorage {
   get(name: string): string | null;
   set(name: string, value: string): void;
   remove(name: string): void;
-  /** The names this surface has stored, for the few callers that sweep their own keys */
-  names(): string[];
 }
 
 /**
@@ -32,9 +30,5 @@ export function surfaceStorage(ref: FeatureRef, storage: Storage = localStorage)
     remove: (name) => {
       storage.removeItem(prefix + name);
     },
-    names: () =>
-      Array.from({ length: storage.length }, (_, i) => storage.key(i))
-        .filter((key): key is string => key !== null && key.startsWith(prefix))
-        .map((key) => key.slice(prefix.length)),
   };
 }

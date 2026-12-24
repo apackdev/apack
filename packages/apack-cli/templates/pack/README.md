@@ -24,12 +24,12 @@ chat commands, services, migrations.
 | `npm run build` | Compile the pack to `dist/` |
 | `npm test` | Unit tests, against the pack's own runtime in memory |
 | `npm run test:app -- --host <path>` | The Playwright suite in `tests/e2e/`, in an apack checkout or `.app` with this pack installed |
-| `npm run typecheck` | `tsc --noEmit` |
+| `npm run typecheck` | The types, the pages' as well |
 | `npm run validate` | Check what the pack defines and what its code may say, without building |
 | `npm run dev` | Build, install into the development app, and reload it on a change |
 
 ## Releasing
 
-`apack pack build --release` and `apack pack export --out release` write `<id>-<version>.tgz` and its `.sha256`. Attach
-both to a GitHub release tagged with the version in `package.json` (`v1.2.3`): `apack pack install <owner>/<repo>` installs
-from there.
+`apack pack build --release` and `apack pack export --out release` write `<id>-<version>.tgz`, with its `.sha256` and its
+`.integrity.json` beside it. Attach all three to a GitHub release tagged with the version in `package.json` (`v1.2.3`):
+`apack pack install <owner>/<repo>` installs from there, and the app finds the next one there.

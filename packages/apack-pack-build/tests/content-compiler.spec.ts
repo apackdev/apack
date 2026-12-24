@@ -1,24 +1,19 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { compilePack, CONTENT_INDEX_FILE } from '../src/content-compiler.ts';
-import type { CompilePackOptions } from '../src/types.ts';
-import type { PackManifest } from '@apackdev/pack-format';
-import { buildPackConfigFromManifest } from '../src/manifest-bridge.ts';
-import type { ContentDependency } from '../src/content/resolve.ts';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { ContentCompileContext } from '@apackdev/sdk/build';
+import { CONTENT_INDEX_FILE } from '@apackdev/sdk/content';
+import type { ContentFormat } from '@apackdev/sdk/define';
+import { compileContent, type ContentToCompile } from '../src/content-compiler.ts';
 
 let root: string;
 let out: string;
 beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-content-compiler-'));
   out = path.join(root, 'dist');
-  vi.spyOn(console, 'log').mockImplementation(() => {});
 });
-afterEach(() => {
-  fs.rmSync(root, { recursive: true, force: true });
-  vi.restoreAllMocks();
-});
+afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
 
 function write(file: string, content: string): void {
   fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
@@ -26,64 +21,16 @@ function write(file: string, content: string): void {
 }
 
 const read = (file: string) => JSON.parse(fs.readFileSync(path.join(out, file), 'utf-8'));
+const recordsOf = (key: string) => read(`${key}.content.json`).records;
 
-// Content with no items is how a pack removes what it wrote, so a path nothing is at can't compile to that
-it.each([
-  ['markdown-tree', { format: 'markdown-tree', entity: 'Memo' }],
-  ['json', { format: 'json', entity: 'Memo' }],
-  ['compiler', { compiler: 'compile.mjs', entity: 'Memo' }],
-])('refuses a source of a %s format that is missing instead of indexing nothing', async (_kind, format) => {
-  write('compile.mjs', 'export default () => [];');
-  await expect(compile({ memos: format }, { memos: { path: 'content/moved', format: 'memos' } })).rejects.toThrow(
-    `Content "memos": source path does not exist: ${path.join(root, 'content/moved')}`,
-  );
-  expect(fs.existsSync(path.join(out, CONTENT_INDEX_FILE))).toBe(false);
-});
+/** Compiles these sources of a pack, as `apack pack build` does */
+const compile = (sources: Record<string, ContentToCompile>): Promise<Record<string, number>> =>
+  compileContent({ packDir: root, outputDir: out, content: { packId: 'demo', sources }, log: () => {} });
 
-it('refuses a dataset that is missing', async () => {
-  await expect(
-    compileDatasets({ glossary: { format: 'json' } }, { glossary: { path: 'content/glossary.json', format: 'glossary' } }),
-  ).rejects.toThrow('Content "glossary": source path does not exist');
-});
+/** A source of the pack's own, in this format */
+const own = (from: string, format: ContentFormat): ContentToCompile => ({ path: from, format, entities: [format.entity].flat() });
 
-it('compiles a folder with nothing in it to no items', async () => {
-  fs.mkdirSync(path.join(root, 'content/memos'), { recursive: true });
-  expect(
-    (await compile({ memos: { format: 'markdown-tree', entity: 'Memo' } }, { memos: { path: 'content/memos', format: 'memos' } })).counts,
-  ).toEqual({ memos: 0 });
-});
-
-/** Compiles a pack whose apack.json has these content.formats and content.sources, as apack pack build does */
-async function compile(
-  formats: Record<string, unknown>,
-  sources: Record<string, unknown>,
-  options: {
-    dependencies?: ReadonlyMap<string, ContentDependency>;
-    importModule?: CompilePackOptions['importModule'];
-    manifest?: Record<string, unknown>;
-    asDatasets?: boolean;
-  } = {},
-) {
-  const manifest = {
-    id: 'demo',
-    name: 'Demo',
-    version: '1.0.0',
-    content: { formats, ...(options.asDatasets ? { datasets: sources } : { sources }) },
-    ...options.manifest,
-  } as unknown as PackManifest;
-  return compilePack({
-    packDir: root,
-    outputDir: out,
-    importModule: options.importModule,
-    packConfig: await buildPackConfigFromManifest(manifest, root, { dependencies: options.dependencies }),
-  });
-}
-
-/** The same, declaring the entries under `content.datasets` */
-const compileDatasets = (formats: Record<string, unknown>, sources: Record<string, unknown>, options: Parameters<typeof compile>[2] = {}) =>
-  compile(formats, sources, { ...options, asDatasets: true });
-
-const memosFormat = {
+const MEMOS = {
   format: 'markdown-tree',
   entity: 'Memo',
   identity: ['title', 'parent'],
@@ -94,282 +41,230 @@ const memosFormat = {
     pinned: { from: 'frontmatter.pinned', default: false },
     body: { from: 'body' },
   },
-};
+} as const satisfies ContentFormat;
+const memos = (changes: object = {}) => own('content/memos', { ...MEMOS, ...changes });
 
-describe('compilePack', () => {
-  it("compiles an entry with its format's settings, copies media and indexes it", async () => {
+describe('a source with nothing at its path', () => {
+  // Content with no items is how a pack removes what it wrote, so a path nothing is at can't compile to that
+  it.each<[string, ContentFormat]>([
+    ['a folder of Markdown files', MEMOS],
+    ['a list in JSON', { format: 'json', entity: 'Tag', identity: ['name'] }],
+    ["what the pack's own compiler reads", { compile: () => [], entity: 'Color', identity: ['name'] }],
+  ])('is refused: %s', async (_, format) => {
+    await expect(compile({ items: own('moved', format) })).rejects.toThrow(
+      `Content "items": source path does not exist: ${path.join(root, 'moved')}`,
+    );
+    expect(fs.existsSync(path.join(out, CONTENT_INDEX_FILE))).toBe(false);
+  });
+
+  it('is not a folder with nothing in it, which compiles to no items', async () => {
+    fs.mkdirSync(path.join(root, 'content/memos'), { recursive: true });
+    expect(await compile({ memos: memos() })).toEqual({ memos: 0 });
+  });
+});
+
+describe('a folder of Markdown files', () => {
+  it('becomes the entities its format says, with its media beside them and an index of both', async () => {
     write('content/memos/first.md', '---\ntitle: 2024\npinned: true\n---\nHello ![pic](media/pic.png)\n');
     write('content/memos/group/index.md', '---\ntitle: Group\n---\nGroup body\n');
     write('content/memos/group/child-memo.md', 'Child body\n');
     write('content/memos/media/pic.png', 'PNG');
-    const result = await compile({ memos: memosFormat }, { memos: { path: 'content/memos', format: 'memos' } });
+    const counts = await compile({ memos: memos() });
 
-    const { records } = read('memos.content.json');
-    expect(records.map((r: { title: string }) => r.title)).toEqual(['2024', 'Group']);
-    expect(records[0]).toMatchObject({
+    const [first, group] = recordsOf('memos');
+    expect(first).toEqual({
       entity: 'Memo',
       title: '2024',
       pinned: true,
       body: 'Hello ![pic](media/pic.png)\n',
       contentHash: expect.stringMatching(/^[0-9a-f]{16}$/),
     });
-    expect(records[1].children).toEqual([expect.objectContaining({ entity: 'Memo', title: 'child memo', pinned: false })]);
+    expect(group).toMatchObject({ title: 'Group', children: [{ entity: 'Memo', title: 'child memo', pinned: false }] });
     expect(fs.readFileSync(path.join(out, 'media/memos/pic.png'), 'utf-8')).toBe('PNG');
     expect(read(CONTENT_INDEX_FILE)).toEqual({
       version: 1,
       packId: 'demo',
-      entries: [
-        { key: 'memos', written: true, identity: ['title', 'parent'], count: 3, items: [{ key: '2024' }, { key: 'Group', childCount: 1 }] },
-      ],
+      entries: [{ key: 'memos', identity: ['title', 'parent'], count: 3, items: [{ key: '2024' }, { key: 'Group', childCount: 1 }] }],
     });
-    expect(result.counts).toEqual({ memos: 3 });
+    expect(counts).toEqual({ memos: 3 });
   });
 
-  it('gives empty frontmatter values the default', async () => {
+  it('makes a folder an entity of its own where the format says one', async () => {
+    write('content/memos/group/child.md', 'Child body\n');
+    await compile({ memos: { ...memos({ tree: { branchEntity: 'Folder' } }), entities: ['Memo', 'Folder'] } });
+    expect(recordsOf('memos')).toMatchObject([{ entity: 'Folder', title: 'group', children: [{ entity: 'Memo', title: 'child' }] }]);
+  });
+
+  // The app looks again at an item whose hash has moved, and at what is in a folder whose own has
+  it('has a hash for each item, which moves with what the item says and with what is in it', async () => {
+    const hashes = async () => {
+      await compile({ memos: memos() });
+      const [group] = recordsOf('memos');
+      return { group: group.contentHash, child: group.children[0].contentHash };
+    };
+    write('content/memos/group/index.md', '---\ntitle: Group\n---\nGroup body\n');
+    write('content/memos/group/child.md', 'Child body\n');
+    const written = await hashes();
+    expect(await hashes()).toEqual(written);
+
+    write('content/memos/group/index.md', '---\ntitle: Group\npinned: true\n---\nGroup body\n');
+    const pinned = await hashes();
+    expect(pinned).toEqual({ group: expect.not.stringMatching(written.group), child: written.child });
+
+    write('content/memos/group/child.md', 'Another body\n');
+    const edited = await hashes();
+    expect(edited.child).not.toBe(pinned.child);
+    expect(edited.group).not.toBe(pinned.group);
+  });
+
+  it('takes what is written and left empty for not said', async () => {
     write('content/memos/blank.md', '---\ntitle:\npinned:\n---\nBlank\n');
     write('content/memos/empty-string.md', '---\ntitle: ""\n---\nEmpty\n');
-    await compile({ memos: memosFormat }, { memos: { path: 'content/memos', format: 'memos' } });
-    const { records } = read('memos.content.json');
-    expect(records.map((r: { title: string; pinned: boolean }) => [r.title, r.pinned])).toEqual([
-      ['blank', false],
-      ['empty string', false],
+    await compile({ memos: memos() });
+    expect(recordsOf('memos')).toMatchObject([
+      { title: 'blank', pinned: false },
+      { title: 'empty string', pinned: false },
     ]);
   });
 
-  it("skips only the format's media directory: a notes folder named media is written", async () => {
+  it('leaves out its media folder and no other: one named media in it is written like any', async () => {
     write('content/memos/media/index.md', '---\ntitle: Media notes\n---\n');
     write('content/memos/media/clip.md', 'Clip\n');
     write('content/memos/assets/pic.png', 'PNG');
     write('content/memos/assets/stray.md', 'Not a memo\n');
-    await compile({ memos: { ...memosFormat, media: 'assets' } }, { memos: { path: 'content/memos', format: 'memos' } });
-    const { records } = read('memos.content.json');
-    expect(records.map((r: { title: string; children?: Array<{ title: string }> }) => [r.title, r.children?.map((c) => c.title)])).toEqual([
-      ['Media notes', ['clip']],
-    ]);
+    await compile({ memos: memos({ media: 'assets' }) });
+    expect(recordsOf('memos')).toMatchObject([{ title: 'Media notes', children: [{ title: 'clip' }] }]);
     expect(fs.readdirSync(path.join(out, 'media/memos'))).toEqual(['pic.png', 'stray.md']);
 
-    // Without a media directory, nothing is skipped
-    await compile({ memos: { ...memosFormat, media: undefined } }, { memos: { path: 'content/memos', format: 'memos' } });
-    expect(read('memos.content.json').records.map((r: { title: string }) => r.title)).toEqual(['assets', 'Media notes']);
+    await compile({ memos: memos({ media: undefined }) });
+    expect(recordsOf('memos')).toMatchObject([{ title: 'assets' }, { title: 'Media notes' }]);
   });
 
-  it('reads frontmatter with CRLF line endings or a byte order mark', async () => {
+  // It is copied whole, so one that led out of the source would put files into the build that nobody meant to ship
+  it.each(['..', '../../secrets', '/etc', '.'])('refuses %s as the media in it', async (media) => {
+    write('content/memos/first.md', 'Hello\n');
+    write('secrets/key.txt', 'secret');
+    await expect(compile({ memos: memos({ media }) })).rejects.toThrow(
+      `Content "memos": its media "${media}" has to be a folder inside it`,
+    );
+    expect(fs.existsSync(path.join(out, 'media'))).toBe(false);
+  });
+
+  it('may have CRLF line endings or a byte order mark', async () => {
     write('content/memos/crlf.md', '---\r\ntitle: Windows\r\npinned: true\r\n---\r\nBody\r\n');
     write('content/memos/bom.md', '\uFEFF---\ntitle: Marked\n---\nBody\n');
-    await compile({ memos: memosFormat }, { memos: { path: 'content/memos', format: 'memos' } });
-    expect(
-      read('memos.content.json').records.map((r: { title: string; pinned: boolean; body: string }) => [r.title, r.pinned, r.body]),
-    ).toEqual([
-      ['Marked', false, 'Body\n'],
-      ['Windows', true, 'Body\r\n'],
+    await compile({ memos: memos() });
+    expect(recordsOf('memos')).toMatchObject([
+      { title: 'Marked', pinned: false, body: 'Body\n' },
+      { title: 'Windows', pinned: true, body: 'Body\r\n' },
     ]);
   });
+});
 
-  it("replaces its earlier output: a dropped key or media doesn't linger, other files in the dir stay", async () => {
+describe('what an earlier run wrote', () => {
+  it("is gone: a dropped key or its media doesn't linger, and other files in the folder stay", async () => {
     write('content/memos/first.md', 'Hello\n');
     write('content/memos/media/pic.png', 'PNG');
-    await compile({ memos: memosFormat }, { memos: { path: 'content/memos', format: 'memos' } });
-    fs.mkdirSync(path.join(out, 'runtime'));
-    fs.writeFileSync(path.join(out, 'runtime/index.cjs'), '');
-    fs.writeFileSync(path.join(out, 'notes.json'), '{}');
+    await compile({ memos: memos() });
+    write('dist/runtime/index.cjs', '');
+    write('dist/notes.json', '{}');
 
     fs.rmSync(path.join(root, 'content/memos/media'), { recursive: true });
-    await compile({ memos: memosFormat }, { notes: { path: 'content/memos', format: 'memos' } });
+    await compile({ notes: memos() });
     expect(fs.readdirSync(out).sort()).toEqual([CONTENT_INDEX_FILE, 'notes.content.json', 'notes.json', 'runtime']);
-
-    // A failed compile leaves no content from the previous one
-    write('content/items.json', JSON.stringify([{ entity: 'Other', name: 'x' }]));
-    await expect(
-      compile({ items: { format: 'json', entity: 'Item' } }, { items: { path: 'content/items.json', format: 'items' } }),
-    ).rejects.toThrow(/isn't one of Item/);
-    expect(fs.readdirSync(out).sort()).toEqual(['notes.json', 'runtime']);
   });
 
-  it("compiles with the pack's own compiler module, which may leave contentHash to the default", async () => {
-    write('content/tags.txt', 'red\nblue\n');
+  it('is gone when this one fails too', async () => {
+    write('content/memos/first.md', 'Hello\n');
+    await compile({ memos: memos() });
+    write('content/items.json', JSON.stringify([{ entity: 'Other', name: 'x' }]));
+    await expect(compile({ items: own('content/items.json', { format: 'json', entity: 'Item', identity: ['name'] }) })).rejects.toThrow();
+    expect(fs.readdirSync(out)).toEqual([]);
+  });
+});
+
+describe('a list in JSON', () => {
+  const items = (entity: string | string[] = 'Item') => own('content/items.json', { format: 'json', entity, identity: ['name'] });
+
+  it('becomes the entity its format says, unless an item says another of them', async () => {
+    write('content/items.json', JSON.stringify([{ name: 'a', children: [{ name: 'b' }] }]));
+    await compile({ items: items() });
+    expect(recordsOf('items')).toMatchObject([{ entity: 'Item', name: 'a', children: [{ entity: 'Item', name: 'b' }] }]);
+
     write(
-      'compile-tags.mjs',
-      `import * as fs from 'node:fs';
-export default ({ path, key }) => fs.readFileSync(path, 'utf-8').trim().split('\\n').map((name) => ({ entity: 'Tag', name, key }));`,
+      'content/items.json',
+      JSON.stringify({
+        records: [
+          { entity: 'Item', name: 'a' },
+          { entity: 'Part', name: 'b' },
+        ],
+      }),
     );
-    const importModule = vi.fn((file: string) => import(file));
-    await compile(
-      { tags: { compiler: 'compile-tags.mjs', entity: 'Tag', identity: ['name'] } },
-      { tags: { path: 'content/tags.txt', format: 'tags' } },
-      { importModule },
+    await compile({ items: items(['Item', 'Part']) });
+    expect(recordsOf('items')).toMatchObject([{ entity: 'Item' }, { entity: 'Part' }]);
+  });
+
+  it('is refused for an item that is none of its entities, with everything else that is wrong', async () => {
+    write('content/items.json', JSON.stringify([{ entity: 'Other', children: [{ entity: 'Item' }, { entity: 'Else' }] }]));
+    write('content/parts.json', JSON.stringify([{ name: 'nothing said' }]));
+    const parts = own('content/parts.json', { format: 'json', entity: ['Part', 'Item'], identity: ['name'] });
+    await expect(compile({ items: items(), parts })).rejects.toThrow(
+      `The pack's content doesn't compile:
+  ✗ items: items[0]: entity "Other" isn't one of Item
+  ✗ items: items[0].children[1]: entity "Else" isn't one of Item
+  ✗ parts: items[0]: entity is missing`,
     );
-    expect(importModule).toHaveBeenCalledWith(path.join(root, 'compile-tags.mjs'));
-    expect(read('tags.content.json').records).toEqual([
+  });
+});
+
+describe("a pack's own compiler", () => {
+  const tags = (compileTags: (context: ContentCompileContext) => unknown) =>
+    own('content/tags.txt', {
+      compile: compileTags as Extract<ContentFormat, { compile: unknown }>['compile'],
+      entity: 'Tag',
+      identity: ['name'],
+    });
+
+  it('reads the source itself, and says of an item neither its hash nor the one entity there is', async () => {
+    write('content/tags.txt', 'red\nblue\n');
+    const lines = ({ path: file, key }: ContentCompileContext) =>
+      fs
+        .readFileSync(file, 'utf-8')
+        .trim()
+        .split('\n')
+        .map((name) => ({ name, key }));
+    await compile({ tags: tags(lines) });
+    expect(recordsOf('tags')).toEqual([
       { entity: 'Tag', name: 'red', key: 'tags', contentHash: expect.stringMatching(/^[0-9a-f]{16}$/) },
       { entity: 'Tag', name: 'blue', key: 'tags', contentHash: expect.stringMatching(/^[0-9a-f]{16}$/) },
     ]);
   });
 
-  it("compiles this pack's sources with a dependency's format and its bundled compiler export", async () => {
-    write('content/team/plan.md', '---\ntitle: Plan\n---\nShip\n');
-    write('content/team.txt', 'red\n');
-    write(
-      'deps/base-pack/build/content-compilers.mjs',
-      `import * as fs from 'node:fs';
-export const tags = ({ path }) => fs.readFileSync(path, 'utf-8').trim().split('\\n').map((name) => ({ entity: 'Tag', name }));`,
-    );
-    const base = {
-      id: 'base-pack',
-      name: 'Base',
-      version: '1.0.0',
-      content: { formats: { memos: memosFormat, tags: { compiler: 'src/content/compilers/tags.ts', entity: 'Tag', identity: ['name'] } } },
-    } as unknown as PackManifest;
-    const dependencies = new Map([['base-pack', { manifest: base, buildDir: path.join(root, 'deps/base-pack/build') }]]);
-    const importModule = vi.fn((file: string) => import(file));
-    await compile(
-      {},
-      {
-        team: { path: 'content/team', format: 'base-pack:memos' },
-        colors: { path: 'content/team.txt', format: 'base-pack:tags' },
-      },
-      { dependencies, importModule, manifest: { dependencies: { 'base-pack': '*' } } },
-    );
-
-    expect(read('team.content.json').records).toEqual([expect.objectContaining({ entity: 'Memo', title: 'Plan', body: 'Ship\n' })]);
-    expect(importModule).toHaveBeenCalledWith(path.join(root, 'deps/base-pack/build/content-compilers.mjs'));
-    expect(read('colors.content.json').records).toEqual([{ entity: 'Tag', name: 'red', contentHash: expect.any(String) }]);
-  });
-
-  it("fails clearly when a dependency's compiler export or build dir is missing", async () => {
-    write('content/team.txt', 'red\n');
-    write('deps/base-pack/build/content-compilers.mjs', 'export const other = () => [];');
-    const base = {
-      id: 'base-pack',
-      name: 'Base',
-      version: '1.0.0',
-      content: { formats: { tags: { compiler: 'src/tags.ts', entity: 'Tag' } } },
-    } as unknown as PackManifest;
-    const content = { colors: { path: 'content/team.txt', format: 'base-pack:tags' } };
-    const manifest = { dependencies: { 'base-pack': '*' } };
-    await expect(
-      compile({}, content, {
-        manifest,
-        dependencies: new Map([['base-pack', { manifest: base, buildDir: path.join(root, 'deps/base-pack/build') }]]),
-      }),
-    ).rejects.toThrow(/format "base-pack:tags" has no compiler export "tags"/);
-    await expect(compile({}, content, { manifest, dependencies: new Map([['base-pack', { manifest: base }]]) })).rejects.toThrow(
-      /format "base-pack:tags" compiles with a module, but its pack's build dir wasn't resolved/,
-    );
-    // Built before it bundled its content compilers (or the bundle failed)
-    await expect(
-      compile({}, content, {
-        manifest,
-        dependencies: new Map([['base-pack', { manifest: base, buildDir: path.join(root, 'deps/unbuilt/build') }]]),
-      }),
-    ).rejects.toThrow(
-      /format "base-pack:tags" compiles with base-pack's content compilers, but .*deps\/unbuilt\/build\/content-compilers\.mjs doesn't exist: build base-pack first/,
-    );
-  });
-
-  it("fails, naming the record, when a compiler module's output isn't an array of records", async () => {
+  it.each<[unknown, string[]]>([
+    [{ records: [] }, ['output is an object, not a list of items']],
+    [
+      [{ entity: 'Tag' }, 'b', null],
+      ['output[1] is a string, not an item', 'output[2] is null, not an item'],
+    ],
+    [
+      [{ entity: 1, contentHash: 2, children: [{ entity: 'Tag' }, 3] }],
+      ["output[0].entity isn't a string", "output[0].contentHash isn't a string", 'output[0].children[1] is a number, not an item'],
+    ],
+  ])('is refused by name for an answer that holds no items: %j', async (answer, problems) => {
     write('content/tags.txt', 'red\n');
-    const tags = (body: string) => {
-      write('compile-tags.mjs', `export default () => (${body});`);
-      return compile(
-        { tags: { compiler: 'compile-tags.mjs', entity: 'Tag' } },
-        { tags: { path: 'content/tags.txt', format: 'tags' } },
-        {
-          // A fresh module each time: the import cache would return the first
-          importModule: (file: string) => import(`${file}?v=${Math.random()}`),
-        },
-      );
-    };
-    await expect(tags(`{ records: [] }`)).rejects.toThrow(
-      /tags: compiler "tags" \(.*compile-tags\.mjs\) returned bad records: output is object, not an array of records/,
-    );
-    await expect(tags(`[{ entity: 'Tag', name: 'a' }, 'b', null]`)).rejects.toThrow(
-      /output\[1\] is string, not a record object[\s\S]*output\[2\] is null, not a record object/,
-    );
-    await expect(tags(`[{ entity: 1, contentHash: 2, children: [{ entity: 'Tag' }, 3] }]`)).rejects.toThrow(
-      /output\[0\]\.entity isn't a string[\s\S]*output\[0\]\.contentHash isn't a string[\s\S]*output\[0\]\.children\[1\] is number, not a record object/,
-    );
-    await expect(tags(`[{ entity: 'Tag', name: 'a', children: [] }]`)).resolves.toBeDefined();
+    const said = problems.map((problem) => `  ✗ tags: its \`compile\` answers bad items: ${problem}`).join('\n');
+    await expect(compile({ tags: tags(() => answer) })).rejects.toThrow(said);
   });
 
-  it('passes compileMarkdownTree on ContentCompileContext to custom compiler modules', async () => {
+  it('can read a folder of Markdown files the way the format does', async () => {
     write('content/notes/hello.md', '---\ntitle: Hello\n---\nBody text\n');
-    write(
-      'compile-notes.mjs',
-      `export default ({ path: sourcePath, compileMarkdownTree }) => compileMarkdownTree(sourcePath).map(({ name, frontmatter, body }) => ({
-      entity: 'Note', title: frontmatter.title ?? name, body: body.trim(),
-    }));`,
-    );
-    await compile(
-      { notes: { compiler: 'compile-notes.mjs', entity: 'Note', identity: ['title'] } },
-      { notes: { path: 'content/notes', format: 'notes' } },
-      { importModule: (file: string) => import(`${file}?v=${Math.random()}`) },
-    );
-    expect(read('notes.content.json').records).toEqual([
-      { entity: 'Note', title: 'Hello', body: 'Body text', contentHash: expect.any(String) },
-    ]);
-  });
-
-  it("fails when a compiled record's entity isn't one the format declares", async () => {
-    write('content/items.json', JSON.stringify([{ entity: 'Other', name: 'x' }]));
-    await expect(
-      compile({ items: { format: 'json', entity: 'Item' } }, { items: { path: 'content/items.json', format: 'items' } }),
-    ).rejects.toThrow(/Content "items" records\[0\]: entity "Other" isn't one of Item/);
-  });
-
-  /**
-   * **A dataset is compiled and indexed as unwritten**, which is the whole of what `content.datasets`
-   * buys: the same compilation, and no applier to find nothing to do.
-   */
-  it('compiles a dataset and indexes it as unwritten', async () => {
-    write('content/glossary.json', JSON.stringify([{ question: 'Why?' }]));
-    await compileDatasets({ glossary: { format: 'json' } }, { glossary: { path: 'content/glossary.json', format: 'glossary' } });
-    expect(read('glossary.content.json').records).toEqual([{ question: 'Why?', contentHash: expect.any(String) }]);
-    expect(read(CONTENT_INDEX_FILE).entries).toEqual([{ key: 'glossary', written: false, count: 1, items: [] }]);
-  });
-
-  /** And the two sections are not interchangeable: each refuses the other's shape rather than compiling it */
-  it('refuses a source whose format writes nothing, and a dataset whose format writes something', async () => {
-    write('content/glossary.json', JSON.stringify([{ question: 'Why?' }]));
-    await expect(
-      compile({ glossary: { format: 'json' } }, { glossary: { path: 'content/glossary.json', format: 'glossary' } }),
-    ).rejects.toThrow(/declares no entity, so nothing is written — declare it under content\.datasets instead/);
-    await expect(
-      compileDatasets({ items: { format: 'json', entity: 'Item' } }, { items: { path: 'content/glossary.json', format: 'items' } }),
-    ).rejects.toThrow(/declares an entity, so it is content — declare it under content\.sources instead/);
-  });
-
-  it('compiles content keys named like PackConfig fields as content', async () => {
-    write('content/name.json', JSON.stringify([{ entity: 'Item', label: 'a' }]));
-    write('content/setup.json', JSON.stringify([{ entity: 'Item', label: 'b' }]));
-    // Through apack.json alone, as compilePack reads it without a packConfig
-    write(
-      'apack.json',
-      JSON.stringify({
-        id: 'demo',
-        name: 'Demo',
-        version: '1.0.0',
-        content: {
-          formats: { items: { format: 'json', entity: 'Item', identity: ['label'] } },
-          sources: {
-            name: { path: 'content/name.json', format: 'items' },
-            setup: { path: 'content/setup.json', format: 'items' },
-          },
-        },
-      }),
-    );
-    const result = await compilePack({ packDir: root, outputDir: out });
-    expect(result.counts).toEqual({ name: 1, setup: 1 });
-    expect(read('name.content.json').records[0].label).toBe('a');
-    expect(read('setup.content.json').records[0].label).toBe('b');
-  });
-
-  it('indexes a source with a pack applier as written, whatever its format writes', async () => {
-    write('content/theme.json', JSON.stringify([{ name: 'defaults', description: 'Theme defaults', theme: 'dark' }]));
-    const formats = { theme: { format: 'json', entity: 'Theme' } };
-    await compile(formats, { theme: { path: 'content/theme.json', format: 'theme', applier: 'src/content/theme.ts' } });
-    expect(read('theme.content.json').records).toEqual([expect.objectContaining({ name: 'defaults', theme: 'dark' })]);
-    expect(read(CONTENT_INDEX_FILE).entries).toEqual([
-      { key: 'theme', written: true, count: 1, items: [{ key: 'defaults', description: 'Theme defaults' }] },
-    ]);
+    const notes: ContentFormat = {
+      entity: 'Note',
+      identity: ['title'],
+      compile: ({ path: folder, compileMarkdownTree }) =>
+        compileMarkdownTree(folder).map(({ frontmatter, body }) => ({ entity: 'Note', title: frontmatter.title, body: body.trim() })),
+    };
+    await compile({ notes: own('content/notes', notes) });
+    expect(recordsOf('notes')).toEqual([{ entity: 'Note', title: 'Hello', body: 'Body text', contentHash: expect.any(String) }]);
   });
 });

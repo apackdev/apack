@@ -4,16 +4,16 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createNativePackTestRegistry } from '@apackdev/host/testing';
 import { untypedCreate, untypedQuery } from '@apackdev/sdk/ears';
 import { resetTestData, startTestRuntime, takeSystemErrors } from '@apackdev/sdk/testing';
 import { createDeveloper } from '../../../src/features/index.ts';
 import type { DataRows, SavedQuery } from '../../../src/features/developer/data.ts';
 import type { LogPage } from '../../../src/features/developer/logs.ts';
+import { createPackRegistry } from '../../../src/packs/registry.ts';
 import { runHostFeatures } from '../host-features.ts';
 import { PAGES } from './pages.ts';
 
-const registry = createNativePackTestRegistry();
+const registry = createPackRegistry();
 startTestRuntime({ packs: registry, ...PAGES });
 
 let host: ReturnType<typeof runHostFeatures>;

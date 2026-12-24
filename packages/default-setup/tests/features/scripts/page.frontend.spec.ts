@@ -1,6 +1,7 @@
 // The Scripts page as a person uses it, over the backend it has in the app
 import { choose, openPage, write } from '../../_support/flows-window.ts';
-import { paramsSchema, text } from '@apackdev/sdk/define';
+import { defineAction, definePack, paramsSchema, text } from '@apackdev/sdk/define';
+import { describePack } from '@apackdev/sdk/framework';
 import { settles } from '@apackdev/sdk/testing';
 import { byRole, press, settle, unmountAll } from '@apackdev/sdk/testing/fe';
 import { registerPack, unregisterPack } from '@apackdev/testing/harness';
@@ -11,16 +12,24 @@ import { all, byId } from '#features/scripts/views.ts';
 import { answered } from '../../_support/asks.ts';
 
 const SAY = 'my-pack/say';
-const SAY_CODE = "return 'Said ' + params.words;";
+const pack = definePack({
+  id: 'my-pack',
+  name: 'My pack',
+  features: {},
+  scripts: [
+    defineAction({
+      id: 'say',
+      label: 'Say it',
+      category: 'Reach me',
+      params: { words: text() },
+      run: ({ params }) => `Said ${params.words}`,
+    }),
+  ],
+});
+/** The text of what the script does, which is what the app has of it */
+const SAY_CODE = describePack(pack, { version: '1.0.0' }).scripts![0]!.code;
 
-beforeEach(() =>
-  registerPack({
-    id: 'my-pack',
-    scripts: [
-      { id: 'say', kind: 'action', label: 'Say it', category: 'Reach me', params: paramsSchema({ words: text() }), code: SAY_CODE },
-    ],
-  }),
-);
+beforeEach(() => registerPack(pack));
 afterEach(() => {
   unmountAll();
   unregisterPack('my-pack');

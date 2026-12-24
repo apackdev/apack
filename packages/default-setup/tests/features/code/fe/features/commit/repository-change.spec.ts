@@ -1,93 +1,79 @@
 // The news that a repository changed says which parts of it did, and the commit panel asks again for those
 // alone. An edited file changes the status; reading the log, the stashes and the worktrees again for it is three
 // git processes in every window that nobody needs. A change in a tab is that tab's to read (`open-files.spec.ts`).
-import { afterEach, expect, it } from 'vitest';
-import { startCommit, type CommitHarness } from './_support.ts';
+import { expect, it } from 'vitest';
+import type { RepositoryChange } from '@apackdev/git';
+import { changeOf, startCommit } from './_support/commit.ts';
 
-const running: CommitHarness[] = [];
-afterEach(() => {
-  for (const h of running.splice(0)) h.stop();
-});
-
-const NOTHING = { status: false, diffs: false, history: false, stashes: false, worktrees: false, refs: false };
-
-const asked = (h: CommitHarness) => h.made.map((ask) => ask.event.type);
-const told = (changed: Partial<typeof NOTHING>) => {
+const askedAfter = (changed: Partial<RepositoryChange>) => {
   const h = startCommit();
-  running.push(h);
   h.send({ type: 'commit.SHOWN' });
   h.reset();
-  h.send({ type: 'repository.CHANGED', changed: { ...NOTHING, ...changed } });
-  return h;
+  h.send({ type: 'repository.CHANGED', changed: changeOf(changed) });
+  return h.asked().toSorted();
 };
 
-it('asks for the status alone when only the status changed', () => {
-  expect(asked(told({ status: true }))).toEqual(['readStatus']);
-});
-
-it('asks for each list whose part changed', () => {
-  expect(asked(told({ history: true }))).toEqual(['readHistory']);
-  expect(asked(told({ stashes: true }))).toEqual(['readStashes']);
-  expect(asked(told({ worktrees: true }))).toEqual(['readWorktrees']);
-  expect(new Set(asked(told({ status: true, history: true, stashes: true, worktrees: true })))).toEqual(
-    new Set(['readStatus', 'readHistory', 'readStashes', 'readWorktrees']),
-  );
+it.each<[string, Partial<RepositoryChange>, string[]]>([
+  ['the status alone when only that changed', { status: true }, ['readStatus']],
+  ['the log when the history changed', { history: true }, ['readHistory']],
+  ['the log when a branch or a tag moved, which it names', { refs: true }, ['readHistory']],
+  ['the stashes when those changed', { stashes: true }, ['readStashes']],
+  ['the worktrees when those changed', { worktrees: true }, ['readWorktrees']],
+  [
+    'each of them when all of them changed',
+    { status: true, history: true, stashes: true, worktrees: true },
+    ['readHistory', 'readStashes', 'readStatus', 'readWorktrees'],
+  ],
+])('asks for %s', (_what, changed, asks) => {
+  expect(askedAfter(changed)).toEqual(asks);
 });
 
 it('asks nothing while the window does not show the code surface, and asks for all that changed when it does', () => {
   const h = startCommit();
-  running.push(h);
 
-  h.send({ type: 'repository.CHANGED', changed: { ...NOTHING, status: true, diffs: true, files: ['a.ts'] } });
-  h.send({ type: 'repository.CHANGED', changed: { ...NOTHING, history: true, diffs: true, files: ['b.ts'] } });
+  h.send({ type: 'repository.CHANGED', changed: changeOf({ status: true, diffs: true, files: ['a.ts'] }) });
+  h.send({ type: 'repository.CHANGED', changed: changeOf({ history: true, diffs: true, files: ['b.ts'] }) });
   expect(h.read().at).toBe('open.hidden');
-  expect(asked(h), 'not shown').toEqual([]);
+  expect(h.asked(), 'not shown').toEqual([]);
 
   h.send({ type: 'commit.SHOWN' });
   expect(h.read().at).toBe('open.shown');
-  expect(new Set(asked(h))).toEqual(new Set(['readStatus', 'readHistory']));
+  expect(h.asked().toSorted()).toEqual(['readHistory', 'readStatus']);
 
   h.reset();
   h.send({ type: 'commit.HIDDEN' });
   expect(h.read().at).toBe('open.hidden');
-  h.send({ type: 'repository.CHANGED', changed: { ...NOTHING, status: true } });
-  expect(asked(h), 'hidden again').toEqual([]);
+  h.send({ type: 'repository.CHANGED', changed: changeOf({ status: true }) });
+  expect(h.asked(), 'hidden again').toEqual([]);
   h.send({ type: 'commit.SHOWN' });
   h.send({ type: 'commit.SHOWN' });
   expect(h.read().at).toBe('open.shown');
-  expect(asked(h), 'what was missed is asked about once').toEqual(['readStatus']);
+  expect(h.asked(), 'what was missed is asked about once').toEqual(['readStatus']);
 });
 
-it('resets commitMessage and isGeneratingMessage on repo switch and close', async () => {
-  const h = startCommit({ directory: '/repo-a' });
-  running.push(h);
-
-  h.send({ type: 'commit.UPDATE_MESSAGE', message: 'feat: repo a draft' });
-  h.sendComposer({ type: 'GENERATE_MESSAGE' });
-  const asked = h.latestAsk('generateMessage');
-  expect(h.read().data.commitMessage).toBe('feat: repo a draft');
-  expect(h.read().data.isGeneratingMessage).toBe(true);
-
-  // Switch to repo B: both message and generating flag must reset
-  h.send({ type: 'CODE_STARTED', directory: '/repo-b', openedDirectory: '/repo-b' });
-  expect(h.read().at).toBe('open.hidden');
-  expect(h.read().data.commitMessage).toBe('');
-  expect(h.read().data.isGeneratingMessage).toBe(false);
-  // What was being written was for the other one
-  await asked.answer('feat: repo a');
-  expect(h.read().data.commitMessage).toBe('');
-
-  // Staying shown across repo switch enters open.shown directly
+it('stays shown when another folder is opened', () => {
+  const h = startCommit();
   h.send({ type: 'commit.SHOWN' });
+  h.startOver('/work/two');
   expect(h.read().at).toBe('open.shown');
-  h.send({ type: 'CODE_STARTED', directory: '/repo-c', openedDirectory: '/repo-c' });
-  expect(h.read().at).toBe('open.shown');
+});
 
-  // Set again, then close (no directory): both must reset
-  h.send({ type: 'commit.UPDATE_MESSAGE', message: 'fix: repo b draft' });
-  h.sendComposer({ type: 'GENERATE_MESSAGE' });
-  h.send({ type: 'CODE_STARTED', directory: '', openedDirectory: '' });
+it('forgets the message of one folder, and one being written for it, once another is opened or none is', async () => {
+  const h = startCommit({ directory: '/repo-a' });
+  h.tell('composer', { type: 'TYPED', message: 'feat: repo a draft' });
+  h.tell('composer', { type: 'GENERATE' });
+  const writing = h.latestAsk('generateMessage');
+  expect(h.part('composer')).toMatchObject({ data: { message: 'feat: repo a draft' }, pending: { generate: true } });
+
+  h.startOver('/repo-b');
+  expect(h.part('composer')).toMatchObject({ data: { message: '' }, pending: { generate: false } });
+  // What was being written was for the other one
+  await writing.answer('feat: repo a');
+  expect(h.part('composer').data.message).toBe('');
+
+  h.tell('composer', { type: 'TYPED', message: 'fix: repo b draft' });
+  h.startOver('');
   expect(h.read().at).toBe('closed');
-  expect(h.read().data.commitMessage).toBe('');
-  expect(h.read().data.isGeneratingMessage).toBe(false);
+  h.startOver('/repo-b');
+  expect(h.part('composer').data.message).toBe('');
 });

@@ -1,12 +1,7 @@
 import { hasOwn } from './shared.ts';
 export type DiffResult<T> = null | { renames: Array<{ from: string; to: string }>; added: T[]; removed: T[] };
 
-export const detectChanges = <T>(
-  prev: T[] | undefined,
-  next: T[] | undefined,
-  id: (x: T) => string,
-  key: (x: T) => string,
-): DiffResult<T> => {
+const detectChanges = <T>(prev: T[] | undefined, next: T[] | undefined, id: (x: T) => string, key: (x: T) => string): DiffResult<T> => {
   if (!prev || !next) return null;
   const prevById = new Map(prev.map((x) => [id(x), x]));
   const nextById = new Map(next.map((x) => [id(x), x]));

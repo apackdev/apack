@@ -92,6 +92,7 @@ beforeEach(() => {
     giveBack: vi.fn(),
   };
   app = createShell({ ...shell.options, target: window, pageKeys }).start();
+  shell.client.connect();
   heard = [];
 });
 afterEach(() => app.stop());

@@ -2,13 +2,15 @@
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { createSettingsStore } from '@apackdev/host/settings';
 import { state } from '@apackdev/state';
-import { createNativePackTestRegistry } from '@apackdev/host/testing';
+import { createPackRegistry } from '@apackdev/host/packs';
+import { testPack } from '@apackdev/host/testing';
+import type { AttentionItem } from '@apackdev/sdk/define';
 import { boundEars } from '@apackdev/sdk/ears';
 import { startTestRuntime, takeSystemErrors } from '@apackdev/sdk/testing';
 import type { CommandScope } from '@apackdev/sdk/framework';
 import { setAppPacks, startApp, stopRunningApps } from '../src/app.ts';
 
-const registry = createNativePackTestRegistry();
+const registry = createPackRegistry();
 startTestRuntime({
   packs: registry,
   settings: createSettingsStore({ ears: boundEars, catalog: registry.settingsCatalog, onCatalogChanged: registry.onCatalogChanged }),
@@ -16,15 +18,15 @@ startTestRuntime({
 /** The connections whose `watch` was stopped */
 const stopped: unknown[] = [];
 const cleared: unknown[] = [];
-registry.registerPack({
-  id: 'memo-pack',
-  features: {
-    memos: {
-      commands: {
-        add: { run: ({ text }: { text: string }, { client }: CommandScope) => ({ text, client: client ?? 'a system' }) },
-        file: { run: (args: object) => args },
-        watch: {
-          run: (_args: object, { client, signal }: CommandScope) =>
+registry.registerPack(
+  testPack({
+    id: 'memo-pack',
+    features: {
+      memos: {
+        commands: {
+          add: ({ text }: { text: string }, { client }: CommandScope) => ({ text, client: client ?? 'a system' }),
+          file: (args: object) => args,
+          watch: async (_args: object, { client, signal }: CommandScope) =>
             new Promise<void>((resolve) =>
               signal.addEventListener('abort', () => {
                 stopped.push(client);
@@ -33,20 +35,18 @@ registry.registerPack({
             ),
         },
       },
-    },
-    reminders: {
-      commands: { clear: { run: () => cleared.push('all') } },
-      system: {
-        machine: state<{ data: { due: string[] } }, { type: 'DUE'; memo: string }>()({
+      reminders: {
+        commands: { clear: () => void cleared.push('all') },
+        system: state<{ data: { due: string[] } }, { type: 'DUE'; memo: string }>()({
           data: { due: [] },
           on: { DUE: ({ memo }, { data }) => ({ data: { due: [...data.due, memo] } }) },
-        }) as never,
-        receives: ['DUE'],
+        }),
+        attention: ({ data }: { data: { due: string[] } }) =>
+          data.due.map((memo) => ({ id: memo, reason: 'question', title: memo, since: 0, open: { type: 'OPEN', memo } })),
       },
-      views: { attention: ({ data }: { data: { due: string[] } }) => data.due },
     },
-  },
-});
+  }),
+);
 // A pack that has something left to do when it stops: what its system and it have done of that is in `done`
 const done: string[] = [];
 const inATurn = async (what: string) => {
@@ -58,11 +58,13 @@ beforeEach(() => {
   onShutdown = () => inATurn('its pack');
   done.length = 0;
 });
-registry.registerPack({
-  id: 'diary-pack',
-  lifecycle: { onShutdown: () => onShutdown() },
-  features: { pages: { system: { machine: state<{}, never>()({ setup: () => () => inATurn('its system') }) as never, receives: [] } } },
-});
+registry.registerPack(
+  testPack({
+    id: 'diary-pack',
+    onShutdown: () => onShutdown(),
+    features: { pages: { system: state<{}, never>()({ setup: () => () => inATurn('its system') }) } },
+  }),
+);
 setAppPacks(registry, 'memo-pack');
 
 afterEach(() => stopRunningApps());
@@ -133,8 +135,8 @@ it.each([
 
 it('tells what needs the person from the system of the app that runs it', async () => {
   const app = await startApp({ systems: ['reminders'] });
-  const attention = app.watchView<string[]>('reminders', 'attention');
+  const attention = app.watchView<AttentionItem[]>('reminders', 'attention');
   expect(await attention.next()).toMatchObject({ ok: true, value: [] });
   await app.send('reminders', { type: 'DUE', memo: 'milk' });
-  expect(await attention.next()).toMatchObject({ ok: true, value: ['milk'] });
+  expect(await attention.next()).toMatchObject({ ok: true, value: [{ title: 'milk' }] });
 });

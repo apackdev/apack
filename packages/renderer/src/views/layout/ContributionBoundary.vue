@@ -12,7 +12,7 @@
 
 <script setup lang="ts">
 import { computed, onErrorCaptured, onScopeDispose, ref, shallowRef, watch } from 'vue';
-import { hostDeclaration } from '@apackdev/host/fe';
+import { HOST_PACK_ID } from '@apackdev/sdk/ids';
 import Button from '@apackdev/ui/design/Button';
 import EmptyState from '@apackdev/ui/design/EmptyState';
 import { isRecoverableMonacoError } from '@apackdev/ui/monaco/errors';
@@ -56,7 +56,7 @@ watch(
 );
 onErrorCaptured((error, _instance, info) => {
   if (isRecoverableMonacoError(error)) return false;
-  if (props.packId === hostDeclaration.id) return;
+  if (props.packId === HOST_PACK_ID) return;
   failure.value = { message: error instanceof Error ? error.message : String(error), identity: identity.value };
   reportRendererError('pack.component', error, { packId: props.packId, owner: props.owner, area: props.area, info }, false);
   return false;

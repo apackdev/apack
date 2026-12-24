@@ -134,7 +134,7 @@ macOnly('probes the local tool socket when present and fails if unreachable whil
 
 it('pack drive requires a pack while app driving never selects one from cwd', () => {
   expect(() => driveTarget(root, 'pack')).toThrow('No pack.ts');
-  fs.writeFileSync(path.join(root, 'apack.json'), JSON.stringify({ id: 'demo' }));
+  fs.writeFileSync(path.join(root, 'pack.ts'), "export default definePack({ id: 'memo-pack', name: 'Memos', features: {} });\n");
   expect(driveTarget(root, 'pack').packDir).toBe(root);
   expect(() => driveTarget(root, 'app')).toThrow('checkout');
 });

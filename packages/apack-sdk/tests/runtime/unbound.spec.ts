@@ -7,29 +7,19 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { effectScope } from 'vue';
 import { _createTestEngine, testRootEvents } from '../../src/testing/index.ts';
 import { untypedQuery, untypedCreate } from '@apackdev/sdk/ears';
-import { repository } from '@apackdev/sdk/services';
 import { bindHost, unbindHost, boundHost, type HostRuntime } from '../../src/runtime/host-runtime.ts';
 import { createRootEvents, _rootEvents } from '../../src/runtime/root-events.ts';
 import { onConnected, untypedAsk, untypedBroadcast, untypedTell } from '../../src/events/index.ts';
 import { createLogger, onLog, reportError } from '../../src/logger/index.ts';
-import { _createPackServices, _settingsHandle } from '../../src/services/index.ts';
-import type { PackServiceAccess } from '../../src/services/index.ts';
-import type { SettingsService } from '../../src/services/settings.ts';
 import { getAppVersion } from '../../src/env/index.ts';
 import { getDesignated, hasDesignation } from '../../src/designations/index.ts';
-import { artifactRegistry } from '../../src/artifacts/registry.ts';
 import { blockRegistry } from '../../src/blocks/registry.ts';
 import { _contentWriterRegistry } from '../../src/content/writers.ts';
 import { getSettingsCatalog, getShippedSteps, onPackCatalogChanged } from '../../src/framework/index.ts';
 import { importCompiledContent, registeredContentKeys } from '../../src/utils/apply.ts';
-import { useDslDeclarations } from '../../src/fe/dsl-reader.ts';
+import { useDslDeclarations } from '../../src/fe/pack-parts.ts';
 import { textEditorExtensionsRegistry } from '../../src/fe/text-editor-extensions.ts';
 import { testPacksView } from '../../src/testing/packs.ts';
-
-const serviceAccess = (settings: SettingsService): PackServiceAccess => ({
-  services: { settings },
-  servicesForAction: () => ({ settings }),
-});
 
 const unused = () => {
   throw new Error('unused');
@@ -107,7 +97,6 @@ describe('with no app bound', () => {
       ['services.onboarding', () => boundHost().services.onboarding.isComplete()],
       ['services.runHistory', () => boundHost().services.runHistory.findRuns()],
       ['services.secrets', () => boundHost().services.secrets.list()],
-      ['repository', () => repository.memoQueries],
     ];
     for (const [name, use] of [
       ['untypedQuery', () => untypedQuery('Memo')],
@@ -125,16 +114,14 @@ describe('with no app bound', () => {
     const lookups: Array<[string, () => unknown]> = [
       ['getDesignated', () => getDesignated('agents')],
       ['hasDesignation', () => hasDesignation('agents')],
-      ['artifactRegistry.get', () => artifactRegistry.get('code')],
-      ['artifactRegistry.all', () => artifactRegistry.all()],
-      ['blockRegistry.get', () => blockRegistry.get('choice')],
-      ['blockRegistry.all', () => blockRegistry.all()],
     ];
     for (const [name, use] of lookups) {
       expect(use, name).toThrow(/bindHost\(runtime\).*\(the renderer with bindFeHost\(runtime\)\)/);
     }
     const backendLookups: Array<[string, () => unknown]> = [
       ['getShippedSteps', () => getShippedSteps()],
+      ['blockRegistry.get', () => blockRegistry.get('choice')],
+      ['blockRegistry.all', () => blockRegistry.all()],
       ['_contentWriterRegistry.get', () => _contentWriterRegistry.get('Memo')],
       ['importCompiledContent', () => importCompiledContent({ compiledDir: contentDir })],
       ['registeredContentKeys', () => registeredContentKeys('memo-pack')],
@@ -161,25 +148,6 @@ describe('with no app bound', () => {
 });
 
 describe('bindHost', () => {
-  it('preserves the draft comparison through the caller-bound services facade', () => {
-    const preferences: SettingsService = {
-      get: vi.fn() as SettingsService['get'],
-      set: vi.fn(),
-      reset: vi.fn(),
-      onChange: vi.fn(),
-    };
-
-    bindHost(runtime);
-    const target = { kind: 'pack', packId: 'memo-pack', groupId: 'assistant' } as const;
-    const condition = { runId: 'backend-run', expected: { exists: true, value: 'Ada' } };
-    const generated = _createPackServices();
-    const revoke = generated.bindServices(serviceAccess(preferences));
-    generated.services.settings.set(target, ['name'], 'Grace', condition);
-    revoke();
-    expect(() => generated.services.settings.reset(target)).toThrow('until the host accepts');
-    expect(preferences.set).toHaveBeenCalledWith(target, ['name'], 'Grace', condition);
-  });
-
   it('binds one app at a time: binding another while it runs throws', () => {
     bindHost(runtime);
     expect(getAppVersion()).toBe('1.2.3');
@@ -216,105 +184,5 @@ describe('bindHost', () => {
   it("reads the bound app's services on each call", () => {
     bindHost(runtime);
     expect(() => boundHost().services.secrets.list()).toThrow('unused');
-  });
-});
-
-describe('generated settings authority', () => {
-  const target = { kind: 'app' } as const;
-  const preferences = (): SettingsService => ({
-    get: vi.fn() as SettingsService['get'],
-    set: vi.fn(),
-    reset: vi.fn(),
-    onChange: () => vi.fn(),
-  });
-
-  it('accepts a predeclared handle once and permanently revokes it across rebind', () => {
-    const generated = _createPackServices();
-    const handle = generated.settingsHandle(target);
-    for (const operation of [
-      () => handle.get(),
-      () => handle.set({ path: [], value: {} }),
-      () => handle.reset(),
-      () => handle.onChange(() => {}),
-    ]) {
-      expect(operation).toThrow('until the host accepts');
-    }
-    const first = preferences();
-    const revoke = generated.bindServices(serviceAccess(first));
-    handle.reset();
-    expect(first.reset).toHaveBeenCalledOnce();
-    revoke();
-    const next = preferences();
-    generated.bindServices(serviceAccess(next));
-    for (const operation of [
-      () => handle.get(),
-      () => handle.set({ path: [], value: {} }),
-      () => handle.reset(),
-      () => handle.onChange(() => {}),
-    ]) {
-      expect(operation).toThrow('revoked');
-    }
-    generated.settingsHandle(target).reset();
-    expect(next.reset).toHaveBeenCalledOnce();
-  });
-
-  it('permanently revokes retained services and handles across a new binding', () => {
-    const generated = _createPackServices();
-    expect(() => generated.services.settings).toThrow('until the host accepts');
-    const first = preferences();
-    const revoke = generated.bindServices(serviceAccess(first));
-    const retained = generated.services.settings;
-    const handle = _settingsHandle(target, retained);
-    expect(() => generated.bindServices(serviceAccess(first))).toThrow('already bound');
-    handle.reset();
-    expect(first.reset).toHaveBeenCalledOnce();
-    revoke();
-    const next = preferences();
-    const revokeNext = generated.bindServices(serviceAccess(next));
-    revoke();
-    for (const call of [
-      () => retained.get(target),
-      () => retained.set(target, [], {}),
-      () => retained.reset(target),
-      () => retained.onChange(() => {}),
-      () => handle.get(),
-      () => handle.set({ path: [], value: {} }),
-      () => handle.reset(),
-    ]) {
-      expect(call).toThrow('revoked');
-    }
-    generated.services.settings.reset(target);
-    expect(next.reset).toHaveBeenCalledOnce();
-    revokeNext();
-  });
-
-  it('attempts every unsubscribe, suppresses late notifications and makes revocation idempotent', () => {
-    const generated = _createPackServices();
-    const stopFirst = vi.fn(() => {
-      throw new Error('broken unsubscribe');
-    });
-    const stopSecond = vi.fn();
-    const callbacks: Array<Parameters<SettingsService['onChange']>[0]> = [];
-    const first = preferences();
-    first.onChange = (listener) => {
-      callbacks.push(listener);
-      return callbacks.length === 1 ? stopFirst : stopSecond;
-    };
-    const revoke = generated.bindServices(serviceAccess(first));
-    const listener = vi.fn();
-    const stop = generated.services.settings.onChange(listener);
-    generated.services.settings.onChange(listener);
-    callbacks[0]('written');
-    expect(listener).toHaveBeenCalledOnce();
-    expect(revoke).toThrow(AggregateError);
-    expect(stopFirst).toHaveBeenCalledOnce();
-    expect(stopSecond).toHaveBeenCalledOnce();
-    expect(stop).not.toThrow();
-    expect(revoke).not.toThrow();
-    callbacks[0]('written');
-    callbacks[1]('written');
-    expect(listener).toHaveBeenCalledOnce();
-    expect(() => generated.services.settings).toThrow('until the host accepts');
-    generated.bindServices(serviceAccess(preferences()))();
   });
 });

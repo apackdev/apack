@@ -1,13 +1,10 @@
-// A pack's `build.workers` entries: each bundled whole beside the runtime, found by `workerPath`, and refused when
-// it imports what only the host's module bridge resolves — which a worker thread or child process doesn't have.
+// A pack's `build.workers` entries: each bundled whole beside the runtime, and refused when it imports what only the
+// host's module bridge resolves, which a worker thread or child process doesn't have.
 import * as fs from 'node:fs';
-import { createRequire } from 'node:module';
 import * as path from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { afterEach, describe, expect, it } from 'vitest';
 import { packFixture } from '@apackdev/sdk/testing/pack-fixture';
-import { generatePackFiles } from '@apackdev/pack-build';
-import type { PackManifest } from '@apackdev/pack-format';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
 import { bundlePackWorkers } from '../../src/build/be-bundler';
 
@@ -17,7 +14,7 @@ afterEach(() => {
 });
 
 function pack(files: Record<string, string>): string {
-  const dir = packFixture({ manifest: { id: 'worker-pack', name: 'Workers' }, files, nodeModules: path.join(REPO_ROOT, 'node_modules') });
+  const dir = packFixture({ files, nodeModules: path.join(REPO_ROOT, 'node_modules') });
   tmpDirs.push(dir);
   return dir;
 }
@@ -71,43 +68,5 @@ describe('build.workers', () => {
     await expect(bundlePackWorkers(dir, path.join(dir, 'dist'), { indexer: 'src/nowhere.ts' })).rejects.toThrow(
       'Worker "indexer" names src/nowhere.ts, which doesn\'t exist',
     );
-  });
-
-  it('finds each worker beside the runtime the loader hands the pack', async () => {
-    const dir = pack({ 'src/worker.ts': WORKER, 'src/twice.ts': 'export const twice = (n: number) => n * 2;\n' });
-    const manifest = {
-      id: 'worker-pack',
-      name: 'Workers',
-      version: '0.1.0',
-      build: { workers: { indexer: 'src/worker.ts' } },
-    } as PackManifest;
-    const generated = await generatePackFiles(manifest, { packRoot: dir });
-    for (const file of ['src/__generated__/appliers.ts', 'src/__generated__/workers.ts']) {
-      fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
-      fs.writeFileSync(path.join(dir, file), generated[file]!);
-    }
-    const dist = path.join(dir, 'dist');
-    await bundlePackWorkers(dir, dist, { indexer: 'src/worker.ts' });
-    const esbuild = await import('esbuild');
-    const runtime = path.join(dist, 'runtime', 'probe.cjs');
-    await esbuild.build({
-      stdin: {
-        contents:
-          "export { setCompiledDir } from './src/__generated__/appliers.ts';\nexport { workerPath } from './src/__generated__/workers.ts';\n",
-        resolveDir: dir,
-        loader: 'ts',
-      },
-      bundle: true,
-      format: 'cjs',
-      platform: 'node',
-      outfile: runtime,
-      logLevel: 'silent',
-      external: ['@apackdev/*'],
-    });
-    const loaded = createRequire(import.meta.url)(runtime) as { setCompiledDir(dir: string): void; workerPath(name: string): string };
-    loaded.setCompiledDir(path.join(dist, 'runtime', 'content'));
-
-    expect(loaded.workerPath('indexer')).toBe(path.join(dist, 'runtime', 'workers', 'indexer.cjs'));
-    expect(await ask(loaded.workerPath('indexer'), '*.md')).toEqual({ matches: false, twice: 42 });
   });
 });

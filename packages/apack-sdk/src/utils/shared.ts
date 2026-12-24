@@ -70,13 +70,6 @@ function ownValue(object: Record<string, unknown>, key: string): unknown {
   return hasOwn(object, key) ? object[key] : undefined;
 }
 
-export type MaybeArr<T> = T | readonly T[];
-export function asArr<T>(v: MaybeArr<T>): readonly T[] {
-  return (Array.isArray(v) ? v : [v]) as readonly T[];
-}
-
-export const entries = <T extends Record<string, unknown>>(obj: T) => Object.entries(obj) as Array<[keyof T, T[keyof T]]>;
-
 export function toDisplayName(str: string): string {
   return str.replace(/-/g, ' ');
 }
@@ -90,43 +83,3 @@ export function inWords(name: string): string {
     .toLowerCase();
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
-
-export function extractValueByPath(source: unknown, path: string): unknown {
-  if (!path || path === '$') return source;
-  const cleanPath = path.startsWith('$.') ? path.slice(2) : path;
-  const segments = cleanPath.split('.');
-
-  let current = source;
-  for (const segment of segments) {
-    if (current == null) return undefined;
-    const record = current as Record<string, unknown>;
-
-    const selector = segment.match(/^(\w+)\[(\w+)=([^\]]+)\]$/);
-    if (selector) {
-      const [, arrayName, field, value] = selector;
-      const arr = record[arrayName];
-      if (!Array.isArray(arr)) return undefined;
-      current = arr.find((item: Record<string, unknown> | null | undefined) => item?.[field] === value);
-    } else {
-      current = record[segment];
-    }
-  }
-  return current;
-}
-
-export const BinaryOperator = {
-  EQUALS: 'equals',
-  NOT_EQUALS: 'not_equals',
-  GREATER_THAN: 'greater_than',
-  LESS_THAN: 'less_than',
-  GREATER_THAN_OR_EQUALS: 'greater_than_or_equals',
-  LESS_THAN_OR_EQUALS: 'less_than_or_equals',
-  CONTAINS: 'contains',
-  STARTS_WITH: 'starts_with',
-  ENDS_WITH: 'ends_with',
-  MATCHES: 'matches',
-  IS_EMPTY: 'is_empty',
-  IS_NULL: 'is_null',
-} as const;
-
-export type BinaryOperator = (typeof BinaryOperator)[keyof typeof BinaryOperator];

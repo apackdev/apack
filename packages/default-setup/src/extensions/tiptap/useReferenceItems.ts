@@ -9,7 +9,6 @@ import {
   type ReferenceItem,
 } from '@apackdev/sdk/fe/references';
 
-export type ReferenceCategory = string;
 export type { ReferenceItem };
 
 export function useReferenceItems(category: Ref<string | null>, query: Ref<string>, active: Ref<boolean>) {

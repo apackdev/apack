@@ -1,10 +1,10 @@
 // openAppDatabase: a data dir's database opened outside the app, from the installed packs' manifests, in the layout
 // it was written in
-import { _declarationRevision, PACK_SNAPSHOT_FORMAT, type PackManifest } from '@apackdev/pack-format';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { EARS } from '@elmdb/ears';
+import { entity, text } from '@apackdev/sdk/define';
 import { openDatabase } from '@elmdb/ears/database';
 import { _createTestEngine } from '@apackdev/sdk/testing';
 import { _bindEars, boundEars, untypedQuery } from '@apackdev/sdk/ears';
@@ -12,21 +12,14 @@ import { _appDataPaths } from '@apackdev/sdk/utils';
 import { openAppDatabase } from '../../src/database/open.ts';
 import { findAppDataPaths } from '../../src/database/layout.ts';
 import { readInstalledSchema } from '../../src/database/schema.ts';
-import { dataDirWithPacks, removeTempDirs, schemaContext, tempDir, untypedCreate, writeData } from './fixtures.ts';
+import { testPack } from '@apackdev/host/testing';
+import { dataDirWithPacks, installed, packStoring, removeTempDirs, schemaContext, tempDir, untypedCreate, writeData } from './fixtures.ts';
 import { _appDirOf } from '@apackdev/sdk/env';
 
-function writeSnapshot(file: string, manifest: PackManifest): void {
-  fs.writeFileSync(
-    file,
-    JSON.stringify({
-      format: PACK_SNAPSHOT_FORMAT,
-      declarationRevision: _declarationRevision(manifest),
-      manifest,
-      types: { entities: {}, relKinds: {}, roles: {} },
-      entityDestinations: {},
-      facades: {},
-    }),
-  );
+/** Writes a manifest to a file of its own, as `--schema-from` may name one */
+function writeManifest(file: string, manifest: object): string {
+  fs.writeFileSync(file, JSON.stringify(manifest));
+  return file;
 }
 
 afterEach(removeTempDirs);
@@ -36,20 +29,18 @@ const quiet = { log: () => {} };
 
 describe('readInstalledSchema', () => {
   it("takes entity types from every enabled pack's own manifest, the app's own packs included", () => {
-    const dir = dataDirWithPacks({
-      external: [
-        { id: 'bookmarks', entities: { Bookmark: 'Bookmark' } },
-        { id: 'listed', entities: { Pin: 'Pin' }, enabled: true },
-        { id: 'off', entities: { Hidden: 'Hidden' }, enabled: false },
-      ],
-    });
+    const dir = dataDirWithPacks([
+      { id: 'bookmarks', entities: ['Bookmark'] },
+      { id: 'listed', entities: ['Pin'], enabled: true },
+      { id: 'off', entities: ['Hidden'], enabled: false },
+    ]);
     const schema = readInstalledSchema(schemaContext(dir));
     const types = schema.getRegisteredEntityTypes();
     for (const type of ['Note', 'Trace', 'Bookmark', 'Pin', 'AppState']) expect(types.has(type)).toBe(true);
     expect(types.has('Hidden')).toBe(false);
     // A relation is no entity type
     expect(types.has('Relation')).toBe(false);
-    expect(schema.relKinds.MENTIONS).toBe('mentions');
+    expect(schema.relKinds.CITES).toBe('cites');
     expect(schema.packs).toEqual([{ id: 'bookmarks' }, { id: 'core' }, { id: 'listed' }]);
   });
 
@@ -65,37 +56,24 @@ describe('readInstalledSchema', () => {
     expect(schema.getRegisteredEntityTypes().has('Bookmark'), "a pack's are not").toBe(false);
   });
 
-  // A flag that does nothing and says nothing is worse than one that errors: the path was only resolved when
-  // the dir had no snapshots, so a typo against a healthy dir answered normally
-  it('resolves the named snapshot even when it will not be needed, and says it was not', () => {
+  // A flag that does nothing and says nothing is worse than one that errors, so a typo is refused though the dir's own packs
+  // are all there
+  it('reads what --schema-from names even when it adds nothing, and refuses a manifest that is none', () => {
     const dir = dataDirWithPacks();
-    expect(() => readInstalledSchema(schemaContext(dir), { schemaFrom: '/nope/x.json' })).toThrow(/No pack snapshot at/);
-
-    const snapshot = path.join(dir, 'spare.json');
-    writeSnapshot(snapshot, { id: 'spare', name: 'Spare', version: '1.0.0', data: { entities: {} } });
-    // Named a pack the dir does not have, so it is read and added
-    const { notes } = readInstalledSchema(schemaContext(dir), { schemaFrom: snapshot });
-    expect(notes).toEqual([]);
+    expect(() => readInstalledSchema(schemaContext(dir), { schemaFrom: '/nope/x.json' })).toThrow(
+      'No pack, folder of packs or manifest at /nope/x.json',
+    );
+    const file = path.join(dir, 'spare.json');
+    expect(readInstalledSchema(schemaContext(dir), { schemaFrom: writeManifest(file, packStoring('spare')) }).notes).toEqual([]);
+    writeManifest(file, { id: 'spare' });
+    expect(() => readInstalledSchema(schemaContext(dir), { schemaFrom: file })).toThrow(file);
   });
 
-  it('refuses incomplete and stale named snapshots through the common snapshot validator', () => {
+  // The manifest a caller names stands in for the packs the data dir doesn't have
+  it('reads the entity types from a manifest --schema-from names', () => {
     const dir = tempDir('host-database-');
-    const snapshot = path.join(dir, 'invalid.json');
-    fs.writeFileSync(snapshot, JSON.stringify({ manifest: { id: 'named', data: { entities: {} } } }));
-    expect(() => readInstalledSchema(schemaContext(dir), { schemaFrom: snapshot })).toThrow('this reader requires format');
-    writeSnapshot(snapshot, { id: 'named', name: 'Named', version: '1.0.0' });
-    const data = JSON.parse(fs.readFileSync(snapshot, 'utf8'));
-    data.manifest.data = { entities: { Added: {} } };
-    fs.writeFileSync(snapshot, JSON.stringify(data));
-    expect(() => readInstalledSchema(schemaContext(dir), { schemaFrom: snapshot })).toThrow('declarations do not match their revision');
-  });
-
-  // The snapshot a caller names stands in for the ones the data dir never published
-  it('reads the entity types from a snapshot --schema-from names', () => {
-    const dir = tempDir('host-database-');
-    const snapshot = path.join(dir, 'snapshot.json');
-    writeSnapshot(snapshot, { id: 'named', name: 'Named', version: '1.0.0', data: { entities: { Bookmark: {} } } });
-    const schema = readInstalledSchema(schemaContext(dir), { schemaFrom: snapshot });
+    const schemaFrom = writeManifest(path.join(dir, 'named.json'), packStoring('named', 'Bookmark'));
+    const schema = readInstalledSchema(schemaContext(dir), { schemaFrom });
     expect(schema.getRegisteredEntityTypes().has('Bookmark')).toBe(true);
   });
 });
@@ -157,10 +135,9 @@ describe('openAppDatabase', () => {
     const dir = dataDirWithPacks();
     await writeData(dir, () => {});
     fs.rmSync(path.join(_appDirOf(dir), 'packs'), { recursive: true });
-    const snapshot = path.join(dir, 'core.json');
-    writeSnapshot(snapshot, { id: 'core', name: 'Core', version: '1.0.0', data: { entities: { Note: {} } } });
+    const schemaFrom = writeManifest(path.join(dir, 'core.json'), packStoring('core', 'Note'));
 
-    const db = await openAppDatabase({ env: 'test', userDataDir: dir, schemaFrom: snapshot, ...quiet });
+    const db = await openAppDatabase({ env: 'test', userDataDir: dir, schemaFrom, ...quiet });
     try {
       expect(db.schema.degraded).toBeUndefined();
       expect(db.ears.create('Note').set('title', 'new').id().startsWith('Note-')).toBe(true);
@@ -175,8 +152,8 @@ describe('openAppDatabase', () => {
       untypedCreate('Note', { id: id('Note-2') }).set('title', 'other');
       untypedCreate('Note', { id: id('Note-1') })
         .set('title', 'kept')
-        .grant('pinned')
-        .link('mentions', id('Note-2'));
+        .grant('starred')
+        .link('cites', id('Note-2'));
     });
 
     const db = await openAppDatabase({ env: 'test', userDataDir: dir, ...quiet });
@@ -184,7 +161,7 @@ describe('openAppDatabase', () => {
     expect(db.paths).toEqual(_appDataPaths(dir));
     expect(untypedQuery.withTrashed('Note').ids().sort()).toEqual(['Note-1', 'Note-2']);
     expect(untypedQuery('Note').ids()).toHaveLength(2);
-    expect(db.ears.getRoles(id('Note-1'))).toEqual(['pinned']);
+    expect(db.ears.getRoles(id('Note-1'))).toEqual(['starred']);
     expect(db.ears.findRelations({ source: id('Note-1') })).toHaveLength(1);
     db.close();
 
@@ -199,6 +176,17 @@ describe('openAppDatabase', () => {
     const again = await openAppDatabase({ env: 'test', userDataDir: dir, readOnly: true, ...quiet });
     expect(again.ears.getRow(created)?.title).toBe('new');
     again.close();
+  });
+
+  it("starts a new row with its type's defaults, as the app does, and refuses one without a field that has none", async () => {
+    const dir = tempDir('host-database-');
+    const Card = entity({ title: text(), size: text({ default: 'small' }) });
+    installed(dir, testPack({ id: 'cards', features: { cards: { entities: { Card } } } }).manifest);
+    await writeData(dir, () => {});
+
+    using db = await openAppDatabase({ env: 'test', userDataDir: dir, ...quiet });
+    expect(db.ears.getRow(db.ears.create('Card', { title: 'One' }).id())).toMatchObject({ title: 'One', size: 'small' });
+    expect(() => db.ears.create('Card')).toThrow('the row lacks "title"');
   });
 
   it('refuses writes when read-only, and leaves the files as they were', async () => {

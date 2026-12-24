@@ -19,12 +19,7 @@ const provided = [...getBridgedSdkSpecifiers(), ...getHostProvidedPackages()];
 const providedBy = (specifier: string) => provided.find((name) => specifier === name || specifier.startsWith(`${name}/`));
 
 describe("the packages a pack's backend bundle leaves external", () => {
-  // No exceptions: a frontend-only shared dep is external here too, and a pack's backend bundle does require
-  // one — a step's `fe.ts` facet is part of the backend registration, so `vue` is required at its top level.
   it('are each provided by the loader', () => {
-    expect(externals.length).toBeGreaterThan(0);
-    expect(externals).toContain('vue');
-
     expect(externals.filter((specifier) => providedBy(specifier) === undefined)).toEqual([]);
   });
 

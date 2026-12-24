@@ -2,8 +2,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { AppEnvironment } from '@apackdev/sdk/env';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
-import { readInstalledPacks } from '@apackdev/host/packs';
-import { readValidManifest } from '../utils';
+import { PACK_LAYOUT, readInstalledPacks, readManifestFile } from '@apackdev/host/packs';
 
 export function packInventory(context: Pick<AppEnvironment, 'packsDir' | 'installedPacksFile'>) {
   const records = new Map(readInstalledPacks(context.installedPacksFile, { strict: true }).map((record) => [record.id, record]));
@@ -15,7 +14,7 @@ export function packInventory(context: Pick<AppEnvironment, 'packsDir' | 'instal
     .map((entry) => {
       const dir = path.join(context.packsDir, entry.name);
       try {
-        const manifest = readValidManifest(dir);
+        const manifest = readManifestFile(path.join(dir, PACK_LAYOUT.manifest));
         if (manifest.id !== entry.name) throw new Error(`Directory name does not match manifest id ${manifest.id}`);
         return { manifest, dir, record: records.get(manifest.id) ?? { id: manifest.id, enabled: true } };
       } catch (error) {

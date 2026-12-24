@@ -154,12 +154,12 @@ stash in the panel's list opens to show its files before it is applied (`readSta
 
 ## History that can be drawn
 
-`history({ refs, cursor, path, limit })` pages the log in topological order, each commit with its parents and the
-refs at it; the cursor walks from where the first page stood, so a ref moving between pages neither repeats nor drops
-a commit, and `path` follows a file across its renames. The commit panel's log reads it a hundred commits a page
-(`readHistory`, with `cursor` for Load more), draws lanes beside the commits (`laneRows`), and shows one file's
-history when an editor tab asks for it (`SHOW_FILE_HISTORY`). The panel's whole history is of every local branch
-with what is checked out, so another branch's commits are there to pick; a file's is of what is checked out.
+`history({ refs, cursor, path, limit })` pages the log in topological order, each commit with its parents and the refs
+at it; the cursor walks from where the first page stood, so a ref moving between pages neither repeats nor drops a
+commit, and `path` follows a file across its renames. The commit panel's log reads it a hundred commits a page
+(`readHistory`, with `cursor` for Load more), draws lanes beside the commits (`laneRows`), and shows one file's history
+when an editor tab asks for it. The panel's whole history is of every local branch with what is checked out, so another
+branch's commits are there to pick; a file's is of what is checked out.
 
 ## Merging, rebasing and picking
 

@@ -1,47 +1,54 @@
-// When `src/__generated__/` is made again, and what becomes of the files that are there. What each file says is
-// `@apackdev/pack-build`'s, which a stand-in answers for here.
+// When `src/__generated__/` is made again, and what becomes of the files that are there. What each file says comes from
+// reading the pack, which a stand-in answers for here.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { generatePackFiles } from '@apackdev/pack-build';
 import { packFixture } from '@apackdev/sdk/testing/pack-fixture';
 import { regenerateAfterScaffold, runCodegen } from '../../src/build/codegen.ts';
+import { readPackDefinition, type PackDefinition } from '../../src/build/pack-definition.ts';
 import { write } from '../_support/pack-builds.ts';
 
-vi.mock('@apackdev/pack-build', { spy: true });
+vi.mock('../../src/build/pack-definition.ts', { spy: true });
 
 const EVENTS = 'src/__generated__/events.ts';
-const SERVICES = 'src/__generated__/services.ts';
+const SETTINGS = 'src/__generated__/settings.ts';
 const RECORD = '.apack/codegen.json';
 
 let root: string;
 beforeEach(() => {
   vi.spyOn(console, 'log').mockImplementation(() => {});
-  root = packFixture({ files: { 'modules/service.ts': 'export const service = 1;\n', 'src/prompt.md': 'Draft\n' } });
-  generates({ [EVENTS]: 'events', [SERVICES]: 'services' });
+  root = packFixture({
+    files: {
+      'modules/service.ts': 'export const service = 1;\n',
+      'src/sibling.ts': 'export const sibling = 1;\n',
+      'src/prompt.md': 'Draft\n',
+    },
+  });
+  generates({ [EVENTS]: 'events', [SETTINGS]: 'settings' });
 });
 afterEach(() => {
   vi.restoreAllMocks();
   fs.rmSync(root, { recursive: true, force: true });
 });
 
-const generates = (files: Record<string, string>) => vi.mocked(generatePackFiles).mockResolvedValue(files);
+const readAs = (generated: Record<string, string>) => ({ generated }) as unknown as PackDefinition;
+const generates = (files: Record<string, string>) => vi.mocked(readPackDefinition).mockResolvedValue(readAs(files));
 const read = (file: string) => fs.readFileSync(path.join(root, file), 'utf8');
 
 it('writes the files once, and again after an edit to anything it reads', async () => {
   expect(await runCodegen(root)).toBe(2);
-  expect([read(EVENTS), read(SERVICES)]).toEqual(['events', 'services']);
+  expect([read(EVENTS), read(SETTINGS)]).toEqual(['events', 'settings']);
   expect(await runCodegen(root)).toBe(0);
 
   // Saved with what it held, and a file no module is
   write(root, { 'src/sibling.ts': read('src/sibling.ts'), 'src/prompt.md': 'Final\n' });
   expect(await runCodegen(root)).toBe(0);
-  expect(generatePackFiles).toHaveBeenCalledTimes(1);
+  expect(readPackDefinition).toHaveBeenCalledTimes(1);
 
   for (const [file, text] of [
     ['src/sibling.ts', 'export const sibling = 2;\n'],
     ['modules/service.ts', 'export const renamed = 1;\n'],
-    ['apack.json', JSON.stringify({ ...JSON.parse(read('apack.json')), name: 'Renamed' })],
+    ['pack.ts', read('pack.ts').replace('Demo', 'Renamed')],
     ['node_modules/.package-lock.json', '{ "packages": {} }'],
   ] as const) {
     write(root, { [file]: text });
@@ -55,12 +62,12 @@ it('makes a file again that was edited or deleted, and leaves one alone that is 
   await runCodegen(root);
   const saved = new Date(2020, 1, 1);
   fs.utimesSync(path.join(root, EVENTS), saved, saved);
-  write(root, { [SERVICES]: 'edited' });
+  write(root, { [SETTINGS]: 'edited' });
   await runCodegen(root);
-  expect(read(SERVICES)).toBe('services');
-  fs.rmSync(path.join(root, SERVICES));
+  expect(read(SETTINGS)).toBe('settings');
+  fs.rmSync(path.join(root, SETTINGS));
   await runCodegen(root);
-  expect(read(SERVICES)).toBe('services');
+  expect(read(SETTINGS)).toBe('settings');
   expect(fs.statSync(path.join(root, EVENTS)).mtime).toEqual(saved);
 });
 
@@ -81,17 +88,17 @@ it('leaves the files and their record when it fails, and tries again the next ti
   await runCodegen(root);
   const record = read(RECORD);
   write(root, { 'src/sibling.ts': 'export const sibling = 2;\n' });
-  vi.mocked(generatePackFiles).mockRejectedValueOnce(new Error('no such export'));
+  vi.mocked(readPackDefinition).mockRejectedValueOnce(new Error('no such export'));
   await expect(runCodegen(root)).rejects.toThrow('no such export');
-  expect([read(EVENTS), read(SERVICES), read(RECORD)]).toEqual(['events', 'services', record]);
+  expect([read(EVENTS), read(SETTINGS), read(RECORD)]).toEqual(['events', 'settings', record]);
   expect(await runCodegen(root)).toBe(2);
 });
 
 it('makes files again that were generated while a source changed, though the change was undone', async () => {
   const before = read('src/sibling.ts');
-  vi.mocked(generatePackFiles).mockImplementationOnce(() => {
+  vi.mocked(readPackDefinition).mockImplementationOnce(() => {
     write(root, { 'src/sibling.ts': 'export const sibling = 2;\n' });
-    return Promise.resolve({ [EVENTS]: 'events of the edit', [SERVICES]: 'services' });
+    return Promise.resolve(readAs({ [EVENTS]: 'events of the edit', [SETTINGS]: 'settings' }));
   });
   await runCodegen(root);
   write(root, { 'src/sibling.ts': before });
@@ -101,7 +108,7 @@ it('makes files again that were generated while a source changed, though the cha
 });
 
 it('says what generates the files of a pack scaffolded before its packages are installed', async () => {
-  vi.mocked(generatePackFiles).mockRejectedValueOnce(new Error('@apackdev/sdk is not installed'));
+  vi.mocked(readPackDefinition).mockRejectedValueOnce(new Error('@apackdev/sdk is not installed'));
   expect(await regenerateAfterScaffold(root)).toBe(false);
   expect(console.log).toHaveBeenCalledWith(
     expect.stringMatching(/src\/__generated__\/ not generated: @apackdev\/sdk is not installed\. Run: npm install/),

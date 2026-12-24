@@ -1,9 +1,17 @@
 # `@apackdev/pack-format`
 
-Workers-safe, pure-JS pack format contracts: Zod manifest, snapshot, content index, help, and native declaration schemas; `PACK_LAYOUT`; `semver` host compatibility (`isHostCompatible`); dependency parsing; service selection; pure-JS SHA-256 declaration revisions; and `apack.schema.json`.
+What a pack is once it is built, and what an app may believe of one before any of its code runs.
 
-## Invariants
+- `layout.ts`: where each file of a build is (`PACK_LAYOUT`), and what `integrity.json` holds.
+- `manifest-schema.ts`, `read.ts`: `parseManifest` and `parseSnapshot` read `apack.json` and `snapshot.json`, and throw with
+  everything that is wrong with one. Only the SDK's `describePack` writes a manifest, so what is refused here was damaged,
+  changed by hand or built by another version. What a pack may not say of itself is the SDK's to know
+  (`_manifestProblems`), and is asked there when a pack is described and here when one is read.
+- `host-compatibility.ts`: whether an app runs a pack that names the versions it is for.
 
-- **Zero `node:*` builtins and zero `ajv`:** `src/` must remain Cloudflare Workers–safe and pure JS (`tests/workers-safe.spec.ts` asserts `esbuild` bundles `src/index.ts` for `platform: 'neutral'` with zero Node builtins and zero `ajv`).
-- **Exact type lock with `@apackdev/sdk`:** `src/declaration-schema.ts` maintains compile-time `_Exact` / `_ExactReadonly` locks against the plain TypeScript interfaces in `@apackdev/sdk/framework` so schemas and plain types cannot drift.
-- **Generated JSON Schema:** Run `npm run schema:update` after changing `src/declaration-schema.ts` and verify with `npm run schema:check`.
+Two rules:
+
+- **The schema is the SDK's `PackManifest`, part for part.** `tests/manifest.spec.ts` holds the two types to each other, so a
+  part added to the one doesn't compile until it is in the other.
+- **It runs where there is no Node.** `tests/workers-safe.spec.ts` bundles it for a platform without Node's modules and
+  calls it there. It compiles no schema to a function either (`ajv`), which such a platform refuses.

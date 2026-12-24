@@ -10,26 +10,23 @@ import {
   describeFailure,
   HOST,
   type AskSettings,
+  type DeclaredSurface,
+  type FePackRegistry,
   type ShellClient,
   type ShellConnection,
 } from '@apackdev/host/fe';
 import { clientEnd } from '@apackdev/host/transport/client-end';
-import type { PaletteEntry } from '@apackdev/sdk/define';
 import { boundEars } from '@apackdev/sdk/ears';
 import { _askOver, type Message } from '@apackdev/sdk/events';
-import { resolveName, type FeatureRef } from '@apackdev/sdk/ids';
-import type { HostShellEvent, HostShellState, ShellPrompts, SurfaceDefinition, SurfaceEvent, PackFERegistration } from '@apackdev/sdk/fe';
-import type { PackCatalogView, ViewUpdate } from '@apackdev/sdk/framework';
-import { fakePrompts, nativeFrontendDeclarationFixture, startFeTestRuntime, testRootEvents } from '@apackdev/sdk/testing';
-import { _isFeHostBound, type FePackRegistryView, type PackExtensionsView } from '@apackdev/sdk/runtime';
+import { resolveName } from '@apackdev/sdk/ids';
+import type { HostShellEvent, HostShellState, ShellPrompts, SurfaceDefinition, SurfaceEvent } from '@apackdev/sdk/fe';
+import type { PackCatalogView, PackManifest, ViewUpdate } from '@apackdev/sdk/framework';
+import { fakePrompts, startFeTestRuntime, testRootEvents } from '@apackdev/sdk/testing';
+import { _isFeHostBound, type PackExtensionsView } from '@apackdev/sdk/runtime';
 import { testViews } from './app.ts';
 
 /** One of the pack's surfaces, as a test registers it: its state machine or `@apackdev/state` `State`, and whatever else of its definition it needs */
-export type TestSurface = {
-  state: SurfaceDefinition['state'];
-  /** The commands its feature declares (`surface.palette`). A test in jsdom runs one by its keys, as a person does */
-  palette?: readonly PaletteEntry[];
-} & Partial<Omit<SurfaceDefinition, 'state'>>;
+export type TestSurface = { state: SurfaceDefinition['state'] } & Partial<Omit<SurfaceDefinition, 'state'>>;
 
 export interface StartShellOptions {
   /**
@@ -41,8 +38,6 @@ export interface StartShellOptions {
   defaultSurface?: string;
   /** Whether it is the app's main window, which keeps how it is left. Without it, it is one that a surface was popped out into */
   isMain?: boolean;
-  /** Roles the features play (`apack.json` `features[].designation`), by feature id */
-  designations?: Record<string, string>;
   /** Who answers `confirm` and `ask`: `fakePrompts({ confirm: true })`. Without it the person backs out of each */
   prompts?: ShellPrompts;
   /** What the packs declare, for a component that draws what one of them has a viewer for. Without it, reading it throws */
@@ -70,46 +65,6 @@ export interface TestShell {
 
 const running = new Set<TestShell>();
 
-/**
- * `frontend`, with the lookups it shares with the backend (roles, artifacts, blocks) answered by `backend`
- * first. The SDK reads those through a bound frontend host whenever one is bound, which in the renderer is right; in
- * a test that also runs the pack's systems, it would hide their shared contributions. Backend steps use the
- * backend host directly. The frontend comes second, for a role only a surface in this test plays.
- */
-function backendFirst(frontend: FePackRegistryView, backend: PackExtensionsView): FePackRegistryView {
-  return {
-    onChanged: (listener) => frontend.onChanged(listener),
-    surfaces: () => frontend.surfaces(),
-    textEditor: () => frontend.textEditor(),
-    stepIcon: (type) => frontend.stepIcon(type),
-    artifactBindings: () => frontend.artifactBindings(),
-    blockBindings: () => frontend.blockBindings(),
-    referenceTypes: () => frontend.referenceTypes(),
-    referenceCategories: () => frontend.referenceCategories(),
-    appExtension: (slot) => frontend.appExtension(slot),
-    designation: (role) => backend.designation(role) ?? frontend.designation(role),
-    artifact: (type) => backend.artifact(type) ?? frontend.artifact(type),
-    artifacts: () => byType(backend.artifacts(), frontend.artifacts()),
-    block: (type) => backend.block(type) ?? frontend.block(type),
-    blocks: () => byType(backend.blocks(), frontend.blocks()),
-  };
-}
-
-/**
- * The backend's definitions, with any the frontend has and it does not — the plural counterpart of the
- * `backend.x(type) ?? frontend.x(type)` above, which the three list lookups did without, so a definition
- * only the frontend had was missing from a listing while being found by name.
- *
- * `startShell` registers no step, artifact or block of its own (its frontend registration is built from
- * `options.surfaces`), so the frontend half is empty in every test today. It is here because the asymmetry
- * is the kind that is invisible until something relies on it.
- */
-function byType<T extends { type: string }>(backend: readonly T[], frontend: readonly T[]): T[] {
-  const merged = new Map(frontend.map((item) => [item.type, item]));
-  for (const item of backend) merged.set(item.type, item);
-  return [...merged.values()];
-}
-
 /** Stops every shell a test started; the harness calls it after each test */
 export function stopRunningShells(): void {
   // The copy is the point: `stop()` deletes from `running`, so this iterates a set the body is shortening.
@@ -118,17 +73,16 @@ export function stopRunningShells(): void {
 }
 
 /**
- * Starts the app shell with `options.surfaces` registered as `packId`'s and binds the frontend host to it, so
- * `openSurface`, `untypedOpenSurface` and `useShell()` reach it. It is joined to the test file's apps by a link: what the
- * window tells and asks reaches their features, and what those tell surfaces reaches the surfaces' actors.
- * Lookups the backend shares with it (roles, artifacts, blocks) read `backend` first. Resolves once the shell
- * is connected, as a window is once the app is up.
+ * Starts the app shell with `options.surfaces` registered as those of the pack under test, and binds the frontend host to
+ * it, so `openSurface`, `untypedOpenSurface` and `useShell()` reach it. It is joined to the test file's apps by a link: what
+ * the window tells and asks reaches their features, and what those tell surfaces reaches the surfaces' actors.
+ * A role is answered by `backend`, which has every pack of the test. Resolves once the shell is connected, as a window is
+ * once the app is up.
  */
 export async function startShell(
-  packId: string,
+  { id: packId, features }: PackManifest,
   options: StartShellOptions,
   backend: PackExtensionsView,
-  entityDestinations: Readonly<Record<string, string>>,
 ): Promise<TestShell> {
   if (_isFeHostBound()) {
     throw new Error(
@@ -141,33 +95,32 @@ export async function startShell(
   const defaultSurface = options.defaultSurface ?? ids[0];
   if (!ids.includes(defaultSurface)) throw new Error(`defaultSurface "${defaultSurface}" isn't one of the surfaces: ${ids.join(', ')}`);
 
-  const packs = createFePackRegistry();
-  const registration: PackFERegistration = {
+  const surfaces = ids.map((id): DeclaredSurface => ({
+    featureRef: resolveName(id, packId),
+    packId,
+    enabled: true,
+    description: features[id]?.description ?? id,
+    declaration: { label: id, icon: id, ...features[id]?.surface, default: id === defaultSurface ? true : undefined },
+  }));
+  // Their commands. A test's window draws no palette, so what features search and what waits for the person is left out
+  const offers = surfaces.map(({ featureRef: ref, declaration: { label, palette = [] } }) => ({
+    ref,
+    label,
+    palette,
+    isSearched: false,
+    hasAttention: false,
+  }));
+  const registry = createFePackRegistry();
+  registry.registerPackFE({
     id: packId,
     features: Object.fromEntries(
-      Object.entries(options.surfaces).map(([id, { palette: _offered, ...surface }]) => [
-        id,
-        {
-          surface: { label: id, icon: {}, canvas: {}, ...surface },
-          ...(options.designations?.[id] && { designation: options.designations[id] }),
-          ...(id === defaultSurface && { default: true as const }),
-        },
+      surfaces.map(({ declaration: { label } }, at) => [
+        ids[at],
+        { surface: { label, icon: {}, canvas: {}, ...options.surfaces[ids[at]] } },
       ]),
     ),
-  };
-  const offers = Object.entries(options.surfaces).flatMap(([id, { label = id, palette }]) =>
-    palette ? [{ ref: resolveName(id, packId), label, palette, isSearched: false, hasAttention: false }] : [],
-  );
-  packs.registerPackFE(
-    {
-      kind: 'native',
-      declaration: {
-        ...nativeFrontendDeclarationFixture(registration),
-        entityDestinations: Object.fromEntries(Object.entries(entityDestinations).filter(([, feature]) => ids.includes(feature))),
-      },
-    },
-    registration,
-  );
+  });
+  const packs: FePackRegistry = { ...registry, designation: (role) => backend.designation(role) };
 
   using stops = new DisposableStack();
   // The window is joined to the test file's backend as the app's are, by a link, here in memory. So what it is told and
@@ -247,20 +200,12 @@ export async function startShell(
         // The test's surfaces are registered up front: there are no pack frontends to load
         running: () => [],
         offers: () => offers,
-        surfaces: () =>
-          [...packs.surfaceBindings()].map(([featureRef, accepted]) => ({
-            featureRef: featureRef as FeatureRef,
-            packId: accepted.packId,
-            origin: 'native' as const,
-            enabled: true,
-            declaration: accepted.declaration,
-            opens: accepted.opens,
-          })),
+        surfaces: () => surfaces,
       },
       client,
       settings,
-      // The keys of a test that gives no commands are its page's alone
-      target: offers.length > 0 ? globalThis.window : undefined,
+      // In jsdom a command is run by its keys, as a person runs it
+      target: globalThis.window,
       packFrontends: { load: async () => null, unload: () => {} },
       storage: { loadPanelSizes: () => undefined, savePanelSizes: () => {} },
       notify: {
@@ -284,7 +229,7 @@ export async function startShell(
       stateSystem: runtime.system,
       client,
       settings: settings.port,
-      packs: backendFirst(packs, backend),
+      packs,
       ...(options.catalog && { catalog: options.catalog }),
       prompts: {
         ...prompts,

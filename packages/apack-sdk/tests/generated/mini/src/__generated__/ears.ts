@@ -16,7 +16,7 @@ type Ranks =
   | RanksIn<typeof import('../features/notes/entities.ts')>;
 export interface PackSchema extends SchemaOf<Entities, Relations, Roles, Ranks> {}
 export type PackShapes = PackSchema['shapes'];
-/** Every entity the pack may name: its own and the SDK's */
+/** The names of the pack's entities */
 export type EntityName = PackSchema['names'];
 
 /** The pack's data, by the names of its entities */

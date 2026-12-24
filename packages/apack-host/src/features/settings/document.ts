@@ -2,7 +2,6 @@
 import { splitRef, PACK_ID_PATTERN, FEATURE_ID_PATTERN } from '@apackdev/sdk/ids';
 import { _settingsJsonProblems } from '@apackdev/sdk/framework';
 import { hasOwn, isPlainObject } from '@apackdev/sdk/utils/pure';
-export { isEqual } from '@apackdev/sdk/utils/pure';
 
 const ownValue = (object: unknown, key: string): unknown => (isPlainObject(object) && hasOwn(object, key) ? object[key] : undefined);
 

@@ -1,21 +1,12 @@
-import type { PackManifest } from '@apackdev/pack-format';
+import type { PackManifest } from '@apackdev/sdk/framework';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
-import { appSettingsDefinition } from '../features/settings/be/app-definition.ts';
 import { compileSettingsCatalog } from '../features/settings/validation.ts';
-import { settingsForDeclarations } from './catalog-settings.ts';
+import { settingsCatalogOf } from './catalog.ts';
 
-/** A new declaration must accept existing explicit choices before its build replaces the incumbent. */
-export function assertPackSettings(manifest: Readonly<PackManifest>, overrides: unknown): void {
-  const declarations = settingsForDeclarations(appSettingsDefinition, [
-    {
-      id: manifest.id,
-      dependencies: manifest.dependencies,
-      settings: manifest.extensions?.settings,
-      features: manifest.features,
-    },
-  ]);
+/** Throws when a setting of the pack wouldn't take what the user chose for it (`overrides`), as an earlier version of it may have let them */
+export function assertPackSettings(manifest: PackManifest, overrides: unknown): void {
   try {
-    compileSettingsCatalog(declarations).validate(overrides);
+    compileSettingsCatalog(settingsCatalogOf([{ manifest }])).validate(overrides);
   } catch (error) {
     throw new Error(`Pack "${manifest.id}" settings were refused: ${errorMessage(error)}`);
   }

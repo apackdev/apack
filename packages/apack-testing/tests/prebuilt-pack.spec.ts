@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, it } from 'vitest';
-import { _declarationRevision, PACK_SNAPSHOT_FORMAT } from '@apackdev/pack-format';
+import { PACK_LAYOUT, PACK_SNAPSHOT_FORMAT } from '@apackdev/pack-format';
 import { readPackBuild, sealPackBuild } from '@apackdev/host/packs';
 import { packBuildInputsHash, readPackBuildInputs, writePackReceipt } from '@apackdev/host/build/pack-receipt';
 import { assertPrebuiltPackCurrent } from '../src/prebuilt-pack.ts';
@@ -14,25 +14,14 @@ afterEach(() => roots.splice(0).forEach((root) => fs.rmSync(root, { recursive: t
 function builtPack(options: string[] = []) {
   const root = path.join(fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'apack-prebuilt-test-'))), 'pack');
   roots.push(path.dirname(root));
-  const manifest = { id: 'prebuilt-test', name: 'Prebuilt test', version: '1.0.0' };
+  const manifest = { id: 'prebuilt-test', name: 'Prebuilt test', version: '1.0.0', features: {} };
   const write = (file: string, content: string) => {
     fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
     fs.writeFileSync(path.join(root, file), content);
   };
-  write('apack.json', JSON.stringify(manifest));
   write('src/source.ts', 'FIRST');
-  write('dist/runtime/index.cjs', 'throw new Error("Checking a build must not run it");');
-  write(
-    'dist/types/snapshot.json',
-    JSON.stringify({
-      format: PACK_SNAPSHOT_FORMAT,
-      declarationRevision: _declarationRevision(manifest),
-      manifest,
-      types: { entities: {}, relKinds: {}, roles: {} },
-      entityDestinations: {},
-      facades: {},
-    }),
-  );
+  write(`dist/${PACK_LAYOUT.runtimeEntry}`, 'throw new Error("Checking a build must not run it");');
+  write(`dist/${PACK_LAYOUT.snapshot}`, JSON.stringify({ format: PACK_SNAPSHOT_FORMAT }));
   const dist = path.join(root, 'dist');
   sealPackBuild(dist, manifest);
   writePackReceipt(dist, { inputs: packBuildInputsHash(readPackBuildInputs(root)), options, revision: readPackBuild(dist).revision });
@@ -55,7 +44,7 @@ it('takes a build of the sources as they are, and refuses it once one moved, wha
 
 it('refuses output that changed, output that is gone, and a pack that was never built', () => {
   const { root, dist } = builtPack();
-  const runtime = path.join(dist, 'runtime/index.cjs');
+  const runtime = path.join(dist, PACK_LAYOUT.runtimeEntry);
   const built = fs.readFileSync(runtime);
   fs.appendFileSync(runtime, 'altered');
   expect(() => assertPrebuiltPackCurrent(root, false)).toThrow(/out of date.*Run "apack pack build"/s);

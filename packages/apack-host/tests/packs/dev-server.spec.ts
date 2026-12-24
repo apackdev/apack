@@ -1,4 +1,3 @@
-import { sealBuild } from './runtime/build-fixture.ts';
 // `apack pack dev` state lives in the data dir, outside the installed (verified, replaced-on-install) pack
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -9,7 +8,11 @@ import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { verifyPack } from '../../src/packs/layout.ts';
 import { installPackFromLocal } from '../../src/packs/installer.ts';
 import { devServerMarkerPath, devServerUrl, removeDevServerMarker, writeDevServerMarker } from '../../src/packs/dev-server.ts';
-import { _declarationRevision, PACK_SNAPSHOT_FORMAT } from '@apackdev/pack-format';
+import { testPack } from '@apackdev/host/testing';
+import { startTestRuntime } from '@apackdev/sdk/testing';
+import { writeBuild } from '../../src/testing/builds.ts';
+
+startTestRuntime({ appVersion: '1.0.0' });
 
 let tmp: string;
 let userDataDir: string;
@@ -24,29 +27,10 @@ afterEach(() => {
   fs.rmSync(tmp, { recursive: true, force: true });
 });
 
-/** A pack source dir as `apack pack build` leaves it. */
+/** A pack's folder with its build in `dist`, as `apack pack build` leaves it */
 function builtPack(): string {
   const root = path.join(tmp, 'src-pack');
-  const write = (rel: string, content: string) => {
-    fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
-    fs.writeFileSync(path.join(root, rel), content);
-  };
-  write('apack.json', JSON.stringify({ id: 'demo-pack', name: 'Demo Pack', version: '1.2.3' }));
-  write('dist/runtime/index.cjs', 'module.exports = { registration: { id: "demo-pack" } };');
-  write('dist/runtime/fe.js', 'export default {};');
-  const manifest = JSON.parse(fs.readFileSync(path.join(root, 'apack.json'), 'utf8'));
-  write(
-    'dist/types/snapshot.json',
-    JSON.stringify({
-      format: PACK_SNAPSHOT_FORMAT,
-      manifest,
-      declarationRevision: _declarationRevision(manifest),
-      types: { entities: {}, relKinds: {}, roles: {} },
-      entityDestinations: {},
-      facades: {},
-    }),
-  );
-  sealBuild(root);
+  writeBuild(path.join(root, 'dist'), testPack({ id: 'demo-pack' }).manifest);
   return root;
 }
 

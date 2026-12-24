@@ -1,10 +1,9 @@
-// What a pack other than the shipped one gets out of what it adds to the app: scripts, flows, a step, an artifact and a
-// block. Few packs beside this one add a step, so a fault in how one is registered shows here first.
+// What a pack other than the shipped one gets out of what it adds to the app: scripts, flows, a step and a block. Few packs
+// beside this one add a step, so a fault in how one is registered shows here first.
 import { describe, expect, it } from 'vitest';
 import type { ScriptServices } from '@apackdev/sdk/define';
 import { startApp } from '@apackdev/testing/harness';
 import { getFlowEvents, getShippedFlows, getShippedScripts, getShippedSteps } from '@apackdev/sdk/framework';
-import { artifactRegistry } from '@apackdev/sdk/artifacts';
 import { blockRegistry } from '@apackdev/sdk/blocks';
 import { createLogger } from '@apackdev/sdk/logger';
 import { scriptServices } from '@apackdev/sdk/services';
@@ -32,9 +31,6 @@ describe('what a pack adds to flows', () => {
   });
 });
 
-describe("a pack's declared artifacts and blocks", () => {
-  it('are registered by type', () => {
-    expect(artifactRegistry.has('stamp')).toBe(true);
-    expect(blockRegistry.has('stamp')).toBe(true);
-  });
+it("has a pack's message blocks by type", () => {
+  expect(blockRegistry.has('stamp')).toBe(true);
 });

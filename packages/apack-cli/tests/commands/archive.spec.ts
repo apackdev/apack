@@ -4,7 +4,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { extractPackArchive, verifyPack } from '@apackdev/host/packs';
+import { extractPackArchive, PACK_LAYOUT, verifyPack } from '@apackdev/host/packs';
 import { buildPackArchive } from '../../src/commands/archive.ts';
 import { sealedPack } from '../_support/sealed-pack.ts';
 
@@ -20,7 +20,7 @@ beforeEach(() => {
 afterEach(() => fs.rmSync(parent, { recursive: true, force: true }));
 
 it('makes one file an app verifies, with what a release attaches beside it', async () => {
-  sealedPack(root, { files: { 'src/source.ts': 'first' }, runtime: 'module.exports = {};' });
+  sealedPack(root, { files: { 'src/source.ts': 'first' }, built: { [PACK_LAYOUT.runtimeEntry]: 'module.exports = {};' } });
   const { file, checksumFile, integrityFile, sha256 } = await buildPackArchive(root, out);
   expect(fs.readdirSync(out).sort()).toEqual([file, checksumFile, integrityFile].map((made) => path.basename(made)).sort());
   expect(path.basename(file)).toBe('sealed-pack-1.0.0.tgz');
@@ -30,7 +30,7 @@ it('makes one file an app verifies, with what a release attaches beside it', asy
   const integrity = verifyPack(extracted);
   expect(integrity.id).toBe('sealed-pack');
   expect(JSON.parse(fs.readFileSync(integrityFile, 'utf8'))).toEqual(integrity);
-  expect(fs.readFileSync(path.join(extracted, 'runtime/index.cjs'), 'utf8')).toBe('module.exports = {};');
+  expect(fs.readFileSync(path.join(extracted, PACK_LAYOUT.runtimeEntry), 'utf8')).toBe('module.exports = {};');
 });
 
 it.each([

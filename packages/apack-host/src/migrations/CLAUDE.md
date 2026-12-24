@@ -15,16 +15,11 @@ the two migration runners directly; it does not reinitialize packs or reapply th
 | `runAppMigrations` | Registered packs' `migrations.app` targets at the host app version | `AppState.version` |
 | `runPackMigrations` | Each pack's declared version and `migrations.pack` targets | `AppState.packVersions[packId]` |
 
-A pack declares the version line; provenance does not select it. Native, shipped and external packs may use either line. The manifest key owns its target, and the value owns `description` and an `up` function export
-reference. Modules export behavior only; codegen checks the export and assembles `PackMigration`.
-
-Native composition declares the same keyed migrations in `NativePackDeclaration`. App-line migrations
-need no native pack version; nonempty pack-line declarations require `NativePackDeclaration.version`.
-Admission checks targets, descriptions and callable `up` bindings, then captures callback membership,
-owner version and dependencies. Discovery imports no migration modules. Runtime target queries return
-`packId` and callbacks, plus `version` for the pack line; they never manufacture an installed manifest or
-directory. Native and installed owners share dependency ordering before a caller subset is selected.
-Synthetic installed origins without accepted manifests cannot bind migration functions.
+A pack says which line a migration is on, in its `pack.ts`: `migrations: { pack: { '1.1.0': raiseLimit }, app: { … } }`. The key is the
+version it brings the rows to, and the value a `{ description, up }`, imported from a module of its own. Where the pack comes from
+doesn't matter to either runner. Its manifest has the versions with their descriptions, so what a build migrates is known without
+running it, and the registry has the functions: `packMigrationTargets(line, packIds?)`, each registered pack's in the order they were
+registered.
 
 The host and default-setup currently declare no migrations. Add one only for a concrete supported data change, not hypothetical
 old installations. The frontend runner (`src/fe/window-storage`) operates separately on window storage.
@@ -63,13 +58,19 @@ settle a per-pack record before enabling that lifecycle; do not assume the exist
 ## Adding a pack migration
 
 Use `apack pack add migration <target>` for a pack version change, or add `--app` when the data follows
-the host app version. The command writes the file and the manifest entry. Regenerate pack bindings and
-validate the real lifecycle that runs the change.
+the host app version. The command writes the module and its line in `pack.ts`. Validate the real lifecycle that runs the change.
 
-```json
-"migrations": {
-  "pack": { "1.1.0": { "description": "Describe the change", "up": "src/migrations/1.1.0.ts#up" } }
-}
+```ts
+// src/migrations/pack-1.1.0.ts
+export const pack_1_1_0: Migration = {
+  description: 'Give every memo a colour',
+  up() {
+    // …
+  },
+};
+
+// pack.ts
+export default definePack({ …, migrations: { pack: { '1.1.0': pack_1_1_0 } } });
 ```
 
 Do not bump release metadata by hand. Keep each transformation idempotent, test failure/retry and

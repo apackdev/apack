@@ -36,7 +36,7 @@ export const surfaceRequestHandlers = ({ catalog, runtime, entityOpening, curren
     },
 
     OPEN_SURFACE: (event, { data, raise, tell, read, child }) => {
-      const { surface, events, entityToken } = event;
+      const { surface, events = [], entityToken } = event;
       if (!entityToken) tell(child('entityOpening'), { type: 'CANCEL' });
       const awaitingSurface = supersedeWaitingOpens(data.awaitingSurface);
       const request: WaitingRequest = { surface, events, entityToken, select: true };

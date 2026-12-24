@@ -1,7 +1,9 @@
-import type { ArtifactFrontendBinding, BlockFrontendBinding } from '../fe/viewer-bindings.ts';
-import type { PackCatalogView } from '../framework/catalog-view.ts';
 // The frontend's port: what the SDK's frontend code reaches in the renderer, bound once per window
-import type { ReferenceTypeConfig, ReferenceBindings, ReferenceBinding } from '../fe/reference-types.ts';
+import type { ArtifactDefinition } from '../artifacts/types.ts';
+import type { BlockDefinition } from '../blocks/types.ts';
+import type { FrontendBinding } from '../fe/pack-parts.ts';
+import type { ReferenceTypeConfig, ReferenceBindings } from '../fe/reference-types.ts';
+import type { PackCatalogView } from '../framework/pack-catalog.ts';
 import type { ViewRequest, ViewUpdate } from '../framework/views.ts';
 import type { FeClock } from '../fe/clock.ts';
 import type { TerminalViewStream } from '../fe/terminal-views.ts';
@@ -26,27 +28,26 @@ export interface FeClient extends Pick<Port, 'tell' | 'ask'> {
   watchView(request: ViewRequest, observer: (update: ViewUpdate) => void): () => void;
 }
 
-/** The packs whose frontends the renderer registered, read-only */
+/** The packs whose frontends the renderer registered, read-only: the code each has, by the names its manifest states */
 export interface FePackRegistryView extends PackExtensionsView {
-  /** Observe committed contribution changes; refused or disposed candidates publish nothing. */
+  /** Calls `listener` after each frontend that was registered, replaced or taken away */
   onChanged(listener: (packId: string) => void): () => void;
   /** Every registered surface, in registration order */
   surfaces(): Surface[];
   textEditor(): TextEditorExtensionsBinding[];
   /** The icon of a kind of step a pack adds to flows, by `<pack>/<name>` */
   stepIcon(type: string): Component | undefined;
-  artifactBindings(): ReadonlyMap<string, ArtifactFrontendBinding>;
-  blockBindings(): ReadonlyMap<string, BlockFrontendBinding>;
-  /** Accepted executable reference bindings; declarations have a separate catalog lifetime. */
-  referenceTypes(): ReadonlyMap<string, ReferenceBinding<ReferenceTypeConfig>>;
-  referenceCategories(): ReadonlyMap<string, ReferenceBinding<ReferenceBindings['categories'][string]>>;
+  artifactBindings(): ReadonlyMap<string, FrontendBinding<ArtifactDefinition>>;
+  blockBindings(): ReadonlyMap<string, FrontendBinding<BlockDefinition>>;
+  referenceTypes(): ReadonlyMap<string, FrontendBinding<ReferenceTypeConfig>>;
+  referenceCategories(): ReadonlyMap<string, FrontendBinding<ReferenceBindings['categories'][string]>>;
   /** The component a pack registered for an app extension slot */
   appExtension(slot: string): Component | undefined;
 }
 
 /** The running app, as the SDK reaches it in the renderer */
 export interface FeHostRuntime {
-  /** Common declarations, independent of the accepted executable frontend registry. */
+  /** What every pack says of itself, whether or not its frontend is loaded */
   catalog: PackCatalogView;
   /** The per-window `@apackdev/state` system running `host/application` and every active surface. */
   stateSystem: System;

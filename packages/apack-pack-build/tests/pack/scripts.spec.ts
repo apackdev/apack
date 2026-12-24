@@ -34,7 +34,7 @@ it('has nothing to say of one that uses what is in its brackets, what it declare
     }
     try {
       progress(`${process.pid} ${depth(3)}`);
-      await services.repository;
+      await services.inference;
     } catch (error) {
       log.warn('Not read', { error });
     }

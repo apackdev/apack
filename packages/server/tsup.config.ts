@@ -9,9 +9,8 @@ export default defineConfig((options) => {
     entry: isDev ? ['src/server.ts'] : ['src/types.ts', 'src/server.ts'],
     // **The production build owns this directory; the dev build only adds to it.** Code splitting names
     // chunks by content, so a bundle that stops importing one leaves it behind — and `electron-builder.mjs`
-    // ships `packages/**/*`, so what is left behind is shipped. 47 `pack-entry-*.js` chunks were, from when
-    // the api still bundled a pack's backend. The dev build must not clean: it emits no declarations, and
-    // consumers without the workspace source condition need its compiled type entry.
+    // ships `packages/**/*`, so what is left behind is shipped. The dev build must not clean: it emits no
+    // declarations, and consumers without the workspace source condition need its compiled type entry.
     clean: !isDev,
     // **What to watch is on the command line, not here, and that is not a preference.** tsup watches a
     // *directory* rather than the module graph, so `@apackdev/host` and `@apackdev/sdk` — both

@@ -9,10 +9,10 @@ import type { ShellState } from '../features/application/fe/machine.ts';
 import type settingsMachineRef from '../features/settings/fe/machine.ts';
 
 export type { Surface } from '@apackdev/sdk/fe';
-export { createFePackRegistry, type FePackRegistry, type PreparedFrontend } from './pack-store.ts';
+export { createFePackRegistry, type FePackRegistry } from './pack-store.ts';
 export { HOST } from '../refs.ts';
 export { hostState, type HostNet } from '../state.ts';
-export { hostDeclaration, hostSurfaceDeclarations } from '../features/declaration.ts';
+export { hostManifest } from '../features/manifest.ts';
 export type { PackFERegistration } from '@apackdev/sdk/fe';
 export { describeFailure, type ShellClient, type ShellConnection, type ShellFailure } from './client.ts';
 export type { LoadedPackEntry } from '../packs/layout-types.ts';
@@ -24,6 +24,7 @@ export { createShell, type ShellRuntime } from '../features/application/fe/shell
 export { createShellState, type ShellState } from '../features/application/fe/machine.ts';
 export type { ShellShape } from '../features/application/fe/shell-scope.ts';
 export { withHostLast } from '../features/application/fe/surfaces.ts';
+export type { DeclaredSurface } from './surface-selection.ts';
 export { surfaceNavigationItems, type SurfaceNavigationItem } from './surface-navigation.ts';
 export { computeCrumbs, type BreadcrumbItem, type TrailSurfaceState, type UpdateData } from '../features/application/fe/trail.ts';
 export {
@@ -55,7 +56,6 @@ export { weightOf, type Uses } from '../features/application/uses.ts';
 // The pack-frontend loader the shell is given (`features/packs/fe/`)
 export {
   createPackFrontends,
-  loadPackFEEntry,
   type DevPackFrontends,
   type PackFrontendIO,
   type PackFrontendStyles,
@@ -63,13 +63,7 @@ export {
 } from '../features/packs/fe/frontends.ts';
 
 // The Settings view's machine, as the renderer pairs it with the view's components (`features/settings/fe/`)
-export {
-  default as settingsMachine,
-  settingsChrome,
-  type SettingsContext,
-  type SettingsEvents,
-  type SettingsState,
-} from '../features/settings/fe/machine.ts';
+export { default as settingsMachine, settingsChrome, type SettingsContext, type SettingsEvents } from '../features/settings/fe/machine.ts';
 export type { DataEnd, DataWork, SettingsFeature } from '../features/settings/asks.ts';
 
 // The Developer page: what it asks and follows, and what it makes of rows, code and log lines (`features/developer/`)
@@ -106,13 +100,9 @@ export const useHostState = hostBinding.useState;
 
 export type { FollowView } from './followed.ts';
 export { createWindowSettings, type AskSettings, type WindowSettings } from './window-settings.ts';
-export { settingsProblems, isEqual } from '../features/settings/document.ts';
+export { settingsProblems } from '../features/settings/document.ts';
 export { settingsDefinition } from '../features/settings/target.ts';
 
-export type { PackListView, PacksAsks } from '../features/packs/asks.ts';
-export type { AppPackSourceSummary, InstalledPackSummary } from '../packs/registry.ts';
+export type { AppPackSourceSummary, InstalledPackSummary, PackCatalogUpdate, PackListView, PacksAsks } from '../features/packs/asks.ts';
 export type { SecretsAsks } from '../features/secrets/asks.ts';
 export { createWindowPackCatalog } from './pack-catalog.ts';
-export type { PackCatalogSnapshot } from '../packs/catalog-types.ts';
-
-export type { FrontendAdmission } from './frontend-admission.ts';

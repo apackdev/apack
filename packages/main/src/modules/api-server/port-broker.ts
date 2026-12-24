@@ -114,16 +114,6 @@ export class PortBroker<P extends BrokerMessagePort = MessagePortMain> {
     }
   }
 
-  /** Current backend generation (0 before the first ready backend). */
-  getGeneration(): number {
-    return this.generation;
-  }
-
-  /** Number of live registered windows currently tracked by this broker. */
-  windowCount(): number {
-    return this.windows.size;
-  }
-
   private notifyWindowGone(windowId: number): void {
     if (!this.backend) return;
     try {

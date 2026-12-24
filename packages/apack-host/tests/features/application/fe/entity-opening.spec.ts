@@ -21,9 +21,9 @@ async function fixture(loading = false) {
   };
   const shell = fakeShell({ surfaces: [surface('host/home'), ...(loading ? [] : [note])] });
   if (loading) shell.acceptSurface(note);
-  const declaration = { ...shell.declarations.get(note.id)!, opens: ['Note'] };
+  const declared = shell.declarations.get(note.id)!;
+  const declaration = { ...declared, declaration: { ...declared.declaration, opens: ['Note'] } };
   shell.declarations.set(note.id, declaration);
-  shell.bindings.set(note.id, { ...shell.bindings.get(note.id)!, opens: ['Note'] });
   let finishLoad!: (surfaces: (typeof note)[]) => void;
   if (loading) {
     shell.bindings.delete(note.id);

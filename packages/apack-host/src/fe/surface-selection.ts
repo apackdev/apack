@@ -1,84 +1,73 @@
-import { isEqual } from '../features/settings/document.ts';
-import type { SurfaceCatalogEntry } from '../packs/catalog-types.ts';
+// The surfaces the packs say they have, and which of them this window can draw. What a pack says is known as soon as the
+// window is connected; the code of its surfaces comes after it, and goes with the build it is from.
+import type { CatalogPack, SurfaceManifest } from '@apackdev/sdk/framework';
+import type { Surface } from '@apackdev/sdk/fe';
+import { HOST_PACK_ID, resolveName, type FeatureRef } from '@apackdev/sdk/ids';
 import type { LoadedPackEntry } from '../packs/layout-types.ts';
 import type { SurfaceFrontendBinding } from './pack-store.ts';
+
+/** A surface as its pack declares it, whether or not its code is loaded */
+export interface DeclaredSurface {
+  readonly featureRef: FeatureRef;
+  readonly packId: string;
+  readonly enabled: boolean;
+  /** The build of the pack that is installed. The app's own pack has none */
+  readonly build?: string;
+  readonly declaration: SurfaceManifest;
+  /** What its feature is for, in its pack's words */
+  readonly description: string;
+}
 
 /** What the shell reads of the packs: the surfaces they declare, and which of them the backend runs */
 export interface ShellSurfaceCatalog {
   status(): 'loading' | 'ready' | 'disconnected';
-  surfaces(): readonly SurfaceCatalogEntry[];
+  surfaces(): readonly DeclaredSurface[];
   running(): readonly LoadedPackEntry[];
   subscribe(listener: () => void): () => void;
 }
 
-/** Installed/native ownership takes precedence over authoring-source previews. */
-export function selectSurfaceDeclaration(catalog: ShellSurfaceCatalog, ref: string): SurfaceCatalogEntry | undefined {
-  const owners = catalog.surfaces().filter((entry) => entry.featureRef === ref);
-  const runtime = owners.filter((entry) => entry.origin !== 'source');
-  const candidates = runtime.length ? runtime : owners;
-  return candidates.length === 1 ? candidates[0] : undefined;
-}
+export const declaredSurfaces = (packs: readonly CatalogPack[]): DeclaredSurface[] =>
+  packs.flatMap(({ manifest: { id: packId, features }, enabled, build }) =>
+    Object.entries(features).flatMap(([id, { surface, description }]) =>
+      surface ? [{ featureRef: resolveName(id, packId), packId, enabled, build, declaration: surface, description }] : [],
+    ),
+  );
 
-/** The default is selected before frontend loading; delivery order cannot change its owner. */
-export function selectDefaultSurfaceDeclaration(catalog: ShellSurfaceCatalog): SurfaceCatalogEntry | undefined {
-  return catalog
+export const findSurface = (catalog: ShellSurfaceCatalog, ref: string): DeclaredSurface | undefined =>
+  catalog.surfaces().find(({ featureRef }) => featureRef === ref);
+
+/** The one to open first, of those that packs say this of the first by its ref, so that it never depends on which loads first */
+export const findDefaultSurface = (catalog: ShellSurfaceCatalog): DeclaredSurface | undefined =>
+  catalog
     .surfaces()
-    .filter(
-      (entry) =>
-        entry.enabled === true
-        && entry.origin !== 'source'
-        && entry.declaration.default
-        && selectSurfaceDeclaration(catalog, entry.featureRef)?.packId === entry.packId,
-    )
-    .sort((a, b) => (a.origin === 'native' ? 0 : 1) - (b.origin === 'native' ? 0 : 1) || a.featureRef.localeCompare(b.featureRef, 'en'))[0];
+    .filter(({ enabled, declaration }) => enabled && declaration.default)
+    .sort((a, b) => a.featureRef.localeCompare(b.featureRef, 'en'))[0];
+
+/**
+ * The surface at `ref`, if this window can draw it. It can't with code of another build than the installed one, nor while it
+ * doesn't know which that is
+ */
+export function getEligibleSurface(
+  catalog: ShellSurfaceCatalog,
+  bindings: ReadonlyMap<string, SurfaceFrontendBinding>,
+  ref: string,
+): Surface | undefined {
+  const declared = findSurface(catalog, ref);
+  const held = bindings.get(ref);
+  if (!declared?.enabled || !held || declared.build !== held.build) return undefined;
+  return declared.packId === HOST_PACK_ID || catalog.status() === 'ready' ? held.binding : undefined;
 }
 
-/** A declaration does not authorize stale components or actors to receive new work. */
-export function getEligibleSurface(catalog: ShellSurfaceCatalog, bindings: ReadonlyMap<string, SurfaceFrontendBinding>, ref: string) {
-  const owner = selectSurfaceDeclaration(catalog, ref);
-  const accepted = bindings.get(ref);
-  if (
-    !owner
-    || owner.enabled !== true
-    || owner.origin === 'source'
-    || !accepted
-    || (owner.origin !== 'native' && catalog.status() !== 'ready')
-    || accepted.packId !== owner.packId
-    || accepted.binding.id !== ref
-    || !isEqual(owner.declaration, accepted.declaration)
-  )
-    return undefined;
-  if (owner.origin === 'native')
-    return isEqual(owner.opens ?? [], accepted.opens ?? [])
-      && accepted.declarationRevision === undefined
-      && accepted.buildRevision === undefined
-      && accepted.registrationId === undefined
-      ? accepted.binding
-      : undefined;
-  return owner.declarationRevision
-    && owner.buildRevision
-    && accepted.registrationId
-    && owner.declarationRevision === accepted.declarationRevision
-    && owner.buildRevision === accepted.buildRevision
-    ? accepted.binding
-    : undefined;
-}
-
-export type EntityDestinationSelection =
-  | { status: 'declared'; destination: SurfaceCatalogEntry }
-  | { status: 'disabled' | 'ambiguous'; destinations: readonly SurfaceCatalogEntry[] }
+export type EntityDestination =
+  | { status: 'declared'; destination: DeclaredSurface }
+  | { status: 'disabled'; destinations: readonly DeclaredSurface[] }
   | { status: 'loading' | 'unavailable' | 'unclaimed' };
 
-/** Resolve declarations first; actor readiness and accepted binding identity remain separate. */
-export function selectEntityDestination(catalog: ShellSurfaceCatalog, entity: string): EntityDestinationSelection {
-  const claims = catalog.surfaces().filter((entry) => entry.origin !== 'source' && entry.opens?.includes(entity));
-  const enabled = claims.filter((entry) => entry.enabled === true);
-  if (enabled.length > 1) return { status: 'ambiguous', destinations: enabled };
-  const destination = enabled[0];
-  // A native destination is available before backend connection only if no installed declarations
-  // can still arrive and conflict. Wait for complete authority before choosing an entity destination.
-  if (catalog.status() === 'loading') return { status: 'loading' };
-  if (catalog.status() !== 'ready') return { status: 'unavailable' };
+/** Which surface opens entities of a type. Of the packs that are on, one at most says it does (`packs/claims.ts`) */
+export function findEntityDestination(catalog: ShellSurfaceCatalog, entity: string): EntityDestination {
+  if (catalog.status() !== 'ready') return { status: catalog.status() === 'loading' ? 'loading' : 'unavailable' };
+  const claims = catalog.surfaces().filter(({ declaration }) => declaration.opens?.includes(entity));
+  const destination = claims.find(({ enabled }) => enabled);
   if (destination) return { status: 'declared', destination };
   return claims.length ? { status: 'disabled', destinations: claims } : { status: 'unclaimed' };
 }

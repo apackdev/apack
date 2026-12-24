@@ -3,34 +3,33 @@
 // something waits, and is dealt with even when that something throws or the bus stops.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { forNet } from '@apackdev/state';
-import { createNativePackTestRegistry } from '@apackdev/host/testing';
+import { testPack } from '@apackdev/host/testing';
 import type { Message } from '@apackdev/sdk/events';
-import type { HostLifecycleEvents, SystemMatchesContract } from '@apackdev/sdk/framework';
+import type { HostLifecycleEvents } from '@apackdev/sdk/framework';
 import { startTestRuntime, takeSystemErrors, testRootEvents } from '@apackdev/sdk/testing';
 import { HOST_ENTITY_TYPES } from '../../src/app-state/index.ts';
 import { createAppBus, createBus, HOST, type BackendBus, type BackendEvents } from '../../src/bus/index.ts';
+import { createPackRegistry } from '../../src/packs/registry.ts';
 
-const registry = createNativePackTestRegistry();
+const registry = createPackRegistry();
 startTestRuntime({ entityTypes: HOST_ENTITY_TYPES, packs: registry });
 
 const PACK = 'counter-pack';
 const COUNTER = `${PACK}/counter`;
 
-type CounterContract = {
-  context: { count: number };
-  incoming: { type: 'OPEN' } | { type: 'BUMP' } | { type: 'MISSEND' };
-  outgoing: { type: 'COUNTED'; count: number };
-};
 interface Net {
   systems: {};
-  surfaces: { 'counter-pack/counter': { events: CounterContract['outgoing'] | { type: 'UNDECLARED' } } };
+  surfaces: Record<'counter-pack/counter' | 'counter-pack/clock', { events: { type: 'COUNTED'; count: number } }>;
   views: {};
   peers: {};
 }
 type CounterShape = { data: { count: number }; states: { closed: {}; open: {} } };
 
 let exits = 0;
-const counter = forNet<Net>()<CounterShape, CounterContract['incoming'] | Extract<HostLifecycleEvents, { type: 'SEND_STATE' }>>()({
+const counter = forNet<Net>()<
+  CounterShape,
+  { type: 'OPEN' } | { type: 'BUMP' } | { type: 'MISSEND' } | Extract<HostLifecycleEvents, { type: 'SEND_STATE' }>
+>()({
   data: { count: 41 },
   initial: 'closed',
   run: ({ onExit }) => {
@@ -41,14 +40,10 @@ const counter = forNet<Net>()<CounterShape, CounterContract['incoming'] | Extrac
   on: {
     SEND_STATE: (_event, { data, broadcast }) => broadcast('counter-pack/counter', { type: 'COUNTED', count: data.count }),
     BUMP: (_event, { data }) => ({ data: { count: data.count + 1 } }),
-    MISSEND: (_event, { broadcast }) => broadcast('counter-pack/counter', { type: 'UNDECLARED' }),
+    MISSEND: (_event, { broadcast }) => broadcast('counter-pack/clock', { type: 'COUNTED', count: 0 }),
   },
   states: { closed: { on: { OPEN: () => ({ at: 'open' }) } }, open: {} },
 });
-
-// Compiled, not run: a machine written for `@apackdev/state` is what the contract it implements asks for
-const _matches: SystemMatchesContract<typeof counter, CounterContract> = true;
-void _matches;
 
 let bus: BackendBus;
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -56,12 +51,9 @@ const told = (type: string, to = COUNTER): BackendEvents => ({ type: 'INCOMING',
 
 beforeEach(async () => {
   exits = 0;
-  registry.registerPack({
-    id: PACK,
-    features: {
-      counter: { system: { machine: counter, receives: ['OPEN', 'BUMP', 'MISSEND'] }, surface: { receives: ['COUNTED'] } },
-    },
-  });
+  registry.registerPack(
+    testPack({ id: PACK, features: { counter: { system: counter, surface: { label: 'Counter', icon: 'Hash', page: './page.vue' } } } }),
+  );
   bus = createAppBus(registry).start();
   testRootEvents.emitConnected();
   await settle();
@@ -89,7 +81,7 @@ it('reads what a system holds, and says when that changes until it is told to st
   expect(running.read()).toMatchObject({ at: 'open', data: { count: 43 } });
 });
 
-it('sends out what a system broadcasts to a surface that declares it, and reports the rest', () => {
+it('sends out what a system broadcasts to a surface there is, and reports the rest', () => {
   const sent: Message[] = [];
   const stop = testRootEvents.onOutgoing((message) => sent.push(message));
   bus.send(told('BUMP'));
@@ -97,7 +89,9 @@ it('sends out what a system broadcasts to a surface that declares it, and report
   bus.send(told('MISSEND'));
   stop();
   expect(sent.filter(({ to }) => to === COUNTER)).toEqual([{ to: COUNTER, event: { type: 'COUNTED', count: 42 } }]);
-  expect(takeSystemErrors()).toEqual([expect.objectContaining({ operation: 'broadcast', message: expect.stringContaining('UNDECLARED') })]);
+  expect(takeSystemErrors()).toEqual([
+    expect.objectContaining({ operation: 'broadcast', message: expect.stringContaining('counter-pack/clock') }),
+  ]);
 });
 
 it('starts a pack’s systems again as new, and stops them', () => {

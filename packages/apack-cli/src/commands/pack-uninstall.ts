@@ -1,9 +1,17 @@
-import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { withPackMutation } from '../app/pack-mutation';
 import { PACK_ID_PATTERN } from '@apackdev/sdk/ids';
-import { uninstallPack, readInstalledPacks } from '@apackdev/host/packs';
+import { PACK_LAYOUT, readInstalledPacks, readManifestFile, uninstallPack } from '@apackdev/host/packs';
 import { parseStorageProfile, targetDataContext, profileLabel } from '../utils';
+
+/** What an installed pack calls itself, unless its files are broken, which is a reason to uninstall it */
+function nameOf(dir: string): string | undefined {
+  try {
+    return readManifestFile(path.join(dir, PACK_LAYOUT.manifest)).name;
+  } catch {
+    return undefined;
+  }
+}
 
 export async function uninstall(args: string[]) {
   const { env, profile, args: filtered } = parseStorageProfile(args);
@@ -17,17 +25,9 @@ export async function uninstall(args: string[]) {
   const name = await withPackMutation(context, 'uninstall', async () => {
     const { packsDir, installedPacksFile } = context;
     readInstalledPacks(installedPacksFile, { strict: true });
-    const manifestPath = path.join(packsDir, packId, 'apack.json');
-    let name = packId;
-    if (fs.existsSync(manifestPath)) {
-      try {
-        name = JSON.parse(fs.readFileSync(manifestPath, 'utf-8')).name ?? packId;
-      } catch {}
-    }
-
+    const name = nameOf(path.join(packsDir, packId));
     await uninstallPack(packId, packsDir, { installedPacksFile });
-
-    return name;
+    return name ?? packId;
   });
 
   console.log(`Uninstalled "${name}"${profileLabel(env, profile)}`);

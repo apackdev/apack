@@ -173,7 +173,8 @@ vi.mock('node:fs', recordingFs);
 vi.mock('fs', recordingFs);
 
 await import('./runtime/test-host.ts');
-const { writeInstalledPackFixture } = await import('./runtime/build-fixture.ts');
+const { testPack } = await import('@apackdev/host/testing');
+const { writeBuild } = await import('../../src/testing/builds.ts');
 const { installPackFromLocal, uninstallPack } = await import('../../src/packs/installer.ts');
 const { readInstalledPacks, setPackEnabled, recordInstalled } = await import('../../src/packs/installed.ts');
 const { _appDirOf, resolveAppEnvironment } = await import('@apackdev/sdk/env');
@@ -200,7 +201,7 @@ const installedPacksFile = () => resolveAppEnvironment().installedPacksFile;
 
 function source(version: string): string {
   const dir = path.join(root, `source-${version}`);
-  writeInstalledPackFixture(dir, { id: 'durable-pack', name: 'Durable', version });
+  writeBuild(dir, testPack({ id: 'durable-pack', version }).manifest);
   return dir;
 }
 

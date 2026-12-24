@@ -17,7 +17,7 @@ import { packagesBuiltOrRefuse } from '@apackdev/host/build/packages-built';
 import type { ShellRuntime } from '@apackdev/host/fe';
 import { installPackFromLocal, PACK_LOAD_MESSAGES, packManifestFile } from '@apackdev/host/packs';
 import { readApiRuntimeFile } from '@apackdev/host/transport/tool-socket';
-import type { PackManifest } from '@apackdev/pack-format';
+import type { PackManifest } from '@apackdev/sdk/framework';
 import { resolveTestHost, type AppLaunch, type TestHostOptions } from './test-host.ts';
 import { appVersion } from './app-version.ts';
 import { appLaunchEnv, pinsViewport } from './launch-env.ts';
@@ -219,12 +219,6 @@ const OUTPUT_TAIL_LINES = 200;
 const launches = new WeakMap<ElectronApplication, { started: number; connected: boolean }>();
 function reportLaunchPhase(phase: string, started: number, pid?: number): void {
   console.log('[e2e.launch]', JSON.stringify({ phase, elapsedMs: performance.now() - started, at: Date.now(), pid }));
-}
-/** Parent-process monotonic time immediately before launching this owned application's process. */
-export function applicationLaunchStartedAt(app: ElectronApplication): number {
-  const started = launches.get(app)?.started;
-  if (started === undefined) throw new Error('The application was not launched by this fixture');
-  return started;
 }
 
 const userDataDirs = new WeakMap<ElectronApplication, string>();

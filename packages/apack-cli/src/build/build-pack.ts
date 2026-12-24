@@ -7,17 +7,8 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
-import {
-  buildPackConfigFromManifest,
-  compileHelp,
-  compilePack,
-  entitiesWithoutShapes,
-  GENERATED_ENTITY_DESTINATIONS_FILE,
-  GENERATED_EVENT_CONTRACTS_FILE,
-  isDefinedPack,
-  type DescribedPack,
-} from '@apackdev/pack-build';
-import { _declarationRevision, PACK_SNAPSHOT_FORMAT, type PackSnapshot } from '@apackdev/pack-format';
+import { compileContent } from '@apackdev/pack-build';
+import { PACK_SNAPSHOT_FORMAT, type PackSnapshot } from '@apackdev/pack-format';
 import { discoverDevPackFrontends } from '@apackdev/host/build/discover';
 import {
   changedPackBuildInputs,
@@ -32,21 +23,18 @@ import {
 import { PACK_BUILD_STAGING_DIR } from '@apackdev/host/build/pack-workdir';
 import { PACK_LAYOUT, readPackBuild, readPackIntegrity, sealPackBuild } from '@apackdev/host/packs';
 import { recoverReplacedDir, replaceDir } from '@apackdev/host/replace-dir';
-import { _packEntityTypes, _packRelationTypes, _packRoles } from '@apackdev/sdk/framework';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
-import { bundlePackRuntime, bundlePackWorkers } from './be-bundler.ts';
+import { bundlePackWorkers } from './be-bundler.ts';
 import { holdPackBuildLock } from './build-lock.ts';
 import { checkoutFor } from './checkout-packages.ts';
-import { generatePackModules } from './codegen.ts';
 import { bundleDslDefs } from './dsl-defs.ts';
 import { bundlePackFE, findFEEntry } from './fe-bundler.ts';
 import { isGenerated, replaceGenerated } from './generated-files.ts';
 import { keptDslDefs, type KeptDefinitions } from './kept-definitions.ts';
 import { bundleDefinedPack, writeTypedDoors } from './pack-definition.ts';
-import { loadPackModules } from './pack-modules.ts';
 import { refusePackRuleViolations } from './pack-rules.ts';
 import { timedStages } from './stages.ts';
-import { readValidManifest, sdkVersion } from '../utils';
+import { sdkVersion } from '../utils';
 
 export interface PackBuildOptions {
   /** For the development loop: no pack rules, and no frontend bundle for a pack the app's dev server compiles from source */
@@ -81,15 +69,12 @@ export async function buildPack(
     () => readPackBuildInputs(root),
     ({ files }) => `${Object.keys(files).length} files`,
   );
-  const isDefined = isDefinedPack(root);
-  /** What the pack says of itself: an `apack.json` before anything is built, a `pack.ts` once its bundle has run */
-  let pack: BuiltPack | undefined = isDefined ? undefined : { manifest: readValidManifest(root) };
   await stage(
     'codegen',
-    () => (pack ? generatePackModules(root, pack.manifest, inputs, { force }) : writeTypedDoors(root)),
-    (written) => (written > 0 ? `${written} files` : 'up to date'),
+    () => writeTypedDoors(root),
+    (written) => `${written} files`,
   );
-  if (!force && isBuilt(root, inputs, options) && (!isDefined || isGenerated(root, inputs))) {
+  if (!force && isBuilt(root, inputs, options) && isGenerated(root, inputs)) {
     console.log('dist/ is up to date (use --force to build it again)');
     return;
   }
@@ -113,39 +98,33 @@ export async function buildPack(
 
   if (!dev) await attempt('rules', () => refusePackRuleViolations(root));
 
-  await attempt('backend', async () => {
-    if (isDefined) {
-      const { read: bundled, warnings: found, ...defined } = await bundleDefinedPack(root, staged, { release });
-      used(bundled);
-      warnings.push(...found);
-      replaceGenerated(root, defined.generated, inputs);
-      pack = defined;
-    } else used(await bundlePackRuntime(root, staged, { release }));
-    const workers = pack!.manifest.build?.workers ?? {};
-    if (Object.keys(workers).length > 0) used(await bundlePackWorkers(root, staged, workers, { release }));
+  const pack = await attempt('backend', async () => {
+    const { read: bundled, warnings: found, ...described } = await bundleDefinedPack(root, staged, { release });
+    used(bundled);
+    warnings.push(...found);
+    replaceGenerated(root, described.generated, inputs);
+    if (Object.keys(described.workers).length > 0) used(await bundlePackWorkers(root, staged, described.workers, { release }));
+    return described;
   });
   // Nothing is known of a pack whose `pack.ts` didn't run
   if (!pack) throw buildFailure(failures);
-  const built = pack;
-  const { manifest } = built;
-
-  const declared = await attempt('snapshot', () => packSnapshot(root, built));
+  const { manifest, documents } = pack;
 
   await attempt(
     'content',
-    async () => {
-      const content = await compileContent(root, built, path.join(staged, PACK_LAYOUT.contentDir));
-      warnings.push(...content.warnings);
-      used(content.read);
-      return content.counts;
-    },
+    () =>
+      compileContent({
+        packDir: root,
+        outputDir: path.join(staged, PACK_LAYOUT.contentDir),
+        content: pack.content,
+        log: () => {},
+      }),
     (counts) =>
       Object.entries(counts)
         .map(([key, count]) => `${count} ${key}`)
         .join(', '),
   );
 
-  const { documents } = built;
   if (documents !== undefined) {
     const pages = Object.keys(inputs.files).filter((file) => file.startsWith(`${documents}/`));
     await attempt(
@@ -163,7 +142,8 @@ export async function buildPack(
   const defs = await attempt(
     'definitions',
     async () => {
-      const made: KeptDefinitions = dev && !force ? await keptDslDefs(root, manifest, inputs) : await bundleDslDefs(root, manifest);
+      const { languages } = pack;
+      const made: KeptDefinitions = dev && !force ? await keptDslDefs(root, languages, inputs) : await bundleDslDefs(root, languages);
       used(made.read);
       return made;
     },
@@ -178,7 +158,7 @@ export async function buildPack(
       async () => {
         const fromSource = dev && !frontend && servedFromSource(root, entryPoint);
         if (fromSource) writeFrontendStandIn(outputDir, manifest.id);
-        else used(await bundlePackFE({ packDir: root, outputDir, entryPoint, build: manifest.build, release }));
+        else used(await bundlePackFE({ packDir: root, outputDir, entryPoint, build: pack.build, release }));
         return fromSource;
       },
       (fromSource) => (fromSource ? "left out: the app's dev server compiles it from source" : undefined),
@@ -194,32 +174,23 @@ export async function buildPack(
 
   await stage('seal', () => {
     const snapshot: PackSnapshot = {
-      ...declared!,
+      format: PACK_SNAPSHOT_FORMAT,
+      sdkVersion: sdkVersion(),
+      ...(pack.help && { help: pack.help }),
       ...(defs && Object.keys(defs.definitions).length > 0 && { dslDefinitions: defs.definitions }),
     };
-    const file = path.join(staged, PACK_LAYOUT.snapshot);
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, JSON.stringify(snapshot, null, 2));
+    fs.writeFileSync(path.join(staged, PACK_LAYOUT.snapshot), JSON.stringify(snapshot, null, 2));
     sealPackBuild(staged, manifest, snapshot.sdkVersion);
     writePackReceipt(staged, { inputs: packBuildInputsHash(inputs), options, revision: readPackBuild(staged).revision });
     replaceDir(staged, dist);
   });
 
   for (const warning of warnings) console.warn(`! ${warning}`);
-  const unshaped = entitiesWithoutShapes(manifest);
-  if (unshaped.length > 0) console.log(`These entities declare no shape, so their fields read as unknown values: ${unshaped.join(', ')}`);
   console.log(`dist/ is ${manifest.name} v${manifest.version}, built in ${(elapsed() / 1000).toFixed(1)} s`);
 }
 
 const buildFailure = (failures: readonly string[]): Error =>
   new Error(`Build failed, and dist/ is as it was:\n${failures.map((failure) => `  - ${failure}`).join('\n')}`);
-
-/**
- * What a build knows of the pack it makes. The rest of it is worked out from the manifest and from what was generated for
- * a pack that is declared by an `apack.json`.
- */
-type BuiltPack = Pick<DescribedPack, 'manifest'>
-  & Partial<Pick<DescribedPack, 'content' | 'documents' | 'entityDestinations' | 'eventContracts'>>;
 
 /** Whether `dist` is what this build would make: of these inputs, by this SDK, and with what these options ask for */
 function isBuilt(root: string, inputs: PackBuildInputs, asked: readonly string[]): boolean {
@@ -231,53 +202,12 @@ function isBuilt(root: string, inputs: PackBuildInputs, asked: readonly string[]
   return enough && readPackIntegrity(dist).sdkVersion === sdkVersion();
 }
 
-/**
- * The pack's content sources, compiled into `outputDir`: how many items of each, what the author should look at, and the
- * modules it ran
- */
-async function compileContent(
-  root: string,
-  { manifest, content }: BuiltPack,
-  outputDir: string,
-): Promise<{ counts: Record<string, number>; warnings: string[]; read: Iterable<string> }> {
-  const { sources = {}, datasets = {} } = manifest.content ?? {};
-  if (Object.keys(sources).length + Object.keys(datasets).length === 0) {
-    fs.mkdirSync(outputDir, { recursive: true });
-    return { counts: {}, warnings: [], read: [] };
-  }
-  await using modules = await loadPackModules(root);
-  const compiled = await compilePack({
-    packDir: root,
-    outputDir,
-    packConfig: content ?? (await buildPackConfigFromManifest(manifest, root)),
-    importModule: modules.importModule,
-    log: () => {},
-  });
-  return { ...compiled, read: modules.read };
-}
-
 /** Copies these files of a folder, each by its path in it */
 function copyFrom(folder: string, files: readonly string[], to: string): void {
   for (const file of files) {
     fs.mkdirSync(path.dirname(path.join(to, file)), { recursive: true });
     fs.copyFileSync(path.join(folder, file), path.join(to, file));
   }
-}
-
-/** What the app is told of the pack without running it */
-function packSnapshot(root: string, { manifest, entityDestinations, eventContracts }: BuiltPack): PackSnapshot {
-  const readGenerated = (file: string) => JSON.parse(fs.readFileSync(path.join(root, file), 'utf-8'));
-  return {
-    declarationRevision: _declarationRevision(manifest),
-    entityDestinations: entityDestinations ?? readGenerated(GENERATED_ENTITY_DESTINATIONS_FILE),
-    eventContracts: eventContracts ?? readGenerated(GENERATED_EVENT_CONTRACTS_FILE),
-    types: { entities: _packEntityTypes(manifest), relKinds: _packRelationTypes(manifest), roles: _packRoles(manifest) },
-    facades: {},
-    manifest,
-    format: PACK_SNAPSHOT_FORMAT,
-    sdkVersion: sdkVersion(),
-    ...(manifest.extensions?.help && { help: compileHelp(root, manifest) }),
-  };
 }
 
 /**
@@ -294,10 +224,10 @@ function servedFromSource(root: string, feEntry: string): boolean {
 
 /**
  * The frontend entry of a development build that has no bundle. The pack still declares a frontend, which is what tells
- * a window to load one, and a window that isn't the dev server's says what to run instead of finding no file.
+ * a window to load one, and a window that no dev server gives it to says what to run instead of finding no file.
  */
 function writeFrontendStandIn(outputDir: string, packId: string): void {
-  const problem = `This is a development build of ${packId}, whose frontend only npm run dev serves. Run "apack pack build" for one the app can load.`;
+  const problem = `This is a development build of ${packId}, whose frontend only npm run dev and apack pack dev serve. Run "apack pack build" for one the app can load.`;
   fs.mkdirSync(outputDir, { recursive: true });
   fs.writeFileSync(path.join(outputDir, path.basename(PACK_LAYOUT.feEntry)), `throw new Error(${JSON.stringify(problem)});\n`);
 }

@@ -3,7 +3,7 @@
 // start outside a scope, where nothing would ever stop them.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { effectScope, reactive, readonly } from 'vue';
-import { untypedUseSettings, useFeatureSettings, useSettingsSave, useAppSettings } from '../../src/fe/settings.ts';
+import { untypedUseSettings, useSettingsSave, useAppSettings } from '../../src/fe/settings.ts';
 import { fakeSettings, type FakeSettings } from '../../src/testing/fake-settings.ts';
 import { startFeTestRuntime } from '../../src/testing/fe-runtime.ts';
 import { bindFeHost, unbindFeHost } from '../../src/runtime/fe-host.ts';
@@ -86,16 +86,6 @@ it('reads host app preferences, and follows it', () => {
   expect(general.value).toEqual({ projects: ['one', 'two'] }); // the scope is gone; nothing follows it any more
 });
 
-it("reads a feature's own settings, and follows them", () => {
-  const { value: code, stop } = inScope(() => useFeatureSettings<{ mdEditorDefault: boolean }>(CODE));
-  expect(code.value).toEqual({ mdEditorDefault: true });
-
-  settings.update({ kind: 'feature', featureRef: CODE }, ['mdEditorDefault'], false);
-  expect(code.value).toEqual({ mdEditorDefault: false });
-
-  stop();
-});
-
 it('changes app and feature preferences at the address the caller named', () => {
   const { value: save, stop } = inScope(() => useSettingsSave(settings));
 
@@ -125,7 +115,7 @@ it('keeps save status local to the form that made the request', async () => {
 
 it('refuses reactive settings access outside a component or effect scope', () => {
   expect(() => useAppSettings()).toThrow('runs in a component or an effect scope');
-  expect(() => useFeatureSettings(CODE)).toThrow('runs in a component or an effect scope');
+  expect(() => untypedUseSettings({ kind: 'feature', featureRef: CODE })).toThrow('runs in a component or an effect scope');
   expect(() => useSettingsSave(settings)).toThrow('runs in a component or an effect scope');
 });
 
@@ -144,6 +134,7 @@ it('names fakeSettings when a test reaches for settings it did not pass', () => 
 
 it('typed handles follow their feature, write through the port and reset its overrides', () => {
   const { value: code, stop } = inScope(() => untypedUseSettings<{ mdEditorDefault: boolean }>({ kind: 'feature', featureRef: CODE }));
+  expect(code.value.value).toEqual({ mdEditorDefault: true });
   code.set({ path: ['mdEditorDefault'], value: false });
   expect(code.value.value).toEqual({ mdEditorDefault: false });
   code.reset();

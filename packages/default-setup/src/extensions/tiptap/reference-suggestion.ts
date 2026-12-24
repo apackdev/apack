@@ -44,10 +44,10 @@ function read({ selection: { $head } }: Transaction, chosen: string | null): Ref
 
   const categories = getReferenceCategoryDeclarations();
   const named = categories.filter(({ declaration }) => query.toLowerCase().startsWith(writtenCategory(declaration.label)));
-  const category = named.find(({ id }) => id === chosen) ?? named[0];
+  const category = named.find(({ type }) => type === chosen) ?? named[0];
   if (category) {
     const rest = query.slice(writtenCategory(category.declaration.label).length);
-    return { ...NONE, active: true, triggerPos, category: category.id, query: rest };
+    return { ...NONE, active: true, triggerPos, category: category.type, query: rest };
   }
   return categories.some(({ declaration }) => isCategoryMeant(declaration.label, query))
     ? { ...NONE, active: true, triggerPos, query }

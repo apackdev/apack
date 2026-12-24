@@ -1,16 +1,9 @@
 <template>
   <div class="flex flex-col h-full bg-neutral-900">
     <!-- Header -->
-    <CodePanelHeader :icon="GitPullRequest" title="Pull Request">
+    <CodePanelHeader :icon="GitPullRequest" title="Pull request">
       <template #actions>
-        <button
-          @click="refreshStatus()"
-          :disabled="isPrLoading"
-          class="p-0 transition-colors rounded text-neutral-400 hover:text-neutral-200 hover:bg-neutral-800"
-          title="Refresh PR changes"
-        >
-          <RefreshCw :size="16" :class="{ 'animate-spin': isPrLoading }" />
-        </button>
+        <IconButton :icon="RefreshCw" label="Refresh PR changes" :loading="isPrLoading" @click="refreshStatus()" />
       </template>
     </CodePanelHeader>
 
@@ -18,7 +11,7 @@
     <EmptyState
       v-if="isNoGitRepoError"
       :icon="GitPullRequest"
-      title="No Git Repository"
+      title="No Git repository"
       subtitle="Open a folder with a git repository to create and view pull requests"
     />
 
@@ -186,7 +179,7 @@
               :isUpdating="Boolean(openPr.pending.updatePR)"
               :answered="selectedState.data.lastWriteAnswer"
               @save="handleSavePR"
-              @start-editing="sendRemotes({ type: 'GET_ALL_BRANCHES' })"
+              @start-editing="sendRemotes({ type: 'READ' })"
             >
               <PRComments
                 :comments="selectedState.data.prComments"
@@ -263,6 +256,7 @@
 import { within } from '@apackdev/state';
 
 import { computed, ref, watch } from 'vue';
+import IconButton from '@apackdev/ui/design/IconButton';
 import ToastNotification from '@apackdev/ui/design/ToastNotification';
 import { useShell, useSurfaceDraft } from '@apackdev/sdk/fe';
 import { ref as featureRef } from '#generated/ref.ts';
@@ -299,9 +293,11 @@ const createState = computed(() => (pullRequest.value && within(pullRequest.valu
 const isInPrView = computed(() => Boolean(createState.value || (pullRequest.value && within(pullRequest.value, 'open.selected.detail'))));
 const authBlocked = computed(() => (prAuth.value && within(prAuth.value, 'blocked') ? prAuth.value.data : null));
 
-const gitBranch = computed(() => (git.value && within(git.value, 'open') ? git.value.data.gitBranch : null));
-const hasUpstream = computed(() => (git.value && within(git.value, 'open') ? git.value.data.hasUpstream : false));
-const availableBranches = computed(() => remotes.value?.data.availableBranches ?? []);
+const gitStatus = computed(() => (git.value && within(git.value, 'open') ? git.value.data.status : undefined));
+const gitBranch = computed(() => gitStatus.value?.branch ?? null);
+// Nothing is offered to publish before git has said that the branch follows none
+const hasUpstream = computed(() => gitStatus.value?.hasUpstream ?? gitStatus.value === null);
+const availableBranches = computed(() => remotes.value?.data.branches ?? []);
 
 // The comparison this view is on, read from the slot keyed by it (`refKey`): an answer for any other PR
 // lands in its own key and is never read here, which is what replaced a staleness guard
@@ -448,7 +444,7 @@ watch(
 const handleCreatePR = () => {
   send({ type: 'pr.NEW_PR', draft: { ...createDraftOf(gitBranch.value).value } });
   // Ensure branches are loaded for the base branch select
-  sendRemotes({ type: 'GET_ALL_BRANCHES' });
+  sendRemotes({ type: 'READ' });
 };
 
 const handleRefreshPR = () => {
@@ -481,7 +477,7 @@ const handleSubmitDraft = () => {
 };
 
 const handlePublishBranch = () => {
-  sendRemotes({ type: 'PUSH_BRANCH' });
+  sendRemotes({ type: 'PUSH', commits: null });
 };
 
 const handleMerge = (method: 'merge' | 'squash' | 'rebase') => {

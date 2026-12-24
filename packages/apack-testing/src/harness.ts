@@ -1,7 +1,6 @@
 // Unit tests for a pack without the app, on the pack's own @apackdev/sdk (registrations are the ones
 // the pack's code sees): its data, views, commands and content against an in-memory EARS, and its systems, services and
-// steps, run under the app's bus core with `startApp`. A pack that is declared by an `apack.json` gives its
-// `contentRuntime`, which is its data and content alone, and with its `registration` the rest.
+// steps, run under the app's bus core with `startApp`. Nothing of it has to be built.
 //
 //   // tests/setup.ts (vitest setupFiles, after isolatedDataDir's)
 //   import { setupPackTests } from '@apackdev/testing/harness';
@@ -17,37 +16,25 @@ import {
   takeSystemErrors,
   addTestSecret,
   fakeInference,
-  nativePackDeclarationFixture,
   type FakeInference,
 } from '@apackdev/sdk/testing';
 import type { PackRegistryView } from '@apackdev/sdk/runtime';
 import { _settingsAdmin, type SettingsAdmin } from '@apackdev/sdk/services';
-import type { FeatureRef } from '@apackdev/sdk/ids';
-import type { PackRegistration } from '@apackdev/sdk/framework';
 import type { Pack } from '@apackdev/sdk/define';
-import { createPackRegistry, readPackBuild, type PackOrigin } from '@apackdev/host/packs';
-import {
-  APPLICATION_SYSTEM_EVENTS,
-  createApplicationSystem,
-  createDeveloper,
-  createOnboarding,
-  createPacks,
-  hostRegistration,
-  hostDeclaration,
-} from '@apackdev/host/features';
+import { bindPack, createPackRegistry, type LoadedPack } from '@apackdev/host/packs';
+import { createApplicationSystem, createDeveloper, createOnboarding, createPacks, hostPack } from '@apackdev/host/features';
 import { HOST_ENTITY_TYPES } from '@apackdev/host/app-state';
-import { createSettingsStore } from '@apackdev/host/settings';
-import { getSettingsCatalog, onPackCatalogChanged, type ContentRuntime } from '@apackdev/sdk/framework';
+import { createSettingsStore, settingsDefinitionProblems } from '@apackdev/host/settings';
+import { describePack, getSettingsCatalog, onPackCatalogChanged, type PackManifest } from '@apackdev/sdk/framework';
 import { sendToRunningApps, setAppPacks, stopRunningApps } from './app.ts';
 import { startShell as startShellFor, stopRunningShells, type StartShellOptions, type TestShell } from './shell.ts';
 import { PACKAGES_BEHIND_KEY, PROJECT_ROOT_KEY } from './vitest-teardown.ts';
-import { compilePack, compileHelp } from '@apackdev/pack-build';
-import { parseContentIndex, CONTENT_INDEX_FILE, PACK_FILE, type PackManifest, type PackSnapshot } from '@apackdev/pack-format';
-import { declaredPack, definedPack, type PackUnderTest } from './pack-under-test.ts';
+import { compileContent, describeImportedPack, type PackContent, type PackDescription } from '@apackdev/pack-build';
+import { PACK_FILE } from '@apackdev/pack-format';
 import { boundEars, type EarsClock } from '@apackdev/sdk/ears';
-import { _getMediaPath, importCompiledContent, type ContentApplier, type ImportMode, type ImportResult } from '@apackdev/sdk/utils';
+import { _getMediaPath, importCompiledContent, type ImportMode, type ImportResult } from '@apackdev/sdk/utils';
 
-export { takeSystemErrors, addTestSecret, type ContentRuntime };
+export { takeSystemErrors, addTestSecret };
 
 /**
  * Where the media a test's content wrote lands: the store itself, or one row's folder
@@ -88,74 +75,79 @@ const serviceMocks = new Map<string, unknown>();
 let inTest = false;
 
 /** The test file's registered packs: the pack under test, and any other pack a test registers */
-const registry = createPackRegistry({ nativeDeclarations: [hostDeclaration], serviceOverrides: serviceMocks });
+const registry = createPackRegistry();
 // The app's own features as the app registers them, so what a pack asks of them, follows or contributes to them (its
 // settings, its content import) is tested through what serves it in the app
 registry.registerPack(
-  hostRegistration({
-    application: { machine: createApplicationSystem(registry), receives: APPLICATION_SYSTEM_EVENTS },
+  hostPack({
+    application: createApplicationSystem(registry),
     developer: createDeveloper(registry),
     packs: createPacks(registry, { send: sendToRunningApps }),
   }),
 );
 setAppPacks(registry);
 
-/**
- * The systems and surfaces the packs' manifests declare, when the harness registers content runtimes, which carry no
- * features: an action a test runs sends to them through `services.emitter`, which resolves against these
- */
-const declaredRefs = { systems: new Set<string>(), surfaces: new Set<string>() };
+/** The folder with the pages that a pack ships, by the pack: that of its sources, since a test builds nothing */
+const pages = new Map<string, string>();
 
-/** Records the refs of the features `manifest` declares */
-function declareFeatures(manifest: Pick<PackManifest, 'id' | 'features'>): void {
-  for (const [id, feature] of Object.entries(manifest.features ?? {})) {
-    if (feature.system) declaredRefs.systems.add(`${manifest.id}/${id}`);
-    if (feature.surface) declaredRefs.surfaces.add(`${manifest.id}/${id}`);
-  }
-}
-
-/** Where the pages are that each pack a test registers ships, or nothing for one that ships none */
-const documentsOf = new Map<string, string | undefined>();
-
-/** The runtime also recognizes declared refs before their actors start, and finds a test's mocks where the packs' services are. */
+/** The packs, with a test's mocks where their services are and the pages of their sources */
 const runtimePacks: PackRegistryView = {
   ...registry,
-  documents: () => new Map([...registry.documents(), ...documentsOf]),
   getRegisteredServices: () => ({ ...registry.getRegisteredServices(), ...Object.fromEntries(serviceMocks) }),
-  systemIds: () => [...new Set([...registry.systemIds(), ...declaredRefs.systems])] as FeatureRef[],
-  surfaceIds: () => [...new Set([...registry.surfaceIds(), ...declaredRefs.surfaces])] as FeatureRef[],
+  documents: () => new Map([...registry.documents(), ...pages]),
 };
 
-/**
- * Registers another pack in the test file's registry, as the app registers an installed one: its commands, feature
- * settings, appliers, services and the rest are what the pack under test then reads. `documents` is the folder with the pages
- * it ships. Unregister it when the test is done.
- */
-export function registerPack(registration: PackRegistration, { documents }: { documents?: string } = {}): void {
-  const declaration = nativePackDeclarationFixture(registration);
-  const before = registry.catalog.getSnapshot().native;
-  registry.catalog.setNative([...before.filter((pack) => pack.id !== declaration.id), declaration]);
-  try {
-    registry.registerPack(registration);
-  } catch (error) {
-    registry.catalog.setNative(before);
-    throw error;
-  }
-  documentsOf.set(registration.id, documents);
+/** The names that a pack stores its data under and the rules of each, as the test's database takes them */
+function storedBy({ registration: { ears } }: LoadedPack) {
+  return {
+    entityTypes: Object.values(ears?.entities ?? {}),
+    relationKinds: Object.values(ears?.relKinds ?? {}),
+    roles: Object.values(ears?.roles ?? {}),
+    rowRules: ears?.rowRules,
+    rowDefaults: ears?.defaults,
+    relationRules: ears?.relationRules,
+    ranks: ears?.ranks,
+  };
 }
 
-/** Unregisters a pack `registerPack` registered */
+/** Registers a pack as the app does one that is installed. `packDir` has its `pack.ts`, and `documents` is from there */
+function register(
+  pack: Pack,
+  { manifest, help, documents }: Pick<PackDescription, 'manifest' | 'help' | 'documents'>,
+  packDir?: string,
+): LoadedPack {
+  const loaded = {
+    manifest,
+    registration: bindPack(manifest, pack),
+    // Where the app would find what its build made: of what a test reaches, its workers alone
+    ...(packDir && { dir: path.join(packDir, 'dist') }),
+    ...(help && { help }),
+  };
+  registry.registerPack(loaded);
+  if (packDir && documents) pages.set(manifest.id, path.join(packDir, documents));
+  return loaded;
+}
+
+/**
+ * Registers another pack beside the one under test, as the app has one that is installed. One that ships pages says in
+ * which folder its `pack.ts` would be. Unregister it when the test is done.
+ */
+export function registerPack(pack: Pack, { packDir }: { packDir?: string } = {}): void {
+  const { documents } = pack.definition;
+  startTestRuntime(storedBy(register(pack, { manifest: describePack(pack, { version: '1.0.0' }), documents }, packDir)));
+}
+
+/** Takes a pack away that `registerPack` registered */
 export function unregisterPack(packId: string): void {
   registry.unregisterPack(packId);
-  documentsOf.delete(packId);
-  registry.catalog.setNative(registry.catalog.getSnapshot().native.filter((pack) => pack.id !== packId));
+  pages.delete(packId);
 }
 
 /**
  * Replaces a service in `services` for the current test, restored after it: call it in the test or a
- * `beforeEach`, not `beforeAll`. Type it with the pack's services (`mockService<Services>('prompt',
- * { usePrompt: … })`); give only the members the code under test uses. Code that imports a
- * service module directly instead of using `services` isn't affected.
+ * `beforeEach`, not `beforeAll`. Type it with what a script is given (`mockService<ScriptServices>('chat', { … })`); give
+ * only the members the code under test uses. Code that imports a service's module instead of using `services` isn't
+ * affected.
  */
 export function mockService<S extends object = Record<string, object>, K extends keyof S & string = keyof S & string>(
   name: K,
@@ -185,41 +177,23 @@ export function mockInference(...args: Parameters<typeof fakeInference>): FakeIn
   return inference;
 }
 
-/** What the tests of a pack that is declared by an `apack.json` import of its generated modules */
-export interface DeclaredPack {
-  /** The pack's own content runtime: `import { contentRuntime } from '#generated/content-runtime'` */
-  contentRuntime: ContentRuntime;
+export interface PackTestOptions {
+  /** The pack its `pack.ts` exports: `import pack from '../pack.ts'` */
+  pack: Pack;
   /**
-   * The pack's runtime registration, `import { registration } from '#generated/pack-entry'`: registers
-   * its systems, services, steps and designations, for `startApp`.
-   */
-  registration?: PackRegistration;
-  /**
-   * Without `registration`, the pack's appliers, `import { appliers } from '#generated/appliers'`, which `importContent` runs
-   * (a registration carries its own)
-   */
-  appliers?: ContentApplier[];
-}
-
-export type PackTestOptions = (
-  | {
-      /** The pack its `pack.ts` exports: `import pack from '../pack.ts'` */
-      pack: Pack;
-    }
-  | DeclaredPack
-) & {
-  /**
-   * The pack root (with `pack.ts` or `apack.json`); defaults to the nearest one at or above the vitest project's root
-   * (`--root`, `test.root`, a workspace project's dir), given by isolatedDataDir's globalSetup, else the working directory
+   * The folder of its `pack.ts`; defaults to the nearest one at or above the vitest project's root (`--root`, `test.root`, a
+   * workspace project's dir), given by isolatedDataDir's globalSetup, else the working directory
    */
   packDir?: string;
   /** Clock for EARS timestamps, ids, recency queries and watches (matches `@apackdev/clock`'s `controller.clock`). */
   clock?: EarsClock;
-};
+}
 
-interface PackContext extends Pick<PackUnderTest, 'manifest' | 'declarationRevision' | 'content'> {
-  packDir: string;
-  entityDestinations?: PackSnapshot['entityDestinations'];
+/** The pack under test */
+interface PackContext {
+  readonly packDir: string;
+  readonly manifest: PackManifest;
+  readonly content: PackContent;
 }
 
 let context: PackContext | undefined;
@@ -259,29 +233,13 @@ function provided(key: string): string | undefined {
 
 function findPackDir(from: string): string {
   for (let dir = path.resolve(from); ; dir = path.dirname(dir)) {
-    if ([PACK_FILE, 'apack.json'].some((file) => fs.existsSync(path.join(dir, file)))) return dir;
+    if (fs.existsSync(path.join(dir, PACK_FILE))) return dir;
     if (path.dirname(dir) === dir) throw new Error(`No ${PACK_FILE} in ${from} or above it; pass packDir to setupPackTests`);
   }
 }
 
-/** Where a pack came from, as the app records it */
-function originOf({ manifest, dir, documents, declarationRevision, eventContracts }: PackUnderTest): PackOrigin {
-  // `shipped` is about the app having installed this copy, which a test app never did — and nothing a pack's
-  // own tests exercise reads it
-  return {
-    id: manifest.id,
-    name: manifest.name,
-    version: manifest.version,
-    declarationRevision,
-    dir,
-    ...(documents && { documents }),
-    manifest,
-    ...(eventContracts && { eventContracts }),
-  };
-}
-
 /**
- * Starts the in-memory runtime for the pack's tests: the entity types of the SDK, the host and the pack; the pack
+ * Starts the in-memory runtime for the pack's tests: the entity types of the host and the pack; the pack
  * registered in the test file's registry; the database emptied before each test. Call it once, from a vitest setup file.
  */
 export async function setupPackTests(options: PackTestOptions): Promise<void> {
@@ -298,21 +256,17 @@ export async function setupPackTests(options: PackTestOptions): Promise<void> {
     throw new Error('APACK_USER_DATA_DIR is unset: use isolatedDataDir() from @apackdev/testing/vitest in vitest.config.ts');
   }
   const packDir = options.packDir ?? findPackDir(provided(PROJECT_ROOT_KEY) ?? process.cwd());
-  const tested = 'pack' in options ? definedPack(packDir, options.pack) : declaredPack(packDir, options);
-  const { manifest, declarationRevision, registration, eventContracts } = tested;
-  registry.catalog.setSources([
-    {
-      manifest,
-      dir: tested.dir,
-      declarationRevision,
-      ...(eventContracts && { eventContracts }),
-      ...(manifest.extensions?.help && { help: compileHelp(packDir, manifest) }),
-    },
-  ]);
-
+  const described = describeImportedPack(packDir, options.pack);
+  const { manifest, content } = described;
+  const problems = settingsDefinitionProblems(manifest);
+  if (problems.length > 0) throw new Error(`The settings of pack "${manifest.id}" can't be used: ${problems.join('; ')}`);
+  context = { packDir, manifest, content };
+  const stored = storedBy(register(options.pack, described, packDir));
+  setAppPacks(registry, manifest.id);
   startTestRuntime({
+    ...stored,
     // The host's entity types (AppState) too: the app's state lives in the database, as in the app
-    entityTypes: [...HOST_ENTITY_TYPES],
+    entityTypes: [...HOST_ENTITY_TYPES, ...stored.entityTypes],
     packs: runtimePacks,
     serviceOverrides: serviceMocks,
     ...(options.clock && { clock: options.clock }),
@@ -320,25 +274,7 @@ export async function setupPackTests(options: PackTestOptions): Promise<void> {
     // The app's own settings store, so a test writes and reads settings the way the app does rather than a fake
     settings: createSettingsStore({ ears: boundEars, catalog: getSettingsCatalog, onCatalogChanged: onPackCatalogChanged }),
   });
-  const ears = registration ? registration.ears : 'contentRuntime' in options ? options.contentRuntime : undefined;
-  startTestRuntime({
-    entityTypes: Object.values(ears?.entities ?? {}),
-    relationKinds: Object.values(ears?.relKinds ?? {}),
-    roles: Object.values(ears?.roles ?? {}),
-    rowRules: ears?.rowRules,
-    rowDefaults: registration?.ears?.defaults,
-    relationRules: ears?.relationRules,
-    ranks: ears?.ranks,
-  });
-  if (registration) registry.registerPack(registration, originOf(tested));
-  else if ('contentRuntime' in options) {
-    registry.registerContentRuntime(options.contentRuntime, originOf(tested), options.appliers);
-    declareFeatures(manifest);
-  }
-  setAppPacks(registry, manifest.id);
 
-  const { content, entityDestinations } = tested;
-  context = { packDir, manifest, declarationRevision, content, entityDestinations };
   beforeEach(({ task }) => {
     if (task.concurrent && runsAlongsideAnother(task)) {
       throw new Error(
@@ -378,18 +314,11 @@ export type { StartShellOptions, TestShell, TestSurface } from './shell.ts';
  */
 export async function startShell(options: StartShellOptions): Promise<TestShell> {
   if (!context) throw new Error('startShell() runs in a test: call setupPackTests() from a vitest setup file first');
-  if (!context.entityDestinations) {
-    const { snapshot } = readPackBuild(path.join(context.packDir, 'dist'));
-    if (snapshot.declarationRevision !== context.declarationRevision) {
-      throw new Error('The built declarations differ from the test pack manifest. Run `apack pack build` before starting a shell.');
-    }
-    context.entityDestinations = snapshot.entityDestinations;
-  }
-  return startShellFor(context.manifest.id, options, runtimePacks, context.entityDestinations);
+  return startShellFor(context.manifest, options, runtimePacks);
 }
 
 export interface ImportContentOptions {
-  /** Content entries to write; defaults to every entry naming a format without a pack applier */
+  /** Content to write, by key; all of it by default */
   keys?: string[];
   mode?: ImportMode;
 }
@@ -400,37 +329,23 @@ export interface ImportContentOptions {
  */
 export async function importContent(options: ImportContentOptions = {}): Promise<Record<string, ImportResult>> {
   if (!context) throw new Error('Call setupPackTests() from a vitest setup file before importContent()');
-  const {
-    packDir,
-    content: { name, sources: resolved },
-  } = context;
-  const keys =
-    options.keys
-    ?? Object.entries(resolved)
-      .filter(([, source]) => source.kind === 'format' && !source.applier)
-      .map(([key]) => key);
-  const unknown = keys.filter((key) => !(key in resolved));
+  const { packDir, content } = context;
+  const { sources } = content;
+  const keys = options.keys ?? Object.keys(sources);
+  const unknown = keys.filter((key) => !(key in sources));
   if (unknown.length > 0) throw new Error(`The pack has no content ${unknown.join(', ')}`);
 
   const outputDir = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-pack-content-'));
-  const { register, tsImport } = await import('tsx/esm/api');
-  // What a content item is written in may be TypeScript that uses the pack's #generated imports
-  const unregister = register();
   try {
-    await compilePack({
+    await compileContent({
       packDir,
       outputDir,
-      packConfig: { name, sources: Object.fromEntries(keys.map((key) => [key, resolved[key]])) },
-      importModule: (file) => tsImport(file, import.meta.url) as Promise<Record<string, unknown>>,
-      log: () => {},
+      content: { ...content, sources: Object.fromEntries(keys.map((key) => [key, sources[key]])) },
     });
-    // Registered appliers whose key wasn't compiled find no content file and skip
-    const index = parseContentIndex(JSON.parse(fs.readFileSync(path.join(outputDir, CONTENT_INDEX_FILE), 'utf-8')));
-    const written = new Set(index.entries.filter((entry) => entry.written).map((entry) => entry.key));
+    // What wasn't compiled has no file, and its applier says that it did nothing
     const result = importCompiledContent({ compiledDir: outputDir, mode: options.mode });
-    return Object.fromEntries(Object.entries(result).filter(([key]) => written.has(key)));
+    return Object.fromEntries(keys.flatMap((key) => (result[key] ? [[key, result[key]]] : [])));
   } finally {
-    await unregister();
     fs.rmSync(outputDir, { recursive: true, force: true });
   }
 }

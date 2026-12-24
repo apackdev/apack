@@ -69,14 +69,14 @@ export function secretsSnapshot(): SecretsSnapshot {
 }
 
 /**
- * Tells every system in `registry` that declares it `SECRETS_CHANGED` whenever the stored keys or their protection
+ * Tells every system in `registry` that takes it `SECRETS_CHANGED` whenever the stored keys or their protection
  * change, whoever changed them. Which keys the user has is the app's news: a feature starts what needed a key once there
  * is one. The event says nothing of them, and a value least of all. Returns the unsubscribe.
  */
 export function forwardSecretsChanges(registry: Pick<PackRegistry, 'getEventValidationMap'>): () => void {
   return secretsStore.onChange(() => {
     for (const [to, accepted] of registry.getEventValidationMap()) {
-      if (accepted.has('*') || accepted.has('SECRETS_CHANGED')) {
+      if (accepted.has('SECRETS_CHANGED')) {
         _rootEvents().emitSystemSend({ to, event: { type: 'SECRETS_CHANGED' } });
       }
     }

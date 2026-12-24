@@ -73,33 +73,27 @@ export const testRunHistory = (): RunHistory => {
 };
 
 /** The user's keys in memory, keeping the host's rules */
-const memoryUserSecrets = {
-  status: () => ({ protection: 'os-keystore', backend: 'memory' }) as const,
+const memorySecrets: SecretsAdmin = {
+  status: () => ({ protection: 'os-keystore', backend: 'memory' }),
   list: () => testSecrets.map((secret) => ({ ...secret })),
-  select: (id: string) => {
+  select: (id) => {
     testSecrets = _secretRules.select(testSecrets, id, testNow());
   },
-  rename: (id: string, label: string) => {
+  rename: (id, label) => {
     testSecrets = _secretRules.rename(testSecrets, id, label, testNow());
   },
-  delete: (id: string) => {
+  delete: (id) => {
     testSecrets = _secretRules.remove(testSecrets, id);
   },
-};
-const memorySecrets: SecretsAdmin = {
-  ...memoryUserSecrets,
   forPack: (packId) => ({
-    ...memoryUserSecrets,
-    own: {
-      get: (name) => ownedSecrets.get(packId)?.get(name),
-      set: (name, value) => {
-        let held = ownedSecrets.get(packId);
-        if (!held) ownedSecrets.set(packId, (held = new Map()));
-        held.set(name, value);
-      },
-      delete: (name) => {
-        ownedSecrets.get(packId)?.delete(name);
-      },
+    get: (name) => ownedSecrets.get(packId)?.get(name),
+    set: (name, value) => {
+      let held = ownedSecrets.get(packId);
+      if (!held) ownedSecrets.set(packId, (held = new Map()));
+      held.set(name, value);
+    },
+    delete: (name) => {
+      ownedSecrets.get(packId)?.delete(name);
     },
   }),
 };

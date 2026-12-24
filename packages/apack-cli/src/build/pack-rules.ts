@@ -3,12 +3,13 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import ts from 'typescript';
-import { ALLOWABLE_PACK_CHECKS, PACK_FILE, PackChecksSchema, _namingRefusedValue } from '@apackdev/pack-format';
-import { isDefinedPack, readPackText } from '@apackdev/pack-build';
+import { readPackText } from '@apackdev/pack-build';
+import { PACK_FILE } from '@apackdev/pack-format';
+import { ALLOWABLE_PACK_CHECKS } from '@apackdev/sdk/framework';
 import { ownModuleFindings } from '@apackdev/host/build/own-module-specifiers';
 import { readSubpathImports } from '@apackdev/host/build/subpath-imports';
 import { moduleOf, readSource, sourceFiles, type SourceView } from './pack-sources.ts';
-import { contractLeafFindings, crossFeatureFindings } from './pack-features.ts';
+import { crossFeatureFindings } from './pack-features.ts';
 import { configsNamingSourceCondition, packResolvesSource } from './pack-resolution.ts';
 
 /** Where a file sits in the pack */
@@ -29,24 +30,14 @@ export interface PackPlace {
 export interface PackFinding {
   readonly line: number;
   readonly what: string;
-  /** What it is about, where `what` words it and doesn't name it */
-  readonly subject?: string;
   readonly start: number;
   readonly end: number;
 }
 
-/** A finding about the pack. `at` is the place in the pack it is about, if it is about one, and `from` a second one it speaks of */
+/** A finding about the pack, with the place in the pack it is about, if it is about one */
 export interface PackWideFinding {
   readonly what: string;
-  readonly at?: { readonly file: string; readonly line?: number };
-  readonly from?: string;
-  readonly subject?: string;
-}
-
-/** A finding about the pack as a line */
-function formatPackWide({ what, at, from }: PackWideFinding): string {
-  const place = at === undefined ? '' : `${at.file}${at.line === undefined ? '' : `:${at.line}`}: `;
-  return `${place}${what}${from === undefined ? '' : ` (reached from ${from})`}`;
+  readonly at?: { readonly file: string; readonly line: number };
 }
 
 export interface PackRule {
@@ -92,22 +83,6 @@ function importedFrom(node: ts.Node): { module: string; names: string[] } | unde
 /** What a pack can reach the window's storage off, so `window.localStorage` is not a way around the rule */
 const WINDOW_GLOBALS: ReadonlySet<string> = new Set(['window', 'globalThis', 'self']);
 
-/** The engine's repository registry, `repository` or `….repository`, through parentheses */
-const isRepository = (node: ts.Expression): boolean => {
-  const inner = ts.isParenthesizedExpression(node) ? node.expression : node;
-  return (
-    (ts.isIdentifier(inner) && inner.text === 'repository') || (ts.isPropertyAccessExpression(inner) && inner.name.text === 'repository')
-  );
-};
-
-/** `repository as unknown as X`: reading repositories through a type the registering package doesn't declare */
-const repositoryCast = (node: ts.Node): string[] | undefined => {
-  if (!ts.isAsExpression(node)) return;
-  const inner = ts.isParenthesizedExpression(node.expression) ? node.expression.expression : node.expression;
-  if (!ts.isAsExpression(inner) || inner.type.kind !== ts.SyntaxKind.UnknownKeyword || !isRepository(inner.expression)) return;
-  return [node.getText()];
-};
-
 /**
  * Every rule, the first to be right about a place first: the others say nothing about it (`packRuleProblems`). What stops a
  * pack from loading comes before what an app's update breaks, and that before a convention. Where one repair makes another
@@ -130,14 +105,6 @@ const RULE_LIST = [
         ...configsNamingSourceCondition(packDir),
       ];
     },
-  },
-  {
-    key: 'contract-leaves',
-    rule:
-      'A contract leaf is a leaf: no ./state or ./system, no other feature, and nothing generated but types '
-      + "and ears — codegen reads a surface's and a system's contract without resolving its actor, and an import "
-      + 'that reaches one restores the cycle',
-    checkPack: contractLeafFindings,
   },
   {
     key: 'host-imports',
@@ -180,8 +147,8 @@ const RULE_LIST = [
   {
     key: 'cross-feature-imports',
     rule:
-      "A feature's frontend is its own: what it offers other features is its surface's contract, read through "
-      + '#generated/fe and #generated/events, never a module of its own',
+      "A feature's frontend is its own: another feature reads its views (useFeature, #generated/fe.ts) and sends its "
+      + 'surface the events that takes (sendToSurface, #generated/events.ts), and imports no module of it',
     check: crossFeatureFindings,
   },
   {
@@ -195,7 +162,6 @@ const RULE_LIST = [
       return ownModuleFindings(place.packDir, found).map(({ specifier, named, line, start, end }) => ({
         line,
         what: `'${specifier}' names no file — write '${named}'`,
-        subject: specifier,
         start,
         end,
       }));
@@ -228,7 +194,7 @@ const RULE_LIST = [
   },
   {
     key: 'untyped-sends',
-    rule: 'Pack code uses the typed facades: broadcast, sendToSurface and tell from #generated/events',
+    rule: 'Pack code sends with the typed broadcast, sendToSurface and tell of #generated/events.ts',
     check(view, place) {
       if (place.generated) return [];
       return view.visit((node) => {
@@ -296,18 +262,6 @@ const RULE_LIST = [
       });
     },
   },
-  {
-    key: 'repository-casts',
-    rule:
-      "Read repositories through their owner's exports — a pack through `repository` from "
-      + "#generated/repository, which types its own and its dependencies' — never through a cast of the engine's "
-      + 'registry',
-    check(view, place) {
-      // The generated facade is this cast
-      if (place.generated) return [];
-      return view.visit(repositoryCast);
-    },
-  },
 ] as const satisfies readonly Omit<PackRule, 'switchable'>[];
 
 /** Every rule's name */
@@ -341,42 +295,18 @@ function packPlaces(packDir: string, within: readonly string[]): { view: SourceV
  * line, since two offences may share one.
  */
 export function packRuleProblems(packDir: string, dirs: readonly string[] = ['src']): Map<PackRuleKey, string[]> {
-  // Source-only callers need no manifest; owned packs use the same checks schema as full validation.
-  const manifestFile = path.join(packDir, 'apack.json');
-  const checks: unknown = isDefinedPack(packDir)
-    ? readPackText(packDir).checks
-    : fs.existsSync(manifestFile)
-      ? (JSON.parse(fs.readFileSync(manifestFile, 'utf8')) as { checks?: unknown }).checks
-      : undefined;
-  const result = PackChecksSchema.safeParse(checks === undefined ? {} : checks, { error: _namingRefusedValue });
-  if (!result.success)
-    throw new Error(
-      result.error.issues
-        .map((issue) => `${declaringFile(packDir)} checks${issue.path.length ? '.' + issue.path.join('.') : ''}: ${issue.message}`)
-        .join('\n'),
-    );
-  const allowed = new Set<PackRuleKey>(result.data.allow ?? []);
-  const rules = PACK_RULES.filter((rule) => !allowed.has(rule.key));
+  // What may be left out is for the type of a pack's definition to say. Code that is no pack may leave out nothing
+  const allowed = fs.existsSync(path.join(packDir, PACK_FILE)) ? readPackText(packDir).allowedChecks : [];
+  const rules = PACK_RULES.filter(({ key, switchable }) => !switchable || !allowed.includes(key));
   const problems = new Map<PackRuleKey, string[]>();
-  /** What the rules about the pack found, by file, line and subject: they have no characters to compare */
-  const claimedWide = new Set<string>();
-  const site = (file: string, line: number, subject: string) => `${file}\u0000${line}\u0000${subject}`;
-  for (const rule of rules) {
-    const found = rule.checkPack?.(packDir) ?? [];
-    for (const finding of found) {
-      if (finding.at?.line !== undefined) claimedWide.add(site(finding.at.file, finding.at.line, finding.subject ?? finding.what));
-    }
-    const lines = found.map((finding) => formatPackWide(finding));
-    if (lines.length > 0) problems.set(rule.key, [...(problems.get(rule.key) ?? []), ...lines]);
+  for (const { key, checkPack } of rules) {
+    const found = (checkPack?.(packDir) ?? []).map(({ what, at }) => (at ? `${at.file}:${at.line}: ${what}` : what));
+    if (found.length > 0) problems.set(key, found);
   }
   for (const { view, place } of packPlaces(packDir, dirs)) {
     const claimed: { start: number; end: number }[] = [];
     for (const rule of rules) {
       const kept = (rule.check?.(view, place) ?? []).filter((finding) => {
-        if (claimedWide.has(site(place.packRelative, finding.line, finding.subject ?? finding.what))) {
-          claimed.push({ start: finding.start, end: finding.end });
-          return false;
-        }
         // One rule reports a specifier and another the whole import around it, so what counts is whether they overlap
         if (claimed.some(({ start, end }) => finding.start < end && start < finding.end)) return false;
         claimed.push({ start: finding.start, end: finding.end });
@@ -393,9 +323,6 @@ export function packRuleProblems(packDir: string, dirs: readonly string[] = ['sr
   return problems;
 }
 
-/** Where the pack says which rules it allows itself */
-const declaringFile = (packDir: string): string => (isDefinedPack(packDir) ? PACK_FILE : 'apack.json');
-
 /** Throws with everything the rules found, and with how to allow what a pack may */
 export function refusePackRuleViolations(packDir: string, dirs?: readonly string[]): void {
   const problems = packRuleProblems(packDir, dirs);
@@ -403,7 +330,7 @@ export function refusePackRuleViolations(packDir: string, dirs?: readonly string
   const blocks = [...problems].map(([key, found]) => {
     const rule = PACK_RULES.find((candidate) => candidate.key === key) as PackRule;
     const lines = [`  ${rule.rule}:`, ...found.map((problem) => `    - ${problem}`)];
-    if (rule.switchable) lines.push(`    to allow this, put { "checks": { "allow": ["${key}"] } } in ${declaringFile(packDir)}`);
+    if (rule.switchable) lines.push(`    to allow this, put checks: { allow: ['${key}'] } in ${PACK_FILE}`);
     return lines.join('\n');
   });
   throw new Error(`${problems.size} pack rule${problems.size === 1 ? '' : 's'} failed.\n\n${blocks.join('\n\n')}`);

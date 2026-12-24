@@ -54,16 +54,3 @@ export type HostSystemEvents = {
 export const HOST_SYSTEM_EVENT_TYPES = {
   'host/bus': eventTypes<HostSystemEvents['host/bus']>()('PACK_CHANGED'),
 } satisfies Record<keyof HostSystemEvents, readonly string[]>;
-
-export const HOST_SURFACE_EVENT_TYPES = {
-  'host/application': eventTypes<HostSurfaceEvents['host/application']>()(
-    'CLIENT_CONNECTED',
-    'SURFACE_VISIBILITY_UPDATED',
-    'ONBOARDING_COMPLETE',
-    'OPEN_SURFACE',
-    'SHOW_SIDE_PANEL',
-    'SHOW_CHAT',
-    'OPEN_PALETTE',
-  ),
-  'host/settings': eventTypes<HostSurfaceEvents['host/settings']>()('HELP.OPEN', 'PAGE.OPEN'),
-} satisfies Record<keyof HostSurfaceEvents, readonly string[]>;

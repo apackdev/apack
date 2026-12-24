@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { compileFunction } from 'node:vm';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { SCRIPT_NAMES } from '@apackdev/sdk/define';
-import { definedPackFixture } from '@apackdev/sdk/testing/pack-fixture';
+import { packFixture } from '@apackdev/sdk/testing/pack-fixture';
 import { startTestRuntime } from '@apackdev/sdk/testing';
 import { _appDirOf } from '@apackdev/sdk/env';
 import { packagesBuiltOrRefuse, REPO_ROOT } from '@apackdev/host/build/packages-built';
@@ -30,6 +30,9 @@ export default definePack({
   content: { memos: { path: './src/content/memos.json', format: { format: 'json', entity: 'Memo', identity: ['title'] } } },
   documents: './src/pages',
   help: './src/help',
+  dsl: { rows: { entry: './src/defs/rows.ts' } },
+  textEditor: { mentions: { extensions: { mention: './src/mention.ts' }, isSuggestionActive: './src/suggesting.ts' } },
+  appExtensions: { welcome: './src/welcome.vue' },
   build: { workers: { count: './src/count.worker.ts' } },
 });
 `,
@@ -40,10 +43,12 @@ export const Memo = entity({ title: text() });
   'src/features/memos/feature.ts': `import { defineFeature } from '@apackdev/sdk/define';
 import { create, query } from '#generated/ears.ts';
 import { Memo } from './entities.ts';
+import { stamp } from './stamp.ts';
 
 export const memos = defineFeature({
   description: 'Fixture memos',
   entities: { Memo },
+  steps: { stamp },
   views: { all: () => query('Memo').pickAll() },
   commands: { add: ({ title }: { title: string }) => create('Memo', { title }).id() },
   surface: { label: 'Memos', icon: 'NotebookPen', page: './page.vue' },
@@ -56,6 +61,20 @@ const all = useFeature('memos').view.all();
 </script>
 <template><p v-for="memo in all.data" :key="memo.id">{{ memo.title }}</p></template>
 `,
+  'src/features/memos/stamp.ts': `import { defineStep } from '@apackdev/sdk/define';
+
+export const stamp = defineStep({ label: 'Stamp', icon: 'Stamp', run: () => 'stamped' });
+`,
+  'src/defs/rows.ts': 'export interface Row { id: string }\n',
+  'src/mention.ts': `import { Extension } from '@tiptap/core';
+
+export default Extension.create({ name: 'mention' });
+`,
+  'src/suggesting.ts': `import type { EditorState } from '@tiptap/pm/state';
+
+export default (state: EditorState): boolean => state.selection.empty;
+`,
+  'src/welcome.vue': '<template><p>Welcome</p></template>\n',
   'src/scripts/greet.ts': `import { defineAction, text } from '@apackdev/sdk/define';
 
 export const greet = defineAction({
@@ -80,7 +99,7 @@ let copies = 0;
 
 beforeAll(async () => {
   parent = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'apack-defined-pack-')));
-  whole = definedPackFixture({ at: path.join(parent, 'whole'), nodeModules: path.join(REPO_ROOT, 'node_modules'), files: FILES });
+  whole = packFixture({ at: path.join(parent, 'whole'), nodeModules: path.join(REPO_ROOT, 'node_modules'), files: FILES });
   await build(whole);
 });
 afterAll(() => fs.rmSync(parent, { recursive: true, force: true }));
@@ -105,7 +124,7 @@ it('is built whole, and the app runs what it defines', async () => {
   expect(Object.keys(built(whole).integrity.files)).toEqual(
     expect.arrayContaining([
       'apack.json',
-      'types/snapshot.json',
+      'snapshot.json',
       'runtime/index.cjs',
       'runtime/index.cjs.map',
       'runtime/workers/count.cjs',
@@ -125,33 +144,46 @@ it('is built whole, and the app runs what it defines', async () => {
   await installPackFromLocal(whole, path.join(_appDirOf(userDataDir), 'packs'));
   const registry = createPackRegistry();
   const { loaded } = loadAppPacks(registry);
-  expect(loaded.map(({ origin }) => origin.id)).toEqual(['demo-pack']);
+  expect(loaded.map(({ manifest }) => manifest.id)).toEqual(['demo-pack']);
   expect(registry.surfaceIds()).toContain('demo-pack/memos');
   expect(registry.getRegisteredEntityTypes()).toContain('Memo');
   expect(Object.keys(registry.getPackRegistration('demo-pack')?.features?.memos?.commands ?? {})).toEqual(['add']);
   expect([...registry.scripts().keys()]).toEqual(['demo-pack/greet']);
+  expect(
+    registry
+      .steps()
+      .get('demo-pack/stamp')!
+      .run({} as never),
+  ).toBe('stamped');
   expect(fs.readFileSync(registry.workerFile('demo-pack', 'count')!, 'utf8')).toContain('COUNT');
+  expect(registry.catalog.dslDefinitions()['demo-pack']!.rows).toMatch(/declare module "@app\/defs\/rows" \{[\s\S]*interface Row/);
   const pages = registry.documents().get('demo-pack')!;
   expect(fs.readFileSync(path.join(pages, 'guide/start.md'), 'utf8')).toBe(FILES['src/pages/guide/start.md']);
 
   // A window is told what runs, and fetches its frontend from the installed build. What packs share is the app's
   fs.symlinkSync(path.join(REPO_ROOT, 'node_modules'), path.join(userDataDir, 'node_modules'), 'dir');
   const [pack] = getLoadedPackEntries(registry);
-  const files = pathToFileURL(loaded[0]!.origin.dir).href;
+  const files = pathToFileURL(loaded[0]!.dir!).href;
   const importModule = (url: string) => import(/* @vite-ignore */ url.replace(`pack://demo-pack/builds/${pack!.buildRevision}`, files));
   const styles = { prepare: () => ({ ready: Promise.resolve(), commit() {}, dispose() {} }), remove() {} };
   const window = createFePackRegistry();
   await createPackFrontends({ importModule, styles }, window).load(pack!);
-  expect(window.getRegisteredSurfaces()).toEqual([expect.objectContaining({ id: 'demo-pack/memos', label: 'Memos' })]);
+  expect([...window.surfaceBindings().keys()]).toEqual(['demo-pack/memos']);
+  expect(window.surfaceBindings().get('demo-pack/memos')).toMatchObject({ packId: 'demo-pack', build: pack!.buildRevision });
+  expect(window.stepIcon('demo-pack/stamp')).toBeDefined();
+  expect(window.textEditor()).toMatchObject([
+    { groupId: 'mentions', binding: { extensions: { mention: { name: 'mention' } }, isSuggestionActive: expect.any(Function) } },
+  ]);
+  expect(window.appExtension('welcome')).toBeDefined();
 });
 
 it('ships a script as text that a person can read and the app can run, in a minified build too', async () => {
   const root = copy();
   await build(root, '--release');
-  const { integrity, snapshot } = built(root);
+  const { integrity, manifest } = built(root);
   expect(Object.keys(integrity.files).filter((file) => file.endsWith('.map'))).toEqual([]);
-  expect(snapshot.manifest.definition?.scripts).toEqual(built(whole).snapshot.manifest.definition?.scripts);
-  const { code } = snapshot.manifest.definition!.scripts![0]!;
+  expect(manifest.scripts).toEqual(built(whole).manifest.scripts);
+  const { code } = manifest.scripts![0]!;
   expect(code).toBe('const shout = (word) => word.toUpperCase();\nreturn "Hello, " + shout(params.name);');
   expect(await compileFunction(`return (async () => {\n${code}\n})();`, [...SCRIPT_NAMES])({ name: 'Ada' })).toBe('Hello, ADA');
 });

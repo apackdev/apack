@@ -34,7 +34,7 @@ export function _appDataPaths(userDataDir: string): _AppDataPaths {
 
 // === Public API ===
 
-export const getUserDataPath = (): string => resolveAppEnvironment().userDataDir;
+const getUserDataPath = (): string => resolveAppEnvironment().userDataDir;
 /** @internal Host-only: the app's database location. */
 export const _getLmdbPath = (): string => _resolvePath('lmdb');
 /** @internal Host-only: the run history's store. */

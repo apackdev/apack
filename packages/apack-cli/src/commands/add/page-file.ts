@@ -2,7 +2,7 @@
 // `documents`. A slash command of the chat is one too.
 import * as path from 'node:path';
 import { PACK_FILE } from '@apackdev/pack-format';
-import { folderAt } from './definition.ts';
+import { documentsFolder } from './definition.ts';
 import { logCreated, validateName, writeNew } from './write';
 
 interface PageFile {
@@ -16,7 +16,7 @@ interface PageFile {
 /** Writes the page and says so. Answers whether it did: one that is there stays as it is */
 export function writePageFile(root: string, name: string, { folder, front, text }: PageFile): boolean {
   if (folder) validateName(folder, 'Folder');
-  const pages = folderAt(root, ['documents'], 'src/content/pages');
+  const pages = documentsFolder(root);
   const file = path.posix.join(pages.folder, folder ?? '', `${name}.md`);
   const created = writeNew(root, { [file]: ['---', ...front, '---', '', text, ''].join('\n') });
   logCreated(created);
