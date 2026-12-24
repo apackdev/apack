@@ -62,10 +62,10 @@ export interface TerminalInfo {
    * whether the program in front was the one a record names. A terminal whose shell has gone keeps what
    * its programs finished or failed at until it is closed or started again.
    */
-  statuses?: TerminalStatus[];
+  statuses?: readonly TerminalStatus[];
   /**
    * What ends a typed line for this shell. A window that runs a command has to end it the way the shell it runs in
-   * expects, which only the backend knows: typed into a Windows console, `\n` is echoed and never runs.
+   * expects, which only the backend knows: `cmd` on Windows runs none that ends in what the Enter key sends.
    */
   submit: string;
 }
@@ -93,8 +93,6 @@ export type TerminalNews =
       type: 'terminal.PROGRESS';
       data: { terminalId: string; state: 'none' | 'running' | 'error' | 'indeterminate' | 'paused'; percent: number | null };
     }
-  /** The name the program gave its terminal, which is empty when it took the name back */
-  | { type: 'terminal.TITLED'; data: { terminalId: string; title: string } }
   | { type: 'terminal.CLOSED'; data: { terminalId: string } }
   /**
    * The shell ended badly and the terminal was kept, so the person can read what it said and start it again where it

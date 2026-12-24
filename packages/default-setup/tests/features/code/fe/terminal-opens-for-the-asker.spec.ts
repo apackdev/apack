@@ -25,7 +25,7 @@ afterEach(() => {
 });
 
 const aTerminal = (id: string) => ({ id, title: id, cwd: '/tmp', submit: '\n' }) as never;
-const terminals = (h: ReturnType<typeof startTerminal>) => h.read().data.terminals.map((t) => t.id);
+const terminals = (h: ReturnType<typeof startTerminal>) => Object.keys(h.read().data.terminals);
 
 it('asks for the list again on the news, and opens nothing', async () => {
   // This window never asked — it is any other window, which the broadcast also reaches

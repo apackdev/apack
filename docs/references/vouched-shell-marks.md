@@ -73,10 +73,6 @@ from its finish alone, so a terminal follows a `cd` when that command has ended,
 record's `cwd` is therefore where the shell was when the command ended; in a claimed session it is where the command
 began.
 
-bash's and zsh's hooks print one thing more, once, before the user's own configuration is read: an empty title (`ESC ] 2
-; BEL`). A shell that is started under a recording begins with the name the last program gave that terminal, and nothing
-but the new shell can take it back. fish names the terminal itself at each prompt.
-
 ## What each shell does
 
 | Shell | Start is printed | The line is |

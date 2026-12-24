@@ -65,7 +65,7 @@ const front = computed(() => code.value.data.tabs.tabs.find((tab) => tab.id === 
 const id = computed(() => front.value?.id ?? '');
 const { state: file, send: sendFile } = useState(() => child('file', id.value));
 const { state: terminals } = useState(() => child('terminal'));
-const terminal = computed(() => terminals.value?.data.terminals.find((one) => one.id === id.value));
+const terminal = computed(() => terminals.value?.data.terminals[id.value]);
 
 /** How the text of the file in front is shown, which is not at all where it isn't read or is no text */
 const view = computed(() => {

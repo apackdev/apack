@@ -1,10 +1,12 @@
 import { effectScope, toRaw, watch } from 'vue';
+import type { Each, EventScope, Read } from '@apackdev/state';
 import { notify } from '@apackdev/sdk/fe';
 import { state, useSettings, type PackNet } from '#generated/fe.ts';
 import type { TerminalInfo, TerminalNews, TerminalSettings } from '#features/terminal/be/types.ts';
 import { nameOfTerminal } from '#features/terminal/terminal-name.ts';
 import { terminalPool, viewSettingsOf } from '../../utils/terminal-pool.ts';
 import { asksBeforeClosing, confirmClose } from './closing.ts';
+import { signalsState } from './signals.ts';
 import { needsLooking } from './status.ts';
 
 /**
@@ -14,34 +16,6 @@ import { needsLooking } from './status.ts';
 export type { TerminalInfo };
 
 type TerminalAsks = PackNet['systems']['terminal']['asks'];
-
-/** How long a bell paints its terminal's flash (Phase 2, D7) */
-export const BELL_FLASH_MS = 150;
-/**
- * The window in which a bell is the same bell as one already accepted: a bell inside it changes nothing. Measured from the
- * accepted bell, so the flash (150 ms) is followed by the rest of the window (350 ms) before another bell is a new one.
- */
-export const BELL_WINDOW_MS = 500;
-/**
- * The window in which a terminal's system notification is not repeated, however often its program asks. It is its own
- * gate, separate from the flash's window: a bell that the flash ignores as the same bell can still be a notification of
- * its own once this has closed.
- */
-export const NOTIFY_WINDOW_MS = 1000;
-
-/**
- * What a terminal's program has said that is not on its screen, as its tab shows it.
- *
- * **A program's claims, drawn and never acted on**: a bell and a notification mark the tab until the
- * person looks at the terminal, progress is what the program last said of how far along it is, and
- * `title` is what it last named its terminal.
- */
-export interface TerminalActivity {
-  bell?: boolean;
-  notification?: { title: string; body: string };
-  progress?: { state: 'running' | 'error' | 'indeterminate' | 'paused'; percent: number | null };
-  title?: string;
-}
 
 /** A recording this window has open to look back through */
 export interface TerminalRewindView {
@@ -54,30 +28,22 @@ export interface TerminalRewindView {
   at: number;
 }
 
+/** Terminals by their ids */
+export type Terminals = Readonly<Record<string, TerminalInfo>>;
+
 export interface CodeTerminalData {
   baseDirectory: string;
   /** The terminals' settings, once the window has them */
   settings: TerminalSettings | undefined;
-  terminals: TerminalInfo[];
-  /** By terminal, for the ones whose program has said something */
-  activity: Record<string, TerminalActivity>;
+  /** What the backend says of each, in the order they were made */
+  terminals: Terminals;
   /** The recording this window is looking back through, when it is */
   rewind: TerminalRewindView | null;
-  /**
-   * The bells accepted and still inside their window, by terminal. `flashing` is the terminal's flash, which the view
-   * paints; `quiet` is the rest of the window. Each entry is removed by a timer its accepted bell started.
-   */
-  bells: Record<string, 'flashing' | 'quiet'>;
-  /**
-   * The terminals a system notification was asked for within the last `NOTIFY_WINDOW_MS`, and what of. Each entry is
-   * removed by a timer its notification started.
-   */
-  notifying: Record<string, 'bell' | 'message'>;
 }
 
 export type CodeTerminalReport =
-  /** Every terminal there is, whenever one came, went or is called something else */
-  | { type: 'TERMINALS_CHANGED'; terminals: TerminalInfo[] }
+  /** Every terminal there is, whenever one came, went or is no longer as it was */
+  | { type: 'TERMINALS_CHANGED'; terminals: Terminals }
   /** These are being closed, to which the person has agreed where they are asked */
   | { type: 'TERMINALS_CLOSING'; ids: readonly string[] }
   /** One this window asked for, and where it is to be shown: in a tab, and else below the panel */
@@ -118,11 +84,7 @@ type CodeTerminalShape = {
   data: CodeTerminalData;
   reports: CodeTerminalReport;
   internal: { type: 'SETTINGS_READ'; settings: TerminalSettings | undefined } | { type: 'CLOSE_AGREED'; ids: readonly string[] };
-  arms: {
-    bellFlash: 'each';
-    bellWindow: 'each';
-    notify: 'each';
-  };
+  starts: { signals: Each<typeof signalsState> };
   calls: {
     list: 'single';
     create: { readonly many: CreateCallInput };
@@ -136,66 +98,42 @@ type CodeTerminalShape = {
   };
 };
 
-const cut = (text: string, longest: number) => (text.length > longest ? `${text.slice(0, longest - 1)}…` : text);
-
-/**
- * Asks the main process for a system notification, because a window's own `Notification` is refused while the window is
- * not focused, which is when one is asked for. `tag` says what it is of: the windows that were not in front each ask,
- * and it is shown once between them. A program may say more than the main process lets a notification hold, so its words
- * are cut to that.
- */
-function showNotification(title: string, body: string, tag: string): void {
-  void window.electronAPI?.notify?.show(cut(title, 200), cut(body, 1000), tag).catch(() => {});
-}
-
 /** Says that what this window asked for was not done, which the backend answers to it alone */
 function tellFailure(what: string, { message }: { message: string }): void {
   notify({ kind: 'error', title: `Couldn't ${what}`, text: message });
+}
+
+/** Takes what the backend says of a terminal now, which its view and the tabs hear of too */
+function changed(
+  terminalId: string,
+  now: (before: Read<TerminalInfo>) => Read<TerminalInfo>,
+  { data, report }: Pick<EventScope<CodeTerminalShape, '', CodeTerminalEvent, PackNet>, 'data' | 'report'>,
+) {
+  const before = data.terminals[terminalId];
+  if (!before) return;
+  const terminal = now(before);
+  const terminals = { ...data.terminals, [terminalId]: terminal };
+  terminalPool.describe(terminal);
+  report({ type: 'TERMINALS_CHANGED', terminals });
+  return { data: { terminals } };
 }
 
 export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
   data: {
     baseDirectory: '',
     settings: undefined,
-    terminals: [],
-    activity: {},
+    terminals: {},
     rewind: null,
-    bells: {},
-    notifying: {},
   },
-  arms: ({ each }) => ({
-    bellFlash: each({
-      after: BELL_FLASH_MS,
-      expired: ({ key: terminalId, data }) => {
-        if (data.bells[terminalId] !== 'flashing') return;
-        return { data: { bells: { ...data.bells, [terminalId]: 'quiet' } } };
-      },
-    }),
-    bellWindow: each({
-      after: BELL_WINDOW_MS,
-      expired: ({ key: terminalId, data }) => {
-        if (!(terminalId in data.bells)) return;
-        const { [terminalId]: _closed, ...bells } = data.bells;
-        return { data: { bells } };
-      },
-    }),
-    notify: each({
-      after: NOTIFY_WINDOW_MS,
-      expired: ({ key: terminalId, data }) => {
-        if (!(terminalId in data.notifying)) return;
-        const { [terminalId]: _closed, ...notifying } = data.notifying;
-        return { data: { notifying } };
-      },
-    }),
-  }),
+  starts: (start) => ({ signals: start(signalsState, { each: 'terminals', given: () => ({}) }) }),
   calls: ({ single, many }) => ({
     list: single('terminal', 'LIST', {
       done: (outcome, { report }) => {
         if (!outcome.ok) return tellFailure('load the terminals', outcome.failure);
-        const terminals = outcome.value;
         // A terminal keeps its id across a backend restart but not its process, so this is where a pool
         // entry learns the shell under it was replaced
-        terminalPool.syncProcesses(terminals);
+        terminalPool.syncProcesses(outcome.value);
+        const terminals = Object.fromEntries(outcome.value.map((terminal) => [terminal.id, terminal]));
         report({ type: 'TERMINALS_CHANGED', terminals });
         return { data: { terminals } };
       },
@@ -205,7 +143,7 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
       done: (outcome, { input, data, report, raise }) => {
         if (!outcome.ok) return tellFailure('open a terminal', outcome.failure);
         const terminalInfo = outcome.value;
-        const terminals = [...data.terminals.filter(({ id }) => id !== terminalInfo.id), terminalInfo];
+        const terminals = { ...data.terminals, [terminalInfo.id]: terminalInfo };
         report({ type: 'TERMINALS_CHANGED', terminals });
         report({ type: 'TERMINAL_CREATED_FOR_WINDOW', terminalInfo, target: input.target });
         if (input.keys !== null) terminalPool.focus(terminalInfo.id, { asked: input.keys });
@@ -214,7 +152,7 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
       },
     }),
     confirmClose: single({
-      args: ({ ids }, { terminals }) => terminals.filter(({ id }) => ids.includes(id)).map(nameOfTerminal),
+      args: ({ ids }, { terminals }) => ids.map((id) => nameOfTerminal(terminals[id]!)),
       work: (names) => confirmClose(...names),
       done: (outcome, { input: { ids }, raise }) => {
         if (outcome.ok && outcome.value) raise({ type: 'CLOSE_AGREED', ids });
@@ -282,7 +220,7 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
     },
     CLOSE_AGREED: ({ ids: agreed }, { data, call, report }) => {
       // One may have ended by itself before the answer
-      const ids = agreed.filter((id) => data.terminals.some((terminal) => terminal.id === id));
+      const ids = agreed.filter((id) => id in data.terminals);
       for (const terminalId of ids) call('close', { terminalId });
       report({ type: 'TERMINALS_CLOSING', ids });
     },
@@ -308,7 +246,7 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
       });
     },
     'terminal.CLOSE': ({ ids: asked }, { data, call, raise }) => {
-      const ids = asked.filter((id) => data.terminals.some((terminal) => terminal.id === id));
+      const ids = asked.filter((id) => id in data.terminals);
       if (ids.length === 0) return;
       if (asksBeforeClosing(data.settings)) call('confirmClose', { ids });
       else raise({ type: 'CLOSE_AGREED', ids });
@@ -321,7 +259,7 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
       tell('terminal', { type: 'INPUT', terminalId, data: inputData });
     },
     'terminal.RUN': ({ terminalId, command }, { data, tell }) => {
-      const terminal = data.terminals.find(({ id }) => id === terminalId);
+      const terminal = data.terminals[terminalId];
       if (terminal) tell('terminal', { type: 'INPUT', terminalId, data: command + terminal.submit });
     },
     'terminal.RENAME': ({ terminalId, customTitle }, { call }) => {
@@ -337,124 +275,47 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
       call('list');
     },
     'terminal.CLOSED': ({ data: { terminalId } }, { data, report }) => {
-      const terminals = data.terminals.filter((t) => t.id !== terminalId);
+      const { [terminalId]: _closed, ...terminals } = data.terminals;
       terminalPool.dispose(terminalId);
       report({ type: 'TERMINALS_CHANGED', terminals });
-      const { [terminalId]: _gone, ...activity } = data.activity;
-      return { data: { terminals, activity } };
-    },
-    'terminal.CRASHED': ({ data: { terminalId, code } }, { data }) => {
-      const terminals = data.terminals.map((one) => (one.id === terminalId ? { ...one, active: false, exited: { code } } : one));
-      const described = terminals.find((t) => t.id === terminalId);
-      if (described) terminalPool.describe(described);
       return { data: { terminals } };
     },
-    'terminal.RESTARTED': ({ data: restarted }, { data }) => {
-      const terminals = data.terminals.map((one) => (one.id === restarted.id ? restarted : one));
-      const described = terminals.find((t) => t.id === restarted.id);
-      if (described) terminalPool.describe(described);
-      // What the program before it said has gone with that program. The name may be the new one's already: a shell takes back
-      // the one it finds as it starts, and a session that was taken up again tells its own before this
-      const { title } = data.activity[restarted.id] ?? {};
-      return { data: { terminals, activity: { ...data.activity, [restarted.id]: title === undefined ? {} : { title } } } };
+    'terminal.CRASHED': ({ data: { terminalId, code } }, scope) =>
+      changed(terminalId, (terminal) => ({ ...terminal, active: false, exited: { code } }), scope),
+    'terminal.RESTARTED': ({ data: restarted }, scope) => {
+      scope.tell(scope.child('signals', restarted.id), { type: 'RESTARTED' });
+      return changed(restarted.id, () => restarted, scope);
     },
-    'terminal.RENAMED': ({ data: { terminalId, customTitle } }, { data, report }) => {
-      const terminals = data.terminals.map((t) => (t.id === terminalId ? { ...t, customTitle } : t));
-      report({ type: 'TERMINALS_CHANGED', terminals });
-      return { data: { terminals } };
-    },
-    'terminal.CWD_CHANGED': ({ data: { terminalId, cwd, title } }, { data, report }) => {
-      const terminals = data.terminals.map((t) => {
-        if (t.id !== terminalId) return t;
-        const updated = { ...t, cwd };
-        if (title) updated.title = title;
-        return updated;
-      });
-      const described = terminals.find((t) => t.id === terminalId);
-      if (described) terminalPool.describe(described);
-      report({ type: 'TERMINALS_CHANGED', terminals });
-      return { data: { terminals } };
-    },
+    'terminal.RENAMED': ({ data: { terminalId, customTitle } }, scope) =>
+      changed(terminalId, (terminal) => ({ ...terminal, customTitle }), scope),
+    'terminal.CWD_CHANGED': ({ data: { terminalId, cwd, title } }, scope) =>
+      changed(terminalId, (terminal) => ({ ...terminal, cwd, title: title || terminal.title }), scope),
     'terminal.CLIPBOARD': ({ data: { text } }) => {
       void window.electronAPI?.clipboard.writeText(text).catch(() => false);
     },
-    'terminal.BELL': ({ data: { terminalId, bellId } }, { data, arm }) => {
-      const bell = data.settings?.bell;
-      const before = data.activity[terminalId] ?? {};
-      const activity = { ...data.activity, [terminalId]: { ...before, bell: true } };
-
-      let bells: Record<string, 'flashing' | 'quiet'> | undefined;
-      if (data.bells[terminalId] === undefined) {
-        const flash = bell === 'flash' || bell === 'both';
-        bells = { ...data.bells, [terminalId]: flash ? 'flashing' : 'quiet' };
-        if (flash) arm('bellFlash', terminalId);
-        arm('bellWindow', terminalId);
-      }
-
-      let notifying: CodeTerminalData['notifying'] | undefined;
-      if (data.notifying[terminalId] === undefined && (bell === 'notify' || bell === 'both') && !document.hasFocus()) {
-        notifying = { ...data.notifying, [terminalId]: 'bell' };
-        arm('notify', terminalId);
-        showNotification('Terminal', 'Rang the bell', bellId);
-      }
-
-      return {
-        data: {
-          activity,
-          ...(bells ? { bells } : {}),
-          ...(notifying ? { notifying } : {}),
-        },
-      };
+    'terminal.BELL': ({ data: { terminalId, bellId } }, { data: { settings, terminals }, tell, child }) => {
+      const terminal = terminals[terminalId];
+      if (!terminal) return;
+      const does = settings?.bell;
+      const [flashes, notifies] = [does === 'flash' || does === 'both', does === 'notify' || does === 'both'];
+      tell(child('signals', terminalId), { type: 'BELL', bellId, name: nameOfTerminal(terminal), flashes, notifies });
     },
-    'terminal.NOTIFIED': ({ data: { terminalId, notificationId, title, body } }, { data, arm }) => {
-      const before = data.activity[terminalId] ?? {};
-      const activity = { ...data.activity, [terminalId]: { ...before, notification: { title, body } } };
-      // A bell just notified of holds back another bell, and not what the program says in words
-      if (document.hasFocus() || data.notifying[terminalId] === 'message') return { data: { activity } };
-      arm('notify', terminalId);
-      showNotification(title || 'Terminal', body, notificationId);
-      return { data: { activity, notifying: { ...data.notifying, [terminalId]: 'message' } } };
+    'terminal.NOTIFIED': ({ data: { terminalId, ...said } }, { data, tell, child }) => {
+      const terminal = data.terminals[terminalId];
+      if (terminal) tell(child('signals', terminalId), { type: 'NOTIFIED', name: nameOfTerminal(terminal), ...said });
     },
-    'terminal.PROGRESS': ({ data: { terminalId, state: progressState, percent } }, { data }) => {
-      const before = data.activity[terminalId] ?? {};
-      const { progress: _was, ...rest } = before;
-      const after: TerminalActivity = progressState === 'none' ? rest : { ...rest, progress: { state: progressState, percent } };
-      return { data: { activity: { ...data.activity, [terminalId]: after } } };
+    'terminal.PROGRESS': ({ data: { terminalId, ...said } }, { tell, child }) => {
+      tell(child('signals', terminalId), { type: 'PROGRESS', ...said });
     },
-    'terminal.TITLED': ({ data: { terminalId, title } }, { data }) => {
-      const before = data.activity[terminalId] ?? {};
-      const { title: _was, ...rest } = before;
-      const after: TerminalActivity = title === '' ? rest : { ...rest, title };
-      return { data: { activity: { ...data.activity, [terminalId]: after } } };
-    },
-    'terminal.STATUS': ({ data: { terminalId, statuses } }, { data }) => ({
-      data: {
-        terminals: data.terminals.map((t) => {
-          if (t.id !== terminalId) return t;
-          const { statuses: _were, ...rest } = t;
-          return statuses.length ? { ...rest, statuses } : rest;
-        }),
-      },
-    }),
-    'terminal.SEEN': ({ terminalId }, { data, tell }) => {
-      if (needsLooking(data.terminals.find((t) => t.id === terminalId)?.statuses)) {
-        tell('terminal', { type: 'STATUS_SEEN', terminalId });
-      }
-
-      const before = data.activity[terminalId];
-      if (!before?.bell && !before?.notification) return;
-      const { bell: _bell, notification: _notification, ...rest } = before;
-      return { data: { activity: { ...data.activity, [terminalId]: rest } } };
+    'terminal.STATUS': ({ data: { terminalId, statuses } }, scope) => changed(terminalId, (terminal) => ({ ...terminal, statuses }), scope),
+    'terminal.SEEN': ({ terminalId }, { data, tell, child }) => {
+      if (needsLooking(data.terminals[terminalId]?.statuses)) tell('terminal', { type: 'STATUS_SEEN', terminalId });
+      tell(child('signals', terminalId), { type: 'SEEN' });
     },
     'terminal.KEEP': ({ terminalId, kept }, { call }) => {
       call('keep', { terminalId, kept });
     },
-    'terminal.KEPT': ({ data: { terminalId, kept } }, { data }) => {
-      const terminals = data.terminals.map((t) => (t.id === terminalId ? { ...t, kept } : t));
-      const described = terminals.find((t) => t.id === terminalId);
-      if (described) terminalPool.describe(described);
-      return { data: { terminals } };
-    },
+    'terminal.KEPT': ({ data: { terminalId, kept } }, scope) => changed(terminalId, (terminal) => ({ ...terminal, kept }), scope),
     'terminal.REWIND': ({ terminalId }, { call }) => {
       call('rewind', { terminalId });
     },

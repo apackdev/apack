@@ -74,14 +74,15 @@ const { terminalInfo, listsCommands = false } = defineProps<{
 }>();
 
 const { send: sendCode, child } = useState('code');
-const { state: terminals, send } = useState(() => child('terminal'));
+const { state: terminals, send, child: childOf } = useState(() => child('terminal'));
 useStatusSeen(() => terminalInfo.id);
 const { closing } = useClosing();
 
 /** The person is looking at it, so what was waiting for them to has been seen */
 const seen = () => send({ type: 'terminal.SEEN', terminalId: terminalInfo.id });
 /** Its bell rang a moment ago: the state says for how long that is shown */
-const isFlashing = computed(() => terminals.value?.data.bells[terminalInfo.id] === 'flashing');
+const { state: signals } = useState(() => childOf('signals', terminalInfo.id));
+const isFlashing = computed(() => signals.value?.armed.flash === true);
 
 // The view is the pool's and outlives this. It has the keys only where somebody asked for them (`terminalPool.focus`), as a
 // terminal is mounted for much that nobody asked for: another tab was gone to, a panel was drawn again

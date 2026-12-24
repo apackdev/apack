@@ -14,8 +14,12 @@ import {
   type ClientMsg,
 } from '@apackdev/terminal-view';
 
-/** What a broker says to a message: the first answers it, and any others follow it as news of the stream */
-export type Answer = (msg: ClientMsg) => BrokerMsg | readonly BrokerMsg[] | undefined;
+type Said = BrokerMsg | readonly BrokerMsg[] | undefined;
+/**
+ * What a broker says to a message: the first answers it, and any others follow it as news of the stream. While an answer
+ * is only promised, the messages behind it are answered
+ */
+export type Answer = (msg: ClientMsg) => Said | Promise<Said>;
 
 export interface ScriptedBroker {
   /** The names of the messages it was sent, in order */
@@ -41,10 +45,15 @@ export async function scriptedBroker(socket: string, answer: Answer): Promise<Sc
         const { msgType, streamId, reqId } = frame.header;
         sent.push(NAMES.get(msgType)!);
         const msg = decodeClientMsg(msgType, frame.payload);
-        const [answered, ...news] = [answer(msg) ?? []].flat();
-        if (answered) connection.write(encodeBrokerFrame(streamId, reqId, answered));
-        // What follows an attachment is said on the stream it opened
-        for (const one of news) connection.write(encodeBrokerFrame(msg.kind === 'attach' ? msg.streamId : streamId, 0, one));
+        const say = (said: Said) => {
+          const [answered, ...news] = [said ?? []].flat();
+          if (answered) connection.write(encodeBrokerFrame(streamId, reqId, answered));
+          // What follows an attachment is said on the stream it opened
+          for (const one of news) connection.write(encodeBrokerFrame(msg.kind === 'attach' ? msg.streamId : streamId, 0, one));
+        };
+        const said = answer(msg);
+        if (said instanceof Promise) void said.then(say);
+        else say(said);
       }
     });
   });

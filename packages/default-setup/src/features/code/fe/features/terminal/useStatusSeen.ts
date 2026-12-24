@@ -16,7 +16,7 @@ export function useStatusSeen(terminalId: () => string | undefined): void {
   const { state: terminal, send } = useState(() => child('terminal'));
   const unseen = computed(() => {
     const id = terminalId();
-    return id !== undefined && needsLooking(terminal.value?.data.terminals.find((t) => t.id === id)?.statuses);
+    return id !== undefined && needsLooking(terminal.value?.data.terminals[id]?.statuses);
   });
   const look = () => {
     const id = terminalId();

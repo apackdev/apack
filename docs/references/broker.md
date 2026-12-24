@@ -327,18 +327,23 @@ crash notice in any of its terminals.
 
 ## What submits a line
 
-A line that the app types for a person, a script's command for one, ends in what the shell takes for Enter. That is not
-the same everywhere, and was measured (`submitFor`,
+A line that the app types for a person, a script's command for one, ends in what the Enter key sends. A Windows console
+is the exception, which was measured (`submitFor`,
 [`known-shells.ts`](../../packages/default-setup/src/features/terminal/be/known-shells.ts)):
 
 | Shell | A line ends in |
 |---|---|
-| any on macOS and Linux | `\n` |
+| any on macOS and Linux, and any on a target | `\r` |
 | PowerShell on Windows | `\r`. After `\r\n` it waits for more: it shows `>>`, and the line never runs |
 | any other on Windows, `cmd` for one | `\r\n`. `\n` is echoed and never runs, and `\r` alone does not get that far |
 
+A `\n` is Ctrl+J to a line editor. Most run the line then too, but not for a person who gave that key another meaning.
+On macOS zsh, bash 3.2, `sh`, dash and ksh run a line that ends in `\r` (tried through the broker, 2026-12-24). Nobody has
+tried fish, PowerShell or a Linux machine. A line that is typed before a new shell reads for itself is no better off than
+one a person types that early: the terminal makes a `\n` of its `\r`.
+
 A window cannot know which shell is on the other end, so the backend says it with each terminal (`TerminalInfo.submit`).
-For a terminal on a target it goes by this machine, since nothing tells what runs there.
+Nothing tells what runs on a target, whose lines end in `\r` for that reason. A `cmd` there wouldn't run them.
 
 ## What is not there yet
 

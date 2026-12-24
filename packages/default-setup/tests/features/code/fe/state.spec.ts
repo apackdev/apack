@@ -2,10 +2,10 @@
 // commands and its panels do with it. What happens to an open file is in `open-files.spec.ts`.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { surfaceStorage } from '@apackdev/sdk/fe';
-import { state } from '@apackdev/state';
+import { state, type HandleOf } from '@apackdev/state';
 import { fakePrompts, fakeSettings, startFeTestRuntime, stopFeTestRuntime, type FakePrompts } from '@apackdev/sdk/testing';
 import { ref } from '#generated/ref.ts';
-import type { CodeTerminalData } from '#features/code/fe/features/terminal/state.ts';
+import type { terminalState } from '#features/code/fe/features/terminal/state.ts';
 import type { TerminalSettings } from '#features/terminal/be/types.ts';
 import { aTerminal, FOLDER, startCode, type CodeSurface } from './_support/code-surface.ts';
 
@@ -257,7 +257,11 @@ describe('the terminal pool the code surface holds', () => {
 
 describe("the terminals' settings reaching the terminals", () => {
   const CHOSEN = { copyOnSelect: true, cursorInactiveStyle: 'underline', linkPreview: 'all', bell: 'flash' } as const;
-  const bells = (h: CodeSurface) => (h.child('terminal') as { data: CodeTerminalData }).data.bells;
+  /** Whether that terminal is painted for its bell now */
+  const flashes = (h: CodeSurface, id: string) => {
+    const signals = h.sys.child(h.childHandle('terminal') as HandleOf<typeof terminalState>, 'signals', id);
+    return h.sys.read(signals)!.armed.flash;
+  };
 
   it('gives the terminal pool what was chosen before the surface starts', async () => {
     choose(CHOSEN);
@@ -271,13 +275,13 @@ describe("the terminals' settings reaching the terminals", () => {
     await h.listTerminals('Terminal-1', 'Terminal-2');
     choose({ bell: 'mark' });
     h.send({ type: 'terminal.BELL', data: { terminalId: 'Terminal-1', bellId: '1' } });
-    expect(bells(h), 'a bell that only marks').toEqual({ 'Terminal-1': 'quiet' });
+    expect(flashes(h, 'Terminal-1'), 'a bell that only marks').toBe(false);
 
     choose(CHOSEN);
     expect(terminalPool.setCopyOnSelect).toHaveBeenLastCalledWith(true);
     expect(terminalPool.setViewSettings).toHaveBeenLastCalledWith({ cursorInactive: 'underline', linkPreview: 'all' });
     h.send({ type: 'terminal.BELL', data: { terminalId: 'Terminal-2', bellId: '2' } });
-    expect(bells(h)).toEqual({ 'Terminal-1': 'quiet', 'Terminal-2': 'flashing' });
+    expect([flashes(h, 'Terminal-1'), flashes(h, 'Terminal-2')]).toEqual([false, true]);
   });
 
   it('follows them until the surface stops, and leaves nobody listening', async () => {

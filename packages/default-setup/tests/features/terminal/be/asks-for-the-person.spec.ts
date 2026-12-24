@@ -100,6 +100,7 @@ it('has nothing of a terminal that was closed', async () => {
   says({ state: 'done' });
   terminal.broker.endShell(terminal.session, 1);
   await running.app!.nextEmit('code', 'terminal.CRASHED');
+  await running.app!.settle();
   // Its shell failed, and what it finished is still to be looked at
   await comesToHave('done');
   await running.app!.ask('terminal', 'CLOSE', { terminalId: terminal.terminalId }, { client: WINDOW });

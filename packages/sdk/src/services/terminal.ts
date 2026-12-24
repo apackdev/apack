@@ -22,9 +22,7 @@
  * **`exited` is the only one that is an exit status.** A session opened with a `marksKey` takes its commands from marks
  * that carry the key and from nothing else, so nothing a program printed into the terminal (a file shown, a log, a web
  * response) can be read as one. `claimed` is what a session opened without a key heard: every marker believed, so a
- * status that anything could have printed.
- *
- * Code that acts on a command having succeeded asks `commandSucceeded`, never a status by itself.
+ * status that anything could have printed. What acts on a success asks for `exited` with 0, and nothing else.
  */
 export type CommandOutcome =
   /** It has not ended. One still waiting at its prompt has not begun either, which its `startedMs` says */
@@ -38,15 +36,6 @@ export type CommandOutcome =
   | { readonly kind: 'unknown'; readonly reason: 'noStatus' | 'superseded' | 'sessionEnded' }
   /** Something printed that it ended, with this status where it gave one. A session without a key has no other */
   | { readonly kind: 'claimed'; readonly code: number | null };
-
-/**
- * Whether a command is known to have succeeded: it exited with a status of zero, and a mark carrying its session's key is
- * what said so. **The one question to ask before acting on success.** A status that was only claimed answers `false`
- * whatever it is, as does a command still running and one whose end is unknown.
- */
-export function commandSucceeded({ outcome }: { readonly outcome: CommandOutcome }): boolean {
-  return outcome.kind === 'exited' && outcome.code === 0;
-}
 
 /** One command a session's shell reported. In a session without a `marksKey`, everything but `id` is what something printed */
 export interface TerminalCommand {
