@@ -6,9 +6,13 @@ import codeState, { type CodeEvent } from '#features/code/fe/state.ts';
 import type { EditedText } from '#features/code/fe/tabs/edited-text.ts';
 import type { Place } from '#features/code/fe/tabs/file.ts';
 import { labelOf, type CodeTab } from '#features/code/fe/tabs/tabs.ts';
+import type { TerminalInfo } from '#features/terminal/be/types.ts';
 import { startMachine } from './asks.ts';
 
 export const FOLDER = '/work/packages/app';
+
+/** What a case says of a terminal, beside its id */
+type SaidOfTerminal = Partial<Omit<TerminalInfo, 'id'>>;
 
 /** What a tab's state holds, as far as the specs read it */
 interface Held {
@@ -93,10 +97,10 @@ export async function startCode({
     watched: () => h.asksOf('waitForChange').flatMap(({ stopped, ended, event }) => (stopped || ended ? [] : [event.path])),
     /** The file the tree shows */
     revealed: () => (h.child('explorer') as { data: { revealPath: string | null } }).data.revealPath,
-    /** Has the terminal feature list these, which each window follows */
-    listTerminals: async (...ids: string[]) => {
+    /** Has the terminal feature list these, which each window follows. One is named by its id, or given with what else it is */
+    listTerminals: async (...terminals: (string | (SaidOfTerminal & { id: string }))[]) => {
       tell('terminal', { type: 'terminal.REFRESH_LIST' });
-      await h.latestAsk('LIST').answer(ids.map(aTerminal));
+      await h.latestAsk('LIST').answer(terminals.map((one) => (typeof one === 'string' ? aTerminal(one) : aTerminal(one.id, one))));
     },
     /** Opens a terminal in a tab of its own */
     openTerminal: async (id: string) => {
@@ -108,14 +112,17 @@ export async function startCode({
 
 export type CodeSurface = Awaited<ReturnType<typeof startCode>>;
 
-/** A terminal that runs, with what a window draws it from */
-export const aTerminal = (id: string) => ({
-  id,
+/** A terminal that runs, with what a window draws it from and what a case says of it */
+export const aTerminal = (id: string, more: SaidOfTerminal = {}): TerminalInfo => ({
+  id: id as TerminalInfo['id'],
   session: `session-of-${id}`,
+  pid: null,
+  generation: 1,
   title: 'zsh',
   shell: '/bin/zsh',
   cwd: '/repo',
   submit: '\n',
   active: true,
   statuses: [],
+  ...more,
 });

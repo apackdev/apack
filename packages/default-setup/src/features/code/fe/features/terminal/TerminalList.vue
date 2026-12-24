@@ -1,228 +1,88 @@
 <template>
-  <div class="border-l border-neutral-800">
-    <ContextMenuRoot v-for="terminal in terminals" :key="terminal.id">
-      <ContextMenuTrigger as-child>
-        <!-- A click anywhere on the row shows the terminal, as pressing its name does -->
-        <div
-          role="presentation"
-          @click="!isInTab(terminal.id) ? selectTerminal(terminal.id) : undefined"
-          data-terminal-row
-          class="group flex items-center gap-1.5 px-2 py-1.5 text-xs transition-colors"
-          :class="[
-            isInTab(terminal.id)
-              ? 'text-neutral-600 cursor-default'
-              : panelTerminalId === terminal.id
-                ? 'bg-neutral-800 text-neutral-200 cursor-pointer'
-                : 'text-neutral-400 hover:bg-neutral-800/50 cursor-pointer',
-          ]"
-          :title="getShellName(terminal.shell) + ' — ' + getTerminalDisplayName(terminal) + (isInTab(terminal.id) ? ' (in tab)' : '')"
-        >
-          <TerminalIcon class="w-3 h-3 flex-shrink-0" />
-          <!-- Inline rename input -->
-          <div v-if="renamingTerminalId === terminal.id" role="presentation" @click.stop class="flex-1 min-w-0">
-            <input
-              ref="renameInput"
-              v-model="renameValue"
-              type="text"
-              aria-label="Terminal name"
-              @blur="finishRename"
-              @keydown.enter.prevent="endRenameByKey($event, finishRename)"
-              @keydown.esc="endRenameByKey($event, cancelRename)"
-              class="w-full px-1 text-xs bg-transparent border border-primary-500 rounded text-neutral-200 focus:outline-none"
-            />
-          </div>
-          <span v-else-if="isInTab(terminal.id)" class="flex-1 min-w-0 truncate"
-            >{{ getTerminalDisplayName(terminal) }}<span class="sr-only"> (in tab)</span></span
-          >
-          <button
-            v-else
-            type="button"
-            class="flex-1 min-w-0 truncate text-left"
-            :aria-current="panelTerminalId === terminal.id || undefined"
-            @click.stop="selectTerminal(terminal.id)"
-            >{{ getTerminalDisplayName(terminal) }}</button
-          >
-          <span
-            v-if="terminal.target"
-            class="flex-shrink-0 rounded bg-neutral-700/60 px-1 text-[10px] text-neutral-300"
-            :title="`Runs on ${terminal.target.label}`"
-            data-terminal-on
-            >{{ terminal.target.label }}</span
-          >
-          <TerminalMarks :terminal-id="terminal.id" />
-          <!-- **A terminal whose shell died is kept so its last output can be read**, which only works
-               if the list says so: drawn like a live one, it invites typing that goes nowhere and gives
-               no reason for the screen having stopped. -->
-          <span
-            v-if="terminal.exited"
-            class="flex-shrink-0 text-[10px] uppercase tracking-wide text-amber-500/80"
-            :title="exitedTitle(terminal)"
-            >{{ !terminal.exited.unreached ? 'exited' : terminal.target ? 'not connected' : 'not started' }}</span
-          >
-          <button
-            v-if="renamingTerminalId !== terminal.id"
-            type="button"
-            @click.stop="handleCloseTerminal(terminal)"
-            class="p-0.5 rounded transition-colors opacity-0 group-hover:opacity-100 flex-shrink-0"
-            title="Close terminal"
-          >
-            <X class="w-2.5 h-2.5 text-neutral-500 hover:text-red-400" />
-          </button>
-        </div>
-      </ContextMenuTrigger>
-
-      <ContextMenuPortal>
-        <ContextMenuContent class="min-w-[160px] bg-neutral-900 border border-neutral-700 rounded-md shadow-lg py-1 z-50">
-          <ContextMenuItem
-            v-if="!isInTab(terminal.id)"
-            @select="openInTab(terminal.id)"
-            class="flex items-center gap-2 px-3 py-2 text-sm transition-colors cursor-pointer text-neutral-200 hover:bg-neutral-800 focus:bg-neutral-800 focus:outline-none"
-          >
-            <PanelTop :size="16" />
-            Open in Tab
-          </ContextMenuItem>
-          <ContextMenuItem
-            v-if="isInTab(terminal.id)"
-            @select="moveToPanel(terminal.id)"
-            class="flex items-center gap-2 px-3 py-2 text-sm transition-colors cursor-pointer text-neutral-200 hover:bg-neutral-800 focus:bg-neutral-800 focus:outline-none"
-          >
-            <PanelBottom :size="16" />
-            Move back here
-          </ContextMenuItem>
-          <ContextMenuItem
-            @select="startRename(terminal)"
-            class="flex items-center gap-2 px-3 py-2 text-sm transition-colors cursor-pointer text-neutral-200 hover:bg-neutral-800 focus:bg-neutral-800 focus:outline-none"
-          >
-            <Edit :size="16" />
-            Rename
-          </ContextMenuItem>
-          <ContextMenuItem
-            @select="handleCloseTerminal(terminal)"
-            class="flex items-center gap-2 px-3 py-2 text-sm transition-colors cursor-pointer text-red-400 hover:bg-neutral-800 focus:bg-neutral-800 focus:outline-none"
-          >
-            <Trash2 :size="16" />
-            Close Terminal
-          </ContextMenuItem>
-        </ContextMenuContent>
-      </ContextMenuPortal>
-    </ContextMenuRoot>
+  <div class="border-l border-line p-1">
+    <Tree
+      v-model:selection="selection"
+      v-model:renaming="renaming"
+      label="Terminals"
+      :nodes="nodes"
+      renamable
+      :menu="menuOf"
+      @open="({ id }) => sendCode({ type: 'SHOW_TERMINAL', terminalId: id })"
+      @rename="({ id }, customTitle) => send({ type: 'terminal.RENAME', terminalId: id, customTitle })"
+      @remove="([node]) => close(node)"
+    >
+      <template #icon="{ node: { data } }">
+        <Tooltip v-if="data.isInTab" text="In a tab" side="left" repeats>
+          <span role="img" aria-label="In a tab" class="shrink-0"><PanelTop :size="12" /></span>
+        </Tooltip>
+        <component :is="data.target ? Server : Terminal" v-else :size="12" class="shrink-0 text-fg-subtle" aria-hidden="true" />
+      </template>
+      <template #name="{ node: { name, data } }">
+        <Tooltip :text="data.runs ? `${name} · ${data.runs}` : name" side="left" :repeats="!data.runs">
+          <span class="min-w-0 flex-1 truncate text-xs">{{ name }}</span>
+        </Tooltip>
+        <!-- One that nobody has named, and that says nothing of its folder, is called by its target -->
+        <Tooltip v-if="data.target && data.target !== name" :text="`Runs on ${data.target}`" side="left">
+          <span class="flex max-w-[45%] shrink-0"><Badge>{{ data.target }}</Badge></span>
+        </Tooltip>
+      </template>
+      <template #after="{ node }">
+        <TerminalMarks :terminal-id="node.id" />
+        <RowActions :actions="[closing(node)]" />
+      </template>
+    </Tree>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
-import { Edit, PanelBottom, PanelTop, Terminal as TerminalIcon, Trash2, X } from 'lucide-vue-next';
-import { ContextMenuContent, ContextMenuItem, ContextMenuPortal, ContextMenuRoot, ContextMenuTrigger } from 'reka-ui';
-import { terminalSpokenOf } from '#features/terminal/terminal-name.ts';
+import { computed, ref, watch } from 'vue';
+import { PanelBottom, PanelTop, PencilLine, RotateCcw, Server, Terminal, X } from 'lucide-vue-next';
+import Badge from '@apackdev/ui/design/Badge';
+import type { MenuItem } from '@apackdev/ui/design/Menu';
+import Tooltip from '@apackdev/ui/design/Tooltip';
+import Tree from '@apackdev/ui/design/Tree';
 import { useSettings, useState } from '#generated/fe.ts';
-import { useTerminalActions } from '../../composables/useTerminalActions.ts';
-import { terminalPool } from '../../utils/terminal-pool.ts';
-import type { TerminalInfo } from './state.ts';
+import RowActions, { type RowAction } from '../commit/RowActions.vue';
+import { confirmClose } from './closing.ts';
+import { nodesOf, type TerminalNode } from './nodes.ts';
 import TerminalMarks from './TerminalMarks.vue';
 
-/** Every terminal there is, with what its programs say of themselves; one that is pressed is drawn beside them */
+/** Every terminal there is, with what its programs say of themselves. One that is pressed is shown, and has the keys */
 const { state: code, send: sendCode, child } = useState('code');
-const { state: terminalState, send } = useState(() => child('terminal'));
-const panelTerminalId = computed(() => code.value.data.panelTerminal.id);
-const terminals = computed(() => terminalState.value?.data.terminals ?? []);
+const { state: terminal, send } = useState(() => child('terminal'));
+const { value: settings } = useSettings('code');
+const shown = computed(() => code.value.data.panelTerminal.id);
 
-const settings = useSettings('code').value;
-const confirmTerminalClose = computed(() => settings.value?.confirmTerminalClose ?? true);
-const closeTerminalOnTabClose = computed(() => settings.value?.closeTerminalOnTabClose ?? true);
-const { getTerminalDisplayName } = useTerminalActions(send, confirmTerminalClose, closeTerminalOnTabClose);
+const places = computed(() => ({ inPanel: shown.value, inTabs: code.value.data.tabs.tabs.map(({ id }) => id) }));
+const nodes = computed((before?: TerminalNode[]) => nodesOf(terminal.value?.data.terminals ?? [], places.value, before));
 
-const isInTab = (terminalId: string) => code.value.data.tabs.tabs.some((tab) => tab.id === terminalId);
-const getShellName = (shell?: string) => shell?.split('/').pop() ?? 'terminal';
+/** The one that is shown, until the person goes to another row */
+const selection = ref<readonly string[]>([]);
+watch(shown, (id) => (selection.value = id === undefined ? [] : [id]), { immediate: true });
+const renaming = ref<string | null>(null);
 
-/** What a terminal whose shell has gone says when you hover it */
-const exitedTitle = (terminal: TerminalInfo) =>
-  terminal.exited?.unreached
-    ? terminal.target
-      ? `Not connected to ${terminal.target.label}. Restart the terminal to connect`
-      : 'Its shell could not be started. Restart the terminal to try again'
-    : terminal.exited?.code == null
-      ? 'The shell ended without a status (a signal)'
-      : `The shell ended with status ${terminal.exited.code}`;
-
-/** The one asked for has the keys as well: at once where it is drawn, else once it is */
-const selectTerminal = (terminalId: string) => {
-  terminalPool.focus(terminalId);
-  sendCode({ type: 'SELECT_PANEL_TERMINAL', terminalId });
-};
-
-const openInTab = (terminalId: string) => {
-  sendCode({ type: 'OPEN_TERMINAL_IN_TAB', terminalId });
-};
-
-const moveToPanel = (terminalId: string) => {
-  sendCode({ type: 'MOVE_TERMINAL_TO_PANEL', terminalId });
-};
-
-const handleCloseTerminal = (terminal: TerminalInfo) => {
-  if (confirmTerminalClose.value) {
-    const displayName = getTerminalDisplayName(terminal);
-    if (!confirm(`Close terminal "${displayName}"?`)) return;
-  }
-  send({ type: 'terminal.CLOSE', terminalId: terminal.id });
-};
-
-// Rename
-const renamingTerminalId = ref<string | null>(null);
-const renameValue = ref('');
-const renameInput = ref<HTMLInputElement[]>([]);
-
-const startRename = (terminal: TerminalInfo) => {
-  renamingTerminalId.value = terminal.id;
-  renameValue.value = terminalSpokenOf(terminal);
-};
-
-// Focus the rename input when it appears + click-outside to dismiss
-watch(renamingTerminalId, async (id) => {
-  if (id) {
-    // Wait for Vue to render the input, then focus
-    await nextTick();
-    // May need a second tick for the v-for array ref to populate
-    await nextTick();
-    const input = renameInput.value?.[0];
-    input?.focus();
-    input?.select();
-    document.addEventListener('mousedown', onDocumentClick, true);
-  } else {
-    document.removeEventListener('mousedown', onDocumentClick, true);
-  }
+const asks = computed(() => settings.value?.confirmTerminalClose !== false);
+async function close({ id, name }: TerminalNode) {
+  if (!asks.value || (await confirmClose(name))) send({ type: 'terminal.CLOSE', terminalId: id });
+}
+const closing = (node: TerminalNode): RowAction => ({
+  label: `Close terminal${asks.value ? '…' : ''}`,
+  icon: X,
+  danger: true,
+  run: () => void close(node),
 });
 
-const onDocumentClick = (e: MouseEvent) => {
-  if (!renamingTerminalId.value) return;
-  const input = renameInput.value?.[0];
-  if (input && !input.contains(e.target as Node)) {
-    finishRename();
-  }
-};
-
-const finishRename = () => {
-  if (renamingTerminalId.value && renameValue.value.trim()) {
-    send({
-      type: 'terminal.RENAME',
-      terminalId: renamingTerminalId.value,
-      customTitle: renameValue.value.trim(),
-    });
-  }
-  cancelRename();
-};
-
-const cancelRename = () => {
-  renamingTerminalId.value = null;
-  renameValue.value = '';
-};
-
-/** Ends the rename from the keyboard, which goes on from the terminal's row */
-const endRenameByKey = async (event: KeyboardEvent, end: () => void) => {
-  const row = (event.target as HTMLElement).closest('[data-terminal-row]');
-  end();
-  await nextTick();
-  row?.querySelector('button')?.focus();
-};
-
-onBeforeUnmount(() => document.removeEventListener('mousedown', onDocumentClick, true));
+function menuOf(node: TerminalNode | undefined): MenuItem[] {
+  if (!node) return [];
+  const { id, data } = node;
+  return [
+    data.isInTab
+      ? { label: 'Move to panel', icon: PanelBottom, run: () => sendCode({ type: 'MOVE_TERMINAL_TO_PANEL', terminalId: id }) }
+      : { label: 'Open in tab', icon: PanelTop, run: () => sendCode({ type: 'OPEN_TERMINAL_IN_TAB', terminalId: id }) },
+    { label: 'Rename', icon: PencilLine, shortcut: 'f2', run: () => (renaming.value = id) },
+    { label: 'Restart terminal', icon: RotateCcw, run: () => send({ type: 'terminal.RESTART', terminalId: id }) },
+    { separator: true },
+    closing(node),
+  ];
+}
 </script>

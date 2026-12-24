@@ -60,12 +60,15 @@ describe.skipIf(!RUNS_SHELLS)('a session', () => {
   /** What a shell says of a command is believed when the shell proves with the session's key that it is the one that says it */
   it('says how a command ended: as its status when the shell vouches for it, as a claim when anything could have', async () => {
     const marksKey = '00112233445566778899aabbccddeeff';
-    const marks = `printf '\\033]633;V;S;1;${marksKey};make\\007\\033]633;V;F;1;${marksKey};2;\\007\\033]133;C\\007\\033]133;D;0\\007'; read rest`;
+    // Not before it was attached to: the end of a command is told once, to whoever listens then
+    const marks = `read go; printf '\\033]633;V;S;1;${marksKey};make\\007\\033]633;V;F;1;${marksKey};2;\\007\\033]133;C\\007\\033]133;D;0\\007'; read rest`;
     const terminals = service();
     const vouched = holder();
-    await terminals.open({ ...running(marks), marksKey }, vouched.listeners);
+    const vouching = await terminals.open({ ...running(marks), marksKey }, vouched.listeners);
     const claimed = holder();
-    await terminals.open(running(marks), claimed.listeners);
+    const claiming = await terminals.open(running(marks), claimed.listeners);
+    await vouching.write('\n');
+    await claiming.write('\n');
 
     const outcome = (event: TerminalEvent) => event.kind === 'commandFinished' && event.record.outcome;
     expect(await vouched.hears(outcome, 'The end of the command')).toEqual({ kind: 'exited', code: 2 });

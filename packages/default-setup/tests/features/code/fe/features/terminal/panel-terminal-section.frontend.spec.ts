@@ -15,6 +15,8 @@ const PanelTerminalSection = (await import('#features/code/fe/features/terminal/
 
 let surface: ReturnType<typeof startCodeSurface> | undefined;
 const info = terminalInfo('panel-1');
+/** The rows of the list beside the terminal that is drawn */
+const rows = () => [...surface!.root.querySelectorAll<HTMLElement>('[role="treeitem"]')];
 
 afterEach(() => {
   surface?.stop();
@@ -81,7 +83,7 @@ describe('the panel terminal host', () => {
     expect(timesFocused(info), 'it was drawn as the panel was').toBe(0);
 
     const pressOther = async () => {
-      surface!.root.querySelectorAll('[data-terminal-row]')[1]!.querySelector('button')!.click();
+      rows()[1]!.click();
       await surface!.settle();
     };
     await pressOther();
@@ -103,10 +105,7 @@ describe('the panel terminal host', () => {
     surface = startCodeSurface({ terminals: [{ ...info, kept: true }, other], panelTerminalId: info.id, panelTerminalExpanded: true });
     surface.mount(PanelTerminalSection);
     await surface.settle();
-    const marks = () =>
-      [...surface!.root.querySelectorAll('[data-terminal-row]')].map((row) =>
-        [...row.querySelectorAll('[role="img"]')].map((mark) => mark.getAttribute('aria-label')),
-      );
+    const marks = () => rows().map((row) => [...row.querySelectorAll('[role="img"]')].map((mark) => mark.getAttribute('aria-label')));
     expect(marks()).toEqual([['Keeps running after apack quits'], []]);
 
     await surface.setActivity({ [other.id]: { bell: true, progress: { state: 'running', percent: 40 } } });

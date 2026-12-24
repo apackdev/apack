@@ -10,7 +10,7 @@
 
 <script setup lang="ts">
 import { computed, h, type Component } from 'vue';
-import { CircleAlert, CircleCheck, CircleHelp, KeyRound, Pin, ShieldQuestion } from 'lucide-vue-next';
+import { CircleAlert, CircleCheck, CircleHelp, KeyRound, Pin, PowerOff, ShieldQuestion, Unplug } from 'lucide-vue-next';
 import { useNow } from '@apackdev/ui/composables/useNow';
 import { dotOf } from '@apackdev/ui/design/dot-of';
 import Spinner from '@apackdev/ui/design/Spinner';
@@ -18,7 +18,7 @@ import Tooltip from '@apackdev/ui/design/Tooltip';
 import type { TerminalStatus } from '#features/terminal/be/types.ts';
 import { useState } from '#generated/fe.ts';
 import type { TerminalActivity } from './state.ts';
-import { statusTitle, statusToShow } from './status.ts';
+import { statusTitle, statusToShow, whatBecameOf } from './status.ts';
 
 /** What there is to know of a terminal that is not on its screen, beside its name: on its tab and in the list */
 const { terminalId } = defineProps<{ terminalId: string }>();
@@ -30,7 +30,7 @@ const activity = computed(() => state.value?.data.activity[terminalId]);
 const now = useNow();
 
 interface Mark {
-  about: 'kept' | 'status' | 'progress' | 'attention';
+  about: 'shell' | 'kept' | 'status' | 'progress' | 'attention';
   /** The whole of it, for whoever points at it or can't see it */
   says: string;
   tone: string;
@@ -62,9 +62,14 @@ const PROGRESS: Record<Progress['state'], Pick<Mark, 'says' | 'tone'>> = {
 
 const marks = computed(() => {
   const all: Mark[] = [];
-  if (terminal.value?.kept) all.push({ about: 'kept', says: 'Keeps running after apack quits', icon: Pin, tone: 'text-fg-subtle' });
+  if (!terminal.value) return all;
+  const { exited, kept, statuses } = terminal.value;
+  // It is kept for its last output to be read, and would seem to be one that can be typed into
+  const gone = whatBecameOf(terminal.value);
+  if (gone) all.push({ about: 'shell', says: gone, icon: exited?.unreached ? Unplug : PowerOff, tone: 'text-warning' });
+  if (kept) all.push({ about: 'kept', says: 'Keeps running after apack quits', icon: Pin, tone: 'text-fg-subtle' });
 
-  const status = statusToShow(terminal.value?.statuses);
+  const status = statusToShow(statuses);
   if (status) {
     const { icon, tone } = STATUSES[status.state];
     all.push({
