@@ -71,7 +71,7 @@ describe('starting a shell so that it reports itself', () => {
     expect(integrationFor('/bin/sh', DIR, posix, noEnv)).toBeUndefined();
   });
 
-  it('points PowerShell at a file it dot-sources, which is X4', () => {
+  it('points PowerShell at a file it dot-sources', () => {
     const arranged = integrationFor('C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe', 'C:\\data\\si', 'win32');
 
     expect(arranged?.args).toEqual(['-NoExit', '-Command', ". 'C:\\data\\si\\apack.ps1'"]);
