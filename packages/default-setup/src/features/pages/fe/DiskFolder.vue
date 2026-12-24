@@ -83,6 +83,7 @@
         </template>
         <template #empty><EmptyState title="There is nothing in this folder" :icon="FolderOpen" /></template>
       </Tree>
+      <LoadState v-else :of="{ refresh: () => folders.refresh(page.id) }" what="the folder" />
     </div>
   </section>
 </template>
@@ -94,6 +95,7 @@ import Button from '@apackdev/ui/design/Button';
 import CopyButton from '@apackdev/ui/design/CopyButton';
 import EmptyState from '@apackdev/ui/design/EmptyState';
 import IconButton from '@apackdev/ui/design/IconButton';
+import LoadState from '@apackdev/ui/design/LoadState';
 import Menu from '@apackdev/ui/design/Menu';
 import Tree from '@apackdev/ui/design/Tree';
 import { formatDateTime, formatSize } from '@apackdev/ui/format';

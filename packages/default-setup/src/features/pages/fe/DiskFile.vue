@@ -50,6 +50,7 @@
         </div>
       </div>
     </div>
+    <LoadState v-else class="flex-1" :of="{ refresh: load }" what="the file" />
   </article>
 </template>
 
@@ -60,6 +61,7 @@ import TiptapEditor from '@apackdev/ui/components/tiptap/TiptapEditor';
 import Button from '@apackdev/ui/design/Button';
 import EmptyState from '@apackdev/ui/design/EmptyState';
 import IconButton from '@apackdev/ui/design/IconButton';
+import LoadState from '@apackdev/ui/design/LoadState';
 import Menu from '@apackdev/ui/design/Menu';
 import TextArea from '@apackdev/ui/design/TextArea';
 import TextField from '@apackdev/ui/design/TextField';
