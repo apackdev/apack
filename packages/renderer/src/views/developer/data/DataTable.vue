@@ -18,7 +18,7 @@
               v-for="field in fields"
               :key="field"
               scope="col"
-              class="sticky top-0 z-panel h-8 whitespace-nowrap border-b border-line bg-base px-3 text-xs font-medium text-fg-muted"
+              class="sticky top-0 z-panel h-8 whitespace-nowrap border-b border-line bg-surface px-3 text-xs font-medium text-fg-muted"
               :aria-sort="sortable ? orderOf(field) : undefined"
             >
               <Button v-if="sortable" variant="ghost" size="sm" class="-mx-2" @click="emit('sort', nextSort(field))">
