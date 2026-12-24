@@ -1,23 +1,25 @@
 <template>
   <div class="flex h-full min-w-0">
     <div class="flex min-w-0 flex-1 flex-col">
-      <div class="flex h-9 shrink-0 items-center gap-3 border-b border-line px-3">
+      <!-- Beside an open row there may be no room for all of it, and then the pages come under the rest -->
+      <div class="flex min-h-9 shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-line px-3 py-1">
         <SearchBox
           v-model="filter"
           :label="`Find rows of ${place.type}`"
           placeholder="Find rows: words, -without, field:word"
           size="sm"
-          class="max-w-96"
+          class="min-w-32 max-w-96 flex-1"
           :loading="rows.status === 'loading'"
         />
         <Checkbox
+          class="shrink-0"
           label="In the trash"
           :model-value="place.isInTrash ?? false"
           @update:model-value="emit('go', { isInTrash: $event || undefined, from: undefined })"
         />
-        <span class="flex-1" />
         <Pager
           v-if="rows.data"
+          class="ml-auto"
           :from="place.from ?? 0"
           :size="PAGE"
           :total="rows.data.total"
