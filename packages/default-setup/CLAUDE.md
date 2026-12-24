@@ -39,11 +39,11 @@ Each feature lives in `src/features/<id>/`, and `pack.ts` lists it. The doors re
 - `be/contract.ts` — what its system answers, takes, sends and holds (`asks`, `incoming`, `outgoing`, `internal`, `context`). It imports no machine: `#generated/state` reads it to type every machine of the pack
 - `fe/contract.ts` — the state its surface publishes and the events others may send it (`inbox`). It imports no machine either, and no other feature
 - `feature.ts` — `defineFeature({ … })`: the parts above, its views, system, services and designation, and its surface: label, icon, state, components
-- `be/system.ts` — its `@apackdev/state` system
+- `be/system.ts` — its `@apackdev/state` system, written with `state` of `#generated/state.ts`
 - `be/repository/` — `<name>Queries`/`<name>Commands`: its reads and writes of EARS data. The rest of the pack imports them from here
 - `be/services/` — modules that each export a `<key>Service` object (see Services)
 - `be/types.ts` — types that aren't an entity's
-- `fe/state.ts` — its surface's `@apackdev/state` machine, the default export, as of every module a window loads
+- `fe/state.ts` — its surface's `@apackdev/state` machine, written with `state` of `#generated/fe.ts`: the default export, as of every module a window loads
 - `fe/chrome.ts` — its surface's breadcrumbs and context menu, per state
 - `fe/canvas/` — Main view components
 - `fe/references.ts` — which of the feature's things are linkable from an editor, and how (if applicable)
@@ -74,6 +74,7 @@ Code names a system by feature id, and reaches another system with the typed `te
 
 - **A system that can't end at once returns a promise from its cleanup** (`setup: () => () => engine.close()`), and the pack from its `onShutdown`: the app waits for both before it closes the database, and for `onShutdown` before a reset empties it ([what is waited for](../apack-host/src/packs/runtime/CLAUDE.md#boot-sequence-in-the-apis-runtimeindexts)).
 - **Register independent backend domains as headless system-only features** (a `feature.ts` with a `system` and no `surface`) so multi-panel surfaces `load`/`call`/`ask` sibling systems directly over `PackNet` instead of routing dozens of asks through one parent delegation wrapper.
+- **A machine in the backend asks other machines there, and nothing else by name**: the kernel looks for who answers among those that run beside it, and a command is its feature's own. So a system calls one with `ask` (`#generated/events.ts`) as its `work`, and reads data itself where a window follows a view. `state` of `#generated/state.ts` takes neither name, and `state` of `#generated/fe.ts` takes both.
 - **Address started frontend child states directly in Vue** with `useState(() => child('...'))` (`#generated/fe.ts`) and call `send(...)` on the child directly — never forward child UI events through a parent trampoline. Scope `calls` and `{}`-arg `follows`/`loads` to the substate that owns their lifetime, and gate field-dependent `follows`/`loads` with `if (!id) return` in `args`.
 
 ## What a system sends a surface: data is a view, a result is an ask's answer, news is a broadcast

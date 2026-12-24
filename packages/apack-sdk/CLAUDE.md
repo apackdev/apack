@@ -75,6 +75,9 @@ hold [pack-format's](../apack-pack-format/CLAUDE.md). What holds here because of
 - **A pack's doors (`src/__generated__/`) are bindings over the types of its own modules**, and repeat no fact. What they bind is
   here: `packEars`, `packSends`, `_packSettings`, `packWindow` and `packWorkers`. `tests/generated/` has the doors of
   a small pack as pack-build writes them, and what they must and must not take.
+- **A pack writes its machines with one of two `state`s, by where they run**: `state.ts`'s in the backend and `fe.ts`'s in a
+  window. A window's asks and follows cross to the backend, where commands and views are answered (`NetOf`). In the backend a
+  name is another machine's or nobody's, so what `BackendNetOf` leaves out would type-check and never be answered.
 
 ## Content engine (`src/content/`, `@apackdev/sdk/content`)
 

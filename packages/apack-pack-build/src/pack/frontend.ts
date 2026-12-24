@@ -1,4 +1,4 @@
-// The two generated modules of a pack's frontend: `fe.ts`, the door its components go through, and the entry of its
+// The two generated modules of a pack's frontend: `fe.ts`, the door its window's code goes through, and the entry of its
 // bundle. Both need the paths its definition names, so they are written once that has been read.
 import * as path from 'node:path';
 import { FRONTEND_ENTRY } from '@apackdev/pack-format';
@@ -29,12 +29,15 @@ interface NamedModule {
 function windowDoor({ features }: PackManifest, modules: readonly NamedModule[]): string {
   const machines = modules.filter(({ at: [, , part, module] }) => part === 'surface' && module === 'state');
   const surfaces = Object.keys(features).filter((id) => features[id].surface);
-  return `import { packWindow } from '@apackdev/sdk/fe';
+  return `import { forNet } from '@apackdev/state';
+import { packWindow } from '@apackdev/sdk/fe';
 import type { MachinesIn, OpenedWith, PackWindow } from '@apackdev/sdk/generated';
+import { resolveName } from '@apackdev/sdk/ids';
 import { packId, type PackFeatures } from './ref.ts';
 import type { FeatureSettings, SettingsGroups } from './settings.ts';
 import type { PackNet } from './state.ts';
 
+export type { PackNet };
 /** The surfaces a machine runs */
 interface SurfaceModules {
 ${machines.map(({ at: [, id], from }) => `  ${id}: typeof import(${from});\n`).join('')}}
@@ -49,6 +52,9 @@ interface Parts {
 /** What a component of this pack reads and asks, by the names of its features */
 export const { useFeature, useState, provide, useSettings, usePackSettings, useAppSettings, openSurface }: PackWindow<Parts> =
   packWindow<Parts>(packId);
+
+/** A machine in a window, a surface's own or one that it starts: \`state<Shape, Events>()({ … })\` */
+export const state: ReturnType<typeof forNet<PackNet>> = forNet<PackNet>((name) => resolveName(name, packId));
 `;
 }
 

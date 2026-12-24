@@ -1,6 +1,6 @@
 import type { OpenEntity } from '@apackdev/sdk/events';
 import { entityIs } from '@apackdev/sdk/fe';
-import { state } from '#generated/state.ts';
+import { state } from '#generated/fe.ts';
 import type { MemosContext, MemosInbox } from './contract.ts';
 import type { OutgoingMemosEvents } from '../be/types.ts';
 

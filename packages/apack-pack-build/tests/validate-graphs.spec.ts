@@ -904,11 +904,14 @@ describe('validatePackGraphs', () => {
     expect(result.diagnostics.some((d) => d.code === 'state-graph.defect' && d.message.includes('ask cycle'))).toBe(true);
   });
 
-  it('marks state-graph skipped (incomplete) when #generated/state.ts is imported but absent on disk, and analyses it once present', () => {
+  it.each([
+    ['a system', 'state.ts', 'be/system.ts', { system: 'src/features/notes/be/system.ts' }],
+    ['a surface', 'fe.ts', 'fe/state.ts', { surface: 'src/features/notes/fe/state.ts' }],
+  ])('marks state-graph skipped (incomplete) while the generated module %s is written with is absent', (_of, door, file, notes) => {
     const root = makePack(
       {
-        'src/features/notes/fe/state.ts': `
-          import { state } from '#generated/state.ts';
+        [`src/features/notes/${file}`]: `
+          import { state } from '#generated/${door}';
           type Shape = { states: { idle: {}; orphan: {} } };
           export default state<Shape, never>()({
             initial: 'idle',
@@ -918,14 +921,16 @@ describe('validatePackGraphs', () => {
       },
       { packageJson: { name: 'demo', type: 'module', imports: { '#generated/*': './src/__generated__/*' } } },
     );
-    const surface = machines({ notes: { surface: 'src/features/notes/fe/state.ts' } });
-    const withoutGenerated = validatePackGraphs(root, surface);
+    const machine = machines({ notes });
+    const withoutGenerated = validatePackGraphs(root, machine);
     expect(withoutGenerated.status).toBe('incomplete');
-    expect(withoutGenerated.skippedChecks).toContainEqual(expect.objectContaining({ check: 'state-graph' }));
+    expect(withoutGenerated.skippedChecks).toEqual([
+      { check: 'state-graph', reason: expect.stringContaining(`(src/__generated__/${door}); run "apack pack build --codegen"`) },
+    ]);
 
     fs.mkdirSync(path.join(root, 'src', '__generated__'), { recursive: true });
-    fs.writeFileSync(path.join(root, 'src', '__generated__', 'state.ts'), `export { state } from '@apackdev/state';\n`);
-    const withGenerated = validatePackGraphs(root, surface);
+    fs.writeFileSync(path.join(root, 'src', '__generated__', door), `export { state } from '@apackdev/state';\n`);
+    const withGenerated = validatePackGraphs(root, machine);
     expect(withGenerated.status).toBe('invalid');
     expect(withGenerated.diagnostics).toContainEqual(
       expect.objectContaining({

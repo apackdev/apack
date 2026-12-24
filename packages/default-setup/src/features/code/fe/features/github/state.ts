@@ -1,6 +1,6 @@
 // The app's sign-in to GitHub as a window shows it: who it is signed in as, and a sign-in under way with the code
 // to type at github.com. The backend holds the token; a window holds only what it shows.
-import { state } from '#generated/state.ts';
+import { state } from '#generated/fe.ts';
 import type { GitHubAccount, GitHubSignInFailure } from '#features/pullRequests/be/github.ts';
 import type { SignInCode } from '#features/pullRequests/be/types.ts';
 

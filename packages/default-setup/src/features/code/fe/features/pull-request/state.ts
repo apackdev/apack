@@ -3,7 +3,7 @@ import type { BranchCheckout, GitStatusFile } from '@apackdev/git';
 import type { GitHubApiFailure, PRListState } from '#features/pullRequests/be/github-api.ts';
 import type { PanelType } from '../../inbox.ts';
 import type { GhPullRequest, GhPRComment, GhReviewThread, PRDetails } from '#features/pullRequests/be/types.ts';
-import { state, type PackNet } from '#generated/state.ts';
+import { state, type PackNet } from '#generated/fe.ts';
 import { freshKey, openSettings } from '@apackdev/sdk/fe';
 import { folderOf, inFolder, type OverFolder } from '../../utils/in-folder.ts';
 import type { PullRequestFile } from '../../tabs/diff.ts';

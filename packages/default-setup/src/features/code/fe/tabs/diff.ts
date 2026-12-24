@@ -2,7 +2,7 @@
 // place, or a pull request's, which is between two commits and only read.
 import type { RepositoryChange } from '@apackdev/git';
 import { given } from '@apackdev/state';
-import { state } from '#generated/state.ts';
+import { state } from '#generated/fe.ts';
 import type { GitDiff, GitFailure } from '#features/sourceControl/be/types.ts';
 import type { PRFileDiffWhere } from '#features/pullRequests/be/types.ts';
 import { afterRead, afterSave, marked, textRead, type EditedText, type TextEvent, type TextReport } from './edited-text.ts';

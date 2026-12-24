@@ -2,7 +2,7 @@
 // done to a commit of them.
 import { given, type Read } from '@apackdev/state';
 import type { HistoryCommit } from '@apackdev/git';
-import { state } from '#generated/state.ts';
+import { state } from '#generated/fe.ts';
 import type { RewriteAction } from '#features/sourceControl/be/types.ts';
 import { inFolder } from '../../utils/in-folder.ts';
 import { confirmPublished } from './confirmations.ts';

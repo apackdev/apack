@@ -1,6 +1,7 @@
 // A pack's generated doors: each takes what the pack declares and refuses the rest where it is written, and at run time
 // each reaches the app under the pack's own names. `mini` is a pack whose doors are as a build writes them.
 import * as os from 'node:os';
+import { system } from '@apackdev/state';
 import { beforeEach, describe, expect, expectTypeOf, it } from 'vitest';
 import type { IdOf } from '../../src/define/index.ts';
 import { describePack, registrationOf } from '../../src/framework/index.ts';
@@ -9,9 +10,11 @@ import type { SettingsTarget } from '../../src/types/settings.ts';
 import { resetTestData, setTestWriteUnitEnforcement, startTestRuntime, testPacks, testRootEvents } from '../../src/testing/index.ts';
 import { create, getAttr, newId, query, transact, update, upsert, write } from './mini/src/__generated__/ears.ts';
 import { ask, broadcast, emitFlowEvent, sendToSurface, sendToWindow, tell } from './mini/src/__generated__/events.ts';
+import { state as windowState, type PackNet } from './mini/src/__generated__/fe.ts';
 import { ref } from './mini/src/__generated__/ref.ts';
 import { packSettingsOf, settingsOf } from './mini/src/__generated__/settings.ts';
-import type { PackNet } from './mini/src/__generated__/state.ts';
+import { state } from './mini/src/__generated__/state.ts';
+import { notesSystem } from './mini/src/features/notes/be/system.ts';
 import pack from './mini/pack.ts';
 
 process.env.APACK_ENV ??= 'test';
@@ -337,10 +340,73 @@ describe('names', () => {
     // @ts-expect-error no such feature
     expect(ref('note')).toBe('mini/note');
   });
+});
 
-  it('gives a machine the views it may follow', () => {
+describe('machines', () => {
+  it("in a window ask a feature for its commands and follow its views, by the pack's own names", () => {
+    const reached: unknown[] = [];
+    const window = system({ side: 'window' });
+    window.attach({
+      tell: () => {},
+      ask: (to, name) => {
+        reached.push([to, name]);
+        return () => {};
+      },
+      follow: (feature, view, args) => {
+        reached.push([feature, view, args]);
+        return { stop: () => {} };
+      },
+    });
+    window.start(
+      'mini/reader',
+      windowState<{ loads: { notes: 'single' } }, never>()({
+        loads: (load) => ({ notes: load('memos', 'notes', { done: () => {} }) }),
+        follows: (follow) => ({ memo: follow('memos', 'byId', { args: () => ({ id: memo }), updated: () => {} }) }),
+      }),
+    );
+    expect(reached).toEqual(
+      expect.arrayContaining([
+        ['mini/memos', 'notes'],
+        ['mini/memos', 'byId', { id: memo }],
+      ]),
+    );
     type Views = PackNet['views']['memos'];
     expectTypeOf<Views['byId']['args']>().toEqualTypeOf<{ id: IdOf<'Memo'> }>();
     expectTypeOf<Views['all']['args']>().toEqualTypeOf<{}>();
+  });
+
+  it("in the backend ask another feature's machine, by the pack's own names", async () => {
+    const backend = system({ side: 'backend' });
+    backend.start('mini/notes', notesSystem);
+    const answer = await new Promise((resolve) => {
+      backend.start(
+        'mini/reader',
+        state<{ loads: { count: 'single' } }, never>()({
+          loads: (load) => ({ count: load('notes', 'count', { done: (outcome) => resolve(outcome) }) }),
+        }),
+      );
+    });
+    expect(answer).toEqual({ ok: true, value: 0 });
+  });
+
+  it('in the backend cannot name what no machine there answers', () => {
+    const wrong = () => {
+      state<{ calls: { rename: 'single' } }, never>()({
+        // @ts-expect-error a command, which its feature answers and no machine
+        calls: ({ single }) => ({ rename: single('memos', 'rename', { args: () => ({ id: memo, label: 'x' }), done: () => {} }) }),
+      });
+      state<{}, never>()({
+        run: async (scope) => {
+          // @ts-expect-error the same
+          await scope.ask('memos', 'rename', { id: memo, label: 'x' });
+        },
+        failed: () => {},
+      });
+      state<{}, never>()({
+        // @ts-expect-error a view, which windows follow
+        follows: (follow) => ({ all: follow('memos', 'all', { updated: () => {} }) }),
+      });
+    };
+    expect(wrong).toBeTypeOf('function');
   });
 });

@@ -1,7 +1,7 @@
 // The worktrees of the repository, and adding, removing and going to one, of which the newest asked for counts.
 import { given } from '@apackdev/state';
 import type { WorktreeEntry } from '@apackdev/git';
-import { state } from '#generated/state.ts';
+import { state } from '#generated/fe.ts';
 import { folderOf, inFolder } from '../../utils/in-folder.ts';
 import { failed, type PartReport } from './reports.ts';
 
