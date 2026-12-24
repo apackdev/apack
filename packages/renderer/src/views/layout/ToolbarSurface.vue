@@ -7,7 +7,6 @@
       side="right"
       :current="isOpen"
       :class="{ 'opacity-50': !surface.loaded }"
-      :data-onboarding-id="`surface-${surface.id}`"
       @click="open"
     />
   </ContextMenu>

@@ -1,11 +1,7 @@
 <template>
   <!-- A right click offers which surfaces are shown, as the app's own page of the settings does -->
   <ContextMenu label="Surfaces in the toolbar" :items="shown">
-    <div
-      class="flex h-full w-[72px] shrink-0 flex-col border-r border-line bg-base"
-      data-onboarding-id="toolbar"
-      :style="{ zoom: 1 / zoomFactor }"
-    >
+    <div class="flex h-full w-[72px] shrink-0 flex-col border-r border-line bg-base" :style="{ zoom: 1 / zoomFactor }">
       <div class="window-drag flex shrink-0 items-center justify-center border-b border-line" :style="{ height: `${42 * zoomFactor}px` }">
         <WindowControls />
       </div>
