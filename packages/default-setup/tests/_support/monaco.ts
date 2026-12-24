@@ -71,6 +71,9 @@ export class FakeEditor {
   updateOptions(options: Record<string, unknown>) {
     this.options = { ...this.options, ...options };
   }
+  getOption = (name: string) => this.options[name];
+  getLayoutInfo = () => ({ contentWidth: 400 });
+  onDidChangeConfiguration() {}
   setModel(model: FakeModel | null) {
     this.model = model;
     this.line = 1;
@@ -108,12 +111,14 @@ export class FakeEditor {
 }
 
 export class FakeDiffEditor {
+  readonly original = new FakeEditor();
   readonly modified = new FakeEditor();
   options: Record<string, unknown> = {};
   disposed = false;
   setModel({ modified }: { modified: FakeModel }) {
     this.modified.setModel(modified);
   }
+  getOriginalEditor = () => this.original;
   getModifiedEditor = () => this.modified;
   revealFirstDiff() {}
   updateOptions() {}
@@ -147,6 +152,7 @@ const scriptDefaults = {
 /** What `import('monaco-editor')` answers */
 export const monaco = {
   editor: {
+    EditorOption: { ariaLabel: 'ariaLabel', tabIndex: 'tabIndex' },
     defineTheme() {},
     setTheme() {},
     addKeybindingRule() {},

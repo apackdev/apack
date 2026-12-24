@@ -51,7 +51,6 @@ const INLINE: editor.IDiffEditorOptions = {
 
 const options = computed<editor.IDiffEditorConstructionOptions>(() => ({
   ...editorOptions(props),
-  originalAriaLabel: `${props.label}: before`,
   ignoreTrimWhitespace: false,
   ...(props.inline ? INLINE : { renderSideBySide: true }),
   ...props.options,
@@ -82,6 +81,26 @@ function colorRemovedLines(diff: editor.IStandaloneDiffEditor, original: editor.
   };
 }
 
+/**
+ * Names the text before the change and the one after it, and lets Tab pass the first where it has no place. Monaco drops
+ * both names with every change of options that doesn't give them, its own first one among them, and with one column it still
+ * has a field for the text before, of no width.
+ */
+function nameSides({ editor: { EditorOption } }: Monaco, diff: editor.IStandaloneDiffEditor) {
+  const [before, after] = [diff.getOriginalEditor(), diff.getModifiedEditor()];
+  const hold = (side: editor.ICodeEditor, name: () => string | undefined) => {
+    const set = () => {
+      const [ariaLabel, tabIndex] = [name(), side.getLayoutInfo().contentWidth > 0 ? 0 : -1];
+      if (side.getOption(EditorOption.ariaLabel) !== ariaLabel || side.getOption(EditorOption.tabIndex) !== tabIndex)
+        side.updateOptions({ ariaLabel, tabIndex });
+    };
+    side.onDidChangeConfiguration(set);
+    watch(name, set, { immediate: true });
+  };
+  hold(before, () => `${props.label}: before`);
+  hold(after, () => editorOptions(props).ariaLabel);
+}
+
 function create(monaco: Monaco, element: HTMLElement) {
   const original = monaco.editor.createModel(props.original, props.language);
   const modified = monaco.editor.createModel(props.modified, props.language);
@@ -89,6 +108,7 @@ function create(monaco: Monaco, element: HTMLElement) {
   editor.setModel({ original, modified });
   editor.revealFirstDiff();
   instance.value = editor;
+  nameSides(monaco, editor);
   const stopColoring = colorRemovedLines(editor, original);
   onScopeDispose(() => {
     instance.value = undefined;

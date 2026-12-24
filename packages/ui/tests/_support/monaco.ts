@@ -71,6 +71,24 @@ export class FakeModel {
   }
 }
 
+/** One side of a diff: what it is called, whether Tab stops at it, and how wide its text is */
+export class FakeSide {
+  options: Record<string, unknown> = {};
+  private width = 400;
+  private readonly changed = new Set<() => void>();
+  getOption = (name: string) => this.options[name];
+  getLayoutInfo = () => ({ contentWidth: this.width });
+  onDidChangeConfiguration = (listener: () => void) => this.changed.add(listener);
+  updateOptions(options: Record<string, unknown>) {
+    this.options = { ...this.options, ...options };
+    for (const listener of this.changed) listener();
+  }
+  layOut(contentWidth: number) {
+    this.width = contentWidth;
+    for (const listener of this.changed) listener();
+  }
+}
+
 /** An editor as a field that takes Tab, and takes Escape while a suggestion is open: a key it uses goes no further */
 export class FakeEditor {
   readonly field = document.createElement('textarea');
@@ -79,6 +97,9 @@ export class FakeEditor {
   disposed = false;
   model?: FakeModel | { original: FakeModel; modified: FakeModel };
   options: Record<string, unknown>;
+  readonly sides = { original: new FakeSide(), modified: new FakeSide() };
+  getOriginalEditor = () => this.sides.original;
+  getModifiedEditor = () => this.sides.modified;
 
   constructor(element: HTMLElement, options: Record<string, unknown> & { model?: FakeModel }) {
     this.options = options;
@@ -132,6 +153,7 @@ export function fakeMonaco() {
   };
   const monaco = {
     editor: {
+      EditorOption: { ariaLabel: 'ariaLabel', tabIndex: 'tabIndex' },
       createModel(text: string, language: string) {
         const model = new FakeModel(text, language, `inmemory://model/${models.length + 1}`);
         models.push(model);
