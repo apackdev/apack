@@ -193,7 +193,7 @@ export function onConnected(callback: () => void): () => void {
 
 /**
  * Calls `callback` when a connection has ended, with the name it had, and returns what stops that. On the backend, for a
- * pack that keeps something for each window: subscribe as the pack starts (`lifecycle.onInit`).
+ * pack that keeps something for each window: subscribe as the pack starts (`onInit`).
  */
 export function onConnectionEnded(callback: (client: string) => void): () => void {
   return _rootEvents().onConnectionEnded(callback);

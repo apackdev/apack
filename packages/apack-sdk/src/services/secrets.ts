@@ -45,7 +45,7 @@ export interface OwnSecrets {
 
 /**
  * The user's API keys, as metadata: list, select, rename and delete them. Adding a key or replacing its value happens only
- * in Settings → Providers (the host's `secrets` procedures), so no key's value passes through packs or events.
+ * in Settings → Providers (commands of `host/secrets`), so no key's value passes through packs or events.
  */
 export interface UserSecrets {
   status(): SecretsStatus;
