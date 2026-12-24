@@ -183,7 +183,7 @@ it('lists more of one feature, and everything again with the button beside its n
 it('opens narrowed to one feature, with what that one was used for last', async () => {
   const { asks, find } = await open({ startWithin: PAGES });
   expect(asks.map(({ ref, text }) => [ref, text])).toEqual([['core/pages', '']]);
-  expect(field().placeholder).toBe('Search Pages');
+  expect(field().placeholder).toBe('Search');
   await find(PAGES, 'Yesterday');
   expect(listed()).toEqual(['Pages: Yesterday']);
 });

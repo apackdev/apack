@@ -93,6 +93,15 @@ it('leads from one guide to another, and to the web', async () => {
   expect(openExternal).toHaveBeenCalledWith('https://example.com/keys');
 });
 
+it('leads back from a guide that was opened from elsewhere, and offers no way back where there is none', async () => {
+  expect(reader().querySelector('[aria-label="Back"]')).toBeNull();
+  openHelp({ packId: 'first', articleId: 'runs' });
+  await settle();
+  await click('button', 'Back');
+  expect(offered()).toHaveLength(5);
+  expect(reader().querySelector('[aria-label="Back"]')).toBeNull();
+});
+
 it('says that a guide is gone, and leads back to those there are', async () => {
   openHelp({ packId: 'first', articleId: 'moved' });
   await settle();
