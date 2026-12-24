@@ -207,7 +207,7 @@ it('does not route new requests to an actor while its replacement binding awaits
   }
 });
 
-it('steps the switch-surface hotkeys over a declared tab whose frontend has not loaded', () => {
+it('steps over a declared tab whose frontend has not loaded', () => {
   const f = fixture();
   const alpha = f.candidate('alpha');
   const beta = f.candidate('beta');

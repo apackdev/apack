@@ -118,6 +118,8 @@ function actionOf(choice: PaletteChoice): ChosenAction {
 export const paletteHandlers = ({ catalog, settings, pageKeys }: ShellScope) =>
   ({
     SHORTCUTS_CHANGED: () => ({ data: offered({ catalog, settings }) }),
+    PAUSE_SHORTCUTS: () => ({ data: { shortcutsPaused: true } }),
+    RESUME_SHORTCUTS: () => ({ data: { shortcutsPaused: false } }),
 
     CLOSE_PALETTE: (_event, { data }) => ({ data: { palette: { ...data.palette, isOpen: false } } }),
 

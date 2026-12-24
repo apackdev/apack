@@ -3,7 +3,7 @@ order: 4
 ---
 # Which keys do what the mouse does?
 
-These keys act on the item that has the focus, which Tab and Shift+Tab move. Everything else that has keys of its own is under Settings, Shortcuts, where you can give each command other keys or none.
+These keys act on the item that has the focus, which Tab and Shift+Tab move. Everything else that has keys of its own is under Settings → Shortcuts, where you can give each command other keys or none.
 
 **Finding and doing anything**
 - **Cmd or Ctrl+K** opens the search across everything: commands, surfaces, and what you have in them. With **>** as the first character it lists commands alone, each with its keys.

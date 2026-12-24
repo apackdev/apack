@@ -1,7 +1,6 @@
-import type { Read } from '@apackdev/state';
-import { surfaceStorage, type HotkeysMap } from '@apackdev/sdk/fe';
+import { surfaceStorage } from '@apackdev/sdk/fe';
 import { ref as featureRef } from '#generated/ref.ts';
-import type { AgentThreadData, ThreadsSettings } from '../../be/types.ts';
+import type { AgentThreadData } from '../../be/types.ts';
 
 /** This surface's window storage: the prefix is its ref, so these names are scoped to it. */
 export const storage = surfaceStorage(featureRef('threads'));
@@ -40,9 +39,4 @@ export function persistDashboardView() {
   try {
     storage.set('view-preference', 'dashboard');
   } catch {}
-}
-
-/** The shortcuts the settings have for the chat. One that was taken away is `null` */
-export function hotkeysOf(settings: Read<ThreadsSettings> | undefined): HotkeysMap {
-  return { ...settings?.chat.hotkeys };
 }

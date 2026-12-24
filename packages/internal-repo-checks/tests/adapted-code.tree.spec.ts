@@ -5,7 +5,7 @@ import * as path from 'node:path';
 import { expect, it } from 'vitest';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
 import { population } from '@apackdev/sdk/testing';
-import { ADAPTED, ADAPTED_FIRST_PARTY, shippedSource, uncreditedAdaptations } from '../../../scripts/lib/third-party-notices.ts';
+import { ADAPTED, shippedSource, uncreditedAdaptations } from '../../../scripts/lib/third-party-notices.ts';
 import { repoFiles } from './_support/repo-files.ts';
 
 const credit = { file: 'packages/a/src/ported.ts', upstream: 'up', license: 'MIT', files: ['up-LICENSE'] };
@@ -44,7 +44,6 @@ it('credits every shipped source in the tree that says it was adapted, each with
     text: fs.readFileSync(path.join(REPO_ROOT, file), 'utf8'),
   }));
   expect(uncreditedAdaptations(sources)).toEqual([]);
-  expect(ADAPTED.length + Object.keys(ADAPTED_FIRST_PARTY).length).toBeGreaterThan(0);
   const named = ADAPTED.flatMap(({ files }) => files);
   expect(named.filter((file) => !fs.existsSync(path.join(REPO_ROOT, 'build', 'licenses', file)))).toEqual([]);
 });

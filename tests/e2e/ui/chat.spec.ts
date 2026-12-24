@@ -110,6 +110,24 @@ for (const agent of AGENTS) {
       await expect(chat.replies.getByText(/ran rm -r build|I went on/)).toHaveCount(0);
     });
 
+    test('is among what needs the user for as long as it asks, and their key goes to it', async ({ app, chat, appPage }) => {
+      const needs = appPage.getByRole('button', { name: /^Needs you: / });
+      const request = chat.replies.filter({ hasText: 'wants to' });
+      await chat.start(agent);
+      await chat.send('run make test then say All done');
+      await expect(needs).toHaveAccessibleName('Needs you: 1 waiting');
+
+      // They turn to something else, and it goes on waiting
+      await chat.start(agent);
+      await app.navigate(PAGES);
+      await expect(request).toHaveCount(0);
+      await expect(needs).toHaveAccessibleName('Needs you: 1 waiting');
+      await appPage.keyboard.press('ControlOrMeta+Shift+u');
+      await request.getByRole('button', { name: 'Allow', exact: true }).click();
+      await expect(chat.replies.getByText('All done')).toBeVisible();
+      await expect(needs).toHaveAccessibleName('Needs you: nothing');
+    });
+
     test('takes a message sent during a turn once the turn is over', async ({ chat, agents }) => {
       const go = `queued-${agent}`;
       await chat.start(agent);

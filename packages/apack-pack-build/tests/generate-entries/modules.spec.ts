@@ -685,7 +685,6 @@ describe('the snapshot format', () => {
     panel: true,
     chat: true,
     isPinned: true,
-    hotkeys: true,
     options: true,
     fallbackPanel: true,
   };
@@ -843,7 +842,6 @@ describe('the snapshot format', () => {
           'default',
           'defaultVisible',
           'fallbackPanel',
-          'hotkeys',
           'icon',
           'isPinned',
           'label',

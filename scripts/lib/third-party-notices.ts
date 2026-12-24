@@ -188,14 +188,7 @@ export interface Adaptation {
 }
 
 /** The app's own files adapted from third-party code */
-export const ADAPTED: readonly Adaptation[] = [
-  {
-    file: 'packages/apack-host/src/features/application/fe/input.ts',
-    upstream: "VueUse's useMagicKeys, https://github.com/vueuse/vueuse, packages/core/useMagicKeys",
-    license: 'MIT',
-    files: ['vueuse-LICENSE'],
-  },
-];
+export const ADAPTED: readonly Adaptation[] = [];
 
 /** What a source file says when its code came from elsewhere */
 export const SAYS_ADAPTED = /\b(adapted|ported|copied) from\b/i;
@@ -623,8 +616,8 @@ export function renderNotices(
     '',
     'apack is built from its own code and from third-party packages, each under its own license. This file holds the',
     'license and notices of each package the app carries, as files under its node_modules or inlined into its',
-    'bundles; a package carried as files also keeps its own license files beside it. It ends with the licenses of',
-    "third-party code adapted into apack's own files. Native code carries its own notices beside it:",
+    "bundles, and at its end those of any third-party code adapted into apack's own files. A package carried as files",
+    'also keeps its own license files beside it. Native code carries its own notices beside it:',
     '',
     ...pointers.map((pointer) => `  - ${pointer}`),
     '',
@@ -897,6 +890,8 @@ export function writeAppNotices(options: {
   native: readonly { pointer: string; files?: readonly string[] | null; problem?: string }[];
   /** What the packages' own files don't say: `OVERRIDES`, unless given */
   overrides?: Readonly<Record<string, Override>>;
+  /** The app's own files that hold code from elsewhere: `ADAPTED`, unless given */
+  adapted?: readonly Adaptation[];
   /** Where to write the app's CycloneDX SBOM (`appSbom`), with what it names beside the packages and the binaries their installs downloaded */
   sbom?: { file: string; app: { name: string; version: string }; identity: SbomIdentity; others: readonly SbomComponent[] };
 }): string[] {
@@ -949,7 +944,7 @@ export function writeAppNotices(options: {
       if (!fs.existsSync(file)) problems.push(`${file} is missing, so its binary would ship without its notices`);
     }
   }
-  const adapted = ADAPTED.map((entry) => ({
+  const adapted = (options.adapted ?? ADAPTED).map((entry) => ({
     ...entry,
     text: entry.files
       .map((file) => fs.readFileSync(path.join(options.licensesDir, file), 'utf8').replace(/\r\n/g, '\n').trim())

@@ -11,7 +11,6 @@ export interface SurfaceDeclaration {
   panel?: ComponentTarget;
   chat?: ComponentTarget;
   isPinned?: boolean;
-  hotkeys?: readonly { action: string; global?: boolean }[];
   options?: { headerClass?: string };
   fallbackPanel?: { label: string; toggle: { type: string }; isShown: string };
   contract?: string;

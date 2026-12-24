@@ -17,7 +17,6 @@ const surface: SurfaceDeclaration = {
   panel: 'src/panel.vue',
   chat: 'src/chat.vue',
   isPinned: true,
-  hotkeys: [{ action: 'open', global: false }],
   options: { headerClass: 'notes' },
   fallbackPanel: { label: 'Inspect', toggle: { type: 'INSPECT' }, isShown: 'src/predicate.ts#isShown' },
 };

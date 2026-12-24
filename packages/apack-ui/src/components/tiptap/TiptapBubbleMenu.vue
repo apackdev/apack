@@ -37,17 +37,17 @@ import FloatingBar from './internal/FloatingBar.vue';
 /** What can be made of the text that is selected, over it */
 const props = defineProps<{ editor: Editor }>();
 
-const MARKS = [
-  { name: 'bold', label: 'Bold', icon: Bold, shortcut: 'cmd+b' },
-  { name: 'italic', label: 'Italic', icon: Italic, shortcut: 'cmd+i' },
-  { name: 'underline', label: 'Underline', icon: Underline, shortcut: 'cmd+u' },
-  { name: 'strike', label: 'Strikethrough', icon: Strikethrough, shortcut: 'cmd+shift+s' },
-  { name: 'code', label: 'Inline code', icon: Code, shortcut: 'cmd+e' },
-] as const;
-
-// What a text may have is another matter in a page and in a message
+// What a text may have is another matter in a page and in a message, where ⌘E is no key of the text
 const { schema } = props.editor;
-const marks = MARKS.filter(({ name }) => name in schema.marks);
+const marks = (
+  [
+    { name: 'bold', label: 'Bold', icon: Bold, shortcut: 'cmd+b' },
+    { name: 'italic', label: 'Italic', icon: Italic, shortcut: 'cmd+i' },
+    { name: 'underline', label: 'Underline', icon: Underline, shortcut: 'cmd+u' },
+    { name: 'strike', label: 'Strikethrough', icon: Strikethrough, shortcut: 'cmd+shift+s' },
+    { name: 'code', label: 'Inline code', icon: Code, shortcut: schema.nodes.heading && 'cmd+e' },
+  ] as const
+).filter(({ name }) => name in schema.marks);
 
 const isLink = computed(() => props.editor.isActive('link'));
 const link = useTemplateRef('link');

@@ -7,10 +7,9 @@ import { hostState } from '../../../state.ts';
 import { attentionHandlers, followAttention } from './attention.ts';
 import { createEntityOpeningState } from './entity-opening.ts';
 import { errorHandlers } from './errors.ts';
-import { hotkeyHandlers } from './hotkeys.ts';
-import { listenHotkeys, listenMouse } from './input.ts';
 import { listenKeys, listenPageKeys } from './keys.ts';
 import { chatRestored } from './layout.ts';
+import { listenMouse } from './mouse.ts';
 import { navigationHandlers } from './navigation.ts';
 import { createPackFrontendLoaderState } from './pack-frontends.ts';
 import { packSurfaceHandlers } from './pack-surfaces.ts';
@@ -116,11 +115,9 @@ export function createShellState(options: ShellOptions, runtime: ShellRuntimeBri
       const keys = { data: runtime.data, surfaceData: runtime.surfaceData, send: raise };
       const stopKeys = listenKeys(target, keys);
       const stopPageKeys = listenPageKeys(pageKeys, keys);
-      const stopHotkeys = listenHotkeys(target, raise);
       const stopMouse = listenMouse(target, raise);
       return () => {
         stopMouse();
-        stopHotkeys();
         stopPageKeys();
         stopKeys();
         stopCatalog();
@@ -190,7 +187,6 @@ export function createShellState(options: ShellOptions, runtime: ShellRuntimeBri
       ...surfaceRequestHandlers(scope),
       ...packSurfaceHandlers(scope),
       ...navigationHandlers(scope),
-      ...hotkeyHandlers(scope),
       ...paletteHandlers(scope),
       ...attentionHandlers,
       ...panelHandlers(scope),

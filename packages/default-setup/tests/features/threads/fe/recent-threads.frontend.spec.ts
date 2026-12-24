@@ -79,20 +79,17 @@ describe('the threads used last', () => {
     expect(document.activeElement).toBe(text);
     expect(names()).toEqual([]);
 
-    await press(' ', { ctrlKey: true });
-    await lists(['Two', 'One']);
-    await press('Escape');
-    await lists([]);
-    expect(document.activeElement).toBe(text);
-  });
-
-  it('stay shut while something is written elsewhere than to an agent, whose key that is', async () => {
-    thread('One');
-    await openBar();
-    const field = document.body.appendChild(document.createElement('textarea'));
-    field.focus();
-    expect(await press(' ', { ctrlKey: true }), 'the key is left to it').toBe(false);
-    expect(names()).toEqual([]);
+    for (const [key, held] of [
+      ['Escape', {}],
+      [' ', { ctrlKey: true }],
+    ] as const) {
+      await press(' ', { ctrlKey: true });
+      await settles(() => expect(focused()).toBe('Recent threads'));
+      await press(key, held);
+      await lists([]);
+      expect(document.activeElement).toBe(text);
+    }
+    expect(asked).toHaveLength(1);
   });
 
   it('have the menu every thread has', async () => {

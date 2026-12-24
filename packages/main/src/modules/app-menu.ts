@@ -23,8 +23,8 @@ export interface AppMenuEnvironment {
  * default never gets installed.
  *
  * The editing keys need no entry: Chromium runs cut, copy, paste, select-all and undo itself in whatever is
- * focused, and a menu item would only take them from the terminal to do it. App commands are the renderer's
- * focus-aware hotkey map, which can tell a shell from a text field.
+ * focused, and a menu item would only take them from the terminal to do it. App commands are heard by the window's
+ * one key handler, after whatever has the focus.
  */
 export function appMenuTemplate(
   platform: NodeJS.Platform,
