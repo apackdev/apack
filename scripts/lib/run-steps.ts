@@ -35,10 +35,11 @@ export async function runCommand(command: () => Promise<number>): Promise<void> 
   }
 }
 
-/** What the worktrees of the repository share: a directory in the git directory they have in common */
+let shared = process.env.APACK_CHAIN_STORE;
+/** What the worktrees of the repository share: a directory in the git directory they have in common. Git is asked once */
 function sharedDirectory(): string {
-  const shared = execFileSync('git', ['rev-parse', '--git-common-dir'], { cwd: REPO_ROOT, encoding: 'utf8' }).trim();
-  return process.env.APACK_CHAIN_STORE ?? path.join(path.resolve(REPO_ROOT, shared), 'apack-chain');
+  const git = () => execFileSync('git', ['rev-parse', '--git-common-dir'], { cwd: REPO_ROOT, encoding: 'utf8' }).trim();
+  return (shared ??= path.resolve(REPO_ROOT, git(), 'apack-chain'));
 }
 
 /** What of the environment is for this runner or the watchdog, and decides no result */
