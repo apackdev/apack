@@ -6,10 +6,6 @@ const openCount = ref(0);
 
 export const isAnyMenuOpen = computed(() => openCount.value > 0);
 
-export function onMenuOpenChange(open: boolean) {
-  openCount.value = Math.max(0, openCount.value + (open ? 1 : -1));
-}
-
 /**
  * Tells the window while what this component opens over it is open. It takes back what it told and nothing else, so that a
  * component which goes in the moment its menu closes or opens, as a row does whose menu deletes it, leaves nothing behind.
@@ -19,7 +15,7 @@ export function useTrackedMenuOpen(isOpen: WatchSource<boolean>): void {
   const tell = (open: boolean) => {
     if (open === isTold) return;
     isTold = open;
-    onMenuOpenChange(open);
+    openCount.value += open ? 1 : -1;
   };
   watch(isOpen, tell, { immediate: true });
   onBeforeUnmount(() => tell(false));
