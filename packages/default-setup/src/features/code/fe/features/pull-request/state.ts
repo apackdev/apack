@@ -1,13 +1,12 @@
 import { given, within, type HandleOf, type Read } from '@apackdev/state';
 import type { BranchCheckout, GitStatusFile } from '@apackdev/git';
 import type { GitHubApiFailure, PRListState } from '#features/pullRequests/be/github-api.ts';
-import type { GitDiff } from '#features/sourceControl/be/types.ts';
-import type { OpenFile } from '../../contract.ts';
 import type { PanelType } from '../../inbox.ts';
-import type { GhPullRequest, GhPRComment, GhReviewThread, PRDetails, PRFileDiffWhere } from '#features/pullRequests/be/types.ts';
+import type { GhPullRequest, GhPRComment, GhReviewThread, PRDetails } from '#features/pullRequests/be/types.ts';
 import { state, type PackNet } from '#generated/state.ts';
 import { freshKey, openSettings } from '@apackdev/sdk/fe';
 import { folderOf, inFolder, type OverFolder } from '../../utils/in-folder.ts';
+import type { PullRequestFile } from '../../tabs/diff.ts';
 import { getCommentDatabaseId } from './comment-id.ts';
 
 export type { GhPullRequest, GhPRComment };
@@ -21,9 +20,6 @@ type Input<Name extends keyof Asks> = Omit<Asks[Name]['args'], 'directory'>;
  * for a branch that has no PR.
  */
 export const refKey = (base: string, head?: string): string => `${base}...${head ?? ''}`;
-
-/** The same, for one file within that comparison: what a file's diff is asked under */
-export const fileKey = (base: string, head: string | undefined, path: string): string => `${refKey(base, head)}#${path}`;
 
 /** A change to the discussion, shown before GitHub has answered it */
 type CommentChange =
@@ -176,13 +172,6 @@ const accessFailureReason = (failure: AskFailure): GitHubApiFailure | undefined 
 
 export const branchDeletable = (pr: Read<GhPullRequest> | null): boolean =>
   !!pr && pr.state !== 'OPEN' && pr.headInRemote === true && (pr.openFromSameHead ?? []).length === 0;
-
-export interface MissingFileDiff {
-  path: string;
-  baseBranch: string;
-  headBranch?: string;
-  prNumber?: number;
-}
 
 type KeyedCall<A> = { key: string; args: A };
 
@@ -358,15 +347,10 @@ export interface CodePullRequestOpenData {
   diffsByRef: Record<string, GitStatusFile[]>;
   prBaseBranch: string;
   prError: string | null;
-  selectedPrFile: GitStatusFile | null;
   branchPR: GhPullRequest | null;
   diffStale: boolean;
   autoCheckBranch: boolean;
   latestPrDetailsFetchedAt: Record<number, number>;
-}
-
-export interface CodePullRequestBranchData {
-  missingFileDiff: MissingFileDiff | null;
 }
 
 export interface CodePullRequestCreateData {
@@ -385,7 +369,6 @@ export interface CreateDraft {
 export interface CodePullRequestSelectedData {
   selectedPR: GhPullRequest;
   selectionMode: 'branch' | 'manual';
-  missingFileDiff: MissingFileDiff | null;
   prComments: GhPRComment[];
   reviewThreads: GhReviewThread[];
   confirmedComments: GhPRComment[];
@@ -402,7 +385,6 @@ const openStart = (autoCheckBranch: boolean): CodePullRequestOpenData => ({
   diffsByRef: {},
   prBaseBranch: '',
   prError: null,
-  selectedPrFile: null,
   branchPR: null,
   diffStale: false,
   autoCheckBranch,
@@ -424,7 +406,6 @@ const selectedStart = (
 ): CodePullRequestSelectedData => ({
   selectedPR: pr,
   selectionMode,
-  missingFileDiff: null,
   confirmedComments: comments as GhPRComment[],
   confirmedThreads: [],
   prComments: comments as GhPRComment[],
@@ -438,16 +419,14 @@ const selectedStart = (
 });
 
 export type CodePullRequestReport =
-  | { type: 'PR_OPEN_DIFF_TAB'; tab: OpenFile }
+  | { type: 'PR_OPEN_DIFF'; of: PullRequestFile }
   /** `path` is as git names it, from the top of the checkout the folder `checkoutOf` is in */
   | { type: 'PR_OPEN_FILE'; path: string; checkoutOf: string }
   | { type: 'PR_SELECT_PANEL'; panel: PanelType };
 
 export type CodePullRequestEvent =
   | { type: 'pr.REFRESH_STATUS' }
-  | { type: 'pr.SELECT_FILE'; file: GitStatusFile }
   | { type: 'pr.VIEW_DIFF'; path: string }
-  | { type: 'pr.FETCH_MISSING_DIFF' }
   | { type: 'pr.OPEN_FILE'; file: GitStatusFile }
   /** The repository's commits or its branches moved, which is all of it a pull request is read from */
   | { type: 'repository.CHANGED' }
@@ -498,10 +477,8 @@ type CodePullRequestShape = {
       };
       states: {
         branchCheck: {
-          data: CodePullRequestBranchData;
           calls: {
             details: { readonly single: Input<'readDetails'> };
-            fileDiff: { readonly each: Input<'readFileDiff'> };
           };
           states: {
             idle: {};
@@ -529,7 +506,6 @@ type CodePullRequestShape = {
           calls: {
             details: { readonly single: Input<'readDetails'> };
             comments: { readonly single: Input<'readComments'> };
-            fileDiff: { readonly each: Input<'readFileDiff'> };
             checkoutBase: { readonly single: string };
             checkout: { readonly single: Input<'checkout'> };
             merge: { readonly single: Input<'merge'> };
@@ -661,39 +637,6 @@ function endDiscussionWrite(
   return patch;
 }
 
-const handleFileDiffDone = (
-  outcome:
-    | { ok: true; value: GitDiff }
-    | { ok: false; failure: AskFailure & { path?: string; baseBranch?: string; headBranch?: string; prNumber?: number } },
-  data: Read<CodePullRequestOpenData>,
-  tell: AuthTell,
-  child: AuthChild,
-  report: (event: CodePullRequestReport) => void,
-) => {
-  if (!outcome.ok) {
-    if (outcome.failure.kind !== 'content-missing') {
-      return { data: routeFailure(outcome.failure, tell, child) };
-    }
-    const { kind: _kind, message: _message, ...where } = outcome.failure;
-    return { data: { missingFileDiff: where as MissingFileDiff } };
-  }
-  const diff: GitDiff = outcome.value;
-  const selected = data.selectedPrFile;
-  if (selected?.path !== diff.path) return;
-  const diffTab: OpenFile = {
-    path: `pr-diff:${selected.path}`,
-    content: '',
-    originalContent: '',
-    modified: false,
-    isDiff: true,
-    isPrDiff: true,
-    gitDiff: diff,
-    gitFile: { path: selected.path, staged: selected.staged },
-  };
-  report({ type: 'PR_OPEN_DIFF_TAB', tab: diffTab });
-  return undefined;
-};
-
 const handleBranchPRResult = (
   incoming: GhPullRequest | null,
   data: Read<CodePullRequestOpenData>,
@@ -711,12 +654,12 @@ const handleBranchPRResult = (
     return { data: { branchPR: incoming } };
   }
   if (!incoming) {
-    return { at: 'open.branchCheck.resolvingBase' as const, data: { branchPR: null, missingFileDiff: null } };
+    return { at: 'open.branchCheck.resolvingBase' as const, data: { branchPR: null } };
   }
   // A manual PR pick is already in flight from branchCheck: leave checking so we never deadlock,
   // but do not enter open.selected (which would exit open.branchCheck and cancel the pending pick).
   if (fromBranchCheck && snapshot.pending.details) {
-    return { at: 'open.branchCheck.empty' as const, data: { branchPR: incoming, missingFileDiff: null } };
+    return { at: 'open.branchCheck.empty' as const, data: { branchPR: incoming } };
   }
   const key = refKey(incoming.baseRefName, incoming.headRefName);
   const needsDiff = !data.diffsByRef[key] || data.diffStale;
@@ -774,9 +717,7 @@ export const pullRequestState = state<CodePullRequestShape, CodePullRequestEvent
           done: (outcome, { data, snapshot, call, tell, child }) => {
             if (!outcome.ok) {
               const errPatch = routeFailure(outcome.failure, tell, child);
-              return within(snapshot, 'open.branchCheck')
-                ? { at: 'open.branchCheck.failed', data: { ...errPatch, missingFileDiff: snapshot.data.missingFileDiff } }
-                : { data: errPatch };
+              return within(snapshot, 'open.branchCheck') ? { at: 'open.branchCheck.failed', data: errPatch } : { data: errPatch };
             }
             return handleBranchPRResult(outcome.value, data, snapshot, call, within(snapshot, 'open.branchCheck'));
           },
@@ -817,7 +758,6 @@ export const pullRequestState = state<CodePullRequestShape, CodePullRequestEvent
               diffStale: true,
               autoCheckBranch: true,
               prError: null,
-              missingFileDiff: null,
             },
           };
         },
@@ -825,9 +765,8 @@ export const pullRequestState = state<CodePullRequestShape, CodePullRequestEvent
       },
       states: {
         branchCheck: {
-          data: { missingFileDiff: null },
           initial: (data) => (data.autoCheckBranch ? 'checking' : 'idle'),
-          calls: ({ single, each }) => ({
+          calls: ({ single }) => ({
             details: single('pullRequests', 'readDetails', {
               whenPending: 'restart',
               args: inFolder,
@@ -836,29 +775,13 @@ export const pullRequestState = state<CodePullRequestShape, CodePullRequestEvent
                 return enterSelectedWithDetails(data, outcome.value, call);
               },
             }),
-            fileDiff: each('pullRequests', 'readFileDiff', {
-              whenPending: 'restart',
-              args: (_key, input, data) => inFolder(input, data),
-              done: (outcome, { data, tell, child, report }) => handleFileDiffDone(outcome, data, tell, child, report),
-            }),
           }),
           on: {
             'pr.SELECT_PR_BY_NUMBER': ({ number }, { call }) => {
               call('details', { number });
             },
-            'pr.SELECT_FILE': ({ file }) => ({ data: { selectedPrFile: file, missingFileDiff: null } }),
-            'pr.VIEW_DIFF': ({ path }, { data, call }) => {
-              const which: PRFileDiffWhere = { path, baseBranch: data.prBaseBranch };
-              call('fileDiff', fileKey(which.baseBranch, undefined, which.path), which);
-            },
-            'pr.FETCH_MISSING_DIFF': (_event, { data, call }) => {
-              const missing = data.missingFileDiff;
-              if (!missing) return;
-              call('fileDiff', fileKey(missing.baseBranch, missing.headBranch, missing.path), {
-                ...missing,
-                fetchMissing: true,
-              });
-              return { data: { missingFileDiff: null } };
+            'pr.VIEW_DIFF': ({ path }, { data, report }) => {
+              report({ type: 'PR_OPEN_DIFF', of: { folder: data.directory, path, baseBranch: data.prBaseBranch } });
             },
             'pr.REFRESH_STATUS': (_event, { cancel, tell, child, read }) => {
               if (read(child('auth'))?.at === 'unknown') tell(child('auth'), { type: 'CHECK' });
@@ -1020,12 +943,12 @@ export const pullRequestState = state<CodePullRequestShape, CodePullRequestEvent
                 cancel('branchPR');
                 return {
                   at: data.isPanelShown ? 'open.branchCheck.checking' : 'open.branchCheck.idle',
-                  data: { prError: null, missingFileDiff: null },
+                  data: { prError: null },
                 };
               }
               return {
                 at: 'open.branchCheck.empty',
-                data: { prError: null, missingFileDiff: null },
+                data: { prError: null },
               };
             },
             'pr.REFRESH_STATUS': (_event, { call, tell, child, read }) => {
@@ -1057,7 +980,7 @@ export const pullRequestState = state<CodePullRequestShape, CodePullRequestEvent
                   : { data: routeFailure(outcome.failure, tell, child) },
             }),
           }),
-          calls: ({ single, each, many }) => ({
+          calls: ({ single, many }) => ({
             details: single('pullRequests', 'readDetails', {
               whenPending: 'restart',
               args: inFolder,
@@ -1082,11 +1005,6 @@ export const pullRequestState = state<CodePullRequestShape, CodePullRequestEvent
                       },
                     }
                   : undefined,
-            }),
-            fileDiff: each('pullRequests', 'readFileDiff', {
-              whenPending: 'restart',
-              args: (_key, input, data) => inFolder(input, data),
-              done: (outcome, { data, tell, child, report }) => handleFileDiffDone(outcome, data, tell, child, report),
             }),
             checkoutBase: single('sourceControl', 'checkout', {
               whenPending: 'ignore',
@@ -1177,10 +1095,7 @@ export const pullRequestState = state<CodePullRequestShape, CodePullRequestEvent
                 cancel('branchPR');
                 return {
                   at: 'open.branchCheck.empty',
-                  data: {
-                    branchPR: null,
-                    missingFileDiff: null,
-                  },
+                  data: { branchPR: null },
                 };
               },
             }),
@@ -1274,24 +1189,9 @@ export const pullRequestState = state<CodePullRequestShape, CodePullRequestEvent
               }
               return { at: 'open.selected.detail', data: { prError: null } };
             },
-            'pr.SELECT_FILE': ({ file }) => ({ data: { selectedPrFile: file, missingFileDiff: null } }),
-            'pr.VIEW_DIFF': ({ path }, { data, call }) => {
-              const which: PRFileDiffWhere = {
-                path,
-                baseBranch: data.prBaseBranch,
-                headBranch: data.selectedPR.headRefName,
-                prNumber: data.selectedPR.number,
-              };
-              call('fileDiff', fileKey(which.baseBranch, which.headBranch, which.path), which);
-            },
-            'pr.FETCH_MISSING_DIFF': (_event, { data, call }) => {
-              const missing = data.missingFileDiff;
-              if (!missing) return;
-              call('fileDiff', fileKey(missing.baseBranch, missing.headBranch, missing.path), {
-                ...missing,
-                fetchMissing: true,
-              });
-              return { data: { missingFileDiff: null } };
+            'pr.VIEW_DIFF': ({ path }, { data, report }) => {
+              const { headRefName: headBranch, number: prNumber } = data.selectedPR;
+              report({ type: 'PR_OPEN_DIFF', of: { folder: data.directory, path, baseBranch: data.prBaseBranch, headBranch, prNumber } });
             },
             'pr.REFRESH_STATUS': (_event, { call, tell, child, read }) => {
               if (read(child('auth'))?.at === 'unknown') tell(child('auth'), { type: 'CHECK' });

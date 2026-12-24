@@ -4,12 +4,14 @@ import { describe, expect, it, vi } from 'vitest';
 import type { SurfaceStorage } from '@apackdev/sdk/fe';
 import {
   changeGroup,
+  changeTab,
   closeTabs,
   dropTabs,
   groupTab,
   keepTab,
   loadTabs,
   moveTabs,
+  nextGroupName,
   noTabs,
   openTab,
   reopenTab,
@@ -20,6 +22,11 @@ import {
   type Tabs,
 } from '../src/tabs.ts';
 import { drawnTabs } from './_support/drawn-tabs.ts';
+
+it('calls a new group by the first number that is free', () => {
+  expect(nextGroupName([])).toBe('Group 1');
+  expect(nextGroupName([{ name: 'Group 1' }, { name: 'Reading' }, { name: 'Group 3' }])).toBe('Group 2');
+});
 
 interface FileTab extends OpenTab {
   path?: string;
@@ -101,6 +108,11 @@ describe('what a tab shows is gone', () => {
     expect(drawn(dropTabs(state, ['c', 'd']))).toBe('a b ^b');
   });
 
+  it('brings up the tab that was up before where that is asked for', () => {
+    const state = showTab(showTab(opened('a', 'b', 'c', 'd'), 'a'), 'c');
+    expect(drawn(dropTabs(state, ['c'], 'seen'))).toBe('a b d ^a');
+  });
+
   it('is never opened again', () => {
     const closed = closeTabs(opened('a', 'b', 'c'), ['b']);
     expect(drawn(reopenTab(dropTabs(closed, ['b'])))).toBe('a c ^c');
@@ -133,6 +145,12 @@ describe('opening again', () => {
       drawn(ungroupTabs(reopenTab(changeGroup(closeTabs(state, ['a']), 'X', { isPinned })), 'X'));
     expect(backAfter(unpinned, true)).toBe('[p] a b | c ^a');
     expect(backAfter(pinned, false)).toBe('a b c ^a');
+  });
+
+  it('opens a tab as it is by now, where what it shows moved while it was closed', () => {
+    const closed = closeTabs(opened(tab('a', { path: '/a.ts' }), 'b'), ['a']);
+    const back = reopenTab(changeTab(closed, 'a', { path: '/moved/a.ts' }));
+    expect(back.tabs[0]).toMatchObject({ id: 'a', path: '/moved/a.ts' });
   });
 
   it('leaves out one that was opened otherwise since', () => {

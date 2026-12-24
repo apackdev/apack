@@ -1,3 +1,5 @@
+// What the Code surface draws is all under `fe/`, the screens of source control, pull requests and terminals too: their
+// systems, commands, settings and entities are in the features of those names.
 import { defineFeature } from '@apackdev/sdk/define';
 import { codeCommands } from './be/commands.ts';
 import { findOpenable } from './be/find.ts';

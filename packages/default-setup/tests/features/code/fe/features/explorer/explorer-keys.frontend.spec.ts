@@ -2,14 +2,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeSettings, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import { provide } from '#generated/fe.ts';
-import codeState from '#features/code/fe/state.ts';
 import ExplorerPanel from '#features/code/fe/features/explorer/ExplorerPanel.vue';
 import { announced, mount, press, pressMenuKey, unmountAll } from '../../../../../_support/page.ts';
-import { startMachine } from '../../_support/asks.ts';
+import { startCode, type CodeSurface } from '../../_support/code-surface.ts';
 
 const selected = () => [...document.querySelectorAll('[role="treeitem"][aria-selected="true"]')].map((item) => item.textContent);
-const started = () => startMachine(codeState, { id: 'default-setup/code' });
-let h: ReturnType<typeof started>;
+let h: CodeSurface;
 const tree = () => document.querySelector<HTMLElement>('[role="tree"]')!;
 /** The item the tree says the keys are on, by the name it shows */
 const current = () => document.getElementById(tree().getAttribute('aria-activedescendant') ?? '')?.textContent?.trim();
@@ -19,9 +17,8 @@ beforeEach(async () => {
   // What a browser has and jsdom does not
   vi.stubGlobal('CSS', { escape: (text: string) => text });
   Element.prototype.scrollIntoView = () => {};
-  h = started();
-  h.send({ type: 'SURFACE_STARTED', ownsAppLayout: true });
-  await h.latestAsk('GET_CODE_START').answer({ baseDirectory: '/work' });
+  localStorage.clear();
+  h = await startCode({ baseDirectory: '/work' });
   await h
     .latestAsk('listFolder')
     .answer([
@@ -136,12 +133,8 @@ it('asks about deleting the item the keys are on, whatever else is selected', as
 describe('deleting', () => {
   /** Opens files and types into the ones in `edited` */
   async function open(paths: string[], edited: string[]) {
-    for (const path of paths) {
-      h.sys.send(h.childHandle('explorer') as never, { type: 'explorer.OPEN_FILE', path } as never);
-      await h.latestAsk('readFile').answer({ path, kind: 'text', content: 'saved', size: 5, version: '1' });
-      h.send({ type: 'PROMOTE_PREVIEW_TAB', path });
-    }
-    for (const path of edited) h.send({ type: 'UPDATE_TAB_CONTENT', path, content: 'typed' });
+    for (const path of paths) await h.open(path);
+    for (const path of edited) h.type(path, 'typed');
   }
   const asked = async () => {
     await press('Delete');

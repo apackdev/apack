@@ -102,13 +102,7 @@ it('reads text as text, an image as a URL, and says of a video or another binary
   for (const name of ['picture.PNG', 'film.mp4', 'program', 'scan.tiff']) write(name, bytes);
   write('notes.txt', 'naïve\n');
 
-  expect(await readFile(at('notes.txt'))).toEqual({
-    path: at('notes.txt'),
-    kind: 'text',
-    content: 'naïve\n',
-    size: 7,
-    version: expect.any(String),
-  });
+  expect(await readFile(at('notes.txt'))).toEqual({ kind: 'text', content: 'naïve\n', size: 7, version: expect.any(String) });
   expect(await readFile(at('picture.PNG'))).toMatchObject({
     kind: 'image',
     content: `data:image/png;base64,${bytes.toString('base64')}`,

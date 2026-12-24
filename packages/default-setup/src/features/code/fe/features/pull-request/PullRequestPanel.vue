@@ -237,24 +237,6 @@
           @select-file="handleFileSelect"
           @open-file="handleOpenFile"
         />
-        <!-- A diff that needs content this partial clone was not given: downloaded only when asked -->
-        <div
-          v-if="missingFileDiff"
-          data-testid="pr-content-missing"
-          class="flex items-center gap-2 px-3 py-1.5 text-xs text-amber-300 bg-amber-900/20 border-t border-amber-800/30 mt-auto"
-        >
-          <AlertCircle :size="12" class="shrink-0" />
-          <span class="flex-1"
-            >This repository was cloned without every version of its files, and {{ missingFileDiff.path }} needs one it does not have.</span
-          >
-          <button
-            data-testid="pr-fetch-missing"
-            @click="send({ type: 'pr.FETCH_MISSING_DIFF' })"
-            class="px-2 py-0.5 rounded text-amber-200 hover:text-amber-100 hover:bg-amber-900/40 transition-colors shrink-0"
-          >
-            Download it
-          </button>
-        </div>
         <!-- Non-fatal error banner (dismissible, pinned to bottom) -->
         <div
           v-if="openPr.data.prError && !isNoGitRepoError && !isNoBaseBranchError"
@@ -297,7 +279,7 @@ import PRInfo from '#features/code/fe/features/pull-request/PRInfo.vue';
 import PRComments from '#features/code/fe/features/pull-request/PRComments.vue';
 import PRActionBar from '#features/code/fe/features/pull-request/PRActionBar.vue';
 import GitHubAccount from '#features/code/fe/features/github/GitHubAccount.vue';
-import type { BranchCheckout, GitStatusFile } from '@apackdev/git';
+import type { BranchCheckout } from '@apackdev/git';
 import type { TreeNode } from './types.ts';
 
 // State selectors
@@ -327,13 +309,6 @@ const prFiles = computed(() => {
   const pr = openPr.value;
   if (!pr) return [];
   return pr.data.diffsByRef[refKey(pr.data.prBaseBranch, selectedPR.value?.headRefName)] ?? [];
-});
-const missingFileDiff = computed(() => {
-  const pr = pullRequest.value;
-  if (!pr) return null;
-  if (within(pr, 'open.selected')) return pr.data.missingFileDiff;
-  if (within(pr, 'open.branchCheck')) return pr.data.missingFileDiff;
-  return null;
 });
 // Which page of the list is being read: its first, which starts it again, or the one after those read
 const prListReading = computed(() => (prList.value?.at === 'loading' ? 'first' : prList.value?.at === 'loadingMore' ? 'more' : null));
@@ -449,8 +424,6 @@ const handleOpenFile = (file: TreeNode) => {
 const handleFileSelect = (file: TreeNode) => {
   if (file.type !== 'file' || !file.status) return;
   shell.restoreChat();
-  const gitFile: GitStatusFile = { path: file.path, status: file.status, staged: false };
-  send({ type: 'pr.SELECT_FILE', file: gitFile });
   send({ type: 'pr.VIEW_DIFF', path: file.path });
 };
 

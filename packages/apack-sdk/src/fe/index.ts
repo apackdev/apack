@@ -69,15 +69,7 @@ export {
   type KeyboardShortcut,
   type SurfaceHotkeyDefinition,
 } from './hotkeys.ts';
-export {
-  saveTabGroups,
-  loadTabGroups,
-  clearTabGroups,
-  getNextAvailableColor,
-  ALL_COLORS,
-  type TabGroup,
-  type TabGroupColor,
-} from './tab-groups.ts';
+export { getNextAvailableColor, ALL_COLORS, type TabGroupColor } from './tab-groups.ts';
 export type { TrailClickEvent } from './route-trailer.ts';
 export { getDesignated, hasDesignation } from '../designations/index.ts';
 

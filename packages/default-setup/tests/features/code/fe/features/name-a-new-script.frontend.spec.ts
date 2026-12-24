@@ -4,18 +4,16 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { Component } from 'vue';
 import { startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import { provide as providePackState } from '#generated/fe.ts';
-import codeState from '#features/code/fe/state.ts';
 import actionsState from '#features/actions/fe/state.ts';
 import promptsState from '#features/prompts/fe/state.ts';
 import { button, focused, mount, press, unmountAll } from '../../../../_support/page.ts';
-import { startMachine } from '../_support/asks.ts';
+import { startCode, type CodeSurface } from '../_support/code-surface.ts';
 
 vi.mock('#features/code/fe/features/CodePanelHeader.vue', () => ({ default: { render: () => null } }));
 const { default: ActionsPanel } = await import('#features/code/fe/features/actions/ActionsPanel.vue');
 const { default: PromptsPanel } = await import('#features/code/fe/features/prompts/PromptsPanel.vue');
 
-const started = () => startMachine(codeState, { id: 'default-setup/code' });
-let h: ReturnType<typeof started>;
+let h: CodeSurface;
 let rows: { id: string; label: string }[];
 const lists = new Set<() => void>();
 
@@ -41,9 +39,7 @@ beforeEach(async () => {
       },
     },
   });
-  h = started();
-  h.send({ type: 'SURFACE_STARTED', ownsAppLayout: true });
-  await h.latestAsk('GET_CODE_START').answer({ baseDirectory: '/work' });
+  h = await startCode({ baseDirectory: '/work' });
 });
 afterEach(() => {
   unmountAll();
