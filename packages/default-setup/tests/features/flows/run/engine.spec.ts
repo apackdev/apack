@@ -307,7 +307,11 @@ describe('running a flow now', () => {
     const it = flow('Off', [trigger(steps('a')), trigger(steps('b'), { id: 'other', on: { schedule: '0 9 * * *' } })]);
     const run = engineOf([off(it)]);
     const id = run.engine.runNow(it, it.triggers[1]!, 'mine');
-    expect(run.find(id)).toMatchObject({ state: 'running', triggerId: 'other', event: { name: 'schedule', payload: 'mine' } });
+    expect(run.find(id)).toMatchObject({
+      state: 'running',
+      triggerId: 'other',
+      event: { name: 'schedule', payload: 'mine', isByHand: true },
+    });
     await rest();
     expect(run.lines()).toEqual(['Off completed', '  b completed']);
   });

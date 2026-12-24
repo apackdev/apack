@@ -1,8 +1,7 @@
 import { defineFeature } from '@apackdev/sdk/define';
 import { add, change, duplicate, exportTo, importFiles, remove, renameCategory, run } from './commands.ts';
 import { Script } from './entities.ts';
-import { findScripts } from './find.ts';
-import { searchHits } from './model/search.ts';
+import { palette, search } from './offers.ts';
 import { data, scripts as scriptsService } from './services.ts';
 import { settings } from './settings.ts';
 import { all, byId } from './views.ts';
@@ -13,7 +12,15 @@ export const scripts = defineFeature({
   settings,
   views: { all, byId },
   commands: { add, change, duplicate, remove, renameCategory, run, importFiles, exportTo },
-  search: (args) => searchHits(findScripts(), args, 'Script'),
+  search,
   services: { data, scripts: scriptsService },
-  surface: { label: 'Scripts', icon: 'SquareFunction', page: './page.vue', opens: ['Script'] },
+  surface: {
+    label: 'Scripts',
+    icon: 'SquareFunction',
+    page: './page.vue',
+    opens: ['Script'],
+    palette,
+    defaultVisible: false,
+    isPinned: true,
+  },
 });

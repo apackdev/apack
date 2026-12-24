@@ -25,7 +25,7 @@ apack is an AI-development environment and work platform. It features persistent
 
 The window has these parts:
 
-- **Toolbar** (left) — switch between surfaces: Threads, Code, Settings, and more. Right-click it to choose which have a button there: Pages and the browser have none at first
+- **Toolbar** (left) — switch between surfaces: Threads, Code, Settings, and more. Right-click it to choose which have a button there: Pages, the browser, Flows and Scripts have none at first
 - **Canvas** (top) — the main content area, changes based on the active surface
 - **Chat** (bottom) — where you send messages and respond to permission requests
 - **Inspection panel** (right, toggleable) — contextual details for the active surface

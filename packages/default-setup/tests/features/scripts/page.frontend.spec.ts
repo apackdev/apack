@@ -8,6 +8,7 @@ import { registerPack, unregisterPack } from '@apackdev/testing/harness';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ask } from '#generated/events.ts';
 import { scriptFile } from '#features/scripts/model/transfer.ts';
+import { palette } from '#features/scripts/offers.ts';
 import { all, byId } from '#features/scripts/views.ts';
 import { answered } from '../../_support/asks.ts';
 
@@ -195,6 +196,32 @@ describe('a script', () => {
     await write(field('Words'), 'no');
     await press('Enter', { ctrlKey: true });
     await settles(() => expect(page()).toMatch(/It failed after .*I won’t.*line 1/));
+    expect(byId({ id: SAY })).toMatchObject({ origin: 'shipped' });
+  });
+});
+
+describe('what the palette lists', () => {
+  it('is done by the page, all of it, while a script is open', async () => {
+    // The person chooses no file and no folder
+    Object.assign(window, { electronAPI: { fileUtils: { selectPath: async () => [], selectDirectory: async () => null } } });
+    const { shell } = await openPage('scripts');
+    for (const { event, title } of palette) {
+      shell.sendToSurface('scripts', { type: 'PAGE.GO', name: 'Script', params: { id: SAY } });
+      await settles(() => expect(field('Name').value).toBe('Say it'));
+      shell.sendToSurface('scripts', event);
+      await settles(() => expect(shell.readSurface<{ command?: unknown }>('scripts').data.command, title).toBeUndefined());
+    }
+  });
+
+  it('makes a script while another is open, which keeps what was changed in it', async () => {
+    const { shell } = await openPage('scripts');
+    await open('Say it');
+    await write(field('Name'), 'Say it loud');
+    shell.sendToSurface('scripts', { type: 'PAGE.RUN', name: 'new-prompt' });
+    await settles(() => expect(field('Name').value).toBe('New prompt'));
+    await settles(() => expect(document.activeElement).toBe(field('Name')));
+    shell.sendToSurface('scripts', { type: 'NAVIGATE_BACK' });
+    await settles(() => expect(field('Name').value).toBe('Say it loud'));
     expect(byId({ id: SAY })).toMatchObject({ origin: 'shipped' });
   });
 });
