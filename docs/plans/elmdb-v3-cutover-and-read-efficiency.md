@@ -18,7 +18,7 @@ Recheck these contracts against the release commit. A green library test covers 
 | --- | --- |
 | Upgrade an LMDB v2 install by switching dependencies and filenames | The [pinned reader](https://github.com/spankyed/elmdb/blob/9aafb09b2a9870d882c584ca99634d6fbf5b1b01/packages/ears/src/lmdb/database.ts#L12) reports `elmdb/1`. V3 requires a new directory, a different schema and a caller port. Keep one production reader. |
 | Wait for a reader API and larger branch pages | The draft already has [synchronous reads](https://github.com/spankyed/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/packages/ears/src/engine.ts#L192-L212), [tracked watches](https://github.com/spankyed/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/packages/ears/src/engine.ts#L1497-L1569), read-only replay and covering indexes. [Hardwood format 8 defaults to 4 KiB](https://github.com/spankyed/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/docs/v3/seam.md#L130-L151). The old #328 and Hardwood #263, #273, #274 and #275 list is superseded by tests on the actual pin. |
-| One snapshot makes a thread open cheap | A snapshot bounds consistency. Work also depends on query shape, rows, watches and assembly. [Active chat](../../packages/default-setup/src/features/threads/fe/state/active-chat.ts) follows a page of IDs, then a view per visible message. The aggregate `threadData` serves a different operation. |
+| One snapshot makes a thread open cheap | A snapshot bounds consistency. Work also depends on query shape, rows, watches and assembly. [Active chat](../../packages/default-setup/src/features/threads/fe/state/active-chat.ts) follows a page of IDs, then a view per visible message. What reads a thread whole (`messagesOfThread`, for a fork, an export or a recap) is a different operation. |
 | The JS call report can enforce page, snapshot and primary-fetch budgets | The [v3 observer](https://github.com/spankyed/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/packages/ears/src/query.ts#L1410-L1438) reports logical operations. Zero byte fields do not show that a read was free. Only an isolated [instrumented native build](https://github.com/spankyed/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/crates/elmdb-hardwood/src/op_counts.rs) can establish these engine counts. |
 | A full message page costs one range scan and zero primary reads | [The upstream fixture](https://github.com/spankyed/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/crates/elmdb/tests/read_counts.rs#L1433-L1499) distinguishes narrow previews from eager bodies across five types. Assert zero primary fetches only for a proven covered projection. Keep full text and large details out of that promise. |
 
@@ -322,8 +322,8 @@ contracts are available. Do not land local dependency overrides or a partially c
 | 5 · release and app | One switch to matching published artifacts after [elmdb #299](https://github.com/spankyed/elmdb/pull/299) or its successor lands on `main` | Pin the tested release SHA with `npm run deps:pin -- elmdb <sha>`. Check manifest, lock and native bindings on supported platforms. Re-run stages 1–4, fresh and converted profiles, restart, reset, backup, restore, CLI and packaged app on the exact pins. |
 | 6 · default pack and performance | Page and rendering improvements, each optional index evaluated independently | Same answers, no lost updates, comparable before/after work reports, native counts and separate application recordings. Publish the write and storage tradeoffs alongside read gains. |
 
-Run focused specs per change. Follow [repository validation](../../CLAUDE.md) for the integrated
-head. The baseline uses `npm run chain -- --no-native`. Changes to compilation or generated build
-boundaries require the full chain, relevant packaged checks and release evidence.
-Do not use `deps:released` as a read-only check. Recheck the exact release against the
-[upstream decisions](https://github.com/spankyed/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/docs/v3/api-decisions.md) before pinning.
+Run focused specs per change, and the chain over the integrated head, as [repository validation](../../CLAUDE.md) says.
+A change to how a pack or a package is built needs the packaged checks and release evidence as well. Do not use
+`deps:released` as a read-only check. Recheck the exact release against the [upstream
+decisions](https://github.com/spankyed/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/docs/v3/api-decisions.md)
+before pinning.
