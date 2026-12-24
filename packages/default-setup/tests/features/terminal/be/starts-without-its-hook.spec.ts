@@ -1,10 +1,5 @@
-// A terminal whose shell integration cannot be written still opens — and that matters because the setting
-// that arranges it is now **on by default**.
-//
-// Before F14 closed, this path was unreachable for everybody: the one line that ever wrote
-// `enableShellIntegration` wrote `false`, so nothing wrote an rc file and nothing could fail to. Turning the
-// capability on is what makes "the data dir is read-only, the disk is full, the write was refused" a thing
-// a user can hit on an ordinary terminal open.
+// A terminal whose shell integration cannot be written still opens. The setting that arranges it is on until a
+// person turns it off, so a full disk or a data folder that can't be written to is met by opening a terminal.
 //
 // The trade is stated in the code and asserted here: a shell that starts without its hook is a terminal that
 // does not follow `cd`; a shell that does not start is not a terminal. So the write failing must cost the

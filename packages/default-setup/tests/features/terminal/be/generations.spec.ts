@@ -3,8 +3,8 @@
 // **The status is the whole of the decision, because only the status says whether the user meant it.**
 // `exit`, `logout` and Ctrl-D all end a shell with 0 and all mean "close this". A segfault, an OOM kill and
 // a `set -e` script failing do not — and the terminal is where the reason is written, so taking the window
-// away takes the error with it. That is why a crash keeps the terminal and starts a new generation under
-// it rather than removing it, which is what Phase H asks for and what T6's restart-in-place needs.
+// away takes the error with it. That is why a crash keeps the terminal, and a restart gives it a new
+// generation of its shell.
 import { describe, expect, it } from 'vitest';
 import { resetTestData, startApp, takeSystemErrors } from '@apackdev/tools/testing/harness';
 import { recordingBroker } from './_support/recording-broker.ts';
@@ -71,9 +71,9 @@ describe('a shell ending under its terminal', () => {
 
 describe('restarting a terminal', () => {
   /**
-   * **T6.** The id is what every tab, pin, group and position is keyed by, so a restart that mints a new
-   * one loses all of them — and loses the transcript of the shell that just failed, which is usually what
-   * the user restarted it to read.
+   * The id is what every tab, pin, group and position is keyed by, so a restart that mints a new one loses all
+   * of them — and loses the transcript of the shell that just failed, which is usually what the user restarted
+   * it to read.
    */
   it('keeps the terminal and starts a new generation under it', async () => {
     const { broker, app, info, list } = await aTerminal();
