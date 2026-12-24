@@ -110,7 +110,7 @@ export const MessageText = entity({
 export type MessageText = RowOf<typeof MessageText>;
 
 /** What a tool does, whatever its agent calls it. The window sums up by it what a reply used */
-export const TOOL_KINDS = ['read', 'write', 'edit', 'search', 'fetch', 'run', 'delegate'] as const;
+const TOOL_KINDS = ['read', 'write', 'edit', 'search', 'fetch', 'run', 'delegate'] as const;
 export type ToolKind = (typeof TOOL_KINDS)[number];
 
 /**

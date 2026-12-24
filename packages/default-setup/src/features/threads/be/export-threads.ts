@@ -1,131 +1,57 @@
-/**
- * Thread Export (V2)
- *
- * Exports all threads with full message data (blocks, references, commands),
- * artifacts, fork relations, and media from both instructions and messages.
- */
-
+// Writes the threads to a folder, with all that was said and made in them and the pictures they show.
+import { copyMediaByRef, createExportDir, extractMediaRefs, writeExportJson } from '@apackdev/sdk/utils';
 import { query } from '#generated/ears.ts';
-import { createExportDir } from '@apackdev/sdk/utils';
-import { extractMediaRefs, copyMediaByRef } from '@apackdev/sdk/utils';
-import { writeExportJson } from '@apackdev/sdk/utils';
-import type { MediaRef } from '@apackdev/sdk/utils';
-import { threadQueries, chatQueries } from './repository/index.ts';
-import type { ExportedThread, ExportedThreadsData, ExportedMessage, ExportedThreadLink, ExportedArtifact } from './export-types.ts';
 import type { Message } from '../entities.ts';
+import {
+  ARTIFACT_FIELDS,
+  EXPORT_FILE,
+  EXPORT_VERSION,
+  MESSAGE_FIELDS,
+  type ExportedMessage,
+  type ExportedThread,
+  type ExportedThreads,
+} from './export-types.ts';
+import { chatQueries, threadQueries } from './repository/index.ts';
+import type { ThreadEntity } from './types.ts';
 
-export function exportThreads(outputDir: string): { filePath: string; threadCount: number; mediaCopied: number } {
-  outputDir = createExportDir(outputDir, 'threads');
-  const threads = threadQueries.all();
+/** Makes a folder for them in `directory`, and answers the file they are in */
+export function exportThreads(directory: string): { filePath: string; threadCount: number } {
+  const folder = createExportDir(directory, 'threads');
+  const threads = threadQueries.all().map(exportedThread);
+  const shown = threads.flatMap(({ instructions, messages }) => [
+    instructions,
+    ...messages.flatMap(({ text, references }) => [text, ...(references?.images ?? []).map(({ url }) => url)]),
+  ]);
+  copyMediaByRef(shown.flatMap(extractMediaRefs), folder);
+  const written: ExportedThreads = { version: EXPORT_VERSION, threads };
+  return { filePath: writeExportJson(folder, EXPORT_FILE, written), threadCount: threads.length };
+}
 
-  const exportedThreads: ExportedThread[] = [];
-
-  for (const thread of threads) {
-    // Through the one reader, which assembles: a message's `text` and `blocks` come from child rows, so a
-    // field list of its own would have exported a prefix and no blocks, and said nothing about it
-    const messages = threadQueries.messages(thread.id) as Partial<Message>[];
-
-    const linkedThreads = threadQueries.linkedThreads(thread.id);
-
-    // Sort messages by timestamp ascending
-    const sortedMessages = [...messages].sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
-
-    const exportedMessages: ExportedMessage[] = sortedMessages.map((msg) => {
-      const exported: ExportedMessage = {
-        text: msg.text || '',
-        sender: msg.sender as 'user' | 'assistant' | 'system',
-        timestamp: msg.timestamp || 0,
-      };
-      if (msg.responseTimestamp) exported.responseTimestamp = msg.responseTimestamp;
-      // The blocks a copier wants: the reader assembled them without each tool entry's details, which a
-      // file meant to be imported somewhere else is exactly what does need
-      if (msg.blocks?.length) exported.blocks = msg.id ? chatQueries.blocksForCopy(msg.id) : msg.blocks;
-      if (msg.blockResponse !== undefined) exported.blockResponse = msg.blockResponse;
-      if (msg.forkable !== undefined) exported.forkable = msg.forkable;
-      if (msg.isCommand) exported.isCommand = msg.isCommand;
-      if (msg.command) exported.command = msg.command;
-      if (msg.references) exported.references = msg.references;
-      return exported;
-    });
-
-    // The links this thread stores: a block on it is the blocking thread's, and is exported with that one
-    const exportedLinks: ExportedThreadLink[] = linkedThreads.flatMap((link) =>
-      link.relation === 'blocked by'
-        ? []
-        : [
-            {
-              shortCode: link.shortCode as string,
-              relation: link.relation,
-            },
-          ],
-    );
-
-    // Query fork source
-    const forkedFromIds = query.ids(thread.id).out('forked_from', 'Thread').ids();
-    let forkedFrom: string | undefined;
-    if (forkedFromIds.length > 0) {
-      const sourceThread = query.ids(forkedFromIds[0]).pickAll()[0];
-      if (sourceThread?.shortCode) {
-        forkedFrom = sourceThread.shortCode as string;
-      }
-    }
-
-    // Query artifacts
-    const artifacts = chatQueries.threadArtifacts(thread.id);
-    const exportedArtifacts: ExportedArtifact[] = artifacts.map((a) => ({
-      id: a.id,
-      artifactType: a.type,
-      title: a.title,
-      content: a.content,
-    }));
-
-    const exported: ExportedThread = {
-      id: thread.id,
-      topic: thread.topic,
-      instructions: thread.instructions,
-      status: thread.status,
-      tags: thread.tags || [],
-      shortCode: thread.shortCode || '',
-      timestamp: thread.timestamp,
-      messages: exportedMessages,
-      linkedThreads: exportedLinks,
-      artifacts: exportedArtifacts,
-    };
-
-    if (thread.createdAt) exported.createdAt = thread.createdAt;
-    if (thread.pinned) exported.pinned = thread.pinned;
-    if (thread.agent) exported.agent = thread.agent;
-    if (thread.plan !== undefined) exported.plan = thread.plan;
-    if (forkedFrom) exported.forkedFrom = forkedFrom;
-
-    exportedThreads.push(exported);
-  }
-
-  // Collect media refs from instructions AND message text
-  const allRefs: MediaRef[] = [];
-  for (const thread of exportedThreads) {
-    allRefs.push(...extractMediaRefs(thread.instructions));
-    for (const msg of thread.messages) {
-      allRefs.push(...extractMediaRefs(msg.text));
-      // Also check image references for media:// URLs
-      if (msg.references?.images) {
-        for (const img of msg.references.images) {
-          if (img.url.startsWith('media://')) {
-            allRefs.push(...extractMediaRefs(`![${img.name}](${img.url})`));
-          }
-        }
-      }
-    }
-  }
-
-  const exportData: ExportedThreadsData = {
-    version: 2,
-    threads: exportedThreads,
+function exportedThread(thread: ThreadEntity): ExportedThread {
+  const { id, topic, instructions, status, tags, shortCode, createdAt, pinned, agent, plan } = thread;
+  return {
+    id,
+    topic,
+    instructions,
+    status,
+    tags,
+    shortCode,
+    createdAt,
+    pinned,
+    agent,
+    plan,
+    messages: threadQueries.messages(id).map(exportedMessage),
+    // A block on it is the blocking thread's link, and goes along with that one
+    linkedThreads: threadQueries
+      .linkedThreads(id)
+      .flatMap(({ relation, shortCode: other }) => (relation === 'blocked by' ? [] : [{ relation, shortCode: other }])),
+    forkedFrom: query.ids(id).out('forked_from', 'Thread').pickOne(['shortCode'])?.shortCode,
+    artifacts: query('Artifact').linkedWith(id).pick(ARTIFACT_FIELDS),
   };
+}
 
-  const filePath = writeExportJson(outputDir, 'exported-threads.json', exportData);
-
-  const mediaCopied = copyMediaByRef(allRefs, outputDir);
-
-  return { filePath, threadCount: exportedThreads.length, mediaCopied };
+function exportedMessage(message: Message): ExportedMessage {
+  const said = Object.fromEntries(MESSAGE_FIELDS.map((field) => [field, message[field]])) as unknown as ExportedMessage;
+  // A message is read without what its tools were given and gave back, which belongs in a file of all that was said
+  return { ...said, ...(message.blocks && { blocks: chatQueries.blocksForCopy(message.id) }) };
 }

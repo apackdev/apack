@@ -3,6 +3,7 @@ import { boundEars, type EarsEngine } from '@apackdev/sdk/ears';
 import { updateMessageToolEntry } from '#features/threads/be/services/chat.ts';
 import { query } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
+import { blocksOf } from '#features/threads/be/repository/blocks.ts';
 import { threadCommands, chatCommands, chatQueries } from '#features/threads/be/repository/index.ts';
 import { enforceWriterUnits, measureStorage, withQueryResults } from '../../../storage-work.ts';
 
@@ -53,7 +54,7 @@ it.each([10, 50, 100])('appends %i distinct tools and patches one in place', (si
     }
   });
   expect(entryRows.size).toBe(size);
-  const displayed = () => chatQueries.blocksOf(messageId)[0]!.props.entries;
+  const displayed = () => blocksOf(messageId)[0]!.props.entries;
   // Calibrate the same production childrenOf / rowsByIdOf path used by append.
   const assembled = measure(entryRows, () => expect(displayed()).toMatchObject(entries));
   expect(assembled).toMatchObject({ priorBatches: 1, priorEntryIds: size, entryEdges: size });

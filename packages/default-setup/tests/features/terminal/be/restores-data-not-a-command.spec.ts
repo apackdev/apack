@@ -11,7 +11,7 @@
 import { describe, expect, it } from 'vitest';
 import { resetTestData, startApp } from '@apackdev/testing/harness';
 import { recordingBroker } from './_support/recording-broker.ts';
-import { answered } from '../../../_support/answered.ts';
+import { answered } from '../../../_support/asks.ts';
 import { terminalCommands } from '#features/terminal/be/repository/index.ts';
 import { newId } from '#generated/ears.ts';
 import { defaultShell } from '#features/terminal/be/known-shells.ts';
@@ -29,7 +29,7 @@ describe('restoring a terminal from a row', () => {
     writeATerminalRow('/tmp/payload.sh', '/tmp');
     const app = await startApp({ systems: ['terminal'] });
     await app.connect();
-    answered(await app.ask('terminal', 'LIST'));
+    await answered(app.ask('terminal', 'LIST'));
 
     expect(broker.opened, 'a stored string was spawned as an executable').toHaveLength(1);
     expect(broker.opened[0]!.options.shell, 'the row named it and the machine does not start it').not.toBe('/tmp/payload.sh');
@@ -43,7 +43,7 @@ describe('restoring a terminal from a row', () => {
     writeATerminalRow(defaultShell(), '/tmp/this-directory-does-not-exist-apack');
     const app = await startApp({ systems: ['terminal'] });
     await app.connect();
-    answered(await app.ask('terminal', 'LIST'));
+    await answered(app.ask('terminal', 'LIST'));
 
     expect(broker.opened[0]!.options.cwd).not.toBe('/tmp/this-directory-does-not-exist-apack');
     await app.stop();
@@ -57,7 +57,7 @@ describe('restoring a terminal from a row', () => {
     writeATerminalRow(defaultShell(), process.cwd());
     const app = await startApp({ systems: ['terminal'] });
     await app.connect();
-    answered(await app.ask('terminal', 'LIST'));
+    await answered(app.ask('terminal', 'LIST'));
 
     expect({ shell: broker.opened[0]!.options.shell, cwd: broker.opened[0]!.options.cwd }).toEqual({
       shell: defaultShell(),

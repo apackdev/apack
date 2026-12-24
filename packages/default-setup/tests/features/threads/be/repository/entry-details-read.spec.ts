@@ -9,6 +9,7 @@
 // So `details` is its own read now (`entryDetails`), asked for by the window that has the block open. These
 // cases hold both halves: what the message's view carries, and that the details are still reachable.
 import { describe, expect, it } from 'vitest';
+import { blocksOf } from '#features/threads/be/repository/blocks.ts';
 import { threadCommands, chatCommands, chatQueries } from '#features/threads/be/repository/index.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 
@@ -44,7 +45,7 @@ function turnWithTools(): { messageId: IdOf; blockId: IdOf } {
 }
 
 /** The bytes a read of the message's blocks hands back, which is what its view sends a window */
-const readBytes = (messageId: IdOf) => JSON.stringify(chatQueries.blocksOf(messageId)).length;
+const readBytes = (messageId: IdOf) => JSON.stringify(blocksOf(messageId)).length;
 
 describe('what a streaming message costs to read', () => {
   /**
@@ -98,7 +99,7 @@ describe('after its writer finished and the block was compacted', () => {
     chatCommands.compactMessageBlock({ blockId });
 
     // The rows are gone: this is the state a thread sits in, not a transient one
-    expect(chatQueries.blocksOf(messageId)).toHaveLength(1);
+    expect(blocksOf(messageId)).toHaveLength(1);
     expect(readBytes(messageId)).toBeLessThan(TOOLS * 400);
 
     const details = chatQueries.entryDetails(blockId);

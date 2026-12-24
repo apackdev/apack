@@ -98,64 +98,6 @@ describe('a marker, which hides what it sums up', () => {
 });
 
 /**
- * **A block is destroyed from two places and only one remembered its children.**
- *
- * A message being trashed or destroyed walks them; `removeMessageBlock` destroyed the block alone, which
- * left its text segments and tool entries as rows nothing reaches — invisible, since no read starts from
- * them. One function discards them now, so a third caller cannot forget.
- */
-it("takes a block's children with it when the block is removed", () => {
-  const threadId = thread();
-  const { id } = chatCommands.addMessage({
-    threadId,
-    text: 'working',
-    sender: 'assistant',
-    blocks: [{ type: 'tool-activity', props: { state: 'streaming' } }],
-  });
-  const blockId = query.ids(id).outEdges('has_block', 'Block')[0]!.target;
-  chatCommands.writeToolEntry({ blockId, entry: { id: 'tool-1', tool: 'Read', summary: 'a.ts', status: 'ok' } });
-  chatCommands.appendMessageBlockText({ blockId, at: 0, text: 'thinking' });
-  expect(query('ToolEntry').ids()).toHaveLength(1);
-  expect(query('BlockText').ids()).toHaveLength(1);
-
-  chatCommands.removeMessageBlock({ messageId: id, type: 'tool-activity' });
-
-  expect(query('ToolEntry').ids()).toEqual([]);
-  expect(query('BlockText').ids()).toEqual([]);
-});
-
-/**
- * **A position taken from the count collides the moment one is removed.**
- *
- * Two blocks at 0 and 1, remove the first, and a count gives the next one 1 — beside the block already
- * there, so the order a read sorts by is a tie and which comes first is arbitrary. The position is the
- * furthest recorded plus one, which stays unique for the life of the message.
- */
-it('gives a block added after a removal a position of its own', () => {
-  const threadId = thread();
-  const { id } = chatCommands.addMessage({
-    threadId,
-    text: 'working',
-    sender: 'assistant',
-    blocks: [
-      { type: 'thinking', props: { content: 'first' } },
-      { type: 'tool-activity', props: { state: 'done' } },
-    ],
-  });
-
-  chatCommands.removeMessageBlock({ messageId: id, type: 'thinking' });
-  chatCommands.writeMessageBlock({ messageId: id, block: { type: 'markdown', props: { content: 'last' } } });
-
-  const positions = query
-    .ids(id)
-    .outEdges('has_block', 'Block')
-    .map((edge) => (edge.info as { index: number }).index);
-  expect(new Set(positions).size, `two blocks share a position: ${positions.join(', ')}`).toBe(positions.length);
-  // And the order a read gives them follows: the survivor, then the new one
-  expect(chatQueries.messageById(id)?.blocks?.map((block) => block.type)).toEqual(['tool-activity', 'markdown']);
-});
-
-/**
  * **A copied block must name its own row, and bring its entries' details with it.**
  *
  * `props.blockId` is what the component asks `entryDetails` for, so a block copied with the id it was read

@@ -109,17 +109,16 @@ describe('Tier 6 — Utility delegates', () => {
   });
 
   it('media utilities are callable', async () => {
-    const { extractMediaRefs, copyMediaByRef, restoreJsonMediaRefs } = await import('@apackdev/sdk/utils');
+    const { extractMediaRefs, copyMediaByRef, restoreMediaRefs } = await import('@apackdev/sdk/utils');
     expect(typeof extractMediaRefs).toBe('function');
     expect(typeof copyMediaByRef).toBe('function');
-    expect(typeof restoreJsonMediaRefs).toBe('function');
+    expect(typeof restoreMediaRefs).toBe('function');
   });
 
   it('export utilities are callable', async () => {
-    const { writeExportJson, stripInternalFields, toSlug } = await import('@apackdev/sdk/utils');
+    const { writeExportJson, stripInternalFields } = await import('@apackdev/sdk/utils');
     expect(typeof writeExportJson).toBe('function');
     expect(typeof stripInternalFields).toBe('function');
-    expect(typeof toSlug).toBe('function');
   });
 
   it('randomId is callable', async () => {

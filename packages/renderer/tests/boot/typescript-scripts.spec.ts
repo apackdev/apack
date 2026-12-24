@@ -68,11 +68,13 @@ it.each([
   ['a name that nothing has', 'return servces;', 2552],
   ['a name in shorthand that nothing has', 'return { nothing };', 18004],
   ['a member one letter off', "services.notes.apend('a', 'b')", 2551],
+  ['a param that it does not take', 'return params.title;', 2339],
+  ['one it takes out of its params', 'const { id, title } = params;', 2339],
   ['a value set twice', 'const one = 1; one = 2;', 2588],
   ['a type, which JavaScript has none of', 'const one: number = 1;', 8010],
   ['text that does not parse', 'const = 1;', 1134],
 ])('tells the author of %s', async (_what, text, code) => {
-  expect(await startScript(text, 'services: typeof _dsl.services').told(URI)).toContain(code);
+  expect(await startScript(text, 'services: typeof _dsl.services', 'params: { id: string }').told(URI)).toContain(code);
 });
 
 it('says where in the script it is, and what a script leaves unused', async () => {
@@ -86,10 +88,15 @@ it('says where in the script it is, and what a script leaves unused', async () =
   expect(await worker.getSuggestionDiagnostics(URI)).toMatchObject([{ start: text.indexOf('two'), length: 3, file: { fileName: URI } }]);
 });
 
-it('says nothing of the types it works out, nor of what only Node has', async () => {
+it('says nothing of the types it works out, of a service it does not know, nor of what only Node has', async () => {
   const text = "const seen = {};\nseen.one = 1;\nservices.notes.append(1);\nservices.other;\nreturn process.env.HOME + require('fs');";
   const { told } = startScript(text, 'services: typeof _dsl.services', 'require: (name: string) => unknown');
   expect(await told(URI)).toEqual([]);
+});
+
+it('says nothing of params that are not the ones it was given', async () => {
+  const text = "for (const params of ['a']) params.title;\nconst given = params.id;\nconst { title } = given;\nreturn given.title;";
+  expect(await startScript(text, 'params: { id: string }').told(URI)).toEqual([]);
 });
 
 it('keeps what one script may name from every other text', async () => {

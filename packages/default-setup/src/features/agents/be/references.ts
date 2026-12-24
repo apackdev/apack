@@ -1,6 +1,6 @@
 // What the user attached to a message, as an agent is told of it: in words, as images, and as folders it may read.
 import { dirname, parse } from 'node:path';
-import { readMediaBuffer } from '@apackdev/sdk/utils';
+import { extractMediaRefs, readMediaBuffer } from '@apackdev/sdk/utils';
 import type { IdOf } from '@apackdev/sdk/define';
 import type { PageId } from '#features/pages/entities.ts';
 import { pagesService } from '#features/pages/service.ts';
@@ -18,10 +18,9 @@ export interface Attached {
 
 export function readAttached({ files = [], context = [], images = [] }: MessageReferences = {}): Attached {
   const pictures = images.flatMap(({ url, name }) => {
-    const [, entityId, filename] = /^media:\/\/([^/]+)\/(.+)$/.exec(url) ?? [];
-    if (!entityId || !filename) return [];
-    const file = readMediaBuffer({ entityId, filename, alt: name, originalUrl: url });
-    return file ? [{ name: name || filename, mimeType: file.mimeType, data: file.data.toString('base64') }] : [];
+    const [ref] = extractMediaRefs(url);
+    const file = ref && readMediaBuffer(ref);
+    return file ? [{ name: name || ref.filename, mimeType: file.mimeType, data: file.data.toString('base64') }] : [];
   });
   return {
     text: [

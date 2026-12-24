@@ -69,7 +69,7 @@ it('leaves one that can be chosen, and says why', async () => {
   expect(inside('Codex', '[role="switch"]').matches(':disabled')).toBe(false);
 });
 
-it('keeps what an agent is called once the user pauses, and nothing of a field that was emptied', async () => {
+it('keeps what an agent is called once the user pauses or the page closes, and nothing of a field that was emptied', async () => {
   const stored = await open({ agents: { codex: { program: '/opt/codex' } } });
   write(field('Codex', 'Name'), 'My coder');
   expect(settings.updates).toEqual([]);
@@ -79,6 +79,11 @@ it('keeps what an agent is called once the user pauses, and nothing of a field t
   write(field('Codex', 'Program'), ' ');
   await vi.advanceTimersByTimeAsync(500);
   expect(stored()).toEqual({ agents: { codex: { name: 'My coder' } } });
+
+  write(field('Codex', 'Name'), 'Its last name');
+  unmountAll();
+  await vi.runAllTimersAsync();
+  expect(stored()).toEqual({ agents: { codex: { name: 'Its last name' } } });
 });
 
 it('looks for an agent where the user just wrote that it is', async () => {

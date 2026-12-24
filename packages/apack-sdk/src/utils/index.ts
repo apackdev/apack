@@ -21,24 +21,11 @@ export {
 } from './paths.ts';
 
 // --- Media (direct) ---
-export {
-  extractMediaRefs,
-  copyMediaByRef,
-  rewriteMediaUrls,
-  copyFlatMedia,
-  resolveMedia,
-  readMediaBuffer,
-  storeMedia,
-  extractAndResolveImages,
-  extractImageParts,
-  stripMediaRefs,
-  restoreJsonMediaRefs,
-  restoreMarkdownMediaRefs,
-} from './media.ts';
-export type { MediaRef, ResolvedMedia, ImagePart } from './media.ts';
+export { extractMediaRefs, resolveMedia, readMediaBuffer, storeMedia, copyMediaByRef, restoreMediaRefs } from './media.ts';
+export type { MediaRef, ResolvedMedia } from './media.ts';
 
 // --- Export utilities (direct) ---
-export { writeExportJson, writeExportFile, stripInternalFields, toSlug, uniqueFilename } from './export.ts';
+export { writeExportJson, stripInternalFields } from './export.ts';
 
 // --- Content (direct) ---
 export { importCompiledContent, loadJSON, selectsAll, filterBySelection, registeredContentKeys, applyRecord } from './apply.ts';

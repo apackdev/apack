@@ -32,12 +32,6 @@ export interface AgentGoal {
   first?: IdOf;
 }
 
-/**
- * How far a turn is. `queued` waits for the thread's turn under way; `waiting` for the user's answer. The other three
- * are how one ends.
- */
-export type TurnState = 'queued' | 'running' | 'waiting' | 'done' | 'stopped' | 'failed';
-
 /** The tokens of a turn */
 export interface TurnUsage {
   /** Read, and not from the cache */

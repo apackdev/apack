@@ -7,7 +7,6 @@ export * from './compare-versions.ts';
 export { randomId, type RandomIdOptions } from './random-id.ts';
 export { escapeHtml } from './escape-html.ts';
 export { _pathSegmentProblem } from './path-segment.ts';
-export * from './change-mapping.ts';
 export * from './change-detection.ts';
 export { mergeText, keepSpelling } from './merge-text.ts';
 export * from './shortcut.ts';

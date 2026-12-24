@@ -23,10 +23,9 @@ lever on a surface host's startup: an extension that nothing has asked for shoul
 9s to 25s, and the recorded cause is that a fresh data dir now installs a pack — so a boot's pack work is
 already a visible share of the app's start, and it is all eager.
 
-**The raw material is already declared.** A feature states its `designation`, and systems are reached by
-role (`tell({ role: 'brain' }, …)`, `getDesignated`). "Activate the pack that plays this role, when
-something asks for the role" is an activation predicate derived from a declaration rather than a new concept
-a pack author has to learn.
+**The raw material is already declared.** A feature states its `designation`, and systems are reached by role
+(`tell({ role: 'flows' }, …)`, `getDesignated`). "Activate the pack that plays this role, when something asks for the
+role" is an activation predicate derived from a declaration rather than a new concept a pack author has to learn.
 
 ## Step 0 — the measurement that decides whether to proceed
 
