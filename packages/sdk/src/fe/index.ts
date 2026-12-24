@@ -41,7 +41,6 @@ export {
   focusUnlessCovered,
   isAnyMenuOpen,
   noticesCorner,
-  onMenuOpenChange,
   useTrackedMenuOpen,
   type NoticesCorner,
 } from './menu-state.ts';

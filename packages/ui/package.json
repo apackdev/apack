@@ -362,11 +362,6 @@
       "types": "./dist/design/Tooltip.d.ts",
       "default": "./dist/design/Tooltip.js"
     },
-    "./design/TrackedContextMenuRoot": {
-      "@apackdev/source": "./src/design/TrackedContextMenuRoot.ts",
-      "types": "./dist/design/TrackedContextMenuRoot.d.ts",
-      "default": "./dist/design/TrackedContextMenuRoot.js"
-    },
     "./design/Tree": {
       "@apackdev/source": "./src/design/Tree.ts",
       "types": "./dist/design/Tree.d.ts",

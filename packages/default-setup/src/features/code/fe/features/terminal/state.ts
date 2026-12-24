@@ -99,6 +99,8 @@ type CreateCallInput = {
   target: 'tab' | null;
   /** A command to run in it once it exists */
   command: string | null;
+  /** What gives it the keys as it is there (`terminalPool.askForKeys`). A script in the panel leaves them where they are */
+  keys: number | null;
 };
 
 export type CodeTerminalEvent =
@@ -214,6 +216,7 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
         const terminals = [...data.terminals.filter(({ id }) => id !== terminalInfo.id), terminalInfo];
         report({ type: 'TERMINALS_CHANGED', terminals });
         report({ type: 'TERMINAL_CREATED_FOR_WINDOW', terminalInfo, target: input.target });
+        if (input.keys !== null) terminalPool.focus(terminalInfo.id, { asked: input.keys });
         // Run pending command if set. Ended the way this shell ends a line (X6): a window cannot know
         // which shell is on the other end, so the descriptor carries it.
         if (input.command) {
@@ -282,12 +285,14 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
         },
         target: ev.target ?? null,
         command: ev.command ?? null,
+        keys: ev.target === 'tab' || !ev.command ? terminalPool.askForKeys() : null,
       });
     },
     'terminal.CLOSE': ({ terminalId }, { call }) => {
       call('close', { terminalId });
     },
     'terminal.RESTART': ({ terminalId }, { call }) => {
+      if (terminalPool.isShown(terminalId)) terminalPool.focus(terminalId, { isStarting: true });
       call('restart', { terminalId });
     },
     'terminal.INPUT': ({ terminalId, data: inputData }, { tell }) => {

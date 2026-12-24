@@ -536,6 +536,60 @@ it('asks its host about a paste that could run something, and pastes none that t
   expect(onPaste).toHaveBeenCalledOnce();
 });
 
+describe('who types in a terminal', () => {
+  const hasKeys = (view: ReturnType<typeof lastView>) => view.element.contains(document.activeElement);
+
+  it('goes on doing so in the shell that comes after it, and in what is drawn anew', async () => {
+    const info = terminal();
+    await drawn(info);
+    const attachment = terminalPool.attach(info.id, host())!;
+    attachment.focus();
+    terminalPool.describe({ ...info, ...ANOTHER });
+    await settled();
+    expect(views).toHaveLength(2);
+    expect(hasKeys(lastView()), 'the shell that came after it lost them').toBe(true);
+
+    attachment.release();
+    expect(hasKeys(lastView())).toBe(false);
+    terminalPool.attach(info.id, host());
+    expect(hasKeys(lastView()), 'they went with the host that was drawn anew').toBe(true);
+  });
+
+  it('does not take them from another that was asked for as its host went', async () => {
+    const [left, next] = [terminal(), terminal()];
+    await drawn(left);
+    const attachment = terminalPool.attach(left.id, host())!;
+    attachment.focus();
+    const typedIn = lastView();
+    terminalPool.focus(next.id);
+    attachment.release();
+    terminalPool.attach(left.id, host());
+    expect(hasKeys(typedIn)).toBe(false);
+
+    await drawn(next);
+    terminalPool.attach(next.id, host());
+    expect(hasKeys(lastView())).toBe(true);
+  });
+
+  it('has them in one with no shell once another starts there, and not where nothing was asked to', async () => {
+    const gone = { session: undefined, active: false, exited: { code: null, unreached: true } } as const;
+    const [left, started] = [terminal(gone), terminal(gone)];
+    for (const info of [left, started]) {
+      await drawn(info);
+      terminalPool.attach(info.id, host());
+    }
+    terminalPool.focus(left.id);
+    terminalPool.describe({ ...left, session: '9001-1700000000000', exited: undefined });
+    await settled();
+    expect(hasKeys(lastView())).toBe(false);
+
+    terminalPool.focus(started.id, { isStarting: true });
+    terminalPool.describe({ ...started, session: '9002-1700000000000', exited: undefined });
+    await settled();
+    expect(hasKeys(lastView())).toBe(true);
+  });
+});
+
 describe('what happens to a terminal that the person is told of', () => {
   const pressed = (key: string) => lastView().options.onKey!(new KeyboardEvent('keydown', { key }));
 

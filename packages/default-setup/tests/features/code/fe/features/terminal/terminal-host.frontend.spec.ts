@@ -4,10 +4,12 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { nextTick } from 'vue';
 // oxlint-disable-next-line apack/terminal-view -- what a view tells a host has its types
 import type { CommandRecord } from '@apackdev/terminal-view';
+import { sessionNumber } from '@apackdev/sdk/fe';
 import { byRole, settle } from '@apackdev/sdk/testing/fe';
 import { terminalPool } from '#features/code/fe/utils/terminal-pool.ts';
 import { button, focused, press } from '../../../../../_support/page.ts';
 import { choose, pressButton, writeIn } from '../../_support/on-screen.ts';
+import { terminalInfo } from '../../_support/terminal-host.ts';
 import { showTerminal } from '../../_support/terminals.ts';
 import { lastView } from '../../_support/terminal-view.ts';
 
@@ -103,6 +105,71 @@ async function marks(...commands: CommandRecord[]) {
   lastView().options.onCommands?.(commands);
   await nextTick();
 }
+
+describe('a terminal that somebody opens', () => {
+  const NEXT = terminalInfo('term-2');
+  const hasKeys = () => lastView().element.contains(document.activeElement);
+  const leaveIt = () => (document.activeElement as HTMLElement).blur();
+
+  it.each([
+    ['in the panel', {}],
+    ['in a tab', { target: 'tab' }],
+    ['in a tab, for a command', { target: 'tab', command: 'claude --resume 1' }],
+  ])('has the keys as soon as it is there: %s', async (_name, more) => {
+    const h = await showTerminal();
+    h.tell('terminal', { type: 'terminal.CREATE', ...more });
+    await h.latestAsk('CREATE').answer(NEXT);
+    await settle();
+    expect(lastView().session).toBe(sessionNumber(NEXT.session!));
+    expect(hasKeys()).toBe(true);
+  });
+
+  it('leaves them where they are for a script in the panel, and once somebody has gone on elsewhere', async () => {
+    const h = await showTerminal();
+    h.tell('terminal', { type: 'terminal.CREATE', command: 'npm test' });
+    await h.latestAsk('CREATE').answer(NEXT);
+    await settle();
+    expect(lastView().session).toBe(sessionNumber(NEXT.session!));
+    expect(hasKeys()).toBe(false);
+
+    h.tell('terminal', { type: 'terminal.CREATE' });
+    page().dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    const third = terminalInfo('term-3');
+    await h.latestAsk('CREATE').answer(third);
+    await settle();
+    expect(lastView().session).toBe(sessionNumber(third.session!));
+    expect(hasKeys()).toBe(false);
+  });
+
+  it('has them where it is moved to, and where another shell starts in it', async () => {
+    const h = await showTerminal();
+    h.send({ type: 'OPEN_TERMINAL_IN_TAB', terminalId: h.info.id });
+    await settle();
+    expect(hasKeys()).toBe(true);
+    leaveIt();
+    h.send({ type: 'MOVE_TERMINAL_TO_PANEL', terminalId: h.info.id });
+    await settle();
+    expect(hasKeys()).toBe(true);
+
+    leaveIt();
+    await h.menu();
+    await choose('Restart terminal');
+    h.tell('terminal', { type: 'terminal.RESTARTED', data: { ...h.info, session: '9001-1700000000000' } });
+    await settle();
+    expect(lastView().session).toBe(9001);
+    expect(hasKeys()).toBe(true);
+  });
+
+  it('has none once it comes to be shown, where it was restarted while nobody saw it', async () => {
+    const h = await showTerminal();
+    await h.list(h.info, NEXT);
+    h.tell('terminal', { type: 'terminal.RESTART', terminalId: NEXT.id });
+    h.tell('terminal', { type: 'terminal.CLOSED', data: { terminalId: h.info.id } });
+    await settle();
+    expect(lastView().session).toBe(sessionNumber(NEXT.session!));
+    expect(hasKeys()).toBe(false);
+  });
+});
 
 describe('the commands that were run in a terminal', () => {
   const rows = () => [...page().querySelectorAll('ul[aria-label="Commands"] > li')].map((row) => row as HTMLElement);

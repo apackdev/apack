@@ -1,15 +1,9 @@
 // Code surface starts its panel children directly via `@apackdev/state` `starts`, so components read and send
 // straight to each child handle and every child ask crosses the surface's system port with full sender identity.
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it } from 'vitest';
 import type { RepositoryChange } from '@apackdev/git';
+import codeState from '#features/code/fe/state.ts';
 import { startMachine } from '../_support/asks.ts';
-
-vi.mock('#features/code/fe/utils/terminal-pool.ts', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('#features/code/fe/utils/terminal-pool.ts')>()),
-  terminalPool: { dispose: vi.fn(), syncProcesses: vi.fn(), disposeAll: vi.fn(), setCopyOnSelect: vi.fn(), setViewSettings: vi.fn() },
-}));
-
-const codeState = (await import('#features/code/fe/state.ts')).default;
 
 let h: ReturnType<typeof startMachine<any, any>> | undefined;
 afterEach(() => {

@@ -161,9 +161,9 @@ function createNamedWatches(stopped: (why: string) => void): FileWatches {
  * its file going (a `rename` event) therefore calls `receive` itself.
  */
 function createKqueueWatches(stopped: (why: string) => void): FileWatches {
-  type Identity = { readonly ino: number; readonly dev: number; readonly mtimeMs: number; readonly size: number };
-  const identityOf = (stats: fs.Stats | undefined): Identity | undefined =>
-    stats && { ino: stats.ino, dev: stats.dev, mtimeMs: stats.mtimeMs, size: stats.size };
+  // Read exactly: a file's number may have 64 bits, and rounded to a double two files made one after the other have the same
+  const whichFile = ({ dev, ino }: fs.BigIntStats): string => `${dev}:${ino}`;
+  const identityOf = (stats: fs.BigIntStats): string => `${whichFile(stats)}:${stats.mtimeNs}:${stats.size}`;
   let failed = false;
   // Each held watch's key, and whether it has reported its file being replaced or deleted
   let held = new Map<string, { receive: () => void; gone: boolean }>();
@@ -180,12 +180,12 @@ function createKqueueWatches(stopped: (why: string) => void): FileWatches {
     hold(files) {
       if (failed) return;
       const wanted: InputSubscription[] = [];
-      const fresh: Array<{ file: string; identity: Identity; receive: () => void }> = [];
+      const fresh: Array<{ file: string; identity: string; receive: () => void }> = [];
       const receivers = new Map<string, () => void>();
       for (const { file, receive } of files) {
-        const identity = identityOf(fs.statSync(file, { throwIfNoEntry: false }));
-        if (!identity) continue;
-        const key = JSON.stringify([file, identity.ino, identity.dev]);
+        const stats = fs.statSync(file, { bigint: true, throwIfNoEntry: false });
+        if (!stats) continue;
+        const key = JSON.stringify([file, whichFile(stats)]);
         wanted.push({
           key,
           path: file,
@@ -197,7 +197,7 @@ function createKqueueWatches(stopped: (why: string) => void): FileWatches {
           },
         });
         receivers.set(key, receive);
-        if (!held.has(key)) fresh.push({ file, identity, receive });
+        if (!held.has(key)) fresh.push({ file, identity: identityOf(stats), receive });
       }
       try {
         subscriptions.hold(wanted);
@@ -213,10 +213,10 @@ function createKqueueWatches(stopped: (why: string) => void): FileWatches {
       const polled = fs.promises.stat(fresh[0]!.file).catch(() => undefined);
       for (const { file, identity, receive } of fresh) {
         void polled
-          .then(() => fs.promises.stat(file))
+          .then(() => fs.promises.stat(file, { bigint: true }))
           .then(identityOf, () => undefined)
           .then((now) => {
-            if (failed || JSON.stringify(now) !== JSON.stringify(identity)) receive();
+            if (failed || now !== identity) receive();
           });
       }
     },

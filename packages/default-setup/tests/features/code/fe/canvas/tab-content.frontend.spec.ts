@@ -15,10 +15,6 @@ vi.mock('@apackdev/ui/components/tiptap/TiptapEditor', async () => {
   const { h: element } = await import('vue');
   return { default: { render: () => element('div', { 'data-rich-text': '' }) } };
 });
-vi.mock('#features/code/fe/utils/terminal-pool.ts', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('#features/code/fe/utils/terminal-pool.ts')>()),
-  terminalPool: { dispose: vi.fn(), syncProcesses: vi.fn(), disposeAll: vi.fn(), setCopyOnSelect: vi.fn(), setViewSettings: vi.fn() },
-}));
 const { default: TabContent } = await import('#features/code/fe/canvas/TabContent.vue');
 
 const FOLDER = '/work';

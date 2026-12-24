@@ -1,6 +1,6 @@
 // The list of terminals beside the one that is shown: what it says of each, and what a person does with them, over the real
 // states of Code.
-import { expect, it, vi } from 'vitest';
+import { expect, it, onTestFinished, vi } from 'vitest';
 import { settle } from '@apackdev/sdk/testing/fe';
 import TerminalList from '#features/code/fe/features/terminal/TerminalList.vue';
 import { terminalPool } from '#features/code/fe/utils/terminal-pool.ts';
@@ -8,20 +8,6 @@ import { press } from '../../../../../_support/page.ts';
 import { click } from '../../../../../_support/pointer.ts';
 import { buttonOf, choose, menuOf, row, rows, writeIn } from '../../_support/on-screen.ts';
 import { showPanel, type PanelGiven } from '../../_support/panel.ts';
-
-vi.mock('#features/code/fe/utils/terminal-pool.ts', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('#features/code/fe/utils/terminal-pool.ts')>()),
-  terminalPool: {
-    focus: vi.fn(),
-    noteExit: vi.fn(),
-    describe: vi.fn(),
-    dispose: vi.fn(),
-    disposeAll: vi.fn(),
-    syncProcesses: vi.fn(),
-    setCopyOnSelect: vi.fn(),
-    setViewSettings: vi.fn(),
-  },
-}));
 
 /** The list, with three terminals of which the panel shows the first. The person says yes to what they are asked */
 async function show(given: PanelGiven = {}) {
@@ -33,9 +19,12 @@ async function show(given: PanelGiven = {}) {
   );
   h.send({ type: 'SHOW_TERMINAL', terminalId: 'a' });
   await settle();
-  vi.mocked(terminalPool.focus).mockClear();
+  const focus = vi.spyOn(terminalPool, 'focus');
+  onTestFinished(() => focus.mockRestore());
   return {
     ...h,
+    /** The ids of those that were given the keys, since this was last asked */
+    typedIn: () => focus.mock.calls.splice(0).map(([id]) => id),
     /** The ids of those that were asked to be closed, in that order */
     closed: () => h.asksOf('CLOSE').map(({ event }) => event.terminalId),
     /** The questions that were asked before */
@@ -76,25 +65,27 @@ it('shows the one that is pressed, which has the keys, and in its tab if it is i
   await settle();
   expect(h.data().panelTerminal).toEqual({ id: 'b', isExpanded: true });
   expect(current()).toEqual(['server']);
+  expect(h.typedIn()).toEqual(['b']);
 
   h.send({ type: 'OPEN_TERMINAL_IN_TAB', terminalId: 'c' });
   await h.open('/work/repo/notes.md');
+  h.typedIn();
   click(terminal('harbour'));
   await settle();
   expect(h.inFront()).toBe('harbour');
   expect(current(), 'the panel goes on showing its own').toEqual(['server']);
-  expect(vi.mocked(terminalPool.focus).mock.calls).toEqual([['b'], ['c']]);
+  expect(h.typedIn()).toEqual(['c']);
 });
 
 it('is walked with the arrows from the one that is shown, and shows the one that Enter is pressed on', async () => {
   const h = await show();
   h.send({ type: 'SHOW_TERMINAL', terminalId: 'b' });
   await settle();
-  vi.mocked(terminalPool.focus).mockClear();
+  h.typedIn();
   document.querySelector<HTMLElement>('[role="tree"]')!.focus();
   await press('ArrowDown');
   expect(h.data().panelTerminal.id, 'whoever walks past one has not asked for it').toBe('b');
-  expect(terminalPool.focus).not.toHaveBeenCalled();
+  expect(h.typedIn()).toEqual([]);
   await press('Enter');
   expect(h.data().panelTerminal.id).toBe('c');
 });
