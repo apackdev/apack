@@ -5,7 +5,7 @@
         <template #icon><RunState :status="run.status" :error="run.error" /></template>
         <template v-if="!isOfOneFlow"> <span class="text-fg">{{ run.label }}</span>{{ ' ' }} </template>
         <span :class="!isOfOneFlow && 'text-xs text-fg-subtle'">{{
-          run.within ? `In ${run.within.label}` : eventInWords(catalog, run.event ?? '')
+          run.within ? `In ${run.within.label}` : startInWords(catalog, run)
         }}</span>
         <span v-if="run.error" class="block truncate text-xs text-danger">{{ run.error }}</span>
         <template #after>
@@ -28,7 +28,7 @@ import RowButton from '@apackdev/ui/design/RowButton';
 import { formatDateTime, formatDuration, formatRelativeTime } from '@apackdev/ui/format';
 import { Square } from 'lucide-vue-next';
 import { useFeature } from '#generated/fe.ts';
-import { eventInWords, type FlowCatalog } from '../model/catalog.ts';
+import { startInWords, type FlowCatalog } from '../model/catalog.ts';
 import type { RunSummary } from '../run/history.ts';
 import RunState from './RunState.vue';
 

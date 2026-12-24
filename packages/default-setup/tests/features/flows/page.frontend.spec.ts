@@ -133,7 +133,7 @@ describe('what the flows did', () => {
     await runNow({ id: ANSWER, ...document('Answer the door', code('wait', 'await new Promise(() => {});')) });
     byRole('radio', 'Runs').click();
     const slow = await runRow('Answer the door');
-    expect(slow.textContent).toContain('Someone rang');
+    expect(slow.textContent).toContain('Run by hand');
     expect(stateOf(slow)).toBe('Running');
     byRole('button', 'Stop Answer the door').click();
     await settles(() => expect(stateOf(slow)).toBe('Stopped'));
@@ -198,6 +198,7 @@ describe('what the flows did', () => {
     });
     byRole('radio', 'Runs').click();
     const failed = await runRow('Broken');
+    expect(failed.textContent).toContain('Someone rang');
     expect(attention.updates.at(-1)).toMatchObject({ value: [{ title: 'Broken' }] });
     failed.querySelector('button')!.click();
     await settles(() => expect(attention.updates.at(-1)).toMatchObject({ value: [] }));

@@ -218,7 +218,7 @@ export function createFlowEngine({ tools, clock = realClock, warn = () => {}, fa
     runNow(flow, trigger, payload) {
       if (isClosed) throw new Error('Flows are not running');
       const name = 'event' in trigger.on ? trigger.on.event : SCHEDULED;
-      return start(flow, trigger, { event: { name, payload }, chain: [] }).id;
+      return start(flow, trigger, { event: { name, payload, isByHand: true }, chain: [] }).id;
     },
     stop(runId) {
       const run = runs.get(runId);

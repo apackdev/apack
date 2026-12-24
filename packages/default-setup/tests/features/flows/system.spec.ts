@@ -47,7 +47,7 @@ describe('something that happens', () => {
     flows.emit('rang', { n: 2 });
     await settles(() => expect(of(id)).toEqual(['completed']));
     const [ran] = runs({ flow: id, limit: 1 });
-    expect(ran).toMatchObject({ flow: id, label: 'Double', event: 'rang' });
+    expect(ran).toMatchObject({ flow: id, label: 'Double', event: { name: 'rang' } });
     expect(run({ id: ran!.id })).toMatchObject({
       triggerId: 'start',
       event: { name: 'rang', payload: { n: 2 } },

@@ -53,7 +53,7 @@ import Tree, { type TreeNode } from '@apackdev/ui/design/Tree';
 import { formatDateTime, formatDuration } from '@apackdev/ui/format';
 import { History, Square } from 'lucide-vue-next';
 import { useFeature } from '#generated/fe.ts';
-import { eventInWords } from '../model/catalog.ts';
+import { startInWords } from '../model/catalog.ts';
 import { FlowIcon } from './icons.ts';
 import RunResult from './RunResult.vue';
 import RunState from './RunState.vue';
@@ -74,10 +74,7 @@ useSeen(
 usePlace<{ runs: object }>().breadcrumbs(() => [{ label: 'Runs', to: { name: 'runs', params: {} } }, { label: tree.data?.label }]);
 
 const flowId = computed(() => (tree.data?.kind === 'flow' ? tree.data.flowId : undefined));
-const startedOn = computed(() => {
-  const event = tree.data?.kind === 'flow' ? tree.data.event : undefined;
-  return event && catalog.data && eventInWords(catalog.data, event.name);
-});
+const startedOn = computed(() => tree.data?.kind === 'flow' && catalog.data && startInWords(catalog.data, tree.data));
 
 const nodeOf = (node: RunTree): TreeNode<RunTree> => ({
   id: node.id,
