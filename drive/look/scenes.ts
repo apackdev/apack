@@ -418,7 +418,7 @@ export const SCENES: readonly Scene[] = [
     name: 'one row, a notice',
     async open(page) {
       await openFirstRow(page);
-      await press(page, 'Copy the ID');
+      await press(page, 'Copy ID');
       await notices(page).getByRole('button', { name: 'Dismiss' }).waitFor(SOON);
     },
     // It may have gone by itself

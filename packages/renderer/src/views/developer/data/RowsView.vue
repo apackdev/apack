@@ -5,8 +5,8 @@
       <div class="flex min-h-9 shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-line px-3 py-1">
         <SearchBox
           v-model="filter"
-          :label="`Find rows of ${place.type}`"
-          placeholder="Find rows: words, -without, field:word"
+          :label="`Search ${place.type} rows`"
+          placeholder="Search rows: word, -exclude, field:word"
           size="sm"
           class="min-w-32 max-w-96 flex-1"
           :loading="rows.status === 'loading'"
@@ -27,11 +27,11 @@
         />
       </div>
 
-      <EmptyState v-if="rows.error" class="flex-1" title="The rows can't be shown" :text="rows.error" />
+      <EmptyState v-if="rows.error" class="flex-1" title="Couldn't load the rows" :text="rows.error" />
       <DataTable
         v-else-if="rows.data && rows.data.rows.length > 0"
         class="min-h-0 flex-1"
-        :label="`Rows of ${place.type}`"
+        :label="`${place.type} rows`"
         :fields="rows.data.fields"
         :rows="rows.data.rows"
         :selected="rows.data.rows.findIndex(({ id }) => id === place.id)"
@@ -44,7 +44,7 @@
       />
       <EmptyState v-else-if="nothing" class="flex-1" v-bind="nothing" />
       <p v-if="rows.data?.searched !== undefined" class="border-t border-line px-3 py-1.5 text-xs text-fg-subtle">
-        Looked through the first {{ formatCount(rows.data.searched) }}. A query looks through all of them.
+        Only the first {{ formatCount(rows.data.searched) }} rows were searched. To search all of them, use a query.
       </p>
     </div>
 
@@ -134,9 +134,9 @@ watch(
 const nothing = computed(() => {
   const { type, filter: asked, isInTrash } = props.place;
   if (rows.data === undefined || (rows.data && rows.data.total > 0)) return undefined;
-  if (rows.data === null) return { title: `There is no type ${type}`, text: 'The pack that declares it is gone.' };
-  if (asked) return { title: 'No row has that', text: 'Each word is looked for in every field, or in one alone: field:word' };
-  return { title: isInTrash ? 'Nothing in the trash' : 'There are none yet' };
+  if (rows.data === null) return { title: `No type named ${type}`, text: 'The pack that declares it may be turned off or removed.' };
+  if (asked) return { title: 'No matching rows', text: 'Every word has to be somewhere in the row. To search one field, type field:word.' };
+  return { title: isInTrash ? 'No rows in the trash' : 'No rows yet' };
 });
 
 const width = usePanelSize('row-details', { initial: 360, min: 240, max: 720 });

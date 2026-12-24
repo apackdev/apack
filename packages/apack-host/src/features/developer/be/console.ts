@@ -12,7 +12,7 @@ const ANSWER_LENGTH = 8_000_000;
 /** A query was stopped, for holding up the app too long */
 export class QueryTooLongError extends Error {
   constructor(ms: number) {
-    super(`Stopped after ${ms / 1000} seconds: nothing else in the app runs while a query does.`);
+    super(`Stopped after ${ms / 1000} seconds, because everything else in apack waits while a query runs.`);
     this.name = 'QueryTooLongError';
   }
 }
@@ -27,7 +27,7 @@ export async function runCode({ kind, code, isUnlimited = false, limit }: CodeRe
       : await (isUnlimited ? runQueryCode(code, scope) : withinTime(queryTime, () => runQueryCode(code, scope)));
   const ms = performance.now() - startedAt;
   if (kind === 'query' && isUnrun(result)) {
-    throw new Error('This query was not run. End it with what it should answer: pickAll(), pick([…]), ids(), count() or explain().');
+    throw new Error("This query wasn't run. End it with what it should return: pickAll(), pick([…]), ids(), count() or explain().");
   }
   return { ...answerOf(result, limit), ms };
 }

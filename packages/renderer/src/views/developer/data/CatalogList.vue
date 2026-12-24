@@ -2,11 +2,11 @@
   <div class="flex h-full flex-col bg-base">
     <div class="flex items-center gap-1 p-2">
       <SearchBox v-model="query" label="Search types, fields and links" placeholder="Search" size="sm" />
-      <IconButton :icon="ListCollapse" label="Close all" size="sm" :disabled="open.length === 0" @click="open = []" />
+      <IconButton :icon="ListCollapse" label="Collapse all" size="sm" :disabled="open.length === 0" @click="open = []" />
     </div>
     <div class="min-h-0 flex-1 overflow-y-auto px-1 pb-2">
       <Tree
-        label="What the database holds"
+        label="Database"
         :nodes="nodes"
         :expanded="query.trim() ? nodes.map(({ id }) => id) : open"
         :selection="chosen"
@@ -19,7 +19,7 @@
             {{ formatCount(countOf(node)!) }}
           </span>
         </template>
-        <template #empty><p class="px-2 py-4 text-center text-sm text-fg-subtle">Nothing here is called that</p></template>
+        <template #empty><p class="px-2 py-4 text-center text-sm text-fg-subtle">No matches</p></template>
       </Tree>
     </div>
   </div>

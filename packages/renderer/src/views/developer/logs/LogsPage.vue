@@ -5,24 +5,24 @@
       <SearchBox
         v-model="text"
         class="max-w-72"
-        label="Find lines"
-        placeholder="Find lines: words, -without, source:word"
+        label="Search the log"
+        placeholder="Search: word, -exclude, source:word"
         size="sm"
         :loading="page.status === 'loading'"
       />
       <Segmented v-model="level" label="Level" hide-label size="sm" :options="levels" />
-      <Popover label="Sources to leave out" content-class="w-80 p-3">
+      <Popover label="Hidden sources" content-class="w-80 p-3">
         <template #trigger>
           <Button variant="ghost" size="sm" :icon="EyeOff">{{
-            hidden.length === 0 ? 'Sources' : `${formatCount(hidden.length)} left out`
+            hidden.length === 0 ? 'Sources' : `${formatCount(hidden.length)} hidden`
           }}</Button>
         </template>
         <TagField
           v-model="hidden"
-          label="Leave out"
+          label="Hidden sources"
           allow-new
           placeholder="A source, or debug.*"
-          hint="What these log is not shown. * stands for anything."
+          hint="Lines from these sources are hidden. * matches anything."
           :options="page.data?.sources.map(({ name }) => ({ name }))"
         />
       </Popover>
@@ -30,22 +30,22 @@
       <Button v-if="after !== undefined" variant="ghost" size="sm" :icon="History" @click="after = undefined">Show earlier lines</Button>
       <Button v-else variant="ghost" size="sm" :icon="Eraser" :disabled="!lines.length" @click="clear">Clear</Button>
       <Button variant="ghost" size="sm" :icon="Copy" :disabled="!lines.length" @click="copyLines">Copy</Button>
-      <IconButton :icon="FolderOpen" label="Show the file" size="sm" :disabled="!page.data" @click="showFile" />
+      <IconButton :icon="FolderOpen" label="Show log file" size="sm" :disabled="!page.data" @click="showFile" />
     </div>
 
-    <EmptyState v-if="page.error" class="flex-1" title="The log can't be read" :text="page.error" />
+    <EmptyState v-if="page.error" class="flex-1" title="Couldn't read the log" :text="page.error" />
     <div v-else-if="!page.data" class="flex flex-1 items-center justify-center text-fg-subtle"
-      ><Spinner size="lg" label="Reading the log"
+      ><Spinner size="lg" label="Loading the log"
     /></div>
     <EmptyState
       v-else-if="page.data.total === 0"
       class="flex-1"
-      :title="after === undefined ? 'Nothing was logged yet' : 'Nothing was logged since'"
-      text="What is logged from now on is shown here as it comes."
+      :title="after === undefined ? 'No log lines yet' : 'No new log lines'"
+      text="New lines appear here as they are logged."
     />
-    <EmptyState v-else-if="lines.length === 0" class="flex-1" :title="isLookingFor ? 'No line has that' : 'All of it is left out'">
-      <Button v-if="isLookingFor" @click="showEvery">Show every line</Button>
-      <Button v-else @click="hidden = []">Leave nothing out</Button>
+    <EmptyState v-else-if="lines.length === 0" class="flex-1" :title="isLookingFor ? 'No matching lines' : 'All lines are hidden'">
+      <Button v-if="isLookingFor" @click="showEvery">Show all lines</Button>
+      <Button v-else @click="hidden = []">Show all sources</Button>
     </EmptyState>
     <ContextMenu v-else :items="menuOf" label="Actions for this line">
       <div class="min-h-0 flex-1 overflow-y-auto" @scroll="onScroll">
@@ -61,13 +61,13 @@
               @toggle="open.has(line.id) ? open.delete(line.id) : open.add(line.id)"
             />
             <li v-if="isStart(index)" class="flex items-center gap-2 border-b border-line px-3 py-1 text-xs text-fg-subtle">
-              <ArrowUp :size="12" aria-hidden="true" /> apack was started again
+              <ArrowUp :size="12" aria-hidden="true" /> apack restarted
             </li>
           </template>
         </ol>
         <p v-if="page.data.matching > lines.length" class="px-3 py-3 text-center text-xs text-fg-subtle">
-          The newest {{ formatCount(lines.length) }} of {{ formatCount(page.data.matching, 'line') }}.
-          {{ limit < MOST ? '' : 'Look for something to see older ones.' }}
+          Showing the newest {{ formatCount(lines.length) }} of {{ formatCount(page.data.matching, 'line') }}.
+          {{ limit < MOST ? '' : 'Search to find older ones.' }}
         </p>
       </div>
     </ContextMenu>
@@ -114,7 +114,7 @@ const MORE = 700;
 const MOST = 5_000;
 
 const LOGS: { value: LogName; label: string }[] = [
-  { value: 'app', label: 'App' },
+  { value: 'app', label: 'Backend' },
   { value: 'window', label: 'Windows' },
   { value: 'main', label: 'Main process' },
 ];
@@ -205,14 +205,14 @@ function menuOf(clicked: Element): MenuItem[] {
   if (!line) return [];
   const { source } = line;
   return [
-    { label: 'Copy the line', icon: Copy, run: () => void copyText(lineText(line), 'the line') },
+    { label: 'Copy line', icon: Copy, run: () => void copyText(lineText(line), 'the line') },
     { label: 'Copy as JSON', icon: Braces, run: () => void copyText(lineJson(line), 'the line as JSON') },
     ...(source === undefined
       ? []
       : ([
           { separator: true },
           { label: `Show only ${source}`, icon: Filter, run: () => (text.value = `source:"${source}"`) },
-          { label: `Leave out ${source}`, icon: EyeOff, run: () => (hidden.value = [...new Set([...hidden.value, source])]) },
+          { label: `Hide ${source}`, icon: EyeOff, run: () => (hidden.value = [...new Set([...hidden.value, source])]) },
         ] satisfies MenuItem[])),
   ];
 }
