@@ -115,23 +115,21 @@ describe("when a session's holder is told of it", () => {
     ]);
   });
 
-  it('is never, for what the shell that a recording brought back had said', async () => {
-    const statuses = [done('of the one before', 4), done('of its own', 6)];
-    const { held, session } = await opened(
-      () => [
-        { ...ATTACHED, statuses },
-        { kind: 'title', title: 'its own' },
-      ],
-      {
-        sessions: [LISTED],
-        options: { record: folder, restore: true },
-      },
-    );
+  // Nobody says again what a new shell has called itself by then, or that it took back the name from before it
+  it.each([
+    ['the name it has', 'early'],
+    ['that it has none', ''],
+  ])('is first of all, for one that a recording was brought back in: %s, and not what the shell before was doing', async (_, title) => {
+    const { held, session } = await opened(() => ({ ...ATTACHED, statuses: [done('of the one before', 4), done('of its own', 6)] }), {
+      sessions: [{ ...LISTED, title }],
+      options: { record: folder, restore: true },
+    });
     expect(session.restored).toBe(true);
-    await held.isTitled('its own');
+    await held.hears((event) => event.kind === 'programStatus', 'What it is doing');
     expect(held.events).toEqual([
+      { kind: 'title', title },
+      { kind: 'cwdChanged', cwd: '/somewhere' },
       { kind: 'programStatus', record: done('of its own', 6) },
-      { kind: 'title', title: 'its own' },
     ]);
   });
 

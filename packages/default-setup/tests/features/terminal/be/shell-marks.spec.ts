@@ -36,6 +36,13 @@ function marks(output: string): string[] {
     .filter((mark) => /^(?:133|633|7);/.test(mark));
 }
 
+/** Every name that `output` gives the terminal, in order: an empty one takes back what it had */
+const names = (output: string) =>
+  output
+    .split(`${ESCAPE}]2;`)
+    .slice(1)
+    .map((rest) => rest.slice(0, rest.indexOf(BELL)));
+
 /** The marks that say where a command's output begins and how it ended, which a hook prints whether or not it has a key */
 const boundaries = (output: string) => marks(output).filter((mark) => /^133;[CD]/.test(mark));
 
@@ -124,6 +131,11 @@ function vouchesForItsCommands(shell: StartedShell): void {
     expect(between(output, 'S;2', 'F;2')).toContain('42');
     expect(between(output, 'F;2', 'A;3')).not.toContain('$ ');
     expect(between(output, 'A;3', 'S;4')).toContain('$ ');
+  });
+
+  it("takes back the name the terminal had before it, and then has the user's configuration give it one", async () => {
+    expect(names(await shell.typed("PS1='$ '\n", ['true']))).toEqual(['']);
+    expect(names(await shell.typed("PS1='$ '\nprintf '\\033]2;theirs\\007'\n", ['true']))).toEqual(['', 'theirs']);
   });
 
   it('reports no command for a prompt drawn again with nothing typed', async () => {

@@ -58,20 +58,24 @@ describe.skipIf(!RUNS_SHELLS)("a terminal's recording", () => {
     ).reads((lines) => lines.includes('the old one') && lines.indexOf('the new one') > lines.indexOf('the old one'));
   });
 
-  it('brings back nothing that the shell before had said of itself', async () => {
+  it.each([
+    ['the name that the new shell gives itself', 'new'],
+    ['no name once the new shell has taken back the one before', ''],
+  ])('leaves the terminal %s, and nothing of what the shell before it was doing', async (_, name) => {
     const record = recording();
     const terminals = service();
-    const says = (name: string) => running(`printf '\\033]7501;state=done:id=${name}\\033\\\\'; ${title(name)}; read rest`);
+    const says = (id: string, called: string) => running(`printf '\\033]7501;state=done:id=${id}\\033\\\\'; ${title(called)}; read rest`);
     const first = holder();
-    const before = await terminals.open({ ...says('old'), record }, first.listeners);
+    const before = await terminals.open({ ...says('old', 'old'), record }, first.listeners);
     await first.isTitled('old');
     await before.terminate();
 
     const heard = holder();
-    await terminals.open({ ...says('new'), record, restore: true }, heard.listeners);
-    await heard.isTitled('new');
+    await terminals.open({ ...says('new', name), record, restore: true }, heard.listeners);
+    await heard.isTitled(name);
     await heard.hears((event) => event.kind === 'programStatus' && event.record.id === 'new', 'What it is doing');
-    expect(heard.events).toHaveLength(2);
+    expect(heard.events.filter(({ kind }) => kind === 'programStatus')).toHaveLength(1);
+    expect(heard.events.findLast(({ kind }) => kind === 'title')).toMatchObject({ title: name });
   });
 
   it('is done without when it cannot be read, and when it cannot be written', async () => {
