@@ -113,20 +113,22 @@ it('keeps the scripts among the settings of Code', async () => {
   ]);
 });
 
-it('closes all there were when the person was asked, and none that came since', async () => {
-  const answers = [() => false, () => true];
-  const h = await show(['a', 'b'], { confirm: () => answers.shift()!() });
+it('closes all there were when the person was asked, but for one that ended since, and none that came since', async () => {
+  const { promise, resolve: answer } = Promise.withResolvers<boolean>();
+  const answers = [false, promise];
+  const h = await show(['a', 'b', 'c'], { confirm: () => answers.shift()! });
   await choose(button('More actions'), 'Close all terminals…');
   expect(h.closed(), 'they said no').toEqual([]);
 
-  answers[0] = () => {
-    h.tell('terminal', { type: 'terminal.CREATE' });
-    void h.latestAsk('CREATE').answer(aTerminal('c'));
-    return true;
-  };
   await choose(button('More actions'), 'Close all terminals…');
-  expect(h.closed()).toEqual(['a', 'b']);
-  const question = { title: 'Close all 2 terminals?', action: 'Close all', danger: true };
+  h.tell('terminal', { type: 'terminal.CREATE' });
+  await h.latestAsk('CREATE').answer(aTerminal('d'));
+  h.tell('terminal', { type: 'terminal.CLOSED', data: { terminalId: 'b' } });
+  expect(h.closed(), 'they have yet to answer').toEqual([]);
+  answer(true);
+  await settle();
+  expect(h.closed()).toEqual(['a', 'c']);
+  const question = { title: 'Close all 3 terminals?', action: 'Close all', danger: true };
   expect(h.questions()).toMatchObject([question, question]);
 });
 

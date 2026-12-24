@@ -25,19 +25,18 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { Ellipsis, Plus, Server, Square, X } from 'lucide-vue-next';
+import { Ellipsis, Plus, Server, Square } from 'lucide-vue-next';
 import type { Read } from '@apackdev/state';
 import ContextMenu from '@apackdev/ui/design/ContextMenu';
 import Disclosure from '@apackdev/ui/design/Disclosure';
 import IconButton from '@apackdev/ui/design/IconButton';
 import Menu, { type MenuItem } from '@apackdev/ui/design/Menu';
-import { nameOfTerminal } from '#features/terminal/terminal-name.ts';
 import { useSettings, useState } from '#generated/fe.ts';
 import type { TerminalScript } from '../../../be/types.ts';
 import { useSectionsMenu } from '../../composables/useSectionsMenu.ts';
-import { confirmClose } from './closing.ts';
 import RunScriptPopover from './RunScriptPopover.vue';
 import type { TerminalInfo } from './state.ts';
+import { useClosing } from './useClosing.ts';
 
 /** The line over the terminals, under every panel of Code: it folds them, runs scripts in them and makes new ones */
 const { state: code, send: sendCode, child } = useState('code');
@@ -62,26 +61,13 @@ function run(script: TerminalScript) {
 }
 const runInNew = ({ label, command }: TerminalScript) => send({ type: 'terminal.CREATE', title: label, command });
 
-const asks = computed(() => settings.value?.confirmTerminalClose !== false);
+const { closingAll } = useClosing();
 const actions = computed((): MenuItem[] => [
   ...(settings.value?.terminalTargets ?? []).map(({ id, label }) => ({
     label: `New terminal on ${label}`,
     icon: Server,
     run: () => send({ type: 'terminal.CREATE', on: id }),
   })),
-  {
-    label: `Close all terminals${asks.value ? '…' : ''}`,
-    icon: X,
-    danger: true,
-    disabled: terminals.value.length === 0,
-    run: () => void closeAll(),
-  },
+  { ...closingAll(), disabled: terminals.value.length === 0 },
 ]);
-
-/** Those there are as it is chosen: one that comes while the person is asked was no part of the question */
-async function closeAll() {
-  const all = terminals.value;
-  if (asks.value && !(await confirmClose(...all.map(nameOfTerminal)))) return;
-  for (const { id } of all) send({ type: 'terminal.CLOSE', terminalId: id });
-}
 </script>

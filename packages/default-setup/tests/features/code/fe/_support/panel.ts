@@ -18,7 +18,7 @@ export interface PanelGiven {
   /** Settings of Code's, which has those of the terminals */
   code?: Record<string, unknown>;
   /** What the person says to every question, or what they say to each */
-  confirm?: boolean | (() => boolean);
+  confirm?: boolean | (() => boolean | Promise<boolean>);
   /** What the person writes where they are asked for a name */
   ask?: string;
 }
@@ -32,7 +32,7 @@ export async function showPanel(name: PanelType, panel: Component, { settings = 
     features: { 'default-setup/sourceControl': { trailersRemovedOnCommit: [], ...settings }, 'default-setup/code': code },
   });
   startFeTestRuntime({ prompts, settings: stored, stateSystem: quietShell() });
-  const h = await startCode({ baseDirectory: REPOSITORY });
+  const h = await startCode({ baseDirectory: REPOSITORY, settings: code });
   h.send({ type: 'SELECT_PANEL', panel: name });
   onTestFinished(() => {
     unmountAll();
@@ -66,7 +66,7 @@ export async function showPanel(name: PanelType, panel: Component, { settings = 
     reconnect: async () => {
       unmountAll();
       h.send({ type: 'SURFACE_STARTED', ownsAppLayout: true });
-      await h.latestAsk('GET_CODE_START').answer({ baseDirectory: REPOSITORY, openedDirectory: REPOSITORY, settings: {} });
+      await h.latestAsk('GET_CODE_START').answer({ baseDirectory: REPOSITORY, openedDirectory: REPOSITORY, settings: code });
       await draw();
     },
   };

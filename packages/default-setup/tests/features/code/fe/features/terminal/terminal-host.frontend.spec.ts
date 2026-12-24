@@ -510,7 +510,7 @@ describe('the menu of a terminal', () => {
 
   it('offers what can be done with it as it is now', async () => {
     const h = await showTerminal();
-    expect(await h.menu()).toEqual([...ALWAYS, 'Restart terminal', 'Close terminal']);
+    expect(await h.menu()).toEqual([...ALWAYS, 'Restart terminal', 'Close terminal…']);
     expect(byRole('menu', 'Actions for zsh')).toBeTruthy();
     expect(byRole('menuitem', 'Copy last command output').getAttribute('aria-disabled')).toBe('true');
     await choose('Select all');
@@ -518,19 +518,19 @@ describe('the menu of a terminal', () => {
     lastView().reportSelection(true);
     await marks(command(1, 'ls', { kind: 'exited', code: 0 }));
     await h.list({ ...h.info, recorded: true });
-    expect(await h.menu()).toEqual(['Copy', ...ALWAYS, 'Keep running after apack quits', 'Rewind…', 'Restart terminal', 'Close terminal']);
+    expect(await h.menu()).toEqual(['Copy', ...ALWAYS, 'Keep running after apack quits', 'Rewind…', 'Restart terminal', 'Close terminal…']);
     expect(byRole('menuitem', 'Copy last command output').getAttribute('aria-disabled')).toBeNull();
     await choose('Copy');
     expect(lastView().copies).toBe(1);
 
     // One on another machine is kept by the broker there, and nothing is recorded of it here
     await h.list({ ...h.info, kept: true, target: { id: 'tt_1', label: 'devbox', key: 'aaaaaaaaaaaa' } });
-    expect((await h.menu()).slice(-3)).toEqual(['Stop when apack quits', 'Restart terminal', 'Close terminal']);
+    expect((await h.menu()).slice(-3)).toEqual(['Stop when apack quits', 'Restart terminal', 'Close terminal…']);
     await choose('Clear');
 
     // Its shell has ended, so nothing is left to keep, and what it printed can still be gone back to
     await h.list({ ...h.info, recorded: true, active: false, exited: { code: 0 } });
-    expect((await h.menu()).slice(-3)).toEqual(['Rewind…', 'Restart terminal', 'Close terminal']);
+    expect((await h.menu()).slice(-3)).toEqual(['Rewind…', 'Restart terminal', 'Close terminal…']);
   });
 
   it('asks the backend for what is its to do', async () => {
@@ -546,7 +546,24 @@ describe('the menu of a terminal', () => {
     expect(await does('Keep running after apack quits')).toEqual([[to, { type: 'KEEP', terminalId, kept: true }]]);
     expect(await does('Rewind…')).toEqual([[to, { type: 'REWIND', terminalId }]]);
     expect(await does('Restart terminal')).toEqual([[to, { type: 'RESTART', terminalId }]]);
-    expect(await does('Close terminal')).toEqual([[to, { type: 'CLOSE', terminalId }]]);
+  });
+
+  const ASKED = ['Close terminal “zsh”?'];
+  it.each([
+    ['not where the person says no', { confirm: false }, 'Close terminal…', { closed: [], asked: ASKED }],
+    ['once the person agreed', { confirm: true }, 'Close terminal…', { closed: ['term-1'], asked: ASKED }],
+    [
+      'at once where the settings say so',
+      { settings: { confirmTerminalClose: false } },
+      'Close terminal',
+      { closed: ['term-1'], asked: [] },
+    ],
+  ])('closes it, %s', async (_when, given, label, expected) => {
+    const h = await showTerminal({}, given);
+    await h.menu();
+    await choose(label);
+    const closed = h.asksOf('CLOSE').map(({ event }) => event.terminalId);
+    expect({ closed, asked: h.prompts.confirmations.map(({ title }) => title) }).toEqual(expected);
   });
 
   it('pastes what is on the clipboard, as a paste', async () => {
