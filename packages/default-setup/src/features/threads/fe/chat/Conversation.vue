@@ -209,13 +209,16 @@ watch(visible, async () => {
   if (!visible.value.length) onRendered();
 });
 
-// What grows while its agent works is followed. What a reader opens in it is not: they are reading
+// What grows while its agent works is followed. What a reader opens in it is not: they are reading. Where the chat itself
+// is made smaller, by another surface or by the window, its end would be left under its edge
 watch(content, (element, _before, onCleanup) => {
   if (!element) return;
-  const observer = new ResizeObserver(() => {
-    if (props.isWorking) followEnd();
+  const box = scroller.value!;
+  const observer = new ResizeObserver((changes) => {
+    if (props.isWorking || changes.some(({ target }) => target === box)) followEnd();
   });
   observer.observe(element);
+  observer.observe(box);
   onCleanup(() => observer.disconnect());
 });
 
