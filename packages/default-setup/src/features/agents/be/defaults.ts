@@ -1,4 +1,4 @@
-// Which agent is meant where nobody named one.
+// What is meant where nobody said it: which agent, and whether it plans first.
 import { settingsOf } from '#generated/settings.ts';
 import type { AgentProvider } from './provider.ts';
 import { PROVIDERS } from './providers/index.ts';
@@ -11,6 +11,9 @@ export const agentOfNewThreads = (): AgentProvider => firstThatIsOn(settings().d
 
 /** The agent that gives short answers: the one that was chosen for them, or else the one of new threads */
 export const agentOfShortAnswers = (): AgentProvider => firstThatIsOn(settings().oneOffAgent, settings().defaultAgent, lastAgent());
+
+/** Whether the next turn of a thread plans: as the thread is set to, or else as new ones start */
+export const plansNext = (thread?: { plan?: boolean }): boolean => thread?.plan ?? settings().plansFirst;
 
 /** The first of them the app has and the user has not turned off, or else whichever there is */
 function firstThatIsOn(...ids: Array<string | undefined>): AgentProvider {

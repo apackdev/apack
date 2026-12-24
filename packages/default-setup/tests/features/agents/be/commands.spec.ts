@@ -286,6 +286,24 @@ describe('what a window reads', () => {
     await settles(() => expect(read()).toMatchObject([{ settings: held, plan: false, fixed: Object.keys(held) }, { plan: true }]));
   });
 
+  it('is whether the next turn plans as new threads do, for a thread where nothing was said yet of it', async () => {
+    const app = await openApp();
+    const one = chatWith(work, claude.provider);
+    const view = app.watchView<SessionInfo[]>('agents', 'sessions', { threadId: one.thread });
+    const plans = () => {
+      const update = view.updates.at(-1);
+      return update?.ok ? update.value.map(({ plan }) => plan) : [];
+    };
+    await settles(() => expect(plans()).toEqual([true]));
+    settings().set({ path: ['plansFirst'], value: false });
+    await settles(() => expect(plans()).toEqual([false]));
+    settings().set({ path: ['plansFirst'], value: true });
+    await settles(() => expect(plans()).toEqual([true]));
+
+    await app.asked('send', { threadId: one.thread, text: 'say hello' });
+    expect(await one.quiet()).toMatchObject({ plan: true });
+  });
+
   it('is what every agent took over the last days, once where a thread goes on from another', async () => {
     const app = await openApp();
     const view = app.watchView<UsageReport>('agents', 'usage', { today: Date.now() });
