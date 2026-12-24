@@ -257,6 +257,14 @@ describe('a context menu', () => {
     expect(items()).toEqual([]);
   });
 
+  it('is opened from the field that takes the keys of a terminal, which nobody sees', async () => {
+    const terminal = () => h('textarea', { id: 'keys', style: { opacity: 0 } });
+    await mount(ContextMenu, { items: [{ label: 'Clear' }] }, { default: () => list(terminal) });
+    expect(rightClick(document.getElementById('keys')!)).toBe(false);
+    await settle();
+    expect(items()).toEqual(['Clear']);
+  });
+
   it('is opened by a right click on the box of a row that can be checked', async () => {
     const box = () => h('input', { id: 'done', type: 'checkbox' });
     await mount(ContextMenu, { items: [{ label: 'Delete' }] }, { default: () => list(box) });
