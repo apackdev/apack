@@ -1,7 +1,7 @@
 <template>
   <div class="flex-shrink-0 border-t border-neutral-800">
     <!-- Collapsible header: a click anywhere on it folds the section, as pressing its title does -->
-    <ContextMenu :items="sectionMenuItems" label="Sections">
+    <ContextMenu :items="sections" label="Sections">
       <div
         role="presentation"
         class="flex items-center justify-between p-3 px-5 cursor-pointer hover:bg-neutral-800/60 transition-colors"
@@ -314,7 +314,7 @@ import { useStatusSeen } from './useStatusSeen.ts';
 import TerminalMenuExtras from './TerminalMenuExtras.vue';
 import TerminalRewind from './TerminalRewind.vue';
 import ContextMenu from '@apackdev/ui/design/ContextMenu';
-import { useSectionVisibilityMenu } from '#features/code/fe/composables/useSectionVisibilityMenu.ts';
+import { useSectionsMenu } from '#features/code/fe/composables/useSectionsMenu.ts';
 import type { TerminalScript } from '../../../be/types.ts';
 import type { TerminalAttachment } from '#features/code/fe/utils/terminal-pool.ts';
 
@@ -336,9 +336,7 @@ const terminalTargets = computed(() => storedCodeSettings.value?.terminalTargets
 
 const { getTerminalDisplayName } = useTerminalActions(send, confirmTerminalClose, closeTerminalOnTabClose);
 
-// Section visibility context menu
-const codeSettings = computed(() => code.value.data.settings);
-const sectionMenuItems = useSectionVisibilityMenu(codeSettings);
+const sections = useSectionsMenu();
 
 // Derived
 const activeTerminalInfo = computed(() => terminals.value.find((t: TerminalInfo) => t.id === panelTerminalId.value));
