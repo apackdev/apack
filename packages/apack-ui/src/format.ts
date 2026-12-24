@@ -82,15 +82,15 @@ export function formatSize(bytes: number): string {
   return `${size.toFixed(digits)} ${SIZE_UNITS[unit]}`;
 }
 
-/** How long something took: `850ms`, `1.2s`, `45s`, `1m 5s`, `2h 3m` */
+/** How long something took: `<0.1 s`, `0.7 s`, `45 s`, `1 min 5 s`, `2 h 3 min` */
 export function formatDuration(milliseconds: number): string {
-  if (milliseconds < 1000) return `${Math.round(milliseconds)}ms`;
-  if (milliseconds < 9950) return `${(milliseconds / 1000).toFixed(1)}s`;
+  if (milliseconds < 50) return '<0.1 s';
+  if (milliseconds < 9950) return `${(milliseconds / 1000).toFixed(1)} s`;
   const seconds = Math.round(milliseconds / 1000);
-  if (seconds < 60) return `${seconds}s`;
+  if (seconds < 60) return `${seconds} s`;
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m ${seconds % 60}s`;
-  return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+  if (minutes < 60) return `${minutes} min ${seconds % 60} s`;
+  return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
 }
 
 /** `1,234`, or with what is counted `1 file` and `1,234 files`; `plural` is for a word that takes more than an `s` */

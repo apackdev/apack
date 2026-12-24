@@ -196,11 +196,11 @@ test('an editor that can not be loaded says so, and comes with the window loaded
   await waitForAppReady(appPage);
   await app.waitForSurface(DEVELOPER);
   await openConsole(app, appPage);
-  await expect(appPage.getByRole('alert').filter({ hasText: 'The editor could not be loaded' })).toBeVisible();
+  await expect(appPage.getByRole('alert').filter({ hasText: "Couldn't load the editor" })).toBeVisible();
 
   await appPage.unroute(monaco);
   const loaded = appPage.waitForEvent('domcontentloaded');
-  await appPage.getByRole('button', { name: 'Reload the window' }).click();
+  await appPage.getByRole('button', { name: 'Reload window' }).click();
   await loaded;
   await waitForAppReady(appPage);
   await expect(appPage.getByRole('textbox', { name: /^Query/ })).toBeVisible();

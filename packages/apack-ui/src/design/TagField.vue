@@ -46,7 +46,7 @@
             :placeholder="modelValue.length === 0 ? placeholder : undefined"
             @keydown="onKey"
           />
-          <span :id="`${id}-chosen`" hidden>{{ modelValue.length === 0 ? 'None chosen' : `Chosen: ${modelValue.join(', ')}` }}</span>
+          <span :id="`${id}-chosen`" hidden>{{ modelValue.length === 0 ? 'None selected' : `Selected: ${modelValue.join(', ')}` }}</span>
         </div>
       </ComboboxAnchor>
       <ComboboxPortal>

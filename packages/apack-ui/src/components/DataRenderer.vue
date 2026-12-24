@@ -3,7 +3,7 @@
     <DataValue :value="data" :open="defaultExpanded" class="pr-14" />
     <!-- Where it is drawn in a row that opens on a click, pressing these is not one -->
     <div class="absolute right-0 top-0 flex">
-      <IconButton v-if="summary" :icon="Maximize2" label="Show it larger" size="sm" @click.stop="isLarge = true" />
+      <IconButton v-if="summary" :icon="Maximize2" label="Enlarge" size="sm" @click.stop="isLarge = true" />
       <CopyButton :text="() => JSON.stringify(data, null, 2) ?? 'undefined'" @click.stop />
     </div>
     <Dialog v-if="summary" v-model:open="isLarge" :title="summary" size="full">
@@ -35,8 +35,8 @@ const isLarge = ref(false);
 
 /** What there is in it to look at, where it is more than one value */
 const summary = computed(() => {
-  if (Array.isArray(props.data)) return `Array of ${formatCount(props.data.length, 'item')}`;
+  if (Array.isArray(props.data)) return `Array with ${formatCount(props.data.length, 'item')}`;
   if (typeof props.data !== 'object' || props.data === null) return undefined;
-  return `Object of ${formatCount(Object.keys(props.data).length, 'property', 'properties')}`;
+  return `Object with ${formatCount(Object.keys(props.data).length, 'property', 'properties')}`;
 });
 </script>
