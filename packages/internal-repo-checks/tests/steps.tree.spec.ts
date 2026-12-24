@@ -19,7 +19,10 @@ it('runs for a document the two checks that read them, and nothing else', () => 
 
 it('asks what holds for every file again after a change to any that is no document', () => {
   const files = repoFiles().filter((file) => !/^docs\/|\.md$/.test(file));
-  expect(files.length).toBeGreaterThan(3_000);
+  // From each part of the repository one, so that a list that came out short is noticed
+  expect(files).toEqual(
+    expect.arrayContaining(['package.json', 'scripts/chain.ts', 'packages/default-setup/pack.ts', 'tests/e2e/ui/chat.spec.ts']),
+  );
   for (const step of stepsNamed('check:tree,lint:check,format:check')) {
     const unread = files.filter((file) => !readsFile(step, file));
     expect(unread, step.name).toEqual([]);

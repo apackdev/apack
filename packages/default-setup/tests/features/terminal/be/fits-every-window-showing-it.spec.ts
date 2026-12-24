@@ -17,7 +17,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { resetTestData, startApp, takeSystemErrors } from '@apackdev/testing/harness';
 import { recordingBroker } from './_support/recording-broker.ts';
-import { answered } from '../../../_support/answered.ts';
+import { answered } from '../../../_support/asks.ts';
 import type { TerminalInfo } from '#features/terminal/be/types.ts';
 
 /** The sizes that reached the pty, without the session they reached — one terminal per case here */
@@ -42,7 +42,7 @@ async function aTerminal() {
   const broker = recordingBroker();
   const app = await startApp({ systems: ['terminal'] });
   await app.connect();
-  const opened = answered<TerminalInfo>(await app.ask('terminal', 'CREATE', { title: 'one' }, { client: BIG }));
+  const opened = await answered<TerminalInfo>(app.ask('terminal', 'CREATE', { title: 'one' }, { client: BIG }));
   await app.settle();
   return { broker, app, terminalId: opened.id };
 }
@@ -162,7 +162,7 @@ describe('the grid a terminal runs at', () => {
     await inFlight;
     await app.settle();
 
-    const listed = answered<TerminalInfo[]>(await app.ask('terminal', 'LIST', {}, { client: BIG }));
+    const listed = await answered<TerminalInfo[]>(app.ask('terminal', 'LIST', {}, { client: BIG }));
     expect(
       listed.find((t) => t.id === terminalId),
       'the grid in force is the one that was decided last',
@@ -181,7 +181,7 @@ describe('the grid a terminal runs at', () => {
     recordingBroker();
     const app = await startApp({ systems: ['terminal'] });
     await app.connect();
-    const opened = answered<TerminalInfo>(await app.ask('terminal', 'CREATE', { title: 'one' }, { client: BIG }));
+    const opened = await answered<TerminalInfo>(app.ask('terminal', 'CREATE', { title: 'one' }, { client: BIG }));
     await app.settle();
     const terminalId = opened.id;
 
@@ -205,7 +205,7 @@ describe('the grid a terminal runs at', () => {
     recordingBroker();
     const app = await startApp({ systems: ['terminal'] });
     await app.connect();
-    const opened = answered<TerminalInfo>(await app.ask('terminal', 'CREATE', { title: 'one' }, { client: BIG }));
+    const opened = await answered<TerminalInfo>(app.ask('terminal', 'CREATE', { title: 'one' }, { client: BIG }));
     await app.settle();
     const terminalId = opened.id;
 
@@ -228,7 +228,7 @@ describe('the grid a terminal runs at', () => {
     recordingBroker();
     const app = await startApp({ systems: ['terminal'] });
     await app.connect();
-    const opened = answered<TerminalInfo>(await app.ask('terminal', 'CREATE', { title: 'one' }, { client: BIG }));
+    const opened = await answered<TerminalInfo>(app.ask('terminal', 'CREATE', { title: 'one' }, { client: BIG }));
     await app.settle();
 
     expect(await app.ask('terminal', 'RESIZE', { terminalId: opened.id, cols: 120, rows: 40 }, { client: BIG })).toEqual({
@@ -243,7 +243,7 @@ describe('the grid a terminal runs at', () => {
     const broker = recordingBroker();
     const app = await startApp({ systems: ['terminal'] });
     await app.connect();
-    const opened = answered<TerminalInfo>(await app.ask('terminal', 'CREATE', { title: 'one' }, { client: BIG }));
+    const opened = await answered<TerminalInfo>(app.ask('terminal', 'CREATE', { title: 'one' }, { client: BIG }));
     await app.settle();
     const terminalId = opened.id;
 

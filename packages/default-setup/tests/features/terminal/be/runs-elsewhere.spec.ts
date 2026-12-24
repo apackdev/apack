@@ -16,7 +16,7 @@ import type { IdOf } from '@apackdev/sdk/define';
 import { commandArguments } from '#features/terminal/be/sessions.ts';
 import { integrationDirectory } from '#features/terminal/be/shell-integration.ts';
 import type { TerminalInfo } from '#features/terminal/be/types.ts';
-import { answered } from '../../../_support/answered.ts';
+import { answered } from '../../../_support/asks.ts';
 
 const WINDOW = 'c-main';
 const DEVBOX = { id: 'tt_devbox', label: 'devbox', command: 'ssh -p 2222 "dev box" apack-terminal proxy /tmp/t.sock' };
@@ -54,8 +54,8 @@ const rowOn = (target: string, session?: string) => {
 describe('a terminal on a target', () => {
   it("is opened through the target's command, with nothing of this machine's asked of it", async () => {
     const { app, broker } = await started();
-    const opened = answered<TerminalInfo>(
-      await app.ask('terminal', 'CREATE', { target: DEVBOX.id, cwd: '/Users/me/project' }, { client: WINDOW }),
+    const opened = await answered<TerminalInfo>(
+      app.ask('terminal', 'CREATE', { target: DEVBOX.id, cwd: '/Users/me/project' }, { client: WINDOW }),
     );
     await app.settle();
 
@@ -88,7 +88,7 @@ describe('a terminal on a target', () => {
     });
 
     // A row and a setting are data: starting the app is not what runs a command either of them names
-    const listed = answered<TerminalInfo[]>(await app.ask('terminal', 'LIST', {}, { client: WINDOW }));
+    const listed = await answered<TerminalInfo[]>(app.ask('terminal', 'LIST', {}, { client: WINDOW }));
     expect(broker.opened, 'a target was reached by the app starting').toEqual([]);
     expect(broker.adopted).toEqual([]);
     expect(listed.find(({ id }) => id === there)).toMatchObject({
@@ -102,14 +102,14 @@ describe('a terminal on a target', () => {
 
   it('takes up the shell it had on the target when it is started again, where the target still has it', async () => {
     const { app, broker } = await started();
-    const opened = answered<TerminalInfo>(await app.ask('terminal', 'CREATE', { target: DEVBOX.id }, { client: WINDOW }));
+    const opened = await answered<TerminalInfo>(app.ask('terminal', 'CREATE', { target: DEVBOX.id }, { client: WINDOW }));
     await app.settle();
     await app.stop();
 
     // The app starts again with the target's shell still running there
     const restartedApp = await startApp({ systems: ['terminal'] });
     await restartedApp.connect();
-    answered(await restartedApp.ask('terminal', 'RESTART', { terminalId: opened.id }, { client: WINDOW }));
+    await answered(restartedApp.ask('terminal', 'RESTART', { terminalId: opened.id }, { client: WINDOW }));
     const restarted = (await restartedApp.nextEmit('code', 'terminal.RESTARTED')).data as TerminalInfo;
 
     expect(broker.adopted).toEqual([opened.session]);
@@ -124,7 +124,7 @@ describe('a terminal on a target', () => {
       there = rowOn(DEVBOX.id, 'broker-ended-long-ago');
     });
 
-    answered(await app.ask('terminal', 'RESTART', { terminalId: there }, { client: WINDOW }));
+    await answered(app.ask('terminal', 'RESTART', { terminalId: there }, { client: WINDOW }));
     const restarted = (await app.nextEmit('code', 'terminal.RESTARTED')).data as TerminalInfo;
 
     expect(broker.opened.map(({ target }) => target)).toEqual([DEVBOX_ARGV]);
@@ -135,18 +135,18 @@ describe('a terminal on a target', () => {
 
   it('has the shell it left on the target ended when it is closed without having been reached', async () => {
     const { app, broker } = await started();
-    const opened = answered<TerminalInfo>(await app.ask('terminal', 'CREATE', { target: DEVBOX.id }, { client: WINDOW }));
+    const opened = await answered<TerminalInfo>(app.ask('terminal', 'CREATE', { target: DEVBOX.id }, { client: WINDOW }));
     await app.settle();
     await app.stop();
 
     // The app starts again; the shell is still on the target and this run has not reached it
     const restartedApp = await startApp({ systems: ['terminal'] });
     await restartedApp.connect();
-    answered(await restartedApp.ask('terminal', 'CLOSE', { terminalId: opened.id }, { client: WINDOW }));
+    await answered(restartedApp.ask('terminal', 'CLOSE', { terminalId: opened.id }, { client: WINDOW }));
     await restartedApp.nextEmit('code', 'terminal.CLOSED');
 
     expect(broker.terminated, 'a shell was left running on the target with nothing naming it').toContain(opened.session);
-    const listed = answered<TerminalInfo[]>(await restartedApp.ask('terminal', 'LIST', {}, { client: WINDOW }));
+    const listed = await answered<TerminalInfo[]>(restartedApp.ask('terminal', 'LIST', {}, { client: WINDOW }));
     expect(listed.find(({ id }) => id === opened.id)).toBeUndefined();
     await restartedApp.stop();
   });
@@ -156,7 +156,7 @@ describe('a terminal on a target', () => {
     const { app, broker } = await started(() => {
       there = rowOn(DEVBOX.id, 'broker-from-before');
     });
-    answered<TerminalInfo[]>(await app.ask('terminal', 'LIST', {}, { client: WINDOW }));
+    await answered<TerminalInfo[]>(app.ask('terminal', 'LIST', {}, { client: WINDOW }));
 
     broker.targetsUnreachable('ssh: connect to host devbox port 22: Operation timed out');
     expect(await app.ask('terminal', 'RESTART', { terminalId: there }, { client: WINDOW })).toMatchObject({
@@ -165,7 +165,7 @@ describe('a terminal on a target', () => {
     });
     // One ask of the target, not one for the shell it had and another for a new one
     expect(broker.refusedByTarget).toBe(1);
-    const afterFailure = answered<TerminalInfo[]>(await app.ask('terminal', 'LIST', {}, { client: WINDOW }));
+    const afterFailure = await answered<TerminalInfo[]>(app.ask('terminal', 'LIST', {}, { client: WINDOW }));
     expect(
       afterFailure.find(({ id }) => id === there),
       'a terminal whose target was away was closed',
@@ -175,7 +175,7 @@ describe('a terminal on a target', () => {
     });
 
     broker.targetsUnreachable(undefined);
-    answered(await app.ask('terminal', 'RESTART', { terminalId: there }, { client: WINDOW }));
+    await answered(app.ask('terminal', 'RESTART', { terminalId: there }, { client: WINDOW }));
     const restarted = (await app.nextEmit('code', 'terminal.RESTARTED')).data as TerminalInfo;
     expect(restarted).toMatchObject({ active: true });
     await app.stop();
@@ -183,13 +183,13 @@ describe('a terminal on a target', () => {
 
   it('still terminates its surviving remote session on close after a failed restart attempt', async () => {
     const { app, broker } = await started();
-    const opened = answered<TerminalInfo>(await app.ask('terminal', 'CREATE', { target: DEVBOX.id }, { client: WINDOW }));
+    const opened = await answered<TerminalInfo>(app.ask('terminal', 'CREATE', { target: DEVBOX.id }, { client: WINDOW }));
     await app.settle();
     await app.stop();
 
     const restartedApp = await startApp({ systems: ['terminal'] });
     await restartedApp.connect();
-    answered<TerminalInfo[]>(await restartedApp.ask('terminal', 'LIST', {}, { client: WINDOW }));
+    await answered<TerminalInfo[]>(restartedApp.ask('terminal', 'LIST', {}, { client: WINDOW }));
 
     broker.targetsUnreachable('ssh: connect to host devbox port 22: Operation timed out');
     expect(await restartedApp.ask('terminal', 'RESTART', { terminalId: opened.id }, { client: WINDOW })).toMatchObject({
@@ -197,14 +197,14 @@ describe('a terminal on a target', () => {
       failure: { message: expect.stringMatching(/Operation timed out/) },
     });
 
-    const afterFailure = answered<TerminalInfo[]>(await restartedApp.ask('terminal', 'LIST', {}, { client: WINDOW }));
+    const afterFailure = await answered<TerminalInfo[]>(restartedApp.ask('terminal', 'LIST', {}, { client: WINDOW }));
     expect(afterFailure.find(({ id }) => id === opened.id)).toMatchObject({
       active: false,
       exited: { code: null, unreached: true },
     });
 
     broker.targetsUnreachable(undefined);
-    answered(await restartedApp.ask('terminal', 'CLOSE', { terminalId: opened.id }, { client: WINDOW }));
+    await answered(restartedApp.ask('terminal', 'CLOSE', { terminalId: opened.id }, { client: WINDOW }));
     await restartedApp.nextEmit('code', 'terminal.CLOSED');
     expect(broker.terminated, 'surviving remote session must still be terminated after failed restart').toContain(opened.session);
     await restartedApp.stop();
@@ -215,7 +215,7 @@ describe('a terminal on a target', () => {
     const { app, broker } = await started(() => {
       there = rowOn(DEVBOX.id);
     });
-    answered<TerminalInfo[]>(await app.ask('terminal', 'LIST', {}, { client: WINDOW }));
+    await answered<TerminalInfo[]>(app.ask('terminal', 'LIST', {}, { client: WINDOW }));
 
     const [first, second] = await Promise.all([
       app.ask('terminal', 'RESTART', { terminalId: there }, { client: WINDOW }),
@@ -230,7 +230,7 @@ describe('a terminal on a target', () => {
 
   it('is neither recorded nor looked back through, both being files on this machine', async () => {
     const { app, broker } = await started();
-    const opened = answered<TerminalInfo>(await app.ask('terminal', 'CREATE', { target: DEVBOX.id }, { client: WINDOW }));
+    const opened = await answered<TerminalInfo>(app.ask('terminal', 'CREATE', { target: DEVBOX.id }, { client: WINDOW }));
     await app.settle();
 
     expect(opened.recorded).toBeUndefined();

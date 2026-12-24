@@ -71,6 +71,22 @@ describe('a list of threads', () => {
     for (const [filter, expected] of holds) expect(names({ filter, order: 'created' }), JSON.stringify(filter)).toEqual(expected);
   });
 
+  it('has no news of a thread that was left for another, and lists it after that one', async () => {
+    const app = await startApp({ systems: ['threads'] });
+    const left = thread('Left', { turn: 'done', made: Date.now() - 1000, visited: Date.now() - 2000 });
+    const shown = thread('Shown');
+    const seen = () => listThreads({ order: 'visited' }).threads.map(({ topic, state }) => [topic, state]);
+    expect(seen()).toEqual([
+      ['Left', 'success'],
+      ['Shown', 'idle'],
+    ]);
+    await app.send('threads', { type: 'VIEW_THREAD', threadId: shown, left });
+    expect(seen()).toEqual([
+      ['Shown', 'idle'],
+      ['Left', 'idle'],
+    ]);
+  });
+
   it('puts the latest first, by when each was made, visited, written to, or used either way', () => {
     thread('Made last', { made: 9 });
     thread('Visited last', { made: 1, visited: 30, said: 2 });

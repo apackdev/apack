@@ -24,7 +24,7 @@
 import { useTemplateRef } from 'vue';
 import { useDraft } from '@apackdev/sdk/fe';
 import Button from '@apackdev/ui/design/Button';
-import type { ThreadLink } from '#features/threads/be/commands.ts';
+import type { ThreadLink } from '#features/threads/be/types.ts';
 import type { ThreadRow } from '#features/threads/be/thread-list.ts';
 import { useSettings, useState } from '#generated/fe.ts';
 import { useListFilter } from '../../composables/useListFilter.ts';

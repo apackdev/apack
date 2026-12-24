@@ -1,6 +1,18 @@
 # The flow `create` step and an entity's defaults
 
-Status: deferred by request, 2026-10-23. Notes to come back to; nothing designed.
+Status: **closed**, 2026-12-23: see [the outcome](#outcome-2026-12-23). Deferred by request on 2026-10-23, as notes to
+come back to.
+
+## Outcome (2026-12-23)
+
+The gap was closed from its other side. A field's default is declared with the field (`text({ default: '' })`), and
+every new row starts with its type's, whoever makes it (`packages/apack-sdk/src/ears/write-unit-guard.ts`). That answers
+the first question, and with it the ones that follow from it: the defaults belong to the entity, and no writer of
+content stands between.
+
+The step itself went with the other steps that worked on data. A flow makes a row in a script, with
+`services.data.create(type, fields)`. A field that has no default and may not be absent is still refused by its name,
+which is how a script's author learns of it.
 
 ## The gap
 

@@ -14,8 +14,8 @@ An [apack](https://github.com/spankyed/apack) pack.
 | `src/__generated__/` | Written by the build from the files above, so that every name is checked where it is used. Not committed |
 
 `apack pack add feature <name>` adds a feature (with `--system-only`, one that is a machine in the backend and has no
-page). `apack pack add --help` lists what else there is: steps, artifacts, blocks, actions, prompts, flows, services,
-migrations.
+page). `apack pack add --help` lists what else there is: steps, artifacts, blocks, actions, prompts, flows, documents,
+chat commands, services, migrations.
 
 ## Commands
 

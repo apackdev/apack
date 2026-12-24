@@ -40,14 +40,14 @@ it('declares the names of a DSL type and the parameters a script is given, and f
   const params = ref<ScriptParams>({ 'title': { type: 'string' }, 'a list': { type: 'array' }, 'run': { type: '_dsl.Item' } });
   const libs = scope.run<ComputedRef<ScriptLibs>>(() => useDslLibs('memo', params))!;
   expect(libs.value.scope).toContain('const item: _dsl.Item;');
-  expect(libs.value.scope).toContain('const params: { "title": string; "a list": any[]; "run": _dsl.Item; [name: string]: any };');
+  expect(libs.value.scope).toContain('const params: { "title": string; "a list": any[]; "run": _dsl.Item };');
   expect(libs.value.modules).toEqual({ '@app/defs/memo': memo.definitions });
 
   params.value = { count: { type: 'number' } };
   declared = [{ ...memo, declaration: { ...memo.declaration, globals: { later: '_dsl.Item' } } }];
   publish();
   expect(libs.value.scope).toContain('const later: _dsl.Item;');
-  expect(libs.value.scope).toContain('"count": number;');
+  expect(libs.value.scope).toContain('const params: { "count": number };');
   expect(libs.value.scope).not.toContain('const item');
   expect(libs.value.scope).not.toContain('title');
 });

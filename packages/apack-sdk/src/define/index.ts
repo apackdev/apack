@@ -62,7 +62,8 @@ export type { CommandScope } from '../framework/commands.ts';
 
 /**
  * What a script calls as `services`: the app's, and what the packs give scripts of their own. A pack says what it gives by
- * adding to this, so its scripts, and the editor in the app, know those too:
+ * adding to this, so the scripts it ships know those too. The app's editor knows the app's, and those of the pack that brings
+ * the editor:
  *
  * ```ts
  * declare module '@apackdev/sdk/define' {

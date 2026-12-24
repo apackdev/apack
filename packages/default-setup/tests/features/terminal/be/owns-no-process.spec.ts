@@ -6,14 +6,14 @@ import { resetTestData, startApp } from '@apackdev/testing/harness';
 import { recordingBroker } from './_support/recording-broker.ts';
 import { settingsOf } from '#generated/settings.ts';
 import { terminalQueries } from '#features/terminal/be/repository/index.ts';
-import { answered } from '../../../_support/answered.ts';
+import { answered } from '../../../_support/asks.ts';
 import type { TerminalInfo } from '#features/terminal/be/types.ts';
 
 const WINDOW = 'c-main';
 
 /** Opens one terminal and settles, returning its id */
 async function openATerminal(app: Awaited<ReturnType<typeof startApp>>) {
-  const opened = answered<TerminalInfo>(await app.ask('terminal', 'CREATE', { title: 'one' }, { client: WINDOW }));
+  const opened = await answered<TerminalInfo>(app.ask('terminal', 'CREATE', { title: 'one' }, { client: WINDOW }));
   await app.settle();
   return opened.id;
 }
@@ -98,7 +98,7 @@ describe('what the broker owning the process removes', () => {
     await openATerminal(app);
 
     expect(broker.opened[0]?.asksForBytes).toBe(false);
-    const listed = answered<TerminalInfo[]>(await app.ask('terminal', 'LIST', {}, { client: WINDOW }));
+    const listed = await answered<TerminalInfo[]>(app.ask('terminal', 'LIST', {}, { client: WINDOW }));
     expect(listed.at(-1)?.session).toBe(broker.opened[0]!.id);
     await app.stop();
   });
@@ -138,9 +138,9 @@ describe('what the broker owning the process removes', () => {
     await openATerminal(app);
     expect(terminalQueries.all()).toHaveLength(1);
 
-    const listed = answered<TerminalInfo[]>(await app.ask('terminal', 'LIST', {}, { client: WINDOW }));
+    const listed = await answered<TerminalInfo[]>(app.ask('terminal', 'LIST', {}, { client: WINDOW }));
     for (const terminal of listed) {
-      answered(await app.ask('terminal', 'CLOSE', { terminalId: terminal.id }, { client: WINDOW }));
+      await answered(app.ask('terminal', 'CLOSE', { terminalId: terminal.id }, { client: WINDOW }));
     }
     await app.settle();
 

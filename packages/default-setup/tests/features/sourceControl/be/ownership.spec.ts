@@ -60,7 +60,7 @@ it('tells the window git will not read the repository for who owns it, naming it
 
   const data = await refused(asked);
   expect(data).toMatchObject({ code: 'unsafe-ownership' });
-  expect(path.resolve((data as { ownership: { directory: string } }).ownership.directory)).toBe(directory);
+  expect(path.resolve((data.ownership as { directory: string }).directory)).toBe(directory);
 });
 
 it("reads the repository once the window trusts it, having written only the user's safe.directory", async () => {

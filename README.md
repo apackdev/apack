@@ -15,10 +15,10 @@
 reusable actions, prompts, and flows or add an entire feature with its own interface, services and data.
 Most of apack's features ship in the [default-setup](packages/default-setup) pack, using the same APIs available to pack authors.
 
-Conversations, documents and automation work with a shared data layer. Write actions, save
-parameterized prompts and connect them in the visual flow editor. Flows can call models, run tools,
-query and update your data, and respond to events or schedules. Conversations can present interactive
-controls and results as plans, diffs, documents and other artifacts.
+Conversations, pages and automation work with a shared data layer. Write actions and prompts as scripts,
+and put them together in flows: steps that run when something happens, on a schedule, or when you say so.
+A flow can run code, ask a model, read and change your data, and run another flow. Conversations can present
+interactive controls and results as plans, diffs, pages and other artifacts.
 
 The included tools cover coding, pages of your own (notes, documents and task lists) and web browsing.
 In a code project, you can edit and review code, use the terminal, and manage Git changes and pull requests.

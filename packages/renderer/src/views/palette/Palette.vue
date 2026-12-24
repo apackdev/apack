@@ -16,7 +16,7 @@
         aria-expanded="true"
         :aria-controls="listId"
         :aria-activedescendant="selected.row && rowId(selected.row)"
-        :placeholder="within ? `Search ${within.label}` : 'Search, or type > for commands'"
+        :placeholder="within ? 'Search' : 'Search, or type > for commands'"
         autocomplete="off"
         spellcheck="false"
         class="h-full flex-1 text-lg"

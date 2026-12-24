@@ -173,12 +173,12 @@ describe('the tools it uses', () => {
   });
 
   it('keep what was said of them before, and the start of what they gave in a line', () => {
-    reply.use('1', { tool: 'Bash', summary: 'make', status: 'running', details: { input: { command: 'make' } } });
+    reply.use('1', { tool: 'Bash', kind: 'run', summary: 'make', status: 'running', details: { input: { command: 'make' } } });
     reply.use('1', { status: 'error', details: { error: 'x'.repeat(200) } });
     reply.end({ outcome: 'done' });
     const { id } = messages().at(-1)!;
     const [entry] = chatQueries.blocksForCopy(id)[0].props.entries as Array<Record<string, unknown>>;
-    expect(entry).toMatchObject({ summary: 'make', details: { input: { command: 'make' }, error: 'x'.repeat(200) } });
+    expect(entry).toMatchObject({ kind: 'run', summary: 'make', details: { input: { command: 'make' }, error: 'x'.repeat(200) } });
     expect(entry.outputSummary).toBe(`${'x'.repeat(117)}…`);
   });
 

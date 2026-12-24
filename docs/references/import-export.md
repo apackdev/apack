@@ -36,23 +36,30 @@ A file is the page's text after a front matter with the rest: `id`, `title`, `ty
 `pages/files.ts`). Nothing there is written over: a new file takes a name that is free, a name that is taken is refused,
 and so is saving a file that something else has changed meanwhile.
 
-## Actions, prompts and flows
+## Scripts and flows
 
-Each is exported to one JSON file and imported from it, on the feature's own page of Settings.
+Each is a JSON file of its own, named after it and whole, from the menus of the pages Scripts and Flows.
+`scripts/files.ts` does both; `scripts/model/transfer.ts` and `flows/model/transfer.ts` read and write one.
 
-- **An action or a prompt** is brought in as another row, whatever is there already. An item without its label or its
-  code is left out and named, and the rest are taken in.
-- **Flows** are checked first against the actions and prompts there are. One reference that leads nowhere refuses the
-  whole file, by name. An export leaves out a flow that has no trigger yet, and says which.
+- **A file goes back to where it came from, by its id.** One that is here already is changed, a shipped one becomes the
+  person's own version of it, and any other is new. A new flow is off.
+- **An import takes in all of the files or none.** A file that isn't one is refused with what is wrong in it and where,
+  and a script given to Flows is told where it belongs. When something here would be changed, it asks first, by name.
+- An export writes over the file the same thing was exported to before, and beside any other of that name.
 
 ## What packs ship
+
+**Scripts and flows are code of the pack** (`scripts` and `flows` in `pack.ts`) and have no rows until a person changes
+one, or turns a flow on. The row then keeps what it was made from, and the person's own version goes on beside the
+pack's ([what a pack ships](adr/what-a-pack-ships.md)).
 
 **Pages follow their pack until the person changes one** (`pages/shipped.ts`; `documents` in `pack.ts`). Of each the app
 keeps a hash of what it wrote last. A page that still has it is updated, and goes when the pack ships it no more; any
 other is the person's. One they deleted stays deleted, and can be asked back.
 
-**Actions, prompts and flows are compiled into the pack** and applied as it starts (`applyPacks`,
-`packages/apack-host/src/packs/runtime/apply.ts`), the packs it depends on first.
+**Rows of a pack's own kinds** (`content` in `pack.ts`) are compiled into the pack and applied as it starts
+(`applyPacks`, `packages/apack-host/src/packs/runtime/apply.ts`), the packs it depends on first. The shipped pack has
+none.
 
 - One hash over the files' names and bytes says whether anything changed; if nothing did, nothing is written. File times
   are not in it, since an install replaces every file.
@@ -60,8 +67,7 @@ other is the person's. One they deleted stays deleted, and can be asked back.
   `packages/apack-host/src/app-state/applied-content.ts`). That record tells a row the person deleted from one that never
   was, and a part they changed from one the pack did: theirs stays, and the pack's newer version of it is offered.
 - An apply that failed is run again once a pack it depends on has written something since.
-
-**Putting a pack's content back on purpose** is "Import pack content", on the page Application of Settings. It reads the
-folder a pack's content was built into (`runtime/content/` of an installed pack, `dist/runtime/content/` of one built
-from source), shows what is in it, and imports what is chosen: in place of what is there already, only what is missing,
-or after everything of the chosen kinds was deleted.
+- **Putting them back on purpose** is "Import pack content", on the page Application of Settings. It reads the folder a
+  pack's content was built into (`runtime/content/` of an installed pack, `dist/runtime/content/` of one built from
+  source), shows what is in it, and imports what is chosen: in place of what is there already, only what is missing, or
+  after everything of the chosen kinds was deleted.

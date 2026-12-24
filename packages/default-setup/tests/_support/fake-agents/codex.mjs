@@ -327,7 +327,13 @@ function serve() {
           break;
         case 'read':
           await use(
-            { type: 'commandExecution', id: randomUUID(), command: `cat ${words}`, cwd: thread.cwd },
+            {
+              type: 'commandExecution',
+              id: randomUUID(),
+              command: `cat ${words}`,
+              cwd: thread.cwd,
+              commandActions: [{ type: 'read', command: `cat ${words}`, name: words, path: words }],
+            },
             { asks: false, act: () => ({ exitCode: 0, aggregatedOutput: `the contents of ${words}` }) },
           );
           break;

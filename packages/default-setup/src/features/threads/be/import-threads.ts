@@ -1,274 +1,132 @@
-import { settingsOf } from '#generated/settings.ts';
-
-import { create, write } from '#generated/ears.ts';
-/**
- * Thread Import
- *
- * Imports threads from an exported JSON file, recreating messages with full data
- * (blocks, references, commands), artifacts, fork relations, and media.
- * Persists original entity IDs to preserve internal thread references and cross-entity context references.
- */
-
+// Takes in the threads of a folder that `export-threads.ts` wrote. Each keeps its id, so what names it from elsewhere still
+// finds it, and one that is here already is left as it is. The file may be of anyone, so nothing in it is taken for granted.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { IdOf } from '@apackdev/sdk/define';
 import { untypedQuery } from '@apackdev/sdk/ears';
-import { restoreJsonMediaRefs } from '@apackdev/sdk/utils';
-import { threadCommands, chatCommands } from './repository/index.ts';
-import type { ExportedThreadsData } from './export-types.ts';
-import { ThreadRelations, type BlockConfig, type ThreadRelation } from './types.ts';
-
+import { restoreMediaRefs } from '@apackdev/sdk/utils';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
+import { transact, write } from '#generated/ears.ts';
+import { settingsOf } from '#generated/settings.ts';
+import { EXPORT_FILE, EXPORT_VERSION, MESSAGE_FIELDS, type ExportedMessage, type ExportedThread } from './export-types.ts';
+import { chatCommands, threadCommands } from './repository/index.ts';
+import { ThreadRelations, type BlockConfig, type ThreadLink } from './types.ts';
+
+/** Answers how many came in, and why others didn't, or not with all they had */
+export function importThreads(folder: string): { created: number; errors: string[] } {
+  const read = readThreads(folder);
+  if ('error' in read) return { created: 0, errors: [read.error] };
+  const errors: string[] = [];
+  /** The threads of the file that are in the app, by the short codes they had; and those of them that came in just now */
+  const here = new Map<string, IdOf>();
+  const cameIn = new Set<IdOf>();
+
+  for (const thread of read.threads) {
+    try {
+      if (untypedQuery.withTrashed.ids(thread.id as IdOf).exists()) {
+        errors.push(`"${thread.topic}" is here already, and was left as it is`);
+      } else {
+        // One that can not be taken in to its end is not there in part
+        errors.push(...transact(() => takeIn(thread, folder)));
+        cameIn.add(thread.id);
+      }
+      here.set(thread.shortCode, thread.id);
+    } catch (error) {
+      errors.push(`"${thread.topic}" could not be taken in: ${errorMessage(error)}`);
+    }
+  }
+  for (const thread of read.threads) {
+    try {
+      errors.push(...linkAsBefore(thread, here, cameIn));
+    } catch (error) {
+      errors.push(`"${thread.topic}" could not be linked as it was: ${errorMessage(error)}`);
+    }
+  }
+  return { created: cameIn.size, errors };
+}
+
+function readThreads(folder: string): { threads: ExportedThread[] } | { error: string } {
+  const file = path.join(folder, EXPORT_FILE);
+  if (!fs.existsSync(file)) return { error: `No ${EXPORT_FILE} found in ${folder}` };
+  let read: { version?: unknown; threads?: unknown } | null;
+  try {
+    read = JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch (error) {
+    return { error: `${EXPORT_FILE} can not be read: ${errorMessage(error)}` };
+  }
+  if (!Array.isArray(read?.threads) || read.threads.some((thread) => typeof thread?.topic !== 'string')) {
+    return { error: `${EXPORT_FILE} has no threads in it` };
+  }
+  if (read.version !== EXPORT_VERSION)
+    return { error: `${EXPORT_FILE} was written by another version of the app. Export the threads again` };
+  return { threads: read.threads };
+}
+
+/** Makes a thread with all that was said and made in it, and answers what of that it had to leave out */
+function takeIn(thread: ExportedThread, folder: string): string[] {
+  const { id, topic, createdAt, pinned, agent, plan } = thread;
+  const { statuses, tags } = settingsOf('threads').get();
+  threadCommands.create({
+    id,
+    topic,
+    createdAt,
+    pinned,
+    instructions: restoreMediaRefs(thread.instructions, id, folder),
+    status: statuses.some(({ label }) => label === thread.status) ? thread.status : undefined,
+    tags: thread.tags?.filter((tag) => tags.some(({ name }) => name === tag)),
+  });
+  write(id).setMany({ agent, plan });
+  for (const message of thread.messages) takeInMessage(id, message, folder);
+
+  return thread.artifacts.flatMap(({ title = '', ...artifact }) => {
+    try {
+      chatCommands.createArtifact({ ...artifact, title, threadId: id });
+      return [];
+    } catch (error) {
+      return [`"${title}" of "${topic}" could not be taken in: ${errorMessage(error)}`];
+    }
+  });
+}
+
+function takeInMessage(threadId: IdOf, message: ExportedMessage, folder: string): void {
+  const said = Object.fromEntries(MESSAGE_FIELDS.map((field) => [field, message[field]])) as unknown as ExportedMessage;
+  const { id } = chatCommands.addMessage({ ...said, threadId, blocks: message.blocks?.map(asOver), skipRelink: true });
+  // Its pictures are kept with it, and it has another id here
+  const { text, references } = said;
+  const shown = restoreMediaRefs(text, id, folder);
+  if (shown !== text) write(id).set('text', shown);
+  const images = references?.images?.map((image) => ({ ...image, url: restoreMediaRefs(image.url, id, folder) }));
+  if (images) write(id).set('references', { ...references, images });
+}
 
 /** Nothing waits here for an answer that an agent waited for where the thread is from */
 const asOver = (block: BlockConfig): BlockConfig =>
   block.type === 'request' ? { ...block, props: { ...block.props, closed: true } } : block;
 
-interface ImportResult {
-  created: number;
-  skipped: number;
-  messagesCreated: number;
-  relationsCreated: number;
-  artifactsCreated: number;
-  mediaRestored: number;
-  errors: string[];
-}
-
-export function importThreads(importDir: string): ImportResult {
-  const result: ImportResult = {
-    created: 0,
-    skipped: 0,
-    messagesCreated: 0,
-    relationsCreated: 0,
-    artifactsCreated: 0,
-    mediaRestored: 0,
-    errors: [],
+/**
+ * Links a thread to the others as it was where it is from, also to one that was here before. Two that both were are linked as
+ * they are here. Answers which links it had to leave out
+ */
+function linkAsBefore(thread: ExportedThread, here: ReadonlyMap<string, IdOf>, cameIn: ReadonlySet<IdOf>): string[] {
+  const { topic, forkedFrom } = thread;
+  const id = here.get(thread.shortCode);
+  if (!id) return [];
+  const problems: string[] = [];
+  const find = (shortCode: string): IdOf | undefined => {
+    const other = here.get(shortCode);
+    if (!other && cameIn.has(id)) problems.push(`"${topic}" was linked to ${shortCode}, which is not among them`);
+    return other && (cameIn.has(id) || cameIn.has(other)) ? other : undefined;
   };
 
-  const jsonPath = path.join(importDir, 'exported-threads.json');
-  if (!fs.existsSync(jsonPath)) {
-    result.errors.push(`No exported-threads.json found in ${importDir}`);
-    return result;
-  }
-
-  let parsed: ExportedThreadsData;
-  try {
-    parsed = JSON.parse(fs.readFileSync(jsonPath, 'utf-8'));
-  } catch {
-    result.errors.push('Failed to parse exported-threads.json');
-    return result;
-  }
-
-  if (!parsed.version || parsed.version < 2) {
-    result.errors.push(`Unsupported export version: ${parsed.version || 'unknown'}. Re-export with the latest version.`);
-    return result;
-  }
-
-  if (!parsed?.threads || !Array.isArray(parsed.threads)) {
-    result.errors.push('Invalid import data: expected a threads array');
-    return result;
-  }
-
-  const hasMedia = fs.existsSync(path.join(importDir, 'media'));
-
-  // Get valid statuses and tags from settings
-  const threadsSettings = settingsOf('threads').get();
-  const validStatuses = new Set(threadsSettings?.statuses?.map((s) => s.label) || []);
-  const validTags = new Set(threadsSettings?.tags?.map((t) => t.name) || []);
-  const fallbackStatus = threadsSettings?.statuses?.[0]?.label || 'Backlog';
-
-  const shortCodeMap = new Map<string, IdOf>();
-
-  // Pass 1: Create threads, messages, artifacts
-  for (const thread of parsed.threads) {
-    try {
-      const status = validStatuses.has(thread.status) ? thread.status : fallbackStatus;
-      const tags = thread.tags.filter((t) => validTags.has(t));
-
-      // Skip entity if its ID already exists in the database
-      if (untypedQuery.withTrashed.ids(thread.id as IdOf).exists()) {
-        result.errors.push(`Skipped thread "${thread.topic}": entity ID already exists (${thread.id})`);
-        result.skipped++;
-        continue;
-      }
-
-      const { id: newThreadId } = threadCommands.create({
-        topic: thread.topic,
-        instructions: thread.instructions,
-        tags,
-        id: thread.id,
-        createdAt: thread.createdAt,
-      });
-
-      // Restore media from instructions
-      if (hasMedia) {
-        const { content: restoredInstructions, mediaRestored } = restoreJsonMediaRefs(thread.instructions, newThreadId, importDir);
-        if (mediaRestored > 0) {
-          threadCommands.update(newThreadId, { instructions: restoredInstructions });
-          result.mediaRestored += mediaRestored;
-        }
-      }
-
-      // Update status if different from default
-      if (status !== fallbackStatus) {
-        threadCommands.update(newThreadId, { status });
-      }
-
-      const { pinned, agent, plan } = thread;
-      write(newThreadId).setMany({ pinned, agent, plan });
-
-      // Build shortCode mapping (still needed for fork/linked thread relations)
-      if (thread.shortCode) {
-        shortCodeMap.set(thread.shortCode, newThreadId);
-      }
-
-      // Create messages with full fields
-      let lastMessageTimestamp = 0;
-      for (const msg of thread.messages) {
-        const messageTx = create('Message', {
-          text: msg.text,
-          timestamp: msg.timestamp,
-          sender: msg.sender,
-          createdAt: msg.timestamp,
-        });
-
-        if (msg.responseTimestamp) messageTx.set('responseTimestamp', msg.responseTimestamp);
-        if (msg.blockResponse !== undefined) messageTx.set('blockResponse', msg.blockResponse);
-        if (msg.forkable !== undefined) messageTx.set('forkable', msg.forkable);
-        if (msg.isCommand) messageTx.set('isCommand', msg.isCommand);
-        if (msg.command) messageTx.set('command', msg.command);
-        if (msg.references) messageTx.set('references', msg.references);
-
-        const messageId = messageTx.link('contains', newThreadId).id();
-
-        write(newThreadId).link('contains', messageId);
-
-        // Rows of their own, so they are written once the message has an id
-        if (msg.blocks) chatCommands.writeMessageBlocks({ messageId, blocks: msg.blocks.map(asOver) });
-
-        // Restore media in message text
-        if (hasMedia) {
-          const { content: restoredText, mediaRestored } = restoreJsonMediaRefs(msg.text, messageId, importDir);
-          if (mediaRestored > 0) {
-            write(messageId).setMany({ text: restoredText });
-            result.mediaRestored += mediaRestored;
-          }
-
-          // Restore media in image references
-          // NOTE: Wraps URL in markdown image syntax because restoreJsonMediaRefs operates on markdown content
-          if (msg.references?.images) {
-            let refsChanged = false;
-            for (const img of msg.references.images) {
-              if (img.url.startsWith('media://')) {
-                const restored = restoreJsonMediaRefs(`![](${img.url})`, messageId, importDir);
-                if (restored.mediaRestored > 0) {
-                  const urlMatch = restored.content.match(/media:\/\/[^)]+/);
-                  if (urlMatch) {
-                    img.url = urlMatch[0];
-                    refsChanged = true;
-                  }
-                  result.mediaRestored += restored.mediaRestored;
-                }
-              }
-            }
-            if (refsChanged) {
-              write(messageId).setMany({ references: msg.references });
-            }
-          }
-        }
-
-        if (msg.timestamp > lastMessageTimestamp) {
-          lastMessageTimestamp = msg.timestamp;
-        }
-        result.messagesCreated++;
-      }
-
-      if (lastMessageTimestamp > 0) {
-        threadCommands.update(newThreadId, { lastMessageTimestamp });
-      }
-
-      // Create artifacts
-      if (thread.artifacts?.length) {
-        for (const artifact of thread.artifacts) {
-          try {
-            chatCommands.createArtifact({
-              artifactType: artifact.artifactType,
-              title: artifact.title ?? '',
-              content: artifact.content,
-              threadId: newThreadId,
-            });
-            result.artifactsCreated++;
-          } catch (err) {
-            const message = errorMessage(err);
-            result.errors.push(`Failed to create artifact "${artifact.title}" for thread "${thread.topic}": ${message}`);
-          }
-        }
-      }
-
-      result.created++;
-    } catch (err) {
-      const message = errorMessage(err);
-      result.errors.push(`Failed to create thread "${thread.topic}": ${message}`);
-      result.skipped++;
-    }
-  }
-
-  // Pass 2: Restore relations (uses shortCodes, not entity IDs)
-  for (const thread of parsed.threads) {
-    if (!thread.linkedThreads?.length || !thread.shortCode) continue;
-
-    const sourceId = shortCodeMap.get(thread.shortCode);
-    if (!sourceId) continue;
-
-    const linkedThreads: { id: IdOf; relation: ThreadRelation }[] = [];
-
-    for (const link of thread.linkedThreads) {
-      // A file is data: its relation is checked here, where the type can't be
-      if (!(ThreadRelations as readonly string[]).includes(link.relation)) {
-        result.errors.push(`Thread "${thread.topic}": "${link.relation}" isn't a kind of thread link (${ThreadRelations.join(', ')})`);
-        continue;
-      }
-      const targetId = shortCodeMap.get(link.shortCode);
-      if (!targetId) {
-        result.errors.push(`Thread "${thread.topic}": linked thread with shortCode "${link.shortCode}" not found in import`);
-        continue;
-      }
-      linkedThreads.push({ id: targetId, relation: link.relation });
-    }
-
-    if (linkedThreads.length) {
-      try {
-        threadCommands.addLinks(sourceId, linkedThreads);
-        result.relationsCreated += linkedThreads.length;
-      } catch (err) {
-        const message = errorMessage(err);
-        result.errors.push(`Failed to restore relations for "${thread.topic}": ${message}`);
-      }
-    }
-  }
-
-  // Restore fork relations
-  for (const thread of parsed.threads) {
-    if (!thread.forkedFrom) continue;
-    const forkedId = thread.shortCode ? shortCodeMap.get(thread.shortCode) : undefined;
-    const sourceId = shortCodeMap.get(thread.forkedFrom);
-    if (!sourceId) {
-      result.errors.push(`Fork source "${thread.forkedFrom}" not found in export for "${thread.topic}"`);
-    } else if (!forkedId) {
-      result.errors.push(`Fork target shortCode not mapped for "${thread.topic}"`);
-    } else {
-      try {
-        threadCommands.linkFork(sourceId, forkedId);
-        result.relationsCreated++;
-      } catch (err) {
-        const message = errorMessage(err);
-        result.errors.push(`Failed to restore fork relation for "${thread.topic}": ${message}`);
-      }
-    }
-  }
-
-  // No remapThreadRefs needed — entity IDs are persisted, so internal thread references
-  // and the references to pages and threads are all valid.
-
-  return result;
+  const links = thread.linkedThreads.flatMap(({ relation, shortCode }): ThreadLink[] => {
+    const other = find(shortCode);
+    if (!other) return [];
+    if (ThreadRelations.includes(relation)) return [{ relation, id: other }];
+    problems.push(`"${topic}": "${relation}" isn't a kind of thread link (${ThreadRelations.join(', ')})`);
+    return [];
+  });
+  const source = forkedFrom && find(forkedFrom);
+  if (source) threadCommands.linkFork(source, id);
+  threadCommands.addLinks(id, links);
+  return problems;
 }
