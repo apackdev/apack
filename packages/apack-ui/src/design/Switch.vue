@@ -6,7 +6,7 @@
       role="switch"
       :aria-checked="modelValue"
       class="relative inline-flex h-[18px] w-8 shrink-0 items-center rounded-full transition-colors duration-fast disabled:cursor-not-allowed disabled:opacity-50"
-      :class="modelValue ? 'bg-accent' : 'bg-line-strong'"
+      :class="modelValue ? 'bg-accent' : 'bg-fg-subtle/70'"
       @click="emit('update:modelValue', !modelValue)"
     >
       <span

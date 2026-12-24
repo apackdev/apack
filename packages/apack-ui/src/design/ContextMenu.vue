@@ -60,8 +60,9 @@ const place = computed(() => {
 const itemsFor = (element: Element) => (typeof props.items === 'function' ? props.items(element) : props.items);
 const shown = computed(() => (isOpen.value && clicked.value ? itemsFor(clicked.value) : []));
 
-/** Text being edited keeps the system's menu, which cuts and pastes it */
-const isText = (element: Element) => element.closest('input, textarea, [contenteditable="true"]') !== null;
+/** Text being edited keeps the system's menu, which cuts and pastes it. What is only pressed or pulled holds none */
+const TEXT = 'textarea, [contenteditable="true"], input:not([type="checkbox"], [type="radio"], [type="range"])';
+const isText = (element: Element) => element.closest(TEXT) !== null;
 
 function ask(event: MouseEvent) {
   const element = event.target as Element;

@@ -157,6 +157,25 @@ describe('from the keyboard', () => {
     expect(byRole('menuitem', 'Copy readme.md')).toBeTruthy();
   });
 
+  it('goes on from where a row was that is gone', async () => {
+    const { props } = await openTree({ nodes: ['one', 'two', 'three'].map((name) => node(name)) });
+    await press('ArrowDown');
+    props.nodes = ['one', 'three'].map((name) => node(name));
+    await nextTick();
+    expect(active()).toBe('three');
+    props.nodes = [node('one')];
+    await nextTick();
+    expect(active()).toBe('one');
+  });
+
+  it('is passed over by Tab while there is nothing in it', async () => {
+    const { props } = await openTree({ nodes: [] });
+    expect(tree().tabIndex).toBe(-1);
+    props.nodes = files();
+    await nextTick();
+    expect(tree().tabIndex).toBe(0);
+  });
+
   it('removes all that is chosen, a branch with what is under it', async () => {
     const { events } = await openTree({ multiple: true });
     await press('ArrowDown', { shiftKey: true });
