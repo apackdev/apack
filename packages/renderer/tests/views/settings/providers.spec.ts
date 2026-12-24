@@ -1,14 +1,14 @@
 // The keys the app works with: what a person does to them is asked of the host, whose list is what is shown
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { nextTick, ref } from 'vue';
+import { nextTick } from 'vue';
 import { byRole, fakePrompts, mount, settle, startFeTestRuntime, unmountAll } from '@apackdev/sdk/testing/fe';
-import type { SecretMetadata, SecretsStatus } from '@apackdev/sdk/services';
+import type { ViewUpdate } from '@apackdev/sdk/framework';
+import type { SecretMetadata, SecretsSnapshot, SecretsStatus } from '@apackdev/sdk/services';
 
 const { changeSecrets } = vi.hoisted(() => ({
   changeSecrets: vi.fn<(name: string, args: object) => Promise<void>>(async () => {}),
 }));
 vi.mock('@/transport/secrets', () => ({ changeSecrets }));
-vi.mock('@apackdev/host/fe', async (original) => ({ ...(await original<object>()), useHostState: () => ({ state }) }));
 
 import Providers from '@/views/settings/pages/Providers.vue';
 
@@ -21,9 +21,9 @@ const key = (label: string, more: Partial<SecretMetadata> = {}): SecretMetadata 
   ...more,
 });
 const osKeystore: SecretsStatus = { protection: 'os-keystore', backend: 'macOS Keychain' };
-const state = ref<{ data: { secrets: SecretMetadata[]; secretsStatus: SecretsStatus } }>({
-  data: { secrets: [], secretsStatus: osKeystore },
-});
+/** Shows the window the stored keys, or why they can't be read, as the host does */
+let tell: (update: ViewUpdate) => void;
+const tellOf = (value: SecretsSnapshot) => tell({ ok: true, value, commit: 0 });
 
 let answers: { confirm?: boolean; ask?: string };
 let prompts: ReturnType<typeof fakePrompts>;
@@ -31,7 +31,16 @@ let stopHost: () => void;
 beforeEach(() => {
   answers = {};
   prompts = fakePrompts({ confirm: () => answers.confirm ?? false, ask: () => answers.ask });
-  stopHost = startFeTestRuntime({ prompts });
+  stopHost = startFeTestRuntime({
+    prompts,
+    client: {
+      watchView: ({ ref, view }, observer) => {
+        expect([ref, view]).toEqual(['host/secrets', 'stored']);
+        tell = observer;
+        return () => {};
+      },
+    },
+  });
 });
 afterEach(() => {
   unmountAll();
@@ -40,9 +49,10 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const show = async (secrets: SecretMetadata[] = [], secretsStatus = osKeystore) => {
-  state.value = { data: { secrets, secretsStatus } };
+const show = async (secrets: SecretMetadata[] = [], status = osKeystore) => {
   await mount(Providers, { title: 'Providers' });
+  tellOf({ secrets, status });
+  await nextTick();
 };
 const click = async (role: string, name: string) => {
   byRole(role, name).click();
@@ -58,6 +68,20 @@ const type = async (name: string, value: string) => {
 const provider = (id: string) => document.querySelector<HTMLElement>(`[data-testid="secrets-provider-${id}"]`)!;
 
 describe('API keys', () => {
+  it('says why they can’t be read, and not that there are none', async () => {
+    const root = await mount(Providers, { title: 'Providers' });
+    tell({ ok: false, error: 'secrets.json can’t be read', commit: 0 });
+    await nextTick();
+    expect(root.querySelector('[role="alert"]')?.textContent).toMatch(/Couldn’t load the keys.*secrets\.json can’t be read/);
+    expect(root.textContent).not.toContain('No custom keys');
+    // It is read afresh, and what is there then is shown
+    await click('button', 'Try again');
+    tellOf({ secrets: [key('Work', { selected: true })], status: osKeystore });
+    await nextTick();
+    expect(root.querySelector('[role="alert"]')).toBeNull();
+    expect(root.querySelector('[data-testid="secret-Work"]')).not.toBeNull();
+  });
+
   it('stores the first key of a provider under the provider’s name', async () => {
     await show();
     await click('button', 'Add a key for OpenAI…');
@@ -91,7 +115,7 @@ describe('API keys', () => {
     expect(provider('openai').textContent).not.toContain('No key in use');
     await click('button', 'Use Home');
     expect(changeSecrets.mock.calls).toEqual([['select', { id: 'id-Home' }]]);
-    state.value = { data: { ...state.value.data, secrets: [key('Home')] } };
+    tellOf({ secrets: [key('Home')], status: osKeystore });
     await nextTick();
     expect(provider('openai').textContent).toContain('No key in use');
     expect(provider('anthropic').textContent).not.toContain('No key in use');

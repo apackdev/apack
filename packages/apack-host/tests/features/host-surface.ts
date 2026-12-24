@@ -40,6 +40,8 @@ export function startHostSurface<M extends State<any, any, any>>(ref: string, st
     send: (event: EventsOf<M>) => sys.send(handle, event),
     /** Shows the surface a view it follows, as `<feature> <view>` */
     show: (view: string, value: unknown) => followed.get(view)!({ ok: true, value }),
+    /** Says of a view it follows, as `<feature> <view>`, that it could not be read, and why */
+    refuse: (view: string, message: string) => followed.get(view)!({ ok: false, failure: { kind: 'failed', message } }),
     [Symbol.dispose]() {
       sys.stop();
       guard.assertNone();

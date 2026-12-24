@@ -21,14 +21,14 @@
       />
     </div>
 
-    <LoadState v-if="help.loading" what="the articles" />
-    <article v-else-if="article" class="min-w-0">
+    <LoadState inset :of="{ data: help.catalog, error: help.problem }" what="the articles" />
+    <article v-if="article" class="min-w-0">
       <p class="text-xs text-fg-subtle">{{ article.packName }}</p>
       <h3 class="mb-4 text-lg font-semibold text-fg" data-testid="help-article-title">{{ article.title }}</h3>
       <TiptapEditor mode="viewer" variant="chat" :model-value="article.body" :open-viewer-link="follow" />
     </article>
     <EmptyState
-      v-else-if="help.target.articleId"
+      v-else-if="help.catalog && help.target.articleId"
       :icon="FileX"
       title="This article is no longer available"
       text="Its pack may have been removed or updated."
@@ -36,7 +36,7 @@
       <Button @click="openHelp()">Browse all help</Button>
     </EmptyState>
     <EmptyState
-      v-else-if="found.length === 0"
+      v-else-if="help.catalog && found.length === 0"
       :icon="SearchX"
       :title="help.query.trim() ? `Nothing matches “${help.query.trim()}”` : 'No articles'"
     />
@@ -87,15 +87,16 @@ const { surfaces } = useShell();
 const { state, send } = useHostState('settings');
 const help = computed(() => state.value.data.help);
 
+const articles = computed(() => help.value.catalog?.articles ?? []);
 const article = computed(() =>
-  help.value.catalog.articles.find(({ packId, id }) => packId === help.value.target.packId && id === help.value.target.articleId),
+  articles.value.find(({ packId, id }) => packId === help.value.target.packId && id === help.value.target.articleId),
 );
 const isIndex = computed(() => !help.value.target.articleId);
 
 const found = computed(() => {
-  const { catalog, target, query } = help.value;
+  const { target, query } = help.value;
   const words = query.trim().toLocaleLowerCase();
-  return catalog.articles.filter(
+  return articles.value.filter(
     ({ packId, features, title, body }) =>
       (!target.packId || packId === target.packId)
       && (!target.featureId || features?.includes(target.featureId))
@@ -106,7 +107,7 @@ const byPack = computed(() => Map.groupBy(found.value, ({ packName }) => packNam
 
 const features = computed(() => {
   const labels = new Map(surfaces.value.map(({ id, label }) => [id as string, label]));
-  const named = help.value.catalog.articles.flatMap(({ packId, packName, features = [] }) =>
+  const named = articles.value.flatMap(({ packId, packName, features = [] }) =>
     features.map((featureId) => [`${packId}/${featureId}`, `${packName} · ${labels.get(`${packId}/${featureId}`) ?? featureId}`] as const),
   );
   return [...new Map(named)].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label));
