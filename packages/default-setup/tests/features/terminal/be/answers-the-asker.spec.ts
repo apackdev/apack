@@ -8,7 +8,6 @@ import { startApp } from '@apackdev/tools/testing/harness';
 import { recordingBroker } from './_support/recording-broker.ts';
 import { answered } from '../../../_support/asks.ts';
 import type { TerminalInfo } from '#features/terminal/be/types.ts';
-import { services } from '@apackdev/sdk/services';
 
 /**
  * **The host's terminal service is what gets mocked, and that is the only thing that works here.** `tests/setup.ts`
@@ -50,24 +49,5 @@ describe('creating a terminal', () => {
     expect(app.emitted('code'), 'the news, on which every window asks for its list again').toEqual([
       { type: 'terminal.CREATED', data: { terminalId: opened.id } },
     ]);
-  });
-
-  // A terminal answers no question about its colors, so this is all that a program has to choose between a light and a
-  // dark theme of its own
-  it.each([
-    ['light', '0;15'],
-    ['dark', '15;0'],
-    ['system', '15;0'],
-  ] as const)('tells a shell what the text and the ground are drawn in, where the app is set to %s', async (appearance, told) => {
-    mockTerminalSessions();
-    const app = await startApp({ systems: ['terminal'] });
-    await app.connect();
-    services.settings.set({ kind: 'app' }, ['appearance'], appearance);
-    try {
-      await answered<TerminalInfo>(app.ask('terminal', 'CREATE', { title: 'one' }, { client: WINDOW }));
-      expect(broker.opened.at(-1)!.options.env).toMatchObject({ COLORFGBG: told });
-    } finally {
-      services.settings.reset({ kind: 'app' });
-    }
   });
 });

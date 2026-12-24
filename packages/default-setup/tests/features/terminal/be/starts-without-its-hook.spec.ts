@@ -35,7 +35,7 @@ describe('a shell whose integration could not be written', () => {
     // Not "the arrangement it would have had": a hook pointing at a file that was never written is worse
     // than none, since the shell would fail to start reading it
     expect(broker.opened[0]!.options.args, 'no launch arguments, because the file they name is not there').toBeUndefined();
-    expect(Object.keys(broker.opened[0]!.options.env ?? {}), 'and nothing pointed at the directory').toEqual(['COLORFGBG']);
+    expect(broker.opened[0]!.options.env, 'and nothing pointed at the directory').toEqual({});
     expect(broker.opened[0]!.options.marksKey, 'a key was given for marks no hook is there to put it on').toBeUndefined();
 
     await app.stop();
@@ -54,8 +54,7 @@ describe('a shell whose integration could not be written', () => {
 
     expect(fs.readdirSync(integrationDirectory()), 'the rc file was written').not.toHaveLength(0);
     const { args = [], env = {} } = broker.opened[0]!.options;
-    const arranged = args.length > 0 || Object.keys(env).some((name) => name !== 'COLORFGBG');
-    expect(arranged, 'and the shell was told how to read it').toBe(true);
+    expect(args.length + Object.keys(env).length, 'and the shell was told how to read it').toBeGreaterThan(0);
 
     await app.stop();
     resetTestData();

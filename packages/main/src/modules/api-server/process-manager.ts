@@ -23,12 +23,22 @@ export interface ProcessHandlers {
   forceKillPid?: (pid: number) => void;
 }
 
+/** What the API is told of the machine, which it can't see for itself: each by the `type` of its message */
+interface MachineState {
+  power: 'active' | 'suspended';
+  /** The theme that the machine is set to, whatever the app's own is */
+  theme: 'dark' | 'light';
+}
+
+/** What an API process takes to be so until it is told (`boot/lifecycle.ts` of the server) */
+const UNTOLD: Readonly<MachineState> = { power: 'active', theme: 'dark' };
+
 export class ProcessManager {
   private process?: ManagedProcess;
   private handlers: ProcessHandlers;
   private serverReady = false;
   private exited = false;
-  private powerState: 'active' | 'suspended' = 'active';
+  private readonly machine: MachineState = { ...UNTOLD };
   private stopping?: Promise<void>;
   private lastStderr = '';
   private stderrBuffer = '';
@@ -46,22 +56,21 @@ export class ProcessManager {
     this.stderrBuffer = '';
     this.fatalErrors = [];
     this.attachHandlers();
-    if (this.powerState === 'suspended') {
-      try {
-        process.postMessage({ type: 'power', state: 'suspended' });
-      } catch {
-        /* child exited before taking the message */
-      }
+    for (const type of Object.keys(UNTOLD) as Array<keyof MachineState>) {
+      if (this.machine[type] !== UNTOLD[type]) this.tellMachineState(type);
     }
   }
 
-  /** Tracks OS suspend/resume as level-triggered state and forwards changes to the running API process. */
-  setPowerState(state: 'active' | 'suspended'): void {
-    if (this.powerState === state) return;
-    this.powerState = state;
-    if (!this.process || !this.isRunning()) return;
+  /** Tracks what the machine is at as level-triggered state and forwards changes to the running API process. */
+  setMachineState<Type extends keyof MachineState>(type: Type, state: MachineState[Type]): void {
+    if (this.machine[type] === state) return;
+    this.machine[type] = state;
+    if (this.isRunning()) this.tellMachineState(type);
+  }
+
+  private tellMachineState(type: keyof MachineState): void {
     try {
-      this.process.postMessage({ type: 'power', state });
+      this.process?.postMessage({ type, state: this.machine[type] });
     } catch {
       /* child exited before taking the message */
     }

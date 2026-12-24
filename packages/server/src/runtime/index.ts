@@ -20,7 +20,7 @@ import type { EarsDatabase, EarsEngine } from '@elmdb/ears';
 import pkg from '../../../../package.json';
 import { captureConsole } from '../adapters/logging.ts';
 import { writeFatalError } from '../boot/errors.ts';
-import { registerPowerState } from '../boot/lifecycle.ts';
+import { machineTheme, registerPowerState } from '../boot/lifecycle.ts';
 import { rootEvents } from '../transport/emitter.ts';
 
 const logger = createLogger('backend');
@@ -169,6 +169,7 @@ export async function startApp(): Promise<App> {
     runHistory,
     engine,
     clock: clock.clock,
+    machineTheme,
     transport: { rootEvents },
     appVersion: version,
     packs,

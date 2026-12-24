@@ -5,6 +5,7 @@ import { secretRedaction } from '../secrets/redaction.ts';
 // oxlint-disable-next-line apack/reserved -- this is `createHostRuntime`
 import { _installProjections, type HostRuntime, type RootEvents } from '@apackdev/sdk/runtime';
 import { _guardBareWrites } from '@apackdev/sdk/runtime/internals';
+import type { AppSettings } from '@apackdev/sdk';
 import type { EarsClock, EarsDatabase, EarsEngine } from '@elmdb/ears';
 import type { PackRegistry } from '../packs/registry.ts';
 import type { StopPack } from '../packs/runtime/start.ts';
@@ -18,6 +19,7 @@ import {
   holdTerminalSessions,
   type TerminalViewConnection,
   type TerminalViewWindow,
+  type Theme,
 } from './terminal.ts';
 
 /** The app's own process holds every terminal session open; see the function's own note for why it is here */
@@ -68,6 +70,8 @@ export interface HostRuntimeOptions {
   countCalls?: boolean;
   /** Host-owned clock driving host timers such as the cross-process refresh debounce (defaults to `setTimeout`). */
   clock?: Pick<EarsClock, 'after'>;
+  /** The theme the computer is set to, asked each time a terminal's program starts (defaults to dark, as the app does) */
+  machineTheme?: () => Theme;
 }
 
 export function createHostRuntime({
@@ -80,6 +84,7 @@ export function createHostRuntime({
   stopPack,
   countCalls,
   clock = TIMERS,
+  machineTheme = () => 'dark',
 }: HostRuntimeOptions): HostRuntime & {
   /** Brings the engine's projections up to what changed since each last read: at boot, once the packs have started */
   catchUpProjections(): Promise<void>;
@@ -93,11 +98,17 @@ export function createHostRuntime({
 } {
   // Enforce that every runtime row mutation runs inside a `@apackdev/state` step or explicit Category B/C `transact()`.
   const engine = _guardBareWrites(rawEngine, { enforced: true, rows: { rulesOf: packs.getRowRules, defaultsOf: packs.getRowDefaults } });
-  const terminal = createTerminalService({ clock });
   const settings = createSettingsStore({
     ears: () => engine,
     catalog: packs.settingsCatalog,
     onCatalogChanged: packs.onCatalogChanged,
+  });
+  const terminal = createTerminalService({
+    clock,
+    theme() {
+      const { appearance } = settings.get<AppSettings>({ kind: 'app' });
+      return appearance === 'system' ? machineTheme() : appearance;
+    },
   });
   const projections = _installProjections(engine, {
     wants: (type) => type === 'Settings',

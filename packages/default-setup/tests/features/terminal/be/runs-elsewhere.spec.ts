@@ -58,11 +58,7 @@ describe('a terminal on a target', () => {
 
     expect(broker.opened.map(({ target }) => target)).toEqual([DEVBOX_ARGV]);
     const asked = broker.opened[0]!.options;
-    expect(asked, 'a path on this machine was handed to another').toEqual({
-      cols: 80,
-      rows: 24,
-      env: { COLORFGBG: '15;0' },
-    });
+    expect(asked, 'a path on this machine was handed to another').toEqual({ cols: 80, rows: 24 });
     expect(fs.existsSync(integrationDirectory()), 'a startup file was written for a shell that cannot read it').toBe(false);
     expect(opened).toMatchObject({ title: 'devbox', target: { id: DEVBOX.id, label: 'devbox', key: `key:${DEVBOX_ARGV.join(' ')}` } });
     expect(terminalQueries.byId(opened.id)?.target).toBe(DEVBOX.id);

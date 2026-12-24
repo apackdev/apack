@@ -1,4 +1,4 @@
-import { powerMonitor, shell, utilityProcess, type App } from 'electron';
+import { nativeTheme, powerMonitor, shell, utilityProcess, type App } from 'electron';
 import * as fs from 'fs';
 import { randomUUID } from 'crypto';
 import type { WindowAsks } from '@app/preload/ipc';
@@ -76,8 +76,13 @@ export class ApiServer {
       app.quit();
     });
 
-    powerMonitor.on('suspend', () => this.processManager.setPowerState('suspended'));
-    powerMonitor.on('resume', () => this.processManager.setPowerState('active'));
+    powerMonitor.on('suspend', () => this.processManager.setMachineState('power', 'suspended'));
+    powerMonitor.on('resume', () => this.processManager.setMachineState('power', 'active'));
+
+    // Electron answers for the machine only while nothing sets `nativeTheme.themeSource`, which it would answer with instead
+    const tellTheme = () => this.processManager.setMachineState('theme', nativeTheme.shouldUseDarkColors ? 'dark' : 'light');
+    tellTheme();
+    nativeTheme.on('updated', tellTheme);
 
     // The quit waits for the API to have gone, and then finishes whatever the wait ended in. Nothing asks for a
     // quit twice — not a harness, not the OS — so one cancelled for good leaves the app up and idle. An API still

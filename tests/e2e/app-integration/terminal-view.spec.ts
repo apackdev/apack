@@ -218,6 +218,35 @@ test('a double click selects the word under it, and copying puts it on the clipb
 });
 
 /**
+ * A program that paints colors of its own chooses them by the ground it is told of. The computer's theme is known to main
+ * alone, so this is what shows that it comes as far as a shell.
+ */
+test('a shell is told the theme of the computer where the app follows it', async ({ app, appPage, electronApp }) => {
+  // What the computer would be set to, and `system` gives it back its own say
+  const computerIs = (theme: 'light' | 'dark' | 'system') =>
+    electronApp.evaluate(({ nativeTheme }, source) => void (nativeTheme.themeSource = source), theme);
+  const appearance = async (value: string) =>
+    expect(await app.ask('host/settings', 'update', { target: { kind: 'app' }, path: ['appearance'], value })).toMatchObject({ ok: true });
+  const toldToAShell = async () => {
+    const terminalId = await openTerminal(appPage);
+    await type(appPage, terminalId, 'echo "ground=[$COLORFGBG]"\n');
+    let told: string | undefined;
+    await expect.poll(async () => (told = /ground=\[([\d;]+)\]/.exec(await screen(appPage, terminalId))?.[1])).toBeDefined();
+    return told;
+  };
+  await appearance('system');
+  try {
+    await computerIs('light');
+    expect(await toldToAShell()).toBe('0;15');
+    await computerIs('dark');
+    expect(await toldToAShell()).toBe('15;0');
+  } finally {
+    await computerIs('system');
+    await appearance('dark');
+  }
+});
+
+/**
  * A target is a broker somewhere else, reached through a command. Here it is a second broker on this
  * machine, reached through the broker's own proxy — everything `ssh host apack-terminal proxy …` is but
  * the transport — and the window draws its terminal from the socket the app puts in front of that command.

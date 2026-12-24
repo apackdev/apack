@@ -233,7 +233,10 @@ export interface TerminalSessionOptions {
   /** The program, and its arguments: a shell's launch arguments are how shell integration is arranged. Without it, the user's login shell */
   shell?: string;
   args?: readonly string[];
-  /** Added to the environment the session is started in, which carries none of the app's own identity */
+  /**
+   * Added to the environment the session is started in, which carries none of the app's own identity. The app says there
+   * whether its ground is light or dark (`COLORFGBG`), unless this says it
+   */
   env?: Readonly<Record<string, string>>;
   /** The broker's own without it */
   cwd?: string;

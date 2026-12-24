@@ -21,7 +21,7 @@ Checked on 2026-12-24 in `startShell` (`packages/default-setup/src/features/term
 
 | Feature | Local terminal | Target |
 |---|---|---|
-| Startup hook: command marks, directory reporting, prompt boundaries | yes | no. A target is opened with a size and `COLORFGBG` alone (`if (target) return sessions.open({ ...START_SIZE, env }, …)`) |
+| Startup hook: command marks, directory reporting, prompt boundaries | yes | no. A target is opened with a size alone (`if (target) return sessions.open(START_SIZE, …)`) |
 | Vouching key for marks | yes | no, because there is no hook |
 | Recording and playback (rewind) | yes | no. A recording is written on the machine that runs the shell, and the app never names a folder on a target |
 | Clickable file paths | yes | no. A printed path is resolved against the terminal's directory and opened in a tab of Code, which reads this machine's files; on a target the path names a file of the other machine |

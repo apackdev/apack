@@ -312,6 +312,14 @@ async function attachTo(client: TerminalClient, number: number, began: number): 
   return { number, source, summary, statuses };
 }
 
+export type Theme = 'dark' | 'light';
+
+/**
+ * What a program goes by that wants to know whether its terminal is light or dark, as two numbers of the palette: the
+ * text's and the ground's. The broker answers no question about colors, so this is how it learns, once, as it starts.
+ */
+const colorsToTell = (theme: Theme) => ({ COLORFGBG: theme === 'light' ? '0;15' : '15;0' });
+
 /** Whether a session has a program, which a recording that is looked back through has not */
 const isRunning = ({ alive, rewound }: SessionSummary): boolean => alive && !rewound;
 
@@ -525,7 +533,7 @@ function startKey(binary: string, socket: string): string {
  */
 function brokerSessions(
   target: string | null,
-  clock: TerminalClock,
+  { clock, theme }: Pick<TerminalServiceOptions, 'clock' | 'theme'>,
   reach: () => Promise<BrokerConnection>,
   own?: {
     /**
@@ -583,7 +591,8 @@ function brokerSessions(
   return {
     async open(options: TerminalSessionOptions, listeners: TerminalListeners): Promise<TerminalSession> {
       const { client } = await running();
-      const { session: number, ...spawned } = await spawnSession(client, options, target === null);
+      const env = { ...colorsToTell(theme()), ...options.env };
+      const { session: number, ...spawned } = await spawnSession(client, { ...options, env }, target === null);
       // Of a session that a recording was brought back in, and that is over already, nothing tells whose words it has
       const attached = await attachTo(client, number, spawned.restored ? Infinity : 0);
       // The id of one that is over already names nothing any more
@@ -629,14 +638,16 @@ const TARGET_GREETING_MS = 60_000;
 
 export interface TerminalServiceOptions {
   clock: TerminalClock;
+  /** What the app's windows are drawn in now */
+  theme: () => Theme;
   /** What replaces `TARGET_GREETING_MS` for a case about a target that never answers, whose subject is the bound */
   startMs?: number;
 }
 
-export function createTerminalService({ clock, startMs = TARGET_GREETING_MS }: TerminalServiceOptions): TerminalService & {
+export function createTerminalService({ startMs = TARGET_GREETING_MS, ...app }: TerminalServiceOptions): TerminalService & {
   shutdown(): Promise<void>;
 } {
-  const { shutdown, ...own } = brokerSessions(null, clock, () => reachBroker(ownBroker()), {
+  const { shutdown, ...own } = brokerSessions(null, app, () => reachBroker(ownBroker()), {
     startKey: () => startKey(brokerBinary(), socketPath()),
     find: () => findBroker({ socket: socketPath(), key: brokerKey() }),
   });
@@ -659,7 +670,7 @@ export function createTerminalService({ clock, startMs = TARGET_GREETING_MS }: T
       relay.catch(() => {
         if (targets.get(key)?.relay === relay) targets.delete(key);
       });
-      const sessions = brokerSessions(key, clock, async () => {
+      const sessions = brokerSessions(key, app, async () => {
         const serving = await relay;
         // Connected to and never started: the broker is wherever the command reaches
         const failed = (error?: unknown) =>
