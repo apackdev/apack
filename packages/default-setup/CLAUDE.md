@@ -16,7 +16,7 @@ own. Paths start at `packages/default-setup`.
 | `flows`, `scripts` | [What runs by itself](../../docs/references/flow-runtime.md), on an event or at a time; the actions and prompts that a flow and a person run |
 | `pages` | Notes, documents and folders |
 | `code` | The Code surface: files, editors, search, and the panels of the three below |
-| `sourceControl`, `pullRequests`, `terminal` | Git, GitHub and terminals. Each is a backend alone, whose panel `code` draws |
+| `sourceControl`, `pullRequests`, `terminal` | Git, GitHub and terminals. Each is a backend, whose panel `code` draws |
 | `browser` | The tabs and bookmarks of the in-app browser. Its pages belong to the main process |
 
 Beside the features, `src/extensions/` has what several of them have a part in: the viewers of artifacts, the blocks of
