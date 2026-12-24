@@ -576,6 +576,21 @@ describe('the menu of a terminal', () => {
     expect({ closed, asked: h.prompts.confirmations.map(({ title }) => title) }).toEqual(expected);
   });
 
+  it('copies the output of the last command that ended with some, and offers that only once there is one', async () => {
+    const h = await showTerminal();
+    const isOffered = async () => {
+      await h.menu();
+      return byRole('menuitem', 'Copy last command output').getAttribute('aria-disabled') === null;
+    };
+    await marks(command(1, 'cd app', { kind: 'exited', code: 0 }, { outputLine: null }), command(2, 'npm run dev', { kind: 'running' }));
+    expect(await isOffered(), 'one that printed nothing, and one that runs on').toBe(false);
+    await marks(command(2, 'npm run dev', { kind: 'exited', code: 130 }), command(3, 'sleep 60', { kind: 'running' }));
+    expect(await isOffered()).toBe(true);
+    await choose('Copy last command output');
+    expect(lastView().selectedOutputs).toEqual([2]);
+    expect(lastView().copies).toBe(1);
+  });
+
   it('pastes what is on the clipboard, as a paste', async () => {
     const readText = vi.fn(async () => 'one\ntwo');
     withClipboard(readText);

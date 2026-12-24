@@ -56,7 +56,7 @@ import { useState } from '#generated/fe.ts';
 import { nameOfTerminal } from '#features/terminal/terminal-name.ts';
 import { dropShellOf, dropText } from '../../utils/drop-text.ts';
 import { inGroups } from '../../utils/menu-groups.ts';
-import { FIND_SHORTCUT, terminalPool, type TerminalAttachment } from '../../utils/terminal-pool.ts';
+import { FIND_SHORTCUT, lastWithOutput, terminalPool, type TerminalAttachment } from '../../utils/terminal-pool.ts';
 import CommandBlocks from './CommandBlocks.vue';
 import PasteQuestion from './PasteQuestion.vue';
 import type { TerminalInfo } from './state.ts';
@@ -135,7 +135,7 @@ function menuItems(): MenuItem[] {
       {
         label: 'Copy last command output',
         icon: ClipboardCopy,
-        disabled: shown.commands.length === 0,
+        disabled: !lastWithOutput(shown.commands),
         run: () => void terminal?.copyLastOutput(),
       },
     ],
