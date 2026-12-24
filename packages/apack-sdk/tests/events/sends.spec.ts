@@ -11,7 +11,6 @@ import {
   untypedBroadcast,
   untypedSendToWindow,
   untypedTell,
-  _sendToLocalSurface,
 } from '../../src/events/index.ts';
 import { startFeTestRuntime, startTestRuntime, testRootEvents } from '../../src/testing/index.ts';
 
@@ -91,7 +90,7 @@ describe('from the backend', () => {
   });
 
   it('refuses to send to a surface in this window, having none', () => {
-    expect(() => _sendToLocalSurface('memo-pack/memos', { type: 'MEMO_ADDED' })).toThrow('with broadcast from #generated/events');
+    expect(() => createSends().sendToSurface('memo-pack/memos', { type: 'MEMO_ADDED' })).toThrow('with broadcast from #generated/events');
   });
 });
 
@@ -141,7 +140,7 @@ describe('from a window', () => {
         { type: 'SEND_TO_SURFACE', surface: 'memo-pack/memos', events: [{ type: 'MEMO_ADDED' }], by: 'memo-pack' },
       ],
     ]);
-    expect(() => _sendToLocalSurface('memos', { type: 'MEMO_ADDED' })).toThrow('"memos" doesn\'t name a surface');
+    expect(() => createSends().sendToSurface('memos', { type: 'MEMO_ADDED' })).toThrow('"memos" doesn\'t name a surface');
   });
 
   it('sends to the shell itself, which looks for surfaces and is none', () => {

@@ -41,7 +41,7 @@ const machine = state<{ data: { count: number } }, { type: 'BUMP' }, { total: { 
 });
 const surface = { label: 'Memos', icon: 'StickyNote', page: './page.vue' } as const;
 const step = (label: string) => defineStep({ label, icon: 'Stamp', run: () => null });
-const Memo = entity({ title: text() }, { shortCode: 'MEM' });
+const Memo = entity({ title: text() });
 
 /** The pack as an installed one: with a folder, and as a build */
 const installed = (pack: LoadedPack, revision = 'first'): LoadedPack => ({
@@ -266,13 +266,6 @@ describe('the names of the database', () => {
     registry.unregisterPack('card-pack');
     expect(registry.getRowRules('Card')).toBeUndefined();
     expect(registry.getRowDefaults('Card')).toBeUndefined();
-  });
-
-  it('tell the type of a short code by its prefix, for as long as the pack is there', () => {
-    registry.registerPack(testPack({ id: 'memo-pack', features: { memos: { entities: { Memo } } } }));
-    expect(['MEM-3', 'XYZ-1'].map(registry.entityTypeOfShortCode)).toEqual(['Memo', undefined]);
-    registry.unregisterPack('memo-pack');
-    expect(registry.entityTypeOfShortCode('MEM-3')).toBeUndefined();
   });
 });
 

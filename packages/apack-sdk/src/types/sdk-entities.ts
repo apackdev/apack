@@ -6,7 +6,7 @@ import type { RowRules } from '@elmdb/ears';
  * written item by, on whatever type wrote it. A row holding no such field adds no index entry, so this costs a type
  * that never holds one nothing.
  */
-export const SDK_INDEXES = ['contentKey'] as const;
+const SDK_INDEXES = ['contentKey'] as const;
 
 /** @internal A type's row rules with the SDK's indexes added: what every engine the SDK or the app creates is given */
 export function _withSdkIndexes(rules: RowRules | undefined): RowRules {

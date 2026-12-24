@@ -5,7 +5,6 @@ import { createRendererClockLifecycle, type RendererClockLifecycle } from './clo
 import type { System } from '@apackdev/state';
 import { bindFeHost } from '@apackdev/sdk/runtime';
 import type { _HostBridge } from '@apackdev/sdk/fe';
-import type { ClockController } from '@apackdev/clock';
 import { feClient } from '@/transport/client';
 import { fePacks } from '@/runtime/packs';
 import { windowPrompts } from '@/runtime/prompts';
@@ -15,11 +14,6 @@ import { settingsPort } from '@/runtime/settings';
 let activeLifecycle: RendererClockLifecycle | undefined;
 let detachPagehide: (() => void) | undefined;
 
-/** The window's shared clock controller, owned by the active renderer runtime binding. */
-export function rendererClock(): ClockController | undefined {
-  return activeLifecycle?.controller;
-}
-
 /** Registers a cleanup hook to run before the renderer closes its shared clock. */
 export function onRendererDispose(listener: () => void): () => void {
   return activeLifecycle?.onDispose(listener) ?? (() => {});
@@ -27,7 +21,7 @@ export function onRendererDispose(listener: () => void): () => void {
 
 /**
  * Tears down the renderer's shared runtime: detaches window lifecycle listeners, runs every registered cleanup
- * hook (disposing open terminal views and other clock consumers), and then closes the shared `ClockController`.
+ * hook (disposing open terminal views and other clock consumers), and then closes the shared clock.
  * Idempotent.
  */
 export function disposeRendererRuntime(): void {
@@ -57,7 +51,7 @@ export function bindRendererHost(stateSystem: () => System | undefined): void {
       prompts: windowPrompts,
       client: feClient,
       packs: fePacks,
-      clock: lifecycle.controller.clock,
+      clock: lifecycle.clock,
       onDispose: (listener) => lifecycle.onDispose(listener),
       terminalViews: (target) => {
         const bridge = (window as { electronAPI?: _HostBridge }).electronAPI;

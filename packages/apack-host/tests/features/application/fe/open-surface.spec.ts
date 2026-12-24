@@ -148,9 +148,9 @@ it('drops a request whose pack is unloaded while it waits', async () => {
   expect(shell.notify.error).not.toHaveBeenCalled();
 });
 
-// SEND_TO_SURFACE is the same wait with a different ending: the renderer's `sendToSurface` (`_sendToLocalSurface`)
-// routes through here rather than reaching into the surface's actor, so one owner answers "is that surface here yet"
-// for both channels. What it must not do is open the surface — a cross-feature command is not a navigation.
+// SEND_TO_SURFACE is the same wait with a different ending: the renderer's `sendToSurface` routes through here rather
+// than reaching into the surface's actor, so one owner answers "is that surface here yet" for both channels. What it must
+// not do is open the surface — a cross-feature command is not a navigation.
 it('hands a registered surface its events without opening it', async () => {
   await connectLoading([]);
   await settle();

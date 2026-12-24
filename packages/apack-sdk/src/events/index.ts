@@ -163,8 +163,6 @@ export const untypedBroadcast = unbound.broadcast;
 export const untypedSendToWindow = unbound.sendToWindow;
 export const untypedTell = unbound.tell;
 export const untypedAsk = unbound.ask;
-/** @internal `sendToSurface`, unchecked */
-export const _sendToLocalSurface = unbound.sendToSurface;
 
 /** The connection that what is being handled came on */
 let serving: string | undefined;
