@@ -27,9 +27,9 @@ export interface TerminalSignals {
 }
 
 type SignalsEvent =
-  /** A bell, with what the settings have it do */
-  | ({ type: 'BELL'; flashes: boolean; notifies: boolean } & Said<'terminal.BELL'>)
-  | ({ type: 'NOTIFIED' } & Said<'terminal.NOTIFIED'>)
+  /** A bell, with what the settings have it do. `name` is the terminal's, by which a system notification calls it */
+  | ({ type: 'BELL'; name: string; flashes: boolean; notifies: boolean } & Said<'terminal.BELL'>)
+  | ({ type: 'NOTIFIED'; name: string } & Said<'terminal.NOTIFIED'>)
   | ({ type: 'PROGRESS' } & Said<'terminal.PROGRESS'>)
   /** The person looks at the terminal */
   | { type: 'SEEN' }
@@ -62,22 +62,22 @@ export const signalsState = state<
     notified: single({ after: NOTIFY_WINDOW_MS, expired: () => {} }),
   }),
   on: {
-    BELL: ({ bellId, flashes, notifies }, { snapshot: { armed }, arm }) => {
+    BELL: ({ bellId, name, flashes, notifies }, { snapshot: { armed }, arm }) => {
       if (!armed.sameBell) {
         arm('sameBell');
         if (flashes) arm('flash');
       }
       if (!notifies || armed.notified || document.hasFocus()) return { data: { hasRung: true } };
       arm('notified');
-      showNotification('Terminal', 'Rang the bell', bellId);
+      showNotification(name, 'Rang the bell', bellId);
       return { data: { hasRung: true, notifiedOf: 'bell' } };
     },
-    NOTIFIED: ({ notificationId, title, body }, { snapshot: { armed }, data, arm }) => {
+    NOTIFIED: ({ notificationId, name, title, body }, { snapshot: { armed }, data, arm }) => {
       const message = { title, body };
       // A bell just notified of holds back another bell, and not what the program says in words
       if (document.hasFocus() || (armed.notified && data.notifiedOf === 'message')) return { data: { message } };
       arm('notified');
-      showNotification(title || 'Terminal', body, notificationId);
+      showNotification(title || name, body, notificationId);
       return { data: { message, notifiedOf: 'message' } };
     },
     PROGRESS: ({ state: at, percent }) => ({ data: { progress: at === 'none' ? null : { state: at, percent } } }),

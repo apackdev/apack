@@ -293,13 +293,16 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
     'terminal.CLIPBOARD': ({ data: { text } }) => {
       void window.electronAPI?.clipboard.writeText(text).catch(() => false);
     },
-    'terminal.BELL': ({ data: { terminalId, bellId } }, { data: { settings }, tell, child }) => {
+    'terminal.BELL': ({ data: { terminalId, bellId } }, { data: { settings, terminals }, tell, child }) => {
+      const terminal = terminals[terminalId];
+      if (!terminal) return;
       const does = settings?.bell;
       const [flashes, notifies] = [does === 'flash' || does === 'both', does === 'notify' || does === 'both'];
-      tell(child('signals', terminalId), { type: 'BELL', bellId, flashes, notifies });
+      tell(child('signals', terminalId), { type: 'BELL', bellId, name: nameOfTerminal(terminal), flashes, notifies });
     },
-    'terminal.NOTIFIED': ({ data: { terminalId, ...said } }, { tell, child }) => {
-      tell(child('signals', terminalId), { type: 'NOTIFIED', ...said });
+    'terminal.NOTIFIED': ({ data: { terminalId, ...said } }, { data, tell, child }) => {
+      const terminal = data.terminals[terminalId];
+      if (terminal) tell(child('signals', terminalId), { type: 'NOTIFIED', name: nameOfTerminal(terminal), ...said });
     },
     'terminal.PROGRESS': ({ data: { terminalId, ...said } }, { tell, child }) => {
       tell(child('signals', terminalId), { type: 'PROGRESS', ...said });
