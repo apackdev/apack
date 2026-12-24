@@ -141,16 +141,18 @@ export const rejectHostImportsPlugin = (): Plugin =>
       privatePackageProblem(specifier) ?? `${specifier} is only for the app (${APP_ONLY_EXPORTS[specifier]}); packs can't import it`,
   );
 
+/** The packages the host gives a pack's frontend alone, the SDK's half for one among them */
+const FRONTEND_PACKAGES = ['@apackdev/sdk/fe', ...Object.keys(SHARED_DEPS).filter((name) => !SHARED_BACKEND_DEPS.includes(name))];
+
 /**
  * Fails the bundle when backend code imports what only a window has: a component or a style, which a definition names by
- * its path, or a package the host shares with frontends alone, which no loader would answer once the pack is installed.
+ * its path, the pack's own `#generated/fe.ts`, or one of `FRONTEND_PACKAGES`, which no loader would answer once the pack is
+ * installed.
  */
 const rejectFrontendImportsPlugin = (): Plugin =>
   rejectImports(
     'reject-frontend-imports',
-    new RegExp(
-      `\\.(?:vue|css)$|${startsWithPackage(Object.keys(SHARED_DEPS).filter((name) => !SHARED_BACKEND_DEPS.includes(name))).source}`,
-    ),
+    new RegExp(`\\.(?:vue|css)$|^#generated/fe(?:\\.ts)?$|${startsWithPackage(FRONTEND_PACKAGES).source}`),
     (specifier) =>
       `${specifier} is only for a pack's frontend; backend code can't import it${specifier.startsWith('.') ? ', and a definition names it by its path' : ''}`,
   );
