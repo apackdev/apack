@@ -174,7 +174,6 @@ export function createPackRegistry({ installedPacksDir, appPackSourcesDir }: Pac
   );
   const asks = derived(() => new Map([...systems()].map(([ref, system]) => [ref, new Set(systemAnswers(system))])));
   const blocks = named(({ blocks = [] }) => blocks.map((block) => [block.type, block] as const));
-  const contentWriters = named(({ contentWriters = {} }) => Object.entries(contentWriters));
   const services = derived((): Record<string, unknown> => Object.assign({}, ...registrations().map(({ services }) => services)));
 
   const eventsTaken = derived(() => {
@@ -308,7 +307,6 @@ export function createPackRegistry({ installedPacksDir, appPackSourcesDir }: Pac
           ]),
         ),
     ),
-    contentWriters: (entity) => contentWriters().get(entity),
     appliers: (packId) => packs.get(packId)?.registration.appliers ?? [],
     workerFile: (packId, name) => path.join(folderOf(packId, 'workers'), PACK_LAYOUT.workersDir, `${name}.cjs`),
   };

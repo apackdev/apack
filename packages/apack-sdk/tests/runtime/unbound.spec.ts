@@ -14,7 +14,6 @@ import { createLogger, onLog, reportError } from '../../src/logger/index.ts';
 import { getAppVersion } from '../../src/env/index.ts';
 import { getDesignated, hasDesignation } from '../../src/designations/index.ts';
 import { blockRegistry } from '../../src/blocks/registry.ts';
-import { _contentWriterRegistry } from '../../src/content/writers.ts';
 import { getSettingsCatalog, getShippedSteps, onPackCatalogChanged } from '../../src/framework/index.ts';
 import { importCompiledContent, registeredContentKeys } from '../../src/utils/apply.ts';
 import { useDslDeclarations } from '../../src/fe/pack-parts.ts';
@@ -122,7 +121,6 @@ describe('with no app bound', () => {
       ['getShippedSteps', () => getShippedSteps()],
       ['blockRegistry.get', () => blockRegistry.get('choice')],
       ['blockRegistry.all', () => blockRegistry.all()],
-      ['_contentWriterRegistry.get', () => _contentWriterRegistry.get('Memo')],
       ['importCompiledContent', () => importCompiledContent({ compiledDir: contentDir })],
       ['registeredContentKeys', () => registeredContentKeys('memo-pack')],
       ['getSettingsCatalog', () => getSettingsCatalog()],

@@ -1,7 +1,6 @@
 // A pack: its features, and what belongs to none of them.
 import type { ContentCompilerModule, ContentFieldSpec, ContentTreeSpec } from '../build/content-types.ts';
 import type { ContentEditPolicy } from '../content/edit-policy.ts';
-import type { ContentWriter } from '../content/writers.ts';
 import type { PackChecks } from '../framework/pack-checks.ts';
 import type { AnyFeature, SettingFields, SettingsPart } from './feature.ts';
 import type { FlowDefinition } from './flow.ts';
@@ -115,8 +114,6 @@ export interface PackDefinition<F> {
   documents?: FilePath;
   /** What it ships for the app to write as rows of its own, by a name for each kind */
   content?: Readonly<Record<string, ContentSource>>;
-  /** How an entity of the pack's is written from content, where writing its fields isn't enough */
-  contentWriters?: Readonly<Record<string, ContentWriter>>;
   /** Changes to stored data, by the version they come with: the pack's own, or the app's */
   migrations?: { readonly pack?: Readonly<Record<Version, Migration>>; readonly app?: Readonly<Record<Version, Migration>> };
   /** A folder of help articles */

@@ -194,7 +194,6 @@ export const ManifestSchema = z.strictObject({
       media: yes,
     }),
   ).optional(),
-  contentWriters: names.optional(),
   migrations: z.strictObject({ pack: migrations, app: migrations }).optional(),
   documents: yes,
   help: yes,
