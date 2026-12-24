@@ -54,6 +54,8 @@ test('a page outlives the app, moves under another, comes back from the trash, a
   const open = async () => {
     app = await launchApp({ userDataDir, logFile: test.info().outputPath(`app-${Date.now()}.log`) });
     await waitForAppReady(app.page);
+    // The size that the suite's fixture gives a window. On a small screen a few pages would fill the list already
+    await app.page.setViewportSize({ width: 1400, height: 900 });
     const driver = createAppDriver(app.page, test.info().outputDir, app.app.process().pid);
     await driver.navigate(PAGES);
     return { page: app.page, driver };
