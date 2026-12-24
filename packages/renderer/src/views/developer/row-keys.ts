@@ -40,7 +40,10 @@ export function useRowKeys(list: Readonly<Ref<HTMLElement | null>>, count: () =>
       }[event.key];
       if (to === undefined) return false;
       const row = rows()[Math.min(Math.max(to, 0), last)];
-      (inRow ? row?.querySelector<HTMLElement>(inRow) : (row as HTMLElement | undefined))?.focus();
+      const target = inRow ? row?.querySelector<HTMLElement>(inRow) : (row as HTMLElement | undefined);
+      target?.focus();
+      // One that is seen in part the browser leaves where it is
+      target?.scrollIntoView({ block: 'nearest' });
       event.preventDefault();
       return true;
     },
