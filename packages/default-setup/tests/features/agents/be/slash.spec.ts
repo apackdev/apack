@@ -246,6 +246,8 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     expect(goal()).toMatchObject({ state: 'paused', turns: 1 });
     expect(one.turns()).toHaveLength(1);
 
+    // Its next turn is to wait as well: let go on, it takes one after another, and nobody gets to see that it has had two
+    work.fakes.hold('go');
     type(one.thread, '/goal resume');
     await settles(() => expect(goal()).toMatchObject({ state: 'active', turns: 2 }));
     one.stop();

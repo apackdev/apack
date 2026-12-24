@@ -331,7 +331,9 @@ describe('what a window reads', () => {
     const other = fork({ threadId: one.thread, messageId }, scope).threadId;
     await quietIn(other);
     expect(turnsOf(other)).toHaveLength(2);
-    await settles(() => expect(read()).toMatchObject(taken));
+    // Asked for anew: what is followed says the same for as long as it has not read the copies
+    const anew = await app.watchView<UsageReport>('agents', 'usage', { today: Date.now() }).next();
+    expect(anew).toMatchObject({ ok: true, value: taken });
     transact(() => {
       removeThreadRows(one.thread);
       threadCommands.delete(one.thread);
@@ -364,10 +366,12 @@ describe('what a window reads', () => {
     );
     const [first, second] = waiting();
     const to = ({ messageId, threadId }: WaitingRequest) => ({ surface: 'threads', open: { type: 'OPEN_MESSAGE', threadId, messageId } });
-    expect(attention(), 'and the list of what needs them has it').toMatchObject([
-      { id: first!.blockId, reason: 'permission', title: 'A chat', detail: first!.title, since: first!.since, ...to(first!) },
-      { id: second!.blockId, reason: 'question', title: 'A chat', detail: 'Which colour?', ...to(second!) },
-    ]);
+    await settles(() =>
+      expect(attention(), 'and the list of what needs them has it').toMatchObject([
+        { id: first!.blockId, reason: 'permission', title: 'A chat', detail: first!.title, since: first!.since, ...to(first!) },
+        { id: second!.blockId, reason: 'question', title: 'A chat', detail: 'Which colour?', ...to(second!) },
+      ]),
+    );
     one.stop();
     other.stop();
     await settles(() => expect([...waiting(), ...attention()]).toEqual([]));
