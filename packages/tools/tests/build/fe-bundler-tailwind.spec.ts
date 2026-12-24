@@ -69,6 +69,7 @@ describe('pack FE Tailwind setup', () => {
   it('generates the classes a pack uses', async () => {
     const packDir = makePack({});
     await build(packDir);
+    expect(emittedCss(packDir).match(/\S+(?= \{)/g)).toEqual(['.text-\\[\\#abc123\\]']);
     expect(emittedCss(packDir)).toContain('#abc123');
   });
 
@@ -124,6 +125,19 @@ describe('pack FE Tailwind setup', () => {
     fs.writeFileSync(path.join(packDir, 'theme.ts'), "export const proof = '#abcdef';\n");
     await build(packDir);
     expect(emittedCss(packDir)).toContain('171 205 239');
+  });
+
+  it('says nothing of Tailwind to a pack that uses no class and has no config to look into', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const entry = 'export default 1;\n';
+    const plain = makePack({ entry });
+    await build(plain);
+    expect(warn).not.toHaveBeenCalled();
+    expect(emittedCss(plain)).toBe('');
+
+    // One that says where its classes are hears that none is there. Tailwind says so once in a process, so not before now
+    await build(makePack({ entry, tailwindConfig: "export default { content: ['./src/**/*.ts'] };\n" }));
+    expect(warn.mock.calls.flat().join('\n')).toContain('No utility classes were detected');
   });
 
   it("builds a pack that does not depend on @apackdev/ui with Tailwind's own theme", async () => {

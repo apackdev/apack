@@ -231,7 +231,7 @@ An entity's name is `PascalCase`, a field's `lowerCamelCase`, a relation's and a
 
 - It is one unit: one that throws has written nothing. An `async` one opens a unit for each write (`transact`), since
   nothing can be held open while it waits.
-- `throw refuse('untitled', 'A scribble needs a title')` says no, in words for the person.
+- `throw refuse('untitled', 'A scribble needs a title')` says no, in words for the person: one sentence has no period.
   `CommandScope<'not-found' | 'untitled'>` names the kinds there are. **A refusal somebody can act on has a kind of its
   own, and a page branches on the kind, never on the wording.**
 - Anything else that is thrown is a bug: it is reported, and whoever asked hears `failed`.
@@ -294,6 +294,13 @@ const save = () => form.save((changes) => run.save({ id: open.data!.id, changes 
 It is drawn with [the UI kit](../packages/ui/CLAUDE.md) and the theme's colors (`text-fg`, `border-line`). Make no
 button and no color by hand: it would miss the theme, the keyboard and the screen reader. In this repository lint
 refuses both.
+
+**Its words are for the person who uses the app**, and the kit's guide says how they are written. A description says
+what they get, a command is a verb with its object ("Show or hide the list"), and an event that a flow can start on is
+what happened ("A page was created"). `LoadState` is given the thing with its article, so that "Couldn't load the
+scribbles" reads right. A question asks in its title, and says below what is lost or kept. *Delete* is for what goes
+away or into the trash, *Remove* for what only leaves a list, *Restore* for what comes back from a trash or a backup,
+and *Reset* for what goes to its default.
 
 **Frontend components don't render untrusted text as markup**: a script in a window reaches everything the window can.
 Markdown goes through the editor's viewer (`TiptapEditor`, `mode="viewer"`), which draws no HTML that is in the text,

@@ -59,7 +59,10 @@ The app compiles `src/`. Packs and their tests use `dist/`, which `npm run packa
   component beside the new one.
 - **Every control has a name.** `label` is required where the control has no text of its own, and `hideLabel` is for one
   that is not to be seen.
-- **Words.** A label is in sentence case and has no period at its end. The help under it is a sentence, and has one.
+- **Words.** Use the word people know, and the one the app already has for the thing; name the thing instead of writing
+  "it". A button is a verb with its object, a label is a noun without a period, and help is one sentence with a period
+  that says what the setting does. When something fails, say "Couldn't …", why, and what to do next. Numbers, sizes,
+  times and durations go through `format`, apostrophes are straight, and names stand in curly quotes.
 - **A name that ends with `…` asks before it acts**: a question, a form or the system's file dialog comes first, and
   what has no `…` acts at once. The pictures of every screen go by it too (`drive/look.ts`, at the root of the
   repository), which press what has one.

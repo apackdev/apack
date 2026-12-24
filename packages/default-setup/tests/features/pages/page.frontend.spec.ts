@@ -19,6 +19,7 @@ import { answered } from '../../_support/asks.ts';
 import { drawn } from '../../_support/pages.ts';
 import { buttonOf, canvas, factsOf, names, openWindow, rowOf, shown, textField, titleField, type } from '../../_support/pages-window.ts';
 import { choose, click, drag, dropFiles, openMenu } from '../../_support/pointer.ts';
+import { openPopover } from '../../_support/popover.ts';
 
 /** The folder of the pages of each pack that runs */
 const shipping = new Map<string, string | undefined>();
@@ -118,6 +119,16 @@ describe('a page', () => {
     await expect.poll(() => textField().editor).toBeDefined();
     await twoFrames();
     expect(focused()).toBe('Search pages');
+  });
+
+  it('leaves the keys in what is open over the window, which would close', async () => {
+    const { run, send } = await openWindow();
+    const plans = await answered(run.add({ page: { title: 'Plans' } }));
+    const over = await openPopover();
+    send({ type: 'OPEN_ENTITY', id: plans });
+    await expect.poll(() => textField().editor).toBeDefined();
+    await twoFrames();
+    expect(over.hasKeys()).toBe(true);
   });
 
   it('stays under the hands of who writes in it while it can’t be read again, and gives way to another that can’t be', async () => {

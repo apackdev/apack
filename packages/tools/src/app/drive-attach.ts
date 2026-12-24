@@ -9,7 +9,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { spawn } from 'node:child_process';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
 import type { AttachedSession, AttachedSessionOptions } from '../testing/index.ts';
 import { readSession, touchSession, waitForSession, STARTED_BY_ENV, type DevSession } from '@apackdev/host/dev-session';
@@ -18,6 +18,7 @@ import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { holdExclusiveLock, readLock, type ExclusiveLock } from '@apackdev/host/exclusive-lock';
 import { dataDirInUse } from './profiles';
 import { sourceTarget } from './pack-host';
+import { cliBin } from '../utils';
 
 /** Just the part of the harness this needs, so a wrong resolve fails on the name rather than later. */
 interface TestingModule {
@@ -97,6 +98,7 @@ export async function spawnDevApp(
   scope: 'app' | 'pack' = 'app',
 ): Promise<AttachableApp> {
   const checkout = scope === 'app' ? sourceTarget(from, 'source checkout').root : undefined;
+  // A pack's `dev` is this command's own, so that it is of its version rather than of whatever is on PATH
   const command = checkout
     ? ['--conditions=@apackdev/source', path.join(checkout, 'scripts/app-dev.mjs'), 'open']
     : [cliBin(), 'pack', 'dev'];
@@ -198,11 +200,6 @@ export async function spawnOrAttach(
   const app = spawn ? await spawn(from, dataDir, profileArgs) : await spawnDevApp(from, dataDir, profileArgs, scope);
   verifySessionHost(app.session, expectedRoot);
   return { app, state: 'spawned' };
-}
-
-/** This CLI's own entry, so the spawned `dev` is this version rather than whatever is on PATH. */
-function cliBin(): string {
-  return fileURLToPath(new URL('../../bin/apack.mjs', import.meta.url));
 }
 
 export interface AttachAnswer {

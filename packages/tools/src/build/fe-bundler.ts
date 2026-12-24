@@ -536,6 +536,13 @@ function fromPack(packDir: string, glob: TailwindContent['files'][number]): Tail
   return `${without}${path.resolve(packDir, pattern!)}`;
 }
 
+/**
+ * Declared by one class that Tailwind always writes for a pack without a Tailwind config, and that is taken out again.
+ * With no class to write, Tailwind warns and sends the author to the `content` of a config. Such a pack has none, and all
+ * of its code was read: it uses no class, which is fine.
+ */
+const PLACEHOLDER = '--apack-placeholder';
+
 /** A PostCSS plugin as Vite's `css.postcss.plugins` takes one */
 type PostcssPlugin = NonNullable<Exclude<NonNullable<NonNullable<InlineConfig['css']>['postcss']>, string>['plugins']>[number];
 
@@ -582,7 +589,11 @@ async function tailwindPostcssPlugins(packDir: string, bundleUi: boolean): Promi
 
   const uiContent = bundleUi ? uiTailwindContent(packDir) : [];
   const { config: own, files } = (await readPackTailwindConfig(packDir)) ?? {
-    config: { content: { files: [path.join(packDir, 'src/**/*.{vue,js,ts,jsx,tsx}')] }, presets: undefined },
+    config: {
+      content: { files: [path.join(packDir, 'src/**/*.{vue,js,ts,jsx,tsx}')] },
+      presets: undefined,
+      safelist: [`[${PLACEHOLDER}:1]`],
+    },
     files: [],
   };
   // The app's theme comes first, so what the pack writes in its own config wins over it. No list at all leaves
@@ -596,10 +607,11 @@ async function tailwindPostcssPlugins(packDir: string, bundleUi: boolean): Promi
   return [
     tailwindcss(config),
     autoprefixer(),
-    // Tailwind names a config's files as inputs only when it is the one that loads them
     {
       postcssPlugin: 'apack-tailwind-config',
       Once(root, { result }) {
+        root.walkDecls(PLACEHOLDER, (declaration) => void declaration.parent?.remove());
+        // Tailwind names a config's files as inputs only when it is the one that loads them
         for (const file of files) {
           result.messages.push({ type: 'dependency', plugin: 'apack-tailwind-config', file, parent: root.source?.input.file });
         }

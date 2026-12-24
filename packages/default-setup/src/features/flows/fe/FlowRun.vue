@@ -53,7 +53,7 @@
 
 <script setup lang="ts">
 import { computed, ref, useTemplateRef, watch } from 'vue';
-import { usePlace } from '@apackdev/sdk/fe';
+import { focusUnlessCovered, usePlace } from '@apackdev/sdk/fe';
 import type { RunTree } from '@apackdev/sdk/services';
 import Button from '@apackdev/ui/design/Button';
 import EmptyState from '@apackdev/ui/design/EmptyState';
@@ -115,7 +115,7 @@ const chosen = computed(
 
 // The arrows go through the steps from the start
 const steps = useTemplateRef('steps');
-watch(steps, (drawn) => drawn?.focus());
+watch(steps, (drawn) => focusUnlessCovered(() => drawn?.focus()));
 
 function onEscape(event: KeyboardEvent) {
   if (!event.defaultPrevented) emit('close');

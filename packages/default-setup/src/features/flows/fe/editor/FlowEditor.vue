@@ -96,7 +96,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
-import { notify, usePageCommands, usePlace } from '@apackdev/sdk/fe';
+import { focusUnlessCovered, notify, usePageCommands, usePlace } from '@apackdev/sdk/fe';
 import { isEqual } from '@apackdev/sdk/utils/pure';
 import Banner from '@apackdev/ui/design/Banner';
 import Button from '@apackdev/ui/design/Button';
@@ -208,9 +208,11 @@ watch(
     const first = document.value?.triggers[0]?.id;
     if (props.isNew) choose(first);
     await nextTick();
-    if (!props.isNew) return focusFirst() || editor.value?.focus();
-    name.value?.focus();
-    name.value?.select();
+    focusUnlessCovered(() => {
+      if (!props.isNew) return void (focusFirst() || editor.value?.focus());
+      name.value?.focus();
+      name.value?.select();
+    });
   },
   { immediate: true },
 );

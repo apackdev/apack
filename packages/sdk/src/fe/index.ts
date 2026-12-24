@@ -36,7 +36,15 @@ export type { ViewRequest, ViewUpdate } from '../framework/views.ts';
 export { _useSurfaceData } from './surface-data.ts';
 export { isChatShut, useShell, type Shell, type HostShellEvent, type HostShellState, type ShellPanelSizes } from './shell.ts';
 export { ask, confirm, notify, type Confirmation, type Notice, type Question, type ShellPrompts } from './prompts.ts';
-export { _setNoticesCorner, isAnyMenuOpen, noticesCorner, onMenuOpenChange, useTrackedMenuOpen, type NoticesCorner } from './menu-state.ts';
+export {
+  _setNoticesCorner,
+  focusUnlessCovered,
+  isAnyMenuOpen,
+  noticesCorner,
+  onMenuOpenChange,
+  useTrackedMenuOpen,
+  type NoticesCorner,
+} from './menu-state.ts';
 export {
   EXTRA_BLOCK_ITEMS_KEY,
   textEditorExtensionsRegistry,

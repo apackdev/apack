@@ -11,6 +11,7 @@
 
 <script setup lang="ts">
 import { ref, useTemplateRef, watch } from 'vue';
+import { focusUnlessCovered } from '@apackdev/sdk/fe';
 import Button from '@apackdev/ui/design/Button';
 import EmptyState from '@apackdev/ui/design/EmptyState';
 import LoadState from '@apackdev/ui/design/LoadState';
@@ -44,5 +45,5 @@ watch(
   (_now, before) => (left = before),
 );
 const rows = useTemplateRef('rows');
-watch(rows, (drawn) => left !== undefined && drawn?.focus(left));
+watch(rows, (drawn) => focusUnlessCovered(() => left !== undefined && drawn?.focus(left)));
 </script>
