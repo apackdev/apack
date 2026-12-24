@@ -115,7 +115,8 @@ function pin(repo, commit) {
   writeOverrides(specs);
   console.log(`${repo}: the release of ${commit}`);
   const documents = documentsOfThePinned(repo);
-  if (documents.length > 0) console.log(`These documents link to the commit before it. Read them against this one:\n  ${documents.join('\n  ')}`);
+  if (documents.length > 0)
+    console.log(`These documents link to the commit before it. Read them against this one:\n  ${documents.join('\n  ')}`);
   return specs;
 }
 
