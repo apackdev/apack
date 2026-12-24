@@ -33,7 +33,7 @@ if (typeof globalThis.localStorage === 'undefined') {
   } as Storage;
 }
 // The pack's runtime on the harness: in-memory EARS, systems, services and steps, no app host
-import { setupPackTests } from '@apackdev/testing/harness';
+import { setupPackTests } from '@apackdev/tools/testing/harness';
 import pack from '../pack.ts';
 
 await setupPackTests({ pack });

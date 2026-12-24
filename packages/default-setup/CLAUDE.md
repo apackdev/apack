@@ -72,7 +72,7 @@ A feature's `system` is the machine its `be/system.ts` exports.
 
 Code names a system by feature id, and reaches another system with the typed `tell(name, event)` from `#generated/events`, never its actor. A system is typed with its `be/contract.ts` (`SystemOf<Contract>`, `@apackdev/sdk/define`) and goes by its feature's id. Its feature's `designation` is a role, not a name: it need not equal the feature id, and every one default-setup declares happens to.
 
-- **A system that can't end at once returns a promise from its cleanup** (`setup: () => () => engine.close()`), and the pack from its `onShutdown`: the app waits for both before it closes the database, and for `onShutdown` before a reset empties it ([what is waited for](../apack-host/src/packs/runtime/CLAUDE.md#boot-sequence-in-the-apis-runtimeindexts)).
+- **A system that can't end at once returns a promise from its cleanup** (`setup: () => () => engine.close()`), and the pack from its `onShutdown`: the app waits for both before it closes the database, and for `onShutdown` before a reset empties it ([what is waited for](../host/src/packs/runtime/CLAUDE.md#boot-sequence-in-the-apis-runtimeindexts)).
 - **Register independent backend domains as headless system-only features** (a `feature.ts` with a `system` and no `surface`) so multi-panel surfaces `load`/`call`/`ask` sibling systems directly over `PackNet` instead of routing dozens of asks through one parent delegation wrapper.
 - **A machine in the backend asks other machines there, and nothing else by name**: the kernel looks for who answers among those that run beside it, and a command is its feature's own. So a system calls one with `ask` (`#generated/events.ts`) as its `work`, and reads data itself where a window follows a view. `state` of `#generated/state.ts` takes neither name, and `state` of `#generated/fe.ts` takes both.
 - **Address started frontend child states directly in Vue** with `useState(() => child('...'))` (`#generated/fe.ts`) and call `send(...)` on the child directly — never forward child UI events through a parent trampoline. Scope `calls` and `{}`-arg `follows`/`loads` to the substate that owns their lifetime, and gate field-dependent `follows`/`loads` with `if (!id) return` in `args`.
@@ -119,7 +119,7 @@ place that lists threads asks the one view `threads`, each with its own filter, 
 holds its views behind, a command whose outcome the user is shown — is declared in the system's contract under `asks`,
 with what it takes, what it answers with and the kinds it may fail as, and answered by the system's `answers` handlers
 (`@apackdev/state`): a handler returns its answer and throws its refusal, so no path through it leaves the asker
-waiting, and the window that asked hears it and no other. `packages/apack-sdk/src/events/ask.ts` is the reference, and
+waiting, and the window that asked hears it and no other. `packages/sdk/src/events/ask.ts` is the reference, and
 flows the worked example. A feature whose `feature.ts` has `commands` declares none of that: a command takes one object
 and answers what its function returns, in one write unit. Pages is the worked example of those.
 
@@ -389,14 +389,14 @@ The doors in `src/__generated__/`:
   those in a feature's `flow-events.ts`; backend code sends to surfaces with `broadcast`, which reaches every window,
   and frontend code with `sendToSurface`, which reaches this window's actor. Don't import these from
   `@apackdev/sdk/events`; a surface that takes events from anywhere but its own system declares them in its `Contract`'s
-  `inbox` (`fe/contract.ts`). Subscriptions (`onConnected`, `onConnectionEnded`) come from `@apackdev/sdk/events`,
-  `onLog` from `@apackdev/sdk/logger`. What a feature is asked, its command of that name answers, and else its system's
+  `inbox` (`fe/contract.ts`). Subscriptions (`onConnected`, `onConnectionEnded`, `onLog`) come from
+  `@apackdev/sdk/events`. What a feature is asked, its command of that name answers, and else its system's
   `answers` handler; `ask(feature, name, args)`, from the same module, asks a feature of this pack and resolves to its
   `Outcome`, and `@apackdev/state` machines declare asks under `calls` or `loads`
 - `settings.ts`, `state.ts` and `fe.ts` — see the package structure above
 
 Logging and scripts:
-- Log with `createLogger(source)` from `@apackdev/sdk/logger`. One made with `{ debug: true }` writes its debug messages
+- Log with `createLogger(source)` from `@apackdev/sdk/events`. One made with `{ debug: true }` writes its debug messages
   while they are on for its source (`setDebugEnabled`), as source control's of its git commands. An error for the user
   to see goes through `reportError`. Backend code has no `console.*` (the pack rule `backend-console`)
 - A script runs through `runScript` (`features/scripts/run/run.ts`), for a flow's step, the page of Scripts and
@@ -500,7 +500,7 @@ with a field says how wide it is (`w-[480px] max-w-full`), and so does one that 
 
 This pack declares no migrations. Historical conversion for pre-0.4 settings has been removed. Future
 supported data changes may declare versioned migrations in `pack.ts` (`migrations`); see
-`packages/apack-host/src/migrations/CLAUDE.md`. Normal boot and imports use the current contract.
+`packages/host/src/migrations/CLAUDE.md`. Normal boot and imports use the current contract.
 
 ## Boot sequence extensions
 
@@ -531,6 +531,6 @@ supported data changes may declare versioned migrations in `pack.ts` (`migration
   `npm run lint:fix` repairs them. This is what `allowImportingTsExtensions` in `tsconfig.json`
   is for; nothing looks for a missing suffix.
 - `npm run typecheck` runs `vue-tsc` over the `.ts`, `.vue` and `src/defs/` files
-- Vitest config at `vitest.config.ts`. The pack has one tsconfig, whose `include` covers the tests, so `npm run typecheck` checks them with the source. Unit tests run on `@apackdev/testing/harness` (`tests/setup.ts`: `setupPackTests({ pack })`, the pack being what `pack.ts` exports), in memory, with no `@apackdev/host` or API imports (the pack rule `host-imports` and the lint rule `apack/imports` refuse them). Systems run with `startApp` and flows with its `runFlow`, as the app runs them, and the host's services and those the scripts take by name are mocked with `mockService` (`inference` with `mockInference`). A service of the pack that its own code imports is replaced in its module, with `vi.spyOn`. The registered packs are the harness's registry for the test file: a test that needs another pack registers one with the harness's `registerPack`/`unregisterPack`, and a frontend spec that needs what a pack adds to a window gives `startFeTestRuntime` a catalog of its own (`features/threads/fe/block-answers.frontend.spec.ts`)
+- Vitest config at `vitest.config.ts`. The pack has one tsconfig, whose `include` covers the tests, so `npm run typecheck` checks them with the source. Unit tests run on `@apackdev/tools/testing/harness` (`tests/setup.ts`: `setupPackTests({ pack })`, the pack being what `pack.ts` exports), in memory, with no `@apackdev/host` or API imports (the pack rule `host-imports` and the lint rule `apack/imports` refuse them). Systems run with `startApp` and flows with its `runFlow`, as the app runs them, and the host's services and those the scripts take by name are mocked with `mockService` (`inference` with `mockInference`). A service of the pack that its own code imports is replaced in its module, with `vi.spyOn`. The registered packs are the harness's registry for the test file: a test that needs another pack registers one with the harness's `registerPack`/`unregisterPack`, and a frontend spec that needs what a pack adds to a window gives `startFeTestRuntime` a catalog of its own (`features/threads/fe/block-answers.frontend.spec.ts`)
 - Installation does not run pack codegen: npm can run a workspace `prepare` hook before the CLI is linked, even with `--ignore-scripts`. For direct codegen, run `npm run packages:ensure` followed by `npm run generate:entries -w @app/default-setup` after installing dependencies. The root typecheck and `npm run build:default-setup` already build the public packages and generate entries before reading them.
-- `npm run build` is `apack pack build`, the same command every pack is built by: `dist` whole, or as it was (`packages/apack-cli/CLAUDE.md`, "A build"). `apack pack build --watch` makes a development build after each change to what the build reads and hands the app one that moved the backend, which is the edit loop `npm run dev` runs
+- `npm run build` is `apack pack build`, the same command every pack is built by: `dist` whole, or as it was (`packages/tools/CLAUDE.md`, "A build"). `apack pack build --watch` makes a development build after each change to what the build reads and hands the app one that moved the backend, which is the edit loop `npm run dev` runs

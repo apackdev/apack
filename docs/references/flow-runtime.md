@@ -1,7 +1,7 @@
 # How flows run
 
 A flow is what starts it (`triggers`) and the steps each start then takes. It is plain data, the same for one a pack
-ships and one a person made (`packages/apack-sdk/src/define/flow.ts`). The files here are in
+ships and one a person made (`packages/sdk/src/define/flow.ts`). The files here are in
 `packages/default-setup/src/features/flows/` unless a path says otherwise.
 
 | File | What it does |
@@ -88,7 +88,7 @@ A run writes itself into the run history (`services.runHistory`, a database of i
 started it, each step under it with what it was given, what it said on the way, its result and why it failed. One that a
 person began has the event it was run as if it had come, with `isByHand` beside the event's name, and the screens say
 "Run manually" of it. A `run-flow` step has the other flow's run under it, which they call "Run by another flow". What is
-too long is cut, and says so. Runs are kept for 30 days (`packages/apack-host/src/services/run-history.ts`). The screens
+too long is cut, and says so. Runs are kept for 30 days (`packages/host/src/services/run-history.ts`). The screens
 read it by views, so an open run is shown as it goes on.
 
 ## Shipped flows

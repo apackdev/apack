@@ -4,7 +4,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { installPackFromLocal } from '@apackdev/host/packs';
 import { runnablePack, writeBuild, type RunnablePack } from '@apackdev/host/testing/builds';
-import { resolveAppEnvironment } from '@apackdev/sdk/env';
+import { resolveAppEnvironment } from '@apackdev/sdk/utils';
 
 /** Installs the pack of a definition, which is JavaScript: its code runs in the app that loads it */
 export async function installPack(pack: RunnablePack): Promise<void> {

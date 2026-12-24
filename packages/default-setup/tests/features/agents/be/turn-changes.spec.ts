@@ -3,7 +3,7 @@
 import { join } from 'node:path';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { settles } from '@apackdev/sdk/testing';
-import { takeSystemErrors } from '@apackdev/testing/harness';
+import { takeSystemErrors } from '@apackdev/tools/testing/harness';
 import { claudeCode } from '#features/agents/be/providers/claude-code/index.ts';
 import { changeSession } from '#features/agents/be/repository.ts';
 import { takeBack } from '#features/agents/be/take-back.ts';

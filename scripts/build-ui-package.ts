@@ -2,7 +2,7 @@
 // component imports), and vue-tsc typechecks them and emits per-module declarations. package.json's exports resolve
 // source under the @apackdev/source condition (the repo's own configs) and dist otherwise.
 //
-//   tsx ../../scripts/build-ui-package.ts .     (from packages/apack-ui)
+//   tsx ../../scripts/build-ui-package.ts .     (from packages/ui)
 //
 // Separate from build-package.ts, which is plain tsc: the two share no steps beyond the shipped-imports
 // check. It lives here rather than in the package because it takes `replaceDir` of @apackdev/host, and a package's own
@@ -14,7 +14,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { BareImports, assertExportTargetsBuilt, isDeclaration, rewriteDeclarationExtensions, walk } from './lib/published-imports.ts';
-import { computeExports, pkgDir, publicStylesheets } from '../packages/apack-ui/scripts/exports.ts';
+import { computeExports, pkgDir, publicStylesheets } from '../packages/ui/scripts/exports.ts';
 import { replaceDir } from '@apackdev/host/replace-dir';
 
 const outDir = path.join(pkgDir, 'dist');
@@ -26,7 +26,7 @@ const run = (bin: string, args: string[]) => execFileSync(process.execPath, [bin
 async function main(): Promise<void> {
   const pkg = JSON.parse(fs.readFileSync(path.join(pkgDir, 'package.json'), 'utf-8'));
   if (!isDeepStrictEqual(pkg.exports, computeExports())) {
-    throw new Error('packages/apack-ui/package.json exports are out of date with src/. Run: npm run exports:update -w @apackdev/ui');
+    throw new Error('packages/ui/package.json exports are out of date with src/. Run: npm run exports:update -w @apackdev/ui');
   }
   fs.rmSync(stagedDir, { recursive: true, force: true });
   fs.mkdirSync(stagedDir, { recursive: true });
@@ -62,7 +62,7 @@ async function main(): Promise<void> {
     if (isDeclaration(file)) bareImports.fromDeclaration(contents, file);
     else await bareImports.fromModule(contents, 'js', path.dirname(file), file);
   }
-  bareImports.assertDeclared(pkg, 'packages/apack-ui/package.json');
+  bareImports.assertDeclared(pkg, 'packages/ui/package.json');
   assertExportTargetsBuilt(pkgDir, pkg.exports, stagedDir);
   replaceDir(stagedDir, outDir);
   console.log(`Built ${pkg.name}@${pkg.version} into ${path.relative(process.cwd(), outDir)}`);

@@ -5,8 +5,8 @@ import { expect, it } from 'vitest';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
 
 it.each([
-  'packages/apack-sdk/src/progress.ts',
-  'packages/apack-ui/src/design/Button.vue',
+  'packages/sdk/src/progress.ts',
+  'packages/ui/src/design/Button.vue',
   'packages/renderer/vite.config.ts',
   'packages/renderer/tests/sample.spec.ts',
 ])('goes by the content of the rules and of the lockfile in %s', async (file) => {

@@ -3,7 +3,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, expect, it } from 'vitest';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
-import { startApp } from '@apackdev/testing/harness';
+import { startApp } from '@apackdev/tools/testing/harness';
 import { writeCommitMessage } from '#features/sourceControl/be/commit-message.ts';
 import { answered, refused } from '../../../_support/asks.ts';
 import { writeAnew } from '../../../_support/shipped-scripts.ts';

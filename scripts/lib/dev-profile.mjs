@@ -33,8 +33,8 @@ export async function prepareCheckoutProfile(root) {
   if (process.env.APACK_USER_DATA_DIR) return;
   const name = checkoutProfile(root);
   if (name === 'development') return;
-  const { openProfile } = await tsImport('../../packages/apack-cli/src/app/profiles.ts', import.meta.url);
-  const { cliDirs } = await tsImport('../../packages/apack-cli/src/app/pack-host.ts', import.meta.url);
+  const { openProfile } = await tsImport('../../packages/tools/src/app/profiles.ts', import.meta.url);
+  const { cliDirs } = await tsImport('../../packages/tools/src/app/pack-host.ts', import.meta.url);
   const { dir } = openProfile(cliDirs(), name);
   process.env.APACK_USER_DATA_DIR = dir;
   process.env.APACK_SECRETS_VAULT = 'file';

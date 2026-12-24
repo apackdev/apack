@@ -10,7 +10,7 @@ import {
   writeApiRuntimeFile,
   type ToolSocketServer,
 } from '@apackdev/host/transport/tool-socket';
-import { resolveAppEnvironment, type AppEnv } from '@apackdev/sdk/env';
+import { resolveAppEnvironment, type AppEnv } from '@apackdev/sdk/utils';
 import * as fs from 'node:fs';
 import { registerWindowGoneHandler, registerWindowPortHandler, type LifecycleBridge } from '../boot/lifecycle.ts';
 import { createLinkBus, type LinkBusDeps } from './link-bus.ts';

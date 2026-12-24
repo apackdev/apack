@@ -12,7 +12,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { resetTestData, startApp } from '@apackdev/testing/harness';
+import { resetTestData, startApp } from '@apackdev/tools/testing/harness';
 import { integrationDirectory } from '#features/terminal/be/shell-integration.ts';
 import { recordingBroker } from './_support/recording-broker.ts';
 import { answered } from '../../../_support/asks.ts';

@@ -28,7 +28,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { Editor } from '@tiptap/core';
-import { getReferenceCategoryBinding, getReferenceTypeBinding } from '@apackdev/sdk/fe/references';
+import { getReferenceCategoryBinding, getReferenceTypeBinding } from '@apackdev/sdk/fe';
 import { useExtensionState } from '@apackdev/ui/components/tiptap/composables/useExtensionState';
 import SuggestionList from '@apackdev/ui/components/tiptap/SuggestionList';
 import { closeReferences, isCategoryMeant, referenceSuggestionKey, writtenCategory } from './reference-suggestion.ts';

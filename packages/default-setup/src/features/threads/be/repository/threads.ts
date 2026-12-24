@@ -1,5 +1,5 @@
 // Threads themselves: what each says of itself, and its making and its end.
-import { RepositoryError, RepositoryErrorCode } from '@apackdev/sdk/repositories';
+import { RepositoryError, RepositoryErrorCode } from '@apackdev/sdk/services';
 import type { IdOf } from '@apackdev/sdk/define';
 import { create, query, transact, write } from '#generated/ears.ts';
 import { settingsOf } from '#generated/settings.ts';

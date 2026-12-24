@@ -4,8 +4,8 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { getBridgedSdkSpecifiers } from '@apackdev/host/packs/runtime';
-import { getDesignated } from '@apackdev/sdk/designations';
-import { resolveAppEnvironment } from '@apackdev/sdk/env';
+import { getDesignated } from '@apackdev/sdk';
+import { resolveAppEnvironment } from '@apackdev/sdk/utils';
 import { beforeEach, expect, it } from 'vitest';
 import { startApp } from '../../src/runtime/index.ts';
 import { PACKAGES_DIR, useDataDir } from '../_support/data-dir.ts';

@@ -25,11 +25,11 @@ Use npm run dev for source watchers and HMR.
 
 Pack authors: run apack pack dev from your pack repository.`);
     } else {
-      const { holdSession } = await tsImport('../packages/apack-cli/src/commands/dev.ts', import.meta.url);
+      const { holdSession } = await tsImport('../packages/tools/src/commands/dev.ts', import.meta.url);
       await holdSession(withCheckoutProfile(repositoryRoot, args), 'app');
     }
   } else if (operation === 'drive') {
-    const { drive } = await tsImport('../packages/apack-cli/src/commands/drive.ts', import.meta.url);
+    const { drive } = await tsImport('../packages/tools/src/commands/drive.ts', import.meta.url);
     // Naming no profile gives a script a disposable data dir and a question the development app; only a worktree has its own
     await drive(checkoutProfile(repositoryRoot) === 'development' ? args : withCheckoutProfile(repositoryRoot, args));
   } else throw new Error('Use npm run dev:open or npm run dev:drive.');

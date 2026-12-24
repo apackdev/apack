@@ -14,7 +14,7 @@ export function cliCommandName(): string {
   return env === 'beta' ? 'apack-beta' : env === 'preview' ? 'apack-preview' : 'apack';
 }
 
-/** Packaged from packages/apack-cli/bin/app-launcher.sh (see electron-builder.mjs). */
+/** Packaged from packages/tools/bin/app-launcher.sh (see electron-builder.mjs). */
 function launcherPath(): string {
   return path.join(process.resourcesPath, 'cli', 'apack');
 }

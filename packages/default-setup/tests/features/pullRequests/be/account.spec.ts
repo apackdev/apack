@@ -9,7 +9,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { resetTestData, startApp } from '@apackdev/testing/harness';
+import { resetTestData, startApp } from '@apackdev/tools/testing/harness';
 import { signInWith } from './_support/github-sign-in.ts';
 import { forgetInGit, storedSignIn } from '#features/pullRequests/be/sign-in.ts';
 import { startGitHubStandIn, STAND_IN_TOKEN } from './_support/github-stand-in.ts';

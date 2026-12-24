@@ -15,7 +15,7 @@
 // So what a window asked for is not always what it gets: a grid that moved is news, and a fit that was not
 // honoured is answered to its asker alone.
 import { describe, expect, it, vi } from 'vitest';
-import { resetTestData, startApp, takeSystemErrors } from '@apackdev/testing/harness';
+import { resetTestData, startApp, takeSystemErrors } from '@apackdev/tools/testing/harness';
 import { recordingBroker } from './_support/recording-broker.ts';
 import { answered } from '../../../_support/asks.ts';
 import type { TerminalInfo } from '#features/terminal/be/types.ts';

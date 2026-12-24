@@ -14,7 +14,7 @@ import { untypedCreate, type QueryBuilder, type ShapeOf, type WriteBuilder } fro
 import { query, create, upsert, newId, write, type PackSchema, type PackShapes } from '#generated/ears.ts';
 import type { Thread, Message } from '#features/threads/entities.ts';
 import { resetTestData } from '@apackdev/sdk/testing';
-import { createLogger, type Logger } from '@apackdev/sdk/logger';
+import { createLogger, type Logger } from '@apackdev/sdk/events';
 import { loadJSON, type ApplyResult } from '@apackdev/sdk/utils';
 import type { IdOf } from '@apackdev/sdk/define';
 

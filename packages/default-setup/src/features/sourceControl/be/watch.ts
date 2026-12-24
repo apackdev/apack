@@ -1,6 +1,6 @@
 // A folder's file watches, for as long as somebody wants them.
 import type { GitWatcherService } from '@apackdev/git';
-import { createLogger } from '@apackdev/sdk/logger';
+import { createLogger } from '@apackdev/sdk/events';
 import type { AppGitRepository } from './app-git-repository.ts';
 
 const logger = createLogger('git-watcher');

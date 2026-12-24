@@ -1,6 +1,6 @@
 import { computed } from 'vue';
 import { openHelp } from '@apackdev/sdk/fe';
-import { splitRef } from '@apackdev/sdk/ids';
+import { splitRef } from '@apackdev/sdk/define';
 import { useHostState } from '@apackdev/host/fe';
 
 /** Read the same live catalog as Help; contextual links disappear when their pack unloads. */

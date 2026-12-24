@@ -2,7 +2,7 @@
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, expect, it, onTestFinished } from 'vitest';
-import { resolveAppEnvironment } from '@apackdev/sdk/env';
+import { resolveAppEnvironment } from '@apackdev/sdk/utils';
 import { readAttached } from '#features/agents/be/references.ts';
 import { addSession } from '#features/agents/be/repository.ts';
 import type { ContextReference } from '#features/threads/be/types.ts';

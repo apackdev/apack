@@ -3,7 +3,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { FlowDocument } from '@apackdev/sdk/define';
-import type { AppDriver } from '@apackdev/testing';
+import type { AppDriver } from '@apackdev/tools/testing';
 
 const SCRIPTS = 'default-setup/scripts';
 const FLOWS = 'default-setup/flows';

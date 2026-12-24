@@ -1,3 +1,3 @@
-import { definePackTestConfig } from '@apackdev/testing/vitest';
+import { definePackTestConfig } from '@apackdev/tools/testing/vitest';
 
 export default definePackTestConfig({ dataDirPrefix: 'bundled-ui-fixture-' });

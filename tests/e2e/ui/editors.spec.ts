@@ -5,7 +5,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import type { Locator, Page } from '@playwright/test';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
-import { test, expect, waitForAppReady, type AppDriver } from '@apackdev/testing';
+import { test, expect, waitForAppReady, type AppDriver } from '@apackdev/tools/testing';
 
 const CODE = 'default-setup/code';
 const DEVELOPER = 'host/developer';

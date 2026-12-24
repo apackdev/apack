@@ -29,7 +29,7 @@ directory under `tests/` that names no directory or module under `src/`.
 
 A package has a suite where it has its configuration (`vitest.config.ts`, `vitest.integration.config.ts`), which
 [`steps.ts`](../../scripts/lib/steps.ts) makes a step of. A test may spend the same CPU in any of them, and one that needs
-more says so (`cpuBudget`, `@apackdev/testing/vitest`).
+more says so (`cpuBudget`, `@apackdev/tools/testing/vitest`).
 
 ## Categories
 
@@ -39,8 +39,8 @@ opens by its path, which are named in `ALSO_READS`. `npm run chain -- --sealed` 
 | Category | Where | Reads |
 |---|---|---|
 | **Package unit** | most of every `tests/` | its own package's source, the in-memory runtime, fakes |
-| **Contract over build output** | `apack-cli/tests/build/` | the built `@apackdev` packages, a pack's `dist` |
-| **Command / process** | `apack-cli/tests/commands/`, `apack-cli/tests/harness/` | real builds, installs and child processes |
+| **Contract over build output** | `packages/tools/tests/build/` | the built `@apackdev` packages, a pack's `dist` |
+| **Command / process** | `packages/tools/tests/commands/`, `packages/tools/tests/testing/` | real builds, installs and child processes |
 | **Repo tooling** | `@app/internal-repo-checks` | the steps of the chain, `scripts/`, the tracked tree |
 | **App runtime** | `packages/server/tests/runtime/` | the composed runtime over a temp data dir |
 | **Fixture pack** | `tests/packs/*` | a pack built and tested as a third party would |

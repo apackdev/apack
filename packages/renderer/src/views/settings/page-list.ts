@@ -14,8 +14,8 @@ import {
 } from 'lucide-vue-next';
 import { useShell, type AppSettingsPage } from '@apackdev/sdk/fe';
 import type { SettingsDefinition } from '@apackdev/sdk/framework';
-import { resolveName, type FeatureRef } from '@apackdev/sdk/ids';
-import { settingsTargetPath, type SettingsTarget } from '@apackdev/sdk/types';
+import { resolveName, type FeatureRef } from '@apackdev/sdk/define';
+import { settingsTargetPath, type SettingsTarget } from '@apackdev/sdk';
 import { useWindowPacks } from '@/runtime/catalog';
 import { useWindowSettingsSnapshot } from '@/runtime/settings';
 import type { DrawnSettings } from './forms';

@@ -2,7 +2,7 @@ import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { Page, TestInfo } from '@playwright/test';
-import { test, expect, type AppDriver } from '@apackdev/testing';
+import { test, expect, type AppDriver } from '@apackdev/tools/testing';
 
 interface PagingWindow {
   applicationState: {

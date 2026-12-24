@@ -81,7 +81,7 @@
 import { ref, watch } from 'vue';
 import { Pencil, Plus, Sparkle, X } from 'lucide-vue-next';
 import { pasteIntoElement, useSavedSetting } from '@apackdev/sdk/fe';
-import type { SettingsWriteResult } from '@apackdev/sdk/types';
+import type { SettingsWriteResult } from '@apackdev/sdk';
 import { randomId, type Shortcut } from '@apackdev/sdk/utils/pure';
 import { useDebouncedSave } from '@apackdev/ui/composables/useDebounce';
 import CopyButton from '@apackdev/ui/design/CopyButton';

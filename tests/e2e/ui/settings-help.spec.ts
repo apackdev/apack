@@ -1,4 +1,4 @@
-import { test, expect } from '@apackdev/testing';
+import { test, expect } from '@apackdev/tools/testing';
 
 // default-setup's `help/github-sign-in.md`, and a word in its body that no other bundled article's text holds
 const ARTICLE = 'How do I sign in to GitHub?';

@@ -24,7 +24,7 @@ import { computed } from 'vue';
 import { SearchX } from 'lucide-vue-next';
 import { conflictsOf, isInitialShortcut } from '@apackdev/host/fe';
 import { untypedUseSettings } from '@apackdev/sdk/fe';
-import type { AppSettings } from '@apackdev/sdk/types';
+import type { AppSettings } from '@apackdev/sdk';
 import { formatShortcut, type Shortcut } from '@apackdev/sdk/utils/pure';
 import SchemaForm from '@apackdev/ui/components/SchemaForm';
 import EmptyState from '@apackdev/ui/design/EmptyState';

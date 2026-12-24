@@ -1,4 +1,4 @@
-// The E2E suite's door to the backend's features, `window.__e2eSystems`: what `@apackdev/testing`'s `app.send` and
+// The E2E suite's door to the backend's features, `window.__e2eSystems`: what `@apackdev/tools/testing`'s `app.send` and
 // `app.ask` call, and nothing else does.
 import { tellAndWait } from '@apackdev/host/transport/client-end';
 import { _askOver, type Message, type UntypedAskOutcome } from '@apackdev/sdk/events';

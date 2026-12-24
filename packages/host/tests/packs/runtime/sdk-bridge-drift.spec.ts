@@ -1,0 +1,233 @@
+import { describe, expect, it } from 'vitest';
+import * as fs from 'fs';
+import * as path from 'path';
+import { getBridgedSdkSpecifiers } from '../../../src/packs/runtime/bridge.ts';
+import { APP_UNBRIDGED, renderSharedModules } from '../../../src/build/render-sdk-modules.ts';
+import { SHARED_INSTANCE_PACKAGES, sharedInstanceExports } from '../../../src/build/shared-deps.ts';
+
+const REPO_ROOT = path.resolve(__dirname, '..', '..', '..', '..', '..');
+/**
+ * Packages whose exports the bridge must account for: the shared-instance packages, which pack code requires,
+ * and the host, which it never does. Derived from the list that decides the first group rather than spelled
+ * beside it — a second shared package would otherwise be checked by nothing here, in the spec that exists to
+ * notice exactly that kind of gap.
+ */
+const ACCOUNTED_FOR: readonly string[] = [...SHARED_INSTANCE_PACKAGES, '@apackdev/host'];
+const SDK_MODULES_FILE = path.join(REPO_ROOT, 'packages', 'host', 'src', 'packs', 'runtime', 'sdk-modules.ts');
+
+/**
+ * Subpaths unbridged by policy: pack runtime code never requires them. These
+ * CAN fail under plain Node (relative imports), so their safety rests on the policy
+ * holding: the server's `packaged-boot.spec.ts` checks the built pack never requires them.
+ */
+const UNBRIDGED_BY_POLICY = new Map<string, string>([
+  // Shared-instance exports the bridge leaves out (test and analysis tooling), with their reasons
+  ...Object.entries(APP_UNBRIDGED),
+  // Redaction's host side: only the secrets store registers the values logs must mask, and a pack must not
+  // The bound runtimes and unbinding: a pack could otherwise unbind the app or reach its raw services
+  ['@apackdev/sdk/runtime/internals', 'host-only — a pack could otherwise unbind the app or take over its services'],
+  // The app's settings store: one row with one writer, reached by packs through `services.settings`. A pack
+  // loading the store would be a second writer, past the checks and the listeners the first one tells.
+  ['@apackdev/host/settings', 'host-only — packs reach the settings through services.settings, which is the one writer'],
+  // The dev session file: what a launcher publishes so something can attach to the app it holds, including
+  // the debug port. Only a launcher writes one and only a driver reads one, and a pack is neither; a pack
+  // that could read it would have the port that controls the renderer.
+  ['@apackdev/host/dev-session', 'host-only — only a launcher publishes one and only a driver reads one'],
+  // Build-time only: consumed by vite configs and the apack CLI, never by a
+  // loaded pack's runtime code.
+  ['@apackdev/host/build/shared-deps', 'build-time only'],
+  [
+    '@apackdev/host/build/bundled-packages',
+    "build-time only: bundler plugins recording what a bundle inlined, for the app's third-party notices",
+  ],
+  ['@apackdev/host/build/discover', 'build-time only'],
+  [
+    '@apackdev/host/build/pack-inputs',
+    'build-time only: which files of a pack a build reads, their hashes and the folders to watch for them',
+  ],
+  ['@apackdev/host/build/pack-receipt', 'build-time only: what a pack was built from, and whether its build still matches its sources'],
+  ['@apackdev/host/build/package-directory', 'build-time only: where an installed package is, for the bundlers and a pack build'],
+  ['@apackdev/host/build/source-resolution', 'host tooling only (CLI, fixture, API boot)'],
+  [
+    '@apackdev/host/build/specifiers',
+    'build-time only: what a module specifier names, for the scripts that build the published packages and the packages that check them',
+  ],
+  [
+    '@apackdev/host/build/subpath-imports',
+    "build-time only: a pack's package.json `imports`, read by the rule " + 'below and by the pack rules apack pack build runs',
+  ],
+  [
+    '@apackdev/host/build/own-module-specifiers',
+    "build-time only: the rule that a module of one's own is named by the file that is there, a pack's and this repository's",
+  ],
+  ['@apackdev/host/build/packages-built', 'checkout build tooling: whether the packages of a checkout are built, which its runner knows'],
+  ['@apackdev/host/build/served-file-watches', 'for the dev servers alone: a watch on each file one has served'],
+  ['@apackdev/host/build/folder-watches', "for the CLI's watcher and the dev servers alone: what Linux reports of known files"],
+  [
+    '@apackdev/host/build/pack-workdir',
+    'build-time only: where a build keeps what it does not publish, declared '
+      + "once because the writer (apack pack build) and the reader (the repo's chain checks) cannot import each other",
+  ],
+  // What a running process published and whether it is still there: the app's own plumbing. A pack reaches a
+  // running app through the app, never by reading what it left on disk.
+  ['@apackdev/host/process-liveness', 'app plumbing: the locks, staging dirs and port file the app itself writes'],
+  // The user's API keys with their values: only the API and host services use it, packs get services.secrets (no values)
+  ['@apackdev/host/secrets', 'host store of API key values, never handed to packs'],
+  // The app's HostRuntime, which the API binds; packs reach its services through services (runHistory, inference, secrets)
+  ['@apackdev/host/services', 'host implementations of SDK services, bound by the API'],
+  [
+    '@apackdev/host/views',
+    'host-only — the API and the harness run views for windows; a feature has them (`views`) and a window follows them (`useFeature`)',
+  ],
+  // The app's own state (AppState): the host alone reads and writes it; packs learn of onboarding through services.onboarding
+  ['@apackdev/host/app-state', "the app's state, read and written only by the host"],
+  // The bus core: the API composes its bus from it, and the pack test harness runs it; packs don't require it
+  ['@apackdev/host/bus', 'host bus core, composed by the API and the test harness'],
+  ['@apackdev/host/features', "the app's own features (the pack `host`), registered by the API and the harness"],
+  ['@apackdev/host/testing', 'test fixture composition, never a pack runtime dependency'],
+  ['@apackdev/host/testing/builds', 'test fixture: the build of a pack, written without building one'],
+  // The pack runtime itself: the app loads packs with it; pack code never requires it
+  ['@apackdev/host/packs/runtime', 'the pack loader and lifecycle, run by the app'],
+  ['@apackdev/host/pack-format', 'the formats of a pack and of its archive, read and written by the app and the tools'],
+  // Pack discovery, registration, install and bundles: the app and the CLI use them; packs never require them
+  ['@apackdev/host/packs', 'installed packs, installer and pack layout, used by the app and the CLI'],
+  // The app's database opened outside the app: the API's composition and apack db use it; packs get the engine the app installs
+  ['@apackdev/host/database', "the app's database opened by the host and apack db"],
+  // Backups: of the whole app, made and brought back in Settings alone
+  ['@apackdev/host/backup', "backups of the app's databases, made and brought back by its own settings"],
+  // The apack pack dev server marker: the CLI writes it and Electron main's pack:// handler reads it; packs never require it
+  ['@apackdev/host/packs/assets', 'verified asset byte delivery by Electron main, never a pack runtime API'],
+  ['@apackdev/host/packs/dev-server', 'dev server marker for the CLI and the pack:// handler'],
+  // One writer at a time for a file the app and its tooling share: the CLI's codegen and `apack db` take it, and
+  // the API's boot checks it. Pack code has nothing of the app's to serialise, so it never requires this.
+  ['@apackdev/host/exclusive-lock', "the app's single-writer file locks, taken by the host and the CLI"],
+  // Putting a built tree in place of the one before it: the installer's and the builds', never a pack's — a
+  // pack has no derived tree of the app's to publish
+  ['@apackdev/host/replace-dir', 'how a build or an install swaps a directory into place'],
+  // The app's log files: Electron main and the API append to them; a pack logs through createLogger, which
+  // reaches the same files as a log event, redacted and capped like everything else the app writes
+  ['@apackdev/host/logs', "the app's log files, appended to by main and the API"],
+  // Both ends of what connects to the API: windows, and the tools of the user running it. A pack is reached over them, and holds neither
+  ['@apackdev/host/transport/client-end', 'what a window or a tool is to the API over their link'],
+  ['@apackdev/host/transport/sign-in', 'what a connection to the tool socket says first, asked for by the API'],
+  ['@apackdev/host/transport/tool-client', "a tool's connection to the running app: the CLI's and the test driver's"],
+  ['@apackdev/host/transport/tool-socket', 'the tool socket and api-runtime.json, written by the API and read by tools'],
+  ['@apackdev/host/testing/tool-app', 'test fixture: an app a tool can connect to'],
+  // Metadata: tooling reads it, code never requires it.
+  ['@apackdev/sdk/package.json', 'package metadata, not code'],
+]);
+
+const UNBRIDGED_BY_DESIGN = new Map(UNBRIDGED_BY_POLICY);
+
+/** Renderer-only subpaths reach pack FE code through the document's import map, never the CJS bridge. */
+function isFeSpecifier(s: string): boolean {
+  return /^@apackdev\/(sdk|ears|host)\/fe(\/|$)/.test(s);
+}
+
+function exportsMap(pkg: string): Record<string, unknown> {
+  // The shared-instance packages resolve their own manifest by specifier, which is how every other consumer
+  // of their exports map reads it. The host is private and exports no `./package.json`, so nothing can
+  // resolve it that way and its manifest is read from the tree — the one package here that differs.
+  if (pkg === '@apackdev/host') {
+    return (
+      JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'packages', 'host', 'package.json'), 'utf8')) as {
+        exports: Record<string, unknown>;
+      }
+    ).exports;
+  }
+  return sharedInstanceExports(pkg, import.meta.filename);
+}
+
+function toSpecifier(pkg: string, key: string): string {
+  return key === '.' ? pkg : `${pkg}/${key.slice(2)}`;
+}
+
+function allExports(): string[] {
+  return ACCOUNTED_FOR.flatMap((pkg) => Object.keys(exportsMap(pkg)).map((key) => toSpecifier(pkg, key)));
+}
+
+function concreteExports(): string[] {
+  return (
+    allExports()
+      // Wildcards can't be enumerated; the test below keeps them renderer-only
+      .filter((s) => !s.includes('*'))
+      .filter((s) => !isFeSpecifier(s))
+  );
+}
+
+describe('SDK bridge drift', () => {
+  /**
+   * The SDK comes from `SHARED_INSTANCE_PACKAGES` and moves with it; `@apackdev/host` is written here,
+   * and its manifest is read from the tree by path rather than resolved, because the host is private.
+   *
+   * So a rename or a move does not report a stale entry — it throws inside `exportsMap`, and every case
+   * below dies with a file-not-found rather than naming the package that went missing. Caught here instead,
+   * which is the difference between a diagnosis and a stack trace.
+   */
+  it('accounts for packages whose exports can still be read', () => {
+    expect(ACCOUNTED_FOR.length, 'nothing to account for, so every case below reads an empty set').toBeGreaterThan(1);
+    const unreadable = ACCOUNTED_FOR.filter((pkg) => {
+      try {
+        return Object.keys(exportsMap(pkg)).length === 0;
+      } catch {
+        return true;
+      }
+    });
+    expect(
+      unreadable,
+      'these export nothing or their manifest cannot be read, so listing them accounts for '
+        + 'nothing; drop them, or fix the path this reads them from',
+    ).toEqual([]);
+  });
+
+  it('bridges exactly the shared-instance packages', () => {
+    const packages = new Set(getBridgedSdkSpecifiers().map((s) => s.split('/').slice(0, 2).join('/')));
+    expect([...packages].sort()).toEqual([...SHARED_INSTANCE_PACKAGES].sort());
+  });
+
+  it('has an up-to-date sdk-modules.ts', () => {
+    expect(fs.readFileSync(SDK_MODULES_FILE, 'utf8'), 'Run npm run sdk-modules:update -w @apackdev/host').toBe(
+      renderSharedModules(SDK_MODULES_FILE),
+    );
+  });
+
+  it('only has wildcard exports for renderer-only subpaths', () => {
+    const nonFeWildcards = allExports().filter((s) => s.includes('*') && !isFeSpecifier(s));
+
+    expect(
+      nonFeWildcards,
+      [
+        'Wildcard exports outside ./fe/* can reach pack runtime code, but this guard',
+        "can't enumerate them to check the bridge. Export each subpath explicitly instead.",
+      ].join(' '),
+    ).toEqual([]);
+  });
+
+  it('bridges every non-fe export, or records why not', () => {
+    const bridged = new Set(getBridgedSdkSpecifiers());
+    const unaccounted = concreteExports().filter((s) => !bridged.has(s) && !UNBRIDGED_BY_DESIGN.has(s));
+
+    expect(
+      unaccounted,
+      [
+        'These shared-instance or @apackdev/host exports are neither bridged nor listed as',
+        'unbridged-by-design. If pack code can require it at runtime, add it to',
+        'SDK_BRIDGE in packages/host/src/packs/runtime/bridge.ts. If it cannot, add',
+        'it to UNBRIDGED_BY_DESIGN in this file with the reason.',
+      ].join(' '),
+    ).toEqual([]);
+  });
+
+  it('has no bridge entry for a specifier the packages no longer export', () => {
+    const exported = new Set(concreteExports());
+    const stale = getBridgedSdkSpecifiers().filter((s) => !exported.has(s) && !isFeSpecifier(s));
+
+    expect(stale, 'SDK_BRIDGE references specifiers absent from the exports maps').toEqual([]);
+  });
+
+  it('has no unbridged-by-design entry for a specifier the packages no longer export', () => {
+    const exported = new Set(allExports());
+    const stale = [...UNBRIDGED_BY_DESIGN.keys()].filter((s) => !exported.has(s));
+    expect(stale, 'UNBRIDGED_BY_DESIGN lists specifiers absent from the exports maps').toEqual([]);
+  });
+});

@@ -5,7 +5,7 @@
 //
 //   node scripts/with-source.mjs playwright test smoke
 import { spawn } from 'node:child_process';
-import { formatNodeOptions, parseNodeOptions } from '../packages/apack-host/src/build/node-options.js';
+import { formatNodeOptions, parseNodeOptions } from '../packages/host/src/build/node-options.js';
 import { realpathSync } from 'node:fs';
 import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';

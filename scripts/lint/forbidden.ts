@@ -22,9 +22,9 @@ export const reserved = forbids({
   [importOf('@apackdev/terminal-view')]:
     'A terminal is drawn through the attachment that `terminal-pool.ts` gives, so what draws it is behind one module',
   ':matches(ImportSpecifier[imported.name="_electron"], MemberExpression[property.name="_electron"])':
-    'The fixture starts the app under test: a spec that needs one of its own asks `launchApp` (`@apackdev/testing`)',
+    'The fixture starts the app under test: a spec that needs one of its own asks `launchApp` (`@apackdev/tools/testing`)',
   'MemberExpression[property.name="__e2eSystems"]':
-    "A spec reaches the systems with `app.send` and `app.ask` (`@apackdev/testing`), which are this door's one caller",
+    "A spec reaches the systems with `app.send` and `app.ask` (`@apackdev/tools/testing`), which are this door's one caller",
   'MemberExpression[property.name="registerSchemesAsPrivileged"]':
     "Electron keeps the last call alone, so a second takes every other scheme's privileges away: add to `PRIVILEGED_SCHEMES`",
   'ImportSpecifier[imported.name="_installProjections"]':
@@ -46,11 +46,11 @@ export const repoFiles = forbids({
 /** Which environment the app runs in, and where its data is */
 export const environment = forbids({
   'MemberExpression[object.object.name="process"][object.property.name="env"][property.name="APACK_ENV"]':
-    '`resolveAppEnvironment` (`@apackdev/sdk/env`) says which environment the app runs in',
+    '`resolveAppEnvironment` (`@apackdev/sdk/utils`) says which environment the app runs in',
   ':matches(Literal[value=/Application\\sSupport/], TemplateElement[value.raw=/Application\\sSupport/])':
-    '`resolveAppEnvironment` (`@apackdev/sdk/env`) says where the app keeps its data',
+    '`resolveAppEnvironment` (`@apackdev/sdk/utils`) says where the app keeps its data',
   'BinaryExpression[operator=/^[!=]==?$/]:has(MemberExpression[property.name="NODE_ENV"]):has(Literal[value="production"])':
-    '`NODE_ENV` says how the code was built, not which app this is: `resolveAppEnvironment` (`@apackdev/sdk/env`) does',
+    '`NODE_ENV` says how the code was built, not which app this is: `resolveAppEnvironment` (`@apackdev/sdk/utils`) does',
 });
 
 /** On macOS the watches of a process share one stream, and opening or closing one loses what that had not delivered yet */

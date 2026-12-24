@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url';
-import { test, expect } from '@apackdev/testing';
+import { test, expect } from '@apackdev/tools/testing';
 
 const NAME = 'Default Setup';
 const SHIPPED = fileURLToPath(new URL('../../../../../packages/default-setup/', import.meta.url));

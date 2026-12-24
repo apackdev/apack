@@ -2,7 +2,7 @@
 // whether it blinks; the broker holds it (`SetCursorDefaults`), so the app's part is to send it at spawn, at
 // take-up, and again when the setting changes. Each case reads what the recording broker was sent.
 import { afterEach, describe, expect, it } from 'vitest';
-import { getTestSettings, resetTestData, startApp } from '@apackdev/testing/harness';
+import { getTestSettings, resetTestData, startApp } from '@apackdev/tools/testing/harness';
 import { recordingBroker } from './_support/recording-broker.ts';
 import { cursorDefaultsOf } from '../../../../src/features/terminal/be/sessions.ts';
 import { settingsOf } from '#generated/settings.ts';

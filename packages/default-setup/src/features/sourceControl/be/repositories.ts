@@ -2,7 +2,7 @@
 // each command for as long as it runs. An engine keeps what it read, and orders what it writes, so two on one folder
 // would read everything twice and miss each other's writes.
 import { GitUnusableError } from '@apackdev/git';
-import { createLogger } from '@apackdev/sdk/logger';
+import { createLogger } from '@apackdev/sdk/events';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { openGitRepository, type AppGitRepository } from './app-git-repository.ts';
 import { gitPath } from './git-program.ts';

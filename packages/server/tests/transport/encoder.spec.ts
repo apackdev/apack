@@ -7,7 +7,7 @@ import {
   type _SerialisationInput,
 } from '@apackdev/sdk/testing/serialisation-matrix';
 import { bindHost, createRootEvents } from '@apackdev/sdk/runtime';
-import type { LogEvent } from '@apackdev/sdk/logger';
+import type { LogEvent } from '@apackdev/sdk/events';
 import { encodeJsonSafely, safeJsonCodec } from '../../src/transport/encoder.ts';
 
 const rootEvents = createRootEvents();

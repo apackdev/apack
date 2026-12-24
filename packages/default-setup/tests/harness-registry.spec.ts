@@ -1,8 +1,8 @@
 // The harness registers the pack in a registry of its own, one per test file, which the SDK's lookups read
 import { describe, expect, it } from 'vitest';
-import { registerPack, startApp, unregisterPack } from '@apackdev/testing/harness';
+import { registerPack, startApp, unregisterPack } from '@apackdev/tools/testing/harness';
 import { defineFeature, definePack, entity, text } from '@apackdev/sdk/define';
-import { getDesignated } from '@apackdev/sdk/designations';
+import { getDesignated } from '@apackdev/sdk';
 import { untypedCreate, untypedQuery } from '@apackdev/sdk/ears';
 
 describe("the test file's registry", () => {
