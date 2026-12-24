@@ -35,7 +35,7 @@ export interface Step {
   readonly sourcesOfInputs?: readonly string[];
   /** The directories it builds, which git ignores */
   readonly outputs?: readonly string[];
-  /** The directories in which its tests leave what a failure is looked into with, a trace or the app's log */
+  /** The directories its tests make anew for what a failure is looked into with, such as a trace or the app's log */
   readonly leaves?: readonly string[];
   /** Steps it waits for though it reads nothing of theirs, such as one that writes in the same place */
   readonly after?: readonly string[];
@@ -332,7 +332,7 @@ export class Runner {
       output: (chunk) => fs.appendFileSync(file, chunk),
     });
     for (const { dir, before } of code === 0 ? [] : leaves) {
-      // Not what an earlier run left. The next one empties them
+      // As old as before it ran, so it never came to making it anew, and what is in there is an earlier run's
       if (writtenAt(dir) === before) continue;
       const kept = path.join(options.logs, fileName(step), dir);
       fs.cpSync(path.join(this.#at.root, dir), kept, { recursive: true });
