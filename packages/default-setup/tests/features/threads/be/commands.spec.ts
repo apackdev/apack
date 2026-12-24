@@ -126,7 +126,9 @@ it('puts threads under another, from under the one they stood under, and never a
   expect(linksOf(top).toSorted()).toEqual(['parent_of One', 'parent_of Two']);
   expect(linksOf(before)).toEqual([]);
 
-  expect(await app.asked('setParent', { ids: [before, top], parent: one })).toMatchObject(refused('invalid', '"One" stands under "Top"'));
+  expect(await app.asked('setParent', { ids: [before, top], parent: one })).toMatchObject(
+    refused('invalid', '"One" is already under "Top"'),
+  );
   expect(linksOf(one), 'the one that could go stays where it was too').toEqual([]);
   expect(await app.asked('setParent', { ids: [one], parent: 'Thread-gone' })).toMatchObject(refused('gone'));
 });

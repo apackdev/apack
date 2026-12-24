@@ -41,7 +41,7 @@ describe('the list', () => {
     thread('Last');
     await openThreads(List);
     await lists(['Kept', 'Last', 'Parent']);
-    await filterBy('Only threads under no other');
+    await filterBy('Hide child threads');
     await lists(['Kept', 'Last', 'Child', 'Parent']);
   });
 
@@ -89,7 +89,7 @@ describe('the list', () => {
     const away = thread('Away', { archived: true });
     thread('Child', { under: away });
     await openThreads(List);
-    await settles(() => button('Show threads under others too').click());
+    await settles(() => button('Show child threads').click());
     await lists(['Child']);
   });
 
@@ -99,7 +99,7 @@ describe('the list', () => {
     await openThreads(List);
     await filterBy('Archived threads');
     await lists(['Away']);
-    button('Leave the archive').click();
+    button('Hide archived threads').click();
     await lists(['Parent']);
   });
 

@@ -104,7 +104,7 @@ it('links a thread that comes in to those that are still there, and leaves these
   remove(child, source);
   transact(() => threadCommands.update(parent, { topic: 'Renamed' }));
 
-  const left = ['"Parent" is here already, and was left as it is', '"Fork" is here already, and was left as it is'];
+  const left = ['"Parent" is already in apack, so it was skipped', '"Fork" is already in apack, so it was skipped'];
   expect(takeIn(from)).toEqual({ created: 2, errors: left });
   expect(topics().toSorted()).toEqual(['Child', 'Fork', 'Renamed', 'Source']);
   expect([linksOf(parent), linksOf(child)]).toEqual([['parent_of Child'], ['blocks Source']]);
@@ -127,9 +127,9 @@ it('says what a thread was linked to that is not among them, and leaves out what
   expect(takeIn(from)).toEqual({
     created: 1,
     errors: [
-      `"One" was linked to ${shortCode}, which is not among them`,
+      `"One" was linked to ${shortCode}, which isn't in this export`,
       '"One": "likes" isn\'t a kind of thread link (parent_of, blocks, duplicates)',
-      '"One" was linked to THR-900, which is not among them',
+      '"One" was linked to THR-900, which isn\'t in this export',
     ],
   });
   expect(threadQueries.byId(one)).toMatchObject({ status: 'Backlog', tags: [] });
@@ -145,17 +145,17 @@ it('takes in nothing of a thread that can not be taken in whole, and the others 
     threads.push({ ...threads[0], id: '../..', topic: 'Astray' });
   });
   remove(good, bad);
-  const why = [/^"Bad" could not be taken in: Invalid sender/, /^"Astray" could not be taken in: "\.\.\/\.\." is no id/];
+  const why = [/^Couldn't import "Bad": Invalid sender/, /^Couldn't import "Astray": "\.\.\/\.\." isn't a valid ID/];
   expect(takeIn(from)).toEqual({ created: 1, errors: why.map((words) => expect.stringMatching(words)) });
   expect(topics()).toEqual(['Good']);
 });
 
 it.each([
-  ['nothing', () => undefined, 'No exported-threads.json found'],
-  ['what is no JSON', () => '{', 'can not be read'],
-  ['what holds no threads', () => '{}', 'has no threads in it'],
-  ['what holds something else', () => '{"version":2,"threads":[null]}', 'has no threads in it'],
-  ['threads of another version', () => '{"version":1,"threads":[]}', 'another version of the app'],
+  ['nothing', () => undefined, "There's no exported-threads.json"],
+  ['what is no JSON', () => '{', "Couldn't read exported-threads.json"],
+  ['what holds no threads', () => '{}', 'exported-threads.json has no threads'],
+  ['what holds something else', () => '{"version":2,"threads":[null]}', 'exported-threads.json has no threads'],
+  ['threads of another version', () => '{"version":1,"threads":[]}', 'a different version of apack'],
 ])('takes in %s, and says so', (_, content, why) => {
   const text = content();
   if (text !== undefined) fs.writeFileSync(path.join(folder, 'exported-threads.json'), text);

@@ -9,7 +9,7 @@
       <div class="min-w-0 shrink-0 overflow-hidden border-r border-line" :style="{ width: `${dashboardWidth}%` }">
         <AgentCanvas inline />
       </div>
-      <PanelResizer label="Resize dashboard" orientation="horizontal" @resize="resizeDashboard" />
+      <PanelResizer label="Resize artifacts" orientation="horizontal" @resize="resizeDashboard" />
     </template>
 
     <div class="flex min-w-0 flex-1 flex-col overflow-hidden bg-surface" :class="!hasTabs && 'pt-2'">

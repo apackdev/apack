@@ -59,7 +59,7 @@ describe('a row', () => {
     (await row('Release')).click();
     expect(onChat).toHaveBeenCalledWith(id);
 
-    (await row('Release')).querySelector<HTMLElement>('[aria-label="Details"]')!.click();
+    (await row('Release')).querySelector<HTMLElement>('[aria-label="Open details"]')!.click();
     await settles(() => expect(view()).toBe('view'));
   });
 });
@@ -107,12 +107,12 @@ describe('the menu of a thread', () => {
     thread('Kept', { pinned: true });
     thread('Old', { archived: true });
     await openThreads(listOf());
-    const always = ['Open chat', 'Details', 'Artifacts', 'Rename', 'Status', 'Copy short code'];
+    const always = ['Open chat', 'Open details', 'Open artifacts', 'Rename', 'Status', 'Copy short code'];
     expect(await menuOf(await row('Plain'))).toEqual([...always, 'Pin', 'Archive', 'Delete']);
     await closeMenu();
     expect(await menuOf(await row('Kept')), 'a pinned one is neither put away nor deleted').toEqual([...always, 'Unpin']);
     await closeMenu();
-    expect(await menuOf(await row('Old'))).toEqual([...always, 'Bring back', 'Delete']);
+    expect(await menuOf(await row('Old'))).toEqual([...always, 'Unarchive', 'Delete']);
   });
 
   it('is about all that are selected, when it is opened on one of them', async () => {
@@ -218,7 +218,7 @@ describe('threads that stand under each other', () => {
     (await row('Two')).click();
     (await row('Three')).dispatchEvent(new MouseEvent('click', { bubbles: true, metaKey: true }));
     await menuOf(await row('Two'));
-    await choose('Put under', 'Parent');
+    await choose('Move under', 'Parent');
     await settles(() => expect(linksOf(parent).toSorted()).toEqual(['parent_of One', 'parent_of Three', 'parent_of Two']));
   });
 });

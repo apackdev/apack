@@ -80,8 +80,8 @@ const openConversation = (page: Page) => openChat(page, CONVERSATION, 'finds not
 
 /** Shows the threads that are open as tabs over the chat, or puts them away again */
 async function showTabs(page: Page) {
-  await page.getByRole('button', { name: /show its artifacts$/ }).click({ ...SOON, button: 'right' });
-  await page.getByRole('menuitemcheckbox', { name: 'Tabs over the chat' }).click(SOON);
+  await page.getByRole('button', { name: /, open artifacts$/ }).click({ ...SOON, button: 'right' });
+  await page.getByRole('menuitemcheckbox', { name: 'Show tabs above the chat' }).click(SOON);
 }
 
 /** Writes in the message that comes next */
@@ -202,7 +202,7 @@ export const SCENES: readonly Scene[] = [
   },
 
   { at: 'default-setup/threads', name: 'board', open: (page) => press(page, 'Board'), opensMore: true },
-  { at: 'default-setup/threads', name: 'dashboard', open: (page) => press(page, 'Dashboard'), opensMore: true },
+  { at: 'default-setup/threads', name: 'artifacts', open: (page) => press(page, 'Artifacts'), opensMore: true },
   { at: 'default-setup/threads', name: 'new', open: (page) => press(page, 'New thread'), opensMore: true },
   {
     at: 'default-setup/threads',
@@ -210,7 +210,7 @@ export const SCENES: readonly Scene[] = [
     async open(page) {
       const row = rowOf(page, CONVERSATION);
       await row.hover(SOON);
-      await row.getByRole('button', { name: 'Details' }).click(SOON);
+      await row.getByRole('button', { name: 'Open details' }).click(SOON);
     },
     opensMore: true,
   },
@@ -221,7 +221,7 @@ export const SCENES: readonly Scene[] = [
     async open(page) {
       await openConversation(page);
       await page
-        .getByRole('button', { name: /show its artifacts$/ })
+        .getByRole('button', { name: /, open artifacts$/ })
         .first()
         .click(SOON);
     },
@@ -233,7 +233,7 @@ export const SCENES: readonly Scene[] = [
     name: 'conversation, all threads beside it',
     async open(page) {
       await openConversation(page);
-      await press(page, 'Threads beside the chat');
+      await press(page, 'Thread sidebar');
       // Its headings are shut at first, and stay as they were left
       for (const name of ['Today', 'Pinned']) {
         await page.getByRole('treeitem', { name }).first().waitFor(SOON);
@@ -243,7 +243,7 @@ export const SCENES: readonly Scene[] = [
     },
     isChat: true,
     opensMore: true,
-    leave: (page) => press(page, 'Threads beside the chat'),
+    leave: (page) => press(page, 'Thread sidebar'),
   },
   {
     at: 'default-setup/threads',

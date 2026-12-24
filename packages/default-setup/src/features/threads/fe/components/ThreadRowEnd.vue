@@ -29,7 +29,7 @@
       />
       <IconButton
         :icon="opens === 'chat' ? FileText : MessageSquare"
-        :label="opens === 'chat' ? 'Details' : 'Open chat'"
+        :label="opens === 'chat' ? 'Open details' : 'Open chat'"
         :class="['hidden group-hover/row:inline-flex @sm:inline-flex', ON_HOVER]"
         size="sm"
         tabindex="-1"
@@ -37,7 +37,7 @@
       />
       <IconButton
         :icon="thread.archived ? ArchiveRestore : Archive"
-        :label="thread.archived ? 'Bring back' : 'Archive'"
+        :label="thread.archived ? 'Unarchive' : 'Archive'"
         :class="['hidden @sm:inline-flex', thread.pinned ? 'invisible' : ON_HOVER]"
         size="sm"
         tabindex="-1"

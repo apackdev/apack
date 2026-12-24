@@ -10,13 +10,13 @@ const threadsChrome: SurfaceChrome<Value<ThreadsShape>> = {
       breadcrumb: { label: 'Threads', target: 'list' },
     },
     dashboard: {
-      breadcrumb: { label: 'Dashboard', target: 'dashboard' },
+      breadcrumb: { label: 'Artifacts', target: 'dashboard' },
     },
     kanban: {
       breadcrumb: { label: 'Board', target: 'kanban' },
     },
     create: {
-      breadcrumb: { label: 'New Thread', target: 'create' },
+      breadcrumb: { label: 'New thread', target: 'create' },
     },
     view: {
       breadcrumb: (snap) => ({

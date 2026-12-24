@@ -64,12 +64,12 @@ describe('a new thread', () => {
   it('is begun from the page of the one it is to stand under, and leads back there', async () => {
     const parent = thread('Parent');
     const { view } = await openPage(parent);
-    button('Create child').click();
+    button('New child thread').click();
     await settles(() => expect(focused()).toBe('Name'));
     await writeIn(input('Name'), 'Child');
     button('Create').click();
     await settles(() => expect(view()).toBe('view'));
-    await lists(['Children', 'Child']);
+    await lists(['Child threads', 'Child']);
     expect(linksOf(parent)).toMatchObject([{ relation: 'parent_of', id: storedAs('Child').id }]);
   });
 
@@ -125,7 +125,7 @@ describe('the page of a thread', () => {
       throw new Error('The disk is full');
     });
     await writeIn(input('Name'), 'Release');
-    await settles(() => expect(alert()).toMatch(/It wasn’t saved.*The disk is full/));
+    await settles(() => expect(alert()).toMatch(/Couldn’t save the thread.*The disk is full/));
     expect(input('Name').value).toBe('Release');
 
     vi.restoreAllMocks();
@@ -139,8 +139,8 @@ describe('the page of a thread', () => {
     const [other, id] = [thread('Other'), thread('Release')];
     await openPage(id);
     const link = async (relation: string, name: string) => {
-      await pick('Relation', relation);
-      button('Choose a thread').click();
+      await pick('Relationship', relation);
+      button('Choose thread').click();
       await settle();
       await writeIn(document.activeElement as HTMLInputElement, name);
       await press('Enter');
@@ -152,7 +152,7 @@ describe('the page of a thread', () => {
     expect(linksOf(id)).toMatchObject([{ relation: 'blocks', id: other }]);
 
     await menuOf(await row('Other'));
-    await choose('Remove the link');
+    await choose('Remove link');
     await lists([]);
     expect(linksOf(id)).toEqual([]);
 
@@ -179,13 +179,13 @@ describe('the page of a thread', () => {
   it('has a menu with what is done to a thread, but for what the page shows already', async () => {
     const id = thread('Release');
     const { view } = await openPage(id);
-    button('More').click();
+    button('More actions').click();
     await settle();
     const offered = Array.from(document.querySelectorAll('[role="menuitem"] .truncate'), (label) => label.textContent?.trim());
-    expect(offered).toEqual(['Artifacts', 'Copy short code', 'Pin', 'Archive', 'Delete']);
+    expect(offered).toEqual(['Open artifacts', 'Copy short code', 'Pin', 'Archive', 'Delete']);
     await choose('Pin');
     await settles(() => expect(stored(id).pinned).toBe(true));
-    button('Chat').click();
+    button('Open chat').click();
     await settles(() => expect(view()).toBe('dashboard'));
   });
 

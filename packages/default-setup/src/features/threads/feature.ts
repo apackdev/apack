@@ -12,7 +12,7 @@ import { flowEvents } from './flow-events.ts';
 import { settings } from './settings.ts';
 
 export const threads = defineFeature({
-  description: 'Converse with assistants and manage threads, messages and artifacts.',
+  description: 'Chat with agents and keep track of your threads and artifacts.',
   entities: { Thread, Message, Block, BlockText, MessageText, ToolEntry, Artifact },
   relations,
   settings,
@@ -20,12 +20,10 @@ export const threads = defineFeature({
     { fields: ['chat'] },
     { title: 'Voice', fields: ['recordingLimitMinutes'] },
     {
-      title: 'Lists',
+      title: 'Thread lists',
       fields: ['clickToChat', 'showOnlyRootThreads', 'skipArchiveConfirm', 'recentThreadsLimit', 'recentThreadsSortOrder'],
     },
-    { title: 'Statuses', fields: ['statuses'] },
-    { title: 'Tags', fields: ['tags'] },
-    { title: 'Chat states', fields: ['chatStates'] },
+    { title: 'Statuses and tags', fields: ['statuses', 'tags', 'chatStates'] },
     { title: 'Export and import', component: './fe/settings/ExportAndImport.vue' },
   ],
   views: threadViews,
@@ -53,7 +51,7 @@ export const threads = defineFeature({
     palette: [
       {
         id: 'dictate',
-        title: 'Voice input while the keys are held',
+        title: 'Voice input (hold)',
         shortcut: 'cmd+r',
         everywhere: true,
         when: 'hasChat',
@@ -62,7 +60,7 @@ export const threads = defineFeature({
       },
       {
         id: 'quick-prompts',
-        title: 'Show or hide the quick prompts',
+        title: 'Show or hide quick prompts',
         shortcut: 'cmd+d',
         everywhere: true,
         when: 'hasChat',
@@ -70,7 +68,7 @@ export const threads = defineFeature({
       },
       {
         id: 'threads-list',
-        title: 'Show or hide the threads beside the chat',
+        title: 'Show or hide thread sidebar',
         shortcut: 'cmd+e',
         everywhere: true,
         when: 'hasChat',
@@ -78,7 +76,7 @@ export const threads = defineFeature({
       },
       {
         id: 'recent-threads',
-        title: 'Show or hide the recent threads',
+        title: 'Show or hide recent threads',
         shortcut: 'ctrl+space',
         everywhere: true,
         when: 'hasChat',

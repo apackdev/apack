@@ -17,24 +17,19 @@
       @more="more"
     >
       <template #empty>
-        <EmptyState
-          v-if="others.data?.total"
-          title="No matching threads"
-          text="Every thread is left out by what was searched for or chosen."
-          :icon="SearchX"
-        >
-          <Button @click="clear">{{ isChosen(filter) ? 'Clear filters' : 'Show threads under others too' }}</Button>
+        <EmptyState v-if="others.data?.total" title="No matching threads" text="Your search or filters hide all threads." :icon="SearchX">
+          <Button @click="clear">{{ isChosen(filter) ? 'Clear filters' : 'Show child threads' }}</Button>
         </EmptyState>
         <EmptyState
           v-else-if="others.data && filter.archived"
           title="No archived threads"
-          text="Threads you archive are kept here."
+          text="Threads you archive appear here."
           :icon="Archive"
         />
         <EmptyState
           v-else-if="others.data"
           title="No threads yet"
-          text="Create your first thread to start a conversation."
+          text="Create a thread to start working with an agent."
           :icon="MessageCircle"
         >
           <Button variant="solid" tone="accent" :icon="Plus" @click="send({ type: 'SHOW_CREATE_FORM' })">New thread</Button>

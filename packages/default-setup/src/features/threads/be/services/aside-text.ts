@@ -9,7 +9,7 @@ const ANSWERED = ['approval', 'choice', 'text', 'question', 'file-picker', 'proj
 export function generateAsideText(message: Message, response: BlockResponse): string {
   const about = whatWasAsked(message);
   const context = about ? ` — ${about}` : '';
-  if (response && typeof response === 'object' && 'cancelled' in response && response.cancelled) return `Cancelled${context}`;
+  if (response && typeof response === 'object' && 'cancelled' in response && response.cancelled) return `Canceled${context}`;
 
   const block = message.blocks?.find(({ type }) => ANSWERED.includes(type));
   if (!block) return truncate(message.text, 80);

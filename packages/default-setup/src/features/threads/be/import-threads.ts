@@ -24,7 +24,7 @@ export function importThreads(folder: string): { created: number; errors: string
   for (const thread of read.threads) {
     try {
       if (untypedQuery.withTrashed.ids(thread.id as IdOf).exists()) {
-        errors.push(`"${thread.topic}" is here already, and was left as it is`);
+        errors.push(`"${thread.topic}" is already in apack, so it was skipped`);
       } else {
         // One that can not be taken in to its end is not there in part
         errors.push(...transact(() => takeIn(thread, folder)));
@@ -32,14 +32,14 @@ export function importThreads(folder: string): { created: number; errors: string
       }
       here.set(thread.shortCode, thread.id);
     } catch (error) {
-      errors.push(`"${thread.topic}" could not be taken in: ${errorMessage(error)}`);
+      errors.push(`Couldn't import "${thread.topic}": ${errorMessage(error)}`);
     }
   }
   for (const thread of read.threads) {
     try {
       errors.push(...linkAsBefore(thread, here, cameIn));
     } catch (error) {
-      errors.push(`"${thread.topic}" could not be linked as it was: ${errorMessage(error)}`);
+      errors.push(`Couldn't restore the links of "${thread.topic}": ${errorMessage(error)}`);
     }
   }
   return { created: cameIn.size, errors };
@@ -47,18 +47,18 @@ export function importThreads(folder: string): { created: number; errors: string
 
 function readThreads(folder: string): { threads: ExportedThread[] } | { error: string } {
   const file = path.join(folder, EXPORT_FILE);
-  if (!fs.existsSync(file)) return { error: `No ${EXPORT_FILE} found in ${folder}` };
+  if (!fs.existsSync(file)) return { error: `There's no ${EXPORT_FILE} in ${folder}` };
   let read: { version?: unknown; threads?: unknown } | null;
   try {
     read = JSON.parse(fs.readFileSync(file, 'utf8'));
   } catch (error) {
-    return { error: `${EXPORT_FILE} can not be read: ${errorMessage(error)}` };
+    return { error: `Couldn't read ${EXPORT_FILE}: ${errorMessage(error)}` };
   }
   if (!Array.isArray(read?.threads) || read.threads.some((thread) => typeof thread?.topic !== 'string')) {
-    return { error: `${EXPORT_FILE} has no threads in it` };
+    return { error: `${EXPORT_FILE} has no threads` };
   }
   if (read.version !== EXPORT_VERSION)
-    return { error: `${EXPORT_FILE} was written by another version of the app. Export the threads again` };
+    return { error: `${EXPORT_FILE} was written by a different version of apack. Export the threads again.` };
   return { threads: read.threads };
 }
 
@@ -83,7 +83,7 @@ function takeIn(thread: ExportedThread, folder: string): string[] {
       chatCommands.createArtifact({ ...artifact, title, threadId: id });
       return [];
     } catch (error) {
-      return [`"${title}" of "${topic}" could not be taken in: ${errorMessage(error)}`];
+      return [`Couldn't import "${title}" from "${topic}": ${errorMessage(error)}`];
     }
   });
 }
@@ -114,7 +114,7 @@ function linkAsBefore(thread: ExportedThread, here: ReadonlyMap<string, IdOf>, c
   const problems: string[] = [];
   const find = (shortCode: string): IdOf | undefined => {
     const other = here.get(shortCode);
-    if (!other && cameIn.has(id)) problems.push(`"${topic}" was linked to ${shortCode}, which is not among them`);
+    if (!other && cameIn.has(id)) problems.push(`"${topic}" was linked to ${shortCode}, which isn't in this export`);
     return other && (cameIn.has(id) || cameIn.has(other)) ? other : undefined;
   };
 

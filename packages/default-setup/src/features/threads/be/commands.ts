@@ -64,14 +64,14 @@ export const threadsCommands = {
   setParent({ ids, parent }: { ids: readonly IdOf[]; parent: IdOf }, { refuse }: CommandScope<'gone' | 'invalid'>): void {
     const children = ids.filter((id) => id !== parent && exists(id));
     const [above] = threadCommands.setParent(existing(parent, refuse), children).skipped;
-    if (above) throw refuse('invalid', `${nameOf(parent)} stands under ${nameOf(above)} itself`);
+    if (above) throw refuse('invalid', `${nameOf(parent)} is already under ${nameOf(above)}`);
   },
 
   /** Deletes threads with all that was said in them, and ends what their agents do. With a pinned one among them all stay */
   delete({ ids }: { ids: readonly IdOf[] }, { refuse }: CommandScope<'pinned'>): void {
     const threads = ids.filter(exists);
     const pinned = threads.find((id) => threadQueries.byId(id)?.pinned);
-    if (pinned) throw refuse('pinned', `${nameOf(pinned)} is pinned. Unpin it to delete it`);
+    if (pinned) throw refuse('pinned', `${nameOf(pinned)} is pinned. Unpin it to delete it.`);
     for (const id of threads) {
       void endTurn(id);
       removeThreadRows(id);
@@ -100,7 +100,7 @@ const exists = (id: IdOf): boolean => query.ids(id).ofType('Thread').exists();
 const nameOf = (id: IdOf): string => `"${threadQueries.byId(id)!.topic}"`;
 
 function existing(id: IdOf, refuse: Refuse): IdOf {
-  if (!exists(id)) throw refuse('gone', 'That thread was deleted');
+  if (!exists(id)) throw refuse('gone', 'This thread was deleted');
   return id;
 }
 

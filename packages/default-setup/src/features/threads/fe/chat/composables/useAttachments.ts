@@ -37,7 +37,7 @@ export function useAttachments() {
 
   async function addImage(image: Blob, name = `image.${image.type.split('/')[1]}`) {
     const problem = problemWith(image);
-    if (problem) return void notify({ kind: 'warning', title: 'Image not attached', text: problem });
+    if (problem) return void notify({ kind: 'warning', title: "Couldn't attach the image", text: problem });
     const dataUrl = await dataUrlOf(image);
     images.value = [...images.value, { dataUrl, name: numbered(name, images.value) }];
   }
@@ -66,7 +66,7 @@ export function useAttachments() {
     async addImageAt(url: string) {
       const image = await fetchImage(url);
       if (image) await addImage(image);
-      else notify({ kind: 'warning', title: 'Image not attached', text: 'It could not be read from where it is' });
+      else notify({ kind: 'warning', title: "Couldn't attach the image", text: "It couldn't be loaded from its address." });
     },
 
     drop({ dataTransfer }: DragEvent) {
@@ -131,8 +131,8 @@ async function fetchImage(url: string): Promise<Blob | undefined> {
 }
 
 function problemWith({ type, size }: Blob): string | undefined {
-  if (!Object.values(IMAGE_TYPES).includes(type)) return 'Only PNG, JPEG, GIF and WebP images can be attached';
-  return size > LARGEST_IMAGE ? 'It is larger than 10 MB' : undefined;
+  if (!Object.values(IMAGE_TYPES).includes(type)) return 'Only PNG, JPEG, GIF and WebP images can be attached.';
+  return size > LARGEST_IMAGE ? 'Images can be up to 10 MB.' : undefined;
 }
 
 /** A name with the first number that none of the others has */

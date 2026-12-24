@@ -48,7 +48,7 @@ it('says what its agent does for as long as nothing of it is to be seen', async 
   unmountAll();
   expect((await conversation({ state: 'running', compacts: true })).text()).toContain('Compacting…');
   unmountAll();
-  expect((await conversation({ state: 'running', compacts: true, compactsFrom: ASKED.id })).text()).toContain('Summing up…');
+  expect((await conversation({ state: 'running', compacts: true, compactsFrom: ASKED.id })).text()).toContain('Summarizing…');
   unmountAll();
 
   const reply = said('Message-2', 'assistant', 'High water');

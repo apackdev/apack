@@ -8,7 +8,7 @@
     <EmptyState
       v-else-if="hits?.length === 0"
       :title="`Nothing matches “${text.trim()}”`"
-      text="No name, short code or message has these words."
+      text="Search by a thread’s name or short code, or by words in its messages."
       :icon="SearchX"
     />
     <div v-else class="min-h-0 flex-1 overflow-y-auto px-1.5 pb-1.5">
