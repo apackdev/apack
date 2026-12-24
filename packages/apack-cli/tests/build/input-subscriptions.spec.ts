@@ -167,21 +167,48 @@ describe('file watches', () => {
     watches.close();
   });
 
-  it('holds nothing off macOS', () => {
+  it('hears on Linux of each file from its folder, for as long as it is wanted', () => {
+    const [a, b] = [known('a.ts'), known('b.ts')];
+    const receive = { a: vi.fn(), b: vi.fn(), later: vi.fn() };
     const watches = createFileWatches(() => {}, 'linux');
+    watches.hold([
+      { file: a, receive: receive.a },
+      { file: b, receive: receive.b },
+    ]);
+    expect(opened.map((entry) => entry.directory)).toEqual([temporary]);
+    // A save that replaces the file, and another: the watch is on neither file
+    for (const text of ['replaced', 'replaced again']) {
+      fs.writeFileSync(`${a}.tmp`, text);
+      fs.renameSync(`${a}.tmp`, a);
+      opened[0]!.deliver('rename', 'a.ts.tmp');
+      opened[0]!.deliver('rename', 'a.ts');
+    }
+    expect([receive.a.mock.calls.length, receive.b.mock.calls.length]).toEqual([2, 0]);
+
+    watches.hold([{ file: b, receive: receive.later }]);
+    for (const name of ['a.ts', 'b.ts']) opened[0]!.deliver('change', name);
+    expect(opened).toHaveLength(1);
+    expect([receive.a, receive.b, receive.later].map((heard) => heard.mock.calls.length)).toEqual([2, 0, 1]);
+    watches.close();
+    expect(opened[0]!.watcher.close).toHaveBeenCalledTimes(1);
+  });
+
+  it('holds nothing on Windows', () => {
+    const watches = createFileWatches(() => {}, 'win32');
     watches.hold([{ file: known('a.ts'), receive() {} }]);
     expect(opened).toEqual([]);
   });
 
-  it('warns once and stands down when a watch cannot open', () => {
+  it.each(['darwin', 'linux'] as const)('warns once and stands down when a watch cannot open (%s)', (platform) => {
     const warn = vi.fn();
-    const watches = createFileWatches(warn, 'darwin');
+    const watches = createFileWatches(warn, platform);
     vi.mocked(fs.watch).mockImplementationOnce(() => {
       throw Object.assign(new Error('too many open files'), { code: 'EMFILE' });
     });
     expect(() => watches.hold([{ file: known('a.ts'), receive() {} }])).not.toThrow();
     watches.hold([{ file: known('b.ts'), receive() {} }]);
     expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('too many open files'));
     expect(opened).toEqual([]);
   });
 });

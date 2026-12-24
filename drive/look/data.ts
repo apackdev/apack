@@ -104,7 +104,7 @@ function makeProject(project: string) {
   const git = (...args: string[]) =>
     execFileSync('git', args, {
       cwd: project,
-      env: { PATH: process.env.PATH, GIT_CONFIG_GLOBAL: os.devNull, GIT_CONFIG_NOSYSTEM: '1' },
+      env: { PATH: process.env.PATH, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' },
       stdio: 'pipe',
     });
   const write = (file: string, text: string) => {
