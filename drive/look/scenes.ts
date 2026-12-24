@@ -1,7 +1,9 @@
 // What shows only once something was pressed or typed: a page inside a surface, a panel with something in it. What says that
 // it opens a menu, a list or a popover, or ends with "…", needs no line here. One for a surface the app hasn't is passed over.
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import type { Page } from '@playwright/test';
-import { composerIn, type LookData } from './data.ts';
+import { composerIn, dismiss, notices, type LookData } from './data.ts';
 
 export interface Scene {
   /** The surface it is on, a page of Settings (`settings/<page>`), or `everywhere` */
@@ -14,7 +16,7 @@ export interface Scene {
   /** It is about the chat, which has the whole window then */
   isChat?: boolean;
   /** Ends what Escape doesn't */
-  leave?(page: Page): Promise<unknown>;
+  leave?(page: Page, data: LookData): Promise<unknown>;
 }
 
 /** As long as something is waited for that is on its way, on a machine with other work */
@@ -50,11 +52,16 @@ async function type(page: Page, name: Name, text: string) {
   await field.pressSequentially(text);
 }
 
-async function palette(page: Page, text: string, keys = 'ControlOrMeta+k') {
+/** Opens the palette, types into it, and waits for what it finds of some features */
+async function palette(page: Page, text: string, { keys = 'ControlOrMeta+k', finds = [] as string[] } = {}) {
   await page.keyboard.press(keys);
   await page.getByRole('dialog').waitFor(SOON);
   await page.keyboard.type(text);
+  for (const name of finds) await page.getByRole('dialog').getByRole('group', { name, exact: true }).waitFor(SOON);
 }
+
+/** What is between the surface and the chat. A press on it shuts the chat */
+const divider = (page: Page) => page.getByRole('separator', { name: 'Resize main area' });
 
 /** Loads the window again, which greets whoever has not been through the first start. Nobody has in a fresh app */
 async function startAgain(page: Page) {
@@ -65,8 +72,42 @@ async function startAgain(page: Page) {
 /** Leaves the first start as it is, for the next window to begin again */
 const endFirstStart = (page: Page) => page.evaluate(() => (window as unknown as { __disableOnboardingUI(): void }).__disableOnboardingUI());
 
-/** What the app says in the corner of the window */
-const notices = (page: Page) => page.getByRole('region', { name: 'Notifications' });
+/** A tab by its name, after which some say more: that it is pinned, or not saved */
+const tabOf = (page: Page, name: string) => page.getByRole('tab', { name: new RegExp(`^${name}(,|$)`) }).first();
+
+/** Does something with a tab from its menu, or from a menu in that one */
+async function fromTab(page: Page, tab: string, ...rows: string[]) {
+  await tabOf(page, tab).click({ ...SOON, button: 'right' });
+  for (const name of rows) {
+    const row = page.getByRole('menuitem', { name, exact: true }).or(page.getByRole('menuitemcheckbox', { name, exact: true }));
+    await row.click(SOON);
+  }
+}
+
+/** Puts a tab in a group of its own, and gives it a name */
+async function startGroup(page: Page, tab: string, name: string) {
+  await fromTab(page, tab, 'Add to group', 'New group');
+  await page.getByRole('textbox', { name: 'Group name' }).fill(name, SOON);
+  await page.keyboard.press('Enter');
+  await page
+    .getByRole('menu')
+    .first()
+    .waitFor({ ...SOON, state: 'detached' });
+}
+
+/** Closes every tab there is, and drops what was typed into it */
+async function closeTabs(page: Page) {
+  const tab = page.locator('[role="tab"][data-tab]').first();
+  while (await tab.isVisible()) {
+    const id = await tab.getAttribute('data-tab');
+    const isUnsaved = (await tab.getAttribute('aria-label'))?.includes('not saved');
+    await tab.focus(SOON);
+    await page.keyboard.press('Delete');
+    if (isUnsaved) await dropWhatWasTyped(page);
+    await page.locator(`[role="tab"][data-tab="${id}"]`).waitFor({ ...SOON, state: 'detached' });
+  }
+}
+const dropWhatWasTyped = (page: Page) => page.getByRole('alertdialog').getByRole('button', { name: "Don't save" }).click(SOON);
 
 const CONVERSATION = 'Find a station however its name is typed';
 
@@ -78,10 +119,10 @@ async function openChat(page: Page, topic: string, said = topic) {
 }
 const openConversation = (page: Page) => openChat(page, CONVERSATION, 'finds nothing');
 
-/** Shows the threads that are open as tabs over the chat, or puts them away again */
-async function showTabs(page: Page) {
+/** Shows something over the chat or beside it, or puts it away again */
+async function toggleInChat(page: Page, what: 'Show tabs above the chat' | 'Show artifacts beside the chat') {
   await page.getByRole('button', { name: /, open artifacts$/ }).click({ ...SOON, button: 'right' });
-  await page.getByRole('menuitemcheckbox', { name: 'Show tabs above the chat' }).click(SOON);
+  await page.getByRole('menuitemcheckbox', { name: what }).click(SOON);
 }
 
 /** Writes in the message that comes next */
@@ -101,6 +142,14 @@ async function openPage(page: Page, title: string, holds: string) {
 }
 const openText = (page: Page) => openPage(page, 'How a tide is worked out', 'harmonic constants');
 
+/** Folds what the pages have under them, or unfolds it: in a small window the tree leaves no space under itself otherwise */
+async function foldPages(page: Page, isOpen: boolean) {
+  for (const name of ['Before the next version', 'docs']) {
+    const row = page.getByRole('tree', { name: 'Pages' }).getByRole('treeitem', { name, expanded: !isOpen });
+    if (await row.isVisible()) await row.locator('[data-tree-chevron]').click(SOON);
+  }
+}
+
 /** Opens the page with a picture, and chooses the picture */
 async function choosePicture(page: Page) {
   await openPage(page, 'What the harbour office said', 'chart datum');
@@ -108,8 +157,8 @@ async function choosePicture(page: Page) {
   await page.getByRole('button', { name: 'View image' }).waitFor(SOON);
 }
 
-/** Opens a file of the project from Code's explorer, in a tab that stays */
-async function openFile(page: Page, folder: string, file: string) {
+/** Opens a file of the project from Code's explorer, in a tab that stays, and waits for what it is drawn with */
+async function openFile(page: Page, folder: string, file: string, drawnWith = '.monaco-editor .view-line') {
   await press(page, 'Explorer');
   const row = page.getByRole('treeitem', { name: file });
   if (!(await row.isVisible())) {
@@ -117,7 +166,72 @@ async function openFile(page: Page, folder: string, file: string) {
     await page.keyboard.press('ArrowRight');
   }
   await row.dblclick(SOON);
-  await page.locator('.monaco-editor, .ProseMirror').first().waitFor(SOON);
+  await tabOf(page, file).and(page.locator('[aria-selected="true"]')).waitFor(SOON);
+  await page.locator(drawnWith).first().waitFor(SOON);
+}
+
+/** Opens a file and types in it, which isn't saved then */
+async function changeFile(page: Page) {
+  await openFile(page, 'src', 'tides.ts');
+  await page.locator('.monaco-editor .view-line').first().click(SOON);
+  await page.keyboard.type('// ');
+  await page.getByRole('tab', { name: 'tides.ts, not saved' }).waitFor(SOON);
+}
+
+/** Opens some files, of which one is pinned and two are in a group */
+async function arrangeFiles(page: Page) {
+  await openFile(page, 'docs', 'design.md', '.ProseMirror');
+  await fromTab(page, 'design.md', 'Pin');
+  for (const file of ['stations.ts', 'search.ts', 'tides.ts']) await openFile(page, 'src', file);
+  await startGroup(page, 'stations.ts', 'Search');
+  await fromTab(page, 'search.ts', 'Add to group', 'Search');
+}
+
+/** Opens a script or a flow from the list of them, and waits for the page it has */
+async function openNamed(page: Page, name: string) {
+  await page.getByRole('treeitem', { name }).click(SOON);
+  await page.getByRole('region', { name, exact: true }).waitFor(SOON);
+}
+
+const FLOW = 'Say what the week is like';
+
+/** Opens a flow, and one of its cards by how it begins */
+async function openCard(page: Page, card: string, flow = FLOW) {
+  await openNamed(page, flow);
+  await press(page, new RegExp(`^${card}`));
+}
+
+/** Runs a flow, whose last run the cards show then, until it is over or as far as it says something */
+async function runIt(page: Page, flow: string, until: string) {
+  await openNamed(page, flow);
+  await press(page, 'Run now');
+  await page.getByRole('status').filter({ hasText: until }).first().waitFor(SOON);
+}
+
+/** Turns every flow off for a while, or on again */
+async function pauseFlows(page: Page, row: 'Pause all flows' | 'Resume all flows') {
+  await press(page, 'Pause, import and export');
+  await page.getByRole('menuitem', { name: row }).click(SOON);
+}
+
+/** Runs a script with what its form begins with, and waits for what it returned */
+async function runScript(page: Page) {
+  await openNamed(page, 'Read the heights of a station');
+  await press(page, 'Run');
+  await page.getByText(/^Done after/).waitFor(SOON);
+}
+
+/** The way to source control, which says how much is changed */
+const SOURCE_CONTROL = /^Source control/;
+
+/** Opens what changed in a file from source control's lists. The first is what is staged of it, if anything is */
+async function openChange(page: Page, file: string) {
+  await press(page, SOURCE_CONTROL);
+  await page
+    .getByRole('treeitem')
+    .filter({ has: page.getByText(file, { exact: true }) })
+    .first()
+    .click(SOON);
 }
 
 /** Has source control list the worktrees, which it leaves out until somebody asks for them, or leaves them out again */
@@ -147,8 +261,19 @@ async function openTerminal(page: Page) {
   await press(page, 'New Terminal');
   const others = drawn.map((id) => `:not([data-apack-terminal="${id}"])`).join('');
   const terminal = page.locator(`[data-apack-terminal][data-terminal-drawn]${others}`);
+  // Until its shell is there the panel may still put it elsewhere, which takes the focus from it
+  await terminal
+    .locator('[data-terminal-text]')
+    .filter({ hasText: /\S/ })
+    .waitFor({ ...SOON, state: 'attached' });
   await terminal.locator('textarea').focus(SOON);
   return terminal;
+}
+
+/** Shows what needs the person, once that is among it */
+async function openAttention(page: Page, what: Name) {
+  await page.getByRole('button', { name: /^Needs you: \d+ waiting/ }).click(SOON);
+  await page.getByRole('dialog').getByRole('button', { name: what }).first().waitFor(SOON);
 }
 
 /** Has a program in a terminal say that it waits for the person, who goes to see what does */
@@ -156,12 +281,7 @@ async function haveProgramWait(page: Page) {
   await openTerminal(page);
   const says = (state: string) => `printf "\\033]7501;state=${state}\\033\\\\"`;
   await page.keyboard.type(`sh -c '${says('blocked:kind=permission')}; read go; ${says('working')}'\n`);
-  await page.getByRole('button', { name: /^Needs you: \d+ waiting/ }).click(SOON);
-  await page
-    .getByRole('dialog')
-    .getByRole('button', { name: /permission/i })
-    .first()
-    .waitFor(SOON);
+  await openAttention(page, /permission/i);
 }
 
 /** Lets it go on, after which it waits no more */
@@ -186,9 +306,24 @@ const ALL_COLORS = `sh -c 'for c in 0 1 2 3 4 5 6 7; do printf "\\033[3%smplain 
 
 export const SCENES: readonly Scene[] = [
   { at: 'everywhere', name: 'palette', open: (page) => palette(page, '') },
-  { at: 'everywhere', name: 'palette, something found', open: (page) => palette(page, 'station') },
+  {
+    at: 'everywhere',
+    name: 'palette, something found',
+    open: (page) => palette(page, 'search', { finds: ['Commands', 'Code', 'Threads', 'Pages'] }),
+  },
   { at: 'everywhere', name: 'palette, commands', open: (page) => palette(page, '>') },
   { at: 'everywhere', name: 'palette, nothing found', open: (page) => palette(page, 'xyzzy') },
+  {
+    at: 'everywhere',
+    name: 'needs you',
+    async open(page, { flows }) {
+      await flows!.fail();
+      await openAttention(page, 'Say what the week is like');
+    },
+  },
+  { at: 'everywhere', name: 'chat shut', open: (page) => divider(page).click(SOON) },
+  { at: 'everywhere', name: 'divider under the pointer', open: (page) => divider(page).hover(SOON) },
+  { at: 'everywhere', name: 'divider moved by its keys', open: (page) => divider(page).press('ArrowUp', SOON) },
   { at: 'everywhere', name: 'first start', open: startAgain, leave: endFirstStart },
   {
     at: 'everywhere',
@@ -201,6 +336,12 @@ export const SCENES: readonly Scene[] = [
     leave: endFirstStart,
   },
 
+  {
+    at: 'default-setup/threads',
+    name: 'nothing found',
+    open: (page) => type(page, 'Search threads', 'xyzzy'),
+    leave: (page) => type(page, 'Search threads', ''),
+  },
   { at: 'default-setup/threads', name: 'board', open: (page) => press(page, 'Board'), opensMore: true },
   { at: 'default-setup/threads', name: 'artifacts', open: (page) => press(page, 'Artifacts'), opensMore: true },
   { at: 'default-setup/threads', name: 'new', open: (page) => press(page, 'New thread'), opensMore: true },
@@ -217,15 +358,23 @@ export const SCENES: readonly Scene[] = [
   { at: 'default-setup/threads', name: 'conversation', open: openConversation, isChat: true, opensMore: true },
   {
     at: 'default-setup/threads',
-    name: 'conversation, its artifacts',
+    name: 'conversation, its artifacts beside it',
     async open(page) {
       await openConversation(page);
-      await page
-        .getByRole('button', { name: /, open artifacts$/ })
-        .first()
-        .click(SOON);
+      await toggleInChat(page, 'Show artifacts beside the chat');
     },
     isChat: true,
+    opensMore: true,
+    leave: (page) => toggleInChat(page, 'Show artifacts beside the chat'),
+  },
+  {
+    at: 'default-setup/threads',
+    name: 'its session with an agent',
+    async open(page) {
+      await openChat(page, 'then say A station');
+      await press(page, /, open artifacts$/);
+      await page.getByRole('heading', { name: 'Context window' }).waitFor(SOON);
+    },
     opensMore: true,
   },
   {
@@ -250,11 +399,11 @@ export const SCENES: readonly Scene[] = [
     name: 'conversation, tabs over it',
     async open(page) {
       await openConversation(page);
-      await showTabs(page);
+      await toggleInChat(page, 'Show tabs above the chat');
     },
     isChat: true,
     opensMore: true,
-    leave: showTabs,
+    leave: (page) => toggleInChat(page, 'Show tabs above the chat'),
   },
   {
     at: 'default-setup/threads',
@@ -269,10 +418,12 @@ export const SCENES: readonly Scene[] = [
     isChat: true,
   },
   ...Object.entries({
-    'agent asks to run a command': 'read src/search.ts',
+    'agent asks to run a command': 'then say The specs',
     'agent asks a question': 'ask Which name',
     'agent hands over a plan': 'plan Fold both',
     'agent at work': 'think Two names',
+    'agent has answered': 'then say A station',
+    'agent is not here': 'Which stations have no datum',
   }).map(([name, topic]): Scene => ({ at: 'default-setup/threads', name, open: (page) => openChat(page, topic), isChat: true })),
 
   { at: 'default-setup/threads', name: 'message, commands', open: (page) => write(page, '/'), leave: emptyMessage },
@@ -281,10 +432,8 @@ export const SCENES: readonly Scene[] = [
   ...Object.entries({
     explorer: 'Explorer',
     search: 'Search',
-    'source control': /^Commit/,
-    'pull request': /^Pull Request/,
-    prompts: 'Prompts',
-    actions: 'Actions',
+    'source control': SOURCE_CONTROL,
+    'pull request': 'Pull request',
   }).map(([name, panel]): Scene => ({ at: 'default-setup/code', name, open: (page) => press(page, panel), opensMore: true })),
   {
     at: 'default-setup/code',
@@ -298,7 +447,17 @@ export const SCENES: readonly Scene[] = [
         .waitFor(SOON);
     },
   },
-  { at: 'default-setup/code', name: 'file', open: (page) => openFile(page, 'src', 'stations.ts'), opensMore: true },
+  { at: 'default-setup/code', name: 'file', open: (page) => openFile(page, 'src', 'stations.ts'), opensMore: true, leave: closeTabs },
+  {
+    at: 'default-setup/code',
+    name: 'file, the chat shut',
+    async open(page) {
+      await openFile(page, 'src', 'stations.ts');
+      await divider(page).click(SOON);
+    },
+    leave: closeTabs,
+  },
+  { at: 'default-setup/code', name: 'the main area shut', open: (page) => press(page, 'Explorer'), isChat: true },
   {
     at: 'default-setup/code',
     name: 'file, find',
@@ -308,24 +467,116 @@ export const SCENES: readonly Scene[] = [
       await page.keyboard.press('ControlOrMeta+f');
       await page.keyboard.type('name');
     },
+    leave: closeTabs,
   },
-  { at: 'default-setup/code', name: 'markdown', open: (page) => openFile(page, 'docs', 'design.md'), opensMore: true },
+  { at: 'default-setup/code', name: 'file, not saved', open: changeFile, leave: closeTabs },
+  {
+    at: 'default-setup/code',
+    name: 'file, closed and not saved',
+    async open(page) {
+      await changeFile(page);
+      await tabOf(page, 'tides.ts').focus(SOON);
+      await page.keyboard.press('Delete');
+      await page.getByRole('alertdialog').waitFor(SOON);
+    },
+    async leave(page) {
+      await dropWhatWasTyped(page);
+      await tabOf(page, 'tides.ts').waitFor({ ...SOON, state: 'detached' });
+    },
+  },
+  {
+    at: 'default-setup/code',
+    name: 'file, changed on the disk too',
+    async open(page, { project }) {
+      await changeFile(page);
+      fs.appendFileSync(path.join(project, 'src/tides.ts'), '\n');
+      await page.getByRole('img', { name: 'Changed on disk' }).waitFor(SOON);
+    },
+    async leave(page, { project }) {
+      await closeTabs(page);
+      const file = path.join(project, 'src/tides.ts');
+      fs.writeFileSync(file, fs.readFileSync(file, 'utf8').trimEnd() + '\n');
+    },
+  },
+  ...Object.entries({
+    'markdown': ['design.md', '.ProseMirror'],
+    'picture': ['pier.svg', 'img[alt="pier.svg"]'],
+    'file, not UTF-8': ['heights-1987.txt', '[role="note"]'],
+    'file, no text': ['tables.bin', 'text=This is a binary file'],
+  }).map(([name, [file, drawnWith]]): Scene => ({
+    at: 'default-setup/code',
+    name,
+    open: (page) => openFile(page, 'docs', file, drawnWith),
+    opensMore: name === 'markdown',
+    leave: closeTabs,
+  })),
+  { at: 'default-setup/code', name: 'tabs, one pinned and a group', open: arrangeFiles, leave: closeTabs },
+  {
+    at: 'default-setup/code',
+    name: 'tabs, menu of a group',
+    async open(page) {
+      await arrangeFiles(page);
+      await page.getByRole('button', { name: 'Search, 2 tabs' }).click({ ...SOON, button: 'right' });
+      await page.getByRole('textbox', { name: 'Group name' }).waitFor(SOON);
+    },
+    async leave(page) {
+      await page.keyboard.press('Escape');
+      await closeTabs(page);
+    },
+  },
   {
     at: 'default-setup/code',
     name: 'changes of a file',
     async open(page) {
-      await press(page, /^Commit/);
-      // In the panel: the file may be open in a tab, too
-      await page.getByRole('complementary').getByText('design.md').first().click(SOON);
+      await openChange(page, 'design.md');
       await page.locator('.monaco-diff-editor').waitFor(SOON);
     },
     opensMore: true,
+    leave: closeTabs,
   },
+  {
+    at: 'default-setup/code',
+    name: 'conflict of a merge',
+    async open(page, data) {
+      await data.show('merge');
+      await openChange(page, 'tides.ts');
+      await page.getByRole('button', { name: 'Take ours' }).first().waitFor(SOON);
+    },
+    async leave(page, data) {
+      await closeTabs(page);
+      await data.show('project');
+    },
+  },
+  {
+    at: 'default-setup/code',
+    name: 'source control, a message',
+    async open(page) {
+      await press(page, SOURCE_CONTROL);
+      const said = 'Find a station however its name is typed\n\nCo-authored-by: Ines Moreau <ines@example.org>\nRefs: 14';
+      await page.getByRole('textbox', { name: 'Commit message' }).fill(said, SOON);
+      await page.getByRole('list', { name: 'Trailers of the message' }).waitFor(SOON);
+    },
+    leave: (page) => page.getByRole('textbox', { name: 'Commit message' }).fill('', SOON),
+  },
+  ...Object.entries({
+    'a repository to trust': ['borrowed', 'Trust this repository'],
+    'no repository': ['no repository', 'No Git repository'],
+    'no folder': ['nothing', 'No folder open'],
+  } as const).map(([name, [what, says]]): Scene => ({
+    at: 'default-setup/code',
+    name: `source control, ${name}`,
+    async open(page, data) {
+      await data.show(what);
+      await press(page, SOURCE_CONTROL);
+      await page.getByText(says).first().waitFor(SOON);
+    },
+    leave: (_page, data) => data.show('project'),
+  })),
   ...['Commits', 'Stashes', 'Worktrees'].map((section): Scene => ({
     at: 'default-setup/code',
     name: `source control, ${section.toLowerCase()}`,
     async open(page) {
-      await press(page, /^Commit/);
+      await press(page, SOURCE_CONTROL);
       if (section === 'Worktrees') await showWorktrees(page);
       await press(page, section);
     },
@@ -348,7 +599,7 @@ export const SCENES: readonly Scene[] = [
     },
     leave: foldTerminals,
   },
-  { at: 'default-setup/code', name: 'go to a file', open: (page) => palette(page, 'station', 'ControlOrMeta+p') },
+  { at: 'default-setup/code', name: 'go to a file', open: (page) => palette(page, 'station', { keys: 'ControlOrMeta+p' }) },
   { at: 'default-setup/code', name: 'needs you', open: haveProgramWait, leave: goOn },
 
   { at: 'default-setup/browser', name: 'page', open: openSite, opensMore: true },
@@ -368,6 +619,24 @@ export const SCENES: readonly Scene[] = [
       await page.keyboard.press('ControlOrMeta+f');
       await page.keyboard.type('high');
     },
+  },
+  {
+    at: 'default-setup/browser',
+    name: 'tabs, two in a group',
+    async open(page, data) {
+      await openSite(page, data);
+      await startGroup(page, 'Tides at Brest', 'Tides');
+      await press(page, 'New tab');
+      await openSite(page, data);
+      await page
+        .getByRole('tab', { name: 'Tides at Brest' })
+        .last()
+        .click({ ...SOON, button: 'right' });
+      await page.getByRole('menuitem', { name: 'Add to group' }).click(SOON);
+      await page.getByRole('menuitemcheckbox', { name: 'Tides', exact: true }).click(SOON);
+      await press(page, 'New tab');
+    },
+    leave: closeTabs,
   },
 
   { at: 'default-setup/pages', name: 'one', open: openText, opensMore: true },
@@ -410,15 +679,179 @@ export const SCENES: readonly Scene[] = [
       await page.locator('mark').first().waitFor(SOON);
     },
   },
-  { at: 'default-setup/pages', name: 'new', open: (page) => press(page, 'New page'), opensMore: true },
+  {
+    at: 'default-setup/pages',
+    name: 'new',
+    open: (page) => press(page, 'New page'),
+    opensMore: true,
+    // It would be one more in every picture after this one
+    async leave(page) {
+      await press(page, 'Page actions');
+      await page.getByRole('menuitem', { name: 'Delete' }).click(SOON);
+      await dismiss(page);
+    },
+  },
+  {
+    at: 'default-setup/pages',
+    name: 'tasks',
+    async open(page) {
+      await page.getByRole('treeitem', { name: 'Before the next version' }).click(SOON);
+      await page
+        .getByRole('tree', { name: 'Tasks of Before the next version' })
+        .getByRole('treeitem', { name: /^Ask Brest/ })
+        .click(SOON);
+    },
+    opensMore: true,
+  },
+  {
+    at: 'default-setup/pages',
+    name: 'folder on disk',
+    async open(page) {
+      await page.getByRole('treeitem', { name: 'docs' }).click(SOON);
+      await page
+        .getByRole('tree', { name: 'Files of docs' })
+        .getByRole('treeitem', { name: /^design\.md/ })
+        .waitFor(SOON);
+    },
+    opensMore: true,
+  },
+  {
+    at: 'default-setup/pages',
+    name: 'file on disk',
+    async open(page) {
+      await page.getByRole('treeitem', { name: 'docs' }).click(SOON);
+      await page
+        .getByRole('tree', { name: 'Files of docs' })
+        .getByRole('treeitem', { name: /^design\.md/ })
+        .click(SOON);
+      await inText(page, 'harmonic constants').waitFor(SOON);
+    },
+    opensMore: true,
+  },
+  { at: 'default-setup/pages', name: 'trash', open: (page) => press(page, /^Trash/) },
   {
     at: 'default-setup/pages',
     name: 'menu of the space under them',
     async open(page) {
+      await foldPages(page, false);
       const tree = page.getByRole('tree', { name: 'Pages' });
       const { height } = (await tree.boundingBox(SOON))!;
       await tree.click({ ...SOON, button: 'right', position: { x: 60, y: height - 8 } });
       await page.getByRole('menuitem', { name: 'Page', exact: true }).waitFor(SOON);
+    },
+    async leave(page) {
+      await page.keyboard.press('Escape');
+      await foldPages(page, true);
+    },
+  },
+
+  {
+    at: 'default-setup/flows',
+    name: 'none',
+    async open(page, { flows }) {
+      await flows!.show('none');
+      await page.getByText('There are no flows yet').waitFor(SOON);
+    },
+    leave: (_page, { flows }) => flows!.show('all'),
+  },
+  {
+    at: 'default-setup/flows',
+    name: 'nothing found',
+    open: (page) => type(page, 'Search flows', 'xyzzy'),
+    leave: (page) => type(page, 'Search flows', ''),
+  },
+  {
+    at: 'default-setup/flows',
+    name: 'paused',
+    open: (page) => pauseFlows(page, 'Pause all flows'),
+    leave: (page) => pauseFlows(page, 'Resume all flows'),
+  },
+  { at: 'default-setup/flows', name: 'one', open: (page) => openNamed(page, FLOW), opensMore: true },
+  ...Object.entries({
+    'what starts it': 'The app started',
+    'an action': 'Read the heights',
+    'branches': 'Are there any',
+    'a model': 'Describe a week',
+    'code': 'Put it on the page',
+  }).map(([name, card]): Scene => ({
+    at: 'default-setup/flows',
+    name: `one, ${name}`,
+    open: (page) => openCard(page, card),
+    opensMore: true,
+  })),
+  {
+    at: 'default-setup/flows',
+    name: 'one, on a schedule',
+    open: (page) => openCard(page, 'Every Monday', 'Look at the tables on Mondays'),
+  },
+  { at: 'default-setup/flows', name: 'one, not ready', open: (page) => openCard(page, 'Do something', 'Greet a new thread') },
+  {
+    at: 'default-setup/flows',
+    name: 'one, run now',
+    async open(page) {
+      await openNamed(page, FLOW);
+      await press(page, 'Run now');
+      await page.getByRole('dialog').waitFor(SOON);
+    },
+  },
+  {
+    at: 'default-setup/flows',
+    name: 'one, at work',
+    open: (page) => runIt(page, "Read next year's tables", 'Running'),
+    leave: (page) => press(page, 'Stop'),
+  },
+  {
+    at: 'default-setup/flows',
+    name: 'one, it was run',
+    async open(page) {
+      await runIt(page, 'Look at the tables on Mondays', 'Done');
+      await press(page, /^Read the heights/);
+    },
+  },
+  {
+    at: 'default-setup/flows',
+    name: 'one, what failed',
+    async open(page) {
+      await openNamed(page, FLOW);
+      await page.getByRole('region', { name: 'What it did' }).getByRole('button').first().click(SOON);
+      await press(page, /^Describe a week/);
+    },
+  },
+  { at: 'default-setup/flows', name: 'runs', open: (page) => press(page, 'Runs') },
+  {
+    at: 'default-setup/flows',
+    name: 'a run that failed',
+    async open(page) {
+      await press(page, 'Runs');
+      await press(page, new RegExp(FLOW));
+      await page.getByRole('tree', { name: 'Steps' }).waitFor(SOON);
+    },
+  },
+
+  {
+    at: 'default-setup/scripts',
+    name: 'nothing found',
+    open: (page) => type(page, 'Search scripts', 'xyzzy'),
+    leave: (page) => type(page, 'Search scripts', ''),
+  },
+  { at: 'default-setup/scripts', name: 'action', open: (page) => openNamed(page, 'Read the heights of a station'), opensMore: true },
+  { at: 'default-setup/scripts', name: 'action, what it returned', open: runScript },
+  {
+    at: 'default-setup/scripts',
+    name: 'action, faults in its code',
+    async open(page) {
+      await openNamed(page, 'Send a page to the harbour office');
+      await page.locator('.squiggly-error').nth(1).waitFor(SOON);
+    },
+  },
+  { at: 'default-setup/scripts', name: 'prompt', open: (page) => openNamed(page, 'Describe a week of tides') },
+  {
+    at: 'default-setup/scripts',
+    name: 'prompt, beside what the app ships',
+    async open(page) {
+      await openNamed(page, 'Commit message');
+      await press(page, 'Changes');
+      await page.locator('.monaco-diff-editor .view-line').first().waitFor(SOON);
     },
   },
 
@@ -432,12 +865,7 @@ export const SCENES: readonly Scene[] = [
       await press(page, 'Copy ID');
       await notices(page).getByRole('button', { name: 'Dismiss' }).waitFor(SOON);
     },
-    // It may have gone by itself
-    leave: (page) =>
-      notices(page)
-        .getByRole('button', { name: 'Dismiss' })
-        .click({ timeout: 1_000 })
-        .catch(() => {}),
+    leave: dismiss,
   },
   { at: 'host/developer', name: 'query', open: (page) => press(page, 'Query'), opensMore: true },
   {
@@ -449,8 +877,37 @@ export const SCENES: readonly Scene[] = [
       await page.getByRole('grid').waitFor(SOON);
     },
   },
+  {
+    at: 'host/developer',
+    name: 'query, one of what it returned',
+    async open(page) {
+      await press(page, 'Query');
+      await press(page, /^Run/);
+      await page.getByRole('grid').getByRole('row').nth(1).click(SOON);
+      await page.getByRole('region', { name: 'Selected result' }).waitFor(SOON);
+    },
+  },
+  {
+    at: 'host/developer',
+    name: 'query, asked of an agent',
+    async open(page) {
+      await press(page, 'Query');
+      await press(page, 'Ask an agent');
+      await page.getByRole('textbox', { name: 'Describe what you want to see' }).waitFor(SOON);
+    },
+    leave: (page) => press(page, 'Ask an agent'),
+  },
   { at: 'host/developer', name: 'transaction', open: (page) => press(page, 'Transaction') },
   { at: 'host/developer', name: 'logs', open: (page) => press(page, 'Logs'), opensMore: true },
+  {
+    at: 'host/developer',
+    name: 'logs, one line open',
+    async open(page) {
+      await press(page, 'Logs');
+      await press(page, 'Details');
+    },
+    leave: (page) => press(page, 'Details'),
+  },
 
   { at: 'settings/application', name: 'search', open: (page) => type(page, 'Search settings', 'terminal') },
   { at: 'settings/application', name: 'search, nothing found', open: (page) => type(page, 'Search settings', 'xyzzy') },
@@ -468,6 +925,24 @@ export const SCENES: readonly Scene[] = [
     leave: (page) => record(page, 'Go to a file', 'ControlOrMeta+p'),
   },
   { at: 'settings/packs', name: 'one', open: (page) => press(page, /^Default/), opensMore: true },
+  {
+    at: 'settings/features/default-setup/agents',
+    name: 'looked for',
+    async open(page) {
+      for (const name of ['Claude Code', 'Codex']) await press(page, `Check ${name}`);
+      await page.getByText('Signed in').nth(1).waitFor(SOON);
+    },
+  },
+  {
+    at: 'settings/features/default-setup/agents',
+    name: 'one is not here',
+    async open(page, data) {
+      await data.hideAgent(true);
+      await press(page, 'Check Claude Code');
+      await page.locator('[data-settings-page]').getByText('was not found').waitFor(SOON);
+    },
+    leave: (_page, data) => data.hideAgent(false),
+  },
   {
     at: 'settings/help',
     name: 'one',

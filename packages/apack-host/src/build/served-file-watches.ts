@@ -110,8 +110,8 @@ function watchServedFiles(server: DevServer, createWatches: CreateWatches) {
       if (!isSame(now, last)) server.watcher.emit('change', file);
     } else if (last) {
       // Vite's own watcher says nothing of it when it has lost the file. A save that deletes a file and writes it anew is
-      // told as two if this look falls in between. On macOS nothing says then that the file is back: the window, told that
-      // it is gone, asks for it again, and that has it looked at
+      // told as two if this look falls in between. On macOS it may be that nothing says then that the file is back: the
+      // window, told that it is gone, asks for it again, and that has it looked at, or else the next time it asks
       told.set(file, undefined);
       server.watcher.emit('unlink', file);
     }

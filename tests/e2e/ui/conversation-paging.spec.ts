@@ -193,6 +193,24 @@ test('scrolling to the top automatically prepends one page and preserves its anc
   await expect(older(appPage)).toHaveCount(0);
 });
 
+test('a conversation read at its end stays there when another surface takes room from the chat', async ({ app, appPage }) => {
+  const [thread] = await prepare(app, 'smaller');
+  await open(app, appPage, thread);
+  const box = () =>
+    rows(appPage)
+      .last()
+      .evaluate((row) => {
+        const { clientHeight, scrollHeight, scrollTop } = row.closest<HTMLElement>('.overflow-y-auto')!;
+        return { height: clientHeight, below: scrollHeight - scrollTop - clientHeight };
+      });
+  await app.sendEvent({ type: 'MAXIMIZE_CHAT' });
+  await expect.poll(async () => (await box()).height).toBeGreaterThan(400);
+  const { height } = await box();
+  await app.navigate('default-setup/pages');
+  await expect.poll(async () => (await box()).height).toBeLessThan(height - 100);
+  await expect.poll(async () => (await box()).below).toBeLessThan(2);
+});
+
 test('cross-thread search focus survives paging for loaded and older targets', async ({ app, appPage }) => {
   const [thread, other] = await prepare(app, 'focus');
   await open(app, appPage, thread);

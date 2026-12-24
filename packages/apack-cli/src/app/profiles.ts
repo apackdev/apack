@@ -198,6 +198,19 @@ export async function endAppHolding(dir: string, pid: number): Promise<void> {
 }
 
 /**
+ * Waits for the data dir of an app that has exited to come free. The server of one that was killed has it for a moment
+ * longer, and ends once it finds that the app has.
+ */
+export async function untilDataDirFree(dir: string): Promise<void> {
+  const server = readApiRuntimeFile(resolveAppEnvironment({ env: 'development', userDataDir: dir }).appDir);
+  if (!server) return;
+  await pollWhileWorking(() => (dataDirInUse(dir) ? undefined : true), {
+    work: processWork(server.pid),
+    what: `The server of the app on ${dir} (pid ${server.pid}) goes on without it, and`,
+  });
+}
+
+/**
  * Chromium's own caches inside a data dir: everything it will make again, and nothing anybody would miss.
  *
  * **This is where a development data dir's size is.** Measured 2026-10-10: 1.6GB in all, of which `Cache`

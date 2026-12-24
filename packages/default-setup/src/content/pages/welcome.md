@@ -13,7 +13,7 @@ apack is an AI-development environment and work platform. It features persistent
   - **Import existing sessions** you had with it in a terminal
   - **Approve or deny** file edits, bash commands, and other tool requests inline
   - **Fork, revert, and rewind** conversations — branch from any message or roll back changes
-  - **View diffs and plans** as artifacts alongside your conversation, and what the session uses in its panel
+  - **View diffs and plans** beside your conversation, with the session's settings and what it has used
 - **Organize work** with threads, tags, statuses, and a kanban board
 - **Write pages** in a tree of your own, with tasks, slash commands, and folders on disk among them
 - **Build automation flows** — steps that run when something happens or at a time you choose: your own JavaScript, a model, another flow
@@ -25,11 +25,11 @@ apack is an AI-development environment and work platform. It features persistent
 
 The window has these parts:
 
-- **Toolbar** (left) — switch between surfaces: Threads, Code, Settings, and more. Right-click it to choose which have a button there: Pages and the browser have none at first
-- **Canvas** (top) — the main content area, changes based on the active surface
-- **Chat** (bottom) — where you send messages and respond to permission requests
-- **Inspection panel** (right, toggleable) — contextual details for the active surface
-- **Recent bar** (bottom edge) — quick-switch between recent threads
+- **Toolbar** (left) — goes to Threads, Code, Settings, and more. Right-click it to choose which have a button there: Pages, the browser, Flows and Scripts have none at first
+- **Main area** (top) — what you have open: a thread, a file, a page, a setting
+- **Chat** (bottom) — where you send messages, and answer what an agent asks
+- **Side panel** (right) — more about what is open in the main area. **Cmd or Ctrl+B** shows or hides it
+- **Recent threads** (bottom edge) — goes back to one of them, or begins a new one
 
 ---
 
@@ -38,7 +38,7 @@ The window has these parts:
 1. **Send your first message** — click `+ New thread` at the bottom of the chat, type a request, and hit Send
 2. **Choose a folder** — the agent works in the folder you last opened in Code, and the chat asks for one if there is none. The arrow beside `+ New thread` starts a thread in another project
 3. **Handle permissions** — when an agent wants to edit files, you'll see an approve/deny prompt inline
-4. **Review artifacts** — diffs and plans appear in the thread dashboard, beside the session's settings and usage
+4. **Review artifacts** — diffs and plans are under **Artifacts** in Threads, beside the session's settings and usage
 5. **Import past sessions** — use `/import` to bring in the sessions you had with the agent in a terminal
 
 ---
@@ -49,13 +49,13 @@ The window has these parts:
 - **Artifact** — rich content attached to a thread: code diffs, plans, pages, and more.
 - **Flow** — steps that run when something happens, or at a time you choose. Each has a switch, and a button that runs it now.
 - **Script** — an action that does something, or a prompt that says something to a model. Flows are made of them, and you can change the ones that come with the app.
-- **Agent** — who answers in a thread. The picker beside the message box chooses it, and whether it makes a plan first.
+- **Agent** — who replies in a thread: Claude Code or Codex. The picker beside the message box chooses it, and whether it makes a plan first.
 
 ---
 
 ## 💡 Tips
 
-- **Resize the chat** by dragging the divider between canvas and chat. Right-click the divider to maximize chat.
+- **Resize the chat** by dragging the divider between the main area and the chat. Right-click the divider to maximize the chat.
 - **Use commands** like `/resume`, `/fork`, `/compact`, and `/context` directly in chat. A page can be a command of your own.
 - **Fork a conversation** from any message to explore a different approach without losing your original thread.
 - **Look at a flow's runs** to see what each of its steps did, as it happens — useful when one doesn't do what you meant.

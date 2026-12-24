@@ -35,7 +35,7 @@
           @open="opened = opened === from + $event ? undefined : from + $event"
           @follow="emit('follow', $event)"
         />
-        <section v-if="opened !== undefined" class="flex w-96 shrink-0 flex-col border-l border-line" aria-label="Selected result">
+        <section v-if="opened !== undefined" class="flex w-96 shrink-0 flex-col border-l border-line bg-base" aria-label="Selected result">
           <header class="flex h-8 shrink-0 items-center gap-1 border-b border-line pl-3 pr-1.5">
             <span class="min-w-0 flex-1 truncate font-mono text-xs">{{ idOf(opened) ?? `${formatCount(opened + 1)}.` }}</span>
             <Button v-if="idOf(opened)" variant="ghost" size="sm" @click="emit('follow', idOf(opened)!)">Open row</Button>

@@ -1,6 +1,6 @@
 import type { FlowStep } from '@apackdev/sdk/define';
 import { describe, expect, it } from 'vitest';
-import { BY_HAND, eventInWords, SCHEDULED, stepInWords, triggerInWords } from '#features/flows/model/catalog.ts';
+import { SCHEDULED, startInWords, stepInWords, triggerInWords } from '#features/flows/model/catalog.ts';
 import { catalog } from '../../../_support/flow-catalog.ts';
 
 describe('a step is called', () => {
@@ -29,9 +29,13 @@ it('a trigger is said as what starts the flow', () => {
   expect(triggerInWords(catalog, { schedule: '0 * * * *' })).toBe('Every hour at :00');
 });
 
-it('says what a run started on, of an event nobody declares any more too', () => {
-  expect(eventInWords(catalog, 'page.created')).toBe('A page was created');
-  expect(eventInWords(catalog, 'my.own')).toBe('my.own');
-  expect(eventInWords(catalog, SCHEDULED)).toBe('On its schedule');
-  expect(eventInWords(catalog, BY_HAND)).toBe('Run by hand');
+it('says what started a run: what happened, the time, a person or another flow', () => {
+  const started = (name: string, more = {}) => startInWords(catalog, { event: { name, payload: {} }, ...more });
+  expect(started('page.created')).toBe('A page was created');
+  expect(started('my.own')).toBe('my.own');
+  expect(started(SCHEDULED)).toBe('On its schedule');
+  for (const name of ['page.created', SCHEDULED]) {
+    expect(startInWords(catalog, { event: { name, payload: {}, isByHand: true } })).toBe('Run by hand');
+  }
+  expect(started('page.created', { parentId: 'RunNode-1' })).toBe('Run by another flow');
 });

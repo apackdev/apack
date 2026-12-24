@@ -284,6 +284,18 @@ describe('a feature', () => {
       }),
       // @ts-expect-error a pack without a name
       definePack({ id: 'x', features: { templates } }),
+      definePack({
+        id: 'x',
+        name: 'X',
+        features: { templates },
+        settings: {
+          assistant: { title: 'Assistant', fields: { name: text({ default: '' }) }, layout: [{ title: 'Who', fields: ['name'] }] },
+          // @ts-expect-error a page with a field that is no setting of its group, though it is one of another
+          sound: { title: 'Sound', fields: { volume: number({ default: 1 }) }, layout: [{ fields: ['name'] }] },
+        },
+      }),
+      // @ts-expect-error a setting of a group that starts as nothing
+      definePack({ id: 'x', name: 'X', features: {}, settings: { sound: { title: 'Sound', fields: { volume: number() } } } }),
     ]);
   });
 });

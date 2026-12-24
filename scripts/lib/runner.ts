@@ -35,6 +35,8 @@ export interface Step {
   readonly sourcesOfInputs?: readonly string[];
   /** The directories it builds, which git ignores */
   readonly outputs?: readonly string[];
+  /** The directories its tests make anew for what a failure is looked into with, such as a trace or the app's log */
+  readonly leaves?: readonly string[];
   /** Steps it waits for though it reads nothing of theirs, such as one that writes in the same place */
   readonly after?: readonly string[];
   /** How many cores it can keep busy, one unless it says. It makes do with half of them */
@@ -322,11 +324,20 @@ export class Runner {
       fs.writeFileSync(profile, this.#sandboxFor(step));
       command = ['sandbox-exec', '-f', profile, '/bin/sh', '-c', run];
     }
+    const writtenAt = (dir: string) => fs.statSync(path.join(this.#at.root, dir), { throwIfNoEntry: false })?.mtimeMs;
+    const leaves = (step.leaves ?? []).map((dir) => ({ dir, before: writtenAt(dir) }));
     const { code, ...took } = await runWatched(command, {
       cwd: path.join(this.#at.root, step.cwd ?? '.'),
       env: { ...withBinariesOf(this.#at.root), ...this.#at.env, ...step.env },
       output: (chunk) => fs.appendFileSync(file, chunk),
     });
+    for (const { dir, before } of code === 0 ? [] : leaves) {
+      // As old as before it ran, so it never came to making it anew, and what is in there is an earlier run's
+      if (writtenAt(dir) === before) continue;
+      const kept = path.join(options.logs, fileName(step), dir);
+      fs.cpSync(path.join(this.#at.root, dir), kept, { recursive: true });
+      fs.writeSync(file, `Kept: ${path.relative(this.#at.root, kept)}\n`);
+    }
     fs.closeSync(file);
     if (code !== 0) return { step, state: 'failed', ...took, log };
     this.#tree = treeFiles(this.#at.root);

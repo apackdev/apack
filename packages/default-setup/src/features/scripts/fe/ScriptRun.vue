@@ -3,7 +3,9 @@
     <SchemaForm v-if="takesSomething" ref="form" v-model="given" :schema="script.params" />
     <p v-else class="text-sm text-fg-subtle">It takes nothing.</p>
 
-    <p class="flex items-center gap-2 text-xs text-fg-subtle">It runs as it is written here, saved or not <Kbd shortcut="cmd+enter" /></p>
+    <p class="flex items-center gap-2 text-xs text-fg-subtle">
+      It runs as it is written here, saved or not <Kbd v-if="shortcuts.run" :shortcut="shortcuts.run" />
+    </p>
 
     <p v-if="stopper" role="status" class="flex items-center gap-2 text-sm text-fg-muted">
       <Spinner size="sm" /> <span class="min-w-0 truncate">{{ said ?? 'Running' }}</span>
@@ -31,7 +33,7 @@ import { useFeature } from '#generated/fe.ts';
 /** Runs a script with what is filled in, and shows what came of it */
 const props = defineProps<{ script: ScriptFields }>();
 
-const { run } = useFeature('scripts');
+const { run, shortcuts } = useFeature('scripts');
 const takesSomething = computed(() => Object.keys(props.script.params.properties).length > 0);
 const given = ref(startOf(props.script.params) as Record<string, unknown>);
 const form = useTemplateRef('form');

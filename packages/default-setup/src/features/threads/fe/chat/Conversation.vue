@@ -1,13 +1,14 @@
 <template>
-  <div class="relative min-h-0 w-full flex-grow overflow-hidden">
+  <div class="@container relative min-h-0 w-full flex-grow overflow-hidden">
     <div ref="scroller" class="isolate flex h-full min-h-0 flex-col overflow-y-auto" @scroll="onScroll">
       <p v-if="!messages.length && !thread.instructions" class="m-auto max-w-sm text-center italic text-fg-subtle">{{ quote }}</p>
-      <div v-else ref="content" class="mx-auto w-9/12 space-y-1 py-2">
+      <!-- As wide as what a message is written in, with whatever a scrollbar takes beside it -->
+      <div v-else ref="content" class="ml-[10cqw] w-[80cqw] space-y-1 py-2">
         <div v-if="pagination.hasMore" class="flex justify-center py-3">
           <Button variant="ghost" size="sm" :loading="pagination.isLoading" @click="loadOlder">Load older messages</Button>
         </div>
         <section v-if="thread.instructions" aria-label="Instructions" class="mb-3 rounded-lg border border-line bg-raised px-4 py-3">
-          <h2 class="mb-1.5 text-2xs font-medium uppercase tracking-wider text-fg-subtle">Instructions</h2>
+          <h2 class="mb-1 text-xs font-medium text-fg-subtle">Instructions</h2>
           <TiptapEditor class="text-sm leading-relaxed text-fg-muted" mode="viewer" variant="chat" :model-value="thread.instructions" />
         </section>
         <!-- A viewer for each thread: one that was given another's messages would scroll as if they had come in -->
@@ -35,7 +36,11 @@
         <p v-if="activity" class="flex items-center gap-2 px-2 pb-3 text-sm text-fg-subtle"><Spinner size="sm" /> {{ activity }}</p>
       </div>
     </div>
-    <div class="pointer-events-none absolute bottom-0 left-0 right-[15px] h-10 bg-gradient-to-b from-surface/0 to-surface" />
+    <!-- What goes on below fades out. At the end nothing does, and the buttons of the last message stand there -->
+    <div
+      class="pointer-events-none absolute bottom-0 left-0 right-4 h-10 bg-gradient-to-b from-surface/0 to-surface transition-opacity"
+      :class="isAtEnd && 'opacity-0'"
+    />
     <ScrollToBottomFob :visible="!isAtEnd && messages.length > 0" @click="toEnd('smooth')" />
   </div>
 </template>
@@ -208,13 +213,16 @@ watch(visible, async () => {
   if (!visible.value.length) onRendered();
 });
 
-// What grows while its agent works is followed. What a reader opens in it is not: they are reading
+// What grows while its agent works is followed. What a reader opens in it is not: they are reading. Where the chat itself
+// is made smaller, by another surface or by the window, its end would be left under its edge
 watch(content, (element, _before, onCleanup) => {
   if (!element) return;
-  const observer = new ResizeObserver(() => {
-    if (props.isWorking) followEnd();
+  const box = scroller.value!;
+  const observer = new ResizeObserver((changes) => {
+    if (props.isWorking || changes.some(({ target }) => target === box)) followEnd();
   });
   observer.observe(element);
+  observer.observe(box);
   onCleanup(() => observer.disconnect());
 });
 

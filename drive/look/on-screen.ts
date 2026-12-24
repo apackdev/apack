@@ -9,11 +9,13 @@ export interface Opener {
   by: 'press' | 'right-click';
   /** The same for all that open the same thing, of which a screen has one that is opened */
   kind: string;
+  /** It stands around every surface, as the toolbar and the chat do */
+  isAround: boolean;
 }
 
 /**
  * What opens a menu, a list, a popover or a dialog by a press, and what has a menu for a right click: one of each kind, as
- * the rows of a list have the same. Each is found once, and not again until `forgetOpeners`
+ * the rows of a list have the same
  */
 export function findOpeners(): Opener[] {
   const nameOf = (element: Element) => {
@@ -36,10 +38,11 @@ export function findOpeners(): Opener[] {
       const attribute = `data-look-${by}`;
       const words = by === 'press' && element.textContent?.trim();
       const kind = [by, words || classOf(element.querySelector('svg')), classOf(element), classOf(element.parentElement)].join();
-      if (element.hasAttribute(attribute) || found.has(kind) || !isReachable(element)) continue;
+      if (found.has(kind) || !isReachable(element)) continue;
       found.add(kind);
       element.setAttribute(attribute, `${run}-${openers.length}`);
-      openers.push({ selector: `[${attribute}="${run}-${openers.length}"]`, name: nameOf(element), by, kind });
+      const isAround = element.closest('section[aria-label="Chat"]') !== null || !element.closest('section, aside');
+      openers.push({ selector: `[${attribute}="${run}-${openers.length}"]`, name: nameOf(element), by, kind, isAround });
     }
   };
   const OPENS = '[aria-haspopup]:not([aria-haspopup="false"]), [role="combobox"]:not(input)';
@@ -63,12 +66,6 @@ export function findOpeners(): Opener[] {
     }),
   );
   return openers;
-}
-
-/** Has everything that opens something be found again */
-export function forgetOpeners(): void {
-  for (const attribute of ['data-look-press', 'data-look-right-click'])
-    document.querySelectorAll(`[${attribute}]`).forEach((element) => element.removeAttribute(attribute));
 }
 
 /** How much is out of sight in what scrolls around the element that `selector` finds, or in it */

@@ -20,6 +20,7 @@ const ASKS = item('Parser', 'permission', { detail: 'npm run **build**' });
 const WAITS = item('Terminal 2', 'waiting');
 const FAILED = item('Release notes', 'error', { detail: 'The connection was closed' });
 const DONE = item('Sign-in', 'done');
+const TOLD = item('Good morning', 'notice', { detail: 'Three threads are open' });
 const BROKEN = 'Couldn’t check Code: No such table';
 
 const button = () => document.querySelector<HTMLButtonElement>('button[aria-haspopup]')!;
@@ -37,7 +38,7 @@ async function open(items: readonly WindowAttention[], problems: string[] = []) 
 it.each([
   { items: [], problems: [], says: 'Needs you: nothing', count: '' },
   { items: [ASKS, WAITS, FAILED, DONE], problems: [], says: 'Needs you: 2 waiting', count: '2' },
-  { items: [FAILED, DONE], problems: [], says: 'Needs you: 2 finished or failed', count: '' },
+  { items: [FAILED, DONE, TOLD], problems: [], says: 'Needs you: 3 new', count: '' },
   { items: [], problems: [BROKEN], says: 'Needs you: nothing, 1 problem', count: '' },
 ])('says $says, and counts only what waits', async ({ items, problems, says, count }) => {
   await mount(AttentionButton, { items, problems });
@@ -68,12 +69,14 @@ it('goes on saying for how long while it is open', async () => {
 });
 
 it('lists each as it is given, with why, its own words as they are, and for how long', async () => {
-  await open([ASKS, WAITS, FAILED, DONE]);
+  await open([ASKS, WAITS, FAILED, DONE, TOLD, { ...TOLD, detail: undefined }]);
   expect(rows().map((row) => row.getAttribute('aria-label'))).toEqual([
     'Parser, Needs permission: npm run **build**, 5m ago',
     'Terminal 2, Waiting for you, 5m ago',
     'Release notes, Failed: The connection was closed, 5m ago',
     'Sign-in, Finished, 5m ago',
+    'Good morning, Three threads are open, 5m ago',
+    'Good morning, 5m ago',
   ]);
   expect(rows()[0]!.textContent).toContain('Needs permission: npm run **build**');
 });
