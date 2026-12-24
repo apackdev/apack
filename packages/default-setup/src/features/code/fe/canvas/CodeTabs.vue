@@ -30,12 +30,13 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { within } from '@apackdev/state';
-import { Copy, FolderOpen, History, PanelBottom, Trash2, TriangleAlert, Undo2, UserPen } from 'lucide-vue-next';
+import { Copy, FolderOpen, History, PanelBottom, TriangleAlert, Undo2, UserPen } from 'lucide-vue-next';
 import type { MenuItem } from '@apackdev/ui/design/Menu';
 import TabStrip, { type StripTab } from '@apackdev/ui/design/TabStrip';
 import Tooltip from '@apackdev/ui/design/Tooltip';
 import { useFeature, useState } from '#generated/fe.ts';
 import TerminalMarks from '../features/terminal/TerminalMarks.vue';
+import { useClosing } from '../features/terminal/useClosing.ts';
 import { labelOf } from '../tabs/tabs.ts';
 import { iconOfTab } from '../utils/file-icons.ts';
 
@@ -43,6 +44,7 @@ const { state: code, send, child } = useState('code');
 const { shortcuts } = useFeature('code');
 const { send: sendExplorer } = useState(() => child('explorer'));
 const { send: sendTerminal } = useState(() => child('terminal'));
+const { closing } = useClosing();
 const { state: git, send: sendCommit, child: commitChild } = useState(() => child('commit'));
 const { send: sendHistory } = useState(() => commitChild('history'));
 
@@ -70,7 +72,7 @@ function menuOf({ id }: StripTab): MenuItem[] {
   if (tab?.kind === 'terminal') {
     return [
       { label: 'Move to panel', icon: PanelBottom, run: () => send({ type: 'MOVE_TERMINAL_TO_PANEL', terminalId: id }) },
-      { label: 'Close terminal', icon: Trash2, danger: true, run: () => sendTerminal({ type: 'terminal.CLOSE', terminalId: id }) },
+      closing(id),
       ...reopen,
     ];
   }

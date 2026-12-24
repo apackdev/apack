@@ -9,7 +9,7 @@
       :menu="menuOf"
       @open="({ id }) => sendCode({ type: 'SHOW_TERMINAL', terminalId: id })"
       @rename="({ id }, customTitle) => send({ type: 'terminal.RENAME', terminalId: id, customTitle })"
-      @remove="([node]) => close(node)"
+      @remove="([{ id }]) => closing(id).run()"
     >
       <template #icon="{ node: { data } }">
         <Tooltip v-if="data.isInTab" text="In a tab" side="left" repeats>
@@ -28,7 +28,7 @@
       </template>
       <template #after="{ node }">
         <TerminalMarks :terminal-id="node.id" />
-        <RowActions :actions="[closing(node)]" />
+        <RowActions :actions="[closing(node.id)]" />
       </template>
     </Tree>
   </div>
@@ -36,21 +36,21 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import { PanelBottom, PanelTop, PencilLine, RotateCcw, Server, Terminal, X } from 'lucide-vue-next';
+import { PanelBottom, PanelTop, PencilLine, RotateCcw, Server, Terminal } from 'lucide-vue-next';
 import Badge from '@apackdev/ui/design/Badge';
 import type { MenuItem } from '@apackdev/ui/design/Menu';
 import Tooltip from '@apackdev/ui/design/Tooltip';
 import Tree from '@apackdev/ui/design/Tree';
-import { useSettings, useState } from '#generated/fe.ts';
-import RowActions, { type RowAction } from '../commit/RowActions.vue';
-import { confirmClose } from './closing.ts';
+import { useState } from '#generated/fe.ts';
+import RowActions from '../commit/RowActions.vue';
 import { nodesOf, type TerminalNode } from './nodes.ts';
 import TerminalMarks from './TerminalMarks.vue';
+import { useClosing } from './useClosing.ts';
 
 /** Every terminal there is, with what its programs say of themselves. One that is pressed is shown, and has the keys */
 const { state: code, send: sendCode, child } = useState('code');
 const { state: terminal, send } = useState(() => child('terminal'));
-const { value: settings } = useSettings('code');
+const { closing } = useClosing();
 const shown = computed(() => code.value.data.panelTerminal.id);
 
 const places = computed(() => ({ inPanel: shown.value, inTabs: code.value.data.tabs.tabs.map(({ id }) => id) }));
@@ -60,17 +60,6 @@ const nodes = computed((before?: TerminalNode[]) => nodesOf(terminal.value?.data
 const selection = ref<readonly string[]>([]);
 watch(shown, (id) => (selection.value = id === undefined ? [] : [id]), { immediate: true });
 const renaming = ref<string | null>(null);
-
-const asks = computed(() => settings.value?.confirmTerminalClose !== false);
-async function close({ id, name }: TerminalNode) {
-  if (!asks.value || (await confirmClose(name))) send({ type: 'terminal.CLOSE', terminalId: id });
-}
-const closing = (node: TerminalNode): RowAction => ({
-  label: `Close terminal${asks.value ? '…' : ''}`,
-  icon: X,
-  danger: true,
-  run: () => void close(node),
-});
 
 function menuOf(node: TerminalNode | undefined): MenuItem[] {
   if (!node) return [];
@@ -82,7 +71,7 @@ function menuOf(node: TerminalNode | undefined): MenuItem[] {
     { label: 'Rename', icon: PencilLine, shortcut: 'f2', run: () => (renaming.value = id) },
     { label: 'Restart terminal', icon: RotateCcw, run: () => send({ type: 'terminal.RESTART', terminalId: id }) },
     { separator: true },
-    closing(node),
+    closing(id),
   ];
 }
 </script>

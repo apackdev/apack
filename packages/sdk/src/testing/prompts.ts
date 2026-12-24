@@ -8,10 +8,10 @@ export interface FakePrompts extends ShellPrompts {
   readonly questions: Question[];
 }
 
-/** Without an answer a confirmation is refused and a question left, as by a person who backs out */
+/** Without an answer a confirmation is refused and a question left, as by a person who backs out. One can be given later, as a promise */
 export function fakePrompts(
   answers: {
-    confirm?: boolean | ((confirmation: Confirmation) => boolean);
+    confirm?: boolean | ((confirmation: Confirmation) => boolean | Promise<boolean>);
     ask?: string | ((question: Question) => string | undefined);
   } = {},
 ): FakePrompts {

@@ -2,7 +2,9 @@ import type { Read } from '@apackdev/state';
 import { state, type PackNet } from '#generated/fe.ts';
 import type { CodeSettings } from '../../../be/types.ts';
 import type { TerminalInfo, TerminalNews } from '#features/terminal/be/types.ts';
+import { nameOfTerminal } from '#features/terminal/terminal-name.ts';
 import { terminalPool } from '../../utils/terminal-pool.ts';
+import { asksBeforeClosing, confirmClose } from './closing.ts';
 import { needsLooking } from './status.ts';
 
 /**
@@ -57,12 +59,12 @@ export interface TerminalAskFailure {
   message: string;
 }
 
-/** The settings fields this machine reads for bells and status notifications */
-export type TerminalBellSettings = Pick<CodeSettings, 'bellFlash' | 'bellNotification'>;
+/** The settings that go by here: what a bell does, and whether a terminal is closed without a question */
+type TerminalSettings = Partial<Pick<CodeSettings, 'bellFlash' | 'bellNotification' | 'confirmTerminalClose'>>;
 
 export interface CodeTerminalData {
   baseDirectory: string;
-  settings: Partial<TerminalBellSettings> | undefined;
+  settings: TerminalSettings | undefined;
   terminals: TerminalInfo[];
   /** By terminal, for the ones whose program has said something */
   activity: Record<string, TerminalActivity>;
@@ -87,6 +89,8 @@ export interface CodeTerminalData {
 export type CodeTerminalReport =
   /** Every terminal there is, whenever one came, went or is called something else */
   | { type: 'TERMINALS_CHANGED'; terminals: TerminalInfo[] }
+  /** These are being closed, to which the person has agreed where they are asked */
+  | { type: 'TERMINALS_CLOSING'; ids: readonly string[] }
   /** One this window asked for, and where it is to be shown: in a tab, and else below the panel */
   | { type: 'TERMINAL_CREATED_FOR_WINDOW'; terminalInfo: TerminalInfo; target: 'tab' | null };
 
@@ -102,11 +106,12 @@ type CreateCallInput = {
 
 export type CodeTerminalEvent =
   /** The surface started over its folder: the panel asks for the running terminals */
-  | { type: 'CODE_STARTED'; baseDirectory?: string; settings?: Partial<TerminalBellSettings> }
+  | { type: 'CODE_STARTED'; baseDirectory?: string; settings?: TerminalSettings }
   | { type: 'SYNC_BASE_DIRECTORY'; baseDirectory: string }
-  | { type: 'SYNC_SETTINGS'; settings: Partial<TerminalBellSettings> | undefined }
+  | { type: 'SYNC_SETTINGS'; settings: TerminalSettings | undefined }
   | { type: 'terminal.CREATE'; title?: string; cwd?: string; target?: 'tab'; command?: string; on?: string }
-  | { type: 'terminal.CLOSE'; terminalId: string }
+  /** The one way in which a person closes terminals. They are asked before, where the settings say so */
+  | { type: 'terminal.CLOSE'; ids: readonly string[] }
   | { type: 'terminal.RESTART'; terminalId: string }
   | { type: 'terminal.INPUT'; terminalId: string; data: string }
   | { type: 'terminal.RENAME'; terminalId: string; customTitle: string }
@@ -124,6 +129,7 @@ export type CodeTerminalEvent =
 type CodeTerminalShape = {
   data: CodeTerminalData;
   reports: CodeTerminalReport;
+  internal: { type: 'CLOSE_AGREED'; ids: readonly string[] };
   arms: {
     bellFlash: 'each';
     bellWindow: 'each';
@@ -132,6 +138,7 @@ type CodeTerminalShape = {
   calls: {
     list: 'single';
     create: { readonly many: CreateCallInput };
+    confirmClose: { readonly single: { ids: readonly string[] } };
     close: { readonly many: TerminalAsks['CLOSE']['args'] };
     restart: { readonly many: TerminalAsks['RESTART']['args'] };
     rename: { readonly many: TerminalAsks['RENAME']['args'] };
@@ -226,6 +233,13 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
         return { data: { terminals } };
       },
     }),
+    confirmClose: single({
+      args: ({ ids }, { terminals }) => terminals.filter(({ id }) => ids.includes(id)).map(nameOfTerminal),
+      work: (names) => confirmClose(...names),
+      done: (outcome, { input: { ids }, raise }) => {
+        if (outcome.ok && outcome.value) raise({ type: 'CLOSE_AGREED', ids });
+      },
+    }),
     close: many('terminal', 'CLOSE', {
       done: (outcome, { data }) => (outcome.ok ? undefined : { data: { failures: withFailure(data.failures, outcome.failure.message) } }),
     }),
@@ -260,6 +274,14 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
       },
     }),
   }),
+  internal: {
+    CLOSE_AGREED: ({ ids: agreed }, { data, call, report }) => {
+      // One may have ended by itself before the answer
+      const ids = agreed.filter((id) => data.terminals.some((terminal) => terminal.id === id));
+      for (const terminalId of ids) call('close', { terminalId });
+      report({ type: 'TERMINALS_CLOSING', ids });
+    },
+  },
   on: {
     CODE_STARTED: (event, { cancel, call }) => {
       cancel('list');
@@ -288,8 +310,11 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
         keys: ev.target === 'tab' || !ev.command ? terminalPool.askForKeys() : null,
       });
     },
-    'terminal.CLOSE': ({ terminalId }, { call }) => {
-      call('close', { terminalId });
+    'terminal.CLOSE': ({ ids: asked }, { data, call, raise }) => {
+      const ids = asked.filter((id) => data.terminals.some((terminal) => terminal.id === id));
+      if (ids.length === 0) return;
+      if (asksBeforeClosing(data.settings)) call('confirmClose', { ids });
+      else raise({ type: 'CLOSE_AGREED', ids });
     },
     'terminal.RESTART': ({ terminalId }, { call }) => {
       if (terminalPool.isShown(terminalId)) terminalPool.focus(terminalId, { isStarting: true });

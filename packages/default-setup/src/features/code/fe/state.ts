@@ -4,7 +4,6 @@ import type { Each, EventScope, Read } from '@apackdev/state';
 import {
   canGoBack,
   canGoForward,
-  confirm,
   createNavHistory,
   goBack,
   goForward,
@@ -36,7 +35,6 @@ import {
 } from '@apackdev/ui/tabs';
 import type { OutgoingCodeEvents } from '#features/code/be/contract.ts';
 import type { TerminalInfo } from '#features/terminal/be/types.ts';
-import { terminalSpokenOf } from '#features/terminal/terminal-name.ts';
 import { ref } from '#generated/ref.ts';
 import { state, type PackNet } from '#generated/fe.ts';
 import type { CodeSettings } from '../be/types.ts';
@@ -144,8 +142,11 @@ export type CodeEvent =
   | { type: 'GROUP_TAB'; id: string }
   | { type: 'CHANGE_GROUP'; id: string; change: Partial<Omit<StripGroup, 'id'>> }
   | { type: 'UNGROUP_TABS'; id: string }
-  /** Asks first where text would go that nobody saved, unless it is to go, and where a terminal would end, unless that was confirmed */
-  | { type: 'CLOSE_TABS'; ids: readonly string[]; discardEdits?: boolean; isConfirmed?: boolean }
+  /**
+   * Asks first where text would go that nobody saved, unless it is to go. The tab of a terminal ends that one with it, where
+   * the settings say so and no other is closed with it: the terminal asks, and its tab goes once that is agreed to
+   */
+  | { type: 'CLOSE_TABS'; ids: readonly string[]; discardEdits?: boolean }
   | { type: 'CLOSE_ACTIVE_TAB' }
   | { type: 'REOPEN_TAB' }
   | { type: 'SAVE_CLOSING' }
@@ -158,8 +159,6 @@ export type CodeEvent =
   // Terminals
   | { type: 'OPEN_TERMINAL' }
   | { type: 'OPEN_TERMINAL_TAB' }
-  | { type: 'SELECT_PANEL_TERMINAL'; terminalId: string }
-  | { type: 'CLOSE_PANEL_TERMINAL' }
   | { type: 'TOGGLE_PANEL_TERMINAL' }
   | { type: 'OPEN_TERMINAL_IN_TAB'; terminalId: string }
   | { type: 'MOVE_TERMINAL_TO_PANEL'; terminalId: string }
@@ -178,7 +177,6 @@ export type CodeShape = {
     /** Where a file that git names is, which is opened then */
     findFile: { readonly many: OpenedFile & { checkoutOf: string } };
     fileOpened: { readonly many: { path: string } };
-    confirmClose: { readonly single: { id: string; name: string } };
   };
   starts: {
     explorer: typeof explorerState;
@@ -359,13 +357,6 @@ const codeState = state<CodeShape, CodeEvent>()({
     }),
     // One that isn't remembered is only found further down the next time
     fileOpened: many('code', 'fileOpened', { done: () => {} }),
-    confirmClose: single({
-      args: ({ name }) => ({ name }),
-      work: ({ name }) => confirm({ title: `Close terminal "${name}"?`, action: 'Close', danger: true }),
-      done: (outcome, { input: { id }, raise }) => {
-        if (outcome.ok && outcome.value) raise({ type: 'CLOSE_TABS', ids: [id], isConfirmed: true });
-      },
-    }),
   }),
   on: {
     // ── The window's start, and its settings ──────────────────────────────────────────
@@ -514,6 +505,7 @@ const codeState = state<CodeShape, CodeEvent>()({
       const id = panelTerminalOf(terminals, tabs, data.panelTerminal.id);
       return { data: { ...withTabs(data, tabs), panelTerminal: { ...data.panelTerminal, id } } };
     },
+    TERMINALS_CLOSING: ({ ids }, { data }) => ({ data: withTabs(data, dropTabs(data.tabs, ids, 'seen')) }),
     TERMINAL_CREATED_FOR_WINDOW: ({ terminalInfo, target }, { data, read, child }) =>
       target === 'tab'
         ? terminalInTab(data, terminalInfo, read(child('terminal'))?.data.terminals)
@@ -575,19 +567,15 @@ const codeState = state<CodeShape, CodeEvent>()({
     CLOSE_ACTIVE_TAB: (_event, { data, raise }) => {
       if (data.tabs.active !== undefined) raise({ type: 'CLOSE_TABS', ids: [data.tabs.active] });
     },
-    CLOSE_TABS: ({ ids, discardEdits, isConfirmed }, { data, read, tell, child, call }) => {
+    CLOSE_TABS: ({ ids, discardEdits }, { data, read, tell, child }) => {
       const closing = data.tabs.tabs.filter((tab) => ids.includes(tab.id));
       if (closing.length === 0) return;
       if (!discardEdits && closing.some((tab) => tab.isUnsaved)) return { data: { closing: { ids, saving: [] } } };
       const [tab] = closing;
-      // Several at once close their tabs alone, and the terminals among them run on
-      if (closing.length === 1 && tab.kind === 'terminal') {
-        if (!isConfirmed && (data.settings?.confirmTerminalClose ?? true)) {
-          const terminal = read(child('terminal'))?.data.terminals.find(({ id }) => id === tab.id);
-          call('confirmClose', { id: tab.id, name: terminal ? terminalSpokenOf(terminal) : tab.name });
-          return;
-        }
-        if (data.settings?.closeTerminalOnTabClose ?? true) tell(child('terminal'), { type: 'terminal.CLOSE', terminalId: tab.id });
+      const isThere = read(child('terminal'))?.data.terminals.some(({ id }) => id === tab.id);
+      if (closing.length === 1 && isThere && (data.settings?.closeTerminalOnTabClose ?? true)) {
+        tell(child('terminal'), { type: 'terminal.CLOSE', ids: [tab.id] });
+        return;
       }
       return { data: { ...withTabs(data, closeTabs(data.tabs, ids)), closing: null } };
     },
@@ -637,11 +625,6 @@ const codeState = state<CodeShape, CodeEvent>()({
       }
       showSidePanel(scope);
       return { data: { panelTerminal: { id: terminalId, isExpanded: true } } };
-    },
-    SELECT_PANEL_TERMINAL: ({ terminalId }, { data }) => ({ data: { panelTerminal: { ...data.panelTerminal, id: terminalId } } }),
-    CLOSE_PANEL_TERMINAL: (_event, { data: { panelTerminal }, tell, child }) => {
-      if (panelTerminal.id !== undefined) tell(child('terminal'), { type: 'terminal.CLOSE', terminalId: panelTerminal.id });
-      return { data: { panelTerminal: { isExpanded: false } } };
     },
     TOGGLE_PANEL_TERMINAL: (_event, { data: { panelTerminal } }) => ({
       data: { panelTerminal: { ...panelTerminal, isExpanded: !panelTerminal.isExpanded } },

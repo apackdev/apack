@@ -21,11 +21,14 @@ const written = vi.fn<(text: string) => Promise<boolean>>(async () => true);
 
 let h: CodeSurface;
 let prompts: ReturnType<typeof fakePrompts>;
+/** What the person says to each question, one after another */
+const answers: boolean[] = [];
 
 beforeEach(async () => {
   localStorage.clear();
   windowCommands.length = 0;
-  prompts = fakePrompts();
+  answers.length = 0;
+  prompts = fakePrompts({ confirm: () => answers.shift() ?? false });
   startFeTestRuntime({ prompts, stateSystem: quietShell({ windowCommands }) });
   // What a browser has and jsdom does not
   Element.prototype.scrollIntoView = () => {};
@@ -148,7 +151,8 @@ describe('the tabs', () => {
     ]);
   });
 
-  it('of terminals are renamed, moved to the panel and have theirs ended', async () => {
+  it('of terminals are renamed, moved to the panel and have theirs ended, once that is agreed to', async () => {
+    answers.push(false, true);
     for (const id of ['Terminal-1', 'Terminal-2']) await h.openTerminal(id);
     await h.listTerminals('Terminal-1', 'Terminal-2');
     await settle();
@@ -162,11 +166,18 @@ describe('the tabs', () => {
     h.send({ type: 'terminal.RENAMED', data: { terminalId: 'Terminal-1', customTitle: 'server' } } as never);
     await settle();
 
-    await openMenu('server', 'Close terminal');
-    expect(h.latestAsk('CLOSE').event).toMatchObject({ terminalId: 'Terminal-1' });
     await openMenu('server', 'Move to panel');
     expect(h.names()).toEqual(['zsh']);
     expect(h.data().panelTerminal).toEqual({ id: 'Terminal-1', isExpanded: true });
+    h.send({ type: 'SHOW_TERMINAL', terminalId: 'Terminal-2' });
+
+    await openMenu('zsh', 'Close terminal…');
+    expect(h.names(), 'they said no').toEqual(['zsh']);
+    expect(h.asksOf('CLOSE')).toEqual([]);
+    await openMenu('zsh', 'Close terminal…');
+    expect(h.names()).toEqual([]);
+    expect(h.asksOf('CLOSE').map(({ event }) => event.terminalId)).toEqual(['Terminal-2']);
+    expect(prompts.confirmations.map(({ title }) => title)).toEqual(['Close terminal “zsh”?', 'Close terminal “zsh”?']);
   });
 });
 

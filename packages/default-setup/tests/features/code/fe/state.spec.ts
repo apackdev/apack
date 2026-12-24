@@ -161,7 +161,7 @@ describe('showing a terminal that needs the person', () => {
     const h = await start();
     const asked = shellOf(h);
     await h.listTerminals('Terminal-1', 'Terminal-2');
-    h.send({ type: 'SELECT_PANEL_TERMINAL', terminalId: 'Terminal-1' });
+    expect(h.data().panelTerminal).toEqual({ id: 'Terminal-1', isExpanded: false });
 
     h.send({ type: 'SHOW_TERMINAL', terminalId: 'Terminal-2' });
     expect(h.data().panelTerminal).toEqual({ id: 'Terminal-2', isExpanded: true });
@@ -416,7 +416,7 @@ describe('closing the tab of a terminal', () => {
     expect(h.names(), 'nothing is closed before the answer').toEqual(['zsh']);
     await settled();
 
-    expect(prompts.confirmations).toMatchObject([{ title: 'Close terminal "repo"?', danger: true }]);
+    expect(prompts.confirmations).toMatchObject([{ title: 'Close terminal “zsh”?', danger: true }]);
     expect(h.names()).toEqual([]);
     expect(ended()).toEqual(['Terminal-1']);
   });
@@ -441,12 +441,22 @@ describe('closing the tab of a terminal', () => {
   });
 
   it('leaves the terminal running when `closeTerminalOnTabClose` is off, which the panel then shows', async () => {
-    const { h, ended } = await withTerminal(true, { confirmTerminalClose: false, closeTerminalOnTabClose: false });
+    const { h, prompts, ended } = await withTerminal(true, { closeTerminalOnTabClose: false });
     h.close('Terminal-1');
     await h.listTerminals('Terminal-1');
 
     expect(ended()).toEqual([]);
+    expect(prompts.confirmations, 'nothing ends that the person could be asked about').toEqual([]);
     expect(h.data().panelTerminal.id).toBe('Terminal-1');
+  });
+
+  it('asks nothing of one that is gone, as from a menu that was open until then', async () => {
+    const { h, prompts, ended } = await withTerminal(true);
+    h.tell('terminal', { type: 'terminal.CLOSED', data: { terminalId: 'Terminal-2' } });
+    h.tell('terminal', { type: 'terminal.CLOSE', ids: ['Terminal-2'] });
+    await settled();
+    expect(prompts.confirmations).toEqual([]);
+    expect(ended()).toEqual([]);
   });
 
   it('closes the tabs alone where several are closed at once', async () => {
