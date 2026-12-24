@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { h, nextTick, ref, watch } from 'vue';
 import type { Editor } from '@tiptap/vue-3';
 import { Selection } from '@tiptap/pm/state';
-import { mount, press, startFeTestRuntime, stopFeTestRuntime, unmountAll } from '@apackdev/sdk/testing/fe';
+import { byRole, mount, press, startFeTestRuntime, stopFeTestRuntime, unmountAll } from '@apackdev/sdk/testing/fe';
 import { primaryModifierIsMeta } from '@apackdev/sdk/utils/pure';
 import ConversationViewer from '../../../src/components/tiptap/ConversationViewer.vue';
 import TiptapEditor from '../../../src/components/tiptap/TiptapEditor.vue';
@@ -108,6 +108,45 @@ it('pauses on an Escape that has nothing else to do: not the one that lets Tab l
 
   await press('Escape');
   expect(paused).toHaveBeenCalledOnce();
+});
+
+describe('the box of a task', () => {
+  const TASKS = '- [ ] Read it\n- [ ] Change it\n  - [ ] With a spec';
+  const box = (name: string) => byRole('checkbox', name) as HTMLInputElement;
+
+  it('lets Tab go on from it, and keeps the focus when it is ticked with the keys', async () => {
+    const told = vi.fn<(text: string) => void>();
+    const text = await textOf({ mode: 'editor', modelValue: TASKS, 'onUpdate:modelValue': told });
+    const { editor } = text as unknown as { editor: Editor };
+    // Where Tab in the text puts a task under the one before it
+    editor.state.doc.descendants((node, at) => {
+      if (node.text === 'Change it') editor.commands.setTextSelection(at + 1);
+    });
+    box('Change it').focus();
+    expect(await press('Tab')).toBe(true);
+    expect(await press('Tab', { shiftKey: true })).toBe(true);
+    expect(told).not.toHaveBeenCalled();
+
+    box('Change it').click();
+    expect(told).toHaveBeenCalledOnce();
+    expect(told.mock.calls[0][0].match(/\[.\] \w+/g)).toEqual(['[ ] Read', '[x] Change', '[ ] With']);
+    await new Promise(requestAnimationFrame);
+    expect(document.activeElement).toBe(box('Change it'));
+  });
+
+  it('leaves the focus in the text when it is ticked with the mouse, where that can be undone', async () => {
+    const text = await textOf({ mode: 'editor', modelValue: TASKS });
+    box('Read it').click();
+    await vi.waitFor(() => expect(document.activeElement).toBe(text));
+    expect(box('Read it').checked).toBe(true);
+    (text as unknown as { editor: Editor }).editor.commands.undo();
+    expect(box('Read it').checked).toBe(false);
+  });
+
+  it('is only shown where the text is only read', async () => {
+    await textOf({ mode: 'viewer', modelValue: TASKS });
+    expect(box('With a spec').disabled).toBe(true);
+  });
 });
 
 describe('a letter pressed with ⌘, or with Ctrl off a Mac', () => {

@@ -9,12 +9,12 @@ import TableRow from '@tiptap/extension-table-row';
 import TableCell from '@tiptap/extension-table-cell';
 import TableHeader from '@tiptap/extension-table-header';
 import TaskList from '@tiptap/extension-task-list';
-import TaskItem from '@tiptap/extension-task-item';
 import Placeholder from '@tiptap/extension-placeholder';
 import { Markdown, type MarkdownStorage } from 'tiptap-markdown';
 import { CodeBlockCopy } from './extensions/internal/code-block-copy.ts';
 import Highlight from '@tiptap/extension-highlight';
 import { ResizableImage } from './extensions/internal/resizable-image.ts';
+import { TextTask } from './extensions/internal/task-item.ts';
 import { getEditorConfig } from './internal/editor-config.ts';
 import { ListShiftEnter } from './extensions/internal/list-shift-enter.ts';
 import { MarkdownParseFixes } from './extensions/internal/markdown-parse-fixes.ts';
@@ -93,7 +93,7 @@ function createFullExtensions(mode: TiptapMode): AnyExtension[] {
     TableCell,
     TableHeader,
     TaskList,
-    TaskItem.configure({ nested: true }),
+    TextTask.configure({ readOnly: mode === 'viewer' }),
     ResizableImage.configure({ inline: false, allowBase64: false }),
     ImageSelectionDecoration,
     DetailsBlockSummary,
