@@ -6,7 +6,7 @@
 // it was made for and what was asked of it) and lets a case say what a real view would have reported. Its
 // broker has every session it is asked for, and answers unless a case holds the answer back (`broker`).
 // oxlint-disable-next-line apack/terminal-view -- what stands in for it has its types
-import type { CommandRecord, Theme, ViewOptions, ViewportHint } from '@apackdev/terminal-view';
+import type { CommandRecord, Font, GridSize, Theme, ViewOptions, ViewportHint } from '@apackdev/terminal-view';
 import type { TerminalViewStream } from '@apackdev/sdk/fe';
 
 /** What the broker answered with for one session, which a view is drawn from */
@@ -15,6 +15,8 @@ export interface FakeSource {
   /** What the broker was told of the view: the room it has, and whether it is on the screen and has the keyboard */
   readonly hints: ViewportHint[];
   disposed: boolean;
+  /** Has the mounted view shown a screen of this size, as the session's was at that moment */
+  shows(size: GridSize): void;
 }
 
 export interface FakeView {
@@ -41,6 +43,9 @@ export interface FakeView {
   /** The colours it was made in, and each it was given since */
   readonly themes: Theme[];
   setTheme(theme: Theme): void;
+  /** What it draws in */
+  readonly font: Font;
+  setFont(font: Font): void;
   /** The element it is mounted in, or `null` while no host has it */
   mountedIn: HTMLElement | null;
   mounts: number;
@@ -134,6 +139,14 @@ export const lastView = (): FakeView => {
   return view;
 };
 
+/** One cell of a font, in the proportions of the terminals' own */
+export const measure = (_context: unknown, { size }: Font) => ({ cellWidth: size * 0.6, cellHeight: size * 1.25, baseline: size });
+
+/** What takes the frames of a session, of which a case only gives the size */
+interface Sink {
+  onFrame(frame: { size: GridSize }): void;
+}
+
 /** What can't be written to a broker, such as more text than fits in one message */
 export class WireError extends Error {
   constructor(readonly kind: string) {
@@ -151,10 +164,16 @@ export function viewModule(): Record<string, unknown> {
     async attachSession(sessionId: number): Promise<FakeSource> {
       if (broker.holds) await new Promise<void>((give) => broker.held.set(sessionId, give));
       const hints: ViewportHint[] = [];
+      const sinks = new Set<Sink>();
       const source = {
         sessionId,
         hints,
         disposed: false,
+        subscribe: (sink: Sink) => {
+          sinks.add(sink);
+          return () => sinks.delete(sink);
+        },
+        shows: (size: GridSize) => sinks.forEach((sink) => sink.onFrame({ size })),
         sendViewportHint: (hint: ViewportHint) => {
           hints.push(hint);
         },
@@ -202,11 +221,14 @@ export function viewModule(): Record<string, unknown> {
 
     private visible = true;
     private size = { cols: 80, rows: 24 };
+    private unsubscribe: (() => void) | undefined;
+    font: Font;
 
     constructor(
-      private readonly source: FakeSource & { sendViewportHint(hint: ViewportHint): void },
+      private readonly source: FakeSource & { sendViewportHint(hint: ViewportHint): void; subscribe(sink: Sink): () => void },
       readonly options: ViewOptions,
     ) {
+      this.font = options.font;
       this.copyOnSelect = options.copyOnSelect ?? false;
       this.session = source.sessionId;
       this.field.setAttribute('aria-label', 'Terminal input');
@@ -218,7 +240,11 @@ export function viewModule(): Record<string, unknown> {
       host.appendChild(this.element);
       this.mountedIn = host;
       this.mounts += 1;
+      this.unsubscribe = this.source.subscribe({ onFrame() {} });
       this.hint();
+    }
+    setFont(font: Font): void {
+      this.font = font;
     }
     /** What a view says of itself while it is mounted, and only then */
     private hint(): void {
@@ -233,6 +259,7 @@ export function viewModule(): Record<string, unknown> {
     unmount(): void {
       this.element.remove();
       this.mountedIn = null;
+      this.unsubscribe?.();
     }
     dispose(): void {
       this.unmount();
@@ -322,6 +349,7 @@ export function viewModule(): Record<string, unknown> {
 
     reportFit(cols: number, rows: number): void {
       this.size = { cols, rows };
+      this.options.onFit?.({ columns: cols, rows, cellWidth: 8, cellHeight: 16 });
       this.hint();
     }
     reportFollowing(following: boolean): void {
@@ -337,5 +365,5 @@ export function viewModule(): Record<string, unknown> {
     }
   }
 
-  return { TerminalClient, ImageCache, TerminalView, WireError, xtermPalette: (ansi: readonly number[]) => [...ansi] };
+  return { TerminalClient, ImageCache, TerminalView, WireError, measure, xtermPalette: (ansi: readonly number[]) => [...ansi] };
 }

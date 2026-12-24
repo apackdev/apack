@@ -3,14 +3,6 @@
 import type { ESLint, Linter } from 'eslint';
 import pluginVue from 'eslint-plugin-vue';
 
-/**
- * The screens that are still drawn another way, by the branch that replaces them. `internal-repo-checks`' `lint/kit.tree.spec.ts`
- * holds each to be so: one that is converted leaves this list with the change that converts it. A new screen never enters it.
- */
-export const NOT_ON_THE_KIT: Readonly<Record<string, readonly string[]>> = {
-  'rework/code': ['packages/default-setup/src/features/code/fe/features/terminal/TerminalRewind.vue'],
-};
-
 /** What there is for each element a browser has a control for */
 const CONTROLS = [
   {
@@ -33,16 +25,13 @@ const REKA = { name: 'reka-ui', message: 'The kit is what is built on it: take i
 /** The stylesheets of the repository that name classes a component may write */
 export const STYLESHEETS = ['packages/ui/src/components/tiptap/tiptap-theme.css', 'packages/renderer/src/style.css'];
 
-/**
- * The blocks of `eslint.config.ts` that hold every screen to the kit but those `except` names. `apack` is the plugin of our
- * own rules (`./index.ts`)
- */
-export function kitLint(apack: ESLint.Plugin, except: readonly string[]): Linter.Config[] {
+/** The blocks of `eslint.config.ts` that hold every screen to the kit. `apack` is the plugin of our own rules (`./index.ts`) */
+export function kitLint(apack: ESLint.Plugin): Linter.Config[] {
   return [
     {
       name: 'apack/kit',
       files: ['packages/{ui,default-setup,renderer}/src/**/*.{vue,ts}'],
-      ignores: ['**/be/**', ...except],
+      ignores: ['**/be/**'],
       plugins: { vue: pluginVue as never, apack },
       rules: {
         'apack/theme-classes': ['error', { stylesheets: STYLESHEETS }],
@@ -59,13 +48,11 @@ export function kitLint(apack: ESLint.Plugin, except: readonly string[]): Linter
     {
       name: 'apack/kit-itself',
       files: ['packages/ui/src/**'],
-      ignores: [...except],
       rules: { 'no-restricted-imports': ['error', { paths: [EVERY_ICON] }] },
     },
     {
       name: 'apack/kit-controls',
       files: ['packages/ui/src/design/**'],
-      ignores: [...except],
       rules: { 'vue/no-restricted-html-elements': 'off' },
     },
   ];

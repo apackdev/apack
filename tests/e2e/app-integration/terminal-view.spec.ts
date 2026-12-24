@@ -117,7 +117,8 @@ test('what a program asks of the world outside its screen reaches the surface', 
 /** The text a recording being looked back through shows, which is drawn by a view of its own */
 const lookedBackAt = (appPage: Page): Promise<string> =>
   appPage
-    .locator('[data-terminal-rewind] [data-terminal-text] > div')
+    .getByRole('region', { name: /^Recording of / })
+    .locator('[data-terminal-text] > div')
     .allTextContents()
     .then((rows) => rows.join('\n'));
 
@@ -159,17 +160,20 @@ test('a terminal keeps its screen when its shell is replaced, and can be looked 
 
   await terminal.click({ button: 'right' });
   await appPage.getByRole('menuitem', { name: 'Rewind…' }).click();
-  const lookingBack = appPage.locator('[data-terminal-rewind]');
+  const lookingBack = appPage.getByRole('region', { name: /^Recording of / });
   await expect(lookingBack).toBeVisible();
   await expect.poll(() => lookedBackAt(appPage)).toContain('bef2ore');
   // The first moment the recording holds is before anything was typed
-  await lookingBack.locator('[data-terminal-rewind-moment]').evaluate((moment: HTMLInputElement) => {
-    moment.value = moment.min;
-    moment.dispatchEvent(new Event('input', { bubbles: true }));
-  });
+  const moment = lookingBack.getByRole('slider', { name: 'Time in the recording' });
+  await expect(moment).toBeFocused();
+  await moment.press('Home');
   await expect.poll(() => lookedBackAt(appPage)).not.toContain('bef2ore');
-  await lookingBack.locator('[data-terminal-rewind-close]').click();
+  await moment.press('End');
+  await expect.poll(() => lookedBackAt(appPage)).toContain('bef2ore');
+  await lookingBack.getByRole('button', { name: 'Back to now' }).click();
   await expect(lookingBack).toHaveCount(0);
+  // Whoever comes back goes on in the terminal
+  await expect(terminal.locator('textarea')).toBeFocused();
 
   await terminal.click({ button: 'right' });
   await appPage.getByRole('menuitem', { name: 'Restart terminal' }).click();

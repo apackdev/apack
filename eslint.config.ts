@@ -8,7 +8,7 @@ import pluginVitest from '@vitest/eslint-plugin';
 import pluginOxlint from 'eslint-plugin-oxlint';
 import { accessibility } from './scripts/lint/accessibility.ts';
 import { apack } from './scripts/lint/index.ts';
-import { kitLint, NOT_ON_THE_KIT } from './scripts/lint/kit.ts';
+import { kitLint } from './scripts/lint/kit.ts';
 
 const VUE = ['packages/*/src/**/*.vue'];
 const RENDERER = ['packages/renderer/**/*.ts'];
@@ -83,7 +83,7 @@ export default defineConfigWithVueTs(
     rules: { 'vuejs-accessibility/form-control-has-label': 'off' },
   },
 
-  ...kitLint(apack, Object.values(NOT_ON_THE_KIT).flat()),
+  ...kitLint(apack),
 
   ...pluginOxlint.configs['flat/recommended'],
 );

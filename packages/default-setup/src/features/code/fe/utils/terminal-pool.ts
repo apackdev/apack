@@ -5,6 +5,8 @@ import type {
   CommandRecord as Command,
   CursorShape,
   Detector,
+  Font,
+  GridSize,
   ImageCache,
   LinkPreview,
   TerminalClient,
@@ -107,7 +109,22 @@ function withoutDots(parts: readonly string[]): string[] {
   return kept;
 }
 
-const FONT = { family: 'JetBrains Mono, Cascadia Code, Fira Code, Menlo, monospace', size: 14 };
+const FONT: Font = { family: 'JetBrains Mono, Cascadia Code, Fira Code, Menlo, monospace', size: 14 };
+
+/** How small a recording may be drawn. Smaller letters nobody reads, so what has no room at this size is cut off */
+const SMALLEST_SIZE = 6;
+
+/** The font in which all of `grid` has room, which is the terminals' own where that does */
+function fontToShow(grid: GridSize, room: HTMLElement, { measure }: Drawing): Font {
+  const context = document.createElement('canvas').getContext('2d')!;
+  const hasRoom = (font: Font) => {
+    const { cellWidth, cellHeight } = measure(context, font, window.devicePixelRatio);
+    return grid.cols * cellWidth <= room.clientWidth - COMMAND_GUTTER && grid.rows * cellHeight <= room.clientHeight;
+  };
+  let font = FONT;
+  while (font.size > SMALLEST_SIZE && !hasRoom(font)) font = { ...font, size: font.size - 0.5 };
+  return font;
+}
 
 /** The colors a terminal is drawn in, in the window's theme */
 function terminalTheme({ xtermPalette }: Drawing): Theme {
@@ -138,6 +155,23 @@ function settleSizes(source: BrokerSessionSource): void {
     if (settling !== undefined && told?.visible === next.visible && told.focused === next.focused) latest = next;
     else hint(next);
   };
+}
+
+/** Tells each new size of what a view is sent, before the view draws the first of it */
+function onSize(source: BrokerSessionSource, changed: (size: GridSize) => void): void {
+  const subscribe = source.subscribe.bind(source);
+  let last: GridSize | undefined;
+  source.subscribe = (sink, options) =>
+    subscribe(
+      {
+        ...sink,
+        onFrame(frame) {
+          if (frame.size.cols !== last?.cols || frame.size.rows !== last.rows) changed((last = frame.size));
+          sink.onFrame(frame);
+        },
+      },
+      options,
+    );
 }
 
 /**
@@ -226,6 +260,8 @@ interface PoolEntry {
   terminalId: string;
   /** The terminal as it was last described, which is what its view is drawn again from */
   info: TerminalInfo;
+  /** What a terminal printed before, with no shell in it. It has the size that the terminal had, whatever its room here */
+  readonly isRecording: boolean;
   /** The session to draw. A restart puts a new one under the terminal */
   session: string | undefined;
   /** The last time a broker was asked for that session: what it answers is drawn, and an older answer is not */
@@ -500,9 +536,26 @@ class TerminalPool {
     settleSizes(source);
     this.images ??= new drawnBy.ImageCache();
     const clock = hostClock();
-    const view = new drawnBy.TerminalView(source, {
+    // All of a recording is drawn, in smaller letters where that takes them: of more rows than it has room for a view cuts off
+    // the newest, and what stands under a recording takes some of the room that its terminal had
+    let recorded: GridSize | undefined;
+    const showWhole = () => {
+      if (recorded && entry.attachedContainer) view.setFont(fontToShow(recorded, entry.attachedContainer, drawnBy));
+    };
+    if (entry.isRecording) {
+      onSize(source, (size) => {
+        recorded = size;
+        showWhole();
+      });
+    }
+    // On a 2D canvas, which is what a view draws on by itself. The package can draw with WebGL too, and both keep up with the
+    // display (2026-12-24, a screen painted anew all the time): that one takes 12 % of the window's time where this one takes
+    // 19 %, and 100 MB more of its memory. But a page may hold few WebGL contexts at a time, and a view is kept for as long as
+    // its terminal is: with 21 terminals the first ones had lost theirs, and were drawn in lighter letters than the others.
+    const view: TerminalView = new drawnBy.TerminalView(source, {
       font: FONT,
       theme: terminalTheme(drawnBy),
+      onFit: showWhole,
       imageCache: this.images,
       // A path is opened as a file on this machine, which a path printed on another machine does not name
       detectors: entry.info.target ? [] : [paths],
@@ -703,7 +756,7 @@ class TerminalPool {
    * (`describe`, `syncProcesses`) — so what a host holds can name a session that has ended,
    * and drawing that would put a dead screen over a terminal whose shell is running.
    */
-  ensure(described: TerminalInfo): Readonly<ShownTerminal> {
+  ensure(described: TerminalInfo, { isRecording = false }: { isRecording?: boolean } = {}): Readonly<ShownTerminal> {
     const info = this.latest.get(described.id) ?? described;
     const existing = this.entries.get(info.id);
     if (existing) {
@@ -713,6 +766,7 @@ class TerminalPool {
     const entry: PoolEntry = {
       terminalId: info.id,
       info,
+      isRecording,
       session: undefined,
       opening: null,
       view: null,

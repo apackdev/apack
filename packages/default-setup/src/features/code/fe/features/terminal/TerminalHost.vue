@@ -1,55 +1,59 @@
 <template>
-  <ContextMenu :items="menuItems" :label="`Actions for ${terminalSpokenOf(terminalInfo)}`">
-    <div
-      role="presentation"
-      class="relative flex h-full w-full flex-col"
-      :class="isFlashing ? 'bg-line-strong' : 'bg-surface'"
-      :data-bell-flash="isFlashing || undefined"
-      @pointerdown.capture="seen"
-      @dragenter="keepFileDrag"
-      @dragleave="keepFileDrag"
-      @dragover="takeFileDrag"
-      @drop="dropFiles"
-    >
-      <TerminalNotice
-        :terminal-info="terminalInfo"
-        :shown="shown"
-        @restart="send({ type: 'terminal.RESTART', terminalId: terminalInfo.id })"
-        @reconnect="attachment?.reconnect()"
-        @dismiss="dismiss"
-      />
-      <div class="relative min-h-0 flex-1 px-2 py-1">
-        <!-- The terminal is as large as this with its padding, so it has none. A ref on the outermost element would be bound for
-             the first terminal alone, since the menu draws a copy of that one -->
-        <div ref="container" class="h-full"></div>
-        <div class="pointer-events-none absolute inset-x-2 top-2 z-panel flex flex-col items-end gap-1">
-          <TerminalFindBar ref="findBar" class="pointer-events-auto" :shown="shown" :terminal="attachment" />
-          <CommandBlocks
-            v-if="listsCommands && shown.commands.length > 0"
-            class="pointer-events-auto"
-            :commands="shown.commands"
-            :folded="shown.folded"
-            @copy="attachment?.copyCommand($event)"
-            @rerun="attachment?.rerun($event)"
-            @fold="(command, folded) => attachment?.setFolded(command, folded)"
-          />
+  <div class="relative h-full w-full">
+    <ContextMenu :items="menuItems" :label="`Actions for ${nameOfTerminal(terminalInfo)}`">
+      <!-- Under a recording it goes on, and nobody types in what they don't see -->
+      <div
+        role="presentation"
+        class="flex h-full w-full flex-col"
+        :class="isFlashing ? 'bg-line-strong' : 'bg-surface'"
+        :data-bell-flash="isFlashing || undefined"
+        :inert="recording ? true : undefined"
+        @pointerdown.capture="seen"
+        @dragenter="keepFileDrag"
+        @dragleave="keepFileDrag"
+        @dragover="takeFileDrag"
+        @drop="dropFiles"
+      >
+        <TerminalNotice
+          :terminal-info="terminalInfo"
+          :shown="shown"
+          @restart="send({ type: 'terminal.RESTART', terminalId: terminalInfo.id })"
+          @reconnect="attachment?.reconnect()"
+          @dismiss="dismiss"
+        />
+        <div class="relative min-h-0 flex-1 px-2 py-1">
+          <!-- The terminal is as large as this with its padding, so it has none. A ref on the outermost element of a menu would
+               be bound for the first terminal alone, since the menu draws a copy of that one -->
+          <div ref="container" class="h-full"></div>
+          <div class="pointer-events-none absolute inset-x-2 top-2 z-panel flex flex-col items-end gap-1">
+            <TerminalFindBar ref="findBar" class="pointer-events-auto" :shown="shown" :terminal="attachment" />
+            <CommandBlocks
+              v-if="listsCommands && shown.commands.length > 0"
+              class="pointer-events-auto"
+              :commands="shown.commands"
+              :folded="shown.folded"
+              @copy="attachment?.copyCommand($event)"
+              @rerun="attachment?.rerun($event)"
+              @fold="(command, folded) => attachment?.setFolded(command, folded)"
+            />
+          </div>
+          <ScrollToBottomFob :visible="!shown.following" @click="attachment?.followOutput()" />
         </div>
-        <ScrollToBottomFob :visible="!shown.following" @click="attachment?.followOutput()" />
       </div>
-      <TerminalRewind :terminal-info="terminalInfo" />
-      <PasteQuestion ref="pasteQuestion" @closed="attachment?.focus()" />
-    </div>
-  </ContextMenu>
+    </ContextMenu>
+    <TerminalRewind v-if="recording" :key="recording.session" :terminal-info="terminalInfo" :recording="recording" />
+    <PasteQuestion ref="pasteQuestion" @closed="attachment?.focus()" />
+  </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, shallowRef, useTemplateRef } from 'vue';
+import { computed, onBeforeUnmount, onMounted, shallowRef, useTemplateRef, watch } from 'vue';
 import { ClipboardCopy, ClipboardPaste, Copy, Eraser, History, Pin, PinOff, RotateCcw, Search, TextSelect, Trash2 } from 'lucide-vue-next';
 import ContextMenu from '@apackdev/ui/design/ContextMenu';
 import type { MenuItem } from '@apackdev/ui/design/Menu';
 import ScrollToBottomFob from '@apackdev/ui/design/ScrollToBottomFob';
 import { useState } from '#generated/fe.ts';
-import { terminalSpokenOf } from '#features/terminal/terminal-name.ts';
+import { nameOfTerminal } from '#features/terminal/terminal-name.ts';
 import { dropShellOf, dropText } from '../../utils/drop-text.ts';
 import { inGroups } from '../../utils/menu-groups.ts';
 import { FIND_SHORTCUT, terminalPool, type TerminalAttachment } from '../../utils/terminal-pool.ts';
@@ -94,6 +98,20 @@ onMounted(() => {
   seen();
 });
 onBeforeUnmount(() => attachment.value?.release());
+
+/** The recording of it that this window looks back through, while it does */
+const recording = computed(() => {
+  const open = terminals.value?.data.rewind;
+  return open?.terminalId === terminalInfo.id ? open : null;
+});
+// Whoever comes back from it goes on in the terminal, which can have the keys once nothing covers it
+watch(
+  recording,
+  (open, before) => {
+    if (before && !open) attachment.value?.focus();
+  },
+  { flush: 'post' },
+);
 
 defineExpose({
   /** Fits it to its place at once, for an edge that is being dragged */
