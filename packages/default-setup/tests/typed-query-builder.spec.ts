@@ -120,11 +120,6 @@ describe('Typed QueryBuilder — fluent chaining preserves type', () => {
     expectTypeOf<Result>().toEqualTypeOf<PackQuery<'Thread'>>();
   });
 
-  it('withRole() preserves entity type', () => {
-    type Result = ReturnType<PackQuery<'Script'>['withRole']>;
-    expectTypeOf<Result>().toEqualTypeOf<PackQuery<'Script'>>();
-  });
-
   it('linkedWith(), linkedTo() and linkedFrom() preserve entity type', () => {
     expectTypeOf<ReturnType<PackQuery<'Message'>['linkedWith']>>().toEqualTypeOf<PackQuery<'Message'>>();
     expectTypeOf<ReturnType<PackQuery<'Message'>['linkedTo']>>().toEqualTypeOf<PackQuery<'Message'>>();

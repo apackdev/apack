@@ -1,17 +1,11 @@
-// Testing a CLI provider is the code feature's: `resolve-cli` is its own, and so are the stored paths
-// (`features['default-setup/code'].cliPaths`). The app's Settings view asks it of whichever feature plays the role `code`.
-//
-// What this covers is what is answered and what is stored. Whether a CLI is installed on this machine is not, so the known
-// provider is pointed at a program every test run has, the Node running it, which answers `--version`.
-import * as fs from 'node:fs';
-import * as os from 'node:os';
-import * as path from 'node:path';
-import { describe, expect, it, onTestFinished } from 'vitest';
+// Settings → Providers has the code feature try the git it works with: it answers where that is, and keeps it. The path here
+// is of the Node that runs this, which every machine has and which answers `--version`.
+import { describe, expect, it } from 'vitest';
 import { startApp } from '@apackdev/testing/harness';
 import { getDesignated } from '@apackdev/sdk/designations';
 import { settingsOf } from '#generated/settings.ts';
 
-const cliPaths = () => settingsOf('code').get().cliPaths ?? {};
+const cliPaths = () => settingsOf('code').get().cliPaths;
 
 describe('TEST_CLI_PROVIDER', () => {
   it('refuses a provider that no CLI answers to, and stores nothing', async () => {
@@ -24,28 +18,25 @@ describe('TEST_CLI_PROVIDER', () => {
     expect(cliPaths()).not.toHaveProperty('not-a-cli');
   });
 
-  it('tests a known provider at its stored path, answers with where it is and keeps that', async () => {
+  it('runs Git at its stored path, answers with where it is and keeps that', async () => {
     const app = await startApp({ systems: ['code'] });
-    settingsOf('code').set({ path: ['cliPaths', 'codex'], value: process.execPath });
+    settingsOf('code').set({ path: ['cliPaths', 'git'], value: process.execPath });
 
-    expect(await app.ask('code', 'TEST_CLI_PROVIDER', { provider: 'codex' })).toEqual({
+    expect(await app.ask('code', 'TEST_CLI_PROVIDER', { provider: 'git' })).toEqual({
       ok: true,
       value: { resolvedPath: process.execPath },
     });
-    expect(cliPaths().codex).toBe(process.execPath);
+    expect(cliPaths().git).toBe(process.execPath);
   });
 
-  it('refuses a CLI that is there and cannot be run, saying why', async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-cli-test-'));
-    onTestFinished(() => fs.rmSync(dir, { recursive: true, force: true }));
-    const broken = path.join(dir, 'codex');
-    fs.writeFileSync(broken, '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+  it('refuses where nothing is at the path that is set, and keeps that', async () => {
     const app = await startApp({ systems: ['code'] });
-    settingsOf('code').set({ path: ['cliPaths', 'codex'], value: broken });
+    settingsOf('code').set({ path: ['cliPaths', 'git'], value: '/no/such/git' });
 
-    expect(await app.ask('code', 'TEST_CLI_PROVIDER', { provider: 'codex' })).toEqual({
+    expect(await app.ask('code', 'TEST_CLI_PROVIDER', { provider: 'git' })).toEqual({
       ok: false,
-      failure: { kind: 'not-usable', message: expect.stringContaining(broken) },
+      failure: { kind: 'not-usable', message: expect.stringContaining('/no/such/git') },
     });
+    expect(cliPaths().git).toBe('/no/such/git');
   });
 });

@@ -39,9 +39,9 @@ const linksOf = (id: Parameters<typeof stored>[0]) => threadQueries.linkedThread
 
 describe('a row', () => {
   it('says what goes on in the thread, its tags and its status, and is marked while it is the one that is open', async () => {
-    const id = thread('Release', { tags: ['work', 'soon', 'big', 'late'], status: 'Open', chatState: 'working' });
-    thread('Sign-in');
     const { send } = await openThreads(listOf());
+    const id = thread('Release', { tags: ['work', 'soon', 'big', 'late'], status: 'Open', turn: 'running' });
+    thread('Sign-in');
     const release = await row('Release');
     expect(release.querySelector('[role="img"]')?.getAttribute('aria-label')).toBe('Working');
     expect(release.textContent).toContain('Open');

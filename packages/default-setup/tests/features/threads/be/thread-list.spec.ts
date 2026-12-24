@@ -2,22 +2,29 @@
 import { describe, expect, it } from 'vitest';
 import { startApp } from '@apackdev/testing/harness';
 import { listThreads, tagsInUse, type ThreadList, type ThreadListArgs } from '#features/threads/be/thread-list.ts';
+import { addSession, addTurn } from '#features/agents/be/repository.ts';
+import type { Turn } from '#features/agents/entities.ts';
 import { transact, write } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { threadCommands, threadQueries } from '#features/threads/be/repository/index.ts';
 import type { ThreadEntity } from '#features/threads/be/types.ts';
 
-/** The thread as it is stored, its times in days */
-type Given = Partial<Pick<ThreadEntity, 'status' | 'tags' | 'pinned' | 'archived' | 'chatState'>> & {
+/** The thread as it is stored, its times in days, and how far the last turn of its agent is */
+type Given = Partial<Pick<ThreadEntity, 'status' | 'tags' | 'pinned' | 'archived'>> & {
+  turn?: Turn['state'];
   made?: number;
   visited?: number;
   said?: number;
   under?: IdOf;
 };
 
-function thread(topic: string, { made = 1, visited, said, under, ...fields }: Given = {}): IdOf {
+function thread(topic: string, { made = 1, visited, said, under, turn, ...fields }: Given = {}): IdOf {
   return transact(() => {
     const { id } = threadCommands.create({ topic, instructions: 'What it is about' });
+    if (turn) {
+      const session = addSession({ thread: id, provider: 'codex' });
+      write(id).set('turn', addTurn({ thread: id, session, state: turn, requests: [], endedAt: made }));
+    }
     write(id).setMany({
       ...fields,
       timestamp: made,
@@ -34,7 +41,7 @@ const names = (args: ThreadListArgs) => listThreads(args).threads.map(({ topic }
 
 describe('a list of threads', () => {
   it('holds the threads all of what is asked for holds for', () => {
-    const release = thread('Release', { made: 6, status: 'Open', tags: ['work', 'soon'], chatState: 'working' });
+    const release = thread('Release', { made: 6, status: 'Open', tags: ['work', 'soon'], turn: 'running' });
     thread('Sign-in', { made: 5, status: 'Open', tags: ['work'], under: release });
     thread('Holiday', { made: 4, status: 'Done', tags: ['home'], pinned: true });
     thread('Old plan', { made: 3, status: 'Gone', archived: true, tags: ['work'] });
@@ -101,9 +108,8 @@ describe('a list of threads', () => {
       tags: ['work'],
       pinned: true,
       archived: true,
-      chatState: 'error',
+      turn: 'failed',
     });
-    threadCommands.update(full, { context: { claudeCode: { sessionId: 'one' } } });
     const shortCode = expect.stringMatching(/^THR-\d+$/);
 
     expect(listThreads({}).threads).toEqual([

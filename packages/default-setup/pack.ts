@@ -1,6 +1,5 @@
 import { definePack } from '@apackdev/sdk/define';
 import { agents } from './src/features/agents/feature.ts';
-import { brain } from './src/features/brain/feature.ts';
 import { browser } from './src/features/browser/feature.ts';
 import { code } from './src/features/code/feature.ts';
 import { flows } from './src/features/flows/feature.ts';
@@ -31,7 +30,6 @@ export default definePack({
     browser,
     flows,
     scripts,
-    brain,
   },
   settings: { assistant: { title: 'Assistant', fields: assistant } },
   scripts: shippedScripts,

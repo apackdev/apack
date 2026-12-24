@@ -5,24 +5,33 @@ import { threadsCommands } from './be/commands.ts';
 import { searchThreads } from './be/find.ts';
 import { artifactService } from './be/services/artifact.ts';
 import { chatService } from './be/services/chat.ts';
-import { threadsService } from './be/services/threads.ts';
 import { threadsSystem } from './be/system.ts';
 import { threadViews } from './be/views.ts';
-import { Artifact, Block, BlockText, Message, MessageText, relations, roles, Thread, ToolEntry } from './entities.ts';
+import { Artifact, Block, BlockText, Message, MessageText, relations, Thread, ToolEntry } from './entities.ts';
 import { flowEvents } from './flow-events.ts';
 import { settings } from './settings.ts';
-import { scriptRepositories } from '../../replaced/repositories.ts';
 
 export const threads = defineFeature({
   description: 'Converse with assistants and manage threads, messages and artifacts.',
   entities: { Thread, Message, Block, BlockText, MessageText, ToolEntry, Artifact },
   relations,
-  roles,
   settings,
-  settingsForm: './fe/settings.vue',
+  settingsLayout: [
+    { fields: ['chat'] },
+    { title: 'Voice', fields: ['recordingLimitMinutes'] },
+    {
+      title: 'Lists',
+      fields: ['clickToChat', 'showOnlyRootThreads', 'skipArchiveConfirm', 'recentThreadsLimit', 'recentThreadsSortOrder'],
+    },
+    { title: 'Statuses', fields: ['statuses'] },
+    { title: 'Tags', fields: ['tags'] },
+    { title: 'Chat states', fields: ['chatStates'] },
+    { title: 'Export and import', component: './fe/settings/ExportAndImport.vue' },
+  ],
   views: threadViews,
   commands: threadsCommands,
   search: searchThreads,
+  flowEvents,
   system: threadsSystem,
   surface: {
     label: 'Threads',
@@ -47,8 +56,7 @@ export const threads = defineFeature({
     ],
   },
   designation: 'threads',
-  flowEvents,
-  services: { chat: chatService, artifact: artifactService, threads: threadsService, repository: scriptRepositories },
+  services: { chat: chatService, artifact: artifactService },
   references: {
     types: {
       thread: {

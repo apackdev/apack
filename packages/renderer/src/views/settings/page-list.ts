@@ -84,7 +84,7 @@ const APP_PAGES: Record<Exclude<AppSettingsPage, 'packs'>, Omit<SettingsPageEntr
     description: 'The tools and the API keys that the app works with.',
     icon: KeyRound,
     page: Providers,
-    words: 'command-line tools claude code codex git secrets anthropic openai google groq mistral cohere custom keys',
+    words: 'command-line tools git secrets anthropic openai google groq mistral cohere custom keys',
   },
   projects: {
     title: 'Projects',

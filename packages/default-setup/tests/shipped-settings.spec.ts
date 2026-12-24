@@ -19,7 +19,7 @@ it.each<[FeatureName, string[], unknown]>([
   ['threads', ['recentThreadsLimit'], -1],
   ['threads', ['recordingLimitMinutes'], 0],
   ['threads', ['recordingLimitMinutes'], 61],
-  ['threads', ['chat', 'modes'], [{ id: 'x', name: 'X', description: 'Mode', extra: true }]],
+  ['threads', ['chat', 'quickPrompts'], [{ id: 'x', text: 'X', extra: true }]],
   ['pages', ['tags'], [{ name: 'Tag', color: false }]],
 ])('refuses %s %j = %j', (feature, path, value) => {
   expect(() => set(feature, path, value)).toThrow();

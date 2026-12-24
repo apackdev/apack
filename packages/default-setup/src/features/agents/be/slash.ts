@@ -8,12 +8,11 @@ import { reportError } from '@apackdev/sdk/logger';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { query, transact } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
-import { broadcast, sendToWindow } from '#generated/events.ts';
+import { broadcast, emitFlowEvent, sendToWindow } from '#generated/events.ts';
 import { chatCommands } from '#features/threads/be/repository/index.ts';
-import { chatService as chat } from '#features/threads/be/services/chat.ts';
+import * as chat from '#features/threads/be/services/chat.ts';
 import type { MessageReferences } from '#features/threads/be/types.ts';
 import { placeFor, type Place, type Sent, type Where } from './agents.ts';
-import { tellFlows } from './flow-events.ts';
 import { providerOf } from './providers/index.ts';
 import { commandsOf, NotItsUsage, type CommandAnswer } from './slash-commands.ts';
 import { untilStopped } from './turn.ts';
@@ -40,7 +39,7 @@ export function slash({ name, text, references, ...where }: SlashArgs, scope: Co
       isCommand: true,
       command: name,
     });
-    tellFlows('user.command', { command: name, text, threadId: thread, messageId, agent, plan, ...(references && { references }) });
+    emitFlowEvent('user.command', { command: name, text, threadId: thread, messageId, agent, plan, ...(references && { references }) });
     afterCommit(() => {
       carryOut(name, text, place, scope.client).catch((error: unknown) => {
         reportError({ error, title: `/${name} could not be carried out`, source: 'agents', entityId: thread });

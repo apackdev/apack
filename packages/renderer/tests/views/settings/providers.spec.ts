@@ -150,33 +150,33 @@ describe('API keys', () => {
 });
 
 describe('command-line tools', () => {
-  it('saves where a tool is once the typing rests, with the paths of the others', async () => {
+  it('saves where a tool is once the typing rests', async () => {
     await show();
     vi.useFakeTimers();
-    await type('Codex CLI', '/opt/codex');
+    await type('Git', '/opt/git');
     expect(settings.updates).toEqual([]);
     await vi.advanceTimersByTimeAsync(500);
     expect(settings.updates).toEqual([
       {
         target: { kind: 'feature', featureRef: 'default-setup/code' },
         path: ['cliPaths'],
-        value: { 'git': '/usr/bin/git', 'codex': '/opt/codex' },
+        value: { git: '/opt/git' },
       },
     ]);
   });
 
-  it('takes a path with a space in it as it is typed, though a test stores the path of another tool meanwhile', async () => {
+  it('takes a path with a space in it as it is typed, though a test stores the path it found meanwhile', async () => {
     await show();
     vi.useFakeTimers();
-    const field = byRole('textbox', 'Codex CLI') as HTMLInputElement;
-    await type('Codex CLI', '/Applications/My ');
+    const field = byRole('textbox', 'Git') as HTMLInputElement;
+    await type('Git', '/Applications/My ');
     settings.set({ features: { 'default-setup/code': { cliPaths: { git: '/opt/git' } } } });
     await nextTick();
     expect(field.value).toBe('/Applications/My ');
-    await type('Codex CLI', '/Applications/My Codex ');
+    await type('Git', '/Applications/My Git ');
     await vi.advanceTimersByTimeAsync(500);
-    expect(settings.updates.map(({ value }) => value)).toEqual([{ git: '/opt/git', codex: '/Applications/My Codex' }]);
-    expect(field.value).toBe('/Applications/My Codex');
+    expect(settings.updates.map(({ value }) => value)).toEqual([{ git: '/Applications/My Git' }]);
+    expect(field.value).toBe('/Applications/My Git');
   });
 
   it('tests a tool, and says that it works or what is wrong', async () => {

@@ -16,7 +16,11 @@ export const findSession = (thread: IdOf, provider: string): AgentSession | unde
 
 export const sessionsOf = (thread: IdOf): AgentSession[] => query('AgentSession').where('thread', thread).pickAll();
 
+/** Keeps a new session. Its thread is tagged with the agent's id, by which a list of threads can be narrowed down */
 export function addSession(session: SessionChange & Pick<AgentSession, 'thread' | 'provider'>): IdOf {
+  const { thread, provider } = session;
+  const tags = query.ids(thread).ofType('Thread').pickOne(['tags'])?.tags ?? [];
+  if (!tags.includes(provider)) write(thread).set('tags', [...tags, provider]);
   return create('AgentSession', { settings: {}, ...session }).id();
 }
 
@@ -37,18 +41,14 @@ export function latestTurnOf(thread: IdOf): Turn | undefined {
   return latest && turnById(latest);
 }
 
-/** How each of some threads stands: its turn under way, or the last there was. One that had none is not in it */
-export function stateOfThreads(threads: readonly IdOf[]): Map<IdOf, Pick<Turn, 'state' | 'endedAt'>> {
-  const latest = query
-    .ids([...threads])
-    .ofType('Thread')
-    .has('turn')
-    .pick(['turn'] as const);
+/** How far each of these turns is */
+export function statesOfTurns(ids: readonly IdOf[]): Map<IdOf, Pick<Turn, 'state' | 'endedAt'>> {
+  if (ids.length === 0) return new Map();
   const turns = query
-    .ids(latest.map(({ turn }) => turn!))
+    .ids([...ids])
     .ofType('Turn')
-    .pick(['thread', 'state', 'endedAt'] as const);
-  return new Map(turns.map(({ thread, state, endedAt }) => [thread, { state, endedAt }]));
+    .pick(['state', 'endedAt'] as const);
+  return new Map(turns.map((turn) => [turn.id, turn]));
 }
 
 /** The turns that wait for a thread to be free, in the order they are taken */

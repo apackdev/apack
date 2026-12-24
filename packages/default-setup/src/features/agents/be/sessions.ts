@@ -38,6 +38,8 @@ export function startThreadWith(agent: AgentProvider, session: SessionTranscript
   const { id: thread } = threadCommands.create({ topic, instructions: '', tags });
   write(thread).set('agent', agent.id);
   takeOver(addSession({ thread, provider: agent.id }), thread, session);
+  // A list of the threads that were last used has it where it was
+  write(thread).set('lastVisitedTimestamp', session.turns.at(-1)?.at ?? session.updatedAt ?? Date.now());
   return thread;
 }
 

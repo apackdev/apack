@@ -4,6 +4,7 @@ import type { CommandScope } from '@apackdev/sdk/framework';
 import { query, transact, write } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { chatCommands, threadCommands } from '#features/threads/be/repository/index.ts';
+import { inOneLine } from '#features/threads/one-line.ts';
 import { settingsOf } from '#generated/settings.ts';
 import type { MessageReferences } from '#features/threads/be/types.ts';
 import { agentOfNewThreads } from './defaults.ts';
@@ -37,13 +38,13 @@ export interface Where {
   plan?: boolean;
   /** The folder a thread that is started works in; absent for the one the app works in */
   folder?: string;
+  /** Has the user asked which folder that is, once its agent needs one */
+  pickFolder?: boolean;
 }
 
 export interface SendArgs extends Where {
   text: string;
   references?: MessageReferences;
-  /** Asks the user which folder to work in, even where one is known */
-  pickFolder?: boolean;
 }
 
 export interface Sent {
@@ -56,6 +57,9 @@ export interface Sent {
 /** What something is given that may refuse what it is asked, of the scope of the command it does it for */
 export type Refusing<Kinds extends string> = Pick<CommandScope<Kinds>, 'refuse'>;
 
+/** What a thread is called that begins with `text`, which is Markdown */
+export const topicFrom = (text: string): string => inOneLine(text).slice(0, 40).trim() || 'New Thread';
+
 /** A thread, and its session with the agent it talks to from now on */
 export interface Place {
   thread: IdOf;
@@ -67,33 +71,39 @@ export interface Place {
   started: boolean;
 }
 
-/** Finds where something is said, in the unit of whoever calls it. A thread that is started for it is called `topic` */
-export function placeFor({ threadId, agent, plan, folder }: Where, topic: string, { refuse }: Refusing<'gone' | 'no-agent'>): Place {
+/** Finds where something is said, in the unit of whoever calls it. A thread that is started for it is named after it */
+export function placeFor(
+  { threadId, agent, plan, folder, pickFolder }: Where,
+  said: string,
+  { refuse }: Refusing<'gone' | 'no-agent'>,
+): Place {
   const found = threadId && query.ids(threadId).ofType('Thread').pickOne(['agent', 'plan']);
   if (threadId && !found) throw refuse('gone', 'That thread was deleted');
   const provider = agent ?? (found ? found.agent : undefined) ?? agentOfNewThreads().id;
   if (!PROVIDERS.some(({ id }) => id === provider)) throw refuse('no-agent', `There is no agent "${provider}". Choose another one`);
   const plans = plan ?? (found ? found.plan : undefined) ?? settingsOf('agents').get().plansFirst;
 
-  const thread = threadId ?? chatCommands.createThreadFromMessage(topic).threadId;
+  const thread = threadId ?? threadCommands.create({ topic: topicFrom(said), instructions: '' }).id;
   if (!threadId) threadCommands.markAsVisited(thread);
   write(thread).setMany({ agent: provider, plan: plans });
-  const session = threadId ? sessionFor(thread, provider) : addSession({ thread, provider, cwd: folder });
+  const session = threadId
+    ? sessionFor(thread, provider)
+    : addSession({ thread, provider, cwd: folder, ...(pickFolder && { asksFolder: true }) });
   return { thread, session, agent: provider, plan: plans, started: !threadId };
 }
 
 /** Says something to a thread's agent, or starts a thread with it */
-export function send({ text, references, pickFolder, ...where }: SendArgs, scope: Refusing<'gone' | 'no-agent'>): Sent {
+export function send({ text, references, ...where }: SendArgs, scope: Refusing<'gone' | 'no-agent'>): Sent {
   return transact(() => {
     const { thread, session, plan, started } = placeFor(where, text, scope);
-    return { threadId: thread, messageId: say(thread, session, { text, references, plan, pickFolder }), started };
+    return { threadId: thread, messageId: say(thread, session, { text, references, plan }), started };
   });
 }
 
-type Said = Pick<SendArgs, 'text' | 'references' | 'pickFolder'> & { plan: boolean };
+type Said = Pick<SendArgs, 'text' | 'references'> & { plan: boolean };
 
 /** Adds a message and the turn that answers it. A turn under way is finished first; one that waits for the user gives way */
-function say(thread: IdOf, session: IdOf, { text, references, plan, pickFolder }: Said): IdOf {
+function say(thread: IdOf, session: IdOf, { text, references, plan }: Said): IdOf {
   // One message waits at most: a later one takes its place
   cancelQueued(queuedTurnsOf(thread).filter(({ message }) => message));
   const waits = isHeld(thread);
@@ -109,7 +119,7 @@ function say(thread: IdOf, session: IdOf, { text, references, plan, pickFolder }
   changeTurn(turn, { message: messageId });
 
   if (latestTurnOf(thread)?.state === 'waiting') stopTurn(thread);
-  if (!waits) startTurn(turn, { pickFolder });
+  if (!waits) startTurn(turn);
   return messageId;
 }
 
@@ -118,8 +128,8 @@ export function sessionFor(thread: IdOf, provider: string): IdOf {
   const found = findSession(thread, provider);
   if (found) return found.id;
   const last = latestTurnOf(thread);
-  const { cwd, addDirs } = (last ? sessionById(last.session) : sessionsOf(thread).find((each) => each.cwd)) ?? {};
-  return addSession({ thread, provider, cwd, addDirs });
+  const before = last ? sessionById(last.session) : sessionsOf(thread).find((each) => each.cwd ?? each.asksFolder);
+  return addSession({ thread, provider, cwd: before?.cwd, asksFolder: before?.asksFolder, addDirs: before?.addDirs });
 }
 
 /** Stops what a thread's agent does, and takes back what waits for it */
@@ -130,11 +140,13 @@ export function stop({ threadId }: { threadId: IdOf }): void {
   });
 }
 
-/** Takes back a message that waits. One that is under way by now is not touched */
-export function unqueue({ messageId }: { messageId: IdOf }): void {
-  const turn = query.ids(messageId).ofType('Message').pickOne(['turn'])?.turn;
-  const queued = turn && turnById(turn);
-  if (queued && queued.state === 'queued') cancelQueued([queued]);
+/** Takes back a message that waits. One whose turn has begun stays: its agent was told of it */
+export function unqueue({ messageId }: { messageId: IdOf }, { refuse }: Refusing<'under-way'>): void {
+  const id = query.ids(messageId).ofType('Message').pickOne(['turn'])?.turn;
+  const turn = id && turnById(id);
+  if (!turn) return;
+  if (turn.state !== 'queued') throw refuse('under-way', 'Its turn has begun. Stop it instead');
+  cancelQueued([turn]);
 }
 
 export interface AnswerArgs {

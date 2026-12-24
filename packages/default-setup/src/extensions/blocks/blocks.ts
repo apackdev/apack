@@ -7,7 +7,7 @@ export const blocks = defineBlocks({
   'tool-activity': { fe: './display/ToolActivityBlock.vue' },
   thinking: { fe: './display/ThinkingBlock.vue' },
   'tool-input': { fe: './display/ToolInputBlock.vue' },
-  'context-usage': { fe: './display/ContextUsageBlock.vue' },
+  'context-usage': { fe: './display/ContextWindow.vue' },
   'session-list': { fe: './display/SessionListBlock.vue' },
   toggles: { kind: 'input', fe: './display/TogglesBlock.vue' },
   request: { kind: 'input', fe: './input/RequestInput.vue' },

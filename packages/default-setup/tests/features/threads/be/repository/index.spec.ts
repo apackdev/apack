@@ -1,27 +1,10 @@
-// The threads repository's update: a null clears a field, since no field of the shape holds one, which is how an
-// action (code no compiler checks) clears a thread's forced mode when onboarding ends
+// What the rows of a thread are left with by what is done to them.
 import { describe, expect, it } from 'vitest';
 import { threadCommands, chatCommands, threadQueries, chatQueries } from '#features/threads/be/repository/index.ts';
 import { query } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 
-const thread = () => threadCommands.create({ topic: 'Birth', instructions: '', forcedMode: 'Birth' }).id as IdOf<'Thread'>;
-
-it('clears a field given null, and writes the rest of the update', () => {
-  const id = thread();
-  threadCommands.update(id, { forcedMode: null, topic: 'Welcome' });
-  const row = query.ids(id).pickOne()!;
-  expect(row).not.toHaveProperty('forcedMode');
-  expect(row.topic).toBe('Welcome');
-  // A field already gone is no write, and no refusal
-  expect(() => threadCommands.update(id, { forcedMode: null })).not.toThrow();
-});
-
-it('names a thread after the words of its first message, without the address of what it refers to', () => {
-  const nameFor = (text: string) => threadQueries.byId(chatCommands.createThreadFromMessage(text).threadId)?.topic;
-  expect(nameFor('Read [Bread](apack-ref://page/Document-bread) first')).toBe('Read Bread first');
-  expect(nameFor('[Bread](apack-ref://page/Document-bread)')).toBe('Bread');
-});
+const thread = () => threadCommands.create({ topic: 'A chat', instructions: '' }).id as IdOf<'Thread'>;
 
 it('copies a cancelled message into a fork as cancelled, being one the agent was never sent', () => {
   const source = thread();
@@ -201,4 +184,27 @@ it("gives a copied block its own row and keeps its entries' details", () => {
   // Held under the block's own attribute, as the app holds them — not left in the props a read carries
   expect((props?.entries as unknown[] | undefined)?.[0]).not.toHaveProperty('details');
   expect(chatQueries.entryDetails(newBlock)).toEqual({ 'tool-1': { output: 'the whole file' } });
+});
+
+it('takes what a message holds with it when it is deleted, and leaves the others theirs', () => {
+  const threadId = thread();
+  const [gone, kept] = ['one', 'two'].map((text) => {
+    const { id } = chatCommands.addMessage({
+      threadId,
+      text,
+      sender: 'assistant',
+      blocks: [{ type: 'tool-activity', props: { state: 'done' } }],
+    });
+    const blockId = query.ids(id).outEdges('has_block', 'Block')[0]!.target;
+    chatCommands.writeToolEntry({ blockId, entry: { id: `tool-${text}`, tool: 'Read', summary: 'a.ts', status: 'ok' } });
+    chatCommands.appendMessageBlockText({ blockId, at: 0, text: 'thinking' });
+    chatCommands.appendMessageText({ messageId: id, at: text.length, text: ' more' });
+    return { id, blockId };
+  }) as [Record<'id' | 'blockId', IdOf>, Record<'id' | 'blockId', IdOf>];
+
+  chatCommands.deleteMessage(gone.id);
+
+  expect(query('Message').ids()).toEqual([kept.id]);
+  expect(query('Block').ids()).toEqual([kept.blockId]);
+  for (const type of ['ToolEntry', 'BlockText', 'MessageText'] as const) expect(query(type).ids(), type).toHaveLength(1);
 });

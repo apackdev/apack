@@ -22,7 +22,7 @@
         @show-session="sendTabs({ type: 'SHOW_SESSION' })"
       />
       <div class="min-h-0 min-w-0 flex-1 overflow-auto p-6">
-        <SessionPanel v-if="active !== undefined && shown === SESSION" :thread-id="active" />
+        <SessionPanel v-if="active !== undefined && shown === SESSION" :thread-id="active" :agent="agent" />
         <component :is="viewer" v-else-if="artifact.data" :artifact="artifact.data" />
       </div>
     </div>
@@ -51,13 +51,21 @@ defineProps<{
 
 const { child } = useState('threads');
 const { state: tabBar, send: sendTabs } = useState(() => child('tabBar'));
+const { state: chat } = useState(() => child('activeChat'));
 
 // A tab's id is its thread's
 const active = computed(() => tabBar.value?.data.active as IdOf | undefined);
 const artifacts = computed(() => (active.value === undefined ? [] : tabBar.value?.data.artifacts[active.value]));
-const sessions = useFeature('agents').view.sessions(() => (active.value === undefined ? null : { threadId: active.value }));
+const agents = useFeature('agents');
+const newThread = agents.view.newThread();
+const sessions = agents.view.sessions(() => (active.value === undefined ? null : { threadId: active.value }));
+/** Whom the next message goes to. What it goes by can be set before the first one is sent */
+const agent = computed(() => {
+  const thread = chat.value?.data.currentThread;
+  return thread && thread.id === active.value ? (thread.agent ?? newThread.data?.agent) : undefined;
+});
 // The panel says why they can't be read
-const hasSession = computed(() => sessions.error !== undefined || (sessions.data ?? []).length > 0);
+const hasSession = computed(() => agent.value !== undefined || sessions.error !== undefined || (sessions.data ?? []).length > 0);
 const isEmpty = computed(() => artifacts.value?.length === 0 && !hasSession.value && sessions.status !== 'loading');
 
 /** What is looked at: the session by itself for as long as nothing else was made */

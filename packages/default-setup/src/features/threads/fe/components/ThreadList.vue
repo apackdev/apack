@@ -26,7 +26,7 @@
       @drag="(event, [node]) => emit('drag', event, threadsOf(meant(node)))"
     >
       <template #icon="{ node }">
-        <StateDot v-if="node.data" :state="stateOf(node.data)" />
+        <StateDot v-if="node.data" :state="stateOf(node.data.state)" />
         <component :is="node.icon" v-else-if="node.icon" :size="14" class="shrink-0" aria-hidden="true" />
       </template>
       <template #name="{ node }">

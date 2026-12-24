@@ -4,7 +4,6 @@ import { openSettings } from '@apackdev/sdk/fe';
 import { describe, expectTypeOf, it } from 'vitest';
 import type { HostSurfaceEvents } from '@apackdev/sdk/events';
 import type { IdOf } from '@apackdev/sdk/define';
-import type { Services } from '../src/replaced/services.ts';
 import type { SurfaceInboxOf } from '@apackdev/sdk/events';
 import { ask, broadcast, tell } from '#generated/events.ts';
 import { openSurface } from '#generated/fe.ts';
@@ -14,9 +13,6 @@ import type { Contract as ThreadsContract } from '#features/threads/fe/contract.
 
 // The inbox the surface's contract declares
 type ThreadsAccepts = SurfaceInboxOf<ThreadsContract>;
-
-// What a content action receives
-declare const services: Services;
 
 describe('what a surface is sent', () => {
   type SentTo<Surface extends keyof PackNet['surfaces']> = PackNet['surfaces'][Surface]['events'];
@@ -114,32 +110,6 @@ describe('ask', () => {
       await ask('pages', 'trash');
       // @ts-expect-error what the app does with packs is its windows' to ask
       await ask('host/packs', 'uninstall', { packId: 'other' });
-    }).toBeFunction();
-  });
-});
-
-describe('services.emitter in actions', () => {
-  // Wrapped in functions that never run: only their types are checked
-  it('accepts an event the surface or system receives', () => {
-    expectTypeOf(() => {
-      services.emitter.broadcast('default-setup/threads', { type: 'SHOW_THREAD', threadId: 't1' as IdOf });
-      services.emitter.tell('default-setup/threads', { type: 'VIEW_THREAD', threadId: 'Thread-1' });
-      services.emitter.tell({ role: 'flows' }, { type: 'NOTICE', title: 'Done', text: '' });
-    }).toBeFunction();
-  });
-
-  it('rejects an event the surface or system does not receive', () => {
-    expectTypeOf(() => {
-      // @ts-expect-error the flows surface doesn't receive this event
-      services.emitter.broadcast('default-setup/flows', { type: 'SET_PHASE', phase: 'Edit' });
-      // @ts-expect-error unknown surface
-      services.emitter.broadcast('unknown-surface', { type: 'ANYTHING' });
-      // @ts-expect-error actions name every pack surface <pack>/<feature>, this pack's own too
-      services.emitter.broadcast('threads', { type: 'SHOW_THREAD', threadId: 't1' as IdOf });
-      // @ts-expect-error VIEW_THREAD needs an id
-      services.emitter.tell('default-setup/threads', { type: 'VIEW_THREAD' });
-      // @ts-expect-error actions name every system <pack>/<feature>
-      services.emitter.tell('threads', { type: 'VIEW_THREAD', threadId: 'Thread-1' });
     }).toBeFunction();
   });
 });

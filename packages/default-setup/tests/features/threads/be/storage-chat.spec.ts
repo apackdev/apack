@@ -1,13 +1,14 @@
 import { expect, it, vi } from 'vitest';
 import { boundEars } from '@apackdev/sdk/ears';
 import { startApp, type TestView } from '@apackdev/testing/harness';
-import { transact } from '#generated/ears.ts';
+import { addSession, addTurn, changeTurn } from '#features/agents/be/repository.ts';
+import { transact, write } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { ref } from '#generated/ref.ts';
-import { threadCommands, chatCommands, chatQueries } from '#features/threads/be/repository/index.ts';
+import { chatCommands, threadCommands } from '#features/threads/be/repository/index.ts';
 import type { ChatPage } from '#features/threads/be/types.ts';
 import type { Message } from '#features/threads/entities.ts';
-import { chatService } from '#features/threads/be/services/chat.ts';
+import { appendMessageText } from '#features/threads/be/services/chat.ts';
 import { MESSAGE_PAGE_SIZE } from '#features/threads/fe/state/shared.ts';
 import { enforceWriterUnits, startStorage } from '../../../storage-work.ts';
 
@@ -139,7 +140,7 @@ it('shares a page across windows, loads only older messages and follows one stre
   const reply = history.at(-1)!;
   const suffix = ' continued';
   const appended = await measure(async () => {
-    chatService.appendMessageText(reply.id, reply.text.length, suffix);
+    appendMessageText(reply.id, reply.text.length, suffix);
     for (const chat of [second.result, expanded.result]) {
       expect(await chat.messages.get(reply.id)!.next()).toMatchObject({
         ok: true,
@@ -159,22 +160,49 @@ it('shares a page across windows, loads only older messages and follows one stre
   expect(appended.work.watchReads).toBeLessThanOrEqual(4);
 });
 
-it('keeps the chat header on both readers and follows a state-only change', async () => {
-  const thread = { topic: 'Active', forcedMode: 'Custom', instructions: 'Check the build', pinned: true };
+it('says what the thread is set to and what its agent does, and follows a turn that ends', async () => {
+  // First, since a turn that is under way as the app starts is over
+  const app = await startApp({ systems: ['threads'] });
+  const thread = { topic: 'Active', instructions: 'Check the build', pinned: true };
   const created = threadCommands.create(thread);
   const threadId = created.id;
-  const context = { claudeCode: { sessionId: 'active-session' } };
-  threadCommands.update(threadId, { context, chatState: 'working' });
   const message = chatCommands.addMessage({ threadId, sender: 'user', text: 'Start' });
-  const app = await startApp({ systems: ['threads'] });
+  const turn = transact(() => {
+    write(threadId).setMany({ agent: 'codex', plan: true });
+    const session = addSession({ thread: threadId, provider: 'codex', cwd: '/a/folder' });
+    const id = addTurn({ thread: threadId, session, message: message.id, state: 'running', requests: [], startedAt: 1 });
+    write(threadId).set('turn', id);
+    return id;
+  });
   const page = app.watchView<ChatPage | null>('threads', 'chat', { threadId, limit: MESSAGE_PAGE_SIZE });
 
-  const check = async (chatState: string) => {
-    const header = { ...thread, ...created, context, chatState };
-    expect(await page.next()).toMatchObject({ ok: true, value: { ...header, messageIds: [message.id] } });
-    expect(chatQueries.threadData(threadId)).toMatchObject({ ...header, messages: [{ id: message.id }] });
+  const check = async (chatState: string, state: string) => {
+    const said = { ...thread, ...created, agent: 'codex', plan: true, cwd: '/a/folder', chatState, turn: { id: turn, state } };
+    expect(await page.next()).toMatchObject({ ok: true, value: { ...said, messageIds: [message.id] } });
   };
-  await check('working');
-  transact(() => threadCommands.update(threadId, { chatState: 'paused' }));
-  await check('paused');
+  await check('working', 'running');
+  transact(() => changeTurn(turn, { state: 'failed', endedAt: 2 }));
+  await check('error', 'failed');
+});
+
+it('says which folder its agent works in, which for one that is new to the thread is that of the one before', async () => {
+  const threadId = threadCommands.create({ topic: 'Two agents', instructions: '' }).id;
+  const app = await startApp({ systems: ['threads'] });
+  const page = app.watchView<ChatPage | null>('threads', 'chat', { threadId, limit: MESSAGE_PAGE_SIZE });
+  const next = async () => {
+    const update = await page.next();
+    return update.ok ? update.value?.cwd : update;
+  };
+  expect(await next()).toBeUndefined();
+
+  transact(() => {
+    write(threadId).set('agent', 'codex');
+    const session = addSession({ thread: threadId, provider: 'codex', cwd: '/a/folder' });
+    write(threadId).set('turn', addTurn({ thread: threadId, session, state: 'done', requests: [], endedAt: 1 }));
+  });
+  expect(await next()).toBe('/a/folder');
+  transact(() => write(threadId).set('agent', 'claude-code'));
+  expect(await next()).toBe('/a/folder');
+  transact(() => addSession({ thread: threadId, provider: 'claude-code', cwd: '/another' }));
+  expect(await next()).toBe('/another');
 });

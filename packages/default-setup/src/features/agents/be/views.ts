@@ -1,6 +1,8 @@
 // What the windows read of the agents, live.
 import { query } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
+import { settingsOf } from '#generated/settings.ts';
+import { agentOfNewThreads } from './defaults.ts';
 import { PROVIDERS, providerOf } from './providers/index.ts';
 import { sessionById, sessionsOf, turnsIn, turnsOf, turnsSince } from './repository.ts';
 import { settingsNow } from './session-settings.ts';
@@ -18,8 +20,9 @@ export interface AgentInfo {
   settings: SettingsSchema;
   /** What may be typed for it after a slash */
   commands: Array<{ name: string; description: string; usage?: string }>;
-  /** How to install its program */
+  /** What installs it, typed in a terminal, and what signs a person in to it there */
   install: string;
+  signIn: string;
 }
 
 /** A thread's session with an agent, as the panel shows it */
@@ -71,7 +74,14 @@ export const agentViews = {
       settings: agent.settings,
       commands: Object.entries(commandsOf(agent)).map(([name, { description, usage }]) => ({ name, description, usage })),
       install: agent.program.install,
+      signIn: agent.program.signIn,
     })),
+
+  /** What a chat that has not started is set to */
+  newThread: (): { agent: string; plan: boolean } => ({
+    agent: agentOfNewThreads().id,
+    plan: settingsOf('agents').get().plansFirst,
+  }),
 
   /** A thread's session with each agent it has talked to, the first it talked to first */
   sessions: ({ threadId }: { threadId: IdOf }): SessionInfo[] => {

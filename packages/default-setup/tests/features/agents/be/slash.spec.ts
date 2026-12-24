@@ -69,7 +69,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     });
     expect(told).toMatchObject([
       {
-        eventType: 'user.command',
+        name: 'user.command',
         payload: { threadId: one.thread, command: 'model', text: '', agent: provider.id, plan: expect.any(Boolean) },
       },
     ]);
@@ -101,8 +101,8 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
 
   it('leaves one it does not know to the flows', async () => {
     const one = chat();
-    const told = await toldToFlows(async () => type(one.thread, '/pr2md owner/repo#1'));
-    expect(told).toMatchObject([{ eventType: 'user.command', payload: { command: 'pr2md', text: 'owner/repo#1' } }]);
+    const told = await toldToFlows(async () => type(one.thread, '/greet the harbour'));
+    expect(told).toMatchObject([{ name: 'user.command', payload: { command: 'greet', text: 'the harbour' } }]);
     expect(messagesIn(one.thread)).toHaveLength(1);
   });
 
@@ -312,6 +312,16 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     expect(asked).not.toContain('Nothing was said');
   });
 
+  it('/instructions starts a thread with them, named after how they begin', async () => {
+    const one = chat();
+    const { text } = await one.types('/instructions Write the notes of **every** harbour, in three lines each');
+    const topic = 'Write the notes of **every** harbour, in';
+    const made = threadQueries.all().find(({ id }) => id !== one.thread)!;
+    expect(made).toMatchObject({ topic, instructions: 'Write the notes of **every** harbour, in three lines each', status: 'Open' });
+    expect(text).toBe(`Thread created: ${made.shortCode} — ${topic}`);
+    expect((await one.types('/instructions')).text).toBe('It is `/instructions <instructions>`.');
+  });
+
   it('/sessions lists its sessions, and shows how one began', async () => {
     const one = chat();
     expect((await one.types('/sessions')).text).toBe('It has no sessions.');
@@ -319,7 +329,8 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     await chat().hears('say two');
     const { text, blocks } = await one.types('/sessions');
     expect(text).toBe('2 sessions');
-    expect(blocks).toMatchObject([{ type: 'session-list', props: { sessions: [{ cwd: work.folder }, { cwd: work.folder }] } }]);
+    const sessions = [{ cwd: work.folder }, { cwd: work.folder }];
+    expect(blocks).toMatchObject([{ type: 'session-list', props: { agent: provider.id, sessions } }]);
     expect((await one.types('/sessions 1')).text).toBe('1 session');
     const ref = provider.sessions.nameOf(one.session().ref!);
     expect((await one.types(`/sessions ${ref}`)).text).toBe(`### say one\n\n**You**: say one\n\n**${provider.name}**: one`);

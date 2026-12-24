@@ -1,7 +1,5 @@
 import { settingsOf } from '#generated/settings.ts';
-
-import { create, write, query, transact, type PackSchema } from '#generated/ears.ts';
-
+import { create, write, query, transact } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { RepositoryError, RepositoryErrorCode } from '@apackdev/sdk/repositories';
 import { wouldCreateCycle } from '@apackdev/sdk/ears';
@@ -15,35 +13,21 @@ import type {
   ToolActivityEntry,
   ThreadCreateData,
   ThreadExtendedData,
-  AgentThreadData,
   ArtifactType,
   ThreadLinkRelation,
   ThreadRelation,
-  ChatPage,
   ChatStart,
   MessageSearchResult,
   ThreadDetailView,
 } from '../types.ts';
-import type { Message, Artifact } from '../../entities.ts';
+import type { Message } from '../../entities.ts';
 import { ThreadRelations } from '../types.ts';
 import { listThreads } from '../thread-list.ts';
-import { inWords } from '#features/pages/links.ts';
 import type { ArtifactItem } from '@apackdev/sdk/artifacts';
 
 /**
  * Threads Repository
  */
-
-function findArtifactByThreadAndType(threadId: IdOf, artifactType: ArtifactType): Artifact | undefined {
-  const candidates = query
-    .ids(threadId)
-    .out('has', 'Artifact')
-    .pick(['artifactType'] as const)
-    .filter(({ artifactType: t }) => t === artifactType);
-  const first = candidates[0];
-  if (!first?.id) return undefined;
-  return query.ids([first.id as IdOf<'Artifact'>]).pickAll()[0];
-}
 
 // Queries
 export const threadQueries = {
@@ -53,11 +37,6 @@ export const threadQueries = {
     query('Thread')
       .pickAll()
       .filter((t) => !t.archived),
-
-  allUnfiltered: (): ThreadEntity[] => query('Thread').pickAll(),
-
-  /** The first thread holding the role, e.g. the onboarding birth thread */
-  idByRole: (role: PackSchema['roles']): IdOf | undefined => query.all().withRole(role).first(),
 
   /** A thread's messages, assembled — the one reader, so nothing here picks its own fields */
   messages: (threadId: IdOf) => messagesOfThread(threadId),
@@ -107,12 +86,6 @@ export const threadQueries = {
     const { messages: _messages, ...fields } = threadQueries.extendedData(threadId, 'linkedThreads');
     return { ...fields, id: threadId as ThreadEntity['id'], messageIds: displayOrder(threadId).map((m) => m.id) };
   },
-
-  /**
-   * Compatibility alias for persisted action code compiled before artifact
-   * helpers moved under chatCommands.
-   */
-  findArtifactByType: findArtifactByThreadAndType,
 } as const;
 
 // Commands
@@ -186,14 +159,8 @@ export const threadCommands = {
         topic: input.topic,
         instructions: input.instructions,
         tags: input.tags || [], // Store tags as array of names
-        ...(input.forcedMode && { forcedMode: input.forcedMode }), // Set forced mode if provided
         ...(input.pinned && { pinned: input.pinned }),
       }).row();
-
-      // Grant role if provided
-      if (input.role) {
-        write(id).grant(input.role);
-      }
 
       // Create relationships for linked threads only; a refused one undoes the thread with them
       linkThreads(id, input.linkedThreads ?? []);
@@ -214,11 +181,8 @@ export const threadCommands = {
       linkedThreads?: ReadonlyArray<{ relation: ThreadLinkRelation; id: IdOf }>;
       lastMessageTimestamp?: number;
       lastVisitedTimestamp?: number;
-      forcedMode?: ThreadEntity['forcedMode'] | null;
-      context?: ThreadEntity['context']; // Free-form per-feature state (ThreadContext)
       archived?: boolean;
       pinned?: boolean;
-      chatState?: string;
     },
   ): void => {
     if (!threadQueries.byId(id)) {
@@ -227,17 +191,7 @@ export const threadCommands = {
 
     const { linkedThreads, ...fieldUpdates } = updates;
 
-    // Update fields (including tags as a direct field). The shape holds no field as null, so a null clears one: an
-    // action, which no compiler checks, clears forcedMode that way
-    const cleared = Object.entries(fieldUpdates)
-      .filter(([, value]) => value === null)
-      .map(([field]) => field);
-    const set = Object.fromEntries(Object.entries(fieldUpdates).filter(([, value]) => value !== null));
-    if (Object.keys(set).length > 0) write(id).setMany(set);
-    const held = cleared.length ? (query.ids(id).pickOne(cleared as never[]) as Record<string, unknown> | undefined) : undefined;
-    for (const field of cleared) {
-      if (held && Object.prototype.hasOwnProperty.call(held, field)) write(id).delete(field as never);
-    }
+    write(id).setMany(fieldUpdates);
 
     // The links the form lists replace the thread's, the blocks on it included, in one unit: a link refused for
     // closing a loop leaves every link as it was. Its other fields are written by then, and stay
@@ -308,11 +262,7 @@ export const threadCommands = {
 
     // 1. Delete all messages linked to this thread
     const messages = query.ids(id).out('contains', 'Message').ids();
-    for (const messageId of messages) {
-      discardBlocks(messageId, 'destroy');
-      discardMessageText(messageId);
-      write(messageId).destroy();
-    }
+    for (const messageId of messages) chatCommands.deleteMessage(messageId);
 
     // 2. Remove all thread relationships (parent_of, blocks, duplicates)
     // First, unlink this thread from any threads it links to
@@ -342,16 +292,10 @@ export const threadCommands = {
     // 4. Finally, delete the thread entity itself
     write(id).destroy();
   },
-
-  /** Destroy a thread record left without data (a stale role holder); `delete` cleans up a real thread's links */
-  destroyStale: (id: IdOf): void => {
-    write(id).destroy();
-  },
 } as const;
 
 // ---- Chat queries & commands (merged from agent system) ----
 
-const THREAD_TOPIC_MAX_LENGTH = 40;
 function getThreadArtifacts(threadId: IdOf): ArtifactItem[] {
   const artifacts = query('Artifact')
     .linkedWith(threadId)
@@ -737,17 +681,8 @@ function blockIdOfType(messageId: IdOf, type: string): IdOf | undefined {
 }
 
 /**
- * **Every field a message is read with, and the one list there is.**
- *
- * There were four — this one, `threadQueries.messages`', `export-threads`' own, and `messageById`'s — and
- * nothing said which was authoritative. Each had drifted: the export's lacked `context` and `compacted`,
- * `threadQueries.messages`' lacked `id`. A reader that wants fewer fields still costs the same read, since
- * a `pick` reads the row either way, so there was nothing to buy by differing.
- *
- * It matters more now that a message is assembled rather than read: `text` and `blocks` come from child
- * rows, so a caller that picks its own fields gets a row with neither, and **truncated text does not
- * crash** — it reaches a title, a recap, a transcript or a fork copy as if it were whole. One list and one
- * reader is what makes that impossible rather than caught.
+ * The fields of a message's row. Read a message with `messageOf` or `messagesOfThread`, never by picking from its row:
+ * part of its text and all of its blocks are rows of their own, and text that lacks its end looks like text
  */
 const messagePickFields = [
   'id',
@@ -762,7 +697,6 @@ const messagePickFields = [
   'references',
   'isCommand',
   'command',
-  'context',
   'autoHide',
   'asUser',
   'asideText',
@@ -836,15 +770,6 @@ function messagesOfThread(threadId: IdOf): Message[] {
       if (b.status === 'queued' && a.status !== 'queued') return -1;
       return 0;
     });
-}
-
-function getThreadFields(threadId: IdOf): AgentThreadData | null {
-  const thread = query
-    .ids(threadId)
-    .orderBy('timestamp', 'desc')
-    .limit(4)
-    .pick(['shortCode', 'topic', 'instructions', 'status', 'timestamp', 'forcedMode', 'pinned', 'chatState', 'context'] as const);
-  return thread[0] as AgentThreadData | null;
 }
 
 /**
@@ -968,26 +893,10 @@ export const chatQueries = {
     return getThreadArtifacts(threadId);
   },
 
-  threadData: (threadId: IdOf): AgentThreadData | null => {
-    const thread = getThreadFields(threadId);
-    if (!thread) return null;
-
-    return {
-      ...thread,
-      messages: messagesOfThread(threadId),
-      artifacts: getThreadArtifacts(threadId),
-    };
-  },
-
-  /**
-   * A thread as the chat shows it, or `null` once it is gone: its fields and the ids of its last \`limit\` messages
-   * and its queued ones, in display order
-   */
-  chatPage: (threadId: IdOf, limit: number): ChatPage | null => {
-    const thread = getThreadFields(threadId);
-    if (!thread) return null;
+  /** The ids of a thread's last `limit` messages and its queued ones, in the order they are shown, and whether there are others before them */
+  messagePage: (threadId: IdOf, limit: number): { messageIds: IdOf[]; hasMore: boolean } => {
     const { page, queued, hasMore } = lastPage(threadId, limit);
-    return { ...thread, id: threadId as ThreadEntity['id'], messageIds: [...page, ...queued].map((m) => m.id), hasMore };
+    return { messageIds: [...page, ...queued].map(({ id }) => id), hasMore };
   },
 
   /** What a window's chat starts from: the thread to open where the window has none of its own, and the threads settings */
@@ -1075,7 +984,6 @@ export const chatCommands = {
     responseTimestamp?: number;
     asideText?: string;
     compacted?: boolean;
-    context?: Record<string, unknown>;
     status?: Message['status'];
     turn?: IdOf;
     /** When it was said, for one that was said elsewhere (epoch ms); absent for one that is said now */
@@ -1106,7 +1014,6 @@ export const chatCommands = {
       responseTimestamp,
       asideText,
       compacted,
-      context,
       status,
       turn,
       timestamp = Date.now(),
@@ -1136,7 +1043,6 @@ export const chatCommands = {
     if (responseTimestamp) messageTx.set('responseTimestamp', responseTimestamp);
     if (asideText) messageTx.set('asideText', asideText);
     if (compacted) messageTx.set('compacted', compacted);
-    if (context) messageTx.set('context', context);
     if (status) messageTx.set('status', status);
     if (turn) messageTx.set('turn', turn);
 
@@ -1373,21 +1279,6 @@ export const chatCommands = {
     write(held).destroy();
   },
 
-  createThreadFromMessage: (
-    text: string,
-  ): {
-    threadId: IdOf;
-    threadData: ReturnType<typeof threadCommands.create>;
-  } => {
-    const topic = inWords(text).substring(0, THREAD_TOPIC_MAX_LENGTH).trim() || 'New Thread';
-    const threadData = threadCommands.create({
-      topic,
-      instructions: '',
-    });
-
-    return { threadId: threadData.id, threadData };
-  },
-
   updateMessageBlockResponse: (params: { messageId: IdOf; response: BlockResponse }): void => {
     const { messageId, response } = params;
 
@@ -1401,9 +1292,7 @@ export const chatCommands = {
 
   updateMessageState: (params: {
     messageId: IdOf;
-    updates: Partial<
-      Pick<Message, 'text' | 'blockResponse' | 'responseTimestamp' | 'forkable' | 'status' | 'context' | 'compacted' | 'asideText'>
-    >;
+    updates: Partial<Pick<Message, 'text' | 'blockResponse' | 'responseTimestamp' | 'forkable' | 'status' | 'compacted' | 'asideText'>>;
   }): {
     messageId: IdOf;
     updatedAt: number;
@@ -1487,6 +1376,14 @@ export const chatCommands = {
     return { id: markerId, threadId, text: text.trim(), sender: 'marker', timestamp, compactedMessageIds };
   },
 
+  /** Deletes a message with all it holds. One that is gone already stays gone */
+  deleteMessage: (messageId: IdOf): void => {
+    if (!query.ids(messageId).ofType('Message').exists()) return;
+    discardBlocks(messageId, 'destroy');
+    discardMessageText(messageId);
+    write(messageId).destroy();
+  },
+
   toggleMarkerCompacted: (markerId: IdOf, compacted: boolean): IdOf[] => {
     const marker = query.ids(markerId).first();
     if (!marker) {
@@ -1519,10 +1416,6 @@ export const chatCommands = {
   }): Map<IdOf, IdOf> => {
     const { sourceThreadId, targetThreadId, upToMessageId, turns } = params;
     const copies = new Map<IdOf, IdOf>();
-    const sourceData = chatQueries.threadData(sourceThreadId);
-    if (!sourceData) return copies;
-    const sourceMessages = sourceData.messages || [];
-
     const copyableKeys = [
       'blocks',
       'forkable',
@@ -1535,18 +1428,14 @@ export const chatCommands = {
       'asideContext',
       'blockResponse',
       'responseTimestamp',
-      'context',
     ] as const;
 
-    let found = false;
-
-    for (const msg of sourceMessages) {
+    for (const msg of messagesOfThread(sourceThreadId)) {
       // A null is no value of these fields' shapes: a row older code wrote with one is copied without it
       const optional: Partial<Pick<Message, (typeof copyableKeys)[number]>> = Object.fromEntries(
         copyableKeys.flatMap((key) => (msg[key] != null ? [[key, msg[key]]] : [])),
       );
-      // The blocks a copier wants, not the ones a reader got: `threadData` left each tool entry's details
-      // out, and a fork that copied those blocks dropped them
+      // As they are read here, a tool's row has no details
       if (optional.blocks) optional.blocks = chatQueries.blocksForCopy(msg.id as IdOf);
 
       const turn = msg.turn && turns?.get(msg.turn);
@@ -1560,19 +1449,7 @@ export const chatCommands = {
         ...(msg.status === 'cancelled' && { status: msg.status }),
       });
       copies.set(msg.id as IdOf, copy);
-
-      if (msg.id === upToMessageId) {
-        found = true;
-        break;
-      }
-    }
-
-    if (!found) {
-      chatCommands.addMessage({
-        threadId: targetThreadId,
-        text: 'Warning: fork point not found — all messages were copied.',
-        sender: 'system',
-      });
+      if (msg.id === upToMessageId) break;
     }
 
     // A marker hides in the copy what it hides here. What one that was not copied hides is shown
@@ -1648,25 +1525,8 @@ export const chatCommands = {
     return { artifactId };
   },
 
-  /**
-   * Patch an existing artifact's title and/or content in place.
-   *
-   * Used by `services.artifact.updateAndNotify` for artifacts that need to
-   * mutate across turns (e.g. the Claude Code session card, which tracks
-   * live status / cost / turn count).
-   */
-  updateArtifact: (artifactId: IdOf, patch: { title?: string; content?: unknown }): void => {
-    const txn = write(artifactId);
-    if (patch.title !== undefined) txn.set('title', patch.title);
-    if (patch.content !== undefined) txn.set('content', patch.content);
-    txn.id();
+  /** Patches an artifact's title and/or content in place */
+  updateArtifact: (artifactId: IdOf, { title, content }: { title?: string; content?: unknown }): void => {
+    write(artifactId).setMany({ title, content });
   },
-
-  /**
-   * Find an artifact by (thread, artifactType). Used by upsert helpers to
-   * avoid creating duplicates on repeated turns. Returns the first match
-   * (there should only ever be one for singleton types like claude-session).
-   */
-  findArtifactByType: (threadId: IdOf, artifactType: ArtifactType): Artifact | undefined =>
-    findArtifactByThreadAndType(threadId, artifactType),
 } as const;

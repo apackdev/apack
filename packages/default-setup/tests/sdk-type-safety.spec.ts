@@ -187,21 +187,6 @@ describe('Type inference — typed EARS helpers', () => {
     expectTypeOf(check).toBeFunction();
   });
 
-  it('names only declared roles, in a role write and a query by role', () => {
-    // Type-level only: never called
-    const check = (threadId: IdOf<'Thread'>, fromData: string) => {
-      write(threadId).grant('assistant_birth').revoke('assistant_birth');
-      query.all().withRole('assistant_birth');
-      // @ts-expect-error not a declared role
-      write(threadId).grant('assistant_brth');
-      // @ts-expect-error in a query by role too
-      query.all().withRole('pinned');
-      // @ts-expect-error a role that arrives as data may be none of them
-      write(threadId).grantExclusive(fromData, []);
-    };
-    expectTypeOf(check).toBeFunction();
-  });
-
   it('write names only declared fields, checks their values, and takes an options argument', () => {
     // Type-level only: never called, since no entity has this id
     const check = () => {

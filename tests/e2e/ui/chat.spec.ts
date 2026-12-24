@@ -15,14 +15,14 @@ type AgentName = (typeof AGENTS)[number];
 
 /** The chat as whoever uses it sees it */
 function chatIn(app: AppDriver, page: Page) {
-  const composer = page.locator('[data-onboarding-id="agent-chat-input"]');
+  const composer = page.getByRole('form', { name: 'New message' });
   const messages = page.locator('[data-message-id]');
   return {
     composer,
     messages,
     /** The agent's own messages, which what it asks the user is among */
     replies: page.locator('[data-message-id][data-sender="assistant"]'),
-    pause: composer.getByRole('button', { name: /^Pause/ }),
+    stop: composer.getByRole('button', { name: 'Stop', exact: true }),
     /** Starts a conversation of its own with `agent` */
     async start(agent: AgentName) {
       await app.navigate('default-setup/threads');
@@ -31,7 +31,7 @@ function chatIn(app: AppDriver, page: Page) {
       await chat.getByRole('button', { name: /^New( thread)?$/ }).click();
       await expect(messages).toHaveCount(0);
       await composer.getByRole('button', { name: /^(Claude Code|Codex)$/ }).click();
-      await page.getByRole('menuitem', { name: agent }).click();
+      await page.locator('[role^="menuitem"]').filter({ hasText: agent }).click();
       await expect(composer.getByRole('button', { name: agent })).toBeVisible();
     },
     async send(text: string) {
@@ -60,9 +60,9 @@ const test = base.extend<{ chat: ReturnType<typeof chatIn> }, { agents: FakeAgen
   chat: async ({ app, appPage, agents }, use) => {
     await app.waitForSurface('default-setup/threads');
     const saved = await app.ask('host/settings', 'update', {
-      target: { kind: 'feature', featureRef: 'default-setup/code' },
-      path: ['cliPaths'],
-      value: agents.paths,
+      target: { kind: 'feature', featureRef: 'default-setup/agents' },
+      path: ['agents'],
+      value: Object.fromEntries(Object.entries(agents.paths).map(([id, program]) => [id, { program }])),
     });
     expect(saved).toMatchObject({ ok: true });
     await app.send('default-setup/code', { type: 'SET_BASE_DIRECTORY', path: agents.folder });
@@ -77,19 +77,22 @@ for (const agent of AGENTS) {
     test('streams its reply, shows the tools it uses, and asks before it runs a command', async ({ chat, agents }) => {
       const go = `streamed-${agent}`;
       await chat.start(agent);
-      await chat.send(`say Looking first then wait ${go} then read notes.txt then run make test then say All done`);
+      const script = `say Looking first then wait ${go} then say And now closer then read notes.txt then run make test`;
+      await chat.send(`${script} then say All done`);
 
       // Said while the turn goes on: the agent waits for the spec from here
       await expect(chat.replies.getByText('Looking first')).toBeVisible();
-      await expect(chat.pause).toBeVisible();
+      await expect(chat.stop).toBeVisible();
       agents.release(go);
+      // A reply that is shown goes on by a paragraph of its own
+      await expect(chat.replies.filter({ hasText: 'Looking first' }).getByText('And now closer')).toBeVisible();
 
       const request = chat.replies.filter({ hasText: 'wants to' });
       await expect(request).toContainText('make test');
-      await request.getByRole('button', { name: /^(Approve|Allow)$/ }).click();
+      await request.getByRole('button', { name: 'Allow', exact: true }).click();
 
       await expect(chat.replies.getByText('All done')).toBeVisible();
-      await expect(chat.pause).toBeHidden();
+      await expect(chat.stop).toBeHidden();
       const reply = chat.replies.filter({ hasText: 'Looking first' });
       await reply.getByRole('button').filter({ hasText: 'make test' }).click();
       await expect(reply.getByText('ran make test')).toBeVisible();
@@ -100,7 +103,7 @@ for (const agent of AGENTS) {
       await chat.start(agent);
       await chat.send('run rm -r build then say I went on');
       await chat.replies.getByRole('button', { name: 'Deny' }).click();
-      await expect(chat.pause).toBeHidden();
+      await expect(chat.stop).toBeHidden();
 
       await chat.send('say Left alone');
       await expect(chat.replies.getByText('Left alone')).toBeVisible();
@@ -114,13 +117,15 @@ for (const agent of AGENTS) {
       await expect(chat.replies.getByText('The first')).toBeVisible();
 
       await chat.send('say The second');
-      await expect(chat.messages.filter({ hasText: 'say The second' }).getByTitle('Cancel queued message')).toBeAttached();
+      await expect(
+        chat.messages.filter({ hasText: 'say The second' }).getByRole('button', { name: 'Cancel queued message' }),
+      ).toBeAttached();
       await expect(chat.replies.getByText('The second')).toHaveCount(0);
 
       agents.release(go);
       await expect(chat.replies.getByText('The second')).toBeVisible();
-      await expect(chat.messages.getByTitle('Cancel queued message')).toHaveCount(0);
-      await expect(chat.pause).toBeHidden();
+      await expect(chat.messages.getByRole('button', { name: 'Cancel queued message' })).toHaveCount(0);
+      await expect(chat.stop).toBeHidden();
     });
 
     test('stops when it is told to, and answers the next message', async ({ chat }) => {
@@ -128,8 +133,8 @@ for (const agent of AGENTS) {
       await chat.send('say Under way then wait for ever then say Never said');
       await expect(chat.replies.getByText('Under way')).toBeVisible();
 
-      await chat.pause.click();
-      await expect(chat.pause).toBeHidden();
+      await chat.stop.click();
+      await expect(chat.stop).toBeHidden();
 
       await chat.send('say Here again');
       await expect(chat.replies.getByText('Here again')).toBeVisible();
