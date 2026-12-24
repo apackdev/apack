@@ -13,8 +13,9 @@
         <PanelSection v-if="recent.length > 0" name="recent" label="Recent">
           <PageLinks :shown="recent" :current="current" />
         </PanelSection>
-        <PanelSection name="tree" label="Pages" class="shrink-0 grow">
-          <PageTree class="grow" />
+        <PanelSection name="tree" label="Pages" class="flex shrink-0 grow flex-col">
+          <!-- All that is left under the heading is the tree's: its menu opens there too, and files can be dropped there -->
+          <div class="grow"><PageTree /></div>
         </PanelSection>
         <PanelSection v-if="tags.length > 0" name="tags" label="Tags" :opens="false">
           <template #beside>
