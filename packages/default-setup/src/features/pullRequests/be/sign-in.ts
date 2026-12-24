@@ -1,5 +1,5 @@
 // The app's own sign-in to GitHub, which its pull requests are asked with and git signs in to GitHub with. The token is
-// this pack's own secret (`services.secrets.own`): another pack cannot read it, and it is in no setting, no state
+// this pack's own secret (`ownSecrets`): another pack cannot read it, and it is in no setting, no state
 // snapshot and no log. Whose it is is kept beside it, so showing that asks GitHub nothing.
 import { createLogger } from '@apackdev/sdk/logger';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';

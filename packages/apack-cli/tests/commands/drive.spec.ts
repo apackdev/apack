@@ -3,7 +3,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { appDataDirFor } from '@apackdev/sdk/env';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { answerLine, askTarget, drive, driveTarget, driveScripts, DRIVE_USAGE, scaffold, takeOneShotFlags } from '../../src/commands/drive';
+import { answerLine, askTarget, drive, driveTarget, driveHelp, driveScripts, scaffold, takeOneShotFlags } from '../../src/commands/drive';
 
 let root: string;
 
@@ -58,20 +58,22 @@ describe('the driving scripts a pack has', () => {
 /**
  * The help text and the behaviour, held together.
  *
- * This constant and the CLI's `CLAUDE.md` table are two hand-kept copies, and nothing checks either. These are
+ * This text and the CLI's `CLAUDE.md` table are two hand-kept copies, and nothing checks either. These are
  * the claims a reader acts on directly — the flag, where the address is, and how to end a session — so they are
  * the ones pinned.
  */
 describe('the help text', () => {
+  const help = driveHelp('app');
+
   it('offers host selection only in pack help', async () => {
     const output = vi.spyOn(console, 'log').mockImplementation(() => {});
     try {
       await drive(['--help'], 'pack');
-      const help = output.mock.calls.flat().join('\n');
-      expect(help).toContain('Usage: apack pack drive');
-      expect(help).toContain('--host <path>');
-      expect(DRIVE_USAGE).not.toContain('--host');
-      expect(help).not.toContain('npm run');
+      const forPack = output.mock.calls.flat().join('\n');
+      expect(forPack).toContain('Usage: apack pack drive');
+      expect(forPack).toContain('--host <path>');
+      expect(help).not.toContain('--host');
+      expect(forPack).not.toContain('npm run');
     } finally {
       output.mockRestore();
     }
@@ -82,32 +84,31 @@ describe('the help text', () => {
    * of an app something else is holding, and what to do when there is none.
    */
   it('says what to do when no app is running', () => {
-    expect(DRIVE_USAGE).toContain('--spawn');
-    expect(DRIVE_USAGE).toContain('npm run dev:open --');
+    expect(help).toContain('--spawn');
+    expect(help).toContain('npm run dev:open --');
   });
 
   // One per claim a reader acts on, which is this file's existing bar for the usage text
   it('says what a one-shot asks, what it prints and what the input is', () => {
-    for (const flag of ['--eval', '--query', '--state', '--spawn']) expect(DRIVE_USAGE).toContain(flag);
+    for (const flag of ['--eval', '--query', '--state', '--spawn']) expect(help).toContain(flag);
     // The trap: a body without `return` answers no value rather than failing
-    expect(DRIVE_USAGE).toContain('body');
-    expect(DRIVE_USAGE).toContain('return');
+    expect(help).toContain('body');
+    expect(help).toContain('return');
     // The output contract a caller parses against: the fields, and that stdout carries nothing else
-    expect(DRIVE_USAGE).toContain('stdout');
-    for (const field of ['value', 'state', 'startedBy', 'supervisorPid']) expect(DRIVE_USAGE).toContain(field);
+    expect(help).toContain('stdout');
+    for (const field of ['value', 'state', 'startedBy', 'supervisorPid']) expect(help).toContain(field);
     // The three exit codes, since a caller that cannot tell a miss from a failure retries the wrong one
-    expect(DRIVE_USAGE).toMatch(/3 when\s+no app is running/);
-    expect(DRIVE_USAGE).toContain('1 when the verb failed');
+    expect(help).toMatch(/3 when\s+no app is running/);
+    expect(help).toContain('1 when the verb failed');
   });
 });
 
 /**
  * What a scaffolder says about a config it kept.
  *
- * Both files are write-if-absent, which is right — one holds a pack's own verbs and the other is a call
- * to a helper that owns every setting — but it means one written before the helper existed is never
- * updated and nothing notices. That was the finding: "never regenerated and nothing owns it". Reporting
- * is what makes the delegation reachable for a pack that already has a config.
+ * Both files are written only where they are absent, since one holds a pack's own verbs and the other is a call to a
+ * helper that owns every setting. So a config that doesn't call the helper stays as it is, and the report is what tells
+ * its author.
  */
 describe('a config that has stopped delegating', () => {
   const writeConfig = (name: string, body: string) => {

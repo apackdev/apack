@@ -43,11 +43,10 @@ const links = createLogger('links');
  * Opens a link the way the user chose. The surface playing the `browser` role takes `LINK.OPEN { url }` and decides,
  * by its own settings (a tab of its own, or the system's browser); with no surface in that role, the system's browser.
  *
- * **The scheme is checked here, before either branch** (S4). A URL reaching this function is untrusted text —
- * a page, a model's answer, a pack's UI — and only the external branch used to check it, so `javascript:` or
- * `file:` was refused by the system browser and handed straight to an in-app tab. The rule is
- * `webUrlProblem`, the same one `openExternalUrl` applies. A refusal is logged without the query, which may
- * carry a token, and opens nothing: the link is data the app was given, not a caller's mistake to throw at.
+ * **The scheme is checked here, before either branch.** A URL reaching this function is untrusted text: a page's, a
+ * model's answer's, a pack's. The system's browser is only opened by the same rule (`webUrlProblem`, in main), while a
+ * surface in the `browser` role gets the URL as it is. A refusal is logged without the query, which may carry a token,
+ * and opens nothing: the link is data the app was given, not a caller's mistake to throw at.
  */
 export function openLink(url: string): void {
   const problem = webUrlProblem(url);

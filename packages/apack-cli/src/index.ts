@@ -9,9 +9,8 @@ const pkg = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '..', 'pac
  * Exit quietly when whatever is reading our stdout goes away.
  *
  * `apack profiles | head` closes the pipe under the writer, and an unhandled EPIPE crashes with a stack
- * trace that reads like a failure of the command. Every command could always hit this; none did, because
- * none printed more than fits the pipe buffer before the reader exits — `apack profiles` is the first
- * with a table long enough, which is how it was found.
+ * trace that reads like a failure of the command. Any command that prints more than the pipe's buffer holds
+ * can meet it.
  *
  * Only EPIPE: attaching a listener at all stops Node throwing on any stdout error, so anything else would
  * be swallowed silently, which is worse than the crash this prevents. `process.exit` is right here and

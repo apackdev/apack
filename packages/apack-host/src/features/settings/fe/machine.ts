@@ -5,8 +5,6 @@ import type { SecretMetadata, SecretsStatus } from '@apackdev/sdk/services';
 import { hostState } from '../../../state.ts';
 import { createHelpContext, reduceHelp, type HelpContext, type HelpEvent } from './help.ts';
 
-export const id = 'settings' as const;
-
 const logger = createLogger('host/settings');
 
 export interface SettingsContext {
@@ -64,5 +62,4 @@ const settingsState = hostState<SettingsShape, SettingsEvents>()({
   },
 });
 
-export type SettingsState = typeof settingsState;
 export default settingsState;

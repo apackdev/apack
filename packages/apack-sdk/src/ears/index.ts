@@ -27,18 +27,12 @@ import { _afterUnitCommit, _ensureUnitTracking, _runSavepoint, _updateRow } from
 
 // All of EARS, so that a pack names apack's SDK alone and loads the EARS that SDK was built with
 export * from '@elmdb/ears';
-export {
-  _afterUnitCommit,
-  _isFlushingUnitCommit,
-  _registerEnforcedWriteUnitReader,
-  WROTE_OUTSIDE_A_STEP,
-  WriteOutsideUnitError,
-} from './write-unit-guard.ts';
+export { _afterUnitCommit, _registerEnforcedWriteUnitReader, WROTE_OUTSIDE_A_STEP, WriteOutsideUnitError } from './write-unit-guard.ts';
 
 let bound: Ears | undefined;
 
 /** The error an engine use with none bound throws */
-export const NO_ENGINE_BOUND =
+const NO_ENGINE_BOUND =
   'No EARS engine is bound: the app binds its engine when it starts (bindHost from @apackdev/sdk/runtime), '
   + 'unit tests with startTestRuntime() from @apackdev/sdk/testing, and tooling with _bindEars(engine)';
 
@@ -129,18 +123,14 @@ export function afterCommit(fn: () => void): void {
   }
   _afterUnitCommit(bound, fn);
 }
-/** The bound engine's current wall-clock time in milliseconds (`clock.now()` when given, otherwise `Date.now()`) */
-export const now = onBound('now');
-export const isEntityType = onBound('isEntityType');
+
 export const getRelation = onBound('getRelation');
 export const findRelations = onBound('findRelations');
-export const updateRelation = onBound('updateRelation');
 export const removeRelation = onBound('removeRelation');
 export const getRow = onBound('getRow');
 export const getRoles = onBound('getRoles');
 export const catalog = onBound('catalog');
 export const getSchemaStats = onBound('getSchemaStats');
-export const nextLabel = onBound('nextLabel');
 export const wouldCreateCycle = onBound('wouldCreateCycle');
 
 /** A pack's operations on the bound engine, typed by its schema: what its `#generated/ears` is */

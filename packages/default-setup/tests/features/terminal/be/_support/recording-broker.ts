@@ -12,7 +12,6 @@ import type {
   ProgramStatusRecord,
   TerminalCellSize,
   TerminalColors,
-  TerminalCommand,
   TerminalCursorBlink,
   TerminalCursorStyle,
   TerminalService,
@@ -22,8 +21,6 @@ import type {
   TerminalRewind,
   TerminalSession,
   TerminalSessionSummary,
-  TerminalSignal,
-  TerminalSignalScope,
 } from '@apackdev/sdk/services';
 
 /** The options the service was opened with, whole, so a case reads the field it is about */
@@ -64,16 +61,8 @@ export interface RecordingBroker {
   readonly written: ReadonlyArray<{ id: string; data: string }>;
   /** The sessions `terminate()` was called on, in order */
   readonly terminated: readonly string[];
-  /** `pause()` and `resume()` as they were called, in order, so a case reads the sequence and not a count */
-  readonly flow: ReadonlyArray<{ id: string; kind: 'pause' | 'resume' }>;
   /** Each cursor default sent (`SetCursorDefaults`), in order, with the session it was sent to */
   readonly cursors: ReadonlyArray<{ id: string; style: TerminalCursorStyle; blink: TerminalCursorBlink }>;
-  /** The signals sent, with what each was aimed at */
-  readonly signalled: ReadonlyArray<{ id: string; signal: TerminalSignal; scope: TerminalSignalScope }>;
-  /** The pids a session was asked about, in order */
-  readonly askedOwns: ReadonlyArray<{ id: string; pid: number }>;
-  /** Says a pid is inside a session's tree, as a process it started would be */
-  declareOwned(id: string, pid: number): void;
   /**
    * Ends the shell under a session as the OS would.
    *
@@ -94,15 +83,6 @@ export interface RecordingBroker {
   targetsUnreachable(why: string | undefined): void;
   /** How many times a target was asked for anything while it could not be reached */
   readonly refusedByTarget: number;
-  /**
-   * What the session's shell will report as its directory when asked.
-   *
-   * **The broker is the authority on the markers**, so this is where a reported directory comes from: it
-   * reads the sequence out of the stream and answers `facts()` with what it read. A case drives the app's
-   * half by emitting bytes that *say* a marker arrived and setting what the broker would then say — which
-   * is the shape the real pair has, since the app never parses those bytes itself.
-   */
-  reportsCwd(id: string, cwd: string | null): void;
   /** The session's shell reports that a command it started has ended */
   reportsCommandFinished(id: string): void;
   /**
@@ -126,8 +106,6 @@ export interface RecordingBroker {
   settleResize(id: string): void;
   /** The sessions asked to outlive the app, as `keep()` last left each */
   readonly kept: readonly string[];
-  /** The commands a session's shell will be said to have run, and what each printed */
-  reportsCommands(id: string, commands: ReadonlyArray<TerminalCommand & { output?: string }>): void;
   /** The recordings opened to be looked back through, at the grid each was last drawn at, with every moment each was asked to show */
   readonly rewound: ReadonlyArray<{ id: string; recording: string; cols: number; rows: number; sought: number[]; closed: boolean }>;
   /** Says a recording does not exist, so opening it is refused */
@@ -149,23 +127,16 @@ export function recordingBroker({
   const resized: Array<{ id: string; cols: number; rows: number; cell?: TerminalCellSize }> = [];
   const written: Array<{ id: string; data: string }> = [];
   const terminated: string[] = [];
-  const flow: Array<{ id: string; kind: 'pause' | 'resume' }> = [];
   const cursors: Array<{ id: string; style: TerminalCursorStyle; blink: TerminalCursorBlink }> = [];
-  const signalled: Array<{ id: string; signal: TerminalSignal; scope: TerminalSignalScope }> = [];
-  const askedOwns: Array<{ id: string; pid: number }> = [];
-  const owned = new Map<string, Set<number>>();
   const listening = new Map<string, TerminalListeners>();
   const refusals = new Map<number, string>();
   const refusedTerminations = new Map<string, string>();
-  const reportedCwds = new Map<string, string | null>();
   const statuses = new Map<string, readonly ProgramStatusRecord[]>();
-  const finishedCommands = new Map<string, number>();
   /** Sessions whose next resize is held, and what releases each */
   const deferredResizes = new Map<string, () => void>();
   const heldResizes = new Map<string, Promise<void>>();
   const live = new Set<string>();
   const kept = new Set<string>();
-  const commandsOf = new Map<string, ReadonlyArray<TerminalCommand & { output?: string }>>();
   const rewound: Array<{ id: string; recording: string; cols: number; rows: number; sought: number[]; closed: boolean }> = [];
   let rewindRefusal: string | undefined;
   let unreachable: string | undefined;
@@ -202,11 +173,11 @@ export function recordingBroker({
       await held;
     },
     facts: async () => ({
-      cwd: reportedCwds.get(id) ?? null,
+      cwd: null,
       command: null,
       running: false,
       outcome: null,
-      finished: finishedCommands.get(id) ?? 0,
+      finished: 0,
       vouched: false,
       refused: 0,
       statuses: statuses.get(id) ?? [],
@@ -214,23 +185,12 @@ export function recordingBroker({
     setCursorDefaults: async (style: TerminalCursorStyle, blink: TerminalCursorBlink) => {
       cursors.push({ id, style, blink });
     },
-    pause: async () => {
-      flow.push({ id, kind: 'pause' });
-    },
-    resume: async () => {
-      flow.push({ id, kind: 'resume' });
-    },
-    // **Its own process is inside its tree**, which is the edge a walk gets wrong by starting a hop up;
-    // anything else is one a case declared
-    owns: async (pid: number) => {
-      askedOwns.push({ id, pid });
-      return pid === handlePid || (owned.get(id)?.has(pid) ?? false);
-    },
-    signal: async (signal, scope) => {
-      signalled.push({ id, signal, scope });
-    },
-    commands: async () => (commandsOf.get(id) ?? []).map(({ output: _output, ...command }) => command),
-    commandOutput: async (command: number) => commandsOf.get(id)?.find((one) => one.id === command)?.output ?? null,
+    pause: async () => {},
+    resume: async () => {},
+    owns: async (pid: number) => pid === handlePid,
+    signal: async () => {},
+    commands: async () => [],
+    commandOutput: async () => null,
     keep: async (keeping: boolean) => {
       if (keeping) kept.add(id);
       else kept.delete(id);
@@ -297,7 +257,7 @@ export function recordingBroker({
         kept: kept.has(id),
         recorded: opened.find((one) => one.id === id)?.options.record !== undefined,
         title: null,
-        cwd: reportedCwds.get(id) ?? null,
+        cwd: null,
         command: null,
         running: false,
         statuses: statuses.get(id) ?? [],
@@ -343,22 +303,13 @@ export function recordingBroker({
     written,
     terminated,
     adopted,
-    flow,
     cursors,
-    signalled,
-    askedOwns,
     rewound,
     get kept() {
       return [...kept];
     },
-    reportsCommands: (id, commands) => {
-      commandsOf.set(id, commands);
-    },
     refuseRewind: (why = 'there is no recording to look back through') => {
       rewindRefusal = why;
-    },
-    declareOwned: (id, pid) => {
-      owned.set(id, (owned.get(id) ?? new Set()).add(pid));
     },
     get live() {
       return [...live];
@@ -385,12 +336,7 @@ export function recordingBroker({
     refuseTerminate: (id, why = 'the broker would not end the session') => {
       refusedTerminations.set(id, why);
     },
-    reportsCwd: (id, cwd) => {
-      reportedCwds.set(id, cwd);
-    },
-    // Both halves of the fact: what `facts()` answers afterwards, and the event that says it happened
     reportsCommandFinished: (id) => {
-      finishedCommands.set(id, (finishedCommands.get(id) ?? 0) + 1);
       listenersFor(id).onEvent?.({ kind: 'commandFinished', outcome: { kind: 'exited', code: 0 } });
     },
     deferResize: (id) => {

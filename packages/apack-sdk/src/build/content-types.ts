@@ -1,33 +1,6 @@
 import type { ContentFormatConfig } from '../framework/declaration-types.ts';
 import type { ContentItem } from '../content/item-types.ts';
 
-/** What the head of a file of default-setup's `src/content/actions` says. Goes with the last of those, and `PromptMeta` with them */
-export interface ActionMeta {
-  label: string;
-  description?: string;
-  category?: string;
-  input: Record<string, object>;
-  output?: unknown;
-}
-
-export interface PromptMeta {
-  label: string;
-  description?: string;
-  category?: string;
-  inputs: Record<string, object>;
-  outputSchema?: unknown;
-}
-
-export interface ValidationError {
-  path: string;
-  message: string;
-}
-
-export interface ValidationResult {
-  valid: boolean;
-  errors: ValidationError[];
-}
-
 /** Where a field's value comes from in a markdown item */
 export type ContentFieldSource = 'body' | 'filename' | 'path' | `frontmatter.${string}`;
 

@@ -229,8 +229,8 @@ describe('the database write lock', () => {
   });
 
   // Node runs no `exit` handler for a signal, so without the interrupt handlers Ctrl-C on any `apack db`
-  // command left the lock behind and the next reader had to work out that its holder was gone. Only SIGKILL
-  // can still do that, and nothing can catch it.
+  // command would leave the lock behind, for the next reader to work out that its holder is gone. Only SIGKILL
+  // does that, and nothing can catch it.
   it.skipIf(process.platform === 'win32').each(POSIX_INTERRUPTS)(
     'releases the lock when the tool is interrupted with POSIX %s',
     async (signal) => {
@@ -257,8 +257,8 @@ describe('the database write lock', () => {
     expect(findDatabaseWriter(dir)).toBe(`after forced termination (pid ${process.pid})`);
   });
 
-  // The lock existed to keep two tools off one database and did not: it read "nothing holds it", then
-  // wrote, and every racer did both in turn. Six for six, before `wx` made the create the acquisition.
+  // Reading "nothing holds it" and then writing would let in every one that read before the first wrote, so `wx` makes
+  // the create the acquisition
   it('is taken by one of several tools that ask for it at the same moment', async () => {
     const dir = tempDir('write-lock-');
     const start = path.join(dir, 'GO');

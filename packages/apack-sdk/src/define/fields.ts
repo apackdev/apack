@@ -143,7 +143,7 @@ export function choice<const K extends string, D extends NoInfer<K> | undefined 
   );
 }
 
-/** The id of another entity: `thread: id('Thread')`, or of one of several types: `id('Thread', 'Note')` */
+/** The id of another entity: `thread: id('Thread')`, or of one of several types: `id('Thread', 'Document')` */
 export function id<E extends string>(...of: readonly E[]): Field<IdOf<E>> {
   const types = of.toSorted();
   return field<IdOf<E>, undefined>({ type: 'ref', to: types }, { 'type': 'string', 'x-entity': of.length > 0 ? types : undefined }, {});

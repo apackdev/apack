@@ -19,7 +19,7 @@ import { recordIsStale } from '../process-liveness.ts';
 /**
  * The one address a pack's dev server listens on and is reached at. An address, not `localhost`: a name resolves to
  * both loopback families, and Node races the two with a 250ms attempt each, so a busy machine fails a connection
- * to a server that is listening. Every client builds its URL from this, as the API's do from `API_HOST`.
+ * to a server that is listening. Every client builds its URL from this.
  */
 export const DEV_SERVER_HOST = '127.0.0.1';
 

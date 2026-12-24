@@ -4,8 +4,6 @@ export type { AppSettings, AppAddress, AppPersonalInfo, AppProject } from './app
 export { settingsTargetPath } from './settings.ts';
 export type {
   SettingUpdate,
-  SettingsPath,
-  SettingsValue,
   ReadonlySettingsHandle,
   SettingsHandle,
   SettingsTarget,
@@ -15,7 +13,6 @@ export type {
   SettingsSnapshot,
   SettingsProblem,
   SettingsRecovery,
-  SettingsRecoveryVersion,
   SettingsRecoveryRequest,
   SettingsWriteResult,
 } from './settings.ts';

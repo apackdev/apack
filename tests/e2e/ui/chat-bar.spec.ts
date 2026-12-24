@@ -1,7 +1,12 @@
+import type { Page } from '@playwright/test';
 import { test, expect } from '@apackdev/testing';
 import { PAGES, treeOf } from '../pages-window.ts';
 
 // What stands beside what is a matter of layout, which only a real window works out
+
+const chatIn = (page: Page) => page.getByRole('region', { name: 'Chat', exact: true });
+const newThreadIn = (page: Page) => chatIn(page).getByRole('button', { name: /^New\s+thread$/ });
+
 test('cuts the name of the open thread off where the bar under the chat has no room for it', async ({ app, appPage }) => {
   await app.navigate('default-setup/threads');
   const topic = `A name longer than the bar is wide, ${'and then longer '.repeat(15)}still`;
@@ -15,9 +20,8 @@ test('cuts the name of the open thread off where the bar under the chat has no r
 
   const title = appPage.getByRole('button', { name: `${topic}: show its artifacts` });
   await expect(title).toBeVisible();
-  const newThread = appPage.getByRole('region', { name: 'Chat', exact: true }).getByRole('button', { name: /^New\s+thread$/ });
   const edges = async () => {
-    const [name, next] = [await title.boundingBox(), await newThread.boundingBox()];
+    const [name, next] = [await title.boundingBox(), await newThreadIn(appPage).boundingBox()];
     return { end: name!.x + name!.width, start: next!.x };
   };
   await expect.poll(async () => (({ end, start }) => end <= start)(await edges()), 'the name ends before the button after it').toBe(true);
@@ -27,7 +31,7 @@ test('cuts the name of the open thread off where the bar under the chat has no r
 // What has the focus hears each key before the window does, as only the app puts them together
 test('hears the keys of the chat in the middle of a message, and from another surface', async ({ app, appPage }) => {
   await app.navigate(PAGES);
-  const chat = appPage.getByRole('region', { name: 'Chat', exact: true });
+  const chat = chatIn(appPage);
   const message = chat.getByRole('textbox', { name: 'Message Agent' });
   await message.fill('Ship it');
 
@@ -48,4 +52,33 @@ test('hears the keys of the chat in the middle of a message, and from another su
     }
   }
   await expect(message).toHaveText('Ship it');
+});
+
+test('is what is left of a chat that is shut, whole at the foot of the window', async ({ app, appPage }) => {
+  await app.navigate('default-setup/threads');
+  const chat = chatIn(appPage);
+  const divider = appPage.getByRole('separator', { name: 'Resize main area' });
+  const at = async (of: typeof chat) => (await of.boundingBox())!;
+  await expect(newThreadIn(appPage)).toBeVisible();
+
+  const { x, y, width, height } = await at(divider);
+  const pointer = { x: x + width / 2, y: y + height / 2 };
+  await appPage.mouse.move(pointer.x, pointer.y);
+  await appPage.mouse.down();
+  await appPage.mouse.move(pointer.x, pointer.y - 120, { steps: 6 });
+  await appPage.mouse.up();
+  await expect
+    .poll(async () => Math.abs((await at(divider)).y - (y - 120)), 'the edge between them stays under the pointer')
+    .toBeLessThan(2);
+
+  await divider.click();
+  const foot = await appPage.evaluate(() => innerHeight);
+  await expect.poll(async () => (await at(chat)).height, 'nothing but the bar is left').toBeLessThan(60);
+  const [bar, button] = [await at(chat), await at(newThreadIn(appPage))];
+  expect(Math.round(bar.y + bar.height)).toBe(foot);
+  expect(button.y).toBeGreaterThanOrEqual(bar.y);
+  expect(button.y + button.height).toBeLessThanOrEqual(foot);
+
+  await newThreadIn(appPage).click();
+  await expect.poll(async () => (await at(chat)).height, 'a new thread has room to be written in').toBeGreaterThan(180);
 });

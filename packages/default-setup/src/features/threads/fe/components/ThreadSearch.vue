@@ -7,7 +7,7 @@
     <p v-else-if="failure" role="alert" class="px-3 py-1 text-xs text-danger">Couldn’t search: {{ failure }}</p>
     <EmptyState
       v-else-if="hits?.length === 0"
-      title="Nothing matches"
+      :title="`Nothing matches “${text.trim()}”`"
       text="No name, short code or message has these words."
       :icon="SearchX"
     />

@@ -78,7 +78,7 @@
             :save="(prompts) => threadsSettings.set({ path: ['chat', 'quickPrompts'], value: prompts })"
             :insert-on-number-key="settings?.chat.quickPromptNumberKeyInserts ?? true"
             :anchor="promptsAnchor"
-            :chat-text="() => field?.editor?.view.dom ?? null"
+            :chat-text="chatText"
             :shortcut="shortcuts['quick-prompts']"
           />
           <IconButton
@@ -171,6 +171,8 @@ const emit = defineEmits<{
   'open-picture': [src: string];
   'show-folder': [];
   'close-quick-prompts': [];
+  /** Something is written in it by a key from anywhere in the window, which the user is to see */
+  show: [];
 }>();
 
 const threadsSettings = useSettings('threads');
@@ -301,6 +303,11 @@ watch(promptsAnchor, (anchor) => {
 watch(isPromptsOpen, (isOpen) => {
   if (!isOpen && props.quickPromptsAt) emit('close-quick-prompts');
 });
+/** The text one goes into that was taken with no other text to put it in */
+function chatText() {
+  emit('show');
+  return field.value?.editor?.view.dom ?? null;
+}
 
 // ─── Speaking ───────────────────────────────────────────────────────
 const {
@@ -319,7 +326,11 @@ const {
 // It listens for as long as its keys are held, and where its button was pressed until another key is
 watch(
   () => props.isDictating,
-  (isHeld) => void (isHeld ? startSpeech() : stopSpeech()),
+  (isHeld) => {
+    if (!isHeld) return void stopSpeech();
+    emit('show');
+    void startSpeech();
+  },
 );
 const onKeyup = () => isListening.value && void stopSpeech();
 onMounted(() => window.addEventListener('keyup', onKeyup));
@@ -328,6 +339,7 @@ onUnmounted(() => window.removeEventListener('keyup', onKeyup));
 // ─── Escape, and going back ─────────────────────────────────────────
 const isGoingBack = ref(false);
 function goBack() {
+  emit('show');
   // The list takes the keys of the text
   focus();
   isGoingBack.value = true;

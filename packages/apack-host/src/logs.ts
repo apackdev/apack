@@ -1,11 +1,9 @@
 /**
  * The app's log files on disk, and the cap that keeps them from taking the machine with them.
  *
- * electron-log rotates its own `main.log` at 10 MB, but the app appends four more files beside it —
- * `app-events.log` and `main.jsonl` from the API and main processes, `renderer.jsonl` and `renderer.log`
- * from the renderer — and those went through a plain `appendFileSync` with no limit at all. They grow for
- * as long as the app is ever run: one machine reached 23 GB in the test environment and 900 MB in the
- * installed app.
+ * electron-log rotates its own `main.log` at 10 MB. The app writes four more beside it, `app-events.log` from the API
+ * and `main.jsonl`, `renderer.jsonl` and `renderer.log` from the main process, for as long as it is ever run, so each
+ * line of those goes through here.
  */
 import * as fs from 'node:fs';
 import * as path from 'node:path';

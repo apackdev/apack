@@ -22,13 +22,6 @@ export const placeIn = <Id>(list: readonly Id[], id: Id): string | undefined => 
   return index === -1 ? undefined : `${index + 1} of ${list.length}`;
 };
 
-/** The index `by` steps from an item's own, or undefined past either end */
-export const stepIn = <Id>(list: readonly Id[], id: Id, by: number): number | undefined => {
-  const from = list.indexOf(id);
-  const to = from + by;
-  return from === -1 || to < 0 || to >= list.length ? undefined : to;
-};
-
 /** A list with the item at `from` at `to` instead */
 export function moved<Item>(list: readonly Item[], from: number, to: number): Item[] {
   const items = [...list];

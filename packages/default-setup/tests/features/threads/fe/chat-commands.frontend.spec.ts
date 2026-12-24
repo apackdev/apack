@@ -35,7 +35,7 @@ async function openChat() {
     send,
     canvas: () => shell.read()!.data.panelSizes.canvasHeight,
     async giveCanvas(size: number) {
-      shell.send({ type: 'RESIZE_PANEL', panel: 'canvas', size });
+      shell.stateSystem.send({ ref: 'host/application' }, { type: 'RESIZE_PANEL', panel: 'canvas', size });
       await nextTick();
     },
   };

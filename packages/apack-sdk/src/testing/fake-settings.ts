@@ -44,8 +44,8 @@ function setIn(node: Record<string, unknown>, path: readonly string[], value: un
 }
 
 /**
- * A `SettingsPort` over an in-memory document, for a test that renders a component using `useAppSettings`,
- * `useFeatureSettings` or an explicitly injected `useSettingsSave(settings)`:
+ * A `SettingsPort` over an in-memory document, for a test that renders a component using its pack's `useSettings`,
+ * `useAppSettings` or an explicitly injected `useSettingsSave(settings)`:
  *
  *     const settings = fakeSettings({ app: { projects: [] }, features: {} });
  *     afterAll(startFeTestRuntime({ settings }));

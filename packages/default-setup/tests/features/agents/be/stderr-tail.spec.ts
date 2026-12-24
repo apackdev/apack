@@ -1,8 +1,8 @@
 // What a long-lived child's stderr costs to keep.
 //
-// A streaming agent child runs for as long as the conversation does, and every chunk it wrote to stderr was
-// retained in an array. It is kept for one reason — a post-mortem when the child exits badly — and the
-// useful part of that is the end, so the tail is bounded and what falls off is counted rather than hidden.
+// A streaming agent child runs for as long as the conversation does. What it writes to stderr is kept for one reason, a
+// post-mortem when the child exits badly, and the useful part of that is the end, so the tail is bounded and what falls
+// off is counted rather than hidden.
 import { describe, expect, it } from 'vitest';
 import { createStderrTail } from '#features/agents/be/stderr-tail.ts';
 

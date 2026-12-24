@@ -3,7 +3,7 @@
 **Status: done, closed 2026-11-19.** See Outcome; the text above it is the plan as written. Owners: the terminal broker (`spankyed/apack-terminal`),
 the host's broker client and terminal service (`packages/apack-host`), the SDK's terminal contract
 (`packages/apack-sdk`) and the Code feature (`packages/default-setup/src/features/code`).
-[The second goal](../../goals/goal-needs-you.md) builds on Phases 1 to 3 of this one.
+[The second goal](goal-needs-you.md) builds on Phases 1 to 3 of this one.
 
 Written so that an implementer who did not write it can finish it. Every seam is named with a file and a line,
 read at the commits under Verified seams. Re-read each before editing.
@@ -66,7 +66,7 @@ In:
 Out:
 
 - **One list across terminals and threads, the dock badge, a jump hotkey.** That is
-  [the second goal](../../goals/goal-needs-you.md).
+  [the second goal](goal-needs-you.md).
 - **Answering a blocked program from outside its terminal.** The app never types for the person
   (Decision D7).
 - **Reading an agent's state off its screen.** A program that sends no reports has no status here. The

@@ -103,7 +103,7 @@ describe('a marker, which hides what it sums up', () => {
  * `props.blockId` is what the component asks `entryDetails` for, so a block copied with the id it was read
  * under asks about a row in the thread it came from — one that is gone the moment that thread is deleted,
  * and one an import's database never had. And a read leaves `details` out on purpose, so a fork or an
- * export that copied what it read dropped every tool call's input and output silently.
+ * export that copied what it read would drop every tool call's input and output silently.
  */
 it("gives a copied block its own row and keeps its entries' details", () => {
   const source = thread();

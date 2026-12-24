@@ -36,8 +36,8 @@ export interface FormatApplierOptions {
 
 const DEFAULT_REL_KIND = 'contains';
 /** Which item a written entity came from, independent of fields a user can change (a renamed entity keeps it) */
-export const CONTENT_KEY = 'contentKey' as EARS.AttrKind;
-export const CONTENT_HASH = 'contentHash' as EARS.AttrKind;
+const CONTENT_KEY = 'contentKey' as EARS.AttrKind;
+const CONTENT_HASH = 'contentHash' as EARS.AttrKind;
 const MEDIA_LINK_RE = /!\[([^\]]*)\]\((media\/([^)]+))\)/g;
 
 function fieldsOf(record: ContentItem): Record<string, unknown> {
@@ -52,7 +52,7 @@ function trackedFieldNames(record: ContentItem): string[] {
 }
 
 /** The digest every hash here is taken with: one for a whole item, one per part */
-export function hashValues(values: unknown[]): string {
+function hashValues(values: unknown[]): string {
   return crypto.createHash('sha256').update(JSON.stringify(values)).digest('hex').slice(0, 16);
 }
 
@@ -70,7 +70,7 @@ function fieldParts(id: EARS.EntityId, fields: string[]): Record<string, string>
 }
 
 /** The content key an entity was written under — read through the trash, as a row is — or undefined when none was */
-export const contentKeyOf = (id: EARS.EntityId): string | undefined => ears().getAttr(id, CONTENT_KEY) as string | undefined;
+const contentKeyOf = (id: EARS.EntityId): string | undefined => ears().getAttr(id, CONTENT_KEY) as string | undefined;
 
 /**
  * The parts of a recorded item whose value in the database is no longer what we wrote.
@@ -180,7 +180,7 @@ export function contentEntity(entityType: string | undefined, key: string): Cont
  * difference between the keys the last apply wrote and the keys this pack ships — and the walk is full of
  * decisions that stop it short of an item it means to keep.
  */
-export const defineKey = (ctx: ApplyContext, key: string): void => {
+const defineKey = (ctx: ApplyContext, key: string): void => {
   ctx.applied?.defined.add(key);
 };
 
@@ -191,7 +191,7 @@ export const defineKey = (ctx: ApplyContext, key: string): void => {
  * carrying that forward is the caller's — so this is not the counterpart of `defineKey`, which fires for
  * every key the content declares whatever the outcome.
  */
-export const recordApplied = (ctx: ApplyContext, key: string, item: AppliedItem): void => {
+const recordApplied = (ctx: ApplyContext, key: string, item: AppliedItem): void => {
   ctx.applied?.written.set(key, item);
 };
 

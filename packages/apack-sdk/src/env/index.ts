@@ -190,7 +190,7 @@ export type AppProcessEnv = Record<(typeof APP_PROCESS_ENV_VARS)[number], string
  * have, and because it sets `NODE_OPTIONS` itself for a source run — a user's shell inheriting
  * `--conditions=@apackdev/source` is this repo's own development setup leaking into their machine.
  */
-export const BLOCKED_LOADER_VARS = ['NODE_OPTIONS', 'LD_PRELOAD', 'LD_LIBRARY_PATH', 'DYLD_INSERT_LIBRARIES', 'DYLD_LIBRARY_PATH'] as const;
+const BLOCKED_LOADER_VARS = ['NODE_OPTIONS', 'LD_PRELOAD', 'LD_LIBRARY_PATH', 'DYLD_INSERT_LIBRARIES', 'DYLD_LIBRARY_PATH'] as const;
 
 /**
  * `env` without the variables the app set on its own process, and without the loader variables above.

@@ -111,7 +111,11 @@ describe('a spec that lists the files of the repository', () => {
     const { importedFiles } = ts.preProcessFile(fs.readFileSync(file, 'utf8'));
     const shared = importedFiles.filter(({ fileName }) => fileName.includes('_support/'));
     const options = { moduleResolution: ts.ModuleResolutionKind.Bundler, allowImportingTsExtensions: true };
-    return shared.some(({ fileName }) => lists(ts.resolveModuleName(fileName, file, options, ts.sys).resolvedModule!.resolvedFileName));
+    return shared.some(({ fileName }) => {
+      const { resolvedModule } = ts.resolveModuleName(fileName, file, options, ts.sys);
+      if (!resolvedModule) throw new Error(`${path.relative(REPO_ROOT, file)} imports ${fileName}, and no such file is there`);
+      return lists(resolvedModule.resolvedFileName);
+    });
   };
 
   it('is in the half that runs again after a change to any of them', () => {
@@ -139,6 +143,14 @@ describe('a spec that lists the files of the repository', () => {
     const file = path.join(temporary.path, 'a.spec.ts');
     fs.writeFileSync(file, text);
     expect(lists(file)).toBe(expected);
+  });
+
+  // As two branches leave one that join without a conflict: the one removes a module, and the other adds a spec with it
+  it('is named with what it imports, when that is gone', () => {
+    using temporary = fs.mkdtempDisposableSync(path.join(os.tmpdir(), 'spec-placement-'));
+    const file = path.join(temporary.path, 'a.spec.ts');
+    fs.writeFileSync(file, "import { answered } from './_support/gone.ts';");
+    expect(() => lists(file)).toThrow(/a\.spec\.ts imports \.\/_support\/gone\.ts, and no such file is there/);
   });
 });
 

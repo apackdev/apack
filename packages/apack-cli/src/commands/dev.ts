@@ -265,7 +265,7 @@ export async function holdSession(args: string[], target: 'app' | 'pack') {
     await session(args, hooks, target);
   } catch (error) {
     // The signals have their own handlers; this is every other way a session ends, and it is the one
-    // that happens while developing — a pack that fails to build used to exit through the CLI's error
+    // that happens while developing: a pack that fails to build would exit through the CLI's error
     // handler and leave an ephemeral profile behind
     await hooks.teardown?.();
     throw error;
@@ -315,9 +315,9 @@ async function session(args: string[], hooks: SessionHooks, target: 'app' | 'pac
   /**
    * What this session holds, and what letting go of it means (`app/dev-hold.ts` owns the order).
    *
-   * Taken here rather than once the dev server is up, because the ten seconds before that — the build, the
-   * launch, the install — are exactly when someone presses Ctrl-C, and an ephemeral profile interrupted
-   * there used to be left on disk. Each resource is handed over as it arrives.
+   * Taken here rather than once the dev server is up, because the time before that — the build, the launch,
+   * the install — is exactly when someone presses Ctrl-C, and an ephemeral profile interrupted there would be
+   * left on disk. Each resource is handed over as it arrives.
    */
   const hold = createDevHold({
     removeMarker: (packId) => removeDevServerMarker(userDataDir, packId),

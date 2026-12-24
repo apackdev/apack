@@ -1,16 +1,14 @@
 # Goal: one list of what needs the person
 
-**Status: in work, 2026-12-23, by a shorter way than D1 and D2.** A feature offers what needs the person as its live
-view `attention` (`defineFeature`), so nothing is raised, settled or replaced by hand, and no service holds a list. The
-window's half is built: the list in the toolbar and in the palette, the key for the next one, the notification, the
-badge and the two settings. So are the feeders: the terminals and the agents offer what they wait for. Phase 5 is driven
-for the terminals. An agent's request can be driven now, for the chat runs on the `agents` feature since the same day
-([the handoff](#current-handoff)). The plan below is as it was written on 2026-11-16, but for its handoff and [where the
-result differs](#where-the-result-differs). [The terminal program status
-goal](../archive/goals/goal-terminal-program-status.md), whose Phases 1 to 3 this one waited for, is done. Owners: a new
-host service (`packages/apack-sdk`, `packages/apack-host`), the shell (`packages/apack-host/src/features/application`,
-`packages/renderer/src/views/layout`), Electron main and preload, and two feeders in `packages/default-setup` (the Code
-feature and the Threads feature).
+**Status: done, 2026-12-23, by a shorter way than D1 and D2.** A feature offers what needs the person as its live view
+`attention` (`defineFeature`), so nothing is raised, settled or replaced by hand, and no service holds a list. [The
+outcome](#outcome-2026-12-23) says what holds each part and what nobody has seen yet: a notification and the badge on a
+desktop, which [the release guide](../../references/RELEASE.md#code-signing--notarization) asks of the next signed
+build. The plan is as it was written on 2026-11-16; [where the result differs](#where-the-result-differs) goes over it.
+[The terminal program status goal](goal-terminal-program-status.md), whose Phases 1 to 3 this one waited for, is done.
+Owners: the shell (`packages/apack-host/src/features/application/fe/attention.ts`), the window's frame
+(`packages/renderer/src/views/attention`), main (`packages/main/src/modules/attention.ts`), and the features in
+`packages/default-setup` that offer it: `terminal`, `agents` and `flows`.
 
 Written so that an implementer who did not write it can finish it. Seams were read at monorepo
 `c7d4ec6ce5`; re-read each before editing.
@@ -35,9 +33,12 @@ Written so that an implementer who did not write it can finish it. Seams were re
   what was listed stays: an empty list would take the notification away for good. Choosing one sends Code
   `SHOW_TERMINAL`. The terminals' own notification went with its setting `terminalStatusNotification`, so what needs the
   person is told of by one switch, that of the app.
-- **D10.** The `agents` feature offers it, not the threads: an agent's request is on the row of its turn, and is gone from it
-  once it is answered or cancelled, or the turn ends. A plan to agree to is a `permission`, as an action is. Choosing one opens
-  the message in its thread. Nothing asks whether onboarding is complete, for no turn of an agent is part of it.
+- **D10.** The `agents` feature offers it, not the threads: an agent's request is on the row of its turn, and is gone
+  from it once it is answered or cancelled, or the turn ends. A plan to agree to is a `permission`, as an action is.
+  Choosing one opens the message in its thread. Nothing asks whether onboarding is complete, for no turn of an agent is
+  part of it.
+- **A third feeder.** The `flows` feature offers what a step of a flow tells the person, and that a flow which started by
+  itself failed, each until its run was looked at. The list took no change for it.
 
 ## Prompt
 
@@ -124,10 +125,10 @@ At monorepo `c7d4ec6ce5`:
 - **Windows and focus in main:** `packages/main/src/modules/WindowManager.ts` holds the windows. Nothing asks which of them
   has the focus: a window asks for a notification only while it has none. Nothing sets a dock badge.
 - **Opening a surface from data:** `untypedOpenSurface(ref, event?)`, `@apackdev/sdk/fe`.
-- **Terminal feeder:** what [the first goal](../archive/goals/goal-terminal-program-status.md) adds to
-  the `terminal` feature (`packages/default-setup/src/features/terminal/be/{statuses,system}.ts`): each
-  terminal's status set, its seen mark, and the notification its frontend raises. The Code surface's
-  inbox is `fe/contract.ts:143`; it has no event that shows one terminal by id.
+- **Terminal feeder:** what [the first goal](goal-terminal-program-status.md) adds to the `terminal` feature
+  (`packages/default-setup/src/features/terminal/be/{statuses,system}.ts`): each terminal's status set, its seen mark,
+  and the notification its frontend raises. The Code surface's inbox is `fe/contract.ts:143`; it has no event that shows
+  one terminal by id.
 - **Thread feeder:** an agent's request is a message with an input block, written by
   `sendBlockMessage` (`packages/default-setup/src/features/threads/be/services/chat.ts:80`). It is
   unanswered while the message has no `blockResponse`, which `updateMessageState` (`:228`) writes. The
@@ -262,7 +263,7 @@ Done when: those pass.
 
 ### Phase 4. The feeders
 
-First confirm [the first goal](../archive/goals/goal-terminal-program-status.md)'s Phases 1 to 3 are merged.
+First confirm [the first goal](goal-terminal-program-status.md)'s Phases 1 to 3 are merged.
 
 - Add the Code surface inbox event that shows one terminal by id, and use it as the target.
 - The terminal feeder, by D9. Remove the first goal's frontend notification and its
@@ -309,21 +310,35 @@ Done when, recorded in the evidence:
 - No timer decides when an item is raised, shown or settled. `since` is shown and sorted on only.
 - The service holds no knowledge of terminals or threads. A third feeder needs no change to it.
 
-## Current handoff
+## Outcome (2026-12-23)
 
-- **Source:** the whole of it, D3 to D12.
-- **Next:** the half of Phase 5 that an agent has part in: its request beside a terminal's, in the order they have
-  waited, and its message opened by choosing it and by the key.
-- **Seen in the real app,** 2026-12-23, with hidden windows and a stand-in for Electron's `Notification`. The programs
-  of two terminals asked, one while the person was in the app and one while they were not: both in the list and the
-  count, the longest first, and one notification, for the second. A click on it went to its terminal, with the keyboard.
-  A popout's palette listed the same two. A restart of the API left both where they were, and the notification with
-  them, told of no second time. The key, pressed from the middle of a message, went to the first, an answer took it from
-  both windows, and the badge went from 2 to none.
-- **Seen by nobody:** a notification and the badge on a desktop. macOS asks the person at the first notification, and
-  refused it to the Electron that the source runs on (`UNErrorDomain error 1`), so both are to be looked at in a signed
-  build.
-- **Proven:** by the specs of the shell, main and the window: the order, the key, a notification for each while nobody is
-  in the app and where its click leads, the count, and what each setting leaves out. By those of the two features: what
-  each lists, that it goes when it no longer waits, and what makes it another one. `tests/e2e/ui/attention.spec.ts` holds a
-  terminal's way through the real app: listed, gone to by the key, answered and gone.
+Each window has one list of what needs the person, out of what every feature offers: in the toolbar with a count, in the
+palette, and gone through with one key. While nobody is in the app each new item is a notification that leads to it, and
+the app's icon has the number of those that wait.
+
+| Phase | Disposition | What holds it |
+|---|---|---|
+| 1. The service | Not needed: a feature's view takes its place (D1, D2, D12) | `packages/apack-host/tests/views/view-host.spec.ts`, `packages/apack-sdk/tests/define/pack-definition.spec.ts` |
+| 2. The list | Done | `packages/apack-host/tests/features/application/fe/attention.spec.ts`, `packages/renderer/tests/views/attention/attention-button.spec.ts` |
+| 3. The notification and the badge | Done | `packages/main/tests/attention.spec.ts`, and the shell's spec for what each setting leaves out |
+| 4. The feeders | Done, and a third | `terminal/be/asks-for-the-person.spec.ts`, `agents/be/commands.spec.ts` and `flows/model/notices.spec.ts` in `packages/default-setup/tests/features` |
+| 5. The real app | Driven for the terminals; an agent's request by an end-to-end spec | `tests/e2e/ui/attention.spec.ts`, `tests/e2e/ui/chat.spec.ts` |
+
+**Seen in the real app,** with hidden windows and a stand-in for Electron's `Notification`. The programs of two terminals
+asked, one while the person was in the app and one while they were not: both in the list and the count, the longest
+first, and one notification, for the second. A click on it went to its terminal, with the keyboard. A popout's palette
+listed the same two. A restart of the API left both where they were, and the notification with them, told of no second
+time. The key, pressed from the middle of a message, went to the first, an answer took it from both windows, and the badge
+went from 2 to none.
+
+**Not seen:**
+
+- A notification and the badge on a desktop. macOS asks the person at the first notification, and refused it to the
+  Electron that the source runs on (`UNErrorDomain error 1`), so both are to be looked at in a signed build.
+- An agent's request beside a terminal's. Each goes its way through the real app by itself in the two end-to-end specs:
+  listed, gone to by the key, answered and gone. That what waited longest comes first, whichever feature it is of, is held
+  by the shell's spec.
+- A restart of the API while an agent asks. That its request waits on, and that its answer is taken up in a new turn, is
+  held by `packages/default-setup/tests/features/agents/be/answers.spec.ts`.
+
+The checks and the guides that [Closing](#closing) names are those of the rework it came in.

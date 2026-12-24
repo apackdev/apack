@@ -1,11 +1,12 @@
 // What a person does with pages in the real app, over two launches on the same data: what was typed is there after the app was
-// closed, a page moves under another by the keys, goes to the trash and comes back to where it was.
+// closed, a page moves under another by the keys, goes to the trash and comes back to where it was. A hundred more of them
+// leave the chat its half of the window.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { createAppDriver, launchApp, waitForAppReady, type LaunchedApp } from '@apackdev/testing';
-import { PAGES, panelOf, roomUnderTree, rowOf, textOf, titleOf, treeOf } from '../pages-window.ts';
+import { canvasOf, PAGES, panelOf, roomUnderTree, rowOf, textOf, titleOf, treeOf } from '../pages-window.ts';
 
 /** Makes a page and types into it, as a person does: its name first, which is selected, and then its text */
 async function write(page: Page, name: string, words: string) {
@@ -18,7 +19,7 @@ async function write(page: Page, name: string, words: string) {
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
 }
 
-test('a page outlives the app, moves under another, and comes back from the trash', async () => {
+test('a page outlives the app, moves under another, comes back from the trash, and many leave the chat its height', async () => {
   // Each close is bounded by the app's work rather than this clock (`launchApp`'s, which is `closeApp`). None keeps Chromium's
   // profile: the second launch reads what the backend stored
   test.setTimeout(0);
@@ -29,19 +30,19 @@ test('a page outlives the app, moves under another, and comes back from the tras
     await waitForAppReady(app.page);
     const driver = createAppDriver(app.page, test.info().outputDir, app.app.process().pid);
     await driver.navigate(PAGES);
-    return app.page;
+    return { page: app.page, driver };
   };
   const close = async () => {
     await app?.close({ keepProfile: false });
     app = undefined;
   };
   try {
-    const first = await open();
+    const { page: first } = await open();
     await write(first, 'Recipes', 'What we cook');
     await write(first, 'Bread', 'Flour, water and time');
     await close();
 
-    const page = await open();
+    const { page, driver } = await open();
     await rowOf(page, 'Bread').click();
     await expect(titleOf(page)).toHaveValue('Bread');
     await expect(textOf(page)).toHaveText('Flour, water and time');
@@ -60,6 +61,14 @@ test('a page outlives the app, moves under another, and comes back from the tras
     await expect(rowOf(page, 'Bread')).toHaveAttribute('aria-level', '2');
     await rowOf(page, 'Bread').click();
     await expect(textOf(page)).toHaveText('Flour, water and time');
+
+    // How many rows there are decides nothing about the window's height. Where it does, all of them are laid out again for each
+    // letter typed beside them
+    await expect(canvasOf(page)).toBeVisible();
+    const canvas = await canvasOf(page).boundingBox();
+    await driver.ask(PAGES, 'addPages', { files: Array.from({ length: 100 }, (_, at) => ({ name: `Page ${at}.md`, text: '' })) });
+    await expect(rowOf(page, 'Page 99')).toBeAttached();
+    expect(await canvasOf(page).boundingBox(), 'a long list takes no height from the chat').toEqual(canvas);
   } finally {
     await close();
     fs.rmSync(userDataDir, { recursive: true, force: true });
