@@ -1,12 +1,9 @@
 // What a terminal's tab shows that its screen does not — a bell, a notification, progress, that it keeps
 // running — and the recording a window opens to look back through one.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { terminalState } from '#features/code/fe/features/terminal/state.ts';
+import { terminalPool } from '#features/code/fe/utils/terminal-pool.ts';
 import { startMachine } from '../../_support/asks.ts';
-
-const pool = vi.hoisted(() => ({ dispose: vi.fn(), syncProcesses: vi.fn(), describe: vi.fn() }));
-vi.mock('#features/code/fe/utils/terminal-pool.ts', () => ({ terminalPool: pool }));
-
-const { terminalState } = await import('#features/code/fe/features/terminal/state.ts');
 
 const TERMINAL_REPORTS = [
   'TERMINAL_LIST_LOADED',
@@ -35,9 +32,7 @@ async function started() {
   };
 }
 
-beforeEach(() => {
-  pool.dispose.mockReset();
-});
+beforeEach(() => {});
 afterEach(() => {
   for (const h of running.splice(0)) h.stop();
   vi.unstubAllGlobals();
@@ -133,9 +128,10 @@ describe('looking back through a terminal', () => {
     expect(data().rewind?.at).toBe(450);
 
     h.reset();
+    const dispose = vi.spyOn(terminalPool, 'dispose');
     h.send({ type: 'terminal.REWIND_CLOSE' });
     expect(sent()).toEqual([{ type: 'REWIND_CLOSE', session: 'r-4' }]);
-    expect(pool.dispose).toHaveBeenCalledWith('rewind:r-4');
+    expect(dispose).toHaveBeenCalledWith('rewind:r-4');
     expect(data().rewind).toBeNull();
     // And closing what is not open asks nothing
     h.reset();

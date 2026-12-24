@@ -89,6 +89,8 @@ describe('the panel terminal host', () => {
     await pressOther();
     expect(timesFocused(other), 'it is drawn already').toBe(2);
 
+    // What is pressed to close the section takes the keys
+    (document.activeElement as HTMLElement).blur();
     await surface.togglePanel();
     await surface.togglePanel();
     expect(terminalPool.isShown(other.id)).toBe(true);

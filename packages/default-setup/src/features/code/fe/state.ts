@@ -622,6 +622,7 @@ const codeState = state<CodeShape, CodeEvent>()({
       if (id !== undefined && terminalPool.isShown(id)) return { data: { panelTerminal: { id, isExpanded: false } } };
       showSidePanel(scope);
       if (id === undefined) tell(child('terminal'), { type: 'terminal.CREATE', cwd: data.baseDirectory });
+      else terminalPool.focus(id);
       return { data: { panelTerminal: { id, isExpanded: true } } };
     },
     OPEN_TERMINAL_TAB: (_event, { data, tell, child }) => {
@@ -648,11 +649,16 @@ const codeState = state<CodeShape, CodeEvent>()({
     OPEN_TERMINAL_IN_TAB: ({ terminalId }, { data, read, child }) => {
       const terminals = read(child('terminal'))?.data.terminals;
       const terminal = terminals?.find(({ id }) => id === terminalId);
-      return terminal && terminalInTab(data, terminal, terminals);
+      if (!terminal) return;
+      terminalPool.focus(terminalId);
+      return terminalInTab(data, terminal, terminals);
     },
-    MOVE_TERMINAL_TO_PANEL: ({ terminalId }, { data }) => ({
-      data: { ...withTabs(data, dropTabs(data.tabs, [terminalId], 'seen')), panelTerminal: { id: terminalId, isExpanded: true } },
-    }),
+    MOVE_TERMINAL_TO_PANEL: ({ terminalId }, { data }) => {
+      terminalPool.focus(terminalId);
+      return {
+        data: { ...withTabs(data, dropTabs(data.tabs, [terminalId], 'seen')), panelTerminal: { id: terminalId, isExpanded: true } },
+      };
+    },
 
     // ── The panel beside the tabs ─────────────────────────────────────────────────────
     SELECT_PANEL: ({ panel: asked }, scope) => {

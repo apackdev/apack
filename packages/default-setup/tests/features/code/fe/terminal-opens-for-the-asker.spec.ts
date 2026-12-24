@@ -1,13 +1,7 @@
 // A terminal opens in the window that asked for it, and appears in every window's list.
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it } from 'vitest';
+import { terminalState } from '#features/code/fe/features/terminal/state.ts';
 import { startMachine } from './_support/asks.ts';
-
-// The pool renders a terminal with the emulator, which reaches `self` as it loads; nothing here draws anything
-vi.mock('#features/code/fe/utils/terminal-pool.ts', () => ({
-  terminalPool: { dispose: vi.fn(), syncProcesses: vi.fn(), describe: vi.fn() },
-}));
-
-const { terminalState } = await import('#features/code/fe/features/terminal/state.ts');
 
 const TERMINAL_REPORTS = ['TERMINALS_CHANGED', 'TERMINAL_CREATED_FOR_WINDOW'] as const;
 

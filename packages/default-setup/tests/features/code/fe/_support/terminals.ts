@@ -17,7 +17,10 @@ const { default: TerminalHost } = await import('#features/code/fe/features/termi
 const { loadDrawing } = await import('#features/code/fe/utils/terminal-pool.ts');
 await loadDrawing();
 
-/** Shows a terminal, for the test that calls it: `more` is what else there is to it, and `given` what its place gives the host */
+/**
+ * Shows a terminal, for the test that calls it: `more` is what else there is to it, and `given` what its place gives the host.
+ * The one in the panel is drawn, and the one whose tab is in front
+ */
 export async function showTerminal(more: Partial<TerminalInfo> = {}, given: { listsCommands?: boolean } = {}) {
   views.length = 0;
   sources.length = 0;
@@ -45,11 +48,13 @@ export async function showTerminal(more: Partial<TerminalInfo> = {}, given: { li
   };
   await list(info);
   const Place = defineComponent(() => {
-    const { child } = useState('code');
+    const { state: code, child } = useState('code');
     const { state } = useState(() => child('terminal'));
     return () => {
-      const terminal = state.value?.data.terminals.find(({ id }) => id === info.id);
-      return terminal && element(TerminalHost, { key: terminal.id, terminalInfo: terminal as TerminalInfo, ...given });
+      const { panelTerminal, tabs } = code.value.data;
+      return state.value?.data.terminals
+        .filter(({ id }) => id === panelTerminal.id || id === tabs.active)
+        .map((terminal) => element(TerminalHost, { key: terminal.id, terminalInfo: terminal as TerminalInfo, ...given }));
     };
   });
   const show = async () => {

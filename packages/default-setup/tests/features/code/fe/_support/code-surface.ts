@@ -1,5 +1,5 @@
 // The Code surface over its real states, for the specs of what is open in it: a case opens and types as its screen has it
-// do, and answers what the backend is asked. A spec that starts it mocks the pool of the terminals' views.
+// do, and answers what the backend is asked.
 import type { Read } from '@apackdev/state';
 import type { FileContent } from '#features/code/be/types.ts';
 import codeState, { type CodeEvent } from '#features/code/fe/state.ts';
