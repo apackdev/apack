@@ -1,6 +1,6 @@
 <template>
   <Example of="Tree">
-    <div class="h-56 w-full overflow-y-auto">
+    <div class="h-60 w-full overflow-y-auto">
       <Tree
         v-model:expanded="expanded"
         v-model:selection="selection"
