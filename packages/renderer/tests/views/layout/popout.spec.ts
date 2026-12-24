@@ -20,7 +20,7 @@ it('asks for the window of a surface, and says nothing when it is there', async 
   const popout = vi.fn(async () => {});
   vi.stubGlobal('electronAPI', { surfaces: { popout } });
   await popOut(pages);
-  expect(popout).toHaveBeenCalledExactlyOnceWith('default-setup/pages', 'Pages');
+  expect(popout).toHaveBeenCalledExactlyOnceWith('default-setup/pages');
   expect(windowPrompts.notices).toEqual([]);
 });
 

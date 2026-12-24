@@ -42,7 +42,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, watchEffect } from 'vue';
 import { PanelRight } from 'lucide-vue-next';
 import { applicationState } from '@/main';
 import InspectionPanel from '@/views/layout/InspectionPanel.vue';
@@ -64,6 +64,11 @@ const activeSurface = computed(() => {
 });
 const trail = useSurfaceTrail(activeSurface);
 const isAwaited = useSurfaceAwaited();
+
+// What the system lists the window by, in the app's Window menu for one
+watchEffect(() => {
+  if (!isAwaited.value) document.title = `${activeSurface.value.label} — apack`;
+});
 
 const canShowPanel = computed(() => !!activeSurface.value.panel);
 const isPanelOpen = computed(() => shell.value.data.panelSizes.inspectionWidth > 0);

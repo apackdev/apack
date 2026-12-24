@@ -16,7 +16,7 @@ async function refusals(page: Page): Promise<string[]> {
 
 async function popOut(electronApp: ElectronApplication, page: Page): Promise<Page> {
   const opened = electronApp.waitForEvent('window');
-  await page.evaluate(() => window.electronAPI!.surfaces.popout('default-setup/pages', 'Pages'));
+  await page.evaluate(() => window.electronAPI!.surfaces.popout('default-setup/pages'));
   const popout = await opened;
   await expect(popout.getByTestId('page-canvas')).toBeVisible();
   return popout;
