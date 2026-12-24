@@ -438,15 +438,21 @@ export interface LaunchedApp {
   close(options: { readonly keepProfile: boolean }): Promise<void>;
 }
 
+/**
+ * Chromium's switch for an app that opens no speaker, while what it plays goes on as if it had. A test runs on somebody's
+ * machine, and what a page plays would be heard there
+ */
+const SILENT = '--disable-audio-output';
+
 /** How to start the app under test: a checkout's sources with its own Electron, or a packaged app's executable */
 function electronLaunch(host: AppLaunch): { executablePath: string; args: string[]; cwd?: string } {
   return host.kind === 'source'
     ? {
         executablePath: createRequire(path.join(host.root, 'package.json'))('electron') as unknown as string,
-        args: [path.join(host.root, '.')],
+        args: [path.join(host.root, '.'), SILENT],
         cwd: host.root,
       }
-    : { executablePath: host.executable, args: [] };
+    : { executablePath: host.executable, args: [SILENT] };
 }
 
 /**
