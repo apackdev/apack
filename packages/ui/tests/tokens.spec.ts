@@ -161,7 +161,7 @@ describe('the preset', () => {
   });
 
   it("takes `dark:` for the window's theme, and not for the machine's", () => {
-    const hidden = [];
+    const hidden: unknown[] = [];
     css.walkRules(/dark/, (rule) => void hidden.push([rule.selector, rule.parent?.type]));
     expect(hidden).toEqual([[String.raw`.dark\:hidden:where([data-theme="dark"], [data-theme="dark"] *)`, 'root']]);
   });
