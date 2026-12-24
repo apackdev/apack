@@ -57,8 +57,7 @@ export function defaultShell(platform: NodeJS.Platform = process.platform, env =
 
 /**
  * The shells this machine lists, read once: `shellIsKnown` asks on every create, restart, adopt and restored row.
- * Memoised by path, so the specs' own file is still answered for — they pass `file` — and a caller that wants the
- * real one unmemoised has `readListedShells`.
+ * Memoised by path, so the specs' own file is still answered for: they pass `file`.
  */
 const listed = new Map<string, string[]>();
 export function listedShells(file = ETC_SHELLS): string[] {
@@ -70,7 +69,7 @@ export function listedShells(file = ETC_SHELLS): string[] {
 }
 
 /** Every shell the file lists now, without comments and blank lines; none when there is no such file */
-export function readListedShells(file = ETC_SHELLS): string[] {
+function readListedShells(file = ETC_SHELLS): string[] {
   let text: string;
   try {
     text = fs.readFileSync(file, 'utf8');

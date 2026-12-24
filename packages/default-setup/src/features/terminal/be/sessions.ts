@@ -1,105 +1,24 @@
-import { settingsOf } from '#generated/settings.ts';
-import * as path from 'path';
+// Where a terminal's shell runs and is recorded, and what it is started with.
+import * as path from 'node:path';
 import { randomBytes } from 'node:crypto';
-import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
-import type { Read } from '@apackdev/state';
-import type { TerminalInfo, TerminalSettings } from './types.ts';
-import { transact } from '#generated/ears.ts';
-import type { IdOf } from '@apackdev/sdk/define';
-import { terminalCommands } from './repository/index.ts';
+import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import type { AppSettings } from '@apackdev/sdk';
 import { createLogger } from '@apackdev/sdk/events';
 import { services } from '@apackdev/sdk/services';
 import type {
-  ProgramStatusRecord,
   TerminalCursorBlink,
   TerminalCursorStyle,
   TerminalListeners,
   TerminalSession,
+  TerminalSessions,
 } from '@apackdev/sdk/services';
 import { resolveAppEnvironment } from '@apackdev/sdk/utils';
-import type { AppSettings } from '@apackdev/sdk';
+import { settingsOf } from '#generated/settings.ts';
 import { directoryToStart, shellToStart } from './known-shells.ts';
-import { toldStatuses } from './statuses.ts';
 import { integrationDirectory, integrationFor, MARKS_KEY_VARIABLE } from './shell-integration.ts';
+import type { TerminalSettings } from './types.ts';
 
 const logger = createLogger('terminal');
-
-/**
- * **What this terminal's shell is doing, as one fact rather than four flags.**
- *
- * Stored in `terminalSystem.data` as plain JSON (holding only `sessionId`, never a live broker handle).
- * `publishedTerminal` derives `active` and `exited` from this field so no path can describe a terminal
- * as live and dead at once.
- */
-export type TerminalShellState =
-  | { readonly kind: 'live'; readonly sessionId: string; readonly opening: number }
-  | { readonly kind: 'closing'; readonly sessionId: string; readonly opening: number }
-  | { readonly kind: 'exited'; readonly code: number | null; readonly unreached?: true; readonly closing?: true };
-
-/** Plain serializable record held per terminal in `terminalSystem.data.terminals`. */
-export interface TerminalRecord {
-  readonly info: Omit<TerminalInfo, 'active' | 'exited'>;
-  readonly state: TerminalShellState;
-  readonly resumes?: string;
-  readonly status?: {
-    readonly session: string;
-    readonly records: readonly ProgramStatusRecord[];
-    readonly seen: number;
-  };
-}
-
-/**
- * The terminal as everything outside this feature sees it: what it is, plus what its shell is doing.
- * Derived on the way out and never stored.
- */
-export const publishedTerminal = (terminal: Read<TerminalRecord>): TerminalInfo => ({
-  ...terminal.info,
-  active: terminal.state.kind !== 'exited',
-  ...(terminal.state.kind === 'live' && { session: terminal.state.sessionId }),
-  ...(terminal.state.kind === 'exited' && {
-    exited: { code: terminal.state.code, ...(terminal.state.unreached && { unreached: true as const }) },
-  }),
-  ...(terminal.status?.records.length && {
-    statuses: toldStatuses(terminal.status.records as readonly ProgramStatusRecord[], terminal.status.seen),
-  }),
-});
-
-/** What closing a terminal did. */
-export type TerminalClose = 'ending' | 'closed' | 'refused' | 'unknown';
-
-export type TerminalDbWrite =
-  | { readonly kind: 'create'; readonly args: Parameters<typeof terminalCommands.create>[0] }
-  | { readonly kind: 'recordSession'; readonly id: IdOf; readonly session: string; readonly recorded: boolean }
-  | { readonly kind: 'markClosed'; readonly id: IdOf };
-
-/** Applies a deferred terminal persistence write inside a `@apackdev/state` step transaction. */
-export function applyTerminalDbWrite(write: TerminalDbWrite): void {
-  switch (write.kind) {
-    case 'create':
-      transact(() => terminalCommands.create(write.args));
-      break;
-    case 'recordSession':
-      transact(() => terminalCommands.recordSession(write.id, write.session, write.recorded));
-      break;
-    case 'markClosed':
-      try {
-        terminalCommands.markClosed(write.id);
-      } catch (error) {
-        logger.error(`Could not close ${write.id}`, { error });
-      }
-      break;
-  }
-}
-
-/** A recording opened to be looked back through, as the window that opened it is told of it */
-export interface OpenedRewind {
-  terminalId: string;
-  /** The session a view attaches to */
-  session: string;
-  /** The moments it runs between, in milliseconds since the Unix epoch */
-  first: number;
-  last: number;
-}
 
 /**
  * The cursor a session starts with and returns to on a reset, from the code settings.
@@ -171,26 +90,20 @@ export function recordsTerminals(settings = settingsOf('code').get()): boolean {
   return settings?.restoreTerminals !== false;
 }
 
-export class TerminalTargetError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'TerminalTargetError';
-  }
-}
+/** The target the settings have by this id */
+export const targetSetting = (id: string) =>
+  settingsOf('code')
+    .get()
+    ?.terminalTargets?.find((target) => target.id === id);
 
-/** The target a terminal was asked to run on, from the settings, or `undefined` for this machine. */
-export function targetNamed(id: string | undefined, settings = settingsOf('code').get()) {
+/** Where a terminal is to run that names a target of the settings, or `undefined` for this machine. Throws what is wrong with one that can't be run */
+export function targetNamed(id: string | undefined) {
   if (id === undefined) return undefined;
-  const found = settings?.terminalTargets?.find((target) => target.id === id);
-  if (!found) throw new TerminalTargetError(`Settings → Code has no terminal target ${JSON.stringify(id)}`);
+  const found = targetSetting(id);
+  if (!found) throw new Error(`Settings → Code has no terminal target ${JSON.stringify(id)}`);
   const command = commandArguments(found.command);
-  if (command.length === 0) throw new TerminalTargetError(`The terminal target ${found.label} has no command. Add one in Settings → Code.`);
+  if (command.length === 0) throw new Error(`The terminal target ${found.label} has no command. Add one in Settings → Code.`);
   return { id: found.id, label: found.label, command };
-}
-
-/** What a terminal's descriptor says of where it runs, for one that is not on this machine */
-export function targetOf(target: { id: string; label: string } | undefined, session: TerminalSession) {
-  return target && session.target !== null ? { target: { id: target.id, label: target.label, key: session.target } } : {};
 }
 
 export function shellFor(shell: string | undefined): string {
@@ -218,28 +131,31 @@ export function sanitizeTitle(title: string): string {
   return title.replace(/[\x00-\x1F\x7F]/g, '').substring(0, 100);
 }
 
-/** Sends a session the cursor default the settings give (`SetCursorDefaults`). */
-export async function arrangeCursor(session: TerminalSession, settings: TerminalSettings | undefined): Promise<void> {
-  const { style, blink } = cursorDefaultsOf(settings);
+/** Sends a session the cursor default the settings give */
+export async function arrangeCursor(session: TerminalSession): Promise<void> {
+  const { style, blink } = cursorDefaultsOf(settingsOf('code').get());
   await session
     .setCursorDefaults(style, blink)
     .catch((error: unknown) => logger.error('Could not set the cursor default of a terminal', { error }));
 }
 
-/** Writes shell integration startup hooks when enabled and supported for `shell`. */
-export async function arrangeIntegration(shell: string, settings = settingsOf('code').get()) {
+/** Writes a startup hook that isn't there as it should be, whole or not at all: the shell of another terminal may be reading it */
+async function writeHook(hook: string, contents: string): Promise<void> {
+  if ((await readFile(hook, 'utf8').catch(() => undefined)) === contents) return;
+  await mkdir(path.dirname(hook), { recursive: true });
+  const made = `${hook}.${randomBytes(6).toString('hex')}`;
+  await writeFile(made, contents);
+  await rename(made, hook);
+}
+
+/** What a shell is started with to tell where it is and what it runs, where that is wanted and known for `shell` */
+async function arrangeIntegration(shell: string, settings: TerminalSettings | undefined) {
   if (settings?.enableShellIntegration === false) return undefined;
 
   const directory = integrationDirectory();
   const arrangement = integrationFor(shell, directory);
-  if (!arrangement) return undefined;
-
   try {
-    for (const file of arrangement.files) {
-      const hook = path.join(directory, file.at);
-      await mkdir(path.dirname(hook), { recursive: true });
-      await writeFile(hook, file.contents);
-    }
+    for (const file of arrangement?.files ?? []) await writeHook(path.join(directory, file.at), file.contents);
   } catch (error) {
     logger.warn('Could not write shell integration; the terminal will not report its directory', { error });
     return undefined;
@@ -259,34 +175,66 @@ const START_SIZE = { cols: 80, rows: 24 };
  */
 const groundToTell = (): string => (services.settings.get<AppSettings>({ kind: 'app' }).appearance === 'light' ? '0;15' : '15;0');
 
-/** Starts a terminal's shell on this machine (with integration + recording) or on a named target. */
-export async function openTerminalSession(
-  id: string,
-  { shell, cwd, target }: { shell: string; cwd: string; target?: { command: string[] } },
-  restore: boolean,
-  settings: TerminalSettings | undefined,
-  listeners: TerminalListeners,
-): Promise<TerminalSession> {
+/** Where the sessions of a terminal are: on this machine, or where the command of its target leads */
+const sessionsOn = (target: ReturnType<typeof targetNamed>): TerminalSessions =>
+  target ? services.terminal.at({ command: target.command }) : services.terminal;
+
+/** What a terminal's shell is started from */
+export interface ShellPlace {
+  readonly id: string;
+  readonly shell: string;
+  readonly cwd: string;
+  /** Where it runs that is not this machine. Nothing here is of any use there: no shell, no folder, no startup file */
+  readonly target?: { readonly id: string } | undefined;
+  /** The session it was in before */
+  readonly resumes: string | undefined;
+}
+
+/** The shell a terminal had before, where that still runs, and else a new one, under what its recording holds if `restore` */
+export async function startShell(terminal: ShellPlace, restore: boolean, listeners: TerminalListeners): Promise<TerminalSession> {
+  const { id, shell, cwd, resumes } = terminal;
+  const target = targetNamed(terminal.target?.id);
+  const sessions = sessionsOn(target);
+  const running = resumes === undefined ? null : await sessions.adopt(resumes, listeners);
+  if (running) return running;
+
   const env = { COLORFGBG: groundToTell() };
-  const openHere = async () => {
-    const integration = await arrangeIntegration(shell, settings);
-    const marksKey = integration?.keyed ? randomBytes(16).toString('hex') : undefined;
-    return services.terminal.open(
-      {
-        ...START_SIZE,
-        shell,
-        cwd,
-        args: integration?.args,
-        env: { ...env, ...integration?.env, ...(marksKey && { [MARKS_KEY_VARIABLE]: marksKey }) },
-        ...(marksKey && { marksKey }),
-        ...(recordsTerminals(settings) && { record: recordingFor(id), restore }),
-      },
-      listeners,
+  if (target) return sessions.open({ ...START_SIZE, env }, listeners);
+  const settings = settingsOf('code').get();
+  const integration = await arrangeIntegration(shell, settings);
+  const marksKey = integration?.keyed ? randomBytes(16).toString('hex') : undefined;
+  return sessions.open(
+    {
+      ...START_SIZE,
+      shell,
+      cwd,
+      args: integration?.args,
+      env: { ...env, ...integration?.env, ...(marksKey && { [MARKS_KEY_VARIABLE]: marksKey }) },
+      ...(marksKey && { marksKey }),
+      ...(recordsTerminals(settings) && { record: recordingFor(id), restore }),
+    },
+    listeners,
+  );
+}
+
+/** Ends a session that nothing here holds, if it still runs */
+export async function endSession(session: string, target?: string): Promise<void> {
+  const left = await sessionsOn(targetNamed(target)).adopt(session, { onExit() {} });
+  await left?.terminate();
+}
+
+/** Ends the sessions of this machine that were kept running and that no terminal shows */
+export async function endUnclaimedSessions(isShown: (session: string) => boolean, signal: AbortSignal): Promise<void> {
+  const sessions = await services.terminal.sessions().catch((error: unknown) => {
+    logger.warn('Could not look for sessions that belong to no terminal', { error });
+    return [];
+  });
+  for (const { id, kept } of sessions) {
+    if (signal.aborted) return;
+    if (!kept || isShown(id)) continue;
+    await endSession(id).then(
+      () => logger.info(`Ended session ${id}, which was left running and belongs to no terminal`),
+      (error: unknown) => logger.warn(`Could not end session ${id}, which belongs to no terminal`, { error }),
     );
-  };
-  const session = target
-    ? await services.terminal.at({ command: target.command }).open({ ...START_SIZE, env }, listeners)
-    : await openHere();
-  await arrangeCursor(session, settings);
-  return session;
+  }
 }

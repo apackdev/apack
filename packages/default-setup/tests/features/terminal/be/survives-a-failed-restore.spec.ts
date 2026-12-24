@@ -1,10 +1,9 @@
 // A restore that fails must not take the terminal system with it. What it restores is a convenience, so the failure is
 // reported and the system goes on to answer `CREATE` and `LIST`.
 //
-// **What this case covers is the failure that can happen**, an open that fails, which `restoreAllTerminals` survives
-// terminal by terminal. The `failed` of the state it runs in has no firing case: all it does for a terminal is inside a
-// `try`, and what is left outside is a settings read and a query.
-import { describe, expect, it } from 'vitest';
+// **What this covers is the failure that can happen**, a shell that can't be started or taken up, which each terminal
+// survives by itself. The `failed` of the state that reads the rows has no firing case: it reads a setting and makes a query.
+import { describe, expect, it, vi } from 'vitest';
 import { resetTestData, startApp, takeSystemErrors } from '@apackdev/tools/testing/harness';
 import { recordingBroker } from './_support/recording-broker.ts';
 import { terminalCommands, terminalQueries } from '#features/terminal/be/repository/index.ts';
@@ -71,6 +70,46 @@ describe('a restore that fails', () => {
       await app.stop();
       resetTestData();
       takeSystemErrors();
+    }
+  });
+
+  it('starts the others while one of them takes its time', async () => {
+    const slow = Promise.withResolvers<void>();
+    let opens = 0;
+    const broker = recordingBroker({ pidBase: 3300, beforeOpen: () => ((opens += 1) === 1 ? slow.promise : undefined) });
+    for (const title of ['slow', 'quick']) {
+      terminalCommands.create({ id: newId('Terminal'), title, shell: defaultShell(), cwd: process.cwd() });
+    }
+    const app = await startApp({ systems: ['terminal'] });
+    try {
+      await app.connect();
+      await vi.waitFor(() => expect(broker.opened).toHaveLength(1));
+      const listing = answered<TerminalInfo[]>(app.ask('terminal', 'LIST', {}, { client: WINDOW }));
+      slow.resolve();
+      expect(
+        (await listing).map(({ active }) => active),
+        'a list has them all with their shells',
+      ).toEqual([true, true]);
+    } finally {
+      await app.stop();
+      resetTestData();
+    }
+  });
+
+  it('ends the shell it could not take up when its terminal is closed', async () => {
+    const broker = recordingBroker({ pidBase: 3400 });
+    const running = await services.terminal.open({ cols: 80, rows: 24 }, { onExit() {} });
+    const id = newId('Terminal');
+    terminalCommands.create({ id, title: 'from last time', shell: defaultShell(), cwd: process.cwd(), session: running.id });
+    broker.refuseAdopt(1);
+    const app = await startApp({ systems: ['terminal'] });
+    try {
+      await app.connect();
+      await answered(app.ask('terminal', 'CLOSE', { terminalId: id }, { client: WINDOW }));
+      expect(broker.terminated, 'it went on running with no terminal that shows it').toEqual([running.id]);
+    } finally {
+      await app.stop();
+      resetTestData();
     }
   });
 

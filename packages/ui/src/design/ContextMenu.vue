@@ -67,9 +67,15 @@ const shown = computed(() => {
   return typeof props.items === 'function' ? offered.value : props.items;
 });
 
-/** Text being edited keeps the system's menu, which cuts and pastes it. What is only pressed or pulled holds none */
+/**
+ * Text being edited keeps the system's menu, which cuts and pastes it. What is only pressed or pulled holds none, and neither
+ * does a field nobody sees, which takes the keys for what is drawn beside it: a terminal's
+ */
 const TEXT = 'textarea, [contenteditable="true"], input:not([type="checkbox"], [type="radio"], [type="range"])';
-const isText = (element: Element) => element.closest(TEXT) !== null;
+function isText(element: Element): boolean {
+  const field = element.closest(TEXT);
+  return field !== null && getComputedStyle(field).opacity !== '0';
+}
 
 function open(element: Element, items: readonly MenuItem[], x: number, y: number) {
   offered.value = items;

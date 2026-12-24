@@ -107,7 +107,7 @@ const OSC633 = {
     + '  $theirs = if ($Global:__apackPrompt) { & $Global:__apackPrompt } else { "PS $($PWD.Path)> " }\r\n'
     + '  $global:LASTEXITCODE = $code\r\n'
     + '  $Global:__apackCodeSeen = (Get-Variable LASTEXITCODE -Scope Global -ErrorAction SilentlyContinue).Value\r\n'
-    + '  $done + "$e]633;P;Cwd=$(__apackEncode $PWD.Path)$bel" + (__apackPrompted) + "$e]633;A$bel" + $theirs + "$e]633;B$bel"\r\n'
+    + '  $done + (__apackPrompted) + "$e]633;A$bel" + $theirs + "$e]633;B$bel"\r\n'
     + '}\r\n'
     + 'if (Get-Command PSConsoleHostReadLine -ErrorAction SilentlyContinue) {\r\n'
     + '  $Global:__apackReadLine = $function:PSConsoleHostReadLine\r\n'
@@ -141,11 +141,12 @@ const escapeControls = (from: number) =>
 /**
  * What a POSIX shell is told to report, as the hook each is given.
  *
- * **Four moments, a directory, and three marks it vouches for.** OSC 133 marks the moments — `A` a prompt is
- * about to be drawn, `B` it is drawn, `C` a command's output begins, `D;<status>` it ended — which is what
- * lets a terminal know which rows are a prompt, and OSC 7 says the working directory. The keyed prompt goes
- * out last before the prompt is drawn, the keyed start before `C` with the command line as the shell read
- * it, and the keyed finish after `D` with the status and the directory the command left the shell in.
+ * **Four moments, and three marks it vouches for.** OSC 133 marks the moments — `A` a prompt is about to be
+ * drawn, `B` it is drawn, `C` a command's output begins, `D;<status>` it ended — which is what lets a
+ * terminal know which rows are a prompt. The keyed prompt goes out last before the prompt is drawn, the keyed
+ * start before `C` with the command line as the shell read it, and the keyed finish after `D` with the status
+ * and the directory the command left the shell in: that is the one place the directory is taken from, so none
+ * is announced (OSC 7) that a printed file could announce as well.
  *
  * **The status is taken first and the prompt is marked last.** A hook that runs after anything else of the
  * user's reads *that* hook's status, so ours is put at the front of each shell's list; and a prompt a
@@ -205,8 +206,7 @@ const MARKS = {
     // What `PS0` prints. It runs in a command substitution, so the counting is `PS0`'s own arithmetic
     '__apack_started(){ __apack_entered ""; __apack_start "$__apack_text"; printf "\\033]133;C\\007"; }',
     // First at a prompt: the status is the command's, and a command is ended only if one ran
-    '__apack_precmd(){ local status=$?; __apack_at_prompt=; if [ -n "${__apack_ran-}" ]; then printf "\\033]133;D;%s\\007" "$status"; __apack_finish "$status"; fi; __apack_ran=; '
-      + '__apack_encode "$PWD"; printf "\\033]7;file://%s%s\\007" "${HOSTNAME:-$(hostname)}" "$__apack_encoded"; return $status; }',
+    '__apack_precmd(){ local status=$?; __apack_at_prompt=; if [ -n "${__apack_ran-}" ]; then printf "\\033]133;D;%s\\007" "$status"; __apack_finish "$status"; fi; __apack_ran=; return $status; }',
     // Last at a prompt: from here the next command bash is about to run is one the user typed. What the
     // prompt strings are given goes back each time, as the prompt's marks do, and `PS0`'s after whatever
     // the user has there. With `promptvars` off bash would print them instead of expanding them, so they
@@ -258,8 +258,7 @@ const MARKS = {
     '__apack_start(){ [[ -n ${__apack_key-} ]] || return 0; __apack_encode "$1"; printf "\\033]633;V;S;%s;%s;%s\\007" "${__apack_seq-}" "$__apack_key" "$__apack_encoded"; }',
     '__apack_prompted(){ [[ -n ${__apack_key-} ]] || return 0; __apack_seq=$((${__apack_seq:-0}+1)); printf "\\033]633;V;A;%s;%s\\007" "$__apack_seq" "$__apack_key"; }',
     '__apack_finish(){ [[ -n ${__apack_key-} ]] || return 0; __apack_encode "$PWD"; printf "\\033]633;V;F;%s;%s;%s;%s\\007" "${__apack_seq-}" "$__apack_key" "$1" "$__apack_encoded"; }',
-    '__apack_precmd(){ local code=$?; if [[ -n ${__apack_ran-} ]]; then printf "\\033]133;D;%s\\007" "$code"; __apack_finish "$code"; fi; __apack_ran=; '
-      + '__apack_encode "$PWD"; printf "\\033]7;file://%s%s\\007" "${HOST}" "$__apack_encoded"; }',
+    '__apack_precmd(){ local code=$?; if [[ -n ${__apack_ran-} ]]; then printf "\\033]133;D;%s\\007" "$code"; __apack_finish "$code"; fi; __apack_ran=; }',
     // zsh has begun a new line where the output before it left one unfinished, so the cursor is where the prompt goes
     '__apack_prompt(){ [[ $PS1 == *"133;A"* ]] || PS1=$\'%{\\e]133;A\\a%}\'"$PS1"$\'%{\\e]133;B\\a%}\'; __apack_prompted; }',
     '__apack_preexec(){ __apack_ran=1; __apack_seq=$((${__apack_seq:-0}+1)); __apack_start "$1"; printf "\\033]133;C\\007"; }',
@@ -269,8 +268,8 @@ const MARKS = {
     'precmd_functions=(__apack_precmd "${precmd_functions[@]}" __apack_prompt)',
     'preexec_functions+=(__apack_preexec)',
   ].join('\n'),
-  // fish 4 marks its own prompts and commands, so only what it does not say is added there: the directory
-  // and the three keyed marks, which every version is given. `string escape --style=url` is
+  // fish 4 marks its own prompts and commands, so only what it does not say is added there: the three keyed
+  // marks, which every version is given. `string escape --style=url` is
   // percent-encoding, and leaves a path's slashes. fish reads this file before the user's `config.fish`,
   // so the key is out of the environment before that runs; neither event is raised for an empty line
   fish: [
@@ -279,7 +278,6 @@ const MARKS = {
     'set -g __apack_seq 0',
     'function __apack_start; test -n "$__apack_key"; and printf "\\033]633;V;S;%s;%s;%s\\007" $__apack_seq $__apack_key (string escape --style=url -- "$argv"); end',
     'function __apack_finish; test -n "$__apack_key"; and printf "\\033]633;V;F;%s;%s;%s;%s\\007" $__apack_seq $__apack_key $argv[1] (string escape --style=url -- $PWD); end',
-    'function __apack_osc7 --on-event fish_prompt; printf "\\033]7;file://%s%s\\007" (hostname) (string escape --style=url -- $PWD); end',
     'function __apack_prompted --on-event fish_prompt; test -n "$__apack_key"; or return; set -g __apack_seq (math $__apack_seq + 1); printf "\\033]633;V;A;%s;%s\\007" $__apack_seq $__apack_key; end',
     'function __apack_preexec --on-event fish_preexec; set -g __apack_seq (math $__apack_seq + 1); __apack_start $argv; end',
     'if test (string split . -- $version)[1] -lt 4',

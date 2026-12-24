@@ -10,7 +10,7 @@ import type { TerminalStatus } from './types.ts';
  * changes how the rest reads — a direction override makes `evil‮gnp.exe` read as `evilexe.png` — which matters
  * here because this text is shown outside the terminal, on a tab and in a notification.
  */
-export const plainStatusText = (text: string | null): string | null => (text === null ? null : text.replace(/\p{Cf}/gu, ''));
+const plainStatusText = (text: string | null): string | null => (text === null ? null : text.replace(/\p{Cf}/gu, ''));
 
 /** The records as a window is told them: plain, and each with whether it is past what the person has looked at */
 export const toldStatuses = (records: readonly ProgramStatusRecord[], seen: number): TerminalStatus[] =>

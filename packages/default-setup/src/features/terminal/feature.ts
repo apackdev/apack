@@ -10,5 +10,5 @@ export const terminal = defineFeature({
   system: terminalSystem,
   flowEvents,
   // Only once all of them are back: a program that waited before the backend started again waits still
-  attention: ({ at, data }) => (at === 'idle' ? attentionOf(data.terminals) : undefined),
+  attention: ({ at, data }) => (at === 'ready' ? attentionOf(data.terminals) : undefined),
 });

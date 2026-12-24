@@ -52,7 +52,7 @@ function createStandaloneSystem() {
 afterEach(resetTestData);
 
 describe('the terminals', () => {
-  it('isolates state, signalCount, and rewinds across restart without killing live broker sessions', async () => {
+  it('isolates state, the numbers of bells, and rewinds across restart without killing live broker sessions', async () => {
     const broker = recordingBroker({ pidBase: 6100 });
 
     // App #1 creates a terminal, rings bell, and opens a rewind
@@ -75,7 +75,7 @@ describe('the terminals', () => {
     expect(broker.rewound[0]!.closed).toBe(true);
     expect(broker.terminated).toEqual([]);
 
-    // App #2 with restoreTerminals: false starts completely clean (zero leaked terminals, signalCount reset)
+    // App #2 with restoreTerminals: false starts completely clean (zero leaked terminals, bells from 1 again)
     settingsOf('code').set({ path: ['restoreTerminals'], value: false });
     const app2 = await startApp({ systems: ['terminal'] });
     await app2.connect();
@@ -134,8 +134,8 @@ describe('the terminals', () => {
       const snapA = a.sys.read(handleA)!;
       assertPlainJson(snapA.data, 'terminalA.data');
       expect(() => JSON.stringify(snapA.data)).not.toThrow();
-      expect(snapA.data.signalCount).toBe(1);
-      expect(b.sys.read(handleB)!.data.signalCount).toBe(0);
+      expect(Object.keys(snapA.data.terminals)).toEqual([createdA.value.id]);
+      expect(Object.keys(b.sys.read(handleB)!.data.terminals)).toEqual([createdB.value.id]);
 
       // Stopping instance A leaves instance B's terminal untouched
       a.sys.stop();
