@@ -22,7 +22,7 @@
       <TreeRow
         v-for="given in drawnRows"
         :key="given.row.node.id"
-        v-memo="[...Object.values(given), $slots.icon, $slots.name, $slots.after]"
+        v-memo="[...partsOf(given), $slots.icon, $slots.name, $slots.after]"
         v-bind="given"
         :validate="problemWith"
         @rename="emit('rename', given.row.node, $event)"
@@ -409,6 +409,12 @@ const drawnRows = computed(() =>
     isFileName: isAmong(props.fileNames, row.node),
   })),
 );
+
+/** Each of them by itself: nodes that are given anew are mostly the ones there were, under another that has changed */
+const partsOf = ({ row: { parent: _parent, ...row }, ...given }: (typeof drawnRows.value)[number]) => [
+  ...Object.values(row),
+  ...Object.values(given),
+];
 
 let opening: ReturnType<typeof setTimeout> | undefined;
 

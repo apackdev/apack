@@ -607,6 +607,18 @@ describe('drawing it again', () => {
     expect(drawn.mock.calls.flat()).toEqual(['0', '1']);
   });
 
+  it('draws only what is another, where the rest of the nodes are the ones it had', async () => {
+    const drawn = vi.fn();
+    const files = Array.from({ length: 50 }, (_, index) => node(`${index}`));
+    // `_` says of slots what it says of a template's: they are the same functions each time
+    const slots = { after: ({ node: { id } }: { node: TreeNode }) => [drawn(id)], _: 1 };
+    const { props } = await openTree({ nodes: [node('src', files)] }, slots as never);
+    drawn.mockClear();
+    props.nodes = [node('src', files.with(3, node('3', undefined, { isCurrent: true })))];
+    await nextTick();
+    expect(drawn.mock.calls.flat()).toEqual(['src', '3']);
+  });
+
   it('draws what its owner puts in a row now, whatever it was when the row was drawn', async () => {
     const nodes = [node('a.md')];
     const Owner = ({ size }: { size: string }) => h(Tree, { label: 'Files', nodes }, { after: () => size });
