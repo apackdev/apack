@@ -45,6 +45,19 @@ export function useCommit() {
     return { commit: reasonOf(can.commit), push: reasonOf(can.push), pull: reasonOf(can.pull) };
   });
 
+  /**
+   * What there is to do with the remote, with how many commits: `null` publishes the branch. Where both have moved on it is
+   * the pull, without which the remote refuses a push. In the middle of a merge or a rebase there is nothing before that is over
+   */
+  const toSync = computed((): { type: 'PUSH' | 'PULL'; commits: number | null } | undefined => {
+    if (!status.value || status.value.operation) return undefined;
+    const { branch, hasUpstream, commitsAhead, commitsBehind } = status.value;
+    // `HEAD` is a commit that is checked out without a branch, which can't be published
+    if (!hasUpstream) return branch === 'HEAD' ? undefined : { type: 'PUSH', commits: null };
+    if (commitsBehind > 0) return { type: 'PULL', commits: commitsBehind };
+    return commitsAhead > 0 ? { type: 'PUSH', commits: commitsAhead } : undefined;
+  });
+
   /** How far along git says it is with something, to go after its name: `: Writing objects 42%` */
   const progressOf = (during: ProgressDuring) => {
     const progress = commit.value?.data.progress;
@@ -66,5 +79,5 @@ export function useCommit() {
     goOn(answer as T);
   }
 
-  return { code, commit, status, files, staged, conflicts, unstaged, whyNot, progressOf, whenAnswered, send, part };
+  return { code, commit, status, files, staged, conflicts, unstaged, whyNot, toSync, progressOf, whenAnswered, send, part };
 }

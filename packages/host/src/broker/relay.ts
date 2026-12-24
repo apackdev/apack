@@ -1,9 +1,8 @@
 // A broker somewhere else, reached as a socket here.
 //
-// **A broker listens on a socket, which only its own machine can reach.** `apack-terminal proxy <socket>`
-// turns a process's stdin and stdout into a connection to the broker on that socket, starting one if there
-// is none — so a command that runs the proxy on another machine or in a container (`ssh host …`,
-// `docker exec -i box …`) is a connection to a broker there.
+// **A broker listens on a socket, which only its own machine can reach.** `apack-terminal proxy` turns a process's stdin and
+// stdout into a connection to the broker there, starting one if there is none, so a command that runs the proxy on another
+// machine or in a container (`ssh host …`, `docker exec -i box …`) is a connection to a broker there.
 //
 // **This puts a socket in front of such a command**, so that everything that reaches the app's own broker
 // by connecting to a socket reaches a remote one the same way: each connection accepted here is one run of

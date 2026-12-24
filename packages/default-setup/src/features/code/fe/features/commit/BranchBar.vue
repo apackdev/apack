@@ -25,21 +25,21 @@
         />
       </template>
     </Popover>
-    <IconButton :icon="GitBranchPlus" label="New branch" size="sm" @click="create" />
+    <IconButton :icon="GitBranchPlus" label="New branch…" size="sm" @click="create" />
     <IconButton
-      :icon="ahead > 0 ? ArrowUpFromLine : ArrowDownToLine"
+      :icon="toSync?.type === 'PUSH' ? ArrowUpFromLine : ArrowDownToLine"
       :label="syncLabel"
       :loading="remotes?.pending.push || remotes?.pending.pull"
-      :disabled="!status?.hasUpstream"
+      :disabled="!status?.hasUpstream || Boolean(status.operation)"
       size="sm"
-      @click="send(ahead > 0 ? { type: 'PUSH', commits: ahead } : { type: 'PULL', commits: behind })"
+      @click="send(toSync ?? { type: 'PULL', commits: 0 })"
     >
       <span
-        v-if="ahead > 0 || behind > 0"
+        v-if="toSync?.commits"
         class="absolute -right-0.5 -top-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full px-0.5 text-2xs font-semibold leading-none text-fg-on-accent"
-        :class="ahead > 0 ? 'bg-success' : 'bg-info'"
+        :class="toSync.type === 'PUSH' ? 'bg-success' : 'bg-info'"
         aria-hidden="true"
-        >{{ ahead || behind }}</span
+        >{{ toSync.commits }}</span
       >
     </IconButton>
   </div>
@@ -60,12 +60,10 @@ import { foretell } from './remotes.ts';
 import { useCommit } from './useCommit.ts';
 
 /** The branch that is checked out, the way to another, and what there is to push or to pull */
-const { status, whyNot, progressOf, whenAnswered, part } = useCommit();
+const { status, whyNot, toSync, progressOf, whenAnswered, part } = useCommit();
 const { state: remotes, send } = useState(() => part('remotes'));
 
 const branch = computed(() => status.value?.branch);
-const ahead = computed(() => status.value?.commitsAhead ?? 0);
-const behind = computed(() => status.value?.commitsBehind ?? 0);
 
 const isMoving = computed(() => remotes.value?.pending.checkout || remotes.value?.pending.createBranch);
 const said = computed(() => {
@@ -112,12 +110,14 @@ const deleteTag = (name: string) =>
     () => send({ type: 'DELETE_TAG', name }),
   );
 
-/** What the button does, or why git can't do it now */
+/** What the button does, or why git can't do it now. With nothing to do it asks the remote for news, which is a pull */
 const syncLabel = computed(() => {
-  if (ahead.value > 0) return whyNot.value.push ?? `Push (${formatCount(ahead.value, 'commit')})`;
-  if (whyNot.value.pull) return whyNot.value.pull;
+  const { type, commits } = toSync.value ?? { type: 'PULL', commits: 0 };
+  const why = type === 'PUSH' ? whyNot.value.push : whyNot.value.pull;
+  if (why) return why;
+  if (type === 'PUSH') return `Push (${formatCount(commits ?? 0, 'commit')})`;
   const foretold = foretell(status.value?.pullPreview);
-  const pull = behind.value > 0 ? `Pull (${formatCount(behind.value, 'commit')} behind)` : 'Pull';
+  const pull = `Pull (${formatCount(commits ?? 0, 'commit')} behind)`;
   return foretold ? `${pull}: ${foretold}` : pull;
 });
 </script>

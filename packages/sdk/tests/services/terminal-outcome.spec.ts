@@ -10,26 +10,17 @@ describe('whether a command is known to have succeeded', () => {
   });
 
   it('is no for every other way a command can stand, a claim of zero among them', () => {
-    const others: Array<CommandOutcome | null> = [
+    const others: CommandOutcome[] = [
       { kind: 'claimed', code: 0 },
       { kind: 'claimed', code: 1 },
       { kind: 'claimed', code: null },
       { kind: 'exited', code: 1 },
       { kind: 'exited', code: -1 },
-      { kind: 'unknown', why: 'no_status' },
-      { kind: 'unknown', why: 'superseded' },
-      { kind: 'unknown', why: 'session_ended' },
+      { kind: 'unknown', reason: 'noStatus' },
+      { kind: 'unknown', reason: 'superseded' },
+      { kind: 'unknown', reason: 'sessionEnded' },
       { kind: 'running' },
-      null,
     ];
     for (const outcome of others) expect(commandSucceeded({ outcome }), JSON.stringify(outcome)).toBe(false);
-  });
-
-  it("is asked of anything that carries an outcome: a command, an event, a session's facts", () => {
-    const exited: CommandOutcome = { kind: 'exited', code: 0 };
-    const command = { id: 1, command: 'make', cwd: '/src', startedMs: 1, finishedMs: 2, outcome: exited };
-    const event = { kind: 'commandFinished' as const, outcome: exited };
-    const facts = { cwd: null, command: 'make', running: false, outcome: exited, finished: 1, vouched: true, refused: 0 };
-    expect([command, event, facts].map(commandSucceeded)).toEqual([true, true, true]);
   });
 });

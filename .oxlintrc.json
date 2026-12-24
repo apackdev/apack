@@ -12,10 +12,13 @@
     "apack/file-names": "error",
     "apack/reason": "error",
     "apack/reserved": "error",
+    "apack/terminal-view": "error",
     "apack/environment": "error",
     "apack/clock": "error"
   },
   "overrides": [
+    // It draws nothing: what speaks to the broker is in the same package as what draws a terminal
+    { "files": ["packages/host/**"], "rules": { "apack/terminal-view": "off" } },
     // Run by hand, by whoever looks at what it shows: nothing fails by a wait that was too short
     { "files": ["drive/**"], "rules": { "apack/clock": "off" } },
     // Not written this way yet: `npm run lint:fix` does it for all of them at once

@@ -20,7 +20,7 @@
   "dependencies": {
     "@apackdev/git": "0.1.0",
     "@apackdev/sdk": "*",
-    "@apackdev/terminal-view": "0.1.0",
+    "@apackdev/terminal-view": "0.2.0",
     "@apackdev/ui": "*",
     "@vscode/ripgrep": "^1.17.1",
     "chokidar": "^3.6.0",

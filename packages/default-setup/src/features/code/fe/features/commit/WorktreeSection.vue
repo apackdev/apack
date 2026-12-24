@@ -1,7 +1,7 @@
 <template>
   <FoldedSection v-model:open="isOpen" :shown="list.length > 0" label="Worktrees" :count="list.length" :busy="isBusy">
     <template #beside>
-      <IconButton :icon="Plus" label="Add worktree" size="sm" :disabled="isBusy" @click="startAdding" />
+      <IconButton :icon="Plus" label="Add worktree…" size="sm" :disabled="isBusy" @click="startAdding" />
     </template>
     <div :inert="isBusy" :class="isBusy && 'opacity-50'">
       <Tree
@@ -18,7 +18,7 @@
           <GitFork v-else :size="12" class="shrink-0" :class="data.isCurrent ? 'text-accent' : 'text-fg-subtle'" aria-hidden="true" />
         </template>
         <template #name="{ node: { name, data } }">
-          <SectionRow :title="name" :about="data.path.split('/').slice(-2).join('/')" :hint="data.path">
+          <SectionRow :title="name" :about="pathFrom(parentOf(parentOf(data.path)), data.path)" :hint="data.path">
             <Badge v-if="data.isCurrent" tone="accent">current</Badge>
           </SectionRow>
         </template>
@@ -37,7 +37,7 @@
     <div class="space-y-3">
       <TextField v-model="branch" label="Branch" />
       <TextField v-model="path" label="Folder" />
-      <Checkbox v-model="isNewBranch" label="Create new branch" />
+      <Checkbox v-model="isNewBranch" label="New branch" />
     </div>
   </Dialog>
 </template>
@@ -55,6 +55,7 @@ import TextField from '@apackdev/ui/design/TextField';
 import Tooltip from '@apackdev/ui/design/Tooltip';
 import Tree, { type TreeNode } from '@apackdev/ui/design/Tree';
 import { useState } from '#generated/fe.ts';
+import { parentOf, pathFrom, pathIn } from '../../utils/file-paths.ts';
 import { confirmWrite } from './confirmations.ts';
 import FoldedSection from './FoldedSection.vue';
 import RowActions, { type RowAction } from './RowActions.vue';
@@ -98,7 +99,7 @@ function actionsOf({ path: at, isCurrent, isBare, isMain, isLocked }: Worktree):
   if (isCurrent) return [];
   return [
     { label: 'Switch to this worktree', icon: FolderSync, run: () => switchTo(at) },
-    ...(isBare || isMain || isLocked ? [] : [{ label: 'Remove worktree', icon: Trash2, danger: true, run: () => void remove(at) }]),
+    ...(isBare || isMain || isLocked ? [] : [{ label: 'Remove worktree…', icon: Trash2, danger: true, run: () => void remove(at) }]),
   ];
 }
 
@@ -118,8 +119,7 @@ function startAdding() {
 watch(branch, (name) => {
   const base = code.value.data.baseDirectory;
   const folder = name.trim().replace(/[/\\]/g, '-');
-  const parent = base.slice(0, Math.max(base.lastIndexOf('/'), 0));
-  path.value = folder && parent ? `${parent}/${folder}` : folder;
+  path.value = folder && base ? pathIn(parentOf(base), folder) : folder;
 });
 
 function add() {

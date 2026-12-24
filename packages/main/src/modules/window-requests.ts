@@ -26,7 +26,7 @@ export function answerWindowRequests(): void {
   onAsk('file:read-base64', (_window, filePath) => fs.readFile(filePath, 'base64'));
 
   onAsk('shell:open-external', (_window, url) => openExternalUrl(url));
-  onAsk('shell:open-terminal-link', (window, url) => openTerminalLink(url, window));
+  onAsk('shell:open-terminal-link', (_window, url) => openTerminalLink(url));
   onAsk('shell:show-item-in-folder', (_window, filePath) => shell.showItemInFolder(filePath));
   onAsk('shell:open-path', (_window, filePath) => openFilePath(filePath));
   onAsk('shell:trash-item', (_window, filePath) => trashFile(filePath));

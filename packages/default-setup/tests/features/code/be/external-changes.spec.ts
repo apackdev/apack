@@ -55,7 +55,7 @@ describe('a change no file event reported', () => {
     await execFileWhileWorking('git', ['init', '--quiet', directory]);
 
     // A command starting, a directory changing, a title: none of them is a command having finished
-    broker.happens(session, { kind: 'commandStarted', command: 'make' });
+    broker.reportsCommandStarted(session);
     broker.happens(session, { kind: 'title', title: 'make' });
     await app!.settle();
     expect(announcements()).toBe(0);

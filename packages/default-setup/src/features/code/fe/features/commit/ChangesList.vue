@@ -11,13 +11,13 @@
       is-in-conflict
       @show="show"
     >
-      <IconButton :icon="RotateCcw" label="Accept all ours" tone="danger" size="sm" @click="acceptAllOurs" />
+      <IconButton :icon="RotateCcw" label="Accept all ours…" tone="danger" size="sm" @click="acceptAllOurs" />
       <IconButton :icon="Plus" label="Stage all merge changes" size="sm" @click="stage(conflicts.map(({ path }) => path))" />
     </ChangedFiles>
     <ChangedFiles v-if="unstaged.length > 0" title="Changes" :files="unstaged" :actions-of="unstagedActions" @show="show">
       <IconButton
         :icon="RotateCcw"
-        label="Discard all changes"
+        label="Discard all changes…"
         tone="danger"
         size="sm"
         :disabled="byName(unstaged).length === 0"
@@ -141,7 +141,7 @@ function unstagedActions(file: GitStatusFile): FileActions {
       ]
     : [];
   const staging: RowAction = { label: 'Stage', icon: Plus, run: () => stage([path]) };
-  const discarding: RowAction = { label: 'Discard changes', icon: RotateCcw, danger: true, run: () => discard([path]) };
+  const discarding: RowAction = { label: 'Discard changes…', icon: RotateCcw, danger: true, run: () => discard([path]) };
   return withCommon(
     file,
     [...submodule, discarding, staging],

@@ -4,7 +4,6 @@
 // lives in a component — a host's lifecycle, and the wiring between the view and the actor that owns the
 // pty. Mounted in the code surface's scope, that half is a case rather than a reading.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { RESIZE_SETTLE_MS } from '#features/code/fe/utils/terminal-pool.ts';
 
 vi.mock('@apackdev/terminal-view', async () => (await import('../_support/terminal-view.ts')).viewModule());
 
@@ -47,26 +46,6 @@ describe('the canvas terminal host', () => {
     expect(lastView().disposed, 'the view was disposed with the host drawing it').toBe(false);
     expect(lastView().mountedIn, 'a view no host has is still mounted, and so still being sent frames').toBeNull();
     expect(terminalPool.ensure(info), 'the pool lost the terminal').toBe(entry);
-  });
-
-  it('tells the terminal that owns the pty what size fits here, once it has settled', async () => {
-    vi.useFakeTimers();
-    const info = terminal();
-    surface = startCodeSurface({ terminals: [info] });
-    surface.mount(TerminalView, { terminalInfo: info });
-    await vi.advanceTimersByTimeAsync(0);
-
-    lastView().reportFit(120, 40, 9, 18);
-    // A drag reports a fit a frame; the pty hears the one it stopped at
-    lastView().reportFit(121, 40, 9, 18);
-    lastView().reportFit(122, 41, 9, 18);
-    await vi.advanceTimersByTimeAsync(RESIZE_SETTLE_MS);
-
-    const resizes = surface.sent.filter((event) => event.type === 'terminal.RESIZE');
-    expect(resizes.at(-1)).toEqual({ type: 'terminal.RESIZE', terminalId: info.id, cols: 122, rows: 41, cellWidth: 9, cellHeight: 18 });
-    expect(resizes.length, 'every frame of a drag was sent to the pty').toBeLessThanOrEqual(2);
-    // What is typed goes from the view to its session: this host carries no key
-    expect(surface.sent.filter((event) => event.type === 'terminal.INPUT')).toEqual([]);
   });
 
   it('paints the flash while the state says the terminal is flashing, and no longer once it does not', async () => {
@@ -114,9 +93,9 @@ describe('the canvas terminal host', () => {
       startedMs: null,
       finishedMs: null,
       outcome,
-      prompt: 0,
-      output: 1,
-      end: 2,
+      promptLine: 0,
+      outputLine: 1,
+      endLine: 2,
     });
     view.options.onCommands?.([command(1, 'ls', { kind: 'exited', code: 0 }), command(2, 'make', { kind: 'exited', code: 2 })] as never);
     await surface.settle();

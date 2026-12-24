@@ -171,12 +171,12 @@ each commit that what is checked out does not hold (`startOperation`, whose answ
 
 ## Rewriting the last commits
 
-`amend({ message })` amends the last commit with what is staged, and `rewrite(base, steps)` rewords, folds, reorders or
-drops the commits after `base` by a rebase whose list the engine writes; each is refused with `published` for a commit
-a remote branch holds unless `evenIfPublished`, and each is written in the journal, so undo takes it back.
+`amend({ message })` amends the last commit with what is staged, and `rewrite(base, steps)` rewords, squashes, reorders
+or drops the commits after `base` by a rebase whose list the engine writes; each is refused with `published` for a
+commit a remote branch holds unless `evenIfPublished`, and each is written in the journal, so undo takes it back.
 `commitMessage(commit)` reads a commit's whole message. The commit panel amends from under its Commit button, and its
-history rewords (over the whole message), folds into the commit before or drops a commit of what is checked out
-(`rewriteCommit`), refusing a fold of the first commit and a range with a merge in it; a commit a remote branch
+history rewords (over the whole message), squashes into the commit before or drops a commit of what is checked out
+(`rewriteCommit`). It refuses to squash the first commit, and a range with a merge in it; a commit a remote branch
 holds is refused as `published`, which the panel asks about, and is rewritten once the user says to go on.
 
 ## Branches, remotes and tags

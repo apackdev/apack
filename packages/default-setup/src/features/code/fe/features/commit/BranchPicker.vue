@@ -97,7 +97,7 @@ function askAboutMerge(name: string | undefined) {
 function branchActions(name: string): RowAction[] {
   const current = status.value?.branch;
   const isLocal = name === current || name in standing.value;
-  const rename = { label: `Rename ${name}`, icon: Pencil, run: () => emit('rename', name) };
+  const rename = { label: `Rename ${name}…`, icon: Pencil, run: () => emit('rename', name) };
   if (name === current) return [rename];
   const disabled = Boolean(remotes.value?.pending.startOperation || status.value?.operation);
   const asked = remotes.value?.data.mergePreview;
@@ -119,14 +119,14 @@ function tagActions(name: string): RowAction[] {
   const isBusy = (doing: 'pushTag' | 'deleteTag') => tagBusy === name && remotes.value?.pending[doing] === true;
   return [
     {
-      label: `Push tag ${name}`,
+      label: `Push tag ${name}…`,
       icon: Upload,
       isBusy: isBusy('pushTag'),
       disabled: Boolean(tagBusy) && !isBusy('pushTag'),
       run: () => emit('pushTag', name),
     },
     {
-      label: `Delete local tag ${name}`,
+      label: `Delete local tag ${name}…`,
       icon: Trash2,
       isBusy: isBusy('deleteTag'),
       disabled: Boolean(tagBusy) && !isBusy('deleteTag'),

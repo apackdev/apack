@@ -12,10 +12,16 @@ import { createAppData } from './app-data.ts';
 import { createOnboarding } from './onboarding.ts';
 import { HOST } from '../refs.ts';
 import { createLogger } from '@apackdev/sdk/events';
-import { createTerminalService, holdTerminalSessions, terminalViewEndpoint } from './terminal.ts';
+import {
+  connectTerminalView,
+  createTerminalService,
+  holdTerminalSessions,
+  type TerminalViewConnection,
+  type TerminalViewWindow,
+} from './terminal.ts';
 
 /** The app's own process holds every terminal session open; see the function's own note for why it is here */
-export { holdTerminalSessions, terminalViewEndpoint };
+export { connectTerminalView, holdTerminalSessions, type TerminalViewConnection, type TerminalViewWindow };
 import { createSettingsStore } from '../features/settings/be/store.ts';
 
 import { inference } from './inference.ts';
@@ -30,6 +36,16 @@ const logger = createLogger('host-runtime');
  * at 11,000.
  */
 const ELSEWHERE_REFRESH_MS = 250;
+
+/** What a runtime waits on that was given no clock */
+const TIMERS: Pick<EarsClock, 'after'> = {
+  after(ms, run) {
+    // oxlint-disable-next-line apack/injected-clock -- this is what stands in for one
+    const timer = setTimeout(run, ms);
+    timer.unref?.();
+    return () => clearTimeout(timer);
+  },
+};
 
 export interface HostRuntimeOptions {
   /** The app's database, which appData works on */
@@ -51,7 +67,7 @@ export interface HostRuntimeOptions {
   /** Whether the runtime offers counting its engines' calls (`HostRuntime.diagnostics`): a development app's choice */
   countCalls?: boolean;
   /** Host-owned clock driving host timers such as the cross-process refresh debounce (defaults to `setTimeout`). */
-  clock?: EarsClock;
+  clock?: Pick<EarsClock, 'after'>;
 }
 
 export function createHostRuntime({
@@ -63,7 +79,7 @@ export function createHostRuntime({
   packs,
   stopPack,
   countCalls,
-  clock,
+  clock = TIMERS,
 }: HostRuntimeOptions): HostRuntime & {
   /** Brings the engine's projections up to what changed since each last read: at boot, once the packs have started */
   catchUpProjections(): Promise<void>;
@@ -77,7 +93,7 @@ export function createHostRuntime({
 } {
   // Enforce that every runtime row mutation runs inside a `@apackdev/state` step or explicit Category B/C `transact()`.
   const engine = _guardBareWrites(rawEngine, { enforced: true, rows: { rulesOf: packs.getRowRules, defaultsOf: packs.getRowDefaults } });
-  const terminal = createTerminalService();
+  const terminal = createTerminalService({ clock });
   const settings = createSettingsStore({
     ears: () => engine,
     catalog: packs.settingsCatalog,
@@ -144,19 +160,12 @@ export function createHostRuntime({
       void projections.catchUp();
       if (changed) transport.rootEvents.emitSystemSend({ to: HOST.bus, event: { type: 'DATA_CHANGED_ELSEWHERE' } });
     };
-    if (clock) {
-      try {
-        cancelRefresh = clock.after(ELSEWHERE_REFRESH_MS, run);
-      } catch (error) {
-        // Late filesystem notification after host shutdown closed the clock
-        if (error instanceof Error && error.name === 'ClockClosedError') return;
-        throw error;
-      }
-    } else {
-      // oxlint-disable-next-line apack/injected-clock -- this runtime was given none
-      const handle = setTimeout(run, ELSEWHERE_REFRESH_MS);
-      handle.unref?.();
-      cancelRefresh = () => clearTimeout(handle);
+    try {
+      cancelRefresh = clock.after(ELSEWHERE_REFRESH_MS, run);
+    } catch (error) {
+      // Late filesystem notification after host shutdown closed the clock
+      if (error instanceof Error && error.name === 'ClockClosedError') return;
+      throw error;
     }
   };
   for (const hearing of [engine, runHistory.engine]) {

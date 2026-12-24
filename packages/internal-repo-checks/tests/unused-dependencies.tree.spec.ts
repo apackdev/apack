@@ -40,7 +40,7 @@ interface Listing {
 const TAKEN_UNNAMED: Readonly<Record<string, readonly string[]>> = {
   'main starts it from its place on disk, and the packaged app carries it': STARTED_FROM_DISK.map((name) => `packages/main ${name}`),
   'the packaged app carries what this leads to': ['. @app/main', '. @app/server'],
-  'loaded by `createRequire`': ['. app-builder-lib', 'packages/host @napi-rs/keyring'],
+  'loaded by `createRequire`': ['. app-builder-lib', 'packages/host @apackdev/terminal', 'packages/host @napi-rs/keyring'],
   // tsup leaves out of a bundle what the manifest names, and the packaged app carries it beside the bundle
   "the host's, which the server's bundle holds, and which loads it from there": [
     'packages/server @apackdev/terminal',

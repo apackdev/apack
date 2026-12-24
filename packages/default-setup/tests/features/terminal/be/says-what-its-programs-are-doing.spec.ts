@@ -1,9 +1,9 @@
 // What a terminal's programs say they are doing (OSC 7501) reaches every window showing it, is kept as far as
 // the person has looked, and survives the API restarting.
 //
-// The host keeps the records and sends them whole, so what is held here is this feature's half: what a window
-// is told, what the person has seen of it, and what a terminal starts from. What follows from a change — the
-// repository check and the flow event — is `status-tells-the-repository-and-flows.spec.ts`.
+// The host tells of a record that changed and of one that went, so what is held here is this feature's half: the records
+// that stand, what a window is told of them, what the person has seen, and what a terminal starts from. What follows from
+// a change (the repository check and the flow event) is `status-tells-the-repository-and-flows.spec.ts`.
 import { describe, expect, it, vi } from 'vitest';
 import { startApp } from '@apackdev/tools/testing/harness';
 import { terminalQueries, terminalCommands } from '#features/terminal/be/repository/index.ts';
@@ -28,10 +28,8 @@ describe("what a terminal's programs say they are doing", () => {
   it('is told to every window whole, and is in the list a window starts from', async () => {
     const { broker, terminalId, session } = await aTerminal();
 
-    broker.happens(session, {
-      kind: 'programStatus',
-      statuses: [record(), record({ id: 'build', state: 'blocked', kind: 'permission', changed: 2 })],
-    });
+    // One at a time, and what is beneath a record before the record itself
+    broker.programsSay(session, [record({ id: 'build', state: 'blocked', kind: 'permission' }), record({ changed: 2 })]);
     await running.app!.settle();
 
     expect(lastTold()).toEqual({
@@ -44,23 +42,38 @@ describe("what a terminal's programs say they are doing", () => {
     expect((await listed(terminalId))?.statuses?.map((status) => status.id)).toEqual(['', 'build']);
 
     // The last record going is told as none, and the list then carries nothing of it
-    broker.happens(session, { kind: 'programStatus', statuses: [] });
+    broker.programsSay(session, []);
     await running.app!.settle();
     expect(lastTold()).toEqual({ terminalId, statuses: [] });
     expect(await listed(terminalId)).not.toHaveProperty('statuses');
   });
 
+  it('is there from the start, for a program that said it at once, and for the one that takes its place', async () => {
+    const first = record({ state: 'blocked', kind: 'question' });
+    const broker = recordingBroker({ saidFirst: [{ kind: 'programStatus', record: first }] });
+    const app = (running.app = await startApp({ systems: ['terminal'] }));
+    await app.connect();
+    const { id } = await answered<{ id: string }>(app.ask('terminal', 'CREATE', { title: 'one' }, { client: WINDOW }));
+    await vi.waitFor(async () => expect((await listed(id))?.statuses).toEqual([{ ...first, seen: false }]));
+
+    // One that is kept running has its new shell kept too, which the broker is asked for before the terminal has it
+    await answered(app.ask('terminal', 'KEEP', { terminalId: id, kept: true }, { client: WINDOW }));
+    await answered(app.ask('terminal', 'RESTART', { terminalId: id }, { client: WINDOW }));
+    expect(broker.kept).toEqual(['broker-1', 'broker-2']);
+    await vi.waitFor(async () => expect((await listed(id))?.statuses).toEqual([{ ...first, seen: false }]));
+  });
+
   it('arrives without what cannot be seen in its text', async () => {
     const { broker, session } = await aTerminal();
     // A direction override: the rest of the text reads backwards on a tab and in a notification
-    broker.happens(session, { kind: 'programStatus', statuses: [record({ title: 'evil‮gnp.exe', message: 'a​b⁦c' })] });
+    broker.programsSay(session, [record({ title: 'evil‮gnp.exe', message: 'a​b⁦c' })]);
     await running.app!.settle();
     expect(lastTold()?.statuses[0]).toMatchObject({ title: 'evilgnp.exe', message: 'abc' });
   });
 
   it('is seen once the person has looked, in every window, until something else changes', async () => {
     const { broker, terminalId, session } = await aTerminal();
-    broker.happens(session, { kind: 'programStatus', statuses: [record({ state: 'done', changed: 4 })] });
+    broker.programsSay(session, [record({ state: 'done', changed: 4 })]);
     await running.app!.settle();
     expect(lastTold()?.statuses[0]?.seen).toBe(false);
 
@@ -79,7 +92,7 @@ describe("what a terminal's programs say they are doing", () => {
     expect(running.app!.emitted('code').filter((event) => event.type === 'terminal.STATUS')).toHaveLength(told);
 
     // What it finishes next is past what they looked at
-    broker.happens(session, { kind: 'programStatus', statuses: [record({ state: 'error', changed: 5 })] });
+    broker.programsSay(session, [record({ state: 'error', changed: 5 })]);
     await running.app!.settle();
     expect(lastTold()?.statuses[0]).toMatchObject({ state: 'error', seen: false });
   });
@@ -87,7 +100,7 @@ describe("what a terminal's programs say they are doing", () => {
   it("is kept after its shell has gone, and not carried into the next one's", async () => {
     const { broker, terminalId, session } = await aTerminal();
     // As the host ends a session: what its programs finished is told, then the exit
-    broker.happens(session, { kind: 'programStatus', statuses: [record({ id: 'build', state: 'done', changed: 3 })] });
+    broker.programsSay(session, [record({ id: 'build', state: 'done', changed: 3 })]);
     broker.endShell(session, 1);
     await running.app!.settle();
     expect((await listed(terminalId))?.statuses, 'still there to be looked at').toEqual([
@@ -104,19 +117,14 @@ describe('a terminal whose session outlived this process', () => {
   it('starts from what its programs were saying and what the person had seen of it', async () => {
     const broker = recordingBroker({ pidBase: 7300 });
     const { services } = await import('@apackdev/sdk/services');
-    const survivor = await services.terminal.open({ cols: 80, rows: 24 }, { onOutput() {}, onExit() {} });
-    broker.happens(survivor.id, {
-      kind: 'programStatus',
-      statuses: [record({ state: 'done', changed: 6 }), record({ id: 'later', state: 'error', changed: 9 })],
-    });
+    const survivor = await services.terminal.open({ cols: 80, rows: 24 }, { onExit() {} });
+    broker.programsSay(survivor.id, [record({ state: 'done', changed: 6 }), record({ id: 'later', state: 'error', changed: 9 })]);
     const id = newId('Terminal');
     terminalCommands.create({
       id,
       title: 'survivor',
       shell: defaultShell(),
       cwd: '/tmp',
-      cols: 80,
-      rows: 24,
       session: survivor.id,
     });
     terminalCommands.recordStatusSeen(id, survivor.id, 6);
@@ -135,10 +143,10 @@ describe('a terminal whose session outlived this process', () => {
     let goOn = () => {};
     const broker = recordingBroker({ pidBase: 7500, beforeOpen: () => held });
     const { services } = await import('@apackdev/sdk/services');
-    const survivor = await services.terminal.open({ cols: 80, rows: 24 }, { onOutput() {}, onExit() {} });
-    broker.happens(survivor.id, { kind: 'programStatus', statuses: [record({ state: 'blocked', kind: 'permission' })] });
+    const survivor = await services.terminal.open({ cols: 80, rows: 24 }, { onExit() {} });
+    broker.programsSay(survivor.id, [record({ state: 'blocked', kind: 'permission' })]);
     for (const session of [survivor.id, 'one-that-ended'])
-      terminalCommands.create({ id: newId('Terminal'), title: session, shell: defaultShell(), cwd: '/tmp', cols: 80, rows: 24, session });
+      terminalCommands.create({ id: newId('Terminal'), title: session, shell: defaultShell(), cwd: '/tmp', session });
     held = new Promise((resolve) => (goOn = resolve));
 
     const app = (running.app = await startApp({ systems: ['terminal'] }));
@@ -153,16 +161,14 @@ describe('a terminal whose session outlived this process', () => {
   it('reads a mark made for another session as nothing seen', async () => {
     const broker = recordingBroker({ pidBase: 7400 });
     const { services } = await import('@apackdev/sdk/services');
-    const survivor = await services.terminal.open({ cols: 80, rows: 24 }, { onOutput() {}, onExit() {} });
-    broker.happens(survivor.id, { kind: 'programStatus', statuses: [record({ state: 'done', changed: 2 })] });
+    const survivor = await services.terminal.open({ cols: 80, rows: 24 }, { onExit() {} });
+    broker.programsSay(survivor.id, [record({ state: 'done', changed: 2 })]);
     const id = newId('Terminal');
     terminalCommands.create({
       id,
       title: 'survivor',
       shell: defaultShell(),
       cwd: '/tmp',
-      cols: 80,
-      rows: 24,
       session: survivor.id,
     });
     // A count starts again with each session, so one from the shell before says nothing of this one

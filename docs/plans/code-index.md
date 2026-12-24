@@ -128,8 +128,9 @@ from the evaluation with its date.
 
 **Keeping current.**
 
-1. A change arrives as paths whose blob ids moved (chokidar per project, git's `HEAD` and index for switches and stages,
-   batched), and at start from reconciling against git's view.
+1. A change arrives as paths whose blob ids moved, and at start from reconciling against git's view. A project's tree is
+   watched [as a repository's is](../../packages/default-setup/CLAUDE.md#what-changes-by-itself), and git's `HEAD` and index
+   tell of switches and stages. Both are batched.
 2. Unparsed blobs are parsed; the rest are read.
 3. In one unit: the file's symbols diffed, its sites resolved and its edges rewritten; and `dirty` set on the dependents,
    meaning files whose `names` hold a name added or removed, and files importing this one.

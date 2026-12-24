@@ -98,8 +98,8 @@ describe('a terminal that keeps running', () => {
 describe('looking back through a terminal', () => {
   it('opens at the end, follows the moment the backend says is shown, and closes its view', async () => {
     const { h, data, asked, sent } = await started();
-    h.send({ type: 'terminal.REWIND', terminalId: 't-1', cols: 90, rows: 30 });
-    expect(asked()).toEqual([{ type: 'REWIND', terminalId: 't-1', cols: 90, rows: 30 }]);
+    h.send({ type: 'terminal.REWIND', terminalId: 't-1' });
+    expect(asked()).toEqual([{ type: 'REWIND', terminalId: 't-1' }]);
     expect(data().rewind).toBeNull();
 
     await h.latestAsk('REWIND').answer({ terminalId: 't-1', session: 'r-4', first: 100, last: 900 });

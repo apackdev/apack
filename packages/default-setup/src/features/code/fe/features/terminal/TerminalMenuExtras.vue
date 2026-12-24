@@ -67,6 +67,6 @@ const copyLastOutput = () => {
 
 const lookBack = () => {
   const terminal = live.value;
-  if (terminal) send({ type: 'terminal.REWIND', terminalId: terminal.id, cols: terminal.cols, rows: terminal.rows });
+  if (terminal) send({ type: 'terminal.REWIND', terminalId: terminal.id });
 };
 </script>

@@ -48,8 +48,8 @@ These hold for every page but those of the in-app browser, whose rules are in `s
   without the query of the address.
 - There is no list of approved sites. The app opens links that people wrote, so a list would block what they open, or
   grow until it approves everything.
-- A terminal's link has a door of its own (`terminal-link-access.ts`), since a program's output is trusted less:
-  `mailto:` opens as well, `file:` and what holds code never do, and any other scheme is asked about first.
+- A terminal's link has a door of its own (`terminal-link-access.ts`): `mailto:` opens there as well, and nothing else
+  does that the rule above refuses.
 
 ## The in-app browser (`src/modules/browser/`)
 
@@ -81,8 +81,9 @@ and where that is drawn, and hears what each page says of itself. Nothing here o
 
 - This process holds every terminal session open. So a shell outlives a restart of the backend, and ends with the app,
   however that ends.
-- A window reaches the broker over a port that main joins to the broker's socket. Main sends the greeting and reads the
-  answer with its proof, and nothing after it.
+- A window reaches the broker over a port that main joins to the broker's socket. What it may say there is the host's to
+  decide (`connectTerminalView`): it looks at a session and types at it. It never learns the broker's key, and any other
+  message ends its connection.
 - Neither side is sent more than it takes. A port keeps in memory what its other end has not read, without a limit, so
   each end says how much it took (`packages/preload/src/port-bytes.ts`).
 - A port that ends here takes no `ArrayBuffer` for transfer: it arrives as null. Bytes are copied.

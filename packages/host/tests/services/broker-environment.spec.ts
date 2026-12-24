@@ -7,6 +7,7 @@
 //
 // It is checked here because the spawn is here: the broker's environment is its shells'.
 import { describe, expect, it } from 'vitest';
+import { PROTOCOL_VERSION } from '@apackdev/terminal-view';
 import { APP_PROCESS_ENV_VARS } from '@apackdev/sdk/utils';
 import * as path from 'node:path';
 import * as fs from 'node:fs';
@@ -49,15 +50,12 @@ describe("what the broker's shells inherit", () => {
   });
 
   it('says what terminal this is, rather than letting the shell inherit an answer', () => {
-    // Nothing else declares `TERM` — `portable-pty` sets none — so the shell would take whatever this process
-    // happens to have, which is the shell the app was launched from in development and nothing at all in a packaged
-    // app opened from the Dock. A shell with no `TERM` gives `less`, `vim` and `top` their dumb fallbacks, and
-    // nothing about that failure names the app
-    const inheritedSomethingElse = brokerEnvironment({ ...asTheApiProcess(), TERM: 'dumb' });
+    // An app that was started from a terminal has what that one says of itself. `TERM` is the broker's to say, which
+    // the case of what a session runs in reads off a running one (`terminal-session.spec.ts`)
+    const inherited = brokerEnvironment({ ...asTheApiProcess(), TERM_PROGRAM: 'another', COLORTERM: '' });
 
-    expect(inheritedSomethingElse.TERM).toBe('xterm-256color');
-    expect(inheritedSomethingElse.TERM_PROGRAM).toBe('apack');
-    expect(inheritedSomethingElse.COLORTERM).toBe('truecolor');
+    expect(inherited.TERM_PROGRAM).toBe('apack');
+    expect(inherited.COLORTERM).toBe('truecolor');
   });
 
   it('strips every name the list holds, so the list is not describing nothing', () => {
@@ -103,6 +101,15 @@ describe('where the broker listens', () => {
 
   it('gives two data dirs two sockets on POSIX too', () => {
     expect(socketPath('darwin', DATA_DIR)).not.toBe(socketPath('darwin', `${DATA_DIR}-other`));
+  });
+
+  /**
+   * A broker goes on running for as long as a session that was kept does, through an update of the app too. One that speaks
+   * another version would answer the new app nothing, or what it can't read, for as long as it holds the address
+   */
+  it('is an address of its own for each version of the protocol', () => {
+    expect(path.basename(socketPath('darwin', DATA_DIR))).toBe(`v${PROTOCOL_VERSION}.sock`);
+    expect(socketPath('win32', DATA_DIR)).toMatch(new RegExp(`-v${PROTOCOL_VERSION}$`));
   });
 });
 

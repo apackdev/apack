@@ -15,20 +15,17 @@ import {
   applyTerminalDbWrite,
   arrangeCursor,
   directoryFor,
-  gridInForce,
   openTerminalSession,
   publishedTerminal,
   recordingFor,
   removeRecording,
+  removeStrayRecordings,
   recordsTerminals,
-  runningBrokerSessions,
-  sameCell,
   sanitizeTitle,
   shellFor,
   targetNamed,
   targetOf,
   TerminalTargetError,
-  type AcceptedGrid,
   type OpenedRewind,
   type TerminalClose,
   type TerminalDbWrite,
@@ -36,8 +33,8 @@ import {
 } from './sessions.ts';
 import { submitFor } from './known-shells.ts';
 import { cwdAsReported } from './osc-cwd.ts';
-import { statusMoves } from './statuses.ts';
-import type { TerminalCellSize, TerminalEvent, TerminalRewind, TerminalSession, TerminalSessionSummary } from '@apackdev/sdk/services';
+import { afterStatus, statusMoves } from './statuses.ts';
+import type { TerminalEvent, TerminalRewind, TerminalSession } from '@apackdev/sdk/services';
 import {
   createLogger,
   reportError,
@@ -125,7 +122,7 @@ export interface TerminalSystemContext {
   signalCount: number;
   /** Monotonic per-instance shell-opening token; guards against stale exit callbacks after restart. */
   openings: number;
-  /** Plain serializable metadata/lifecycle/fits/status for every terminal owned by this instance. */
+  /** Plain serializable metadata/lifecycle/status for every terminal owned by this instance. */
   terminals: Record<string, TerminalRecord>;
   /** Plain serializable client-ownership metadata for open recording rewinds. */
   rewinds: Record<string, { readonly client?: string }>;
@@ -140,27 +137,6 @@ const NOT_RECORDED = 'This terminal has no recording';
 const failTerminal = (operation: string, error: unknown): void => {
   reportError({ error, title: 'Terminal error', source: 'terminal', operation });
 };
-
-type ResizePlan =
-  | { readonly kind: 'missing' }
-  | { readonly kind: 'unchanged'; readonly grid: AcceptedGrid }
-  | { readonly kind: 'done'; readonly grid: AcceptedGrid }
-  | {
-      readonly kind: 'cell-only';
-      readonly sessionId: string;
-      readonly cols: number;
-      readonly rows: number;
-      readonly cell: TerminalCellSize;
-      readonly grid: AcceptedGrid;
-    }
-  | {
-      readonly kind: 'resize-session';
-      readonly sessionId: string;
-      readonly cols: number;
-      readonly rows: number;
-      readonly cell?: TerminalCellSize;
-      readonly sizing: number;
-    };
 
 type PersistResult = { readonly ok: true } | { readonly ok: false; readonly error: unknown };
 
@@ -185,11 +161,6 @@ type BeginCloseResult = {
   readonly outcome: TerminalClose;
   readonly sessionId?: string;
   readonly unreachedTarget?: { readonly id: string; readonly label: string; readonly session: string };
-};
-
-type ClientFitsResult = {
-  readonly rewindSessions: string[];
-  readonly plans: Array<{ readonly terminalId: string; readonly plan: ResizePlan }>;
 };
 
 type TerminalInternalEvent =
@@ -231,22 +202,6 @@ type TerminalInternalEvent =
   | { type: 'COMMIT_RESTORED_TERMINAL'; record: TerminalRecord; write?: TerminalDbWrite }
   | { type: 'MARK_RESTORE_FAILED'; terminalId: IdOf }
   | { type: 'COMMIT_KEPT'; terminalId: string; kept: boolean }
-  | {
-      type: 'PLAN_RESIZE';
-      terminalId: string;
-      fit?: { readonly client: string; readonly cols: number; readonly rows: number; readonly cell?: TerminalCellSize };
-      dropClient?: string;
-      done: (plan: ResizePlan) => void;
-    }
-  | {
-      type: 'FINISH_RESIZE';
-      terminalId: string;
-      sizing: number;
-      cols: number;
-      rows: number;
-      done: (grid: AcceptedGrid | undefined) => void;
-    }
-  | { type: 'COLLECT_CLIENT_FITS'; client: string; done: (result: ClientFitsResult) => void }
   | { type: 'ADD_REWIND'; session: string; client?: string }
   | { type: 'REMOVE_REWIND'; session: string };
 
@@ -254,11 +209,8 @@ type TerminalShape = {
   data: TerminalSystemContext;
   internal: TerminalInternalEvent;
   calls: {
-    forgetClient: { readonly many: string };
     writeInput: { readonly many: { readonly terminalId: string; readonly data: string; readonly terminalName: string } };
-    stoppedFitting: { readonly many: { readonly terminalId: string; readonly client: string } };
     closeRewind: { readonly many: string };
-    resizeRewind: { readonly many: { readonly session: string; readonly cols: number; readonly rows: number } };
   };
   states: {
     booting: {};
@@ -266,105 +218,6 @@ type TerminalShape = {
     idle: {};
   };
 };
-
-/** Applies `PLAN_RESIZE` transition on a single terminal record and returns the updated record + plan. */
-function planTerminalResize(
-  terminal: Read<TerminalRecord>,
-  fit: { readonly client: string; readonly cols: number; readonly rows: number; readonly cell?: TerminalCellSize } | undefined,
-  dropClient: string | undefined,
-): { next: TerminalRecord; plan: ResizePlan } | null {
-  const fittedBy: Record<string, { readonly cols: number; readonly rows: number; readonly cell?: TerminalCellSize }> = {
-    ...terminal.fittedBy,
-  };
-  if (fit !== undefined) {
-    fittedBy[fit.client] = { cols: fit.cols, rows: fit.rows, ...(fit.cell ? { cell: fit.cell } : {}) };
-  }
-  if (dropClient !== undefined) {
-    if (!Object.hasOwn(fittedBy, dropClient)) return null;
-    delete fittedBy[dropClient];
-  }
-
-  const candidate: TerminalRecord = { ...(terminal as TerminalRecord), fittedBy };
-  const { cols, rows, cell } = gridInForce(candidate);
-
-  if (terminal.decided.cols === cols && terminal.decided.rows === rows) {
-    if (cell && !sameCell(terminal.decided.cell, cell) && terminal.state.kind !== 'exited') {
-      return {
-        next: { ...candidate, decided: { cols, rows, cell } },
-        plan: {
-          kind: 'cell-only',
-          sessionId: terminal.state.sessionId,
-          cols,
-          rows,
-          cell,
-          grid: { cols: terminal.info.cols, rows: terminal.info.rows, changed: false },
-        },
-      };
-    }
-    return {
-      next: candidate,
-      plan: { kind: 'unchanged', grid: { cols: terminal.info.cols, rows: terminal.info.rows, changed: false } },
-    };
-  }
-
-  const nextSizing = terminal.sizing + 1;
-  const decided = { cols, rows, ...(cell ? { cell } : {}) };
-  if (terminal.state.kind === 'exited') {
-    return {
-      next: {
-        ...candidate,
-        decided,
-        sizing: nextSizing,
-        info: { ...terminal.info, cols, rows },
-      },
-      plan: { kind: 'done', grid: { cols, rows, changed: true } },
-    };
-  }
-
-  return {
-    next: {
-      ...candidate,
-      decided,
-      sizing: nextSizing,
-    },
-    plan: {
-      kind: 'resize-session',
-      sessionId: terminal.state.sessionId,
-      cols,
-      rows,
-      ...(cell ? { cell } : {}),
-      sizing: nextSizing,
-    },
-  };
-}
-
-/** Executes the broker half of a planned resize and commits `FINISH_RESIZE` when needed. */
-async function executeResizePlan(
-  runtime: TerminalRuntime,
-  terminalId: string,
-  plan: ResizePlan | undefined,
-): Promise<AcceptedGrid | undefined> {
-  if (!plan || plan.kind === 'missing') return undefined;
-  if (plan.kind === 'unchanged' || plan.kind === 'done') return plan.grid;
-  const session = runtime.sessions.get(plan.sessionId);
-  if (!session) {
-    return plan.kind === 'cell-only' ? plan.grid : { cols: plan.cols, rows: plan.rows, changed: false };
-  }
-  if (plan.kind === 'cell-only') {
-    await session.resize(plan.cols, plan.rows, plan.cell);
-    return plan.grid;
-  }
-  await session.resize(plan.cols, plan.rows, plan.cell);
-  if (!runtime.isActive()) return undefined;
-  return await dispatchStep<AcceptedGrid | undefined>(runtime, (done) => ({
-    type: 'FINISH_RESIZE',
-    terminalId,
-    sizing: plan.sizing,
-    cols: plan.cols,
-    rows: plan.rows,
-    done,
-  }));
-}
 
 /** Closes one recording rewind handle and forgets it from state data + runtime map. */
 async function closeRewindHandle(runtime: TerminalRuntime, session: string): Promise<void> {
@@ -374,22 +227,21 @@ async function closeRewindHandle(runtime: TerminalRuntime, session: string): Pro
   await rewind?.close();
 }
 
-/** Adopts a surviving broker session for a persisted terminal row, returning true when adopted. */
-async function adoptPersistedTerminal(
-  runtime: TerminalRuntime,
-  row: Terminal,
-  session: string,
-  listed: TerminalSessionSummary | undefined,
-): Promise<boolean> {
-  const shell = shellFor(row.shell);
+/** Takes up the session a persisted terminal had, answering whether it is still there to be */
+async function adoptPersistedTerminal(runtime: TerminalRuntime, row: Terminal, session: string): Promise<boolean> {
   const opening = await dispatchStep<number>(runtime, (done) => ({ type: 'ALLOCATE_OPENING', done }));
   if (opening === undefined) return true;
-  try {
-    const taken = await services.terminal.adopt(session, runtime.listenersFor(row.id, opening));
-    if (!runtime.isActive()) return true;
-    await arrangeCursor(taken, settingsOf('code').get());
-    if (!runtime.isActive()) return true;
-    const info: TerminalRecord['info'] = {
+  const taken = await services.terminal.adopt(session, runtime.listenersFor(row.id, opening));
+  if (!runtime.isActive()) return true;
+  if (!taken) {
+    logger.info(`Session ${session} for terminal ${row.id} is gone; starting a shell instead`);
+    return false;
+  }
+  await arrangeCursor(taken, settingsOf('code').get());
+  if (!runtime.isActive()) return true;
+  const shell = shellFor(row.shell);
+  const record: TerminalRecord = {
+    info: {
       id: row.id,
       title: row.title,
       customTitle: row.customTitle,
@@ -397,40 +249,27 @@ async function adoptPersistedTerminal(
       shell,
       generation: 1,
       cwd: directoryFor(row.cwd),
-      cols: row.cols,
-      rows: row.rows,
       submit: submitFor(shell),
-      ...(listed?.kept && { kept: true }),
-      ...(listed?.recorded && { recorded: true }),
-    };
-    const record: TerminalRecord = {
-      info,
-      state: { kind: 'live', sessionId: taken.id, opening },
-      fittedBy: {},
-      decided: { cols: info.cols, rows: info.rows },
-      sizing: 0,
-      status: {
-        session,
-        records: listed?.statuses ?? [],
-        seen: row.statusSeenSession === session ? (row.statusSeenChanged ?? 0) : 0,
-      },
-    };
-    runtime.sessions.set(taken.id, taken);
-    runtime.dispatch({ type: 'COMMIT_RESTORED_TERMINAL', record });
-    logger.info(`Took up session ${session} again for terminal ${row.title} (${row.id}); its shell and its output survived`);
-    return true;
-  } catch (error) {
-    logger.info(`Session ${session} for terminal ${row.id} is gone; starting a shell instead`, { error });
-    return false;
-  }
+      ...(taken.kept && { kept: true }),
+      ...(row.recorded && { recorded: true }),
+    },
+    state: { kind: 'live', sessionId: taken.id, opening },
+    status: {
+      session,
+      records: taken.statuses,
+      seen: row.statusSeenSession === session ? (row.statusSeenChanged ?? 0) : 0,
+    },
+  };
+  runtime.sessions.set(taken.id, taken);
+  runtime.dispatch({ type: 'COMMIT_RESTORED_TERMINAL', record });
+  logger.info(`Took up session ${session} again for terminal ${row.title} (${row.id}); its shell and its output survived`);
+  return true;
 }
 
 /** Restores all persisted terminal rows into this `terminalSystem` instance. */
 async function restoreAllTerminals(runtime: TerminalRuntime, readTerminals: () => Read<Record<string, TerminalRecord>>): Promise<void> {
   const persisted = terminalQueries.all();
   const codeSettings = settingsOf('code').get();
-  let running: Promise<Map<string, TerminalSessionSummary>> | undefined;
-  const listed = (): Promise<Map<string, TerminalSessionSummary>> => (running ??= runningBrokerSessions());
 
   for (const row of persisted) {
     if (!runtime.isActive()) return;
@@ -447,35 +286,22 @@ async function restoreAllTerminals(runtime: TerminalRuntime, readTerminals: () =
             shell: '',
             generation: 1,
             cwd: '',
-            cols: row.cols,
-            rows: row.rows,
             submit: submitFor(''),
             target: { id: target.id, label: target.label },
           },
           state: { kind: 'exited', code: null, unreached: true },
-          fittedBy: {},
-          decided: { cols: row.cols, rows: row.rows },
-          sizing: 0,
           ...(row.session !== undefined && { resumes: row.session }),
         };
         runtime.dispatch({ type: 'COMMIT_RESTORED_TERMINAL', record });
         continue;
       }
-      if (row.session !== undefined && (await adoptPersistedTerminal(runtime, row, row.session, (await listed()).get(row.session)))) {
-        continue;
-      }
+      if (row.session !== undefined && (await adoptPersistedTerminal(runtime, row, row.session))) continue;
       if (!runtime.isActive()) return;
       const opening = await dispatchStep<number>(runtime, (done) => ({ type: 'ALLOCATE_OPENING', done }));
       if (opening === undefined) return;
       const shell = shellFor(row.shell);
       const cwd = directoryFor(row.cwd);
-      const session = await openTerminalSession(
-        row.id,
-        { shell, cwd, cols: row.cols, rows: row.rows },
-        true,
-        codeSettings,
-        runtime.listenersFor(row.id, opening),
-      );
+      const session = await openTerminalSession(row.id, { shell, cwd }, true, codeSettings, runtime.listenersFor(row.id, opening));
       if (!runtime.isActive()) {
         void session.terminate().catch(() => {});
         return;
@@ -488,23 +314,18 @@ async function restoreAllTerminals(runtime: TerminalRuntime, readTerminals: () =
         shell,
         generation: 1,
         cwd,
-        cols: row.cols,
-        rows: row.rows,
         submit: submitFor(shell),
         ...(session.recorded && { recorded: true }),
       };
       const record: TerminalRecord = {
         info,
         state: { kind: 'live', sessionId: session.id, opening },
-        fittedBy: {},
-        decided: { cols: info.cols, rows: info.rows },
-        sizing: 0,
       };
       runtime.sessions.set(session.id, session);
       runtime.dispatch({
         type: 'COMMIT_RESTORED_TERMINAL',
         record,
-        write: { kind: 'recordSession', id: row.id, session: session.id },
+        write: { kind: 'recordSession', id: row.id, session: session.id, recorded: Boolean(session.recorded) },
       });
       logger.info(`Restored terminal ${row.title} (${row.id}) as a new shell (pid ${session.pid}); the previous process is gone`);
     } catch (error) {
@@ -529,14 +350,11 @@ async function restoreAllTerminals(runtime: TerminalRuntime, readTerminals: () =
             shell,
             generation: 1,
             cwd: directoryFor(row.cwd),
-            cols: row.cols,
-            rows: row.rows,
             submit: submitFor(shell),
+            ...(row.recorded && { recorded: true }),
           },
           state: { kind: 'exited', code: null, unreached: true },
-          fittedBy: {},
-          decided: { cols: row.cols, rows: row.rows },
-          sizing: 0,
+          ...(row.session !== undefined && { resumes: row.session }),
         },
       });
     }
@@ -552,17 +370,17 @@ async function endUnclaimedKeptSessions(
   if (!runtime.isActive() || signal.aborted) return;
   const claimed = new Set<string>();
   for (const terminal of Object.values(readTerminals())) {
-    if (terminal.state.kind !== 'exited') claimed.add(terminal.state.sessionId);
+    const session = terminal.state.kind === 'exited' ? terminal.resumes : terminal.state.sessionId;
+    if (session !== undefined) claimed.add(session);
   }
-  const sessions = await runningBrokerSessions();
-  if (!runtime.isActive() || signal.aborted) return;
-  for (const [session, { kept }] of sessions) {
+  const sessions = await services.terminal.sessions();
+  for (const { id: session, kept } of sessions) {
     if (!runtime.isActive() || signal.aborted) return;
     if (!kept || claimed.has(session)) continue;
     try {
-      const unclaimed = await services.terminal.adopt(session, { onEvent() {}, onExit() {} });
+      const unclaimed = await services.terminal.adopt(session, { onExit() {} });
       if (!runtime.isActive() || signal.aborted) return;
-      await unclaimed.terminate();
+      await unclaimed?.terminate();
       logger.info(`Ended session ${session}, which was left running and belongs to no terminal`);
     } catch (error) {
       logger.warn(`Could not end session ${session}, which belongs to no terminal`, { error });
@@ -587,7 +405,7 @@ async function restartTerminalOnce(runtime: TerminalRuntime, terminalId: string)
     }
   }
 
-  const { shell = '', cwd, cols, rows } = begin.info;
+  const { shell = '', cwd } = begin.info;
   const opening = begin.opening;
   let openedSession: TerminalSession | undefined;
   let attachedSessionId: string | undefined;
@@ -596,21 +414,12 @@ async function restartTerminalOnce(runtime: TerminalRuntime, terminalId: string)
     const settings = settingsOf('code').get();
     const target = begin.info.target ? targetNamed(begin.info.target.id, settings) : undefined;
     const listeners = runtime.listenersFor(terminalId, opening);
-    const there =
-      target && begin.resumes !== undefined
-        ? (await services.terminal.at({ command: target.command }).sessions()).find((one) => one.id === begin.resumes)
-        : undefined;
-    const resumed =
-      target && there
-        ? await services.terminal
-            .at({ command: target.command })
-            .adopt(there.id, listeners)
-            .catch(() => undefined)
-        : undefined;
+    const broker = target ? services.terminal.at({ command: target.command }) : services.terminal;
+    const resumed = begin.resumes === undefined ? null : await broker.adopt(begin.resumes, listeners);
     if (resumed) await arrangeCursor(resumed, settings);
-    const session = resumed ?? (await openTerminalSession(terminalId, { shell, cwd, cols, rows, target }, true, settings, listeners));
+    const session = resumed ?? (await openTerminalSession(terminalId, { shell, cwd, target }, true, settings, listeners));
     openedSession = session;
-    attachedWasResumed = resumed !== undefined;
+    attachedWasResumed = resumed !== null;
 
     if (!runtime.isActive()) {
       if (!resumed) await session.terminate().catch(() => {});
@@ -642,22 +451,19 @@ async function restartTerminalOnce(runtime: TerminalRuntime, terminalId: string)
     }
 
     const nextTarget = targetOf(target, session);
-    const nextStatus =
-      resumed && there
-        ? {
-            session: session.id,
-            records: there.statuses,
-            seen: begin.status?.session === session.id ? begin.status.seen : 0,
-          }
-        : undefined;
+    const nextStatus = resumed && {
+      session: session.id,
+      records: resumed.statuses,
+      seen: begin.status?.session === session.id ? begin.status.seen : 0,
+    };
     const committed = await dispatchStep<CommitRestartedResult>(runtime, (done) => ({
       type: 'COMMIT_RESTARTED',
       terminalId,
       sessionId: session.id,
       pid: session.pid,
       ...(nextTarget.target ? { target: nextTarget.target } : {}),
-      recorded: resumed === undefined && Boolean(session.recorded),
-      ...(resumed && there?.kept ? { resumedKept: true } : {}),
+      recorded: session.recorded ?? begin.info.recorded ?? false,
+      ...(resumed?.kept ? { resumedKept: true } : {}),
       ...(target ? { resumes: session.id } : {}),
       ...(nextStatus ? { status: nextStatus } : {}),
       done,
@@ -730,8 +536,7 @@ export const terminalSystem: SystemOf<Contract, TerminalShape> = state<
       },
     });
 
-    // Follows connections ending, so a terminal stops being held to the fit of a window that has gone.
-    const stopSizing = onConnectionEnded((client) => {
+    const stopFollowingWindows = onConnectionEnded((client) => {
       if (!active) return;
       raise({ type: 'CLIENT_DISCONNECTED', client });
     });
@@ -751,7 +556,7 @@ export const terminalSystem: SystemOf<Contract, TerminalShape> = state<
 
     return () => {
       active = false;
-      stopSizing();
+      stopFollowingWindows();
       openRestore();
       const pending = Array.from(pendingSteps);
       pendingSteps.clear();
@@ -768,37 +573,6 @@ export const terminalSystem: SystemOf<Contract, TerminalShape> = state<
     };
   },
   calls: ({ many }) => ({
-    forgetClient: many({
-      args: (client, data) => ({ client, runtimeId: data.runtimeId }),
-      work: async ({ client, runtimeId }) => {
-        const runtime = terminalRuntimes.get(runtimeId);
-        if (!runtime?.isActive()) return [] as Array<{ terminalId: string; grid: AcceptedGrid }>;
-        const collected = await dispatchStep<ClientFitsResult>(runtime, (done) => ({
-          type: 'COLLECT_CLIENT_FITS',
-          client,
-          done,
-        }));
-        if (!collected) return [] as Array<{ terminalId: string; grid: AcceptedGrid }>;
-        for (const session of collected.rewindSessions) {
-          void closeRewindHandle(runtime, session).catch(() => {});
-        }
-        const moved: Array<{ terminalId: string; grid: AcceptedGrid }> = [];
-        for (const { terminalId, plan } of collected.plans) {
-          const grid = await executeResizePlan(runtime, terminalId, plan);
-          if (grid?.changed) moved.push({ terminalId, grid });
-        }
-        return moved;
-      },
-      done: (outcome, { input: client, broadcast }) => {
-        if (!outcome.ok) {
-          logger.error(`Could not release the fits of connection ${client}`, { error: outcome.failure.message });
-          return;
-        }
-        for (const { terminalId, grid } of outcome.value) {
-          broadcast(surfaceId, { type: 'terminal.RESIZED', data: { terminalId, cols: grid.cols, rows: grid.rows } });
-        }
-      },
-    }),
     writeInput: many({
       args: (input, data) => ({ ...input, runtimeId: data.runtimeId, state: data.terminals[input.terminalId]?.state }),
       work: async ({ terminalId, data, terminalName, runtimeId, state: shellState }) => {
@@ -819,32 +593,6 @@ export const terminalSystem: SystemOf<Contract, TerminalShape> = state<
         }
       },
     }),
-    stoppedFitting: many({
-      args: (input, data) => ({ ...input, runtimeId: data.runtimeId }),
-      work: async ({ terminalId, client, runtimeId }) => {
-        const runtime = terminalRuntimes.get(runtimeId);
-        if (!runtime?.isActive()) return undefined;
-        const plan = await dispatchStep<ResizePlan>(runtime, (done) => ({
-          type: 'PLAN_RESIZE',
-          terminalId,
-          dropClient: client,
-          done,
-        }));
-        return executeResizePlan(runtime, terminalId, plan);
-      },
-      done: (outcome, { input, broadcast }) => {
-        if (!outcome.ok) {
-          logger.error(`Could not release ${input.terminalId}'s fit`, { error: outcome.failure.message });
-          return;
-        }
-        if (outcome.value?.changed) {
-          broadcast(surfaceId, {
-            type: 'terminal.RESIZED',
-            data: { terminalId: input.terminalId, cols: outcome.value.cols, rows: outcome.value.rows },
-          });
-        }
-      },
-    }),
     closeRewind: many({
       args: (session, data) => ({ session, runtimeId: data.runtimeId }),
       work: async ({ session, runtimeId }) => {
@@ -856,20 +604,13 @@ export const terminalSystem: SystemOf<Contract, TerminalShape> = state<
         if (!outcome.ok) logger.error('Could not close a recording', { error: outcome.failure.message });
       },
     }),
-    resizeRewind: many({
-      args: (input, data) => ({ ...input, runtimeId: data.runtimeId }),
-      work: async ({ session, cols, rows, runtimeId }) => {
-        const runtime = terminalRuntimes.get(runtimeId);
-        await runtime?.rewinds.get(session)?.resize(Math.max(1, Math.min(cols, 500)), Math.max(1, Math.min(rows, 200)));
-      },
-      done: (outcome) => {
-        if (!outcome.ok) logger.error('Could not resize a recording', { error: outcome.failure.message });
-      },
-    }),
   }),
   internal: {
-    CLIENT_DISCONNECTED: ({ client }, { call }) => {
-      call('forgetClient', client);
+    // What a window that has gone was looking back through
+    CLIENT_DISCONNECTED: ({ client }, { data, call }) => {
+      for (const [session, meta] of Object.entries(data.rewinds)) {
+        if (meta.client === client) call('closeRewind', session);
+      }
     },
     ALLOCATE_OPENING: ({ done }, { data }) => {
       const opening = data.openings + 1;
@@ -943,12 +684,12 @@ export const terminalSystem: SystemOf<Contract, TerminalShape> = state<
         return;
       }
       try {
-        applyTerminalDbWrite({ kind: 'recordSession', id: terminalId as IdOf, session: sessionId });
+        applyTerminalDbWrite({ kind: 'recordSession', id: terminalId as IdOf, session: sessionId, recorded });
       } catch (error) {
         done({ ok: false, error });
         return;
       }
-      const { resumes: _prevResumes, status: _prevStatus, ...rest } = terminal as TerminalRecord;
+      const { resumes: _prevResumes, status: said, ...rest } = terminal as TerminalRecord;
       const { recorded: _wasRecorded, target: _prevTarget, ...described } = terminal.info;
       const nextInfo: Omit<TerminalInfo, 'active' | 'exited'> = {
         ...described,
@@ -962,7 +703,8 @@ export const terminalSystem: SystemOf<Contract, TerminalShape> = state<
         ...rest,
         info: nextInfo,
         ...(resumes !== undefined ? { resumes } : {}),
-        ...(status !== undefined ? { status } : {}),
+        // The new shell may have said something by now; what the one before it said goes with that one
+        ...(status !== undefined ? { status } : said?.session === sessionId ? { status: said } : {}),
       };
       const published = publishedTerminal(updated);
       broadcast(surfaceId, { type: 'terminal.RESTARTED', data: published });
@@ -1074,63 +816,6 @@ export const terminalSystem: SystemOf<Contract, TerminalShape> = state<
         },
       };
     },
-    PLAN_RESIZE: ({ terminalId, fit, dropClient, done }, { data }) => {
-      const terminal = data.terminals[terminalId];
-      if (!terminal) {
-        done({ kind: 'missing' });
-        return;
-      }
-      const planned = planTerminalResize(terminal, fit, dropClient);
-      if (!planned) {
-        done({ kind: 'missing' });
-        return;
-      }
-      done(planned.plan);
-      return {
-        data: {
-          terminals: { ...data.terminals, [terminalId]: planned.next },
-        },
-      };
-    },
-    FINISH_RESIZE: ({ terminalId, sizing, cols, rows, done }, { data }) => {
-      const terminal = data.terminals[terminalId];
-      if (!terminal) {
-        done(undefined);
-        return;
-      }
-      if (terminal.sizing !== sizing) {
-        done({ cols: terminal.info.cols, rows: terminal.info.rows, changed: false });
-        return;
-      }
-      const updated: TerminalRecord = {
-        ...(terminal as TerminalRecord),
-        info: { ...terminal.info, cols, rows },
-      };
-      done({ cols, rows, changed: true });
-      return {
-        data: {
-          terminals: { ...data.terminals, [terminalId]: updated },
-        },
-      };
-    },
-    COLLECT_CLIENT_FITS: ({ client, done }, { data }) => {
-      const rewindSessions: string[] = [];
-      for (const [session, meta] of Object.entries(data.rewinds)) {
-        if (meta.client === client) rewindSessions.push(session);
-      }
-      const plans: Array<{ readonly terminalId: string; readonly plan: ResizePlan }> = [];
-      let nextTerminals: Record<string, TerminalRecord> | undefined;
-      for (const [terminalId, terminal] of Object.entries(data.terminals)) {
-        if (!Object.hasOwn(terminal.fittedBy, client)) continue;
-        const planned = planTerminalResize(terminal, undefined, client);
-        if (!planned) continue;
-        nextTerminals ??= { ...(data.terminals as Record<string, TerminalRecord>) };
-        nextTerminals[terminalId] = planned.next;
-        plans.push({ terminalId, plan: planned.plan });
-      }
-      done({ rewindSessions, plans });
-      if (nextTerminals) return { data: { terminals: nextTerminals } };
-    },
     ADD_REWIND: ({ session, client }, { data }) => ({
       data: {
         rewinds: { ...data.rewinds, [session]: client !== undefined ? { client } : {} },
@@ -1206,7 +891,7 @@ export const terminalSystem: SystemOf<Contract, TerminalShape> = state<
         }
         case 'clipboard':
           if (settingsOf('code').get()?.terminalClipboardWrite === false) break;
-          broadcast(surfaceId, { type: 'terminal.CLIPBOARD', data: { terminalId, text: event.text } });
+          broadcast(surfaceId, { type: 'terminal.CLIPBOARD', data: { terminalId, text: event.data } });
           break;
         case 'bell': {
           const signalCount = data.signalCount + 1;
@@ -1233,18 +918,20 @@ export const terminalSystem: SystemOf<Contract, TerminalShape> = state<
         case 'title':
           broadcast(surfaceId, { type: 'terminal.TITLED', data: { terminalId, title: event.title } });
           break;
-        case 'programStatus': {
+        case 'programStatus':
+        case 'programStatusCleared': {
           const terminal = data.terminals[terminalId];
           if (!terminal) break;
           const before = publishedTerminal(terminal).statuses ?? [];
           const session = terminal.state.kind === 'exited' ? terminal.status?.session : terminal.state.sessionId;
           if (session === undefined) break;
+          const known = terminal.status?.session === session ? terminal.status : undefined;
           const updated: TerminalRecord = {
             ...(terminal as TerminalRecord),
             status: {
               session,
-              records: event.statuses,
-              seen: terminal.status?.session === session ? terminal.status.seen : 0,
+              records: afterStatus(known?.records ?? [], event),
+              seen: known?.seen ?? 0,
             },
           };
           const after = publishedTerminal(updated).statuses ?? [];
@@ -1298,12 +985,6 @@ export const terminalSystem: SystemOf<Contract, TerminalShape> = state<
       call('writeInput', { terminalId, data: text, terminalName });
     },
 
-    STOPPED_FITTING: ({ terminalId }, { call }) => {
-      const client = currentClient();
-      if (client === undefined) return;
-      call('stoppedFitting', { terminalId, client });
-    },
-
     SETTINGS_CHANGED: (_event, { data }) => {
       const runtime = terminalRuntimes.get(data.runtimeId);
       if (!runtime) return;
@@ -1338,20 +1019,12 @@ export const terminalSystem: SystemOf<Contract, TerminalShape> = state<
       }
       const shell = target ? '' : shellFor(args.shell);
       const cwd = target ? '' : directoryFor(args.cwd?.trim() ? args.cwd : undefined);
-      const cols = Math.max(1, Math.min(args.cols || 80, 500));
-      const rows = Math.max(1, Math.min(args.rows || 24, 200));
       const title = sanitizeTitle(args.title || (target ? target.label : path.basename(cwd)) || 'root');
 
       const opening = await dispatchStep<number>(runtime, (done) => ({ type: 'ALLOCATE_OPENING', done }));
       if (opening === undefined) throw scope.refuse('not-ready', NOT_READY);
 
-      const session = await openTerminalSession(
-        id,
-        { shell, cwd, cols, rows, target },
-        false,
-        codeSettings,
-        runtime.listenersFor(id, opening),
-      );
+      const session = await openTerminalSession(id, { shell, cwd, target }, false, codeSettings, runtime.listenersFor(id, opening));
       if (!runtime.isActive()) {
         void session.terminate().catch(() => {});
         throw scope.refuse('not-ready', NOT_READY);
@@ -1365,16 +1038,11 @@ export const terminalSystem: SystemOf<Contract, TerminalShape> = state<
           shell,
           cwd,
           generation: 1,
-          cols,
-          rows,
           submit: submitFor(shell),
           ...targetOf(target, session),
           ...(session.recorded && { recorded: true }),
         },
         state: { kind: 'live', sessionId: session.id, opening },
-        fittedBy: {},
-        decided: { cols, rows },
-        sizing: 0,
         ...(target && { resumes: session.id }),
       };
 
@@ -1383,7 +1051,7 @@ export const terminalSystem: SystemOf<Contract, TerminalShape> = state<
         record,
         write: {
           kind: 'create',
-          args: { id, title, shell, cwd, cols, rows, session: session.id, ...(target && { target: target.id }) },
+          args: { id, title, shell, cwd, session: session.id, recorded: Boolean(session.recorded), ...(target && { target: target.id }) },
         },
         onCommit: () => runtime.sessions.set(session.id, session),
         done,
@@ -1431,8 +1099,8 @@ export const terminalSystem: SystemOf<Contract, TerminalShape> = state<
         const { id: targetId, label, session } = begin.unreachedTarget;
         try {
           const target = targetNamed(targetId);
-          const there = await services.terminal.at({ command: target!.command }).adopt(session, { onEvent() {}, onExit() {} });
-          await there.terminate();
+          const there = await services.terminal.at({ command: target!.command }).adopt(session, { onExit() {} });
+          await there?.terminate();
         } catch (error) {
           logger.warn(`Could not end session ${session} on ${label}; it may still be running there`, { error });
         }
@@ -1454,25 +1122,6 @@ export const terminalSystem: SystemOf<Contract, TerminalShape> = state<
         if (runtime.isActive()) runtime.dispatch({ type: 'REMOVE_TERMINAL', terminalId });
         throw scope.refuse('broker-refused', `${terminalName} is closed, but its shell couldn't be ended and may still be running.`);
       }
-    },
-
-    RESIZE: async (args, scope) => {
-      const client = currentClient();
-      const cell = args.cellWidth && args.cellHeight ? { width: args.cellWidth, height: args.cellHeight } : undefined;
-      const runtime = terminalRuntimes.get(scope.data.runtimeId);
-      if (!runtime?.isActive()) throw scope.refuse('not-found', NOT_OPEN);
-
-      const plan = await dispatchStep<ResizePlan>(runtime, (done) => ({
-        type: 'PLAN_RESIZE',
-        terminalId: args.terminalId,
-        ...(client !== undefined ? { fit: { client, cols: args.cols, rows: args.rows, ...(cell ? { cell } : {}) } } : {}),
-        done,
-      }));
-      const accepted = await executeResizePlan(runtime, args.terminalId, plan);
-      if (!accepted) throw scope.refuse('not-found', NOT_OPEN);
-      const grid = { terminalId: args.terminalId, cols: accepted.cols, rows: accepted.rows };
-      if (accepted.changed) scope.broadcast(surfaceId, { type: 'terminal.RESIZED', data: grid });
-      return accepted.cols !== args.cols || accepted.rows !== args.rows ? grid : null;
     },
 
     RENAME: ({ terminalId, customTitle }, { data, broadcast, refuse }) => {
@@ -1522,7 +1171,7 @@ export const terminalSystem: SystemOf<Contract, TerminalShape> = state<
       runtime.dispatch({ type: 'COMMIT_KEPT', terminalId, kept });
     },
 
-    REWIND: async ({ terminalId, cols, rows }, scope) => {
+    REWIND: async ({ terminalId }, scope) => {
       const client = currentClient();
       const runtime = terminalRuntimes.get(scope.data.runtimeId);
       await awaitRestore(runtime?.restoreReady ?? null, scope.signal);
@@ -1535,10 +1184,7 @@ export const terminalSystem: SystemOf<Contract, TerminalShape> = state<
           if (meta.client === client) await closeRewindHandle(runtime, session).catch(() => {});
         }
       }
-      const rewind = await services.terminal.rewind(recordingFor(terminalId), {
-        cols: Math.max(1, Math.min(cols || terminal.info.cols, 500)),
-        rows: Math.max(1, Math.min(rows || terminal.info.rows, 200)),
-      });
+      const rewind = await services.terminal.rewind(recordingFor(terminalId));
       if (!runtime.isActive() || scope.signal.aborted) {
         void rewind.close().catch(() => {});
         throw scope.refuse('not-found', NOT_OPEN);
@@ -1594,6 +1240,9 @@ export const terminalSystem: SystemOf<Contract, TerminalShape> = state<
               logger.warn('Could not end unclaimed kept terminal sessions', { error });
             }),
           );
+          // Every row, restored or not. No terminal is made before this ends, so none is missing from them
+          const terminals = new Set<string>(terminalQueries.all().map(({ id }) => id));
+          await scope.outside(() => removeStrayRecordings((id) => terminals.has(id)));
         }
         return { at: 'idle' };
       },
@@ -1633,9 +1282,6 @@ export const terminalSystem: SystemOf<Contract, TerminalShape> = state<
         },
         REWIND_CLOSE: ({ session }, { call }) => {
           call('closeRewind', session);
-        },
-        REWIND_RESIZE: ({ session, cols, rows }, { call }) => {
-          call('resizeRewind', { session, cols, rows });
         },
       },
     },

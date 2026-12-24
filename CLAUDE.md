@@ -15,11 +15,11 @@ It ships one pack, `packages/default-setup`, and loads it as it loads any other;
 |---|---|---|
 | `packages/sdk` | what a pack is written with: definitions, typed data, asks and events, what a component uses | nothing of ours |
 | `packages/ui` | the kit: controls, editors, colors, formats | sdk |
-| `packages/host` | what packs run on: bus, live views, loader, settings, secrets, services, migrations; the features of `host` | sdk |
+| `packages/host` | what packs run on: bus, live views, loader, settings, secrets, services, migrations; the features of `host`, the shell's state among them | sdk |
 | `packages/tools` | the `apack` command, a pack's compiler, and what a pack is tested with (`@apackdev/tools/testing`) | sdk, ui, host |
 | `packages/default-setup` | chat (`threads`, `agents`), `flows`, `scripts`, `pages`, code (`code`, `sourceControl`, `pullRequests`, `terminal`), `browser` | sdk, ui |
 | `packages/server` | the backend process: starts the host, serves windows and local tools | sdk, host |
-| `packages/renderer` | the window: the shell around the features, and the pages of `host` | sdk, ui, host |
+| `packages/renderer` | the window: it draws the shell around the features (toolbar, headers, search) and the pages of `host` (Settings, Developer) | sdk, ui, host |
 | `packages/main`, `preload` | Electron's main process, and a page's bridge to it | sdk; main also host |
 | `packages/internal-*` | the specs of `scripts/`; the Node and Chrome that Electron carries | |
 
@@ -91,25 +91,30 @@ export const scribbles = defineFeature({
 Its `page.vue` takes `const { view, run } = useFeature('scribbles')` from `#generated/fe.ts`: `view.byId({ id }).data` stays
 current, and `await run.save({ id, changes })` is an `Outcome`.
 
-- Queries and writes are synchronous: never `await` one. A plain command is one unit, and one that throws has written
-  nothing. An `async` one opens a unit for each write (`transact`).
-- What goes on over time is a machine: the feature's `system`, or a surface's `state` with its `canvas` and `panel`.
+- Queries and writes are synchronous: never `await` one. A plain command is one unit: all of it is written, or nothing
+  when it throws. An `async` one opens a unit for each write (`transact`).
+- What goes on over time is a state machine: the feature's `system` in the backend, or its surface's `state` in the
+  window, drawn in the main area (`canvas`) and the one beside it (`panel`).
 - A screen is made of the kit and the theme's colors. Lint refuses a control or a color made by hand.
 - The build writes `#generated/*` from the definitions. Never edit it.
-- [How packs are written](docs/authoring-packs.md) has all a feature can have.
+- [How packs are written](docs/authoring-packs.md) has all a feature can have. A new pack goes into `packs/`, which git
+  ignores: in `packages/` the checks take it for one of the app's.
 
 ## Data
 
-The app's data is one folder: the database (EARS over elmdb), run history, installed packs, encrypted keys. Only
-`resolveAppEnvironment` (`@apackdev/sdk/utils`) says where it is and which app this is: read no `NODE_ENV`, `PLAYWRIGHT_TEST`
-or platform path for that. A process that was told neither throws rather than fall back to production. A server started by
-hand gets a **copy** of the data.
+The app's data is one folder: the database (EARS, typed entities and the relations between them, over elmdb), run history,
+installed packs, encrypted keys. Only `resolveAppEnvironment` (`@apackdev/sdk/utils`) says where it is and which app this
+is: read no `NODE_ENV`, `PLAYWRIGHT_TEST` or platform path for that. A process that was told neither throws rather than
+fall back to production. A server started by hand gets a **copy** of the data.
+
+`npm run dev` has its data and logs apart from an installed app's ([where](README.md#where-its-data-is)), and in a linked
+worktree a *profile* of its own, whose folder it prints. `npm run db:reset -- --force` empties it, the API keys too.
 
 ## Commands
 
 | | |
 |---|---|
-| `npm ci` | all a checkout needs: no Rust, no other checkout. Node 24.12 and npm 11, or newer |
+| `npm ci` | all a checkout needs: no Rust, no other checkout. Node 24, from 24.12 on, and npm 11 or newer |
 | `npm run dev` | the app from source, following your edits; `dev:inspect` with Node's debugger |
 | `npm run dev:eval -- 'return …'` | one question to the app `npm run dev` holds; also `dev:query`, `dev:state`. It exits 3 while no app is up: wait on the exit code, never on what was printed |
 | `npm run dev:drive -- drive/x.ts` | the built app driven by a script: click, read its state, take pictures ([drive](drive/README.md)). Look at what you changed this way; nothing gates on it |
@@ -121,7 +126,7 @@ hand gets a **copy** of the data.
 | `npm run format:fix` | formats everything, before a commit |
 | `npm run db:query -- "<code>"` | the development app's data; also `db:exec`, `db:inspect`, `db:repl`, `db:reset` |
 | `npm run measure`, `stress` | what a command costs, as a figure to quote; a command run under load |
-| `npm run janitor` | keeps the build caches of the sibling Rust checkouts in bounds, every hour once `janitor:install` ran |
+| `npm run janitor` | keeps the build caches of the Rust checkouts beside this one (elmdb's, apack-terminal's) in bounds, every hour once `janitor:install` ran |
 
 `npm run` lists the others. `:check` compares a committed file that is derived, `:update` rewrites it, `:fix` rewrites
 source.
@@ -162,7 +167,8 @@ changed: a check runs when something it reads has other content than when it las
 - A focused pass is not the broad one: say what has not run. Commit each checked step before you go on.
 - What only Windows shows goes to the [development VM](docs/references/guides/windows-development-vm.md), what only Linux
   shows to [`npm run test:linux -- <command>`](docs/references/guides/docker-storage.md): one owner at a time, the VM
-  deallocated when idle. Final acceptance is `gh workflow run ci.yml --ref <branch> -f strict_chain=true`.
+  deallocated when idle. Final acceptance is the whole chain on clean macOS runners:
+  `gh workflow run ci.yml --ref <branch> -f strict_chain=true`.
 - Stop testing at once if other apps on the Mac stop launching: keep the evidence and change no macOS security setting. The
   cause is unproven ([the incident](docs/archive/references/evidence/build-input-snapshot-proof.md#macos-launch-policy-investigation-2026-10-17)).
 
@@ -174,12 +180,16 @@ same change. No dual read, no alias, no deprecation window, no shim. It rests on
 repository, and the packages one would need are published nowhere. **Revisit this when a third-party pack can be installed
 from a registry.**
 
-- **Stored developer data is not a compatibility requirement.** The app reads no old format; the lead developer's data is
-  converted by hand, on a copy. The settings of a disabled or uninstalled pack are kept: that is how the app works.
+- **Stored developer data is not a compatibility requirement.** The app reads no old format, and says nothing of a row
+  that was stored before a field had its name and so lacks it: reset your own data then. The lead developer's is converted
+  by hand, on a copy. The settings of a disabled or uninstalled pack are kept: that is how the app works.
 - **Storage formats are 1 until a release has users.** A change to how data is stored edits format 1 in place: no bump, no
-  upgrade step. The first release that ships to people other than us locks it.
-- The terminal broker's `PROTOCOL_VERSION` is 1, and a change to what a message means is not a reason to move it
-  ([broker](docs/references/broker.md)). `PACK_SNAPSHOT_FORMAT` and `PACK_LAYOUT_VERSION` are not yours to bump either.
+  upgrade step. The first release that ships to people other than us locks it. From then on a change to what people have
+  stored is a [migration](packages/host/src/migrations/CLAUDE.md).
+- The terminal broker's `PROTOCOL_VERSION` is no number of ours: it comes with `@apackdev/terminal-view`, in one release
+  with the broker. The broker's address has it, so one of another version that still runs is never met
+  ([broker](docs/references/broker.md)). `PACK_SNAPSHOT_FORMAT` and `PACK_LAYOUT_VERSION`, for what a built pack says of
+  itself and where its files lie, are not yours to bump.
 
 ## Release metadata
 

@@ -1,42 +1,53 @@
 // services.terminal: terminal sessions, whose processes the broker owns rather than this one.
 //
-// **The app holds one broker and starts it on the first session**, not at boot: a run that opens no
-// terminal should pay nothing for one, and a broker that failed to start must fail the thing that needed it
-// rather than the boot.
+// **The app holds one broker and starts it on the first session**, not at boot: a run that opens no terminal should pay
+// nothing for one, and a broker that failed to start must fail the thing that needed it rather than the boot.
 //
-// **The binary comes from the `@apackdev/terminal` package**, which answers for its own: a packaged app resolves
-// it as it resolves every other dependency, and `APACK_TERMINAL_BINARY` overrides it for a build of your
-// own.
+// **The binary comes from the `@apackdev/terminal` package**, which answers for its own: a packaged app resolves it as it
+// resolves every other dependency, and `APACK_TERMINAL_BINARY` overrides it for a build of your own.
 //
-// **A broker that dies is recovered by forgetting it.** The connection closing reports every session exited
-// (`broker/client.ts`) and tells this service, which drops the broker it had cached — so the next session
-// starts a fresh one through the lazy path above, the one a first session takes anyway, rather than through a
-// supervisor beside it. What bounds that is `START_ATTEMPTS`, counted over the binary a start was tried
-// against. One broker per data dir is the start lock's (`ensureListening`), not this file's.
+// **A broker that dies is recovered by forgetting it.** Its connection closing ends every session on it for whoever holds
+// one, and the next session starts a broker the way a first one does, rather than through a supervisor beside it. What
+// bounds that is `START_ATTEMPTS`, counted over the binary a start was tried against.
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { randomBytes, hash } from 'node:crypto';
 import { existsSync, linkSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdir, readdir, stat } from 'node:fs/promises';
 import { createRequire } from 'node:module';
+import {
+  BrokerError,
+  PROTOCOL_VERSION,
+  SubFlags,
+  type BrokerSessionSource,
+  type SessionSummary,
+  type SpawnSpec,
+  type TerminalClient,
+} from '@apackdev/terminal-view';
+import type { EarsClock } from '@elmdb/ears';
+import { createLogger } from '@apackdev/sdk/events';
+import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { resolveAppEnvironment, withoutAppProcessEnv } from '@apackdev/sdk/utils';
 import type {
-  TerminalColor,
-  TerminalColors,
+  ProgramStatusRecord,
+  TerminalEvent,
   TerminalListeners,
+  TerminalRewind,
   TerminalService,
   TerminalSession,
+  TerminalSessionOptions,
+  TerminalSessions,
+  TerminalSessionSummary,
   TerminalTarget,
 } from '@apackdev/sdk/services';
 import { isRelayKey, relayKey, serveRelay, type Relay } from '../broker/relay.ts';
-import {
-  type Broker,
-  type BrokerColors,
-  type BrokerSession,
-  PROTOCOL_VERSION,
-  brokerProof,
-  holdBrokerSessions,
-  startBroker,
-} from '../broker/client.ts';
+import { findBroker, holdBrokerSessions, reachBroker, type BrokerConnection, type OwnBroker } from '../broker/connection.ts';
+import { connectView, type TerminalViewConnection, type TerminalViewWindow } from '../broker/view.ts';
+
+const logger = createLogger('terminal');
+
+/** What the service's waits are counted on: the app's, which stands still while the computer sleeps */
+type TerminalClock = Pick<EarsClock, 'after'>;
 
 /**
  * The longest a Unix socket path may be, conservatively.
@@ -61,6 +72,10 @@ const SOCKET_PATH_MAX = 100;
  * shell, so it is not a thing to leave in a world-writable place — and the temporary directory is per-user on
  * macOS already. A path that still does not fit is refused here, naming the limit, rather than left to the
  * broker's `bind`.
+ *
+ * **The protocol's version is part of the name.** A broker runs on for as long as a session it was asked to keep does,
+ * through an update of the app too, and one that speaks another version could be neither used nor replaced at its address.
+ * Under a name of its own it is not met: it goes when what it keeps ends.
  */
 export function socketPath(platform: NodeJS.Platform = process.platform, dataDir = resolveAppEnvironment().userDataDir): string {
   const name = hash('sha256', dataDir, 'hex').slice(0, 12);
@@ -68,11 +83,11 @@ export function socketPath(platform: NodeJS.Platform = process.platform, dataDir
   // outright — *expected a named pipe path*, which is what the broker's own suite got on its first Windows
   // run, in place of a broker. A pipe name is one flat namespace for the machine, so the data dir's hash is
   // what keeps one app's broker apart from another's, exactly as the directory does below.
-  if (platform === 'win32') return `\\\\.\\pipe\\apack-terminal-${name}`;
+  if (platform === 'win32') return `\\\\.\\pipe\\apack-terminal-${name}-v${PROTOCOL_VERSION}`;
 
   const directory = path.join(os.tmpdir(), `apack-term-${name}`);
   mkdirSync(directory, { recursive: true, mode: 0o700 });
-  const socket = path.join(directory, 't.sock');
+  const socket = path.join(directory, `v${PROTOCOL_VERSION}.sock`);
   if (Buffer.byteLength(socket) > SOCKET_PATH_MAX) {
     throw new Error(
       `The path of the terminal broker's socket is ${Buffer.byteLength(socket)} bytes long, and a Unix socket allows `
@@ -165,18 +180,12 @@ export function packagedBrokerBinary(): string | undefined {
  * The environment the broker is started with, and so the one every shell it spawns inherits.
  *
  * **This is where the app's identity stops**, and it is here because the spawn is: a strip of the pack's would have
- * no caller, and a user's shell would inherit all that the app sets on itself.
+ * no caller, and a user's shell would inherit all that the app sets on itself. `TERM` is not among what is added: the
+ * broker is what interprets the terminal, and it tells each program so.
  */
 export function brokerEnvironment(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
   return {
     ...withoutAppProcessEnv(env),
-    // **`TERM` is declared, not inherited.** A terminal tells its programs what it is, and nothing
-    // else here does: `portable-pty` sets no `TERM`, so the shell would take whatever this process happens to
-    // have, which is that of the shell the app was *launched* from in development, and nothing at all in a
-    // packaged app opened from the Dock. A shell with no `TERM` gives `less`, `vim` and `top` their dumb
-    // fallbacks, and nothing about that failure names the app. The broker's interpreter answers to this name,
-    // so this is what it is.
-    TERM: 'xterm-256color',
     TERM_PROGRAM: 'apack',
     COLORTERM: 'truecolor',
   };
@@ -195,13 +204,16 @@ export function brokerEnvironment(env: NodeJS.ProcessEnv = process.env): NodeJS.
  * which is what a dev run, a test and the CLI rely on.
  */
 export function holdTerminalSessions(): Promise<{ close(): void }> {
-  return holdBrokerSessions({
-    binary: brokerBinary(),
-    socket: socketPath(),
-    env: brokerEnvironment(),
-    key: brokerKey(),
-  });
+  return holdBrokerSessions(ownBroker());
 }
+
+/** This app's own broker, and what starts it */
+const ownBroker = (): OwnBroker => ({
+  binary: brokerBinary(),
+  socket: socketPath(),
+  env: brokerEnvironment(),
+  key: brokerKey(),
+});
 
 /** The 32 random bytes, in hexadecimal, that a broker key is */
 const BROKER_KEY = /^[0-9a-f]{64}$/;
@@ -211,9 +223,9 @@ const BROKER_KEY = /^[0-9a-f]{64}$/;
  *
  * **Kept where only this user can read it**, in the app's own directory (`appDir`), which is what makes the
  * broker's answer to a challenge proof that it is this app's: another account has no way to the key, so a
- * process of theirs listening at the broker's address cannot answer (`proveOwnBroker`). It is the same key for
- * every broker this data dir starts, because a kept session outlives the app that started its broker and the
- * next app has to be able to ask that broker the same question.
+ * process of theirs listening at the broker's address cannot answer. It is the same key for every broker this
+ * data dir starts, because a kept session outlives the app that started its broker and the next app has to be
+ * able to ask that broker the same question.
  *
  * **Made once, whoever gets there first.** Electron main and the API both start the broker and may both be
  * here at once, so a key is written to a file of its own and linked into place, which fails rather than
@@ -251,81 +263,226 @@ export function brokerKey(appDir = resolveAppEnvironment().appDir): string {
 }
 
 /**
- * Where a window connects to draw this app's terminals, and the line it greets the broker with.
+ * Joins a window to a broker, to draw its sessions: this app's own, or the one of the target that `target` is the key of.
  *
- * A window is the broker's `view`: it asks for no session and ends none, and after this greeting speaks
- * the broker's view protocol rather than the client's. The greeting is built here so that the protocol's
- * version is written where the client's is.
+ * **A target is named by its key and nothing else**, so a window can be pointed only at a socket this app made for one, and
+ * never at a path of its own choosing.
  */
-export function terminalViewEndpoint(target?: string): { socket: string; greeting: string; proof: string | null } {
-  // **A target is named by its key and nothing else**, so a window can be pointed only at a socket this
-  // app made for a target, and never at a path of its own choosing
-  if (target !== undefined && !isRelayKey(target)) throw new Error(`${JSON.stringify(target)} names no terminal target`);
-  // **The window asks this app's broker to prove it is this app's**, as every other connection to it does, and
-  // is told the answer to expect rather than the key: the key stays in this process. A target's broker is
-  // another machine's, started without this app's key, so its window asks nothing
-  const challenge = target === undefined ? randomBytes(16).toString('hex') : null;
-  return {
-    socket: target === undefined ? socketPath() : relaySocketPath(target),
-    greeting: `${JSON.stringify({ kind: 'hello', protocol: PROTOCOL_VERSION, role: 'view', challenge })}\n`,
-    proof: challenge === null ? null : brokerProof(brokerKey(), challenge),
-  };
+export async function connectTerminalView(target: string | undefined, window: TerminalViewWindow): Promise<TerminalViewConnection> {
+  if (target === undefined) return connectView({ socket: socketPath(), key: brokerKey() }, window);
+  if (!isRelayKey(target)) throw new Error(`${JSON.stringify(target)} names no terminal target`);
+  return connectView({ socket: relaySocketPath(target), startMs: TARGET_GREETING_MS }, window);
+}
+export type { TerminalViewConnection, TerminalViewWindow };
+
+/**
+ * A session's id: its broker's number for it, which a view attaches to (`sessionNumber`, `@apackdev/sdk/fe`), and the
+ * moment it began. Each broker counts from 1, so a number that was stored names a stranger's session in the next one.
+ */
+const sessionId = ({ id, createdMs }: Pick<SessionSummary, 'id' | 'createdMs'>): string => `${id}-${createdMs}`;
+
+/** What was asked of a broker about a session, which is `undefined` where the session is gone */
+const unlessGone = <T>(asked: Promise<T>): Promise<T | undefined> =>
+  asked.catch((error: unknown) => {
+    if (error instanceof BrokerError && error.code === 'noSuchSession') return undefined;
+    throw error;
+  });
+
+/** A session that is attached to, for what it reports and nothing drawn */
+interface Attachment {
+  number: number;
+  /** The stream of its events. There is none for a session that was over before: what it said is lost then, and how it ended */
+  source: BrokerSessionSource | undefined;
+  /** What its broker's list has of it, which is on none once it is over */
+  summary: SessionSummary | undefined;
+  /** What its programs say they are doing, as they had said it by then */
+  statuses: readonly ProgramStatusRecord[];
 }
 
 /**
- * A broker session as a pack holds it.
- *
- * One mapping for both ways of coming to hold a session, because what a pack may do with one does not
- * depend on whether this process started it.
+ * Attaches to a session. The list is asked for right behind it and answered after it, so what a program said while nobody
+ * could hear it yet is in the list, and what it says from then on comes on the stream.
  */
-function expose(session: BrokerSession, target: string | null): TerminalSession {
+async function attachTo(client: TerminalClient, number: number): Promise<Attachment> {
+  const [source, sessions] = await Promise.all([
+    unlessGone(client.attachSession(number, { flags: SubFlags.EVENTS })),
+    client.listSessions(),
+  ]);
+  const summary = sessions.find(({ id }) => id === number);
+  // A session that a recording was brought back in has the last words of the shell before it too, from before it began
+  const statuses = source?.initialStatuses.filter(({ sinceMs }) => sinceMs >= (summary?.createdMs ?? 0)) ?? [];
+  return { number, source, summary, statuses };
+}
+
+/** Whether a session has a program, which a recording that is looked back through has not */
+const isRunning = ({ alive, rewound }: SessionSummary): boolean => alive && !rewound;
+
+/**
+ * Starts a session's program, without its recording rather than not at all: the broker refuses the whole spawn over a
+ * recording it can't read, or can't write.
+ */
+async function spawnSession(
+  client: TerminalClient,
+  { cols, rows, shell, args = [], env = {}, cwd, record, restore, marksKey }: TerminalSessionOptions,
+  onThisMachine: boolean,
+): Promise<{ session: number; pid: number | null; recorded: boolean; restored: boolean }> {
+  const spec: SpawnSpec = {
+    argv: shell === undefined ? [] : [shell, ...args],
+    cwd: cwd ?? null,
+    env: Object.entries(env),
+    size: { cols, rows },
+    // Until a window that draws it says how large a cell is
+    cellPx: { width: 0, height: 0 },
+    // The broker's own
+    scrollbackLimit: 0,
+    marksKey: marksKey ?? null,
+    // Every window that shows it has room for all of it
+    resizePolicy: 'minFit',
+    recordDir: null,
+    restoreFrom: null,
+    // A program could have the broker open any file by naming it, also one that a file shown with `cat` names
+    imageFiles: false,
+    kept: false,
+  };
+  if (record !== undefined && onThisMachine) {
+    restore &&= existsSync(record);
+    // The broker makes the recording's own folder, and none above it. What can't be made it refuses, and says why
+    await mkdir(path.dirname(record), { recursive: true }).catch(() => {});
+  }
+  const recordings = record === undefined ? [] : [...(restore ? [{ recordDir: record, restoreFrom: record }] : []), { recordDir: record }];
+  for (const recording of recordings) {
+    try {
+      const spawned = await client.spawn({ ...spec, ...recording });
+      return { ...spawned, recorded: true, restored: 'restoreFrom' in recording };
+    } catch (error) {
+      if (!(error instanceof BrokerError) || error.code !== 'pty') throw error;
+      logger.warn(`A terminal can't be ${'restoreFrom' in recording ? 'restored from' : 'recorded in'} ${record}: ${error.message}`);
+    }
+  }
+  return { ...(await client.spawn(spec)), recorded: false, restored: false };
+}
+
+/**
+ * How long a status that names a program is held back for the broker to look at which program is in front.
+ *
+ * It is told once as it was written and once more when that is known, milliseconds later, and only the second telling says
+ * that a program was named which isn't there. Where the look finds nothing, nothing is told again: so this is a clock.
+ */
+const PROGRAM_CHECK_MS = 1_000;
+
+/** Whether this machine's broker can tell which program is in front of a terminal */
+const CHECKS_PROGRAMS = process.platform !== 'win32';
+
+/** Tells a session's events, with a status that names a program once the broker has looked at which one is in front */
+function onceChecked(tell: (event: TerminalEvent) => void, clock: TerminalClock): (event: TerminalEvent) => void {
+  /** What gives up waiting for the look at each status, by the status' id */
+  const unchecked = new Map<string, () => void>();
+  return (event) => {
+    if (event.kind !== 'programStatus' && event.kind !== 'programStatusCleared') return tell(event);
+    const id = event.kind === 'programStatus' ? event.record.id : event.id;
+    unchecked.get(id)?.();
+    unchecked.delete(id);
+    if (event.kind === 'programStatusCleared' || event.record.app === null || event.record.confirmed !== 'unknown') return tell(event);
+    const giveUp = clock.after(PROGRAM_CHECK_MS, () => {
+      unchecked.delete(id);
+      tell(event);
+    });
+    unchecked.set(id, giveUp);
+  };
+}
+
+/** A session as its owner holds it */
+function expose(
+  client: TerminalClient,
+  { number, source, summary, statuses }: Attachment,
+  known: Pick<TerminalSession, 'id' | 'pid' | 'target' | 'recorded' | 'restored' | 'kept' | 'statuses'>,
+  { onEvent, onExit }: TerminalListeners,
+  clock: TerminalClock,
+  leaving: () => boolean,
+): TerminalSession {
+  let ended = false;
+  let cursorSet = false;
+  /** Nothing more is heard of the session: it has ended, or this process has left it */
+  const over = Promise.withResolvers<void>();
+  const end = (code: number | null, signal: string | null) => {
+    if (ended) return;
+    ended = true;
+    over.resolve();
+    onExit(code, signal);
+  };
+  const tell = (event: TerminalEvent) => {
+    if (!ended) onEvent?.(event);
+  };
+  const told = CHECKS_PROGRAMS || known.target !== null ? onceChecked(tell, clock) : tell;
+  // Its owner is still awaiting it, and has nowhere to put news before that. What comes meanwhile the stream keeps
+  setImmediate(() => {
+    if (!source) return end(null, null);
+    // One that was restored has both from the shell before it, until its own says something
+    if (summary && !known.restored) {
+      if (summary.title !== '') tell({ kind: 'title', title: summary.title });
+      if (summary.cwd !== null) tell({ kind: 'cwdChanged', cwd: summary.cwd });
+    }
+    for (const record of statuses) if (!known.statuses.includes(record)) told({ kind: 'programStatus', record });
+    source.subscribe({
+      onFrame() {},
+      onSearchMatches() {},
+      onSearchDelta() {},
+      onEvent(event) {
+        if (event.kind === 'exited') end(event.exitCode, event.signal);
+        else if (event.kind !== 'streamClosed') told(event);
+        // The broker is gone and its sessions with it, unless it is this process that goes, which ends none
+        else if (leaving()) over.resolve();
+        else end(null, null);
+      },
+    });
+  });
   return {
-    id: session.id,
-    target,
-    pid: session.pid,
-    recorded: session.recorded,
-    restored: session.restored,
-    write: (data) => session.write(data),
-    resize: (cols, rows, cell) => session.resize(cols, rows, cell),
-    setCursorDefaults: (style, blink) => session.setCursorDefaults(style, blink),
-    // Projected rather than passed, so the broker's `foreground` — a measurement, and a host shape — stays
-    // out of the pack-facing contract
-    facts: async () => {
-      const { cwd, command, running, outcome, finished, vouched, refused, statuses } = await session.facts();
-      return { cwd, command, running, outcome, finished, vouched, refused, statuses };
+    ...known,
+    async write(data) {
+      if (source) client.sendPush(source.streamId, { kind: 'write', data: Buffer.from(data) });
     },
-    pause: () => session.pause(),
-    resume: () => session.resume(),
-    // The SDK declares the same closed set and the same scopes, so this passes them through rather than
-    // mapping: a table here would be a second place for a signal to be missing from
-    owns: (pid) => session.owns(pid),
-    signal: (signal, scope) => session.signal(signal, scope),
-    commands: () => session.commands(),
-    commandOutput: (command) => session.commandOutput(command),
-    keep: (kept) => session.keep(kept),
-    terminate: () => session.kill(),
+    async setCursorDefaults(style, blink) {
+      // A cursor nobody has set is a block that blinks as programs say, which can't be said by setting it
+      if (style === 'block' && blink === 'program' && !cursorSet) return;
+      cursorSet = true;
+      source?.setCursorDefaults(style, blink !== 'off');
+    },
+    keep: (kept) => client.keep(number, kept),
+    async terminate() {
+      // Answered as soon as its processes were told to end, while its recording is still being written
+      await unlessGone(client.kill(number));
+      await over.promise;
+    },
   };
 }
 
+/** The file a recording begins with */
+const FIRST_SEGMENT = 'seg-000001.apks';
+
 /**
- * A `#rrggbb` color as red, green and blue, refusing anything else.
- *
- * Refused rather than read as black: a color is what a program in the session is told the terminal is
- * drawn in, and a typo answered as black tells every one of them the background is dark.
+ * When the oldest moment a recording still holds was: when it was begun, for as long as its first segment is there. A
+ * recording has a budget, and its oldest segments go once it is spent. The moment it begins with then is told by nobody,
+ * and the file of the oldest segment left was made soon after it.
  */
-function rgb(color: TerminalColor): [number, number, number] {
-  const hex = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(color);
-  if (!hex) throw new Error(`A terminal color is written as #rrggbb, not ${JSON.stringify(color)}`);
-  return [parseInt(hex[1]!, 16), parseInt(hex[2]!, 16), parseInt(hex[3]!, 16)];
+async function firstRecorded(recording: string, createdMs: number): Promise<number> {
+  const [oldest] = (await readdir(recording)).filter((file) => file.startsWith('seg-')).sort();
+  if (oldest === undefined || oldest === FIRST_SEGMENT) return createdMs;
+  const { birthtimeMs } = await stat(path.join(recording, oldest));
+  return Math.max(createdMs, Math.round(birthtimeMs));
 }
 
-/** A session's colours as the broker takes them */
-function brokerColors(colors: TerminalColors): BrokerColors {
+/** Opens a recording at its end, to be looked back through by the clock: the broker counts from the oldest moment it holds */
+async function openRewind(client: TerminalClient, recording: string): Promise<TerminalRewind> {
+  const { session, durationMs } = await client.rewind(recording, null);
+  const opened = (await client.listSessions()).find(({ id }) => id === session);
+  const createdMs = opened?.createdMs ?? 0;
+  const first = await firstRecorded(recording, createdMs);
   return {
-    foreground: rgb(colors.foreground),
-    background: rgb(colors.background),
-    cursor: colors.cursor === undefined ? null : rgb(colors.cursor),
-    ansi: colors.ansi.map(rgb),
+    id: sessionId({ id: session, createdMs }),
+    first,
+    last: first + durationMs,
+    seek: async (at) => first + (await client.seek(session, Math.round(Math.max(0, Math.min(at - first, durationMs))))),
+    close: async () => void (await unlessGone(client.kill(session))),
   };
 }
 
@@ -364,94 +521,97 @@ function startKey(binary: string, socket: string): string {
 /**
  * The sessions of one broker: the app's own, or one a target's command reaches.
  *
- * `start` answers a connection to it, and is asked again after one has gone. `key` is what a window is
- * told to draw the sessions from: `null` for the app's own broker.
- *
- * **`startKeyOf` is what a run of failed starts is counted against, and a target has none.** The app's own
- * broker fails to start because of its binary, which stays broken until it is replaced, so its failures
- * are counted against that binary. A target fails because a network or a container is not there, which is
- * a state that ends on its own: every start is tried, and each one that fails says why.
+ * `reach` answers a connection to it, and is asked again after one has gone. `target` is what a window is told to draw the
+ * sessions from: `null` for the app's own broker.
  */
 function brokerSessions(
-  start: () => Promise<Broker>,
-  startKeyOf: (() => string) | null,
-  key: string | null,
-  /**
-   * A connection to the broker if one is already there, for a broker `start` would otherwise start.
-   * Absent for one this app cannot start, where `start` is already only a connection.
-   */
-  join?: () => Promise<Broker>,
+  target: string | null,
+  clock: TerminalClock,
+  reach: () => Promise<BrokerConnection>,
+  own?: {
+    /**
+     * What a run of failed starts is counted against. The app's own broker fails to start because of its binary, which
+     * stays broken until it is replaced. A target fails because a network or a container is not there, which ends by
+     * itself: every start is tried, and each one that fails says why.
+     */
+    startKey(): string;
+    /** The broker if it is running, for a question whose answer without one is known: none is started to be told nothing */
+    find(): Promise<BrokerConnection | undefined>;
+  },
 ) {
-  let broker: Promise<Broker> | undefined;
-  let current: Broker | undefined;
+  let live: BrokerConnection | undefined;
+  let starting: Promise<BrokerConnection> | undefined;
   let failing: { key: string; count: number; error: unknown } | undefined;
-  /** Holds the broker `reach` answers, for as long as it lives */
-  const held = (reach: () => Promise<Broker>): Promise<Broker> =>
-    reach().then((reached) => {
-      current = reached;
-      reached.onGone(() => {
-        if (current !== reached) return;
-        broker = undefined;
-        current = undefined;
-      });
-      return reached;
-    });
-  const running = (): Promise<Broker> => {
-    if (broker) return broker;
-    const startKey = startKeyOf?.() ?? '';
-    if (startKeyOf && failing && failing.key === startKey && failing.count >= START_ATTEMPTS) return Promise.reject(failing.error);
-    broker ??= held(start)
-      .then((reached) => {
-        failing = undefined;
-        return reached;
-      })
-      .catch((error: unknown) => {
-        broker = undefined;
-        failing = { key: startKey, count: failing?.key === startKey ? failing.count + 1 : 1, error };
-        throw error;
-      });
-    return broker;
-  };
-  /**
-   * The broker if one is running, and `undefined` if none is: nothing is started to find out.
-   *
-   * **For a question whose answer with no broker is already known.** A broker that is not running has
-   * no sessions, so asking what it has must not be what brings one into being — an app that opens no
-   * terminal would otherwise start one at every launch and every reset, to be told nothing. One found
-   * this way is held like any other. Finding none is not a failed start, and is not counted as one.
-   */
-  const alreadyRunning = async (): Promise<Broker | undefined> => {
-    if (broker || !join) return running();
-    const joining = held(join);
-    broker = joining;
-    try {
-      return await joining;
-    } catch {
-      if (broker === joining) broker = undefined;
-      return undefined;
+  let leaving = false;
+
+  /** Keeps to a connection for as long as it is open. Of two that were made at once, one is enough */
+  const keepTo = (reached: BrokerConnection): BrokerConnection => {
+    if (live) {
+      reached.client.close();
+      return live;
     }
+    if (!reached.socket.destroyed) {
+      live = reached;
+      reached.socket.once('close', () => (live = undefined));
+    }
+    return reached;
   };
+  const running = (): Promise<BrokerConnection> => {
+    if (live) return Promise.resolve(live);
+    if (starting) return starting;
+    const key = own?.startKey() ?? '';
+    if (own && failing?.key === key && failing.count >= START_ATTEMPTS) return Promise.reject(failing.error);
+    starting = reach()
+      .then(
+        (reached) => {
+          failing = undefined;
+          return keepTo(reached);
+        },
+        (error: unknown) => {
+          failing = { key, count: failing?.key === key ? failing.count + 1 : 1, error };
+          throw error;
+        },
+      )
+      .finally(() => (starting = undefined));
+    return starting;
+  };
+  const alreadyRunning = async (): Promise<BrokerConnection | undefined> => {
+    if (live || starting || !own) return running();
+    const found = await own.find();
+    return found && keepTo(found);
+  };
+
   return {
-    async open(options: Parameters<TerminalService['open']>[0], listeners: TerminalListeners): Promise<TerminalSession> {
-      const held = await running();
-      const { colors, ...asked } = options;
-      return expose(await held.open(colors ? { ...asked, colors: brokerColors(colors) } : asked, listeners), key);
+    async open(options: TerminalSessionOptions, listeners: TerminalListeners): Promise<TerminalSession> {
+      const { client } = await running();
+      const { session: number, ...spawned } = await spawnSession(client, options, target === null);
+      const attached = await attachTo(client, number);
+      // The id of one that is over already names nothing any more
+      const id = sessionId({ id: number, createdMs: attached.summary?.createdMs ?? 0 });
+      return expose(client, attached, { ...spawned, id, target, kept: false, statuses: [] }, listeners, clock, () => leaving);
     },
-    async adopt(id: string, listeners: TerminalListeners): Promise<TerminalSession> {
-      const held = await running();
-      return expose(await held.adopt(id, listeners), key);
+    async adopt(id: string, listeners: TerminalListeners): Promise<TerminalSession | null> {
+      const { client } = await running();
+      const found = (await client.listSessions()).find((session) => isRunning(session) && sessionId(session) === id);
+      if (!found) return null;
+      const attached = await attachTo(client, found.id);
+      if (!attached.source) return null;
+      const { statuses } = attached;
+      const known = { id, pid: found.pid, target, recorded: null, restored: false, kept: found.kept, statuses };
+      return expose(client, attached, known, listeners, clock, () => leaving);
     },
-    async sessions() {
-      return (await (await alreadyRunning())?.sessions()) ?? [];
+    async sessions(): Promise<readonly TerminalSessionSummary[]> {
+      const sessions = (await (await alreadyRunning())?.client.listSessions()) ?? [];
+      return sessions
+        .filter(isRunning)
+        .map(({ id, createdMs, pid, size, kept, title, cwd }) => ({ id: sessionId({ id, createdMs }), pid, ...size, kept, title, cwd }));
     },
-    async rewind(recording: string, size: { readonly cols: number; readonly rows: number }) {
-      return (await running()).rewind(recording, size);
+    async rewind(recording: string): Promise<TerminalRewind> {
+      return openRewind((await running()).client, recording);
     },
     async shutdown() {
-      const started = broker;
-      broker = undefined;
-      current = undefined;
-      if (started) await (await started.catch(() => undefined))?.close();
+      leaving = true;
+      (live ?? (await starting?.catch(() => undefined)))?.client.close();
     },
   };
 }
@@ -459,37 +619,36 @@ function brokerSessions(
 /**
  * How long a target's broker has to answer a greeting.
  *
- * **A network wait, so it is sized as one.** The greeting crosses whatever the target's command is —
- * `ssh` resolving a name and negotiating keys, `docker exec` asking a daemon that is busy — and the ten
- * seconds a broker on this machine is given (`BROKER_START_MS`) is a figure for a process this app just
- * started beside itself. A command that cannot reach its target usually says so and exits, which ends
- * the wait at once with what it said; this bounds the one that neither answers nor exits, at about what
- * `ssh` itself gives a connection before it gives up.
+ * **A network wait, so it is sized as one.** The greeting crosses whatever the target's command is (`ssh` resolving a name
+ * and negotiating keys, `docker exec` asking a daemon that is busy), and the time a broker on this machine is given is one
+ * for a process this app just started beside itself. A command that cannot reach its target usually says so and exits, which
+ * ends the wait at once with what it said; this bounds the one that neither answers nor exits, at about what `ssh` itself
+ * gives a connection before it gives up.
  */
 const TARGET_GREETING_MS = 60_000;
 
-/**
- * `startMs` replaces `TARGET_GREETING_MS` for a case about a target that never answers: the bound is the
- * subject there, and it must be reachable without waiting it out (`BrokerOptions.startMs`).
- */
-export function createTerminalService({ startMs = TARGET_GREETING_MS }: { startMs?: number } = {}): TerminalService & {
+export interface TerminalServiceOptions {
+  clock: TerminalClock;
+  /** What replaces `TARGET_GREETING_MS` for a case about a target that never answers, whose subject is the bound */
+  startMs?: number;
+}
+
+export function createTerminalService({ clock, startMs = TARGET_GREETING_MS }: TerminalServiceOptions): TerminalService & {
   shutdown(): Promise<void>;
 } {
-  const own = brokerSessions(
-    () => startBroker({ binary: brokerBinary(), socket: socketPath(), env: brokerEnvironment(), key: brokerKey() }),
-    () => startKey(brokerBinary(), socketPath()),
-    null,
-    () => startBroker({ socket: socketPath(), key: brokerKey() }),
-  );
+  const { shutdown, ...own } = brokerSessions(null, clock, () => reachBroker(ownBroker()), {
+    startKey: () => startKey(brokerBinary(), socketPath()),
+    find: () => findBroker({ socket: socketPath(), key: brokerKey() }),
+  });
   /** A target's sessions and the socket in front of its command, by the target's key */
   const targets = new Map<string, { sessions: ReturnType<typeof brokerSessions>; relay: Promise<Relay> }>();
 
   /**
-   * **A target is a broker reached through a command, behind a socket of this app's.** The socket is
-   * served for as long as the service lives and the connection to the broker is made when a session is
-   * first asked for: a target nobody opens a terminal on runs no command.
+   * **A target is a broker reached through a command, behind a socket of this app's.** The socket is served for as long as
+   * the service lives and the connection to the broker is made when a session is first asked for: a target nobody opens a
+   * terminal on runs no command.
    */
-  const at = (target: TerminalTarget): TerminalService => {
+  const at = (target: TerminalTarget): TerminalSessions => {
     const command = [...target.command];
     const key = relayKey(command);
     let known = targets.get(key);
@@ -500,38 +659,36 @@ export function createTerminalService({ startMs = TARGET_GREETING_MS }: { startM
       relay.catch(() => {
         if (targets.get(key)?.relay === relay) targets.delete(key);
       });
-      const sessions = brokerSessions(
-        async () => {
-          const serving = await relay;
-          try {
-            // Connected to and never started: the broker is wherever the command reaches
-            return await startBroker({ socket, startMs });
-          } catch (error) {
-            const why = serving.lastFailure();
-            throw why ? new Error(`Couldn't reach the terminal target: ${why}`, { cause: error }) : error;
-          }
-        },
-        null,
-        key,
-      );
+      const sessions = brokerSessions(key, clock, async () => {
+        const serving = await relay;
+        // Connected to and never started: the broker is wherever the command reaches
+        const failed = (error?: unknown) =>
+          new Error(
+            `Couldn't reach the terminal target: ${serving.lastFailure() || (error ? errorMessage(error) : 'it ended the connection')}`,
+            {
+              cause: error,
+            },
+          );
+        const found = await findBroker({ socket, startMs }).catch((error: unknown) => {
+          throw failed(error);
+        });
+        if (!found) throw failed();
+        return found;
+      });
       known = { sessions, relay };
       targets.set(key, known);
     }
-    const { sessions } = known;
-    return { open: sessions.open, adopt: sessions.adopt, sessions: sessions.sessions, rewind: sessions.rewind, at };
+    const { open, adopt, sessions } = known.sessions;
+    return { open, adopt, sessions };
   };
 
   return {
-    open: own.open,
-    adopt: own.adopt,
-    sessions: own.sessions,
-    rewind: own.rewind,
+    ...own,
     at,
     async shutdown() {
-      // All at once, and each to its end whatever comes of the others. Closing a target's relay ends its command, which is
-      // how one that hasn't answered yet is given up on
-      const ends = await Promise.allSettled([
-        own.shutdown(),
+      // All at once: closing a target's relay ends its command, which is how one that hasn't answered yet is given up on
+      await Promise.all([
+        shutdown(),
         ...[...targets.values()].flatMap(({ sessions, relay }) => [
           sessions.shutdown(),
           relay.then(
@@ -541,8 +698,6 @@ export function createTerminalService({ startMs = TARGET_GREETING_MS }: { startM
         ]),
       ]);
       targets.clear();
-      const failed = ends.find((end) => end.status === 'rejected');
-      if (failed) throw failed.reason;
     },
   };
 }

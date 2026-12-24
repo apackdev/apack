@@ -1,9 +1,9 @@
 import { settingsOf } from '#generated/settings.ts';
 import * as path from 'path';
 import { randomBytes } from 'node:crypto';
-import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import type { Read } from '@apackdev/state';
-import type { TerminalInfo, TerminalSettings, TerminalStatus } from './types.ts';
+import type { TerminalInfo, TerminalSettings } from './types.ts';
 import { transact } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { terminalCommands } from './repository/index.ts';
@@ -11,29 +11,18 @@ import { createLogger } from '@apackdev/sdk/events';
 import { services } from '@apackdev/sdk/services';
 import type {
   ProgramStatusRecord,
-  TerminalCellSize,
-  TerminalColors,
   TerminalCursorBlink,
   TerminalCursorStyle,
-  TerminalEvent,
+  TerminalListeners,
   TerminalSession,
-  TerminalSessionSummary,
 } from '@apackdev/sdk/services';
 import { resolveAppEnvironment } from '@apackdev/sdk/utils';
 import type { AppSettings } from '@apackdev/sdk';
-import { TERMINAL_PALETTES, terminalColors } from './colors.ts';
 import { directoryToStart, shellToStart } from './known-shells.ts';
 import { toldStatuses } from './statuses.ts';
 import { integrationDirectory, integrationFor, MARKS_KEY_VARIABLE } from './shell-integration.ts';
 
 const logger = createLogger('terminal');
-
-/** A pty's grid, and one cell of it in pixels where a window has measured one */
-export interface TerminalGrid {
-  readonly cols: number;
-  readonly rows: number;
-  readonly cell?: TerminalCellSize;
-}
 
 /**
  * **What this terminal's shell is doing, as one fact rather than four flags.**
@@ -52,18 +41,12 @@ export interface TerminalRecord {
   readonly info: Omit<TerminalInfo, 'active' | 'exited'>;
   readonly state: TerminalShellState;
   readonly resumes?: string;
-  readonly fittedBy: Readonly<Record<string, TerminalGrid>>;
-  readonly decided: TerminalGrid;
   readonly status?: {
     readonly session: string;
     readonly records: readonly ProgramStatusRecord[];
     readonly seen: number;
   };
-  readonly sizing: number;
 }
-
-export const sameCell = (a: TerminalCellSize | undefined, b: TerminalCellSize | undefined): boolean =>
-  a?.width === b?.width && a?.height === b?.height;
 
 /**
  * The terminal as everything outside this feature sees it: what it is, plus what its shell is doing.
@@ -81,32 +64,12 @@ export const publishedTerminal = (terminal: Read<TerminalRecord>): TerminalInfo 
   }),
 });
 
-/**
- * The grid the pty should be running at: the smallest any window showing it has fitted.
- * With no entries, the terminal keeps its current `info` grid.
- */
-export function gridInForce(terminal: Read<TerminalRecord>): TerminalGrid {
-  let grid: TerminalGrid | undefined;
-  for (const fit of Object.values(terminal.fittedBy)) {
-    grid =
-      grid === undefined ? fit : { cols: Math.min(grid.cols, fit.cols), rows: Math.min(grid.rows, fit.rows), cell: grid.cell ?? fit.cell };
-  }
-  return grid ?? { cols: terminal.info.cols, rows: terminal.info.rows };
-}
-
-/** The grid a pty is running at, and whether this call is what moved it. */
-export interface AcceptedGrid {
-  cols: number;
-  rows: number;
-  changed: boolean;
-}
-
 /** What closing a terminal did. */
 export type TerminalClose = 'ending' | 'closed' | 'refused' | 'unknown';
 
 export type TerminalDbWrite =
   | { readonly kind: 'create'; readonly args: Parameters<typeof terminalCommands.create>[0] }
-  | { readonly kind: 'recordSession'; readonly id: IdOf; readonly session: string }
+  | { readonly kind: 'recordSession'; readonly id: IdOf; readonly session: string; readonly recorded: boolean }
   | { readonly kind: 'markClosed'; readonly id: IdOf };
 
 /** Applies a deferred terminal persistence write inside a `@apackdev/state` step transaction. */
@@ -116,7 +79,7 @@ export function applyTerminalDbWrite(write: TerminalDbWrite): void {
       transact(() => terminalCommands.create(write.args));
       break;
     case 'recordSession':
-      transact(() => terminalCommands.recordSession(write.id, write.session));
+      transact(() => terminalCommands.recordSession(write.id, write.session, write.recorded));
       break;
     case 'markClosed':
       try {
@@ -152,21 +115,25 @@ export function cursorDefaultsOf(settings: TerminalSettings | undefined): {
   };
 }
 
+/** Where the recordings are: a folder for each terminal that has one, named by its id */
+const recordings = (): string => path.join(resolveAppEnvironment().userDataDir, 'apack', 'terminal-recordings');
+
 /**
  * Where a terminal's recording is kept: what its shell printed, so the terminal can be reopened where it
  * left off and looked back through.
  */
-export function recordingFor(id: string, userDataDir = resolveAppEnvironment().userDataDir): string {
-  return path.join(userDataDir, 'apack', 'terminal-recordings', `${id}.recording`);
-}
+export const recordingFor = (id: string): string => path.join(recordings(), id);
 
 /** Removes the recording of a terminal that was closed, if it had one */
 export async function removeRecording(id: string): Promise<void> {
-  try {
-    await rm(recordingFor(id), { force: true });
-  } catch {
-    // Nothing reads the recording of a closed terminal again, so one that can't be removed only takes space
-  }
+  // One that can't be removed now goes at the next start (`removeStrayRecordings`)
+  await rm(recordingFor(id), { recursive: true, force: true }).catch(() => {});
+}
+
+/** Removes whatever is with the recordings and belongs to no terminal, which nothing would ever read or remove again */
+export async function removeStrayRecordings(isTerminal: (id: string) => boolean): Promise<void> {
+  const there = await readdir(recordings()).catch((): string[] => []);
+  await Promise.all(there.filter((name) => !isTerminal(name)).map(removeRecording));
 }
 
 /**
@@ -202,12 +169,6 @@ export function commandArguments(line: string): string[] {
 /** Whether a terminal started on this machine under `settings` is recorded */
 export function recordsTerminals(settings = settingsOf('code').get()): boolean {
   return settings?.restoreTerminals !== false;
-}
-
-/** Recording and image options passed when spawning a local terminal session. */
-export function drawnOptions(id: string, settings = settingsOf('code').get(), restore: boolean) {
-  if (!recordsTerminals(settings)) return { images: true };
-  return { images: true, record: recordingFor(id), restore };
 }
 
 export class TerminalTargetError extends Error {
@@ -286,52 +247,46 @@ export async function arrangeIntegration(shell: string, settings = settingsOf('c
   return arrangement;
 }
 
+/** The grid a shell starts with: a window that shows it says how much room it has as it draws it */
+const START_SIZE = { cols: 80, rows: 24 };
+
 /**
- * What a new session is told it is drawn in. A window that follows the machine's own theme is the only one that knows
- * which that is, and a session outlives it, so for that setting a program is told the dark palette.
+ * What a program goes by that wants to know whether its terminal is light or dark, as two numbers of the palette: the
+ * text's and the ground's. The broker answers no question about colors, so this is how it learns.
+ *
+ * A window that follows the machine's own theme is the only one that knows which that is, and a session outlives it, so for
+ * that setting a program is told that the ground is dark.
  */
-function colorsToTell(): TerminalColors {
-  const { appearance } = services.settings.get<AppSettings>({ kind: 'app' });
-  return terminalColors(TERMINAL_PALETTES[appearance === 'light' ? 'light' : 'dark']);
-}
+const groundToTell = (): string => (services.settings.get<AppSettings>({ kind: 'app' }).appearance === 'light' ? '0;15' : '15;0');
 
 /** Starts a terminal's shell on this machine (with integration + recording) or on a named target. */
 export async function openTerminalSession(
   id: string,
-  where: { shell: string; cwd: string; cols: number; rows: number; target?: { command: string[] } },
+  { shell, cwd, target }: { shell: string; cwd: string; target?: { command: string[] } },
   restore: boolean,
   settings: TerminalSettings | undefined,
-  listeners: { onEvent(event: TerminalEvent): void; onExit(code: number | null): void },
+  listeners: TerminalListeners,
 ): Promise<TerminalSession> {
-  const { shell, cwd, cols, rows, target } = where;
+  const env = { COLORFGBG: groundToTell() };
+  const openHere = async () => {
+    const integration = await arrangeIntegration(shell, settings);
+    const marksKey = integration?.keyed ? randomBytes(16).toString('hex') : undefined;
+    return services.terminal.open(
+      {
+        ...START_SIZE,
+        shell,
+        cwd,
+        args: integration?.args,
+        env: { ...env, ...integration?.env, ...(marksKey && { [MARKS_KEY_VARIABLE]: marksKey }) },
+        ...(marksKey && { marksKey }),
+        ...(recordsTerminals(settings) && { record: recordingFor(id), restore }),
+      },
+      listeners,
+    );
+  };
   const session = target
-    ? await services.terminal.at({ command: target.command }).open({ cols, rows, colors: colorsToTell(), images: true }, listeners)
-    : await (async () => {
-        const integration = await arrangeIntegration(shell, settings);
-        const marksKey = integration?.keyed ? randomBytes(16).toString('hex') : undefined;
-        return services.terminal.open(
-          {
-            cols,
-            rows,
-            shell,
-            cwd,
-            args: integration?.args,
-            colors: colorsToTell(),
-            env: marksKey ? { ...integration?.env, [MARKS_KEY_VARIABLE]: marksKey } : integration?.env,
-            ...(marksKey && { marksKey }),
-            ...drawnOptions(id, settings, restore),
-          },
-          listeners,
-        );
-      })();
+    ? await services.terminal.at({ command: target.command }).open({ ...START_SIZE, env }, listeners)
+    : await openHere();
   await arrangeCursor(session, settings);
   return session;
 }
-
-/** The sessions this machine's broker currently has, keyed by id. */
-export async function runningBrokerSessions(): Promise<Map<string, TerminalSessionSummary>> {
-  const sessions = await services.terminal.sessions().catch((): readonly TerminalSessionSummary[] => []);
-  return new Map(sessions.map((session) => [session.id, session]));
-}
-
-export type { TerminalStatus };

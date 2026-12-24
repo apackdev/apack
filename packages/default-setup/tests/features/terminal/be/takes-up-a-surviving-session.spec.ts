@@ -28,8 +28,6 @@ function aRowNaming(session: string | undefined) {
     title: 'survivor',
     shell: defaultShell(),
     cwd: '/tmp',
-    cols: 80,
-    rows: 24,
     ...(session && { session }),
   });
   return id;
@@ -40,7 +38,7 @@ describe('restoring a terminal whose session is still running', () => {
     const broker = recordingBroker({ pidBase: 7000 });
     // A session alive in the broker that this instance knows nothing about, which is exactly what an API
     // restart leaves behind: opened through the service's own door, then orphaned by the restart
-    const survivor = await services.terminal.open({ cols: 80, rows: 24 }, { onOutput() {}, onExit() {} });
+    const survivor = await services.terminal.open({ cols: 80, rows: 24 }, { onExit() {} });
     const id = aRowNaming(survivor.id);
 
     const app = await startApp({ systems: ['terminal'] });
@@ -57,19 +55,17 @@ describe('restoring a terminal whose session is still running', () => {
     resetTestData();
   });
 
-  it('reports no pid for it, so no window reads a boundary that is not there', async () => {
+  it('names the same session and shell as before, so no window reads a boundary that is not there', async () => {
     const broker = recordingBroker({ pidBase: 7100 });
-    const survivor = await services.terminal.open({ cols: 80, rows: 24 }, { onOutput() {}, onExit() {} });
+    const survivor = await services.terminal.open({ cols: 80, rows: 24 }, { onExit() {} });
     const id = aRowNaming(survivor.id);
 
     const app = await startApp({ systems: ['terminal'] });
     await app.connect();
     const listed = await answered<TerminalInfo[]>(app.ask('terminal', 'LIST'));
 
-    // A window tells one shell from the next by the pid, and draws a seam where it changes. This is the
-    // shell it was already watching, so there is nothing to draw — and any number here would draw it
-    const taken = listed.find((one) => one.id === id);
-    expect(taken?.pid).toBeNull();
+    // A window tells one shell from the next by its session, and says so where it changes
+    expect(listed.find((one) => one.id === id)).toMatchObject({ session: survivor.id, pid: survivor.pid, active: true });
     expect(broker.opened).toHaveLength(1);
     await app.stop();
     resetTestData();
@@ -97,7 +93,7 @@ describe('restoring a terminal whose session is still running', () => {
     const app = await startApp({ systems: ['terminal'] });
     await app.connect();
 
-    const info = await answered<TerminalInfo>(app.ask('terminal', 'CREATE', { cols: 80, rows: 24 }));
+    const info = await answered<TerminalInfo>(app.ask('terminal', 'CREATE', {}));
 
     // Unrecorded, this whole mechanism is inert: every row would fall through to a fresh shell for ever
     const row = terminalQueries.byId(info.id);

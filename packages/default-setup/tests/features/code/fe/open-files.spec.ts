@@ -380,7 +380,7 @@ describe('typing while a save is on its way', () => {
 
     expect(h.held('/work/a.ts').text?.text).toBe('two\n');
     expect(isUnsaved('/work/a.ts')).toBe(true);
-    expect(prompts.notices).toMatchObject([{ kind: 'error', title: 'Could not save a.ts', text: 'File not found' }]);
+    expect(prompts.notices).toMatchObject([{ kind: 'error', title: "Couldn't save a.ts", text: 'File not found' }]);
   });
 });
 
@@ -467,7 +467,7 @@ describe('closing an edited tab', () => {
     await h.latestAsk('writeFile').refuse('Permission denied', locked);
 
     expect(h.held('/work/a.ts').text?.text).toBe('typed, not saved\n');
-    expect(asked()).toMatchObject({ saving: [], failure: 'Could not save a.ts: Permission denied' });
+    expect(asked()).toMatchObject({ saving: [], failure: "Couldn't save a.ts: Permission denied" });
   });
 
   it('asks about every edited tab of a group being closed, and closes them once all are saved', async () => {
