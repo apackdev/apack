@@ -8,6 +8,7 @@ import { randomUUID } from 'node:crypto';
 import {
   emit,
   fileIn,
+  HOME,
   note,
   oneShotAnswer,
   questionIn,
@@ -65,6 +66,8 @@ const CONTEXT_REPORT = `## Context Usage
 `;
 
 if (has('--version')) print('2.1.0 (Claude Code)');
+else if (args[0] === 'auth' && fs.existsSync(path.join(HOME, 'signed-out')))
+  print(JSON.stringify({ loggedIn: false, authMethod: 'none' }), 1);
 else if (args[0] === 'auth') print(JSON.stringify({ loggedIn: true, authMethod: 'claude.ai', email: 'user@example.com' }));
 else if (has('--rewind-files')) rewindFiles(option('--resume'), option('--rewind-files'));
 else if (option('-p') === '/context') print(CONTEXT_REPORT);

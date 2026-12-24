@@ -87,46 +87,7 @@ describe('generated entity shapes', () => {
     const ears = files['src/__generated__/ears.ts'];
     expect(ears).toContain("import type { ItemEntity as __shape_Memo } from '../features/memos/be/types.ts';");
     expect(ears).toContain("'Memo': __shape_Memo;");
-    expect(ears).toContain(
-      "export type PackShapes = Omit<SdkEntityShapes & OwnEntityShapes & __dep_base_pack_PackEntityShapes, 'Node'> & {",
-    );
-  });
-
-  it('reads Node rows as the step node types of the pack and its dependencies, NodeBase when none define any', async () => {
-    write(
-      'src/steps/ping/types.ts',
-      "import type { NodeBase } from '@apackdev/sdk';\nexport interface PingNode extends NodeBase { nodeType: 'ping' }\n",
-    );
-    write(
-      'src/steps/ping/build.ts',
-      "export const compile = () => ({ entity: {}, relations: [] });\nexport const validate = () => [];\nexport const getLabel = () => '';\n",
-    );
-    const withSteps = (
-      await generate(
-        {
-          steps: {
-            ping: {
-              node: { label: 'Ping' },
-              build: {
-                compile: 'src/steps/ping/build.ts#compile',
-                validate: 'src/steps/ping/build.ts#validate',
-                getLabel: 'src/steps/ping/build.ts#getLabel',
-              },
-              types: 'src/steps/ping/types.ts',
-            },
-          },
-        },
-        { 'base-pack': dependency({}) },
-      )
-    )['src/__generated__/ears.ts'];
-    expect(withSteps).toContain("import type { NodeEntity } from './types.ts';");
-    expect(withSteps).toContain("import type { PackStepNodes as __dep_base_pack_PackStepNodes } from './deps/base-pack.ts';");
-    expect(withSteps).toContain('export type PackStepNodes = NodeEntity | __dep_base_pack_PackStepNodes;');
-    expect(withSteps).toContain("Node: [PackStepNodes] extends [never] ? SdkEntityShapes['Node'] : PackStepNodes;");
-
-    const withoutSteps = (await generate({}, { 'base-pack': dependency({}) }))['src/__generated__/ears.ts'];
-    expect(withoutSteps).not.toContain('import type { NodeEntity }');
-    expect(withoutSteps).toContain('export type PackStepNodes = never | __dep_base_pack_PackStepNodes;');
+    expect(ears).toContain('export type PackShapes = OwnEntityShapes & __dep_base_pack_PackEntityShapes;');
   });
 
   it('fails when a declared shape type is not exported', async () => {
@@ -134,11 +95,6 @@ describe('generated entity shapes', () => {
     await expect(generate({ data: { entities: { Memo: { shape: 'src/types.ts#ItemEntity' } } } })).rejects.toThrow(
       'Entity shape "Memo": src/types.ts doesn\'t export a type named "ItemEntity"',
     );
-  });
-
-  it("fails when a pack redeclares the SDK's Flow shape", async () => {
-    write('src/types.ts', 'export interface MyFlow { x: string }\n');
-    await expect(generate({ data: { entities: { Flow: { shape: 'src/types.ts#MyFlow' } } } })).rejects.toThrow('is defined by the SDK');
   });
 
   it('accepts a shape exported by name from a list', async () => {
@@ -304,7 +260,7 @@ describe('service name collisions', () => {
   it('fails when two dependencies declare the same service name', async () => {
     await expect(
       generate(
-        { features: [system('brain')] },
+        { features: [system('runner')] },
         {
           'base-pack': dependency({ id: 'base-pack', features: [withService('a', 'db')] }),
           'other-pack': dependency({ id: 'other-pack', features: [withService('b', 'db')] }),
@@ -327,7 +283,7 @@ describe('service name collisions', () => {
   it("covers pack-level services, not only a feature's", async () => {
     await expect(
       generate(
-        { features: [system('brain')] },
+        { features: [system('runner')] },
         {
           'base-pack': dependency({ id: 'base-pack', services: { db: 'src/x.ts#svc' } }),
           'other-pack': dependency({ id: 'other-pack', features: [withService('b', 'db')] }),
@@ -339,7 +295,7 @@ describe('service name collisions', () => {
   it('accepts distinct names across dependencies', async () => {
     await expect(
       generate(
-        { features: [system('brain')] },
+        { features: [system('runner')] },
         {
           'base-pack': dependency({ id: 'base-pack', features: [withService('a', 'db')] }),
           'other-pack': dependency({ id: 'other-pack', features: [withService('b', 'cache')] }),

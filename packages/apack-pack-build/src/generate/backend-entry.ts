@@ -15,7 +15,6 @@ import {
   migrationEntries,
   projectionEntries,
   projectionsBinding,
-  stepDefinitionsFor,
   viewEntries,
   viewsBinding,
 } from './contributions.ts';
@@ -90,7 +89,6 @@ export function generateBackendEntry(context: GenerationContext): string {
     .join(',\n');
   const blocks = blockDefinitions(context);
   const artifacts = artifactDefinitions(context);
-  const steps = stepDefinitionsFor(context, 'backend');
   const migrations = migrationEntries(context);
   // Validated Markdown articles embedded into the runtime registration
 
@@ -123,7 +121,6 @@ ${commandsImport}
 ${projectionsImport}
 ${writerEntries.map(([, path, exportName], i) => `import { ${exportName} as __contentWriter_${i} } from '${path}';`).join('\n')}
 ${migrations.imports.join('\n')}
-${steps.imports.join('\n')}
 ${blocks.imports.join('\n')}
 import { appliers } from './appliers.ts';
 export { setCompiledDir } from './appliers.ts';
@@ -138,7 +135,6 @@ export const registration: PackRegistration = {
   services: featureServices,
   bindServices,
 ${hasRepositories(context) ? '  repositories,' : ''}
-${steps.literal ? `  steps: ${steps.literal},` : ''}
 ${artifacts ? `  artifacts: ${artifacts},` : ''}
 ${blocks.literal ? `  blocks: ${blocks.literal},` : ''}
 ${writerEntries.length > 0 ? `  contentWriters: { ${writerEntries.map(([entity], i) => `${propertyKey(entity)}: __contentWriter_${i}`).join(', ')} },` : ''}

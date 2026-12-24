@@ -1,5 +1,5 @@
 // A repository whose own configuration names a program for git to run is not asked anything until the window
-// trusts it: the window is told what it would run, and trusting it is remembered in the code settings. The
+// trusts it: the window is told what it would run, and trusting it is remembered until it is taken back. The
 // repository and the program are real ones, driven through source control's commands as a window drives them.
 import { afterEach, expect, it } from 'vitest';
 import * as fs from 'node:fs';
@@ -7,7 +7,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { resetTestData, startApp } from '@apackdev/testing/harness';
-import { settingsOf } from '#generated/settings.ts';
+import { trustedRepositories } from '#features/sourceControl/be/trust.ts';
 import { answered, refused } from '../../../_support/asks.ts';
 
 const dirs: string[] = [];
@@ -60,7 +60,7 @@ it('tells the window what the repository would have git run, having run none of 
   expect(ran()).toBe(false);
 });
 
-it('reads the repository once the window trusts it, and remembers that in the code settings', async () => {
+it('reads the repository once the window trusts it, and remembers that, once', async () => {
   const { ran, repository } = await sourceControlOverARepositoryThatRunsAProgram();
   await refused(askForStatus());
 
@@ -69,7 +69,19 @@ it('reads the repository once the window trusts it, and remembers that in the co
   const status = (await answered(askForStatus())) as { files: { path: string }[] };
   expect(status.files.map((file) => file.path)).toEqual(['a.txt']);
   expect(ran(), 'git runs what the repository names, as it does in a terminal').toBe(true);
-  expect(settingsOf('code').get().trustedRepositories).toEqual([repository]);
+  await answered(app!.ask('sourceControl', 'trustRepository', { directory, repository }, asWindow));
+  expect(trustedRepositories()).toEqual([repository]);
+});
+
+it('asks again once the trust is taken back', async () => {
+  const { repository } = await sourceControlOverARepositoryThatRunsAProgram();
+  await answered(app!.ask('sourceControl', 'trustRepository', { directory, repository }, asWindow));
+  await answered(askForStatus());
+
+  await answered(app!.ask('sourceControl', 'forgetTrust', { repository }, asWindow));
+
+  expect(trustedRepositories()).toEqual([]);
+  expect(await refused(askForStatus())).toMatchObject({ code: 'untrusted' });
 });
 
 // Trusting is a write like any: what the user said stands whether or not the window they said it in is still there
@@ -81,7 +93,7 @@ it('is trusted still when the window that asked has gone', async () => {
   gone.abort();
   await expect(trusted, 'nobody is answered').rejects.toThrow('aborted');
 
-  await expect.poll(() => settingsOf('code').get().trustedRepositories).toEqual([repository]);
+  await expect.poll(() => trustedRepositories()).toEqual([repository]);
 });
 
 // The path arrives from a window: trust is given to the repository the panel is over, and to no other by name
@@ -93,7 +105,7 @@ it('does not trust a repository other than the one it is showing', async () => {
   expect(await refused(trusted)).toMatchObject({
     message: 'That is not the repository this panel is showing',
   });
-  expect(settingsOf('code').get().trustedRepositories).toEqual([]);
+  expect(trustedRepositories()).toEqual([]);
   expect(await refused(askForStatus())).toMatchObject({ code: 'untrusted' });
   expect(ran()).toBe(false);
 });

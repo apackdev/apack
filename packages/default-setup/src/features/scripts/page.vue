@@ -19,7 +19,7 @@ import { computed, ref } from 'vue';
 import { usePlace } from '@apackdev/sdk/fe';
 import ScriptEditor from './fe/ScriptEditor.vue';
 import ScriptList from './fe/ScriptList.vue';
-import { useFeature } from './window.ts';
+import { useFeature } from '#generated/fe.ts';
 
 const place = usePlace<{ Script: { id: string } }>();
 const { view } = useFeature('scripts');

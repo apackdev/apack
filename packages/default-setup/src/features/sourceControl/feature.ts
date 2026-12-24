@@ -1,9 +1,22 @@
 import { defineFeature } from '@apackdev/sdk/define';
 import { sourceControlCommands } from './be/commands.ts';
 import { sourceControlSystem } from './be/system.ts';
+import { trustedRepositories } from './be/trust.ts';
+import { TrustedRepository } from './entities.ts';
+import { settings } from './settings.ts';
 
 export const sourceControl = defineFeature({
-  description: 'The repository the Code surface is over: what changed in it, its commits, branches, stashes and worktrees.',
+  description: 'The Git repository that is open in Code: its changes, commits, branches, stashes and worktrees.',
+  entities: { TrustedRepository },
+  settings,
+  settingsLayout: [
+    { title: 'Git', component: './fe/GitInUse.vue' },
+    { fields: ['gitPath', 'logGitCommands'] },
+    { title: 'Fetching', fields: ['autoFetchRemote', 'autoFetchIntervalSeconds'] },
+    { title: 'Commits', fields: ['trailersRemovedOnCommit'] },
+    { title: 'Trusted repositories', component: './fe/TrustedRepositories.vue' },
+  ],
+  views: { trustedRepositories },
   commands: sourceControlCommands,
   system: sourceControlSystem,
 });

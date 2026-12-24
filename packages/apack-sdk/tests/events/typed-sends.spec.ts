@@ -29,7 +29,7 @@ describe('tell', () => {
       tell('memos', { type: 'CLEAR_MEMOS' });
       tell('tags', { type: 'ADD_TAG', name: 'x' });
       // A role names whichever system plays it, which the build can't know, so its event isn't checked
-      tell({ role: 'brain' }, { type: 'TRIGGER_BRAIN_EVENT', eventType: 'x' });
+      tell({ role: 'flows' }, { type: 'FLOW_EVENT', name: 'x' });
       // @ts-expect-error ADD_MEMO needs its text
       tell('memos', { type: 'ADD_MEMO' });
       // @ts-expect-error the memos system doesn't receive ADD_TAG

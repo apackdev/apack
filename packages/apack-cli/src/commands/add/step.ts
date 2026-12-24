@@ -1,4 +1,4 @@
-// `apack pack add step`: a kind of step flows can have, or with `--trigger` a kind of thing that starts one.
+// `apack pack add step`: a kind of step that flows can have, which runs the pack's own code.
 import { regenerateAfterScaffold } from '../../build/codegen.ts';
 import { renderTemplate } from '../../templates.ts';
 import { openFeature } from './definition.ts';
@@ -8,12 +8,10 @@ const HELP = `
 Usage: apack pack add step <type> [options]
 
 Options:
-  --trigger            Something that starts a flow, rather than a step of one
   --feature <feature>  The feature it belongs to (default: the pack's first)
 
 Example:
   apack pack add step my-step
-  apack pack add step my-trigger --trigger
 `.trim();
 
 export async function addStep(args: string[], root: string) {
@@ -25,18 +23,13 @@ export async function addStep(args: string[], root: string) {
   const type = args[0];
   validateName(type, 'Step');
   const camel = toCamelCase(type);
-  const values = { CAMEL: camel, TYPE: type, LABEL: toLabel(type) };
 
   const feature = openFeature(root, parseFlag(args, '--feature'));
-  const folder = `src/features/${feature.id}/steps/${type}`;
+  const file = `src/features/${feature.id}/steps/${type}.ts`;
   feature.add(['steps'], type, `${camel}Step`);
-  feature.import(`${camel}Step`, `${folder}/step.ts`);
+  feature.import(`${camel}Step`, file);
   const created = writeNew(root, {
-    [`${folder}/step.ts`]: hasFlag(args, '--trigger')
-      ? renderTemplate('pack/src/features/feature/steps/step/trigger.ts', values)
-      : renderTemplate('pack/src/features/feature/steps/step/step.ts', values),
-    // The flow editor draws it with the `node` and what the app has for it to choose from (`resources`)
-    [`${folder}/form.vue`]: renderTemplate('pack/src/features/feature/steps/step/form.vue', { LABEL: toLabel(type) }),
+    [file]: renderTemplate('pack/src/features/feature/steps/step.ts', { CAMEL: camel, LABEL: toLabel(type) }),
   });
   feature.save();
 

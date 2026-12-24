@@ -6,7 +6,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { cliService } from '#features/code/be/services/cli.ts';
-import { rememberTrust } from '#features/sourceControl/be/app-git-repository.ts';
+import { rememberTrust } from '#features/sourceControl/be/trust.ts';
 
 let directory: string;
 const file = (name: string) => path.join(directory, name);

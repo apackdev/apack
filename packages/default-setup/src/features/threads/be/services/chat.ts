@@ -1,22 +1,17 @@
 import { broadcast } from '#generated/events.ts';
 import { transact } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
-import { chatCommands, threadCommands, threadQueries } from '../repository/index.ts';
-import type { PageId } from '#features/pages/entities.ts';
-import { pagesService } from '#features/pages/service.ts';
+import { chatCommands, threadCommands } from '../repository/index.ts';
 import type {
   BlockConfig,
   BlockQuestion,
   BlockResponse,
-  ContextReference,
   ThreadCreateData,
-  MessageReferences,
+  StreamedText,
   ToolActivityEntry,
 } from '#features/threads/be/types.ts';
 import type { Message } from '../../entities.ts';
 
-import { readMediaBuffer } from '@apackdev/sdk/utils';
-import * as threadsService from './threads.ts';
 import { blockRegistry } from '@apackdev/sdk/blocks';
 import { createLogger } from '@apackdev/sdk/logger';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
@@ -185,56 +180,6 @@ export function sendQuestionBlock(
 }
 
 /**
- * Create an approval interaction using blocks
- */
-export function sendApprovalBlock(
-  options: {
-    threadId: IdOf;
-    text: string;
-    prompt: string;
-    context?: string;
-    requireReason?: boolean;
-    allowReason?: boolean;
-    forkable?: boolean;
-  } & AutoHideOptions,
-): { messageId: IdOf } {
-  const { threadId, text, prompt, context, requireReason = false, allowReason = true, forkable, autoHide, asUser, asideContext } = options;
-
-  const blocks: BlockConfig[] = [
-    {
-      type: 'prompt',
-      props: { content: prompt },
-    },
-  ];
-
-  if (context) {
-    blocks.push({
-      type: 'note',
-      props: { content: context, variant: 'info', label: 'Context' },
-    });
-  }
-
-  blocks.push({
-    type: 'approval',
-    props: { requireReason, allowReason },
-  });
-
-  return sendBlockMessage({ threadId, text, blocks, forkable, autoHide, asUser, asideContext } as BlockMessageOptions);
-}
-
-/**
- * Update a message with block interaction response data
- */
-export function updateMessageBlockResponse(messageId: IdOf, response: BlockResponse): void {
-  transact(() => {
-    chatCommands.updateMessageBlockResponse({
-      messageId,
-      response,
-    });
-  });
-}
-
-/**
  * Update message state with any mutable fields
  * Main interface for ad hoc message state updates (text, blocks, blockResponse, responseTimestamp): a window showing
  * the message sees it through the message's view, the one view a streamed reply re-runs
@@ -254,9 +199,7 @@ export function updateMessageBlockResponse(messageId: IdOf, response: BlockRespo
  */
 export function updateMessageState(
   messageId: IdOf,
-  updates: Partial<
-    Pick<Message, 'text' | 'blockResponse' | 'responseTimestamp' | 'status' | 'context' | 'forkable' | 'compacted' | 'asideText'>
-  >,
+  updates: Partial<Pick<Message, 'text' | 'blockResponse' | 'responseTimestamp' | 'status' | 'forkable' | 'compacted' | 'asideText'>>,
 ): void {
   try {
     transact(() => {
@@ -371,68 +314,12 @@ export function removeMessageBlock(messageId: IdOf, type: string): void {
 }
 
 /**
- * Sends the next characters of a streamed reply to the windows showing that message.
- *
- * **The feed beside the row, which is what makes a streamed reply affordable** (G1). `updateMessageState`
- * writes the whole message, and a streamed reply used to call it every 80 ms — `flushes x final size / 2`
- * bytes, 15 MB for a 40 KB reply over a minute, quadratic in the reply's length. So the row is written on a
- * slower clock and the characters travel here, which is what `default-setup/CLAUDE.md` means by *a feed is
- * news too … as streaming tokens would*.
- *
- * It is a broadcast because every window showing the message needs it and nobody asked for it, and it
- * carries `at` rather than the text so far so a window can splice it onto what its view last gave it. The
- * channel choice lives here, beside `updateMessageState`, so an action keeps calling `services.chat`.
+ * Feeds the next characters of a message, or of a block of it, to every window. The row has them later, on a slower
+ * clock (`appendMessageText`, `appendMessageBlockText`): what is written whole each time costs more the longer it gets.
+ * Only text that grows goes this way. What changes, a block's label or its state, is the row's.
  */
-export function streamMessageText(params: { messageId: IdOf; at: number; text: string; done?: true }): void {
-  broadcast('threads', {
-    type: 'MESSAGE_TEXT_APPENDED',
-    messageId: params.messageId,
-    at: params.at,
-    text: params.text,
-    ...(params.done ? { done: true as const } : {}),
-  });
-}
-
-/**
- * Sends the next characters of a growing **block** to the windows showing that message.
- *
- * **The same split as `streamMessageText`, for the one field that grows rather than changes.** A block is
- * written with `updateMessageState({ blocks })`, which replaces the whole field — so a thinking block that
- * grows for three minutes was rewritten in full on every flush, and what reached storage was a multiple of
- * what the user was left with. The multiple grew with the turn, which is what makes it the same defect G1
- * names for text and not a slower version of it.
- *
- * So the characters travel here and the row is written on the durable clock. `block` names the block's type
- * — one of a message's blocks is a `thinking` block, one a `tool-activity` block — because a message holds
- * several and a window has to know which one a run belongs to. Everything else is the text feed's contract:
- * `at` is the offset so a window splices onto what its view last gave it, a run that starts past the end of
- * what the window holds is a stream it joined late and is ignored until the row catches up, and `done`
- * drops the run after the row has been written.
- *
- * **What this channel cannot carry is a change.** A block's label, its state and a re-projected list are
- * rewrites, not appends, and they go on the row. This is for growth alone.
- */
-export function streamMessageBlockText(params: { messageId: IdOf; blockId: IdOf; at: number; text: string; done?: true }): void {
-  broadcast('threads', {
-    type: 'MESSAGE_BLOCK_TEXT_APPENDED',
-    messageId: params.messageId,
-    blockId: params.blockId,
-    at: params.at,
-    text: params.text,
-    ...(params.done ? { done: true as const } : {}),
-  });
-}
-
-/**
- * Create a marker message that compacts eligible prior messages in a thread.
- * The repository determines which messages are eligible (excludes markers and already-compacted).
- */
-export function createMarkerMessage(params: { threadId: IdOf; text: string }): {
-  messageId: IdOf;
-  compactedMessageIds: IdOf[];
-} {
-  const result = transact(() => chatCommands.createMarkerMessage(params));
-  return { messageId: result.id, compactedMessageIds: result.compactedMessageIds };
+export function streamText(streamed: StreamedText): void {
+  broadcast('threads', { type: 'MESSAGE_TEXT_APPENDED', ...streamed });
 }
 
 /** Add several messages to a thread at once (a bulk import), moving its queued messages after them once */
@@ -442,7 +329,6 @@ export function addMessagesToThread(params: {
     text: string;
     sender: 'user' | 'assistant' | 'system' | 'marker';
     forkable?: boolean;
-    context?: Record<string, unknown>;
   }>;
 }): void {
   transact(() => {
@@ -456,128 +342,14 @@ export function addMessagesToThread(params: {
   });
 }
 
-/**
- * Create a new thread
- *
- * @example
- * const { id: threadId, shortCode, timestamp, status } = createThread({
- *   topic: 'Assistant Birth',
- *   instructions: 'Welcome!',
- *   role: EARS.RoleKind.ASSISTANT_BIRTH,
- *   forcedMode: 'birth'
- * });
- */
+/** Creates a thread, which no window shows until it is asked to (`showThread`) */
 export function createThread(options: ThreadCreateData): { id: IdOf; shortCode: string; timestamp: number; status: string } {
   return transact(() => threadCommands.create(options));
 }
 
-/**
- * Open a thread in the chat of every window: visited (`visitThread`), and the chat told to show it. For an action, which
- * no window is waiting on; a window that asks to open a thread is answered instead, and opens it itself.
- */
-export function showThread(threadId: IdOf, options: { restore?: boolean } = {}): void {
-  visitThread(threadId, options);
-  broadcast('threads', { type: 'SHOW_THREAD', threadId, ...(options.restore && { restore: options.restore }) });
-}
-
-/**
- * What opening a thread writes, for a window that opened it itself: marked visited (unless this restores the window's
- * chat), and a finished turn's `success` flash cleared. Throws for a thread that is gone.
- */
-export function visitThread(threadId: IdOf, options: { restore?: boolean } = {}): void {
-  transact(() => {
-    const thread = threadQueries.byId(threadId);
-    if (!thread) throw new Error(`Thread ${threadId} not found`);
-    if (!options.restore) threadCommands.markAsVisited(threadId);
-    if (thread.chatState === 'success') threadsService.updateChatState(threadId, 'idle');
-  });
-}
-
-// ─── Reference resolution ─────────────────────────────────────────────────
-
-/** An image attached to a message as the CLI takes it: its name in words, then its bytes */
-export type ImageBlock = { type: 'text'; text: string } | { type: 'image'; source: { type: 'base64'; media_type: string; data: string } };
-
-/**
- * Resolve all message reference types (images, files, threads, pages)
- * into prompt-ready content for the Claude Code CLI.
- *
- * Returns:
- * - `textPrefix`  — formatted text for non-image references, prepended to the user message
- * - `imageBlocks` — Anthropic image content blocks (base64-encoded), with text labels
- * - `addDirs`     — directories for `--add-dir` (attached file auto-reads)
- */
-export async function resolveReferences(
-  references: MessageReferences | undefined,
-): Promise<{ textPrefix: string; imageBlocks: ImageBlock[]; addDirs: string[] }> {
-  if (!references) return { textPrefix: '', imageBlocks: [], addDirs: [] };
-
-  const parts: string[] = [];
-  const imageBlocks: ImageBlock[] = [];
-  const addDirs: string[] = [];
-
-  // ─── Files ──────────────────────────────────────────────────────────
-  if (references.files?.length) {
-    for (const file of references.files) {
-      parts.push(`[Attached file: ${file.path}]`);
-      const lastSlash = file.path.lastIndexOf('/');
-      if (lastSlash > 0) {
-        const dir = file.path.slice(0, lastSlash);
-        if (!addDirs.includes(dir)) addDirs.push(dir);
-      }
-    }
-  }
-
-  // ─── Context references (threads, pages) ──────────────────────────
-  if (references.context?.length) {
-    for (const ref of references.context) {
-      const resolved = resolveContextRef(ref);
-      if (resolved) parts.push(resolved);
-    }
-  }
-
-  // ─── Images → labeled base64 content blocks ─────────────────────────
-  if (references.images?.length) {
-    for (const img of references.images) {
-      const match = img.url.match(/^media:\/\/([^/]+)\/(.+)$/);
-      if (!match) continue;
-      const mediaRef = { entityId: match[1], filename: match[2], alt: img.name || '', originalUrl: img.url };
-      const result = readMediaBuffer(mediaRef);
-      if (!result) continue;
-      const label = img.name || match[2];
-      imageBlocks.push({ type: 'text', text: `[Image: ${label}]` });
-      imageBlocks.push({
-        type: 'image',
-        source: {
-          type: 'base64',
-          media_type: result.mimeType,
-          data: result.data.toString('base64'),
-        },
-      });
-    }
-  }
-
-  return { textPrefix: parts.join('\n\n'), imageBlocks, addDirs };
-}
-
-// ─── Per-type context reference resolution ────────────────────────────────
-
-function resolveContextRef(ref: ContextReference): string | undefined {
-  switch (ref.refType) {
-    case 'thread':
-      return resolveThread(ref);
-    case 'page':
-      return pagesService.asText(ref.refId as PageId) ?? `[Page: ${ref.label} (not found)]`;
-    default:
-      return undefined;
-  }
-}
-
-function resolveThread(ref: { refId: string; label: string }): string {
-  const thread = threadQueries.byId(ref.refId as IdOf);
-  if (!thread) return `[Thread: ${ref.label} (not found)]`;
-  const sessionId = thread.context?.claudeCode?.sessionId;
-  return `[Thread: ${thread.topic}${sessionId ? ` (session: ${sessionId})` : ''}]`;
+/** Opens a thread in the chat of every window, for what no window asked for. One that opens it says that it is visited */
+export function showThread(threadId: IdOf): void {
+  broadcast('threads', { type: 'SHOW_THREAD', threadId });
 }
 
 // ─── Aside text generation ────────────────────────────────────────────────
@@ -671,7 +443,7 @@ function truncate(text: string, maxLen: number): string {
   return text.slice(0, maxLen - 1) + '…';
 }
 
-/** `services.chat`: thread message and notification operations for actions and systems */
+/** `services.chat`: what scripts say in a thread, ask there and show of it */
 export const chatService = {
   sendBlockMessage,
   sendSystemMessage,
@@ -679,17 +451,7 @@ export const chatService = {
   sendQuestionBlock,
   updateMessageState,
   updateMessageBlock,
-  appendMessageBlockText,
-  appendMessageText,
-  updateMessageToolEntry,
-  compactMessageBlock,
-  removeMessageBlock,
-  streamMessageText,
-  streamMessageBlockText,
-  createMarkerMessage,
   addMessagesToThread,
   createThread,
   showThread,
-  visitThread,
-  resolveReferences,
 };

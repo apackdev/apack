@@ -1,6 +1,6 @@
 // A run as the cards of its flow show it.
 import type { RunStatus, RunTree } from '@apackdev/sdk/services';
-import { isTruncated } from '@apackdev/sdk/steps';
+import { isTruncated } from '@apackdev/sdk/utils/pure';
 import { isPlainObject } from '@apackdev/sdk/utils/pure';
 
 /** What became of a step in a run */

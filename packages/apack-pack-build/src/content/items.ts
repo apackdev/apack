@@ -1,6 +1,6 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { contentHash } from '../compile-utils.ts';
+import * as crypto from 'node:crypto';
 import { compileMarkdownTree, type MarkdownItem } from './markdown-tree.ts';
 import type { ContentFormatConfig } from '@apackdev/sdk/framework';
 import { RECORD_KEYS, itemLabel, type CompiledContentFile, type ContentItem } from '@apackdev/sdk/content';
@@ -22,6 +22,10 @@ export type {
   ContentItem,
   ContentTreeSpec,
 };
+
+export function contentHash(data: object): string {
+  return crypto.createHash('sha256').update(JSON.stringify(data)).digest('hex').slice(0, 16);
+}
 
 /** How many items records hold, children included */
 export function countRecords(records: ContentItem[]): number {

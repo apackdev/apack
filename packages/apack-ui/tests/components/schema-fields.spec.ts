@@ -56,7 +56,6 @@ describe('what a property is asked for with', () => {
       { type: 'array', items: { type: 'string', enum: ['a', 'b'] } },
       { kind: 'names', offered: ['a', 'b'], takesOthers: false },
     ],
-    ['names to take away', { type: 'array', items: { type: 'string', readOnly: true } }, { kind: 'names-to-remove' }],
     ['values under names', { type: 'object', additionalProperties: { type: 'string' } }, { kind: 'record' }],
   ])('%s', (_what, schema, field) => {
     expect(fieldOf(schema)).toMatchObject(field);

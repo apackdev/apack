@@ -41,12 +41,10 @@ import { getSettingsCatalog, onPackCatalogChanged, type ContentRuntime } from '@
 import { sendToRunningApps, setAppPacks, stopRunningApps } from './app.ts';
 import { startShell as startShellFor, stopRunningShells, type StartShellOptions, type TestShell } from './shell.ts';
 import { PACKAGES_BEHIND_KEY, PROJECT_ROOT_KEY } from './vitest-teardown.ts';
-import { compileFlowDSL, type FlowDSL } from '@apackdev/sdk/build';
 import { compilePack, compileHelp } from '@apackdev/pack-build';
 import { parseContentIndex, CONTENT_INDEX_FILE, PACK_FILE, type PackManifest, type PackSnapshot } from '@apackdev/pack-format';
 import { declaredPack, definedPack, type PackUnderTest } from './pack-under-test.ts';
-import { actionRepository, flowRepository, promptRepository } from '@apackdev/sdk/repositories';
-import { boundEars, untypedQuery, type EarsClock } from '@apackdev/sdk/ears';
+import { boundEars, type EarsClock } from '@apackdev/sdk/ears';
 import { _getMediaPath, importCompiledContent, type ContentApplier, type ImportMode, type ImportResult } from '@apackdev/sdk/utils';
 
 export { takeSystemErrors, addTestSecret, type ContentRuntime };
@@ -77,8 +75,6 @@ export {
   type TestView,
   type Message,
   type SurfaceEvent,
-  type FlowRun,
-  type FlowRunStep,
   type RunFlowOptions,
 } from './app.ts';
 export { manualClock, type ManualClock } from '@apackdev/state/testing/core';
@@ -393,7 +389,7 @@ export async function startShell(options: StartShellOptions): Promise<TestShell>
 }
 
 export interface ImportContentOptions {
-  /** Content entries to write; defaults to every entry naming a format without a pack applier (actions and flows need the app) */
+  /** Content entries to write; defaults to every entry naming a format without a pack applier */
   keys?: string[];
   mode?: ImportMode;
 }
@@ -418,15 +414,13 @@ export async function importContent(options: ImportContentOptions = {}): Promise
 
   const outputDir = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-pack-content-'));
   const { register, tsImport } = await import('tsx/esm/api');
-  // The SDK's own compilers import TypeScript sources (flows, actions) that use the pack's #generated imports
+  // What a content item is written in may be TypeScript that uses the pack's #generated imports
   const unregister = register();
   try {
     await compilePack({
       packDir,
       outputDir,
       packConfig: { name, sources: Object.fromEntries(keys.map((key) => [key, resolved[key]])) },
-      // Flows validate against the registered steps
-      definitions: { steps: registry.steps(), artifacts: registry.artifacts(), blocks: registry.blocks() },
       importModule: (file) => tsImport(file, import.meta.url) as Promise<Record<string, unknown>>,
       log: () => {},
     });
@@ -439,19 +433,4 @@ export async function importContent(options: ImportContentOptions = {}): Promise
     await unregister();
     fs.rmSync(outputDir, { recursive: true, force: true });
   }
-}
-
-/**
- * Compiles flow DSL and imports it as the flow applier does (the SDK's flow repository): steps name actions and
- * prompts and flows already in the database, and a flow marked `root: true` is the root flow the brain runs when the app starts.
- * Import before `startApp`. In the app, other flows run as subflows the root flow spawns:
- *
- *   importFlows({ 'Root Flow': { root: true, tracks: [entry([subflow('Memo Flow')], [keepAlive()])] } });
- */
-export function importFlows(dsl: FlowDSL): void {
-  const byLabel = (rows: Array<{ id: string; label?: string }>) => new Map(rows.map((row) => [String(row.label), row.id]));
-  const flows = byLabel(untypedQuery('Flow').pickAll() as Array<{ id: string; label?: string }>);
-  flowRepository.importFromDSL(
-    compileFlowDSL(dsl, { actions: byLabel(actionRepository.all()), prompts: byLabel(promptRepository.all()), flows }),
-  );
 }

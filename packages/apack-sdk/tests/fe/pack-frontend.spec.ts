@@ -27,15 +27,7 @@ const board = defineFeature({
     categories: { cards: { label: 'Cards', icon: 'Square', useItems: './use-items.ts' } },
   },
   steps: {
-    stamp: defineStep({
-      node: { label: 'Stamp' },
-      fe: {
-        nodeConfig: { icon: 'Stamp', category: 'action', connectionRules: { inputs: 1, outputs: 1 } },
-        colorKey: 'action',
-        components: { form: './StampForm.vue' },
-        layout: './layout.ts',
-      },
-    }),
+    stamp: defineStep({ label: 'Stamp', icon: 'Stamp', run: () => {} }),
   },
   artifacts: { page: { icon: 'File', fe: './PageArtifact.vue' } },
   blocks: { ask: { kind: 'input', fe: './Ask.vue' }, aside: {} },
@@ -98,19 +90,7 @@ describe('frontendRegistrationOf', () => {
     expect(registration).toMatchObject({
       id: 'mine',
       settingsForms: { shared: drawn('./shared.vue') },
-      steps: [
-        {
-          type: 'stamp',
-          kind: 'step',
-          node: { label: 'Stamp' },
-          fe: {
-            nodeConfig: { icon: drawn('Stamp'), category: 'action', connectionRules: { inputs: 1, outputs: 1 } },
-            colorKey: 'action',
-            components: { form: drawn('./StampForm.vue') },
-            layout: drawn('./layout.ts'),
-          },
-        },
-      ],
+      steps: { stamp: drawn('Stamp') },
       artifacts: [{ type: 'page', fe: { icon: drawn('File'), component: drawn('./PageArtifact.vue') } }],
       blocks: [{ type: 'ask', kind: 'input', fe: { component: drawn('./Ask.vue') } }, { type: 'aside' }],
       textEditor: { suggestions: { extensions: { mention: drawn('./mention.ts') }, isSuggestionActive: drawn('./is-active.ts') } },

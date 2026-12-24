@@ -7,7 +7,7 @@ export {
   type FormatApplierOptions,
 } from './format-applier.ts';
 export { itemLabel, RECORD_KEYS, type CompiledContentFile, type ContentItem } from './item-types.ts';
-export type { ContentIndex, ContentIndexEntry, ContentItemIdentity, ContentReference } from './index-types.ts';
+export type { ContentIndex, ContentIndexEntry } from './index-types.ts';
 export {
   _contentWriterRegistry,
   type ContentWriterRegistry,
@@ -16,7 +16,6 @@ export {
   type ContentMatch,
 } from './writers.ts';
 export { contentAppliers } from './appliers.ts';
-export { createFlowApplier, type FlowApplierOptions } from './flow-applier.ts';
 export { removeContentEntity } from './removal.ts';
 export { previewPackContent } from './preview.ts';
 export type { PackContentPreview, PackContentPreviewItem } from './preview.ts';

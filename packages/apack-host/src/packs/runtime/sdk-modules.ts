@@ -23,8 +23,6 @@ import * as _apackdev_sdk_progress from '@apackdev/sdk/progress';
 import * as _apackdev_sdk_repositories from '@apackdev/sdk/repositories';
 import * as _apackdev_sdk_runtime from '@apackdev/sdk/runtime';
 import * as _apackdev_sdk_services from '@apackdev/sdk/services';
-import * as _apackdev_sdk_steps from '@apackdev/sdk/steps';
-import * as _apackdev_sdk_templates from '@apackdev/sdk/templates';
 import * as _apackdev_sdk_types from '@apackdev/sdk/types';
 import * as _apackdev_sdk_utils from '@apackdev/sdk/utils';
 import * as _apackdev_sdk_utils_compare_versions from '@apackdev/sdk/utils/compare-versions';
@@ -56,8 +54,6 @@ export const SHARED_INSTANCE_MODULES: Readonly<Record<string, unknown>> = {
   '@apackdev/sdk/repositories': _apackdev_sdk_repositories,
   '@apackdev/sdk/runtime': _apackdev_sdk_runtime,
   '@apackdev/sdk/services': _apackdev_sdk_services,
-  '@apackdev/sdk/steps': _apackdev_sdk_steps,
-  '@apackdev/sdk/templates': _apackdev_sdk_templates,
   '@apackdev/sdk/types': _apackdev_sdk_types,
   '@apackdev/sdk/utils': _apackdev_sdk_utils,
   '@apackdev/sdk/utils/compare-versions': _apackdev_sdk_utils_compare_versions,

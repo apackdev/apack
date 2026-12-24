@@ -1,8 +1,6 @@
 /**
  * `types.ts` and `services.ts`: the type barrel and the typed `services`.
  */
-import { readFileSync } from 'fs';
-import { join } from 'path';
 import { packFeatures } from '@apackdev/pack-format';
 import { resolveTypeModule } from '../type-module.ts';
 import { _packServiceDeclarations } from '@apackdev/sdk/framework';
@@ -10,18 +8,6 @@ import { propertyKey } from '../code-literals.ts';
 import { HEADER, toImportPath } from './output.ts';
 import { depTypeImports, serviceExport } from './targets.ts';
 import type { GenerationContext } from './context.ts';
-
-/** Step node shapes come only from the explicitly declared type modules. */
-export function stepNodeTypes(context: GenerationContext): Array<{ name: string; importPath: string }> {
-  const { stepDefinitions, root } = context;
-  const sources = [...new Set(stepDefinitions.flatMap((step) => (step.types === undefined ? [] : [step.types])))];
-  return sources.flatMap((source) =>
-    [...readFileSync(join(root, source), 'utf-8').matchAll(/export\s+interface\s+(\w+)\s+extends\s+NodeBase\b/g)].map((m) => ({
-      name: m[1],
-      importPath: toImportPath(root, source),
-    })),
-  );
-}
 
 export function generateTypes(context: GenerationContext): string {
   const { manifest, root } = context;
@@ -34,17 +20,10 @@ export function generateTypes(context: GenerationContext): string {
     })
     .join('\n\n');
 
-  const nodeTypes = stepNodeTypes(context);
-  const nodeEntity = nodeTypes.length
-    ? `${nodeTypes.map((n) => `import type { ${n.name} } from '${n.importPath}';`).join('\n')}\n\n`
-      + "/** Discriminated union (on `nodeType`) of this pack's step node entities. */\n"
-      + `export type NodeEntity = ${nodeTypes.map((n) => n.name).join(' | ')};\n`
-    : '';
-
   // Only this pack's own types: SDK types are imported from the SDK
   return `${HEADER}
 ${perFeature}
-${nodeEntity}`;
+`;
 }
 
 export function generateServices(context: GenerationContext): string {

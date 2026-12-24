@@ -5,18 +5,14 @@ import { beforeEach, expect, it } from 'vitest';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { startApp } from '@apackdev/testing/harness';
 import { writeCommitMessage } from '#features/sourceControl/be/commit-message.ts';
-import { transact } from '#generated/ears.ts';
-import { promptCommands } from '#features/prompts/be/repository/index.ts';
 import { answered, refused } from '../../../_support/asks.ts';
+import { writeAnew } from '../../../_support/shipped-scripts.ts';
 import { agentsAtWork } from '../../agents/be/_support/agents-at-work.ts';
 
 const work = agentsAtWork();
 const { signal } = new AbortController();
 
-beforeEach(() => {
-  const templateFn = 'return `Describe ${params.diff} on ${params.branch} of ${params.repoName}`';
-  transact(() => promptCommands.create({ label: 'Commit Message', inputs: {}, templateFn }));
-});
+beforeEach(() => writeAnew('commit-message', 'return `Describe ${params.diff} on ${params.branch} of ${params.repoName}`'));
 
 const write = (diff = '+a line') => writeCommitMessage({ diff, branch: 'main', repoName: 'house', signal });
 /** What the agent was asked last */

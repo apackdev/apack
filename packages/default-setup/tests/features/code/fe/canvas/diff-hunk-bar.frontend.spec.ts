@@ -41,7 +41,7 @@ function bar(given: { staged?: boolean; unsaved?: boolean; busy?: boolean } = {}
 
 it('names the piece it is on and stages that one', async () => {
   const { text, apply, onApply } = bar();
-  expect(text()).toContain('Change 1 of 2 · lines 1–6');
+  expect(text()).toContain('Change 1 of 2 · line 3');
   expect(apply()!.textContent?.trim()).toBe('Stage this change');
 
   apply()!.click();
@@ -54,7 +54,7 @@ it('moves to the next piece, goes to where it changed, and comes round to the fi
 
   button('Next change').click();
   await nextTick();
-  expect(text()).toContain('Change 2 of 2 · lines 32–38');
+  expect(text()).toContain('Change 2 of 2 · line 35');
   expect(onReveal).toHaveBeenLastCalledWith(35);
   apply()!.click();
   expect(onApply).toHaveBeenCalledWith(BOTTOM);
@@ -83,5 +83,5 @@ it('stays on a piece that exists when the one it was on is staged', async () => 
   props.hunks = [TOP];
   await nextTick();
 
-  expect(text()).toContain('Change 1 of 1 · lines 1–6');
+  expect(text()).toContain('Change 1 of 1 · line 3');
 });

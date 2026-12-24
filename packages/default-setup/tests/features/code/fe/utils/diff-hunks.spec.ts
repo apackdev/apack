@@ -25,8 +25,8 @@ it('goes to the line a removal sits before, and to the first line of a file chan
   expect(firstChangedLine(hunk('@@ -1,3 +1,4 @@', ['+first', ' a', ' b', ' c']))).toBe(1);
 });
 
-it('says where a piece is as a person would', () => {
-  expect(hunkLines(hunk('@@ -30,7 +30,7 @@', []))).toBe('lines 30–36');
-  expect(hunkLines(hunk('@@ -4,1 +4,1 @@', []))).toBe('line 4');
-  expect(hunkLines(hunk('@@ -1,2 +0,0 @@', []))).toBe('line 1');
+it('says which lines a piece changed, without the unchanged ones around them', () => {
+  expect(hunkLines(hunk('@@ -30,7 +30,7 @@', [' a', ' b', ' c', '-old', '+new', ' d', ' e', ' f']))).toBe('line 33');
+  expect(hunkLines(hunk('@@ -6,8 +6,9 @@', [' a', '-old', '+new', '+more', ' b', ' c', ' d', '+last', ' e', ' f']))).toBe('lines 7–12');
+  expect(hunkLines(hunk('@@ -1,2 +0,0 @@', ['-only', '-lines']))).toBe('line 1');
 });

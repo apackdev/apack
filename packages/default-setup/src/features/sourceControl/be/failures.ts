@@ -4,10 +4,10 @@ import type { GitFailure } from './types.ts';
 
 /** What the user can do about a git that cannot be used */
 const WHAT_TO_DO = {
-  'git-not-found': 'Install Git from git-scm.com, or set where it is in Settings → Providers.',
+  'git-not-found': 'Install Git from git-scm.com, or set where it is in Settings → Source control.',
   'developer-tools-missing':
-    'Install them with `xcode-select --install`, or install Git another way and set where it is in Settings → Providers.',
-  'git-too-old': 'Update Git, or set a newer one in Settings → Providers.',
+    'Install them with `xcode-select --install`, or install Git another way and set where it is in Settings → Source control.',
+  'git-too-old': 'Update Git, or set a newer one in Settings → Source control.',
 } as const;
 
 /** A failure whose words, or what can be done about it, are settled where it happened */

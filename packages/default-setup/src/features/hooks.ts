@@ -1,44 +1,26 @@
 import { chatCommands } from '#features/threads/be/repository/index.ts';
 import { createLogger } from '@apackdev/sdk/logger';
-import { services } from '@apackdev/sdk/services';
-import { endAllTurns as endClaudeTurns } from './code/be/services/claude-code/handle-store.ts';
-import { stopCodex } from './code/be/services/codex/index.ts';
+import { PROVIDERS } from './agents/be/providers/index.ts';
+import { endAllTurns, settleTurns } from './agents/be/turn.ts';
 
-/**
- * The pack's backend started.
- *
- * **A turn's text can be left unfolded, and only a boot can know it was.** A streamed reply's growth is
- * appended to child rows and folded into `Message.text` — the field the text index reads — when its writer
- * finalises. A turn's owner releases its writers on every exit from the stream, so a kill folds; what
- * cannot is the process ending mid-turn, where there is no exit to pass through.
- *
- * Nothing streams at boot, so a message still holding text segments here was left that way, which is the
- * marker and why this needs no `'streaming'` status to find them by. Without it that tail stays out of the
- * index for good.
- */
+/** The pack's backend started. Nothing of an agent's runs yet, so what one was at when the app went is over */
 export const onInit = () => {
+  // The text index reads a message's own text. A turn puts what it streamed there as it ends, and one that the end of
+  // the process cut short never did
   const folded = chatCommands.foldStrandedMessageText();
   if (folded > 0) createLogger('default-setup').info('folded the text of messages a turn left unfinished', { messages: folded });
+  settleTurns();
 };
 
 /**
- * The pack's backend stopped (the app exiting or unloading the pack, a test app stopping): stop the agent child
- * processes held outside state actors, and mark any unfinished runs stopped in run history (schedule arms are
- * owned by each flow state and disarm automatically when the system stops).
+ * The pack's backend stopped: the app is closing or unloads the pack, or a test app stops. An agent's program is a child
+ * of this process that only the pack's modules hold, and a reload replaces those in a process that goes on, so each is
+ * ended here.
+ *
+ * A terminal is not ended here, nor anywhere in this process: it belongs to the user and is held by the broker, which
+ * ends it as the app lets go of it. A restart of the server leaves it as it is.
  */
 export const onShutdown = () => {
-  services.runHistory.stopActive();
-  // **Nothing here ends a terminal, and nothing in this process may.** A session outlives the API on
-  // purpose: restarting it must not take a user's shells down, which is the whole of the lifetime rule.
-  // What ends them is the app's own hold on the broker closing — a descriptor closes on process death
-  // however the process died — and, with no owner holding it, the broker's own rule that the last client
-  // leaving ends them, which is what keeps a dev run or a test from leaving a shell behind. The only
-  // deliberate end is the user closing a terminal (closing it through `terminalSystem`).
-  //
-  // **An agent's processes are the opposite case, and are ended.** A terminal is the user's and is held by the
-  // broker, outside this process; a `claude` turn and the Codex app server are this pack's own children, held
-  // only by its modules. The pack stopping is not always the process ending: a reload replaces those modules in
-  // a process that goes on, where a child they started would run on with nothing left to end it.
-  endClaudeTurns();
-  stopCodex();
+  endAllTurns();
+  for (const provider of PROVIDERS) provider.close?.();
 };

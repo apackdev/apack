@@ -18,8 +18,9 @@ import { ref } from 'vue';
 import Button from '@apackdev/ui/design/Button';
 import EmptyState from '@apackdev/ui/design/EmptyState';
 import { History } from 'lucide-vue-next';
-import { useFeature } from '#features/scripts/window.ts';
+import { useFeature } from '#generated/fe.ts';
 import RunRows from './RunRows.vue';
+import { useSeen } from './use-seen.ts';
 
 /** What every flow did, as it goes on */
 const emit = defineEmits<{ open: [id: string] }>();
@@ -30,4 +31,8 @@ const limit = ref(PAGE);
 const { view } = useFeature('flows');
 const runs = view.runs(() => ({ limit: limit.value }), { keepPrevious: true });
 const catalog = view.catalog();
+useSeen(
+  () => undefined,
+  () => runs.data,
+);
 </script>

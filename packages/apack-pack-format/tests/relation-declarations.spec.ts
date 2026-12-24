@@ -75,19 +75,6 @@ describe('relation declarations', () => {
     },
   );
 
-  it.each(['contains', 'transitions_to', 'instance_of'])(
-    'refuses SDK-owned wires in both installed and native declarations: %s',
-    (wire) => {
-      for (const result of [
-        ManifestSchema.safeParse({ ...pack, data: { relations: { [wire]: {} } } }),
-        _NativePackDeclarationSchema.safeParse({ id: pack.id, data: { relations: { [wire]: {} } } }),
-      ]) {
-        expect(result.success).toBe(false);
-        if (!result.success) expect(result.error.issues[0]!.message).toContain('defined by the SDK');
-      }
-    },
-  );
-
   it('declares each relation as a wire mapped to its rules, refusing a list and a rule it does not know', () => {
     expect(ManifestSchema.safeParse({ ...pack, data: { relations: ['note_link'] } }).success).toBe(false);
     expect(ManifestSchema.safeParse({ ...pack, data: { relations: { note_link: { ordered: true } } } }).success).toBe(false);

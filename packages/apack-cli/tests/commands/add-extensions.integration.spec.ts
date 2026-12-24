@@ -1,4 +1,4 @@
-// `apack pack add step|artifact|block|service|migration|flow`: what the app gets of each, and that its files type-check as
+// `apack pack add step|artifact|block|service|migration`: what the app gets of each, and that its files type-check as
 // they are written. That a pack with one of everything builds and passes its tests is `scaffold.integration.spec.ts`; how
 // `pack.ts` and a `feature.ts` are written into is `definition.spec.ts`.
 import * as fs from 'node:fs';
@@ -18,7 +18,6 @@ const FEATURE = 'src/features/demoPack';
 /** Each run of `apack pack add` in the shared pack */
 const ADDED = [
   ['step', 'my-step'],
-  ['step', 'heart-beat', '--trigger'],
   ['artifact', 'chart'],
   ['artifact', 'table', '--icon', 'Table2'],
   ['block', 'rating'],
@@ -78,10 +77,7 @@ it('gives the app each part, under the name it was asked for', async () => {
   const { features, migrations } = manifest!.definition!;
   const { steps, artifacts, blocks, services } = features.demoPack!;
   expect({ steps, artifacts, services }).toMatchObject({
-    steps: {
-      'my-step': { node: { label: 'My Step' }, build: { compile: true } },
-      'heart-beat': { node: { label: 'Heart Beat' }, trigger: { compile: true } },
-    },
+    steps: { 'my-step': { label: 'My Step', icon: 'Box', params: { type: 'object', properties: { text: { type: 'string' } } } } },
     artifacts: { chart: { icon: 'FileText', fe: true }, table: { icon: 'Table2', fe: true } },
     services: ['linkCache'],
   });
@@ -118,16 +114,4 @@ it.each([
   [['step', 'ping', '--feature', 'notes'], 'pack.ts lists no feature "notes". It has: demoPack'],
 ])('refuses %j, and writes nothing', async (args, problem) => {
   expect(await refused(pack, ...args)).toContain(problem);
-});
-
-it('writes a flow of a trigger and a step the pack defines, and says which of them it lacks', async () => {
-  const root = await scaffolded('flow-pack');
-  expect(await refused(root, 'flow', 'onboarding')).toContain('defines no trigger. Add one first: apack pack add step <type> --trigger');
-  await add(root, 'step', 'heart-beat', '--trigger');
-  expect(await refused(root, 'flow', 'onboarding')).toMatch(/defines no step\. Add one first: apack pack add step <type>$/m);
-  await add(root, 'step', 'ping');
-  await add(root, 'flow', 'onboarding');
-  expect(fs.readFileSync(path.join(root, 'src/content/flows/onboarding.ts'), 'utf8')).toContain(
-    "'Onboarding': [{ 'heartBeat': 'change me', exits: [[{ type: 'ping' }]] }]",
-  );
 });

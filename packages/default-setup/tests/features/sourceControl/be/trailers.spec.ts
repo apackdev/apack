@@ -1,5 +1,5 @@
 // The trailers at the end of the message the commit panel commits: what the window is told they are, one taken out when
-// asked, and the ones the code settings name (`trailersRemovedOnCommit`) left out of what is committed or amended. Driven
+// asked, and the ones the settings name (`trailersRemovedOnCommit`) left out of what is committed or amended. Driven
 // through source control's commands as a window drives them, over a real repository.
 import { afterEach, expect, it } from 'vitest';
 import * as fs from 'node:fs';
@@ -54,7 +54,7 @@ it('commits without the trailers the settings name, Co-authored-by unless they s
 
 it('commits every trailer when the settings name none', async () => {
   const { app, directory, lastMessage } = await staged();
-  settingsOf('code').set({ path: ['trailersRemovedOnCommit'], value: [] });
+  settingsOf('sourceControl').set({ path: ['trailersRemovedOnCommit'], value: [] });
 
   const committed = app.ask('sourceControl', 'commit', { directory, message: MESSAGE }, asWindow);
 
@@ -64,7 +64,7 @@ it('commits every trailer when the settings name none', async () => {
 
 it('amends with a message without the trailers the settings name, whatever the case of their keys', async () => {
   const { app, directory, lastMessage } = await staged();
-  settingsOf('code').set({ path: ['trailersRemovedOnCommit'], value: ['SIGNED-OFF-BY'] });
+  settingsOf('sourceControl').set({ path: ['trailersRemovedOnCommit'], value: ['SIGNED-OFF-BY'] });
 
   const amended = app.ask('sourceControl', 'amend', { directory, message: MESSAGE }, asWindow);
 

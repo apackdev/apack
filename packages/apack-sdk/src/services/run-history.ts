@@ -1,12 +1,12 @@
 import type { Ears, EngineSchema } from '@elmdb/ears';
 import type { EARS } from '../types/entities.ts';
-import { truncateResult } from '../steps/result-truncator.ts';
+import { truncateResult } from '../utils/truncate-result.ts';
 import { createLogger } from '../logger/logger.ts';
 
 /** A run-history node's id: time-sortable, so a node's children and a flow's runs come back in the order they began */
 export type RunNodeId = `RunNode-${string}`;
 
-/** Where a run node is: running, finished, failed, or stopped by a kill, a restart or the app closing first */
+/** Where a run node is: running, finished, failed, or stopped by the user, a restart or the app closing first */
 export type RunStatus = 'active' | 'completed' | 'failed' | 'stopped';
 
 /** What every run node has, whatever it ran */
@@ -16,53 +16,29 @@ export interface RunNodeBase {
   status: RunStatus;
   startedAt: number;
   completedAt?: number;
-  /** The node this one ran under: absent on a session's root */
+  /** The node this one ran under: absent on the run that nothing else started */
   parentId?: RunNodeId;
-  /** The session's root, which the whole tree is pruned with */
+  /** That run, which the whole tree is pruned with */
   rootId: RunNodeId;
-  /** The flow it is a run of, a shipped one's `<pack>/<id>` too */
-  flowId?: EARS.EntityId;
-  /** The step, trigger or subflow node this one ran */
-  nodeId?: EARS.EntityId;
-  final?: boolean;
+  /** What it was given, and what it answered, as recorded: bounded */
+  input?: Record<string, unknown>;
+  result?: unknown;
   /** Why it failed */
   error?: string;
 }
 
-/** A flow run: a session's root, or a subflow a step started */
+/** A run of a flow, by itself or as a step of another's */
 export interface FlowRunNode extends RunNodeBase {
   kind: 'flow';
-  /** Which of the flow's triggers fired */
+  /** The flow, by the id that others know it by: a shipped one's is `<pack>/<id>` */
+  flowId?: string;
+  /** Which of its triggers fired */
   triggerId?: string;
   /** What happened, with what that carried as recorded: bounded */
   event?: { name: string; payload?: unknown };
-  /** `subflow` for a flow a step started */
-  stepNodeType?: string;
-  /** What the subflow step was given (its settings, with its mappings applied), as recorded: bounded */
-  input?: Record<string, unknown>;
-  /** What the flow ended with */
-  result?: unknown;
-  eventType?: never;
-  triggerType?: never;
-  cronExpression?: never;
-  payload?: never;
 }
 
-/** An event a flow run heard, which a track ran under */
-export interface EventRunNode extends RunNodeBase {
-  kind: 'event';
-  eventType: string;
-  /** The trigger that heard it: `listener`, `schedule`, ... */
-  triggerType: string;
-  cronExpression?: string;
-  /** What the event carried, as recorded: bounded */
-  payload?: unknown;
-  stepNodeType?: never;
-  input?: never;
-  result?: never;
-}
-
-/** A step a track ran */
+/** A step that a run took */
 export interface StepRunNode extends RunNodeBase {
   kind: 'step';
   /** Which step of its flow, and of what type */
@@ -70,36 +46,23 @@ export interface StepRunNode extends RunNodeBase {
   type?: string;
   /** What it last said of how far it is */
   progress?: string;
-  stepNodeType?: string;
-  /** What the step was given (its settings, with its mappings applied), as recorded: bounded */
-  input?: Record<string, unknown>;
-  /** What the step returned, or `{ error }` when it failed */
-  result?: unknown;
-  eventType?: never;
-  triggerType?: never;
-  cronExpression?: never;
-  payload?: never;
 }
 
 /**
- * One node of a flow run's record: a flow, an event it heard, or a step it ran, told apart by `kind`. A run is a
- * tree of them under the session's root, linked by `parentId`. It is an entity of the run history's own database
- * (`services.runHistory`, the `runs` database), never one of the app's engine, and what it records is bounded for
- * display: nothing runs on it.
+ * One node of a run's record: a flow, or a step it took, told apart by `kind`. A run is a tree of them, linked by
+ * `parentId`. It is an entity of the run history's own database (`services.runHistory`, the `runs` database), never one of
+ * the app's engine, and what it records is bounded for display: nothing runs on it.
  */
-export type RunNode = FlowRunNode | EventRunNode | StepRunNode;
+export type RunNode = FlowRunNode | StepRunNode;
 
+type SetByHistory = 'id' | 'rootId' | 'status' | 'startedAt' | 'completedAt';
 /** A node as it starts: the run history gives it its id, its root, `active` and its start time */
-export type RunNodeStart =
-  | Omit<FlowRunNode, 'id' | 'rootId' | 'status' | 'startedAt' | 'completedAt'>
-  | Omit<EventRunNode, 'id' | 'rootId' | 'status' | 'startedAt' | 'completedAt'>
-  | Omit<StepRunNode, 'id' | 'rootId' | 'status' | 'startedAt' | 'completedAt'>;
+export type RunNodeStart = Omit<FlowRunNode, SetByHistory> | Omit<StepRunNode, SetByHistory>;
 
 /** What a running node's record may take: its details. Its identity and place are fixed when it starts, and `finish` ends it */
 export interface RunNodePatch {
   label?: string;
   input?: Record<string, unknown>;
-  payload?: unknown;
   progress?: string;
   result?: unknown;
 }
@@ -134,11 +97,11 @@ export interface RunHistory {
   findChildren(id: RunNodeId, page?: RunPage): RunNode[];
   /** A node and every node under it, or undefined */
   tree(id: RunNodeId): RunTree | undefined;
-  /** Flow nodes at any depth, newest first, of one flow when `flowId` is given. With `roots`, only those no other node ran */
-  findRuns(options?: { flowId?: EARS.EntityId; roots?: boolean; limit?: number; cursor?: RunNodeId }): RunNode[];
-  /** Marks every node still `active` as `stopped`: what is left of runs a kill, a restart or the app closing ended */
+  /** Runs, newest first: of the flow `flowId`, those another flow started included, or of all flows, without those */
+  findRuns(options?: { flowId?: string; limit?: number; cursor?: RunNodeId }): FlowRunNode[];
+  /** Marks every node still `active` as `stopped`: what is left of runs that the app closing ended */
   stopActive(): void;
-  /** Removes whole runs: every session tree whose root is not active and ended before `before`. Returns how many */
+  /** Removes whole runs: every one that is not active and ended before `before`. Returns how many */
   prune(options: { before: number }): number;
   /** Runs a read of the history now, and again after a write that changes what it answers */
   watch: Ears['watch'];
@@ -156,7 +119,6 @@ function bounded<T extends RunNodePatch & { event?: FlowRunNode['event'] }>(fiel
   return json({
     ...fields,
     ...(fields.input !== undefined && { input: truncateResult(fields.input) as Record<string, unknown> }),
-    ...(fields.payload !== undefined && { payload: truncateResult(fields.payload) }),
     ...(fields.event !== undefined && { event: { ...fields.event, payload: truncateResult(fields.event.payload) } }),
     ...(fields.result !== undefined && { result: truncateResult(fields.result) }),
   }) as T;
@@ -164,7 +126,7 @@ function bounded<T extends RunNodePatch & { event?: FlowRunNode['event'] }>(fiel
 
 /**
  * @internal The run history's database's schema: one entity type, its nodes, with the fields every node holds and an
- * index for each way the history looks nodes up — a node's children, a session's nodes, by status and kind, and a
+ * index for each way the history looks nodes up — a node's children, a run's nodes, by status and kind, and a
  * flow's runs
  */
 export const _RUN_HISTORY_SCHEMA: EngineSchema = {
@@ -251,13 +213,7 @@ export function _createRunHistory(runs: Ears): RunHistory {
     tree(id) {
       const root = history.get(id);
       if (!root) return undefined;
-      // A session's root is its whole session, read at once by the root every node files under. Any other node is
-      // a part of one, read child by child: a session lasts as long as the brain, and reading all of it to show a
-      // subflow or a page of events costs what the session holds, not what is shown
-      if (root.id !== root.rootId) {
-        const grow = (parent: RunNode): RunTree => ({ ...parent, children: history.findChildren(parent.id).map(grow) });
-        return grow(root);
-      }
+      // The whole run at once, by the root that every node of it names
       const childrenOf = new Map<string, RunNode[]>();
       for (const each of rows(where('rootId', root.rootId))) {
         if (each.parentId === undefined) continue;
@@ -268,20 +224,20 @@ export function _createRunHistory(runs: Ears): RunHistory {
       const grow = (parent: RunNode): RunTree => ({ ...parent, children: (childrenOf.get(parent.id) ?? []).map(grow) });
       return grow(root);
     },
-    findRuns: ({ flowId, roots = false, limit, cursor } = {}) => {
-      const flows =
-        flowId === undefined
-          ? where('kind', 'flow')
-          : (runs.query('RunNode').where('flowId', flowId).where('kind', 'flow').ids() as unknown as RunNodeId[]);
-      if (!roots) return rows(paged(flows, { reverse: true, limit, cursor }));
-      // Read a page at a time until enough are roots: the whole history for the newest few would cost what it holds
-      const ids = paged(flows, { reverse: true, cursor });
+    findRuns: ({ flowId, limit, cursor } = {}) => {
+      if (flowId !== undefined) {
+        const ids = runs.query('RunNode').where('flowId', flowId).ids() as unknown as RunNodeId[];
+        return rows(paged(ids, { reverse: true, limit, cursor })) as FlowRunNode[];
+      }
+      // Read a page at a time until enough are runs that nothing else started: the whole history for the newest few would
+      // cost what it holds
+      const ids = paged(where('kind', 'flow'), { reverse: true, cursor });
       const found: RunNode[] = [];
       const page = limit ?? ids.length;
       for (let from = 0; from < ids.length && found.length < page; from += page) {
         found.push(...rows(ids.slice(from, from + page)).filter(({ parentId }) => parentId === undefined));
       }
-      return found.slice(0, page);
+      return found.slice(0, page) as FlowRunNode[];
     },
     stopActive() {
       const now = runs.now();
@@ -292,7 +248,6 @@ export function _createRunHistory(runs: Ears): RunHistory {
     },
     prune({ before }) {
       let removed = 0;
-      // A session's root is a flow node with no parent
       const roots = rows(runs.query('RunNode').where('kind', 'flow').lacks('parentId').ids() as unknown as RunNodeId[]);
       runs.transact(() => {
         for (const root of roots) {

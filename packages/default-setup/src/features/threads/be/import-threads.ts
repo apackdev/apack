@@ -16,9 +16,13 @@ import { untypedQuery } from '@apackdev/sdk/ears';
 import { restoreJsonMediaRefs } from '@apackdev/sdk/utils';
 import { threadCommands, chatCommands } from './repository/index.ts';
 import type { ExportedThreadsData } from './export-types.ts';
-import { ThreadRelations, type ThreadEntity, type ThreadRelation } from './types.ts';
+import { ThreadRelations, type BlockConfig, type ThreadRelation } from './types.ts';
 
 import { errorMessage } from '@apackdev/sdk/utils/pure';
+
+/** Nothing waits here for an answer that an agent waited for where the thread is from */
+const asOver = (block: BlockConfig): BlockConfig =>
+  block.type === 'request' ? { ...block, props: { ...block.props, closed: true } } : block;
 
 interface ImportResult {
   created: number;
@@ -110,13 +114,8 @@ export function importThreads(importDir: string): ImportResult {
         threadCommands.update(newThreadId, { status });
       }
 
-      // Update optional fields
-      if (thread.sideTopics?.length || thread.pinned) {
-        const updates: Partial<Pick<ThreadEntity, 'sideTopics' | 'pinned'>> = {};
-        if (thread.sideTopics?.length) updates.sideTopics = thread.sideTopics;
-        if (thread.pinned) updates.pinned = thread.pinned;
-        write(newThreadId).setMany(updates);
-      }
+      const { pinned, agent, plan } = thread;
+      write(newThreadId).setMany({ pinned, agent, plan });
 
       // Build shortCode mapping (still needed for fork/linked thread relations)
       if (thread.shortCode) {
@@ -145,7 +144,7 @@ export function importThreads(importDir: string): ImportResult {
         write(newThreadId).link('contains', messageId);
 
         // Rows of their own, so they are written once the message has an id
-        if (msg.blocks) chatCommands.writeMessageBlocks({ messageId, blocks: msg.blocks });
+        if (msg.blocks) chatCommands.writeMessageBlocks({ messageId, blocks: msg.blocks.map(asOver) });
 
         // Restore media in message text
         if (hasMedia) {

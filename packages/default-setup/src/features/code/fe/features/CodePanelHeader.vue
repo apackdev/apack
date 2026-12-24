@@ -64,26 +64,6 @@
             >{{ changeCount }}</span
           >
         </button>
-
-        <div class="h-5 w-px bg-neutral-700 mx-1"></div>
-
-        <button
-          v-for="panel in internalsPanels"
-          :key="panel.id"
-          type="button"
-          :aria-label="panel.label"
-          :aria-pressed="code.data.selectedPanel === panel.id"
-          @click="selectPanel(panel.id)"
-          :class="[
-            'p-1.5 rounded transition-colors',
-            code.data.selectedPanel === panel.id
-              ? 'bg-primary-700 text-neutral-100'
-              : 'text-neutral-400 hover:text-neutral-200 hover:bg-neutral-800',
-          ]"
-          :title="panel.label"
-        >
-          <component :is="panel.icon" class="w-4 h-4" />
-        </button>
       </div>
     </div>
   </div>
@@ -97,7 +77,7 @@ import type { PanelType } from '#features/code/fe/inbox.ts';
 import { within } from '@apackdev/state';
 import { useState } from '#generated/fe.ts';
 import BaseDirectoryMenu from '#features/code/fe/features/explorer/components/BaseDirectoryMenu.vue';
-import { FolderOpen, Search, GitCommitVertical, GitPullRequest, Play, Sparkle } from 'lucide-vue-next';
+import { FolderOpen, Search, GitCommitVertical, GitPullRequest } from 'lucide-vue-next';
 
 defineProps<{
   icon: Component;
@@ -145,12 +125,7 @@ const codePanels = [
   { id: 'search', label: 'Search', icon: Search },
 ] as const;
 
-const internalsPanels = [
-  { id: 'actions', label: 'Actions', icon: Play },
-  { id: 'prompts', label: 'Prompts', icon: Sparkle },
-] as const;
-
-const selectPanel = (panel: 'explorer' | 'search' | 'commit' | 'pr' | 'actions' | 'prompts') => {
+const selectPanel = (panel: 'explorer' | 'search' | 'commit' | 'pr') => {
   send({
     type: 'SELECT_PANEL',
     panel,

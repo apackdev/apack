@@ -60,14 +60,13 @@ afterEach(() => {
 });
 
 describe('the tabs of the last time', () => {
-  /** A window that had a file in front, a terminal that is pinned and in a group, an action, and a change */
+  /** A window that had a file in front, another file, a terminal that is pinned and in a group, and a change */
   async function left() {
     const h = await start();
     await h.openTerminal('Terminal-1');
     h.send({ type: 'GROUP_TAB', id: 'Terminal-1' });
     h.send({ type: 'CHANGE_GROUP', id: h.data().tabs.groups[0].id, change: { isPinned: true } });
-    h.send({ type: 'codeActions.OPEN_ACTION', actionId: 'Action-1' });
-    await h.latestAsk('readScript').answer({ name: 'Greet', code: 'one', params: {} });
+    await h.open('/work/c.ts');
     await h.open('/work/a.ts');
     h.type('/work/a.ts', 'typed, not saved\n');
     h.send({ type: 'OPEN_DIFF', folder: FOLDER, path: 'b.ts', isStaged: true });
@@ -79,11 +78,10 @@ describe('the tabs of the last time', () => {
     await left();
     const h = await start();
 
-    expect(h.names(), 'a change was one of what the repository was at').toEqual(['zsh', 'Greet', 'a.ts']);
+    expect(h.names(), 'a change was one of what the repository was at').toEqual(['zsh', 'c.ts', 'a.ts']);
     expect(h.inFront()).toBe('a.ts');
     expect(h.tab('Terminal-1')).toMatchObject({ isPinned: true, group: h.data().tabs.groups[0].id });
-    expect(h.asksOf('readFile').map(({ event }) => event.path)).toEqual(['/work/a.ts']);
-    expect(h.asksOf('readScript').map(({ event }) => event.id)).toEqual(['Action-1']);
+    expect(h.asksOf('readFile').map(({ event }) => event.path)).toEqual(['/work/c.ts', '/work/a.ts']);
     await h.landed('/work/a.ts', 'on disk\n');
     expect(h.held('/work/a.ts').text, 'what nobody saved went with the window').toMatchObject({ text: 'on disk\n', base: 'on disk\n' });
     expect(h.tab('/work/a.ts').isUnsaved).toBeFalsy();
@@ -95,11 +93,11 @@ describe('the tabs of the last time', () => {
     await h.landed('/work/a.ts', 'on disk\n');
     h.close('/work/a.ts');
 
-    expect(stored().tabs.map(({ id }) => id)).toEqual(['Terminal-1', 'Action-1']);
+    expect(stored().tabs.map(({ id, path }) => path ?? id)).toEqual(['Terminal-1', '/work/c.ts']);
     expect(stored().groups).toHaveLength(1);
     // The terminals are answered for once they are back, however long that takes
     await h.listTerminals('Terminal-1');
-    expect(h.names()).toEqual(['zsh', 'Greet']);
+    expect(h.names()).toEqual(['zsh', 'c.ts']);
   });
 
   it('go where what they are of is gone by now, but for the one in front, which says so', async () => {
@@ -125,7 +123,7 @@ describe('the tabs of the last time', () => {
     h.tell('terminal', { type: 'terminal.REFRESH_LIST' });
     await h.latestAsk('LIST').refuse('The terminal broker is not running');
 
-    expect(h.names()).toEqual(['zsh', 'Greet', 'a.ts']);
+    expect(h.names()).toEqual(['zsh', 'c.ts', 'a.ts']);
   });
 
   it('say why where one of them can’t be read, and are read again when they come up', async () => {
@@ -189,15 +187,6 @@ describe('a preview', () => {
     expect(h.tab('/work/a.ts').isPreview).toBe(true);
     return h;
   };
-
-  it('gives way to the code of an action, which stays', async () => {
-    const h = await withPreview();
-    h.send({ type: 'codeActions.OPEN_ACTION', actionId: 'Action-1' });
-    await h.latestAsk('readScript').answer({ name: 'Greet', code: 'one', params: {} });
-
-    expect(h.names()).toEqual(['Greet']);
-    expect(h.tab('Action-1').isPreview).toBeFalsy();
-  });
 
   it('stays where a terminal is opened in a tab, a new one or one of the panel', async () => {
     const h = await withPreview();
@@ -347,7 +336,7 @@ describe('its commands', () => {
       expect(asked).toEqual([{ type: 'SHOW_SIDE_PANEL' }]);
       return h.data().selectedPanel;
     };
-    expect(goneToBy('NAVIGATE_PREV_PANEL'), 'before the first is the last').toBe('prompts');
+    expect(goneToBy('NAVIGATE_PREV_PANEL'), 'before the first is the last').toBe('pr');
     expect(goneToBy('NAVIGATE_NEXT_PANEL')).toBe('explorer');
     expect(goneToBy('NAVIGATE_NEXT_PANEL')).toBe('search');
     expect(goneToBy('NAVIGATE_NEXT_PANEL')).toBe('commit');

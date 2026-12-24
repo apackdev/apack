@@ -332,9 +332,10 @@ function assertRequiredEntries(manifest: PackManifest, integrity: PackIntegrity)
         feature.surface || feature.designation || feature.settings?.form || _settingsParts(feature.settings).length || feature.references,
     )
     || Object.values(manifest.extensions?.settings ?? {}).some((definition) => definition.form || _settingsParts(definition).length)
-    || (['steps', 'artifacts', 'blocks', 'textEditor', 'appExtensions'] as const).some(
+    || (['artifacts', 'blocks', 'textEditor', 'appExtensions'] as const).some(
       (kind) => Object.keys(manifest.extensions?.[kind] ?? {}).length > 0,
-    );
+    )
+    || Object.values(manifest.definition?.features ?? {}).some(({ steps }) => steps);
   for (const file of [PACK_LAYOUT.runtimeEntry, ...(frontend ? [PACK_LAYOUT.feEntry] : [])]) {
     if (!Object.hasOwn(integrity.files, file)) {
       throw new Error(`Pack "${manifest.id}" is missing required ${file}; build it again with "apack pack build"`);

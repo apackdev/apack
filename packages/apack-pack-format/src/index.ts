@@ -12,8 +12,6 @@ export {
   LifecycleConfigSchema,
   ContentSourceSchema,
   ContentFormatSchema,
-  StepEntrySchema,
-  StepDSLMetaSchema,
   DslEntrySchema,
   PackPermissionSchema,
   MigrationDeclarationSchema,
@@ -28,13 +26,7 @@ export { ALLOWABLE_PACK_CHECKS, PackChecksSchema } from './pack-checks.ts';
 export { _namingRefusedValue } from './refused-value.ts';
 export { parseManifest } from './parse-manifest.ts';
 export { parseSnapshot, parseDependencySnapshot, type PackSnapshotValidation, type PackDependencySnapshotValidation } from './snapshot.ts';
-export {
-  parseContentIndex,
-  type ContentIndex,
-  type ContentIndexEntry,
-  type ContentItemIdentity,
-  type ContentReference,
-} from './content-index.ts';
+export { parseContentIndex, type ContentIndex, type ContentIndexEntry } from './content-index.ts';
 export { _nativePackDeclarationProblem } from './native-declarations.ts';
 export { _HelpDocumentsSchema, _helpDataProblem } from './help-data.ts';
 export { _declarationRevision, sha256Hex } from './declaration-revision.ts';
@@ -75,7 +67,6 @@ export {
   type PackDependencySnapshot,
   type PackFeature,
   type PackFeatureEntry,
-  type PackFlowHelpers,
   type PackLifecycleConfig,
   type PackManifest,
   type PackMigrationDeclaration,
@@ -86,8 +77,6 @@ export {
   type PackSystemEntry,
   type PackTypeManifest,
   type ProvenanceKind,
-  type StepDSLMeta,
-  type StepEntry,
 } from './manifest.ts';
 
 // Re-export pure migration constants from SDK for schema callers

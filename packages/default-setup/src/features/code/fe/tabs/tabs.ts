@@ -1,6 +1,6 @@
 // The open tabs of the Code surface: which kinds there are, what each is called, and which are stored. What a tab holds,
-// its text or its change, is in a state of its own, which runs for as long as the tab is open (`file.ts`, `diff.ts`,
-// `script.ts`). Whether a file is an image or a video follows from what it was read as, and is no kind of tab.
+// its text or its change, is in a state of its own, which runs for as long as the tab is open (`file.ts`, `diff.ts`).
+// Whether a file is an image or a video follows from what it was read as, and is no kind of tab.
 import type { Read } from '@apackdev/state';
 import { randomId } from '@apackdev/sdk/utils/pure';
 import type { OpenTab, Tabs } from '@apackdev/ui/tabs';
@@ -20,15 +20,13 @@ export type CodeTab = OpenTab
     | ({ kind: 'pull-request' } & PullRequestFile)
     /** Its id is the terminal's */
     | { kind: 'terminal'; name: string }
-    /** The code of an action or a prompt, whose id is the tab's */
-    | { kind: 'script'; of: 'action' | 'prompt'; name: string }
   );
 
 export type TabOf<Kind extends CodeTab['kind']> = Extract<CodeTab, { kind: Kind }>;
 
-/** What a tab is called where it is spoken of: the last part of its file's path, or what its terminal or script is called */
+/** What a tab is called where it is spoken of: the last part of its file's path, or what its terminal is called */
 export function nameOf(tab: Read<CodeTab>): string {
-  if (tab.kind === 'terminal' || tab.kind === 'script') return tab.name;
+  if (tab.kind === 'terminal') return tab.name;
   return tab.path.split(/[\\/]/).findLast(Boolean) ?? tab.path;
 }
 
@@ -69,14 +67,6 @@ export const terminalTab = ({ id, customTitle, title }: Read<TerminalInfo>): Tab
   name: customTitle || title,
 });
 
-/** What it is called is known once it was read */
-export const scriptTab = (of: 'action' | 'prompt', id: string): TabOf<'script'> => ({
-  kind: 'script',
-  id,
-  of,
-  name: of === 'action' ? 'Action' : 'Prompt',
-});
-
 /** Every tab there is and every one that can be opened again */
 export const allTabs = ({ tabs, closed }: Read<Tabs<CodeTab>>): Read<CodeTab>[] => [...tabs, ...closed.map(({ tab }) => tab)];
 
@@ -84,21 +74,19 @@ export const allTabs = ({ tabs, closed }: Read<Tabs<CodeTab>>): Read<CodeTab>[] 
 export const fileTabs = (tabs: Read<Tabs<CodeTab>>): Read<TabOf<'file'>>[] => allTabs(tabs).filter((tab) => tab.kind === 'file');
 
 /**
- * What of the tabs is stored: files, terminals and scripts, which are there again the next time. A change is one of what
- * a repository was at, and what is typed is gone with the window
+ * What of the tabs is stored: files and terminals, which are there again the next time. A change is one of what a
+ * repository was at, and what is typed is gone with the window
  */
 export function storedTabs(tabs: Read<Tabs<CodeTab>>): Tabs<CodeTab> {
-  const isStored = ({ kind }: Read<CodeTab>) => kind === 'file' || kind === 'terminal' || kind === 'script';
+  const isStored = ({ kind }: Read<CodeTab>) => kind === 'file' || kind === 'terminal';
   const stored = tabs.tabs.filter(isStored).map(({ isUnsaved: _isUnsaved, isBehind: _isBehind, ...tab }) => tab as CodeTab);
   return { ...tabs, tabs: stored, closed: [] };
 }
 
 /** Whether a stored row is a tab of these */
 export function isStoredTab(row: OpenTab): row is CodeTab {
-  const { kind, path, name, of } = row as OpenTab & Partial<Record<'kind' | 'path' | 'name' | 'of', unknown>>;
-  if (kind === 'file') return typeof path === 'string';
-  if (typeof name !== 'string') return false;
-  return kind === 'terminal' || (kind === 'script' && (of === 'action' || of === 'prompt'));
+  const { kind, path, name } = row as OpenTab & Partial<Record<'kind' | 'path' | 'name', unknown>>;
+  return kind === 'file' ? typeof path === 'string' : kind === 'terminal' && typeof name === 'string';
 }
 
 /** The terminal the panel shows: the one chosen for it while that runs in no tab, and else the first that is in none */

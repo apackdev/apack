@@ -113,7 +113,7 @@ function summarize(registry: PackRegistry): InstalledPackSummary[] {
       features,
       systems: features.filter((feature) => feature.hasSystem).map((feature) => resolveName(feature.id, manifest.id)),
       services: [...Object.keys(extensions?.services ?? {}), ...features.flatMap((feature) => feature.services)],
-      steps: Object.keys(extensions?.steps ?? {}),
+      steps: Object.values(manifest.definition?.features ?? {}).flatMap(({ steps = {} }) => Object.keys(steps)),
       artifacts: Object.keys(extensions?.artifacts ?? {}),
       blocks: Object.keys(extensions?.blocks ?? {}),
       relKinds: { ..._packRelationTypes(manifest) },

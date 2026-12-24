@@ -346,16 +346,15 @@ function threads() {
           {
             blocks: [
               block('context-usage', {
-                data: {
-                  model: 'claude-sonnet-5-6',
-                  totalTokens: 61_200,
-                  maxTokens: 200_000,
+                model: 'claude-sonnet-5-6',
+                window: {
+                  tokens: 61_200,
+                  max: 200_000,
                   percentage: 31,
                   categories: [
                     { name: 'System prompt', tokens: 3200, percentage: 1.6 },
                     { name: 'System tools', tokens: 14_800, percentage: 7.4 },
                     { name: 'Messages', tokens: 43_200, percentage: 21.6 },
-                    { name: 'Free space', tokens: 138_800, percentage: 69.4 },
                   ],
                 },
               }),
@@ -400,7 +399,7 @@ const CONVERSATIONS: Record<string, string> = {
 };
 
 /** Where a message to an agent is written */
-export const composerIn = (page: Page) => page.locator('[data-onboarding-id="agent-chat-input"] .ProseMirror');
+export const composerIn = (page: Page) => page.getByRole('form', { name: 'New message' }).locator('.ProseMirror');
 
 /** Fills the app with the project's data, and answers what the pictures need to know of it */
 export async function fill(app: AppDriver, page: Page): Promise<LookData> {
@@ -439,7 +438,6 @@ export async function fill(app: AppDriver, page: Page): Promise<LookData> {
   await add("the agents' programs", () =>
     set(settingsOf('agents'), ['agents'], Object.fromEntries(Object.entries(agents.paths).map(([id, program]) => [id, { program }]))),
   );
-  await add("the agents' programs, as Code has them", () => set(settingsOf('code'), ['cliPaths'], agents.paths));
   await add('the sections of source control', () => set(settingsOf('code'), ['showWorktrees'], true));
   await add('the folder', () => app.send('default-setup/code', { type: 'SET_BASE_DIRECTORY', path: project }));
   await add('threads', () => {

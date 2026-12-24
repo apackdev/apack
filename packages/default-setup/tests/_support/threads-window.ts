@@ -9,9 +9,11 @@ import { settles } from '@apackdev/sdk/testing';
 import { byRole, fakePrompts, settle } from '@apackdev/sdk/testing/fe';
 import { startApp, startShell, type TestShell } from '@apackdev/testing/harness';
 import threadsState from '#features/threads/fe/state.ts';
-import { transact, write } from '#generated/ears.ts';
+import { query, transact, write } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { threadCommands, threadQueries } from '#features/threads/be/repository/index.ts';
+import { addSession, addTurn } from '#features/agents/be/repository.ts';
+import type { Turn } from '#features/agents/entities.ts';
 import { provide } from '#generated/fe.ts';
 import type { ThreadEntity } from '#features/threads/be/types.ts';
 import { mount, press, unmountAll } from './page.ts';
@@ -21,7 +23,7 @@ type Answers = NonNullable<Parameters<typeof fakePrompts>[0]>;
 type Stored = Partial<
   Pick<
     ThreadEntity,
-    'instructions' | 'status' | 'tags' | 'pinned' | 'archived' | 'chatState' | 'timestamp' | 'lastVisitedTimestamp' | 'lastMessageTimestamp'
+    'instructions' | 'status' | 'tags' | 'pinned' | 'archived' | 'timestamp' | 'lastVisitedTimestamp' | 'lastMessageTimestamp'
   >
 >;
 
@@ -30,7 +32,6 @@ const catalog: PackCatalogView = {
   status: () => 'ready',
   references: () => [],
   frontend: () => [],
-  steps: () => [],
   artifacts: () => [],
   blocks: () => [],
   dsl: () => [],
@@ -70,11 +71,18 @@ export function leaveNothing(): void {
 
 let made = 0;
 
-/** A thread that is there, later than the ones before it but long ago, with what is stored of it */
-export function thread(topic: string, fields: Stored & { under?: IdOf } = {}): IdOf {
-  const { under, ...stored } = fields;
+/**
+ * A thread that is there, later than the ones before it but long ago, with what is stored of it, and how far its agent is. A
+ * turn that is under way as the app starts is over, so one is made once the window is open
+ */
+export function thread(topic: string, fields: Stored & { under?: IdOf; turn?: Turn['state'] } = {}): IdOf {
+  const { under, turn, ...stored } = fields;
   return transact(() => {
     const { id } = threadCommands.create({ topic, instructions: '' });
+    if (turn) {
+      const session = addSession({ thread: id, provider: 'codex' });
+      write(id).set('turn', addTurn({ thread: id, session, state: turn, requests: [] }));
+    }
     write(id).setMany({ timestamp: ++made, lastMessageTimestamp: made, ...stored });
     if (under) threadCommands.addLinks(under, [{ relation: 'parent_of', id }]);
     return id;
@@ -85,7 +93,7 @@ export const stored = (id: IdOf) => threadQueries.byId(id)!;
 
 /** The one thread there is of this name, as it is stored */
 export function storedAs(topic: string) {
-  const all = threadQueries.allUnfiltered();
+  const all = query('Thread').pickAll();
   const found = all.filter((one) => one.topic === topic);
   if (found.length !== 1)
     throw new Error(`${found.length} threads are called "${topic}", of ${JSON.stringify(all.map((one) => one.topic))}`);

@@ -51,7 +51,7 @@ export const getEnvironment = (options: { startupId?: string; logDir?: string } 
       // macOS / Linux
       extraPaths.push('/opt/homebrew/bin', '/usr/local/bin', '/opt/homebrew/sbin', '/usr/local/sbin');
 
-      // CLI tools like `claude` use `#!/usr/bin/env node` shebangs, so `node`
+      // The coding agents' own programs may begin with `#!/usr/bin/env node`, so `node`
       // must be on PATH. When installed via nvm, node lives under
       // ~/.nvm/versions/node/vX.Y.Z/bin/ which isn't in the packaged app's PATH.
       const nvmBin = process.env.NVM_BIN;

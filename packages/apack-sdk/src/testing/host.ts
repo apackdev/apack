@@ -104,7 +104,7 @@ const memorySecrets: SecretsAdmin = {
   }),
 };
 
-/** The SYSTEM_ERROR events systems reported with `reportError` (without `step`) since the last call; clears them */
+/** The SYSTEM_ERROR events systems reported with `reportError` since the last call; clears them */
 export function takeSystemErrors(): SystemErrorEvent[] {
   return systemErrors.splice(0);
 }

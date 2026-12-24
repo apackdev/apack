@@ -120,22 +120,9 @@ async function openFile(page: Page, folder: string, file: string) {
   await page.locator('.monaco-editor, .ProseMirror').first().waitFor(SOON);
 }
 
-/** Opens a step of the flow that is shown. Of a tall one only some are in sight */
-async function openStep(page: Page) {
-  const steps = page.locator('.vue-flow__node');
-  await steps.first().waitFor(SOON);
-  const inSight = await steps.evaluateAll((all) =>
-    all.findIndex((step) => {
-      const { left, top, width, height } = step.getBoundingClientRect();
-      return step.contains(document.elementFromPoint(left + width / 2, top + height / 2));
-    }),
-  );
-  await steps.nth(Math.max(inSight, 0)).dblclick(SOON);
-}
-
-/** Shows everything about the first of the rows that Developer has of the actions */
+/** Shows everything about the first of the rows that Developer has of the pages */
 async function openFirstRow(page: Page) {
-  await openRow(page, /^Action/);
+  await openRow(page, /^Document/);
   await page.getByRole('grid').getByRole('row').nth(1).click(SOON);
 }
 
@@ -372,29 +359,6 @@ export const SCENES: readonly Scene[] = [
     },
   },
 
-  {
-    at: 'default-setup/flows',
-    name: 'one',
-    async open(page) {
-      await page.getByText('Claude Code', { exact: true }).first().dblclick(SOON);
-      await page.locator('.vue-flow__node').first().waitFor(SOON);
-    },
-    opensMore: true,
-  },
-  {
-    at: 'default-setup/flows',
-    name: 'step',
-    async open(page) {
-      await page.getByText('Claude Code', { exact: true }).first().dblclick(SOON);
-      await openStep(page);
-    },
-    opensMore: true,
-  },
-  { at: 'default-setup/actions', name: 'one', open: (page) => page.locator('tbody tr button').first().click(SOON), opensMore: true },
-  { at: 'default-setup/actions', name: 'new', open: (page) => press(page, 'New Action'), opensMore: true },
-  { at: 'default-setup/prompts', name: 'one', open: (page) => page.locator('tbody tr button').first().click(SOON), opensMore: true },
-  { at: 'default-setup/prompts', name: 'new', open: (page) => press(page, 'New Prompt'), opensMore: true },
-
   { at: 'default-setup/pages', name: 'one', open: openText, opensMore: true },
   {
     at: 'default-setup/pages',
@@ -447,7 +411,7 @@ export const SCENES: readonly Scene[] = [
     },
   },
 
-  { at: 'host/developer', name: 'rows', open: (page) => openRow(page, /^Action/), opensMore: true },
+  { at: 'host/developer', name: 'rows', open: (page) => openRow(page, /^Document/), opensMore: true },
   { at: 'host/developer', name: 'one row', open: openFirstRow },
   {
     at: 'host/developer',

@@ -2,7 +2,7 @@ import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 import type { FlowTrigger } from '@apackdev/sdk/define';
 import { describe, expect, it, onTestFinished } from 'vitest';
-import { createFlowEngine } from '#features/flows/run/engine.ts';
+import { createFlowEngine, type FailedRun } from '#features/flows/run/engine.ts';
 import type { RunnableFlow } from '#features/flows/run/runner.ts';
 import { flow, runLog, runToolsFor, steps, trigger, type Does } from '../../../_support/flow-runs.ts';
 import { handClock, HOUR, MINUTE } from '../../../_support/hand-clock.ts';
@@ -17,10 +17,12 @@ function engineOf(flows: RunnableFlow[], does: Does = {}) {
   const runs = runLog();
   const time = handClock('2026-12-23T08:58');
   const warnings: string[] = [];
+  const failed: FailedRun[] = [];
   const engine = createFlowEngine({
     tools: runToolsFor(runs.log, does),
     clock: time.clock,
     warn: (message) => warnings.push(message),
+    failed: (run) => failed.push(run),
   });
   const set = (...now: RunnableFlow[]) => engine.setFlows(now.map((flow) => ({ enabled: true, ...flow })));
   set(...flows);
@@ -32,6 +34,7 @@ function engineOf(flows: RunnableFlow[], does: Does = {}) {
     engine,
     time,
     warnings,
+    failed,
     started,
     set,
     ring: (payload: unknown, only?: string) => engine.emit({ name: 'rang', payload }, only),
@@ -129,6 +132,36 @@ describe('an event that can start no run', () => {
     await rest();
     expect(run.lines()).toEqual(BOTH_COMPLETED);
     expect(run.warnings).toEqual(['"A" could not be started: The disk is full', '"B" could not be started: The disk is full']);
+  });
+});
+
+describe('a run that nobody was looking at', () => {
+  const breaks: Does = {
+    a: () => {
+      throw new Error('No key');
+    },
+  };
+
+  it('is told of when it fails, with what went wrong and which run it was', async () => {
+    const run = engineOf([flow('A', [trigger(steps('a'))]), flow('B', [trigger(steps('b'))])], breaks);
+    run.ring('one');
+    await rest();
+    expect(run.failed).toEqual([{ flow: { id: 'Flow-A', label: 'A' }, trigger: 'start', error: 'a: No key', run: run.entries[0]!.id }]);
+  });
+
+  it('is not told of when the person ran it, or stopped it', async () => {
+    const held = heldStep();
+    const run = engineOf([flow('A', [trigger(steps('a'))]), flow('Wait', [trigger(steps('wait'), { on: { event: 'called' } })])], {
+      ...breaks,
+      ...held.does,
+    });
+    run.engine.runNow(flow('A', [trigger(steps('a'))]), trigger(steps('a')), 'by hand');
+    run.engine.emit({ name: 'called', payload: 'one' });
+    await rest();
+    run.engine.stopAll();
+    await rest();
+    expect(run.lines()).toEqual(['A failed', '  a failed', 'Wait stopped', '  wait stopped']);
+    expect(run.failed).toEqual([]);
   });
 });
 

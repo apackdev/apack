@@ -6,7 +6,6 @@ import { findSourceModule, SCRIPT_MODULE_EXTENSIONS, TYPE_MODULE_EXTENSIONS } fr
 import { _packEntityTypes, _parseModuleReference, type PackEventContracts } from '@apackdev/sdk/framework';
 import { createModuleExports, type ModuleExport, type ModuleExports } from '../module-exports.ts';
 import { type PackFeature, packFeatures } from '@apackdev/pack-format';
-import { SDK_ENTITIES } from '@apackdev/sdk/types';
 import { relative, resolve } from 'path';
 import { PACK_TYPES_FACADE, _depTypesFile, depAlias } from './output.ts';
 import type { GenerationContext } from './context.ts';
@@ -182,7 +181,6 @@ export function eventContracts(context: GenerationContext): PackEventContracts {
 export function entityDestinations(context: GenerationContext): Record<string, string> {
   const { manifest, depSnapshots } = context;
   const known = new Set([
-    ...Object.values(SDK_ENTITIES),
     ...Object.keys(_packEntityTypes(manifest)),
     ...[...depSnapshots.values()].flatMap((snapshot) => Object.keys(snapshot.types.entities)),
   ]);

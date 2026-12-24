@@ -1,7 +1,7 @@
 // A goal: what an agent works towards turn after turn, without the user, until it says it is there. Stopping a turn, or
 // one that fails, leaves the goal as it is, and the next turn that is done goes on with it.
 import { query } from '#generated/ears.ts';
-import { chatService as chat } from '#features/threads/be/services/chat.ts';
+import * as chat from '#features/threads/be/services/chat.ts';
 import { addTurn, changeSession, queuedTurnsOf, sessionById } from './repository.ts';
 import type { AgentGoal } from './types.ts';
 import type { Turn } from '../entities.ts';

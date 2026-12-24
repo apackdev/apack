@@ -10,7 +10,7 @@
         {{ [startedOn, formatDateTime(tree.data.startedAt)].filter(Boolean).join(' · ') }}
       </span>
       <Button v-if="tree.data.status === 'active'" size="sm" :icon="Square" @click="stop({ run: id })">Stop</Button>
-      <Button v-if="tree.data.flowId" size="sm" :icon="FlowIcon" @click="emit('open-flow', tree.data.flowId)">Open the flow</Button>
+      <Button v-if="flowId" size="sm" :icon="FlowIcon" @click="emit('open-flow', flowId)">Open the flow</Button>
     </header>
     <div class="@container min-h-0 flex-1 overflow-y-auto">
       <div class="flex min-h-full flex-col @3xl:h-full @3xl:flex-row">
@@ -51,11 +51,12 @@ import EmptyState from '@apackdev/ui/design/EmptyState';
 import Tree, { type TreeNode } from '@apackdev/ui/design/Tree';
 import { formatDateTime, formatDuration } from '@apackdev/ui/format';
 import { History, Square } from 'lucide-vue-next';
-import { useFeature } from '#features/scripts/window.ts';
+import { useFeature } from '#generated/fe.ts';
 import { eventInWords } from '../model/catalog.ts';
 import { FlowIcon } from './icons.ts';
 import RunResult from './RunResult.vue';
 import RunState from './RunState.vue';
+import { useSeen } from './use-seen.ts';
 
 /** One run, with every step it took and those of the flows it ran, as it goes on */
 const props = defineProps<{ id: string }>();
@@ -65,8 +66,13 @@ const { view, run } = useFeature('flows');
 const { stop } = run;
 const tree = view.run(() => ({ id: props.id }));
 const catalog = view.catalog();
+useSeen(
+  () => props.id,
+  () => tree.data,
+);
 usePlace<{ runs: object }>().breadcrumbs(() => [{ label: 'Runs', to: { name: 'runs', params: {} } }, { label: tree.data?.label }]);
 
+const flowId = computed(() => (tree.data?.kind === 'flow' ? tree.data.flowId : undefined));
 const startedOn = computed(() => {
   const event = tree.data?.kind === 'flow' ? tree.data.event : undefined;
   return event && catalog.data && eventInWords(catalog.data, event.name);

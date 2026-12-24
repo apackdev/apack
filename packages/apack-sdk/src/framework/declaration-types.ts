@@ -7,7 +7,6 @@ import type { PackManifest as BuiltPackManifest } from './pack-manifest.ts';
 import type { ReferenceDeclarations } from './reference-declaration.ts';
 import type { PackConsumption } from './service-consumption.ts';
 import type { SettingsDefinition } from './settings-definition.ts';
-import type { StepFrontendDeclaration } from './step-frontend-declaration.ts';
 import type { SurfaceDeclaration } from './surface-declaration.ts';
 import type { EmbeddingModelId } from '../services/models.ts';
 
@@ -26,8 +25,8 @@ export interface PackChecksDeclaration {
   allow?: AllowablePackCheck[];
 }
 
-/** Content keys compiled by the SDK's own compilers, into entities the SDK owns; they take a path, as a string or `{ path }` */
-export const SPECIALTY_CONTENT_KEYS: readonly string[] = ['actions', 'prompts', 'flows'];
+/** Content keys compiled by the SDK's own compilers */
+export const SPECIALTY_CONTENT_KEYS: readonly string[] = [];
 
 /**
  * What an apply does about an item of this entry that the user has edited, and the line is whether editing
@@ -106,59 +105,6 @@ export interface PackDataConfig {
   relations?: Record<string, PackRelationEntry>;
   roles?: string[];
   ranks?: Record<string, PackRankEntry>;
-}
-
-export interface StepDSLMeta {
-  references?: Record<string, string>;
-  primaryField?: string;
-  defaultLabel?: string;
-  helpers?: string;
-}
-
-export interface StepRuntimeDeclaration {
-  handler?: string;
-  sync?: true;
-  isAsync?: true;
-  waits?: true;
-  spawnsSubflow?: true;
-}
-
-export interface StepBuildDeclaration {
-  compile: string;
-  validate: string;
-  getLabel: string;
-  decompile?: string;
-  branches?: string;
-  relation?: {
-    field: string;
-    targetEntity: string;
-  };
-}
-
-export interface StepTriggerDeclaration {
-  trackField: string;
-  persistent?: boolean;
-  queryFields?: string[];
-  compile: string;
-  decompile: string;
-  validateTrack?: string;
-  validate?: string;
-  register?: string;
-}
-
-export interface StepEntry {
-  kind?: 'step' | 'trigger';
-  node: {
-    label: string;
-    defaultLabel?: string;
-    defaults?: Record<string, unknown>;
-  };
-  build?: StepBuildDeclaration;
-  trigger?: StepTriggerDeclaration;
-  fe?: StepFrontendDeclaration;
-  types?: string;
-  runtime?: StepRuntimeDeclaration;
-  dsl?: StepDSLMeta;
 }
 
 export interface DslDeclaration {
@@ -256,7 +202,6 @@ export interface PackBuildConfig {
 export interface PackExtensionsDeclaration extends FrontendDeclaration {
   settings?: Record<string, SettingsDefinition>;
   help?: { path: string };
-  steps?: Record<string, StepEntry>;
   artifacts?: Record<string, ArtifactDeclaration>;
   blocks?: Record<string, BlockDeclaration>;
   services?: Record<string, string>;
@@ -309,19 +254,6 @@ export type ProvenanceKind =
 /** Declared name → the pack that declares it, per kind. Absent kinds declared nothing. */
 export type PackProvenance = Partial<Record<ProvenanceKind, Record<string, string>>>;
 
-/**
- * A pack's generated flow helpers (src/__generated__/flow-helpers.ts: a helper per step, custom
- * step helpers and trigger track builders, its dependencies' included), bundled by `apack pack build`.
- */
-export interface PackFlowHelpers {
-  /** The names the module exports */
-  exports: string[];
-  /** The ES module; only packages stay imports */
-  module: string;
-  /** Its declarations; only packages stay imports */
-  types: string;
-}
-
 export interface PackSnapshot {
   /** Identifies the same declared data in generated backend/frontend bindings. */
   declarationRevision: string;
@@ -354,8 +286,6 @@ export interface PackSnapshot {
    * differently-shaped field with a reader of its own.
    */
   provenance?: PackProvenance;
-  /** The pack's flow helpers, which dependents' generated flow helpers re-export */
-  flowHelpers?: PackFlowHelpers;
 }
 
 /** Type-data inspection retains the recorded stamp when present; it does not authorize execution. */

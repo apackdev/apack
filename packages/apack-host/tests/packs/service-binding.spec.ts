@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { _createPackServices } from '@apackdev/sdk/services';
-import { startTestRuntime, testRootEvents, nativePackDeclarationFixture } from '@apackdev/sdk/testing';
+import { startTestRuntime, testRootEvents } from '@apackdev/sdk/testing';
 import { bindHost } from '@apackdev/sdk/runtime';
 import { boundHost, unbindHost } from '@apackdev/sdk/runtime/internals';
 import type { NativePackDeclaration, PackRegistration } from '@apackdev/sdk/framework';
@@ -253,8 +253,8 @@ describe('accepted service bindings', () => {
   it('keeps named action logging and sends inside the accepted selection and lifetime', () => {
     vi.spyOn(console, 'info').mockImplementation(() => {});
     register(
-      { id: 'receiver', features: { destination: { description: 'Attribute sends to the declared role.', designation: 'brain' } } },
-      { id: 'receiver', features: { destination: { designation: 'brain' } } },
+      { id: 'receiver', features: { destination: { description: 'Attribute sends to the declared role.', designation: 'mail' } } },
+      { id: 'receiver', features: { destination: { designation: 'mail' } } },
     );
     const generated = caller('consumer', ['host/onboarding']);
     const factory = generated.servicesForAction;
@@ -268,12 +268,12 @@ describe('accepted service bindings', () => {
     const stops = [testRootEvents.onSystemSend((message) => messages.push(message)), testRootEvents.onLog((event) => logs.push(event))];
     try {
       log('Hello');
-      send({ role: 'brain' }, { type: 'RUN' });
+      send({ role: 'mail' }, { type: 'RUN' });
       expect(logs).toContainEqual(expect.objectContaining({ source: 'action:Example', message: 'Hello' }));
       expect(messages).toContainEqual(expect.objectContaining({ by: 'consumer (action:Example)', event: { type: 'RUN' } }));
       packs.unregisterPack('consumer');
       expect(() => log('Late')).toThrow('revoked');
-      expect(() => send({ role: 'brain' }, { type: 'LATE' })).toThrow('revoked');
+      expect(() => send({ role: 'mail' }, { type: 'LATE' })).toThrow('revoked');
       const replacement = caller('consumer', ['host/onboarding']);
       expect(() => factory('Late')).toThrow('revoked');
       expect(() => replacement.servicesForAction('Fresh').appData).toThrow('consumes.services');
@@ -298,53 +298,4 @@ it('keeps a pack from changing a service that others share', () => {
   packs.unregisterPack('consumer');
   expect(original.read()).toBe('original');
   expect(original.nested.value).toBe('original');
-});
-
-it('gives a contributed step its own service selection, sender identity and retirement lifetime', () => {
-  const generated = _createPackServices();
-  const step = { type: 'foreign-step', node: { label: 'Foreign step' }, runtime: { handler: vi.fn() } };
-  register(
-    { ...nativePackDeclarationFixture({ id: 'step-owner', steps: [step] }), consumes: { services: ['host/onboarding'] } },
-    { id: 'step-owner', steps: [step], bindServices: generated.bindServices },
-  );
-  register(
-    { id: 'receiver', features: { destination: { description: 'Receive the foreign step event.', designation: 'brain' } } },
-    { id: 'receiver', features: { destination: { designation: 'brain' } } },
-  );
-  const accepted = packs.stepBindings().get(step.type)!;
-  const factory = accepted.servicesForAction;
-  const services = factory('Foreign step');
-  expect(() => services.inference).toThrow(/step-owner.*inference.*consumes.services/);
-  expect(services.onboarding).toBeDefined();
-  const logs: unknown[] = [];
-  const messages: unknown[] = [];
-  const stopMessages = testRootEvents.onSystemSend((message) => messages.push(message));
-  const stop = testRootEvents.onLog((event) => logs.push(event));
-  vi.spyOn(console, 'info').mockImplementation(() => {});
-  try {
-    (services.logger as { info(message: string): void }).info('Step ran');
-    expect(logs).toContainEqual(expect.objectContaining({ source: 'action:Foreign step', message: 'Step ran' }));
-    (services.emitter as { tell(to: { role: string }, event: { type: string }): void }).tell({ role: 'brain' }, { type: 'STEP' });
-    expect(messages).toContainEqual(expect.objectContaining({ by: 'step-owner (action:Foreign step)', event: { type: 'STEP' } }));
-    packs.unregisterPack('step-owner');
-    expect(() => factory('Late')).toThrow('revoked');
-  } finally {
-    stop();
-    stopMessages();
-  }
-});
-
-it('gives a step of a pack that binds nothing what any script is handed, under the name of its action', () => {
-  register(provider, { id: 'provider', services: { search: { read: () => 'found' } } });
-  const step = { type: 'own-step', node: { label: 'Own step' }, runtime: { handler: vi.fn() } };
-  register(nativePackDeclarationFixture({ id: 'step-owner', steps: [step] }), { id: 'step-owner', steps: [step] });
-  const services = packs.stepBindings().get(step.type)!.servicesForAction('Greet');
-  expect((services.search as Search).read()).toBe('found');
-  expect(services.inference).toBe(host.services.inference);
-  const logs: unknown[] = [];
-  const stop = testRootEvents.onLog((event) => logs.push(event));
-  vi.spyOn(console, 'info').mockImplementation(() => {});
-  (services.logger as { info(message: string): void }).info('Step ran');
-  stop();
-  expect(logs).toContainEqual(expect.objectContaining({ source: 'action:Greet', message: 'Step ran' }));
 });

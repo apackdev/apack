@@ -43,8 +43,6 @@ interface TextRules {
 /** What one control asks for */
 export type ControlField =
   | (Described & { kind: 'switch' | 'color' | 'json' })
-  /** Names that something else puts there, for a person to take away again */
-  | (Described & { kind: 'names-to-remove' })
   /** Keys to press together. A hotkey setting holds an object of them, another the shortcut as it is written */
   | (Described & { kind: 'shortcut'; isText: boolean })
   | (Described & { kind: 'choice'; choices: Choice[]; isSegmented: boolean })
@@ -233,7 +231,6 @@ function readList({ schema, takesNull, within }: Settled, described: Described, 
   const item = settle(schemaIn(schema.items), root, within);
   if (takesNull || item.takesNull) return { ...described, kind: 'json' };
   if (item.schema.type === 'string') {
-    if (item.schema.readOnly === true) return { ...described, kind: 'names-to-remove' };
     const values = item.schema.enum ?? item.schema.examples;
     return {
       ...described,
@@ -360,7 +357,6 @@ export function shownFor(field: SchemaField, value: unknown): unknown {
     case 'long-text':
       return typeof value === 'string' ? value : '';
     case 'names':
-    case 'names-to-remove':
     case 'rows':
       return Array.isArray(value) ? value : [];
     case 'record':
@@ -436,7 +432,6 @@ const repeatedNames = (rows: { name: string }[]): FieldProblem[] =>
 function problemWith(field: ControlField, shown: unknown): string | undefined {
   switch (field.kind) {
     case 'switch':
-    case 'names-to-remove':
       return undefined;
     case 'text':
     case 'long-text':

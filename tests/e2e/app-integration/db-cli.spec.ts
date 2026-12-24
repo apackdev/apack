@@ -30,7 +30,7 @@ test("reads the running app's data and refuses to clear its settings", async ({ 
 
   const read = await apackDb([
     'query',
-    'return [query(EARS.Entity.Settings).exists(), query(EARS.Entity.Flow).count() > 0]',
+    'return [query(EARS.Entity.Settings).exists(), query(EARS.Entity.Document).count() > 0]',
     '--data-dir',
     dataDir,
     '-o',
@@ -39,7 +39,7 @@ test("reads the running app's data and refuses to clear its settings", async ({ 
   expect(read.stderr).toContain(`Database: ${dataDir} (offline)`);
   expect(read.stderr).toMatch(/Warning: apack is running on it \(its process is running \(pid \d+\)\)/);
   expect(read.status, read.stderr).toBe(0);
-  // The app's settings and written flows
+  // The app's settings, and the pages it comes with
   expect(JSON.parse(read.stdout)).toEqual([true, true]);
 
   const cleared = await apackDb(['clear-settings', '--force', '--data-dir', dataDir]);

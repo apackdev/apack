@@ -24,10 +24,10 @@
     />
     <RichText v-else-if="view === 'rich-text'" :id="front.id" :key="front.id" />
     <FilePreview v-else-if="picture" :path="picture.path" :kind="picture.kind" :content="picture.content" />
-    <NotRead v-else-if="view === 'none' && holder" :name="nameOf(front)" :failure="holder.data.failure" @retry="retry" />
+    <NotRead v-else-if="view === 'none' && file" :name="nameOf(front)" :failure="file.data.failure" @retry="sendFile({ type: 'READ' })" />
 
-    <!-- The text of every open file and script, which stays while the tab in front holds something else. Not hidden by
-         `v-show`, which takes effect after the editor has been laid out for the text it is to show: with no size -->
+    <!-- The text of every open file, which stays while the tab in front holds something else. Not hidden by `v-show`, which
+         takes effect after the editor has been laid out for the text it is to show: with no size -->
     <div v-if="hasTexts" class="flex h-full flex-col overflow-hidden" :style="{ display: view === 'text' ? undefined : 'none' }">
       <OtherEncodingNote v-if="file?.data.kind === 'other-encoding' && !file.data.text" />
       <div class="min-h-0 flex-1">
@@ -60,26 +60,21 @@ const { state: code, send, child } = useState('code');
 const front = computed(() => code.value.data.tabs.tabs.find((tab) => tab.id === code.value.data.tabs.active));
 const id = computed(() => front.value?.id ?? '');
 const { state: file, send: sendFile } = useState(() => child('file', id.value));
-const { state: script, send: sendScript } = useState(() => child('script', id.value));
 const { state: terminals } = useState(() => child('terminal'));
 const terminal = computed(() => terminals.value?.data.terminals.find((one) => one.id === id.value));
 
-/** What holds the text of the tab in front, where it is a tab of one */
-const holder = computed(() => file.value ?? script.value);
-/** How that text is shown, which is not at all where it isn't read or is no text */
+/** How the text of the file in front is shown, which is not at all where it isn't read or is no text */
 const view = computed(() => {
   const tab = front.value;
-  if (!holder.value?.data.text) return file.value?.data.kind === 'other-encoding' ? 'text' : 'none';
-  return tab?.kind === 'file' && tab.isRichText && file.value!.data.size < MAX_RICH_TEXT_SIZE ? 'rich-text' : 'text';
+  if (!file.value?.data.text) return file.value?.data.kind === 'other-encoding' ? 'text' : 'none';
+  return tab?.kind === 'file' && tab.isRichText && file.value.data.size < MAX_RICH_TEXT_SIZE ? 'rich-text' : 'text';
 });
 const picture = computed(() => {
   const { kind, path, content } = file.value?.data ?? {};
   if (view.value !== 'none' || path === undefined || content === undefined) return undefined;
   return kind === 'image' || kind === 'video' || kind === 'binary' ? { kind, path, content } : undefined;
 });
-const hasTexts = computed(() => code.value.data.tabs.tabs.some((tab) => tab.kind === 'file' || tab.kind === 'script'));
-
-const retry = () => (file.value ? sendFile : sendScript)({ type: 'READ' });
+const hasTexts = computed(() => code.value.data.tabs.tabs.some((tab) => tab.kind === 'file'));
 
 const textEditor = useTemplateRef('textEditor');
 const change = useTemplateRef('change');

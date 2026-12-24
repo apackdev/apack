@@ -11,6 +11,7 @@
 //   make <file> <words>              has a command write the file, which says nothing of what it wrote
 //   ask <question>? <option>, …      asks the user, and says what they chose
 //   wonder <question>? <option>, …   asks the user, and goes on without an answer at `release('wonder')`
+//   confide <what>                   asks for a secret and where it is for, and says which it was given (Codex alone)
 //   plan <words>                     hands over a plan; what follows is done once it is approved
 //   wait <name>                      goes on once the spec says so (`release`)
 //   recall                           says every message its session holds, which a fork or a revert has cut
@@ -25,7 +26,7 @@ import { fileURLToPath } from 'node:url';
 /** The folder the fakes were installed in: their journal, and the files `release` leaves */
 export const HOME = path.dirname(fileURLToPath(import.meta.url));
 
-const VERBS = new Set('say think read run write make ask wonder plan wait recall look rules fail die'.split(' '));
+const VERBS = new Set('say think read run write make ask wonder confide plan wait recall look rules fail die'.split(' '));
 
 /** Between two words of a reply: long enough for them to arrive apart, short enough for nobody to wait on */
 const WORD_MS = 5;

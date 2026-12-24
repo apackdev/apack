@@ -174,8 +174,8 @@ describe('what is written while somebody looks', () => {
 describe('what a page asks for', () => {
   beforeEach(() => {
     log('Started', { source: 'host/packs' });
-    log('Slow flow', { level: 'warn', source: 'brain', meta: { ms: 900 } });
-    log('Flow failed', { level: 'error', source: 'brain', stack: 'Error: x\n    at runFlow' });
+    log('Slow flow', { level: 'warn', source: 'flows', meta: { ms: 900 } });
+    log('Flow failed', { level: 'error', source: 'flows', stack: 'Error: x\n    at runFlow' });
     log('Ran tests', { source: 'action:Run tests' });
     log('Noise', { level: 'debug', source: 'app-events' });
   });
@@ -188,7 +188,7 @@ describe('what a page asks for', () => {
 
   it('words: in the message, its source, its data and its stack', async () => {
     expect(messages(await read({ text: 'flow' }))).toEqual(['Flow failed', 'Slow flow']);
-    expect(messages(await read({ text: 'brain -900' }))).toEqual(['Flow failed']);
+    expect(messages(await read({ text: 'flows -900' }))).toEqual(['Flow failed']);
     expect(messages(await read({ text: 'runflow' }))).toEqual(['Flow failed']);
     expect(messages(await read({ text: 'source:action' }))).toEqual(['Ran tests']);
     expect((await read({ text: 'flow' })).levels).toEqual({ error: 1, warn: 1, info: 0, debug: 0 });
@@ -198,7 +198,7 @@ describe('what a page asks for', () => {
     const page = await read({ hidden: ['app-events', 'action:*'] });
     expect(messages(page)).toEqual(['Flow failed', 'Slow flow', 'Started']);
     expect(page.sources).toEqual([
-      { name: 'brain', lines: 2 },
+      { name: 'flows', lines: 2 },
       { name: 'action:Run tests', lines: 1 },
       { name: 'app-events', lines: 1 },
       { name: 'host/packs', lines: 1 },
