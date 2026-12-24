@@ -25,7 +25,7 @@ To move the selected files, open their menu: **Move to** has the folders that th
 
 **Moving an item**
 - **Alt+Left and Alt+Right** move a tab along its bar, and a card on the thread board to the next column. A page or a task they move out of its parent, or under the one above it.
-- **Alt+Up and Alt+Down** move a page, a task or a step of a flow up or down its list. On a grip, such as that of a project, a quick prompt or a run script, they move its row.
+- **Alt+Up and Alt+Down** move a page, a task or a step of a flow up or down its list. On a grip, such as that of a project, a quick prompt or a terminal script, they move its row.
 
 **Closing and opening**
 - **Delete or Backspace** closes a tab, and moves a page to the trash. In the file explorer and in a list of threads, flows or scripts it asks before it deletes. If the item with the focus is one of several you selected, it takes them all.

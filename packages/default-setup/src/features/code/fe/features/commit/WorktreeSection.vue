@@ -60,7 +60,7 @@ import { confirmWrite } from './confirmations.ts';
 import FoldedSection from './FoldedSection.vue';
 import RowActions, { type RowAction } from './RowActions.vue';
 import SectionRow, { SECTION_ROW } from './SectionRow.vue';
-import { useCommit } from './useCommit.ts';
+import { DETACHED, useCommit } from './useCommit.ts';
 import { isWorking } from './worktrees.ts';
 
 /** The worktrees of the repository, one of which the panel is over */
@@ -77,7 +77,7 @@ const isOpen = ref(false);
 const nodes = computed(() =>
   list.value.map((worktree): TreeNode<Worktree> => ({
     id: worktree.path,
-    name: worktree.branch || '(detached)',
+    name: worktree.branch || (worktree.isBare ? 'Bare repository' : DETACHED),
     isCurrent: worktree.isCurrent,
     data: worktree,
   })),

@@ -119,7 +119,7 @@ it('opens to the history of a file asked for elsewhere, until all of it is asked
   await pressButton('Show all commits');
   await h.answer('readHistory', { commits: LOG, cursor: 'more' });
   expect(saidBy('file-history')).toBeUndefined();
-  await pressButton('Load more');
+  await pressButton('Show more');
   expect(h.latestAsk('readHistory').event).toMatchObject({ cursor: 'more' });
 });
 
@@ -264,6 +264,8 @@ async function openWorktrees(given: Parameters<typeof openPanel>[0] = {}) {
     worktree('/work/repo', 'main', { isCurrent: true, isMain: true }),
     worktree('/work/topic', 'topic'),
     worktree('/work/held', 'held', { isLocked: true, lockedReason: 'on a drive' }),
+    worktree('/work/tried', ''),
+    worktree('/work/repo.git', '', { isBare: true }),
   ]);
   await pressButton('Worktrees');
   return h;
@@ -271,6 +273,7 @@ async function openWorktrees(given: Parameters<typeof openPanel>[0] = {}) {
 
 it('goes to another worktree, and removes one that is neither the main one nor locked once that is confirmed', async () => {
   const h = await openWorktrees({ confirm: true });
+  expect(rows('Worktrees')).toEqual(['main', 'topic', 'held', 'Detached HEAD', 'Bare repository']);
   expect(await menuOf('Worktrees', 'held')).toEqual(['Switch to this worktree']);
   await choose('Switch to this worktree');
   expect(h.latestAsk('switchWorktree').event).toMatchObject({ path: '/work/held' });

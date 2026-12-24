@@ -103,7 +103,7 @@
             <span v-if="data.kind === 'file'" class="shrink-0 text-xs tabular-nums text-fg-subtle">{{ data.count }}</span>
           </template>
         </Tree>
-        <EmptyState v-else-if="!search.data.query" :icon="Search" title="Search in files" text="Find text in the files of this folder" />
+        <EmptyState v-else-if="!search.data.query" :icon="Search" title="Search in files" text="Find text in the files of this folder." />
         <EmptyState v-else-if="search.at === 'idle' && !failure" :icon="Search" :title="`Nothing matches “${search.data.query}”`" />
       </div>
     </template>

@@ -1,5 +1,5 @@
 <template>
-  <section class="overflow-hidden rounded-md border border-line" :aria-label="`Thread on ${thread.path}`">
+  <section class="overflow-hidden rounded-md border border-line" :aria-label="`Review comments on ${thread.path}`">
     <Tooltip :text="thread.path" side="right" repeats>
       <RowButton :aria-expanded="isOpen" @click="isOpen = !isOpen">
         <template #icon>

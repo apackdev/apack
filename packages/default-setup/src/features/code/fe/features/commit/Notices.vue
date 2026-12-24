@@ -3,7 +3,7 @@
   <template v-if="commit && !commit.data.failure">
     <NoticeLine v-if="status && (!status.watching || status.watchSilent)" data-testid="watch-notice">
       {{ status.watching ? WATCH_IS_SILENT : 'Live updates are off for this repository.' }}
-      Changes appear when you return to this window or click Refresh.
+      Changes appear when you return to this window or click “Refresh”.
     </NoticeLine>
 
     <NoticeLine v-if="status?.slowStatus" data-testid="slow-status">

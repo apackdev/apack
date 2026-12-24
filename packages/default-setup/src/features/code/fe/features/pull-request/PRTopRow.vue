@@ -21,7 +21,7 @@
           @click="sendRemotes({ type: 'PUSH', commits: null })"
           >Publish branch</Button
         >
-        <Button v-else-if="hasNone" variant="solid" tone="success" size="sm" @click="send({ type: 'pr.NEW_PR' })">Create PR</Button>
+        <Button v-else-if="hasNone" variant="solid" tone="success" size="sm" @click="send({ type: 'pr.NEW_PR' })">New pull request</Button>
       </template>
     </template>
   </div>

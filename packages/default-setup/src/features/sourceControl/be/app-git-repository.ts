@@ -115,7 +115,7 @@ const hostSaid = (printed: string): string | undefined => /^remote: error: (GH0\
 function saidOfRemote(code: GitErrorCode | undefined, printed: string): string | undefined {
   switch (code) {
     case 'unrelated-histories':
-      return "This branch and its remote branch have no commits in common, so Git won't merge them. If they belong together, merge with `--allow-unrelated-histories` in a terminal.";
+      return 'This branch and its remote branch have no commits in common, so Git won\'t merge them. If they belong together, merge with "--allow-unrelated-histories" in a terminal.';
     case 'host-refused':
       return `The remote rejected the push: ${hostSaid(printed) ?? "it isn't allowed by the repository's rules."}`;
     case 'authentication':
@@ -127,7 +127,7 @@ function saidOfRemote(code: GitErrorCode | undefined, printed: string): string |
     case 'non-fast-forward':
       return "The remote branch has commits that this branch doesn't have. Pull first.";
     case 'diverged':
-      return "This branch and its remote branch have diverged, and Git isn't set to merge or rebase when it pulls. Merge or rebase in a terminal, or set `pull.rebase` or `pull.ff` in your Git configuration.";
+      return "This branch and its remote branch have diverged, and Git isn't set to merge or rebase when it pulls. Merge or rebase in a terminal, or set pull.rebase or pull.ff in your Git configuration.";
     case 'conflict':
       return 'There are merge conflicts. Resolve them, then commit.';
     case 'local-changes':
@@ -150,7 +150,7 @@ const remoteFailure = (verb: 'push' | 'pull', error: unknown): unknown =>
 function saidOfLocal(code: GitErrorCode | undefined): string | undefined {
   switch (code) {
     case 'signing-failed':
-      return "The commit couldn't be signed. Check `gpg.program` and that your key is unlocked, or commit in a terminal to see the error.";
+      return "The commit couldn't be signed. Check that your key is unlocked and that gpg.program is right in your Git configuration, or commit in a terminal to see the error.";
     case 'nothing-to-commit':
       return 'Nothing is staged to commit.';
     case 'branch-exists':
@@ -331,7 +331,7 @@ export class AppGitRepository extends GitRepository {
   async diffBetween(from: string, to: string, paths: string[]): Promise<string> {
     for (const id of [from, to]) if (!/^[0-9a-f]{40,64}$/.test(id)) throw new Error(`Invalid checkpoint: ${JSON.stringify(id)}`);
     const directories = await this.resolveGitDirectories();
-    if (!directories) throw new GitError('Not a git repository', 'not-a-repository');
+    if (!directories) throw new GitError("This folder isn't a Git repository", 'not-a-repository');
     const store = this.ties.checkpointDirectory?.(await realpath(directories.commonDir));
     if (!store) throw new Error('This repository keeps no copies of its working tree');
 

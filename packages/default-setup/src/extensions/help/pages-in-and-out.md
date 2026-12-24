@@ -7,7 +7,7 @@ order: 5
 A folder of Markdown files can come among your pages in two ways. Both are under **New** in the menu with the three dots, above your pages.
 
 - **Import…** is for notes that are to live in apack from now on. Each file becomes a page, and each folder a page with subpages. The files stay as they are, and nothing you write in apack goes back into them.
-- **Folder on disk…** is for files that are to stay files, because another program or a git repository has them too. What you write is saved in the file itself. What another program changed is there when you come back to the window. If you both changed the same file, apack asks which of the two to keep. The search doesn't look into these files.
+- **Folder on disk…** is for files that are to stay files, because another program or a Git repository has them too. What you write is saved in the file itself. What another program changed is there when you come back to the window. If you both changed the same file, apack asks which of the two to keep. The search doesn't look into these files.
 
 **If you import a folder again,** no page comes twice. Each one gets the text its file has now, so what you wrote into it in apack since then is gone.
 

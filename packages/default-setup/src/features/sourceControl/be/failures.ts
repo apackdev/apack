@@ -6,7 +6,7 @@ import type { GitFailure } from './types.ts';
 const WHAT_TO_DO = {
   'git-not-found': 'Install Git from git-scm.com, or set its path in Settings → Source control.',
   'developer-tools-missing':
-    'Install them with `xcode-select --install`, or install Git another way and set its path in Settings → Source control.',
+    'Install them with "xcode-select --install", or install Git another way and set its path in Settings → Source control.',
   'git-too-old': 'Update Git, or set the path of a newer version in Settings → Source control.',
 } as const;
 

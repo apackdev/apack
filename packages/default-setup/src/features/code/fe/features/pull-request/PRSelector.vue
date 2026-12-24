@@ -6,9 +6,9 @@
         size="sm"
         :icon="GitPullRequest"
         class="min-w-0 flex-1 !shrink !justify-start"
-        :aria-label="`Pull request: ${pr ? named : 'none'}`"
+        :aria-label="pr ? `Pull request: ${named}` : undefined"
       >
-        <span class="min-w-0 flex-1 truncate text-left">{{ pr ? named : 'Select a pull request…' }}</span>
+        <span class="min-w-0 flex-1 truncate text-left">{{ pr ? named : 'Choose a pull request…' }}</span>
         <PRState v-if="pr && !isPlainlyOpen(pr)" :pr="pr" />
         <ChevronDown :size="12" class="shrink-0 text-fg-subtle" aria-hidden="true" />
       </Button>

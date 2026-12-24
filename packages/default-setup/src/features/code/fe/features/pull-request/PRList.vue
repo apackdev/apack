@@ -10,7 +10,7 @@
       @keydown.down.prevent="tree?.focus()"
     />
     <Segmented
-      label="Which to list"
+      label="Show"
       hide-label
       size="sm"
       :model-value="list?.data.state"

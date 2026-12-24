@@ -518,7 +518,7 @@ it('says when the rate limit is used up, and when GitHub takes asks again', asyn
       () => undefined,
       (error: unknown) => error as GitHubApiError,
     );
-  const resets = Math.floor(Date.now() / 1000) + 600;
+  const resets = new Date(2100, 0, 5, 9, 5).getTime() / 1000;
 
   const primary = await failure(
     (
@@ -537,6 +537,7 @@ it('says when the rate limit is used up, and when GitHub takes asks again', asyn
     ).gh.checkAccess(),
   );
   expect(primary).toMatchObject({ reason: 'rate-limited', resetsAt: resets * 1000 });
+  expect(primary?.message, 'an hour of one figure has no zero before it').toMatch(/ at 9:05/);
 
   const before = Date.now();
   const secondary = await failure(
