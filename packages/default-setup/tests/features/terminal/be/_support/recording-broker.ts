@@ -83,6 +83,9 @@ export interface RecordingBroker {
   refuseRewind(why?: string): void;
 }
 
+/** The broker is another process: what it answers is there in a later turn, after what a new session's holder is told first */
+const answer = () => new Promise((resolve) => setImmediate(resolve));
+
 /** A command as a shell with a key reports it: when it begins, and when it has succeeded */
 const STARTED: TerminalCommand = {
   id: 2,
@@ -101,9 +104,12 @@ const FINISHED: TerminalCommand = { ...STARTED, cwd: '/tmp', finishedMs: 1_700_0
 export function recordingBroker({
   pidBase = 1000,
   beforeOpen,
+  saidFirst = [],
 }: {
   pidBase?: number;
   beforeOpen?: () => Promise<void> | void;
+  /** What each program does before anybody can hear it: its holder is told in the turn after it was given the session */
+  saidFirst?: readonly TerminalEvent[];
 } = {}): RecordingBroker {
   const opened: OpenedSession[] = [];
   const written: Array<{ id: string; data: string }> = [];
@@ -152,6 +158,7 @@ export function recordingBroker({
     keep: async (keeping: boolean) => {
       if (keeping) kept.add(id);
       else kept.delete(id);
+      await answer();
     },
     // **A signal, as the broker's kill is**, and a signal is not an exit code: the end is reported by the
     // signal's name with no code at all. A double answering a number here would let the service decide a
@@ -178,6 +185,7 @@ export function recordingBroker({
       listening.set(id, listeners);
       live.add(id);
       opened.push({ id, target, pid: pidBase + next, options });
+      setImmediate(() => saidFirst.forEach((event) => happens(id, event)));
       return handle(id, target, options);
     },
 

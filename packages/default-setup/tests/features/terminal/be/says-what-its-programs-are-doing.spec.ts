@@ -48,6 +48,21 @@ describe("what a terminal's programs say they are doing", () => {
     expect(await listed(terminalId)).not.toHaveProperty('statuses');
   });
 
+  it('is there from the start, for a program that said it at once, and for the one that takes its place', async () => {
+    const first = record({ state: 'blocked', kind: 'question' });
+    const broker = recordingBroker({ saidFirst: [{ kind: 'programStatus', record: first }] });
+    const app = (running.app = await startApp({ systems: ['terminal'] }));
+    await app.connect();
+    const { id } = await answered<{ id: string }>(app.ask('terminal', 'CREATE', { title: 'one' }, { client: WINDOW }));
+    await vi.waitFor(async () => expect((await listed(id))?.statuses).toEqual([{ ...first, seen: false }]));
+
+    // One that is kept running has its new shell kept too, which the broker is asked for before the terminal has it
+    await answered(app.ask('terminal', 'KEEP', { terminalId: id, kept: true }, { client: WINDOW }));
+    await answered(app.ask('terminal', 'RESTART', { terminalId: id }, { client: WINDOW }));
+    expect(broker.kept).toEqual(['broker-1', 'broker-2']);
+    await vi.waitFor(async () => expect((await listed(id))?.statuses).toEqual([{ ...first, seen: false }]));
+  });
+
   it('arrives without what cannot be seen in its text', async () => {
     const { broker, session } = await aTerminal();
     // A direction override: the rest of the text reads backwards on a tab and in a notification

@@ -141,8 +141,9 @@ export interface ProgramStatusRecord {
 /** What a session's owner hears from it. All of it is news: nobody asked, and none of it answers a call. */
 export interface TerminalListeners {
   /**
-   * What the program did that is not on its screen, as it happens. A title and a folder that it had by the time it was
-   * opened or taken up are told first.
+   * What the program did that is not on its screen, as it happens. What it had by the time that could be heard is told
+   * first: its title, its folder and what it said it is doing (which a session that was taken up has in `statuses`).
+   * Anything else from before then, a bell or a notification, is told to nobody.
    */
   onEvent?(event: TerminalEvent): void;
   /**
@@ -186,7 +187,7 @@ export interface TerminalSession {
   readonly restored: boolean;
   /** Whether it goes on running when the app is not, as it was when the session was opened or taken up (`keep`) */
   readonly kept: boolean;
-  /** What its programs said they are doing when it was opened or taken up. What came after is told as events */
+  /** What its programs said they are doing when it was taken up. One that was opened is told all of it as events */
   readonly statuses: readonly ProgramStatusRecord[];
   /** Text to type at it */
   write(data: string): Promise<void>;
