@@ -371,6 +371,11 @@
       "types": "./dist/design/Tree.d.ts",
       "default": "./dist/design/Tree.js"
     },
+    "./design/dot-of": {
+      "@apackdev/source": "./src/design/dot-of.ts",
+      "types": "./dist/design/dot-of.d.ts",
+      "default": "./dist/design/dot-of.js"
+    },
     "./format": {
       "@apackdev/source": "./src/format.ts",
       "types": "./dist/format.d.ts",

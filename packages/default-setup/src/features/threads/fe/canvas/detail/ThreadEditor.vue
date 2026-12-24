@@ -41,13 +41,13 @@ import { computed, onMounted, useTemplateRef } from 'vue';
 import { ArrowLeft } from 'lucide-vue-next';
 import TiptapEditor from '@apackdev/ui/components/tiptap/TiptapEditor';
 import Banner from '@apackdev/ui/design/Banner';
+import { dotOf } from '@apackdev/ui/design/dot-of';
 import IconButton from '@apackdev/ui/design/IconButton';
 import Section from '@apackdev/ui/design/Section';
 import Select from '@apackdev/ui/design/Select';
 import TagField from '@apackdev/ui/design/TagField';
 import TextField from '@apackdev/ui/design/TextField';
 import { useSettings } from '#generated/fe.ts';
-import { dotOf } from '../../components/dot-of.ts';
 
 /** What a thread says of itself, to edit */
 const props = defineProps<{
