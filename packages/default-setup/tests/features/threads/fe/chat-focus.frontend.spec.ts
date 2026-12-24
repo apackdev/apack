@@ -115,3 +115,13 @@ it('has them again once it is drawn anew where it had them, after what was writt
   await isUp('Release');
   expect(document.activeElement === document.body).toBe(true);
 });
+
+it('leaves them with what the user has gone to before its text was there', async () => {
+  const { draw } = await openChat('Release');
+  unmountAll();
+  const drawn = draw(Chat);
+  writeNote();
+  await drawn;
+  await isUp('Release');
+  expect(focused()).toBe(NOTE);
+});

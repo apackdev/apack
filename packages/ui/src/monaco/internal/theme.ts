@@ -36,10 +36,13 @@ const SYNTAX: Record<string, TokenName> = {
   'operator.sql': 'fg-muted',
 };
 
-/** How strongly a mark is laid behind code: no stronger than every colour of the code can still be read on */
-const MARKS: Record<ThemeName, { selected: number; found: number; changed: number }> = {
-  dark: { selected: 0.35, found: 0.35, changed: 0.28 },
-  light: { selected: 0.25, found: 0.22, changed: 0.14 },
+/**
+ * How strongly a mark is laid behind code, and how much is left of code that nothing uses: no stronger, and no less, than
+ * every colour of the code can still be read at
+ */
+const MARKS: Record<ThemeName, { selected: number; found: number; changed: number; unused: number }> = {
+  dark: { selected: 0.35, found: 0.35, changed: 0.28, unused: 0.77 },
+  light: { selected: 0.25, found: 0.22, changed: 0.14, unused: 0.85 },
 };
 
 /** Monaco's theme in the colours `color` gives for the app's */
@@ -71,6 +74,8 @@ function monacoTheme(theme: ThemeName, color: (name: TokenName, opacity?: number
       'editor.findMatchBorder': color('warning-text'),
       'editor.findMatchHighlightBackground': color('warning', marks.found),
       'editor.rangeHighlightBackground': color('hover', 0.45),
+      // Of this color Monaco takes the opacity alone
+      'editorUnnecessaryCode.opacity': color('fg', marks.unused),
       'editorCursor.foreground': color('fg'),
       'editorWhitespace.foreground': color('line-strong'),
       'editorIndentGuide.background1': color('line'),

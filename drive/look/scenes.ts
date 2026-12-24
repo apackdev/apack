@@ -352,6 +352,16 @@ export const SCENES: readonly Scene[] = [
   },
   { at: 'default-setup/threads', name: 'board', open: (page) => press(page, 'Board'), opensMore: true },
   { at: 'default-setup/threads', name: 'artifacts', open: (page) => press(page, 'Artifacts'), opensMore: true },
+  ...Object.entries({ 'a plan': CONVERSATION, 'changed files': 'Changes', 'a text': 'What was measured' }).map(([kind, title]): Scene => ({
+    at: 'default-setup/threads',
+    name: `artifacts, ${kind}`,
+    async open(page) {
+      await openConversation(page);
+      await press(page, 'Artifacts');
+      await page.getByRole('navigation', { name: 'Artifacts' }).getByRole('button', { name: title }).click(SOON);
+    },
+    opensMore: true,
+  })),
   { at: 'default-setup/threads', name: 'new', open: (page) => press(page, 'New thread'), opensMore: true },
   {
     at: 'default-setup/threads',
@@ -938,7 +948,7 @@ export const SCENES: readonly Scene[] = [
     async open(page, data) {
       await data.hideAgent(true);
       await press(page, 'Check Claude Code');
-      await page.locator('[data-settings-page]').getByText('was not found').waitFor(SOON);
+      await page.locator('[data-settings-page]').getByText("wasn't found").waitFor(SOON);
     },
     leave: (_page, data) => data.hideAgent(false),
   },

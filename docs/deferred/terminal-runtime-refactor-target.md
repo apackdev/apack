@@ -558,7 +558,7 @@ evidence rather than a universal guarantee.
 
 During implementation use the repository's focused `npm run spec` loop and the applicable final chain
 gate from `CLAUDE.md`. Native crate tests and packaged Electron scenarios supplement that gate.
-Follow the [native execution boundaries](../../CLAUDE.md) and
+Follow [bounded validation](../../CLAUDE.md#keep-validation-bounded) and the
 [Windows workflow](../references/guides/windows-development-vm.md); this design review itself requires
 no native builds or implementation suites.
 

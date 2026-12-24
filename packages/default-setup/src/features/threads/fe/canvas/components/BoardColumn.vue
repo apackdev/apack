@@ -35,9 +35,9 @@
 
 <script setup lang="ts">
 import { computed, ref, useTemplateRef } from 'vue';
+import { dotOf } from '@apackdev/ui/design/dot-of';
 import type { ThreadFilter, ThreadRow } from '#features/threads/be/thread-list.ts';
 import type { ThreadStatusOption } from '../../../be/types.ts';
-import { dotOf } from '../../components/dot-of.ts';
 import ThreadList from '../../components/ThreadList.vue';
 import { useThreads } from '../../composables/useThreads.ts';
 import { setStatus } from '../../thread-actions.ts';

@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { createAppDriver, launchApp, waitForAppReady, type LaunchedApp } from '@apackdev/tools/testing';
+import { createAppDriver, launchApp, waitForAppReady, removeDataDir, type LaunchedApp } from '@apackdev/tools/testing';
 import { PAGES, panelOf, roomUnderTree, rowOf, textOf, titleOf, treeOf } from '../pages-window.ts';
 
 /** Makes a page and types into it, as a person does: its name first, which is selected, and then its text */
@@ -107,6 +107,6 @@ test('a page outlives the app, moves under another, comes back from the trash, a
     await expect(chat, 'its bar stays in the window, however long the list').toBeInViewport({ ratio: 1 });
   } finally {
     await close();
-    fs.rmSync(userDataDir, { recursive: true, force: true });
+    await removeDataDir(userDataDir);
   }
 });

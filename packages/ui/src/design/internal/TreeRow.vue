@@ -12,11 +12,10 @@
     :aria-current="row.node.isCurrent || undefined"
     class="group/row relative flex cursor-default select-none items-center gap-1.5 rounded pr-1.5 text-sm"
     :class="[
-      isSelected ? 'bg-selected text-fg' : 'text-fg-muted hover:bg-hover hover:text-fg',
+      isSelected ? 'bg-selected text-fg' : [row.node.isFaint ? 'text-fg-subtle' : 'text-fg-muted', 'hover:bg-hover hover:text-fg'],
       isActive
         && 'group-focus-visible/tree:outline group-focus-visible/tree:outline-1 group-focus-visible/tree:-outline-offset-1 group-focus-visible/tree:outline-accent',
       drop === 'inside' && 'bg-accent/15 ring-1 ring-inset ring-accent',
-      row.node.isFaint && 'opacity-60',
       isDragged && 'opacity-50',
     ]"
     :style="{ height: `${height}px`, paddingLeft: `${inset}px` }"
@@ -38,9 +37,12 @@
       <ChevronRight :size="14" class="transition-transform duration-fast" :class="row.isOpen && 'rotate-90'" />
     </span>
     <span v-else-if="hasBranches" class="w-4 shrink-0" />
-    <slot name="icon" :node="row.node" :is-open="row.isOpen">
-      <component :is="row.node.icon" v-if="row.node.icon" :size="14" class="shrink-0 text-fg-subtle" aria-hidden="true" />
-    </slot>
+    <!-- Of a faint row only the picture is see-through. Its name has the quietest color that can be read -->
+    <span :class="row.node.isFaint ? 'inline-flex shrink-0 items-center gap-1.5 opacity-60 empty:hidden' : 'contents'">
+      <slot name="icon" :node="row.node" :is-open="row.isOpen">
+        <component :is="row.node.icon" v-if="row.node.icon" :size="14" class="shrink-0 text-fg-subtle" aria-hidden="true" />
+      </slot>
+    </span>
     <RenameField
       v-if="isRenaming"
       :name="row.node.name"

@@ -2,7 +2,6 @@
 // startTestRuntime binds it over the registry it's given (the harness's), so what a test puts here is found first.
 import type { BlockDefinition } from '../blocks/types.ts';
 import { _appSettingsDefinition } from '../define/app-settings.ts';
-import type { CatalogPack } from '../framework/pack-catalog.ts';
 import type { SettingsCatalog } from '../framework/pack-settings.ts';
 import type { ProjectionDefinition } from '../framework/projections.ts';
 import type { FeatureRef } from '../ids/refs.ts';
@@ -19,8 +18,6 @@ export interface TestPacks {
   readonly systems: Set<string>;
   /** Refs of surfaces a test says are there, besides the registered packs' */
   readonly surfaces: Set<string>;
-  /** Packs a test says there are, each by its manifest (`describePack`), besides those of the registry */
-  readonly catalog: CatalogPack[];
   /** Block definitions by type */
   readonly blocks: Map<string, BlockDefinition>;
   /** Services by name, over the registered packs' */
@@ -47,14 +44,11 @@ function createTestPacks(): TestPacks {
     earsRelKinds: new Map<string, string>(),
   };
   const projections: TestPacks['projections'] = [];
-  const catalog: CatalogPack[] = [];
   return {
     ...lookups,
     projections,
-    catalog,
     clear: () => {
       projections.length = 0;
-      catalog.length = 0;
       Object.values(lookups).forEach((lookup) => lookup.clear());
     },
   };
@@ -76,7 +70,7 @@ export function testPacksView(registered?: PackRegistryView): PackRegistryView {
   return {
     // A test names a role's id as it likes; it stands for a ref here
     designation: (role) => (testPacks.designations.get(role) as FeatureRef | undefined) ?? registered?.designation(role),
-    catalogPacks: () => [...(registered?.catalogPacks() ?? []), ...testPacks.catalog],
+    catalogPacks: () => registered?.catalogPacks() ?? [],
     block: (type) => testPacks.blocks.get(type) ?? registered?.block(type),
     blocks: () => withOwn(registered?.blocks(), testPacks.blocks),
     scripts: () => registered?.scripts() ?? new Map(),
