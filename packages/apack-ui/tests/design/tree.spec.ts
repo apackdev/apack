@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { h, nextTick } from 'vue';
 import { byRole, mount, mountHeld, press, settle, unmountAll } from '@apackdev/sdk/testing/fe';
-import Tree, { type TreeMove, type TreeNode } from '../../src/design/Tree.vue';
+import Tree, { type TreeMove, type TreeNode, type TreePlace } from '../../src/design/Tree.vue';
 
 afterEach(() => {
   unmountAll();
@@ -468,7 +468,25 @@ describe('moving what is in it', () => {
     await nextTick();
     await drag('dragover', row('app.ts'), transfer(['Files'], dropped));
     await drag('drop', row('app.ts'), transfer(['Files'], dropped));
-    expect(events.mock.calls).toEqual([['drop-files', dropped, 'src']]);
+    expect(events.mock.calls).toEqual([['drop-files', dropped, { target: expect.objectContaining({ id: 'src' }), position: 'inside' }]]);
+  });
+
+  it('takes them between two others too where the order is the user’s, and only at the places it says', async () => {
+    const takesFiles = ({ target, position }: TreePlace<string>) => !(target?.id === 'docs' && position === 'inside');
+    const { events } = await openTree({ ordered: true, takesFiles });
+    lay();
+    const dropAt = async (name: string, part: number) => {
+      const data = transfer(['Files']);
+      await drag('dragover', row(name), data, part);
+      await drag('drop', row(name), data, part);
+      return data.dropEffect;
+    };
+    expect([await dropAt('docs', 0.1), await dropAt('docs', 0.6), await dropAt('app.ts', 0.5)]).toEqual(['copy', 'copy', 'copy']);
+    const places = events.mock.calls.map(([, , place]) => {
+      const { target, position } = place as TreePlace<string>;
+      return `${position} ${target?.id}`;
+    });
+    expect(places, 'where it may not go into something, it goes beside it').toEqual(['before docs', 'after docs', 'inside app.ts']);
   });
 
   it('moves with Alt and the arrows in an ordered tree, and says where it is then', async () => {

@@ -11,7 +11,7 @@
     :file-names="isFile"
     movable
     ordered
-    takes-files
+    :takes-files="takesFiles"
     :press-expands="false"
     empty-text="No pages in it"
     :can-move="canMove"
@@ -42,10 +42,10 @@
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
 import { Plus } from 'lucide-vue-next';
 import IconButton from '@apackdev/ui/design/IconButton';
-import Tree from '@apackdev/ui/design/Tree';
+import Tree, { type TreePlace } from '@apackdev/ui/design/Tree';
 import { shownUnder } from '../tree.ts';
 import { allMenu, newItems } from './menus.ts';
-import { nodesOf, type Node } from './nodes.ts';
+import { newPlaceOf, nodesOf, type Item, type Node } from './nodes.ts';
 import { usePages } from './pages.ts';
 import RowIcon from './RowIcon.vue';
 import { useRows } from './rows.ts';
@@ -68,12 +68,8 @@ function open({ id, data }: Node) {
   pages.expanded.value = expanded.includes(id) ? expanded.filter((other) => other !== id) : [...expanded, id];
 }
 
-function dropFiles(dropped: File[], into: Node | undefined) {
-  if (!into) return void pages.addFiles(dropped);
-  if ('page' in into.data && into.data.page.path === undefined) {
-    void pages.addFiles(dropped, { target: into.data.page.id, position: 'inside' });
-  }
-}
+const takesFiles = (at: TreePlace<Item>) => newPlaceOf(tree.value, at) !== undefined;
+const dropFiles = (dropped: File[], at: TreePlace<Item>) => void pages.addFiles(dropped, newPlaceOf(tree.value, at));
 
 const rows = useTemplateRef<{ reveal(id: string): void }>('rows');
 /** What is opened from elsewhere is found here: everything above it opens, and it is chosen */

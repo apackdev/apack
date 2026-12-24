@@ -18,10 +18,12 @@ function write(file: string, content: string): void {
 }
 
 const prompt = (label: string) => `export const meta = { label: ${JSON.stringify(label)}, description: '', inputs: {} };
-export const template = () => 'Say it';
+export function template() {
+  return 'Say it';
+}
 `;
 const action = (label: string) => `export const meta = { label: ${JSON.stringify(label)}, description: '', input: {} };
-export const action = async () => {};
+export async function action() {}
 `;
 
 /** Compiles default-setup's prompts and actions entries over fresh sources into a content directory */

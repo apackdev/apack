@@ -171,7 +171,7 @@ function menuOf(node: TreeNode<Row> | undefined): MenuItem[] {
     ...(!script
       ? [
           { label: 'Rename', icon: Pencil, shortcut: 'f2', disabled: isBuiltIn(category), run: () => (renaming.value = node.id) } as const,
-          { label: 'Colour', icon: Palette, items: colorItems(category) },
+          { label: 'Color', icon: Palette, items: colorItems(category) },
         ]
       : []),
     { label: 'Export…', icon: Download, run: () => exportThese(meant) },

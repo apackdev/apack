@@ -20,7 +20,6 @@ test.afterEach(() => {
 
 test.beforeEach(async ({ app }) => {
   workDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-terminal-view-')));
-  await app.waitForSurface(CODE);
   await app.navigate(CODE);
   await app.send(CODE, { type: 'SET_BASE_DIRECTORY', path: workDir, fromUserNavigation: false });
 });

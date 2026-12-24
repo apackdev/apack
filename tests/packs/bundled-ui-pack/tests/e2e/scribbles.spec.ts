@@ -9,7 +9,6 @@ test('keeps what is written in its bundled editor', async ({ appPage, app }) => 
     if (message.type() === 'error') errors.push(message.text());
   });
 
-  await app.waitForSurface('scribbles');
   await app.navigate('scribbles');
   const add = appPage.getByRole('button', { name: 'New scribble' });
   const save = appPage.getByRole('button', { name: 'Save' });
