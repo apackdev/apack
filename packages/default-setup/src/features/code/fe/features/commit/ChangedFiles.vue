@@ -34,15 +34,7 @@
           <span class="shrink-0 text-2xs text-warning" data-testid="name-not-text">name not text</span>
         </Tooltip>
         <LineCount :count="counts.get(`${node.data.staged} ${node.data.path}`)" />
-        <Tooltip :text="changeOf(node.data).words" repeats>
-          <span
-            role="img"
-            class="w-3 shrink-0 text-center text-xs font-medium"
-            :class="changeOf(node.data).tone"
-            :aria-label="changeOf(node.data).words"
-            >{{ changeOf(node.data).letter }}</span
-          >
-        </Tooltip>
+        <ChangeLetter :status="node.data.status" :about="node.data.conflict && CONFLICTS[node.data.conflict]" />
         <RowActions :actions="actionsOf(node.data).buttons" always />
       </template>
     </Tree>
@@ -68,6 +60,7 @@ import type { MenuItem } from '@apackdev/ui/design/Menu';
 import Tooltip from '@apackdev/ui/design/Tooltip';
 import Tree, { type TreeNode } from '@apackdev/ui/design/Tree';
 import { diffTab } from '../../tabs/tabs.ts';
+import ChangeLetter from '../ChangeLetter.vue';
 import LineCount from './LineCount.vue';
 import RowActions, { type RowAction } from './RowActions.vue';
 import { useCommit } from './useCommit.ts';
@@ -122,17 +115,6 @@ function toggleFolder(ids: readonly string[]) {
 
 const counts = computed(() => new Map(status.value?.counts?.map((count) => [`${count.staged} ${count.path}`, count])));
 
-const CHANGES = {
-  modified: { letter: 'M', words: 'Modified', tone: 'text-warning' },
-  added: { letter: 'A', words: 'Added', tone: 'text-success' },
-  deleted: { letter: 'D', words: 'Deleted', tone: 'text-danger' },
-  renamed: { letter: 'R', words: 'Renamed', tone: 'text-info' },
-  copied: { letter: 'C', words: 'Copied', tone: 'text-info' },
-  untracked: { letter: 'U', words: 'Untracked', tone: 'text-fg-subtle' },
-  typechange: { letter: 'T', words: 'Changed to another kind of file', tone: 'text-warning' },
-  unmerged: { letter: 'C', words: 'In conflict', tone: 'text-danger' },
-} satisfies Record<GitStatusFile['status'], { letter: string; words: string; tone: string }>;
-
 /** How a file is in conflict: "here" is the side the checkout was on, as git's "ours" is */
 const CONFLICTS: Record<ConflictKind, string> = {
   'both-modified': 'Modified on both sides',
@@ -143,9 +125,4 @@ const CONFLICTS: Record<ConflictKind, string> = {
   'deleted-by-us': 'Deleted here, modified by the incoming side',
   'deleted-by-them': 'Modified here, deleted by the incoming side',
 };
-
-function changeOf(file: GitStatusFile) {
-  const { letter, words, tone } = CHANGES[file.status];
-  return { letter, words: file.conflict ? `${words}: ${CONFLICTS[file.conflict]}` : words, tone };
-}
 </script>

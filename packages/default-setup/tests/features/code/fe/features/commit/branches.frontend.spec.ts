@@ -3,7 +3,8 @@
 import { expect, it } from 'vitest';
 import { settle } from '@apackdev/sdk/testing/fe';
 import { button, focused, input, press, pressMenuKey } from '../../../../../_support/page.ts';
-import { buttonOf, choose, offered, openPanel, pressButton, row, rows, said, writeIn, type Panel } from './_support/panel.ts';
+import { buttonOf, choose, offered, pressButton, row, rows, said, writeIn } from '../../_support/on-screen.ts';
+import { openPanel, type Panel } from './_support/panel.ts';
 
 /** Opens the list over these branches, `main` being checked out, and this tag */
 async function openPicker(h: Panel, branches = ['main', 'feature', 'fix/slow'], tag = 'v1') {

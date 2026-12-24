@@ -43,7 +43,7 @@ import type { CodeSettings } from '../be/types.ts';
 import { commitState, type CommitReport } from './features/commit/state.ts';
 import { explorerState, type CodeExplorerReport } from './features/explorer/state.ts';
 import { githubState } from './features/github/state.ts';
-import { pullRequestState, type CodePullRequestReport } from './features/pull-request/state.ts';
+import { pullRequestState, type PullRequestReport } from './features/pull-request/state.ts';
 import { searchState } from './features/search/state.ts';
 import { terminalState, type CodeTerminalReport } from './features/terminal/state.ts';
 import type { CodeInboxEvent, PanelType } from './inbox.ts';
@@ -125,7 +125,7 @@ type CodeChildReports =
   | CodeExplorerReport
   | CodeTerminalReport
   | CommitReport
-  | CodePullRequestReport;
+  | PullRequestReport;
 
 export type CodeEvent =
   | OutgoingCodeEvents
@@ -236,11 +236,9 @@ function tellText({ tell, child }: CodeScope, tab: Read<CodeTab> | undefined, ev
 
 /** Tells the panels which of them is shown. One that comes up is brought up to date */
 function panelShown({ tell, child }: CodeScope, panel: PanelType | undefined, isNew: boolean): void {
-  tell(child('pr'), { type: 'SYNC_PANEL_SHOWN', isPanelShown: panel === 'pr' });
+  tell(child('pr'), panel === 'pr' ? { type: 'pr.SHOWN', isNew } : { type: 'pr.HIDDEN' });
   tell(child('commit'), { type: panel === 'commit' ? 'commit.SHOWN' : 'commit.HIDDEN' });
-  if (!isNew) return;
-  if (panel === 'commit') tell(child('commit'), { type: 'commit.REFRESH_STATUS' });
-  else if (panel === 'pr') tell(child('pr'), { type: 'pr.REFRESH_STATUS' });
+  if (isNew && panel === 'commit') tell(child('commit'), { type: 'commit.REFRESH_STATUS' });
 }
 
 /** Brings the side panel in, which the person may have hidden */
@@ -412,7 +410,11 @@ const codeState = state<CodeShape, CodeEvent>()({
     'terminal.CWD_CHANGED': (event, { tell, child }) => tell(child('terminal'), event),
     'terminal.KEPT': (event, { tell, child }) => tell(child('terminal'), event),
     'terminal.STATUS': (event, { tell, child }) => tell(child('terminal'), event),
-    'github.ACCOUNT_CHANGED': (event, { tell, child }) => tell(child('github'), event),
+    'github.ACCOUNT_CHANGED': (event, { tell, child }) => {
+      tell(child('github'), event);
+      // GitHub shows one account what it doesn't show another
+      tell(child('pr'), { type: 'github.ACCOUNT_CHANGED' });
+    },
     'explorer.SET_BASE_DIRECTORY': (event, { tell, child }) => tell(child('explorer'), event),
     'explorer.OPEN_FILE': ({ path }, { raise }) => {
       raise({ type: 'OPEN_FILE', path });

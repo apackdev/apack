@@ -5,21 +5,9 @@ import { settle } from '@apackdev/sdk/testing/fe';
 import type { StashEntry, WorktreeEntry } from '@apackdev/git';
 import { button, focused, input, press, pressMenuKey } from '../../../../../_support/page.ts';
 import { changeOf } from './_support/commit.ts';
-import {
-  buttonOf,
-  byTestId,
-  choose,
-  commitOf,
-  menuOf,
-  openPanel,
-  pressButton,
-  REPOSITORY,
-  row,
-  rows,
-  said,
-  saidBy,
-  writeIn,
-} from './_support/panel.ts';
+import { buttonOf, byTestId, choose, menuOf, pressButton, row, rows, said, saidBy, writeIn } from '../../_support/on-screen.ts';
+import { REPOSITORY } from '../../_support/panel.ts';
+import { commitOf, openPanel } from './_support/panel.ts';
 
 const stash = (index: number, message: string): StashEntry => ({
   index,

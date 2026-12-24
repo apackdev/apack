@@ -272,11 +272,11 @@ describe("the feature's settings reaching the terminals", () => {
 describe('starting over a folder', () => {
   it("has each panel ask about the folder the start names, which is the surface's by the time they ask", async () => {
     const h = await start({ baseDirectory: '/work' });
-
-    expect(h.latestAsk('checkAccess').event, 'the pull request panel asks whether GitHub answers for it').toMatchObject({
-      directory: '/work',
-    });
     expect(h.latestAsk('findRepositories').event, 'the commit panel asks for the repositories under it').toMatchObject({ under: '/work' });
+
+    expect(h.asksOf('checkAccess'), 'GitHub is asked nothing before the pull requests are looked at').toEqual([]);
+    h.send({ type: 'SELECT_PANEL', panel: 'pr' });
+    expect(h.latestAsk('checkAccess').event).toMatchObject({ directory: '/work' });
   });
 
   it('has what is open read anew where the window was away, and not what is still waited for', async () => {

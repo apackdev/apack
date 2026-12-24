@@ -4,7 +4,8 @@ import { expect, it, vi } from 'vitest';
 import { settle } from '@apackdev/sdk/testing/fe';
 import type { GitStatusFile } from '@apackdev/git';
 import { button, press } from '../../../../../_support/page.ts';
-import { byTestId, choose, commitOf, openPanel, pressButton, said, writeIn, type Panel } from './_support/panel.ts';
+import { byTestId, choose, pressButton, said, writeIn } from '../../_support/on-screen.ts';
+import { commitOf, openPanel, type Panel } from './_support/panel.ts';
 
 const staged: GitStatusFile = { path: 'a.ts', status: 'modified', staged: true };
 const unstaged: GitStatusFile = { path: 'b.ts', status: 'modified', staged: false };

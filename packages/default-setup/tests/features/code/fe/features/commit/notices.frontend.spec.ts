@@ -3,7 +3,8 @@
 import { expect, it } from 'vitest';
 import { settle } from '@apackdev/sdk/testing/fe';
 import { button } from '../../../../../_support/page.ts';
-import { byTestId, openPanel, pressButton, said, saidBy } from './_support/panel.ts';
+import { byTestId, pressButton, said, saidBy } from '../../_support/on-screen.ts';
+import { openPanel } from './_support/panel.ts';
 
 const SETTLE_ONE = '1 file is in conflict. Settle it, then continue.';
 

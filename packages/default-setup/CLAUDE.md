@@ -307,9 +307,9 @@ folder, the path and the cursor it holds, so whatever wants another list sets on
 stopped (`tests/features/code/fe/features/commit/late-answers.spec.ts`). A row a window shows needs no ask at all: it is
 a view.
 
-**What is kept from an answer is kept under what was asked.** A PR's diff goes in `diffsByRef` under
-`refKey(base, head)`, and its answer must **not** write `prBaseBranch`, half the key the view reads under
-(`tests/features/code/fe/features/pull-request/pr-correlation.spec.ts`).
+**What is kept from an answer is kept under what was asked.** The files a pull request changes are kept under the key of
+their comparison (`comparisonOf`: its base and the commit its head is at), by which the panel reads them, so an answer
+about another one changes nothing it shows (`tests/features/code/fe/features/pull-request/pr-correlation.spec.ts`).
 
 **And a clock orders answers; it doesn't match them.** Two answers can hold the same PR's details, so each says when it
 was read from GitHub (`fetchedAt`) and the view keeps the newest. It is a time and not a counter because the window

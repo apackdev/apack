@@ -53,9 +53,9 @@ it('starts all six panel children natively and routes child asks through the sys
 
 it("shows the commit panel with the branch as it is once a pull request's base is checked out", async () => {
   const h = await startedOnPullRequests();
-  sendTo('pr', { type: 'pr.SELECT_PR_BY_NUMBER', number: 7 });
+  sendTo('pr', { type: 'pr.SELECT', number: 7 });
   await h.latestAsk('readDetails').answer({
-    pr: { number: 7, baseRefName: 'develop', headRefName: 'feature-7', state: 'OPEN', isDraft: false, updatedAt: 'now' },
+    pr: { number: 7, url: '/7', baseRefName: 'develop', headRefName: 'feature-7', headRefOid: 'a7', state: 'OPEN', isDraft: false },
     comments: [],
     fetchedAt: Date.now(),
   });

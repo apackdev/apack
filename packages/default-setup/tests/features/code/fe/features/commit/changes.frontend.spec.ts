@@ -4,7 +4,8 @@ import { expect, it, vi } from 'vitest';
 import { settle } from '@apackdev/sdk/testing/fe';
 import type { GitStatusFile } from '@apackdev/git';
 import { button, press, pressMenuKey } from '../../../../../_support/page.ts';
-import { buttonOf, choose, menuOf, offered, openPanel, pressButton, row, rows, said } from './_support/panel.ts';
+import { buttonOf, choose, menuOf, offered, pressButton, row, rows, said } from '../../_support/on-screen.ts';
+import { openPanel } from './_support/panel.ts';
 
 const file = (path: string, more: Partial<GitStatusFile> = {}): GitStatusFile => ({ path, status: 'modified', staged: false, ...more });
 

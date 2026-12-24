@@ -16,7 +16,7 @@ The Vue components, editors and composables every screen is drawn with, the app'
 
 **To see them**, `gallery.html` of the window shows each in its variants, in both themes (`packages/renderer/src/views/gallery/`): on the server `npm run dev` starts, or in the built app, for a script run by `npm run dev:drive`: `await appPage.goto(new URL('gallery.html?theme=light', appPage.url()).href)`.
 
-`TrackedContextMenuRoot` and `ToastNotification` are there for the screens that still use them. Anything new takes `ContextMenu` or `Menu`, `Disclosure` for a row that opens what is under it, and tells or asks the person with `notify`, `confirm` and `ask` of `@apackdev/sdk/fe`, which the window draws.
+`TrackedContextMenuRoot` is there for the screens that still use it. Anything new takes `ContextMenu` or `Menu`, `Disclosure` for a row that opens what is under it, and tells or asks the person with `notify`, `confirm` and `ask` of `@apackdev/sdk/fe`, which the window draws.
 
 ## Adding a component
 
