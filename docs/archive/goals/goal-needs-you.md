@@ -3,9 +3,10 @@
 **Status: done, 2026-12-23, by a shorter way than D1 and D2.** A feature offers what needs the person as its live view
 `attention` (`defineFeature`), so nothing is raised, settled or replaced by hand, and no service holds a list. [The
 outcome](#outcome-2026-12-23) says what holds each part and what nobody has seen yet: a notification and the badge on a
-desktop. The plan is as it was written on 2026-11-16; [where the result differs](#where-the-result-differs) goes over it.
-[The terminal program status goal](../archive/goals/goal-terminal-program-status.md), whose Phases 1 to 3 this one waited
-for, is done. Owners: the shell (`packages/apack-host/src/features/application/fe/attention.ts`), the window's frame
+desktop, which [the release guide](../../references/RELEASE.md#code-signing--notarization) asks of the next signed
+build. The plan is as it was written on 2026-11-16; [where the result differs](#where-the-result-differs) goes over it.
+[The terminal program status goal](goal-terminal-program-status.md), whose Phases 1 to 3 this one waited for, is done.
+Owners: the shell (`packages/apack-host/src/features/application/fe/attention.ts`), the window's frame
 (`packages/renderer/src/views/attention`), main (`packages/main/src/modules/attention.ts`), and the features in
 `packages/default-setup` that offer it: `terminal`, `agents` and `flows`.
 
@@ -124,10 +125,10 @@ At monorepo `c7d4ec6ce5`:
 - **Windows and focus in main:** `packages/main/src/modules/WindowManager.ts` holds the windows. Nothing asks which of them
   has the focus: a window asks for a notification only while it has none. Nothing sets a dock badge.
 - **Opening a surface from data:** `untypedOpenSurface(ref, event?)`, `@apackdev/sdk/fe`.
-- **Terminal feeder:** what [the first goal](../archive/goals/goal-terminal-program-status.md) adds to
-  the `terminal` feature (`packages/default-setup/src/features/terminal/be/{statuses,system}.ts`): each
-  terminal's status set, its seen mark, and the notification its frontend raises. The Code surface's
-  inbox is `fe/contract.ts:143`; it has no event that shows one terminal by id.
+- **Terminal feeder:** what [the first goal](goal-terminal-program-status.md) adds to the `terminal` feature
+  (`packages/default-setup/src/features/terminal/be/{statuses,system}.ts`): each terminal's status set, its seen mark,
+  and the notification its frontend raises. The Code surface's inbox is `fe/contract.ts:143`; it has no event that shows
+  one terminal by id.
 - **Thread feeder:** an agent's request is a message with an input block, written by
   `sendBlockMessage` (`packages/default-setup/src/features/threads/be/services/chat.ts:80`). It is
   unanswered while the message has no `blockResponse`, which `updateMessageState` (`:228`) writes. The
@@ -262,7 +263,7 @@ Done when: those pass.
 
 ### Phase 4. The feeders
 
-First confirm [the first goal](../archive/goals/goal-terminal-program-status.md)'s Phases 1 to 3 are merged.
+First confirm [the first goal](goal-terminal-program-status.md)'s Phases 1 to 3 are merged.
 
 - Add the Code surface inbox event that shows one terminal by id, and use it as the target.
 - The terminal feeder, by D9. Remove the first goal's frontend notification and its

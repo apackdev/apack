@@ -243,6 +243,11 @@ Controlled by environment variables. Without them, builds are unsigned (fine for
 
 For local signed builds, create `.env.signing` (gitignored) from `.env.signing.example`, then run `npm run build:production:signed`.
 
+**To look at in the next signed build:** a notification of something that needs the person, and how many wait, on the
+app's icon. macOS refuses notifications to the Electron that a checkout runs, and draws the number only for an app that
+may send them, so nobody has seen either on a desktop yet (2026-12-23). A terminal whose program asks for something
+while another app is in front brings up both.
+
 ## CI Workflow
 
 `.github/workflows/build-mac.yml` runs on `macos-26` (Apple Silicon):

@@ -21,10 +21,13 @@ ships and one a person made (`packages/apack-sdk/src/define/flow.ts`). The files
   waits until the write it is said in is committed. A script sends one with `services.flows.emit(name, payload)`, to all
   flows or to one. Every flow that is on and has a trigger for it starts. `app.started` comes once for each start of the
   app, when its first window is open.
-- **A schedule**, a cron expression in the computer's own time zone. `$.event` is then the time it came. The clock looks
-  at least once a minute, since a timer stands still while the computer sleeps. One that came several times during sleep
-  starts the flow once, on waking.
-- **A person**, by Run, or **another flow**, by a `run-flow` step. Both work for a flow that is off.
+- **A schedule**, a cron expression in the computer's own time zone. `$.event` is then `{ at, date, time }`: the moment
+  as a number, the day (`2026-12-23`) and the time of day (`09:00`). The clock looks at least once a minute, since a
+  timer stands still while the computer sleeps. One that came several times during sleep starts the flow once, on
+  waking.
+- **A person**, by Run now, or **another flow**, by a `run-flow` step. Both work for a flow that is off. Where a step
+  reads the event, the person is asked what it carries. They are offered the event of that trigger's last run or, before
+  there was one, an example about the rows that were changed last (`eventToTry`, `run/history.ts`).
 
 A trigger that fires while a run it started is still going on does what its `overlap` says: waits its turn (`queue`,
 unless said otherwise), is dropped (`skip`), or runs beside it (`parallel`).
@@ -60,16 +63,23 @@ other, and each step reads what came before it:
 | The app's data is replaced | Every run ends |
 | The app closes | Every run ends. One it left behind is marked stopped at the next start, and is not taken up again |
 
-Limits against what would never end: a trigger has at most 100 events waiting, or 100 runs beside each other, and says
-which event it missed; flows run each other at most 10 deep; and a chain of flows that start each other by events ends
-after 100.
+What keeps flows from going round for ever, and from filling the memory (`run/engine.ts`, `run/runner.ts`):
+
+- **A run starts none of the triggers that led to it.** A flow that adds a page whenever one is created adds one, and
+  two flows that start each other run once each.
+- **What comes of a run that is over counts as new**, for ten runs of a trigger in a row at most. It may be a call that
+  nobody waited for, or the word of a program that the run was the first to need, such as an agent's server, which goes
+  on working for the person.
+- A trigger has at most 100 events waiting, or 100 runs beside each other. Flows run each other at most 10 deep.
+
+The log names the event that one of these kept from a trigger.
 
 ## What the person is told
 
 A run that started by itself and failed, and what a script says with `services.flows.notify(title, text)`, are in the
 app's list of what needs them (`offers.ts`, `model/notices.ts`) until they have looked at the run it came from. A
 trigger that fails again is there once, with what went wrong last. A flow that is turned off or deleted takes its
-failures out of the list.
+failures out of the list. The list isn't kept: after a restart the history has the run, and nothing asks for attention.
 
 ## The history
 
@@ -80,6 +90,10 @@ flow's run under it. What is too long is cut, and says so. Runs are kept for 30 
 on.
 
 ## Shipped flows
+
+The app comes with three as examples (`packages/default-setup/src/flows/`), each off and each made of steps that a
+person can put together in the editor. What they do with rows, pages and agents are the actions the app comes with
+(`packages/default-setup/src/scripts/`).
 
 A shipped flow is code and has no row until a person turns it on or changes it. The row keeps the document it was made
 from (`overrides`). While the two are the same, what the pack ships goes on being what runs, in its next version too.
