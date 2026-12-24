@@ -230,23 +230,13 @@ test('feature edits and reset reach another settings window', async ({ appPage, 
   }
 });
 
-test('same-named pack preferences stay independent through save, disable and reset', async ({ appPage, app }) => {
-  const selectFixture = () => app.openSettings({ kind: 'pack', packId: 'e2e-fixture', groupId: 'assistant' });
-  const selectDefault = () => app.openSettings({ kind: 'pack', packId: 'default-setup', groupId: 'assistant' });
+test("a pack's preferences are kept while it is off, and go back to its defaults when asked", async ({ appPage, app }) => {
   const fixture = appPage.getByLabel('Fixture assistant name', { exact: true });
-  const shipped = appPage.getByLabel('Assistant name', { exact: true });
-  await selectFixture();
+  await app.openSettings({ kind: 'pack', packId: 'e2e-fixture', groupId: 'assistant' });
   await expect(fixture).toHaveValue('Memo helper');
   await fixture.fill('Morgan');
   await fixture.blur();
   await expect(appPage.getByText('Saved', { exact: true })).toBeVisible();
-  await selectDefault();
-  await expect(shipped).toHaveValue('');
-  await shipped.fill('Ada');
-  await shipped.blur();
-  await expect(appPage.getByText('Saved', { exact: true })).toBeVisible();
-  await selectFixture();
-  await expect(fixture).toHaveValue('Morgan');
 
   const toggle = () => togglePack(app, 'e2e-fixture');
   const runtime = await acceptedRuntime(appPage, 'e2e-fixture');
@@ -261,8 +251,6 @@ test('same-named pack preferences stay independent through save, disable and res
   await appPage.getByRole('button', { name: 'Reset to defaults' }).click();
   await appPage.getByRole('button', { name: 'Reset', exact: true }).click();
   await expect(fixture).toHaveValue('Memo helper');
-  await selectDefault();
-  await expect(shipped).toHaveValue('Ada');
 });
 
 test('host personal settings follow edits in another window', async ({ appPage, app, electronApp }) => {

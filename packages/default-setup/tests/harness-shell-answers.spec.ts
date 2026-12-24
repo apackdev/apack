@@ -5,7 +5,7 @@ import { settles } from '@apackdev/sdk/testing';
 import { startApp, startShell } from '@apackdev/testing/harness';
 import { effectScope } from 'vue';
 import { expect, it } from 'vitest';
-import { answerOf } from './_support/answered.ts';
+import { answered } from './_support/asks.ts';
 import { useFeature } from '#generated/fe.ts';
 
 it('answers a command once the views it changed show it', async () => {
@@ -17,7 +17,7 @@ it('answers a command once the views it changed show it', async () => {
   await settles(() => expect(all.data).toBeDefined());
 
   for (const label of ['One', 'Two', 'Three']) {
-    await answerOf(run.add({ kind: 'action', label }));
+    await answered(run.add({ kind: 'action', label }));
     expect(all.data!.map((script) => script.label)).toContain(label);
   }
   scope.stop();

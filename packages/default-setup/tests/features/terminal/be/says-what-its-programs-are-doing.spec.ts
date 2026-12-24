@@ -12,14 +12,14 @@ import type { AttentionItem, IdOf } from '@apackdev/sdk/define';
 import { defaultShell } from '#features/terminal/be/known-shells.ts';
 import type { TerminalStatus } from '#features/terminal/be/types.ts';
 import { recordingBroker } from './_support/recording-broker.ts';
-import { answered } from '../../../_support/answered.ts';
+import { answered } from '../../../_support/asks.ts';
 import { aTerminal, lastTold, record, running, stopsAfterEach, WINDOW } from './_support/statuses.ts';
 
 stopsAfterEach();
 
 const listed = async (terminalId: string) => {
-  const terminals = answered<Array<{ id: string; statuses?: TerminalStatus[] }>>(
-    await running.app!.ask('terminal', 'LIST', {}, { client: WINDOW }),
+  const terminals = await answered<Array<{ id: string; statuses?: TerminalStatus[] }>>(
+    running.app!.ask('terminal', 'LIST', {}, { client: WINDOW }),
   );
   return terminals.find((terminal) => terminal.id === terminalId);
 };
@@ -94,7 +94,7 @@ describe("what a terminal's programs say they are doing", () => {
       expect.objectContaining({ id: 'build', state: 'done' }),
     ]);
 
-    answered(await running.app!.ask('terminal', 'RESTART', { terminalId }, { client: WINDOW }));
+    await answered(running.app!.ask('terminal', 'RESTART', { terminalId }, { client: WINDOW }));
     await running.app!.nextEmit('code', 'terminal.RESTARTED');
     expect(await listed(terminalId), 'the new shell has said nothing').not.toHaveProperty('statuses');
   });

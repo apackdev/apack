@@ -1,7 +1,7 @@
 <template>
   <SettingsPage :title="title" :description="isIndex ? description : undefined" data-testid="help-reader">
     <template #actions>
-      <IconButton :icon="ArrowLeft" label="Back" :disabled="help.history.length === 0" @click="send({ type: 'HELP.BACK' })" />
+      <IconButton v-if="!isIndex || help.history.length > 0" :icon="ArrowLeft" label="Back" @click="send({ type: 'HELP.BACK' })" />
     </template>
 
     <div class="flex flex-wrap items-center gap-2">

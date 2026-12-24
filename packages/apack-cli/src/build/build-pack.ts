@@ -41,6 +41,7 @@ import { generatePackModules } from './codegen.ts';
 import { bundleDslDefs } from './dsl-defs.ts';
 import { bundlePackFE, findFEEntry } from './fe-bundler.ts';
 import { isGenerated, replaceGenerated } from './generated-files.ts';
+import { keptDslDefs, type KeptDefinitions } from './kept-definitions.ts';
 import { bundleDefinedPack, writeTypedDoors } from './pack-definition.ts';
 import { loadPackModules } from './pack-modules.ts';
 import { refusePackRuleViolations } from './pack-rules.ts';
@@ -54,7 +55,7 @@ export interface PackBuildOptions {
   frontend?: boolean;
   /** Minified and without source maps, as a pack is published */
   release?: boolean;
-  /** Build, codegen included, although nothing changed */
+  /** Build, codegen and the script editors' definitions included, although nothing changed */
   force?: boolean;
 }
 
@@ -159,14 +160,14 @@ export async function buildPack(
     );
   }
 
-  const definitions = await attempt(
+  const defs = await attempt(
     'definitions',
     async () => {
-      const bundled = await bundleDslDefs(root, manifest);
-      used(bundled.read);
-      return bundled.definitions;
+      const made: KeptDefinitions = dev && !force ? await keptDslDefs(root, manifest, inputs) : await bundleDslDefs(root, manifest);
+      used(made.read);
+      return made;
     },
-    (bundled) => Object.keys(bundled).join(', '),
+    ({ definitions, kept }) => (kept ? 'kept: nothing they are made from changed' : Object.keys(definitions).join(', ')),
   );
 
   const entryPoint = findFEEntry(root);
@@ -194,7 +195,7 @@ export async function buildPack(
   await stage('seal', () => {
     const snapshot: PackSnapshot = {
       ...declared!,
-      ...(definitions && Object.keys(definitions).length > 0 && { dslDefinitions: definitions }),
+      ...(defs && Object.keys(defs.definitions).length > 0 && { dslDefinitions: defs.definitions }),
     };
     const file = path.join(staged, PACK_LAYOUT.snapshot);
     fs.mkdirSync(path.dirname(file), { recursive: true });

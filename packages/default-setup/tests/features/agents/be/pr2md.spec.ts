@@ -2,7 +2,9 @@
 import { beforeEach, expect, it, onTestFinished } from 'vitest';
 import { settles } from '@apackdev/sdk/testing';
 import { slash } from '#features/agents/be/slash.ts';
-import { chatQueries, threadQueries } from '#features/threads/be/repository/index.ts';
+import { listArtifacts, readArtifact } from '#features/threads/be/artifacts.ts';
+import { threadQueries } from '#features/threads/be/repository/index.ts';
+import type { IdOf } from '@apackdev/sdk/define';
 import { ownSecrets } from '#generated/settings.ts';
 import { signInWith } from '../../pullRequests/be/_support/github-sign-in.ts';
 import { pullRequestNode, startGitHubApiStandIn, type RecordedRequest } from '../../pullRequests/be/_support/github-api-stand-in.ts';
@@ -73,7 +75,7 @@ async function pr2md(text = '') {
     if (last.sender === 'user' || last.text.endsWith('…')) throw new Error(`Nothing came of it yet: ${last.text}`);
     return last.text;
   });
-  return { answer, kept: chatQueries.threadArtifacts(thread) };
+  return { answer, kept: listArtifacts(thread).map(({ id }) => readArtifact(id as IdOf)!) };
 }
 
 it('keeps the pull request of the branch with the thread, with all that was said of it', async () => {

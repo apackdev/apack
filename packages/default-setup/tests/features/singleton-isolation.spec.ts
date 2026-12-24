@@ -6,7 +6,7 @@ import { settingsOf } from '#generated/settings.ts';
 import { terminalSystem } from '#features/terminal/be/system.ts';
 import type { TerminalInfo } from '#features/terminal/be/types.ts';
 import { recordingBroker } from './terminal/be/_support/recording-broker.ts';
-import { answered } from '../_support/answered.ts';
+import { answered } from '../_support/asks.ts';
 
 function assertPlainJson(value: unknown, path = 'root'): void {
   if (value === null || value === undefined || typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
@@ -58,7 +58,7 @@ describe('the terminals', () => {
     // App #1 creates a terminal, rings bell, and opens a rewind
     const app1 = await startApp({ systems: ['terminal'] });
     await app1.connect();
-    const term1 = answered<TerminalInfo>(await app1.ask('terminal', 'CREATE', { title: 'first' }, { client: 'c-1' }));
+    const term1 = await answered<TerminalInfo>(app1.ask('terminal', 'CREATE', { title: 'first' }, { client: 'c-1' }));
     broker.happens(term1.session!, { kind: 'bell' });
     await app1.settle();
     const bells1 = app1
@@ -67,7 +67,7 @@ describe('the terminals', () => {
       .map((e) => (e as unknown as { data: { bellId: string } }).data.bellId);
     expect(bells1).toEqual([`${term1.id}#1`]);
 
-    answered(await app1.ask('terminal', 'REWIND', { terminalId: term1.id, cols: 80, rows: 24 }, { client: 'c-1' }));
+    await answered(app1.ask('terminal', 'REWIND', { terminalId: term1.id, cols: 80, rows: 24 }, { client: 'c-1' }));
     expect(broker.rewound[0]!.closed).toBe(false);
 
     // Stopping App #1 closes view-only rewinds, but NEVER terminates live PTY broker sessions
@@ -79,10 +79,10 @@ describe('the terminals', () => {
     settingsOf('code').set({ path: ['restoreTerminals'], value: false });
     const app2 = await startApp({ systems: ['terminal'] });
     await app2.connect();
-    const listed2 = answered<TerminalInfo[]>(await app2.ask('terminal', 'LIST', {}, { client: 'c-2' }));
+    const listed2 = await answered<TerminalInfo[]>(app2.ask('terminal', 'LIST', {}, { client: 'c-2' }));
     expect(listed2).toEqual([]);
 
-    const term2 = answered<TerminalInfo>(await app2.ask('terminal', 'CREATE', { title: 'second' }, { client: 'c-2' }));
+    const term2 = await answered<TerminalInfo>(app2.ask('terminal', 'CREATE', { title: 'second' }, { client: 'c-2' }));
     broker.happens(term2.session!, { kind: 'bell' });
     await app2.settle();
     const bells2 = app2

@@ -11,7 +11,7 @@ test("this pack's pages are among the user's, and its slash command in the chat"
   await tree.press('ArrowRight');
   await expect(tree.getByRole('treeitem', { name: 'memo-list' })).toHaveAttribute('aria-level', '2');
 
-  const composer = appPage.locator('[data-onboarding-id="agent-chat-input"] .ProseMirror');
+  const composer = appPage.getByRole('form', { name: 'New message' }).locator('.ProseMirror');
   await composer.click();
   await composer.pressSequentially('/memo-l');
   await expect(appPage.getByRole('option', { name: '/memo-list' })).toContainText('Lists the memos with a tag');

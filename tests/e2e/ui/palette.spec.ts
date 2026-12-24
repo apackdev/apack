@@ -58,7 +58,7 @@ test('goes to a file of the folder that is open in Code, by the keys that are fo
     await app.send(CODE, { type: 'SET_BASE_DIRECTORY', path: folder, fromUserNavigation: false });
 
     await appPage.keyboard.press('ControlOrMeta+p');
-    await expect(fieldOf(appPage)).toHaveAttribute('placeholder', 'Search Code');
+    await expect(fieldOf(appPage)).toHaveAttribute('placeholder', 'Search');
     await appPage.keyboard.type('src title');
     const found = appPage.getByRole('option');
     await expect(found).toHaveCount(1);

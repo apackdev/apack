@@ -5,7 +5,7 @@
  * fingerprint walks it (dot-prefixed entries being skipped), and `electron-builder.mjs` leaves it out of the installed app.
  */
 
-/** The pack-relative working directory: the build's lock and staging, codegen's record, archives, driving output */
+/** The pack-relative working directory: the build's lock and staging, codegen's record, kept definitions, archives, driving output */
 export const PACK_WORK_DIR = '.apack';
 
 /**

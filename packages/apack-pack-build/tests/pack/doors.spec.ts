@@ -44,7 +44,7 @@ describe('the listing a door is written from', () => {
     write('src/features/notes/entities.ts');
     write('src/features/notes/flow-events.ts');
     write('src/features/notes/be/contract.ts');
-    write('src/features/boards/feature.ts');
+    write('src/features/boards/feature.ts', "export const boards = defineFeature({ description: 'Boards' });");
     write('src/features/later/feature.ts');
     write('src/features/shared/format.ts');
     expect(listPack(root)).toEqual({
@@ -53,10 +53,24 @@ describe('the listing a door is written from', () => {
       workers: [],
       unlisted: ['later'],
       features: [
-        { id: 'boards', entities: false, settings: false, flowEvents: false, systemContract: false, surfaceContract: false },
-        { id: 'notes', entities: true, settings: false, flowEvents: true, systemContract: true, surfaceContract: false },
+        { id: 'boards', stores: undefined, settings: false, flowEvents: false, systemContract: false, surfaceContract: false },
+        { id: 'notes', stores: 'entities.ts', settings: false, flowEvents: true, systemContract: true, surfaceContract: false },
       ],
     });
+  });
+
+  it.each([
+    ["defineFeature({ description: 'Notes', entities: { Note } })", 'feature.ts'],
+    ["defineFeature({ description: 'Notes', relations })", 'feature.ts'],
+    ['defineFeature({ ...shared })', 'feature.ts'],
+    ['defineFeature(shared)', 'feature.ts'],
+    ["defineFeature({ description: 'Notes', views: { all: () => [] }, attention() {} })", undefined],
+  ])('knows from its text whether a feature stores anything: %s', (definition, stores) => {
+    write('pack.ts', "export default definePack({ id: 'my-pack', features: { notes } });");
+    write('src/features/notes/feature.ts', `export const notes = ${definition};`);
+    expect(listPack(root).features[0].stores).toBe(stores);
+    const door = typedDoors(listPack(root))['src/__generated__/ears.ts'];
+    expect(door.includes('features/notes')).toBe(stores !== undefined);
   });
 
   it('has the workers the pack names, which are a door of their own', () => {
@@ -76,12 +90,14 @@ describe('the listing a door is written from', () => {
     expect(Object.values(typedDoors(listPack(root))).join('')).not.toContain('undefined');
   });
 
-  it('is of a pack whose features have no flow events, and whose compiler may refuse a type that nothing uses', () => {
+  it('is of a pack that stores nothing and has no flow events, and whose compiler may refuse a type that nothing uses', () => {
     write('pack.ts', "export default definePack({ id: 'my-pack', features: { notes } });");
-    write('src/features/notes/feature.ts');
-    const events = typedDoors(listPack(root))['src/__generated__/events.ts'];
+    write('src/features/notes/feature.ts', "export const notes = defineFeature({ description: 'Notes' });");
+    const doors = typedDoors(listPack(root));
+    const events = doors['src/__generated__/events.ts'];
     expect(events).toContain('interface FlowEvents {}');
     expect(events).toContain("import type { PackSends } from '@apackdev/sdk/generated';");
+    expect(doors['src/__generated__/ears.ts']).toContain("import type { PackEars, SchemaOf } from '@apackdev/sdk/generated';");
   });
 
   it.each([

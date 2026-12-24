@@ -63,6 +63,10 @@ the app loads it once `pack dev` has ended. `--dev --frontend` bundles it for th
 dev server. `--release` minifies and leaves out source maps. `--codegen` stops after codegen, and `--force` builds
 although nothing changed.
 
+The definitions take most of a development build's time, so `--dev` keeps the ones the last such build made until something
+they are made from changes (`kept-definitions.ts`): a file TypeScript read for them, which files the pack has, what is
+installed. Any other build, and one with `--force`, makes them.
+
 `NODE_ENV` is `production` for every build, whatever started it: the Vue compiler and others are published in two halves
 and choose by it as they load.
 

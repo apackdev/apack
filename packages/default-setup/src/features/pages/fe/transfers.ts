@@ -8,7 +8,7 @@ import type { PagePlace } from '../tree.ts';
 
 type Run = ReturnType<typeof useFeature<'pages'>>['run'];
 
-export const EXPORT_HELP = 'They are written as Markdown files, with their pictures, into a new folder in the one you choose.';
+export const EXPORT_HELP = 'Each page becomes a Markdown file, with its pictures, in a new folder in the one you choose.';
 export const IMPORT_HELP =
   'Each Markdown file in the folder becomes a page, and each folder in it a page with others under it. Pages that were exported from here are updated.';
 

@@ -19,7 +19,3 @@ export interface PackServices {
   pages: typeof pagesService;
   scripts: typeof scripts;
 }
-
-declare module '@apackdev/sdk/define' {
-  interface ScriptServices extends PackServices {}
-}

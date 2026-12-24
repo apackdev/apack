@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { startApp } from '@apackdev/testing/harness';
 import { recordingBroker } from './_support/recording-broker.ts';
-import { answered } from '../../../_support/answered.ts';
+import { answered } from '../../../_support/asks.ts';
 import { TERMINAL_PALETTES, terminalColors } from '#features/terminal/be/colors.ts';
 import type { TerminalInfo } from '#features/terminal/be/types.ts';
 import { services } from '@apackdev/sdk/services';
@@ -35,7 +35,7 @@ describe('creating a terminal', () => {
     const app = await startApp({ systems: ['terminal'] });
     await app.connect();
 
-    const opened = answered<TerminalInfo>(await app.ask('terminal', 'CREATE', { title: 'one' }, { client: WINDOW }));
+    const opened = await answered<TerminalInfo>(app.ask('terminal', 'CREATE', { title: 'one' }, { client: WINDOW }));
     await app.settle();
 
     // The mock is live, which the inert `vi.mock` it replaced never was: a real session would have spawned

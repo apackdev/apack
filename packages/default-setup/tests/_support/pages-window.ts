@@ -62,9 +62,10 @@ export const click = (element: Element, given: MouseEventInit = {}): boolean =>
 const menuItems = () => [...document.querySelectorAll<HTMLElement>('[role^="menuitem"]')];
 const labelOf = (item: HTMLElement) => item.textContent!.trim();
 
-/** Opens the menu of a button, or of a row in a tree, and answers what it has */
+/** Opens the menu of a button, of a row in a tree, or of the space beside its rows, and answers what it has */
 export async function openMenu(from: HTMLElement): Promise<string[]> {
-  if (from.matches('[role="treeitem"]')) from.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+  if (from.matches('[role="treeitem"], [role="tree"]'))
+    from.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
   else {
     from.focus();
     await press('Enter');

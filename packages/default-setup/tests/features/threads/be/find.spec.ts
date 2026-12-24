@@ -3,7 +3,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startApp, type TestApp } from '@apackdev/testing/harness';
 import type { ThreadHit } from '#features/threads/be/find.ts';
-import { snippetOf, threadCommands, threadQueries, chatCommands } from '#features/threads/be/repository/index.ts';
+import { threadCommands, threadQueries, chatCommands } from '#features/threads/be/repository/index.ts';
+import { snippetOf } from '#features/threads/be/repository/search.ts';
 
 let app: TestApp;
 beforeEach(async () => {

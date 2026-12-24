@@ -56,7 +56,7 @@ export function findOpenRequest(messageId: IdOf, blockId: IdOf): AskedOfUser | u
   return turn && open && request ? { turn, open, request } : undefined;
 }
 
-export function requestIn(blockId: IdOf): AgentRequest | undefined {
+function requestIn(blockId: IdOf): AgentRequest | undefined {
   const props = query.ids(blockId).ofType('Block').pickOne(['props'])?.props as RequestBlockProps | undefined;
   return props?.request;
 }

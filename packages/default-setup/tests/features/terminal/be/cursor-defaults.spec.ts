@@ -6,14 +6,14 @@ import { getTestSettings, resetTestData, startApp } from '@apackdev/testing/harn
 import { recordingBroker } from './_support/recording-broker.ts';
 import { cursorDefaultsOf } from '../../../../src/features/terminal/be/sessions.ts';
 import { settingsOf } from '#generated/settings.ts';
-import { answered } from '../../../_support/answered.ts';
+import { answered } from '../../../_support/asks.ts';
 import type { TerminalInfo } from '#features/terminal/be/types.ts';
 
 const CODE = 'default-setup/code';
 const WINDOW = 'c-main';
 
 async function openATerminal(app: Awaited<ReturnType<typeof startApp>>) {
-  const opened = answered<TerminalInfo>(await app.ask('terminal', 'CREATE', { title: 'one' }, { client: WINDOW }));
+  const opened = await answered<TerminalInfo>(app.ask('terminal', 'CREATE', { title: 'one' }, { client: WINDOW }));
   await app.settle();
   return opened.id;
 }
