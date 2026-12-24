@@ -134,7 +134,7 @@ function actionsOf({ hash, parents }: Commit): RowAction[] {
       ? [
           { label: 'Reword this commit…', icon: Pencil, run: () => send({ type: 'START_REWORD', hash }) },
           {
-            label: 'Squash into the previous commit, keeping its message',
+            label: 'Squash into previous, keeping its message',
             icon: FoldVertical,
             run: () => send({ type: 'REWRITE', hash, action: 'squash' }),
           },

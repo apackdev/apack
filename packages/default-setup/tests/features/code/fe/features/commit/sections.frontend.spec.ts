@@ -43,7 +43,7 @@ it('offers of a commit only what git can do with it, and more of one that is in 
   await openLog();
   expect(rows('Commits')).toEqual(['commit bbbbbbb2', 'commit aaaaaaa1', 'commit ccccccc3']);
 
-  const ANEW = ['Reword this commit…', 'Squash into the previous commit, keeping its message', 'Drop this commit'];
+  const ANEW = ['Reword this commit…', 'Squash into previous, keeping its message', 'Drop this commit'];
   const ELSEWHERE = 'Cherry-pick this commit';
   expect(await menuOf('Commits', 'commit aaaaaaa1')).toEqual(expect.arrayContaining(ANEW));
   await press('Escape');
