@@ -1,3 +1,4 @@
+import { shallowReactive } from 'vue';
 // oxlint-disable-next-line apack/terminal-view -- this is that module
 import type {
   BrokerSessionSource,
@@ -11,13 +12,13 @@ import type {
   Theme,
   ViewportHint,
 } from '@apackdev/terminal-view';
-
-/** A command the shell marked, as the view holds it: a host draws its command blocks from these without importing the view */
-export type { Command };
 import { hostClock, onHostDispose, sessionNumber, terminalViews, type TerminalViewStream } from '@apackdev/sdk/fe';
 import type { TerminalInfo } from '../features/terminal/state.ts';
 import { currentTheme, onThemeChange } from '@apackdev/ui/theme';
 import { TERMINAL_COLORS } from './terminal-colors.ts';
+
+/** A command the shell marked, as the view holds it: a host lists them without importing the view */
+export type { Command };
 
 /**
  * **The feature's seam to what draws its terminals.** Every view the code surface has is here, and this is
@@ -71,7 +72,7 @@ const MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator
  * terminal's own policy (`shell:open-terminal-link`). Not the in-app browser: the policy refuses what the browser would
  * take, and a refusal is the main process's to log.
  */
-export function openProgramLink(url: string): void {
+function openProgramLink(url: string): void {
   void window.electronAPI?.shell.openTerminalLink(url).catch(() => false);
 }
 
@@ -181,6 +182,20 @@ export function viewSettingsOf(settings: { cursorInactiveStyle?: string; linkPre
   };
 }
 
+/**
+ * What there is to show of a terminal beside its rows. It is kept with the terminal and is reactive, so a host that is
+ * mounted later shows what the one before it did, and none has to be told how things stand.
+ */
+export interface ShownTerminal {
+  /** Whether it goes on with its output, as it does until somebody scrolls back */
+  following: boolean;
+  hasSelection: boolean;
+  /** The commands the shell has marked, oldest first */
+  commands: readonly Command[];
+  /** Those whose output is folded away, by id: a view that is made again folds them again */
+  folded: ReadonlySet<number>;
+}
+
 interface PoolEntry {
   terminalId: string;
   /** The terminal as it was last described, which is what its view is drawn again from */
@@ -199,10 +214,7 @@ interface PoolEntry {
   attachedContainer: HTMLElement | null;
   /** What the host showing this terminal asked to hear. Replaced by each host that attaches */
   handlers: TerminalAttachmentHandlers;
-  /** The commands whose output is folded away, by id: kept with the entry so a view made again folds them again */
-  folded: Set<number>;
-  /** Whether the view was following its output when the last host let go, which the next one starts from */
-  following: boolean;
+  shown: ShownTerminal;
   /** It could not be drawn: the connection for it ended and was not made again (`lost`), or what draws it did not load */
   unreachable: boolean;
   /** Says the find bar's count again, while one is open over this terminal */
@@ -232,10 +244,6 @@ export interface TerminalAttachment {
   find(): void;
   /** Copies what the last finished command printed, answering whether there was one */
   copyLastOutput(): Promise<boolean>;
-  /** Whether the shell has marked any command, which is what the command actions need */
-  hasCommands(): boolean;
-  /** The commands the shell has marked, as the view last heard them, oldest first */
-  commands(): readonly Command[];
   /** Copies what one command printed, answering whether there was any to copy */
   copyCommand(command: Command): Promise<boolean>;
   /**
@@ -243,8 +251,6 @@ export interface TerminalAttachment {
    * decides what that means, which for a command with effects is the person's to choose here.
    */
   rerun(text: string): void;
-  /** Whether a command's output is folded away in the terminal */
-  isFolded(command: Command): boolean;
   /** Folds a command's output away, or shows it again: its header is one row where the output starts */
   setFolded(command: Command, folded: boolean): void;
   /** Only where the user asked for it: an attach is not a request */
@@ -262,15 +268,10 @@ export interface TerminalAttachment {
   release(): void;
 }
 
-/** What a host wants to hear about. Each is optional: a host that does not draw a control does not ask */
+/** What happens in a terminal that its host has to act on. How the terminal is, a host reads (`ShownTerminal`) */
 export interface TerminalAttachmentHandlers {
-  onSelectionChange?(hasSelection: boolean): void;
-  /** Whether the session is following its output, which a host draws a scroll control from */
-  onFollowingChange?(following: boolean): void;
   /** A path a program printed was clicked: the file it names, and where in it when the program said */
   onOpenPath?(path: string, at: { line: number; column: number } | undefined): void;
-  /** The commands the shell has marked, each time they are heard: the list a host draws its command blocks from */
-  onCommands?(commands: readonly Command[]): void;
 }
 
 /** The session a terminal is drawn from while its shell runs. One that ended is not drawn again: its last screen stays */
@@ -453,7 +454,7 @@ class TerminalPool {
     }
     const replaced = entry.session !== undefined;
     // A command's number is its session's own
-    entry.folded.clear();
+    entry.shown.folded = new Set();
     this.draw(entry, info);
     if (replaced) this.say(entry, restartedNotice(info.pid), 'restarted');
     else this.say(entry, null);
@@ -519,10 +520,11 @@ class TerminalPool {
       ...(clock && { clock }),
       onKey: (event) => this.shortcut(entry, event),
       onFollowingChange: (following) => {
-        entry.following = following;
-        entry.handlers.onFollowingChange?.(following);
+        entry.shown.following = following;
       },
-      onSelectionChange: (selected) => entry.handlers.onSelectionChange?.(selected),
+      onSelectionChange: (selected) => {
+        entry.shown.hasSelection = selected;
+      },
       // Output moved what an open find bar counts: the match it is on, how many, or whether there are more
       onFound: () => entry.recount?.(),
       // A URL from a terminal is whatever a program printed, so it goes through the app's own policy for
@@ -537,7 +539,7 @@ class TerminalPool {
       linkPreview: this.viewSettings.linkPreview,
       onCommands: (commands) => {
         this.applyFolds(entry);
-        entry.handlers.onCommands?.(commands);
+        entry.shown.commands = commands;
       },
     });
     view.element.dataset.apackTerminal = entry.terminalId;
@@ -549,10 +551,7 @@ class TerminalPool {
       for (const drawn of this.entries.values()) drawn.view?.setTheme(theme);
     });
     // It begins at the end of its output, wherever the one before was scrolled to
-    if (!entry.following) {
-      entry.following = true;
-      entry.handlers.onFollowingChange?.(true);
-    }
+    Object.assign(entry.shown, { following: true, hasSelection: false, commands: view.commands } satisfies Partial<ShownTerminal>);
     if (!entry.attachedContainer) return;
     view.mount(entry.wrapper);
     if (this.toFocus === entry.terminalId) this.focus(entry.terminalId);
@@ -583,7 +582,9 @@ class TerminalPool {
   private applyFolds(entry: PoolEntry): void {
     if (!entry.view) return;
     const folds = entry.view.commands
-      .filter(({ id, outputLine, endLine }) => entry.folded.has(id) && outputLine !== null && endLine !== null && endLine - 1 > outputLine)
+      .filter(
+        ({ id, outputLine, endLine }) => entry.shown.folded.has(id) && outputLine !== null && endLine !== null && endLine - 1 > outputLine,
+      )
       .map(({ outputLine, endLine }) => ({ first: outputLine!, last: endLine! - 1 }))
       .sort((a, b) => a.first - b.first);
     // The view refuses overlapping folds by throwing, and that throw would surface inside the shell's command callback.
@@ -772,19 +773,19 @@ class TerminalPool {
   }
 
   /**
-   * The entry for a terminal, made the first time it is asked for.
+   * Has a terminal drawn, and answers with what there is to show of it: the same for as long as the terminal is there.
    *
    * **A host's description is used only where the surface has given none.** A host is mounted with the
    * terminal as it was when its tab was made, and the surface says what becomes of every terminal
    * (`describe`, `syncProcesses`) — so what a host holds can name a session that has ended,
    * and drawing that would put a dead screen over a terminal whose shell is running.
    */
-  ensure(described: TerminalInfo): PoolEntry {
+  ensure(described: TerminalInfo): Readonly<ShownTerminal> {
     const info = this.latest.get(described.id) ?? described;
     const existing = this.entries.get(info.id);
     if (existing) {
       this.follow(existing, info);
-      return existing;
+      return existing.shown;
     }
     const wrapper = document.createElement('div');
     wrapper.style.cssText = 'position:relative;height:100%;width:100%';
@@ -805,15 +806,14 @@ class TerminalPool {
       notice,
       attachedContainer: null,
       handlers: {},
-      following: true,
+      shown: shallowReactive({ following: true, hasSelection: false, commands: [], folded: new Set<number>() }),
       unreachable: false,
-      folded: new Set(),
       recount: null,
     };
     this.entries.set(info.id, entry);
     this.draw(entry, info);
     if (info.exited) this.say(entry, exitedNotice(info, info.exited.code), 'ended');
-    return entry;
+    return entry.shown;
   }
 
   /**
@@ -839,7 +839,6 @@ class TerminalPool {
       entry.view?.mount(entry.wrapper);
     }
     if (this.toFocus === terminalId) this.focus(terminalId);
-    handlers.onFollowingChange?.(entry.following);
 
     return {
       terminalId,
@@ -852,13 +851,10 @@ class TerminalPool {
       clear: () => entry.view?.clear(),
       find: () => this.openFind(entry),
       copyLastOutput: () => this.copyLastOutput(entry),
-      hasCommands: () => (entry.view?.commands.length ?? 0) > 0,
-      commands: () => entry.view?.commands ?? [],
       copyCommand: (command) => entry.view?.copyCommand(command) ?? Promise.resolve(false),
-      isFolded: (command) => entry.folded.has(command.id),
       setFolded: (command, folded) => {
-        if (folded) entry.folded.add(command.id);
-        else entry.folded.delete(command.id);
+        const others = [...entry.shown.folded].filter((id) => id !== command.id);
+        entry.shown.folded = new Set(folded ? [...others, command.id] : others);
         this.applyFolds(entry);
       },
       rerun: (text) => {
@@ -893,10 +889,6 @@ class TerminalPool {
   /** Whether this window has the terminal on its screen */
   isShown(terminalId: string): boolean {
     return Boolean(this.entries.get(terminalId)?.attachedContainer);
-  }
-
-  isFollowingOutput(terminalId: string): boolean {
-    return this.entries.get(terminalId)?.following ?? true;
   }
 
   /** The terminal is gone: its view with it */

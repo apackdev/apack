@@ -9,7 +9,6 @@ import pluginVue from 'eslint-plugin-vue';
  */
 export const NOT_ON_THE_KIT: Readonly<Record<string, readonly string[]>> = {
   'rework/code': [
-    'packages/default-setup/src/features/code/fe/canvas/TerminalView.vue',
     'packages/default-setup/src/features/code/fe/composables/useTerminalActions.ts',
     'packages/default-setup/src/features/code/fe/features/explorer/constants.ts',
     'packages/default-setup/src/features/code/fe/features/terminal/**',

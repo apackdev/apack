@@ -78,6 +78,20 @@ describe("what a terminal's program says off its screen", () => {
     h.send({ type: 'terminal.CLOSED', data: { terminalId: 't-1' } });
     expect(activity()).toEqual({});
   });
+
+  // A program that died has nobody left to say that it is no longer at 40 percent
+  it('goes as the terminal is restarted, but for a name, which the new shell may have told by then', async () => {
+    const { h, activity } = await started();
+    for (const terminalId of ['t-1', 't-2']) {
+      h.send({ type: 'terminal.PROGRESS', data: { terminalId, state: 'running', percent: 40 } });
+      h.send({ type: 'terminal.BELL', data: { terminalId, bellId: `${terminalId}#1` } });
+      h.send({ type: 'terminal.NOTIFIED', data: { terminalId, notificationId: `${terminalId}#2`, title: 'Build', body: 'half way' } });
+    }
+    h.send({ type: 'terminal.TITLED', data: { terminalId: 't-1', title: 'me@devbox' } });
+    const other = activity()['t-2'];
+    h.send({ type: 'terminal.RESTARTED', data: aTerminal('t-1') });
+    expect(activity()).toEqual({ 't-1': { title: 'me@devbox' }, 't-2': other });
+  });
 });
 
 describe('a terminal that keeps running', () => {

@@ -132,14 +132,14 @@ test('the commands a shell runs are marked, and text on its screen is found', as
   await type(appPage, terminalId, 'echo mar$((1+1))ked\n');
   await expect.poll(() => screen(appPage, terminalId)).toContain('mar2ked');
 
-  const copyOutput = appPage.locator('[data-terminal-menu="copy-output"]');
+  const copyOutput = appPage.getByRole('menuitem', { name: 'Copy last command output' });
   await expect(async () => {
     await terminal.click({ button: 'right' });
     await expect(copyOutput).toBeVisible();
-    await expect(copyOutput, 'no finished command reached the window').not.toHaveAttribute('data-disabled');
+    await expect(copyOutput, 'no finished command reached the window').toBeEnabled();
   }).toPass();
 
-  await appPage.locator('[data-terminal-menu="find"]').click();
+  await appPage.getByRole('menuitem', { name: 'Find…' }).click();
   const find = appPage.locator('[data-terminal-find]');
   await find.locator('input').fill('mar2ked');
   await expect(find.locator('[data-terminal-find-count]')).toHaveText(/^1 of \d+$/);
@@ -158,7 +158,7 @@ test('a terminal keeps its screen when its shell is replaced, and can be looked 
   await expect.poll(() => screen(appPage, terminalId)).toContain('bef2ore');
 
   await terminal.click({ button: 'right' });
-  await appPage.locator('[data-terminal-menu="rewind"]').click();
+  await appPage.getByRole('menuitem', { name: 'Rewind…' }).click();
   const lookingBack = appPage.locator('[data-terminal-rewind]');
   await expect(lookingBack).toBeVisible();
   await expect.poll(() => lookedBackAt(appPage)).toContain('bef2ore');
@@ -172,7 +172,7 @@ test('a terminal keeps its screen when its shell is replaced, and can be looked 
   await expect(lookingBack).toHaveCount(0);
 
   await terminal.click({ button: 'right' });
-  await appPage.getByRole('menuitem', { name: 'Restart Terminal' }).click();
+  await appPage.getByRole('menuitem', { name: 'Restart terminal' }).click();
   await expect(
     appPage
       .locator(`[data-apack-terminal="${terminalId}"] ~ [data-terminal-notice="restarted"], [data-terminal-notice="restarted"]`)
