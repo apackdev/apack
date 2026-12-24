@@ -1,6 +1,11 @@
 <template>
   <ContextMenu :items="menuItems" :label="`Actions for the recording of ${nameOfTerminal(terminalInfo)}`">
-    <section :aria-label="`Recording of ${nameOfTerminal(terminalInfo)}`" class="absolute inset-0 z-panel flex flex-col bg-surface">
+    <!-- eslint-disable-next-line vuejs-accessibility/no-static-element-interactions -- Escape, whatever in it has the focus -->
+    <section
+      :aria-label="`Recording of ${nameOfTerminal(terminalInfo)}`"
+      class="absolute inset-0 z-panel flex flex-col bg-surface"
+      @keydown.esc="close"
+    >
       <TerminalNotice
         of="recording"
         :terminal-info="{}"
@@ -9,7 +14,8 @@
         @dismiss="attachment?.dismissNews()"
       />
       <div class="relative min-h-0 flex-1 px-2 py-1">
-        <div ref="container" class="h-full"></div>
+        <!-- No program takes Tab here, so it goes on to what is under the recording -->
+        <div ref="container" class="h-full" @keydown.capture.tab.stop></div>
         <TerminalFindBar ref="findBar" class="absolute right-2 top-2 z-panel" :shown="shown" :terminal="attachment" />
       </div>
       <div class="flex items-center gap-3 border-t border-line px-3 py-2">
