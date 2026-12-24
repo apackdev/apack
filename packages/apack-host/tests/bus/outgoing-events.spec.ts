@@ -62,8 +62,8 @@ afterEach(() => {
 describe('an event a system sends to a surface', () => {
   // Where it goes travels beside the event, so a field of the event's own is never taken for it
   it('reaches the client exactly as sent, a surfaceId field of its own included', async () => {
-    await send({ to: 'memo-pack/memos', event: { type: 'MEMO_ADDED', id: 'memo-1', surfaceId: 'default-setup/notes' } });
-    expect(delivered()).toEqual([{ to: 'memo-pack/memos', event: { type: 'MEMO_ADDED', id: 'memo-1', surfaceId: 'default-setup/notes' } }]);
+    await send({ to: 'memo-pack/memos', event: { type: 'MEMO_ADDED', id: 'memo-1', surfaceId: 'default-setup/pages' } });
+    expect(delivered()).toEqual([{ to: 'memo-pack/memos', event: { type: 'MEMO_ADDED', id: 'memo-1', surfaceId: 'default-setup/pages' } }]);
   });
 
   it('is delivered when the surface declares it', async () => {

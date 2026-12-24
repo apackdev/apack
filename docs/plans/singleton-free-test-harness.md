@@ -42,12 +42,12 @@ lookup per-execution with Node's `AsyncLocalStorage` bound to the `using` handle
 let app: TestApp;
 beforeEach(async () => {
   resetTestData(); // forgetting one reset leaks across tests
-  app = await startApp({ systems: ['notes'] });
+  app = await startApp({ systems: ['memos'] });
 });
 afterEach(() => app.stop());
 
-it('saves a note', async () => {
-  await app.send('notes', { type: 'SAVE', text: 'hi' });
+it('saves a memo', async () => {
+  await app.send('memos', { type: 'SAVE', text: 'hi' });
   await app.settle();
   // asserts against the one engine and the one bus the module holds
 });
@@ -57,11 +57,11 @@ it('saves a note', async () => {
 
 ```ts
 // Zero top-level side effects. Zero afterEach boilerplate.
-it('saves a note', async () => {
-  using app = createTestApp({ systems: ['notes'] });
+it('saves a memo', async () => {
+  using app = createTestApp({ systems: ['memos'] });
 
-  await app.tell('notes', { type: 'SAVE', text: 'hi' });
-  expect(app.state('notes').data.count).toBe(1);
+  await app.tell('memos', { type: 'SAVE', text: 'hi' });
+  expect(app.state('memos').data.count).toBe(1);
   // Scope exit deterministically disposes kernel, timers, views, listeners, and temp store
 });
 ```

@@ -116,9 +116,12 @@
           Too many matches to show them all. Narrow the search to find the rest.
         </p>
 
-        <!-- Progress -->
-        <div v-if="search?.at === 'searching' && searchResults.length > 0" class="p-4 text-sm text-neutral-400">
-          <div class="mb-1">Searching... {{ searchResults.length }} files</div>
+        <!-- Progress. Until a search has begun, what the one before it found stays -->
+        <div
+          v-if="search?.at === 'searching' || (isDue && searchResults.length === 0 && !search?.data.searchError)"
+          class="p-4 text-sm text-neutral-400"
+        >
+          <div class="mb-1">Searching...{{ searchResults.length > 0 ? ` ${searchResults.length} files` : '' }}</div>
           <div class="text-xs truncate text-neutral-500">{{ searchResults.at(-1)?.path }}</div>
         </div>
 
@@ -179,12 +182,7 @@
         </div>
 
         <!-- No Results -->
-        <EmptyState
-          v-else-if="searchQuery && search?.at !== 'searching'"
-          :icon="Search"
-          title="No results found"
-          subtitle="Try a different search term"
-        />
+        <EmptyState v-else-if="searchQuery" :icon="Search" title="No results found" subtitle="Try a different search term" />
 
         <!-- Initial State -->
         <EmptyState v-else :icon="Search" title="Search files" subtitle="Enter a search term to find in files" />
@@ -280,6 +278,12 @@ const searchPlaceholder = computed(() => {
 
 // Methods
 let searchTimeout: ReturnType<typeof setTimeout> | null = null;
+/** A search for what is in the box begins in a moment, once nothing more was typed */
+const isDue = ref(false);
+const forgetDue = () => {
+  if (searchTimeout) clearTimeout(searchTimeout);
+  isDue.value = false;
+};
 
 /** The text last searched for from this box */
 let searched = searchQuery.value;
@@ -288,13 +292,13 @@ watch(
   () => search.value?.data.searchQuery ?? '',
   (query) => {
     if (query === searched) return;
-    if (searchTimeout) clearTimeout(searchTimeout);
+    forgetDue();
     searched = searchQuery.value = query;
   },
 );
 
 const performSearch = () => {
-  if (searchTimeout) clearTimeout(searchTimeout);
+  forgetDue();
 
   // Always sync current pattern values to state before searching
   updateOptions();
@@ -308,7 +312,9 @@ const performSearch = () => {
     return;
   }
 
+  isDue.value = true;
   searchTimeout = setTimeout(() => {
+    isDue.value = false;
     expandedResults.value.clear();
     visibleFileCount.value = FILE_PAGE_SIZE;
     searched = searchQuery.value;

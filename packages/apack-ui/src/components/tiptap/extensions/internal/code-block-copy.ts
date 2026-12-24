@@ -1,7 +1,7 @@
 import { h, render } from 'vue';
 import { CodeBlock } from '@tiptap/extension-code-block';
-import CopyButton from '../../../design/CopyButton.vue';
-import { codeHighlight } from '../internal/code-highlight.ts';
+import CopyButton from '../../../../design/CopyButton.vue';
+import { codeHighlight } from '../../internal/code-highlight.ts';
 
 /** A code block with its colours and a button that copies it, in a wrapper around the <pre>: the text itself stays in <code> */
 export const CodeBlockCopy = CodeBlock.extend({

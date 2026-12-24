@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { createAppDriver, launchApp, waitForAppReady, type LaunchedApp } from '@apackdev/testing';
-import { PAGES, panelOf, rowOf, textOf, titleOf, treeOf } from '../pages-window.ts';
+import { PAGES, panelOf, roomUnderTree, rowOf, textOf, titleOf, treeOf } from '../pages-window.ts';
 
 /** Makes a page and types into it, as a person does: its name first, which is selected, and then its text */
 async function write(page: Page, name: string, words: string) {
@@ -45,6 +45,7 @@ test('a page outlives the app, moves under another, and comes back from the tras
     await rowOf(page, 'Bread').click();
     await expect(titleOf(page)).toHaveValue('Bread');
     await expect(textOf(page)).toHaveText('Flour, water and time');
+    expect(await roomUnderTree(page), 'it takes the rest of the panel, and has nothing to scroll there').toBe(0);
 
     await rowOf(page, 'Bread').click();
     await treeOf(page).press('Alt+ArrowRight');

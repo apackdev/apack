@@ -175,7 +175,11 @@ async function goOn(page: Page) {
   await page.keyboard.press('Escape');
   await page.locator('[data-apack-terminal][data-terminal-drawn]').last().locator('textarea').focus(SOON);
   await page.keyboard.press('Enter');
+  await foldTerminals(page);
 }
+
+/** In a narrow window an open terminal leaves the lists over it no height */
+const foldTerminals = (page: Page) => press(page, 'TERMINAL');
 
 /** Gives a command other keys, on the page that lists them */
 async function record(page: Page, command: string, keys: string) {
@@ -344,6 +348,7 @@ export const SCENES: readonly Scene[] = [
         .last()
         .waitFor({ ...SOON, state: 'attached' });
     },
+    leave: foldTerminals,
   },
   { at: 'default-setup/code', name: 'go to a file', open: (page) => palette(page, 'station', 'ControlOrMeta+p') },
   { at: 'default-setup/code', name: 'needs you', open: haveProgramWait, leave: goOn },
@@ -431,6 +436,16 @@ export const SCENES: readonly Scene[] = [
     },
   },
   { at: 'default-setup/pages', name: 'new', open: (page) => press(page, 'New page'), opensMore: true },
+  {
+    at: 'default-setup/pages',
+    name: 'menu of the space under them',
+    async open(page) {
+      const tree = page.getByRole('tree', { name: 'Pages' });
+      const { height } = (await tree.boundingBox(SOON))!;
+      await tree.click({ ...SOON, button: 'right', position: { x: 60, y: height - 8 } });
+      await page.getByRole('menuitem', { name: 'Page', exact: true }).waitFor(SOON);
+    },
+  },
 
   { at: 'host/developer', name: 'rows', open: (page) => openRow(page, /^Action/), opensMore: true },
   { at: 'host/developer', name: 'one row', open: openFirstRow },

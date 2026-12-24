@@ -191,7 +191,7 @@ describe('the in-page bridge', () => {
     const { session, emit } = sessionWith();
     await session.ready();
 
-    emit({ type: 'SELECT_SURFACE', event: { surface: 'default-setup/notes' } });
+    emit({ type: 'SELECT_SURFACE', event: { surface: 'default-setup/pages' } });
     emit({ type: 'SOMETHING_ELSE', event: {} });
 
     expect(drained(session.drainEvents()).events.map((e) => e.type)).toEqual(['SELECT_SURFACE', 'SOMETHING_ELSE']);
@@ -346,19 +346,19 @@ describe('reload', () => {
 describe('reading and using the page', () => {
   it("answers with a surface's published state, and says when it is not running", async () => {
     const { session } = sessionWith({
-      evaluateExpression: async () => ({ running: true, state: { notes: ['welcome'] } }),
+      evaluateExpression: async () => ({ running: true, state: { pages: ['welcome'] } }),
     });
 
-    expect(await session.surface('default-setup/notes')).toEqual({ ok: true, value: { running: true, state: { notes: ['welcome'] } } });
+    expect(await session.surface('default-setup/pages')).toEqual({ ok: true, value: { running: true, state: { pages: ['welcome'] } } });
   });
 
   it('reads one path into that state when asked for one', async () => {
     const { session, expressions } = sessionWith();
-    await session.surface('default-setup/notes', 'notes.length');
+    await session.surface('default-setup/pages', 'pages.length');
 
     const read = expressions.at(-1)!;
-    expect(read, 'the ref is quoted into the expression rather than interpolated raw').toContain('"default-setup/notes"');
-    expect(read).toContain('"notes.length"');
+    expect(read, 'the ref is quoted into the expression rather than interpolated raw').toContain('"default-setup/pages"');
+    expect(read).toContain('"pages.length"');
   });
 
   it('clicks, fills and presses', async () => {
@@ -567,8 +567,8 @@ describe('asking the app', () => {
   it('sends a system an event, and answers with why the app would not take it', async () => {
     const { session, send } = sessionWith();
 
-    expect(await session.system('default-setup/notes', { type: 'CREATE_NOTE' })).toEqual({ ok: true, value: null });
-    expect(send).toHaveBeenCalledWith('default-setup/notes', { type: 'CREATE_NOTE' });
+    expect(await session.system('default-setup/pages', { type: 'CREATE_PAGE' })).toEqual({ ok: true, value: null });
+    expect(send).toHaveBeenCalledWith('default-setup/pages', { type: 'CREATE_PAGE' });
 
     send.mockRejectedValue(new Error('No "default-setup/gone" system is running'));
     expect(await session.system('default-setup/gone', { type: 'X' })).toEqual({
@@ -626,9 +626,9 @@ describe('wait', () => {
 
   it('waits on a surface arriving instead, when that is what was asked', async () => {
     const { session, waitForState, waitForSurface } = sessionWith();
-    await session.wait({ surface: 'default-setup/notes' });
+    await session.wait({ surface: 'default-setup/pages' });
 
-    expect(waitForSurface).toHaveBeenCalledWith('default-setup/notes', undefined);
+    expect(waitForSurface).toHaveBeenCalledWith('default-setup/pages', undefined);
     expect(waitForState).not.toHaveBeenCalled();
   });
 

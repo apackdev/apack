@@ -44,7 +44,7 @@ const links = createLogger('links');
  * by its own settings (a tab of its own, or the system's browser); with no surface in that role, the system's browser.
  *
  * **The scheme is checked here, before either branch** (S4). A URL reaching this function is untrusted text —
- * a note, a model's answer, a pack's UI — and only the external branch used to check it, so `javascript:` or
+ * a page, a model's answer, a pack's UI — and only the external branch used to check it, so `javascript:` or
  * `file:` was refused by the system browser and handed straight to an in-app tab. The rule is
  * `webUrlProblem`, the same one `openExternalUrl` applies. A refusal is logged without the query, which may
  * carry a token, and opens nothing: the link is data the app was given, not a caller's mistake to throw at.

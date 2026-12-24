@@ -197,7 +197,7 @@ Machine-readable sidecars are also written for timeline tooling:
 tail -f ~/Library/Logs/apack/app-events.log
 ```
 
-This is a JSONL sidecar for backend/in-app log events emitted through the app event bus. It survives renderer crashes and is useful when the in-app Logs surface is unavailable.
+What the server and the packs logged, one JSON object to a line. The Logs page of Developer shows this file and the two above; when no window opens, read them here.
 
 For a terminal-captured production run, use:
 
@@ -215,19 +215,8 @@ npm run diagnostics:packaged
 
 The command creates `diagnostics/production/<timestamp>/` with production logs, recent crash reports, process state, selected app metadata, bundled API hash, and git status.
 
-If the UI disappears or Force Quit does not show the app, check for orphaned API child processes:
-
-```bash
-ps -axo pid,ppid,stat,lstart,command | rg 'apack|packages/server/dist/server.js'
-```
-
-An orphaned API child looks like `apack .../packages/server/dist/server.js` with parent PID `1`. Kill it before relaunching:
-
-```bash
-kill -9 <pid>
-```
-
-The app also performs this orphan cleanup automatically before spawning a new packaged API child.
+After a crash nothing of the app is left to end by hand: the server is a utility process, which ends itself once the app that
+started it is gone, and the terminals' sessions end with the main process, which holds them open.
 
 ## Versioning & Changelog
 

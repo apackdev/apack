@@ -145,6 +145,28 @@ it('opens canonical entity IDs independently of reference type and ignores missi
   expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'OPEN_ENTITY', id: 'Thread-one' });
 });
 
+it('is chosen by a plain press where the text can be typed in, and says there how it is opened', () => {
+  const on = (platform: string) => vi.stubGlobal('navigator', { platform, userAgent: navigator.userAgent });
+  on('MacIntel');
+  const written = editor(content(reference('Thread-one'), reference(null)));
+  const [pill, broken] = written.view.dom.querySelectorAll<HTMLElement>('.reference-pill');
+  const saidBy = (element: HTMLElement) => {
+    element.dispatchEvent(new MouseEvent('mouseenter'));
+    return element.title;
+  };
+  expect(saidBy(pill), 'a plain press opens it').toBe('');
+  written.setEditable(true);
+  expect(saidBy(pill)).toBe('⌘-click to open');
+  expect(saidBy(broken), 'it leads nowhere').toBe('');
+  on('Win32');
+  expect(saidBy(pill)).toBe('Ctrl-click to open');
+
+  pill.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  expect(send).not.toHaveBeenCalled();
+  pill.dispatchEvent(new MouseEvent('click', { bubbles: true, ctrlKey: true }));
+  expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'OPEN_ENTITY', id: 'Thread-one' });
+});
+
 it('delivers the updated target from an existing node view', () => {
   const original = editor(content(reference('Thread-one')));
   const view = original.view.dom.querySelector('.reference-pill')!;

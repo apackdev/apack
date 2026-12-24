@@ -84,8 +84,9 @@ export function isKept(what: string, threads: readonly Thread[]): boolean {
 const update = (what: string, threads: readonly Thread[], changes: Partial<ThreadFields>): Promise<boolean> =>
   told(what, threads, ...threads.map(({ id }) => change(id, changes)));
 
-export const tellFailure = (what: string, threads: readonly Thread[], { message }: { message: string }): void =>
+export function tellFailure(what: string, threads: readonly Thread[], { message }: { message: string }): void {
   notify({ kind: 'error', title: `Couldn’t ${what} ${named(threads)}`, text: message });
+}
 
 /** Answers whether all of it was done, and says so where it wasn't */
 async function told(

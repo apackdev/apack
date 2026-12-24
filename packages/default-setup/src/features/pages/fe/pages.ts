@@ -43,6 +43,19 @@ function createPages() {
   const tree = computed(() => treeOf(all.value));
   const tags = view.tags();
   const inTrash = view.trash();
+  /** What takes away the notice that a page is in the trash, by the page. It offers to undo that, so it goes when the page is out */
+  const trashNotices = new Map<PageId, () => void>();
+  watch(
+    () => inTrash.data ?? [],
+    (now, before) => {
+      const still = new Set(now.map(({ id }) => id));
+      for (const { id } of before) {
+        if (still.has(id)) continue;
+        trashNotices.get(id)?.();
+        trashNotices.delete(id);
+      }
+    },
+  );
 
   /** The rows that are open in the tree, by their names */
   const expanded = ref<string[]>(JSON.parse(stored.get('expanded') ?? '[]') as string[]);
@@ -180,12 +193,13 @@ function createPages() {
       const isFolder = ids.some((id) => tree.value.page(id)?.path !== undefined);
       const trashed = await told(run.trash({ ids }));
       if (!trashed.ok) return;
-      notify({
+      const takeAway = notify({
         kind: 'info',
         title,
         ...(isFolder && { text: 'The folder and its files stay on the disk.' }),
         action: { label: 'Undo', run: () => void told(run.restore({ ids })) },
       });
+      for (const id of ids) trashNotices.set(id, takeAway);
     },
 
     restore: (ids: PageId[]) => told(run.restore({ ids })),

@@ -34,7 +34,7 @@ await runCommand(async () => {
   const { '--runs': runs, '--busy': busy } = own as { '--runs': number; '--busy': number };
   const kept = path.resolve('node_modules/.cache/apack-stress', new Date().toISOString().replace(/[:.]/g, '-'));
   fs.mkdirSync(kept, { recursive: true });
-  console.log(`${[file, ...args].join(' ')}: ${runs} runs while ${busy} cores are held busy`);
+  console.log(`${[file, ...args].join(' ')}: ${runs} times, with ${busy} of the machine's cores kept busy`);
 
   await using _loops = holdCores(busy);
   let failed = 0;

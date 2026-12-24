@@ -1,4 +1,5 @@
 import { openEntity } from '@apackdev/sdk/fe';
+import { primaryModifierIsMeta } from '@apackdev/sdk/utils/pure';
 import type { EARS } from '@apackdev/sdk';
 import { Node, mergeAttributes } from '@tiptap/core';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
@@ -104,20 +105,29 @@ export const ReferenceNode = Node.create({
         icon.replaceChildren(createIconSvg(currentNode.attrs.refType));
       });
 
+      const target = (): EARS.EntityId | undefined => {
+        const refId: unknown = currentNode.attrs.refId;
+        return typeof refId === 'string' && refId.includes('-') ? (refId as EARS.EntityId) : undefined;
+      };
       const onClick = (event: MouseEvent) => {
         if (editor.isEditable && !event.metaKey && !event.ctrlKey) return;
 
-        const refId = currentNode.attrs.refId as string;
-
-        if (typeof refId === 'string' && refId.includes('-')) openEntity(refId as EARS.EntityId);
+        const id = target();
+        if (id) openEntity(id);
+      };
+      // Where the text can be typed in a plain press only chooses it, and nothing else says how it is opened
+      const onEnter = () => {
+        dom.title = editor.isEditable && target() ? `${primaryModifierIsMeta() ? '⌘' : 'Ctrl'}-click to open` : '';
       };
       dom.addEventListener('click', onClick);
+      dom.addEventListener('mouseenter', onEnter);
 
       return {
         dom,
         destroy() {
           stopDeclarations();
           dom.removeEventListener('click', onClick);
+          dom.removeEventListener('mouseenter', onEnter);
         },
         update(updatedNode) {
           if (updatedNode.type.name !== 'reference') return false;

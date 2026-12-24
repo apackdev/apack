@@ -9,7 +9,7 @@
     <Dialog
       v-model:open="isComparing"
       title="Which of the two?"
-      description="On the left what is stored now, on the right what you typed."
+      description="Lines marked − are what is stored now, lines marked + are what you typed."
       size="lg"
     >
       <DiffEditor
