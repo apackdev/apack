@@ -1,6 +1,6 @@
 <template>
   <div>
-    <LoadState inset :of="usage" what="the usage" />
+    <LoadState inset :of="usage" what="usage" />
     <UsageReport v-if="usage.data" :usage="usage.data" :name-of="nameOf" @open-thread="openEntity" />
   </div>
 </template>

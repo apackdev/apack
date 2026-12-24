@@ -80,7 +80,7 @@ async function pr2md(text = '') {
 
 it('keeps the pull request of the branch with the thread, with all that was said of it', async () => {
   const { answer, kept } = await pr2md();
-  expect(answer).toBe("**PR #7: Add the thing** is in the thread's dashboard.");
+  expect(answer).toBe("Saved **PR #7: Add the thing** to this thread's artifacts.");
   expect(kept).toMatchObject([{ type: 'markdown', title: 'PR #7: Add the thing' }]);
   expect(kept[0].content).toBe(
     `# PR #7: Add the thing
@@ -118,7 +118,7 @@ it('takes one by its number, and one of another repository by its address', asyn
   expect(requests.map(({ body }) => body.variables)).toContainEqual(expect.objectContaining({ owner: 'octo', name: 'repo', number: 12 }));
   await pr2md('https://github.com/harbour/tides/pull/3/files');
   expect(requests.at(-1)!.body.variables).toMatchObject({ owner: 'harbour', name: 'tides', number: 3 });
-  expect((await pr2md('the last one')).answer).toMatch(/^It is `\/pr2md .+`\.$/);
+  expect((await pr2md('the last one')).answer).toMatch(/^Usage: `\/pr2md .+`$/);
 });
 
 it('says that the branch has none, and why it could not be read', async () => {

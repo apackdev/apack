@@ -51,13 +51,13 @@ function write(into: HTMLInputElement, text: string) {
 
 it('says that the one used last is taken, once the one that was chosen is turned off', async () => {
   const stored = await open({ defaultAgent: 'codex', oneOffAgent: 'codex' });
-  expect(byRole('combobox', 'Agent of new threads').textContent).toContain('Codex');
+  expect(byRole('combobox', 'Agent for new threads').textContent).toContain('Codex');
 
   inside('Codex', '[role="switch"]').click();
   await vi.runAllTimersAsync();
 
-  expect(byRole('combobox', 'Agent of new threads').textContent).toContain('The one used last (Claude Code)');
-  expect(byRole('combobox', 'Agent of short answers').textContent).toContain('The one of new threads (Claude Code)');
+  expect(byRole('combobox', 'Agent for new threads').textContent).toContain('Last used (Claude Code)');
+  expect(byRole('combobox', 'Agent for short answers').textContent).toContain('Same as new threads (Claude Code)');
   // It is the one again as soon as it can be chosen again
   expect(stored()).toMatchObject({ defaultAgent: 'codex', agents: { codex: { off: true } } });
 });
@@ -65,7 +65,7 @@ it('says that the one used last is taken, once the one that was chosen is turned
 it('leaves one that can be chosen, and says why', async () => {
   await open({ agents: { codex: { off: true } } });
   expect(inside('Claude Code', '[role="switch"]').matches(':disabled')).toBe(true);
-  expect(agent('Claude Code').textContent).toContain('At least one has to be');
+  expect(agent('Claude Code').textContent).toContain('At least one agent must be enabled');
   expect(inside('Codex', '[role="switch"]').matches(':disabled')).toBe(false);
 });
 
@@ -99,7 +99,7 @@ it('looks for an agent where the user just wrote that it is', async () => {
   let lookedAt: unknown;
   check.mockImplementation(async () => {
     lookedAt = stored();
-    return { ok: false, failure: { kind: 'not-there', message: 'Codex was not found at "/opt/codex"' } };
+    return { ok: false, failure: { kind: 'not-there', message: `Codex wasn't found at "/opt/codex"` } };
   });
   write(field('Codex', 'Program'), '/opt/codex');
   byRole('button', 'Check Codex').click();
@@ -107,7 +107,7 @@ it('looks for an agent where the user just wrote that it is', async () => {
 
   expect(check).toHaveBeenCalledExactlyOnceWith({ agent: 'codex' });
   expect(lookedAt).toMatchObject({ agents: { codex: { program: '/opt/codex' } } });
-  expect(inside('Codex', '[role="status"]').textContent).toContain('Codex was not found at "/opt/codex"');
+  expect(inside('Codex', '[role="status"]').textContent).toContain(`Codex wasn't found at "/opt/codex"`);
   expect(agent('Codex').textContent).toContain('install-codex');
 
   // It was not looked for where the user writes that it is now

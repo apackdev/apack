@@ -7,20 +7,20 @@
       :agent="agent"
       :is-only="on.length === 1 && on[0] === agent.id"
     />
-    <ActionRow class="py-5" label="New threads" help="The agent that a new thread talks to.">
+    <ActionRow class="py-5" label="Agent for new threads" help="The agent that new threads start with.">
       <Select
-        label="Agent of new threads"
+        label="Agent for new threads"
         hide-label
-        :options="choices(newThreads ? 'The one used last' : `The one used last (${ofNewThreads})`)"
+        :options="choices(newThreads ? 'Last used' : `Last used (${ofNewThreads})`)"
         :model-value="newThreads"
         @update:model-value="(id) => (id ? settings.set({ path: ['defaultAgent'], value: id }) : settings.reset(['defaultAgent']))"
       />
     </ActionRow>
-    <ActionRow class="pt-5" label="Short answers" help="The agent that writes commit messages, database queries and recaps.">
+    <ActionRow class="pt-5" label="Agent for short answers" help="Writes commit messages, database queries and recaps.">
       <Select
-        label="Agent of short answers"
+        label="Agent for short answers"
         hide-label
-        :options="choices(`The one of new threads (${ofNewThreads})`)"
+        :options="choices(`Same as new threads (${ofNewThreads})`)"
         :model-value="ifOn(settings.value.value?.oneOffAgent)"
         @update:model-value="(id) => (id ? settings.set({ path: ['oneOffAgent'], value: id }) : settings.reset(['oneOffAgent']))"
       />

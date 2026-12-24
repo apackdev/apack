@@ -30,10 +30,11 @@ export const claudeCode: AgentProvider = {
 
   async rewindFiles({ ref, cwd }, turnRef) {
     const [message] = turnRef.split('/');
-    if (!message) throw new Error('Claude Code never said what it calls this message');
+    if (!message) throw new Error("Claude Code didn't give this message an ID");
     const said = await runAgent(claude, ['-p', '--resume', idOf(ref), '--rewind-files', message], { cwd, env: claudeEnv });
     // Where it does not find the session it ends all the same, and says nothing
-    if (!said.includes('Files rewound to state at message')) throw new Error('Claude Code kept no copy of the files as they were then');
+    if (!said.includes('Files rewound to state at message'))
+      throw new Error('Claude Code has no copy of the files from before this message');
   },
 
   sessions: {

@@ -94,7 +94,7 @@ function converse(
   const completed = (status: 'completed' | 'interrupted' | 'failed', error = problem) => {
     current = undefined;
     if (status === 'interrupted') end({ outcome: 'stopped' });
-    else if (status === 'failed') fail(error ?? 'Codex did not say what went wrong');
+    else if (status === 'failed') fail(error ?? "Codex didn't say what went wrong");
     else if (planning && made && !stopped) {
       asked.set(PLAN, PLAN);
       sink.request(PLAN, { kind: 'plan', plan: made });
@@ -199,7 +199,10 @@ function optionsOf(
 ): TurnOptions {
   const model = settings.model || runsOn.model;
   const effort = settings.effort || runsOn.effort;
-  if (!model && planning) throw new Error('Codex did not say which model it runs on, which it has to be told to plan');
+  if (!model && planning)
+    throw new Error(
+      "Codex didn't say which model it uses, and it can't plan without one. Choose a model in the thread's session settings.",
+    );
   return {
     cwd,
     ...(model && { model }),

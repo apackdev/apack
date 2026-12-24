@@ -57,7 +57,7 @@ function questionsFor(questions: CodexQuestion[]): AskedRequest {
   if (questions.some(({ isSecret }) => isSecret)) {
     return {
       kind: 'input',
-      title: 'Codex needs something from you',
+      title: 'Codex needs your input',
       fields: questions.map(({ id, question, isSecret, options }) => ({
         id,
         label: question,

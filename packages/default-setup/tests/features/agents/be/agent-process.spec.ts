@@ -66,7 +66,7 @@ describe('an agent run once', () => {
       await writeFile(file, '', { mode: 0o600 });
       settingsOf('agents').set({ path: ['agents', 'node'], value: { program: file } });
       await expect(runAgent(node, [])).rejects.toThrow(
-        `Node was not found at "${file}". Install it with \`brew install node\`, or set its path in Settings.`,
+        `Node wasn't found at "${file}". Install it with \`brew install node\`, or set its program in Settings → Agents.`,
       );
     } finally {
       await rm(folder, { recursive: true });
@@ -74,11 +74,11 @@ describe('an agent run once', () => {
   });
 
   it('says that the folder is gone, and not that the agent is', async () => {
-    await expect(runAgent(node, [], { cwd: '/no/such/folder' })).rejects.toThrow('The folder /no/such/folder is not there any more');
+    await expect(runAgent(node, [], { cwd: '/no/such/folder' })).rejects.toThrow('The folder /no/such/folder no longer exists');
   });
 
   it('fails when no answer has come in the time it was given', async () => {
-    await expect(runAgent(node, waits, { timeoutMs: 200 })).rejects.toThrow('Node did not answer in 0 seconds');
+    await expect(runAgent(node, waits, { timeoutMs: 200 })).rejects.toThrow("Node didn't answer within 0 seconds");
   });
 
   it("fails with the caller's reason when the caller stops it", async () => {
@@ -128,7 +128,7 @@ describe('an agent talked to', () => {
     agent.kill();
     const end = await agent.gone;
     expect(end).toMatchObject({ signal: 'SIGKILL' });
-    expect(describeEnd(node, end)).toBe('Node was ended by SIGKILL');
+    expect(describeEnd(node, end)).toBe('Node was stopped by SIGKILL');
   });
 
   /** A program that does nothing, past where a test left waiting on it fails, and then ends by itself */

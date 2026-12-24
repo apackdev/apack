@@ -146,7 +146,7 @@ describe('the app server', () => {
 
   it('takes one turn of a session at a time, whoever asks for the second', async () => {
     const waiting = await turn('wait go');
-    await expect(turn('say one', { ref: waiting.ref })).rejects.toThrow('has a turn going on in another thread');
+    await expect(turn('say one', { ref: waiting.ref })).rejects.toThrow('is in use in another thread');
     work.fakes.release('go');
     expect(await waiting.ended).toEqual({ outcome: 'done' });
     expect(await (await turn('say one', { ref: waiting.ref })).ended).toEqual({ outcome: 'done' });
@@ -281,7 +281,7 @@ describe('what it asks', () => {
     const request = questions(question('token', [], { isSecret: true }), question('region', ['EU', 'US']));
     expect(requestFor(request, () => [])).toEqual({
       kind: 'input',
-      title: 'Codex needs something from you',
+      title: 'Codex needs your input',
       fields: [
         { id: 'token', label: 'The token?', secret: true },
         {

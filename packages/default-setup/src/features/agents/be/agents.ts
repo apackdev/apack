@@ -58,7 +58,7 @@ export interface Sent {
 export type Refusing<Kinds extends string> = Pick<CommandScope<Kinds>, 'refuse'>;
 
 /** What a thread is called that begins with `text`, which is Markdown */
-export const topicFrom = (text: string): string => shortened(inOneLine(text), 40) || 'New Thread';
+export const topicFrom = (text: string): string => shortened(inOneLine(text), 40) || 'New thread';
 
 /** A thread, and its session with the agent it talks to from now on */
 export interface Place {
@@ -78,9 +78,9 @@ export function placeFor(
   { refuse }: Refusing<'gone' | 'no-agent'>,
 ): Place {
   const found = threadId ? query.ids(threadId).ofType('Thread').pickOne(['agent', 'plan']) : undefined;
-  if (threadId && !found) throw refuse('gone', 'That thread was deleted');
+  if (threadId && !found) throw refuse('gone', 'This thread was deleted');
   const provider = agent ?? found?.agent ?? agentOfNewThreads().id;
-  if (!PROVIDERS.some(({ id }) => id === provider)) throw refuse('no-agent', `There is no agent "${provider}". Choose another one`);
+  if (!PROVIDERS.some(({ id }) => id === provider)) throw refuse('no-agent', `There's no agent "${provider}". Choose another one.`);
   const plans = plan ?? plansNext(found);
 
   const thread = threadId ?? threadCommands.create({ topic: topicFrom(said), instructions: '' }).id;
@@ -145,7 +145,7 @@ export function unqueue({ messageId }: { messageId: IdOf }, { refuse }: Refusing
   const id = query.ids(messageId).ofType('Message').pickOne(['turn'])?.turn;
   const turn = id && turnById(id);
   if (!turn) return;
-  if (turn.state !== 'queued') throw refuse('under-way', 'Its turn has begun. Stop it instead');
+  if (turn.state !== 'queued') throw refuse('under-way', 'The agent has already started on this message. Stop it instead.');
   cancelQueued([turn]);
 }
 
@@ -163,7 +163,7 @@ export interface Answered {
 /** Answers something an agent asked */
 export function answer({ messageId, blockId, response }: AnswerArgs, { refuse }: Refusing<'gone' | 'invalid'>): Answered {
   const asked = findOpenRequest(messageId, blockId);
-  if (!asked) throw refuse('gone', 'Nothing waits for this answer any more');
+  if (!asked) throw refuse('gone', 'The agent is no longer waiting for this answer');
   const problem = refusalOfAnswer(asked.request, response);
   if (problem) throw refuse('invalid', problem);
   return transact(() => act(asked, response));
@@ -215,7 +215,7 @@ export function workFrom(folder: string): void {
 /** Has a thread of its own carry a plan out, whose agent starts from the plan alone */
 function carryOutAfresh(session: IdOf, { plan, settings }: PlanRequest): IdOf {
   const { provider, cwd, worktreeOf, addDirs, settings: changed } = sessionById(session)!;
-  const { id: thread } = threadCommands.create({ topic: headingOf(plan) ?? 'Implementation Plan', instructions: '' });
+  const { id: thread } = threadCommands.create({ topic: headingOf(plan) ?? 'Implementation plan', instructions: '' });
   threadCommands.markAsVisited(thread);
   write(thread).setMany({ agent: provider, plan: false });
   const own = addSession({ thread, provider, cwd, worktreeOf, addDirs, settings: { ...changed, ...settings } });

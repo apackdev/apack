@@ -24,21 +24,21 @@ const ofMessage = {
 export const flowEvents = {
   'user.message': object(ofMessage, { label: 'You sent a message', help: 'In a chat with an agent.' }),
   'user.command': object(
-    { ...ofMessage, command: text({ help: 'Its name, without the slash' }), text: text({ help: 'What followed its name' }) },
-    { label: 'You typed a command', help: 'In a chat, after a slash.' },
+    { ...ofMessage, command: text({ help: 'The command, without the slash' }), text: text({ help: 'What you typed after the command' }) },
+    { label: 'You used a slash command', help: 'In a chat with an agent.' },
   ),
-  'agent.turn.started': object(ofTurn, { label: 'An agent began', help: 'It works on what it was told.' }),
+  'agent.turn.started': object(ofTurn, { label: 'An agent started a turn', help: 'It begins to work on a message.' }),
   'agent.turn.asked': object(
     { ...ofTurn, request: choice({ options: ['permission', 'plan', 'question', 'input', 'folder'] }) },
-    { label: 'An agent asked', help: 'It waits for you to answer.' },
+    { label: 'An agent needs you', help: 'It is waiting for your answer.' },
   ),
   'agent.turn.ended': object(
     { ...ofTurn, outcome: choice({ options: ['done', 'stopped', 'failed'] }), error: optional(text()) },
-    { label: 'An agent ended', help: 'It is done, was stopped, or failed.' },
+    { label: 'An agent finished a turn', help: 'It is done, was stopped, or failed.' },
   ),
   'thread.fork': object(
     { sourceThreadId: threadId, sourceMessageId: id('Message'), newThreadId: threadId },
-    { label: 'A thread was forked', help: 'A new one goes on from one of its messages.' },
+    { label: 'A thread was forked', help: 'A new thread continues from one of its messages.' },
   ),
   'thread.revert': object(
     {
@@ -47,6 +47,6 @@ export const flowEvents = {
       kind: choice({ options: ['revert', 'rewind', 'summarize'] }),
       deletedMessageIds: list(text()),
     },
-    { label: 'A thread was taken back', help: 'To before a message, with its files or without, or summed up from it on.' },
+    { label: 'A conversation was reverted or summarized', help: 'From one of its messages on. Reverting may include the files.' },
   ),
 };

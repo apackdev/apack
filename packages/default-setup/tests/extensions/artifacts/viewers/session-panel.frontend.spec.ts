@@ -211,7 +211,7 @@ describe('a setting', () => {
       },
     ],
     codex: [
-      { setting: 'approvals', to: 'auto_review', by: () => choose('radio', 'Its reviewer'), shown: () => isChecked('Its reviewer') },
+      { setting: 'approvals', to: 'auto_review', by: () => choose('radio', 'Auto-review'), shown: () => isChecked('Auto-review') },
       { setting: 'sandbox', to: 'read-only', by: () => choose('radio', 'Read only'), shown: () => isChecked('Read only') },
       {
         setting: 'network',
@@ -267,7 +267,7 @@ describe('a setting', () => {
     await open([rowOf('claude-code')]);
     expect(isChecked('Edits')).toBe(true);
     expect(isChecked('Ask')).toBe(false);
-    expect(byRole('combobox', 'Effort').textContent).toContain("Claude Code's own choice");
+    expect(byRole('combobox', 'Effort').textContent).toContain("Claude Code's default");
   });
 
   it.each([
@@ -293,7 +293,7 @@ describe('a setting', () => {
     const goal: AgentGoal = { text: 'Every spec passes', state: 'active', turns: 3 };
     await open([rowOf('codex', { goal, set: { sandbox: 'read-only' } })]);
     expect(text()).toContain("SandboxFolderThis can't be changed while the agent works on its goal.");
-    expect(text()).toContain("ApprovalsIts reviewerThis can't be changed while the agent works on its goal.");
+    expect(text()).toContain("ApprovalsAuto-reviewThis can't be changed while the agent works on its goal.");
     expect(has('radio', 'Read only')).toBe(false);
     expect(has('switch', 'Network')).toBe(true);
 

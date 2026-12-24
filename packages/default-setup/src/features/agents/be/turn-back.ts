@@ -58,7 +58,7 @@ export function revert(
 /** Has the agent that answered last sum up what was said from a message on. What was said before that stays as it is */
 export function summarize({ threadId, messageId }: TurnBackArgs, scope: Refusing<'gone' | 'nothing'>): void {
   const last = cutAt({ threadId, messageId }, scope).dropped.findLast(({ ref }) => ref !== undefined);
-  if (!last) throw scope.refuse('nothing', 'There is nothing to sum up: no agent has answered since that message');
+  if (!last) throw scope.refuse('nothing', 'Nothing to summarize: no agent has replied since that message');
   const { text } = query.ids(messageId).ofType('Message').pickOne(['text'])!;
   transact(() => {
     stop({ threadId });
@@ -78,7 +78,7 @@ export function summarize({ threadId, messageId }: TurnBackArgs, scope: Refusing
 
 function cutAt({ threadId, messageId }: TurnBackArgs, { refuse }: Refusing<'gone'>) {
   const cut = cutThread(threadId, messageId, 'before');
-  if (!cut) throw refuse('gone', 'That message is not in the thread any more');
+  if (!cut) throw refuse('gone', 'This message is no longer in the thread');
   return cut;
 }
 
@@ -86,10 +86,10 @@ function cutAt({ threadId, messageId }: TurnBackArgs, { refuse }: Refusing<'gone
 async function putFilesBack(session: AgentSession, turnRef: string): Promise<void> {
   const provider = providerOf(session.provider);
   try {
-    if (!provider.rewindFiles) throw new Error(`${provider.name} keeps no copies of them.`);
+    if (!provider.rewindFiles) throw new Error(`${provider.name} doesn't keep copies of them.`);
     await provider.rewindFiles({ ...inputOf(session), ref: session.ref! }, turnRef);
     tell('code', { type: 'CHECK_FOR_EXTERNAL_CHANGES' });
   } catch (error) {
-    chat.sendSystemMessage({ threadId: session.thread, text: `⚠️ The files could not be put back. ${errorMessage(error)}` });
+    chat.sendSystemMessage({ threadId: session.thread, text: `⚠️ Couldn't restore the files. ${errorMessage(error)}` });
   }
 }

@@ -475,12 +475,12 @@ describe('an answer on its way', () => {
   });
 
   it('says so when it came too late, and asks no more', async () => {
-    doors.ask.mockResolvedValue({ ok: false, failure: { kind: 'gone', message: 'Nothing waits for this answer any more' } });
+    doors.ask.mockResolvedValue({ ok: false, failure: { kind: 'gone', message: 'The agent is no longer waiting for this answer' } });
     const { root, props } = await show(ONE);
     await choose('SQLite', 'radio');
     await settle();
     expect(prompts.notices).toEqual([
-      { kind: 'warning', title: 'Your answer came too late', text: 'Nothing waits for this answer any more' },
+      { kind: 'warning', title: 'Your answer came too late', text: 'The agent is no longer waiting for this answer' },
     ]);
     expect(buttons()).toEqual([]);
 
@@ -491,7 +491,7 @@ describe('an answer on its way', () => {
   });
 
   it('gives back what was written when it came too late', async () => {
-    doors.ask.mockResolvedValue({ ok: false, failure: { kind: 'gone', message: 'Nothing waits for this answer any more' } });
+    doors.ask.mockResolvedValue({ ok: false, failure: { kind: 'gone', message: 'The agent is no longer waiting for this answer' } });
     const { root } = await show(PLAN);
     await choose('Request changes…');
     await write('What should change?', 'Keep the old key');

@@ -151,7 +151,7 @@ describe('the reply', () => {
     await writeFile(program, '#!/bin/sh\necho "{}"\n', { mode: 0o700 });
     featureSettingsOf('agents').set({ path: ['agents', 'claude-code'], value: { program } });
     const heard = await turn('a question');
-    expect(await heard.ended).toEqual({ outcome: 'failed', error: 'Claude Code ended without saying how the turn went' });
+    expect(await heard.ended).toEqual({ outcome: 'failed', error: 'Claude Code ended without a result' });
   });
 });
 
@@ -280,7 +280,7 @@ describe('a plan', () => {
     const heard = await turn('a question', { plan: true });
     expect((await heard.asks()).request).toEqual({
       kind: 'plan',
-      plan: '# A house\n\nOf bricks.\n\nIt asks to be allowed:\n\n- Bash: run the tests\n- Bash: push',
+      plan: '# A house\n\nOf bricks.\n\nRequested permissions:\n\n- Bash: run the tests\n- Bash: push',
     });
     heard.running.stop();
     await heard.ended;
@@ -337,8 +337,8 @@ describe('a session', () => {
 
     expect(await readFile(file, 'utf8')).toBe('before');
     await expect(claudeCode.rewindFiles!(sessionAt(heard.ref), 'no-such-message/')).rejects.toThrow('No file history for message');
-    await expect(claudeCode.rewindFiles!(sessionAt('no-such-session'), heard.turn)).rejects.toThrow('kept no copy of the files');
-    await expect(claudeCode.rewindFiles!(sessionAt(heard.ref), '/reply')).rejects.toThrow('never said what it calls this message');
+    await expect(claudeCode.rewindFiles!(sessionAt('no-such-session'), heard.turn)).rejects.toThrow('has no copy of the files');
+    await expect(claudeCode.rewindFiles!(sessionAt(heard.ref), '/reply')).rejects.toThrow("didn't give this message an ID");
   });
 
   it('is had in a worktree of its own where it is set to, and goes on in it', async () => {
@@ -452,8 +452,8 @@ describe("the user's configuration of it", () => {
   });
 
   it.each([
-    ['{ "model": ', 'is not valid JSON'],
-    ['[]', 'does not hold a JSON object'],
+    ['{ "model": ', "isn't valid JSON"],
+    ['[]', "doesn't contain a JSON object"],
   ])('is left alone where it can not be understood: %s', async (text, why) => {
     await writeFile(file(), text);
     await expect(write('model', 'another')).rejects.toThrow(`${file()} ${why}`);
@@ -486,8 +486,8 @@ it('lists the memory files and the skills it finds, the user s and those of the 
   };
   const { memory, skills } = claudeCode.commands;
   const at = { cwd: work.folder };
-  expect(await memory.run([], at)).toBe('It has no memory files here.');
-  expect(await skills.run([], at)).toBe('It has no skills here.');
+  expect(await memory.run([], at)).toBe('No memory files found.');
+  expect(await skills.run([], at)).toBe('No skills or custom commands found.');
   for (const [file] of [...files.memory, ...files.skills]) {
     await mkdir(dirname(file), { recursive: true });
     await writeFile(file, 'Words');

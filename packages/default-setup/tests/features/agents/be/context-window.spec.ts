@@ -24,7 +24,9 @@ it('is told once for each share it reaches, and from the start again once it is 
   expect(told(26)).toEqual(['system: Context window is 26% full (52.0k / 200.0k tokens).']);
   expect(told(40)).toEqual([]);
   expect(told(76)).toEqual(['system: Context window is 76% full (152.0k / 200.0k tokens).']);
-  expect(told(91)).toEqual(['system: Context window is 91% full (182.0k / 200.0k tokens). Consider starting a new session soon.']);
+  expect(told(91)).toEqual([
+    'system: Context window is 91% full (182.0k / 200.0k tokens). Type /compact to shorten the conversation, or start a new thread.',
+  ]);
   expect(told(95)).toEqual([]);
   expect(told(5)).toEqual([]);
   expect(told(30)).toHaveLength(1);

@@ -86,7 +86,7 @@ async function begin(onGone: () => void): Promise<AppServer> {
     const answer = new Promise<unknown>((resolve, reject) => {
       const id = ++requests;
       waiting.set(id, { resolve, reject });
-      if (!server.write({ id, method, params })) reject(new Error('Codex is not running any more'));
+      if (!server.write({ id, method, params })) reject(new Error('Codex is no longer running'));
     });
     return answerWhileWorking(answer, { work: server.work, what: 'Codex' });
   };
@@ -94,7 +94,7 @@ async function begin(onGone: () => void): Promise<AppServer> {
   const answered = (id: number, { result, error }: ServerLine) => {
     const asker = waiting.get(id);
     waiting.delete(id);
-    if (error) asker?.reject(new Error(error.message || 'Codex refused, and did not say why'));
+    if (error) asker?.reject(new Error(error.message || "Codex refused and didn't say why"));
     else asker?.resolve(result);
   };
 
@@ -147,7 +147,7 @@ async function begin(onGone: () => void): Promise<AppServer> {
     request,
     answer: (requestId, result) => void server.write({ id: requestId, result }),
     listen(threadId, listener) {
-      if (listeners.has(threadId)) throw new Error('This Codex session has a turn going on in another thread');
+      if (listeners.has(threadId)) throw new Error('This Codex session is in use in another thread');
       listeners.set(threadId, listener);
       return () => void listeners.delete(threadId);
     },

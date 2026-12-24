@@ -28,10 +28,10 @@ export function settingsOf(schema: SettingsSchema, changed: Record<string, unkno
 export function refusalOfChange(schema: SettingsSchema, change: Record<string, unknown>): string | undefined {
   for (const [key, value] of Object.entries(change)) {
     const setting = Object.hasOwn(schema.properties, key) ? schema.properties[key] : undefined;
-    if (!setting) return `There is no setting "${key}"`;
+    if (!setting) return `There's no setting "${key}"`;
     if (value === null) continue;
-    if (typeof value !== setting.type) return `${setting.title} takes a ${setting.type}`;
-    if (setting.enum && !setting.enum.includes(value as string)) return `${setting.title} is one of ${setting.enum.join(', ')}`;
+    if (typeof value !== setting.type) return `${setting.title} must be a ${setting.type}`;
+    if (setting.enum && !setting.enum.includes(value as string)) return `${setting.title} must be one of ${setting.enum.join(', ')}`;
   }
   return undefined;
 }

@@ -34,7 +34,7 @@ export function createSummary(turn: Turn, agent: string): Reply {
       if (how.outcome !== 'done') return;
       const summary = [...parts.values()].flatMap((part) => part.trim() || []).join('\n\n');
       if (summary) transact(() => putInPlace(turn, summary));
-      else if (turn.compactsFrom) tell(`⚠️ ${agent} gave no summary, so nothing was summed up.`);
+      else if (turn.compactsFrom) tell(`⚠️ ${agent} returned no summary, so nothing was changed.`);
       // It keeps to itself what it made of it, so what was said stays in sight
       else tell(`${agent} compacted the conversation up to here.`);
     },

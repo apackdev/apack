@@ -84,6 +84,6 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     await one.quiet();
     expect(one.turns()).toHaveLength(1);
     expect(one.session().goal).toMatchObject({ state: 'ended', turns: MAX_GOAL_TURNS });
-    expect(one.shown().at(-1)).toContain(`Stopped after ${MAX_GOAL_TURNS} turns towards the goal: say on it`);
+    expect(one.shown().at(-1)).toContain(`Goal not reached after ${MAX_GOAL_TURNS} turns: say on it`);
   });
 });

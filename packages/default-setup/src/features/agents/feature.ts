@@ -8,7 +8,7 @@ import { agents as agentsService } from './services.ts';
 import { settings } from './settings.ts';
 
 export const agents = defineFeature({
-  description: 'Coding agents: starting them, their sessions and turns, and what they ask.',
+  description: 'Run coding agents such as Claude Code and Codex in your threads.',
   entities: { AgentSession, Turn },
   settings,
   settingsLayout: [
@@ -17,7 +17,7 @@ export const agents = defineFeature({
       component: './fe/AgentsSettings.vue',
       fields: ['agents', 'defaultAgent', 'oneOffAgent'],
     },
-    { title: 'Planning', fields: ['plansFirst'] },
+    { title: 'Modes', fields: ['plansFirst'] },
     { fields: ['phases'] },
     { title: 'Usage', component: './fe/usage.vue' },
   ],

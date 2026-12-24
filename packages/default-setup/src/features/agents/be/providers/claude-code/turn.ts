@@ -263,7 +263,7 @@ async function read(
     const end = await cli.gone;
     return {
       outcome: 'failed',
-      error: end.exitCode === 0 ? 'Claude Code ended without saying how the turn went' : describeEnd(claude, end),
+      error: end.exitCode === 0 ? 'Claude Code ended without a result' : describeEnd(claude, end),
     };
   }
 
