@@ -29,6 +29,7 @@ import { createLogger } from '@apackdev/sdk/events';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { resolveAppEnvironment, withoutAppProcessEnv } from '@apackdev/sdk/utils';
 import type {
+  ProgramStatusRecord,
   TerminalEvent,
   TerminalListeners,
   TerminalRewind,
@@ -294,6 +295,8 @@ interface Attachment {
   source: BrokerSessionSource | undefined;
   /** What its broker's list has of it, which is on none once it is over */
   summary: SessionSummary | undefined;
+  /** What its programs say they are doing, as they had said it by then */
+  statuses: readonly ProgramStatusRecord[];
 }
 
 /**
@@ -305,7 +308,10 @@ async function attachTo(client: TerminalClient, number: number): Promise<Attachm
     unlessGone(client.attachSession(number, { flags: SubFlags.EVENTS })),
     client.listSessions(),
   ]);
-  return { number, source, summary: sessions.find(({ id }) => id === number) };
+  const summary = sessions.find(({ id }) => id === number);
+  // A session that a recording was brought back in has the last words of the shell before it too, from before it began
+  const statuses = source?.initialStatuses.filter(({ sinceMs }) => sinceMs >= (summary?.createdMs ?? 0)) ?? [];
+  return { number, source, summary, statuses };
 }
 
 /** Whether a session has a program, which a recording that is looked back through has not */
@@ -388,8 +394,8 @@ function onceChecked(tell: (event: TerminalEvent) => void, clock: TerminalClock)
 /** A session as its owner holds it */
 function expose(
   client: TerminalClient,
-  { number, source, summary }: Attachment,
-  known: Pick<TerminalSession, 'id' | 'pid' | 'target' | 'recorded' | 'restored' | 'kept'>,
+  { number, source, summary, statuses }: Attachment,
+  known: Pick<TerminalSession, 'id' | 'pid' | 'target' | 'recorded' | 'restored' | 'kept' | 'statuses'>,
   { onEvent, onExit }: TerminalListeners,
   clock: TerminalClock,
   leaving: () => boolean,
@@ -416,6 +422,7 @@ function expose(
       if (summary.title !== '') tell({ kind: 'title', title: summary.title });
       if (summary.cwd !== null) tell({ kind: 'cwdChanged', cwd: summary.cwd });
     }
+    for (const record of statuses) if (!known.statuses.includes(record)) told({ kind: 'programStatus', record });
     source.subscribe({
       onFrame() {},
       onSearchMatches() {},
@@ -431,7 +438,6 @@ function expose(
   });
   return {
     ...known,
-    statuses: source?.initialStatuses ?? [],
     async write(data) {
       if (source) client.sendPush(source.streamId, { kind: 'write', data: Buffer.from(data) });
     },
@@ -450,14 +456,19 @@ function expose(
   };
 }
 
+/** The file a recording begins with */
+const FIRST_SEGMENT = 'seg-000001.apks';
+
 /**
- * When the oldest moment a recording still holds was. A recording has a budget, and its oldest segments go once it is
- * spent, so what is left begins with its oldest segment and not with the session.
+ * When the oldest moment a recording still holds was: when it was begun, for as long as its first segment is there. A
+ * recording has a budget, and its oldest segments go once it is spent. The moment it begins with then is told by nobody,
+ * and the file of the oldest segment left was made soon after it.
  */
 async function firstRecorded(recording: string, createdMs: number): Promise<number> {
-  const segments = (await readdir(recording)).filter((file) => file.startsWith('seg-')).sort();
-  const oldest = segments[0] === undefined ? undefined : await stat(path.join(recording, segments[0]));
-  return Math.max(createdMs, Math.round(oldest?.birthtimeMs ?? 0));
+  const [oldest] = (await readdir(recording)).filter((file) => file.startsWith('seg-')).sort();
+  if (oldest === undefined || oldest === FIRST_SEGMENT) return createdMs;
+  const { birthtimeMs } = await stat(path.join(recording, oldest));
+  return Math.max(createdMs, Math.round(birthtimeMs));
 }
 
 /** Opens a recording at its end, to be looked back through by the clock: the broker counts from the oldest moment it holds */
@@ -577,7 +588,7 @@ function brokerSessions(
       const attached = await attachTo(client, number);
       // The id of one that is over already names nothing any more
       const id = sessionId({ id: number, createdMs: attached.summary?.createdMs ?? 0 });
-      return expose(client, attached, { ...spawned, id, target, kept: false }, listeners, clock, () => leaving);
+      return expose(client, attached, { ...spawned, id, target, kept: false, statuses: [] }, listeners, clock, () => leaving);
     },
     async adopt(id: string, listeners: TerminalListeners): Promise<TerminalSession | null> {
       const { client } = await running();
@@ -585,7 +596,8 @@ function brokerSessions(
       if (!found) return null;
       const attached = await attachTo(client, found.id);
       if (!attached.source) return null;
-      const known = { id, pid: found.pid, target, recorded: null, restored: false, kept: found.kept };
+      const { statuses } = attached;
+      const known = { id, pid: found.pid, target, recorded: null, restored: false, kept: found.kept, statuses };
       return expose(client, attached, known, listeners, clock, () => leaving);
     },
     async sessions(): Promise<readonly TerminalSessionSummary[]> {
