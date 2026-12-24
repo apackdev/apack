@@ -191,7 +191,7 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
   calls: ({ single, many }) => ({
     list: single('terminal', 'LIST', {
       done: (outcome, { report }) => {
-        if (!outcome.ok) return tellFailure('list the terminals', outcome.failure);
+        if (!outcome.ok) return tellFailure('load the terminals', outcome.failure);
         const terminals = outcome.value;
         // A terminal keeps its id across a backend restart but not its process, so this is where a pool
         // entry learns the shell under it was replaced
@@ -238,7 +238,8 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
     }),
     keep: many('terminal', 'KEEP', {
       done: (outcome, { input }) => {
-        if (!outcome.ok) tellFailure(input.kept ? 'keep the terminal running' : 'have the terminal stop with apack', outcome.failure);
+        if (!outcome.ok)
+          tellFailure(input.kept ? 'keep the terminal running' : 'set the terminal to stop when apack quits', outcome.failure);
       },
     }),
     // A window has one recording open: the backend closes the one before
@@ -253,7 +254,7 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
     // while one is, the last is asked for next
     seek: single('terminal', 'REWIND_SEEK', {
       done: (outcome, { input, data, call }) => {
-        if (!outcome.ok) return tellFailure('show this moment', outcome.failure);
+        if (!outcome.ok) return tellFailure('go to this time in the recording', outcome.failure);
         if (!data.rewind) return;
         if (data.rewind.at !== input.at) {
           call('seek', { session: data.rewind.session, at: data.rewind.at });
