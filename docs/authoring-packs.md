@@ -12,9 +12,9 @@ only `// …` stands for what is left out, and `npm run check:links` holds every
 
 ```sh
 npm run build:app                        # once, at the root: an app to run the pack in
-cd packages && npx apack pack init my-pack
-cd .. && npm install                     # links the pack to the packages it is built on
-cd packages/my-pack
+mkdir packs && cd packs                  # git ignores this folder
+npx apack pack init my-pack
+cd my-pack
 npm test
 npm run dev
 ```
@@ -24,8 +24,11 @@ builds it, opens the app with it and follows your edits. A changed style shows i
 the frontend loads the window's page again, and one of the backend loads that again. It takes the app that is open on
 the same data, so `npm run dev` at the root can go on beside it.
 
-The `@apackdev` packages are published nowhere, so for now a pack lives in this repository's `packages/`. Nothing in the
-pack knows that: it is built and tested against their `dist`, as one in a repository of its own would be.
+The `@apackdev` packages are published nowhere, so for now a pack is written in a checkout of this repository, and has
+nothing to install: a folder in there finds what the checkout has. `packs/` is the place for it. Git ignores that
+folder, so a pack in it can be a repository of its own, and the checkout's checks don't take it for one of the app's
+packages, which they would in `packages/`. Nothing in the pack knows where it is: it is built and tested against the
+`dist` of those packages, as one that has them from npm would be.
 
 `npx apack pack add feature <name> --description "What it does"` writes the next feature, with `--system-only` one that
 has no page. `npx apack pack add --help` lists what else it writes: steps, artifacts, message blocks, scripts, flows,

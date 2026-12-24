@@ -89,13 +89,13 @@ A pack is a project of its own, in TypeScript and Vue. Its `pack.ts` says what i
 is a folder with a `feature.ts`: what it stores, what can be asked of it, the page a person uses it on, and its
 settings. Its commands live under **`apack pack`**, which `npx apack pack --help` lists; the root monorepo's
 `npm run dev` is for developing apack itself. The packages a pack builds on are not published, so for now a pack is
-written in this repository's `packages/`:
+written in a checkout of this repository, in a folder `packs/` that git ignores:
 
 ```sh
 npm run build:app                        # once: an app to run the pack in
-cd packages && npx apack pack init my-pack
-cd .. && npm install
-cd packages/my-pack && npm run dev
+mkdir packs && cd packs
+npx apack pack init my-pack
+cd my-pack && npm run dev
 ```
 
 [How packs are written](docs/authoring-packs.md) goes on from there: what a feature stores, its commands and its page,
