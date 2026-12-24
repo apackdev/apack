@@ -17,7 +17,7 @@
             <span class="shrink-0 pr-2 text-xs text-fg-subtle">{{ formatCount(count, 'page') }}</span>
           </template>
         </TextField>
-        <IconButton :icon="X" :label="`Remove ${name}`" @click="remove(name, count)" />
+        <IconButton :icon="X" :label="`Remove ${name}${count > 0 ? '…' : ''}`" @click="remove(name, count)" />
       </li>
     </ul>
     <form class="flex items-center gap-2" @submit.prevent="add">

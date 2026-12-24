@@ -117,11 +117,11 @@ describe('the menu of a thread', () => {
     thread('Old', { archived: true });
     await openThreads(listOf());
     const always = ['Open chat', 'Open details', 'Open artifacts', 'Rename', 'Status', 'Copy short code'];
-    expect(await menuOf(await row('Plain'))).toEqual([...always, 'Pin', 'Archive', 'Delete']);
+    expect(await menuOf(await row('Plain'))).toEqual([...always, 'Pin', 'Archive…', 'Delete…']);
     await closeMenu();
     expect(await menuOf(await row('Kept')), 'a pinned one is neither put away nor deleted').toEqual([...always, 'Unpin']);
     await closeMenu();
-    expect(await menuOf(await row('Old'))).toEqual([...always, 'Unarchive', 'Delete']);
+    expect(await menuOf(await row('Old'))).toEqual([...always, 'Unarchive', 'Delete…']);
   });
 
   it('is about all that are selected, when it is opened on one of them', async () => {
@@ -130,7 +130,7 @@ describe('the menu of a thread', () => {
     (await row('A')).click();
     (await row('B')).dispatchEvent(new MouseEvent('click', { bubbles: true, metaKey: true }));
     await vi.waitFor(async () => expect((await row('B')).getAttribute('aria-selected')).toBe('true'));
-    expect(await menuOf(await row('A'))).toEqual(['Status', 'Copy short codes', 'Pin', 'Archive', 'Delete']);
+    expect(await menuOf(await row('A'))).toEqual(['Status', 'Copy short codes', 'Pin', 'Archive…', 'Delete…']);
     await choose('Status', 'Done');
     await settles(() => expect([stored(a).status, stored(b).status]).toEqual(['Done', 'Done']));
 
@@ -172,17 +172,17 @@ describe('the menu of a thread', () => {
     await settles(() => expect(stored(id).pinned).toBe(false));
 
     await menuOf(await row('Release'));
-    await choose('Archive');
+    await choose('Archive…');
     expect(prompts.confirmations.at(-1)).toMatchObject({ title: 'Archive “Release”?' });
     expect(stored(id).archived, 'they backed out').not.toBe(true);
     await menuOf(await row('Release'));
-    await choose('Delete');
+    await choose('Delete…');
     expect(prompts.confirmations.at(-1)).toMatchObject({ title: 'Delete “Release”?', danger: true });
     expect(names()).toEqual(['Release']);
 
     answers.confirm = true;
     await menuOf(await row('Release'));
-    await choose('Delete');
+    await choose('Delete…');
     await settles(() => expect(names()).toEqual([]));
     expect(threadQueries.byId(id)).toBeFalsy();
   });

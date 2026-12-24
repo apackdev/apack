@@ -11,7 +11,7 @@
       <SavedMark :texts="[title, body, description]" class="mr-1.5" />
       <template v-if="isTrashed">
         <Button size="sm" @click="restore([page.id])">Restore</Button>
-        <Button size="sm" tone="danger" @click="destroy">Delete permanently</Button>
+        <Button size="sm" tone="danger" @click="destroy">Delete permanently…</Button>
       </template>
       <template v-else-if="entry">
         <IconButton
