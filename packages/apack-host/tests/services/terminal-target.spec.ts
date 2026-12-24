@@ -128,7 +128,7 @@ describe.skipIf(!BINARY || process.platform === 'win32')('a terminal on a target
     const hangs = { command: ['/bin/sh', '-c', 'echo "waiting for the daemon" >&2; exec sleep 600'] };
 
     await expect(service.at(hangs).open({ cols: 80, rows: 24 }, reading().listeners)).rejects.toThrow(
-      /\/bin\/sh has run for \d+\.\ds and written nothing; it said: waiting for the daemon/,
+      /\/bin\/sh ran for \d+\.\d s without answering: waiting for the daemon/,
     );
   });
 
@@ -137,7 +137,7 @@ describe.skipIf(!BINARY || process.platform === 'win32')('a terminal on a target
     service = createTerminalService({ startMs: 600_000 });
     const hangs = { command: ['/bin/sh', '-c', 'exec sleep 600'] };
     const opening = expect(service.at(hangs).open({ cols: 80, rows: 24 }, reading().listeners)).rejects.toThrow(
-      'the broker connection ended',
+      'The connection to the terminal broker ended',
     );
 
     await service.shutdown();

@@ -124,6 +124,12 @@ export interface TerminalSystemContext {
   rewinds: Record<string, { readonly client?: string }>;
 }
 
+/** What an ask is refused with, as the window that asked shows it */
+const NOT_READY = "Terminals aren't ready yet. Try again in a moment.";
+const NOT_OPEN = 'This terminal is no longer open';
+const NOT_RUNNING = "This terminal isn't running";
+const NOT_RECORDED = 'This terminal has no recording';
+
 const failTerminal = (operation: string, error: unknown): void => {
   reportError({ error, title: 'Terminal error', source: 'terminal', operation });
 };
@@ -802,7 +808,7 @@ export const terminalSystem: SystemOf<Contract, TerminalShape> = state<
           return;
         }
         if (!outcome.value.found) {
-          failTerminal('input', new Error(`${input.terminalName} not found`));
+          failTerminal('input', new Error(`${input.terminalName} isn't running`));
         }
       },
     }),
@@ -1306,12 +1312,13 @@ export const terminalSystem: SystemOf<Contract, TerminalShape> = state<
     CREATE: async (args, scope) => {
       const runtime = terminalRuntimes.get(scope.data.runtimeId);
       await awaitRestore(runtime?.restoreReady ?? null, scope.signal);
-      if (!runtime?.isActive()) throw scope.refuse('not-ready', 'Terminal system is not initialized');
+      if (!runtime?.isActive()) throw scope.refuse('not-ready', NOT_READY);
 
       const codeSettings = settingsOf('code').get();
       const maxTerminals = codeSettings?.maxTerminals ?? 0;
       if (maxTerminals > 0 && Object.keys(scope.data.terminals).length >= maxTerminals) {
-        throw scope.refuse('limit-reached', `Maximum number of terminals (${maxTerminals}) reached`);
+        const open = `${maxTerminals} terminal${maxTerminals === 1 ? '' : 's'}`;
+        throw scope.refuse('limit-reached', `You already have ${open} open. Close one, or raise the limit in Settings → Code.`);
       }
 
       const id = newId('Terminal');
@@ -1329,7 +1336,7 @@ export const terminalSystem: SystemOf<Contract, TerminalShape> = state<
       const title = sanitizeTitle(args.title || (target ? target.label : path.basename(cwd)) || 'root');
 
       const opening = await dispatchStep<number>(runtime, (done) => ({ type: 'ALLOCATE_OPENING', done }));
-      if (opening === undefined) throw scope.refuse('not-ready', 'Terminal system is not initialized');
+      if (opening === undefined) throw scope.refuse('not-ready', NOT_READY);
 
       const session = await openTerminalSession(
         id,
@@ -1340,7 +1347,7 @@ export const terminalSystem: SystemOf<Contract, TerminalShape> = state<
       );
       if (!runtime.isActive()) {
         void session.terminate().catch(() => {});
-        throw scope.refuse('not-ready', 'Terminal system is not initialized');
+        throw scope.refuse('not-ready', NOT_READY);
       }
 
       const record: TerminalRecord = {
@@ -1378,7 +1385,7 @@ export const terminalSystem: SystemOf<Contract, TerminalShape> = state<
         runtime.sessions.delete(session.id);
         void session.terminate().catch(() => {});
         if (committed && !committed.ok) throw committed.error;
-        throw scope.refuse('not-ready', 'Terminal system is not initialized');
+        throw scope.refuse('not-ready', NOT_READY);
       }
       return publishedTerminal(record);
     },
@@ -1386,7 +1393,7 @@ export const terminalSystem: SystemOf<Contract, TerminalShape> = state<
     RESTART: async ({ terminalId }, scope) => {
       const runtime = terminalRuntimes.get(scope.data.runtimeId);
       await awaitRestore(runtime?.restoreReady ?? null, scope.signal);
-      if (!runtime?.isActive()) throw scope.refuse('not-ready', 'Terminal system is not initialized');
+      if (!runtime?.isActive()) throw scope.refuse('not-ready', NOT_READY);
       let underway = runtime.restarting.get(terminalId);
       if (!underway) {
         const started = restartTerminalOnce(runtime, terminalId).finally(() => {
@@ -1396,13 +1403,13 @@ export const terminalSystem: SystemOf<Contract, TerminalShape> = state<
         underway = started;
       }
       const info = await underway;
-      if (!info) throw scope.refuse('not-found', `No terminal ${terminalId}`);
+      if (!info) throw scope.refuse('not-found', NOT_OPEN);
     },
 
     CLOSE: async ({ terminalId }, scope) => {
       const runtime = terminalRuntimes.get(scope.data.runtimeId);
       await awaitRestore(runtime?.restoreReady ?? null, scope.signal);
-      if (!runtime?.isActive()) throw scope.refuse('not-ready', 'Terminal system is not initialized');
+      if (!runtime?.isActive()) throw scope.refuse('not-ready', NOT_READY);
       const terminalName = scope.data.terminals[terminalId]?.info.title ?? 'Terminal';
 
       const begin = await dispatchStep<BeginCloseResult>(runtime, (done) => ({
@@ -1411,7 +1418,7 @@ export const terminalSystem: SystemOf<Contract, TerminalShape> = state<
         done,
       }));
       const outcome = begin?.outcome ?? 'unknown';
-      if (outcome === 'unknown') throw scope.refuse('not-found', `${terminalName} not found`);
+      if (outcome === 'unknown') throw scope.refuse('not-found', NOT_OPEN);
 
       if (begin?.unreachedTarget) {
         const { id: targetId, label, session } = begin.unreachedTarget;
@@ -1438,7 +1445,7 @@ export const terminalSystem: SystemOf<Contract, TerminalShape> = state<
       } catch (error) {
         logger.error('Error killing terminal', { error });
         if (runtime.isActive()) runtime.dispatch({ type: 'REMOVE_TERMINAL', terminalId });
-        throw scope.refuse('broker-refused', `The broker would not end ${terminalName}; it is closed here`);
+        throw scope.refuse('broker-refused', `${terminalName} is closed, but its shell couldn't be ended and may still be running.`);
       }
     },
 
@@ -1446,8 +1453,7 @@ export const terminalSystem: SystemOf<Contract, TerminalShape> = state<
       const client = currentClient();
       const cell = args.cellWidth && args.cellHeight ? { width: args.cellWidth, height: args.cellHeight } : undefined;
       const runtime = terminalRuntimes.get(scope.data.runtimeId);
-      const terminalName = scope.data.terminals[args.terminalId]?.info.title ?? 'Terminal';
-      if (!runtime?.isActive()) throw scope.refuse('not-found', `${terminalName} not found`);
+      if (!runtime?.isActive()) throw scope.refuse('not-found', NOT_OPEN);
 
       const plan = await dispatchStep<ResizePlan>(runtime, (done) => ({
         type: 'PLAN_RESIZE',
@@ -1456,7 +1462,7 @@ export const terminalSystem: SystemOf<Contract, TerminalShape> = state<
         done,
       }));
       const accepted = await executeResizePlan(runtime, args.terminalId, plan);
-      if (!accepted) throw scope.refuse('not-found', `${terminalName} not found`);
+      if (!accepted) throw scope.refuse('not-found', NOT_OPEN);
       const grid = { terminalId: args.terminalId, cols: accepted.cols, rows: accepted.rows };
       if (accepted.changed) scope.broadcast(surfaceId, { type: 'terminal.RESIZED', data: grid });
       return accepted.cols !== args.cols || accepted.rows !== args.rows ? grid : null;
@@ -1464,7 +1470,7 @@ export const terminalSystem: SystemOf<Contract, TerminalShape> = state<
 
     RENAME: ({ terminalId, customTitle }, { data, broadcast, refuse }) => {
       const terminal = data.terminals[terminalId];
-      if (!terminal) throw refuse('not-found', 'Terminal not found');
+      if (!terminal) throw refuse('not-found', NOT_OPEN);
       const sanitizedTitle = sanitizeTitle(customTitle);
       terminalCommands.rename(terminalId as IdOf, sanitizedTitle);
       broadcast(surfaceId, { type: 'terminal.RENAMED', data: { terminalId, customTitle } });
@@ -1487,23 +1493,23 @@ export const terminalSystem: SystemOf<Contract, TerminalShape> = state<
     GET: async ({ terminalId }, scope) => {
       await awaitRestore(terminalRuntimes.get(scope.data.runtimeId)?.restoreReady ?? null, scope.signal);
       const record = scope.data.terminals[terminalId];
-      if (!record) throw scope.refuse('not-found', 'Terminal not found');
+      if (!record) throw scope.refuse('not-found', NOT_OPEN);
       return publishedTerminal(record);
     },
 
     KEEP: async ({ terminalId, kept }, scope) => {
       const runtime = terminalRuntimes.get(scope.data.runtimeId);
       await awaitRestore(runtime?.restoreReady ?? null, scope.signal);
-      if (!runtime?.isActive()) throw scope.refuse('not-found', `No running terminal ${terminalId}`);
+      if (!runtime?.isActive()) throw scope.refuse('not-found', NOT_RUNNING);
       const terminal = scope.data.terminals[terminalId];
       if (!terminal || terminal.state.kind === 'exited') {
-        throw scope.refuse('not-found', `No running terminal ${terminalId}`);
+        throw scope.refuse('not-found', NOT_RUNNING);
       }
       if (kept && !recordsTerminals()) {
-        throw scope.refuse('invalid', 'A terminal can keep running only while terminals are restored at startup (the code settings)');
+        throw scope.refuse('invalid', 'To keep a terminal running, turn on “Restore terminals on startup” in Settings → Code.');
       }
       const session = runtime.sessions.get(terminal.state.sessionId);
-      if (!session) throw scope.refuse('not-found', `No running terminal ${terminalId}`);
+      if (!session) throw scope.refuse('not-found', NOT_RUNNING);
       await session.keep(kept);
       if (!runtime.isActive()) return;
       runtime.dispatch({ type: 'COMMIT_KEPT', terminalId, kept });
@@ -1513,9 +1519,9 @@ export const terminalSystem: SystemOf<Contract, TerminalShape> = state<
       const client = currentClient();
       const runtime = terminalRuntimes.get(scope.data.runtimeId);
       await awaitRestore(runtime?.restoreReady ?? null, scope.signal);
-      if (!runtime?.isActive()) throw scope.refuse('not-found', `No terminal ${terminalId}`);
+      if (!runtime?.isActive()) throw scope.refuse('not-found', NOT_OPEN);
       const terminal = scope.data.terminals[terminalId];
-      if (!terminal?.info.recorded) throw scope.refuse('not-found', `No terminal ${terminalId}`);
+      if (!terminal?.info.recorded) throw scope.refuse('not-found', NOT_RECORDED);
 
       if (client !== undefined) {
         for (const [session, meta] of Object.entries(scope.data.rewinds)) {
@@ -1528,7 +1534,7 @@ export const terminalSystem: SystemOf<Contract, TerminalShape> = state<
       });
       if (!runtime.isActive() || scope.signal.aborted) {
         void rewind.close().catch(() => {});
-        throw scope.refuse('not-found', `No terminal ${terminalId}`);
+        throw scope.refuse('not-found', NOT_OPEN);
       }
       if (client !== undefined) {
         for (const [session, meta] of Object.entries(scope.data.rewinds)) {
@@ -1537,7 +1543,7 @@ export const terminalSystem: SystemOf<Contract, TerminalShape> = state<
       }
       if (!runtime.isActive() || scope.signal.aborted) {
         void rewind.close().catch(() => {});
-        throw scope.refuse('not-found', `No terminal ${terminalId}`);
+        throw scope.refuse('not-found', NOT_OPEN);
       }
       runtime.rewinds.set(rewind.id, rewind);
       runtime.dispatch({ type: 'ADD_REWIND', session: rewind.id, ...(client !== undefined ? { client } : {}) });
@@ -1587,7 +1593,7 @@ export const terminalSystem: SystemOf<Contract, TerminalShape> = state<
       failed: (error) => {
         reportError({
           error,
-          title: 'Could not restore terminals',
+          title: "Couldn't restore terminals",
           source: 'terminal',
           operation: 'restore',
         });

@@ -37,6 +37,6 @@ describe("a data dir's terminal broker key", () => {
   it('refuses a file there that is not a key, naming it', () => {
     const dir = appDir();
     writeFileSync(path.join(dir, 'terminal-key'), 'not a key');
-    expect(() => brokerKey(dir)).toThrow(/terminal-key does not hold a terminal broker key/);
+    expect(() => brokerKey(dir)).toThrow(/terminal-key doesn't hold a valid key for the terminal broker/);
   });
 });

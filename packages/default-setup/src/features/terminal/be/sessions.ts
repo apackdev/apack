@@ -221,9 +221,9 @@ export class TerminalTargetError extends Error {
 export function targetNamed(id: string | undefined, settings = settingsOf('code').get()) {
   if (id === undefined) return undefined;
   const found = settings?.terminalTargets?.find((target) => target.id === id);
-  if (!found) throw new TerminalTargetError(`No terminal target ${JSON.stringify(id)} in the code settings`);
+  if (!found) throw new TerminalTargetError(`Settings → Code has no terminal target ${JSON.stringify(id)}`);
   const command = commandArguments(found.command);
-  if (command.length === 0) throw new TerminalTargetError(`The terminal target ${found.label} has no command to reach it with`);
+  if (command.length === 0) throw new TerminalTargetError(`The terminal target ${found.label} has no command. Add one in Settings → Code.`);
   return { id: found.id, label: found.label, command };
 }
 

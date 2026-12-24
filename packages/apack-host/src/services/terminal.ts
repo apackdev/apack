@@ -75,8 +75,8 @@ export function socketPath(platform: NodeJS.Platform = process.platform, dataDir
   const socket = path.join(directory, 't.sock');
   if (Buffer.byteLength(socket) > SOCKET_PATH_MAX) {
     throw new Error(
-      `The terminal broker's socket path is ${Buffer.byteLength(socket)} bytes, past the ${SOCKET_PATH_MAX} a `
-        + `Unix socket address holds: ${socket}. Set TMPDIR to a shorter directory.`,
+      `The path of the terminal broker's socket is ${Buffer.byteLength(socket)} bytes long, and a Unix socket allows `
+        + `${SOCKET_PATH_MAX}: ${socket}. Set TMPDIR to a folder with a shorter path.`,
     );
   }
   return socket;
@@ -97,8 +97,8 @@ export function relaySocketPath(
   const socket = path.join(path.dirname(own), `r-${key}.sock`);
   if (Buffer.byteLength(socket) > SOCKET_PATH_MAX) {
     throw new Error(
-      `A terminal target's socket path is ${Buffer.byteLength(socket)} bytes, past the ${SOCKET_PATH_MAX} a `
-        + `Unix socket address holds: ${socket}. Set TMPDIR to a shorter directory.`,
+      `The path of a terminal target's socket is ${Buffer.byteLength(socket)} bytes long, and a Unix socket allows `
+        + `${SOCKET_PATH_MAX}: ${socket}. Set TMPDIR to a folder with a shorter path.`,
     );
   }
   return socket;
@@ -232,7 +232,8 @@ export function brokerKey(appDir = resolveAppEnvironment().appDir): string {
   const read = (): string | undefined => {
     try {
       const key = readFileSync(file, 'utf8').trim();
-      if (!BROKER_KEY.test(key)) throw new Error(`${file} does not hold a terminal broker key; remove it and restart apack to make one`);
+      if (!BROKER_KEY.test(key))
+        throw new Error(`${file} doesn't hold a valid key for the terminal broker. Delete the file and restart apack to create a new one.`);
       return key;
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
@@ -252,7 +253,7 @@ export function brokerKey(appDir = resolveAppEnvironment().appDir): string {
     rmSync(made, { force: true });
   }
   const key = read();
-  if (key === undefined) throw new Error(`${file} could not be made`);
+  if (key === undefined) throw new Error(`Couldn't create ${file}`);
   return key;
 }
 
@@ -314,14 +315,14 @@ function expose(session: BrokerSession, target: string | null): TerminalSession 
 }
 
 /**
- * A `#rrggbb` colour as red, green and blue, refusing anything else.
+ * A `#rrggbb` color as red, green and blue, refusing anything else.
  *
- * Refused rather than read as black: a colour is what a program in the session is told the terminal is
+ * Refused rather than read as black: a color is what a program in the session is told the terminal is
  * drawn in, and a typo answered as black tells every one of them the background is dark.
  */
 function rgb(color: TerminalColor): [number, number, number] {
   const hex = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(color);
-  if (!hex) throw new Error(`A terminal colour is #rrggbb, and ${JSON.stringify(color)} is not`);
+  if (!hex) throw new Error(`A terminal color is written as #rrggbb, not ${JSON.stringify(color)}`);
   return [parseInt(hex[1]!, 16), parseInt(hex[2]!, 16), parseInt(hex[3]!, 16)];
 }
 
@@ -514,7 +515,7 @@ export function createTerminalService({ startMs = TARGET_GREETING_MS }: { startM
             return await startBroker({ socket, startMs });
           } catch (error) {
             const why = serving.lastFailure();
-            throw why ? new Error(`Could not reach the terminal target: ${why}`, { cause: error }) : error;
+            throw why ? new Error(`Couldn't reach the terminal target: ${why}`, { cause: error }) : error;
           }
         },
         null,
