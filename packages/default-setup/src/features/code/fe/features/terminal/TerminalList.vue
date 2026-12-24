@@ -49,11 +49,7 @@
             data-terminal-on
             >{{ terminal.target.label }}</span
           >
-          <TerminalActivityBadge
-            :activity="terminalState?.data.activity[terminal.id]"
-            :kept="terminal.kept === true"
-            :status="statusToShow(terminal.statuses)"
-          />
+          <TerminalMarks :terminal-id="terminal.id" />
           <!-- **A terminal whose shell died is kept so its last output can be read**, which only works
                if the list says so: drawn like a live one, it invites typing that goes nowhere and gives
                no reason for the screen having stopped. -->
@@ -122,8 +118,7 @@ import { useSettings, useState } from '#generated/fe.ts';
 import { useTerminalActions } from '../../composables/useTerminalActions.ts';
 import { terminalPool } from '../../utils/terminal-pool.ts';
 import type { TerminalInfo } from './state.ts';
-import { statusToShow } from './status.ts';
-import TerminalActivityBadge from './TerminalActivityBadge.vue';
+import TerminalMarks from './TerminalMarks.vue';
 
 /** Every terminal there is, with what its programs say of themselves; one that is pressed is drawn beside them */
 const { state: code, send: sendCode, child } = useState('code');

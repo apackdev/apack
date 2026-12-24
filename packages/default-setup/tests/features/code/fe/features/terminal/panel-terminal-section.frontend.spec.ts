@@ -102,22 +102,14 @@ describe('the panel terminal host', () => {
     surface = startCodeSurface({ terminals: [{ ...info, kept: true }, other], panelTerminalId: info.id, panelTerminalExpanded: true });
     surface.mount(PanelTerminalSection);
     await surface.settle();
-    const rows = () => [...surface!.root.querySelectorAll('[data-terminal-row]')];
-    const marks = (row: Element) => ({
-      kept: row.querySelector('[data-terminal-kept]') !== null,
-      attention: row.querySelector('[data-terminal-attention]') !== null,
-      progress: row.querySelector('[data-terminal-progress]')?.textContent ?? null,
-    });
-    expect(rows().map(marks)).toEqual([
-      { kept: true, attention: false, progress: null },
-      { kept: false, attention: false, progress: null },
-    ]);
+    const marks = () =>
+      [...surface!.root.querySelectorAll('[data-terminal-row]')].map((row) =>
+        [...row.querySelectorAll('[role="img"]')].map((mark) => mark.getAttribute('aria-label')),
+      );
+    expect(marks()).toEqual([['Keeps running after apack quits'], []]);
 
     await surface.setActivity({ [other.id]: { bell: true, progress: { state: 'running', percent: 40 } } });
-    expect(rows().map(marks)).toEqual([
-      { kept: true, attention: false, progress: null },
-      { kept: false, attention: true, progress: '40%' },
-    ]);
+    expect(marks()).toEqual([['Keeps running after apack quits'], ['Working, 40% done', 'Rang the bell']]);
     terminalPool.dispose(other.id);
   });
 
