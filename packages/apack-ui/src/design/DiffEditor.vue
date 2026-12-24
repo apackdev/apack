@@ -4,7 +4,7 @@
 
 <script setup lang="ts">
 import { computed, onScopeDispose, shallowRef, watch } from 'vue';
-import type { editor } from 'monaco-editor';
+import type { editor, IDisposable } from 'monaco-editor';
 import EditorFrame from '../monaco/EditorFrame.vue';
 import type { Monaco } from '../monaco/load.ts';
 import { editorOptions } from '../monaco/options.ts';
@@ -57,6 +57,31 @@ const options = computed<editor.IDiffEditorConstructionOptions>(() => ({
   ...props.options,
 }));
 
+/** An event of a model that Monaco's types leave out */
+type WithTokens = { onDidChangeTokens(listener: () => void): IDisposable };
+
+/**
+ * In one column Monaco draws what was removed as soon as it has compared the two texts, in the colors it knows by then: none
+ * for the first text of a language, and none for any once the theme has changed. It asks whether it knows them all as it
+ * learns one, which is always too early (`originalModelTokenizationCompleted` in its `diffEditorViewZones.js`), so they are
+ * drawn again from here: a zone that comes and goes has it align the two texts anew.
+ */
+function colorRemovedLines(diff: editor.IStandaloneDiffEditor, original: editor.ITextModel): () => void {
+  let soon: ReturnType<typeof setTimeout> | undefined;
+  const learning = (original as editor.ITextModel & WithTokens).onDidChangeTokens(() => {
+    clearTimeout(soon);
+    soon = setTimeout(() => {
+      diff.getOriginalEditor().changeViewZones((zones) => {
+        zones.removeZone(zones.addZone({ afterLineNumber: 0, heightInPx: 0, domNode: document.createElement('div') }));
+      });
+    }, 50);
+  });
+  return () => {
+    clearTimeout(soon);
+    learning.dispose();
+  };
+}
+
 function create(monaco: Monaco, element: HTMLElement) {
   const original = monaco.editor.createModel(props.original, props.language);
   const modified = monaco.editor.createModel(props.modified, props.language);
@@ -64,8 +89,10 @@ function create(monaco: Monaco, element: HTMLElement) {
   editor.setModel({ original, modified });
   editor.revealFirstDiff();
   instance.value = editor;
+  const stopColoring = colorRemovedLines(editor, original);
   onScopeDispose(() => {
     instance.value = undefined;
+    stopColoring();
     // Monaco lets go of the buttons beside a change when the change goes, not when its diff does, and its overview ruler
     // and the layout that is drawn in keep each other. Either one keeps the whole diff in memory.
     const nothing = monaco.editor.createModel('');

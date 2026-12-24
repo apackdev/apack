@@ -125,7 +125,12 @@ export function createSecretsStore(options: SecretsStoreOptions): SecretsStore {
 
   const read = (): SecretsFile => {
     if (!fs.existsSync(options.filePath)) return { format: FORMAT, protection: 'os-keystore', keyId: newKeyId(), secrets: [] };
-    const file = JSON.parse(fs.readFileSync(options.filePath, 'utf-8')) as SecretsFile;
+    let file: SecretsFile;
+    try {
+      file = JSON.parse(fs.readFileSync(options.filePath, 'utf-8')) as SecretsFile;
+    } catch (error) {
+      throw new Error(`The stored keys in ${options.filePath} can't be read: ${errorMessage(error)}`, { cause: error });
+    }
     if (file.format !== FORMAT) throw new Error(`Unknown stored keys format ${file.format} in ${options.filePath}`);
     return file;
   };

@@ -19,6 +19,7 @@ vi.mock('@apackdev/ui/components/tiptap/TiptapEditor', () => ({
   }),
 }));
 
+import { arrived } from '../../transport/main-process.ts';
 import { openSettingsWindow, type SettingsWindow } from './settings-window.ts';
 
 const article = (packId: string, id: string, title: string, body: string, features?: string[]): HelpArticle => ({
@@ -52,6 +53,25 @@ const click = async (role: string, name: string) => {
   byRole(role, name).click();
   await settle();
 };
+
+it('says why the guides can’t be read, beside those it has, and not that there are none', async () => {
+  const refuse = async () => {
+    settingsWindow.backend.show('host/help catalog', { ok: false, error: 'the list is broken', commit: 0 });
+    await arrived();
+    await settle();
+  };
+  await refuse();
+  expect(reader().querySelector('[role="alert"]')?.textContent).toContain("Couldn't load the articles again: the list is broken");
+  expect(offered()).toContain('How do I sign in?');
+  await settingsWindow.close();
+
+  settingsWindow = await openSettingsWindow();
+  openHelp();
+  await settingsWindow.draw();
+  await refuse();
+  expect(reader().querySelector('[role="alert"]')?.textContent).toMatch(/Couldn't load the articles.*the list is broken/);
+  expect(reader().textContent).not.toContain('No articles');
+});
 
 it('has each pack’s guides under its name', () => {
   expect(offered()).toEqual(['First Pack', 'How do I sign in?', 'Where are past runs?', 'Second Pack', 'Which keys are there?']);

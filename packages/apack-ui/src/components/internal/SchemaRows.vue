@@ -89,12 +89,14 @@ const isCaptioned = computed(() => lines.value.cells.filter(({ kind }) => kind !
 
 const WIDTHS: Partial<Record<ControlField['kind'], string>> = {
   color: '28px',
-  switch: '48px',
   number: '96px',
   choice: 'minmax(96px, 0.6fr)',
 };
+/** A switch is narrower than the names of most, and its column has to hold its name: 7 pixels a letter are room enough for any */
+const widthOf = ({ kind, label }: ControlField) =>
+  kind === 'switch' ? `${Math.max(48, 7 * label.length)}px` : (WIDTHS[kind] ?? 'minmax(0, 1fr)');
 const columns = computed(() => {
-  const cells = lines.value.cells.map(({ kind }) => WIDTHS[kind] ?? 'minmax(0, 1fr)');
+  const cells = lines.value.cells.map(widthOf);
   return { gridTemplateColumns: [...(isOrdered.value ? ['14px'] : []), ...cells, '28px'].join(' ') };
 });
 

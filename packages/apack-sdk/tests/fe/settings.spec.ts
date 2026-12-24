@@ -36,7 +36,7 @@ function inScope<T>(body: () => T): { value: T; stop: () => void } {
 
 it.each(['form', 'handle'] as const)('%s writes detach nested Vue drafts before transport', async (kind) => {
   const target = { kind: 'feature', featureRef: CODE } as const;
-  const value = reactive([{ shortcut: reactive({ key: 'F7', modifiers: ['ctrl'], global: true }) }]);
+  const value = reactive([{ filter: reactive({ name: 'Open', tags: ['bug'] }) }]);
   const condition = readonly({ runId: 'run', expected: { exists: true, value: reactive([{ name: 'before' }]) } });
   let sent: unknown;
   let compared: unknown;
@@ -45,16 +45,16 @@ it.each(['form', 'handle'] as const)('%s writes detach nested Vue drafts before 
     compared = structuredClone(condition);
     return Promise.resolve({ status: 'saved' });
   });
-  const scope = inScope(() => (kind === 'form' ? useSettingsSave(settings) : untypedUseSettings<{ modes: typeof value }>(target)));
+  const scope = inScope(() => (kind === 'form' ? useSettingsSave(settings) : untypedUseSettings<{ lists: typeof value }>(target)));
   const result =
     'update' in scope.value
-      ? await scope.value.update(target, ['modes'], value, condition)
-      : await scope.value.set({ path: ['modes'], value, condition });
+      ? await scope.value.update(target, ['lists'], value, condition)
+      : await scope.value.set({ path: ['lists'], value, condition });
   expect(result).toEqual({ status: 'saved' });
-  expect(sent).toEqual([{ shortcut: { key: 'F7', modifiers: ['ctrl'], global: true } }]);
+  expect(sent).toEqual([{ filter: { name: 'Open', tags: ['bug'] } }]);
   expect(compared).toEqual({ runId: 'run', expected: { exists: true, value: [{ name: 'before' }] } });
-  value[0]!.shortcut.modifiers.push('alt');
-  expect(sent).toEqual([{ shortcut: { key: 'F7', modifiers: ['ctrl'], global: true } }]);
+  value[0]!.filter.tags.push('idea');
+  expect(sent).toEqual([{ filter: { name: 'Open', tags: ['bug'] } }]);
   scope.stop();
 });
 

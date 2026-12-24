@@ -386,6 +386,12 @@ describe('secrets store', () => {
     expect(registered).toEqual([added, replaced, replaced]);
   });
 
+  it('says which file it is that it can not read', () => {
+    const { store, filePath } = setup();
+    fs.writeFileSync(filePath, '{ "format": 1,');
+    expect(() => store.list()).toThrow(`The stored keys in ${filePath} can't be read: `);
+  });
+
   it('rejects a file in a format it does not know', () => {
     const { store, filePath } = setup();
     fs.writeFileSync(filePath, JSON.stringify({ format: 99, secrets: [] }));

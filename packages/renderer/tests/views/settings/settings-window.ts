@@ -70,7 +70,14 @@ export async function openSettingsWindow({
   commands?: readonly WindowCommand[];
 } = {}): Promise<SettingsWindow> {
   for (const pack of packs) fePacks.registerPackFE(pack);
-  const surfaces = system({ side: 'window' });
+  const surfaces = system({
+    side: 'window',
+    // What surfaces follow, they follow through the client, as the shell has them do: a view that failed says so in its own words
+    views: (feature, view, args, updated) =>
+      feClient.watchView({ ref: feature, view, args }, (update) =>
+        updated(update.ok ? update : { ok: false, failure: { kind: 'failed', message: update.error } }),
+      ),
+  });
   surfaces.attach(windowTransport);
   surfaces.start(HOST.settings, settingsMachine as never);
 
