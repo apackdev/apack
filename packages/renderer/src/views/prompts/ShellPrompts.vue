@@ -57,6 +57,7 @@
 // Draws what `notify`, `confirm` and `ask` (`@apackdev/sdk/fe`) say and ask in this window, a popout's included
 import { onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { _setNoticesCorner } from '@apackdev/sdk/fe';
+import { keepFocus } from '@apackdev/ui/composables/keepFocus';
 import Button from '@apackdev/ui/design/Button';
 import Dialog from '@apackdev/ui/design/Dialog';
 import { windowPrompts, type AskedPrompt } from '@/runtime/prompts';
@@ -100,28 +101,18 @@ onBeforeUnmount(() => {
   _setNoticesCorner(undefined);
 });
 
-/**
- * Where the person was when the first of these was asked, with all that this stands in. A later one opens when that dialog
- * is gone, and with it the focus.
- */
-let before: Element[] = [];
+/** Back to where the person was when the first of these was asked. A later one opens when that dialog is gone, and with it the focus */
+let goBack: (() => void) | undefined;
 watch(
   open,
   (_now, last) => {
-    if (last) return;
-    before = [];
-    for (let at = document.activeElement; at; at = at.parentElement) before.push(at);
+    if (!last) goBack = keepFocus();
   },
   { flush: 'sync' },
 );
 
 function giveFocusBack(event: Event) {
   event.preventDefault();
-  if (open.value) return;
-  // A button that is drawn only under the pointer, or went with its row, can't have it: what it stood in does
-  for (const element of before) {
-    if (element instanceof HTMLElement) element.focus({ preventScroll: true });
-    if (document.activeElement === element) return;
-  }
+  if (!open.value) goBack?.();
 }
 </script>
