@@ -32,7 +32,8 @@ const { values } = parseArgs({
 const roundCount = Number(values.rounds);
 const maxDelayMs = Number(values['max-delay']) * 1000;
 const filesOnly = values['files-only'];
-if (filesOnly && process.platform !== 'darwin') throw new Error('--files-only needs macOS: the watcher keeps file watches only there');
+if (filesOnly && process.platform !== 'darwin')
+  throw new Error('--files-only needs macOS: only there does the watcher watch the files themselves');
 
 const pack = path.join(REPO_ROOT, 'packages/default-setup');
 const directory = path.join(REPO_ROOT, 'packages/apack-testing/src');

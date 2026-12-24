@@ -74,5 +74,6 @@ jobs:
           packages/apack-cli/tests/build/fe-bundler-dev-server.integration.spec.ts
           packages/apack-cli/tests/build/pack-build.integration.spec.ts
           packages/apack-cli/tests/build/fe-bundler-host-registry.integration.spec.ts
+          packages/apack-cli/tests/build/input-subscriptions-live.integration.spec.ts
           packages/apack-cli/tests/build/watch.integration.spec.ts
           --maxWorkers=2
