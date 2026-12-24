@@ -289,6 +289,8 @@ export interface TerminalAttachmentHandlers {
   onOpenPath?(path: string, at: { line: number; column: number } | undefined): void;
   /** The keys that find words were pressed in it (`FIND_SHORTCUT`) */
   onFind?(): void;
+  /** A text is about to be pasted that could run a command: answers whether the person said that it may be */
+  onPaste?(text: string): Promise<boolean>;
 }
 
 /** The session a terminal is drawn from while its shell runs. One that ended is not drawn again: its last screen stays */
@@ -305,16 +307,6 @@ const unreachableNotice =
   'The connection this terminal is drawn over ended and could not be made again. Restart the terminal, or reload the window.';
 
 const undrawnNotice = 'What draws a terminal could not be loaded. Reload the window to try again.';
-
-// oxlint-disable-next-line no-control-regex
-const CONTROL_CHARACTERS = /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g;
-
-/**
- * Text as a person can read all of it: a control character as the symbol that names it, so a paste hiding
- * a backspace or an escape shows that it does. Line ends and tabs are left as what they are.
- */
-const shown = (text: string): string =>
-  text.replace(CONTROL_CHARACTERS, (character) => String.fromCodePoint(0x2400 + character.codePointAt(0)!)).replace(/\u007f/g, '\u2421');
 
 /** One connection to a broker: the bytes, what speaks the broker's protocol over them, and whether it ever answered */
 interface BrokerConnection {
@@ -552,7 +544,8 @@ class TerminalPool {
         if (link.kind === 'path') this.openPath(entry, link.target);
         else openProgramLink(link.target);
       },
-      confirmPaste: (text) => this.confirmPaste(entry, text),
+      // Nothing is pasted that nobody could be asked about
+      confirmPaste: async (text) => (await entry.handlers.onPaste?.(text)) ?? false,
       copyOnSelect: this.copyOnSelect,
       cursorInactive: this.viewSettings.cursorInactive,
       linkPreview: this.viewSettings.linkPreview,
@@ -668,55 +661,6 @@ class TerminalPool {
   }
 
   /**
-   * Shows the person a paste that could run a command, and answers whether they said to send it.
-   *
-   * Asked over the terminal it is for, and with the text itself: what makes a paste dangerous is what is
-   * in it, and a question without the answer on screen is one nobody can answer.
-   */
-  private confirmPaste(entry: PoolEntry, text: string): Promise<boolean> {
-    return new Promise((resolve) => {
-      const asking = document.createElement('div');
-      asking.dataset.terminalPasteConfirm = '';
-      asking.style.cssText =
-        'position:absolute;left:8px;right:8px;bottom:8px;z-index:4;padding:10px 12px;border-radius:6px;'
-        + 'background:rgb(var(--overlay));color:rgb(var(--fg));font:12px system-ui,sans-serif;box-shadow:0 4px 16px rgb(var(--shadow) / 0.4)';
-      const lines = text.split(/\r\n|\r|\n/);
-      const title = document.createElement('div');
-      title.textContent = `This paste has ${lines.length} line${lines.length === 1 ? '' : 's'} and would run as it is pasted.`;
-      // All of it, in a box that scrolls: the line that does the damage need not be among the first
-      const pasting = document.createElement('pre');
-      pasting.textContent = shown(lines.join('\n'));
-      pasting.style.cssText =
-        'margin:8px 0;padding:6px 8px;max-height:120px;overflow:auto;background:rgb(var(--sunken));border-radius:4px;'
-        + `font:12px ${FONT.family};white-space:pre-wrap;word-break:break-all`;
-      const answer = (pasted: boolean) => {
-        asking.remove();
-        entry.view?.focus();
-        resolve(pasted);
-      };
-      const button = (label: string, pasted: boolean) => {
-        const made = document.createElement('button');
-        made.textContent = label;
-        made.dataset.terminalPasteAnswer = pasted ? 'paste' : 'cancel';
-        made.style.cssText =
-          'margin-right:8px;padding:4px 10px;border-radius:4px;border:1px solid rgb(var(--line-strong));'
-          + `background:${pasted ? 'rgb(var(--accent))' : 'transparent'};color:${pasted ? 'rgb(var(--fg-on-accent))' : 'inherit'};`
-          + 'font:inherit;cursor:pointer';
-        made.addEventListener('click', () => answer(pasted));
-        return made;
-      };
-      asking.append(title, pasting, button('Paste anyway', true), button('Cancel', false));
-      asking.addEventListener('keydown', (event) => {
-        if (event.key !== 'Escape') return;
-        event.preventDefault();
-        answer(false);
-      });
-      entry.wrapper.appendChild(asking);
-      (asking.lastElementChild as HTMLButtonElement).focus();
-    });
-  }
-
-  /**
    * Has a terminal drawn, and answers with what there is to show of it: the same for as long as the terminal is there.
    *
    * **A host's description is used only where the surface has given none.** A host is mounted with the
@@ -814,7 +758,9 @@ class TerminalPool {
       rerun: (text) => {
         entry.view?.typeText(`${text}\r`);
       },
-      focus: () => this.focus(terminalId),
+      focus: () => {
+        if (!released) this.focus(terminalId);
+      },
       refit: () => {
         if (!released) entry.view?.fit();
       },

@@ -28,6 +28,7 @@
       </div>
       <ScrollToBottomFob :visible="!shown.following" @click="attachment?.followOutput()" />
       <TerminalRewind :terminal-info="terminalInfo" />
+      <PasteQuestion ref="pasteQuestion" @closed="attachment?.focus()" />
     </div>
   </ContextMenu>
 </template>
@@ -44,6 +45,7 @@ import { dropShellOf, dropText } from '../../utils/drop-text.ts';
 import { inGroups } from '../../utils/menu-groups.ts';
 import { FIND_SHORTCUT, terminalPool, type TerminalAttachment } from '../../utils/terminal-pool.ts';
 import CommandBlocks from './CommandBlocks.vue';
+import PasteQuestion from './PasteQuestion.vue';
 import type { TerminalInfo } from './state.ts';
 import TerminalFindBar from './TerminalFindBar.vue';
 import TerminalRewind from './TerminalRewind.vue';
@@ -70,12 +72,14 @@ const isFlashing = computed(() => terminals.value?.data.bells[terminalInfo.id] =
 const shown = terminalPool.ensure(terminalInfo);
 const container = useTemplateRef('container');
 const findBar = useTemplateRef('findBar');
+const pasteQuestion = useTemplateRef('pasteQuestion');
 const attachment = shallowRef<TerminalAttachment | null>(null);
 onMounted(() => {
   attachment.value = terminalPool.attach(terminalInfo.id, container.value!, {
     // A path a program printed opens as the file it names, where the explorer opens every other
     onOpenPath: (path, at) => sendCode({ type: 'OPEN_FILE', path, at }),
     onFind: () => void findBar.value?.open(),
+    onPaste: (text) => pasteQuestion.value!.ask(text),
   });
   seen();
 });

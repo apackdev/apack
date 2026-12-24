@@ -258,6 +258,59 @@ describe('the find bar of a terminal', () => {
   });
 });
 
+describe('a paste that could run a command', () => {
+  const question = () => page().querySelector<HTMLElement>('[role="alertdialog"]');
+  /** What the view asks before it pastes one, and what it is told */
+  async function pasted(text: string) {
+    const answered = lastView().options.confirmPaste!(text);
+    await settle();
+    return { answered };
+  }
+
+  it('is shown whole, with what it hides written out, and nothing is pasted by pressing Enter at once', async () => {
+    await showTerminal();
+    const { answered } = await pasted('git status\r\nrm -rf \u0008\u001b[2K~\u007f\tdone\n');
+    expect(question()!.querySelector('pre')!.textContent).toBe('git status\nrm -rf \u2408\u241b[2K~\u2421\tdone\n');
+    expect(question()!.textContent).toContain('This text has 3 lines, and commands in it will run as soon as you paste it.');
+    expect(focused()).toBe('Cancel');
+    await pressButton('Paste');
+    expect(await answered).toBe(true);
+  });
+
+  it.each([
+    ['Cancel', () => pressButton('Cancel')],
+    ['Escape', () => press('Escape')],
+  ])('is not made after %s', async (_name, refuse) => {
+    await showTerminal();
+    const { answered } = await pasted('one\ntwo');
+    await refuse();
+    expect(await answered).toBe(false);
+    expect(question()).toBeNull();
+  });
+
+  it('leaves the keys with the terminal, whatever had them as it was asked about', async () => {
+    await showTerminal();
+    const other = page().appendChild(document.createElement('button'));
+    other.focus();
+    const { answered } = await pasted('one\ntwo');
+    await pressButton('Paste');
+    await answered;
+    expect(focused()).toBe('Terminal input');
+    other.remove();
+  });
+
+  it('is not made where the terminal is taken off the page before anybody answered', async () => {
+    const h = await showTerminal();
+    const { answered } = await pasted('one\ntwo');
+    h.hide();
+    expect(await answered).toBe(false);
+    expect(question()).toBeNull();
+    // Nor does the terminal ask for the keys, where it is shown again
+    await h.show();
+    expect(focused()).not.toBe('Terminal input');
+  });
+});
+
 describe('the menu of a terminal', () => {
   const ALWAYS = ['Paste', 'Select all', 'Clear', 'Find…', 'Copy last command output'];
 
