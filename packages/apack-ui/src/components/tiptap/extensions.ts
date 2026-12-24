@@ -50,6 +50,23 @@ const CustomCode = Code.extend({
   },
 });
 
+/**
+ * The starter kit, with its underline on ⌘U alone. It has it on the capital letter as well, for Caps Lock, and so takes ⇧⌘U
+ * too, by which the window goes to what needs the person. With Caps Lock on, ⌘U is still found by the key it is on.
+ */
+const Starter = StarterKit.extend({
+  addExtensions() {
+    return (this.parent?.() ?? []).map((extension) => {
+      if (extension.name !== 'underline') return extension;
+      return extension.extend({
+        addKeyboardShortcuts() {
+          return { 'Mod-u': () => this.editor.commands.toggleUnderline() };
+        },
+      });
+    });
+  },
+});
+
 export type TiptapMode = 'editor' | 'input' | 'viewer';
 export type TiptapVariant = 'full' | 'chat';
 
@@ -88,7 +105,7 @@ export function createExtensions({ mode, variant = 'full', placeholder, commands
   const cfg = getEditorConfig(mode, variant);
 
   const extensions: AnyExtension[] = [
-    StarterKit.configure({
+    Starter.configure({
       paragraph: false,
       trailingNode: cfg.editable && cfg.richFormatting ? {} : false,
       codeBlock: false,
