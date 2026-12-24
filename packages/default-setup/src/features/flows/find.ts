@@ -1,9 +1,11 @@
 // The flows there are now, what the running packs ship under what the user made of it, and what there is to build one from.
-import { getFlowEvents, getShippedFlows } from '@apackdev/sdk/framework';
-import { query } from '#features/scripts/doors.ts';
+import { outputSchema, paramsSchema, type PackStep } from '@apackdev/sdk/define';
+import { getFlowEvents, getShippedFlows, getShippedSteps } from '@apackdev/sdk/framework';
+import { query } from '#generated/ears.ts';
 import { all as scriptSummaries } from '#features/scripts/views.ts';
 import { BY_HAND, type FlowCatalog } from './model/catalog.ts';
 import { flowItems, type FlowItem } from './model/items.ts';
+import type { RunnableScript } from '#features/scripts/run/run.ts';
 
 export const findFlows = (): FlowItem[] => flowItems(getShippedFlows(), query('Flow').pickAll());
 
@@ -25,7 +27,14 @@ export function findCatalog(): FlowCatalog {
     ],
     actions: scripts.filter(({ kind }) => kind === 'action'),
     prompts: scripts.filter(({ kind }) => kind === 'prompt'),
-    steps: [],
+    steps: [...getShippedSteps()].map(([type, { label, description, icon, params, output }]) => ({
+      type,
+      label,
+      icon,
+      ...(description !== undefined && { description }),
+      params: paramsSchema(params),
+      ...(output && { output: outputSchema(output) }),
+    })),
     flows: findFlows().map(({ id, label, description, triggers }) => ({
       id,
       label,
@@ -33,4 +42,10 @@ export function findCatalog(): FlowCatalog {
       triggers: triggers.map((trigger) => ({ id: trigger.id, on: trigger.on })),
     })),
   };
+}
+
+/** A step that a running pack added, as something to run */
+export function findPackStep(type: PackStep['type']): RunnableScript | undefined {
+  const step = getShippedSteps().get(type);
+  return step && { kind: 'step', label: step.label, params: paramsSchema(step.params), run: step.run };
 }

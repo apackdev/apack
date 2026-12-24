@@ -1,12 +1,12 @@
-import type { ActionParameter, TemplateInput } from '../types/sdk-entities.ts';
 import type { ContentFormatConfig } from '../framework/declaration-types.ts';
 import type { ContentItem } from '../content/item-types.ts';
 
+/** What the head of a file of default-setup's `src/content/actions` says. Goes with the last of those, and `PromptMeta` with them */
 export interface ActionMeta {
   label: string;
   description?: string;
   category?: string;
-  input: Record<string, ActionParameter>;
+  input: Record<string, object>;
   output?: unknown;
 }
 
@@ -14,7 +14,7 @@ export interface PromptMeta {
   label: string;
   description?: string;
   category?: string;
-  inputs: Record<string, TemplateInput>;
+  inputs: Record<string, object>;
   outputSchema?: unknown;
 }
 

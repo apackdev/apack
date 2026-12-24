@@ -4,12 +4,13 @@ import { object, type FlowDocument, type FlowStep } from '@apackdev/sdk/define';
 import { settles } from '@apackdev/sdk/testing';
 import { byRole, press, settle, unmountAll } from '@apackdev/sdk/testing/fe';
 import { registerPack, unregisterPack } from '@apackdev/testing/harness';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flowFile } from '#features/flows/model/transfer.ts';
 import { all, byId } from '#features/flows/views.ts';
 import { flows } from '#features/flows/services.ts';
-import { ask, settingsOf } from '#features/scripts/doors.ts';
-import { answerOf } from '../../_support/flows-pack.ts';
+import { ask } from '#generated/events.ts';
+import { settingsOf } from '#generated/settings.ts';
+import { answerOf } from '../../_support/answered.ts';
 
 const ANSWER = 'my-pack/answer';
 const code = (id: string, text: string): FlowStep => ({ id, type: 'action', code: text });
@@ -26,6 +27,7 @@ beforeEach(() =>
   }),
 );
 afterEach(() => {
+  vi.restoreAllMocks();
   unmountAll();
   unregisterPack('my-pack');
   delete (window as { electronAPI?: unknown }).electronAPI;
@@ -49,7 +51,7 @@ describe('the list of flows', () => {
       await row(label);
       byRole('switch', `${label} starts by itself`).click();
     }
-    await settles(() => expect(all().map(({ enabled }) => enabled)).toEqual([true, true]));
+    await settles(() => expect(all().filter(({ enabled }) => enabled)).toHaveLength(2));
 
     // The engine hears of a flow that was turned on a moment later
     await settles(() => {
@@ -76,7 +78,7 @@ describe('the list of flows', () => {
     await settles(() => expect(prompts.notices).toHaveLength(1));
     expect(prompts.notices[0]).toMatchObject({ kind: 'error', title: 'Nothing was imported' });
     expect(prompts.notices[0]!.text).toContain('photo.json');
-    expect(all()).toHaveLength(1);
+    expect(all().filter(({ origin }) => origin === 'own')).toEqual([]);
   });
 
   it('deletes and resets what is selected with the key for it, once the person says so', async () => {
@@ -165,5 +167,23 @@ describe('what the flows did', () => {
     taken[0]!.click();
     await settle();
     expect(page()).toMatch(/What happened.*by\s*"Ana"/);
+  });
+
+  it('needs the person until they have opened the run that failed', async () => {
+    vi.spyOn(window.document, 'hasFocus').mockReturnValue(true);
+    const { app } = await openPage('flows');
+    const attention = app.watchView('flows', 'attention');
+    const id = await add('Broken', code('read', 'return params.event.by.name;'));
+    await answerOf(ask('flows', 'setEnabled', { id, enabled: true }));
+    await settles(() => {
+      flows.emit('door.rang', {});
+      expect(attention.updates.at(-1)).toMatchObject({ value: [{ title: 'Broken' }] });
+    });
+    byRole('radio', 'Runs').click();
+    const failed = await runRow('Broken');
+    expect(attention.updates.at(-1)).toMatchObject({ value: [{ title: 'Broken' }] });
+    failed.querySelector('button')!.click();
+    await settles(() => expect(attention.updates.at(-1)).toMatchObject({ value: [] }));
+    attention.stop();
   });
 });

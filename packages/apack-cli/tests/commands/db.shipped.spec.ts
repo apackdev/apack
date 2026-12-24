@@ -21,7 +21,7 @@ import { parseDbArgs } from '../../src/commands/db/target';
 import { dbRepl } from '../../src/commands/db/repl';
 import { mintProfile, openProfile } from '../../src/app/profiles';
 import type { CliDirs } from '../../src/app/pack-host';
-import { _declarationRevision, PACK_SNAPSHOT_FORMAT } from '@apackdev/pack-format';
+import { _declarationRevision, PACK_SNAPSHOT_FORMAT, type PackManifest } from '@apackdev/pack-format';
 import { sealPackBuild, PACK_LAYOUT } from '@apackdev/host/packs';
 import { serveToolApp } from '@apackdev/host/testing/tool-app';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
@@ -77,13 +77,34 @@ async function write(userDataDir: string, change: () => void): Promise<void> {
   }
 }
 
-/** A data dir the app ran on: default-setup installed, its state, settings, and pages with a relation and a role */
+/** Installs a pack beside the shipped one. What it declares is read here, and its code never runs */
+function installBeside(userDataDir: string, manifest: PackManifest): void {
+  const packDir = path.join(_appDirOf(userDataDir), 'packs', manifest.id);
+  fs.mkdirSync(path.join(packDir, PACK_LAYOUT.typesDir), { recursive: true });
+  fs.mkdirSync(path.join(packDir, PACK_LAYOUT.runtimeDir), { recursive: true });
+  fs.writeFileSync(
+    path.join(packDir, PACK_LAYOUT.snapshot),
+    JSON.stringify({
+      format: PACK_SNAPSHOT_FORMAT,
+      declarationRevision: _declarationRevision(manifest),
+      manifest,
+      types: { entities: {}, relKinds: {}, roles: {} },
+      entityDestinations: {},
+      facades: {},
+    }),
+  );
+  fs.writeFileSync(path.join(packDir, PACK_LAYOUT.runtimeEntry), 'throw new Error("Offline discovery must not activate");');
+  sealPackBuild(packDir, manifest);
+}
+
+/** A data dir the app ran on: default-setup installed, its state, settings, and pages with a relation and a role of another pack */
 async function appDataDir(): Promise<string> {
   const dir = tempDir('apack-db-');
   // Install the actual verified build, as the app does; settings discovery reads its sealed declarations.
   const packDir = path.join(_appDirOf(dir), 'packs', 'default-setup');
   fs.mkdirSync(path.dirname(packDir), { recursive: true });
   fs.cpSync(DEFAULT_SETUP_DIST, packDir, { recursive: true });
+  installBeside(dir, { id: 'journal', name: 'Journal', version: '1.0.0', data: { roles: ['daily'] } });
   await write(dir, () => {
     untypedCreate('AppState', { id: id('AppState-app') }).set('hasOnboarded', true);
     untypedCreate('Settings', { id: id('Settings-app') })
@@ -91,7 +112,7 @@ async function appDataDir(): Promise<string> {
       .set('data', { app: { personal: { name: 'Developer' } } });
     const alpha = untypedCreate('Document', { id: id('Document-a') })
       .set('title', 'Alpha')
-      .grant('assistant_birth');
+      .grant('daily');
     untypedCreate('Document', { id: id('Document-b') }).set('title', 'Beta, "quoted"');
     alpha.link('has_page', id('Document-b'));
   });
@@ -643,7 +664,7 @@ describe('apack db exec', () => {
     it('checks a settings write against the packs installed now, not those it first read', async () => {
       const dir = await appDataDir();
       const invalid =
-        "upsert(EARS.Entity.Settings, { id: 'Settings-app', data: { features: { 'default-setup/threads': { chat: { defaultMode: 5 } } } } })";
+        "upsert(EARS.Entity.Settings, { id: 'Settings-app', data: { features: { 'default-setup/threads': { clickToChat: 5 } } } })";
       const packDir = path.join(_appDirOf(dir), 'packs', 'default-setup');
       const err: string[] = [];
       const refused = () => err.filter((line) => line.startsWith('Error:'));
@@ -657,8 +678,8 @@ describe('apack db exec', () => {
         yield '.exit\n';
       }
       await dbRepl(['--write', '--data-dir', dir], { out: () => {}, err: (line) => err.push(line) }, Readable.from(lines()));
-      expect(refused(), 'the first refused, as must be a string; the second taken').toHaveLength(1);
-      expect(refused()[0]).toMatch(/must be string/);
+      expect(refused(), 'the first refused, as must be a boolean; the second taken').toHaveLength(1);
+      expect(refused()[0]).toMatch(/must be boolean/);
     });
 
     /** A running app whose console runs code as `run` says */
@@ -1167,7 +1188,7 @@ describe('apack db inspect', () => {
       '[Document] Document-b "Beta, "quoted""',
       '  <- has_page (1)',
       '    [Document] Document-a "Alpha"',
-      '      roles: assistant_birth',
+      '      roles: daily',
       '      -> has_page (1)',
       '          [Document] Document-b',
     ]);
@@ -1182,7 +1203,7 @@ describe('apack db inspect', () => {
     const dir = await appDataDir();
     const incoming = await ok(['inspect', 'Document-a', '--data-dir', dir, '--incoming']);
     // Document-a has one outgoing relation (has_page Document-b) and no incoming one, so only its own line is left
-    expect(incoming.out).toBe('[Document] Document-a "Alpha"\n  roles: assistant_birth');
+    expect(incoming.out).toBe('[Document] Document-a "Alpha"\n  roles: daily');
 
     await write(dir, () => {
       for (const n of [1, 2, 3, 4, 5, 6]) untypedCreate('Document', { id: id(`Document-many-${n}`) }).set('title', `Many ${n}`);
@@ -1229,7 +1250,7 @@ describe('apack db export', () => {
     await ok(['export', '--out', out, '--data-dir', dir]);
     const pages = JSON.parse(fs.readFileSync(path.join(out, 'Document.json'), 'utf-8'));
     expect(pages.map((n: { id: string }) => n.id).sort()).toEqual(['Document-a', 'Document-b']);
-    expect(pages.find((n: { id: string }) => n.id === 'Document-a')).toMatchObject({ title: 'Alpha', role: ['assistant_birth'] });
+    expect(pages.find((n: { id: string }) => n.id === 'Document-a')).toMatchObject({ title: 'Alpha', role: ['daily'] });
     expect(JSON.parse(fs.readFileSync(path.join(out, 'Relation.json'), 'utf-8'))).toEqual([
       expect.objectContaining({ kind: 'has_page', source: 'Document-a', target: 'Document-b' }),
     ]);
@@ -1281,9 +1302,7 @@ describe('apack db clear-settings', () => {
     await ok(['clear-settings', '--force', '--data-dir', dir]);
 
     expect(JSON.parse((await rows()).out)).toEqual(before.filter((entity) => entity !== 'Settings-app'));
-    expect(JSON.parse((await ok(['query', 'return getRoles("Document-a")', '--data-dir', dir, '-o', 'json'])).out)).toEqual([
-      'assistant_birth',
-    ]);
+    expect(JSON.parse((await ok(['query', 'return getRoles("Document-a")', '--data-dir', dir, '-o', 'json'])).out)).toEqual(['daily']);
     expect(
       JSON.parse(
         (await ok(['query', 'return findRelations({ source: "Document-a" }).map((r) => r.target)', '--data-dir', dir, '-o', 'json'])).out,
@@ -1554,23 +1573,7 @@ describe('apack db import', () => {
     const dir = await appDataDir();
     const source = await appDataDir();
     // A pack was installed when the backup was made and declared Bookmark, which the target dir's packs don't
-    const packDir = path.join(_appDirOf(source), 'packs', 'bookmarks');
-    const manifest = { id: 'bookmarks', name: 'Bookmarks', version: '1.0.0', data: { entities: { Bookmark: {} } } };
-    fs.mkdirSync(path.join(packDir, PACK_LAYOUT.typesDir), { recursive: true });
-    fs.mkdirSync(path.join(packDir, PACK_LAYOUT.runtimeDir), { recursive: true });
-    fs.writeFileSync(
-      path.join(packDir, PACK_LAYOUT.snapshot),
-      JSON.stringify({
-        format: PACK_SNAPSHOT_FORMAT,
-        declarationRevision: _declarationRevision(manifest),
-        manifest,
-        types: { entities: {}, relKinds: {}, roles: {} },
-        entityDestinations: {},
-        facades: {},
-      }),
-    );
-    fs.writeFileSync(path.join(packDir, PACK_LAYOUT.runtimeEntry), 'throw new Error("Offline discovery must not activate");');
-    sealPackBuild(packDir, manifest);
+    installBeside(source, { id: 'bookmarks', name: 'Bookmarks', version: '1.0.0', data: { entities: { Bookmark: {} } } });
     await write(source, () => {
       untypedCreate('Bookmark', { id: id('Bookmark-1') }).set('url', 'https://example.com');
       untypedCreate('Bookmark', { id: id('Bookmark-2') }).set('url', 'https://example.org');

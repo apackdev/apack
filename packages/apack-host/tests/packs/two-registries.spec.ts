@@ -5,13 +5,12 @@ import { describe, expect, it } from 'vitest';
 import { startTestRuntime } from '@apackdev/sdk/testing';
 import { _createPackServices } from '@apackdev/sdk/services';
 import { getDesignated, hasDesignation } from '@apackdev/sdk/designations';
-import { stepRegistry } from '@apackdev/sdk/steps';
-import { getSettingsCatalog, type PackRegistration } from '@apackdev/sdk/framework';
+import { getSettingsCatalog, getShippedSteps, type PackRegistration } from '@apackdev/sdk/framework';
 
 /** A pack whose feature `featureId` plays `role`, with a system and a surface with settings */
 const pack = (id: string, role: string, step: string, service: string, featureId: string): PackRegistration => ({
   id,
-  steps: [{ type: step, kind: 'step', node: { label: step } }],
+  steps: { [step]: { label: step, icon: 'Hammer', params: {}, run: () => null } },
   services: { [service]: { from: id } },
   features: {
     [featureId]: {
@@ -28,8 +27,8 @@ describe('two registries in one process', () => {
   const other = createNativePackTestRegistry();
   startTestRuntime({ packs: bound });
   const generated = _createPackServices();
-  bound.registerPack({ ...pack('memo-pack', 'memos', 'memo_step', 'memoService', 'memos'), bindServices: generated.bindServices });
-  other.registerPack(pack('card-pack', 'cards', 'card_step', 'cardService', 'cards'));
+  bound.registerPack({ ...pack('memo-pack', 'memos', 'memo-step', 'memoService', 'memos'), bindServices: generated.bindServices });
+  other.registerPack(pack('card-pack', 'cards', 'card-step', 'cardService', 'cards'));
 
   it("keep their own packs' designations, steps, services and settings defaults", () => {
     expect(bound.designation('memos')).toBe('memo-pack/memos');
@@ -37,8 +36,8 @@ describe('two registries in one process', () => {
     expect(other.designation('cards')).toBe('card-pack/cards');
     expect(other.designation('memos')).toBeUndefined();
 
-    expect(bound.steps().map((s) => s.type)).toEqual(['memo_step']);
-    expect(other.steps().map((s) => s.type)).toEqual(['card_step']);
+    expect([...bound.steps().keys()]).toEqual(['memo-pack/memo-step']);
+    expect([...other.steps().keys()]).toEqual(['card-pack/card-step']);
 
     expect(Object.keys(bound.getRegisteredServices())).toEqual(['memoService']);
     expect(Object.keys(other.getRegisteredServices())).toEqual(['cardService']);
@@ -54,8 +53,7 @@ describe('two registries in one process', () => {
   it('let the SDK read only the bound one', () => {
     expect(getDesignated('memos')).toBe('memo-pack/memos');
     expect(hasDesignation('cards')).toBe(false);
-    expect(stepRegistry.has('memo_step')).toBe(true);
-    expect(stepRegistry.has('card_step')).toBe(false);
+    expect([...getShippedSteps().keys()]).toEqual(['memo-pack/memo-step']);
     expect(generated.services.memoService).toEqual({ from: 'memo-pack' });
     expect(() => generated.services.cardService).toThrow(/cardService.*consumes.services/);
     expect(getSettingsCatalog().features).toEqual(bound.settingsCatalog().features);
@@ -73,10 +71,10 @@ describe('two registries in one process', () => {
   });
 
   it("don't see each other's registrations, so the same pack registers in both", () => {
-    other.registerPack(pack('memo-pack', 'memos', 'memo_step', 'memoService', 'memos'));
+    other.registerPack(pack('memo-pack', 'memos', 'memo-step', 'memoService', 'memos'));
     expect(other.designation('memos')).toBe('memo-pack/memos');
     other.unregisterPack('memo-pack');
     expect(bound.designation('memos')).toBe('memo-pack/memos');
-    expect(stepRegistry.has('memo_step')).toBe(true);
+    expect(getShippedSteps().has('memo-pack/memo-step')).toBe(true);
   });
 });

@@ -3,20 +3,19 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { expect, it } from 'vitest';
-import { SDK_ENTITIES } from '@apackdev/sdk/types';
 import { population } from '@apackdev/sdk/testing';
 
 const PACKAGES = path.resolve(import.meta.dirname, '../..');
 const SCANNED = ['apack-sdk/src/build', 'apack-sdk/src/content', 'apack-pack-build/src'];
 const DECLARATION_SCHEMA = 'apack-pack-format/src/declaration-schema.ts';
 
-/** The entity types of the pack the app ships, but for those that are the SDK's too */
+/** The entity types of the pack the app ships */
 const ENTITY_TYPES = population(
   "the shipped pack's entity types",
   sourceFiles(path.join(PACKAGES, 'default-setup/src/features'))
     .filter((file) => path.basename(file) === 'entities.ts')
     .flatMap((file) => [...fs.readFileSync(file, 'utf-8').matchAll(/^export const (\w+) = entity\(/gm)].map(([, name]) => name)),
-).filter((name) => !(name in SDK_ENTITIES));
+);
 
 /** `file:line` substrings that name one of them for another reason */
 const ALLOWED: Record<string, string> = {

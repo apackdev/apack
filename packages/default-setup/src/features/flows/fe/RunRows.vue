@@ -26,7 +26,7 @@ import IconButton from '@apackdev/ui/design/IconButton';
 import RowButton from '@apackdev/ui/design/RowButton';
 import { formatDateTime, formatDuration, formatRelativeTime } from '@apackdev/ui/format';
 import { Square } from 'lucide-vue-next';
-import { useFeature } from '#features/scripts/window.ts';
+import { useFeature } from '#generated/fe.ts';
 import { eventInWords, type FlowCatalog } from '../model/catalog.ts';
 import type { RunSummary } from '../run/history.ts';
 import RunState from './RunState.vue';

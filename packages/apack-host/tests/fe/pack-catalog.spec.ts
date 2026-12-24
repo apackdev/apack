@@ -75,12 +75,6 @@ describe('window declaration catalog', () => {
       artifacts: { memo: { icon: 'FileText', fe: 'never.vue' } },
       blocks: { reply: { kind: 'input' as const, fe: 'never.vue', be: 'never.ts#backend' } },
       dsl: { rows: { entry: 'missing/types.ts' } },
-      steps: {
-        memo: {
-          node: { label: 'Memo', defaults: { tags: ['draft'] } },
-          fe: { nodeConfig: { icon: 'Box', category: 'data' as const, connectionRules: { inputs: 1, outputs: 1 } } },
-        },
-      },
     };
     const features = {
       memos: { description: 'Feature declaration fixture.', references, surface: { label: 'Memos', state: 'never.ts' } },
@@ -96,20 +90,21 @@ describe('window declaration catalog', () => {
       },
     ]);
     const manifest = { id: 'installed-pack', name: 'Installed', version: '1.0.0', extensions, features };
-    catalog.replace([installed(manifest, { dslDefinitions, entityDestinations: { Action: 'memos' } })]);
+    const types = { entities: { Document: 'Document' }, relKinds: {}, roles: {} };
+    catalog.replace([installed(manifest, { dslDefinitions, types, entityDestinations: { Document: 'memos' } })]);
     catalog.setSources([source({ ...manifest, id: 'source-pack' })]);
     reader.catalog.dsl();
     publish();
 
     expect(reader.surfaces()).toEqual(catalog.surfaces());
-    for (const kind of ['references', 'frontend', 'steps', 'artifacts', 'blocks', 'dsl', 'events'] as const) {
+    for (const kind of ['references', 'frontend', 'artifacts', 'blocks', 'dsl', 'events'] as const) {
       const entries = reader.catalog[kind]();
       expect(entries.length, kind).toBeGreaterThan(0);
       expect(entries, kind).toEqual(catalog[kind]());
     }
     expect(reader.surfaces()).toMatchObject([
       { featureRef: 'native-pack/memos', origin: 'native', enabled: true },
-      { featureRef: 'installed-pack/memos', origin: 'installed', enabled: false, opens: ['Action'] },
+      { featureRef: 'installed-pack/memos', origin: 'installed', enabled: false, opens: ['Document'] },
       { featureRef: 'source-pack/memos', origin: 'source' },
     ]);
   });
@@ -241,8 +236,8 @@ describe('window declaration catalog', () => {
     ).toThrow('unique');
     expect(() =>
       createWindowPackCatalog({ catalog: unfollowed, dslDefinitions: unfollowed }, [
-        { id: 'host', entityDestinations: { Action: 'missing' } },
+        { id: 'host', entityDestinations: { Document: 'missing' } },
       ]),
-    ).toThrow('Entity destination "Action" names feature "missing"');
+    ).toThrow('Entity destination "Document" names feature "missing"');
   });
 });

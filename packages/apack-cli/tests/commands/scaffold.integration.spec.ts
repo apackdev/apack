@@ -24,7 +24,6 @@ const ADDED = [
   ['feature', 'notes', '--description', 'Manage notes.', '--label', 'Notes', '--designation', 'notebook'],
   ['feature', 'git', '--description', 'Git repository operations.', '--system-only'],
   ['step', 'ping'],
-  ['step', 'heart-beat', '--trigger'],
   ['artifact', 'chart'],
   ['block', 'rating'],
   ['block', 'color-picker', '--input'],
@@ -76,8 +75,6 @@ it('is valid, and builds what it was given', async () => {
   expect(content('examples').records).toEqual([
     expect.objectContaining({ entity: 'DemoPackItem', title: 'Hello', body: expect.stringContaining('hello.md') }),
   ]);
-  // Of the trigger and the step added before it, which is what makes it a flow the build takes
-  expect(content('flows')).toMatchObject({ Onboarding: { tracks: [{ heartBeat: 'change me', exits: [[{ type: 'ping' }]] }] } });
   expect(JSON.parse(read(`dist/${PACK_LAYOUT.manifest}`)).features).toEqual({
     demoPack: expect.objectContaining({ surface: expect.objectContaining({ label: 'Demo Pack' }) }),
     notes: expect.objectContaining({ designation: 'notebook', surface: expect.objectContaining({ label: 'Notes' }) }),
@@ -109,9 +106,13 @@ it('installs, and the app takes what it defines', async () => {
   const registry = createPackRegistry();
   expect(loadAppPacks(registry).loaded.map(({ origin }) => origin.name)).toEqual(['Demo Pack']);
   expect([...registry.surfaceIds()].sort()).toEqual(['demo-pack/demoPack', 'demo-pack/notes']);
-  const { features, steps } = registry.getPackRegistration('demo-pack')!;
-  expect(features?.git?.system).toBeDefined();
-  expect(steps?.map(({ type }) => type).sort()).toEqual(['heart-beat', 'ping']);
+  expect(registry.getPackRegistration('demo-pack')!.features?.git?.system).toBeDefined();
+  expect([...registry.steps().keys(), ...registry.scripts().keys(), ...registry.flows().keys()]).toEqual([
+    'demo-pack/ping',
+    'demo-pack/analyze-text',
+    'demo-pack/summarize-text',
+    'demo-pack/onboarding',
+  ]);
 });
 
 it('makes an archive an app verifies, and none of a build its sources moved on from', async () => {

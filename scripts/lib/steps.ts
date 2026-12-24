@@ -408,8 +408,7 @@ const checks: Step[] = [
   { name: 'lint:check', run: 'npm run lint:check', ...EVERY_SOURCE, cores: 2 },
   { name: 'format:check', run: 'npm run format:check', ...EVERY_SOURCE, cores: 2 },
   ...recordedFiles,
-  // What holds of the pack's state machines is known from their types, which its build doesn't look at
-  // The rules on a pack hold for its specs too
+  // Its types say what holds of the pack's state machines, which its build doesn't look at, and the rules hold for its specs
   { ...shippedPack, name: `check:${PACK}`, run: 'apack pack validate', inputs: [...shippedPack.inputs, GENERATED], reads: undefined },
   {
     name: 'test:e2e',

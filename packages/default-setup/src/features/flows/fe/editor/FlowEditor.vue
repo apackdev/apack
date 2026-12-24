@@ -113,7 +113,7 @@ import { Copy, Download, Ellipsis, GitCompare, Hash, Play, Redo2, Square, Undo2 
 import { removalItem } from '#features/scripts/shared/ask-to-remove.ts';
 import OriginBadge from '#features/scripts/shared/OriginBadge.vue';
 import { usePageKeys } from '#features/scripts/shared/page-keys.ts';
-import { useFeature } from '#features/scripts/window.ts';
+import { useFeature } from '#generated/fe.ts';
 import { findStep } from '../../model/document.ts';
 import { documentOf } from '../../model/items.ts';
 import { stepRuns } from '../../model/run-tree.ts';

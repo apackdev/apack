@@ -15,7 +15,6 @@ import {
   apiBindingProblem,
   backendBindingProblem,
   backendContentBindingProblem,
-  backendStepBindingProblem,
   backendViewerBindingProblem,
   migrationBindingProblem,
 } from './declaration-binding.ts';
@@ -46,8 +45,7 @@ function nativeBindingProblem(declaration: DeclarationData<NativePackDeclaration
   if (!isDeepStrictEqual(ears?.roles ?? {}, _packRoles(declaration))) return 'ears.roles';
   const declaredProblem =
     migrationBindingProblem(declaration.migrations, registration.migrations)
-    ?? lifecycleBindingProblem(declaration.lifecycle, registration.lifecycle)
-    ?? backendStepBindingProblem(declaration.steps, registration.steps);
+    ?? lifecycleBindingProblem(declaration.lifecycle, registration.lifecycle);
   if (declaredProblem) return declaredProblem;
 
   // Absent is nothing declared, and `null` is a runtime that isn't one, so only `undefined` reads as empty
@@ -67,7 +65,7 @@ function nativeBindingProblem(declaration: DeclarationData<NativePackDeclaration
 }
 
 /**
- * Throws unless `registration`, its steps captured, is what was declared for it: a pack the host supplies against the
+ * Throws unless `registration` is what was declared for it: a pack the host supplies against the
  * declaration it admitted before the code, a pack with an origin against the manifest that came with it, and one under
  * source authoring against the source's revision as well. `checkBinding` compares the facet being registered.
  */

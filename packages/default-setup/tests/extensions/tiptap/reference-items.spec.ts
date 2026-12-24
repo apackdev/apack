@@ -49,7 +49,6 @@ function fixture() {
       blocks: () => [],
       events: () => [],
       dsl: () => [],
-      steps: () => [],
       status: () => (state.ready ? 'ready' : 'disconnected'),
       references: () => state.entries,
       subscribe(listener) {

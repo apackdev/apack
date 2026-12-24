@@ -16,21 +16,24 @@ const examples = (kind: CodeRequest['kind']) => new Map(examplesOf(kind, readCat
 const runExample = (kind: CodeRequest['kind'], title: string) => run(kind, examples(kind).get(title)!);
 const pages = () => boundEars().query('Document').count();
 
-/** Two flows, the first the root flow and with a node in it */
-function addFlows(): { main: string; node: string } {
-  const node = boundEars().create('Node', { label: 'Start', nodeType: 'listener' }).id();
-  const main = boundEars().create('Flow', { label: 'Main', flowType: 'workflow' }).link('contains', node).grant('root_flow').id();
-  boundEars().create('Flow', { label: 'Other', flowType: 'workflow' });
-  return { main, node };
+/** Three pages, the last but one with another under it */
+function addPages(): { main: string; start: string } {
+  const start = boundEars().create('Document', { title: 'Start', icon: '🚀' }).id();
+  const main = boundEars().create('Document', { title: 'Main' }).link('has_page', start).id();
+  boundEars().create('Document', { title: 'Other' });
+  return { main, start };
 }
 
 describe('the first text', () => {
   it('shows rows of the type there are most of', async () => {
-    addFlows();
-    boundEars().create('Document', { title: 'One' });
-    for (const kind of ['query', 'transaction'] as const) expect(firstCode(kind, readCatalog())).toContain("query('Flow')");
-    await expect(run('query', firstCode('query', readCatalog()))).resolves.toMatchObject([{ label: 'Other' }, { label: 'Main' }]);
-    await expect(run('transaction', firstCode('transaction', readCatalog()))).resolves.toMatchObject({ label: 'Other' });
+    addPages();
+    for (const kind of ['query', 'transaction'] as const) expect(firstCode(kind, readCatalog())).toContain("query('Document')");
+    await expect(run('query', firstCode('query', readCatalog()))).resolves.toMatchObject([
+      { title: 'Other' },
+      { title: 'Main' },
+      { title: 'Start' },
+    ]);
+    await expect(run('transaction', firstCode('transaction', readCatalog()))).resolves.toMatchObject({ title: 'Other' });
   });
 
   it('runs where there is nothing yet', async () => {
@@ -41,11 +44,15 @@ describe('the first text', () => {
 
 describe('something chosen from what is there', () => {
   it('is shown: rows of a type, rows with a field, and rows with a link', async () => {
-    const { main, node } = addFlows();
-    await expect(run('query', codeFor({ kind: 'type', name: 'Node' }))).resolves.toMatchObject([{ id: node, label: 'Start' }]);
-    await expect(run('query', codeFor({ kind: 'field', name: 'nodeType' }))).resolves.toEqual([{ id: node, nodeType: 'listener' }]);
-    await expect(run('query', codeFor({ kind: 'relation', name: 'contains' }))).resolves.toMatchObject([
-      { id: main, label: 'Main', links: 1, first: [node] },
+    const { main, start } = addPages();
+    await expect(run('query', codeFor({ kind: 'type', name: 'Document' }))).resolves.toMatchObject([
+      { title: 'Other' },
+      { id: main, title: 'Main' },
+      { id: start, title: 'Start' },
+    ]);
+    await expect(run('query', codeFor({ kind: 'field', name: 'icon' }))).resolves.toEqual([{ id: start, icon: '🚀' }]);
+    await expect(run('query', codeFor({ kind: 'relation', name: 'has_page' }))).resolves.toMatchObject([
+      { id: main, title: 'Main', links: 1, first: [start] },
     ]);
   });
 
@@ -58,7 +65,7 @@ describe('something chosen from what is there', () => {
 
 describe('an example', () => {
   it.each(['query', 'transaction'] as const)('of a %s runs on data and on none', async (kind) => {
-    for (const fill of [() => {}, addFlows]) {
+    for (const fill of [() => {}, addPages]) {
       resetTestData();
       fill();
       for (const [title, code] of examples(kind)) {
@@ -68,16 +75,22 @@ describe('an example', () => {
   });
 
   it('answers what it says', async () => {
-    const { main, node } = addFlows();
-    await expect(runExample('query', 'What a row leads to')).resolves.toEqual([{ id: node, label: 'Start', nodeType: 'listener' }]);
-    await expect(runExample('query', 'What leads to a row')).resolves.toEqual([{ id: main, label: 'Main' }]);
-    await expect(runExample('query', 'Rows with something counted')).resolves.toMatchObject([{ nodes: 1 }, { nodes: 0 }]);
-    expect(((await runExample('query', 'Rows of each type')) as unknown[]).slice(0, 3)).toEqual([
-      { name: 'Flow', count: 2 },
-      { name: 'Node', count: 1 },
+    const { main, start } = addPages();
+    await expect(runExample('query', 'What a row leads to')).resolves.toMatchObject([{ id: start, title: 'Start' }]);
+    await expect(runExample('query', 'What leads to a row')).resolves.toMatchObject([{ id: main, title: 'Main' }]);
+    await expect(runExample('query', 'Rows with something counted')).resolves.toMatchObject([{ id: main, links: 1 }]);
+    expect(((await runExample('query', 'Rows of each type')) as unknown[]).slice(0, 2)).toEqual([
+      { name: 'Document', count: 3 },
       { name: expect.any(String), count: 0 },
     ]);
-    await expect(runExample('transaction', 'Give a role to one row alone')).resolves.toEqual({ before: [main], now: [main] });
+  });
+
+  it('of a role is there where the database has one, and names it', () => {
+    const [example] = examplesOf('transaction', { ...readCatalog(), roles: ['pinned'] }).filter(({ title }) =>
+      title.startsWith('Give a role'),
+    );
+    expect(example!.code).toContain("grantExclusive('pinned'");
+    expect(examples('transaction').has(example!.title)).toBe(false);
   });
 
   it('that writes leaves only what the last one deletes', async () => {
@@ -95,8 +108,7 @@ describe('an example', () => {
   it('is only of what a pack here has: none writes pages where there are none', () => {
     const { types, ...rest } = readCatalog();
     const without = { ...rest, types: types.filter(({ name }) => name !== 'Document') };
-    const code = examplesOf('transaction', without).map((example) => example.code);
-    expect(code).toHaveLength(1);
-    expect(code.join()).not.toContain('Document');
+    const written = examplesOf('transaction', { ...without, roles: ['pinned'] });
+    expect(written.map(({ title }) => title)).toEqual(['Give a role to one row alone']);
   });
 });

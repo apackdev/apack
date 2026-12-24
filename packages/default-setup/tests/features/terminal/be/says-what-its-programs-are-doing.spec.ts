@@ -4,11 +4,11 @@
 // The host keeps the records and sends them whole, so what is held here is this feature's half: what a window
 // is told, what the person has seen of it, and what a terminal starts from. What follows from a change — the
 // repository check and the flow event — is `status-tells-the-repository-and-flows.spec.ts`.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { startApp } from '@apackdev/testing/harness';
 import { terminalQueries, terminalCommands } from '#features/terminal/be/repository/index.ts';
 import { newId } from '#generated/ears.ts';
-import type { IdOf } from '@apackdev/sdk/define';
+import type { AttentionItem, IdOf } from '@apackdev/sdk/define';
 import { defaultShell } from '#features/terminal/be/known-shells.ts';
 import type { TerminalStatus } from '#features/terminal/be/types.ts';
 import { recordingBroker } from './_support/recording-broker.ts';
@@ -128,6 +128,26 @@ describe('a terminal whose session outlived this process', () => {
       expect.objectContaining({ id: '', state: 'done', seen: true }),
       expect.objectContaining({ id: 'later', state: 'error', seen: false }),
     ]);
+  });
+
+  it('is listed as what needs the person once every terminal is back, and not as nothing before', async () => {
+    let held: Promise<void> | undefined;
+    let goOn = () => {};
+    const broker = recordingBroker({ pidBase: 7500, beforeOpen: () => held });
+    const { services } = await import('@apackdev/sdk/services');
+    const survivor = await services.terminal.open({ cols: 80, rows: 24 }, { onOutput() {}, onExit() {} });
+    broker.happens(survivor.id, { kind: 'programStatus', statuses: [record({ state: 'blocked', kind: 'permission' })] });
+    for (const session of [survivor.id, 'one-that-ended'])
+      terminalCommands.create({ id: newId('Terminal'), title: session, shell: defaultShell(), cwd: '/tmp', cols: 80, rows: 24, session });
+    held = new Promise((resolve) => (goOn = resolve));
+
+    const app = (running.app = await startApp({ systems: ['terminal'] }));
+    const list = app.watchView<AttentionItem[]>('terminal', 'attention');
+    await vi.waitFor(() => expect(broker.adopted).toEqual([survivor.id, 'one-that-ended']));
+    await app.settle();
+    expect(list.updates).toEqual([]);
+    goOn();
+    expect(await list.next()).toMatchObject({ ok: true, value: [{ reason: 'permission', title: expect.stringContaining('codex') }] });
   });
 
   it('reads a mark made for another session as nothing seen', async () => {

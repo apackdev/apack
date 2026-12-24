@@ -1,21 +1,21 @@
 // The threads views, and what a streamed reply costs them.
 //
-// **The characters do not reach a view at all** (G1): a reply streams to the windows as a feed and the row is written
-// on a slower clock, so a flush re-runs nothing and a durable write re-runs the one view that reads the message's
-// content — its own. The chat page and the detail page list messages by id and read no message's text, so the rest of
-// what a window shows (its lists of threads, what was made in the open one) hears nothing until the turn ends.
+// The characters reach no view: a reply is fed to the windows as it comes and its row is written on a slower clock, so
+// what is fed re-runs nothing, and a write of the row re-runs the one view that reads what the message says, its own.
+// The page of the chat and that of the thread list messages by their ids and read no text, so the rest of what a window
+// shows (its lists of threads, what was made in the open one) hears nothing until the turn ends.
 import { describe, expect, it, vi } from 'vitest';
 import { startApp, type TestApp, type TestView } from '@apackdev/testing/harness';
-import { testCalls } from '@apackdev/sdk/testing';
+import { testCalls, testRootEvents } from '@apackdev/sdk/testing';
+import { createReply } from '#features/agents/be/reply.ts';
+import { addSession, addTurn, turnById } from '#features/agents/be/repository.ts';
 import { threadCommands, chatCommands } from '#features/threads/be/repository/index.ts';
 import { transact, write } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import type { ChatPage, ChatStart } from '#features/threads/be/types.ts';
 import type { Message } from '#features/threads/entities.ts';
 import type { ArtifactRow } from '#features/threads/be/artifacts.ts';
-import { chatService } from '#features/threads/be/services/chat.ts';
 import { artifactService } from '#features/threads/be/services/artifact.ts';
-import { createStreamWriter } from '../../../../src/content/actions/claude-code/_helpers/stream-writer.ts';
 
 /** The connection a window asks on */
 const window = { client: 'c-main' };
@@ -32,19 +32,22 @@ const say = (threadId: IdOf, text: string, sender: 'user' | 'assistant' = 'user'
   chatCommands.addMessage({ threadId, text, sender }).id as IdOf;
 
 describe('a streamed reply', () => {
-  /**
-   * **This case used to read "once per flush", and that was the defect** (G1). The flush rate was the write rate, so
-   * the engine stored the whole accumulated message every 80 ms — `flushes x final size / 2`, 15 MB for a 40 KB reply
-   * over a minute. The flushes now carry the characters to the windows and touch no row, which is what this asserts:
-   * sixteen of them re-run nothing at all.
-   */
   it('re-runs no view while it streams, and only its own message when the row is written', async () => {
     const id = thread('Streaming');
     say(id, 'Question');
-    const reply = say(id, '', 'assistant');
+    const turn = transact(() =>
+      addTurn({ thread: id, session: addSession({ thread: id, provider: 'codex' }), state: 'running', requests: [] }),
+    );
     const app = await startApp({ systems: ['threads'] });
+    // The clocks of the reply, neither of which is to run while the views are waited for
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    const reply = createReply(turnById(turn)!);
+    reply.say('x', 'words');
+    vi.advanceTimersByTime(300);
+    vi.useRealTimers();
+    const messageId = turnById(turn)!.reply!;
     const views = {
-      message: app.watchView<Message | null>('threads', 'message', { id: reply }),
+      message: app.watchView<Message | null>('threads', 'message', { id: messageId }),
       chat: app.watchView<ChatPage | null>('threads', 'chat', { threadId: id, limit: 50 }),
       detail: app.watchView('threads', 'detail', { id }),
       threads: app.watchView('threads', 'threads', { order: 'used', limit: 20 }),
@@ -54,15 +57,20 @@ describe('a streamed reply', () => {
     };
     for (const view of Object.values(views)) await view.next();
 
-    // A durable clock long enough that no tick lands inside the loop: what is under test is that the characters
-    // themselves write nothing, so the row must be written by `finalize` alone
-    const writer = createStreamWriter({ chat: chatService } as never, reply, { intervalMs: 80, durableMs: 600_000 });
-    const FLUSHES = 16;
-    for (let flush = 0; flush < FLUSHES; flush++) writer.pushImmediate('x');
+    const fed = vi.fn();
+    const stopListening = testRootEvents.onSurfaceSend(({ event }) => event.type === 'MESSAGE_TEXT_APPENDED' && fed());
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    for (let ms = 0; ms < 240; ms += 40) {
+      reply.say('x', 'words');
+      vi.advanceTimersByTime(40);
+    }
+    vi.useRealTimers();
+    stopListening();
+    expect(fed.mock.calls.length).toBeGreaterThan(1);
     await app.settle();
 
     const streaming = Object.fromEntries(Object.entries(views).map(([name, view]) => [name, view.updates.length - 1]));
-    expect(streaming, 'a flush carries characters, not a row').toEqual({
+    expect(streaming, 'what is fed is written nowhere').toEqual({
       message: 0,
       chat: 0,
       detail: 0,
@@ -72,12 +80,12 @@ describe('a streamed reply', () => {
       artifacts: 0,
     });
 
-    writer.finalize();
+    reply.end({ outcome: 'done' });
     await views.message.next();
     await app.settle();
 
     const reruns = Object.fromEntries(Object.entries(views).map(([name, view]) => [name, view.updates.length - 1]));
-    expect(reruns, 'the row reaches the one view that reads a message s content').toEqual({
+    expect(reruns, 'the row reaches the one view that reads what the message says').toEqual({
       message: 1,
       chat: 0,
       detail: 0,
@@ -87,7 +95,7 @@ describe('a streamed reply', () => {
       artifacts: 0,
     });
     const last = views.message.updates.at(-1)!;
-    expect(last.ok && last.value?.text).toBe('x'.repeat(FLUSHES));
+    expect(last.ok && last.value?.text).toBe('xxxxxxx');
   });
 });
 

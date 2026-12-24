@@ -1,6 +1,6 @@
 // Codex's sessions, which it calls threads: the app server keeps them, and is asked for everything about them.
 import { createLogger } from '@apackdev/sdk/logger';
-import type { SessionAt, SessionInput, SessionLeft, SessionSummary, SessionTranscript } from '../../provider.ts';
+import type { SessionAt, SessionInput, SessionLeft, SessionSummary, SessionTranscript, TurnSink } from '../../provider.ts';
 import type { SessionCut } from '../../types.ts';
 import { connect, type AppServer, type OpenThread } from './app-server.ts';
 import type { CodexThread, ThreadOpened, ThreadOptions } from './protocol.ts';
@@ -20,18 +20,21 @@ export interface RunningThread extends Pick<OpenThread, 'model' | 'effort'> {
   isNew: boolean;
 }
 
-/** The session's thread, open on its settings, or a new one where it has none or Codex no longer has it */
-export async function openThread(server: AppServer, session: SessionInput): Promise<RunningThread> {
-  if (session.ref !== undefined) {
-    try {
-      return await reopenThread(server, { ...session, ref: session.ref });
-    } catch (error) {
-      logger.warn('a Codex session could not be gone on with, so a new one is started', {
-        session: session.ref,
-        error: (error as Error).message,
-      });
-    }
+/** The session's thread, open on its settings, or a new one where it has none or Codex can't go on with it */
+export async function openThread(server: AppServer, session: SessionInput, sink: Pick<TurnSink, 'startsOver'>): Promise<RunningThread> {
+  if (session.ref === undefined) return startThread(server, session);
+  try {
+    return await reopenThread(server, { ...session, ref: session.ref });
+  } catch (error) {
+    const { message } = error as Error;
+    logger.warn('a Codex session could not be gone on with, so a new one is started', { session: session.ref, error: message });
+    const thread = await startThread(server, session);
+    sink.startsOver(GONE.test(message) ? undefined : message);
+    return thread;
   }
+}
+
+async function startThread(server: AppServer, session: SessionInput): Promise<RunningThread> {
   const options = optionsOf(session);
   return opened(server, options, await server.request('thread/start', { ...options, cwd: session.cwd }), true);
 }
@@ -151,8 +154,11 @@ async function dropTurns(server: AppServer, threadId: string, { kept, dropped }:
   return { ref: threadId, kept };
 }
 
+/** What it says of a thread it does not have */
+const GONE = /not found|no rollout found|not loaded|invalid thread id/i;
+
 function noneWhereGone(error: unknown): undefined {
-  if (!/not found|no rollout found|not loaded|invalid thread id/i.test((error as Error).message)) throw error;
+  if (!GONE.test((error as Error).message)) throw error;
 }
 
 function summaryOf({ id, name, preview, cwd, updatedAt }: CodexThread): SessionSummary {

@@ -40,11 +40,9 @@ import { terminalSpokenOf } from '#features/terminal/terminal-name.ts';
 import { ref } from '#generated/ref.ts';
 import { state, type PackNet } from '#generated/state.ts';
 import type { CodeSettings } from '../be/types.ts';
-import { actionsState } from './features/actions/state.ts';
 import { commitState, type CommitReport } from './features/commit/state.ts';
 import { explorerState, type CodeExplorerReport } from './features/explorer/state.ts';
 import { githubState } from './features/github/state.ts';
-import { promptsState } from './features/prompts/state.ts';
 import { pullRequestState, type CodePullRequestReport } from './features/pull-request/state.ts';
 import { searchState } from './features/search/state.ts';
 import { terminalState, type CodeTerminalReport } from './features/terminal/state.ts';
@@ -52,7 +50,6 @@ import type { CodeInboxEvent, PanelType } from './inbox.ts';
 import { diffState, pullRequestDiffState, type DiffReport } from './tabs/diff.ts';
 import type { TextEvent } from './tabs/edited-text.ts';
 import { fileState, type FileReport, type Place } from './tabs/file.ts';
-import { scriptState, type ScriptReport } from './tabs/script.ts';
 import {
   allTabs,
   deletedTab,
@@ -63,7 +60,6 @@ import {
   nameOf,
   panelTerminalOf,
   pullRequestTab,
-  scriptTab,
   storedTabs,
   terminalTab,
   type CodeTab,
@@ -74,7 +70,7 @@ import { terminalPool, viewSettingsOf } from './utils/terminal-pool.ts';
 
 const storage = surfaceStorage(ref('code'));
 
-const ALL_PANELS: PanelType[] = ['explorer', 'search', 'commit', 'pr', 'actions', 'prompts'];
+const ALL_PANELS: PanelType[] = ['explorer', 'search', 'commit', 'pr'];
 
 /** What is selected in the editor in front, which the canvas says while it is drawn: the state has no editor to ask */
 let selectedText: (() => string) | null = null;
@@ -104,7 +100,6 @@ export interface CodeData {
   files: readonly string[];
   diffs: readonly string[];
   pullRequestDiffs: readonly string[];
-  scripts: readonly string[];
   closing: Closing | null;
   selectedPanel: PanelType;
   panelNavHistory: NavHistory<PanelType>;
@@ -127,7 +122,6 @@ interface OpenedFile {
 type CodeChildReports =
   | (FileReport & { from: string })
   | (DiffReport & { from: string })
-  | (ScriptReport & { from: string })
   | CodeExplorerReport
   | CodeTerminalReport
   | CommitReport
@@ -192,13 +186,10 @@ export type CodeShape = {
     search: typeof searchState;
     commit: typeof commitState;
     pr: typeof pullRequestState;
-    codeActions: typeof actionsState;
-    codePrompts: typeof promptsState;
     github: typeof githubState;
     file: Each<typeof fileState>;
     diff: Each<typeof diffState>;
     pullRequestDiff: Each<typeof pullRequestDiffState>;
-    script: Each<typeof scriptState>;
   };
 };
 
@@ -214,10 +205,7 @@ const tabOf = <Kind extends CodeTab['kind']>({ tabs }: Data, kind: Kind, id: str
 };
 
 /** These tabs, the states that run for them, and a close that waits for an answer, for as long as it would drop text */
-function withTabs(
-  data: Data,
-  tabs: Tabs<CodeTab>,
-): Pick<CodeData, 'tabs' | 'files' | 'diffs' | 'pullRequestDiffs' | 'scripts' | 'closing'> {
+function withTabs(data: Data, tabs: Tabs<CodeTab>): Pick<CodeData, 'tabs' | 'files' | 'diffs' | 'pullRequestDiffs' | 'closing'> {
   const idsOf = (kind: CodeTab['kind']) => tabs.tabs.filter((tab) => tab.kind === kind).map((tab) => tab.id);
   const isAsked = data.closing?.ids.some((id) => tabWith(tabs, id)?.isUnsaved);
   return {
@@ -225,7 +213,6 @@ function withTabs(
     files: idsOf('file'),
     diffs: idsOf('diff'),
     pullRequestDiffs: idsOf('pull-request'),
-    scripts: idsOf('script'),
     closing: isAsked ? data.closing : null,
   };
 }
@@ -234,17 +221,6 @@ function withTabs(
 const opened = (data: Data, tab: CodeTab) => ({
   data: withTabs(data, openTab(data.tabs, { ...tab, isPreview: data.settings?.enablePreview ?? true })),
 });
-
-/**
- * Opens the code of an action or a prompt to stay, in place of the preview there is, and reads it again where it is open:
- * it is edited elsewhere in the app too
- */
-function openScript({ data, tell, child }: CodeScope, tab: TabOf<'script'>) {
-  const there = data.tabs.tabs.find(({ id }) => id === tab.id);
-  if (there) tell(child('script', tab.id), { type: 'READ' });
-  const inPlaceOfPreview = openTab(data.tabs, { ...tab, name: there ? nameOf(there) : tab.name, isPreview: true });
-  return { data: withTabs(data, keepTab(inPlaceOfPreview, tab.id)) };
-}
 
 /** Opens a terminal in a tab beside the others, and gives the panel another where it had that one */
 function terminalInTab(data: Data, terminal: Read<TerminalInfo>, terminals: readonly Read<TerminalInfo>[] = []) {
@@ -256,7 +232,6 @@ function terminalInTab(data: Data, terminal: Read<TerminalInfo>, terminals: read
 function tellText({ tell, child }: CodeScope, tab: Read<CodeTab> | undefined, event: TextEvent): void {
   if (tab?.kind === 'file') tell(child('file', tab.id), event);
   else if (tab?.kind === 'diff') tell(child('diff', tab.id), event);
-  else if (tab?.kind === 'script') tell(child('script', tab.id), event);
 }
 
 /** Tells the panels which of them is shown. One that comes up is brought up to date */
@@ -297,7 +272,6 @@ const codeState = state<CodeShape, CodeEvent>()({
     files: [],
     diffs: [],
     pullRequestDiffs: [],
-    scripts: [],
     closing: null,
     selectedPanel: 'explorer',
     panelNavHistory: createNavHistory<PanelType>('explorer'),
@@ -311,8 +285,6 @@ const codeState = state<CodeShape, CodeEvent>()({
     search: searchState,
     commit: commitState,
     pr: pullRequestState,
-    codeActions: actionsState,
-    codePrompts: promptsState,
     github: githubState,
     file: start(fileState, { each: 'files', given: (id, data) => ({ path: tabOf(data, 'file', id).path }) }),
     diff: start(diffState, {
@@ -329,7 +301,6 @@ const codeState = state<CodeShape, CodeEvent>()({
         return { of: { folder, path, baseBranch, headBranch, prNumber } };
       },
     }),
-    script: start(scriptState, { each: 'scripts', given: (id, data) => ({ of: tabOf(data, 'script', id).of, id }) }),
   }),
   /** The views of the terminals live as long as the surface, and other programs may have changed files while the window was left */
   setup: ({ tell }) => {
@@ -447,8 +418,6 @@ const codeState = state<CodeShape, CodeEvent>()({
       raise({ type: 'OPEN_FILE', path });
       raise({ type: 'SELECT_PANEL', panel: 'explorer' });
     },
-    'codeActions.OPEN_ACTION': ({ actionId }, scope) => openScript(scope, scriptTab('action', actionId)),
-    'codePrompts.OPEN_PROMPT': ({ promptId }, scope) => openScript(scope, scriptTab('prompt', promptId)),
     'repository.CHANGED': (event, { data, tell, child }) => {
       for (const tab of data.tabs.tabs) {
         if (tab.kind === 'diff' && tab.folder === event.directory) tell(child('diff', tab.id), { type: 'CHANGED', changed: event.changed });
@@ -483,7 +452,6 @@ const codeState = state<CodeShape, CodeEvent>()({
     NOT_THERE: ({ from }, { data }) => {
       if (!data.tabs.seen.includes(from)) return { data: withTabs(data, dropTabs(data.tabs, [from])) };
     },
-    NAMED: ({ from, name }, { data }) => ({ data: { tabs: changeTab(data.tabs, from, { name }) } }),
     /** Source Control says what can be done about it, for the repository it shows */
     DIFF_FAILED: ({ from, title, failure }, { data, tell, child }) => {
       const tab = tabWith(data.tabs, from);

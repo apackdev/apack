@@ -56,10 +56,10 @@ describe('the list', () => {
   });
 
   it('leaves out what isn’t of what was chosen, says how much that is, and shows all again', async () => {
-    thread('Plan', { status: 'Open', tags: ['work'], chatState: 'working' });
+    await openThreads(List);
+    thread('Plan', { status: 'Open', tags: ['work'], turn: 'running' });
     thread('Holiday', { status: 'Open', tags: ['home'] });
     thread('Release', { status: 'Done', tags: ['work'] });
-    await openThreads(List);
     await filterBy('Open');
     await lists(['Holiday', 'Plan']);
     // A tag that only threads have is there to choose too
@@ -192,11 +192,5 @@ describe('the board', () => {
     expect(document.activeElement?.closest('section')?.getAttribute('aria-label')).toBe('Open');
     await press('ArrowRight', { altKey: true });
     await settles(() => expect(stored(id).status).toBe('In Progress'));
-  });
-
-  it('says where columns come from while there are none', async () => {
-    settingsOf('threads').set({ path: ['statuses'], value: [] });
-    await openThreads(Board);
-    await settles(() => expect(document.body.textContent).toContain('No statuses'));
   });
 });

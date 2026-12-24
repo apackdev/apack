@@ -12,7 +12,7 @@ import { APPLIED_CONTENT_ENTITY } from './applied-content.ts';
 
 export { appliedContent, APPLIED_CONTENT_ENTITY, type AppliedContent } from './applied-content.ts';
 
-/** The entity type the host declares, next to the SDK's */
+/** The entity type of the one row that holds it */
 export const APP_STATE_ENTITY = 'AppState';
 
 /**

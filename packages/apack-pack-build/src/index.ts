@@ -3,7 +3,7 @@ export { compileHelp } from './help.ts';
 export { contentPath } from './content-path.ts';
 
 // Types
-export type { PackConfig, PackBuildDefinitions, CompilePackOptions, CompilePackResult, PackModuleLoader } from './types.ts';
+export type { PackConfig, CompilePackOptions, CompilePackResult, PackModuleLoader } from './types.ts';
 
 // Content compiler framework
 export { compilePack, CONTENT_INDEX_FILE } from './content-compiler.ts';
@@ -36,53 +36,7 @@ export {
   type ContentDependency,
   type ContentCompilerModuleRef,
 } from './content/resolve.ts';
-export type {
-  SpecialtyCompiler,
-  SpecialtyCompileContext,
-  CompilationContext,
-  ValidationError,
-  ValidationResult,
-  ContentIndex,
-  ContentIndexEntry,
-} from './content-compiler.ts';
-export {
-  inspectContentReferences,
-  findContentDependents,
-  type ContentReference,
-  type ContentItemIdentity,
-  type ContentReferenceInspection,
-} from './content-references.ts';
-
-// Compile utilities
-export { compileSourceDir, bundleFile, contentHash } from './compile-utils.ts';
-export type { CompileConfig, CompiledEntry, CompileResult } from './compile-utils.ts';
-
-// Compilers: standard instances, build utilities, types
-export {
-  actionsCompiler,
-  promptsCompiler,
-  flowsCompiler,
-  SPECIALTY_COMPILERS,
-  loadFlowsFromDir,
-  validateFlows,
-  hashFlows,
-  isFlowConfig,
-  resolveTracks,
-  validateFlowDSL,
-  compileFlowDSL,
-  exportFlowsToDSL,
-} from './compilers/index.ts';
-export type {
-  FlowDSL,
-  FlowConfig,
-  Track,
-  DSLNodeBase,
-  DSLStepNode,
-  CompilerContext,
-  CompiledRows,
-  ExportFlowsOptions,
-  CompiledContentEntry,
-} from './compilers/index.ts';
+export type { SpecialtyCompiler, SpecialtyCompileContext, ContentIndex, ContentIndexEntry } from './content-compiler.ts';
 
 // Manifest bridge
 export { buildPackConfigFromManifest } from './manifest-bridge.ts';
@@ -96,7 +50,6 @@ export {
   mergeRegistries,
   entitiesWithoutShapes,
   PACK_TYPES_FACADE,
-  STEPS_BUILD_MODULE,
   _depTypesFile,
   _depTypesVersion,
 } from './generate-entries.ts';

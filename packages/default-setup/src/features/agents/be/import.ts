@@ -5,7 +5,7 @@ import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { transact } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { eachAtMost } from './at-most.ts';
-import type { AgentProvider } from './provider.ts';
+import type { AgentProvider, SessionSummary } from './provider.ts';
 import { startThreadWith, threadsBySession } from './sessions.ts';
 
 const logger = createLogger('agents');
@@ -20,22 +20,20 @@ export interface Imported {
   failed: number;
 }
 
-export interface ImportArgs {
-  /** The folders whose sessions are meant; absent for all there are */
-  folders?: string[];
-  /** The most of each folder, the last used first */
-  limit?: number;
+export interface ImportOptions {
   signal: AbortSignal;
   /** Hears how many there are to make a thread of, before the first is made */
   onFound?(count: number): void;
 }
 
-/** Makes a thread of each session that has none. One nothing was said in is left out */
-export async function importSessions(agent: AgentProvider, { folders, limit = Infinity, signal, onFound }: ImportArgs): Promise<Imported> {
-  const lists = folders ? folders.map((cwd) => agent.sessions.list({ cwd, limit })) : [agent.sessions.list({ limit })];
-  const found = new Map((await Promise.all(lists)).flat().map((session) => [session.ref, session]));
+/** Makes a thread of each of these sessions of an agent's that has none. One nothing was said in is left out */
+export async function importSessions(
+  agent: AgentProvider,
+  sessions: readonly SessionSummary[],
+  { signal, onFound }: ImportOptions,
+): Promise<Imported> {
   const taken = threadsBySession(agent);
-  const fresh = [...found.values()].filter(({ ref }) => !taken.has(ref));
+  const fresh = sessions.filter(({ ref }) => !taken.has(ref));
   onFound?.(fresh.length);
 
   let failed = 0;
@@ -52,5 +50,5 @@ export async function importSessions(agent: AgentProvider, { folders, limit = In
       return [];
     }
   });
-  return { threads: made.flat(), known: found.size - fresh.length, failed };
+  return { threads: made.flat(), known: sessions.length - fresh.length, failed };
 }

@@ -30,14 +30,14 @@ const isWelcome = computed(() => shell.value.at === 'onboarding.letter');
 const isConnecting = computed(() => shell.value.at === 'running.connecting');
 const isSurfacePopout = new URLSearchParams(window.location.search).get('popout') === 'surface';
 /** The welcome letter, which a pack's frontend may still bring, and the wait for the backend are drawn over every dialog */
-const isCovered = computed(() => !recovery.value && (isConnecting.value || (isWelcome.value && !isSurfacePopout)));
+const isCovered = computed(() => !recovery.value && (isConnecting.value || isWelcome.value));
 </script>
 
 <template>
   <SettingsRecovery v-if="recovery" :recovery="recovery" />
   <template v-else>
     <!-- Welcome modal overlay (first-time users) -->
-    <component v-if="isWelcome && !isSurfacePopout && WelcomeComponent" :is="WelcomeComponent" />
+    <component v-if="isWelcome && WelcomeComponent" :is="WelcomeComponent" />
     <!-- Main web app component (always rendered, surfaces show own loading states) -->
     <SurfacePopoutApp v-if="isSurfacePopout" />
     <WebApp v-else />

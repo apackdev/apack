@@ -1,16 +1,7 @@
 <template>
   <div class="flex h-full min-h-0 flex-col">
     <ThreadsHeader />
-    <EmptyState
-      v-if="settings && statuses.length === 0"
-      title="No statuses"
-      text="The board has a column for each status a thread can have."
-      :icon="Columns3"
-    >
-      <Button @click="openSettings({ kind: 'feature', featureRef: ref('threads') })">Add statuses in Settings</Button>
-    </EmptyState>
     <div
-      v-else
       class="flex min-h-0 flex-1 gap-3 overflow-x-auto p-3"
       role="presentation"
       @keydown="(event) => selection.length > 0 && onMoveKey(event, selection[0])"
@@ -32,13 +23,8 @@
 
 <script setup lang="ts">
 import { computed, shallowRef, useTemplateRef } from 'vue';
-import { Columns3 } from 'lucide-vue-next';
-import { openSettings } from '@apackdev/sdk/fe';
 import { useMoveKeys } from '@apackdev/ui/composables/useMoveKeys';
-import Button from '@apackdev/ui/design/Button';
-import EmptyState from '@apackdev/ui/design/EmptyState';
 import type { ThreadFilter, ThreadRow } from '#features/threads/be/thread-list.ts';
-import { ref } from '#generated/ref.ts';
 import { useSettings, useState } from '#generated/fe.ts';
 import { useListFilter } from '../composables/useListFilter.ts';
 import { threadFilter } from '../state/catalog.ts';

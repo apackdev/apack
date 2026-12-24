@@ -8,7 +8,6 @@ import { repository } from '@apackdev/sdk/services';
 import { getSettingsCatalog, type PackFeatureSystem, type PackRegistration } from '@apackdev/sdk/framework';
 import { artifactRegistry } from '@apackdev/sdk/artifacts';
 import { _contentWriterRegistry } from '@apackdev/sdk/content';
-import { SDK_ENTITIES } from '@apackdev/sdk/types';
 import { HOST_ENTITY_TYPES } from '../../src/app-state/index.ts';
 import { engineSchemaOf } from '../../src/database/schema.ts';
 import { getDesignated, hasDesignation } from '@apackdev/sdk/designations';
@@ -222,17 +221,16 @@ describe('registerPack entities', () => {
     );
   });
 
-  it('rejects a role another pack registered, and refuses one the SDK declares', () => {
+  it('rejects a role another pack registered', () => {
     registerEntities('first-pack', {}, {}, { STARRED: 'starred' });
     expect(getRegisteredRoles()).toContain('starred');
     expect(() => registerEntities('second-pack', {}, {}, { STARRED: 'starred' })).toThrow(
       'EARS collision: role "STARRED": "starred" — pack "second-pack" vs "first-pack"',
     );
-    expect(() => registerEntities('second-pack', {}, {}, { ROOT_FLOW: 'root_flow' })).toThrow('root_flow');
     expect(getPackRegistration('second-pack')).toBeNull();
   });
 
-  it('rejects a short code prefix another pack, or the SDK, numbers an entity type with', () => {
+  it('rejects a short code prefix another pack numbers an entity type with', () => {
     const registerNumbered = (id: string, type: string, shortCode: string) => {
       registerPack({
         id,
@@ -244,8 +242,6 @@ describe('registerPack entities', () => {
     expect(() => registerNumbered('second-pack', 'Note', 'MEM')).toThrow(
       'EARS collision: short code prefix MEM — Note of pack "second-pack" vs Memo of pack "first-pack"',
     );
-    // Refused before the registry: a native declaration carries the prefix, and its schema knows the SDK's
-    expect(() => registerNumbered('second-pack', 'Note', 'FLW')).toThrow('"FLW" is the SDK\'s Flow prefix');
     expect(getPackRegistration('second-pack')).toBeNull();
   });
 
@@ -254,11 +250,7 @@ describe('registerPack entities', () => {
       id: 'memo-pack',
       ears: { entities: { Memo: 'Memo' }, relKinds: {}, roles: {}, rowRules: { Memo: { required: [], shortCode: 'MEM' } } },
     } as unknown as PackRegistration);
-    expect([
-      registry.entityTypeOfShortCode('MEM-3'),
-      registry.entityTypeOfShortCode('FLW-1'),
-      registry.entityTypeOfShortCode('XYZ-1'),
-    ]).toEqual(['Memo', 'Flow', undefined]);
+    expect([registry.entityTypeOfShortCode('MEM-3'), registry.entityTypeOfShortCode('XYZ-1')]).toEqual(['Memo', undefined]);
     unregisterPack('memo-pack');
     expect(registry.entityTypeOfShortCode('MEM-3')).toBeUndefined();
   });
@@ -283,28 +275,15 @@ describe('registerPack entities', () => {
     );
   });
 
-  it("has the SDK's and the host's entity types with no pack registered, and a pack's added", () => {
-    const appEntities = [...Object.values(SDK_ENTITIES), ...HOST_ENTITY_TYPES];
-    expect([...getRegisteredEntityTypes()].sort()).toEqual([...appEntities].sort());
+  it("has the host's entity types with no pack registered, and a pack's added", () => {
+    expect([...getRegisteredEntityTypes()].sort()).toEqual([...HOST_ENTITY_TYPES].sort());
     registerEntities('first-pack', { Memo: 'Memo' }, { PINNED: 'pinned' });
-    expect([...getRegisteredEntityTypes()].sort()).toEqual([...appEntities, 'Memo'].sort());
+    expect([...getRegisteredEntityTypes()].sort()).toEqual([...HOST_ENTITY_TYPES, 'Memo'].sort());
     expect(getPackRegistration('first-pack')?.ears?.relKinds).toEqual({ PINNED: 'pinned' });
   });
 
-  it('refuses SDK entity declarations before native runtime registration', () => {
-    expect(() => registerEntities('first-pack', { Flow: 'Flow' })).toThrow('data.entities: "Flow" is defined by the SDK');
-    expect(getPackRegistration('first-pack')).toBeNull();
-  });
-
-  it.each(['CONTAINS', 'HOLDS'])('refuses SDK relation wires before native registration: %s', (key) => {
-    expect(() => registerEntities('first-pack', {}, { [key]: 'contains' })).toThrow(
-      'data.relations: "CONTAINS": "contains" is defined by the SDK',
-    );
-    expect(getPackRegistration('first-pack')).toBeNull();
-  });
-
-  it('refuses a noncanonical native relation binding, including a reserved enum alias', () => {
-    expect(() => registerEntities('first-pack', {}, { CONTAINS: 'holds' })).toThrow(
+  it('refuses a relation bound to another name than the one it is declared by', () => {
+    expect(() => registerEntities('first-pack', {}, { PINNED: 'holds' })).toThrow(
       'Native pack "first-pack" runtime ears.relKinds does not match its admitted declarations',
     );
     expect(getPackRegistration('first-pack')).toBeNull();

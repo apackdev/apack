@@ -5,16 +5,15 @@ import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { settles } from '@apackdev/sdk/testing';
 import { claudeCode } from '#features/agents/be/providers/claude-code/index.ts';
 import { changeSession } from '#features/agents/be/repository.ts';
+import { takeBack } from '#features/agents/be/take-back.ts';
 import { cliService } from '#features/code/be/services/cli.ts';
 import type { Message } from '#features/threads/entities.ts';
 import { transact } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
-import { chatQueries } from '#features/threads/be/repository/index.ts';
-import { services } from '../../../_support/script-services.ts';
-import { action as takeBackTurn } from '../../../../src/content/actions/git/take-back-turn.ts';
-import { diffsOf, folderAt, linesOf, repositoryFolder } from '../../../content/actions/_support/repository-folder.ts';
+import { threadQueries } from '#features/threads/be/repository/index.ts';
 import { agentsAtWork } from './_support/agents-at-work.ts';
-import { AGENTS, chatWith, permit } from './_support/chats.ts';
+import { AGENTS, chatWith, permit, scope } from './_support/chats.ts';
+import { diffsOf, folderAt, linesOf, repositoryFolder } from './_support/repository-folder.ts';
 
 const work = agentsAtWork();
 
@@ -50,7 +49,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       // No tool of the agent's says it wrote this one, so it may be the user's
       maybeYours: ['made.txt'],
     });
-    const message = chatQueries.threadData(one.thread)!.messages!.at(-1) as Message;
+    const message = threadQueries.messages(one.thread).at(-1) as Message;
     expect(message.blocks!.find(({ type }) => type === 'tool-activity')!.props.artifactRef).toEqual({
       artifactId: id,
       label: '2 files, +2 -1',
@@ -97,7 +96,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     expect(await one.quiet()).toMatchObject({ state: 'stopped' });
     const [{ id, content }] = diffsOf(one.thread);
     expect(linesOf(content)).toEqual({ 'a.txt': ['-committed', '+changed'] });
-    expect(await takeBackTurn({ artifactId: id }, services)).toEqual({ success: true });
+    await takeBack({ artifactId: id }, scope);
     expect(folder.read('a.txt')).toBe('committed\n');
   });
 
@@ -138,7 +137,7 @@ it('is read in the worktree an agent made for itself, from its first turn on', a
   expect(one.session()).toMatchObject({ cwd: worktree.directory, worktreeOf: main.directory });
   const [{ id, content }] = diffsOf(one.thread);
   expect(content.turn).toMatchObject({ directory: worktree.directory, changes: [{ path: 'a.txt', change: 'modified' }] });
-  expect(await takeBackTurn({ artifactId: id }, services)).toEqual({ success: true });
+  await takeBack({ artifactId: id }, scope);
   expect([worktree.read('a.txt'), main.read('b.txt')]).toEqual(['committed\n', 'mine, in the checkout\n']);
 
   one.say('make made.txt made then recall');

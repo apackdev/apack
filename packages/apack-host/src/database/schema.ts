@@ -14,15 +14,7 @@ import * as path from 'node:path';
 import type { AppEnvironment } from '@apackdev/sdk/env';
 import { parseManifest, parseSnapshot, type PackManifest } from '@apackdev/pack-format';
 import { readInstalledPacks } from '../packs/installed.ts';
-import {
-  SDK_ENTITIES,
-  SDK_REL_KINDS,
-  SDK_RELATION_RULES,
-  SDK_ROW_RULES,
-  SDK_ROLES,
-  SDK_SHORT_CODES,
-  _withSdkIndexes,
-} from '@apackdev/sdk/types';
+import { _withSdkIndexes } from '@apackdev/sdk/types';
 import { HOST_ENTITY_TYPES } from '../app-state/index.ts';
 import type { EngineSchema, RankDeclaration, RelationRules, RowRules } from '@elmdb/ears';
 import { PACK_LAYOUT } from '../packs/layout.ts';
@@ -31,16 +23,16 @@ import { settingsDeclarationDiagnostics } from '../features/settings/compile.ts'
 
 /** What opening a database needs from the packs: which names are entity types, and where each type is stored */
 export interface DatabaseSchema {
-  /** The SDK's entity types, the host's and the packs' */
+  /** The host's entity types and the packs' */
   getRegisteredEntityTypes(): ReadonlySet<string>;
-  /** The SDK's relation kinds and the packs' */
+  /** The packs' relation kinds */
   getRegisteredRelationKinds(): ReadonlySet<string>;
-  /** The SDK's roles and the packs' */
+  /** The packs' roles */
   getRegisteredRoles(): ReadonlySet<string>;
   /**
    * What an entity type's created row is held to. The app's registry knows every registered pack's; a data dir read
-   * from its manifests knows the SDK's whole, and of a pack's the short code prefix its manifest declares — not its
-   * required fields, which its shapes hold and no manifest carries
+   * from its manifests knows of a type the short code prefix its manifest declares — not its required fields, which its
+   * shapes hold and no manifest carries
    */
   getRowRules?(type: string): RowRules | undefined;
   /** What a relation kind's edges are held to; none when the kind declares no rule */
@@ -266,39 +258,18 @@ export function readInstalledSchema(context: SchemaContext, options: { schemaFro
         + 'entity type cannot be written. Name a snapshot with --schema-from to read them.'
       : undefined;
 
-  const entities: Record<string, string> = {
-    ...SDK_ENTITIES,
-    ...Object.fromEntries(HOST_ENTITY_TYPES.map((type) => [type, type])),
-  };
-  const relKinds: Record<string, string> = { ...SDK_REL_KINDS };
-  const roles: Record<string, string> = { ...SDK_ROLES };
+  const entities: Record<string, string> = Object.fromEntries(HOST_ENTITY_TYPES.map((type) => [type, type]));
+  const relKinds: Record<string, string> = {};
+  const roles: Record<string, string> = {};
   const entityOwners = new Map<string, string>(Object.keys(entities).map((name) => [name, 'apack']));
-  const relKindOwners = new Map<string, string>(
-    Object.entries(relKinds).flatMap(
-      ([name, value]) =>
-        [
-          [name, 'apack'],
-          [value, 'apack'],
-        ] as Array<[string, string]>,
-    ),
-  );
-  const roleOwners = new Map<string, string>(
-    Object.entries(roles).flatMap(
-      ([name, value]) =>
-        [
-          [name, 'apack'],
-          [value, 'apack'],
-        ] as Array<[string, string]>,
-    ),
-  );
+  const relKindOwners = new Map<string, string>();
+  const roleOwners = new Map<string, string>();
   // A prefix numbers one entity type across the app, so a tool refuses two packs sharing one as the app's registry does
   const prefixes: Record<string, string> = {};
-  const relationRules: Record<string, RelationRules> = { ...SDK_RELATION_RULES };
+  const relationRules: Record<string, RelationRules> = {};
   const rankIndexes: Record<string, RankDeclaration> = {};
-  // Each prefix's owner, as a pack id and how a refusal names it; the SDK's are taken before any pack's
-  const prefixOwners = new Map<string, { id: string; name: string }>(
-    Object.entries(SDK_SHORT_CODES).map(([type, prefix]) => [prefix, { id: 'apack', name: `the SDK's ${type}` }]),
-  );
+  // Each prefix's owner, as a pack id and how a refusal names it
+  const prefixOwners = new Map<string, { id: string; name: string }>();
   for (const manifest of packs) {
     addNames(entities, entityOwners, manifest.id, _packEntityTypes(manifest), 'entity type');
     addNames(relKinds, relKindOwners, manifest.id, _packRelationTypes(manifest), 'relation kind');
@@ -315,10 +286,7 @@ export function readInstalledSchema(context: SchemaContext, options: { schemaFro
     }
   }
   const entityTypes = new Set(Object.values(entities));
-  const shortCodeTypes = _shortCodeTypes([
-    ...Object.entries(SDK_ROW_RULES as Record<string, RowRules>),
-    ...Object.entries(prefixes).map(([type, shortCode]) => [type, { shortCode }] as const),
-  ]);
+  const shortCodeTypes = _shortCodeTypes(Object.entries(prefixes).map(([type, shortCode]) => [type, { shortCode }] as const));
   const relationKinds = new Set(Object.values(relKinds));
   const roleNames = new Set(Object.values(roles));
 
@@ -331,9 +299,7 @@ export function readInstalledSchema(context: SchemaContext, options: { schemaFro
     getRegisteredRelationKinds: () => relationKinds,
     getRegisteredRoles: () => roleNames,
     // A pack type's prefix, so a row created here is numbered as the app numbers it; its required fields stay unknown
-    getRowRules: (type) =>
-      (SDK_ROW_RULES as Record<string, RowRules>)[type]
-      ?? (prefixes[type] === undefined ? undefined : { required: [], shortCode: prefixes[type] }),
+    getRowRules: (type) => (prefixes[type] === undefined ? undefined : { required: [], shortCode: prefixes[type] }),
     getRelationRules: (kind) => relationRules[kind],
     getRankIndexes: () => rankIndexes,
     entityTypeOfShortCode: shortCodeTypes,

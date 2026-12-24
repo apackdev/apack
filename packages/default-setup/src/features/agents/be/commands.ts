@@ -4,7 +4,8 @@ import type { CommandScope } from '@apackdev/sdk/framework';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { query, write } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
-import { broadcast } from '#generated/events.ts';
+import { broadcast, emitFlowEvent } from '#generated/events.ts';
+import { AgentNotFound } from './agent-process.ts';
 import {
   answer,
   changeSettings,
@@ -17,10 +18,12 @@ import {
   type SendArgs,
   type Sent,
 } from './agents.ts';
-import { tellFlows } from './flow-events.ts';
 import { fork, type ForkArgs } from './fork.ts';
 import { askOnce } from './one-off.ts';
+import { PROVIDERS } from './providers/index.ts';
+import { checkAgent, findFolders, setUp, type CheckedAgent, type FoundFolder, type SetUp, type SetUpArgs } from './setup.ts';
 import { slash, type SlashArgs } from './slash.ts';
+import { takeBack, type TakeBackArgs } from './take-back.ts';
 import { revert, summarize, type TurnBackArgs } from './turn-back.ts';
 
 export interface ChooseArgs {
@@ -52,7 +55,7 @@ export const agentCommands = {
   stop: (args: { threadId: IdOf }): void => stop(args),
 
   /** Takes back a message that waits */
-  unqueue: (args: { messageId: IdOf }): void => unqueue(args),
+  unqueue: (args: { messageId: IdOf }, scope: CommandScope<'under-way'>): void => unqueue(args, scope),
 
   /** Answers something an agent asked */
   answer(args: AnswerArgs, scope: CommandScope<'gone' | 'invalid'>): Answered {
@@ -73,6 +76,9 @@ export const agentCommands = {
   /** Takes a thread back to before a message, and with `restoreFiles` the files that were changed since */
   revert: (args: TurnBackArgs & { restoreFiles?: boolean }, scope: CommandScope<'gone'>): void => revert(args, scope),
 
+  /** Puts the files a turn changed back as they were before it, or says in its diff which it asks about first */
+  takeBack: (args: TakeBackArgs, scope: CommandScope<'gone'>): Promise<void> => takeBack(args, scope),
+
   /** Has what was said from a message on summed up, and hides it under the summary. What was said before stays as it is */
   summarize: (args: TurnBackArgs, scope: CommandScope<'gone' | 'nothing'>): void => summarize(args, scope),
 
@@ -91,6 +97,23 @@ export const agentCommands = {
       throw refuse('no-answer', errorMessage(error));
     }
   },
+
+  /** Whether an agent can be talked to: what it is started by, and who is signed in to it */
+  async check({ agent: id }: { agent: string }, { refuse, signal }: CommandScope<'no-agent' | 'not-there'>): Promise<CheckedAgent> {
+    const agent = PROVIDERS.find((each) => each.id === id);
+    if (!agent) throw refuse('no-agent', `There is no agent "${id}"`);
+    try {
+      return await checkAgent(agent, signal);
+    } catch (error) {
+      throw refuse('not-there', error instanceof AgentNotFound ? error.where : errorMessage(error));
+    }
+  },
+
+  /** The folders the user worked in with the agents lately, the last one first */
+  findFolders: (): Promise<FoundFolder[]> => findFolders(),
+
+  /** Sets the app up the first time it is opened, as the user chose */
+  setUp: (args: SetUpArgs, { signal }: CommandScope): Promise<SetUp> => setUp(args, signal),
 };
 
 /** A window opens the thread it had started from the answer. One that no window asked for is shown in all of them */
@@ -101,5 +124,5 @@ function showUnlessAsked(threadId: IdOf, { client }: Pick<CommandScope, 'client'
 /** Tells the flows what the user said */
 function tellFlowsOfMessage({ threadId, messageId }: Sent, { text, references }: SendArgs): void {
   const { agent, plan } = query.ids(threadId).ofType('Thread').pickOne(['agent', 'plan'])!;
-  tellFlows('user.message', { threadId, messageId, text, agent: agent!, plan: plan!, ...(references && { references }) });
+  emitFlowEvent('user.message', { threadId, messageId, text, agent: agent!, plan: plan!, ...(references && { references }) });
 }

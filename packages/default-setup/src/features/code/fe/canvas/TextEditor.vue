@@ -4,7 +4,7 @@
     <!-- What a text is read as follows from its file's name, so one that got another name is read in again -->
     <OpenText
       v-for="tab in texts"
-      :key="tab.kind === 'file' ? `${tab.id}:${tab.path}` : tab.id"
+      :key="`${tab.id}:${tab.path}`"
       :tab="tab"
       :is-in-front="tab.id === shown"
       :monaco="made.monaco"
@@ -20,12 +20,12 @@ import type { editor } from 'monaco-editor';
 import { within } from '@apackdev/state';
 import EditorFrame from '@apackdev/ui/monaco/EditorFrame';
 import type { Monaco } from '@apackdev/ui/monaco/load';
-import { editorOptions, FILE_OPTIONS, SCRIPT_OPTIONS } from '@apackdev/ui/monaco/options';
+import { editorOptions, FILE_OPTIONS } from '@apackdev/ui/monaco/options';
 import { useState } from '#generated/fe.ts';
 import { insertConsoleLog } from '../utils/insert-console-log.ts';
 import { OpenText, type ShownText } from './open-text.ts';
 
-/** One editor for the text of every tab, each with what was typed, what can be undone and where it was scrolled to */
+/** One editor for the text of every open file, each with what was typed, what can be undone and where it was scrolled to */
 const props = defineProps<{
   /** The id of the tab in front, when it holds text that is edited here */
   shown: string | undefined;
@@ -38,7 +38,7 @@ const emit = defineEmits<{
 
 const { state: code, child } = useState('code');
 const { state: git } = useState(() => child('commit'));
-const texts = computed(() => code.value.data.tabs.tabs.filter((tab) => tab.kind === 'file' || tab.kind === 'script'));
+const texts = computed(() => code.value.data.tabs.tabs.filter((tab) => tab.kind === 'file'));
 
 const made = shallowRef<{ monaco: Monaco; editor: editor.IStandaloneCodeEditor }>();
 defineExpose({
@@ -50,7 +50,7 @@ defineExpose({
 const blame = computed(() => {
   const asked = git.value && within(git.value, 'open') ? git.value.data.blame : null;
   const front = texts.value.find((tab) => tab.id === props.shown);
-  if (!asked || front?.kind !== 'file' || front.path !== `${code.value.data.baseDirectory}/${asked.path}`) return [];
+  if (!asked || front?.path !== `${code.value.data.baseDirectory}/${asked.path}`) return [];
   return asked.lines.map(({ line, author, date, summary, commit }) => ({
     range: { startLineNumber: line, startColumn: 1, endLineNumber: line, endColumn: 1 },
     options: {
@@ -73,7 +73,7 @@ function bringToFront(text: ShownText) {
   const { editor } = made.value!;
   leave(editor);
   front = text;
-  editor.updateOptions({ ...editorOptions({ readonly: text.isReadOnly }), ...(text.isScript ? SCRIPT_OPTIONS : FILE_OPTIONS) });
+  editor.updateOptions(editorOptions({ readonly: text.isReadOnly }));
   // It may have been hidden until now, with no size to scroll in
   editor.layout();
   editor.setModel(text.model);
@@ -84,7 +84,7 @@ function bringToFront(text: ShownText) {
 }
 
 function create(monaco: Monaco, element: HTMLElement) {
-  const editor = monaco.editor.create(element, { ...editorOptions({}), model: null });
+  const editor = monaco.editor.create(element, { ...editorOptions({}), ...FILE_OPTIONS, model: null });
   // Monaco lists an editor's actions for the whole window, and one that stays listed keeps its editor
   const action = editor.addAction(insertConsoleLog(monaco));
   blamed = editor.createDecorationsCollection();

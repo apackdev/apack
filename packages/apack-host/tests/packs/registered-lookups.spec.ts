@@ -7,9 +7,8 @@ import * as path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { startTestRuntime } from '@apackdev/sdk/testing';
 import { _createPackServices } from '@apackdev/sdk/services';
-import { defineFlow } from '@apackdev/sdk/define';
+import { defineFlow, defineStep } from '@apackdev/sdk/define';
 import { getDesignated, hasDesignation } from '@apackdev/sdk/designations';
-import { stepRegistry, type StepDefinition } from '@apackdev/sdk/steps';
 import { artifactRegistry } from '@apackdev/sdk/artifacts';
 import { blockRegistry } from '@apackdev/sdk/blocks';
 import { _contentWriterRegistry } from '@apackdev/sdk/content';
@@ -18,6 +17,7 @@ import {
   getFlowEvents,
   getShippedFlows,
   getShippedScripts,
+  getShippedSteps,
   onPackCatalogChanged,
   type PackRegistration,
   type ScriptManifest,
@@ -49,65 +49,9 @@ function remove(packId: string): void {
   unregister(packId);
 }
 
-const build = (label: string): StepDefinition['build'] => ({
-  compile: () => ({ entity: {}, relations: [] }),
-  validate: () => [],
-  getLabel: () => label,
-});
+const say = defineStep({ label: 'Say', icon: 'Megaphone', run: () => null });
 
-const noteStep: StepDefinition = {
-  type: 'note',
-  kind: 'step',
-  build: build('Note'),
-  node: { label: 'Note', defaults: { text: '' } },
-};
-const tickTrigger: StepDefinition = {
-  type: 'tick',
-  kind: 'trigger',
-  node: { label: 'Tick' },
-  trigger: { trackField: 'every', compile: () => ({}), decompile: () => ({}) },
-};
-
-describe('steps', () => {
-  it('creates independent nested defaults without changing the declared baseline', () => {
-    const conditions = [{ label: 'Else' }];
-    add({ id: 'branch-pack', steps: [{ type: 'branch', node: { label: 'Branch', defaults: { conditions } } }] });
-    const first = stepRegistry.createNodeDefaults('branch');
-    (first.conditions as { label: string }[])[0].label = 'Edited';
-    expect(conditions).toEqual([{ label: 'Else' }]);
-    expect(stepRegistry.createNodeDefaults('branch')).toEqual({ nodeType: 'branch', label: 'Branch', conditions: [{ label: 'Else' }] });
-  });
-  it('are found once their pack registers, and gone once it unregisters', () => {
-    add({ id: 'note-pack', steps: [noteStep, tickTrigger] });
-
-    expect(stepRegistry.get('note')).toEqual(noteStep);
-    expect(stepRegistry.get('note')?.build?.compile).toBe(noteStep.build?.compile);
-    expect(stepRegistry.has('tick')).toBe(true);
-    expect(stepRegistry.getBuild('note')?.getLabel({}, 0)).toBe('Note');
-    expect(stepRegistry.isTrigger('tick')).toBe(true);
-    expect(stepRegistry.triggers()).toEqual([tickTrigger]);
-    expect(stepRegistry.types()).toEqual(['note', 'tick']);
-    expect(stepRegistry.all()).toEqual([noteStep, tickTrigger]);
-    expect(stepRegistry.createNodeDefaults('note')).toEqual({ nodeType: 'note', label: 'Note', text: '' });
-
-    remove('note-pack');
-    expect(stepRegistry.get('note')).toBeUndefined();
-    expect(stepRegistry.all()).toEqual([]);
-    expect(stepRegistry.triggers()).toEqual([]);
-    expect(stepRegistry.createNodeDefaults('note')).toEqual({ nodeType: 'note' });
-  });
-
-  it("aren't found when their pack's content declarations are refused", () => {
-    add({ id: 'first-pack', features: { chat: { designation: 'standup' } } });
-    expect(() => add({ id: 'second-pack', steps: [noteStep], features: { chat: { designation: 'standup' } } })).toThrow(
-      'Designation collision',
-    );
-    expect(stepRegistry.get('note')).toBeUndefined();
-    expect(stepRegistry.all()).toEqual([]);
-  });
-});
-
-describe('scripts, flows and what those start on', () => {
+describe('scripts, flows, their steps and what they start on', () => {
   const shipped = (id: string, label: string): ScriptManifest => ({
     id,
     kind: 'action',
@@ -137,6 +81,18 @@ describe('scripts, flows and what those start on', () => {
     remove('first-pack');
     expect([...registry.scripts().keys()]).toEqual(['second-pack/notify']);
     expect(registry.flows().size).toBe(0);
+  });
+
+  it('are steps by their name in the pack that has them, for as long as it is registered', () => {
+    const louder = defineStep({ label: 'Say it louder', icon: 'Megaphone', run: () => null });
+    add({ id: 'first-pack', steps: { say } });
+    add({ id: 'second-pack', steps: { say: louder } });
+    expect([...getShippedSteps()]).toEqual([
+      ['first-pack/say', say],
+      ['second-pack/say', louder],
+    ]);
+    remove('first-pack');
+    expect([...getShippedSteps().keys()]).toEqual(['second-pack/say']);
   });
 
   it('are events by their own names, whichever feature declares them, for as long as its pack is registered', () => {
@@ -225,9 +181,9 @@ describe('designations', () => {
 
   it("keep the role with the pack that holds it when another pack's registration is refused", () => {
     add({ id: 'first', features: journal });
-    expect(() => add({ id: 'second', features: journal, steps: [noteStep] })).toThrow('Designation collision');
+    expect(() => add({ id: 'second', features: journal, steps: { say } })).toThrow('Designation collision');
     expect(getDesignated('journal')).toBe('first/journal');
-    expect(stepRegistry.has('note')).toBe(false);
+    expect(getShippedSteps().size).toBe(0);
   });
 });
 
@@ -257,11 +213,11 @@ describe('appliers', () => {
   });
 
   it('refuse two appliers for one key in a pack, registering none of the pack', () => {
-    expect(() => add({ id: 'pack-a', steps: [noteStep], appliers: [applier('notes', 1), applier('notes', 2)] })).toThrow(
+    expect(() => add({ id: 'pack-a', steps: { say }, appliers: [applier('notes', 1), applier('notes', 2)] })).toThrow(
       'Native pack "pack-a" runtime appliers does not match its admitted declarations',
     );
     expect(importCompiledContent({ compiledDir: compiledDir('pack-a') })).toEqual({});
-    expect(stepRegistry.has('note')).toBe(false);
+    expect(getShippedSteps().size).toBe(0);
   });
 
   it("aren't run when their pack's registration is refused later on", () => {
@@ -273,61 +229,7 @@ describe('appliers', () => {
   });
 });
 
-// Captured keys own removal; disposing a pack must not re-read authored getters.
-describe('captured contribution addresses', () => {
-  it('reads a definition address once, captures data and preserves executable identity across removal', async () => {
-    const { createPackRegistry } = await import('../../src/packs/registry.ts');
-    const isolated = createPackRegistry({
-      nativeDeclarations: [
-        {
-          id: 'captured-address',
-          features: { lib: { description: 'Holder.', designation: 'notebook' } },
-          steps: { stuck: { node: { label: 'Stuck' } } },
-        },
-      ],
-    });
-    const readType = vi.fn(() => {
-      if (readType.mock.calls.length > 1) throw new Error('type cannot be read again');
-      return 'stuck';
-    });
-    const step: StepDefinition = {
-      get type() {
-        return readType();
-      },
-      kind: 'step',
-      node: { label: 'Stuck' },
-    };
-    isolated.registerPack({ id: 'captured-address', steps: [step], features: { lib: { designation: 'notebook' } } });
-    const accepted = isolated.step('stuck');
-    expect(accepted?.node?.label).toBe('Stuck');
-    step.node!.label = 'Caller mutation';
-    isolated.catalog.setNative([...isolated.catalog.getSnapshot().native, { id: 'another-pack' }]);
-    isolated.registerPack({ id: 'another-pack' });
-    expect(isolated.step('stuck')).toBe(accepted);
-    expect(isolated.step('stuck')?.node?.label).toBe('Stuck');
-    isolated.unregisterPack('captured-address');
-    expect(readType).toHaveBeenCalledOnce();
-    expect(isolated.getPackRegistration('captured-address')).toBeNull();
-    expect(isolated.step('stuck')).toBeUndefined();
-    expect(() => isolated.unregisterPack('captured-address')).toThrow('is not registered');
-  });
-});
-
-// A refused candidate leaves accepted lookups and ownership unchanged.
-describe('step wire ownership', () => {
-  it('refuses another active owner and allows reuse after the owner unregisters', () => {
-    const original = { type: 'shared', kind: 'step' as const, node: { label: 'Shared' }, build: build('Shared') };
-    add({ id: 'first-pack', steps: [original] });
-    expect(() => add({ id: 'second-pack', steps: [{ ...original, node: { label: 'Second' } }] })).toThrow(
-      /Step "shared".*first-pack.*second-pack/,
-    );
-    expect(stepRegistry.get('shared')?.node?.label).toBe('Shared');
-    expect(stepRegistry.get('shared')?.build?.compile).toBe(original.build?.compile);
-    remove('first-pack');
-    add({ id: 'second-pack', steps: [{ ...original, node: { label: 'Second' } }] });
-    expect(stepRegistry.get('shared')?.node?.label).toBe('Second');
-  });
-
+describe('an artifact', () => {
   it('is gone once the last pack contributing it unregisters', () => {
     add({ id: 'only-pack', artifacts: [{ type: 'solo-view' }] });
     expect(artifactRegistry.has('solo-view')).toBe(true);
@@ -343,14 +245,14 @@ describe('two packs naming the same feature', () => {
   const withSurface = (id: string, featureId: string, receives: string[]) => ({ id, features: { [featureId]: { surface: { receives } } } });
 
   it('both register, each addressing its own surface', () => {
-    add({ ...withSurface('first-pack', 'memos', ['FIRST_EVENT']), steps: [noteStep] });
+    add({ ...withSurface('first-pack', 'memos', ['FIRST_EVENT']), steps: { say } });
     add(withSurface('second-pack', 'memos', ['SECOND_EVENT']));
 
     const map = registry.getSurfaceEventValidationMap();
     expect(map.get('first-pack/memos')).toEqual(receives('FIRST_EVENT'));
     expect(map.get('second-pack/memos')).toEqual(receives('SECOND_EVENT'));
     expect(map.has('memos'), "a bare feature id is nobody's address").toBe(false);
-    expect(stepRegistry.has('note')).toBe(true);
+    expect([...getShippedSteps().keys()]).toEqual(['first-pack/say']);
   });
 
   // The host is the pack `host`; a pack naming a feature after one of its features still gets a ref of its own
@@ -380,7 +282,7 @@ describe('a pack whose registration is refused', () => {
   it('takes back every kind it had registered, and leaves the pack it collided with whole', () => {
     add({
       id: 'incumbent',
-      steps: [noteStep],
+      steps: { say },
       artifacts: [{ type: 'note-view' }],
       blocks: [{ type: 'note-block' }],
       ears: { entities: { Note: 'Note' }, relKinds: {}, roles: {} },
@@ -399,7 +301,7 @@ describe('a pack whose registration is refused', () => {
     expect(() =>
       add({
         id: 'refused',
-        steps: [tickTrigger],
+        steps: { say },
         artifacts: [{ type: 'card-view' }],
         blocks: [{ type: 'card-block' }],
         ears: { entities: { Card: 'Card' }, relKinds: {}, roles: {} },
@@ -410,7 +312,6 @@ describe('a pack whose registration is refused', () => {
     ).toThrow('Designation collision');
 
     // Nothing of the refused pack survives
-    expect(stepRegistry.has('tick')).toBe(false);
     expect(artifactRegistry.has('card-view')).toBe(false);
     expect(blockRegistry.has('card-block')).toBe(false);
     expect(_contentWriterRegistry.get('Card')).toBeUndefined();
@@ -418,7 +319,7 @@ describe('a pack whose registration is refused', () => {
     expect(getSettingsCatalog().features).not.toHaveProperty('refused/cards');
 
     // ...and nothing of the incumbent's was taken with it
-    expect(stepRegistry.has('note')).toBe(true);
+    expect([...getShippedSteps().keys()]).toEqual(['incumbent/say']);
     expect(artifactRegistry.has('note-view')).toBe(true);
     expect(blockRegistry.has('note-block')).toBe(true);
     expect(_contentWriterRegistry.get('Note')).toBeDefined();

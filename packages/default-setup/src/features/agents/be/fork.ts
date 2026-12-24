@@ -2,12 +2,13 @@
 // on that has a session of its own there, which remembers as much.
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { transact, write } from '#generated/ears.ts';
+import { emitFlowEvent } from '#generated/events.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { chatCommands, threadQueries, threadCommands } from '#features/threads/be/repository/index.ts';
-import { chatService as chat } from '#features/threads/be/services/chat.ts';
+import * as chat from '#features/threads/be/services/chat.ts';
 import type { Refusing } from './agents.ts';
 import { cutSession, cutThread, goOnWithLeft } from './cut.ts';
-import { tellFlows } from './flow-events.ts';
+import type { SessionLeft } from './provider.ts';
 import { providerOf } from './providers/index.ts';
 import { completeMessages } from './reply.ts';
 import { addSession, addTurn, changeTurn, sessionsOf } from './repository.ts';
@@ -75,7 +76,7 @@ export function fork({ threadId, messageId }: ForkArgs, { refuse }: Refusing<'go
         for (const copy of copies) await copySession(thread, copy, held);
       },
     }));
-    tellFlows('thread.fork', { sourceThreadId: threadId, sourceMessageId: messageId, newThreadId: thread });
+    emitFlowEvent('thread.fork', { sourceThreadId: threadId, sourceMessageId: messageId, newThreadId: thread });
     return { threadId: thread };
   });
 }
@@ -102,13 +103,19 @@ async function copySession(
   // It was in on nothing of what the thread holds
   if (of.ref === undefined || cut.kept.length === 0) return;
   const provider = providerOf(of.provider);
+  let left: SessionLeft | undefined;
+  let why = '';
   try {
-    const left = await provider.fork({ ...inputOf(of), ref: of.ref }, cut);
-    // Taken back meanwhile, the thread holds less than the copy does
-    if (held()) transact(() => goOnWithLeft(id, cut, left));
+    left = await provider.fork({ ...inputOf(of), ref: of.ref }, cut);
   } catch (error) {
-    if (!held()) return;
-    const text = `⚠️ ${provider.name} could not copy its session, so it starts a new one here and is told what was said. ${errorMessage(error)}`;
-    chat.sendSystemMessage({ threadId: thread, text });
+    why = ` ${errorMessage(error)}`;
   }
+  // Taken back meanwhile, the thread holds less than the copy does
+  if (!held()) return;
+  transact(() => {
+    goOnWithLeft(id, cut, left);
+    if (left) return;
+    const text = `⚠️ ${provider.name} could not copy its session, so it starts a new one here and is told what was said.${why}`;
+    chat.sendSystemMessage({ threadId: thread, text });
+  });
 }

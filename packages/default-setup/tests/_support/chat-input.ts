@@ -3,15 +3,27 @@ import { system } from '@apackdev/state';
 import { fakeSettings, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import { vi } from 'vitest';
 import { nextTick, reactive } from 'vue';
+import type { AgentInfo } from '#features/agents/be/views.ts';
 import type { PageCommand } from '#features/pages/views.ts';
 import ChatInput from '#features/threads/fe/chat/input.vue';
 import threadsState from '#features/threads/fe/state.ts';
 import { provide } from '#generated/fe.ts';
+import { ref } from '#generated/ref.ts';
 import { mount, unmountAll } from './page.ts';
 
 const SHELL = {
   at: 'running.connected',
   data: { surfaceIds: [], activeSurfaceId: '', surfaceVisibility: {}, panelSizes: {} },
+};
+
+/** The agent a message goes to, with one command of its own */
+const AGENT: AgentInfo = {
+  id: 'claude-code',
+  name: 'Claude Code',
+  settings: { type: 'object', properties: {} },
+  commands: [{ name: 'goal', description: 'Work until it is reached', usage: '<goal>' }],
+  install: '',
+  signIn: '',
 };
 
 let sys: ReturnType<typeof system>;
@@ -29,12 +41,17 @@ export async function openChatInput(given: Record<string, unknown> = {}, pages: 
   Element.prototype.scrollIntoView = () => {};
   Object.assign(Range.prototype, { getClientRects: () => [], getBoundingClientRect: () => new DOMRect() });
   localStorage.clear();
+  const views = new Map<string, unknown>([
+    [`${ref('agents')} agents`, [AGENT]],
+    [`${ref('pages')} commands`, pages],
+  ]);
   startFeTestRuntime({
     settings: fakeSettings(),
     stateSystem: { read: () => SHELL, subscribe: () => () => {}, send() {} } as never,
     client: {
-      watchView: (_request, observe) => {
-        observe({ ok: true, commit: 1, value: pages });
+      watchView: ({ ref: feature, view }, observe) => {
+        const value = views.get(`${feature} ${view}`);
+        if (value !== undefined) observe({ ok: true, commit: 1, value });
         return () => {};
       },
     },
@@ -42,11 +59,13 @@ export async function openChatInput(given: Record<string, unknown> = {}, pages: 
   sys = system({ side: 'window' });
   sys.start('default-setup/threads', threadsState);
   const props = reactive({
-    currentThread: null,
-    currentMode: 'Chat',
-    modes: [{ id: 'chat', name: 'Chat' }],
-    isBusy: false,
-    saveQuickPrompts: vi.fn(),
+    messages: [],
+    agent: AGENT.id,
+    plan: false,
+    isWorking: false,
+    canStop: false,
+    quickPromptsAt: null,
+    say: vi.fn(async () => true),
     ...given,
   });
   await mount(ChatInput, props, (app) => provide(app, sys));

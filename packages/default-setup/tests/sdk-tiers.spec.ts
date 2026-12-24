@@ -6,40 +6,44 @@ import { untypedCreate } from '@apackdev/sdk/ears';
 import { query, write, create } from '#generated/ears.ts';
 import { resetTestData } from '@apackdev/sdk/testing';
 
+/** What every script needs beside its label */
+const script = {
+  kind: 'action' as const,
+  category: 'Mine',
+  params: { type: 'object' as const, properties: {} },
+  code: 'return 1',
+};
+
 describe('Tier 1 — EARS delegates', () => {
   beforeEach(() => resetTestData());
 
   it('create creates and retrieves an entity', () => {
-    const id = untypedCreate('Action', { label: 'test-action', input: {}, actionFn: 'return 1' }).id();
+    const id = untypedCreate('Script', { ...script, label: 'test-action' }).id();
     expect(id).toBeDefined();
-    expect(id).toMatch(/^Action-/);
+    expect(id).toMatch(/^Script-/);
 
     const label = query.ids(id).pickOne(['label'])?.label;
     expect(label).toBe('test-action');
   });
 
-  it('create numbers an Action with its short code', () => {
-    const entity = create('Action', { input: {}, label: 'SDK Test', actionFn: 'noop()' }).row();
-    expect(entity.id).toMatch(/^Action-/);
+  it('create numbers a script with its short code', () => {
+    const entity = create('Script', { ...script, label: 'SDK Test' }).row();
+    expect(entity.id).toMatch(/^Script-/);
     expect(entity.label).toBe('SDK Test');
-    expect(entity.shortCode).toMatch(/^ACT-/);
+    expect(entity.shortCode).toMatch(/^SCR-/);
     expect(entity.createdAt).toBeTypeOf('number');
   });
 
   it('a row by id, by type and by a field reads back', () => {
-    const entity = create('Action', { input: {}, label: 'Findable', actionFn: 'fn()', category: 'test' }).row();
+    const entity = create('Script', { ...script, label: 'Findable', category: 'test' }).row();
 
     expect(query.ids(entity.id).pickOne()).toBeDefined();
-    expect(query('Action' as any).pickAll().length).toBe(1);
-    expect(
-      query('Action' as any)
-        .where('category', 'test')
-        .pickAll().length,
-    ).toBe(1);
+    expect(query('Script').pickAll().length).toBe(1);
+    expect(query('Script').where('category', 'test').pickAll().length).toBe(1);
   });
 
   it('query.withTrashed reaches an entity in the trash, which a plain query does not', () => {
-    const entity = create('Action', { input: {}, label: 'ToDelete', actionFn: 'fn()' }).row();
+    const entity = create('Script', { ...script, label: 'ToDelete' }).row();
     write(entity.id).trash(5);
 
     expect(query.ids(entity.id).pickOne()).toBeUndefined();
@@ -47,25 +51,16 @@ describe('Tier 1 — EARS delegates', () => {
   });
 
   it('query.ids(id).exists() answers for existing entities', () => {
-    const entity = create('Action', { input: {}, label: 'Exists', actionFn: 'fn()' }).row();
+    const entity = create('Script', { ...script, label: 'Exists' }).row();
     expect(query.ids(entity.id).exists()).toBe(true);
-    expect(query.ids('Action-nonexistent' as any).exists()).toBe(false);
+    expect(query.ids('Script-nonexistent' as any).exists()).toBe(false);
   });
 });
 
 describe('Tier 2 — EARS types', () => {
-  it('SDK EARS namespace exports its entities and helpers, a relation being none', async () => {
+  it('SDK EARS namespace exports its helpers', async () => {
     const { EARS: sdkEARS } = await import('@apackdev/sdk/types');
-    expect(sdkEARS.Entity.Flow).toBe('Flow');
-    expect('Relation' in sdkEARS.Entity).toBe(false);
     expect(typeof sdkEARS.AttrKind.Custom).toBe('function');
-    expect(sdkEARS.RelKind.CONTAINS).toBe('contains');
-  });
-
-  it('generated EARS registry has domain entities', () => {
-    expect('Action').toBe('Action');
-    expect('Thread').toBe('Thread');
-    expect('Flow').toBe('Flow');
   });
 });
 
@@ -95,13 +90,6 @@ describe('Tier 4 — Logger delegate', () => {
     expect(typeof logger.info).toBe('function');
     expect(typeof logger.warn).toBe('function');
     expect(typeof logger.error).toBe('function');
-  });
-});
-
-describe('Tier 5 — Templates and app info', () => {
-  it('executeTemplate runs a prompt function body with its params', async () => {
-    const { executeTemplate } = await import('@apackdev/sdk/templates');
-    expect(executeTemplate('return `Hi ${params.name}`', { name: 'Ada' })).toBe('Hi Ada');
   });
 });
 

@@ -3,9 +3,10 @@ import type { GitStatusFile, MergePreview, RepositorySnapshot } from '@apackdev/
 import { UnsafeOwnershipError } from '@apackdev/git';
 import { transact } from '#generated/ears.ts';
 import { tell } from '#generated/events.ts';
-import { rememberTrust, type AppGitRepository } from '../app-git-repository.ts';
+import type { AppGitRepository } from '../app-git-repository.ts';
 import { SettledFailure } from '../failures.ts';
 import { reading, writing, type GitScope } from '../repository-work.ts';
+import { rememberTrust } from '../trust.ts';
 import type { CheckoutStatus, SlowStatus } from '../types.ts';
 
 /** The most changed files whose lines are counted with the status: past it the list is scrolled, not read */

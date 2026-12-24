@@ -1,6 +1,6 @@
 // What a person types to find lines of a log and rows of the database, in one grammar for both. The words are looked for
-// anywhere and all have to be there; `-word` leaves out, `brain|threads` takes either, quotes hold a space, and
-// `source:brain` looks in one field.
+// anywhere and all have to be there; `-word` leaves out, `flows|threads` takes either, quotes hold a space, and
+// `source:flows` looks in one field.
 
 /** One thing that has to be there, or must not be */
 interface FilterTerm {

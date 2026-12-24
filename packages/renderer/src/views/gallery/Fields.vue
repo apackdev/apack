@@ -17,10 +17,12 @@
     <TextArea v-model="code" label="Command" mono :rows="2" />
     <TextArea v-model="code" label="Command" mono :rows="2" error="No such script" />
   </Example>
-  <Example of="NumberField">
-    <NumberField v-model="count" label="Keep at most" unit="lines" :min="100" :max="10000" :step="100" />
-    <NumberField v-model="count" label="Keep at most" error="At most 10,000" />
-    <NumberField v-model="count" label="Keep at most" disabled />
+  <Example of="NumberField" stacked>
+    <div class="flex items-start gap-2">
+      <NumberField v-model="count" label="Keep at most" unit="lines" :min="100" :max="10000" :step="100" />
+      <NumberField v-model="count" label="Keep at most" error="At most 10,000" />
+      <NumberField v-model="count" label="Keep at most" disabled />
+    </div>
   </Example>
   <Example of="SearchBox" stacked>
     <SearchBox v-model="searched" label="Search notes" />

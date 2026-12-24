@@ -2,7 +2,8 @@
 import type { ScriptServices } from '@apackdev/sdk/define';
 import { getShippedScripts } from '@apackdev/sdk/framework';
 import { scriptServices } from '@apackdev/sdk/services';
-import { packId, query } from './doors.ts';
+import { query } from '#generated/ears.ts';
+import { packId } from '#generated/ref.ts';
 import { scriptItems, type ScriptItem } from './model/items.ts';
 
 export const findScripts = (): ScriptItem[] => scriptItems(getShippedScripts(), query('Script').pickAll());

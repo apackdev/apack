@@ -190,12 +190,6 @@ resolves the published `dist`, an integration half behind a second config, and a
 build inputs, which reach their specs only through `apack pack build` — and `npm run spec:full` runs them.
 The routes are data (`scripts/lib/spec-plan.ts`).
 
-One thing the chain cannot work out for you, because it rewrites files you commit: **a pack's content source
-(`src/content/`)**. When only a `contentHash` moved, re-record with
-`npm run content-parity:update -w @app/default-setup`; never edit a hash by hand. **Read the regenerated diff before
-committing it**: every line should be the edit you just made. `packages/default-setup/tests/content/CLAUDE.md` has the
-rule for what a golden records.
-
 `npm run typecheck` fails on a stale exports map or schema (`scripts/lib/typecheck-legs.ts`).
 
 **A recorded file is a derivation: it re-takes its answer on every run and compares.** Re-taking means
@@ -396,9 +390,8 @@ command that derives a figure.
 
 **Script names say whether they write:**
 
-- `<name>:check` / `<name>:update` — a recorded file, both halves with the same noun (`schema:*`, `exports:*`,
-  `content-parity:*`). Only a name ending in `update` rewrites a committed file. Give a
-  new recorded file both halves.
+- `<name>:check` / `<name>:update` — a recorded file, both halves with the same noun (`schema:*`, `exports:*`).
+  Only a name ending in `update` rewrites a committed file. Give a new recorded file both halves.
 - `<action>:<scope>` — an action over part of the repo: `typecheck:renderer`, `test:unit`, `build:server`.
 - `<action>:<variant>` — a variant of one action: `build:dev`, `test:watch`, `lint:fix`.
 
@@ -452,8 +445,6 @@ npm run db:query -- "<code>"     # apack db query on the dev app's data (also db
 
 npm run schema:update            # -w @apackdev/pack-format: regenerate apack.schema.json
 npm run schema:check             # -w @apackdev/pack-format: fails if apack.schema.json is stale
-npm run content-parity:check     # -w @app/default-setup: written entities against tests/content/__golden__
-npm run content-parity:update    # -w @app/default-setup: re-record them, deliberately
 
 npm run measure -- "<cmd>"       # The work a command does (instructions, CPU) on any box, and its wall time,
                                  # labelled when the box was busy; a citable median with conditions. --latency

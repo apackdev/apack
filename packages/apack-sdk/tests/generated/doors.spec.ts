@@ -93,11 +93,10 @@ describe('data', () => {
     const right = () => {
       expectTypeOf(query('Note').where('status', 'open').orderBy('title').pickAll()[0]!.shortCode).toEqualTypeOf<`NTE-${number}`>();
       query('Note').out('follows');
-      query('Note').withRole('daily');
+      expectTypeOf(query('Note').withRole('daily').ids()).toEqualTypeOf<IdOf<'Note'>[]>();
       query('Note').ranked('linked');
       write(note).link('follows', note, { weight: 2 });
       write(note).link('mentions', memo);
-      write(note).link('contains', memo);
       write(note).grant('daily');
       update(memo, {});
     };
@@ -124,6 +123,10 @@ describe('data', () => {
       write(note).link('mentions', memo, { weight: 2 });
       // @ts-expect-error a role nobody declared
       write(note).grant('weekly');
+      // @ts-expect-error in a query too
+      query('Note').withRole('weekly');
+      // @ts-expect-error a role that arrives as data may be none of them
+      write(note).grantExclusive(String(note), []);
       // @ts-expect-error a rank nobody declared
       query('Note').ranked('link');
       // @ts-expect-error not a field
@@ -195,7 +198,7 @@ describe('messages', () => {
 
   it('refuses what no feature takes', () => {
     const right = () => {
-      tell({ role: 'brain' }, { type: 'ANYTHING' });
+      tell({ role: 'flows' }, { type: 'ANYTHING' });
       broadcast('notes', { type: 'TAB.OPEN', tab: 'x' });
       sendToWindow('client', 'notes', { type: 'SHOW' });
       sendToSurface('host/settings', { type: 'HELP.OPEN', target: {} });
