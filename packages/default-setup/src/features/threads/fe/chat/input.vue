@@ -320,7 +320,8 @@ const {
   onResult(heard) {
     if (heard.trim()) field.value?.editor?.commands.insertContent(`${heard.trim()}. `);
   },
-  onError: (why, hadBegun) => notify({ kind: 'warning', title: hadBegun ? 'Voice input ended' : "Couldn't start voice input", text: why }),
+  onError: (why, hadBegun) =>
+    notify({ kind: 'warning', title: hadBegun ? 'Voice input stopped' : "Couldn't start voice input", text: why }),
   maxDurationMs: () => settings.value && settings.value.recordingLimitMinutes * 60_000,
 });
 

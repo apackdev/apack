@@ -218,7 +218,7 @@ describe('dictating', () => {
     tell({ event: 'error', code: 'spawn_failed', message: 'apack may not use the microphone' });
     await listen();
     tell(nothingSaid);
-    const expected = ["Couldn't start voice input: apack may not use the microphone", 'Voice input ended: No speech detected'];
+    const expected = ["Couldn't start voice input: apack may not use the microphone", 'Voice input stopped: No speech detected'];
     expect(told()).toEqual(expected);
 
     (await listen()).click();
