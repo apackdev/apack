@@ -154,6 +154,16 @@ describe('from the keyboard', () => {
     expect(document.activeElement).toBe(field);
   });
 
+  it('takes no focus for the tab beside one that the pointer closed, whose button has it', async () => {
+    const { props } = await openStrip();
+    const close = tabOf('a').querySelector('button')!;
+    close.focus();
+    props.tabs = [tab('b'), tab('c')];
+    await settle();
+    expect(close.isConnected).toBe(false);
+    expect(document.activeElement).toBe(document.body);
+  });
+
   it('stays on a tab that is not closed after all', async () => {
     const asked = vi.fn();
     const { props } = await openStrip({ onClose: asked });

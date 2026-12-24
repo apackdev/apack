@@ -266,9 +266,10 @@ const { onMoveKey, shortcuts: moveShortcuts } = useMoveKeys<string>({
 const close = (ids: string[]) => emit('close', ids);
 
 // What has the focus can go: a tab that was closed, by a key or from its menu, perhaps once its owner had asked about it, or
-// one that a group folds away. The focus goes on to the nearest that stays. Before the strip is drawn anew, it still has it
+// one that a group folds away. The focus goes on to the nearest that stays. Before the strip is drawn anew, it still has it.
+// Not from the button on a tab, which the pointer leaves it on: what is shown next takes the keys then, as the owner sees fit
 watch(stops, (now, before) => {
-  const held = before.find((key) => elementOf(key)?.contains(document.activeElement));
+  const held = before.find((key) => elementOf(key) === document.activeElement);
   if (held === undefined || now.includes(held)) return;
   const at = before.indexOf(held);
   const beside = [...before.slice(at + 1), ...before.slice(0, at).reverse()].find((key) => now.includes(key));
