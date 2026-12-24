@@ -442,6 +442,7 @@ import { createTest } from '@apackdev/testing';
 const { test, expect } = createTest({
   appRoot: '/custom/path/to/apack',      // select a host for a standalone fixture
   screenshotDir: './my-screenshots',            // override screenshot output directory
+  prepareDataDir(userDataDir) {},               // put files into the new data dir before the app starts on it
 });
 ```
 

@@ -1,5 +1,4 @@
 import * as fs from 'node:fs';
-import * as os from 'node:os';
 import * as path from 'node:path';
 import { resolveAppEnvironment } from '@apackdev/sdk/env';
 import type { Page } from '@playwright/test';
@@ -9,32 +8,18 @@ import type { Editor } from '@tiptap/core';
 import type { PackManifest } from '@apackdev/sdk/framework';
 import { PACK_LAYOUT } from '@apackdev/host/packs';
 import { writeBuild } from '@apackdev/host/testing/builds';
-import { test as base, expect } from '@apackdev/testing';
+import { createTest } from '@apackdev/testing';
 
 /** Monaco in a window, which loads it if no editor there has */
 const monacoIn = (page: Page) => page.evaluateHandle(async () => (await import('@apackdev/ui/monaco/load')).loadMonaco());
 
-// A separate worker boots with a real disabled-pack record. No runtime facade, form or setting is mocked.
-const test = base.extend<{}, { hostOnlyData: string }>({
-  hostOnlyData: [
-    // oxlint-disable-next-line no-empty-pattern -- Playwright requires destructured fixture dependencies.
-    async ({}, use) => {
-      const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-host-settings-'));
-      const previous = process.env.E2E_DATA_DIR;
-      const { installedPacksFile } = resolveAppEnvironment({ env: 'test', userDataDir: directory });
-      fs.mkdirSync(path.dirname(installedPacksFile), { recursive: true });
-      fs.writeFileSync(installedPacksFile, JSON.stringify({ packs: [{ id: 'default-setup', enabled: false }] }));
-      process.env.E2E_DATA_DIR = directory;
-      try {
-        await use(directory);
-      } finally {
-        if (previous === undefined) delete process.env.E2E_DATA_DIR;
-        else process.env.E2E_DATA_DIR = previous;
-        fs.rmSync(directory, { recursive: true, force: true });
-      }
-    },
-    { scope: 'worker', auto: true },
-  ],
+// The app starts with a real record that says its shipped pack is off. No runtime facade, form or setting is mocked.
+const { test, expect } = createTest({
+  prepareDataDir(userDataDir) {
+    const { installedPacksFile } = resolveAppEnvironment({ env: 'test', userDataDir });
+    fs.mkdirSync(path.dirname(installedPacksFile), { recursive: true });
+    fs.writeFileSync(installedPacksFile, JSON.stringify({ packs: [{ id: 'default-setup', enabled: false }] }));
+  },
 });
 
 test('host preferences and shortcuts work with default-setup disabled', async ({ app, appPage }) => {
@@ -223,11 +208,12 @@ test('a shortcut follows what another window stores, and is stored as it is pres
 test('open scripts follow what a pack declares for them without running it, and share one language worker', async ({
   app,
   appPage,
-  hostOnlyData,
+  electronApp,
 }) => {
-  const { packsDir, installedPacksFile } = resolveAppEnvironment({ env: 'test', userDataDir: hostOnlyData });
+  const userDataDir = await electronApp.evaluate(({ app }) => app.getPath('userData'));
+  const { packsDir, installedPacksFile } = resolveAppEnvironment({ env: 'test', userDataDir });
   const directory = path.join(packsDir, 'cold-editor');
-  const activationMarker = path.join(hostOnlyData, 'cold-editor-activated');
+  const activationMarker = path.join(userDataDir, 'cold-editor-activated');
   const manifest: PackManifest = {
     id: 'cold-editor',
     name: 'Cold editor',
