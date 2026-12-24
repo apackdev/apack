@@ -51,14 +51,15 @@ async function window(target: string): Promise<ByteStream> {
 
 describe.skipIf(!RUNS_SHELLS)('a terminal on a target', () => {
   it('is a shell on the broker the command reaches, typed at like any other', async () => {
-    const terminals = service();
+    const terminals = service({ theme: () => 'light' });
     const { target } = place();
     const far = holder();
-    const session = await terminals.at(target).open(running(`read typed; ${title('$typed')}; read rest`), far.listeners);
+    const session = await terminals.at(target).open(running(`read typed; ${title('$typed, on $COLORFGBG')}; read rest`), far.listeners);
 
     expect(session.target, 'a window has nothing to draw it from').toMatch(/^[0-9a-f]{12}$/);
     await session.write('from here\n');
-    await far.isTitled('from here');
+    // In the colors of this app's window, which is what draws it
+    await far.isTitled('from here, on 0;15');
 
     // And it is not the app's own broker, which has sessions of its own
     const local = await terminals.open(running('read rest'), holder().listeners);

@@ -32,7 +32,7 @@ export const afterwards = (close: () => unknown): void => void closes.push(close
 
 /** A service as the app has one, which is left when the case is over */
 export function service(options?: Partial<TerminalServiceOptions>): ReturnType<typeof createTerminalService> {
-  const started = createTerminalService({ clock: new ClockController().clock, ...options });
+  const started = createTerminalService({ clock: new ClockController().clock, theme: () => 'dark', ...options });
   afterwards(() => started.shutdown());
   return started;
 }

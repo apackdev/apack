@@ -156,6 +156,22 @@ describe('boot lifecycle bridge', () => {
     expect(next).toEqual(['suspended']);
   });
 
+  it('has the theme that main last told it, and says dark until it was told one', () => {
+    const { proc, portEmitter } = fakeEnv();
+    const bridge = createLifecycleBridge(proc);
+    bridge.installShutdownBridge();
+    expect(bridge.machineTheme()).toBe('dark');
+
+    portEmitter.emit('message', { data: { type: 'theme', state: 'light' } });
+    expect(bridge.machineTheme()).toBe('light');
+    // Neither a theme nor about one
+    portEmitter.emit('message', { data: { type: 'theme', state: 'bogus' } });
+    portEmitter.emit('message', { data: { type: 'power', state: 'dark' } });
+    expect(bridge.machineTheme()).toBe('light');
+    portEmitter.emit('message', { data: { type: 'theme', state: 'dark' } });
+    expect(bridge.machineTheme()).toBe('dark');
+  });
+
   it('queues early window ports, drops ones that close before registration, and delivers live ones on register', () => {
     const { proc, portEmitter } = fakeEnv();
     const bridge = createLifecycleBridge(proc);

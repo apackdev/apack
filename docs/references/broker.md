@@ -90,8 +90,9 @@ starts. A POSIX pty asks nothing, so only Windows shows a mistake here.
 how large a cell is, in pixels, so a program that asks for its size hears the window's. The colors it isn't told: a
 program that asks for the text's, the ground's or the cursor's hears nothing (OSC 10, 11 and 12), one that asks for a
 numbered one (OSC 4) hears what the broker's core has for it and not what the theme has, and one that goes by
-`COLORFGBG` is told by it whether the ground was light or dark when its shell started
-([`sessions.ts`](../../packages/default-setup/src/features/terminal/be/sessions.ts)).
+`COLORFGBG` is told by it whether the ground was light or dark when its shell started. The host adds that to every
+session it opens ([`terminal.ts`](../../packages/host/src/services/terminal.ts)): it goes by the app's setting
+Appearance and, where that follows the computer, by the theme that main last told the backend.
 
 **Pictures are sent, never named.** A program may send one as raw pixels or as a PNG. The protocol can also let a
 program name a file for the broker to read, which the host asks for in no session: a terminal reads what its screen is

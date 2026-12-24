@@ -13,11 +13,11 @@ describe.skipIf(!RUNS_SHELLS)('a session', () => {
     const cwd = path.join(folder, 'a project');
     mkdirSync(cwd);
     const held = holder();
-    const program = running(`${title('$PWD|$GREETING|$TERM|$TERM_PROGRAM|$COLORTERM')}; read rest`);
+    const program = running(`${title('$PWD|$GREETING|$TERM|$TERM_PROGRAM|$COLORTERM|$COLORFGBG')}; read rest`);
 
     const session = await service().open({ ...program, cwd, env: { GREETING: 'good morning' } }, held.listeners);
 
-    await held.isTitled(`${cwd}|good morning|xterm-256color|apack|truecolor`);
+    await held.isTitled(`${cwd}|good morning|xterm-256color|apack|truecolor|15;0`);
     expect(session.pid && isAlive(session.pid)).toBe(true);
     expect(session.target, "it is said to be on another machine than the app's").toBeNull();
   });

@@ -51,6 +51,8 @@ export function resetElectronStub(): void {
   app.setNameCalls.length = 0;
   app.badge = 0;
   powerMonitor.listeners.clear();
+  nativeTheme.removeAllListeners();
+  nativeTheme.shouldUseDarkColors = true;
   session.defaultSession = new SessionStub();
   session.partitions.clear();
 }
@@ -279,6 +281,8 @@ export const powerMonitor = {
     for (const listener of powerMonitor.listeners.get(event) ?? []) listener();
   },
 };
+/** Electron's `nativeTheme`: the theme of the machine, which a test sets and then says was `updated` */
+export const nativeTheme = Object.assign(new EventEmitter(), { shouldUseDarkColors: true });
 /** Electron's `utilityProcess`: stubbed so main-process unit tests can import `ApiServer` without Electron. */
 export const utilityProcess = {
   fork: (): never => {

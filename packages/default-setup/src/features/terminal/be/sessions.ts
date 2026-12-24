@@ -2,7 +2,6 @@
 import * as path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
-import type { AppSettings } from '@apackdev/sdk';
 import { createLogger } from '@apackdev/sdk/events';
 import { services } from '@apackdev/sdk/services';
 import type { TerminalListeners, TerminalSession, TerminalSessions } from '@apackdev/sdk/services';
@@ -143,15 +142,6 @@ async function arrangeIntegration(shell: string) {
 /** The grid a shell starts with: a window that shows it says how much room it has as it draws it */
 const START_SIZE = { cols: 80, rows: 24 };
 
-/**
- * What a program goes by that wants to know whether its terminal is light or dark, as two numbers of the palette: the
- * text's and the ground's. The broker answers no question about colors, so this is how it learns.
- *
- * A window that follows the machine's own theme is the only one that knows which that is, and a session outlives it, so for
- * that setting a program is told that the ground is dark.
- */
-const groundToTell = (): string => (services.settings.get<AppSettings>({ kind: 'app' }).appearance === 'light' ? '0;15' : '15;0');
-
 /** Where the sessions of a terminal are: on this machine, or where the command of its target leads */
 const sessionsOn = (target: ReturnType<typeof targetNamed>): TerminalSessions =>
   target ? services.terminal.at({ command: target.command }) : services.terminal;
@@ -184,8 +174,7 @@ export async function startShell(
   if (running) return running;
   signal.throwIfAborted();
 
-  const env = { COLORFGBG: groundToTell() };
-  if (target) return sessions.open({ ...START_SIZE, env }, listeners);
+  if (target) return sessions.open(START_SIZE, listeners);
   const integration = await arrangeIntegration(shell);
   const marksKey = integration?.keyed ? randomBytes(16).toString('hex') : undefined;
   return sessions.open(
@@ -194,7 +183,7 @@ export async function startShell(
       shell,
       cwd,
       args: integration?.args,
-      env: { ...env, ...integration?.env, ...(marksKey && { [MARKS_KEY_VARIABLE]: marksKey }) },
+      env: { ...integration?.env, ...(marksKey && { [MARKS_KEY_VARIABLE]: marksKey }) },
       ...(marksKey && { marksKey }),
       ...(recordsTerminals() && { record: recordingFor(id), restore }),
     },
