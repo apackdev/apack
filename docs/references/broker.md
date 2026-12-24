@@ -13,8 +13,8 @@ it is there and refuse without it, naming the package
 ([`broker-installed.mjs`](../../scripts/lib/broker-installed.mjs)). `APACK_TERMINAL_BINARY` runs a build of your own.
 
 What is linked here of that repository is linked at the commit that the `overrides` name, and so in [vouched
-marks](vouched-shell-marks.md): whoever pins another commit changes these links with it. Its `master` describes version
-1, which this app no longer runs.
+marks](vouched-shell-marks.md): `npm run deps:pin` names the documents to change when it takes another commit. Its
+`master` describes version 1, which this app no longer runs.
 
 ## Who holds what
 
