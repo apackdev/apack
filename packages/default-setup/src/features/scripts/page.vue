@@ -1,5 +1,5 @@
 <template>
-  <div class="h-full bg-base text-base text-fg">
+  <div class="h-full bg-surface text-base text-fg">
     <!-- It stays while a script is open, so its search and what is selected are there when the person comes back -->
     <ScriptList v-show="!open" :all="all" @open="go" @added="go($event, true)" />
     <ScriptEditor

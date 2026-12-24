@@ -65,7 +65,7 @@
           </p>
         </div>
         <aside
-          class="shrink-0 border-t border-line @4xl:w-80 @4xl:overflow-y-auto @4xl:border-l @4xl:border-t-0 @5xl:w-96"
+          class="shrink-0 grow border-t border-line bg-base @4xl:w-80 @4xl:grow-0 @4xl:overflow-y-auto @4xl:border-l @4xl:border-t-0 @5xl:w-96"
           :aria-label="side === 'run' ? 'Run it' : 'About it'"
         >
           <div class="px-3 pt-3">

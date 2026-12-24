@@ -87,7 +87,7 @@
           <FlowColumn class="flex-1" />
         </div>
         <aside
-          class="shrink-0 border-t border-line @4xl:w-80 @4xl:overflow-y-auto @4xl:border-l @4xl:border-t-0 @5xl:w-96"
+          class="shrink-0 grow border-t border-line bg-base @4xl:w-80 @4xl:grow-0 @4xl:overflow-y-auto @4xl:border-l @4xl:border-t-0 @5xl:w-96"
           :aria-label="chosen === undefined ? 'About the flow' : 'About what is chosen'"
         >
           <StepPanel v-if="chosen !== undefined" :id="chosen" :key="chosen" v-model:side="side" />
