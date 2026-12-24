@@ -24,7 +24,7 @@ export function extractImageSrcsFromClipboard(clipboardData: DataTransfer): stri
 }
 
 /**
- * Image-URL paste (e.g. from notes) inside ProseMirror's pipeline.
+ * Image-URL paste (e.g. from a page) inside ProseMirror's pipeline.
  *
  * A factory rather than an `Extension`, because what it does with a pasted URL belongs to whichever
  * editor registered it: the chat input adds an attachment. `editor.registerPlugin()` is tiptap's own

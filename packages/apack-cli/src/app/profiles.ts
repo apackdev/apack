@@ -205,7 +205,7 @@ export async function endAppHolding(dir: string, pid: number): Promise<void> {
  * Chromium's own caches inside a data dir: everything it will make again, and nothing anybody would miss.
  *
  * **This is where a development data dir's size is.** Measured 2026-10-10: 1.6GB in all, of which `Cache`
- * was 1.0GB and `Code Cache` 312MB, against **5MB** in `apack/` — the notes, flows and keys. So
+ * was 1.0GB and `Code Cache` 312MB, against **5MB** in `apack/` — the pages, flows and keys. So
  * reclaiming one is a cache sweep, and removing the directory is the wrong instrument: it would throw away
  * the 5MB that cannot be got back to free the 1.3GB that comes back by itself.
  *
