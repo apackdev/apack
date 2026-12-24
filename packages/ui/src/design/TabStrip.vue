@@ -503,11 +503,10 @@ onMounted(() => {
 });
 onBeforeUnmount(() => sizes.disconnect());
 watch(rows, measure, { flush: 'post' });
-watch(
-  () => props.active,
-  () => elementOf(props.active)?.scrollIntoView({ block: 'nearest', inline: 'nearest' }),
-  { flush: 'post', immediate: true },
-);
+
+const showActive = () => elementOf(props.active)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+onMounted(showActive);
+watch(() => props.active, showActive, { flush: 'post' });
 
 /** A wheel that only turns one way goes along the tabs, which have no other way to go */
 function scrollAlong(event: WheelEvent) {

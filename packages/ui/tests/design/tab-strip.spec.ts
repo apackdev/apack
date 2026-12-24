@@ -86,6 +86,19 @@ async function openSub(name: string) {
   await settle();
 }
 
+it('has the active tab in view: as the strip appears, and when another is selected', async () => {
+  const brought: (string | undefined)[] = [];
+  // Nothing is laid out here, so what is asked for counts
+  Element.prototype.scrollIntoView = function (this: HTMLElement) {
+    brought.push(this.dataset.tab);
+  };
+  const { props } = await openStrip({ active: 'c' });
+  expect(brought).toEqual(['c']);
+  props.active = 'a';
+  await settle();
+  expect(brought).toEqual(['c', 'a']);
+});
+
 describe('from the keyboard', () => {
   it('is one stop for Tab, and the arrows go along it without showing what they pass', async () => {
     const { events } = await openStrip({ active: 'b' });
