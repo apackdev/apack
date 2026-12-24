@@ -383,7 +383,6 @@ const codeState = state<CodeShape, CodeEvent>()({
     'terminal.BELL': toTerminal,
     'terminal.NOTIFIED': toTerminal,
     'terminal.PROGRESS': toTerminal,
-    'terminal.TITLED': toTerminal,
     'terminal.CLOSED': toTerminal,
     'terminal.CRASHED': toTerminal,
     'terminal.RESTARTED': toTerminal,

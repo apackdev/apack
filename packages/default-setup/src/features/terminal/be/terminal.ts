@@ -213,6 +213,8 @@ function hear(event: TerminalEvent, scope: LiveScope) {
   const { data, broadcast, tell } = scope;
   const terminalId = data.id;
   switch (event.kind) {
+    // A terminal is called after its folder, or as the person named it
+    case 'title':
     case 'commandStarted':
       return;
     case 'commandFinished':
@@ -222,8 +224,6 @@ function hear(event: TerminalEvent, scope: LiveScope) {
     case 'programStatus':
     case 'programStatusCleared':
       return takeStatus(event, scope);
-    case 'title':
-      return broadcast(SURFACE, { type: 'terminal.TITLED', data: { terminalId, title: event.title } });
     case 'progress':
       return broadcast(SURFACE, { type: 'terminal.PROGRESS', data: { terminalId, state: event.state, percent: event.percent } });
     case 'clipboard':

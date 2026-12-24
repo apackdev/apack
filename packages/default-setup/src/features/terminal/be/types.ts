@@ -93,8 +93,6 @@ export type TerminalNews =
       type: 'terminal.PROGRESS';
       data: { terminalId: string; state: 'none' | 'running' | 'error' | 'indeterminate' | 'paused'; percent: number | null };
     }
-  /** The name the program gave its terminal, which is empty when it took the name back */
-  | { type: 'terminal.TITLED'; data: { terminalId: string; title: string } }
   | { type: 'terminal.CLOSED'; data: { terminalId: string } }
   /**
    * The shell ended badly and the terminal was kept, so the person can read what it said and start it again where it
