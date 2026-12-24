@@ -29,17 +29,17 @@ export interface UpdateArtifactOptions {
  * @example
  * const { artifactId } = create({ artifactType: 'markdown', title: 'Findings', content: '# Findings', threadId });
  */
-export function create(options: CreateArtifactOptions): { artifactId: IdOf } {
+function create(options: CreateArtifactOptions): { artifactId: IdOf } {
   return transact(() => chatCommands.createArtifact(options));
 }
 
 /** An artifact's content as it is stored, or nothing when there is no such artifact */
-export function contentOf(artifactId: IdOf): unknown {
+function contentOf(artifactId: IdOf): unknown {
   return getAttr(artifactId, 'content');
 }
 
 /** Patches an artifact's title and/or content in place, for one that changes after it was made */
-export function update(artifactId: IdOf, options: UpdateArtifactOptions): void {
+function update(artifactId: IdOf, options: UpdateArtifactOptions): void {
   transact(() => chatCommands.updateArtifact(artifactId, { title: options.title, content: options.content }));
 }
 

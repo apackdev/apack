@@ -19,7 +19,7 @@ export type AutoHideOptions =
 type MessageOptions = Pick<NewMessage, 'threadId' | 'text' | 'forkable'> & AutoHideOptions;
 
 /** Says something with blocks of one's own */
-export function sendBlockMessage(message: MessageOptions & { blocks: BlockConfig[] }): { messageId: IdOf } {
+function sendBlockMessage(message: MessageOptions & { blocks: BlockConfig[] }): { messageId: IdOf } {
   return add({ ...message, sender: 'assistant' });
 }
 
@@ -56,14 +56,14 @@ export function sendChoiceBlock({
 }
 
 /** Asks the user one question, or several one after the other. The answer is `{ answers }`, each by its question's id */
-export function sendQuestionBlock({ questions, ...message }: MessageOptions & { questions: BlockQuestion[] }): { messageId: IdOf } {
+function sendQuestionBlock({ questions, ...message }: MessageOptions & { questions: BlockQuestion[] }): { messageId: IdOf } {
   return add({ ...message, blocks: [{ type: 'question', props: { questions } }], sender: 'assistant' });
 }
 
 const add = (message: NewMessage): { messageId: IdOf } => ({ messageId: transact(() => chatCommands.addMessage(message)).id });
 
 /** Adds many messages at once */
-export function addMessagesToThread({
+function addMessagesToThread({
   threadId,
   messages,
 }: {
@@ -131,12 +131,12 @@ export function streamText(streamed: StreamedText): void {
 }
 
 /** Creates a thread, which no window shows until it is asked to (`showThread`) */
-export function createThread(options: ThreadCreateData): { id: IdOf; shortCode: string; timestamp: number; status: string } {
+function createThread(options: ThreadCreateData): { id: IdOf; shortCode: string; timestamp: number; status: string } {
   return threadCommands.create(options);
 }
 
 /** Opens a thread in the chat of every window, for what no window asked for. One that opens it says that it is visited */
-export function showThread(threadId: IdOf): void {
+function showThread(threadId: IdOf): void {
   broadcast('threads', { type: 'SHOW_THREAD', threadId });
 }
 
