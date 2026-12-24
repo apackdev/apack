@@ -1,8 +1,13 @@
 // What scripts call as `services.data` and `services.scripts`.
 import type { IdOf } from '@apackdev/sdk/define';
+import { WRITE_HELPER_NAMES } from '@apackdev/sdk/database-console';
 import { transact, untypedCreate, untypedQuery, untypedUpdate, untypedWrite } from '@apackdev/sdk/ears';
+import { untypedAsk } from '@apackdev/sdk/events';
 import { findScripts, servicesFor } from './find.ts';
 import { runScript, type ScriptRunOptions } from './run/run.ts';
+
+/** The app's own console, which writes and runs queries for the Developer page too */
+const CONSOLE = 'host/developer';
 
 /**
  * The app's data: rows of any type, by its name. What a call writes is kept once it returns; what is written in one
@@ -12,7 +17,7 @@ export const data = {
   /** `services.data.query('Thread').where('status', 'open').pickAll()` */
   query: untypedQuery,
   /** Creates a row, and answers its id */
-  create: (type: string, fields: Record<string, unknown>): string => transact(() => untypedCreate(type, fields).id()),
+  create: (type: string, fields: Record<string, unknown>): IdOf => transact(() => untypedCreate(type, fields).id()),
   /** Changes the fields given and no other. `null` clears one that may be absent */
   update(id: string, changes: Record<string, unknown>): void {
     transact(() => untypedUpdate(id as IdOf, changes));
@@ -26,6 +31,22 @@ export const data = {
     transact(() => change(untypedWrite(id as IdOf)));
   },
   transact,
+  /**
+   * What a question in words finds, with the query that was written for it: by the user's agent, or by `model` with their API
+   * key. `const { rows } = await services.data.ask('Which threads are open?', { signal })`
+   */
+  async ask(question: string, { model, signal }: { model?: string; signal?: AbortSignal } = {}): Promise<{ query: string; rows: unknown }> {
+    const written = await untypedAsk(CONSOLE, 'writeCode', { kind: 'query', words: question, model }, { signal });
+    if (!written.ok) throw new Error(`No query was written: ${written.failure.message}`);
+    const query = String(written.value).trim();
+    const ran = await untypedAsk(CONSOLE, 'runCode', { kind: 'query', code: query }, { signal });
+    if (ran.ok) return { query, rows: (ran.value as { result?: unknown }).result ?? null };
+    const { message } = ran.failure;
+    const missing = /^(\w+) is not defined/.exec(message)?.[1];
+    const why =
+      missing && WRITE_HELPER_NAMES.includes(missing) ? `it would change the data (${missing}), and a question only reads` : message;
+    throw new Error(`The query that was written failed: ${why}\n\n${query}`);
+  },
 };
 
 export const scripts = {

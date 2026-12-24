@@ -1,7 +1,8 @@
 // What the user's own scripts do with the pages, as `services.pages`. The files of a folder on disk they read and write
 // themselves: its page says where it is, as `path`.
 import type { ChangesOf, NewOf } from '@apackdev/sdk/define';
-import { query, transact, update } from '#generated/ears.ts';
+import { query, transact } from '#generated/ears.ts';
+import { changePage } from './changes.ts';
 import type { Document, PageId } from './entities.ts';
 import { addPage, DELETED, movePages } from './places.ts';
 import { putInTrash } from './trash.ts';
@@ -71,7 +72,7 @@ export const pagesService = {
   change: (id: PageId, changes: Pick<ChangesOf<typeof Document>, Given>): void =>
     transact(() => {
       if (!query.ids(id).exists()) throw new Error(DELETED);
-      update(id, changes);
+      changePage(id, changes);
     }),
 
   move: (ids: PageId[], place: PagePlace): void => transact(() => movePages(ids, place, scope)),

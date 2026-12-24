@@ -2,6 +2,7 @@ import { defineFeature } from '@apackdev/sdk/define';
 import { commands } from './commands.ts';
 import { Document, PackPages, PAGE_REFERENCE, PageTree, relations } from './entities.ts';
 import { fileCommands } from './files.ts';
+import { flowEvents } from './flow-events.ts';
 import { importExportCommands } from './import-export.ts';
 import { palette, search } from './offers.ts';
 import { packPageCommands } from './pack-pages.ts';
@@ -25,6 +26,7 @@ export const pages = defineFeature({
   views,
   commands: { ...commands, ...fileCommands, ...importExportCommands, ...packPageCommands },
   search,
+  flowEvents,
   projections,
   services: { pages: pagesService },
   system: pagesSystem,

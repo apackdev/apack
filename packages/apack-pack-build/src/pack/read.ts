@@ -2,7 +2,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { PACK_FILE } from '@apackdev/pack-format';
-import type { Pack, ScriptDefinition } from '@apackdev/sdk/define';
+import type { Pack } from '@apackdev/sdk/define';
 import { describePack, frontendModulesOf, PackDefinitionError, type FrontendModule } from '@apackdev/sdk/framework';
 import type { PackConfig } from '../types.ts';
 import { definitionProblems, undefinedParts } from './checks.ts';
@@ -13,7 +13,7 @@ import { frontendModules } from './frontend.ts';
 import { listPack } from './listing.ts';
 import { oldManifest, type OldManifest } from './old-manifest.ts';
 import { packPath } from './paths.ts';
-import { scriptProblems } from './scripts.ts';
+import { asWritten, scriptProblems } from './scripts.ts';
 
 export interface PackDescription extends OldManifest {
   /** What is compiled into its content */
@@ -55,14 +55,7 @@ export function describeImportedPack(root: string, pack: Pack): PackDescription 
   assertWhole(pack);
   const file = path.join(root, PACK_FILE);
   const modules = frontendModulesOf(pack).map((module): FrontendModule => ({ ...module, file, path: `./${module.at.join('/')}` }));
-  const definition = { ...pack.definition, scripts: pack.definition.scripts?.map(asWritten) };
-  return describe(root, { definition, file }, modules, []);
-}
-
-/** A script whose text runs outside vitest's own loader, which has another name for `import()` in all it loads */
-function asWritten({ run, ...script }: ScriptDefinition): ScriptDefinition {
-  const text = run.toString().replaceAll('__vite_ssr_dynamic_import__(', 'import(');
-  return { ...script, run: Object.assign(run.bind(undefined), { toString: () => text }) };
+  return describe(root, { ...pack, file }, modules, []);
 }
 
 /** Nothing else can read a pack with holes in it */
@@ -71,7 +64,8 @@ function assertWhole(pack: Pack): void {
   if (holes.length > 0) throw new PackDefinitionError(pack.definition.id, holes);
 }
 
-function describe(root: string, pack: Pack, modules: readonly FrontendModule[], problems: readonly string[]): PackDescription {
+function describe(root: string, loaded: Pack, modules: readonly FrontendModule[], problems: readonly string[]): PackDescription {
+  const pack: Pack = { ...loaded, definition: { ...loaded.definition, scripts: loaded.definition.scripts?.map(asWritten) } };
   const { version, license } = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')) as Record<string, string | undefined>;
   const manifest = describePack(pack, { version: version ?? '', license }, [
     ...(version ? [] : ['package.json has to say the version of the pack']),

@@ -1,6 +1,6 @@
 // The trailers at the end of the message the commit panel commits: what the window is told they are, one taken out when
-// asked, and the ones the settings name (`trailersRemovedOnCommit`) left out of what is committed or amended. Driven
-// through source control's commands as a window drives them, over a real repository.
+// asked, and the ones the settings name (`trailersRemovedOnCommit`) left out of what is committed or amended, and of what the
+// flows are told. Driven through source control's commands as a window drives them, over a real repository.
 import { afterEach, expect, it } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -9,6 +9,7 @@ import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { resetTestData, startApp } from '@apackdev/testing/harness';
 import { settingsOf } from '#generated/settings.ts';
 import { answered } from '../../../_support/asks.ts';
+import { hearFlowEvents } from '../../../_support/flow-events.ts';
 
 const asWindow = { client: 'c-main' };
 const dirs: string[] = [];
@@ -44,12 +45,15 @@ const MESSAGE = 'feat: a thing\n\nWhy it is done.\n\nCo-authored-by: Agent <agen
 
 it('commits without the trailers the settings name, Co-authored-by unless they say otherwise', async () => {
   const { app, directory, lastMessage } = await staged();
+  const heard = hearFlowEvents();
 
   const committed = app.ask('sourceControl', 'commit', { directory, message: MESSAGE }, asWindow);
 
   const kept = 'feat: a thing\n\nWhy it is done.\n\nSigned-off-by: Test <test@example.com>';
   await answered(committed);
   expect(await lastMessage()).toBe(kept);
+  const hash = await git(directory, 'rev-parse', 'HEAD');
+  expect(heard).toEqual([['git.committed', { directory, branch: 'main', hash, message: kept }]]);
 });
 
 it('commits every trailer when the settings name none', async () => {

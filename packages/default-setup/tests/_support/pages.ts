@@ -2,7 +2,7 @@
 import type { Outcome } from '@apackdev/state';
 import type { FeatureAsks } from '@apackdev/sdk/define';
 import { getShippedDocuments } from '@apackdev/sdk/framework';
-import { startApp } from '@apackdev/testing/harness';
+import { startApp, type StartAppOptions } from '@apackdev/testing/harness';
 import { upsert } from '#generated/ears.ts';
 import { packId } from '#generated/ref.ts';
 import { packPagesOf, type PageId } from '#features/pages/entities.ts';
@@ -23,14 +23,14 @@ async function leaveOutShipped() {
   upsert('PackPages', { id: packPagesOf(packId), written: Object.fromEntries(shipped.map(({ id }) => [id, ''])) });
 }
 
-/** Starts the app with the feature in it, and no page. `run.move({ … })` asks a command as the window `from` does */
-export async function startPages(from: { client?: string } = { client: 'window' }) {
+/** Starts the app with the feature in it, and no page. `run.move({ … })` asks a command as the window `client` does */
+export async function startPages({ client, clock }: { client?: string } & Pick<StartAppOptions, 'clock'> = { client: 'window' }) {
   await leaveOutShipped();
-  const app = await startApp({ systems: ['pages'] });
+  const app = await startApp({ systems: ['pages'], clock });
   await app.connect();
   const run = new Proxy({} as Answered, {
     // An `await` of something that holds this looks for a `then`, which is no command
-    get: (_none, name: string) => (name === 'then' ? undefined : (args?: object) => app.ask('pages', name, args, from)),
+    get: (_none, name: string) => (name === 'then' ? undefined : (args?: object) => app.ask('pages', name, args, { client })),
   });
   return {
     run,

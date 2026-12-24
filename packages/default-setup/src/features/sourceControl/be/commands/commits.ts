@@ -1,6 +1,7 @@
 // The commits of what is checked out: made, changed, taken back, and read as a history.
 import * as path from 'node:path';
 import type { BlameLine, HistoryCommit, HistoryPage, RewriteStep, Trailer } from '@apackdev/git';
+import { emitFlowEvent } from '#generated/events.ts';
 import { settingsOf } from '#generated/settings.ts';
 import type { AppGitRepository } from '../app-git-repository.ts';
 import { writeCommitMessage } from '../commit-message.ts';
@@ -33,8 +34,25 @@ export async function commit({ directory, message }: { directory: string; messag
         failure,
       );
     });
+    await tellOfCommit(repository, directory);
     return undoableAfter(repository);
   });
+}
+
+/** Tells the flows of the commit just made. It stands whether or not it can be read back */
+async function tellOfCommit(repository: AppGitRepository, directory: string): Promise<void> {
+  try {
+    const [branch, [made]] = await Promise.all([repository.readCurrentBranch(), repository.gitLog(1)]);
+    if (made)
+      emitFlowEvent('git.committed', {
+        directory,
+        branch,
+        hash: made.hash,
+        message: [made.subject, made.body].filter(Boolean).join('\n\n'),
+      });
+  } catch {
+    // The next read of the repository says what is wrong with it
+  }
 }
 
 /**

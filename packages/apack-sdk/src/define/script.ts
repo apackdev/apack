@@ -96,6 +96,8 @@ export type ParamSchema = {
   /** What it is when nothing was given */
   default?: unknown;
   enum?: readonly unknown[];
+  /** Some that it can be, offered beside what a person writes */
+  examples?: readonly string[];
   properties?: Record<string, ParamSchema>;
   required?: readonly string[];
   items?: ParamSchema;
@@ -108,6 +110,8 @@ export type ParamSchema = {
   'x-labels'?: Record<string, string>;
   'x-unit'?: string;
   'x-placeholder'?: string;
+  /** The types it is the id of a row of */
+  'x-entity'?: readonly string[];
 };
 
 /** Everything a script takes, by name, as data: what its forms are drawn from, and what a user's own script is stored with */

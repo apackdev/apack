@@ -4,7 +4,7 @@ import { onLog } from '@apackdev/sdk/logger';
 import { settles } from '@apackdev/sdk/testing';
 import { registerPack, startApp, unregisterPack, type TestApp } from '@apackdev/testing/harness';
 import { beforeEach, describe, expect, it, onTestFinished } from 'vitest';
-import { lastEvent, lastRuns, run, runs } from '#features/flows/run/history.ts';
+import { eventToTry, lastRuns, run, runs } from '#features/flows/run/history.ts';
 import { flows } from '#features/flows/services.ts';
 import { create } from '#generated/ears.ts';
 import { ask } from '#generated/events.ts';
@@ -213,13 +213,25 @@ describe('what a window sees of the runs', () => {
 
   it('is also what a trigger last started on, whole again where the history kept a part', async () => {
     const id = await on('Long', []);
-    expect(lastEvent({ flow: id, trigger: 'start' })).toBeNull();
+    const started = { flow: id, trigger: 'start', event: 'rang' };
+    expect(eventToTry(started)).toBeNull();
     flows.emit('rang', { short: 'yes', long: { text: 'word '.repeat(5000) } });
     await settles(() => expect(of(id)).toEqual(['completed']));
-    expect(lastEvent({ flow: id, trigger: 'start' })).toEqual({
-      short: 'yes',
-      long: { text: expect.stringMatching(/^word word .*\.\.\.$/) },
+    expect(eventToTry(started)).toEqual({
+      payload: { short: 'yes', long: { text: expect.stringMatching(/^word word .*\.\.\.$/) } },
+      isReal: true,
     });
-    expect(lastEvent({ flow: id, trigger: 'other' })).toBeNull();
+    expect(eventToTry({ ...started, trigger: 'other' })).toBeNull();
+    expect(eventToTry({ ...started, event: 'sang' })).toBeNull();
+  });
+
+  it('is an event about what the user worked on last, where the trigger has not started on one', () => {
+    const waits = { flow: 'Flow-new', trigger: 'start', event: 'thread.status.changed' };
+    expect(eventToTry(waits)).toEqual({ payload: { threadId: 'Thread id', status: 'Status' }, isReal: false });
+    const thread = (status: string, updatedAt: number) =>
+      create('Thread', { topic: 'Roof', instructions: '', status, timestamp: 1, updatedAt }).id();
+    const threadId = thread('Done', 2);
+    thread('Open', 1);
+    expect(eventToTry(waits)).toEqual({ payload: { threadId, status: 'Done' }, isReal: false });
   });
 });
