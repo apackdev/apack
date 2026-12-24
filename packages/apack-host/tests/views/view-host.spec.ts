@@ -33,6 +33,7 @@ const notesPack = (prefix = ''): PackRegistration => ({
             .ids()
             .map((id) => `${prefix}${String(engine.getAttr(id, 'title'))}`),
         byId: ({ id }: { id: string }) => engine.getAttr(id as never, 'title') ?? null,
+        found: ({ id }: { id: string }) => engine.getAttr(id as never, 'title'),
         broken: () => {
           throw new Error('the view threw');
         },
@@ -73,6 +74,18 @@ describe('views', () => {
     await settled();
     expect(list.last()).toMatchObject({ ok: true, value: ['one', 'two'], commit: engine.lastCommit() });
     expect(open.heard, 'a note the open view never read changes nothing it shows').toHaveLength(1);
+  });
+
+  it('tells that a view finds nothing any more, where a row it read is gone', async () => {
+    packs.registerPack(notesPack());
+    const note = engine.create('Note', { title: 'one' }).id();
+    const open = subscribe('found', { id: note });
+    await settled();
+    expect(open.last()).toMatchObject({ ok: true, value: 'one' });
+
+    engine.write(note).destroy();
+    await settled();
+    expect(open.last()).toMatchObject({ ok: true, value: undefined });
   });
 
   it('shares one engine watch between subscribers asking for the same view and arguments, whatever their key order', async () => {
@@ -174,7 +187,7 @@ describe('views', () => {
     const unaddressed = views.watch({ ref: 'not a ref', view: 'titles' }, () => {});
     await settled();
     expect(broken.last()).toMatchObject({ ok: false, error: 'the view threw' });
-    expect(missing.last()).toMatchObject({ ok: false, error: expect.stringContaining('"titles", "byId", "broken"') });
+    expect(missing.last()).toMatchObject({ ok: false, error: expect.stringContaining('"titles", "byId", "found", "broken"') });
     expect(views.stats().views).toBe(3);
     unaddressed.stop();
   });
