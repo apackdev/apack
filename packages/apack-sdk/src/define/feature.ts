@@ -187,9 +187,10 @@ export interface FeatureDefinition<
   search?(args: SearchArgs, scope: CommandScope): readonly SearchHit[] | Promise<readonly SearchHit[]>;
   /**
    * What needs the person here, live as a view is: read again after a write that changes its answer and, for a feature with
-   * a `system`, after a change to that. An item goes when this no longer lists it, and never because it was opened.
+   * a `system`, after a change to that. An item goes when this no longer lists it, and never because it was opened. A
+   * feature that can't say yet, as while its system starts, answers `undefined`: what it listed before stays until it can.
    */
-  attention?(system: SystemValue<M>): readonly AttentionItem[];
+  attention?(system: SystemValue<M>): readonly AttentionItem[] | undefined;
   /** Its place in the app's menu, and what draws it */
   surface?: AnySurface<Opens, Entry>;
   /** The part it plays for the app, which finds it by this rather than by name: `{ role: 'agents' }` */

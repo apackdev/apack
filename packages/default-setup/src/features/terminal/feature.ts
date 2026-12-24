@@ -9,5 +9,6 @@ export const terminal = defineFeature({
   entities: { Terminal },
   system: terminalSystem,
   flowEvents,
-  attention: ({ data }) => attentionOf(data.terminals),
+  // Only once all of them are back: a program that waited before the backend started again waits still
+  attention: ({ at, data }) => (at === 'idle' ? attentionOf(data.terminals) : undefined),
 });
