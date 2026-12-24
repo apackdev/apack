@@ -96,8 +96,8 @@ export const threadCommands = {
     if (links) transact(() => replaceLinks(id, links));
   },
 
-  markAsVisited(id: IdOf): void {
-    threadCommands.update(id, { lastVisitedTimestamp: Date.now() });
+  markAsVisited(id: IdOf, at = Date.now()): void {
+    threadCommands.update(id, { lastVisitedTimestamp: at });
   },
 
   linkFork(source: IdOf, fork: IdOf): void {

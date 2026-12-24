@@ -61,10 +61,10 @@ export const threadsSystem: SystemOf<Contract> = state<
         }
       }
     },
-    /** A window shows it. It may be of a thread that was just deleted */
-    VIEW_THREAD: ({ threadId }) => {
-      const id = threadId as IdOf;
-      if (query.ids(id).ofType('Thread').exists()) threadCommands.markAsVisited(id);
+    VIEW_THREAD: ({ threadId, left = threadId }, { now }) => {
+      // Either may be of a thread that was just deleted. The one that was left comes after the one that is shown in the lists
+      const there = query.ids([threadId, left] as IdOf[]).ofType('Thread');
+      for (const id of there.ids()) threadCommands.markAsVisited(id, id === threadId ? now : now - 1);
     },
     INTERACTIVE_MSG_RESPONSE: ({ messageId, threadId, response }) => {
       try {

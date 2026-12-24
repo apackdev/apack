@@ -96,7 +96,11 @@ export const threadsActiveChatState = state<ActiveChatShape, ActiveChatEvent>()(
         }),
       }),
       on: {
-        CLOSE_CHAT: ({ threadId }, { data }) => (data.threadId === threadId ? closed : undefined),
+        CLOSE_CHAT: ({ threadId }, { data, tell }) => {
+          if (data.threadId !== threadId) return;
+          tell('threads', { type: 'VIEW_THREAD', threadId });
+          return closed;
+        },
         // Shown at once. The thread's own row says it a moment later
         CHOOSE: ({ choice }, { data }) => ({ data: { currentThread: { ...data.currentThread, ...choice } } }),
         MESSAGE_TEXT_APPENDED: (streamed, { data }) => ({ data: withText(data, streamed) }),
@@ -141,9 +145,11 @@ export const threadsActiveChatState = state<ActiveChatShape, ActiveChatEvent>()(
     },
   },
   on: {
+    // A thread is looked at as it is opened, and as it is left: what came of it meanwhile was seen here
     OPEN_CHAT: ({ threadId }, { data, snapshot, tell }) => {
-      tell('threads', { type: 'VIEW_THREAD', threadId });
-      if (within(snapshot, 'open') && snapshot.data.threadId === threadId) return;
+      const open = within(snapshot, 'open') ? snapshot.data.threadId : undefined;
+      tell('threads', { type: 'VIEW_THREAD', threadId, left: open === threadId ? undefined : open });
+      if (open === threadId) return;
       // The composer goes on showing the agent it showed until the thread says which it has
       const { agent, plan } = within(snapshot, 'empty') ? snapshot.data.newChat : data.currentThread;
       return {
@@ -157,7 +163,10 @@ export const threadsActiveChatState = state<ActiveChatShape, ActiveChatEvent>()(
         },
       };
     },
-    START_CHAT: ({ folder, pickFolder }) => ({ at: 'empty', data: { ...NONE_OPEN, newChat: { folder, pickFolder } } }),
+    START_CHAT: ({ folder, pickFolder }, { snapshot, tell }) => {
+      if (within(snapshot, 'open')) tell('threads', { type: 'VIEW_THREAD', threadId: snapshot.data.threadId });
+      return { at: 'empty', data: { ...NONE_OPEN, newChat: { folder, pickFolder } } };
+    },
     OPEN_MESSAGE: ({ threadId, messageId }, { report }) => {
       report({ type: 'CHAT_OPEN_THREAD', threadId });
       return { data: { focusMessage: { threadId, messageId } } };

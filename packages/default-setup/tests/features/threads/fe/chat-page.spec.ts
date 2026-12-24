@@ -25,8 +25,9 @@ function startThreads() {
   };
   const guard = defectGuard();
   const sys = system({ side: 'window', views, onDefect: guard.onDefect });
+  const told: unknown[] = [];
   sys.attach({
-    tell: () => {},
+    tell: (_feature, event) => told.push(event),
     ask: () => () => {},
     follow: (_feature, _view, _args, _updated, failed) => {
       failed({ kind: 'unavailable', message: 'not used' });
@@ -40,6 +41,8 @@ function startThreads() {
   return {
     sys,
     activeChat,
+    /** What it told the threads since this was asked last */
+    told: () => told.splice(0),
     asked: (view: string) => watched.filter((w) => w.view === view).map((w) => w.args),
     latest,
     pushPage: (threadId: string, messageIds: string[], hasMore: boolean) =>
@@ -130,6 +133,28 @@ it('stops seeking when another thread opens in its place', () => {
       { threadId: 'Thread-t2', limit: 50 },
     ]);
     expect(ctx.readChat().data.focusMessage).toBeNull();
+  } finally {
+    ctx.cleanup();
+  }
+});
+
+it('has looked at a thread as it is opened, and again as it is left for another, a new one or none', () => {
+  const ctx = openThread('Thread-t1');
+  try {
+    expect(ctx.told()).toEqual([{ type: 'VIEW_THREAD', threadId: 'Thread-t1' }]);
+    ctx.send({ type: 'OPEN_THREAD_CHAT', threadId: 'Thread-t2' });
+    expect(ctx.told()).toEqual([{ type: 'VIEW_THREAD', threadId: 'Thread-t2', left: 'Thread-t1' }]);
+    ctx.sendChat({ type: 'OPEN_CHAT', threadId: 'Thread-t2' });
+    expect(ctx.told(), 'it was open').toEqual([{ type: 'VIEW_THREAD', threadId: 'Thread-t2' }]);
+    ctx.sendChat({ type: 'START_CHAT' });
+    ctx.sendChat({ type: 'START_CHAT' });
+    expect(ctx.told(), 'none was open the second time').toEqual([{ type: 'VIEW_THREAD', threadId: 'Thread-t2' }]);
+    ctx.sendChat({ type: 'OPEN_CHAT', threadId: 'Thread-t1' });
+    ctx.told();
+    ctx.sendChat({ type: 'CLOSE_CHAT', threadId: 'Thread-t2' });
+    expect(ctx.told(), 'another one is open').toEqual([]);
+    ctx.sendChat({ type: 'CLOSE_CHAT', threadId: 'Thread-t1' });
+    expect(ctx.told()).toEqual([{ type: 'VIEW_THREAD', threadId: 'Thread-t1' }]);
   } finally {
     ctx.cleanup();
   }

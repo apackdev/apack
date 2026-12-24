@@ -271,7 +271,8 @@ export interface MessageSearchResult {
 }
 
 export type IncomingThreadsEvents =
-  | { type: 'VIEW_THREAD'; threadId: string }
+  /** A window shows it, in place of the one that was `left`, which was looked at until now */
+  | { type: 'VIEW_THREAD'; threadId: string; left?: string }
   | { type: 'INTERACTIVE_MSG_RESPONSE'; messageId: string; threadId: string; response: BlockResponse }
   | { type: 'TOGGLE_COMPACTED'; markerId: string; compacted: boolean }
   | { type: 'DELETE_MESSAGE'; messageId: string };
