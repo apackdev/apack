@@ -17,7 +17,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
-import { createTerminalService } from '../../src/services/terminal.ts';
+import { service } from '../_support/terminal-service.ts';
 
 // Set before `socketPath()` is ever asked, as this file's neighbour does: one broker per data dir is the
 // rule, so a data dir of its own is what keeps these cases off the developer's own broker
@@ -41,11 +41,7 @@ process.stderr.write(${JSON.stringify(`${SAID}\n`)});
 process.exit(1);
 ${padding}`;
 
-let service: { shutdown(): Promise<void> } | undefined;
-
-afterEach(async () => {
-  await service?.shutdown();
-  service = undefined;
+afterEach(() => {
   delete process.env.APACK_TERMINAL_BINARY;
 });
 
@@ -67,8 +63,8 @@ function brokerThatFails(body = failing()): { binary: string; counted: () => num
   };
 }
 
-const openOne = (held: ReturnType<typeof createTerminalService>) =>
-  held.open({ cols: 80, rows: 24 }, { onOutput() {}, onExit() {} }).then(
+const openOne = (held: ReturnType<typeof service>) =>
+  held.open({ cols: 80, rows: 24 }, { onExit() {} }).then(
     () => undefined,
     (error: unknown) => error,
   );
@@ -76,23 +72,20 @@ const openOne = (held: ReturnType<typeof createTerminalService>) =>
 describe('a broker that will not start', () => {
   it('is tried three times and then refused with what it said, without spawning again', async () => {
     const { counted } = brokerThatFails();
-    const held = createTerminalService();
-    service = held;
+    const held = service();
 
     const failures = [await openOne(held), await openOne(held), await openOne(held), await openOne(held)];
 
     // Every one of the four sessions failed, and the fourth did so without a fourth process
     expect(failures.every((one) => one instanceof Error)).toBe(true);
     expect(counted()).toBe(3);
-    // What the user is shown is the broker's own stderr, which `startBroker` collects, and the refusal
-    // carries it rather than replacing it with a message about the budget
+    // What the user is shown is what the broker wrote to stderr, and not a message about the budget
     expect((failures[3] as Error).message).toContain(SAID);
   });
 
   it('is tried again once the binary changes, which is the only thing that might fix it', async () => {
     const { binary, counted } = brokerThatFails();
-    const held = createTerminalService();
-    service = held;
+    const held = service();
 
     for (let attempt = 0; attempt < 4; attempt++) await openOne(held);
     expect(counted()).toBe(3);

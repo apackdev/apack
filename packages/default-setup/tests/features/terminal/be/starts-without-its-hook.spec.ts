@@ -33,14 +33,14 @@ describe('a shell whose integration could not be written', () => {
     const app = await startApp({ systems: ['terminal'] });
     await app.connect();
 
-    const terminal = await answered<TerminalInfo>(app.ask('terminal', 'CREATE', { cols: 80, rows: 24 }, { client: WINDOW }));
+    const terminal = await answered<TerminalInfo>(app.ask('terminal', 'CREATE', {}, { client: WINDOW }));
 
     expect(terminal.id, 'the terminal broker.opened').toBeTruthy();
     expect(broker.opened, 'the shell was started').toHaveLength(1);
     // Not "the arrangement it would have had": a hook pointing at a file that was never written is worse
     // than none, since the shell would fail to start reading it
     expect(broker.opened[0]!.options.args, 'no launch arguments, because the file they name is not there').toBeUndefined();
-    expect(broker.opened[0]!.options.env, 'and nothing pointed at the directory').toBeUndefined();
+    expect(Object.keys(broker.opened[0]!.options.env ?? {}), 'and nothing pointed at the directory').toEqual(['COLORFGBG']);
     expect(broker.opened[0]!.options.marksKey, 'a key was given for marks no hook is there to put it on').toBeUndefined();
 
     await app.stop();
@@ -55,10 +55,11 @@ describe('a shell whose integration could not be written', () => {
     const app = await startApp({ systems: ['terminal'] });
     await app.connect();
 
-    await answered<TerminalInfo>(app.ask('terminal', 'CREATE', { cols: 80, rows: 24 }, { client: WINDOW }));
+    await answered<TerminalInfo>(app.ask('terminal', 'CREATE', {}, { client: WINDOW }));
 
     expect(fs.readdirSync(integrationDirectory()), 'the rc file was written').not.toHaveLength(0);
-    const arranged = (broker.opened[0]!.options.args?.length ?? 0) > 0 || Object.keys(broker.opened[0]!.options.env ?? {}).length > 0;
+    const { args = [], env = {} } = broker.opened[0]!.options;
+    const arranged = args.length > 0 || Object.keys(env).some((name) => name !== 'COLORFGBG');
     expect(arranged, 'and the shell was told how to read it').toBe(true);
 
     await app.stop();

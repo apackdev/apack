@@ -2,7 +2,7 @@
 // first terminal that is shown. A case decides when it arrives, and whether it does.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { terminalInfo } from '../_support/terminal-host.ts';
-import { fakeStream, viewModule, views } from '../_support/terminal-view.ts';
+import { fakeStream, settled, viewModule, views } from '../_support/terminal-view.ts';
 
 type Pool = (typeof import('#features/code/fe/utils/terminal-pool.ts'))['terminalPool'];
 
@@ -54,6 +54,7 @@ it('asks for the drawing with the first terminal that is shown, and not for one 
 
   // There from now on: the next one is drawn as it is shown
   show('load-3');
+  await settled();
   expect(views).toHaveLength(3);
   expect(requests).toHaveLength(1);
 });

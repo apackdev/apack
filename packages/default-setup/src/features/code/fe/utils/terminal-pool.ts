@@ -1,12 +1,23 @@
-// oxlint-disable-next-line apack/reserved -- this is that module
-import type { BrokerViews, Command, CursorShape, Detector, LinkPreview, TerminalView, Theme } from '@apackdev/terminal-view';
+// oxlint-disable-next-line apack/terminal-view -- this is that module
+import type {
+  BrokerSessionSource,
+  CommandRecord as Command,
+  CursorShape,
+  Detector,
+  ImageCache,
+  LinkPreview,
+  TerminalClient,
+  TerminalView,
+  Theme,
+  ViewportHint,
+} from '@apackdev/terminal-view';
 
 /** A command the shell marked, as the view holds it: a host draws its command blocks from these without importing the view */
 export type { Command };
-import { hostClock, onHostDispose, terminalViews, type TerminalViewStream } from '@apackdev/sdk/fe';
+import { hostClock, onHostDispose, sessionNumber, terminalViews, type TerminalViewStream } from '@apackdev/sdk/fe';
 import type { TerminalInfo } from '../features/terminal/state.ts';
 import { currentTheme, onThemeChange } from '@apackdev/ui/theme';
-import { TERMINAL_PALETTES, terminalColors } from '#features/terminal/be/colors.ts';
+import { TERMINAL_COLORS } from './terminal-colors.ts';
 
 /**
  * **The feature's seam to what draws its terminals.** Every view the code surface has is here, and this is
@@ -34,7 +45,7 @@ let loading: Promise<Drawing> | undefined;
  * has no second try, as a browser keeps a module that failed.
  */
 export function loadDrawing(): Promise<Drawing> {
-  // oxlint-disable-next-line apack/reserved -- this is that module
+  // oxlint-disable-next-line apack/terminal-view -- this is that module
   loading ??= import('@apackdev/terminal-view').then((loaded) => (drawing = loaded));
   return loading;
 }
@@ -95,26 +106,34 @@ function withoutDots(parts: readonly string[]): string[] {
 
 const FONT = { family: 'JetBrains Mono, Cascadia Code, Fira Code, Menlo, monospace', size: 14 };
 
-const rgb = (color: string): number => Number.parseInt(color.slice(1), 16);
+/** The colors a terminal is drawn in, in the window's theme */
+function terminalTheme({ xtermPalette }: Drawing): Theme {
+  const { ansi, ...colors } = TERMINAL_COLORS[currentTheme()];
+  return { ...colors, palette: xtermPalette(ansi) };
+}
 
 /**
- * The colours a terminal is drawn in, in the window's theme. The sixteen a program names by number are the same sixteen a
- * session started in that theme was told it has (`terminalColors`), so what a program asks the terminal for and what the
- * person sees are one palette.
+ * Has the broker hear at once that a view shows a session, hides it or has the keyboard, and a size that goes on changing
+ * once it has settled (`RESIZE_SETTLE_MS`): a view tells one for every frame of a drag.
  */
-function terminalTheme({ xtermPalette }: Drawing): Theme {
-  const light = currentTheme() === 'light';
-  const palette = TERMINAL_PALETTES[light ? 'light' : 'dark'];
-  return {
-    background: rgb(palette.background),
-    foreground: rgb(palette.foreground),
-    cursor: rgb(palette.cursor),
-    cursorText: rgb(palette.cursorText),
-    selectionBackground: rgb(palette.selection),
-    selectionForeground: null,
-    palette: xtermPalette(terminalColors(palette).ansi.map(rgb)),
-    // Most programs choose their colours for a dark ground, so on a light one text is darkened until it reads
-    ...(light && { minimumContrast: 4.5, matchBackground: 0xf6dfa4, currentMatchBackground: 0xf2b84b }),
+function settleSizes(source: BrokerSessionSource): void {
+  const tell = source.sendViewportHint.bind(source);
+  let told: ViewportHint | undefined;
+  let latest: ViewportHint | undefined;
+  let settling: ReturnType<typeof setTimeout> | undefined;
+  const hint = (next: ViewportHint) => {
+    clearTimeout(settling);
+    told = next;
+    latest = undefined;
+    settling = setTimeout(() => {
+      settling = undefined;
+      if (latest) hint(latest);
+    }, RESIZE_SETTLE_MS);
+    tell(next);
+  };
+  source.sendViewportHint = (next) => {
+    if (settling !== undefined && told?.visible === next.visible && told.focused === next.focused) latest = next;
+    else hint(next);
   };
 }
 
@@ -166,14 +185,13 @@ interface PoolEntry {
   terminalId: string;
   /** The terminal as it was last described, which is what its view is drawn again from */
   info: TerminalInfo;
-  /** The session the view is drawing, by the broker's name for it. A restart puts a new one under the terminal */
+  /** The session to draw. A restart puts a new one under the terminal */
   session: string | undefined;
-  /**
-   * The pty this entry's view was drawn from. A restored terminal keeps its id and gets a **new** process,
-   * so the id cannot say whether what is on screen came from the shell that is answering now. The pid can.
-   */
-  pid: number | null;
+  /** The last time a broker was asked for that session: what it answers is drawn, and an older answer is not */
+  opening: Promise<BrokerSessionSource> | null;
   view: TerminalView | null;
+  /** What the view is drawn from, which is not the view's to end */
+  source: BrokerSessionSource | null;
   /** What the terminal is mounted into while a host has it, which holds the view and what is said over it */
   wrapper: HTMLDivElement;
   /** Said over the terminal: that its shell ended, or that the one answering is new */
@@ -240,25 +258,12 @@ export interface TerminalAttachment {
   refit(): void;
   /** Follow the output again, from wherever the user had scrolled back to */
   followOutput(): void;
-  /**
-   * This host is done. Idempotent, and a no-op once another host has taken the terminal over.
-   *
-   * **Answers whether this call is what let the terminal go**, which a host needs in order to say so: the
-   * backend holds a terminal's grid to the smallest fit of the windows showing it, and a window that has
-   * stopped showing one tells it to drop that fit. A host another has taken over from has nothing to tell —
-   * during a remount the new host attaches before the old one releases, and a message from the old one
-   * would drop the fit the new one just recorded.
-   */
-  release(): boolean;
+  /** This host is done. Idempotent, and a no-op once another host has taken the terminal over */
+  release(): void;
 }
 
 /** What a host wants to hear about. Each is optional: a host that does not draw a control does not ask */
 export interface TerminalAttachmentHandlers {
-  /**
-   * How many cells fit this host, and the size of one in pixels. The grid a session runs at is the
-   * backend's to decide — several windows may be showing it — so this is a report of what would fit here.
-   */
-  onResize?(size: { cols: number; rows: number; cellWidth?: number; cellHeight?: number }): void;
   onSelectionChange?(hasSelection: boolean): void;
   /** Whether the session is following its output, which a host draws a scroll control from */
   onFollowingChange?(following: boolean): void;
@@ -267,6 +272,9 @@ export interface TerminalAttachmentHandlers {
   /** The commands the shell has marked, each time they are heard: the list a host draws its command blocks from */
   onCommands?(commands: readonly Command[]): void;
 }
+
+/** The session a terminal is drawn from while its shell runs. One that ended is not drawn again: its last screen stays */
+const running = ({ session, exited }: TerminalInfo): string | undefined => (exited ? undefined : session);
 
 const exitedNotice = (info: TerminalInfo, code: number | null) =>
   info.exited?.unreached
@@ -290,10 +298,10 @@ const CONTROL_CHARACTERS = /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g;
 const shown = (text: string): string =>
   text.replace(CONTROL_CHARACTERS, (character) => String.fromCodePoint(0x2400 + character.codePointAt(0)!)).replace(/\u007f/g, '\u2421');
 
-/** One connection to a broker: the bytes, what speaks the view protocol over them, and whether it ever answered */
+/** One connection to a broker: the bytes, what speaks the broker's protocol over them, and whether it ever answered */
 interface BrokerConnection {
   stream: TerminalViewStream;
-  views: BrokerViews;
+  client: Promise<TerminalClient>;
   heard: boolean;
 }
 
@@ -343,25 +351,26 @@ class TerminalPool {
   private unregisterDispose: (() => void) | null = null;
   /** Stops redrawing the views as the window changes theme, once all views are gone. */
   private unfollowTheme: (() => void) | null = null;
+  /** The pictures of every view, so that the memory they take is bounded once and not for each terminal */
+  private images: ImageCache | null = null;
 
   /**
-   * This window's connection to the broker a terminal's session is on: the app's own, or the one a
+   * This window's client of the broker a terminal's session is on: the app's own, or the one a
    * target's key names. One for each broker, however many of its sessions are drawn.
    */
-  private connection(target: string | undefined, { BrokerViews }: Drawing): BrokerViews {
+  private client(target: string | undefined, { TerminalClient }: Drawing): Promise<TerminalClient> {
     const key = target ?? '';
     const open = this.connections.get(key);
-    if (open) return open.views;
+    if (open) return open.client;
     const stream = terminalViews(target);
-    const connection: BrokerConnection = { stream, views: new BrokerViews(stream), heard: false };
+    const connection: BrokerConnection = { stream, client: TerminalClient.connect(stream), heard: false };
     this.connections.set(key, connection);
     stream.onData(() => {
       connection.heard = true;
     });
-    // Over either way: the socket went, or what arrived on it was not the protocol
+    // Over either way: the socket went, or the client closed it because what arrived was not the protocol
     stream.onClose(() => this.lost(key, connection));
-    connection.views.onClose(() => this.lost(key, connection));
-    return connection.views;
+    return connection.client;
   }
 
   /**
@@ -380,7 +389,7 @@ class TerminalPool {
     const again = connection.heard && !this.retried.has(key);
     if (again) this.retried.add(key);
     for (const entry of this.entries.values()) {
-      if (entry.session === undefined || (entry.info.target?.key ?? '') !== key) continue;
+      if (running(entry.info) === undefined || (entry.info.target?.key ?? '') !== key) continue;
       if (again) {
         this.draw(entry, entry.info);
       } else {
@@ -435,16 +444,19 @@ class TerminalPool {
     entry.info = info;
     // **A shell that ended leaves its screen.** The terminal is kept so what the shell last said can be
     // read, and its view is what holds that: it goes when a new shell is drawn or the terminal does
-    if (info.session === undefined) return;
-    if (info.session === entry.session) {
+    const session = running(info);
+    if (session === undefined) return;
+    if (session === entry.session) {
       // Described again with the shell it had: worth one more try at a connection that could not be made
       this.reach(entry);
       return;
     }
-    const replaced = entry.session !== undefined && info.session !== undefined;
+    const replaced = entry.session !== undefined;
+    // A command's number is its session's own
+    entry.folded.clear();
     this.draw(entry, info);
     if (replaced) this.say(entry, restartedNotice(info.pid), 'restarted');
-    else if (info.session !== undefined) this.say(entry, null);
+    else this.say(entry, null);
   }
 
   private say(entry: PoolEntry, text: string | null, kind?: 'ended' | 'restarted' | 'unreachable'): void {
@@ -460,41 +472,52 @@ class TerminalPool {
       () => false,
     );
     for (const entry of this.entries.values()) {
-      if (entry.session === undefined || entry.view) continue;
+      if (entry.session === undefined || entry.opening) continue;
       if (loaded) this.draw(entry, entry.info);
       else this.say(entry, undrawnNotice, 'unreachable');
     }
   }
 
-  /** Replaces the entry's view with one of the session `info` names, mounted where the old one was */
+  /** Draws the session `info` names, once its broker has answered: what is on the screen stays there until then */
   private draw(entry: PoolEntry, info: TerminalInfo): void {
-    const mounted = entry.attachedContainer !== null;
-    entry.view?.dispose();
-    entry.view = null;
+    const session = running(info);
     entry.info = info;
-    entry.session = info.session;
-    entry.pid = info.pid;
+    entry.session = session;
     entry.unreachable = false;
-    if (info.session === undefined) return;
+    if (session === undefined) return;
     if (!drawing) {
       void this.drawOnceLoaded();
       return;
     }
-
     const drawnBy = drawing;
-    const source = this.connection(info.target?.key, drawnBy).open(info.session);
+    const opening = this.client(info.target?.key, drawnBy).then((client) => client.attachSession(sessionNumber(session)));
+    entry.opening = opening;
+    opening.then(
+      (source) => {
+        if (entry.opening === opening) this.show(entry, source, drawnBy);
+        else source.dispose();
+      },
+      // Its connection ended, which `lost` hears of, or its session did, which the surface tells
+      () => {},
+    );
+  }
+
+  /** Puts a view of `source` in the place of the one the entry has */
+  private show(entry: PoolEntry, source: BrokerSessionSource, drawnBy: Drawing): void {
+    this.undraw(entry);
+    settleSizes(source);
+    this.images ??= new drawnBy.ImageCache();
     const clock = hostClock();
     const view = new drawnBy.TerminalView(source, {
       font: FONT,
       theme: terminalTheme(drawnBy),
+      imageCache: this.images,
       // A path is opened as a file on this machine, which a path printed on another machine does not name
-      detectors: info.target ? [] : [paths],
+      detectors: entry.info.target ? [] : [paths],
       // Where each command began, coloured by how it ended
       gutter: COMMAND_GUTTER,
       ...(clock && { clock }),
       onKey: (event) => this.shortcut(entry, event),
-      onFit: (fit) =>
-        entry.handlers.onResize?.({ cols: fit.columns, rows: fit.rows, cellWidth: fit.cellWidth, cellHeight: fit.cellHeight }),
       onFollowingChange: (following) => {
         entry.following = following;
         entry.handlers.onFollowingChange?.(following);
@@ -518,16 +541,28 @@ class TerminalPool {
       },
     });
     view.element.dataset.apackTerminal = entry.terminalId;
+    entry.source = source;
     entry.view = view;
     this.unregisterDispose ??= onHostDispose(() => this.disposeAll());
     this.unfollowTheme ??= onThemeChange(() => {
       const theme = terminalTheme(drawnBy);
       for (const drawn of this.entries.values()) drawn.view?.setTheme(theme);
     });
-    this.applyFolds(entry);
-    if (!mounted) return;
+    // It begins at the end of its output, wherever the one before was scrolled to
+    if (!entry.following) {
+      entry.following = true;
+      entry.handlers.onFollowingChange?.(true);
+    }
+    if (!entry.attachedContainer) return;
     view.mount(entry.wrapper);
     if (this.toFocus === entry.terminalId) this.focus(entry.terminalId);
+  }
+
+  private undraw(entry: PoolEntry): void {
+    entry.view?.dispose();
+    entry.source?.dispose();
+    entry.view = null;
+    entry.source = null;
   }
 
   /**
@@ -548,10 +583,8 @@ class TerminalPool {
   private applyFolds(entry: PoolEntry): void {
     if (!entry.view) return;
     const folds = entry.view.commands
-      .filter(
-        (command) => entry.folded.has(command.id) && command.output !== null && command.end !== null && command.end - 1 > command.output,
-      )
-      .map((command) => ({ first: command.output!, last: command.end! - 1 }))
+      .filter(({ id, outputLine, endLine }) => entry.folded.has(id) && outputLine !== null && endLine !== null && endLine - 1 > outputLine)
+      .map(({ outputLine, endLine }) => ({ first: outputLine!, last: endLine! - 1 }))
       .sort((a, b) => a.first - b.first);
     // The view refuses overlapping folds by throwing, and that throw would surface inside the shell's command callback.
     // Two commands cannot share output rows, so an overlap is a stale position: the earlier fold is kept and the later dropped.
@@ -684,7 +717,7 @@ class TerminalPool {
    */
   private async copyLastOutput(entry: PoolEntry): Promise<boolean> {
     const view = entry.view;
-    const last = view?.commands.filter((command) => command.outcome.kind !== 'running' && command.output !== null).at(-1);
+    const last = view?.commands.filter((command) => command.outcome.kind !== 'running' && command.outputLine !== null).at(-1);
     if (!view || !last || !view.selectOutput(last)) return false;
     return view.copy();
   }
@@ -765,8 +798,9 @@ class TerminalPool {
       terminalId: info.id,
       info,
       session: undefined,
-      pid: info.pid,
+      opening: null,
       view: null,
+      source: null,
       wrapper,
       notice,
       attachedContainer: null,
@@ -793,30 +827,7 @@ class TerminalPool {
     if (!entry) return null;
 
     let released = false;
-    let settling: ReturnType<typeof setTimeout> | undefined;
-    let toldAt = 0;
-    let fitted: Parameters<NonNullable<TerminalAttachmentHandlers['onResize']>>[0] | undefined;
-    const tell = () => {
-      if (released || !fitted) return;
-      toldAt = Date.now();
-      handlers.onResize?.(fitted);
-    };
-    entry.handlers = {
-      ...handlers,
-      // A drag reports a fit a frame; the pty hears once it has settled
-      onResize: (size) => {
-        if (released) return;
-        fitted = size;
-        if (settling) return;
-        const since = Date.now() - toldAt;
-        if (since >= RESIZE_SETTLE_MS) tell();
-        else
-          settling = setTimeout(() => {
-            settling = undefined;
-            tell();
-          }, RESIZE_SETTLE_MS - since);
-      },
-    };
+    entry.handlers = handlers;
 
     // A person is looking at it: a reason to try a connection that could not be made
     this.reach(entry);
@@ -824,6 +835,7 @@ class TerminalPool {
       entry.view?.unmount();
       host.appendChild(entry.wrapper);
       entry.attachedContainer = host;
+      entry.view?.setVisible(true);
       entry.view?.mount(entry.wrapper);
     }
     if (this.toFocus === terminalId) this.focus(terminalId);
@@ -833,8 +845,9 @@ class TerminalPool {
       terminalId,
       copy: () => entry.view?.copy() ?? Promise.resolve(false),
       selectAll: () => entry.view?.selectAll(),
+      // What can't be sent is not pasted, as with the keyboard: its connection has gone, or it is larger than 8 MB
       paste: (text) => {
-        void entry.view?.paste(text);
+        entry.view?.paste(text).catch(() => {});
       },
       clear: () => entry.view?.clear(),
       find: () => this.openFind(entry),
@@ -857,25 +870,24 @@ class TerminalPool {
       },
       followOutput: () => entry.view?.follow(),
       release: () => {
-        if (released) return false;
+        if (released) return;
         released = true;
-        if (settling) clearTimeout(settling);
-        return this.detach(terminalId, host);
+        this.detach(terminalId, host);
       },
     };
   }
 
-  /** Takes a terminal out of `host`, if `host` is where it is. Answers whether it was */
-  detach(terminalId: string, host?: HTMLElement): boolean {
+  /** Takes a terminal out of `host`, if `host` is where it is */
+  private detach(terminalId: string, host: HTMLElement): void {
     const entry = this.entries.get(terminalId);
-    if (!entry) return false;
-    if (host && entry.attachedContainer !== host) return false;
+    if (entry?.attachedContainer !== host) return;
+    // Told first: a view that is unmounted says nothing, and the broker would go on fitting the terminal to it
+    entry.view?.setVisible(false);
     entry.view?.unmount();
     entry.wrapper.remove();
     entry.attachedContainer = null;
     if (this.toFocus === terminalId) this.toFocus = null;
     entry.handlers = {};
-    return true;
   }
 
   /** Whether this window has the terminal on its screen */
@@ -891,7 +903,8 @@ class TerminalPool {
   dispose(terminalId: string): void {
     const entry = this.entries.get(terminalId);
     if (!entry) return;
-    entry.view?.dispose();
+    entry.opening = null;
+    this.undraw(entry);
     entry.wrapper.remove();
     this.entries.delete(terminalId);
     this.latest.delete(terminalId);
@@ -916,10 +929,9 @@ class TerminalPool {
     this.connections.clear();
     this.latest.clear();
     this.retried.clear();
-    for (const { views, stream } of open) {
-      views.close();
-      stream.close();
-    }
+    for (const { stream } of open) stream.close();
+    this.images?.dispose();
+    this.images = null;
   }
 }
 

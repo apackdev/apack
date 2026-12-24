@@ -67,7 +67,7 @@ describe('the terminals', () => {
       .map((e) => (e as unknown as { data: { bellId: string } }).data.bellId);
     expect(bells1).toEqual([`${term1.id}#1`]);
 
-    await answered(app1.ask('terminal', 'REWIND', { terminalId: term1.id, cols: 80, rows: 24 }, { client: 'c-1' }));
+    await answered(app1.ask('terminal', 'REWIND', { terminalId: term1.id }, { client: 'c-1' }));
     expect(broker.rewound[0]!.closed).toBe(false);
 
     // Stopping App #1 closes view-only rewinds, but NEVER terminates live PTY broker sessions
@@ -107,27 +107,23 @@ describe('the terminals', () => {
       expect(createdA.ok && createdB.ok).toBe(true);
       if (!createdA.ok || !createdB.ok) throw new Error('expected ok');
 
-      // Populate fits, statuses, bells, and a rewind on instance A
-      await a.sys.ask(handleA, 'RESIZE', { terminalId: createdA.value.id, cols: 110, rows: 35 });
+      // Populate a title, a bell and a status on instance A
       await a.sys.ask(handleA, 'RENAME', { terminalId: createdA.value.id, customTitle: 'A-custom' });
       broker.happens(createdA.value.session!, { kind: 'bell' });
-      broker.happens(createdA.value.session!, {
-        kind: 'programStatus',
-        statuses: [
-          {
-            id: 's1',
-            kind: null,
-            app: 'codex',
-            state: 'working',
-            title: 'work',
-            message: 'go',
-            progress: null,
-            sinceMs: 1,
-            changed: 1,
-            confirmed: 'matched',
-          },
-        ],
-      });
+      broker.programsSay(createdA.value.session!, [
+        {
+          id: 's1',
+          kind: null,
+          app: 'codex',
+          state: 'working',
+          title: 'work',
+          message: 'go',
+          progress: null,
+          sinceMs: 1,
+          changed: 1,
+          confirmed: 'matched',
+        },
+      ]);
 
       const listA = await a.sys.ask(handleA, 'LIST', {});
       const listB = await b.sys.ask(handleB, 'LIST', {});

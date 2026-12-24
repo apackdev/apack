@@ -7,13 +7,9 @@ export type IncomingTerminalEvents =
    * reported to the user rather than answered
    */
   | { type: 'INPUT'; terminalId: string; data: string }
-  /** This window has stopped showing that terminal, so its fit no longer holds the grid down */
-  | { type: 'STOPPED_FITTING'; terminalId: string }
   /** The person is looking at that terminal: what its programs have said they finished or failed at is seen */
   | { type: 'STATUS_SEEN'; terminalId: string }
   | { type: 'REWIND_CLOSE'; session: string }
-  /** The window looking back through a recording measured how many cells fit where it draws it */
-  | { type: 'REWIND_RESIZE'; session: string; cols: number; rows: number }
   /** The Code feature's settings changed, which are the terminals' too: a live terminal keeps the cursor it was given until it is told */
   | { type: 'SETTINGS_CHANGED' };
 
@@ -29,22 +25,13 @@ export type TerminalAsks = {
    * them opens it
    */
   CREATE: {
-    args: { title?: string; cwd?: string; shell?: string; cols?: number; rows?: number; target?: string };
+    args: { title?: string; cwd?: string; shell?: string; target?: string };
     answer: TerminalInfo;
     refuses: { 'not-ready': {}; 'limit-reached': {}; invalid: {} };
   };
   CLOSE: { args: { terminalId: string }; refuses: { 'not-ready': {}; 'not-found': {}; 'broker-refused': {} } };
   /** Start a new shell under a terminal that already exists, keeping its id and everything attached to it */
   RESTART: { args: { terminalId: string }; refuses: { 'not-ready': {}; 'not-found': {} } };
-  /**
-   * This window's fit. Answered with the grid the pty runs at when that is not the one asked for — another window's
-   * smaller fit holds it — and `null` when it took
-   */
-  RESIZE: {
-    args: { terminalId: string; cols: number; rows: number; cellWidth?: number; cellHeight?: number };
-    answer: { terminalId: string; cols: number; rows: number } | null;
-    refuses: { 'not-found': {} };
-  };
   RENAME: { args: { terminalId: string; customTitle: string }; refuses: { 'not-found': {} } };
   /** The terminals there are */
   LIST: { answer: TerminalInfo[] };
@@ -53,11 +40,11 @@ export type TerminalAsks = {
   /** Whether that terminal's shell goes on running when the app is not, to be taken up again at the next start */
   KEEP: { args: { terminalId: string; kept: boolean }; refuses: { 'not-found': {}; invalid: {} } };
   /**
-   * Open that terminal's recording to look back through, drawn at this size, for the window that asked: `session` is
-   * what its view is drawn from, and it runs between `first` and `last`, in milliseconds since the Unix epoch
+   * Open that terminal's recording to look back through, for the window that asked: `session` is what its view is drawn
+   * from, and it runs between `first` and `last`, in milliseconds since the Unix epoch
    */
   REWIND: {
-    args: { terminalId: string; cols: number; rows: number };
+    args: { terminalId: string };
     answer: { terminalId: string; session: string; first: number; last: number };
     refuses: { 'not-found': {} };
   };

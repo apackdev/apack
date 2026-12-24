@@ -29,32 +29,18 @@ afterEach(() => {
 
 describe('the panel terminal host', () => {
   /**
-   * **A collapsed panel stops holding the pty small**, which is the half of the grid rule that lives here.
-   *
-   * The backend runs a pty at the smallest fit of the windows showing it, so a window that stops showing one
-   * has to say so or it constrains every other window for as long as its connection lives — the same symptom
-   * as a terminal frozen at a grid nobody chose, reached by collapsing a panel instead of by a reconnect.
-   * Collapsing falls into the watcher's `else`, which releases the attachment, and a release that actually
-   * let go is what sends `terminal.DETACHED`.
-   *
-   * The release has to report whether *this* host is the one that let go: during a remount the new host
-   * attaches before the old one releases, and a message from the old one would drop the fit the new one just
-   * recorded. So the case asserts one event and not merely a non-empty list.
+   * A session is as large as every window that shows it has room for, so a panel that collapses has to let go of the
+   * terminal it drew: its broker then hears that it is off the screen (the pool's own cases), and fits it to the others.
    */
-  it('tells the backend to release its fit when the panel collapses', async () => {
+  it('lets go of its terminal when the panel collapses', async () => {
     surface = startCodeSurface({ terminals: [info], panelTerminalId: info.id, panelTerminalExpanded: true });
     surface.mount(PanelTerminalSection);
     await surface.settle();
-    expect(
-      surface.sent.filter((event) => event.type === 'terminal.DETACHED'),
-      'nothing has been let go of yet',
-    ).toEqual([]);
+    expect(terminalPool.isShown(info.id)).toBe(true);
 
     await surface.togglePanel();
 
-    expect(surface.sent.filter((event) => event.type === 'terminal.DETACHED')).toEqual([
-      { type: 'terminal.DETACHED', terminalId: info.id },
-    ]);
+    expect(terminalPool.isShown(info.id)).toBe(false);
   });
 
   /**
@@ -131,11 +117,12 @@ describe('the panel terminal host', () => {
     await surface.settle();
     expect(surface.root.querySelector('[data-terminal-rewind]')).toBeNull();
 
-    await surface.setRewind({ terminalId: info.id, session: 'r-9', first: 1_000, last: 9_000, at: 9_000 });
+    const session = '909-1700000000000';
+    await surface.setRewind({ terminalId: info.id, session, first: 1_000, last: 9_000, at: 9_000 });
     await surface.settle();
     const overlay = surface.root.querySelector('[data-terminal-rewind]')!;
     expect(overlay, 'nothing was drawn for the recording').not.toBeNull();
-    const drawn = views.find((view) => view.session === 'r-9');
+    const drawn = views.find((view) => view.session === 909);
     expect(drawn?.mountedIn && overlay.contains(drawn.mountedIn), 'the recording is drawn somewhere else').toBe(true);
 
     const moment = overlay.querySelector<HTMLInputElement>('[data-terminal-rewind-moment]')!;
@@ -148,7 +135,7 @@ describe('the panel terminal host', () => {
 
     surface.unmount();
     expect(surface.sent.filter((event) => event.type === 'terminal.REWIND_CLOSE')).toHaveLength(1);
-    terminalPool.dispose('rewind:r-9');
+    terminalPool.dispose(`rewind:${session}`);
     vi.useRealTimers();
   });
 });

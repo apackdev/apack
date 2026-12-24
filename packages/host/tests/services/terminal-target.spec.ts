@@ -1,188 +1,140 @@
 // A terminal somewhere else: a broker reached through a command, behind a socket of this app's.
 //
-// The far side here is a second broker on this machine, reached through the broker's own `proxy` — which
-// is everything `ssh host apack-terminal proxy …` is except the transport. What is the app's, and proven
-// here, is the socket it puts in front of that command: that a session is opened and typed at through it,
-// that a window is pointed at the same socket to draw the session, and that a command which reaches
-// nothing says why.
-import { afterEach, describe, expect, it, vi } from 'vitest';
+// The far side here is a second broker on this machine, reached through the broker's own `proxy`, which is everything that
+// `ssh host apack-terminal proxy` is except the transport. What is the app's, and shown here, is the socket it puts in front
+// of that command: a session is opened and typed at through it, a window draws the session from it, and a command that
+// reaches nothing says why.
 import * as fs from 'node:fs';
-import * as net from 'node:net';
-import * as os from 'node:os';
 import * as path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { TerminalClient, type ByteStream, type FrameUpdate } from '@apackdev/terminal-view';
+import { sessionNumber } from '@apackdev/sdk/fe';
 import { settles } from '@apackdev/sdk/testing/waiting';
-import type { startBroker } from '../../src/broker/client.ts';
-import { createTerminalService, findBrokerBinary, terminalViewEndpoint } from '../../src/services/terminal.ts';
-
-// The connections to brokers the service made, which it hands to nobody. They are the real ones
-const connections = vi.hoisted(() => [] as Array<Awaited<ReturnType<typeof startBroker>>>);
-vi.mock('../../src/broker/client.ts', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../src/broker/client.ts')>();
-  return {
-    ...actual,
-    startBroker: async (...args: Parameters<typeof actual.startBroker>) => {
-      const connection = await actual.startBroker(...args);
-      connections.push(connection);
-      return connection;
-    },
-  };
-});
+import { connectTerminalView, findBrokerBinary } from '../../src/services/terminal.ts';
+import { afterwards, holder, ownDataFolder, running, RUNS_SHELLS, service, title } from '../_support/terminal-service.ts';
 
 const BINARY = findBrokerBinary() ?? '';
 
-// A data dir of this file's own, which the app's sockets are derived from
-const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'terminal-target-'));
-process.env.APACK_ENV = 'test';
-process.env.APACK_USER_DATA_DIR = dataDir;
+const folder = ownDataFolder();
+let places = 0;
 
-let service: ReturnType<typeof createTerminalService> | undefined;
-const elsewhere: string[] = [];
-
-/** A place with a broker of its own, as the command that reaches it */
-function target(): { command: string[] } {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'far-'));
-  elsewhere.push(directory);
-  return { command: [BINARY, 'proxy', path.join(directory, 'far.sock')] };
+/** A place with a broker of its own, as the command that reaches it, and a file beside it */
+function place() {
+  const directory = path.join(folder, `far-${(places += 1)}`);
+  fs.mkdirSync(directory, { mode: 0o700 });
+  return { target: { command: [BINARY, 'proxy', '--socket', path.join(directory, 'far.sock')] }, file: path.join(directory, 'up') };
 }
 
-afterEach(async () => {
-  await service?.shutdown();
-  service = undefined;
-  connections.splice(0);
-  for (const directory of elsewhere.splice(0)) fs.rmSync(directory, { recursive: true, force: true });
-});
+/** A command that says `words` as it fails to reach anything */
+const unreachable = (words: string) => ({ command: ['/bin/sh', '-c', `echo "${words}" >&2; exit 255`] });
 
-/** A session's output, and a wait for it to hold something */
-function reading() {
-  let output = '';
+/** The end of a window's connection that its page has */
+async function window(target: string): Promise<ByteStream> {
+  const heard = new Set<(bytes: Uint8Array) => void>();
+  const told = new Set<() => void>();
+  const joined = await connectTerminalView(target, {
+    bytes: (bytes) => heard.forEach((listener) => listener(bytes)),
+    closed: () => told.forEach((listener) => listener()),
+  });
+  afterwards(() => joined.close());
+  const on = <T>(listeners: Set<T>, listener: T) => {
+    listeners.add(listener);
+    return () => void listeners.delete(listener);
+  };
   return {
-    listeners: {
-      onOutput(data: string) {
-        output += data;
-      },
-      onExit() {},
-    },
-    shows: (text: string) => settles(() => expect(output).toContain(text)),
+    write: (bytes) => joined.send(bytes, () => {}),
+    onData: (listener) => on(heard, listener),
+    onClose: (listener) => on(told, listener),
+    close: () => joined.close(),
   };
 }
 
-describe.skipIf(!BINARY || process.platform === 'win32')('a terminal on a target', () => {
+describe.skipIf(!RUNS_SHELLS)('a terminal on a target', () => {
   it('is a shell on the broker the command reaches, typed at like any other', async () => {
-    service = createTerminalService();
-    const far = reading();
-    const session = await service.at(target()).open({ cols: 80, rows: 24, shell: '/bin/sh' }, far.listeners);
+    const terminals = service();
+    const { target } = place();
+    const far = holder();
+    const session = await terminals.at(target).open(running(`read typed; ${title('$typed')}; read rest`), far.listeners);
 
     expect(session.target, 'a window has nothing to draw it from').toMatch(/^[0-9a-f]{12}$/);
-    await session.write('echo fa$((1+1))r\n');
-    await far.shows('fa2r');
+    await session.write('from here\n');
+    await far.isTitled('from here');
 
-    // And it is not the app's own broker: a session there is another shell, on a broker of its own
-    const near = reading();
-    const local = await service.open({ cols: 80, rows: 24, shell: '/bin/sh' }, near.listeners);
+    // And it is not the app's own broker, which has sessions of its own
+    const local = await terminals.open(running('read rest'), holder().listeners);
     expect(local.target).toBeNull();
-    expect(local.pid).not.toBe(session.pid);
     expect(
-      (await service.sessions()).map(({ pid }) => pid),
+      (await terminals.sessions()).map(({ pid }) => pid),
       'the far session is listed on this machine',
     ).toEqual([local.pid]);
-    const again = { command: [BINARY, 'proxy', path.join(elsewhere[0]!, 'far.sock')] };
     expect(
-      (await service.at(again).sessions()).map(({ pid }) => pid),
+      (await terminals.at({ command: [...target.command] }).sessions()).map(({ pid }) => pid),
       'the same command is the same target',
     ).toEqual([session.pid]);
   });
 
   it('is drawn by a window from the socket in front of the same command', async () => {
-    service = createTerminalService();
-    const session = await service.at(target()).open({ cols: 80, rows: 24, shell: '/bin/sh' }, reading().listeners);
-    const endpoint = terminalViewEndpoint(session.target!);
+    const session = await service().at(place().target).open(running('echo over there; read rest'), holder().listeners);
 
-    // What a window's preload does: connect, greet, and read the broker's answer
-    const answered = await new Promise<string>((resolve, reject) => {
-      const socket = net.createConnection(endpoint.socket);
-      let read = '';
-      socket.once('connect', () => socket.write(endpoint.greeting));
-      socket.on('data', (chunk) => {
-        read += chunk.toString('utf8');
-        if (read.includes('\n')) {
-          socket.destroy();
-          resolve(read.slice(0, read.indexOf('\n')));
-        }
-      });
-      socket.once('error', reject);
-    });
-    expect(JSON.parse(answered)).toMatchObject({ kind: 'hello' });
+    const client = await TerminalClient.connect(await window(session.target!));
+    const source = await client.attachSession(sessionNumber(session.id));
+    const frames: FrameUpdate[] = [];
+    source.subscribe({ onFrame: (frame) => void frames.push(frame), onSearchMatches() {}, onSearchDelta() {} });
+
+    await settles(() => expect(frames.flatMap(({ rows }) => rows.map(({ text }) => text.trimEnd()))).toContain('over there'));
   });
 
   it('says why when the command reaches nothing', async () => {
-    service = createTerminalService();
-    const unreachable = { command: ['/bin/sh', '-c', 'echo "ssh: connect to host devbox port 22: No route to host" >&2; exit 255'] };
-    await expect(service.at(unreachable).open({ cols: 80, rows: 24 }, reading().listeners)).rejects.toThrow(/No route to host/);
+    const target = unreachable('ssh: connect to host devbox port 22: No route to host');
+    await expect(service().at(target).open(running('read rest'), holder().listeners)).rejects.toThrow(/No route to host/);
   });
 
   it('says what a command that hangs was doing when it was given up on', async () => {
-    // The bound is the subject, so it is reached rather than waited out — but it must outlast the shell writing its
-    // first line, which half a second did not on a busy machine: the refusal then had nothing to quote
-    service = createTerminalService({ startMs: 3_000 });
+    // The bound is the subject, so it is reached rather than waited out, but it must outlast the shell writing its first
+    // line, which half a second did not on a busy machine: the refusal then had nothing to quote
+    const terminals = service({ startMs: 3_000 });
     // A command that starts, complains, and never answers: a host that takes no connection
     const hangs = { command: ['/bin/sh', '-c', 'echo "waiting for the daemon" >&2; exec sleep 600'] };
 
-    await expect(service.at(hangs).open({ cols: 80, rows: 24 }, reading().listeners)).rejects.toThrow(
+    await expect(terminals.at(hangs).open(running('read rest'), holder().listeners)).rejects.toThrow(
       /\/bin\/sh ran for \d+\.\d s without answering: waiting for the daemon/,
     );
   });
 
   it('is given up on when the app leaves it before its command has answered', async () => {
     // Longer to answer in than a test may do nothing for, so a stop that waited for the answer fails here
-    service = createTerminalService({ startMs: 600_000 });
+    const terminals = service({ startMs: 600_000 });
     const hangs = { command: ['/bin/sh', '-c', 'exec sleep 600'] };
-    const opening = expect(service.at(hangs).open({ cols: 80, rows: 24 }, reading().listeners)).rejects.toThrow(
-      'The connection to the terminal broker ended',
+    const opening = expect(terminals.at(hangs).open(running('read rest'), holder().listeners)).rejects.toThrow(
+      /Couldn't reach the terminal target/,
     );
 
-    await service.shutdown();
+    await terminals.shutdown();
     await opening;
   });
 
-  it('is left when leaving another failed, which the app is told', async () => {
-    service = createTerminalService();
-    for (let opened = 0; opened < 2; opened += 1)
-      await service.at(target()).open({ cols: 80, rows: 24, shell: '/bin/sh' }, reading().listeners);
-    const [one, other] = connections;
-    vi.spyOn(one!, 'close').mockRejectedValue(new Error('the pipe broke'));
-    const left = vi.spyOn(other!, 'close');
-
-    await expect(service.shutdown()).rejects.toThrow('the pipe broke');
-
-    expect(left).toHaveBeenCalledOnce();
-  });
-
   it('is reached once it is there, however often its command reached nothing before', async () => {
-    service = createTerminalService();
+    const terminals = service();
     // A command that reaches nothing until a file says the far side is up: a network that came back
-    const far = target();
-    const up = path.join(path.dirname(far.command[2]!), 'up');
+    const { target, file: up } = place();
     const reaches = {
-      command: ['/bin/sh', '-c', `[ -f "${up}" ] || { echo "not there yet" >&2; exit 255; }; exec "${BINARY}" proxy "${far.command[2]}"`],
+      command: ['/bin/sh', '-c', `[ -f "$0" ] || { echo "not there yet" >&2; exit 255; }; exec "$@"`, up, ...target.command],
     };
 
     // More often than a broker of this machine's is given to start, which is a binary that stays broken
     for (let tried = 0; tried < 5; tried += 1) {
-      await expect(service.at(reaches).open({ cols: 80, rows: 24 }, reading().listeners)).rejects.toThrow(/not there yet/);
+      await expect(terminals.at(reaches).open(running('read rest'), holder().listeners)).rejects.toThrow(/not there yet/);
     }
     fs.writeFileSync(up, '');
 
-    const session = await service.at(reaches).open({ cols: 80, rows: 24 }, reading().listeners);
-    expect(session.target).toMatch(/^[0-9a-f]{12}$/);
-    await session.terminate();
+    expect((await terminals.at(reaches).open(running('read rest'), holder().listeners)).target).toMatch(/^[0-9a-f]{12}$/);
   });
 });
 
 describe('where a window is pointed to draw a terminal', () => {
-  it('is only ever a socket this app made for a target', () => {
-    expect(() => terminalViewEndpoint('../../../etc/passwd')).toThrow(/names no terminal target/);
-    expect(() => terminalViewEndpoint('/tmp/some.sock')).toThrow(/names no terminal target/);
-    expect(path.basename(terminalViewEndpoint('0123456789ab').socket)).toBe('r-0123456789ab.sock');
-    expect(path.dirname(terminalViewEndpoint('0123456789ab').socket)).toBe(path.dirname(terminalViewEndpoint().socket));
+  it('is only ever a socket this app made for a target', async () => {
+    await expect(window('../../../etc/passwd')).rejects.toThrow(/names no terminal target/);
+    await expect(window('/tmp/some.sock')).rejects.toThrow(/names no terminal target/);
+    await expect(window('0123456789ab')).rejects.toThrow(/No terminal broker answers at .*r-0123456789ab/);
   });
 });

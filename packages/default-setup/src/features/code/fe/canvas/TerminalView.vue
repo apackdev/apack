@@ -48,7 +48,7 @@
               <button
                 type="button"
                 class="shrink-0 text-neutral-300 hover:text-white disabled:text-neutral-600"
-                :disabled="command.output === null"
+                :disabled="command.outputLine === null"
                 @click="copyOutput(command)"
               >
                 Copy output
@@ -65,7 +65,7 @@
                 type="button"
                 data-testid="command-fold"
                 class="shrink-0 text-neutral-300 hover:text-white disabled:text-neutral-600"
-                :disabled="command.output === null || command.end === null"
+                :disabled="command.outputLine === null || command.endLine === null"
                 @click="toggleFold(command)"
               >
                 {{ isFolded(command) ? 'Unfold' : 'Fold' }}
@@ -260,9 +260,6 @@ onMounted(() => {
   if (!mounted || !container.value) return;
 
   attachment = terminalPool.attach(props.terminalInfo.id, container.value, {
-    onResize: ({ cols, rows, cellWidth, cellHeight }) => {
-      send({ type: 'terminal.RESIZE', terminalId: props.terminalInfo.id, cols, rows, cellWidth, cellHeight });
-    },
     onSelectionChange: (has) => {
       hasSelection.value = has;
     },
@@ -298,11 +295,7 @@ onBeforeUnmount(() => {
   // The view is not disposed — it survives in the pool until `terminal.CLOSED`. Releasing is also how a
   // host that another has already taken over from detaches nothing (F1): during a remount the new host
   // attaches before this one unmounts.
-  const letGo = attachment?.release() ?? false;
-  // The backend holds the grid to the smallest fit of the windows showing it, so a window that stops
-  // showing one says so. Only when this host is what let go — during a remount the new host has already
-  // attached (F1), and this would drop the fit it just recorded.
-  if (letGo && attachment) send({ type: 'terminal.DETACHED', terminalId: attachment.terminalId });
+  attachment?.release();
   attachment = null;
 });
 

@@ -145,13 +145,12 @@ describe('reading a chosen file', () => {
 });
 
 describe('what the system does for a page', () => {
-  it('asks about a terminal’s link over the window it was clicked in', async () => {
-    const question = vi.spyOn(dialog, 'showMessageBox').mockResolvedValue({ response: 0, checkboxChecked: false });
-    openWindow();
-    const second = openWindow();
-    expect(await second.ask('shell:open-terminal-link', 'zoom://meeting/1')).toBe(false);
-    expect(question.mock.calls[0]![0]).toBe(second.window);
-    expect(shell.opened).toEqual([]);
+  it('opens a terminal’s link under the terminal’s own rule', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const window = openWindow();
+    expect(await window.ask('shell:open-terminal-link', 'mailto:someone@example.com')).toBe(true);
+    expect(await window.ask('shell:open-terminal-link', 'zoom://meeting/1')).toBe(false);
+    expect(shell.opened).toEqual(['mailto:someone@example.com']);
   });
 
   it('goes through the module that decides whether it may be', async () => {

@@ -18,7 +18,7 @@ async function aTerminal() {
   const broker = recordingBroker({ pidBase: 5000 });
   const app = await startApp({ systems: ['terminal'] });
   await app.connect();
-  const info = await answered<TerminalInfo>(app.ask('terminal', 'CREATE', { cols: 80, rows: 24 }, { client: WINDOW }));
+  const info = await answered<TerminalInfo>(app.ask('terminal', 'CREATE', {}, { client: WINDOW }));
   await app.settle();
   const list = () => answered<TerminalInfo[]>(app.ask('terminal', 'LIST', {}, { client: WINDOW }));
   const emittedOf = (type: string) => app.emitted('code').filter((e) => e.type === type);

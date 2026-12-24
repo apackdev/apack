@@ -38,15 +38,11 @@ export {
 } from './inference.ts';
 export type {
   TerminalService,
+  TerminalSessions,
   TerminalSession,
+  TerminalSessionOptions,
   TerminalListeners,
   TerminalEvent,
-  TerminalFacts,
-  TerminalSignal,
-  TerminalSignalScope,
-  TerminalColor,
-  TerminalColors,
-  TerminalCellSize,
   TerminalCursorStyle,
   TerminalCursorBlink,
   TerminalCommand,

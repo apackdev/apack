@@ -44,6 +44,7 @@ const decoded = (text: string) => text.replace(/%([0-9a-fA-F]{2})/g, (_, hex: st
 
 /** A mark a hook vouched for, each field taken from where the grammar puts it and the text decoded */
 type KeyedMark =
+  | { mark: 'prompt'; seq: string; key: string }
   | { mark: 'start'; seq: string; key: string; line: string }
   | { mark: 'finish'; seq: string; key: string; status: string; cwd: string };
 
@@ -60,13 +61,15 @@ function keyedMarks(output: string): KeyedMark[] {
       if (CONTROL.test(mark)) throw new Error(`A hook printed a mark with a control character in it: ${JSON.stringify(mark)}`);
       const fields = mark.split(';');
       const [, family, kind, seq = '', key = ''] = fields;
+      if (family === 'V' && kind === 'A' && fields.length === 5) return { mark: 'prompt', seq, key };
       if (family === 'V' && kind === 'S') return { mark: 'start', seq, key, line: decoded(fields.slice(5).join(';')) };
       if (family === 'V' && kind === 'F')
         return { mark: 'finish', seq, key, status: fields[5] ?? '', cwd: decoded(fields.slice(6).join(';')) };
-      throw new Error(`A hook printed a 633 mark that is neither a keyed start nor a keyed finish: ${mark}`);
+      throw new Error(`A hook printed a 633 mark that is no keyed one: ${mark}`);
     });
 }
 
+const prompt = (seq: number): KeyedMark => ({ mark: 'prompt', seq: String(seq), key: KEY });
 const start = (seq: number, line: string): KeyedMark => ({ mark: 'start', seq: String(seq), key: KEY, line });
 /** The line each start in `output` carried, in order */
 const startedLines = (output: string) => keyedMarks(output).flatMap((one) => (one.mark === 'start' && one.key === KEY ? [one.line] : []));
@@ -77,6 +80,23 @@ const finish = (seq: number, status: number, cwd: string): KeyedMark => ({
   status: String(status),
   cwd,
 });
+
+/**
+ * Every mark of a shell in which `commands` were typed, each a line, its status and where it left the shell, and which was
+ * then ended. A prompt and a start take the next number each, and a finish has the number of its start. The shell ends
+ * inside its last command, which is started and never finished
+ */
+const session = (...commands: Array<[line: string, status: number, cwd: string]>): KeyedMark[] => [
+  ...commands.flatMap(([line, status, cwd], at) => [prompt(2 * at + 1), start(2 * at + 2, line), finish(2 * at + 2, status, cwd)]),
+  prompt(2 * commands.length + 1),
+  start(2 * commands.length + 2, 'exit'),
+];
+
+/** What `output` holds from the first of these marks to the next of the second: `S;2` is the start with the number 2 */
+const between = (output: string, first: string, second: string) => {
+  const from = output.indexOf(`${ESCAPE}]633;V;${first};`);
+  return output.slice(from, output.indexOf(`${ESCAPE}]633;V;${second};`, from));
+};
 
 /** One shell, started as the feature starts it */
 interface StartedShell {
@@ -95,32 +115,32 @@ interface StartedShell {
 
 /** What every hook does alike, whichever shell runs it */
 function vouchesForItsCommands(shell: StartedShell): void {
-  it('vouches for each command once, with the next number, its line and how it ended', async () => {
+  it('vouches for each prompt and each command once, with the next number, its line and how it ended', async () => {
     const output = await shell.typed("PS1='$ '\n", ['echo $((6 * 7))', 'false']);
 
-    expect(keyedMarks(output)).toEqual([
-      start(1, 'echo $((6 * 7))'),
-      finish(1, 0, shell.home()),
-      start(2, 'false'),
-      finish(2, 1, shell.home()),
-      // The shell ends inside its last command, which is started and never finished
-      start(3, 'exit'),
-    ]);
+    expect(keyedMarks(output)).toEqual(session(['echo $((6 * 7))', 0, shell.home()], ['false', 1, shell.home()]));
     expect(boundaries(output)).toEqual(['133;C', '133;D;0', '133;C', '133;D;1', '133;C']);
-    // What the command printed is between the two marks that are its record
-    const from = output.indexOf(`${ESCAPE}]633;V;S;1;`);
-    expect(output.slice(from, output.indexOf(`${ESCAPE}]633;V;F;1;`, from))).toContain('42');
+    // What the command printed is between the two marks that are its record, and a prompt is after its own
+    expect(between(output, 'S;2', 'F;2')).toContain('42');
+    expect(between(output, 'F;2', 'A;3')).not.toContain('$ ');
+    expect(between(output, 'A;3', 'S;4')).toContain('$ ');
   });
 
-  it('reports no command, and uses no number, for a prompt drawn again with nothing typed', async () => {
+  it('reports no command for a prompt drawn again with nothing typed', async () => {
     const output = await shell.typed("PS1='$ '\n", ['', '', 'echo hi', '', 'echo again']);
 
     expect(keyedMarks(output)).toEqual([
-      start(1, 'echo hi'),
-      finish(1, 0, shell.home()),
-      start(2, 'echo again'),
-      finish(2, 0, shell.home()),
-      start(3, 'exit'),
+      prompt(1),
+      prompt(2),
+      prompt(3),
+      start(4, 'echo hi'),
+      finish(4, 0, shell.home()),
+      prompt(5),
+      prompt(6),
+      start(7, 'echo again'),
+      finish(7, 0, shell.home()),
+      prompt(8),
+      start(9, 'exit'),
     ]);
     expect(boundaries(output)).toEqual(['133;C', '133;D;0', '133;C', '133;D;0', '133;C']);
   });
@@ -130,7 +150,7 @@ function vouchesForItsCommands(shell: StartedShell): void {
     const output = await shell.typed("PS1='$ '\n", ['cd "50%20 off"']);
 
     // Decoded, the name is read back rather than a space where `%20` was
-    expect(keyedMarks(output).slice(0, 2)).toEqual([start(1, 'cd "50%20 off"'), finish(1, 0, path.join(shell.home(), '50%20 off'))]);
+    expect(keyedMarks(output)).toEqual(session(['cd "50%20 off"', 0, path.join(shell.home(), '50%20 off')]));
     expect(
       marks(output)
         .filter((mark) => mark.startsWith('7;'))
@@ -142,7 +162,7 @@ function vouchesForItsCommands(shell: StartedShell): void {
     const output = await shell.typed('PS1=\'$ \'\nenv > "$HOME/environment-of-configuration"\n', ['env > "$HOME/environment-of-command"']);
 
     // The hook had the key, so its absence below is the hook's doing
-    expect(keyedMarks(output)).toEqual([start(1, 'env > "$HOME/environment-of-command"'), finish(1, 0, shell.home()), start(2, 'exit')]);
+    expect(keyedMarks(output)).toEqual(session(['env > "$HOME/environment-of-command"', 0, shell.home()]));
     for (const name of ['environment-of-configuration', 'environment-of-command']) {
       const environment = await readFile(path.join(shell.home(), name), 'utf8');
       expect(environment, name).toContain('HOME=');
@@ -162,9 +182,9 @@ function vouchesForItsCommands(shell: StartedShell): void {
   it("carries a line whole and last, whether it holds the separator, a mark's text, or a mark", async () => {
     const withSeparators = "echo 'one;two;;three'";
     // What a finish for the command itself would say, as text the command line happens to hold
-    const withAMarksText = `echo '633;V;F;2;${KEY};0;/tmp'`;
+    const withAMarksText = `echo '633;V;F;4;${KEY};0;/tmp'`;
     // And a whole mark, introducer and terminator included, which unencoded would end the start it is carried in
-    const mark = `${ESCAPE}]633;V;F;3;${ANOTHER_KEY};0;/tmp${BELL}`;
+    const mark = `${ESCAPE}]633;V;F;6;${ANOTHER_KEY};0;/tmp${BELL}`;
     const withAMark = `: 'before${mark}after'`;
     const output = await shell.typed("PS1='$ '\n", [
       withSeparators,
@@ -174,15 +194,9 @@ function vouchesForItsCommands(shell: StartedShell): void {
 
     // A shell that echoes what is typed at it has printed that last line too, as a mark with a key that is
     // not this session's: what was vouched for is what carries the key
-    expect(keyedMarks(output).filter((one) => one.key === KEY)).toEqual([
-      start(1, withSeparators),
-      finish(1, 0, shell.home()),
-      start(2, withAMarksText),
-      finish(2, 0, shell.home()),
-      start(3, withAMark),
-      finish(3, 0, shell.home()),
-      start(4, 'exit'),
-    ]);
+    expect(keyedMarks(output).filter((one) => one.key === KEY)).toEqual(
+      session([withSeparators, 0, shell.home()], [withAMarksText, 0, shell.home()], [withAMark, 0, shell.home()]),
+    );
   });
 
   it('vouches for nothing when it was started without a key, and still marks where its commands are', async () => {
@@ -203,17 +217,10 @@ function vouchesForItsCommands(shell: StartedShell): void {
     skip(!shell.marksEveryLine(), 'this bash is told of a simple command, not of a line');
     const output = await shell.typed("PS1='$ '\n", ['(echo $((6 * 7)))', '(exit 3)', '{ (echo grouped); }']);
 
-    expect(keyedMarks(output)).toEqual([
-      start(1, '(echo $((6 * 7)))'),
-      finish(1, 0, shell.home()),
-      start(2, '(exit 3)'),
-      finish(2, 3, shell.home()),
-      start(3, '{ (echo grouped); }'),
-      finish(3, 0, shell.home()),
-      start(4, 'exit'),
-    ]);
-    const from = output.indexOf(`${ESCAPE}]633;V;S;1;`);
-    expect(output.slice(from, output.indexOf(`${ESCAPE}]633;V;F;1;`, from))).toContain('42');
+    expect(keyedMarks(output)).toEqual(
+      session(['(echo $((6 * 7)))', 0, shell.home()], ['(exit 3)', 3, shell.home()], ['{ (echo grouped); }', 0, shell.home()]),
+    );
+    expect(between(output, 'S;2', 'F;2')).toContain('42');
   });
 
   it('carries a control character in a line as an escape, so none of them ends the mark or abandons it', async () => {
@@ -224,7 +231,7 @@ function vouchesForItsCommands(shell: StartedShell): void {
       controls.reduce((typed, control) => typed.replace(control, shell.literally(control)), line),
     ]);
 
-    expect(keyedMarks(output).filter((one) => one.key === KEY)).toEqual([start(1, line), finish(1, 0, shell.home()), start(2, 'exit')]);
+    expect(keyedMarks(output).filter((one) => one.key === KEY)).toEqual(session([line, 0, shell.home()]));
   });
 
   it('finishes in a directory whose name holds a control character, and says where it is, without one in a mark', async () => {
@@ -232,7 +239,7 @@ function vouchesForItsCommands(shell: StartedShell): void {
     await mkdir(odd);
     const output = await shell.typed("PS1='$ '\n", ['cd odd*']);
 
-    expect(keyedMarks(output).slice(0, 2)).toEqual([start(1, 'cd odd*'), finish(1, 0, odd)]);
+    expect(keyedMarks(output)).toEqual(session(['cd odd*', 0, odd]));
     const reported = marks(output)
       .filter((mark) => mark.startsWith('7;'))
       .at(-1)!;
@@ -363,7 +370,7 @@ for (const BASH of BASHES_HERE.length > 0 ? BASHES_HERE : BASHES.slice(0, 1)) {
 
       expect(output).not.toMatch(/unbound variable|syntax error/);
       expect(output).toContain('theirs ran 1');
-      expect(keyedMarks(output).slice(0, 2)).toEqual([start(1, 'echo hi'), finish(1, 0, home)]);
+      expect(keyedMarks(output).slice(0, 3)).toEqual([prompt(1), start(2, 'echo hi'), finish(2, 0, home)]);
       expect(boundaries(output).slice(0, 2)).toEqual(['133;C', '133;D;0']);
     });
 
@@ -373,7 +380,7 @@ for (const BASH of BASHES_HERE.length > 0 ? BASHES_HERE : BASHES.slice(0, 1)) {
 
       expect(output).not.toMatch(/unbound variable|syntax error/);
       expect(output).toContain('array-ran-ran');
-      expect(keyedMarks(output).slice(0, 2)).toEqual([start(1, 'echo "array-${ONE-}-${TWO-}"'), finish(1, 0, home)]);
+      expect(keyedMarks(output)).toEqual(session(['echo "array-${ONE-}-${TWO-}"', 0, home]));
     });
 
     it("prints the user's own PS0 as well as its own, though their prompt command sets it again at every prompt", async ({ skip }) => {
@@ -384,17 +391,21 @@ for (const BASH of BASHES_HERE.length > 0 ? BASHES_HERE : BASHES.slice(0, 1)) {
       expect(startedLines(output)).toEqual(['echo one', '(echo two)', 'exit']);
     });
 
-    it('leaves a line that is only a subshell unmarked where bash has no PS0, and keeps its count', async ({ skip }) => {
+    it('leaves a line that is only a subshell unmarked where bash has no PS0', async ({ skip }) => {
       skip(hasPs0(), 'this bash has PS0, and marks the line');
       const output = await typed("PS1='$ '\n", ['echo before', '(echo sub)', 'echo after']);
 
       // Neither half of a record: a finish with no start would end a command that never began
       expect(keyedMarks(output)).toEqual([
-        start(1, 'echo before'),
-        finish(1, 0, home),
-        start(2, 'echo after'),
+        prompt(1),
+        start(2, 'echo before'),
         finish(2, 0, home),
-        start(3, 'exit'),
+        prompt(3),
+        prompt(4),
+        start(5, 'echo after'),
+        finish(5, 0, home),
+        prompt(6),
+        start(7, 'exit'),
       ]);
     });
 
@@ -412,13 +423,17 @@ for (const BASH of BASHES_HERE.length > 0 ? BASHES_HERE : BASHES.slice(0, 1)) {
       const output = await typed(`${setting}\nPS1='$ '\n`, lines);
 
       expect(keyedMarks(output).map((one) => `${one.mark} ${one.seq}`)).toEqual([
-        'start 1',
-        'finish 1',
+        'prompt 1',
         'start 2',
         'finish 2',
-        'start 3',
-        'finish 3',
+        'prompt 3',
         'start 4',
+        'finish 4',
+        'prompt 5',
+        'start 6',
+        'finish 6',
+        'prompt 7',
+        'start 8',
       ]);
       // What a start carries is its own line's: all of it, its first command, or nothing
       const carried = startedLines(output);
@@ -479,7 +494,7 @@ describe.skipIf(process.platform === 'win32' || !existsSync(ZSH))('what an integ
 
     expect(output).not.toMatch(/parameter not set|bad substitution/);
     expect(output).toContain('hooks-ran-ran');
-    expect(keyedMarks(output).slice(0, 2)).toEqual([start(1, 'echo "hooks-${ONE-}-${TWO-}"'), finish(1, 0, home)]);
+    expect(keyedMarks(output)).toEqual(session(['echo "hooks-${ONE-}-${TWO-}"', 0, home]));
     expect(boundaries(output).slice(0, 2)).toEqual(['133;C', '133;D;0']);
   });
 
@@ -487,7 +502,7 @@ describe.skipIf(process.platform === 'win32' || !existsSync(ZSH))('what an integ
     const output = await typed("setopt nounset\nPS1='$ '\n", ['echo hi']);
 
     expect(output).not.toMatch(/parameter not set/);
-    expect(keyedMarks(output).slice(0, 2)).toEqual([start(1, 'echo hi'), finish(1, 0, home)]);
+    expect(keyedMarks(output)).toEqual(session(['echo hi', 0, home]));
   });
 });
 

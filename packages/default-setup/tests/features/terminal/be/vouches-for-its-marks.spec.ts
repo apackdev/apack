@@ -33,8 +33,8 @@ afterEach(() => {
 describe.skipIf(process.platform === 'win32')('a terminal whose shell has a hook that vouches for its marks', () => {
   it('is opened with a key of its own, which its shell is given and the host is given', async () => {
     const { app, broker } = await started();
-    await answered<TerminalInfo>(app.ask('terminal', 'CREATE', { cols: 80, rows: 24, shell: '/bin/bash' }, { client: WINDOW }));
-    await answered<TerminalInfo>(app.ask('terminal', 'CREATE', { cols: 80, rows: 24, shell: '/bin/bash' }, { client: WINDOW }));
+    await answered<TerminalInfo>(app.ask('terminal', 'CREATE', { shell: '/bin/bash' }, { client: WINDOW }));
+    await answered<TerminalInfo>(app.ask('terminal', 'CREATE', { shell: '/bin/bash' }, { client: WINDOW }));
 
     const keys = broker.opened.map(({ options }) => options.marksKey);
     expect(keys).toEqual([expect.stringMatching(/^[0-9a-f]{32}$/), expect.stringMatching(/^[0-9a-f]{32}$/)]);
@@ -48,9 +48,7 @@ describe.skipIf(process.platform === 'win32')('a terminal whose shell has a hook
 
   it('is given a new key when its shell is started again', async () => {
     const { app, broker } = await started();
-    const terminal = await answered<TerminalInfo>(
-      app.ask('terminal', 'CREATE', { cols: 80, rows: 24, shell: '/bin/bash' }, { client: WINDOW }),
-    );
+    const terminal = await answered<TerminalInfo>(app.ask('terminal', 'CREATE', { shell: '/bin/bash' }, { client: WINDOW }));
     broker.endShell(broker.opened[0]!.id, 1);
     await app.settle();
     await answered(app.ask('terminal', 'RESTART', { terminalId: terminal.id }, { client: WINDOW }));
@@ -68,7 +66,7 @@ describe('a terminal whose shell has no such hook', () => {
   it('is opened with no key when shell integration is switched off', async () => {
     const { app, broker } = await started();
     settingsOf('code').set({ path: ['enableShellIntegration'], value: false });
-    await answered<TerminalInfo>(app.ask('terminal', 'CREATE', { cols: 80, rows: 24, shell: '/bin/bash' }, { client: WINDOW }));
+    await answered<TerminalInfo>(app.ask('terminal', 'CREATE', { shell: '/bin/bash' }, { client: WINDOW }));
 
     const asked = broker.opened[0]!.options;
     expect(asked.marksKey, 'the host was told to wait for marks nothing will print').toBeUndefined();

@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { resetTestData, startApp, takeSystemErrors } from '@apackdev/tools/testing/harness';
 import { recordingBroker } from './_support/recording-broker.ts';
 import { terminalCommands, terminalQueries } from '#features/terminal/be/repository/index.ts';
+import { services } from '@apackdev/sdk/services';
 import { newId } from '#generated/ears.ts';
 import { defaultShell } from '#features/terminal/be/known-shells.ts';
 import { answered } from '../../../_support/asks.ts';
@@ -20,7 +21,7 @@ describe('a restore that fails', () => {
     // A row to restore, and a broker that refuses the first open and allows the rest
     recordingBroker({ pidBase: 3000 }).refuseOpen(1);
     const id = newId('Terminal');
-    terminalCommands.create({ id, title: 'from last time', shell: defaultShell(), cwd: process.cwd(), cols: 80, rows: 24 });
+    terminalCommands.create({ id, title: 'from last time', shell: defaultShell(), cwd: process.cwd() });
 
     const app = await startApp({ systems: ['terminal'] });
     await app.connect();
@@ -43,7 +44,7 @@ describe('a restore that fails', () => {
     broker.refuseOpen(2);
     const [first, second] = ['first', 'second'].map((title) => {
       const id = newId('Terminal');
-      terminalCommands.create({ id, title, shell: defaultShell(), cwd: process.cwd(), cols: 80, rows: 24 });
+      terminalCommands.create({ id, title, shell: defaultShell(), cwd: process.cwd() });
       return id;
     });
 
@@ -66,6 +67,32 @@ describe('a restore that fails', () => {
       await answered(app.ask('terminal', 'RESTART', { terminalId: first }, { client: WINDOW }));
       expect((await shown()).find(({ id }) => id === first)).toMatchObject({ title: 'first', active: true });
       expect(broker.opened.map(({ options }) => options.cwd)).toEqual([process.cwd()]);
+    } finally {
+      await app.stop();
+      resetTestData();
+      takeSystemErrors();
+    }
+  });
+
+  it('leaves a shell running that it could not take up, and takes it up when the terminal is started again', async () => {
+    const broker = recordingBroker({ pidBase: 3200 });
+    const running = await services.terminal.open({ cols: 80, rows: 24 }, { onExit() {} });
+    await running.keep(true);
+    const id = newId('Terminal');
+    terminalCommands.create({ id, title: 'from last time', shell: defaultShell(), cwd: process.cwd(), session: running.id });
+    broker.refuseAdopt(1);
+
+    const app = await startApp({ systems: ['terminal'] });
+    try {
+      await app.connect();
+      const shown = async () =>
+        (await answered<TerminalInfo[]>(app.ask('terminal', 'LIST', {}, { client: WINDOW }))).find((terminal) => terminal.id === id);
+      expect(await shown()).toMatchObject({ active: false, exited: { code: null, unreached: true } });
+      expect(broker.terminated, 'the shell of a terminal that is there was ended as one that belongs to none').toEqual([]);
+
+      await answered(app.ask('terminal', 'RESTART', { terminalId: id }, { client: WINDOW }));
+      expect(await shown()).toMatchObject({ active: true, session: running.id, kept: true });
+      expect(broker.opened, 'a second shell was started beside it').toHaveLength(1);
     } finally {
       await app.stop();
       resetTestData();

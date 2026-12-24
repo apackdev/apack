@@ -1,86 +1,52 @@
-import { connect } from 'node:net';
 import type { MessagePortMain } from 'electron';
-import { terminalViewEndpoint } from '@apackdev/host/services';
+import { connectTerminalView, type TerminalViewConnection, type TerminalViewWindow } from '@apackdev/host/services';
+import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { createPortBytes } from '@app/preload/port-bytes';
 import { onPort } from '../ipc.ts';
 
-/** The longest answer to the greeting a broker is given to send before the connection is taken to be something else */
-const GREETING_BYTES = 4096;
-
 /**
- * Whether what a broker answered the greeting with is something to draw from. One that refuses answers `failed`.
+ * Joins a window's port to a terminal broker, which `connect` reaches, for as long as both are there.
  *
- * **And one that cannot prove it is the app's own is not drawn from or typed at.** Its address is a name, and on
- * Windows another account can hold that name; the greeting asked a question only the app's own broker can answer, and
- * `proof` is what the answer has to be. Null where nothing was asked, which is a target's broker, on another machine.
+ * **The broker's connection is here because a sandboxed window can open none.** Who answers on it and what the window may
+ * say on it are the host's to decide (`connectTerminalView`); this process passes on what each side sends, no faster than
+ * the other takes it in (`port-bytes.ts`, `@app/preload`).
  */
-function isOurBroker(answer: string, proof: string | null): boolean {
-  let said: { kind?: unknown; proof?: unknown } | null;
-  try {
-    said = JSON.parse(answer) as typeof said;
-  } catch {
-    return false;
-  }
-  return said?.kind === 'hello' && (proof === null || said.proof === proof);
-}
-
-/**
- * Joins a window's port to the terminal broker's socket, for as long as both are there.
- *
- * **The socket is here because a sandboxed window can open none.** What crosses is the broker's view protocol, which
- * is the page's to speak and is not read here: this process greets the broker, checks who answered, and from the next
- * byte on passes on what each side sends, no faster than the other takes it in (`port-bytes.ts`, `@app/preload`).
- *
- * What the window sends before the broker has answered is held: a broker reading the greeting reads lines, and the
- * page's first message is not one.
- */
-export function joinTerminalBroker(port: MessagePortMain, endpoint: ReturnType<typeof terminalViewEndpoint>): void {
-  const socket = connect(endpoint.socket);
-  const early: { bytes: Uint8Array; taken: () => void }[] = [];
-  let greeted = false;
-  let answer = Buffer.alloc(0);
-
-  // The window's connection ends with either: its port closes when its page goes, whether it was closed, left, reloaded
-  // or crashed, and the socket when the broker does or refuses
+export async function joinTerminalBroker(
+  port: MessagePortMain,
+  connect: (window: TerminalViewWindow) => Promise<TerminalViewConnection>,
+): Promise<void> {
+  let broker: TerminalViewConnection | undefined;
+  let isOver = false;
+  // It ends with either: the port closes when its page goes, whether that was closed, left, reloaded or crashed
   const end = () => {
-    socket.destroy();
+    isOver = true;
+    broker?.close();
     port.close();
   };
   const window = createPortBytes(port, {
-    bytes(bytes, taken) {
-      if (greeted) socket.write(bytes, taken);
-      else early.push({ bytes, taken });
-    },
-    room: () => socket.resume(),
+    bytes: (bytes, taken) => broker?.send(bytes, taken),
+    room: () => broker?.resume(),
   });
-  const show = (bytes: Uint8Array) => {
-    if (!window.send(bytes)) socket.pause();
-  };
-
-  port.on('message', ({ data }) => window.receive(data));
   port.on('close', end);
+  try {
+    broker = await connect({
+      bytes(bytes) {
+        if (!window.send(bytes)) broker?.pause();
+      },
+      closed: end,
+    });
+  } catch (error) {
+    console.warn(`[terminal] A window has no terminal broker to draw from: ${errorMessage(error)}`);
+    return end();
+  }
+  if (isOver) return broker.close();
+  // Read from here on: what the window has said meanwhile waits in the port
+  port.on('message', ({ data }) => window.receive(data));
   port.start();
-
-  socket.once('connect', () => socket.write(endpoint.greeting));
-  socket.on('error', end);
-  socket.on('close', end);
-  socket.on('data', (chunk) => {
-    if (greeted) return show(chunk);
-    answer = Buffer.concat([answer, chunk]);
-    const line = answer.indexOf('\n');
-    if (line === -1) {
-      if (answer.length > GREETING_BYTES) end();
-      return;
-    }
-    if (!isOurBroker(answer.toString('utf8', 0, line), endpoint.proof)) return end();
-    greeted = true;
-    for (const { bytes, taken } of early.splice(0)) socket.write(bytes, taken);
-    show(answer.subarray(line + 1));
-  });
 }
 
-/** Connects a window to the terminal broker when it asks, over the port it asks with */
+/** Connects a window to a terminal broker when it asks, over the port it asks with */
 export function connectTerminalViews(): void {
   // A target is the key of one of this app's own sockets, which the host checks it is
-  onPort('terminal:views', (_window, port, target) => joinTerminalBroker(port, terminalViewEndpoint(target)));
+  onPort('terminal:views', (_window, port, target) => joinTerminalBroker(port, (window) => connectTerminalView(target, window)));
 }

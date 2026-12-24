@@ -47,16 +47,12 @@ session nobody answers never starts. The broker's core computes those replies �
 `libghostty-vt`'s write-to-pty callback — and the reader thread writes them back. A POSIX pty asks nothing,
 which is why this was invisible until the suite first ran on Windows.
 
-**The broker is told what the window looks like, because it answers for it.** A session is started with the
-colours it is drawn in (`Spawn.colors`, from
-[`colors.ts`](../../packages/default-setup/src/features/terminal/be/colors.ts)) and a resize carries the size of one
-cell in pixels, so a program asking the terminal for its background or its size hears the window's. Until a
-window has measured a cell a size in pixels is not answered at all. Grapheme clustering (mode 2027) is on,
-and the Kitty image protocol is on for a session a window draws (`Spawn.images`) and off for any other,
-so a program asking whether it may send an image is told yes only where something would draw it. A picture
-arrives as raw pixels or as a PNG; the broker decodes the PNG, which the core leaves to whoever embeds it.
-One shown through placeholder cells — the way a program that redraws its screen shows an image, so that it
-moves with the text — reaches a window as part of the rows that hold the cells, and is drawn under them.
+**What a program hears of the window it is in.** A window that shows a session tells the broker how much room it has and
+how large a cell is, in pixels, so a program that asks for its size hears the window's. The colors it isn't told: a
+program that asks for them hears nothing (OSC 10, 11 and 12), or the engine's own palette (OSC 4), and one that goes by
+`COLORFGBG` is told by it whether the ground was light or dark when its shell started
+([`sessions.ts`](../../packages/default-setup/src/features/terminal/be/sessions.ts)). Programs may send pictures, as raw
+pixels or as a PNG.
 
 **A picture may also be named rather than sent, where the session's owner asked for that**
 (`Spawn.image_files`, `imageFiles` on `services.terminal`'s `open`): as a file or a shared memory object on
@@ -184,20 +180,17 @@ long it ran and what it wrote to stderr.
 
 ## The protocol
 
-Rust is the source of truth, and the TypeScript is generated from it with ts-rs — **inside the npm package
-the broker ships**, at [`node/protocol.d.ts`](https://github.com/spankyed/apack-terminal/blob/master/node/protocol.d.ts) there, where `cargo xtask check-generated` holds it to the Rust.
-`client.ts` imports those types from `@apackdev/terminal` like any dependency's, so there is one file and no copy here
-to hold to it.
+Length-prefixed binary frames, the same for whoever connects: a pack's session, a window and a tool. The broker's half is
+[`crates/apack-proto`](https://github.com/spankyed/apack-terminal/tree/master/crates/apack-proto), and the other is the
+client of `@apackdev/terminal-view`, which the host runs in Node
+([`connection.ts`](../../packages/host/src/broker/connection.ts)) and the package's own view in a window. Both come with
+one release, the one the overrides name, and there is no third copy of any of it here.
 
-Newline-delimited JSON, because the first consumer is a Node client and a debuggable frame is worth more than
-a compact one. Every connection's first message is `hello` with a protocol number; anything else is refused
-with `HANDSHAKE`, and nothing can be asked before it.
-
-**The number is 1, and a change to what a message means is no reason to move it.** The two halves, the broker and
-[`client.ts`](../../packages/host/src/broker/client.ts), are pinned to each other by the release the overrides name
-and change together, so no app is left reading an older shape. What the greeting is for is a broker of another build, which
-a local checkout (`deps:local`) or `APACK_TERMINAL_BINARY` can name: it is refused with both numbers. The number moves when
-there is a consumer that cannot move with it.
+**Its number is 2, and is part of the socket's name.** A broker goes on for as long as a session does that it was asked to
+keep, through an update of the app too, and one that speaks another version could be neither used nor replaced at its
+address. Under a name of its own it is never met: the new app starts its own, and the old one ends with what it keeps. A
+broker of another build, which a local checkout (`deps:local`) or `APACK_TERMINAL_BINARY` can name, refuses the greeting
+where its number differs.
 
 ## Bounded output
 

@@ -1,22 +1,21 @@
-// A window's connection to the terminal broker, as the main process joins it: a port whose other end is held here the
-// way the preload holds a window's, and a real socket that a case answers on as the broker.
-import * as fs from 'node:fs';
-import * as net from 'node:net';
-import * as os from 'node:os';
-import * as path from 'node:path';
+// A window's connection to a terminal broker, as the main process joins it: a port whose other end is held here the way the
+// preload holds a window's, and a case in place of the broker. Who may answer as one, and what a window may say to it, is
+// the host's to decide, and is asked in its own suite.
 import type { MessagePortMain } from 'electron';
+import type { TerminalViewConnection, TerminalViewWindow } from '@apackdev/host/services';
 import { createPortBytes, MOST_ON_THE_WAY } from '@app/preload/port-bytes';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openAppWindow } from './app-window.ts';
 import { resetElectronStub } from './electron-stub.ts';
 
-const services = vi.hoisted(() => ({ endpoint: (_target?: string): unknown => undefined }));
-vi.mock('@apackdev/host/services', () => ({ terminalViewEndpoint: (target?: string) => services.endpoint(target) }));
+type Connect = (window: TerminalViewWindow) => Promise<TerminalViewConnection>;
+
+const services = vi.hoisted(() => ({ connect: (_target: string | undefined, _window: unknown): Promise<unknown> => Promise.reject() }));
+vi.mock('@apackdev/host/services', () => ({
+  connectTerminalView: (target: string | undefined, window: unknown) => services.connect(target, window),
+}));
 
 const { connectTerminalViews, joinTerminalBroker } = await import('../src/modules/terminal-views.ts');
-
-const GREETING = '{"kind":"hello","protocol":1,"role":"view"}\n';
-const HELLO = '{"kind":"hello","protocol":1,"history":1000}\n';
 
 const cleanups: (() => void)[] = [];
 beforeEach(resetElectronStub);
@@ -60,43 +59,65 @@ function changing() {
   };
 }
 
-/** The broker a case is: where it listens, what it was sent, and its end of the one connection it takes */
-async function broker() {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'main-term-'));
-  const socket = process.platform === 'win32' ? `\\\\.\\pipe\\${path.basename(directory)}-${process.pid}` : path.join(directory, 't.sock');
+/** How much is said at a time where a case is about a great deal */
+const PIECE = 64 * 1024;
+
+/** The broker a case is, at the end of the one connection that it is joined by */
+function broker() {
   const { changed, until } = changing();
   const sent = arrivals();
-  let peer: net.Socket | undefined;
-  let gone = false;
-  const server = net.createServer((connection) => {
-    peer = connection;
-    connection.on('error', () => {});
-    connection.on('close', () => {
-      gone = true;
-      changed();
-    });
-    connection.on('data', (chunk) => {
-      sent.add(chunk);
-      changed();
-    });
-    changed();
-  });
-  await new Promise<void>((resolve) => server.listen(socket, resolve));
-  const close = () => {
-    peer?.destroy();
-    server.close();
-    fs.rmSync(directory, { recursive: true, force: true });
+  const untaken: (() => void)[] = [];
+  let window: TerminalViewWindow | undefined;
+  /** What it has yet to say, which it goes on with whenever it isn't held back */
+  let unsaid = Buffer.alloc(0);
+  let isGone = false;
+  let isPaused = false;
+  let isSlow = false;
+  const sayOn = () => {
+    while (!isPaused && unsaid.length > 0) {
+      const piece = unsaid.subarray(0, PIECE);
+      unsaid = unsaid.subarray(PIECE);
+      window!.bytes(piece);
+    }
   };
-  cleanups.push(close);
+  const connection: TerminalViewConnection = {
+    send(bytes, taken) {
+      sent.add(bytes);
+      if (isSlow) untaken.push(taken);
+      else taken();
+      changed();
+    },
+    pause: () => void (isPaused = true),
+    resume() {
+      isPaused = false;
+      sayOn();
+    },
+    close() {
+      isGone = true;
+      changed();
+    },
+  };
+  const connect: Connect = async (joined) => {
+    window = joined;
+    return connection;
+  };
   return {
-    socket,
+    connect,
     until,
     sent,
-    greeted: () => until(() => sent.count() >= GREETING.length),
-    say: (bytes: string | Uint8Array) => peer!.write(bytes),
-    peer: () => peer!,
-    gone: () => gone,
-    close,
+    say(bytes: string | Uint8Array) {
+      unsaid = Buffer.concat([unsaid, Buffer.from(bytes)]);
+      sayOn();
+    },
+    unsaid: () => unsaid.length,
+    leave: () => window!.closed(),
+    gone: () => isGone,
+    /** Reads nothing more of what it is sent, until it is told to catch up */
+    fallBehind: () => (isSlow = true),
+    catchUp() {
+      isSlow = false;
+      for (const taken of untaken.splice(0)) taken();
+    },
   };
 }
 
@@ -157,140 +178,77 @@ function askingWindow({ slow = false } = {}) {
 /** `size` bytes in which each place holds its own number, so one lost, doubled or out of order shows */
 const numbered = (size: number) => Buffer.from(new Uint32Array(size / 4).map((_, index) => index).buffer);
 
-describe('greeting the broker', () => {
-  /** The greeting is all that is read here: what came in the same read as the answer is the window's already */
-  it('sends the line it was given, and hands the window what follows the answer', async () => {
-    const [far, near] = [await broker(), askingWindow()];
-    joinTerminalBroker(near.port, { socket: far.socket, greeting: GREETING, proof: null });
-    await far.greeted();
-    expect(far.sent.text()).toBe(GREETING);
+describe('a joined window', () => {
+  it('is heard and answered, with what it said before the broker was found', async () => {
+    const [far, near] = [broker(), askingWindow()];
+    near.send(1, 2);
+    const found = Promise.withResolvers<void>();
+    void joinTerminalBroker(near.port, async (window) => {
+      await found.promise;
+      return far.connect(window);
+    });
+    near.send(3);
+    found.resolve();
+    await far.until(() => far.sent.count() >= 3);
+    near.send(4);
+    await far.until(() => far.sent.count() >= 4);
+    expect(far.sent.text()).toBe('\x01\x02\x03\x04');
 
-    far.say(`${HELLO}ABC`);
-    await near.until(() => near.got.count() >= 3);
+    far.say('ABC');
     far.say('DEF');
     await near.until(() => near.got.count() >= 6);
     expect(near.got.text()).toBe('ABCDEF');
   });
 
-  it('reads an answer that arrives in pieces', async () => {
-    const [far, near] = [await broker(), askingWindow()];
-    joinTerminalBroker(near.port, { socket: far.socket, greeting: GREETING, proof: null });
-    await far.greeted();
-    for (const byte of HELLO) await new Promise((resolve) => far.peer().write(byte, resolve));
-    far.say('ABC');
-    await near.until(() => near.got.count() >= 3);
-    expect(near.got.text()).toBe('ABC');
-  });
-
-  it('holds what the window sends until the broker has answered', async () => {
-    const [far, near] = [await broker(), askingWindow()];
-    near.send(1, 2);
-    joinTerminalBroker(near.port, { socket: far.socket, greeting: GREETING, proof: null });
-    near.send(3);
-    await far.greeted();
-    expect(far.sent.text(), 'bytes reached the broker ahead of its answer').toBe(GREETING);
-
-    far.say(HELLO);
-    near.send(4);
-    await far.until(() => far.sent.count() >= GREETING.length + 4);
-    expect(far.sent.text()).toBe(`${GREETING}\x01\x02\x03\x04`);
-  });
-
-  it('goes on with a broker whose answer carries the proof that was asked for', async () => {
-    const [far, near] = [await broker(), askingWindow()];
-    joinTerminalBroker(near.port, { socket: far.socket, greeting: GREETING, proof: 'expected' });
-    await far.greeted();
-    far.say('{"kind":"hello","protocol":1,"history":1000,"proof":"expected"}\nABC');
-    await near.until(() => near.got.count() >= 3);
-    expect(near.got.text()).toBe('ABC');
-  });
-
-  /**
-   * A broker that cannot answer the question is not the app's, whatever else it says: another account can hold the
-   * address on Windows.
-   */
-  it.each([
-    ['proves nothing', '{"kind":"hello","protocol":1,"history":1000}\n'],
-    ['proves something else', '{"kind":"hello","protocol":1,"history":1000,"proof":"something-else"}\n'],
-    ['refuses', '{"kind":"failed","session":null,"code":"HANDSHAKE","message":"no","proof":"expected"}\n'],
-    ['answers something that is not a greeting', 'HTTP/1.1 400 Bad Request\n'],
-    ['answers a line with nothing in it', 'null\n'],
-    ['answers without end', 'x'.repeat(5000)],
-  ])('is over when the broker %s: neither side hears a byte of the other', async (_what, answer) => {
-    const [far, near] = [await broker(), askingWindow()];
-    joinTerminalBroker(near.port, { socket: far.socket, greeting: GREETING, proof: 'expected' });
-    near.send(1, 2, 3);
-    await far.greeted();
-    far.say(`${answer}XYZ`);
-    await near.until(() => near.over() > 0);
-    await far.until(() => far.gone());
-    expect(near.got.text()).toBe('');
-    expect(far.sent.text(), 'what the window sent reached a broker that was not taken for ours').toBe(GREETING);
-  });
-});
-
-describe('the end of a connection', () => {
-  it('comes with the broker, after the last bytes it sent', async () => {
-    const [far, near] = [await broker(), askingWindow()];
-    joinTerminalBroker(near.port, { socket: far.socket, greeting: GREETING, proof: null });
-    await far.greeted();
-    far.peer().end(`${HELLO}last words`);
+  it('is left with the broker, after the last bytes that sent', async () => {
+    const [far, near] = [broker(), askingWindow()];
+    await joinTerminalBroker(near.port, far.connect);
+    far.say('last words');
+    far.leave();
     await near.until(() => near.over() > 0);
     expect(near.got.text()).toBe('last words');
     expect(near.over()).toBe(1);
   });
 
-  it('comes with the window, before the broker has answered as after', async () => {
-    for (const answered of [false, true]) {
-      const [far, near] = [await broker(), askingWindow()];
-      joinTerminalBroker(near.port, { socket: far.socket, greeting: GREETING, proof: null });
-      await far.greeted();
-      if (answered) {
-        far.say(`${HELLO}A`);
-        await near.until(() => near.got.count() > 0);
-      }
-      near.close();
-      await far.until(() => far.gone());
-    }
+  it('ends its connection when it goes, also before the broker was found', async () => {
+    const [far, near] = [broker(), askingWindow()];
+    await joinTerminalBroker(near.port, far.connect);
+    near.close();
+    await far.until(() => far.gone());
+
+    const [late, early] = [broker(), askingWindow()];
+    const found = Promise.withResolvers<void>();
+    const joining = joinTerminalBroker(early.port, async (window) => {
+      await found.promise;
+      return late.connect(window);
+    });
+    early.close();
+    await early.until(() => early.over() > 0);
+    found.resolve();
+    await joining;
+    await late.until(() => late.gone());
   });
 
-  it('comes at once where nothing is listening', async () => {
-    const [far, near] = [await broker(), askingWindow()];
-    far.close();
-    joinTerminalBroker(near.port, { socket: far.socket, greeting: GREETING, proof: null });
+  it('is over at once where no broker is to be drawn from, which the log says', async () => {
+    const near = askingWindow();
+    const logged = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await joinTerminalBroker(near.port, () => Promise.reject(new Error('No terminal broker answers')));
     await near.until(() => near.over() > 0);
+    expect(String(logged.mock.calls)).toContain('No terminal broker answers');
   });
 });
 
 describe('a side that does not keep up', () => {
   const ALL = MOST_ON_THE_WAY * 6;
-  const PIECE = 64 * 1024;
 
   /** A window reading nothing: what the broker has to say stays with the broker, and none of it is lost */
   it('holds the broker back while the window has too much to take in, and goes on as it does', async () => {
-    const [far, near] = [await broker(), askingWindow({ slow: true })];
-    joinTerminalBroker(near.port, { socket: far.socket, greeting: GREETING, proof: null });
-    await far.greeted();
+    const [far, near] = [broker(), askingWindow({ slow: true })];
+    await joinTerminalBroker(near.port, far.connect);
     const all = numbered(ALL);
-    far.say(HELLO);
-    // One piece after another, each once the one before it has been read, which is what tells how much has been
-    let read = 0;
-    const say = (): void => {
-      if (read < ALL) far.peer().write(all.subarray(read, read + PIECE), () => ((read += PIECE), say()));
-    };
-    say();
+    far.say(all);
     await near.until(() => near.got.count() >= MOST_ON_THE_WAY);
-
-    // A round trip through the same socket and port is a turn in which more could have been read. Once several in a row
-    // have read nothing, nothing is being read
-    for (let turn = 1, still = 0, before = -1; still < 20; turn++) {
-      near.send(turn % 256);
-      await far.until(() => far.sent.count() >= GREETING.length + turn);
-      still = read === before ? still + 1 : 0;
-      before = read;
-    }
-    expect(read, 'the main process read on, and holds what the window has not taken in').toBeLessThan(MOST_ON_THE_WAY * 1.5);
-    expect(near.got.count()).toBeLessThan(MOST_ON_THE_WAY * 1.5);
+    expect(ALL - far.unsaid(), 'the main process holds what the window has not taken in').toBeLessThan(MOST_ON_THE_WAY * 1.5);
 
     while (near.got.count() < ALL) {
       const had = near.got.count();
@@ -302,63 +260,38 @@ describe('a side that does not keep up', () => {
 
   /** A broker reading nothing: what the window sends waits in the window, whose bytes they are */
   it('holds the window back while the broker has too much to read, and goes on as it does', async () => {
-    const [far, near] = [await broker(), askingWindow()];
-    let posted = 0;
-    joinTerminalBroker(near.port, { socket: far.socket, greeting: GREETING, proof: null });
-    await far.greeted();
-    far.say(`${HELLO}A`);
-    await near.until(() => near.got.count() > 0);
-    far.peer().pause();
-    near.asked.addEventListener('message', ({ data }) => {
-      if (data instanceof Uint8Array) posted += data.length;
-    });
+    const [far, near] = [broker(), askingWindow()];
+    await joinTerminalBroker(near.port, far.connect);
+    far.fallBehind();
 
     const all = numbered(ALL);
     let room = true;
     for (let from = 0; from < ALL; from += PIECE) room = near.sendAll(all.subarray(from, from + PIECE));
     expect(room, 'the window is not told to wait').toBe(false);
     // What the broker says still arrives, which is as many turns in which the window could have sent more
-    for (let turn = 2; turn <= 20; turn++) {
+    for (let turn = 1; turn <= 20; turn++) {
       far.say('A');
       await near.until(() => near.got.count() >= turn);
     }
-    expect(posted, 'the main process was handed what the broker has not read').toBeLessThan(MOST_ON_THE_WAY * 1.5);
+    expect(far.sent.count(), 'the main process was handed what the broker has not read').toBeLessThan(MOST_ON_THE_WAY * 1.5);
 
-    far.peer().resume();
-    await far.until(() => far.sent.count() >= GREETING.length + ALL);
-    expect(far.sent.all().subarray(GREETING.length).equals(all), 'every byte arrived, once and in order').toBe(true);
+    far.catchUp();
+    await far.until(() => far.sent.count() >= ALL);
+    expect(far.sent.all().equals(all), 'every byte arrived, once and in order').toBe(true);
   });
 });
 
-describe('asking for a connection', () => {
-  /** Asks as a page's preload does: with the port the window drew from, and which broker it wants */
-  function ask(near: ReturnType<typeof askingWindow>, target?: string) {
-    connectTerminalViews();
-    openAppWindow().sendPort('terminal:views', near.port, target);
-  }
-
-  it('is joined to the broker the target names', async () => {
-    const [far, near] = [await broker(), askingWindow()];
-    const asked: (string | undefined)[] = [];
-    services.endpoint = (target) => {
-      asked.push(target);
-      return { socket: far.socket, greeting: GREETING, proof: null };
-    };
-    ask(near, '0123456789ab');
-    await far.greeted();
-    far.say(`${HELLO}A`);
-    await near.until(() => near.got.text() === 'A');
-    expect(asked).toEqual(['0123456789ab']);
-  });
-
-  it('is over at once where there is no broker to be joined to', async () => {
-    const near = askingWindow();
-    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
-    services.endpoint = () => {
-      throw new Error('"../elsewhere" is not a relay');
-    };
-    ask(near, '../elsewhere');
-    await near.until(() => near.over() > 0);
-    expect(String(logged.mock.calls)).toContain('is not a relay');
-  });
+/** Asks as a page's preload does: with the port the window drew from, and which broker it wants */
+it('is joined to the broker that the page asks for', async () => {
+  const [far, near] = [broker(), askingWindow()];
+  const asked: (string | undefined)[] = [];
+  services.connect = (target, window) => {
+    asked.push(target);
+    return far.connect(window as TerminalViewWindow);
+  };
+  connectTerminalViews();
+  openAppWindow().sendPort('terminal:views', near.port, '0123456789ab');
+  near.send(7);
+  await far.until(() => far.sent.count() > 0);
+  expect(asked).toEqual(['0123456789ab']);
 });

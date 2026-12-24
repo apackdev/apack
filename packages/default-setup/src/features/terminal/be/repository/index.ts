@@ -24,9 +24,7 @@ export const terminalQueries = {
 
 export const terminalCommands = {
   /** Records a terminal the service started, under the id it took for it (`newId`) */
-  create: (
-    terminal: Pick<Terminal, 'title' | 'shell' | 'cwd' | 'cols' | 'rows' | 'session' | 'target'> & { id: IdOf<'Terminal'> },
-  ): IdOf => {
+  create: (terminal: Pick<Terminal, 'title' | 'shell' | 'cwd' | 'session' | 'recorded' | 'target'> & { id: IdOf<'Terminal'> }): IdOf => {
     return create('Terminal', terminal).id();
   },
 
@@ -37,13 +35,13 @@ export const terminalCommands = {
    * case the offer-and-fall-back rule cannot save: the broker would answer for it and this process would
    * take up a session no terminal is showing.
    */
-  recordSession: (id: IdOf, session: string): void => {
+  recordSession: (id: IdOf, session: string, recorded: boolean): void => {
     if (!query.ids(id).exists()) {
       logger.error(`Terminal ${id} not found`);
       return;
     }
 
-    write(id).setMany({ session });
+    write(id).setMany({ session, recorded });
   },
 
   rename: (id: IdOf, customTitle: string): void => {

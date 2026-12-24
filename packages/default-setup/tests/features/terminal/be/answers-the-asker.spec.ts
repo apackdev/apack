@@ -7,7 +7,6 @@ import { describe, expect, it } from 'vitest';
 import { startApp } from '@apackdev/tools/testing/harness';
 import { recordingBroker } from './_support/recording-broker.ts';
 import { answered } from '../../../_support/asks.ts';
-import { TERMINAL_PALETTES, terminalColors } from '#features/terminal/be/colors.ts';
 import type { TerminalInfo } from '#features/terminal/be/types.ts';
 import { services } from '@apackdev/sdk/services';
 
@@ -46,7 +45,6 @@ describe('creating a terminal', () => {
         rows: 24,
         shell: expect.any(String),
         cwd: expect.any(String),
-        colors: terminalColors(TERMINAL_PALETTES.dark),
       }),
     ]);
     expect(opened, 'the answer, which opens it for the asker').toMatchObject({ id: expect.any(String), title: 'one' });
@@ -55,16 +53,21 @@ describe('creating a terminal', () => {
     ]);
   });
 
-  // A program that asks the terminal for its colours picks a light or a dark theme from the answer
-  it('tells a session the colours of the theme the app is set to', async () => {
+  // A terminal answers no question about its colors, so this is all that a program has to choose between a light and a
+  // dark theme of its own
+  it.each([
+    ['light', '0;15'],
+    ['dark', '15;0'],
+    ['system', '15;0'],
+  ] as const)('tells a shell what the text and the ground are drawn in, where the app is set to %s', async (appearance, told) => {
     mockTerminalSessions();
     const app = await startApp({ systems: ['terminal'] });
     await app.connect();
-    services.settings.set({ kind: 'app' }, ['appearance'], 'light');
+    services.settings.set({ kind: 'app' }, ['appearance'], appearance);
     try {
-      await app.ask('terminal', 'CREATE', { title: 'light' }, { client: WINDOW });
+      await app.ask('terminal', 'CREATE', { title: 'one' }, { client: WINDOW });
       await app.settle();
-      expect(broker.opened.at(-1)!.options.colors).toEqual(terminalColors(TERMINAL_PALETTES.light));
+      expect(broker.opened.at(-1)!.options.env).toMatchObject({ COLORFGBG: told });
     } finally {
       services.settings.reset({ kind: 'app' });
     }

@@ -228,7 +228,7 @@ test('a terminal on a target is drawn and typed at like any other', async ({ app
   await app.openSettings({ kind: 'feature', featureRef: CODE });
   const target = appPage.getByRole('group', { name: 'Add to Terminal targets' });
   await target.getByLabel('Name').fill('elsewhere');
-  await target.getByLabel('Command').fill(`"${broker}" proxy "${far}"`);
+  await target.getByLabel('Command').fill(`"${broker}" proxy --socket "${far}"`);
   await target.getByLabel('Command').press('Enter');
   await expect(appPage.getByRole('button', { name: 'Remove elsewhere' })).toBeVisible();
   await app.navigate(CODE);

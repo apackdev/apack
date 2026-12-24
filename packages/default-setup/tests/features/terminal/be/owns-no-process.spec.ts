@@ -33,35 +33,14 @@ describe('what the broker owning the process removes', () => {
     await app.stop();
   });
 
-  it('writes no row when a terminal is resized (F5)', async () => {
-    recordingBroker({ pidBase: 4242 });
-    const app = await startApp({ systems: ['terminal'] });
-    await app.connect();
-    const id = await openATerminal(app);
-    const before = terminalQueries.byId(id as never)!;
-
-    // A drag produces one of these per observed frame: 24 per action, measured
-    for (let step = 0; step < 24; step++) {
-      await app.ask('terminal', 'RESIZE', { terminalId: id, cols: 80 - step, rows: 24 }, { client: WINDOW });
-    }
-    await app.settle();
-
-    const after = terminalQueries.byId(id as never)!;
-    expect(after.updatedAt, 'twenty-four resizes wrote nothing').toBe(before.updatedAt);
-    expect(after.cols, 'the row keeps the size it was created at, which is a starting point').toBe(80);
-    await app.stop();
-  });
-
-  it('hands its listeners to the service at open, so what a shell does first cannot be dropped (F8)', async () => {
+  it('hears a shell from the moment it opens it, so what it does first cannot be dropped (F8)', async () => {
     const broker = recordingBroker({ pidBase: 4242 });
     const app = await startApp({ systems: ['terminal'] });
     await app.connect();
     await openATerminal(app);
 
-    expect(broker.opened[0]?.listenersGivenAtOpen, 'the listeners came with the open').toBe(true);
-
     // What a program does immediately reaches the surface, with no registration step in between
-    broker.happens('broker-1', { kind: 'clipboard', text: 'copied at once' });
+    broker.happens('broker-1', { kind: 'clipboard', data: 'copied at once' });
     await app.settle();
     const copied = app.emitted('code').filter((event) => event.type === 'terminal.CLIPBOARD');
     expect(copied.map((event) => (event as unknown as { data: { text: string } }).data.text)).toEqual(['copied at once']);
@@ -76,7 +55,7 @@ describe('what the broker owning the process removes', () => {
 
     settingsOf('code').set({ path: ['terminalClipboardWrite'], value: false });
     try {
-      broker.happens('broker-1', { kind: 'clipboard', text: 'not allowed' });
+      broker.happens('broker-1', { kind: 'clipboard', data: 'not allowed' });
       await app.settle();
       expect(app.emitted('code').filter((event) => event.type === 'terminal.CLIPBOARD')).toEqual([]);
     } finally {
@@ -85,18 +64,12 @@ describe('what the broker owning the process removes', () => {
     }
   });
 
-  /**
-   * **A terminal a person looks at is not sent its bytes.** A window draws it from the rows its session
-   * sends, so this service asks for none: a session opened with an output listener would have every byte
-   * cross the app to be thrown away, and be held to the pace of whatever was not reading them.
-   */
-  it('opens a session without asking for its bytes, and tells a window which session to draw', async () => {
+  it('tells a window which session to draw, which it gets from the broker itself', async () => {
     const broker = recordingBroker({ pidBase: 4242 });
     const app = await startApp({ systems: ['terminal'] });
     await app.connect();
     await openATerminal(app);
 
-    expect(broker.opened[0]?.asksForBytes).toBe(false);
     const listed = await answered<TerminalInfo[]>(app.ask('terminal', 'LIST', {}, { client: WINDOW }));
     expect(listed.at(-1)?.session).toBe(broker.opened[0]!.id);
     await app.stop();

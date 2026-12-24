@@ -14,7 +14,6 @@ const CASES: Record<string, { found: string[]; fine: string[] }> = {
       "import { Database } from 'elmdb';",
       "import type { Database } from 'elmdb/binding';",
       "const { Database } = await import('elmdb');",
-      "import { TerminalView } from '@apackdev/terminal-view';",
       "import { _electron } from '@playwright/test';",
       "import { _electron as electron } from '@playwright/test';",
       'const app = await playwright._electron.launch({});',
@@ -28,6 +27,14 @@ const CASES: Record<string, { found: string[]; fine: string[] }> = {
       'const read = (_electron: boolean) => 1;',
       "await app.send('notes', {});",
     ],
+  },
+  'terminal-view': {
+    found: [
+      "import { TerminalView } from '@apackdev/terminal-view';",
+      "import type { Theme } from '@apackdev/terminal-view';",
+      "const { TerminalView } = await import('@apackdev/terminal-view');",
+    ],
+    fine: ["import { terminalPool } from '../utils/terminal-pool.ts';", "import { brokerBinary } from '@apackdev/terminal';"],
   },
   'shared-packages': {
     found: [

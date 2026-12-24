@@ -1,17 +1,18 @@
 // The pool: which session each terminal is drawn from, where it is mounted, and what a host is told.
 //
 // A window draws a terminal with a view of its session. What is this module's own is the bookkeeping
-// around that view — one for a terminal however many hosts show it in turn, a new one when the shell under
-// a terminal is replaced, the fit a pty is told once it has settled — and that is what these drive, over a
+// around that view (one for a terminal however many hosts show it in turn, a new one when the shell under
+// a terminal is replaced, a size the broker is told once it has settled), and that is what these drive, over a
 // stand-in that records what a real view would have been asked.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { sessionNumber } from '@apackdev/sdk/fe';
 import { startFeTestRuntime } from '@apackdev/sdk/testing';
-// oxlint-disable-next-line apack/reserved -- the one module that imports it is what this tests
-import type { Command } from '@apackdev/terminal-view';
+// oxlint-disable-next-line apack/terminal-view -- the one module that imports it is what this tests
+import type { CommandRecord } from '@apackdev/terminal-view';
 
 vi.mock('@apackdev/terminal-view', async () => (await import('../_support/terminal-view.ts')).viewModule());
 
-const { views, lastView, connections, fakeStream } = await import('../_support/terminal-view.ts');
+const { views, lastView, sources, connections, broker, settled, fakeStream } = await import('../_support/terminal-view.ts');
 type FakeStream = ReturnType<typeof fakeStream>;
 const { terminalInfo } = await import('../_support/terminal-host.ts');
 const { terminalPool, loadDrawing, RESIZE_SETTLE_MS, viewSettingsOf } = await import('#features/code/fe/utils/terminal-pool.ts');
@@ -27,47 +28,81 @@ function terminal(fields: Parameters<typeof terminalInfo>[1] = {}) {
   return info;
 }
 const host = () => document.body.appendChild(document.createElement('div'));
+/** Asks for a terminal and waits for what draws it, which is there once its broker has answered for its session */
+async function drawn(info: ReturnType<typeof terminalInfo>) {
+  const entry = terminalPool.ensure(info);
+  await settled();
+  return entry;
+}
+/** A runtime whose connections a case holds the far end of, newest last */
+function streams(): FakeStream[] {
+  const opened: FakeStream[] = [];
+  stopRuntime?.();
+  stopRuntime = startFeTestRuntime({
+    terminalViews: (target) => {
+      const stream = fakeStream(target);
+      opened.push(stream);
+      return stream;
+    },
+  });
+  return opened;
+}
+/** The number a view is drawn from, for the session a terminal names */
+const numberOf = ({ session }: { session?: string }) => sessionNumber(session!);
+/** A session that a broker gave no terminal of these */
+const ANOTHER = { session: '9001-1700000000000' };
 
 beforeEach(() => {
-  stopRuntime = startFeTestRuntime();
+  stopRuntime = startFeTestRuntime({ terminalViews: fakeStream });
   views.length = 0;
+  sources.length = 0;
 });
 afterEach(() => {
   vi.useRealTimers();
+  broker.holds = false;
+  broker.held.clear();
   for (const id of made.splice(0)) terminalPool.dispose(id);
   stopRuntime?.();
   document.body.replaceChildren();
 });
 
 describe('a terminal in the pool', () => {
-  it('is drawn by one view of its session, made once however often it is asked for', () => {
+  it('is drawn by one view of its session, made once however often it is asked for', async () => {
     const info = terminal();
-    const entry = terminalPool.ensure(info);
+    const entry = await drawn(info);
     expect(terminalPool.ensure(info)).toBe(entry);
-    expect(views.map((view) => view.session)).toEqual([info.session]);
+    expect(views.map((view) => view.session)).toEqual([numberOf(info)]);
     expect(lastView().element.dataset.apackTerminal, 'a page cannot find the terminal by its id').toBe(info.id);
   });
 
-  it('is mounted only while a host has it, so a terminal nobody is looking at is sent nothing', () => {
+  it('is mounted only while a host has it, and its broker hears that it is off the screen', async () => {
     const info = terminal();
-    terminalPool.ensure(info);
+    await drawn(info);
+    const { hints } = sources.at(-1)!;
     expect(lastView().mountedIn, 'a view was mounted before any host asked for it').toBeNull();
     expect(terminalPool.isShown(info.id)).toBe(false);
+    expect(hints, 'a terminal nobody has seen holds its session to a size').toEqual([]);
 
     const attachment = terminalPool.attach(info.id, host())!;
     expect(lastView().mountedIn).not.toBeNull();
     expect(terminalPool.isShown(info.id)).toBe(true);
+    expect(hints.at(-1)).toMatchObject({ visible: true });
 
-    expect(attachment.release()).toBe(true);
+    attachment.release();
     expect(lastView().mountedIn).toBeNull();
     expect(terminalPool.isShown(info.id)).toBe(false);
     expect(lastView().disposed, 'letting go of a terminal ended its view').toBe(false);
+    // Until it hears this, a broker fits the terminal to a window that shows it to nobody, and goes on sending it rows
+    expect(hints.at(-1)).toMatchObject({ visible: false });
+
+    terminalPool.attach(info.id, host());
+    expect(hints.at(-1)).toMatchObject({ visible: true });
   });
 
-  it('has the keyboard once a person went to it: at once where it is seen, else as it comes up, and never by itself', () => {
+  it('has the keyboard once a person went to it: at once where it is seen, else as it comes up, and never by itself', async () => {
     const info = terminal();
     terminalPool.focus(info.id);
-    terminalPool.ensure(info);
+    await drawn(info);
     expect(lastView().focused).toBe(0);
     terminalPool.attach(info.id, host());
     expect(lastView().focused).toBe(1);
@@ -85,27 +120,27 @@ describe('a terminal in the pool', () => {
     expect(lastView().focused).toBe(3);
   });
 
-  /**
-   * During a remount the new host attaches before the old one releases. The old one's release must detach
-   * nothing and say so, or it would take the terminal off the screen and tell the backend to drop a fit
-   * the new host had just recorded.
-   */
-  it('goes to the newest host, whose predecessor then lets go of nothing', () => {
+  // During a remount the new host attaches before the old one releases
+  it('goes to the newest host, whose predecessor then lets go of nothing', async () => {
     const info = terminal();
-    terminalPool.ensure(info);
+    await drawn(info);
     const first = terminalPool.attach(info.id, host())!;
     const second = host();
     const taken = terminalPool.attach(info.id, second)!;
 
-    expect(first.release(), 'a host that was taken over from let the terminal go').toBe(false);
-    expect(second.contains(lastView().element), 'the terminal left the host that has it').toBe(true);
-    expect(taken.release()).toBe(true);
-    expect(taken.release(), 'a second release let go again').toBe(false);
+    first.release();
+    expect(second.contains(lastView().element), 'a host that was taken over from let the terminal go').toBe(true);
+    taken.release();
+    expect(second.childElementCount).toBe(0);
+    // The same place shows it again, and a host that let go before has nothing left to let go of
+    terminalPool.attach(info.id, second);
+    taken.release();
+    expect(second.contains(lastView().element)).toBe(true);
   });
 
-  it('is not there to attach to once it has been disposed', () => {
+  it('is not there to attach to once it has been disposed', async () => {
     const info = terminal();
-    terminalPool.ensure(info);
+    await drawn(info);
     terminalPool.dispose(info.id);
     expect(lastView().disposed).toBe(true);
     expect(terminalPool.attach(info.id, host())).toBeNull();
@@ -113,36 +148,104 @@ describe('a terminal in the pool', () => {
 });
 
 describe('a shell replaced under a terminal', () => {
-  it('is drawn by a new view of the new session, in the host the old one was in, and said to be new', () => {
+  it('is drawn by a new view of the new session, in the host the old one was in, and said to be new', async () => {
     const info = terminal();
-    terminalPool.ensure(info);
+    await drawn(info);
     const shown = host();
     terminalPool.attach(info.id, shown);
     const old = lastView();
 
-    terminalPool.describe({ ...info, session: 'the-new-session', pid: 9001, generation: 2 });
+    terminalPool.describe({ ...info, ...ANOTHER, pid: 9001, generation: 2 });
+    await settled();
 
     expect(old.disposed, 'the view of a session that is gone was kept').toBe(true);
-    expect(lastView().session).toBe('the-new-session');
+    expect(sources[0]!.disposed, 'the broker goes on sending what no view draws').toBe(true);
+    expect(lastView().session).toBe(numberOf(ANOTHER));
     expect(shown.contains(lastView().element), 'the new shell is not drawn where the old one was').toBe(true);
     const notice = shown.querySelector<HTMLElement>('[data-terminal-notice="restarted"]');
     expect(notice?.textContent).toContain('pid 9001');
   });
 
-  it('is learned from the list too, which is how a window that was not watching finds out', () => {
+  it('leaves its last screen until the broker has answered for the new one', async () => {
     const info = terminal();
-    terminalPool.ensure(info);
-    terminalPool.syncProcesses([{ ...info, session: 'after-a-restart' }, terminalInfo('pool-unknown')]);
-    expect(views.map((view) => view.session)).toEqual([info.session, 'after-a-restart']);
+    await drawn(info);
+    const shown = host();
+    terminalPool.attach(info.id, shown);
+    const old = lastView();
+
+    broker.holds = true;
+    terminalPool.describe({ ...info, ...ANOTHER });
+    await settled();
+    expect(shown.contains(old.element) && !old.disposed, 'the terminal went blank').toBe(true);
+
+    broker.held.get(numberOf(ANOTHER))!();
+    await settled();
+    expect(old.disposed).toBe(true);
+    expect(shown.contains(lastView().element)).toBe(true);
+  });
+
+  it('is drawn once where it was replaced again before its broker answered, and the answer nobody waits for is let go', async () => {
+    const info = terminal();
+    broker.holds = true;
+    await drawn(info);
+    terminalPool.describe({ ...info, ...ANOTHER });
+    await settled();
+
+    broker.held.get(numberOf(ANOTHER))!();
+    await settled();
+    broker.held.get(numberOf(info))!();
+    await settled();
+
+    expect(views.map((view) => view.session)).toEqual([numberOf(ANOTHER)]);
+    expect(sources.map(({ sessionId, disposed }) => [sessionId, disposed])).toEqual([
+      [numberOf(ANOTHER), false],
+      [numberOf(info), true],
+    ]);
+  });
+
+  it('is drawn nowhere when its terminal was closed before the broker answered', async () => {
+    const info = terminal();
+    broker.holds = true;
+    await drawn(info);
+    terminalPool.dispose(info.id);
+
+    broker.held.get(numberOf(info))!();
+    await settled();
+
+    expect(views).toEqual([]);
+    expect(sources.map(({ disposed }) => disposed)).toEqual([true]);
+  });
+
+  it('is learned from the list too, which is how a window that was not watching finds out', async () => {
+    const info = terminal();
+    await drawn(info);
+    terminalPool.syncProcesses([{ ...info, ...ANOTHER }, terminalInfo('pool-unknown')]);
+    await settled();
+    expect(views.map((view) => view.session)).toEqual([numberOf(info), numberOf(ANOTHER)]);
 
     // The same session again is the same shell: nothing is replaced
-    terminalPool.syncProcesses([{ ...info, session: 'after-a-restart' }]);
+    terminalPool.syncProcesses([{ ...info, ...ANOTHER }]);
+    await settled();
     expect(views).toHaveLength(2);
   });
 
-  it('that ended and was kept says so over the screen it left, and has no view once it is listed without a session', () => {
+  it('begins at the end of its output, wherever the one before it was scrolled to', async () => {
     const info = terminal();
-    terminalPool.ensure(info);
+    await drawn(info);
+    const heard: boolean[] = [];
+    terminalPool.attach(info.id, host(), { onFollowingChange: (following) => heard.push(following) });
+    lastView().reportFollowing(false);
+
+    terminalPool.describe({ ...info, ...ANOTHER });
+    await settled();
+
+    expect(heard).toEqual([true, false, true]);
+    expect(terminalPool.isFollowingOutput(info.id)).toBe(true);
+  });
+
+  it('that ended and was kept says so over the screen it left, and has no view once it is listed without a session', async () => {
+    const info = terminal();
+    await drawn(info);
     const shown = host();
     terminalPool.attach(info.id, shown);
 
@@ -154,9 +257,9 @@ describe('a shell replaced under a terminal', () => {
     expect(shown.querySelector('[data-terminal-notice="ended"]')?.textContent).toContain('a signal');
   });
 
-  it('that had already ended when the window first saw it is said to have', () => {
+  it('that had already ended when the window first saw it is said to have', async () => {
     const info = terminal({ session: undefined, active: false, exited: { code: 2 } });
-    terminalPool.ensure(info);
+    await drawn(info);
     const shown = host();
     terminalPool.attach(info.id, shown);
     expect(views, 'a view was made of a terminal with no session').toEqual([]);
@@ -164,142 +267,125 @@ describe('a shell replaced under a terminal', () => {
   });
 });
 
-describe('the output of a command, folded away', () => {
-  it('is one header row where the output starts, folded again when the view is made again, and never while it is still arriving', () => {
-    const info = terminal();
-    terminalPool.ensure(info);
-    const attachment = terminalPool.attach(info.id, host(), {})!;
-    const view = views.filter((candidate) => candidate.session === info.session).at(-1)!;
-    const done = {
-      id: 4,
-      command: 'make',
-      cwd: null,
-      startedMs: null,
-      finishedMs: null,
-      outcome: { kind: 'exited', code: 0 },
-      prompt: 0,
-      output: 1,
-      end: 9,
-    };
-    const running = {
-      id: 5,
-      command: 'tail -f',
-      cwd: null,
-      startedMs: null,
-      finishedMs: null,
-      outcome: { kind: 'running' },
-      prompt: 9,
-      output: 10,
-      end: null,
-    };
-    // The view holds the commands before it tells a host of them, as it does
-    view.commands = [done, running] as never;
-    view.options.onCommands?.([done, running] as never);
-
-    attachment.setFolded(done as never, true);
-    attachment.setFolded(running as never, true);
-    expect(attachment.isFolded(done as never)).toBe(true);
-    expect(view.folds).toEqual([{ first: 1, last: 8 }]);
-
-    attachment.setFolded(done as never, false);
-    expect(view.folds).toEqual([]);
-  });
+/** A command the shell marked, as the view holds it: one that succeeded, but for what a case says of it */
+const command = (id: number, fields: Partial<CommandRecord> = {}): CommandRecord => ({
+  id,
+  command: 'make',
+  cwd: null,
+  startedMs: 1,
+  finishedMs: 2,
+  outcome: { kind: 'exited', code: 0 },
+  promptLine: 0,
+  outputLine: 1,
+  endLine: 9,
+  ...fields,
 });
+/** The view holds the commands before it tells a host of them, as it does */
+const marks = (view: ReturnType<typeof lastView>, commands: CommandRecord[]) => {
+  view.commands = commands;
+  view.options.onCommands?.(commands);
+};
 
-describe('folds that overlap', () => {
-  it('reach the view as the earlier one alone, since the view refuses an overlap and a command callback must not throw', () => {
+describe('the output of a command, folded away', () => {
+  it('is one header row where the output starts, and never while it is still arriving', async () => {
     const info = terminal();
-    terminalPool.ensure(info);
-    const attachment = terminalPool.attach(info.id, host(), {})!;
-    const view = views.filter((candidate) => candidate.session === info.session).at(-1)!;
-    const first = {
-      id: 6,
-      command: 'a',
-      cwd: null,
-      startedMs: null,
-      finishedMs: null,
-      outcome: { kind: 'exited', code: 0 },
-      prompt: 0,
-      output: 1,
-      end: 9,
-    };
-    const overlapping = {
-      id: 7,
-      command: 'b',
-      cwd: null,
-      startedMs: null,
-      finishedMs: null,
-      outcome: { kind: 'exited', code: 0 },
-      prompt: 5,
-      output: 5,
-      end: 12,
-    };
-    view.commands = [first, overlapping] as never;
-    view.options.onCommands?.([first, overlapping] as never);
+    await drawn(info);
+    const attachment = terminalPool.attach(info.id, host())!;
+    const done = command(4);
+    const running = command(6, { outcome: { kind: 'running' }, finishedMs: null, promptLine: 9, outputLine: 10, endLine: null });
+    marks(lastView(), [done, running]);
+
+    attachment.setFolded(done, true);
+    attachment.setFolded(running, true);
+    expect(attachment.isFolded(done)).toBe(true);
+    expect(lastView().folds).toEqual([{ first: 1, last: 8 }]);
+
+    attachment.setFolded(done, false);
+    expect(lastView().folds).toEqual([]);
+  });
+
+  it('is folded in the view that is made again for the same shell, and in none of the shell that replaced it', async () => {
+    terminalPool.disposeAll();
+    const opened = streams();
+    const info = terminal();
+    await drawn(info);
+    const attachment = terminalPool.attach(info.id, host())!;
+    marks(lastView(), [command(4)]);
+    attachment.setFolded(command(4), true);
+
+    opened[0]!.answer();
+    opened[0]!.drop();
+    await settled();
+    marks(lastView(), [command(4)]);
+    expect(views).toHaveLength(2);
+    expect(lastView().folds).toEqual([{ first: 1, last: 8 }]);
+
+    // Its command with that number is another one
+    terminalPool.describe({ ...info, ...ANOTHER });
+    await settled();
+    marks(lastView(), [command(4)]);
+    expect(views).toHaveLength(3);
+    expect(lastView().folds).toEqual([]);
+    expect(attachment.isFolded(command(4))).toBe(false);
+  });
+
+  it('is the earlier of two that overlap, since the view refuses an overlap and a command callback must not throw', async () => {
+    const info = terminal();
+    await drawn(info);
+    const attachment = terminalPool.attach(info.id, host())!;
+    const first = command(6);
+    const overlapping = command(8, { promptLine: 5, outputLine: 5, endLine: 12 });
+    marks(lastView(), [first, overlapping]);
 
     expect(() => {
-      attachment.setFolded(first as never, true);
-      attachment.setFolded(overlapping as never, true);
+      attachment.setFolded(first, true);
+      attachment.setFolded(overlapping, true);
     }).not.toThrow();
-    expect(view.folds).toEqual([{ first: 1, last: 8 }]);
+    expect(lastView().folds).toEqual([{ first: 1, last: 8 }]);
   });
 });
 
 describe('the commands of a terminal, as its host draws them', () => {
-  it('are heard by the host as the shell marks them, and running one again types its text and Enter', () => {
+  it('are heard by the host as the shell marks them, and running one again types its text and Enter', async () => {
     const info = terminal();
-    terminalPool.ensure(info);
+    await drawn(info);
     const heard: number[][] = [];
     const attachment = terminalPool.attach(info.id, host(), {
       onCommands: (commands) => {
-        heard.push(commands.map((command) => command.id));
+        heard.push(commands.map(({ id }) => id));
       },
     })!;
-    const view = views.filter((candidate) => candidate.session === info.session).at(-1)!;
-    view.options.onCommands?.([
-      {
-        id: 3,
-        command: 'make',
-        cwd: null,
-        startedMs: null,
-        finishedMs: null,
-        outcome: { kind: 'exited', code: 2 },
-        prompt: 0,
-        output: 1,
-        end: 2,
-      },
-    ] as never);
-    expect(heard).toEqual([[3]]);
+    marks(lastView(), [command(4, { outcome: { kind: 'exited', code: 2 } })]);
+    expect(heard).toEqual([[4]]);
 
     attachment.rerun('make');
-    expect(view.typed).toEqual(['make\r']);
+    expect(lastView().typed).toEqual(['make\r']);
   });
 
   it("has one command's output copied on request, by that command", async () => {
     const info = terminal();
-    terminalPool.ensure(info);
-    const attachment = terminalPool.attach(info.id, host(), {})!;
-    const view = views.filter((candidate) => candidate.session === info.session).at(-1)!;
-    expect(await attachment.copyCommand({ id: 9 } as never)).toBe(true);
-    expect(view.copiedCommands).toEqual([9]);
+    await drawn(info);
+    const attachment = terminalPool.attach(info.id, host())!;
+    expect(await attachment.copyCommand(command(8))).toBe(true);
+    expect(lastView().copiedCommands).toEqual([8]);
   });
 });
 
 describe('whether a selection is copied as the pointer is let go', () => {
-  it('is given to every view, the ones already up as well as those made after it is set', () => {
+  it('is given to every view, the ones already up as well as those made after it is set', async () => {
     const up = terminal();
-    terminalPool.ensure(up);
-    const viewOf = (session: string | undefined) => views.filter((view) => view.session === session).at(-1)!;
+    await drawn(up);
+    const viewOf = (info: typeof up) => views.filter((view) => view.session === numberOf(info)).at(-1)!;
     try {
       terminalPool.setCopyOnSelect(true);
-      expect(viewOf(up.session).copyOnSelect, 'a view already up was not told').toBe(true);
+      expect(viewOf(up).copyOnSelect, 'a view already up was not told').toBe(true);
 
       const later = terminal();
-      terminalPool.ensure(later);
-      expect(viewOf(later.session).options.copyOnSelect, 'a view made after was not given it').toBe(true);
+      await drawn(later);
+      expect(viewOf(later).options.copyOnSelect, 'a view made after was not given it').toBe(true);
 
       terminalPool.setCopyOnSelect(false);
-      expect(viewOf(up.session).copyOnSelect).toBe(false);
+      expect(viewOf(up).copyOnSelect).toBe(false);
     } finally {
       terminalPool.setCopyOnSelect(false);
     }
@@ -307,9 +393,9 @@ describe('whether a selection is copied as the pointer is let go', () => {
 });
 
 describe('the cursor and link settings a view is made with', () => {
-  it("are the defaults until a setting says otherwise: a hollow inactive cursor and declared links, and no blink of the view's own", () => {
+  it("are the defaults until a setting says otherwise: a hollow inactive cursor and declared links, and no blink of the view's own", async () => {
     const info = terminal();
-    terminalPool.ensure(info);
+    await drawn(info);
     expect(lastView().options.cursorInactive).toBe('hollow');
     expect(lastView().options, 'a view draws the blink its session says').not.toHaveProperty('cursorBlink');
     expect(lastView().options.linkPreview, 'the link preview a view is made with, unset').toBe('osc8');
@@ -327,11 +413,11 @@ describe('the cursor and link settings a view is made with', () => {
     expect(viewSettingsOf(undefined)).toEqual({ cursorInactive: 'hollow', linkPreview: 'osc8' });
   });
 
-  it('reach a view made after they are set, from the constructor', () => {
+  it('reach a view made after they are set, from the constructor', async () => {
     try {
       terminalPool.setViewSettings({ cursorInactive: 'bar', linkPreview: 'all' });
       const info = terminal();
-      terminalPool.ensure(info);
+      await drawn(info);
       expect(lastView().options).toMatchObject({ cursorInactive: 'bar', linkPreview: 'all' });
     } finally {
       terminalPool.setViewSettings(viewSettingsOf(undefined));
@@ -345,89 +431,88 @@ describe('the cursor and link settings a view is made with', () => {
   it.each([
     ['cursorInactive', { cursorInactive: 'bar' as const }, 'setCursorInactive', 'bar'],
     ['linkPreview', { linkPreview: 'all' as const }, 'setLinkPreview', 'all'],
-  ])('changing %s calls its setter on a drawn view and keeps that view', (_name, change, setter, value) => {
+  ])('changing %s calls its setter on a drawn view and keeps that view', async (_name, change, setter, value) => {
     const info = terminal();
-    terminalPool.ensure(info);
+    await drawn(info);
     const container = host();
-    const attachment = terminalPool.attach(info.id, container)!;
+    terminalPool.attach(info.id, container);
     const before = lastView();
-    const drawn = views.length;
+    const viewsBefore = views.length;
     const mounts = before.mounts;
 
     try {
       terminalPool.setViewSettings({ ...viewSettingsOf(undefined), ...change });
       expect(before.settingChanges).toEqual([{ setter, value }]);
       expect(lastView(), 'the view was made again').toBe(before);
-      expect(views.length, 'a view was made').toBe(drawn);
+      expect(views.length, 'a view was made').toBe(viewsBefore);
       expect(before.disposed, 'the view was disposed').toBe(false);
       expect(before.mounts, 'the view was mounted again').toBe(mounts);
       expect(container.contains(before.element), 'the view left its host').toBe(true);
-      expect(attachment.release()).toBe(true);
     } finally {
       terminalPool.setViewSettings(viewSettingsOf(undefined));
     }
   });
 
-  it('call no setter for a setting that does not change', () => {
+  it('call no setter for a setting that does not change', async () => {
     const info = terminal();
-    terminalPool.ensure(info);
+    await drawn(info);
     const before = lastView();
     terminalPool.setViewSettings(viewSettingsOf(undefined));
     expect(before.settingChanges).toEqual([]);
     expect(lastView()).toBe(before);
   });
 
-  it('do not remake a view when they do not change', () => {
+  it('do not remake a view when they do not change', async () => {
     const info = terminal();
-    terminalPool.ensure(info);
+    await drawn(info);
     const before = lastView();
     terminalPool.setViewSettings(viewSettingsOf(undefined));
     expect(lastView()).toBe(before);
   });
 });
 
-describe('what a host is told', () => {
-  it('is the fit once it has settled, so a drag is one resize of the pty and not one a frame', async () => {
-    vi.useFakeTimers();
-    const info = terminal();
-    terminalPool.ensure(info);
-    const sizes: unknown[] = [];
-    terminalPool.attach(info.id, host(), {
-      onResize: (size) => {
-        sizes.push(size);
-      },
-    });
+describe('the room a terminal has', () => {
+  /** What the broker was told of the last view's size, in columns, and whether it is seen */
+  const told = () => sources.at(-1)!.hints.map(({ size, visible }) => [size.cols, visible]);
 
-    lastView().reportFit(100, 30);
-    expect(sizes, 'the first fit waited').toEqual([{ cols: 100, rows: 30, cellWidth: 8, cellHeight: 16 }]);
+  it('is told once it has settled, so a drag is one resize of the pty and not one a frame', async () => {
+    const info = terminal();
+    await drawn(info);
+    vi.useFakeTimers();
+    terminalPool.attach(info.id, host());
+    expect(told(), 'the first size waited').toEqual([[80, true]]);
 
     for (let cols = 101; cols <= 120; cols += 1) lastView().reportFit(cols, 30);
-    expect(sizes, 'fits inside the settling window were sent as they came').toHaveLength(1);
+    expect(told(), 'sizes inside the settling window were sent as they came').toHaveLength(1);
     await vi.advanceTimersByTimeAsync(RESIZE_SETTLE_MS);
-    expect(sizes.at(-1), 'the fit it settled on is not the one that was sent').toMatchObject({ cols: 120, rows: 30 });
-    expect(sizes).toHaveLength(2);
+    expect(told(), 'the size it settled on is not the one that was sent').toEqual([
+      [80, true],
+      [120, true],
+    ]);
+    await vi.advanceTimersByTimeAsync(RESIZE_SETTLE_MS * 2);
+    expect(told(), 'a size that stays was told again').toHaveLength(2);
   });
 
-  it('is nothing once it has let go, even of a fit that was still settling', async () => {
-    vi.useFakeTimers();
+  it('is none as soon as nobody sees it, whatever was still settling', async () => {
     const info = terminal();
-    terminalPool.ensure(info);
-    const sizes: unknown[] = [];
-    const attachment = terminalPool.attach(info.id, host(), {
-      onResize: (size) => {
-        sizes.push(size);
-      },
-    })!;
-    lastView().reportFit(100, 30);
+    await drawn(info);
+    vi.useFakeTimers();
+    const attachment = terminalPool.attach(info.id, host())!;
     lastView().reportFit(110, 30);
     attachment.release();
+    expect(told()).toEqual([
+      [80, true],
+      [110, false],
+    ]);
     await vi.advanceTimersByTimeAsync(RESIZE_SETTLE_MS * 2);
-    expect(sizes).toHaveLength(1);
+    expect(told(), 'a size held back was told for a terminal that is off the screen').toHaveLength(2);
   });
+});
 
-  it('is whether the terminal is following its output, starting from where the last host left it', () => {
+describe('what a host is told', () => {
+  it('is whether the terminal is following its output, starting from where the last host left it', async () => {
     const info = terminal();
-    terminalPool.ensure(info);
+    await drawn(info);
     const heard: boolean[] = [];
     const first = terminalPool.attach(info.id, host(), {
       onFollowingChange: (following) => {
@@ -450,7 +535,7 @@ describe('what a host is told', () => {
 
   it('reaches the view for everything else a host can ask of a terminal', async () => {
     const info = terminal();
-    terminalPool.ensure(info);
+    await drawn(info);
     const selected: boolean[] = [];
     const attachment = terminalPool.attach(info.id, host(), {
       onSelectionChange: (has) => {
@@ -476,7 +561,7 @@ describe('what a host is told', () => {
 
 it('takes Escape as no to a paste that would run, and keeps it from the rest of the window', async () => {
   const info = terminal();
-  terminalPool.ensure(info);
+  await drawn(info);
   const mountedIn = host();
   terminalPool.attach(info.id, mountedIn);
   const answered = lastView().options.confirmPaste!('one\ntwo');
@@ -496,7 +581,7 @@ describe('finding text in a terminal', () => {
 
   it('asks the session, says which match of how many, and steps through them', async () => {
     const info = terminal();
-    terminalPool.ensure(info);
+    await drawn(info);
     const mountedIn = host();
     const attachment = terminalPool.attach(info.id, mountedIn)!;
     const view = lastView();
@@ -525,7 +610,7 @@ describe('finding text in a terminal', () => {
 
   it('announces the count, matches the case the person asked for, and says 1000+ past the thousand it holds', async () => {
     const info = terminal();
-    terminalPool.ensure(info);
+    await drawn(info);
     const mountedIn = host();
     const attachment = terminalPool.attach(info.id, mountedIn)!;
     const view = lastView();
@@ -559,7 +644,7 @@ describe('finding text in a terminal', () => {
 
   it('says a search that stopped short found none in the newest output, and counts what it did find as not all there may be', async () => {
     const info = terminal();
-    terminalPool.ensure(info);
+    await drawn(info);
     const mountedIn = host();
     const attachment = terminalPool.attach(info.id, mountedIn)!;
     const view = lastView();
@@ -592,7 +677,7 @@ describe('finding text in a terminal', () => {
 
   it('counts again when output changes what was found, while the bar is open', async () => {
     const info = terminal();
-    terminalPool.ensure(info);
+    await drawn(info);
     const mountedIn = host();
     const attachment = terminalPool.attach(info.id, mountedIn)!;
     const view = lastView();
@@ -616,7 +701,7 @@ describe('finding text in a terminal', () => {
 
   it('closes on Escape, with nothing left marked and the terminal typed at again', async () => {
     const info = terminal();
-    terminalPool.ensure(info);
+    await drawn(info);
     const mountedIn = host();
     const attachment = terminalPool.attach(info.id, mountedIn)!;
     const view = lastView();
@@ -634,9 +719,9 @@ describe('finding text in a terminal', () => {
     expect(mountedIn.querySelectorAll('[data-terminal-find]')).toHaveLength(1);
   });
 
-  it("opens on the app's key and leaves the shell's own Control-F to the shell", () => {
+  it("opens on the app's key and leaves the shell's own Control-F to the shell", async () => {
     const info = terminal();
-    terminalPool.ensure(info);
+    await drawn(info);
     const mountedIn = host();
     terminalPool.attach(info.id, mountedIn);
     const key = (init: KeyboardEventInit) => lastView().options.onKey!(new KeyboardEvent('keydown', { code: 'KeyF', ...init }));
@@ -649,9 +734,9 @@ describe('finding text in a terminal', () => {
 });
 
 describe('what a program printed', () => {
-  it("opens as the file it names: against the shell's directory, at the line and column a compiler put after it", () => {
+  it("opens as the file it names: against the shell's directory, at the line and column a compiler put after it", async () => {
     const info = terminal({ cwd: '/work/app' });
-    terminalPool.ensure(info);
+    await drawn(info);
     const opened: Array<[string, { line: number; column: number } | undefined]> = [];
     terminalPool.attach(info.id, host(), {
       onOpenPath: (path, at) => {
@@ -671,9 +756,9 @@ describe('what a program printed', () => {
     ]);
   });
 
-  it('opens against the directory the shell is in now, which the surface says as it changes', () => {
+  it('opens against the directory the shell is in now, which the surface says as it changes', async () => {
     const info = terminal({ cwd: '/work/app' });
-    terminalPool.ensure(info);
+    await drawn(info);
     const opened: string[] = [];
     terminalPool.attach(info.id, host(), {
       onOpenPath: (path) => {
@@ -687,191 +772,192 @@ describe('what a program printed', () => {
     expect(opened).toEqual(['/work/app/sub/src/a.ts']);
   });
 
-  it('keeps the screen of a shell that ended, and is drawn as ended by a host that mounts it later', () => {
+  it('keeps the screen of a shell that ended, and is drawn as ended by a host that mounts it later', async () => {
     const info = terminal();
-    terminalPool.ensure(info);
-    const drawn = lastView();
+    await drawn(info);
+    const view = lastView();
     // As the list has a terminal whose shell ended: no session, and what it ended with
     const { session: _gone, ...rest } = info;
     const ended = { ...rest, active: false, exited: { code: 1 } };
 
     terminalPool.describe(ended);
-    expect(drawn.disposed, 'the last thing the shell said was taken off the screen').toBe(false);
+    expect(view.disposed, 'the last thing the shell said was taken off the screen').toBe(false);
 
     // Another terminal ends before any host in this window has shown it
     const other = terminal();
     const { session: _other, ...otherRest } = other;
     terminalPool.describe({ ...otherRest, active: false, exited: { code: 1 } });
     const before = views.length;
-    const entry = terminalPool.ensure(other);
+    const entry = await drawn(other);
     expect(views.length, 'a view was made for a session the broker has forgotten').toBe(before);
     expect(entry.notice.dataset.terminalNotice).toBe('ended');
   });
 
   it('is copied as the output of the last command that finished', async () => {
     const info = terminal();
-    terminalPool.ensure(info);
+    await drawn(info);
     const attachment = terminalPool.attach(info.id, host())!;
     const view = lastView();
     expect(attachment.hasCommands()).toBe(false);
     expect(await attachment.copyLastOutput(), 'a shell that marks no commands had one to copy').toBe(false);
 
-    const command = (id: number, outcome: Command['outcome']): Command => ({
-      id,
-      command: `c${id}`,
-      cwd: null,
-      startedMs: 1,
-      finishedMs: outcome.kind === 'running' ? null : id * 4,
-      outcome,
-      prompt: id * 10,
-      output: id * 10 + 1,
-      end: null,
-    });
     // However a command ended, and whoever said so, it has printed all it will: only one still running has not
-    view.commands = [command(1, { kind: 'exited', code: 0 }), command(2, { kind: 'claimed', code: null }), command(3, { kind: 'running' })];
+    view.commands = [command(2), command(4, { outcome: { kind: 'claimed', code: null } }), command(6, { outcome: { kind: 'running' } })];
     expect(attachment.hasCommands()).toBe(true);
     expect(await attachment.copyLastOutput()).toBe(true);
     // The one still running has printed only part of what it will
-    expect(view.selectedOutputs).toEqual([2]);
+    expect(view.selectedOutputs).toEqual([4]);
     expect(view.copies).toBe(1);
   });
 });
 
 describe("the window's connection to the broker", () => {
-  it('is one for every terminal it draws, and closed when the surface lets all of them go', () => {
-    const before = { ...connections };
-    terminalPool.disposeAll();
-    const closedBefore = connections.closed;
-    terminalPool.ensure(terminal());
-    terminalPool.ensure(terminal());
-    expect(connections.opened - before.opened, 'each terminal opened a connection of its own').toBe(1);
-
-    terminalPool.disposeAll();
-    expect(connections.closed - closedBefore).toBe(1);
-    expect(views.every((view) => view.disposed)).toBe(true);
-    made.length = 0;
-  });
-
-  it('is one for each broker its terminals are on, asked for by the target a terminal names', () => {
-    // A stream that says which broker it was asked for, where the default one is to none at all
-    stopRuntime?.();
-    stopRuntime = startFeTestRuntime({
-      terminalViews: (target) => Object.assign({ send() {}, onData: () => () => {}, onClose: () => () => {}, close() {} }, { target }),
-    });
-    const before = connections.opened;
-    terminalPool.ensure(terminal());
-    terminalPool.ensure(terminal({ target: { id: 'tt_1', label: 'devbox', key: 'aaaaaaaaaaaa' } }));
-    terminalPool.ensure(terminal({ target: { id: 'tt_1', label: 'devbox', key: 'aaaaaaaaaaaa' } }));
-    terminalPool.ensure(terminal({ target: { id: 'tt_2', label: 'box', key: 'bbbbbbbbbbbb' } }));
-    expect(connections.opened - before, 'two terminals on one target each opened a connection to it').toBe(3);
-    expect(connections.targets.slice(-3)).toEqual([undefined, 'aaaaaaaaaaaa', 'bbbbbbbbbbbb']);
-  });
-
-  /** A runtime whose connections this case holds the far end of, newest last */
-  function streams(): FakeStream[] {
-    const opened: FakeStream[] = [];
-    stopRuntime?.();
-    stopRuntime = startFeTestRuntime({
-      terminalViews: (target) => {
-        const stream = fakeStream(target);
-        opened.push(stream);
-        return stream;
-      },
-    });
-    return opened;
-  }
-
-  it('has its socket closed when the surface lets every terminal go', () => {
+  it('is one for every terminal it draws, and closed when the surface lets all of them go', async () => {
     terminalPool.disposeAll();
     const opened = streams();
-    terminalPool.ensure(terminal());
+    await drawn(terminal());
+    await drawn(terminal());
+    expect(opened, 'each terminal opened a connection of its own').toHaveLength(1);
 
     terminalPool.disposeAll();
-
     expect(
       opened.map((stream) => stream.closed),
       'the views were ended and the socket under them left open',
     ).toEqual([1]);
+    expect(views.every((view) => view.disposed)).toBe(true);
     made.length = 0;
   });
 
-  it('is made again, once, when one that had been answering ends, and each terminal is drawn over the new one', () => {
+  it('is one for each broker its terminals are on, asked for by the target a terminal names', async () => {
+    terminalPool.disposeAll();
+    const opened = streams();
+    const before = connections.length;
+    await drawn(terminal());
+    await drawn(terminal({ target: { id: 'tt_1', label: 'devbox', key: 'aaaaaaaaaaaa' } }));
+    await drawn(terminal({ target: { id: 'tt_1', label: 'devbox', key: 'aaaaaaaaaaaa' } }));
+    await drawn(terminal({ target: { id: 'tt_2', label: 'box', key: 'bbbbbbbbbbbb' } }));
+    expect(opened, 'two terminals on one target each opened a connection to it').toHaveLength(3);
+    expect(connections.slice(before)).toEqual([undefined, 'aaaaaaaaaaaa', 'bbbbbbbbbbbb']);
+  });
+
+  it('is made again, once, when one that had been answering ends, and each terminal is drawn over the new one', async () => {
     terminalPool.disposeAll();
     const opened = streams();
     const info = terminal();
-    terminalPool.ensure(info);
+    await drawn(info);
     terminalPool.attach(info.id, host());
     opened[0]!.answer();
     const first = lastView();
 
+    broker.holds = true;
     opened[0]!.drop();
-
+    await settled();
     expect(opened, 'the terminal was left on a connection that had ended').toHaveLength(2);
+    expect(first.mountedIn, 'the terminal went blank until the new connection answered').not.toBeNull();
+
+    broker.held.get(numberOf(info))!();
+    await settled();
     expect(first.disposed).toBe(true);
     expect(lastView()).not.toBe(first);
-    expect(lastView().session).toBe(info.session);
+    expect(lastView().session).toBe(numberOf(info));
     expect(lastView().mountedIn, 'the terminal a host was showing was drawn again nowhere').not.toBeNull();
   });
 
-  it('is made again only once until someone shows the terminal again, however often the far side answers and leaves', () => {
+  it('is made again only once until someone shows the terminal again, however often the far side answers and leaves', async () => {
     terminalPool.disposeAll();
     const opened = streams();
     const info = terminal();
-    const entry = terminalPool.ensure(info);
+    const entry = await drawn(info);
     const shown = host();
     terminalPool.attach(info.id, shown);
 
     opened[0]!.answer();
     opened[0]!.drop();
+    await settled();
     opened[1]!.answer();
     opened[1]!.drop();
+    await settled();
 
     expect(opened, 'a peer that answers and leaves was asked for a third time').toHaveLength(2);
     expect(entry.notice.dataset.terminalNotice).toBe('unreachable');
 
     // A person showing it again is a reason to try
     terminalPool.attach(info.id, host());
+    await settled();
     expect(opened).toHaveLength(3);
     expect(entry.notice.style.display).toBe('none');
   });
 
-  it('is not asked for again when it ends without ever having answered, and the terminal says it cannot be reached', () => {
+  it('is not asked for again when it ends without ever having answered, and the terminal says it cannot be reached', async () => {
     terminalPool.disposeAll();
     const opened = streams();
     const info = terminal();
-    const entry = terminalPool.ensure(info);
+    const entry = await drawn(info);
 
     opened[0]!.drop();
+    await settled();
 
     expect(opened, 'a broker that is not there was asked again').toHaveLength(1);
     expect(entry.notice.dataset.terminalNotice).toBe('unreachable');
     expect(entry.notice.style.display).toBe('block');
   });
+
+  it('leaves a terminal whose shell has ended as it was when it ends, screen and all', async () => {
+    terminalPool.disposeAll();
+    const opened = streams();
+    const info = terminal();
+    const entry = await drawn(info);
+    const shown = host();
+    terminalPool.attach(info.id, shown);
+    const { session: _gone, ...rest } = info;
+    terminalPool.describe({ ...rest, active: false, exited: { code: 1 } });
+    terminalPool.noteExit(info.id, 1);
+
+    opened[0]!.drop();
+    await settled();
+
+    expect(shown.contains(lastView().element) && !lastView().disposed, 'what its shell last said was taken off the screen').toBe(true);
+    expect(entry.notice.dataset.terminalNotice).toBe('ended');
+  });
+});
+
+describe('the pictures of the terminals', () => {
+  it('are held once for the window, and let go with the last of what draws them', async () => {
+    terminalPool.disposeAll();
+    await drawn(terminal());
+    await drawn(terminal());
+    const caches = views.map((view) => view.options.imageCache as unknown as { disposed: boolean });
+    expect(caches[0]).toBe(caches[1]);
+    expect(caches[0]!.disposed).toBe(false);
+
+    terminalPool.disposeAll();
+    expect(caches[0]!.disposed).toBe(true);
+    made.length = 0;
+  });
 });
 
 describe('a host mounted with a terminal as it was', () => {
-  it('draws the shell the surface last described, not the one the host was made with', () => {
+  it('draws the shell the surface last described, not the one the host was made with', async () => {
     const before = terminal();
-    terminalPool.ensure(before);
+    await drawn(before);
     // The shell under it was replaced while a tab went on holding the terminal as it was
-    const now = { ...before, session: `${before.session}-next`, pid: 4242, generation: 2 };
-    terminalPool.describe(now);
-    const drawn = lastView();
+    terminalPool.describe({ ...before, ...ANOTHER, pid: 4242, generation: 2 });
+    await settled();
+    const current = lastView();
 
-    terminalPool.ensure(before);
+    await drawn(before);
 
-    expect(lastView(), "a host mounting with what it was made with replaced the running shell's view").toBe(drawn);
-    expect(lastView().session).toBe(now.session);
+    expect(lastView(), "a host mounting with what it was made with replaced the running shell's view").toBe(current);
+    expect(lastView().session).toBe(numberOf(ANOTHER));
   });
 
-  it('draws the shell every terminal was last listed with, for a terminal no host had shown yet', () => {
+  it('draws the shell every terminal was last listed with, for a terminal no host had shown yet', async () => {
     const before = terminal();
-    const now = { ...before, session: `${before.session}-next`, pid: 4243 };
-    terminalPool.syncProcesses([now]);
+    terminalPool.syncProcesses([{ ...before, ...ANOTHER, pid: 4243 }]);
 
-    terminalPool.ensure(before);
+    await drawn(before);
 
-    expect(lastView().session).toBe(now.session);
+    expect(lastView().session).toBe(numberOf(ANOTHER));
   });
 });
 
@@ -890,11 +976,11 @@ describe('a path a program printed', () => {
 describe('a link a program printed', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it("goes to the main process under the terminal's own policy, whether it was detected or declared", () => {
+  it("goes to the main process under the terminal's own policy, whether it was detected or declared", async () => {
     const openTerminalLink = vi.fn(async () => true);
     vi.stubGlobal('electronAPI', { shell: { openTerminalLink } });
     const info = terminal();
-    terminalPool.ensure(info);
+    await drawn(info);
     const opened: string[] = [];
     terminalPool.attach(info.id, host(), {
       onOpenPath: (path) => {
@@ -911,11 +997,11 @@ describe('a link a program printed', () => {
     expect(opened, 'a link was opened as a file').toEqual([]);
   });
 
-  it('a path still goes to the file opener and not to the link bridge', () => {
+  it('a path still goes to the file opener and not to the link bridge', async () => {
     const openTerminalLink = vi.fn(async () => true);
     vi.stubGlobal('electronAPI', { shell: { openTerminalLink } });
     const info = terminal({ cwd: '/work/app' });
-    terminalPool.ensure(info);
+    await drawn(info);
     const opened: string[] = [];
     terminalPool.attach(info.id, host(), {
       onOpenPath: (path) => {
@@ -931,13 +1017,13 @@ describe('a link a program printed', () => {
 });
 
 describe('the shared renderer clock', () => {
-  it('is omitted from TerminalView when the host runtime binds no clock', () => {
+  it('is omitted from TerminalView when the host runtime binds no clock', async () => {
     const info = terminal();
-    terminalPool.ensure(info);
+    await drawn(info);
     expect(lastView().options.clock).toBeUndefined();
   });
 
-  it('passes the bound host clock to TerminalView and disposes views before the clock closes', () => {
+  it('passes the bound host clock to TerminalView and disposes views before the clock closes', async () => {
     let waiting = 0;
     let closed = false;
     const disposeListeners = new Set<() => void>();
@@ -968,7 +1054,7 @@ describe('the shared renderer clock', () => {
     });
 
     const info = terminal();
-    terminalPool.ensure(info);
+    await drawn(info);
     const view = lastView();
     expect(view.options.clock).toBe(clock);
     expect(disposeListeners.size).toBe(1);
@@ -991,7 +1077,7 @@ describe('the shared renderer clock', () => {
     made.length = 0;
   });
 
-  it('unregisters its host dispose hook once the last terminal is disposed and re-registers on a new host', () => {
+  it('unregisters its host dispose hook once the last terminal is disposed and re-registers on a new host', async () => {
     const firstListeners = new Set<() => void>();
     stopRuntime?.();
     stopRuntime = startFeTestRuntime({
@@ -1004,7 +1090,7 @@ describe('the shared renderer clock', () => {
     });
 
     const first = terminal();
-    terminalPool.ensure(first);
+    await drawn(first);
     expect(firstListeners.size).toBe(1);
 
     terminalPool.dispose(first.id);
@@ -1022,7 +1108,7 @@ describe('the shared renderer clock', () => {
     });
 
     const second = terminal();
-    terminalPool.ensure(second);
+    await drawn(second);
     expect(secondListeners.size).toBe(1);
   });
 });
@@ -1036,19 +1122,19 @@ describe("the window's theme", () => {
   };
   afterEach(() => delete root.dataset.theme);
 
-  it('draws a terminal in the colours of the theme it is made in', () => {
-    terminalPool.ensure(terminal());
+  it('draws a terminal in the colours of the theme it is made in', async () => {
+    await drawn(terminal());
     expect(lastView().themes.at(-1)).toMatchObject({ background: 0x1b1b1b });
     expect(lastView().themes.at(-1), "a dark terminal keeps a program's own colours").not.toHaveProperty('minimumContrast');
 
     root.dataset.theme = 'light';
-    terminalPool.ensure(terminal());
+    await drawn(terminal());
     expect(lastView().themes.at(-1)).toMatchObject({ background: 0xffffff, minimumContrast: 4.5 });
   });
 
   it('draws every terminal again as the theme changes, and none once they have gone', async () => {
     const infos = [terminal(), terminal()];
-    for (const info of infos) terminalPool.ensure(info);
+    for (const info of infos) await drawn(info);
     await setTheme('light');
     expect(views.map((view) => view.themes.map(({ background }) => background))).toEqual([
       [0x1b1b1b, 0xffffff],
