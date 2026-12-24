@@ -184,7 +184,7 @@ export function createPackViews(registry: PackRegistry) {
     const { native, packs, problems, sourcePacks } = registry.catalog.getSnapshot();
     return {
       native: native.map(withoutDefinitions),
-      packs: packs.map((pack) => ({ ...pack, snapshot: withoutDefinitions(pack.snapshot) })),
+      packs: packs.map(({ integrity: _integrity, ...pack }) => ({ ...pack, snapshot: withoutDefinitions(pack.snapshot) })),
       problems,
       sourcePacks,
       running: runningPacks(registry),

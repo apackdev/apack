@@ -57,7 +57,7 @@ describe('the bound app', () => {
       services: { memoService },
     });
     const incoming: unknown[] = [];
-    const stop = rootEvents.onIncoming((event) => {
+    const stop = rootEvents.onSystemSend((event) => {
       incoming.push(event);
     });
     try {
@@ -69,8 +69,8 @@ describe('the bound app', () => {
       packs.unregisterPack('bound-pack');
     }
     expect(incoming).toEqual([
-      { to: 'bound-pack/memos', call: expect.any(String), event: { type: 'PING' } },
-      { to: 'bound-pack/memos', call: expect.any(String), event: { type: 'PING' } },
+      { to: 'bound-pack/memos', event: { type: 'PING' } },
+      { to: 'bound-pack/memos', event: { type: 'PING' } },
     ]);
   });
 

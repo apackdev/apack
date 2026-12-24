@@ -15,6 +15,19 @@ beforeEach(async () => {
       },
       { features: { 'first/tasks': { Order: 'By date' } } },
     ),
+    commands: [
+      {
+        key: 'host/application/side-panel',
+        id: 'side-panel',
+        surface: 'host/application',
+        label: 'Window',
+        title: 'Show or hide the side panel',
+        initial: 'cmd+b',
+        shortcut: 'cmd+shift+b',
+        everywhere: true,
+        event: { type: 'TOGGLE_INSPECTION_PANEL' },
+      },
+    ],
   });
   await settingsWindow.draw();
 });
@@ -47,7 +60,8 @@ it('shows the settings with these words, to be changed where they are', async ()
 it.each([
   ['a page by what it is called', 'json', 'JSON'],
   ['a page by what is on it', 'anthropic', 'Providers'],
-  ['a setting of the app', 'side panel', 'Application'],
+  ['a setting of the app', 'dark light', 'Application'],
+  ['a command that has keys', 'side panel', 'Shortcuts'],
   ['where a surface is shown that is hidden', 'developer', 'Application'],
   ['a setting of a pack', 'greet', 'Assistant'],
 ])('finds %s, and opens it', async (_name, words, page) => {
@@ -57,6 +71,16 @@ it.each([
   await settle();
   expect(document.querySelector('[data-testid="settings-pages"] [aria-current]')?.textContent?.trim()).toBe(page);
   expect((byRole('searchbox', 'Search settings') as HTMLInputElement).value).toBe('');
+});
+
+it('finds a command by its keys too, and changes them where they are found', async () => {
+  await search('cmd+shift+b');
+  expect(found()).toEqual(['Shortcuts']);
+  byRole('button', 'Clear Show or hide the side panel').click();
+  await settle();
+  expect(settingsWindow.backend.asked.map(({ name, args }) => [name, args])).toMatchObject([
+    ['update', { target: { kind: 'app' }, path: ['shortcuts', 'host/application/side-panel'], value: null }],
+  ]);
 });
 
 it('says that there is nothing with these words', async () => {
@@ -88,6 +112,7 @@ describe('the search across everything', () => {
 
   it('names the settings that it finds on a page', () => {
     expect(find('order')).toEqual([['Tasks', 'Order']]);
+    expect(find('side panel')).toEqual([['Shortcuts', 'Show or hide the side panel']]);
   });
 
   it('says whose page it is that is called as another is', async () => {

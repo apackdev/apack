@@ -15,7 +15,7 @@ function bindWindow() {
     stateSystem: {} as never,
     settings: {} as never,
     prompts: {} as never,
-    client: { send() {}, watchView: () => () => {} },
+    client: { tell() {}, ask: () => () => {}, watchView: () => () => {} },
     packs: {} as never,
   });
 }

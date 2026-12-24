@@ -9,13 +9,13 @@ import { getDesignated, hasDesignation } from '../designations/index.ts';
 import type { SurfaceEvent } from './shell.ts';
 import { splitRef } from '../ids/refs.ts';
 import { settingsTargetPath, type SettingsTarget } from '../types/settings.ts';
-import { _runDelivery } from '../events/delivery.ts';
 import { summarizeUrl, webUrlProblem } from '../utils/web-url.ts';
 import { createLogger } from '../logger/index.ts';
 
 export type { SurfaceEvent } from './shell.ts';
 
-const HOST_APPLICATION_REF = 'host/application';
+/** The app shell among the surfaces of its window */
+export const HOST_APPLICATION_REF = 'host/application';
 
 function getStateSystem(): System {
   return boundFeHost().stateSystem;
@@ -59,14 +59,12 @@ export function openLink(url: string): void {
   const sys = ref ? getStateSystem() : undefined;
   // Reaching the running surface directly rather than asking the shell, because the lookup *is* the decision: a shell
   // request for a surface that isn't here waits and then tells the user, where this has somewhere better to go.
-  if (sys && ref && sys.read({ ref })) {
-    const event = { type: 'LINK.OPEN', url };
-    _runDelivery({ receiver: ref, event }, () => sys.send({ ref }, event));
-  } else window.electronAPI?.shell?.openExternal(url);
+  if (sys && ref && sys.read({ ref })) sys.send({ ref }, { type: 'LINK.OPEN', url });
+  else window.electronAPI?.shell?.openExternal(url);
 }
 
 /** The app's own pages of Settings */
-export type AppSettingsPage = 'application' | 'providers' | 'projects' | 'personal' | 'data' | 'json' | 'help' | 'packs';
+export type AppSettingsPage = 'application' | 'shortcuts' | 'providers' | 'projects' | 'personal' | 'data' | 'json' | 'help' | 'packs';
 
 /** A page of Settings: one of the app's own, or that of a feature's settings or of a pack's group of them */
 export type SettingsPageTarget = AppSettingsPage | Exclude<SettingsTarget, { kind: 'app' }>;

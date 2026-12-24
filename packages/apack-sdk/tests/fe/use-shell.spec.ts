@@ -18,6 +18,7 @@ const withSizes = (canvasHeight: number, at = 'running.connected'): { at: string
     activeSurfaceId: 'memo-pack/memos',
     surfaceVisibility: {},
     commands: [],
+    windowCommands: [],
     panelSizes: { canvasHeight, inspectionWidth: 400 },
   },
 });
@@ -42,7 +43,7 @@ beforeEach(() => {
     stateSystem: stateSystem as never,
     settings: {} as never,
     prompts,
-    client: { send() {}, watchView: () => () => {} },
+    client: { tell() {}, ask: () => () => {}, watchView: () => () => {} },
     packs: { surfaces: () => [memoSurface] } as never,
   });
 });

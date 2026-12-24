@@ -1,37 +1,38 @@
 import type { Held } from '@apackdev/sdk/define';
 import type { settings } from '../settings.ts';
+/** One thing in a folder. A link is a file, whatever it leads to */
 export interface FileInfo {
   name: string;
   path: string;
   type: 'file' | 'directory';
-  size?: number;
-  modifiedAt?: Date;
   extension?: string;
 }
 
-export interface DirectoryContent {
-  path: string;
-  files: FileInfo[];
-}
-
+/** A file as an editor shows it */
 export interface FileContent {
   path: string;
+  /**
+   * What it was read as. A text in another encoding than UTF-8 is not to be written over the file: `content` is what can
+   * be read of it. Of the binary files, only the images and the videos are shown
+   */
+  kind: 'text' | 'other-encoding' | 'image' | 'video' | 'binary';
+  /** Its text, or of an image a URL that holds it. Nothing for a video or another binary file */
   content: string;
-  encoding: string;
-  size?: number;
-  isBinary?: boolean;
-  isVideo?: boolean;
+  size: number;
+  /** Tells this version of the file from another, for `waitForChange` */
+  version: string;
 }
 
-export interface CodeSystemError {
-  code: 'NOT_FOUND' | 'PERMISSION_DENIED' | 'INVALID_PATH' | 'IO_ERROR' | 'FILE_TOO_LARGE' | 'SEARCH_ERROR';
-  message: string;
-  path?: string;
-}
-
-export interface SearchOptions {
-  query: string;
+/** Why something was not done to a file, and which file that was */
+export interface FileFailure {
+  code: 'NOT_FOUND' | 'PERMISSION_DENIED' | 'INVALID_PATH' | 'IO_ERROR' | 'FILE_TOO_LARGE';
   path: string;
+}
+
+/** A search in the files of a folder. The patterns are globs of the files to search and to leave out, with commas between */
+export interface FileSearch {
+  folder: string;
+  query: string;
   includePattern?: string;
   excludePattern?: string;
   caseSensitive?: boolean;
@@ -55,21 +56,6 @@ export interface SearchResult {
   matches: SearchMatch[];
 }
 
-export interface SearchProgress {
-  filesSearched: number;
-  totalFiles: number;
-  currentFile?: string;
-}
-
-export interface QuickOpenResult {
-  path: string;
-  relativePath: string;
-  name: string;
-  type: 'file' | 'directory';
-  extension?: string;
-  score?: number;
-}
-
 export interface TerminalScript {
   id: string;
   label: string;
@@ -85,17 +71,3 @@ export type CodeConnectedData = {
   openedDirectory: string | null;
   settings?: CodeSettings;
 };
-
-export interface CodeSystemContext {
-  baseDirectory: string | null;
-  /**
-   * The default directory the settings named when this system last heard them. The settings arrive whenever any of
-   * the code settings change, the browsed `baseDirectory` included, so only a new default moves the explorer.
-   */
-  defaultBaseDirectory: string | null;
-  /**
-   * The folder the user opened, which the repository picker lists the repositories under: the base directory, until
-   * the picker moves it into one of them
-   */
-  openedDirectory: string | null;
-}

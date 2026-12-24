@@ -323,9 +323,14 @@
   height: 0;
 }
 
-/* Hide selection highlight on empty editor paragraph */
-.tiptap-wrapper :is(.ProseMirror, .tiptap-body) p.is-editor-empty:first-child::selection,
-.tiptap-wrapper :is(.ProseMirror, .tiptap-body) p.is-editor-empty:first-child *::selection {
+/* What a text is for is said while it is empty, not in an empty first line */
+.tiptap-wrapper :is(.ProseMirror, .tiptap-body) > p.is-empty:not(:only-child)::before {
+  content: none;
+}
+
+/* Nothing is chosen in an empty text */
+.tiptap-wrapper :is(.ProseMirror, .tiptap-body) > p.is-empty:only-child::selection,
+.tiptap-wrapper :is(.ProseMirror, .tiptap-body) > p.is-empty:only-child *::selection {
   background: transparent;
 }
 

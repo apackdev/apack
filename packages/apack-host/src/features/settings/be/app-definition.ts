@@ -6,20 +6,8 @@ export const appSettingsDefinition: SettingsDefinition = {
   'description': 'Host-owned application preferences.',
   'defaults': {
     'appearance': 'dark',
-    'hotkeys': {
-      'switchSurfaceUp': {
-        'key': 'ArrowUp',
-        'modifiers': ['cmd', 'option'],
-      },
-      'switchSurfaceDown': {
-        'key': 'ArrowDown',
-        'modifiers': ['cmd', 'option'],
-      },
-      'toggleInspectionPanel': {
-        'key': 'b',
-        'modifiers': ['cmd'],
-      },
-    },
+    'shortcuts': {},
+    'attention': { 'notifications': true, 'dockBadge': true },
     'personal': {},
     'projects': [],
   },
@@ -34,10 +22,17 @@ export const appSettingsDefinition: SettingsDefinition = {
         'x-labels': { 'system': 'System', 'dark': 'Dark', 'light': 'Light' },
         'x-control': 'segmented',
       },
-      'hotkeys': {
-        '$ref': '#/definitions/ApplicationHotkeys',
-        'title': 'Keyboard shortcuts',
-        'description': 'Keys that work on every surface.',
+      'shortcuts': {
+        'title': 'Shortcuts',
+        'description':
+          'The keys of the commands that have others than they start with, by the name of each: cmd+shift+k, or null for none.',
+        'type': 'object',
+        'additionalProperties': { 'type': ['string', 'null'] },
+      },
+      'attention': {
+        '$ref': '#/definitions/AppAttention',
+        'title': 'What needs you',
+        'description': 'How you are told of what waits for you, has failed or is done.',
       },
       'personal': {
         '$ref': '#/definitions/AppPersonalInfo',
@@ -50,50 +45,25 @@ export const appSettingsDefinition: SettingsDefinition = {
         },
       },
     },
-    'required': ['appearance', 'hotkeys', 'personal', 'projects'],
+    'required': ['appearance', 'shortcuts', 'attention', 'personal', 'projects'],
     'additionalProperties': false,
     '$schema': 'http://json-schema.org/draft-07/schema#',
     'definitions': {
-      'KeyboardShortcut': {
+      'AppAttention': {
         'type': 'object',
         'properties': {
-          'key': {
-            'type': 'string',
-          },
-          'modifiers': {
-            'type': 'array',
-            'items': {
-              'type': 'string',
-            },
-          },
-          'global': {
+          'notifications': {
             'type': 'boolean',
+            'title': 'Notifications',
+            'description': 'While you are in another app, one for each thing. Click it to go there.',
+          },
+          'dockBadge': {
+            'type': 'boolean',
+            'title': 'Count on the app’s icon',
+            'description': 'How many things wait for you. macOS shows it only if the app may send notifications; Windows never does.',
           },
         },
-        'required': ['key', 'modifiers'],
-        'additionalProperties': false,
-        'x-control': 'shortcut',
-      },
-      'ApplicationHotkeys': {
-        'type': 'object',
-        'properties': {
-          'switchSurfaceUp': {
-            '$ref': '#/definitions/KeyboardShortcut',
-            'title': 'Previous surface',
-            'description': 'Open the surface above the open one in the toolbar.',
-          },
-          'switchSurfaceDown': {
-            '$ref': '#/definitions/KeyboardShortcut',
-            'title': 'Next surface',
-            'description': 'Open the surface below the open one in the toolbar.',
-          },
-          'toggleInspectionPanel': {
-            '$ref': '#/definitions/KeyboardShortcut',
-            'title': 'Side panel',
-            'description': 'Show or hide it.',
-          },
-        },
-        'required': [],
+        'required': ['notifications', 'dockBadge'],
         'additionalProperties': false,
       },
       'AppAddress': {

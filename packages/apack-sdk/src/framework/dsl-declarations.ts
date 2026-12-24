@@ -1,16 +1,14 @@
-/** Compiled Monaco definition data must account for exactly the declared editor targets. */
+/** What the script editor completes against has to be there for each kind of script a pack declares, and for no other. */
 export function dslDefinitionsProblem(
-  declarations: Readonly<Record<string, { readonly targets: readonly string[] }>> | undefined,
+  declarations: Readonly<Record<string, unknown>> | undefined,
   definitions: Readonly<Record<string, string>> | undefined,
 ): string | undefined {
-  const names = Object.entries(declarations ?? {})
-    .filter(([, entry]) => entry.targets.includes('monaco'))
-    .map(([name]) => name);
-  if (!names.length) return definitions === undefined ? undefined : 'DSL definitions have no declared Monaco targets';
+  const names = Object.keys(declarations ?? {});
+  if (!names.length) return definitions === undefined ? undefined : 'There are script definitions, and no declared "dsl"';
   for (const name of names) {
-    if (!definitions || !Object.hasOwn(definitions, name)) return `Missing compiled Monaco definitions for DSL "${name}"`;
+    if (!definitions || !Object.hasOwn(definitions, name)) return `Missing compiled script definitions for DSL "${name}"`;
   }
   for (const name of Object.keys(definitions!)) {
-    if (!names.includes(name)) return `Compiled Monaco definitions name undeclared DSL "${name}"`;
+    if (!names.includes(name)) return `Compiled script definitions name undeclared DSL "${name}"`;
   }
 }

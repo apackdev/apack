@@ -1,4 +1,5 @@
 import { defineFeature } from '@apackdev/sdk/define';
+import { codeCommands } from './be/commands.ts';
 import { cliService } from './be/services/cli.ts';
 import { codexService } from './be/services/codex/index.ts';
 import { codeSystem } from './be/system.ts';
@@ -27,12 +28,13 @@ export const code = defineFeature({
       fields: ['cursorStyle', 'cursorInactiveStyle', 'cursorBlink', 'linkPreview', 'copyOnSelect', 'terminalClipboardWrite'],
     },
     {
-      title: 'Bell and notifications',
-      fields: ['bellFlash', 'bellNotification', 'terminalStatusNotification'],
+      title: 'Bell',
+      fields: ['bellFlash', 'bellNotification'],
     },
     { title: 'Scripts and targets', fields: ['terminalScripts', 'terminalTargets'] },
     { fields: ['hotkeys'] },
   ],
+  commands: codeCommands,
   system: codeSystem,
   surface: {
     label: 'Code',
@@ -51,5 +53,6 @@ export const code = defineFeature({
       { action: 'focusSearch', global: false },
     ],
   },
+  designation: 'code',
   services: { cli: cliService, codex: codexService },
 });

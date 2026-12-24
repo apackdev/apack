@@ -6,14 +6,14 @@
         ref="button"
         v-bind="control"
         type="button"
-        :aria-label="`${label}: ${isRecording ? RECORDING : modelValue ? formatShortcut(modelValue) : NOT_SET}`"
+        :aria-label="`${label}: ${isRecording ? asks : modelValue ? formatShortcut(modelValue) : NOT_SET}`"
         class="inline-flex h-7 min-w-32 items-center gap-2 rounded-md border bg-raised px-2 text-sm transition-colors duration-fast enabled:hover:bg-hover disabled:cursor-not-allowed disabled:opacity-50"
         :class="isRecording ? 'border-accent text-accent ring-1 ring-accent' : fieldBorder(error)"
         @click="start"
         @blur="isRecording && stop()"
         @keydown="onKey"
       >
-        <template v-if="isRecording">{{ RECORDING }}</template>
+        <template v-if="isRecording">{{ asks }}</template>
         <Kbd v-else-if="modelValue" :shortcut="modelValue" />
         <span v-else class="text-fg-subtle">{{ NOT_SET }}</span>
       </button>
@@ -37,7 +37,7 @@ let recorder: symbol | undefined;
 import { onBeforeUnmount, ref, useTemplateRef } from 'vue';
 import { X } from 'lucide-vue-next';
 import { useShell } from '@apackdev/sdk/fe';
-import { formatShortcut, shortcutOf, type Shortcut } from '@apackdev/sdk/utils/pure';
+import { formatShortcut, primaryModifierIsMeta, shortcutOf, worksControls, type Shortcut } from '@apackdev/sdk/utils/pure';
 import IconButton from './IconButton.vue';
 import FieldFrame from './internal/FieldFrame.vue';
 import { fieldBorder, useField, type FieldProps } from './internal/use-field.ts';
@@ -63,11 +63,14 @@ const focus = () => button.value?.focus();
 const shell = useShell();
 
 const isRecording = ref(false);
+/** What it asks for while it records */
+const asks = ref(RECORDING);
 const self = Symbol('shortcut field');
 
 function start() {
   if (isRecording.value) return;
   isRecording.value = true;
+  asks.value = RECORDING;
   recorder = self;
   shell.startHotkeyRecording();
 }
@@ -88,10 +91,17 @@ function onKey(event: KeyboardEvent) {
     if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault();
     return;
   }
+  const shortcut = shortcutOf(event);
+  // It goes on from here, which ends the recording as Escape does
+  if (shortcut === 'tab' || shortcut === 'shift+tab') return;
   event.preventDefault();
+  if (shortcut === 'escape') return stop();
   // A modifier alone is the beginning of one
-  const shortcut = event.repeat ? undefined : shortcutOf(event);
-  if (!shortcut) return;
+  if (!shortcut || event.repeat) return;
+  if (worksControls(shortcut)) {
+    asks.value = `${formatShortcut(shortcut)} needs ${primaryModifierIsMeta() ? '⌘, ⌥ or ⌃' : 'Ctrl or Alt'}`;
+    return;
+  }
   stop();
   emit('update:modelValue', shortcut);
 }

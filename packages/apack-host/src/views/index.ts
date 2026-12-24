@@ -141,7 +141,7 @@ export function createViewHost({ ears, packs, systems }: ViewHostOptions): ViewH
     const registration = packs.getPackRegistration(shared.packId);
     if (!registration) return `No view "${view}" at "${ref}": pack "${shared.packId}" isn't running`;
     const declared = registration.features?.[shared.featureId]?.views;
-    if (!declared) return `No view "${view}" at "${ref}": the feature declares no views (apack.json features.${shared.featureId}.views)`;
+    if (!declared) return `No view "${view}" at "${ref}": the feature declares no \`views\``;
     const read = Object.prototype.hasOwnProperty.call(declared, view) ? declared[view] : undefined;
     if (typeof read !== 'function')
       return `No view "${view}" at "${ref}": its views are ${Object.keys(declared)

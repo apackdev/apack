@@ -43,6 +43,7 @@ function startRuntimeWithBus() {
     transport: { rootEvents: testRootEvents },
     appVersion: '1.0.0',
     packs,
+    stopPack: async () => {},
   });
   bindHost(runtime);
 
@@ -184,6 +185,7 @@ describe('host write ownership under enforced bare-write guard', () => {
       transport: { rootEvents: testRootEvents },
       appVersion: '1.0.0',
       packs,
+      stopPack: async () => {},
     });
 
     expect(runtime.services.onboarding.isComplete()).toBe(false);
@@ -338,6 +340,7 @@ describe('host write ownership under enforced bare-write guard', () => {
       transport: { rootEvents: testRootEvents },
       appVersion: '1.0.0',
       packs,
+      stopPack: async () => {},
     });
     let bus: ReturnType<typeof createBus> | undefined;
     cleanup = () => {
@@ -367,7 +370,7 @@ describe('host write ownership under enforced bare-write guard', () => {
       registry: packs,
       transact: (fn) => runtime.ears.transact(fn),
       onOutgoing: () => {},
-      listen: (send) => testRootEvents.onIncoming((message) => send({ type: 'INCOMING', message })),
+      listen: ({ send }) => testRootEvents.onSystemSend((message) => send({ type: 'INCOMING', message })),
     });
     bus.start();
 
@@ -444,6 +447,7 @@ describe('host write ownership under enforced bare-write guard', () => {
       transport: { rootEvents: testRootEvents },
       appVersion: '1.0.0',
       packs,
+      stopPack: async () => {},
     });
     let bus: ReturnType<typeof createBus> | undefined;
     cleanup = () => {

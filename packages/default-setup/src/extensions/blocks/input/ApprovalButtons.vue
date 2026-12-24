@@ -4,7 +4,7 @@
     <GivenAnswer v-else :response="response" />
     <p v-if="given?.reason" class="whitespace-pre-wrap break-words pl-5 text-sm text-fg-muted">{{ given.reason }}</p>
   </div>
-  <div v-else class="space-y-3">
+  <div v-else class="space-y-3" :class="(requireReason || allowReason) && 'w-[480px] max-w-full'">
     <TextArea
       v-if="requireReason || allowReason"
       v-model="reason"

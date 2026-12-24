@@ -13,7 +13,7 @@ const CODE = 'default-setup/code';
 const WINDOW = 'c-main';
 
 async function openATerminal(app: Awaited<ReturnType<typeof startApp>>) {
-  const opened = answered<TerminalInfo>(await app.ask('terminal', { type: 'CREATE', title: 'one' }, { client: WINDOW }));
+  const opened = answered<TerminalInfo>(await app.ask('terminal', 'CREATE', { title: 'one' }, { client: WINDOW }));
   await app.settle();
   return opened.id;
 }

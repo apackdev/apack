@@ -40,7 +40,7 @@ const MANIFEST = {
     sources: { rows: { path: 'content/rows', format: 'rows' } },
   },
   lifecycle: { onInit: 'src/lifecycle.ts#apply' },
-  extensions: { help: { path: 'docs/help' }, dsl: { rows: { entry: 'src/row.ts', targets: ['monaco'], prefix: 'row:' } } },
+  extensions: { help: { path: 'docs/help' }, dsl: { rows: { entry: 'src/row.ts' } } },
 };
 
 const FILES = {
@@ -88,7 +88,9 @@ afterEach(() => {
   vi.mocked(discoverDevPackFrontends).mockReset();
 });
 afterAll(() => {
-  // Windows keeps the folder of a process until that is gone, and what a killed build had started goes after it
+  // Windows removes no folder that a process is in, so this fails there when a case leaves one behind. A build that a case
+  // kills has closed once what it started is gone too, since that holds its error output. The retries are for a file that
+  // somebody else reads for a moment, as a virus scanner does with a new one
   fs.rmSync(parent, { recursive: true, force: true, maxRetries: 10 });
 });
 
@@ -336,4 +338,9 @@ it("leaves the frontend out of a development build only where the app's dev serv
   // Everything else is there
   expect(readPackBuild(dist(root)).snapshot.manifest.id).toBe(MANIFEST.id);
   expect(fs.existsSync(path.join(dist(root), 'runtime/index.cjs.map'))).toBe(true);
+
+  // An app without a dev server has to have it, so that build isn't enough for one, and this one is for either
+  expect(await build(root, '--dev', '--frontend')).not.toContain('left out');
+  expect(fs.existsSync(path.join(dist(root), 'runtime/fe.js.map'))).toBe(true);
+  expect(await build(root, '--dev')).toContain('up to date');
 });

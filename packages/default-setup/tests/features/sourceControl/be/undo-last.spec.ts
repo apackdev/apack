@@ -47,11 +47,11 @@ it('offers to take back a commit, and takes it back with what it held left stage
   const directory = await sourceControlOverStaged();
   const first = await git(directory, 'rev-parse', 'HEAD');
 
-  const committed = app!.ask('sourceControl', { type: 'commit', directory, message: 'second' }, asWindow);
+  const committed = app!.ask('sourceControl', 'commit', { directory, message: 'second' }, asWindow);
   const offered = (await answered(committed)).undoable;
   expect(offered).toMatchObject({ summary: 'commit "second"' });
 
-  const undone = app!.ask('sourceControl', { type: 'undoLast', directory }, asWindow);
+  const undone = app!.ask('sourceControl', 'undoLast', { directory }, asWindow);
   expect(await answered(undone), 'and there is nothing more to take back').toEqual({ undoable: null });
   expect(await git(directory, 'rev-parse', 'HEAD')).toBe(first);
   expect(await git(directory, 'diff', '--cached', '--name-only')).toBe('a.txt');
@@ -63,16 +63,16 @@ it('asks before taking back a commit already pushed, and takes it back once told
   dirs.push(remote);
   await git(remote, 'init', '--quiet', '--bare');
   await git(directory, 'remote', 'add', 'origin', remote);
-  const committed = app!.ask('sourceControl', { type: 'commit', directory, message: 'second' }, asWindow);
+  const committed = app!.ask('sourceControl', 'commit', { directory, message: 'second' }, asWindow);
   await answered(committed);
   await git(directory, 'push', '--quiet', 'origin', 'main');
 
-  const asked = app!.ask('sourceControl', { type: 'undoLast', directory }, asWindow);
+  const asked = app!.ask('sourceControl', 'undoLast', { directory }, asWindow);
   const data = await refused(asked);
   expect((data as { message: string }).message).toContain('origin/main');
   expect(await git(directory, 'log', '-1', '--format=%s'), 'nothing was undone yet').toBe('second');
 
-  const undone = app!.ask('sourceControl', { type: 'undoLast', directory, evenIfPublished: true }, asWindow);
+  const undone = app!.ask('sourceControl', 'undoLast', { directory, evenIfPublished: true }, asWindow);
   await answered(undone);
   expect(await git(directory, 'log', '-1', '--format=%s')).toBe('first');
 });

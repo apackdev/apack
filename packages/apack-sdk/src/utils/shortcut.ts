@@ -142,6 +142,15 @@ export function editsText(shortcut: Shortcut, isMac = primaryModifierIsMeta()): 
   return TEXT_ACCELERATORS.has(key) || (!held.shift && TEXT_ACCELERATORS_ALONE.has(key));
 }
 
+/** What goes through a list, presses a button, leaves a field and closes a dialog */
+const CONTROL_KEYS = new Set(['enter', 'space', 'tab', 'escape', 'up', 'down', 'left', 'right', 'home', 'end', 'pageup', 'pagedown']);
+
+/** Whether everything on the screen is worked by these keys, alone or with Shift, so that no command can have them */
+export function worksControls(shortcut: Shortcut): boolean {
+  const { held, key } = read(shortcut);
+  return !held.cmd && !held.ctrl && !held.alt && CONTROL_KEYS.has(key);
+}
+
 /** The modifiers in the order the system writes them, each as its keyboard has it */
 const ON_MAC = { ctrl: '⌃', alt: '⌥', shift: '⇧', cmd: '⌘' };
 const ELSEWHERE = { cmd: 'Ctrl', ctrl: 'Ctrl', alt: 'Alt', shift: 'Shift' };

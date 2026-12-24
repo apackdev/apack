@@ -142,7 +142,7 @@ describe('createAppBus', () => {
       bus.stop();
       bus = createAppBus(registry).start();
       testRootEvents.emitConnected();
-      testRootEvents.emitIncoming({ to: 'ping-pack/feature', event: { type: 'PING' } });
+      testRootEvents.emitSystemSend({ to: 'ping-pack/feature', event: { type: 'PING' } });
       await flush();
       expect(pings).toEqual(['ping']);
     } finally {
@@ -175,7 +175,7 @@ describe('createAppBus', () => {
       bus.stop();
       bus = createAppBus(registry).start();
       // A schedule tick or a `fire` step at boot, with no window open yet
-      testRootEvents.emitIncoming({ to: 'ping-pack/feature', event: { type: 'PING' } });
+      testRootEvents.emitSystemSend({ to: 'ping-pack/feature', event: { type: 'PING' } });
       testRootEvents.emitSurfaceSend({ to: 'ping-pack/feature', event: { type: 'EARLY' } });
       await flush();
       expect(pings).toEqual(['ping']);

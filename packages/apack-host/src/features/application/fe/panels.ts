@@ -20,6 +20,11 @@ export const panelHandlers = ({ storage }: ShellScope) =>
       data: { panelSizes: saved(storage, inspectionToggled(data.panelSizes)) },
     }),
 
+    SHOW_SIDE_PANEL: (_event, { data }) => {
+      if (data.panelSizes.inspectionWidth > 0) return;
+      return { data: { panelSizes: saved(storage, inspectionToggled(data.panelSizes)) } };
+    },
+
     MAXIMIZE_CHAT: (_event, { data }) => ({
       data: { panelSizes: saved(storage, chatMaximized(data.panelSizes)) },
     }),

@@ -1,10 +1,9 @@
 import type { Read } from '@apackdev/state';
 import { state, type PackNet } from '#generated/state.ts';
 import type { CodeSettings } from '../../../be/types.ts';
-import type { TerminalInfo, TerminalNews, TerminalStatus } from '#features/terminal/be/types.ts';
+import type { TerminalInfo, TerminalNews } from '#features/terminal/be/types.ts';
 import { terminalPool } from '../../utils/terminal-pool.ts';
-import { terminalNameFor } from '../../utils/terminal-name.ts';
-import { lookedAt, needsLooking, newlyWanting, statusNotification } from './status.ts';
+import { needsLooking } from './status.ts';
 
 /**
  * **The type the system publishes, not a window's copy of it**, which is why it is imported and re-exported
@@ -62,7 +61,7 @@ export interface TerminalAskFailure {
 }
 
 /** The settings fields this machine reads for bells and status notifications */
-export type TerminalBellSettings = Pick<CodeSettings, 'bellFlash' | 'bellNotification' | 'terminalStatusNotification'>;
+export type TerminalBellSettings = Pick<CodeSettings, 'bellFlash' | 'bellNotification'>;
 
 export interface CodeTerminalData {
   baseDirectory: string;
@@ -82,10 +81,6 @@ export interface CodeTerminalData {
    * removed by a timer its notification started.
    */
   notifying: Record<string, 'bell' | 'message'>;
-  /**
-   * The terminals a status notification was raised for and the person has not looked at since.
-   */
-  statusNotified: Record<string, true>;
   /**
    * This window's asks that were not done, each held until the canvas has told the person.
    */
@@ -171,12 +166,6 @@ function showNotification(title: string, body: string, tag: string): void {
   void window.electronAPI?.notify?.show(cut(title, 200), cut(body, 1000), tag).catch(() => {});
 }
 
-/** Tells the person a terminal's program wants them */
-function showStatusNotification(terminalId: string, terminal: string, record: TerminalStatus): void {
-  const { title, body } = statusNotification(terminal, record);
-  showNotification(title, body, `terminal-status:${terminalId}:${record.id}:${record.changed}`);
-}
-
 function withFailure(failures: readonly Read<TerminalAskFailure>[], message: string): TerminalAskFailure[] {
   return [...failures, { message }];
 }
@@ -203,7 +192,6 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
     rewind: null,
     bells: {},
     notifying: {},
-    statusNotified: {},
     failures: [],
   },
   arms: ({ each }) => ({
@@ -464,68 +452,24 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
       const after: TerminalActivity = title === '' ? rest : { ...rest, title };
       return { data: { activity: { ...data.activity, [terminalId]: after } } };
     },
-    'terminal.STATUS': ({ data: { terminalId, statuses } }, { data }) => {
-      const terminal = data.terminals.find((one) => one.id === terminalId);
-      let statusNotified: Record<string, true> | undefined;
-
-      if (terminal) {
-        if (lookedAt(terminal.statuses, statuses)) {
-          if (terminalId in data.statusNotified) {
-            const { [terminalId]: _looked, ...rest } = data.statusNotified;
-            statusNotified = rest;
-          }
-        } else {
-          const wanting = newlyWanting(terminal.statuses, statuses);
-          if (
-            wanting
-            && data.statusNotified[terminalId] === undefined
-            && !document.hasFocus()
-            && data.settings?.terminalStatusNotification !== false
-          ) {
-            statusNotified = { ...data.statusNotified, [terminalId]: true };
-            showStatusNotification(terminalId, terminal.customTitle || terminalNameFor(terminal.cwd) || terminal.title, wanting);
-          }
-        }
-      }
-
-      const terminals = data.terminals.map((t) => {
-        if (t.id !== terminalId) return t;
-        const { statuses: _were, ...rest } = t;
-        return statuses.length ? { ...rest, statuses } : rest;
-      });
-
-      return {
-        data: {
-          terminals,
-          ...(statusNotified !== undefined ? { statusNotified } : {}),
-        },
-      };
-    },
+    'terminal.STATUS': ({ data: { terminalId, statuses } }, { data }) => ({
+      data: {
+        terminals: data.terminals.map((t) => {
+          if (t.id !== terminalId) return t;
+          const { statuses: _were, ...rest } = t;
+          return statuses.length ? { ...rest, statuses } : rest;
+        }),
+      },
+    }),
     'terminal.SEEN': ({ terminalId }, { data, tell }) => {
-      let activity: Record<string, TerminalActivity> | undefined;
-      const before = data.activity[terminalId];
-      if (before?.bell || before?.notification) {
-        const { bell: _bell, notification: _notification, ...rest } = before;
-        activity = { ...data.activity, [terminalId]: rest };
-      }
-
-      let statusNotified: Record<string, true> | undefined;
-      if (data.statusNotified[terminalId] !== undefined) {
-        const { [terminalId]: _looked, ...rest } = data.statusNotified;
-        statusNotified = rest;
-      }
-
       if (needsLooking(data.terminals.find((t) => t.id === terminalId)?.statuses)) {
         tell('terminal', { type: 'STATUS_SEEN', terminalId });
       }
 
-      if (!activity && !statusNotified) return;
-      return {
-        data: {
-          ...(activity ? { activity } : {}),
-          ...(statusNotified ? { statusNotified } : {}),
-        },
-      };
+      const before = data.activity[terminalId];
+      if (!before?.bell && !before?.notification) return;
+      const { bell: _bell, notification: _notification, ...rest } = before;
+      return { data: { activity: { ...data.activity, [terminalId]: rest } } };
     },
     'terminal.FAILURES_TOLD': ({ told }, { data }) => ({
       data: { failures: data.failures.filter((failure) => !told.includes(failure)) },

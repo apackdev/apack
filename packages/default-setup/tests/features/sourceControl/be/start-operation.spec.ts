@@ -54,7 +54,7 @@ async function sourceControlOverTwoBranches({ conflicting }: { conflicting: bool
 }
 
 async function operationNow(): Promise<{ kind: string } | undefined> {
-  const call = app!.ask('sourceControl', { type: 'readStatus', directory }, asWindow);
+  const call = app!.ask('sourceControl', 'readStatus', { directory }, asWindow);
   return ((await answered(call)) as { operation?: { kind: string } }).operation;
 }
 
@@ -66,14 +66,14 @@ describe.each(KINDS)('a %s', (kind) => {
     const { head, side } = await sourceControlOverTwoBranches({ conflicting: false });
     const before = await head();
 
-    const call = app!.ask('sourceControl', { type: 'startOperation', directory, kind, target: targetOf(kind, side) }, asWindow);
+    const call = app!.ask('sourceControl', 'startOperation', { directory, kind, target: targetOf(kind, side) }, asWindow);
 
     const { undoable, ...started } = await answered(call);
     expect(started).toEqual({ stopped: false });
     expect(fs.readFileSync(path.join(directory, 's.txt'), 'utf8')).toBe('side\n');
     expect(undoable).not.toBeNull();
 
-    const undo = app!.ask('sourceControl', { type: 'undoLast', directory }, asWindow);
+    const undo = app!.ask('sourceControl', 'undoLast', { directory }, asWindow);
     await answered(undo);
     expect(await head(), 'and undoing it puts the branch back').toBe(before);
   });
@@ -82,12 +82,12 @@ describe.each(KINDS)('a %s', (kind) => {
     const { head, side } = await sourceControlOverTwoBranches({ conflicting: true });
     const before = await head();
 
-    const call = app!.ask('sourceControl', { type: 'startOperation', directory, kind, target: targetOf(kind, side) }, asWindow);
+    const call = app!.ask('sourceControl', 'startOperation', { directory, kind, target: targetOf(kind, side) }, asWindow);
 
     expect(await answered(call)).toEqual({ stopped: true });
     expect(await operationNow()).toMatchObject({ kind });
 
-    const abort = app!.ask('sourceControl', { type: 'moveOperation', directory, move: 'abort' }, asWindow);
+    const abort = app!.ask('sourceControl', 'moveOperation', { directory, move: 'abort' }, asWindow);
     await answered(abort);
     expect(await operationNow()).toBeUndefined();
     expect(await head()).toBe(before);
@@ -97,10 +97,10 @@ describe.each(KINDS)('a %s', (kind) => {
 
 it('begins none while another is in progress, and says which', async () => {
   await sourceControlOverTwoBranches({ conflicting: true });
-  const first = app!.ask('sourceControl', { type: 'startOperation', directory, kind: 'merge', target: 'side' }, asWindow);
+  const first = app!.ask('sourceControl', 'startOperation', { directory, kind: 'merge', target: 'side' }, asWindow);
   await answered(first);
 
-  const second = app!.ask('sourceControl', { type: 'startOperation', directory, kind: 'rebase', target: 'side' }, asWindow);
+  const second = app!.ask('sourceControl', 'startOperation', { directory, kind: 'rebase', target: 'side' }, asWindow);
 
   expect(((await refused(second)) as { message: string }).message).toMatch(/merge of side is in progress/);
 });
@@ -108,7 +108,7 @@ it('begins none while another is in progress, and says which', async () => {
 it('says what a merge would do before it is done', async () => {
   await sourceControlOverTwoBranches({ conflicting: true });
 
-  const call = app!.ask('sourceControl', { type: 'previewMerge', directory, target: 'side' }, asWindow);
+  const call = app!.ask('sourceControl', 'previewMerge', { directory, target: 'side' }, asWindow);
 
   expect(await answered(call)).toEqual({ kind: 'conflicts', files: ['m.txt'] });
 });
@@ -124,7 +124,7 @@ it('shows the window the commits of every local branch, to pick from', async () 
   await git(directory, 'checkout', '--quiet', 'main');
   await git(directory, 'branch', '--quiet', '-D', 'elsewhere');
 
-  const call = app!.ask('sourceControl', { type: 'readHistory', directory }, asWindow);
+  const call = app!.ask('sourceControl', 'readHistory', { directory }, asWindow);
   const { commits } = (await answered(call)) as { commits: { hash: string; subject: string }[] };
 
   expect(commits.map((commit) => commit.subject).sort()).toEqual(['base', 'main', 'side']);

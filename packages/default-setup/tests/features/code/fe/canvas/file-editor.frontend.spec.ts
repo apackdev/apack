@@ -20,6 +20,8 @@ const { default: FileEditor } = await import('#features/code/fe/canvas/FileEdito
 const file = (path: string, content: string): OpenFile => ({ path, content, originalContent: content, modified: false });
 const NOTES = file('/work/notes.md', 'notes');
 const CODE = file('/work/src/index.ts', 'code');
+const OTHER_ENCODING = "This file isn't UTF-8 text, so it can only be read here. Saving it would change its bytes.";
+const note = () => document.querySelector('[role="note"]')?.textContent?.trim();
 const change = (staged: boolean) => diffTab({ path: 'src/index.ts', staged, originalContent: 'old', modifiedContent: 'code' }, '/work');
 
 let machine: ReturnType<typeof start>;
@@ -99,6 +101,25 @@ it('types into the change that is not staged, and only reads the one that is', a
   await vi.waitFor(() => expect(fake.diffs).toHaveLength(2));
   expect(fake.diffs[1]!.options).toMatchObject({ readOnly: true });
   expect(fake.models.at(-1)).toMatchObject({ language: 'typescript' });
+});
+
+it('only reads a file that is not UTF-8, and says why while it is in front', async () => {
+  const { show } = await open({ ...file('/work/old.txt', 'caf\uFFFD'), isOtherEncoding: true }, NOTES);
+  const [editor] = fake.editors;
+  expect(editor!.options).toMatchObject({ readOnly: true });
+  expect(note()).toBe(OTHER_ENCODING);
+
+  await show(NOTES);
+  expect(editor!.options).toMatchObject({ readOnly: false });
+  expect(note()).toBeUndefined();
+});
+
+it('only reads the change of a file that is not UTF-8, and says why', async () => {
+  await open(
+    diffTab({ path: 'old.txt', staged: false, originalContent: '', modifiedContent: 'caf\uFFFD', isOtherEncoding: true }, '/work'),
+  );
+  expect(fake.diffs[0]!.options).toMatchObject({ readOnly: true });
+  expect(note()).toBe(OTHER_ENCODING);
 });
 
 it('only reads the change of a file that is no text, though it is not staged', async () => {

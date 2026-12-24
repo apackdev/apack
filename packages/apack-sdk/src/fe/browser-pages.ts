@@ -30,8 +30,8 @@ export interface BrowserPage {
 /** What is done to a page. `devtools` opens the developer tools, or closes them. */
 export type BrowserPageAction = 'back' | 'forward' | 'reload' | 'stop' | 'devtools';
 
-/** What is pressed with the command key while a page has the keyboard, and is for its window to do */
-export type BrowserKey = 't' | 'w' | 'r' | 'l' | 'd' | 'f' | '=' | '+' | '-' | '0';
+/** What sizes a page, pressed with the command key while it has the keyboard */
+export type BrowserKey = '=' | '+' | '-' | '0';
 
 /** A file a page gave, since the app started */
 export interface BrowserDownload {

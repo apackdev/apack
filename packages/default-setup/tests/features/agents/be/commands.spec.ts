@@ -1,5 +1,6 @@
 // What a window asks of the agents and reads of them, by the way it has to: the app's asks and its live views.
 import { describe, expect, it } from 'vitest';
+import type { AttentionItem } from '@apackdev/sdk/define';
 import { untypedAsk } from '@apackdev/sdk/events';
 import { settles, testRootEvents } from '@apackdev/sdk/testing';
 import { startApp } from '@apackdev/testing/harness';
@@ -25,7 +26,7 @@ async function openApp() {
   await app.connect();
   return {
     ...app,
-    asked: (type: string, args: object, from: { client?: string } = window) => app.ask('agents', { type, ...args }, from),
+    asked: (type: string, args: object, from: { client?: string } = window) => app.ask('agents', type, args, from),
     /** The threads all windows were told to show */
     shown: () => app.emitted('threads').flatMap((event) => (event.type === 'SHOW_THREAD' ? [event.threadId] : [])),
   };
@@ -189,7 +190,7 @@ it('answers, stops and takes back what is under way, and says so where there is 
 });
 
 describe('a short answer', () => {
-  const nameIt = () => untypedAsk({ role: 'agents' }, { type: 'ask', system: 'Name it in a word', text: 'Apples and pears' });
+  const nameIt = () => untypedAsk({ role: 'agents' }, 'ask', { system: 'Name it in a word', text: 'Apples and pears' });
 
   it('comes from the agent chosen for them, to whatever asks the role', async () => {
     await openApp();
@@ -246,6 +247,7 @@ describe('what a window reads', () => {
           agent: claude.provider.id,
           cwd: work.folder,
           settings: claude.free,
+          plan: false,
           fixed: [],
           turns: 2,
           usage: { input: 200, output: 2, cacheRead: 40, cacheWrite: 10 },
@@ -266,9 +268,12 @@ describe('what a window reads', () => {
     expect(read()[0]).not.toHaveProperty('error');
     await one.quiet();
 
+    await app.asked('choose', { threadId: one.thread, plan: true });
+    await settles(() => expect(read()).toMatchObject([{ plan: true }, { plan: true }]));
+
     transact(() => changeSession(one.session().id, { settings: claude.strict, goal: { text: 'All of it', state: 'active', turns: 1 } }));
     const held = claude.provider.towardsGoal!;
-    await settles(() => expect(read()[0]).toMatchObject({ settings: held, fixed: Object.keys(held) }));
+    await settles(() => expect(read()).toMatchObject([{ settings: held, plan: false, fixed: Object.keys(held) }, { plan: true }]));
   });
 
   it('is what every agent took over the last days, once where a thread goes on from another', async () => {
@@ -308,11 +313,15 @@ describe('what a window reads', () => {
 
   it('is what waits for the user in every thread, until it is answered', async () => {
     const app = await openApp();
-    const view = app.watchView<WaitingRequest[]>('agents', 'waiting');
-    const waiting = () => {
-      const update = view.updates.at(-1);
-      return update?.ok ? update.value : [];
+    const following = <Row>(view: string) => {
+      const { updates } = app.watchView<Row[]>('agents', view);
+      return () => {
+        const update = updates.at(-1);
+        return update?.ok ? update.value : [];
+      };
     };
+    const waiting = following<WaitingRequest>('waiting');
+    const attention = following<AttentionItem>('attention');
     const one = chatWith(work, claude.provider, claude.strict);
     one.say('run make it then say done');
     await one.asked();
@@ -325,8 +334,14 @@ describe('what a window reads', () => {
         { threadId: other.thread, agent: codex.provider.id, kind: 'question', title: 'Which colour?' },
       ]),
     );
+    const [first, second] = waiting();
+    const to = ({ messageId, threadId }: WaitingRequest) => ({ surface: 'threads', open: { type: 'OPEN_MESSAGE', threadId, messageId } });
+    expect(attention(), 'and the list of what needs them has it').toMatchObject([
+      { id: first!.blockId, reason: 'permission', title: 'A chat', detail: first!.title, since: first!.since, ...to(first!) },
+      { id: second!.blockId, reason: 'question', title: 'A chat', detail: 'Which colour?', ...to(second!) },
+    ]);
     one.stop();
     other.stop();
-    await settles(() => expect(waiting()).toEqual([]));
+    await settles(() => expect([...waiting(), ...attention()]).toEqual([]));
   });
 });

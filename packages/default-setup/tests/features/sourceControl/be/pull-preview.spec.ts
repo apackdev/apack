@@ -46,7 +46,7 @@ it('says before a pull that it would conflict, naming the files', async () => {
   await app.send('sourceControl', { type: 'FOLDER_SHOWN', directory });
   await app.settle();
 
-  const asked = app.ask('sourceControl', { type: 'readStatus', directory }, asWindow);
+  const asked = app.ask('sourceControl', 'readStatus', { directory }, asWindow);
   const data = await answered(asked);
 
   // A git without merge-tree --write-tree (before 2.38) cannot say

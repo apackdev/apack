@@ -15,7 +15,7 @@ export function searchThreads({ text, limit }: SearchArgs): ThreadHit[] {
   const asked = text.trim().toLowerCase();
   if (!asked) return listThreads({ filter: { archived: false }, order: 'used', limit }).threads.map(threadHit);
 
-  const isExact = ({ shortCode }: ThreadRow) => Number(shortCode.toLowerCase() === asked);
+  const isExact = ({ shortCode, topic }: ThreadRow) => Number([shortCode, topic].some((name) => name.toLowerCase() === asked));
   const isAway = ({ archived }: ThreadRow) => Number(archived === true);
   const named = listThreads({ filter: { text }, order: 'used' }).threads.toSorted(
     (a, b) => isExact(b) - isExact(a) || isAway(a) - isAway(b),

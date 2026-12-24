@@ -7,7 +7,8 @@
         <Button variant="link" @click="emit('open', page.id)"><Highlight :text="page.title" :query="query" /></Button>
         <span v-if="page.detail" class="truncate text-xs font-normal text-fg-subtle">{{ page.detail }}</span>
       </h2>
-      <SettingsForm v-if="settings.length > 0" class="mt-2" v-bind="page.settings!" :query="query" />
+      <SettingsForm v-if="settings.length > 0 && page.settings" class="mt-2" v-bind="page.settings" :query="query" />
+      <component :is="page.finds.form" v-else-if="settings.length > 0 && page.finds" class="mt-2" :query="query" />
       <p v-else-if="page.description" class="mt-1 text-sm text-fg-muted"><Highlight :text="page.description" :query="query" /></p>
     </section>
     <EmptyState

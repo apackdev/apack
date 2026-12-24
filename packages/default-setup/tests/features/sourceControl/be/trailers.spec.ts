@@ -45,7 +45,7 @@ const MESSAGE = 'feat: a thing\n\nWhy it is done.\n\nCo-authored-by: Agent <agen
 it('commits without the trailers the settings name, Co-authored-by unless they say otherwise', async () => {
   const { app, directory, lastMessage } = await staged();
 
-  const committed = app.ask('sourceControl', { type: 'commit', directory, message: MESSAGE }, asWindow);
+  const committed = app.ask('sourceControl', 'commit', { directory, message: MESSAGE }, asWindow);
 
   const kept = 'feat: a thing\n\nWhy it is done.\n\nSigned-off-by: Test <test@example.com>';
   await answered(committed);
@@ -56,7 +56,7 @@ it('commits every trailer when the settings name none', async () => {
   const { app, directory, lastMessage } = await staged();
   settingsOf('code').set({ path: ['trailersRemovedOnCommit'], value: [] });
 
-  const committed = app.ask('sourceControl', { type: 'commit', directory, message: MESSAGE }, asWindow);
+  const committed = app.ask('sourceControl', 'commit', { directory, message: MESSAGE }, asWindow);
 
   await answered(committed);
   expect(await lastMessage()).toBe(MESSAGE);
@@ -66,7 +66,7 @@ it('amends with a message without the trailers the settings name, whatever the c
   const { app, directory, lastMessage } = await staged();
   settingsOf('code').set({ path: ['trailersRemovedOnCommit'], value: ['SIGNED-OFF-BY'] });
 
-  const amended = app.ask('sourceControl', { type: 'amend', directory, message: MESSAGE }, asWindow);
+  const amended = app.ask('sourceControl', 'amend', { directory, message: MESSAGE }, asWindow);
 
   await answered(amended);
   expect(await lastMessage()).toBe('feat: a thing\n\nWhy it is done.\n\nCo-authored-by: Agent <agent@example.com>');
@@ -76,7 +76,7 @@ it('tells the window the trailers of the message it names, and takes the one it 
   const { app, directory } = await staged();
   const message = 'feat: a thing\n\nCo-authored-by: A <a@example.com>\nCo-authored-by: B <b@example.com>';
 
-  const read = app.ask('sourceControl', { type: 'readTrailers', directory, message }, asWindow);
+  const read = app.ask('sourceControl', 'readTrailers', { directory, message }, asWindow);
   expect(await answered(read)).toEqual([
     { key: 'Co-authored-by', value: 'A <a@example.com>' },
     { key: 'Co-authored-by', value: 'B <b@example.com>' },
@@ -84,7 +84,8 @@ it('tells the window the trailers of the message it names, and takes the one it 
 
   const removed = app.ask(
     'sourceControl',
-    { type: 'removeTrailer', directory, message, trailer: { key: 'Co-authored-by', value: 'A <a@example.com>' } },
+    'removeTrailer',
+    { directory, message, trailer: { key: 'Co-authored-by', value: 'A <a@example.com>' } },
     asWindow,
   );
   expect(await answered(removed)).toBe('feat: a thing\n\nCo-authored-by: B <b@example.com>');

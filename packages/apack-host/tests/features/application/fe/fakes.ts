@@ -25,7 +25,8 @@ export function fakeClient() {
   };
   const mocks = {
     entityExists: vi.fn<ShellClient['entityExists']>(() => Promise.resolve(true)),
-    send: vi.fn<(message: Message) => void>(),
+    tell: vi.fn<ShellClient['tell']>(),
+    ask: vi.fn<ShellClient['ask']>(() => () => {}),
     packClientReady: vi.fn<(packId: string, registrationId: string) => Promise<void>>(() => Promise.resolve()),
     describeConnection: vi.fn<() => Promise<string>>(() => Promise.resolve('')),
     watchView: vi.fn<ShellClient['watchView']>(() => () => {}),
@@ -53,8 +54,16 @@ export function fakeClient() {
   };
 }
 
-/** The shell's options over fakes, starting with `surfaces` registered (the first is the default, unless one is given) */
-export function fakeShell(start: { surfaces: Surface[]; defaultSurface?: Surface; designations?: Record<string, FeatureRef> }) {
+/**
+ * The shell's options over fakes, starting with `surfaces` registered (the first is the default, unless one is given, or
+ * `null` for none). `welcome` is the letter a pack brings for a new person, asked for each time the shell looks for it
+ */
+export function fakeShell(start: {
+  surfaces: Surface[];
+  defaultSurface?: Surface | null;
+  designations?: Record<string, FeatureRef>;
+  welcome?: () => object | undefined;
+}) {
   const client = fakeClient();
   const packFrontends = {
     load: vi.fn<(pack: { id: string }) => Promise<Surface[] | null>>(() => Promise.resolve(null)),
@@ -84,7 +93,7 @@ export function fakeShell(start: { surfaces: Surface[]; defaultSurface?: Surface
       declaration: {
         label: value.label,
         state: 'native/state.ts',
-        ...(value.id === (start.defaultSurface ?? start.surfaces[0])?.id && { default: true }),
+        ...(value.id === (start.defaultSurface === undefined ? start.surfaces[0] : start.defaultSurface)?.id && { default: true }),
       },
     });
   };
@@ -116,7 +125,8 @@ export function fakeShell(start: { surfaces: Surface[]; defaultSurface?: Surface
   const settingsListeners = new Set<(ref: FeatureRef, value: unknown) => void>();
   const options: ShellOptions = {
     packs: {
-      getRegisteredSurfaces: () => start.surfaces,
+      getRegisteredSurfaces: () => [...bindings.values()].map(({ binding }) => binding),
+      getAppExtension: (slot) => (slot === 'welcome' ? (start.welcome ?? (() => ({})))() : undefined),
       surfaceBindings: () => bindings,
       designation: (role) => start.designations?.[role],
     },

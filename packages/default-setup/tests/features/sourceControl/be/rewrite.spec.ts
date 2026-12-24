@@ -50,7 +50,7 @@ async function sourceControlOverFourCommits() {
 }
 
 async function undo() {
-  const call = app!.ask('sourceControl', { type: 'undoLast', directory }, asWindow);
+  const call = app!.ask('sourceControl', 'undoLast', { directory }, asWindow);
   await answered(call);
 }
 
@@ -60,7 +60,7 @@ it('amends the last commit with what is staged and a new message, and undoing it
   fs.writeFileSync(path.join(directory, 'late.txt'), 'late\n');
   await git(directory, 'add', 'late.txt');
 
-  const call = app!.ask('sourceControl', { type: 'amend', directory, message: 'four, amended' }, asWindow);
+  const call = app!.ask('sourceControl', 'amend', { directory, message: 'four, amended' }, asWindow);
   await answered(call);
 
   expect((await subjects())[0]).toBe('four, amended');
@@ -75,13 +75,14 @@ it('rewords a commit with its whole message, keeping those after it and the tree
   const tree = await git(directory, 'rev-parse', 'HEAD^{tree}');
   const three = await commit('three');
 
-  const read = app!.ask('sourceControl', { type: 'readCommitMessage', directory, hash: three }, asWindow);
+  const read = app!.ask('sourceControl', 'readCommitMessage', { directory, hash: three }, asWindow);
   const message = (await answered(read)) as string;
   expect(message).toBe('three\n\nWhy three.');
 
   const call = app!.ask(
     'sourceControl',
-    { type: 'rewriteCommit', directory, hash: three, action: 'reword', message: message.replace('three', 'three, reworded') },
+    'rewriteCommit',
+    { directory, hash: three, action: 'reword', message: message.replace('three', 'three, reworded') },
     asWindow,
   );
   expect((await answered(call)).undoable, 'and it can be taken back').toMatchObject({ summary: expect.any(String) });
@@ -98,7 +99,7 @@ it("folds a commit into the one before it, keeping that one's message and the tr
   const before = await head();
   const tree = await git(directory, 'rev-parse', 'HEAD^{tree}');
 
-  const call = app!.ask('sourceControl', { type: 'rewriteCommit', directory, hash: await commit('three'), action: 'squash' }, asWindow);
+  const call = app!.ask('sourceControl', 'rewriteCommit', { directory, hash: await commit('three'), action: 'squash' }, asWindow);
   await answered(call);
 
   expect(await subjects()).toEqual(['four', 'two', 'one']);
@@ -111,7 +112,7 @@ it('drops a commit, taking out only what it brought', async () => {
   const { head, commit, subjects, files } = await sourceControlOverFourCommits();
   const before = await head();
 
-  const call = app!.ask('sourceControl', { type: 'rewriteCommit', directory, hash: await commit('two'), action: 'drop' }, asWindow);
+  const call = app!.ask('sourceControl', 'rewriteCommit', { directory, hash: await commit('two'), action: 'drop' }, asWindow);
   await answered(call);
 
   expect(await subjects()).toEqual(['four', 'three', 'one']);
@@ -125,18 +126,14 @@ it('asks before rewriting a commit a remote branch holds, and rewrites it once t
   await git(directory, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
   const three = await commit('three');
 
-  const unconfirmed = app!.ask('sourceControl', { type: 'rewriteCommit', directory, hash: three, action: 'drop' }, asWindow);
+  const unconfirmed = app!.ask('sourceControl', 'rewriteCommit', { directory, hash: three, action: 'drop' }, asWindow);
   expect(await refused(unconfirmed), 'the window is asked whether to go on').toMatchObject({
     kind: 'published',
     message: expect.stringMatching(/already on a remote branch/),
   });
   expect(await subjects(), 'and nothing was rewritten').toEqual(['four', 'three', 'two', 'one']);
 
-  const call = app!.ask(
-    'sourceControl',
-    { type: 'rewriteCommit', directory, hash: three, action: 'drop', evenIfPublished: true },
-    asWindow,
-  );
+  const call = app!.ask('sourceControl', 'rewriteCommit', { directory, hash: three, action: 'drop', evenIfPublished: true }, asWindow);
   await answered(call);
   expect(await subjects()).toEqual(['four', 'two', 'one']);
 });
@@ -144,7 +141,7 @@ it('asks before rewriting a commit a remote branch holds, and rewrites it once t
 it('refuses a fold of the first commit, and a commit across a merge', async () => {
   const { commit } = await sourceControlOverFourCommits();
 
-  const first = app!.ask('sourceControl', { type: 'rewriteCommit', directory, hash: await commit('one'), action: 'squash' }, asWindow);
+  const first = app!.ask('sourceControl', 'rewriteCommit', { directory, hash: await commit('one'), action: 'squash' }, asWindow);
   expect(((await refused(first)) as { message: string }).message).toMatch(/nothing before it/);
 
   await git(directory, 'checkout', '--quiet', '-b', 'side', 'HEAD~1');
@@ -153,6 +150,6 @@ it('refuses a fold of the first commit, and a commit across a merge', async () =
   await git(directory, 'commit', '--quiet', '-m', 'side');
   await git(directory, 'checkout', '--quiet', 'main');
   await git(directory, 'merge', '--quiet', '--no-ff', '-m', 'merged', 'side');
-  const acrossMerge = app!.ask('sourceControl', { type: 'rewriteCommit', directory, hash: await commit('two'), action: 'drop' }, asWindow);
+  const acrossMerge = app!.ask('sourceControl', 'rewriteCommit', { directory, hash: await commit('two'), action: 'drop' }, asWindow);
   expect(((await refused(acrossMerge)) as { message: string }).message).toMatch(/merge is among/);
 });

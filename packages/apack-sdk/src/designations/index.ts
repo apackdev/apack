@@ -1,11 +1,11 @@
-// Roles packs designate a feature for (apack.json `features[].designation`), resolved in the registered packs:
+// Roles packs designate a feature for (`designation` in its `feature.ts`), resolved in the registered packs:
 // getDesignated gives the ref of the feature playing a role in this process: its system on the
 // backend, its surface in the renderer. Both run under `<packId>/<featureId>`, so the two answers are the
 // same string for a feature that has both, and a feature with no system still resolves to the id it would
 // run under. It throws when no registered pack declares the role.
 //
-// A designation is a role, not a name: `features[].designation` in apack.json need not equal the feature
-// id, and a pack may name one feature `inbox` and have it play `notes`.
+// A designation is a role, not a name: it need not equal the feature's id, and a pack may name one feature
+// `inbox` and have it play `notes`.
 import { _boundPackExtensions } from '../runtime/packs-view.ts';
 import type { FeatureRef } from '../ids/refs.ts';
 

@@ -34,11 +34,10 @@
 import { computed, useTemplateRef } from 'vue';
 import { DialogContent, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui';
 import { Copy, Download, ExternalLink, X } from 'lucide-vue-next';
-import { notify, openLink } from '@apackdev/sdk/fe';
+import { notify, openLink, useTrackedMenuOpen } from '@apackdev/sdk/fe';
 import { webUrlProblem } from '@apackdev/sdk/utils/pure';
 import { downloadPicture } from '../utils/internal/picture.ts';
 import { focusFirstField } from './internal/first-field.ts';
-import { useReportedOpen } from './internal/use-reported-open.ts';
 import ContextMenu from './ContextMenu.vue';
 import CopyButton from './CopyButton.vue';
 import IconButton from './IconButton.vue';
@@ -70,5 +69,5 @@ const actions = computed(() => [
   ...(webUrlProblem(props.imageSrc) ? [] : [{ label: 'Open in the browser', icon: ExternalLink, run: openInBrowser }]),
 ]);
 
-useReportedOpen(() => props.modelValue);
+useTrackedMenuOpen(() => props.modelValue);
 </script>

@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
 // A feature in a component: its views follow what they are asked with, its commands answer how they ended, and its
-// settings are the ones in effect.
+// settings and its commands' keys are the ones in effect.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { effectScope, nextTick, reactive, ref, watchEffect, type EffectScope } from 'vue';
+import { state, system } from '@apackdev/state';
 import { bool, defineFeature, optional, text, type CommandScope } from '../../src/define/index.ts';
-import type { Message } from '../../src/events/index.ts';
 import type { ViewRequest, ViewUpdate } from '../../src/framework/views.ts';
 import { useFeature } from '../../src/fe/feature.ts';
 import { startFeTestRuntime } from '../../src/testing/fe-runtime.ts';
+import type { Shortcut } from '../../src/utils/shortcut.ts';
 import { fakeSettings } from '../../src/testing/fake-settings.ts';
 
 const notes = defineFeature({
@@ -21,22 +22,44 @@ const notes = defineFeature({
     },
     count: () => 1,
   },
+  surface: {
+    label: 'Notes',
+    icon: 'Notebook',
+    page: './page.vue',
+    palette: [
+      { id: 'new', title: 'New note', shortcut: 'cmd+n', event: { type: 'NEW' } },
+      { id: 'export', title: 'Export every note', event: { type: 'EXPORT' } },
+    ],
+  },
+});
+
+type Keys = { key: string; shortcut?: Shortcut }[];
+/** What a component reads of the shell here */
+const shell = state<{ data: { windowCommands: Keys } }, { type: 'KEYS'; commands: Keys }>()({
+  data: { windowCommands: [{ key: 'pack/notes/new', shortcut: 'cmd+n' }, { key: 'pack/notes/export' }] },
+  on: { KEYS: ({ commands }) => ({ data: { windowCommands: commands as Keys } }) },
 });
 
 let watched: Array<{ request: ViewRequest; deliver: (update: ViewUpdate) => void; open: boolean }>;
-let sent: Message[];
+let asked: Array<{ to: string; name: string; args: unknown }>;
 let settings: ReturnType<typeof fakeSettings>;
+let window: ReturnType<typeof system>;
 let scope: EffectScope;
 let stop: () => void;
 
 beforeEach(() => {
   watched = [];
-  sent = [];
+  asked = [];
   settings = fakeSettings({ features: { 'pack/notes': { greeting: 'Hi', folder: '/tmp', loud: false } } });
+  window = system({ side: 'window' });
   stop = startFeTestRuntime({
     settings,
+    stateSystem: window,
     client: {
-      send: (message) => sent.push(message),
+      ask: (to, name, args) => {
+        asked.push({ to, name, args });
+        return () => {};
+      },
       watchView: (request, deliver) => {
         const subscription = { request, deliver, open: true };
         watched.push(subscription);
@@ -51,6 +74,7 @@ beforeEach(() => {
 afterEach(() => {
   scope.stop();
   stop();
+  window.stop();
 });
 
 const feature = () => scope.run(() => useFeature<typeof notes>('pack/notes'))!;
@@ -75,18 +99,17 @@ describe('view', () => {
 });
 
 describe('run', () => {
-  /** Answers the ask the window sent last, as the backend does */
-  const asked = () => sent.at(-1)!;
-
   it('asks the feature by name, with plain data', () => {
     const { run } = feature();
     const form = reactive({ id: 'n-1', title: 'New', tags: ['a'] });
     void run.rename({ ...form, tags: form.tags });
-    expect(asked()).toMatchObject({ to: 'pack/notes', event: { type: 'rename', id: 'n-1', title: 'New', tags: ['a'] } });
-    // A window's port copies what it is given, and refuses a proxy
-    expect(() => structuredClone(asked().event)).not.toThrow();
     void run.count();
-    expect(asked().event).toEqual({ type: 'count' });
+    expect(asked).toEqual([
+      { to: 'pack/notes', name: 'rename', args: { id: 'n-1', title: 'New', tags: ['a'] } },
+      { to: 'pack/notes', name: 'count', args: {} },
+    ]);
+    // A window's port copies what it is given, and refuses a proxy
+    expect(() => structuredClone(asked)).not.toThrow();
   });
 });
 
@@ -108,6 +131,31 @@ describe('settings', () => {
     expect(own.greeting).toBe('Hi');
     settings.set({ features: {} });
     expect(own.greeting).toBe('Hi');
+  });
+});
+
+describe('shortcuts', () => {
+  it('are the keys its commands have now, and change where they are shown', async () => {
+    const running = window.start('host/application', shell);
+    const shortcuts = scope.run(() => useFeature<typeof notes>('pack/notes').shortcuts)!;
+    const shown = vi.fn();
+    scope.run(() => watchEffect(() => shown(shortcuts.new, shortcuts.export)));
+    expect(shown).toHaveBeenLastCalledWith('cmd+n', undefined);
+
+    window.send(running, {
+      type: 'KEYS',
+      commands: [
+        { key: 'other/notes/new', shortcut: 'cmd+n' },
+        { key: 'pack/notes/new', shortcut: 'cmd+shift+n' },
+        { key: 'pack/notes/export', shortcut: 'cmd+e' },
+      ],
+    });
+    await nextTick();
+    expect(shown).toHaveBeenLastCalledWith('cmd+shift+n', 'cmd+e');
+  });
+
+  it('are none where no shell runs, as in a component drawn alone', () => {
+    expect(scope.run(() => useFeature<typeof notes>('pack/notes').shortcuts.new)).toBeUndefined();
   });
 });
 

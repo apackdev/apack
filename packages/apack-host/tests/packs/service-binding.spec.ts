@@ -265,12 +265,12 @@ describe('accepted service bindings', () => {
     const send = (action.emitter as { tell(to: { role: string }, event: { type: string }): void }).tell;
     const messages: unknown[] = [];
     const logs: unknown[] = [];
-    const stops = [testRootEvents.onIncoming((message) => messages.push(message)), testRootEvents.onLog((event) => logs.push(event))];
+    const stops = [testRootEvents.onSystemSend((message) => messages.push(message)), testRootEvents.onLog((event) => logs.push(event))];
     try {
       log('Hello');
       send({ role: 'brain' }, { type: 'RUN' });
       expect(logs).toContainEqual(expect.objectContaining({ source: 'action:Example', message: 'Hello' }));
-      expect(messages).toContainEqual(expect.objectContaining({ from: 'consumer', via: 'action:Example', event: { type: 'RUN' } }));
+      expect(messages).toContainEqual(expect.objectContaining({ by: 'consumer (action:Example)', event: { type: 'RUN' } }));
       packs.unregisterPack('consumer');
       expect(() => log('Late')).toThrow('revoked');
       expect(() => send({ role: 'brain' }, { type: 'LATE' })).toThrow('revoked');
@@ -318,14 +318,14 @@ it('gives a contributed step its own service selection, sender identity and reti
   expect(services.onboarding).toBeDefined();
   const logs: unknown[] = [];
   const messages: unknown[] = [];
-  const stopMessages = testRootEvents.onIncoming((message) => messages.push(message));
+  const stopMessages = testRootEvents.onSystemSend((message) => messages.push(message));
   const stop = testRootEvents.onLog((event) => logs.push(event));
   vi.spyOn(console, 'info').mockImplementation(() => {});
   try {
     (services.logger as { info(message: string): void }).info('Step ran');
     expect(logs).toContainEqual(expect.objectContaining({ source: 'action:Foreign step', message: 'Step ran' }));
     (services.emitter as { tell(to: { role: string }, event: { type: string }): void }).tell({ role: 'brain' }, { type: 'STEP' });
-    expect(messages).toContainEqual(expect.objectContaining({ from: 'step-owner', via: 'action:Foreign step', event: { type: 'STEP' } }));
+    expect(messages).toContainEqual(expect.objectContaining({ by: 'step-owner (action:Foreign step)', event: { type: 'STEP' } }));
     packs.unregisterPack('step-owner');
     expect(() => factory('Late')).toThrow('revoked');
   } finally {

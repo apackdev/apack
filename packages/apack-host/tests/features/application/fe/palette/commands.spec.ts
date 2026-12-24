@@ -7,7 +7,7 @@ import {
   commandPressed,
   commandsOf,
   conflictsOf,
-  withShortcut,
+  isInitialShortcut,
   type ShortcutChanges,
   type WindowCommand,
 } from '../../../../../src/features/application/fe/palette/commands.ts';
@@ -57,13 +57,16 @@ it('keeps its own keys where what is stored is no shortcut', () => {
   expect(of(all({ 'core/code/save': 'cmd+shfit+s' }), 'core/code/save').shortcut).toBe('cmd+s');
 });
 
-it('stores what differs from the start, and nothing else', () => {
-  const [save, format] = [of(all(), 'core/code/save'), of(all(), 'core/code/format')];
-  const changed = withShortcut({ 'core/threads/list': null }, save, 'cmd+shift+s');
-  expect(changed).toEqual({ 'core/threads/list': null, 'core/code/save': 'cmd+shift+s' });
-  expect(withShortcut(changed, save, null)).toEqual({ 'core/threads/list': null, 'core/code/save': null });
-  expect(withShortcut(changed, save, 'cmd+s')).toEqual({ 'core/threads/list': null });
-  expect(withShortcut({ 'core/code/format': 'cmd+j' }, format, null)).toEqual({});
+it('knows the keys a command starts with, or that it starts with none, whatever it has now', () => {
+  const commands = all({ 'core/code/save': 'cmd+shift+s', 'core/code/format': 'cmd+j' });
+  const isInitial = (key: string, shortcut: Shortcut | null) => isInitialShortcut(of(commands, key), shortcut);
+  expect([isInitial('core/code/save', 'cmd+s'), isInitial('core/code/save', 'cmd+shift+s')]).toEqual([true, false]);
+  expect(isInitial('core/code/save', null), 'to have none is a change').toBe(false);
+  expect([isInitial('core/code/format', null), isInitial('core/code/format', 'cmd+j')]).toEqual([true, false]);
+});
+
+it('passes over keys that were given to a command there no longer is', () => {
+  expect(all({ 'core/code/renamed': 'cmd+s', 'gone/board/new': null })).toEqual(all());
 });
 
 it('takes Ctrl for the accelerator off a Mac, where both are one key', () => {
@@ -71,12 +74,12 @@ it('takes Ctrl for the accelerator off a Mac, where both are one key', () => {
   const terminal = (commands: readonly WindowCommand[]) => of(commands, 'core/code/terminal');
   expect(commandPressed(all(changes), 'cmd+`', { open: 'core/code' })?.key).toBe('core/code/format');
   expect(conflictsOf(all(changes), terminal(all(changes)))).toEqual([]);
-  expect(withShortcut({}, terminal(all()), 'cmd+`')).toEqual({ 'core/code/terminal': 'cmd+`' });
+  expect(isInitialShortcut(terminal(all()), 'cmd+`')).toBe(false);
 
   vi.stubGlobal('navigator', { platform: 'Linux x86_64' });
   expect(commandPressed(all(), 'cmd+`', { open: 'core/code' })?.key).toBe('core/code/terminal');
   expect(conflictsOf(all(changes), terminal(all(changes))).map(({ key }) => key)).toEqual(['core/code/format']);
-  expect(withShortcut({ 'core/code/terminal': null }, terminal(all()), 'cmd+`')).toEqual({});
+  expect(isInitialShortcut(terminal(all()), 'cmd+`')).toBe(true);
 });
 
 it("runs the surface's own command that has the focus, then the open one's, then one that works everywhere", () => {

@@ -10,7 +10,7 @@ type Views = typeof browserViews;
 export async function startBrowser() {
   const app = await startApp({ systems: [] });
   const run = async <Name extends keyof Commands>(name: Name, ...[args]: Parameters<Commands[Name]>) => {
-    const ended = await app.ask('browser', { type: name, ...args });
+    const ended = await app.ask('browser', name, args);
     if (!ended.ok) throw new Error(`${name}: ${ended.failure.message}`);
     return ended.value as ReturnType<Commands[Name]>;
   };

@@ -54,20 +54,20 @@ export function forgetVisits(): void {
 }
 
 /** The visited pages whose address or title has what is typed in it, the likeliest first */
-export function suggestPages(typed: string, now: number): Suggestion[] {
-  const text = shownAddress(typed.trim()).toLowerCase();
-  if (text === '') return [];
+export function suggestPages(typed: string, now: number, limit = SUGGESTED): Suggestion[] {
   return query('BrowserVisit')
     .pick(['url', 'title', 'icon', 'visits', 'typed', 'visitedAt'])
-    .map((page) => ({ page, score: fit(page, text) * (page.visits + page.typed) * recency(now - page.visitedAt) }))
+    .map((page) => ({ page, score: fitOf(page, typed) * (page.visits + page.typed) * recency(now - page.visitedAt) }))
     .filter(({ score }) => score > 0)
     .sort((one, other) => other.score - one.score)
-    .slice(0, SUGGESTED)
+    .slice(0, limit)
     .map(({ page: { url, title, icon } }) => ({ url, title, icon }));
 }
 
-/** How well a page fits: best by the start of its address, then by any of it, then by its title */
-function fit({ url, title }: { url: string; title: string }, text: string): number {
+/** How well a page fits what is typed: best by the start of its address, then by any of it, then by its title. 0 is not at all */
+export function fitOf({ url, title }: { url: string; title: string }, typed: string): number {
+  const text = shownAddress(typed.trim()).toLowerCase();
+  if (text === '') return 0;
   const address = shownAddress(url).toLowerCase();
   if (address.startsWith(text)) return 2;
   if (address.includes(text)) return 1;

@@ -135,32 +135,35 @@ describe('apack pack dev reloads', () => {
   });
 });
 
-describe('what restarts a packaged app', () => {
+describe('what an app takes from a build', () => {
   /** A completed build's receipt, as `apack pack build` seals it */
   function writeReceipt(root: string, files: Record<string, string>) {
     fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
     fs.writeFileSync(path.join(root, 'dist', 'integrity.json'), JSON.stringify({ files }));
   }
 
-  it('is a change to what its backend loads, not to the frontend Vite serves', async () => {
-    const { backendRevision } = await import('../../src/build/watch');
+  it('is what its backend loads, and in a packaged app, which no dev server serves, the frontend too', async () => {
+    const { backendRevision, packRevision } = await import('../../src/build/watch');
     const root = path.join(userDataDir, 'pack');
     const build = {
       'apack.json': 'm1',
       'runtime/index.cjs': 'b1',
       'runtime/content/notes.content.json': 'c1',
       'runtime/fe.js': 'f1',
+      'runtime/fe.js.map': 's1',
       'runtime/canvas-x.js': 'k1',
     };
     writeReceipt(root, build);
-    const first = backendRevision(root);
+    const first = { backend: backendRevision(root), pack: packRevision(root) };
+    const moved = (change: Record<string, string>) => {
+      writeReceipt(root, { ...build, ...change });
+      return { backend: backendRevision(root) !== first.backend, pack: packRevision(root) !== first.pack };
+    };
 
-    writeReceipt(root, { ...build, 'runtime/fe.js': 'f2', 'runtime/canvas-y.js': 'k2', 'build-receipt.json': 'r2' });
-    expect(backendRevision(root), 'a frontend-only rebuild').toBe(first);
-    writeReceipt(root, { ...build, 'runtime/index.cjs': 'b2' });
-    expect(backendRevision(root), 'a backend rebuild').not.toBe(first);
-    writeReceipt(root, { ...build, 'runtime/content/notes.content.json': 'c2' });
-    expect(backendRevision(root), 'a content rebuild').not.toBe(first);
+    expect(moved({ 'runtime/fe.js': 'f2', 'runtime/canvas-y.js': 'k2' })).toEqual({ backend: false, pack: true });
+    expect(moved({ 'runtime/index.cjs': 'b2' })).toEqual({ backend: true, pack: true });
+    expect(moved({ 'runtime/content/notes.content.json': 'c2' })).toEqual({ backend: true, pack: true });
+    expect(moved({ 'runtime/fe.js.map': 's2' }), 'a comment, which only a source map shows').toEqual({ backend: false, pack: false });
   });
 });
 

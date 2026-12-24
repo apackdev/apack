@@ -19,6 +19,8 @@ export interface TextTab {
   content: string;
   /** What the text is a script of, when it is one, and the parameters it is given */
   script?: { type: string; params?: ScriptParams };
+  /** Whether nothing can be typed into it */
+  isReadOnly?: boolean;
 }
 
 /**
@@ -129,6 +131,11 @@ function create(monaco: Monaco, element: HTMLElement) {
     { immediate: true, flush: 'post' },
   );
   watch(() => props.blame, drawBlame, { flush: 'post' });
+  watch(
+    () => tabAt(props.shown)?.isReadOnly === true,
+    (readonly) => editor.updateOptions(editorOptions({ readonly })),
+    { immediate: true },
+  );
 }
 </script>
 

@@ -36,13 +36,9 @@ export function commandsOf(sources: readonly CommandSource[], changes: ShortcutC
   );
 }
 
-/** The changes with a command's keys set, or taken away (`null`). The keys it starts with are no change, and aren't kept as one */
-export function withShortcut(changes: ShortcutChanges, command: WindowCommand, shortcut: Shortcut | null): ShortcutChanges {
-  const { [command.key]: _before, ...others } = changes;
-  const { initial } = command;
-  const isInitial = shortcut && initial ? asPressed(shortcut) === asPressed(initial) : !shortcut && !initial;
-  return isInitial ? others : { ...others, [command.key]: shortcut };
-}
+/** Whether a command starts with these keys, or with none (`null`): they are no change then, and aren't kept as one */
+export const isInitialShortcut = ({ initial }: WindowCommand, shortcut: Shortcut | null): boolean =>
+  shortcut && initial ? asPressed(shortcut) === asPressed(initial) : !shortcut && !initial;
 
 /** What a surface holds now, by field; nothing of one that isn't running */
 export type SurfaceData = (surface: string) => Readonly<Record<string, unknown>> | undefined;

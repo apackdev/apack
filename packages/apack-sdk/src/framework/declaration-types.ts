@@ -193,8 +193,6 @@ export interface StepEntry {
 
 export interface DslDeclaration {
   entry: string;
-  targets: 'monaco'[];
-  prefix?: string;
   globals?: Record<string, string>;
   inline?: string[];
 }
@@ -371,7 +369,7 @@ export interface PackSnapshot {
   /** Compiled names for every declared endpoint; absent only when there are no endpoints. */
   eventContracts?: PackEventContracts;
   manifest: PackManifest;
-  /** Self-contained Monaco declarations keyed by DSL name; required for every declared Monaco target. */
+  /** Self-contained declarations for the script editor, one text for each entry of the manifest's `dsl` */
   dslDefinitions?: Record<string, string>;
   /** Materialized articles; required when the manifest declares help. */
   help?: HelpDocument[];

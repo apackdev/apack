@@ -30,12 +30,18 @@
   </header>
 </template>
 
+<script lang="ts">
+/** A row of the menu: the surface's, or the window's own with the keys that do the same */
+export type HeaderMenuItem = ContextMenuItem & { shortcut?: Shortcut };
+</script>
+
 <script setup lang="ts">
 // The strip along the top of a window: where in its surface it is, and what the surface offers
 import { computed } from 'vue';
 import { ChevronRight, EllipsisVertical } from 'lucide-vue-next';
 import type { BreadcrumbItem } from '@apackdev/host/fe';
 import { confirm, isAnyMenuOpen, type ContextMenuItem } from '@apackdev/sdk/fe';
+import type { Shortcut } from '@apackdev/sdk/utils/pure';
 import Button from '@apackdev/ui/design/Button';
 import ContextMenu from '@apackdev/ui/design/ContextMenu';
 import IconButton from '@apackdev/ui/design/IconButton';
@@ -44,7 +50,7 @@ import Menu, { type MenuItem } from '@apackdev/ui/design/Menu';
 const props = withDefaults(
   defineProps<{
     breadcrumbs?: readonly BreadcrumbItem[];
-    menuItems?: readonly ContextMenuItem[];
+    menuItems?: readonly HeaderMenuItem[];
     /** Classes the surface asks for */
     headerClass?: string;
   }>(),
@@ -60,10 +66,11 @@ defineSlots<{ /** Before the breadcrumbs */ default?(): unknown }>();
 
 const rows = computed(() => props.menuItems.flatMap(rowOf));
 
-function rowOf({ label, icon, isActive, separator, confirm: asks, event }: ContextMenuItem): MenuItem[] {
+function rowOf({ label, icon, shortcut, isActive, separator, confirm: asks, event }: HeaderMenuItem): MenuItem[] {
   const row: MenuItem = {
     label,
     icon,
+    shortcut,
     checked: isActive,
     danger: asks !== undefined,
     async run() {

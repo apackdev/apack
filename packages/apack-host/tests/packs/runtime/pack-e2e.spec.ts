@@ -6,7 +6,7 @@ import { _declarationRevision } from '@apackdev/pack-format';
  * test data directory (resolved through @apackdev/sdk/env, never the user's
  * real app data). The test installs a fresh test pack, runs the full
  * boot-sequence functions, and verifies the system loads, registers, and
- * could serve surfaces to the FE (the packs.loaded entries).
+ * could serve surfaces to a window (the running packs of `host/packs`' `catalog` view).
  *
  * Cleans up after itself.
  */

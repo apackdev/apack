@@ -1,5 +1,17 @@
 import { computed, type Component } from 'vue';
-import { Blocks, Briefcase, CircleHelp, Database, FileJson, KeyRound, Package, Puzzle, SlidersHorizontal, User } from 'lucide-vue-next';
+import {
+  Blocks,
+  Briefcase,
+  CircleHelp,
+  Database,
+  FileJson,
+  Keyboard,
+  KeyRound,
+  Package,
+  Puzzle,
+  SlidersHorizontal,
+  User,
+} from 'lucide-vue-next';
 import { useShell, type AppSettingsPage } from '@apackdev/sdk/fe';
 import { settingsTargetPath, type SettingsTarget } from '@apackdev/sdk/types';
 import { useWindowSettingsSnapshot } from '@/runtime/settings';
@@ -13,6 +25,9 @@ import Personal from './pages/Personal.vue';
 import Projects from './pages/Projects.vue';
 import Providers from './pages/Providers.vue';
 import SettingsJson from './pages/SettingsJson.vue';
+import { useShortcutForm } from './pages/shortcuts/shortcut-form';
+import ShortcutForm from './pages/shortcuts/ShortcutForm.vue';
+import Shortcuts from './pages/shortcuts/Shortcuts.vue';
 
 /** A page of Settings, as the list of them names it and a search finds it */
 export interface SettingsPageEntry {
@@ -31,6 +46,8 @@ export interface SettingsPageEntry {
   words?: string;
   /** The settings that are drawn on it, among which a search looks too */
   settings?: DrawnSettings;
+  /** What else is changed on it that a search looks among: the names of what it finds, and the form that shows it, given the `query` */
+  finds?: { names(query: string): string[]; form: Component };
   /** Whether it can be read while the settings can't */
   standsAlone?: boolean;
   /** The surface of the feature whose settings they are */
@@ -49,11 +66,18 @@ const APP = { kind: 'app' } as const;
 const APP_PAGES: Record<Exclude<AppSettingsPage, 'packs'>, Omit<SettingsPageEntry, 'id'>> = {
   application: {
     title: 'Application',
-    description: 'How the app looks, its shortcuts, what the toolbar shows, and what is kept on this device.',
+    description: 'How the app looks, what it tells you, what the toolbar shows, and what is kept on this device.',
     icon: SlidersHorizontal,
     page: Application,
-    settings: { target: APP, fields: ['appearance', 'hotkeys'] },
+    settings: { target: APP, fields: ['appearance', 'attention'] },
     words: 'surfaces show hide developer logs database import pack content clear app cache',
+  },
+  shortcuts: {
+    title: 'Shortcuts',
+    description: 'Every command and the keys that run it. Those of a surface work while it is open.',
+    icon: Keyboard,
+    page: Shortcuts,
+    words: 'keyboard hotkeys keybindings',
   },
   providers: {
     title: 'Providers',
@@ -116,6 +140,9 @@ const installedPacks: SettingsPageEntry = {
 export function useSettingsPages() {
   const snapshot = useWindowSettingsSnapshot();
   const { surfaces } = useShell();
+  const { find } = useShortcutForm();
+  const finds = { names: (query: string) => find(query)?.names ?? [], form: ShortcutForm };
+  const ownPages = appPages.map((page) => (page.page === Shortcuts ? { ...page, finds } : page));
 
   const groups = computed((): SettingsPageGroup[] => {
     const { features = {}, packs = {} } = snapshot.value?.catalog ?? {};
@@ -137,7 +164,7 @@ export function useSettingsPages() {
     const toldApart = (pages: SettingsPageEntry[]) =>
       pages.map((page) => (isTaken(page.title) ? { ...page, detail: page.id.split('/')[1] } : page));
     return [
-      { title: 'App', pages: appPages },
+      { title: 'App', pages: ownPages },
       { title: 'Features', pages: toldApart(featurePages) },
       { title: 'Packs', pages: [installedPacks, ...toldApart(packPages)] },
     ].filter(({ pages }) => pages.length > 0);
