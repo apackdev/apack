@@ -29,6 +29,8 @@ export type HostSurfaceEvents = {
     | { type: 'OPEN_SURFACE'; surface: string; events?: Array<{ type: string; [key: string]: unknown }> }
     // From a surface that is to show something in its side panel, which the user may have hidden
     | { type: 'SHOW_SIDE_PANEL' }
+    // From whoever opens something in the chat, which the user may have shut
+    | { type: 'SHOW_CHAT' }
     // Opens the search across everything, on what one feature finds where `within` names it by its ref
     | { type: 'OPEN_PALETTE'; within?: string };
   /** The app's Settings view, which shows the packs' help as well */
@@ -60,6 +62,7 @@ export const HOST_SURFACE_EVENT_TYPES = {
     'ONBOARDING_COMPLETE',
     'OPEN_SURFACE',
     'SHOW_SIDE_PANEL',
+    'SHOW_CHAT',
     'OPEN_PALETTE',
   ),
   'host/settings': eventTypes<HostSurfaceEvents['host/settings']>()('HELP.OPEN', 'PAGE.OPEN'),

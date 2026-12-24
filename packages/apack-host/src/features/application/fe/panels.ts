@@ -1,6 +1,6 @@
 // The user's panel sizes: each change is saved, for the next window to open with.
 import type { ShellPanelSizes } from '@apackdev/sdk/fe';
-import { chatMaximized, chatRestored, inspectionToggled, resized } from './layout.ts';
+import { chatMaximized, chatRestored, chatShown, inspectionToggled, resized } from './layout.ts';
 import type { ShellHandlers, ShellScope } from './shell-scope.ts';
 import type { ShellStorage } from './types.ts';
 
@@ -23,6 +23,11 @@ export const panelHandlers = ({ storage }: ShellScope) =>
     SHOW_SIDE_PANEL: (_event, { data }) => {
       if (data.panelSizes.inspectionWidth > 0) return;
       return { data: { panelSizes: saved(storage, inspectionToggled(data.panelSizes)) } };
+    },
+
+    SHOW_CHAT: (_event, { data }) => {
+      const sizes = chatShown(data.panelSizes);
+      if (sizes !== data.panelSizes) return { data: { panelSizes: saved(storage, sizes) } };
     },
 
     MAXIMIZE_CHAT: (_event, { data }) => ({

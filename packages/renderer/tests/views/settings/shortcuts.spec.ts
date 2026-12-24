@@ -157,5 +157,5 @@ it.each([
 it('says when no command has these words or keys', async () => {
   await search('zeppelin');
   expect(listed()).toEqual([]);
-  expect(document.body.textContent).toContain('No command is called “zeppelin”');
+  expect(document.body.textContent).toContain('Nothing matches “zeppelin”');
 });

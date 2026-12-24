@@ -96,7 +96,6 @@ export const PLATFORM_PARENTS: readonly (readonly [pattern: RegExp, parent: stri
   [/^@rollup\/rollup-/, 'rollup'],
   [/^@napi-rs\/keyring-/, '@napi-rs/keyring'],
   [/^@msgpackr-extract\/msgpackr-extract-/, 'msgpackr-extract'],
-  [/^@parcel\/watcher-/, '@parcel/watcher'],
 ];
 
 /** Texts a package adds to its own, or a platform binary package to its parent's, for what its binary is built from */

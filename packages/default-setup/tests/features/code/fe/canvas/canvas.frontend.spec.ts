@@ -216,9 +216,9 @@ describe('what is said under the tabs', () => {
     await h.changedOnDisk('/work/a.ts');
     await h.landed('/work/a.ts', 'by something else\n');
     await settle();
-    expect(statusBar()).toContain('External changes detected');
+    expect(statusBar()).toContain('Changed on disk');
     expect(tabOf('a.ts').querySelector('[aria-label="Changed on disk"]')).not.toBeNull();
-    button('Override')!.click();
+    button('Overwrite')!.click();
     expect(h.latestAsk('writeFile').event).toMatchObject({ content: 'typed\n' });
     await h.latestAsk('writeFile').refuse('The disk is full', { kind: 'file', code: 'UNKNOWN' });
     await h.landed('/work/a.ts', 'by something else\n');
