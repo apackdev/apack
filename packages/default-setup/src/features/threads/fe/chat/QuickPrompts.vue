@@ -1,5 +1,12 @@
 <template>
-  <Popover v-model:open="open" label="Quick prompts" align="center" :side="anchor ? 'bottom' : 'top'" :anchor="anchor" content-class="w-72">
+  <Popover
+    v-model:open="open"
+    label="Quick prompts"
+    :align="anchor ? 'center' : 'start'"
+    :side="anchor ? 'bottom' : 'top'"
+    :anchor="anchor"
+    content-class="w-96"
+  >
     <template #trigger>
       <IconButton :icon="Sparkle" label="Quick prompts" class="!hidden @md:!inline-flex" @pointerdown="rememberFocus" />
     </template>
@@ -101,9 +108,9 @@ const { value: prompts, change } = useSavedSetting(
   (prompts) => props.save(prompts),
 );
 
-/** Its first line, which is what a row has room for */
+/** Its first line, which is what a row has room for, and of a long one only its start */
 const nameOf = ({ text }: QuickPrompt) => text.split('\n')[0]!;
-const isCut = ({ text }: QuickPrompt) => text.includes('\n') || text.length > 32;
+const isCut = ({ text }: QuickPrompt) => text.includes('\n') || text.length > 40;
 
 // ─── Taking one ─────────────────────────────────────────────────────
 /** What had the focus before this opened. Its button is pressed with the focus still there, and has it by the time it opens */

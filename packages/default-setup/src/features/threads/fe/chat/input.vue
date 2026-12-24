@@ -367,7 +367,7 @@ useFreeEscape(() => {
 const tools = computed((): MenuItem[] => [
   { label: 'Add reference', icon: Hash, run: addReference },
   { label: 'Attach file', icon: Paperclip, run: () => void attachments.pickFiles() },
-  { label: 'Quick message', icon: Sparkle, run: () => (isPromptsOpen.value = true) },
+  { label: 'Quick prompts', icon: Sparkle, run: () => (isPromptsOpen.value = true) },
   ...(isSpeechSupported.value
     ? [{ label: isListening.value ? 'Stop listening' : 'Voice input', icon: isListening.value ? MicOff : Mic, run: toggleSpeech }]
     : []),

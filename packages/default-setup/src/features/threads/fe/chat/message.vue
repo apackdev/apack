@@ -79,7 +79,7 @@
             v-if="isCut"
             class="pointer-events-none absolute inset-x-0 bottom-0 flex h-20 items-end justify-center bg-gradient-to-t from-raised via-raised/90 to-transparent pb-2"
           >
-            <Button variant="ghost" size="sm" :icon="ChevronDown" aria-expanded="false">Click to view</Button>
+            <Button variant="ghost" size="sm" :icon="ChevronDown" aria-expanded="false">Show all</Button>
           </div>
         </div>
       </div>
