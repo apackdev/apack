@@ -1,13 +1,7 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import { forNet, state, type Asks, type Net } from '@apackdev/state';
 import type { ContractAsks, HostSystemAsksOf, IncomingOnlyEventsOf, NormalizeAsk, NormalizeAsks } from '../../src/events/index.ts';
-import {
-  defineViews,
-  type HostLifecycleEvents,
-  type NetView,
-  type NetViews,
-  type StateMatchesContract,
-} from '../../src/framework/index.ts';
+import type { HostLifecycleEvents, NetView, NetViews, StateMatchesContract } from '../../src/framework/index.ts';
 
 describe('@apackdev/state contract normalizers and StateMatchesContract', () => {
   it('normalizes optional AskDeclaration fields to @apackdev/state AskShape', () => {
@@ -32,11 +26,11 @@ describe('@apackdev/state contract normalizers and StateMatchesContract', () => 
     expectTypeOf<HostSystemAsksOf<'host/bus'>>().toEqualTypeOf<{}>();
   });
 
-  it('normalizes defineViews zero-arg views to args: {} for Net["views"]', () => {
-    const views = defineViews({
+  it('gives a view that takes nothing `args: {}` for Net["views"]', () => {
+    const views = {
       all: () => ['a', 'b'],
       byId: ({ id }: { id: string }) => ({ id }),
-    });
+    };
     type Normalized = NetViews<typeof views>;
 
     expectTypeOf<Normalized>().toExtend<Net['views'][string]>();

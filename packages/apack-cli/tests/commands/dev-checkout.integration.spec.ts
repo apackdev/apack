@@ -8,7 +8,9 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import type { ChildProcess, SpawnOptions } from 'node:child_process';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { FRONTEND_ENTRY } from '@apackdev/pack-format';
 import { resolveAppEnvironment, type AppEnv } from '@apackdev/sdk/env';
+import type { PackManifest } from '@apackdev/sdk/framework';
 import { packFixture } from '@apackdev/sdk/testing/pack-fixture';
 import { settles } from '@apackdev/sdk/testing/waiting';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
@@ -34,14 +36,20 @@ vi.mock('../../src/build/watch.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../src/build/watch.ts')>()),
   runPackBuild: async (root: string, args: string[]) => {
     builds.push(args);
-    const runtime = fs.readFileSync(path.join(root, 'src/sibling.ts'), 'utf8');
-    sealDist(root, { options: args, runtime, events: { memos: { surface: { receives: [] } } } });
+    const built = { [PACK_LAYOUT.runtimeEntry]: fs.readFileSync(path.join(root, 'src/sibling.ts'), 'utf8') };
+    sealDist(root, { manifest: MANIFEST, options: args, built });
   },
 }));
 import { dev } from '../../src/commands/dev';
 import { DEV_SERVER_PORT } from '../../src/build/fe-bundler.ts';
 
 const PACK = 'served-pack';
+const MANIFEST: PackManifest = {
+  id: PACK,
+  name: 'Served',
+  version: '1.0.0',
+  features: { memos: { description: 'Memos.', surface: { label: 'Memos', icon: 'NotebookPen', page: true } } },
+};
 /** What the app did with the pack, each with what it was answered where a window of it would load the frontend from */
 let took: { it: string; loads: Promise<number | string> }[];
 let userDataDir: string;
@@ -96,14 +104,14 @@ let listeners: Map<string, readonly unknown[]>;
 let exits: { code: unknown; isProfileLeft: boolean }[];
 beforeEach(() => {
   folder.path = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'apack-dev-checkout-')));
-  const memos = { description: 'Memos.', surface: { label: 'Memos', state: 'src/view.ts' } };
   root = packFixture({
     at: path.join(folder.path, 'pack'),
     nodeModules: path.join(REPO_ROOT, 'node_modules'),
-    manifest: { id: PACK, hostVersion: '*', features: { memos } },
     files: {
-      'src/__generated__/pack-entry-fe.ts': "export { default } from '../view.ts';\n",
+      'pack.ts': `export default definePack({ id: '${PACK}', hostVersion: '*' });\n`,
+      [FRONTEND_ENTRY]: "export { default } from '../view.ts';\n",
       'src/view.ts': "export default 'frontend 1';\n",
+      'src/sibling.ts': 'export const sibling = 1;\n',
     },
   });
   write(path.join(folder.path, 'checkout'), {

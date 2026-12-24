@@ -18,30 +18,30 @@ const installUi = (manifest: object) =>
   write(path.join(pack, 'node_modules/@apackdev/ui'), { 'package.json': JSON.stringify({ name: '@apackdev/ui', ...manifest }) });
 
 it('stands through an edit to the pack and through an install that shares the same modules', async () => {
-  const configured = await packDevServerInputs(pack, undefined);
+  const configured = await packDevServerInputs(pack, {});
   write(pack, { 'src/sibling.ts': 'export const sibling = 2;\n' });
   installUi({ description: 'The same kit, described again', exports: { './design/button': './dist/button.js' } });
-  expect(await packDevServerInputs(pack, undefined)).toBe(configured);
+  expect(await packDevServerInputs(pack, {})).toBe(configured);
 });
 
 it('changes with the modules the app shares, with a pack that bundles its own kit, and with its first frontend', async () => {
-  const configured = [await packDevServerInputs(pack, undefined)];
+  const configured = [await packDevServerInputs(pack, {})];
   configured.push(await packDevServerInputs(pack, { bundleUi: true }));
   installUi({ exports: { './design/button': './dist/button.js', './design/dialog': './dist/dialog.js' } });
-  configured.push(await packDevServerInputs(pack, undefined));
-  write(pack, { 'src/__generated__/pack-entry-fe.ts': 'export {};\n' });
-  configured.push(await packDevServerInputs(pack, undefined));
+  configured.push(await packDevServerInputs(pack, {}));
+  write(pack, { 'src/__generated__/frontend.ts': 'export {};\n' });
+  configured.push(await packDevServerInputs(pack, {}));
   expect(new Set(configured).size).toBe(configured.length);
 });
 
 it("changes with the pack's own Tailwind config, and with what that imports", async () => {
-  const configured = [await packDevServerInputs(pack, undefined)];
+  const configured = [await packDevServerInputs(pack, {})];
   write(pack, {
     'tailwind.config.ts': "import { theme } from './theme.ts';\nexport default { content: ['src/**/*.vue'], theme };\n",
     'theme.ts': 'export const theme = {};\n',
   });
-  configured.push(await packDevServerInputs(pack, undefined));
+  configured.push(await packDevServerInputs(pack, {}));
   write(pack, { 'theme.ts': "export const theme = { extend: { colors: { proof: '#123456' } } };\n" });
-  configured.push(await packDevServerInputs(pack, undefined));
+  configured.push(await packDevServerInputs(pack, {}));
   expect(new Set(configured).size).toBe(configured.length);
 });

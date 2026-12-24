@@ -17,7 +17,7 @@ src/
     state.ts               # state(): a machine whose calls, loads and follows are typed with this pack's features
     fe.ts                  # useFeature, useState, provide, useSettings, usePackSettings, useAppSettings, openSurface
     ref.ts                 # packId, and ref(name): the name a feature has in the app
-    pack-entry-fe.ts       # What a window loads of the pack
+    frontend.ts            # What a window loads of the pack
   defs/                    # What the editors of scripts and of database queries know by name (script.ts, database.ts)
   features/                # A folder per feature
   extensions/              # What several features have a part in
@@ -454,15 +454,15 @@ whole point of an artifact: a new type is a definition and a component, never a 
   prop shows the user an approval the backend never recorded. What the user types or ticks does need local state,
   and then it needs a `watch` on the prop to resync, or it goes stale the first time anything else writes that row.
   The test is who owns the value: the backend's is read, the user's in-progress edit is held.
-- **Read another surface's state with `useSurfaceState`** (`#generated/fe`), which is a value and not an actor, so
-  it follows that surface arriving and reloading.
+- **Read what a feature has with its views** (`useFeature('<feature>').view`, `#generated/fe.ts`), which follow it as it
+  changes. What another surface shows is that surface's own, and nothing reads it.
 - **Ask the feature it concerns to do what the user decided** — `ask('agents', 'takeBack', { artifactId, … })`, with
   what it refuses said in the viewer. What is decided travels without the surface showing it knowing of it.
 
 **A viewer addresses a surface by its ref, and that is the whole of its reach.** It is rendered by the host outside
 any single feature component tree — the same viewer can be shown by several surfaces — so feature-scoped `useState('<feature>')`
-has no single owning surface for it. `useSurfaceState` reads by ref and `sendToSurface` sends by ref. A surface answers
-nothing: what has an answer is asked of a feature (`ask`, `#generated/events`).
+has no single owning surface for it. `sendToSurface` sends to a surface by its feature's name. A surface answers
+nothing: what has an answer is asked of a feature (`ask`, `#generated/events.ts`).
 
 ## Message blocks
 

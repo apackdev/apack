@@ -16,7 +16,6 @@ export const code = defineFeature({
   settingsLayout: [
     { title: 'Editor', fields: ['defaultBaseDirectory', 'enablePreview', 'mdEditorDefault'] },
     { title: 'GitHub', component: './fe/features/github/GitHubAccount.vue' },
-    { title: 'Commit panel', fields: ['showCommits', 'showStashes', 'showWorktrees'] },
     {
       title: 'Terminals',
       fields: ['restoreTerminals', 'confirmTerminalClose', 'closeTerminalOnTabClose', 'maxTerminals', 'enableShellIntegration'],

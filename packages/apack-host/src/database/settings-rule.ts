@@ -5,10 +5,10 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { EarsEngine, BeforeCommit } from '@elmdb/ears';
-import { readInstalledContributionCatalog } from '../packs/catalog.ts';
+import { installedPackCatalog } from '../packs/catalog.ts';
 import { discoverPackDirectories } from '../packs/discovery.ts';
 import { PACK_LAYOUT } from '@apackdev/pack-format';
-import { disabledPackIds } from '../packs/installed.ts';
+import { packRecords } from '../packs/installed.ts';
 import { compileSettingsCatalog } from '../features/settings/validation.ts';
 import { SettingsRefusedError } from '../features/settings/document.ts';
 import { storedSettings } from './settings.ts';
@@ -23,7 +23,7 @@ interface Environment {
 
 /**
  * What the installed catalog is read from, as a key that changes when any of it does: the packs directory's entries, each
- * pack's directory, receipt and snapshot (an install replaces the directory, a rebuild the receipt), and the record of
+ * pack's directory, receipt and manifest (an install replaces the directory, a rebuild the receipt), and the record of
  * which are disabled. A few stats, where reading and verifying the builds took about 60 ms
  */
 function catalogKey({ packsDir, installedPacksFile }: Environment): string {
@@ -37,7 +37,7 @@ function catalogKey({ packsDir, installedPacksFile }: Environment): string {
       dir,
       stat(dir),
       stat(path.join(dir, PACK_LAYOUT.integrity)),
-      stat(path.join(dir, PACK_LAYOUT.snapshot)),
+      stat(path.join(dir, PACK_LAYOUT.manifest)),
     ]),
   ]);
 }
@@ -48,7 +48,7 @@ export function refuseInvalidSettings(engine: EarsEngine, environment: Environme
   const validation = () => {
     const key = catalogKey(environment);
     if (compiled?.key !== key) {
-      const catalog = readInstalledContributionCatalog(environment.packsDir, disabledPackIds(environment.installedPacksFile));
+      const catalog = installedPackCatalog(environment.packsDir, packRecords(environment.installedPacksFile));
       compiled = { key, validation: compileSettingsCatalog(catalog.settings()) };
     }
     return compiled.validation;

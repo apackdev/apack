@@ -1,16 +1,17 @@
 import { afterEach, expect, it } from 'vitest';
 import { state } from '@apackdev/state';
-import { createNativePackTestRegistry } from '@apackdev/host/testing';
+import { testPack } from '@apackdev/host/testing';
 import { startTestRuntime } from '@apackdev/sdk/testing';
 import { createAppBus } from '../../src/bus/app.ts';
 import { createBus, type BackendBus } from '../../src/bus/bus.ts';
 import { HOST_ENTITY_TYPES } from '../../src/app-state/index.ts';
+import { createPackRegistry } from '../../src/packs/registry.ts';
 
 let bus: BackendBus | undefined;
 afterEach(() => bus?.stop());
 
 it('finishes state work and subscription cleanup before retiring runtime authority', () => {
-  const registry = createNativePackTestRegistry();
+  const registry = createPackRegistry();
   startTestRuntime({ entityTypes: HOST_ENTITY_TYPES, packs: registry });
   const order: string[] = [];
   let retired = false;
@@ -39,7 +40,7 @@ it('finishes state work and subscription cleanup before retiring runtime authori
       },
     },
   });
-  registry.registerPack({ id: 'worker', features: { observer: { system: { machine: worker, receives: ['STOP'] } } } });
+  registry.registerPack(testPack({ id: 'worker', features: { observer: { system: worker } } }));
   bus = createAppBus(registry).start();
   bus.getSystem('worker/observer')!.send({ type: 'STOP' });
   expect(order).toEqual(['current-action', 'cleanup', 'retired']);
@@ -47,7 +48,7 @@ it('finishes state work and subscription cleanup before retiring runtime authori
 });
 
 it('drains messages queued before system shutdown before removing their declared inbox', () => {
-  const registry = createNativePackTestRegistry();
+  const registry = createPackRegistry();
   const order: string[] = [];
   const worker = state<{}, { type: 'STOP' }>()({
     run: ({ onExit }) => {
@@ -69,15 +70,9 @@ it('drains messages queued before system shutdown before removing their declared
       },
     },
   });
-  registry.registerPack({
-    id: 'worker',
-    features: {
-      observer: {
-        system: { machine: worker, receives: ['STOP'] },
-        surface: { receives: ['FINAL_STATE'] },
-      },
-    },
-  });
+  registry.registerPack(
+    testPack({ id: 'worker', features: { observer: { system: worker, surface: { label: 'Observer', icon: 'Eye', page: './page.vue' } } } }),
+  );
   bus = createBus({
     registry,
     listen: () => () => {},

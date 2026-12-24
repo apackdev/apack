@@ -8,8 +8,7 @@ import { afterAll, beforeAll, expect, it } from 'vitest';
 import { packagesBuiltOrRefuse, REPO_ROOT } from '@apackdev/host/build/packages-built';
 import { packRuleProblems } from '../../src/build/pack-rules.ts';
 import { validatePack } from '../../src/commands/validate.ts';
-import { callCli } from '../_support/pack-builds.ts';
-import { runCommand } from '../_support/run-command.ts';
+import { callCli, typecheckPack } from '../_support/pack-builds.ts';
 
 await packagesBuiltOrRefuse();
 
@@ -74,7 +73,7 @@ afterAll(() => fs.rmSync(parent, { recursive: true, force: true }));
 it('gives the app each part, under the name it was asked for', async () => {
   const { diagnostics, manifest } = await validatePack(pack);
   expect(diagnostics).toEqual([]);
-  const { features, migrations } = manifest!.definition!;
+  const { features, migrations } = manifest!;
   const { steps, artifacts, blocks, services } = features.demoPack!;
   expect({ steps, artifacts, services }).toMatchObject({
     steps: { 'my-step': { label: 'My Step', icon: 'Box', params: { type: 'object', properties: { text: { type: 'string' } } } } },
@@ -93,13 +92,8 @@ it('names its own modules by the file that is there', () => {
   expect([...packRuleProblems(pack, ['src', 'tests'])]).toEqual([]);
 });
 
-it('type-checks, its components as well', async () => {
-  fs.writeFileSync(
-    path.join(pack, 'tsconfig.sfc.json'),
-    JSON.stringify({ extends: './tsconfig.json', include: ['pack.ts', 'src/**/*.ts', 'src/**/*.vue', 'tests/**/*.ts'] }),
-  );
-  const vueTsc = path.join(REPO_ROOT, 'node_modules', '.bin', 'vue-tsc');
-  const { code, output } = await runCommand(vueTsc, ['--noEmit', '-p', 'tsconfig.sfc.json'], pack);
+it('type-checks', async () => {
+  const { code, output } = await typecheckPack(pack);
   expect(code, output).toBe(0);
 });
 

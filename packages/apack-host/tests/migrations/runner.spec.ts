@@ -1,20 +1,13 @@
-// The boot's migrations runners: a migration on the `app` line runs against the app version, one on the `pack`
-// line against its pack's own, each once, and both versions are recorded. **Which line is what the pack declared,
-// never where the pack came from** — so the gate pack below is external and on the app's line, and two cases put
-// each line on the provenance it did not used to be allowed. A beta runs its release's migrations (again when its
-// version changes), a development build runs every pending one, and a failed migration stops the rest and records
-// nothing.
+// The boot's migrations runners: a migration on the `app` line runs against the app version, one on the `pack` line against
+// its pack's own, each once, and both versions are recorded. Which line is what the pack says, not where the pack came from.
+// A beta runs its release's migrations (again when its version changes), a development build runs every pending one, and a
+// failed migration stops the rest and records nothing.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import * as fs from 'node:fs';
-import * as os from 'node:os';
-import * as path from 'node:path';
-import type { PackMigration } from '@apackdev/sdk/framework';
+import { testPack } from '@apackdev/host/testing';
 
 // The migrations runner reads the app environment; a test build runs release rules
 process.env.APACK_ENV = 'test';
 import { registry, TEST_APP_VERSION } from '../packs/runtime/test-host.ts';
-
-const runs = vi.hoisted(() => ({ shipped: 0, external: 0 }));
 
 /** The app version the runner reads; the test host's unless a test sets one */
 const version = vi.hoisted(() => ({ current: undefined as string | undefined }));
@@ -23,156 +16,52 @@ vi.mock('@apackdev/sdk/env', async (importOriginal) => {
   return { ...actual, getAppVersion: () => version.current ?? actual.getAppVersion() };
 });
 
-import { registerExternalPacks, type LoadedPack } from '../../src/packs/runtime/index.ts';
+import { startPacks } from '../../src/packs/runtime/start.ts';
 import type { PackMigrationTarget } from '../../src/migrations/index.ts';
 import { pendingPackMigrations, runAppMigrations, runPackMigrations } from '../../src/migrations/index.ts';
 import { appState } from '../../src/app-state/index.ts';
 import { resetTestData } from '@apackdev/sdk/testing';
 
-let builtInDir: string;
-
-beforeAll(() => {
-  builtInDir = fs.mkdtempSync(path.join(os.tmpdir(), 'migrations-spec-'));
-  const packDir = path.join(builtInDir, 'migrations-built-in');
-  fs.mkdirSync(packDir);
-  fs.writeFileSync(
-    path.join(packDir, 'apack.json'),
-    JSON.stringify({
-      id: 'migrations-built-in',
-      name: 'Built-in',
-      version: TEST_APP_VERSION,
-    }),
-  );
-});
-
-afterAll(() => {
-  registry.unregisterPack('migrations-gate');
-  registry.unregisterPack('migrations-built-in');
-  registry.unregisterPack('migrations-external');
-  fs.rmSync(builtInDir, { recursive: true, force: true });
-});
-
 describe('boot migrations', () => {
-  it("runs a shipped pack's migration and an installed pack's migration once each", async () => {
+  it('run once each on their own line, after what a pack starts with', async () => {
     resetTestData();
     appState.update({ version: '0.0.0' });
-
-    const registration = {
-      id: 'migrations-built-in',
+    const ran: string[] = [];
+    // The app is at TEST_APP_VERSION and the pack at 9.0.0, so what its `pack` line has at 2.0.0 is pending there and would
+    // be far past the cap on the app's
+    const pack = testPack({
+      id: 'two-lines',
+      version: '9.0.0',
+      onInit: () => void ran.push('init'),
       migrations: {
-        app: [
-          {
-            target: TEST_APP_VERSION,
-            description: 'built-in',
-            up: () => {
-              runs.shipped++;
-            },
-          },
-        ],
+        app: { [TEST_APP_VERSION]: { description: 'for the app', up: () => void ran.push('app') } },
+        pack: { '2.0.0': { description: 'for the pack', up: () => void ran.push('pack') } },
       },
-    };
-    // Registered straight into the registry: the subject is the runner, not how a pack's module is loaded.
-    // **With a `manifest`, which is what makes "once" checkable here.** admission captures the
-    // origin's manifest, and the loader builds every origin with one — so a fixture without it is a shipped
-    // pack the second runner cannot see, and this case passed while a real one ran its migrations twice.
-    const shippedManifest = {
-      id: 'migrations-built-in',
-      name: 'Built-in',
-      version: TEST_APP_VERSION,
-      migrations: { app: { [TEST_APP_VERSION]: { description: 'built-in', up: 'migration.ts#up' } } },
-    };
-    registry.registerPack(registration, {
-      declarationRevision: 'fixture-revision',
-      ...shippedManifest,
-      dir: builtInDir,
-      manifest: shippedManifest as never,
     });
-
-    const externalMigration: PackMigration = {
-      target: TEST_APP_VERSION,
-      description: 'external',
-      up: () => {
-        runs.external++;
-      },
-    };
-    const manifest = {
-      id: 'migrations-external',
-      name: 'External',
-      version: TEST_APP_VERSION,
-      migrations: { pack: { [TEST_APP_VERSION]: { description: 'external', up: 'migration.ts#up' } } },
-    };
-    const external = {
-      registration: { id: manifest.id, migrations: { pack: [externalMigration] } },
-      origin: { declarationRevision: 'fixture-revision', ...manifest, dir: builtInDir, manifest: manifest },
-    } satisfies LoadedPack;
-    expect(registerExternalPacks(registry, [external])).toHaveLength(1);
-    // What the boot passes on: the registry returns each owner's admitted identity and migration bindings
-    // on the line asked for. Each pack is answered for by the line it chose, not by who shipped it
-    const installedPacks = registry.packMigrationTargets('pack');
-    const declaring = (line: 'app' | 'pack') =>
-      registry
-        .packMigrationTargets(line)
-        .filter(({ migrations }) => migrations?.length)
-        .map((t) => t.packId);
-    expect(declaring('pack'), 'only the pack that declared a `pack` migration').toEqual(['migrations-external']);
-    expect(declaring('app'), 'and only the one that declared an `app` migration').toEqual(['migrations-built-in']);
-
-    // The boot's order (`startPacks`, `src/packs/runtime/start.ts`)
-    runAppMigrations(registry);
-    runPackMigrations(installedPacks);
-
-    expect(runs.shipped).toBe(1);
-    expect(runs.external).toBe(1);
-    expect(appState.get()).toMatchObject({ version: TEST_APP_VERSION, packVersions: { 'migrations-external': TEST_APP_VERSION } });
-
-    // Recorded: a second run changes nothing
-    runAppMigrations(registry);
-    runPackMigrations(installedPacks);
-    expect(runs).toEqual({ shipped: 1, external: 1 });
+    registry.registerPack(pack);
+    const start = () => startPacks(registry, () => Promise.reject(new Error('Stopped')));
+    try {
+      await start();
+      expect(ran).toEqual(['init', 'app', 'pack']);
+      expect(appState.get()).toMatchObject({ version: TEST_APP_VERSION, packVersions: { 'two-lines': '9.0.0' } });
+      await start();
+      expect(ran).toEqual(['init', 'app', 'pack', 'init']);
+    } finally {
+      registry.unregisterPack('two-lines');
+    }
+    expect([registry.packMigrationTargets('app'), registry.packMigrationTargets('pack')], 'gone with the pack').toEqual([[], []]);
   });
 
-  it("runs a shipped pack's `pack` migration against the pack's own version, which the app's is not", () => {
+  it.each([
+    ['whose id every object has a member of', 'constructor', '2.0.0'],
+    ['whose version says how it was built', 'built-pack', '2.0.0+build.1'],
+  ])('run once of a pack %s', (_what, packId, version) => {
     resetTestData();
-    // The app is at TEST_APP_VERSION and the pack at 9.0.0, so a `pack` entry at 2.0.0 is pending on its own
-    // line and would be far past the cap on the app's: the version it is compared to is the one the line names
-    const ran: string[] = [];
-    const manifest = {
-      id: 'migrations-shipped-own-line',
-      name: 'Shipped',
-      version: '9.0.0',
-      migrations: { pack: { '2.0.0': { description: 'own line', up: 'migration.ts#up' } } },
-    };
-    registry.registerPack(
-      {
-        id: manifest.id,
-        migrations: {
-          pack: [
-            {
-              target: '2.0.0',
-              description: 'own line',
-              up: () => {
-                ran.push('2.0.0');
-              },
-            },
-          ],
-        },
-      },
-      { declarationRevision: 'fixture-revision', ...manifest, dir: builtInDir, manifest: manifest as never },
-    );
-    try {
-      const targets = registry.packMigrationTargets('pack');
-      expect(
-        targets.filter(({ migrations }) => migrations?.length).map((t) => t.packId),
-        'a shipped pack is a `pack`-line target like any other',
-      ).toContain(manifest.id);
-
-      runPackMigrations(targets);
-      expect(ran).toEqual(['2.0.0']);
-      expect(appState.get().packVersions).toMatchObject({ [manifest.id]: '9.0.0' });
-      expect(appState.get().version, 'and the app line is untouched by it').toBeFalsy();
-    } finally {
-      registry.unregisterPack(manifest.id);
-    }
+    const up = vi.fn();
+    const target: PackMigrationTarget = { packId, version, migrations: [{ target: '1.0.0', description: 'once', up }] };
+    for (let i = 0; i < 2; i++) expect(runPackMigrations([target])).toEqual([]);
+    expect(up).toHaveBeenCalledOnce();
+    expect(Object.entries(appState.get().packVersions)).toEqual([[packId, version]]);
   });
 
   it("stops a pack's migrations at a failure and answers which and why, records its version once they all ran, and keeps other packs'", () => {
@@ -248,41 +137,23 @@ describe('which migrations run', () => {
   const ran: string[] = [];
   let failing: string | undefined;
 
-  beforeAll(async () => {
-    const packDir = path.join(builtInDir, 'migrations-gate');
-    fs.mkdirSync(packDir);
-    fs.writeFileSync(path.join(packDir, 'apack.json'), JSON.stringify({ id: 'migrations-gate', name: 'Gate', version: TEST_APP_VERSION }));
-    // **Registered as an external pack, with its migrations on the app's line** — which the runner used to
-    // refuse to look at. Every case below is therefore also the case that routing reads the declaration: a
-    // beta's release migrations, the release cap, the development build and the failure all come from a pack
-    // the app did not ship. Its own manifest version is TEST_APP_VERSION and is never compared to anything
-    const targets = ['0.3.14', '0.4.0', '0.4.1'];
-    const registration = {
-      id: 'migrations-gate',
-      migrations: {
-        app: targets.map((target) => ({
-          target,
-          description: target,
-          up: () => {
-            if (target === failing) throw new Error(`${target} failed`);
-            ran.push(target);
-          },
-        })),
-      },
-    };
-    const gateManifest = {
-      id: 'migrations-gate',
-      name: 'Gate',
-      version: TEST_APP_VERSION,
-      migrations: { app: Object.fromEntries(targets.map((target) => [target, { description: target, up: 'migration.ts#up' }])) },
-    };
-    registry.registerPack(registration, {
-      declarationRevision: 'fixture-revision',
-      ...gateManifest,
-      dir: builtInDir,
-      manifest: gateManifest as never,
-    });
+  /** On the app's line: the pack's own version is never compared with anything */
+  const migration = (target: string) => ({
+    description: target,
+    up: () => {
+      if (target === failing) throw new Error(`${target} failed`);
+      ran.push(target);
+    },
   });
+  beforeAll(() => {
+    registry.registerPack(
+      testPack({
+        id: 'migrations-gate',
+        migrations: { app: { '0.3.14': migration('0.3.14'), '0.4.0': migration('0.4.0'), '0.4.1': migration('0.4.1') } },
+      }),
+    );
+  });
+  afterAll(() => registry.unregisterPack('migrations-gate'));
 
   beforeEach(() => {
     resetTestData();

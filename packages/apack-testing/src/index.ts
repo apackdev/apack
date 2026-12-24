@@ -17,7 +17,7 @@ import { packagesBuiltOrRefuse } from '@apackdev/host/build/packages-built';
 import type { ShellRuntime } from '@apackdev/host/fe';
 import { installPackFromLocal, PACK_LOAD_MESSAGES, packManifestFile } from '@apackdev/host/packs';
 import { readApiRuntimeFile } from '@apackdev/host/transport/tool-socket';
-import type { PackManifest } from '@apackdev/pack-format';
+import type { PackManifest } from '@apackdev/sdk/framework';
 import { resolveTestHost, type AppLaunch, type TestHostOptions } from './test-host.ts';
 import { appVersion } from './app-version.ts';
 import { appLaunchEnv, pinsViewport } from './launch-env.ts';

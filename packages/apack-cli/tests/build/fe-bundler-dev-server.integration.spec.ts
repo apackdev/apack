@@ -49,7 +49,6 @@ beforeAll(async () => {
   // every file in it outside `server.fs.allow`, which reads as "does the file exist?"
   packDir = fs.realpathSync.native(
     packFixture({
-      manifest: { id: 'dev-pack', name: 'Dev' },
       nodeModules: path.join(REPO_ROOT, 'node_modules'),
       files: {
         'src/entry.ts': `export { ${EXPORTED} } from '${SHARED}';
@@ -86,7 +85,7 @@ export const later = () => import('./later.ts');
  * HTTP, and a middleware is the only hook that runs after `vite:import-analysis`.
  */
 async function startServer(also: InlineConfig = {}): Promise<{ server: ViteDevServer; origin: string }> {
-  const config = await packDevServerConfig(packDir, entry, undefined, 0);
+  const config = await packDevServerConfig(packDir, entry, {}, 0);
   const customLogger = { ...createLogger('silent'), error: (problem: string) => void problems.push(problem) };
   const server = await createPackDevServer({ ...config, customLogger, ...also, plugins: [also.plugins, config.plugins] });
   await server.listen();
@@ -175,7 +174,7 @@ it('reports nothing of a pack that has nothing wrong with it', async () => {
 it('watches nothing a build writes', async () => {
   const folders = () => Object.keys(server.watcher.getWatched()).map((folder) => path.relative(packDir, folder));
   // The deepest folder there is, so the ones beside it have been looked at too
-  await settles(() => expect(folders()).toContain(path.join('src', 'features', 'memos', 'be')));
+  await settles(() => expect(folders()).toContain(path.join('src', 'features', 'memos')));
   expect(folders().filter((folder) => /^(dist|\.apack)\b/.test(folder))).toEqual([]);
 });
 

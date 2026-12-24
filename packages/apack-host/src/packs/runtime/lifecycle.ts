@@ -3,12 +3,13 @@ import * as path from 'path';
 import { createLogger } from '@apackdev/sdk/logger';
 import { boundEars } from '@apackdev/sdk/ears';
 import { resolveAppEnvironment } from '@apackdev/sdk/env';
-import { packSystemIds } from '../contributions.ts';
+import type { PackLifecycleHooks } from '@apackdev/sdk/framework';
 import type { BackendBus } from '../../bus/bus.ts';
-import type { PackRegistry } from '../registry.ts';
-import { loadSingleExternalPack, clearPackRequireCache, registerExternalPacks, type LoadedPack } from './loader.ts';
+import type { LoadedPack, PackRegistry } from '../registry.ts';
+import { loadSingleExternalPack, clearPackRequireCache, registerExternalPacks } from './loader.ts';
 import { runPackMigrations } from '../../migrations/index.ts';
 import { applyPacks } from './apply.ts';
+import { shutDownPacks } from './stop.ts';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 
 const logger = createLogger('pack-lifecycle');
@@ -30,24 +31,15 @@ export function teardownPack(registry: PackRegistry, packId: string, busActor: P
   else logger.error(`Pack ${packId} can't go on: ${problem}`);
 
   const finish = () => {
-    void registry.runShutdownHooksForKey(packId);
+    const registration = registry.getPackRegistration(packId);
+    void shutDownPacks([registration?.lifecycle]);
     // Before it is unregistered, which is when whoever shows the packs reads them again. What stopped it loading before is
     // no longer its state: it is disabled, gone, or about to be activated again
     if (problem === undefined) registry.clearLoadProblem(packId);
     else registry.recordLoadProblem(packId, problem);
 
-    // Asked, not caught: unregisterPack also throws when a contribution couldn't be taken back out, and
-    // reporting that as a pack nobody had registered is the wrong story. The pack is unregistered either
-    // way, so the rest of the teardown — the require cache, stopping its systems — still has to happen.
-    if (!registry.getPackRegistration(packId)) {
-      logger.info(`Pack ${packId} was not previously registered`);
-    } else {
-      try {
-        registry.unregisterPack(packId);
-      } catch (err) {
-        logger.error(`Tearing down pack ${packId}:`, err as Error);
-      }
-    }
+    if (registration) registry.unregisterPack(packId);
+    else logger.info(`Pack ${packId} was not previously registered`);
 
     const packDir = path.join(resolveAppEnvironment().packsDir, packId);
     if (fs.existsSync(packDir)) {
@@ -72,22 +64,22 @@ export function teardownPack(registry: PackRegistry, packId: string, busActor: P
   });
 }
 
-/** Publish checked bindings first; revoke the incumbent only after its actors finish cleanup. */
-export function replacePackRuntime(registry: PackRegistry, pack: LoadedPack, busActor: PackBusTarget): string[] {
-  const systemIds = registry.getRegisteredPackSystemIds(pack.registration.id);
-  return registry.replacePack(pack.registration, pack.origin, {
-    retireBinding: (dispose) => {
-      busActor.send({
-        type: 'TEARDOWN_PACK',
-        packId: pack.registration.id,
-        systemIds,
-        afterStop: () => {
-          for (const problem of dispose())
-            logger.error(`Pack ${pack.registration.id} accepted, but old binding cleanup failed: ${problem}`);
-        },
-      });
-    },
-  });
+/** What of a pack still runs, or has yet to be ended, once another build has taken its place */
+export interface ReplacedPack {
+  readonly lifecycle?: PackLifecycleHooks;
+  readonly systemIds: readonly string[];
+}
+
+/** What runs of a pack, for who is about to put another build in its place */
+export function runningPack(registry: PackRegistry, packId: string): ReplacedPack | undefined {
+  const registration = registry.getPackRegistration(packId);
+  return registration ? { lifecycle: registration.lifecycle, systemIds: registry.getRegisteredPackSystemIds(packId) } : undefined;
+}
+
+/** Has another build of a pack run in place of `replaced`, whose systems stop. Throws when it can't, and what ran runs on */
+export function replacePackRuntime(registry: PackRegistry, pack: LoadedPack, { systemIds }: ReplacedPack, busActor: PackBusTarget): void {
+  registry.replacePack(pack);
+  busActor.send({ type: 'TEARDOWN_PACK', packId: pack.manifest.id, systemIds: [...systemIds] });
 }
 
 /**
@@ -125,28 +117,17 @@ export function activatePack(registry: PackRegistry, packId: string, busActor: P
  */
 export function acceptInstalledPack(registry: PackRegistry, packId: string, busActor: PackBusTarget): () => boolean {
   const packDir = path.join(resolveAppEnvironment().packsDir, packId);
-  const previous = registry.getPackRegistration(packId);
-  const previousSystemIds = previous ? packSystemIds(previous) : undefined;
-  let pack: LoadedPack;
-  let cleanupProblems: string[] = [];
+  const replaced = runningPack(registry, packId);
   try {
-    const candidate = loadSingleExternalPack(registry, packDir);
-    if ('problem' in candidate) throw new Error(`Failed to load pack ${packId}: ${candidate.problem}`);
-    pack = candidate;
-    if (previous) {
-      cleanupProblems = replacePackRuntime(registry, pack, busActor);
-    } else {
-      registry.registerPack(pack.registration, pack.origin);
-    }
+    const pack = loadSingleExternalPack(registry, packDir);
+    if ('problem' in pack) throw new Error(`Failed to load pack ${packId}: ${pack.problem}`);
+    if (replaced) replacePackRuntime(registry, pack, replaced, busActor);
+    else registry.registerPack(pack);
+    return () => startAcceptedPack(registry, pack, busActor, replaced);
   } catch (error) {
     clearPackRequireCache(packDir);
     throw error;
   }
-  return () => {
-    const started = startAcceptedPack(registry, pack, busActor, previousSystemIds);
-    for (const problem of cleanupProblems) logger.error(`Pack ${packId} accepted, but old binding cleanup failed: ${problem}`);
-    return started;
-  };
 }
 
 /**
@@ -154,9 +135,7 @@ export function acceptInstalledPack(registry: PackRegistry, packId: string, busA
  * what all three wrote, so a pack whose start failed leaves none of its rows behind. The caller handles the failure
  * outside this call, which is what lets the unit see the throw.
  */
-export function initializePack(registry: PackRegistry, registration: LoadedPack['registration']): void {
-  const packId = registration.id;
-  const { lifecycle } = registration;
+export function initializePack(registry: PackRegistry, { manifest: { id: packId }, registration: { lifecycle } }: LoadedPack): void {
   boundEars().transact(() => {
     if (lifecycle?.onInit) boundEars().transact(() => lifecycle.onInit!());
     const [failed] = runPackMigrations(registry.packMigrationTargets('pack', [packId]));
@@ -165,23 +144,17 @@ export function initializePack(registry: PackRegistry, registration: LoadedPack[
   });
 }
 
-function startAcceptedPack(registry: PackRegistry, pack: LoadedPack, busActor: PackBusTarget, previousSystemIds?: string[]): boolean {
-  const packId = pack.registration.id;
-  const systemIds = packSystemIds(pack.registration);
-  const affectedSystemIds = [...new Set([...(previousSystemIds ?? []), ...systemIds])];
-  const { lifecycle } = pack.registration;
-  if (previousSystemIds) void registry.runShutdownHooksForKey(packId);
-  if (lifecycle?.onShutdown) registry.registerShutdownHook(lifecycle.onShutdown, packId);
+function startAcceptedPack(registry: PackRegistry, pack: LoadedPack, busActor: PackBusTarget, replaced?: ReplacedPack): boolean {
+  const packId = pack.manifest.id;
+  const systemIds = registry.getRegisteredPackSystemIds(packId);
+  const affectedSystemIds = [...new Set([...(replaced?.systemIds ?? []), ...systemIds])];
+  void shutDownPacks([replaced?.lifecycle]);
   try {
     registry.refreshCatalog(resolveAppEnvironment().packsDir);
-    initializePack(registry, pack.registration);
+    initializePack(registry, pack);
   } catch (error) {
-    void registry.runShutdownHooksForKey(packId);
-    try {
-      registry.unregisterPack(packId);
-    } catch (cleanupError) {
-      logger.error(`Cleaning up failed activation of ${packId}:`, cleanupError as Error);
-    }
+    void shutDownPacks([pack.registration.lifecycle]);
+    registry.unregisterPack(packId);
     if (affectedSystemIds.length) busActor.send({ type: 'TEARDOWN_PACK', systemIds: affectedSystemIds });
     busActor.send({ type: 'PACK_CHANGED', packId });
     const problem = `initialization failed: ${errorMessage(error)}`;
@@ -190,7 +163,7 @@ function startAcceptedPack(registry: PackRegistry, pack: LoadedPack, busActor: P
     return false;
   }
 
-  if (previousSystemIds) {
+  if (replaced) {
     busActor.send({ type: 'RELOAD_PACK', packId, systemIds: affectedSystemIds });
     busActor.send({ type: 'PACK_CHANGED', packId });
   } else {

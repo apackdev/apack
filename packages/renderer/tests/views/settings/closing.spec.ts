@@ -17,7 +17,7 @@ const SETTINGS = settingsOf(
     packs: { first: { preferences: textSettings('First', 'name') } },
   },
   {
-    app: { projects: STORED.projects, personal: { name: STORED.name } },
+    app: { projects: STORED.projects, personal: { name: STORED.name, address: {} } },
     packs: { first: { preferences: { name: STORED.name } } },
   },
 );

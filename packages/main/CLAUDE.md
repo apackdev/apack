@@ -159,9 +159,9 @@ A window draws and types at a terminal over a connection of its own to the broke
 ## Protocols
 
 - **`pack://<packId>/builds/<revision>/<path>`** (`pack-protocol.ts`), privileged `standard`, `secure`, `supportFetchAPI` and `corsEnabled`:
-  - The owner is a pack ID and the revision is the accepted receipt identity. Relative module imports, styles and fonts retain that revision in their URL base.
-  - Serves only the installed copy. The receipt must still match the requested revision, and the exact returned bytes must match its listed checksum. Missing/changed files and symlinks fail; there is no shipped or development fallback.
-  - Development is separate: the API advertises a live local Vite base URL only in the development environment. The renderer imports that source graph directly; monorepo source frontends use the renderer's Vite graph. Neither is an installed asset request.
+  - The revision is that of the build the window was told of (`packBuildRevision`), and what a module imports by a relative path, its styles and its fonts are asked for under it too.
+  - It serves only what is installed: the build there has to be that one, and a file the one its integrity record lists. A missing or changed file and a symlink fail, and nothing else is served in their place.
+  - A frontend in development isn't served here. The window imports it from the dev server the backend names (`apack pack dev`), or from its own Vite graph, for a pack of the checkout.
 - **`media://<entityId>/<file>`** (`media.ts`) serves `<data dir>/apack/media/<entityId>/<file>`, which `media:upload` writes to (`addPicture`: PNG/JPEG/GIF/WebP, 10 MB max). That is the folder the SDK's `_getMediaPath()` gives the API. Privileged `supportFetchAPI` and `corsEnabled`, for copying an image.
 - **`local-file://?path=<abs>`** (`media.ts`) serves any existing local file for video playback. It uses the deprecated `registerFileProtocol`, and has no privileges: a video element needs none, and seeks.
 

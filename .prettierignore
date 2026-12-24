@@ -8,16 +8,10 @@ docs/
 
 # Written by a tool, which would write it back its own way
 package-lock.json
-# formatManifest (packages/apack-cli/src/manifest-writer.ts)
-apack.json
 # apack pack build, as packages/apack-pack-build/tests/pack/doors.spec.ts holds it
 packages/apack-sdk/tests/generated/mini/src/__generated__/
-# npm run schema:update
-packages/apack-pack-format/apack.schema.json
 # npm run sdk-modules:update -w @apackdev/host
 packages/apack-host/src/packs/runtime/sdk-modules.ts
-# scripts/app-settings-types.ts, compared byte for byte by packages/apack-host/tests/features/settings/app.spec.ts
-packages/apack-sdk/src/types/app-settings.ts
 # Other tools' own settings
 .vscode/
 # Icon Composer's documents

@@ -2,7 +2,7 @@
   "name": "@apackdev/pack-build",
   "version": "0.1.0",
   "private": true,
-  "description": "Node-only pack compiler, content compiler, help compiler, and entry codegen",
+  "description": "Reads the source of a pack, and compiles what no bundler does",
   "type": "module",
   "sideEffects": false,
   "scripts": {
@@ -17,7 +17,6 @@
     "@apackdev/sdk": "*",
     "@apackdev/state": "0.1.0",
     "@elmdb/ears": "0.1.0",
-    "json-schema-to-typescript": "^15.0.4",
     "mdast-util-from-markdown": "^2.0.2",
     "mdast-util-to-markdown": "^2.1.2",
     "typescript": "^5.8.3",

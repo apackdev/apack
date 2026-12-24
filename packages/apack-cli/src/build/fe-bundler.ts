@@ -6,7 +6,8 @@ import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import type { Config as TailwindConfig } from 'tailwindcss';
 import type { InlineConfig, Plugin as VitePlugin, ViteDevServer } from 'vite';
-import { PACK_LAYOUT, type PackManifest } from '@apackdev/pack-format';
+import { FRONTEND_ENTRY, PACK_LAYOUT } from '@apackdev/pack-format';
+import type { PackBuildSettings } from '@apackdev/sdk/define';
 import {
   getSharedFeDeps,
   unresolvedSubpathPackages,
@@ -22,15 +23,12 @@ import { PACK_WORK_DIR } from '@apackdev/host/build/pack-workdir';
 import { DEV_SERVER_HOST } from '@apackdev/host/packs/dev-server';
 import { privatePackageProblem, type BundleOptions } from './be-bundler.ts';
 
-/** What the manifest says about building the pack (`build`): `bundleUi` and `opaqueDeps` are the frontend's */
-type PackBuildSettings = PackManifest['build'];
+/** What the pack says of the bundle its frontend becomes (`build` in its `pack.ts`) */
+type FrontendSettings = Pick<PackBuildSettings, 'bundleUi' | 'opaqueDeps'>;
 
-/** The module codegen writes a pack's frontend registration in, relative to the pack */
-const FE_ENTRY = path.join('src', '__generated__', 'pack-entry-fe.ts');
-
-/** The pack's frontend entry, or undefined before codegen has written one */
+/** The pack's frontend entry, or undefined for a pack that has no frontend, or none generated yet */
 export function findFEEntry(packDir: string): string | undefined {
-  const entry = path.join(packDir, FE_ENTRY);
+  const entry = path.join(packDir, FRONTEND_ENTRY);
   return fs.existsSync(entry) ? entry : undefined;
 }
 
@@ -117,9 +115,9 @@ function sharedResolveDirs(packDir: string): string[] {
 }
 
 /** Every specifier this pack leaves for the host to resolve, which is the shared list minus its opt-out */
-function packSharedSpecifiers(packDir: string, build: PackBuildSettings): string[] {
+function packSharedSpecifiers(packDir: string, build: FrontendSettings): string[] {
   return Object.keys(sharedFeModules(...sharedResolveDirs(packDir))).filter(
-    (specifier) => !(build?.bundleUi && /^@apackdev\/ui(\/|$)/.test(specifier)),
+    (specifier) => !(build.bundleUi && /^@apackdev\/ui(\/|$)/.test(specifier)),
   );
 }
 
@@ -132,8 +130,8 @@ function moduleFile(id: string): string | undefined {
   return fs.existsSync(file) ? fs.realpathSync.native(file) : undefined;
 }
 
-export function packExternalsPlugin(packDir: string, build: PackBuildSettings): VitePlugin {
-  const bundleUi = build?.bundleUi === true;
+export function packExternalsPlugin(packDir: string, build: FrontendSettings): VitePlugin {
+  const bundleUi = build.bundleUi === true;
   const resolveFrom = sharedResolveDirs(packDir);
   const feDeps = getSharedFeDeps(...resolveFrom);
   // A bundleUi pack imports ProseMirror and tiptap's Vue menus through the shared subpaths. If they
@@ -304,7 +302,7 @@ export function packExternalsPlugin(packDir: string, build: PackBuildSettings): 
  * `normalizeResolvedIdToUrl` is the code it undoes: an id that is not already `.`- or `/`-prefixed and is
  * not an `isExternalUrl` is wrapped, and a bare specifier can be neither.
  */
-function keepExternalsBarePlugin(packDir: string, build: PackBuildSettings): VitePlugin {
+function keepExternalsBarePlugin(packDir: string, build: FrontendSettings): VitePlugin {
   // **Padded to the same length**, which is why the replacement is not simply the specifier. `send` appends
   // an inline sourcemap computed against the body this then edits, so a shorter line would leave every
   // mapping after the edit on it claiming a column 5 to the right of where it now is. Whitespace before a
@@ -400,7 +398,7 @@ export const DEV_SERVER_PORT = 5199;
 export async function packDevServerConfig(
   root: string,
   feEntry: string,
-  build: PackBuildSettings,
+  build: FrontendSettings,
   port = DEV_SERVER_PORT,
 ): Promise<InlineConfig> {
   const vue = (await import('@vitejs/plugin-vue')).default;
@@ -416,7 +414,7 @@ export async function packDevServerConfig(
       keepExternalsBarePlugin(root, build),
       vue(),
     ],
-    css: { postcss: { plugins: await tailwindPostcssPlugins(root, build?.bundleUi === true) } },
+    css: { postcss: { plugins: await tailwindPostcssPlugins(root, build.bundleUi === true) } },
     server: {
       host: DEV_SERVER_HOST,
       port,
@@ -456,11 +454,11 @@ export async function createPackDevServer(config: InlineConfig): Promise<ViteDev
  * What the dev server was configured from, as text to compare: a server started from other text has to be started again.
  * An edit to a source file isn't in it, since Vite follows those itself.
  */
-export async function packDevServerInputs(root: string, build: PackBuildSettings): Promise<string> {
+export async function packDevServerInputs(root: string, build: FrontendSettings): Promise<string> {
   const directories = sharedResolveDirs(root);
   const tailwind = await readPackTailwindConfig(root);
   return JSON.stringify([
-    build?.bundleUi === true,
+    build.bundleUi === true,
     findFEEntry(root),
     directories,
     sharedFeModules(...directories),
@@ -610,7 +608,7 @@ export interface BundleFEOptions extends BundleOptions {
   /** Where `fe.js`, its chunks and `fe.css` go */
   outputDir: string;
   entryPoint: string;
-  build: PackBuildSettings;
+  build: FrontendSettings;
 }
 
 /** `@tailwind utilities` added to the pack's entry, so Tailwind writes the classes it finds in the pack's templates */
@@ -657,10 +655,10 @@ function reportReadsPlugin(packDir: string, report: (files: readonly string[]) =
 export async function bundlePackFE({ packDir, outputDir, entryPoint, build, release = false }: BundleFEOptions): Promise<string[]> {
   const vite = await import('vite');
   const vue = (await import('@vitejs/plugin-vue')).default;
-  const opaque = build?.opaqueDeps ?? [];
+  const opaque = build.opaqueDeps ?? [];
   const read: string[] = [];
   // First: a pack that bundles @apackdev/ui and hasn't installed it is told so, before what follows from that
-  const postcssPlugins = await tailwindPostcssPlugins(packDir, build?.bundleUi === true);
+  const postcssPlugins = await tailwindPostcssPlugins(packDir, build.bundleUi === true);
   await vite.build({
     root: packDir,
     configFile: false,

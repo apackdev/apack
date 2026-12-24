@@ -1,10 +1,9 @@
 import { readSettingsOverrides } from '@apackdev/host/database';
-import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { createRequire } from 'node:module';
 import type { ViteDevServer } from 'vite';
-import type { PackManifest } from '@apackdev/pack-format';
+import { readPackText } from '@apackdev/pack-build';
 import { packHostVersion } from '../app/host-version';
 import { findPackRoot } from '../utils';
 import {
@@ -47,7 +46,7 @@ import { pollWhileWorking, processWork } from '@apackdev/sdk/progress';
 import type { AppEnv } from '@apackdev/sdk/env';
 import { readApiRuntimeFile, runtimeFilePath } from '@apackdev/host/transport/tool-socket';
 import { withoutSourceCondition } from '@apackdev/host/build/source-resolution';
-import { installPackFromLocal, PACK_LAYOUT, readHostCompatibility } from '@apackdev/host/packs';
+import { installPackFromLocal, readHostCompatibility } from '@apackdev/host/packs';
 import { removeDevServerMarker, writeDevServerMarker, DEV_SERVER_HOST } from '@apackdev/host/packs/dev-server';
 
 const HELP = `
@@ -496,7 +495,8 @@ async function session(args: string[], hooks: SessionHooks, target: 'app' | 'pac
    * loads again. A packaged app has no use for one: its page may load from the app alone.
    */
   async function serveFrontend(root: string): Promise<void> {
-    const { id: packId, build }: PackManifest = JSON.parse(fs.readFileSync(path.join(root, 'dist', PACK_LAYOUT.manifest), 'utf-8'));
+    const { id: packId, bundleUi } = readPackText(root);
+    const build = { bundleUi };
     const configuredFrom = await packDevServerInputs(root, build);
     if (configuredFrom === served) return;
     const entry = findFEEntry(root);

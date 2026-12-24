@@ -32,6 +32,13 @@ it('lists the app’s pages and one for all that a pack declares settings of, an
   expect(rows()).toEqual([...own, 'Tasks', 'Notes first', 'Notes second', 'Installed packs', 'Assistant']);
 });
 
+it('says under the title of a feature’s page what its pack says of the feature', async () => {
+  settingsWindow = await openSettingsWindow({ settings: settingsOf(declared) });
+  openSettings({ kind: 'feature', featureRef: 'first/tasks' });
+  await settingsWindow.draw();
+  expect(document.querySelector('section > p')?.textContent).toBe('What Tasks is for');
+});
+
 it.each([
   ['a page of the app', () => openSettings('projects'), 'Projects'],
   ['a feature’s settings', () => openSettings({ kind: 'feature', featureRef: 'first/tasks' }), 'Tasks'],

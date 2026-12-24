@@ -153,6 +153,16 @@ describe('a tab', () => {
     expect(await press('w', { ctrlKey: true })).toBe(isMain);
     await shows(left);
   });
+
+  it('after another is closed for as long as those keys are held', async () => {
+    const [one, two] = [thread('One'), thread('Two'), thread('Three')];
+    const { send } = await openThreads(ThreadTabs);
+    await openEach(send, one, two);
+    await shows(['Three One Two']);
+    await press('w', { ctrlKey: true });
+    await press('w', { ctrlKey: true, repeat: true });
+    await shows(['Three']);
+  });
 });
 
 describe('pinning', () => {

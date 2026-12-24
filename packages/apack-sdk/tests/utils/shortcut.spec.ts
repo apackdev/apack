@@ -46,8 +46,8 @@ const NAMED: Record<string, string> = {
   end: 'End',
   pageup: 'PageUp',
   pagedown: 'PageDown',
-  f1: 'F1',
-  f12: 'F12',
+  insert: 'Insert',
+  ...Object.fromEntries(Array.from({ length: 24 }, (_, index) => [`f${index + 1}`, `F${index + 1}`])),
 };
 
 type Held = { cmd?: boolean; ctrl?: boolean; alt?: boolean; shift?: boolean };
@@ -103,7 +103,7 @@ describe('the written form', () => {
   });
 
   it('is no text with a key too few, too many or unknown', () => {
-    for (const none of ['', 'cmd', 'cmd+', 'cmd+shift', 'p+q', 'cmd+p+q', 'hyper+p', 'cmd+ArrowUp', 'cmd+é', 'f13']) {
+    for (const none of ['', 'cmd', 'cmd+', 'cmd+shift', 'p+q', 'cmd+p+q', 'hyper+p', 'cmd+ArrowUp', 'cmd+é', 'f25']) {
       expect(parseShortcut(none), none).toBeUndefined();
     }
   });
@@ -191,6 +191,9 @@ describe('what a text field keeps', () => {
       'cmd+c',
       'cmd+v',
       'cmd+shift+v',
+      // How a keyboard that has the key copies and pastes too
+      'cmd+insert',
+      'shift+insert',
       'cmd+z',
       'cmd+shift+left',
     ] as const;
@@ -199,7 +202,7 @@ describe('what a text field keeps', () => {
   });
 
   it('is no command that types nothing', () => {
-    const commands = ['cmd+k', 'cmd+b', 'cmd+shift+c', 'cmd+alt+up', 'cmd+enter', 'ctrl+space', 'ctrl+`', 'f5'] as const;
+    const commands = ['cmd+k', 'cmd+b', 'cmd+shift+c', 'cmd+alt+up', 'cmd+enter', 'ctrl+space', 'ctrl+`', 'f5', 'f13'] as const;
     expect(kept(MAC, ...commands)).toEqual([]);
     expect(kept(ELSEWHERE, ...commands)).toEqual([]);
   });

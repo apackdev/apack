@@ -3,7 +3,7 @@
 // startTestRuntime, rather than a pack reaching for the host's own unbind.
 import type { System } from '@apackdev/state';
 import { bindFeHost, unbindFeHost, type FeClient, type FeHostRuntime, type FePackRegistryView } from '../runtime/fe-host.ts';
-import type { PackCatalogView } from '../framework/catalog-view.ts';
+import type { PackCatalogView } from '../framework/pack-catalog.ts';
 import type { SettingsPort } from '../fe/settings.ts';
 import { fillInBrowser } from './jsdom.ts';
 import { fakePrompts } from './prompts.ts';
@@ -12,10 +12,6 @@ import { fakePrompts } from './prompts.ts';
 const noFrontends: FePackRegistryView = {
   onChanged: () => () => {},
   designation: () => undefined,
-  artifact: () => undefined,
-  artifacts: () => [],
-  block: () => undefined,
-  blocks: () => [],
   surfaces: () => [],
   textEditor: () => [],
   stepIcon: () => undefined,
@@ -56,11 +52,13 @@ const noClient = new Proxy({} as FeClient, {
   },
 });
 
-const noCatalog = new Proxy({} as PackCatalogView, {
-  get: (_target, member) => {
-    throw new Error(`This test has no declaration catalog (it reached for ${String(member)}): pass catalog to startFeTestRuntime`);
-  },
-});
+/** An app without packs: what a test sees that says nothing of any */
+const noPacks: PackCatalogView = {
+  status: () => 'ready',
+  packs: () => [],
+  dslDefinitions: () => ({}),
+  subscribe: () => () => {},
+};
 
 /** What a test overrides of the frontend host; everything else stands in as unusable, since a test that reaches it means the test is wrong */
 export interface FeTestRuntimeOptions extends Partial<Omit<FeHostRuntime, 'client'>> {
@@ -89,7 +87,7 @@ const partClient = (given: Partial<FeClient>): FeClient =>
 export function startFeTestRuntime(options: FeTestRuntimeOptions = {}): () => void {
   fillInBrowser();
   bindFeHost({
-    catalog: options.catalog ?? noCatalog,
+    catalog: options.catalog ?? noPacks,
     stateSystem: options.stateSystem ?? noStateSystem,
     settings: options.settings ?? noSettings,
     prompts: options.prompts ?? fakePrompts(),

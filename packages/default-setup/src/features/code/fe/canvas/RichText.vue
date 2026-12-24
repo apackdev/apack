@@ -1,5 +1,5 @@
 <template>
-  <div class="file-rich-text h-full overflow-auto bg-surface">
+  <div class="h-full overflow-auto bg-surface">
     <TiptapEditor
       ref="tiptap"
       mode="editor"
@@ -44,14 +44,3 @@ watch(
   { immediate: true, flush: 'post' },
 );
 </script>
-
-<style scoped>
-/* Room for the gutter, in the editor's own markup */
-.file-rich-text :deep(.ProseMirror) {
-  padding-left: 2.4rem;
-}
-
-.file-rich-text :deep(.block-drop-indicator) {
-  left: 2.4rem;
-}
-</style>

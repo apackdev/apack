@@ -24,8 +24,7 @@ if (handoff) {
   const bundle = new URL('../dist/cli.js', import.meta.url);
   const bundled = existsSync(bundle);
   if (!bundled) {
-    // A checkout runs the CLI's TypeScript as it is. A pack's modules have a loader of their own, in either mode
-    // (`src/build/pack-modules.ts`).
+    // A checkout runs the CLI's TypeScript as it is
     const { register } = await import('tsx/esm/api');
     register();
     // Registered after tsx, so it runs first and tsx resolves with the conditions it sets. Only this process: the

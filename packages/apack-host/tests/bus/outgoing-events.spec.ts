@@ -1,7 +1,7 @@
-import { createNativePackTestRegistry } from '@apackdev/host/testing';
-// The counterpart of client-events.spec.ts: a client's event is checked against what a system accepts,
-// and a system's event against what the surface declares it receives. A send nobody declared is reported
-// as a system error and dropped, rather than thrown — the caller is a running system.
+// The counterpart of client-events.spec.ts: a send to a surface goes out to the windows when a registered pack has that
+// surface. One to any other is reported as a system error and dropped, rather than thrown, since a running system made it.
+// What events a surface takes is the compiler's to check, where the sender names it.
+import { testPack } from '@apackdev/host/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { state } from '@apackdev/state';
 import { startTestRuntime, takeSystemErrors, testRootEvents } from '@apackdev/sdk/testing';
@@ -9,16 +9,20 @@ import { onLog } from '@apackdev/sdk/logger';
 import type { Message } from '@apackdev/sdk/events';
 import { createAppBus, type BackendBus } from '../../src/bus/index.ts';
 import { HOST_ENTITY_TYPES } from '../../src/app-state/index.ts';
-import { hostRegistration } from '../../src/features/registration.ts';
+import { hostPack } from '../../src/features/registration.ts';
+import { createPackRegistry } from '../../src/packs/registry.ts';
 
-const registry = createNativePackTestRegistry();
+const registry = createPackRegistry();
 startTestRuntime({ entityTypes: HOST_ENTITY_TYPES, packs: registry });
 
-const machine = state()({});
-/** The memos feature: a system that takes PING, and a surface receiving what the system sends it */
-const memoFeatures = {
-  memos: { system: { machine, receives: ['PING'] }, surface: { receives: ['MEMOS_CONNECTED', 'MEMO_ADDED'] } },
-};
+/** A feature with a surface, and one without */
+const memoPack = testPack({
+  id: 'memo-pack',
+  features: {
+    memos: { system: state()({}), surface: { label: 'Memos', icon: 'File', page: './page.vue' } },
+    trash: { system: state()({}) },
+  },
+});
 
 let bus: BackendBus;
 const outgoing: Message[] = [];
@@ -43,8 +47,8 @@ beforeEach(async () => {
   stopOutgoing = testRootEvents.onOutgoing((event) => {
     outgoing.push(event);
   });
-  registry.registerPack({ id: 'memo-pack', features: memoFeatures });
-  registry.registerPack(hostRegistration());
+  registry.registerPack(memoPack);
+  registry.registerPack(hostPack());
   bus = createAppBus(registry).start();
   await connect();
   // Each case measures its own sends, after host systems publish their initial state.
@@ -54,7 +58,7 @@ beforeEach(async () => {
 afterEach(() => {
   bus.stop();
   stopOutgoing();
-  registry.unregisterPack('memo-pack');
+  if (registry.getPackRegistration('memo-pack')) registry.unregisterPack('memo-pack');
   registry.unregisterPack('host');
   takeSystemErrors();
 });
@@ -66,29 +70,34 @@ describe('an event a system sends to a surface', () => {
     expect(delivered()).toEqual([{ to: 'memo-pack/memos', event: { type: 'MEMO_ADDED', id: 'memo-1', surfaceId: 'default-setup/pages' } }]);
   });
 
-  it('is delivered when the surface declares it', async () => {
+  it('is delivered with nothing reported', async () => {
     await send({ to: 'memo-pack/memos', event: { type: 'MEMO_ADDED', id: 'memo-1' } });
     expect(delivered().map(({ event }) => event.type)).toEqual(['MEMO_ADDED']);
     expect(takeSystemErrors()).toEqual([]);
   });
 
-  it('is dropped and reported when the surface declares no such type', async () => {
-    await send({ to: 'memo-pack/memos', event: { type: 'MEMO_SHREDDED' } });
+  it.each(['memo-pack/trash', 'memo-pack/ghost', 'ghost'])('is dropped and reported when it goes to %s, which is none', async (to) => {
+    await send({ to, event: { type: 'MEMO_ADDED' } });
     expect(delivered()).toEqual([]);
     const [error] = takeSystemErrors();
-    expect(error?.message).toContain('MEMO_SHREDDED');
-    expect(error?.message).toContain('memo-pack/memos');
-    expect(error?.message).toContain('declares no such event');
+    expect(error?.message).toContain(`Dropped "MEMO_ADDED" sent to "${to}"`);
+    expect(error?.message).toContain('no surface of a registered pack');
+  });
+
+  it('is dropped without a word when it is what the app tells every feature, with a surface or not', async () => {
+    await send({ to: 'memo-pack/trash', event: { type: 'FEATURE_SETTINGS_UPDATED', settings: {} } });
+    expect(delivered()).toEqual([]);
+    expect(takeSystemErrors()).toEqual([]);
   });
 
   // The sender is in the message for this report alone: nothing routes on it or refuses for it
   it('names who sent it in the report', async () => {
-    await send({ to: 'memo-pack/memos', event: { type: 'MEMO_SHREDDED' }, by: 'other-pack (action:Shred Memo)' });
+    await send({ to: 'memo-pack/trash', event: { type: 'MEMO_SHREDDED' }, by: 'other-pack (action:Shred Memo)' });
     expect(takeSystemErrors()[0]?.message).toContain('sent by "other-pack (action:Shred Memo)"');
   });
 
   it('reads the same without a sender, rather than saying one is missing', async () => {
-    await send({ to: 'memo-pack/memos', event: { type: 'MEMO_SHREDDED' } });
+    await send({ to: 'memo-pack/trash', event: { type: 'MEMO_SHREDDED' } });
     const [error] = takeSystemErrors();
     expect(error?.message).toContain('Dropped "MEMO_SHREDDED" sent to');
     expect(error?.message).not.toMatch(/sent by|undefined/);
@@ -97,7 +106,7 @@ describe('an event a system sends to a surface', () => {
   // A repeat is reported once, and the same wrong event from another sender is another mistake to find
   it('is reported for each who sends it, not just the first', async () => {
     for (const by of ['one-pack (action:A)', 'one-pack (action:B)', 'one-pack (action:A)'])
-      await send({ to: 'memo-pack/memos', event: { type: 'MEMO_SHREDDED' }, by });
+      await send({ to: 'memo-pack/trash', event: { type: 'MEMO_SHREDDED' }, by });
     expect(takeSystemErrors().map((e) => e.message.match(/\(action:\w\)/)?.[0])).toEqual(['(action:A)', '(action:B)']);
   });
 
@@ -107,36 +116,14 @@ describe('an event a system sends to a surface', () => {
    * in the app's log where they are looking, and the person using the app can do nothing about it.
    */
   it('is reported as a diagnostic, which is recorded and logged but not shown to the user', async () => {
-    await send({ to: 'memo-pack/memos', event: { type: 'MEMO_SHREDDED' } });
+    await send({ to: 'memo-pack/trash', event: { type: 'MEMO_SHREDDED' } });
     expect(takeSystemErrors().map((e) => e.severity)).toEqual(['diagnostic']);
   });
 
-  // The case the notes bug's neighbours live in: a surface id nothing registered declares
-  it('is dropped and reported when no pack declares that surface at all', async () => {
-    await send({ to: 'ghost', event: { type: 'MEMO_ADDED' } });
-    expect(delivered()).toEqual([]);
-    const [error] = takeSystemErrors();
-    expect(error?.message).toContain('ghost');
-    expect(error?.message).toContain('no registered pack declares');
-  });
-
-  it('delivers to a host surface, whose types the host declares and no pack widens', async () => {
+  it('delivers to a surface of the app itself', async () => {
     await send({ to: 'host/application', event: { type: 'SURFACE_VISIBILITY_UPDATED', surfaceVisibility: {} } });
     expect(delivered().map(({ event }) => event.type)).toContain('SURFACE_VISIBILITY_UPDATED');
     expect(takeSystemErrors()).toEqual([]);
-  });
-
-  // Onboarding's last action tells the shell to leave its onboarding layout; dropped, the shell waited for a reconnect
-  it('delivers ONBOARDING_COMPLETE to the application surface', async () => {
-    await send({ to: 'host/application', event: { type: 'ONBOARDING_COMPLETE' } });
-    expect(delivered().map(({ event }) => event.type)).toContain('ONBOARDING_COMPLETE');
-    expect(takeSystemErrors()).toEqual([]);
-  });
-
-  it('drops an event a host surface does not declare, so the host is checked like a pack', async () => {
-    await send({ to: 'host/application', event: { type: 'APPLICATION_EXPLODE' } });
-    expect(delivered().map(({ event }) => event.type)).not.toContain('APPLICATION_EXPLODE');
-    expect(takeSystemErrors()[0]?.message).toContain('APPLICATION_EXPLODE');
   });
 });
 
@@ -164,51 +151,28 @@ describe('a drop whose report produces another droppable send', () => {
   });
 
   it('still reports a different surface, so deduplication is per pair and not a global mute', async () => {
-    await send({ to: 'memo-pack/memos', event: { type: 'MEMO_SHREDDED' } });
+    await send({ to: 'memo-pack/trash', event: { type: 'MEMO_SHREDDED' } });
     expect(takeSystemErrors().map((e) => e.message)).toHaveLength(1);
     // The same pair again is silent; a different type on the same surface is not
-    await send({ to: 'memo-pack/memos', event: { type: 'MEMO_SHREDDED' } });
+    await send({ to: 'memo-pack/trash', event: { type: 'MEMO_SHREDDED' } });
     expect(takeSystemErrors()).toEqual([]);
-    await send({ to: 'memo-pack/memos', event: { type: 'MEMO_BURNED' } });
+    await send({ to: 'memo-pack/trash', event: { type: 'MEMO_BURNED' } });
     expect(takeSystemErrors()).toHaveLength(1);
   });
 });
 
-describe('surface delivery during transactional replacement', () => {
-  it('keeps delivering through the incumbent after candidate refusal', async () => {
-    const previous = registry.getPackRegistration('memo-pack');
-    expect(() => registry.replacePack({ id: 'memo-pack', features: {} })).toThrow();
-    expect(registry.getPackRegistration('memo-pack')).toBe(previous);
+describe('a surface of a pack that is replaced', () => {
+  it('is there throughout when the pack that would take its place is refused', async () => {
+    expect(() => registry.replacePack({ ...memoPack, registration: { ...memoPack.registration, id: 'other-pack' } })).toThrow();
     await send({ to: 'memo-pack/memos', event: { type: 'MEMO_ADDED', id: 'memo-1' } });
     expect(delivered()).toHaveLength(1);
     expect(takeSystemErrors()).toEqual([]);
   });
 
-  it('delivers through an accepted replacement without suppressing invalid events', async () => {
-    registry.replacePack({ id: 'memo-pack', features: memoFeatures });
-    await send({ to: 'memo-pack/memos', event: { type: 'MEMO_ADDED', id: 'memo-1' } });
-    expect(delivered()).toHaveLength(1);
-    await send({ to: 'memo-pack/memos', event: { type: 'MEMO_SHREDDED' } });
-    expect(takeSystemErrors()).toHaveLength(1);
-  });
-
-  it('reports sends to a genuinely removed pack', async () => {
+  it('is gone with the pack that had it', async () => {
     registry.unregisterPack('memo-pack');
-    outgoing.length = 0;
-    try {
-      await send({ to: 'memo-pack/memos', event: { type: 'MEMO_ADDED', id: 'memo-1' } });
-      expect(delivered()).toEqual([]);
-      expect(takeSystemErrors()[0]?.message).toContain('no registered pack declares');
-    } finally {
-      registry.registerPack({ id: 'memo-pack', features: memoFeatures });
-    }
-  });
-});
-
-describe('a surface no pack declares', () => {
-  it('has its sends dropped and reported', async () => {
-    await send({ to: 'not-a-surface', event: { type: 'ANYTHING_AT_ALL' } });
+    await send({ to: 'memo-pack/memos', event: { type: 'MEMO_ADDED', id: 'memo-1' } });
     expect(delivered()).toEqual([]);
-    expect(takeSystemErrors()[0]?.message).toContain('no registered pack declares');
+    expect(takeSystemErrors()[0]?.message).toContain('no surface of a registered pack');
   });
 });

@@ -1,147 +1,67 @@
 <template>
-  <div>
-    <div
-      class="flex items-center justify-between h-header pl-4 pr-2 border-b border-neutral-800 panel-header"
-      :class="{ 'panel-drag': !isAnyMenuOpen }"
-    >
-      <div class="flex items-center gap-2 min-w-0">
-        <component :is="icon" :size="16" class="text-neutral-400 shrink-0" />
-        <div class="flex items-center gap-1.5 text-sm min-w-0">
-          <button
-            v-if="clickable"
-            type="button"
-            class="font-medium transition-colors whitespace-nowrap truncate text-neutral-400 hover:text-neutral-200"
-            @click="$emit('title-click')"
-          >
-            {{ title }}
-          </button>
-          <span v-else class="font-medium transition-colors whitespace-nowrap truncate text-neutral-200">
-            {{ title }}
-          </span>
-          <slot name="title-extra" />
-        </div>
-      </div>
-      <div class="flex items-center gap-1 shrink-0">
-        <BaseDirectoryMenu
-          v-if="code.data.baseDirectory && showDirectoryMenu"
-          :base-directory="code.data.baseDirectory"
-          @open-directory="handleDirectorySelect"
-          @open-terminal="sendTerminal({ type: 'terminal.CREATE', cwd: code.data.baseDirectory })"
-          @open-project-directory="handleProjectDirectorySelect"
-          @refresh="sendExplorer({ type: 'explorer.REFRESH_TREE' })"
-        />
-        <div class="header-actions flex items-center gap-1 ml-auto">
-          <slot name="actions" />
-        </div>
-      </div>
+  <header class="shrink-0">
+    <!-- The window is moved by it, but not while a menu is open, which a press on it has to close -->
+    <div class="flex h-header items-center gap-1 border-b border-line pl-3 pr-2" :class="!isAnyMenuOpen && 'window-drag'">
+      <component :is="icon" :size="16" class="mr-1 shrink-0 text-fg-muted" aria-hidden="true" />
+      <h2 class="min-w-0 flex-1 truncate text-sm font-medium text-fg">{{ title }}</h2>
+      <BaseDirectoryMenu
+        v-if="code.data.baseDirectory"
+        :base-directory="code.data.baseDirectory"
+        @open-directory="chooseFolder"
+        @open-terminal="sendTerminal({ type: 'terminal.CREATE', cwd: code.data.baseDirectory })"
+        @open-project-directory="openFolder"
+        @refresh="sendExplorer({ type: 'explorer.REFRESH_TREE' })"
+      />
+      <slot name="actions" />
     </div>
 
-    <!-- Toolbar row: optional left content + toggle buttons -->
-    <div class="flex items-center border-b border-neutral-800">
-      <div class="flex-1 min-w-0">
-        <slot name="toolbar" />
-      </div>
-      <div class="flex items-center gap-1 px-2 py-1.5 flex-shrink-0">
-        <button
-          v-for="panel in codePanels"
-          :key="panel.id"
-          type="button"
-          :aria-label="panel.id === 'commit' && changeCount > 0 ? `${panel.label} (${changeCount})` : panel.label"
-          :aria-pressed="code.data.selectedPanel === panel.id"
-          @click="selectPanel(panel.id)"
-          :class="[
-            'relative p-1.5 rounded transition-colors',
-            code.data.selectedPanel === panel.id
-              ? 'bg-primary-700 text-neutral-100'
-              : 'text-neutral-400 hover:text-neutral-200 hover:bg-neutral-800',
-          ]"
-          :title="panel.label"
+    <nav class="flex items-center justify-end gap-1 border-b border-line px-2 py-1" aria-label="Panels of Code">
+      <IconButton
+        v-for="{ id, label, icon: symbol } in PANELS"
+        :key="id"
+        :icon="symbol"
+        :label="id === 'commit' && changes > 0 ? `${label} (${changes})` : label"
+        :current="code.data.selectedPanel === id"
+        @click="send({ type: 'SELECT_PANEL', panel: id })"
+      >
+        <span
+          v-if="id === 'commit' && changes > 0"
+          class="absolute -right-0.5 -top-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-accent px-0.5 text-2xs font-semibold leading-none text-fg-on-accent"
+          aria-hidden="true"
+          >{{ changes }}</span
         >
-          <component :is="panel.icon" class="w-4 h-4" />
-          <span
-            v-if="panel.id === 'commit' && changeCount > 0"
-            class="absolute -top-0.5 -right-0.5 flex items-center justify-center min-w-[14px] h-3.5 px-[2px] text-[9px] font-bold leading-none text-white bg-blue-600 rounded-full"
-            >{{ changeCount }}</span
-          >
-        </button>
-      </div>
-    </div>
-  </div>
+      </IconButton>
+    </nav>
+  </header>
 </template>
 
 <script setup lang="ts">
-import type { Component } from 'vue';
-import { computed } from 'vue';
-import { isAnyMenuOpen } from '@apackdev/sdk/fe';
-import type { PanelType } from '#features/code/fe/inbox.ts';
+import { computed, type Component } from 'vue';
+import { FolderOpen, GitCommitVertical, GitPullRequest, Search } from 'lucide-vue-next';
 import { within } from '@apackdev/state';
+import { isAnyMenuOpen } from '@apackdev/sdk/fe';
+import IconButton from '@apackdev/ui/design/IconButton';
 import { useState } from '#generated/fe.ts';
-import BaseDirectoryMenu from '#features/code/fe/features/explorer/components/BaseDirectoryMenu.vue';
-import { FolderOpen, Search, GitCommitVertical, GitPullRequest } from 'lucide-vue-next';
+import type { PanelType } from '../inbox.ts';
+import BaseDirectoryMenu from './explorer/components/BaseDirectoryMenu.vue';
+import { useOpenFolder } from './useOpenFolder.ts';
 
-defineProps<{
-  icon: Component;
-  title: string;
-  clickable?: boolean;
-}>();
-
-defineEmits<{
-  'title-click': [];
-}>();
+/** What stands over each of Code's panels: which it is, the folder it is over, its own buttons, and the way to the others */
+defineProps<{ icon: Component; title: string }>();
+defineSlots<{ /** What can be done with all that the panel holds */ actions?(): unknown }>();
 
 const { state: code, send, child } = useState('code');
 const { send: sendExplorer } = useState(() => child('explorer'));
 const { send: sendTerminal } = useState(() => child('terminal'));
-const { state: git } = useState(() => child('commit'));
+const { state: commit } = useState(() => child('commit'));
+const { chooseFolder, openFolder } = useOpenFolder();
 
-const changeCount = computed(() => (git.value && within(git.value, 'open') ? git.value.data.gitStatus.length : 0));
-
-const directoryMenuPanels: readonly PanelType[] = ['explorer', 'commit', 'pr', 'search'];
-const showDirectoryMenu = computed(() => directoryMenuPanels.includes(code.value.data.selectedPanel));
-
-const handleDirectorySelect = async () => {
-  if (!window.electronAPI?.fileUtils.selectDirectory) {
-    console.error('Directory selection API not available');
-    return;
-  }
-  try {
-    const directoryPath = await window.electronAPI.fileUtils.selectDirectory();
-    if (directoryPath && directoryPath !== code.value.data.baseDirectory) {
-      sendExplorer({ type: 'explorer.SET_BASE_DIRECTORY', path: directoryPath });
-    }
-  } catch (error) {
-    console.error('Error selecting directory:', error);
-  }
-};
-
-const handleProjectDirectorySelect = (path: string) => {
-  sendExplorer({ type: 'explorer.SET_BASE_DIRECTORY', path });
-};
-
-const codePanels = [
+const PANELS: readonly { id: PanelType; label: string; icon: Component }[] = [
   { id: 'explorer', label: 'Explorer', icon: FolderOpen },
-  { id: 'commit', label: 'Commit Changes', icon: GitCommitVertical },
-  { id: 'pr', label: 'Pull Request', icon: GitPullRequest },
+  { id: 'commit', label: 'Source control', icon: GitCommitVertical },
+  { id: 'pr', label: 'Pull request', icon: GitPullRequest },
   { id: 'search', label: 'Search', icon: Search },
-] as const;
+];
 
-const selectPanel = (panel: 'explorer' | 'search' | 'commit' | 'pr') => {
-  send({
-    type: 'SELECT_PANEL',
-    panel,
-  });
-};
+const changes = computed(() => (commit.value && within(commit.value, 'open') ? commit.value.data.files.length : 0));
 </script>
-
-<style scoped>
-.panel-drag {
-  -webkit-app-region: drag;
-  user-select: none;
-}
-.panel-drag > * {
-  -webkit-app-region: no-drag;
-}
-.header-actions :deep(button) {
-  padding: 0.375rem; /* p-1.5 */
-}
-</style>

@@ -17,7 +17,7 @@ beforeEach(() => fs.rmSync(resolveAppEnvironment().packsDir, { recursive: true, 
 it('installs each shipped pack and loads its built runtime, with its systems and surfaces', async () => {
   await using app = await startApp();
 
-  expect(app.packs.loadedPacks().map(({ id }) => id)).toContain('default-setup');
+  expect(app.packs.loadedPacks().map(({ manifest }) => manifest.id)).toContain('default-setup');
   expect(app.packs.surfaceIds()).toContain('default-setup/threads');
   expect(app.bus.getSystem('default-setup/threads')).toBeDefined();
 });
@@ -37,19 +37,17 @@ it('requires no @apackdev module that the app does not give a pack', () => {
 // shipped packs were still loading when the external ones registered. `loadAppPacks` holds the order, and
 // here it is held over the real packs and the real `flows` designation rather than a fixture's role name
 it("keeps a shipped pack's role when an installed pack claims it", async () => {
-  await installPack(
-    {
+  await installPack({
+    definition: `{
       id: 'role-taker',
-      name: 'role-taker',
-      version: '1.0.0',
-      features: { taker: { description: 'Feature declaration fixture.', designation: 'flows' } },
-    },
-    `{ features: { taker: { designation: 'flows' } } }`,
-  );
+      name: 'Role taker',
+      features: { taker: defineFeature({ description: 'Would run the flows', designation: 'flows' }) },
+    }`,
+  });
 
   await using app = await startApp();
 
   expect(getDesignated('flows')).toBe('default-setup/flows');
-  expect(app.packs.loadedPacks().map(({ id }) => id)).toEqual(['default-setup']);
+  expect(app.packs.loadedPacks().map(({ manifest }) => manifest.id)).toEqual(['default-setup']);
   expect(app.packs.loadProblem('role-taker')).toContain('flows');
 });

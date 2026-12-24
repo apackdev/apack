@@ -10,7 +10,7 @@ import {
   type AppDatabase,
   type RunningApp,
 } from '@apackdev/host/database';
-import { disabledPackIds, readInstalledContributionCatalog } from '@apackdev/host/packs';
+import { installedPackCatalog, packRecords } from '@apackdev/host/packs';
 import { connectToolClient, type ToolClient } from '@apackdev/host/transport/tool-client';
 import { inspectApiRuntimeFile } from '@apackdev/host/transport/tool-socket';
 import { consoleEars, type ConsoleScope } from '@apackdev/sdk/database-console';
@@ -39,14 +39,14 @@ const TARGET_OPTIONS = {
 export const TARGET_USAGE = [
   "  --data-dir <path>      A data dir, a copy of the user's for example",
   '  --profile <name>       Built-in or custom stored profile',
-  '  --schema-from <path>   Packs to read entity types from, for a data dir that publishes none: a snapshot,',
+  '  --schema-from <path>   Packs to read entity types from, for a data dir that publishes none: a manifest,',
   '                         a pack directory, or a directory of them (an app, a checkout)',
 ].join('\n');
 
 export type DbTarget = Pick<AppEnvironment, 'env' | 'userDataDir'> & {
   /** The command named this data dir (`--data-dir` or `--profile`) rather than taking the default */
   named: boolean;
-  /** `--schema-from`: packs naming the entity types a data dir doesn't publish — a snapshot, a pack, or a directory of packs */
+  /** `--schema-from`: packs naming the entity types a data dir doesn't publish — a manifest, a pack, or a directory of packs */
   schemaFrom?: string;
 };
 
@@ -165,7 +165,7 @@ export interface OpenOptions {
 /** The packs installed in the target's data dir, those that are turned off too, as their manifests declare them */
 export function installedPacksOf({ env, userDataDir }: DbTarget) {
   const { packsDir, installedPacksFile } = resolveAppEnvironment({ env, userDataDir });
-  return readInstalledContributionCatalog(packsDir, disabledPackIds(installedPacksFile));
+  return installedPackCatalog(packsDir, packRecords(installedPacksFile, { strict: true }));
 }
 
 /**
@@ -332,7 +332,7 @@ export function consoleScope(db: AppDatabase): ConsoleScope {
     EARS: consoleEars(
       { entities: { ...observed, ...db.schema.entities }, relKinds: db.schema.relKinds, roles: db.schema.roles },
       {
-        hint: 'Name the pack that declares it with --schema-from, which takes a snapshot, a pack, or a directory of packs.',
+        hint: 'Name the pack that declares it with --schema-from, which takes a manifest, a pack, or a directory of packs.',
       },
     ),
   };

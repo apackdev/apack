@@ -16,7 +16,7 @@ vi.mock('@/runtime/packs', () => ({
 }));
 vi.mock('@/runtime/catalog', () => ({
   windowCatalog: {
-    declared: () => ({ native: [{ id: 'fixture' }], packs: [] }),
+    packs: () => ['fixture', 'host'].map((id) => ({ manifest: { id }, enabled: true })),
     status: () => 'ready',
     subscribe: () => () => {},
   },

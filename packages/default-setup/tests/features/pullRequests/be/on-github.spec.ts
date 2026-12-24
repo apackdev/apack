@@ -252,8 +252,7 @@ it('asks once for a sign-in that cannot be read, for every git run and GitHub as
       kept.delete(name);
     },
   };
-  // The host's secrets, as the pack is bound to them and as a test reads them
-  mockService('secrets', { own, forPack: () => ({ own }) });
+  mockService('secrets', { forPack: () => own });
   const { app: running } = await pullRequestsOf(onStandIn(), { graphql: [['pullRequests(first: 0)', repositoryAnswer]] });
 
   for (let i = 0; i < 3; i++) expect(await access(running)).toMatchObject({ access: 'signed-out' });

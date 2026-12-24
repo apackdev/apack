@@ -25,6 +25,7 @@ afterEach(() => {
 const surface = (id: string, more: Partial<SurfaceNavigationItem> = {}): SurfaceNavigationItem => ({
   id: resolveName(id, 'fixture'),
   label: id,
+  description: `What ${id} is for`,
   visible: true,
   loaded: true,
   ...more,

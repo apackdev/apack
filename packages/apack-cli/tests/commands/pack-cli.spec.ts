@@ -1,11 +1,11 @@
-import { _declarationRevision } from '@apackdev/pack-format';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as os from 'node:os';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
-import { PACK_SNAPSHOT_FORMAT } from '@apackdev/pack-format';
-import { PACK_LAYOUT, sealPackBuild } from '@apackdev/host/packs';
+import { PACK_LAYOUT } from '@apackdev/host/packs';
+import { writeBuild } from '@apackdev/host/testing/builds';
+import { SEALED } from '../_support/sealed-pack.ts';
 
 let tmpDir: string;
 let previousEnvironment: { channel?: string; userDataDir?: string; hostRoot?: string; hostExecutable?: string };
@@ -37,29 +37,6 @@ afterEach(() => {
   }
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
-
-function writeManifest(dir: string, manifest: Record<string, unknown>) {
-  fs.writeFileSync(path.join(dir, 'apack.json'), JSON.stringify(manifest, null, 2));
-}
-
-/** What `apack pack build` leaves in a pack's dist/: the runtime the host loads and the snapshot dependents read */
-function writeBuild(dir: string, id: string) {
-  fs.mkdirSync(path.join(dir, 'dist', 'runtime'), { recursive: true });
-  fs.mkdirSync(path.join(dir, 'dist', 'types'), { recursive: true });
-  fs.writeFileSync(path.join(dir, 'dist', 'runtime', 'index.cjs'), `module.exports = { registration: { id: ${JSON.stringify(id)} } };`);
-  fs.writeFileSync(
-    path.join(dir, 'dist', PACK_LAYOUT.snapshot),
-    JSON.stringify({
-      declarationRevision: _declarationRevision(JSON.parse(fs.readFileSync(path.join(dir, 'apack.json'), 'utf-8'))),
-      format: PACK_SNAPSHOT_FORMAT,
-      manifest: JSON.parse(fs.readFileSync(path.join(dir, 'apack.json'), 'utf-8')),
-      types: { entities: {}, relKinds: {}, roles: {} },
-      entityDestinations: {},
-      facades: {},
-    }),
-  );
-  sealPackBuild(path.join(dir, 'dist'), JSON.parse(fs.readFileSync(path.join(dir, 'apack.json'), 'utf8')));
-}
 
 describe('pack CLI: init', () => {
   // Nothing is left behind: a folder of that name would refuse the next try
@@ -108,66 +85,30 @@ describe('pack CLI: install', () => {
     expect(help).not.toMatch(/registry/i);
   });
 
-  it('says where a broken apack.json stops being JSON', async () => {
-    const { readManifest } = await import('../../src/utils');
-    fs.writeFileSync(path.join(tmpDir, 'apack.json'), '{\n  "id": "demo",\n  oops\n}');
-    expect(() => readManifest(tmpDir)).toThrow(/^apack\.json is not valid JSON: .*line 3 column 3/);
-  });
-
   it('installPackFromLocal throws on nonexistent path', async () => {
     const { installPackFromLocal } = await import('@apackdev/host/packs');
     await expect(installPackFromLocal('/nonexistent/path')).rejects.toThrow(/Path not found/);
   });
 
-  it('rejects manifest with invalid id format', async () => {
+  it('refuses a build whose manifest is none, a pack that is not built, and a folder with neither', async () => {
     const { install } = await import('../../src/commands/pack-install');
+    const source = path.join(tmpDir, 'pack');
+    fs.mkdirSync(source);
+    await expect(install([source])).rejects.toThrow(/^No pack in .*: it has neither a pack\.ts nor the apack\.json of a built one$/);
 
-    const badPack = path.join(tmpDir, 'bad-id-pack');
-    fs.mkdirSync(badPack, { recursive: true });
-    writeManifest(badPack, {
-      id: 'INVALID_ID',
-      name: 'Bad',
-      version: '1.0.0',
-    });
-    writeBuild(badPack, 'bad-id-pack');
+    fs.writeFileSync(path.join(source, 'pack.ts'), '');
+    await expect(install([source])).rejects.toThrow(/is not built\. Run "apack pack build" first/);
 
-    await expect(install([badPack])).rejects.toThrow(/lowercase alphanumeric/);
-  });
-
-  it("rejects a pack that hasn't been built", async () => {
-    const { install } = await import('../../src/commands/pack-install');
-
-    const unbuilt = path.join(tmpDir, 'unbuilt');
-    fs.mkdirSync(unbuilt, { recursive: true });
-    writeManifest(unbuilt, {
-      id: 'unbuilt',
-      name: 'Unbuilt',
-      version: '1.0.0',
-    });
-
-    await expect(install([unbuilt])).rejects.toThrow(/Pack unbuilt is not built:.*Run "apack pack build" first/s);
-  });
-
-  it('rejects pack without apack.json', async () => {
-    const { install } = await import('../../src/commands/pack-install');
-
-    const noManifest = path.join(tmpDir, 'no-manifest');
-    fs.mkdirSync(noManifest, { recursive: true });
-
-    await expect(install([noManifest])).rejects.toThrow(/No apack.json/);
+    writeBuild(path.join(source, 'dist'), SEALED);
+    fs.writeFileSync(path.join(source, 'dist/apack.json'), JSON.stringify({ ...SEALED, id: 'INVALID_ID' }));
+    await expect(install([source])).rejects.toThrow(/apack\.json is no manifest of a pack: The pack "INVALID_ID" has to be named/);
   });
 
   it('refuses symlinks in built output before replacing the installed copy', async () => {
     const { installPackFromLocal } = await import('@apackdev/host/packs');
 
     const sourceDir = path.join(tmpDir, 'symlink-pack');
-    fs.mkdirSync(sourceDir, { recursive: true });
-    writeManifest(sourceDir, {
-      id: 'symlink-test',
-      name: 'Symlink Test',
-      version: '1.0.0',
-    });
-    writeBuild(sourceDir, 'symlink-test');
+    writeBuild(path.join(sourceDir, 'dist'), SEALED);
     const packsDir = path.join(tmpDir, 'packs');
     const installed = await installPackFromLocal(sourceDir, packsDir);
     const entry = path.join(installed.dir, PACK_LAYOUT.runtimeEntry);
@@ -190,13 +131,7 @@ describe('pack CLI: install', () => {
     const { installPackFromLocal } = await import('@apackdev/host/packs');
 
     const sourceDir = path.join(tmpDir, 'zip-source');
-    fs.mkdirSync(sourceDir, { recursive: true });
-    writeManifest(sourceDir, {
-      id: 'zip-pack',
-      name: 'Zip Pack',
-      version: '1.0.0',
-    });
-    writeBuild(sourceDir, 'zip-pack');
+    writeBuild(path.join(sourceDir, 'dist'), SEALED);
 
     const zipPath = path.join(tmpDir, 'pack.zip');
     try {
@@ -213,39 +148,6 @@ describe('pack CLI: install', () => {
     expect(fs.existsSync(installedDir)).toBe(true);
     expect(fs.existsSync(path.join(installedDir, 'apack.json'))).toBe(true);
     expect(fs.existsSync(path.join(installedDir, 'runtime', 'index.cjs'))).toBe(true);
-  });
-});
-
-describe('pack CLI: validate', () => {
-  it('validateManifest catches missing fields', async () => {
-    const packDir = path.join(tmpDir, 'validate-test');
-    fs.mkdirSync(packDir, { recursive: true });
-
-    writeManifest(packDir, {});
-
-    const manifest = JSON.parse(fs.readFileSync(path.join(packDir, 'apack.json'), 'utf-8'));
-    expect(manifest.id).toBeUndefined();
-    expect(manifest.name).toBeUndefined();
-    expect(manifest.version).toBeUndefined();
-  });
-});
-
-describe('pack CLI: security', () => {
-  it('manifest id validation prevents path traversal', () => {
-    const maliciousIds = ['../../../etc', '..%2F..%2Fetc', 'UPPERCASE', 'has spaces', 'has/slash', '.hidden', '-starts-with-dash'];
-
-    const validPattern = /^[a-z][a-z0-9-]*$/;
-    for (const id of maliciousIds) {
-      expect(validPattern.test(id)).toBe(false);
-    }
-  });
-
-  it('valid ids pass the pattern', () => {
-    const validIds = ['my-pack', 'a', 'pack123', 'hello-world-v2'];
-    const validPattern = /^[a-z][a-z0-9-]*$/;
-    for (const id of validIds) {
-      expect(validPattern.test(id)).toBe(true);
-    }
   });
 });
 

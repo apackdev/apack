@@ -1,10 +1,9 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { PackManifest } from '@apackdev/pack-format';
 import { packFixture } from '@apackdev/sdk/testing/pack-fixture';
 import { population } from '@apackdev/sdk/testing';
-import { bundlePackFE } from '../../src/build/fe-bundler';
+import { bundlePackFE, type BundleFEOptions } from '../../src/build/fe-bundler';
 import { bundleExternals } from '../_support/pack-builds';
 import { packagesBuiltOrRefuse, REPO_ROOT } from '@apackdev/host/build/packages-built';
 
@@ -13,10 +12,10 @@ await packagesBuiltOrRefuse();
 
 const tmpDirs: string[] = [];
 
-function makePack(entrySource: string, build?: PackManifest['build']) {
+function makePack(entrySource: string, build: BundleFEOptions['build'] = {}) {
   // Its own `node_modules/@apackdev/*` link tree, so the fixture writes the pack and this links the packages. A pack
   // names the SDK and not EARS, which it reaches as its SDK's dependency
-  const packDir = packFixture({ manifest: { id: 'fixture-pack', name: 'Fixture', build } });
+  const packDir = packFixture();
   tmpDirs.push(packDir);
   fs.mkdirSync(path.join(packDir, 'node_modules', '@apackdev'), { recursive: true });
   for (const name of ['sdk', 'ui']) {
@@ -165,8 +164,8 @@ describe('bundlePackFE host binding guard', () => {
     const { packDir, bundle } = makePack(
       `import { bindFeHost } from '@apackdev/sdk/runtime';\nimport { compareVersions } from '@apackdev/sdk/utils/pure';\n`
         // What #generated/events imports: a pack's frontend sends through the host's transport
-        + `import { defineEvents } from '@apackdev/sdk/events';\n`
-        + `export const x = [bindFeHost, compareVersions, defineEvents({})];\n`,
+        + `import { packSends } from '@apackdev/sdk/events';\n`
+        + `export const x = [bindFeHost, compareVersions, packSends('fixture-pack')];\n`,
     );
 
     await bundle();

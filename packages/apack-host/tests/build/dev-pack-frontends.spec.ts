@@ -5,6 +5,7 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { FRONTEND_ENTRY } from '@apackdev/pack-format';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { devPackFrontendsModule, discoverDevPackFrontends } from '../../src/build/discover.ts';
 
@@ -16,12 +17,12 @@ afterEach(() => {
   fs.rmSync(tmp, { recursive: true, force: true });
 });
 
-/** A pack dir, with a generated frontend entry when `withFe` */
-function writePack(parent: string, id: string, withFe: boolean, manifest: Record<string, unknown> = {}): string {
-  const dir = path.join(parent, id);
+/** Writes a pack's folder, with the frontend entry that codegen writes when `withFe`, and answers where it is */
+function writePack(parent: string, id: string, withFe: boolean, folder = id): string {
+  const dir = path.join(parent, folder);
   fs.mkdirSync(path.join(dir, 'src', '__generated__'), { recursive: true });
-  fs.writeFileSync(path.join(dir, 'apack.json'), JSON.stringify({ id, name: id, version: '1.0.0', ...manifest }));
-  if (withFe) fs.writeFileSync(path.join(dir, 'src', '__generated__', 'pack-entry-fe.ts'), 'export default {};');
+  fs.writeFileSync(path.join(dir, 'pack.ts'), 'export default definePack({});');
+  if (withFe) fs.writeFileSync(path.join(dir, FRONTEND_ENTRY), `export default {\n  id: '${id}',\n} satisfies PackFrontend;\n`);
   return dir;
 }
 
@@ -45,16 +46,10 @@ describe('the packs a dev server serves from source', () => {
     expect(idsOf(packages).sort()).toEqual(['installed', 'shipped']);
   });
 
-  it('takes a pack defined by a pack.ts by the id its entry gives', () => {
-    const dir = path.join(tmp, 'packages', 'some-folder');
-    fs.mkdirSync(path.join(dir, 'src', '__generated__'), { recursive: true });
-    fs.writeFileSync(path.join(dir, 'pack.ts'), 'export default definePack({});');
-    fs.writeFileSync(
-      path.join(dir, 'src', '__generated__', 'pack-entry-fe.ts'),
-      "export default {\n  id: 'defined',\n} satisfies PackFrontend;\n",
-    );
-
-    expect(idsOf(path.join(tmp, 'packages'))).toEqual(['defined']);
+  it('calls a pack by the id its entry gives, whatever its folder is called', () => {
+    const packages = path.join(tmp, 'packages');
+    writePack(packages, 'memo-pack', true, 'some-folder');
+    expect(idsOf(packages)).toEqual(['memo-pack']);
   });
 
   // Codegen writes the entry; without it there is no module to import, and `pack://` is what serves the pack
@@ -69,8 +64,8 @@ describe('the packs a dev server serves from source', () => {
   it('leaves out a directory that is not a pack', () => {
     const packages = path.join(tmp, 'packages');
     writePack(packages, 'a-pack', true);
-    fs.mkdirSync(path.join(packages, 'not-a-pack', 'src', '__generated__'), { recursive: true });
-    fs.writeFileSync(path.join(packages, 'not-a-pack', 'src', '__generated__', 'pack-entry-fe.ts'), 'export default {};');
+    writePack(packages, 'not-a-pack', true);
+    fs.rmSync(path.join(packages, 'not-a-pack', 'pack.ts'));
 
     expect(idsOf(packages)).toEqual(['a-pack']);
   });
@@ -114,7 +109,9 @@ describe('the packs a dev server serves from source', () => {
     writePack(path.join(tmp, 'fixtures'), 'unbuilt', false);
 
     expect(idsOf(packages, 'fixtures/unbuilt,fixtures/absent')).toEqual(['fine']);
-    expect(warnings.join('\n')).toMatch(/fixtures.unbuilt, which has no .*pack-entry-fe\.ts/);
+    expect(warnings.join('\n')).toMatch(
+      /fixtures.unbuilt, which has no frontend, or none generated yet: run apack pack build --codegen in it/,
+    );
     expect(warnings.join('\n')).toMatch(/fixtures.absent, which has no pack\.ts/);
   });
 });
@@ -122,15 +119,15 @@ describe('the packs a dev server serves from source', () => {
 describe('the module the renderer imports them through', () => {
   it('imports each pack by the absolute path of its entry, so the dev server resolves it', () => {
     const module = devPackFrontendsModule([
-      { id: 'default-setup', feEntry: '/packages/default-setup/src/__generated__/pack-entry-fe.ts' },
-      { id: 'memo-pack', feEntry: '/elsewhere/memo-pack/src/__generated__/pack-entry-fe.ts' },
+      { id: 'default-setup', feEntry: '/packages/default-setup/src/__generated__/frontend.ts' },
+      { id: 'memo-pack', feEntry: '/elsewhere/memo-pack/src/__generated__/frontend.ts' },
     ]);
 
     expect(module).toBe(
       [
         'export default {',
-        '  "default-setup": () => import("/packages/default-setup/src/__generated__/pack-entry-fe.ts"),',
-        '  "memo-pack": () => import("/elsewhere/memo-pack/src/__generated__/pack-entry-fe.ts"),',
+        '  "default-setup": () => import("/packages/default-setup/src/__generated__/frontend.ts"),',
+        '  "memo-pack": () => import("/elsewhere/memo-pack/src/__generated__/frontend.ts"),',
         '};',
         '',
       ].join('\n'),

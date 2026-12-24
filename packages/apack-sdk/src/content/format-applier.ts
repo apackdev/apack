@@ -15,10 +15,11 @@ import {
 } from '../utils/index.ts';
 import { resolve, resolveRemoval, type LiveEntity } from './merge.ts';
 import { contentPackId } from '../utils/apply.ts';
+import { contentFile } from './content-index.ts';
 import { RECORD_KEYS, itemLabel, type CompiledContentFile, type ContentItem } from './item-types.ts';
 import { _contentWriterRegistry, type ContentWriteContext, type ContentMatch, type ContentWriter } from './writers.ts';
 import { errorMessage } from '../utils/shared.ts';
-import type { ContentEditPolicy } from '../framework/declaration-types.ts';
+import type { ContentEditPolicy } from './edit-policy.ts';
 
 export interface FormatApplierOptions {
   key: string;
@@ -30,7 +31,6 @@ export interface FormatApplierOptions {
   relKind?: string;
   /** The entry copies media: `media/<file>` links are rewritten to `media://<id>/<file>` */
   media?: boolean;
-  /** The entry's `onUserEdit`; see `ContentSourceSchema`. `theirs` (the default) raises no offer */
   onUserEdit?: ContentEditPolicy;
 }
 
@@ -72,12 +72,7 @@ function fieldParts(id: EARS.EntityId, fields: string[]): Record<string, string>
 /** The content key an entity was written under — read through the trash, as a row is — or undefined when none was */
 const contentKeyOf = (id: EARS.EntityId): string | undefined => ears().getAttr(id, CONTENT_KEY) as string | undefined;
 
-/**
- * The parts of a recorded item whose value in the database is no longer what we wrote.
- *
- * For an entity the generic applier wrote; a flow's parts are read by `driftedGraphParts`
- * (`flow-applier.ts`), since the shapes are produced by different walks.
- */
+/** The parts of a recorded item whose value in the database is no longer what we wrote */
 export function driftedFieldParts(item: AppliedItem, id: EARS.EntityId): string[] {
   const live = fieldParts(id, Object.keys(item.parts));
   return Object.keys(item.parts)
@@ -216,7 +211,7 @@ export function createFormatApplier(options: FormatApplierOptions): ContentAppli
     key,
     apply(ctx: ApplyContext): ApplyResult {
       const counts: ApplyResult = { created: 0, updated: 0, skipped: 0 };
-      const file = loadJSON<CompiledContentFile>(path.join(ctx.compiledDir, `${key}.content.json`));
+      const file = loadJSON<CompiledContentFile>(path.join(ctx.compiledDir, contentFile(key)));
       if (!file) {
         ctx.log(`  ${key} file not found, skipping`);
         return counts;

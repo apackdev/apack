@@ -7,12 +7,14 @@ import type { StepDefinition } from '../define/step.ts';
 import type { ScriptManifest } from '../framework/pack-manifest.ts';
 import type { ProjectionDefinition } from '../framework/projections.ts';
 import type { FeatureRef } from '../ids/refs.ts';
-import type { ArtifactDefinition } from '../artifacts/types.ts';
+import type { CatalogPack } from '../framework/pack-catalog.ts';
 import type { BlockDefinition } from '../blocks/types.ts';
 import type { ContentWriter } from '../content/writers.ts';
 import type { ContentApplier } from '../utils/apply-types.ts';
 import type { SettingsCatalog } from '../framework/pack-settings.ts';
 import type { HelpCatalog } from '../framework/pack-help.ts';
+import { _isBackendHostBound, _boundBackendHost } from './backend-port.ts';
+import { _isFeHostBound, boundFeHost } from './fe-host.ts';
 
 /** Entity types, relation kinds and roles by the name they're declared under (their EARS constants) */
 export interface EarsNames {
@@ -20,21 +22,19 @@ export interface EarsNames {
   relKinds: Record<string, string>;
   roles: Record<string, string>;
 }
-import { _isBackendHostBound, _boundBackendHost } from './backend-port.ts';
-import { _isFeHostBound, boundFeHost } from './fe-host.ts';
 
 /** What backend and frontend code both look up in the registered packs */
 export interface PackExtensionsView {
   /** The id of the system (backend) or surface (frontend) that plays a role */
   designation(role: string): FeatureRef | undefined;
-  artifact(type: string): ArtifactDefinition | undefined;
-  artifacts(): ArtifactDefinition[];
-  block(type: string): BlockDefinition | undefined;
-  blocks(): BlockDefinition[];
 }
 
 /** The registered packs, read-only: what the SDK looks up in them in a backend process */
 export interface PackRegistryView extends PackExtensionsView {
+  /** What every pack says of itself, those that are switched off too */
+  catalogPacks(): readonly CatalogPack[];
+  block(type: string): BlockDefinition | undefined;
+  blocks(): BlockDefinition[];
   /** Every registered pack's services, by name */
   getRegisteredServices(): Record<string, unknown>;
   /** The actions and prompts the registered packs ship, each by `<pack>/<id>` */
@@ -49,8 +49,6 @@ export interface PackRegistryView extends PackExtensionsView {
   flowEvents(): ReadonlyMap<string, ParamSchema>;
   /** Every registered feature's projections, with the name each is known by */
   projections(): ReadonlyArray<{ name: string; projection: ProjectionDefinition }>;
-  /** The repository a registered pack declares under `name`, or undefined */
-  repository(name: string): unknown;
   /** The refs of every registered system, the host's included */
   systemIds(): readonly FeatureRef[];
   /** The refs of every registered surface, the host's included */
@@ -63,14 +61,13 @@ export interface PackRegistryView extends PackExtensionsView {
   appliers(packId: string): readonly ContentApplier[];
   settingsCatalog(): SettingsCatalog;
   onCatalogChanged(listener: () => void): () => void;
-  /** Navigation policy is separate from preference definitions. */
-  surfaceDefaults(): Record<string, boolean>;
-  /** Every registered pack's help entries, for the Settings view's Help list */
+  /** The surfaces whose pack says whether the menu shows them before the user says so */
+  surfaceDefaults(): Readonly<Record<string, boolean>>;
   help(): HelpCatalog;
-  /** The app's own entity types and relation kinds and every registered pack's, by the name each declares them under */
+  /** The entity types, relation kinds and roles of the app and of every registered pack, by the name each declares them under */
   earsNames(): EarsNames;
   /**
-   * The entity type a short code belongs to, from the prefixes the SDK and every registered pack declare: `THR-41` →
+   * The entity type a short code belongs to, from the prefixes the registered packs declare: `THR-41` →
    * `Thread`. Undefined for a code that isn't `<prefix>-<n>` or whose prefix no registered type numbers with. Find the
    * entity with the typed query, `query(type).where('shortCode', code)`, which the value index answers
    */

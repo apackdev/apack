@@ -1,13 +1,11 @@
 import { Ajv, type ErrorObject } from 'ajv';
 import {
-  _assertSettingsDefinitionStructure,
   _settingsJsonProblems,
+  type PackManifest,
   type SettingsDefinition,
-  type SettingsManifest,
   type SettingsProblem,
   type SettingsValidator,
 } from '@apackdev/sdk/framework';
-import type { PackDiagnostic } from '@apackdev/pack-format';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 
 const ajvOptions = {
@@ -21,12 +19,11 @@ const ajvOptions = {
 } as const;
 /** What a setting's schema says to the settings page, and nothing to a validator, which would refuse a keyword it doesn't know */
 const ANNOTATIONS = ['x-labels', 'x-unit', 'x-control', 'x-placeholder'];
-// This instance only validates schema documents against Ajv's built-in meta-schema. It never compiles
-// or registers a pack's schema, so it cannot retain a pack's $id/reference namespace. Initialize lazily
-// so importing host modules without compiling settings never constructs Ajv.
+// Checks schemas against Ajv's own meta-schema, and compiles none, so no pack's `$id` stays in it. Made when the first is
+// checked: importing this module costs no Ajv.
 let metaSchemaChecker: Ajv | undefined;
 
-/** Preserve value paths when host or build tools report invalid declared defaults. */
+/** Defaults their own schema refuses, each problem with the path of the value */
 export class SettingsDefaultsError extends Error {
   readonly problems: readonly SettingsProblem[];
   constructor(problems: readonly SettingsProblem[]) {
@@ -36,16 +33,14 @@ export class SettingsDefaultsError extends Error {
 }
 
 /**
- * Compile a settings definition's JSON Schema draft-07 and validate its declared defaults with Ajv.
- * Each definition gets its own Ajv instance so two packs may reuse the same schema `$id`.
+ * What checks values against a settings definition, once its defaults have passed. Each definition gets an Ajv of its own,
+ * so two packs may use the same schema `$id`.
  */
-export function compileSettingsDefinition(definition: SettingsDefinition | SettingsManifest): SettingsValidator {
-  _assertSettingsDefinitionStructure(definition);
+export function compileSettingsDefinition(definition: Pick<SettingsDefinition, 'schema' | 'defaults'>): SettingsValidator {
   const schema = structuredClone(definition.schema);
   const checker = (metaSchemaChecker ??= new Ajv(ajvOptions));
   if (!checker.validateSchema(schema)) throw new Error(`schema is invalid: ${checker.errorsText()}`);
-  // Preserve independent reference resolution and strict compilation for every definition. Only the
-  // already-performed meta-schema check is skipped here, avoiding its recompilation per definition.
+  // Checked against the meta-schema above, which a new Ajv would compile once more to do the same
   const ajv = new Ajv({ ...ajvOptions, validateSchema: false }).addVocabulary(ANNOTATIONS);
   const validate = ajv.compile(schema);
   const validator: SettingsValidator = {
@@ -83,95 +78,22 @@ function settingsProblem(error: ErrorObject): SettingsProblem {
   return { path, keyword: error.keyword, message: error.message ?? 'Invalid setting' };
 }
 
-export interface SettingsDeclarationContainer {
-  readonly id?: string;
-  readonly settings?: Readonly<Record<string, SettingsDefinition>>;
-  readonly extensions?: { readonly settings?: Readonly<Record<string, SettingsDefinition>> };
-  readonly features?: Readonly<Record<string, { readonly settings?: SettingsDefinition }>>;
-}
-
-/**
- * Validate every declared settings group and feature settings definition via Ajv, returning structured
- * diagnostics rooted at the owning declaration path (`extensions.settings.<group>`, `settings.<group>`,
- * or `features.<id>.settings`).
- */
-export function settingsDeclarationDiagnostics(
-  declaration: SettingsDeclarationContainer,
-  options?: {
-    readonly packId?: string;
-    readonly source?: string;
-    readonly codePrefix?: string;
-    readonly label?: string;
-    readonly pathPrefix?: readonly string[];
-  },
-): PackDiagnostic[] {
-  const diagnostics: PackDiagnostic[] = [];
-  const packId = options?.packId ?? declaration.id;
-  const codePrefix = options?.codePrefix ?? 'manifest';
-  const label = options?.label ?? 'apack.json';
-  const pathPrefix = options?.pathPrefix ?? [];
-  const check = (prefix: readonly string[], definition: SettingsDefinition): void => {
+/** What is wrong with the settings a pack declares, each at its place in the manifest. Nothing when all is well */
+export function settingsDefinitionProblems({ settings = {}, features }: PackManifest): string[] {
+  const definitions = [
+    ...Object.entries(settings).map(([group, definition]) => [`settings.${group}`, definition] as const),
+    ...Object.entries(features).flatMap(([id, feature]) =>
+      feature.settings ? [[`features.${id}.settings`, feature.settings] as const] : [],
+    ),
+  ];
+  return definitions.flatMap(([at, definition]) => {
     try {
       compileSettingsDefinition(definition);
+      return [];
     } catch (error) {
-      if (error instanceof SettingsDefaultsError) {
-        for (const problem of error.problems) {
-          const fullPath = [...pathPrefix, ...prefix, 'defaults', ...problem.path.map(String)];
-          diagnostics.push({
-            code: `${codePrefix}.custom`,
-            severity: 'error',
-            packId,
-            path: fullPath,
-            ...(options?.source !== undefined && { source: options.source }),
-            message: `${label} "${fullPath.join('.')}": ${problem.message}`,
-          });
-        }
-      } else {
-        const fullPath = [...pathPrefix, ...prefix, 'schema'];
-        diagnostics.push({
-          code: `${codePrefix}.custom`,
-          severity: 'error',
-          packId,
-          path: fullPath,
-          ...(options?.source !== undefined && { source: options.source }),
-          message: `${label} "${fullPath.join('.')}": ${errorMessage(error)}`,
-        });
-      }
+      return error instanceof SettingsDefaultsError
+        ? error.problems.map(({ path, message }) => `${[at, 'defaults', ...path].join('.')}: ${message}`)
+        : [`${at}.schema: ${errorMessage(error)}`];
     }
-  };
-  for (const [group, definition] of Object.entries(declaration.extensions?.settings ?? {})) {
-    check(['extensions', 'settings', group], definition);
-  }
-  for (const [group, definition] of Object.entries(declaration.settings ?? {})) {
-    check(['settings', group], definition);
-  }
-  for (const [featureId, feature] of Object.entries(declaration.features ?? {})) {
-    if (feature.settings) check(['features', featureId, 'settings'], feature.settings);
-  }
-  return diagnostics;
-}
-
-/** Validate settings definitions on a native pack declaration, formatted like `_nativePackDeclarationProblem`. */
-export function nativeDeclarationSettingsProblem(declaration: SettingsDeclarationContainer): string | undefined {
-  const problems: string[] = [];
-  const check = (prefix: readonly string[], definition: SettingsDefinition): void => {
-    try {
-      compileSettingsDefinition(definition);
-    } catch (error) {
-      if (error instanceof SettingsDefaultsError) {
-        for (const problem of error.problems) {
-          problems.push(`${[...prefix, 'defaults', ...problem.path.map(String)].join('.')}: ${problem.message}`);
-        }
-      } else {
-        problems.push(`${[...prefix, 'schema'].join('.')}: ${errorMessage(error)}`);
-      }
-    }
-  };
-  for (const [group, definition] of Object.entries(declaration.settings ?? {})) {
-    check(['settings', group], definition);
-  }
-  for (const [featureId, feature] of Object.entries(declaration.features ?? {})) {
-    if (feature.settings) check(['features', featureId, 'settings'], feature.settings);
-  }
-  return problems.length ? problems.join('; ') : undefined;
+  });
 }

@@ -3,12 +3,14 @@
 import { dial, join, memoryPair, type Traffic, type Transport } from '@apackdev/link';
 import { forNet, type PortOutcome } from '@apackdev/state';
 import { createAppBus } from '@apackdev/host/bus';
-import { createNativePackTestRegistry } from '@apackdev/host/testing';
+import { hostPack } from '@apackdev/host/features';
+import { createPackRegistry } from '@apackdev/host/packs';
+import { testPack } from '@apackdev/host/testing';
 import { clientEnd } from '@apackdev/host/transport/client-end';
 import { createViewHost } from '@apackdev/host/views';
 import { boundEars, untypedCreate, untypedQuery } from '@apackdev/sdk/ears';
 import { currentClient, untypedBroadcast, untypedSendToWindow } from '@apackdev/sdk/events';
-import { defineViews, type CommandScope, type ViewUpdate } from '@apackdev/sdk/framework';
+import type { CommandScope, ViewUpdate } from '@apackdev/sdk/framework';
 import { startTestRuntime, testRootEvents, type TestRuntimeStartOptions } from '@apackdev/sdk/testing';
 import { createLinkBus } from '../../src/transport/link-bus.ts';
 
@@ -40,7 +42,7 @@ export interface Waiting {
 }
 
 export function startMemoApp(options: Pick<TestRuntimeStartOptions, 'clock'> = {}) {
-  const packs = createNativePackTestRegistry();
+  const packs = createPackRegistry();
   startTestRuntime({ ...options, packs, entityTypes: ['Memo'] });
   const texts = () =>
     untypedQuery('Memo')
@@ -58,38 +60,27 @@ export function startMemoApp(options: Pick<TestRuntimeStartOptions, 'clock'> = {
     progress('waiting');
     return new Promise<string>((answer) => waiting.push({ by: currentClient(), signal, answer }));
   };
-  // The shell of each window, which hears that it has connected and what went wrong
-  packs.registerPack({ id: 'host', features: { application: { surface: { receives: ['CLIENT_CONNECTED', 'SYSTEM_ERROR'] } } } });
-  packs.registerPack({
-    id: 'memo-pack',
-    features: {
-      memos: {
-        system: {
-          machine: forNet<Net>()<{}, Told, Asked>()({
-            on: {
-              ADD: ({ text }) => void keep(text, { refuse: (_kind, message) => new Error(message) }),
-              SHOW_ME: () => untypedSendToWindow(currentClient()!, MEMOS, { type: 'SHOWN' }),
-            },
-            answers: {
-              COUNT: () => texts().length,
-              CREATE: ({ text }, scope) => keep(text, scope),
-              WAIT: (_args, scope) => wait(scope),
-              ECHO: (args) => ({ ...args }),
-            },
-          }),
-          receives: ['ADD', 'SHOW_ME'],
-          asks: { COUNT: [], CREATE: ['taken'], WAIT: [], ECHO: [] },
-        },
-        commands: {
-          create: { refuses: ['taken'], run: ({ text }: { text: string }, scope: CommandScope) => keep(text, scope) },
-          wait: { run: async (_args: object, scope: CommandScope) => wait(scope) },
-          echo: { run: (args: object) => args },
-        },
-        surface: { receives: ['ADDED', 'SHOWN'] },
-        views: defineViews({ texts }),
-      },
+  const system = forNet<Net>()<{}, Told, Asked>()({
+    on: {
+      ADD: ({ text }) => void keep(text, { refuse: (_kind, message) => new Error(message) }),
+      SHOW_ME: () => untypedSendToWindow(currentClient()!, MEMOS, { type: 'SHOWN' }),
+    },
+    answers: {
+      COUNT: () => texts().length,
+      CREATE: ({ text }, scope) => keep(text, scope),
+      WAIT: (_args, scope) => wait(scope),
+      ECHO: (args) => ({ ...args }),
     },
   });
+  const commands = {
+    create: ({ text }: { text: string }, scope: CommandScope<'taken'>) => keep(text, scope),
+    wait: async (_args: object, scope: CommandScope) => wait(scope),
+    echo: (args: object) => args,
+  };
+  const surface = { label: 'Memos', icon: 'StickyNote', page: './page.vue' } as const;
+  // The shell of each window, which hears that it has connected and what went wrong
+  packs.registerPack(hostPack());
+  packs.registerPack(testPack({ id: 'memo-pack', features: { memos: { system, commands, surface, views: { texts } } } }));
   const bus = createAppBus(packs).start();
   const views = createViewHost({ ears: boundEars, packs, systems: bus });
   const windows = createLinkBus({ packs, bus, views, rootEvents: testRootEvents });

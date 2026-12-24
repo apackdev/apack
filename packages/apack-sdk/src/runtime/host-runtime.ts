@@ -17,7 +17,7 @@ import { _setBackendHostPort } from './backend-port.ts';
 /** The app's EARS engine as a program is handed it: its operations, without `admin` (`createEarsEngine` from `@elmdb/ears`) */
 export type { Ears } from '@elmdb/ears';
 
-/** What the app implements and packs call through `services` */
+/** What the app implements. Packs call it through `services`, all but `appData`, which the app's own settings offer */
 export interface HostRuntimeServices {
   /** Reset, back up and restore the app's stored data */
   appData: AppDataService;
@@ -86,10 +86,8 @@ export interface HostRuntime {
 let bound: HostRuntime | undefined;
 /** Whether the bound app has stopped, so that the next one takes its place */
 let released = false;
+/** Tells one binding from the next, though it may be of the same runtime */
 let generation = 0;
-
-/** @internal A successful bind or unbind starts a distinct host lifetime, even with the same object. */
-export const _boundHostGeneration = (): number => generation;
 
 /**
  * Binds the running app, and its engine as the one engine operations act on (`_bindEars`); one at a time in a process.

@@ -2,8 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { createApp, h, nextTick, type App } from 'vue';
 import { system } from '@apackdev/state';
 import { fakeSettings, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
-import type { ArtifactFrontendBinding, BlockFrontendBinding } from '@apackdev/sdk/fe';
-import type { ArtifactCatalogEntry, BlockCatalogEntry } from '@apackdev/sdk/framework';
+import type { CatalogPack, FeatureManifest } from '@apackdev/sdk/framework';
 import Canvas from '#features/threads/fe/canvas/agent/canvas.vue';
 import ChatMessage from '#features/threads/fe/chat/message.vue';
 import threadsState from '#features/threads/fe/state.ts';
@@ -22,14 +21,30 @@ afterEach(() => {
   stopFeTestRuntime();
 });
 
-/** A window with one pack's artifact and block, over what these views answer */
+/** A pack with one artifact and one block, installed with this build */
+const packWith = (build: string, more: Partial<FeatureManifest> = {}): CatalogPack => ({
+  enabled: true,
+  build,
+  manifest: {
+    id: 'external',
+    name: 'External',
+    version: '1.0.0',
+    features: {
+      cards: {
+        description: 'Cards',
+        artifacts: { card: { icon: 'Folder', fe: true } },
+        blocks: { approval: { kind: 'input', fe: true } },
+        ...more,
+      },
+    },
+  },
+});
+
+/** A window that has that pack, over what these views answer */
 function fixture(views: Record<string, unknown> = {}) {
-  const owner = { packId: 'external', origin: 'native' as const, enabled: true };
-  const artifact: ArtifactCatalogEntry = { ...owner, type: 'card', declaration: { icon: 'Folder', fe: 'src/card.vue' } };
-  const block: BlockCatalogEntry = { ...owner, type: 'approval', declaration: { kind: 'input', fe: 'src/approval.vue' } };
-  const state = { artifacts: [artifact], blocks: [block] };
-  const artifacts = new Map<string, ArtifactFrontendBinding>();
-  const blocks = new Map<string, BlockFrontendBinding>();
+  const state = { pack: packWith('one') };
+  const artifacts = new Map<string, object>();
+  const blocks = new Map<string, object>();
   const catalogListeners = new Set<() => void>();
   const bindingListeners = new Set<() => void>();
   startFeTestRuntime({
@@ -42,12 +57,8 @@ function fixture(views: Record<string, unknown> = {}) {
     },
     catalog: {
       status: () => 'ready',
-      references: () => [],
-      frontend: () => [],
-      artifacts: () => state.artifacts,
-      blocks: () => state.blocks,
-      events: () => [],
-      dsl: () => [],
+      packs: () => [state.pack],
+      dslDefinitions: () => ({}),
       subscribe(listener) {
         catalogListeners.add(listener);
         return () => {
@@ -72,10 +83,10 @@ function fixture(views: Record<string, unknown> = {}) {
   };
   const root = document.createElement('div');
   document.body.appendChild(root);
-  return { artifact, block, state, artifacts, blocks, catalogListeners, bindingListeners, publish, root };
+  return { state, artifacts, blocks, catalogListeners, bindingListeners, publish, root };
 }
 
-it('updates what is drawn of an artifact across independent declaration and binding publications', async () => {
+it('draws an artifact with the code of the build that is installed, and as the pack says of it without any', async () => {
   const card = { id: 'a', type: 'card', title: 'Saved card' };
   const f = fixture({ artifact: { ...card, content: 'Saved text' } });
   stateSys = system({ side: 'window' });
@@ -96,16 +107,12 @@ it('updates what is drawn of an artifact across independent declaration and bind
   expect(f.root.querySelector('.lucide-file-text')).not.toBeNull();
   const icon = { render: () => h('svg', { class: 'custom-icon' }) };
   const component = { render: () => h('div', { class: 'custom-viewer' }, 'Custom card') };
-  f.artifacts.set('card', {
-    packId: 'external',
-    declaration: f.artifact.declaration,
-    binding: { type: 'card', fe: { icon, component } },
-  });
+  f.artifacts.set('card', { packId: 'external', build: 'one', binding: { type: 'card', fe: { icon, component } } });
   f.publish(f.bindingListeners);
   await nextTick();
   expect(f.root.querySelector('.custom-viewer')).not.toBeNull();
   expect(f.root.querySelector('.custom-icon')).not.toBeNull();
-  f.state.artifacts = [{ ...f.artifact, declaration: { icon: 'FileText', fe: 'src/new-card.vue' } }];
+  f.state.pack = packWith('two', { artifacts: { card: { icon: 'FileText', fe: true } } });
   f.publish();
   await nextTick();
   expect(f.root.querySelector('.custom-viewer')).toBeNull();
@@ -152,15 +159,11 @@ it('renders current block bindings inside conversation node views and drops disa
   app.mount(f.root);
   await vi.waitFor(() => expect(f.root.querySelector('[data-message-id="Message-block"]')).not.toBeNull());
   expect(f.root.querySelector('.custom-input')).toBeNull();
-  f.blocks.set('approval', {
-    packId: 'external',
-    declaration: f.block.declaration,
-    binding: { type: 'approval', kind: 'input', fe: { component } },
-  });
+  f.blocks.set('approval', { packId: 'external', build: 'one', binding: { type: 'approval', kind: 'input', fe: { component } } });
   f.publish(f.bindingListeners);
   await nextTick();
   expect(f.root.querySelector('.custom-input')?.textContent).toBe('true:true');
-  f.state.blocks = [{ ...f.block, enabled: false }];
+  f.state.pack = { ...packWith('one'), enabled: false };
   f.publish();
   await nextTick();
   expect(f.root.querySelector('.custom-input')).toBeNull();

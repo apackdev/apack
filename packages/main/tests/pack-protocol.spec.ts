@@ -45,7 +45,7 @@ describe('the files of an installed pack', () => {
     fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
     fs.writeFileSync(path.join(dir, file), body);
   }
-  const seal = () => packBuildRevision(sealPackBuild(dir, { id: 'my-pack', name: 'My pack', version: '1.0.0' }));
+  const seal = () => packBuildRevision(sealPackBuild(dir, { id: 'my-pack', name: 'My pack', version: '1.0.0', features: {} }));
   const fetchPack = async (address: string, headers = {}) => protocol.schemes.get('pack')!(new Request(address, { headers }));
   /** `file` as it was in the build `of`, encoded whole, since the segments of an address are resolved before it is sent */
   const read = (file = 'runtime/fe.js', of = accepted) => fetchPack(`pack://my-pack/builds/${of}/${encodeURIComponent(file)}`);

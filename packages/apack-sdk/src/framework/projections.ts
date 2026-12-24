@@ -1,11 +1,11 @@
-// Projections: rows a feature derives from other rows, kept in step whoever wrote them. A feature declares them with
-// `defineProjections` and names the export in `apack.json` (`features.<id>.projections`).
+// Projections: rows a feature derives from other rows, kept in step whoever wrote them. A feature lists them by name
+// (`defineFeature`, `projections`).
 //
 // A write in this process runs a projection in its own transaction, so a row and what's derived from it commit together,
 // like a database index. Anything else, a commit from another process (which can't run pack code) or one made while the
 // projecting pack wasn't registered, is caught up on from what the database says changed since the projection last
-// read, a chunk at a time. The database keeps that for a type whose `apack.json` entry sets `changeOrder`, which costs a
-// write to it about a fifth more; a projection over a type without it is refused when its pack registers.
+// read, a chunk at a time. The database keeps that for an entity that sets `changeOrder`, which costs a write to it about a
+// fifth more; a pack with a projection made from any other is refused.
 //
 // `apply` and `reset` read and write the engine like any backend code, and are run again without warning: `apply` with
 // ids it has seen. They hold the write lock, so they stay quick: `apply` is given a chunk of ids at a time.
@@ -37,8 +37,3 @@ export interface ProjectionDefinition {
 
 /** A feature's projections by name */
 export type ProjectionDefinitions = Readonly<Record<string, ProjectionDefinition>>;
-
-/** A feature's projections, as `apack.json` `features.<id>.projections` names them */
-export function defineProjections<const T extends ProjectionDefinitions>(projections: T): T {
-  return projections;
-}
