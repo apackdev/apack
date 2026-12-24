@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startMachine } from '../../_support/asks.ts';
 
-const pool = vi.hoisted(() => ({ dispose: vi.fn(), syncProcesses: vi.fn(), noteExit: vi.fn(), describe: vi.fn() }));
+const pool = vi.hoisted(() => ({ dispose: vi.fn(), syncProcesses: vi.fn(), describe: vi.fn() }));
 vi.mock('#features/code/fe/utils/terminal-pool.ts', () => ({ terminalPool: pool }));
 
 const { terminalState } = await import('#features/code/fe/features/terminal/state.ts');

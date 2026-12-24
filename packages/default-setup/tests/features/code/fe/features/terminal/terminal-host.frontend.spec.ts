@@ -271,7 +271,7 @@ describe('a paste that could run a command', () => {
     await showTerminal();
     const { answered } = await pasted('git status\r\nrm -rf \u0008\u001b[2K~\u007f\tdone\n');
     expect(question()!.querySelector('pre')!.textContent).toBe('git status\nrm -rf \u2408\u241b[2K~\u2421\tdone\n');
-    expect(question()!.textContent).toContain('This text has 3 lines, and commands in it will run as soon as you paste it.');
+    expect(question()!.textContent).toContain('This text has 2 lines, and commands in it will run as soon as you paste it.');
     expect(focused()).toBe('Cancel');
     await pressButton('Paste');
     expect(await answered).toBe(true);
@@ -310,6 +310,64 @@ describe('a paste that could run a command', () => {
     expect(focused()).not.toBe('Terminal input');
   });
 });
+
+describe('what is said over a terminal', () => {
+  /** The line over it, once `text` is in it */
+  const line = (text: string) => [...page().querySelectorAll('div')].findLast((one) => one.textContent?.includes(text));
+  const DEVBOX = { id: 'tt_1', label: 'devbox', key: 'aaaaaaaaaaaa' } as const;
+
+  it.each([
+    ['its shell exited', { exited: { code: 3 } }, 'The shell exited with code 3.'],
+    ['its shell was stopped', { exited: { code: null } }, 'The shell was stopped by a signal.'],
+    ['its shell never started', { exited: { code: null, unreached: true } }, "The shell couldn't be started."],
+    ['its target is not reached', { exited: { code: null, unreached: true }, target: DEVBOX }, 'Not connected to devbox.'],
+  ] as const)('is that %s, with a way to restart it', async (_name, now, text) => {
+    const h = await showTerminal();
+    expect(line('shell'), 'something was said of a shell that runs').toBeUndefined();
+    await h.list({ ...h.info, active: false, ...now });
+    expect(line(text)).toBeTruthy();
+    // What it wrote last stays there to be read
+    expect(page().contains(lastView().element)).toBe(true);
+    await pressButton('Restart');
+    expect(h.latestAsk('RESTART').event).toMatchObject({ terminalId: h.info.id });
+  });
+
+  it('is that its connection was lost, with a way to draw it again that ends nothing in it', async () => {
+    const h = await showTerminal();
+    h.streams.at(-1)!.drop();
+    await settle();
+    expect(line('The connection to this terminal was lost.')).toBeTruthy();
+    await pressButton('Try again');
+    expect(h.streams).toHaveLength(2);
+    expect(line('The connection to this terminal was lost.')).toBeUndefined();
+    expect(h.asksOf('RESTART')).toEqual([]);
+  });
+
+  it('is that another shell is in its place, until that was read', async () => {
+    const h = await showTerminal();
+    h.tell('terminal', { type: 'terminal.RESTARTED', data: { ...h.info, session: '9001-1700000000000', pid: 4242 } });
+    await settle();
+    expect(line('New shell (pid 4242). The previous session ended.')).toBeTruthy();
+    await pressButton('Dismiss');
+    expect(line('New shell')).toBeUndefined();
+    expect(focused()).toBe('Terminal input');
+  });
+
+  it("is that the clipboard couldn't be read, where it was to be pasted", async () => {
+    const h = await showTerminal();
+    withClipboard(() => Promise.reject(new Error('Document is not focused')));
+    await h.menu();
+    await choose('Paste');
+    expect(line("Couldn't read the clipboard, so nothing was pasted.")).toBeTruthy();
+    expect(lastView().pasted).toEqual([]);
+  });
+});
+
+/** What the clipboard answers with, for the test that calls it */
+function withClipboard(readText: () => Promise<string>) {
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { readText } });
+  onTestFinished(() => void Reflect.deleteProperty(navigator, 'clipboard'));
+}
 
 describe('the menu of a terminal', () => {
   const ALWAYS = ['Paste', 'Select all', 'Clear', 'Find…', 'Copy last command output'];
@@ -357,8 +415,7 @@ describe('the menu of a terminal', () => {
 
   it('pastes what is on the clipboard, as a paste', async () => {
     const readText = vi.fn(async () => 'one\ntwo');
-    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { readText } });
-    onTestFinished(() => void Reflect.deleteProperty(navigator, 'clipboard'));
+    withClipboard(readText);
     const h = await showTerminal();
     await h.menu();
     await choose('Paste');

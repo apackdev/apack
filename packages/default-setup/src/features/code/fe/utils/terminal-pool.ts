@@ -190,6 +190,13 @@ export interface Sought {
   readonly matchCase: boolean;
 }
 
+/** What happened to a terminal, or didn't happen in it, that the person has to be told of once */
+export type TerminalNews =
+  /** Another shell is in the place of the one that was here */
+  | { readonly kind: 'restarted'; readonly pid: number | null }
+  /** What was to be pasted isn't in it */
+  | { readonly kind: 'not-pasted'; readonly why: 'too-large' | 'clipboard-unread' | 'not-taken' };
+
 /**
  * What there is to show of a terminal beside its rows. It is kept with the terminal and is reactive, so a host that is
  * mounted later shows what the one before it did, and none has to be told how things stand.
@@ -209,6 +216,10 @@ export interface ShownTerminal {
    * long history isn't looked through to its start. Not there until it is known
    */
   found: { readonly current: number; readonly total: number; readonly more: boolean } | undefined;
+  /** Why it isn't drawn as it is now: its connection ended and wasn't made again (`lost`), or what draws terminals didn't load */
+  undrawn: 'disconnected' | 'not-loaded' | null;
+  /** The last that happened to it. The next key that is pressed in it ends that: whoever goes on working in it has seen it */
+  news: TerminalNews | null;
 }
 
 interface PoolEntry {
@@ -222,16 +233,10 @@ interface PoolEntry {
   view: TerminalView | null;
   /** What the view is drawn from, which is not the view's to end */
   source: BrokerSessionSource | null;
-  /** What the terminal is mounted into while a host has it, which holds the view and what is said over it */
-  wrapper: HTMLDivElement;
-  /** Said over the terminal: that its shell ended, or that the one answering is new */
-  notice: HTMLDivElement;
   attachedContainer: HTMLElement | null;
   /** What the host showing this terminal asked to hear. Replaced by each host that attaches */
   handlers: TerminalAttachmentHandlers;
   shown: ShownTerminal;
-  /** It could not be drawn: the connection for it ended and was not made again (`lost`), or what draws it did not load */
-  unreachable: boolean;
 }
 
 /**
@@ -248,9 +253,11 @@ export interface TerminalAttachment {
   selectAll(): void;
   /**
    * Pastes into the program, which is told it is a paste where it asked to be. Text that could run a
-   * command is shown to the person first and sent only if they say so.
+   * command is shown to the person first and sent only if they say so. One that can't be sent is said (`ShownTerminal.news`).
    */
   paste(text: string): void;
+  /** Pastes what is on the clipboard, in the same way */
+  pasteClipboard(): Promise<void>;
   /** Clears the screen the way the keyboard does, by asking the program to */
   clear(): void;
   /** Looks for a text in the terminal and its history, and marks where it is (`ShownTerminal`). Nothing to look for ends it */
@@ -279,6 +286,10 @@ export interface TerminalAttachment {
   refit(): void;
   /** Follow the output again, from wherever the user had scrolled back to */
   followOutput(): void;
+  /** Tries once more to draw a terminal that couldn't be (`ShownTerminal.undrawn`) */
+  reconnect(): void;
+  /** The person has read what happened to it (`ShownTerminal.news`) */
+  dismissNews(): void;
   /** This host is done. Idempotent, and a no-op once another host has taken the terminal over */
   release(): void;
 }
@@ -296,27 +307,12 @@ export interface TerminalAttachmentHandlers {
 /** The session a terminal is drawn from while its shell runs. One that ended is not drawn again: its last screen stays */
 const running = ({ session, exited }: TerminalInfo): string | undefined => (exited ? undefined : session);
 
-const exitedNotice = (info: TerminalInfo, code: number | null) =>
-  info.exited?.unreached
-    ? info.target
-      ? `Not connected to ${info.target.label}. Restart the terminal to connect.`
-      : 'Its shell could not be started. Restart the terminal to try again.'
-    : `The shell ended ${code === null ? 'without a status (a signal)' : `with status ${code}`}. Nothing new will appear here.`;
-
-const unreachableNotice =
-  'The connection this terminal is drawn over ended and could not be made again. Restart the terminal, or reload the window.';
-
-const undrawnNotice = 'What draws a terminal could not be loaded. Reload the window to try again.';
-
 /** One connection to a broker: the bytes, what speaks the broker's protocol over them, and whether it ever answered */
 interface BrokerConnection {
   stream: TerminalViewStream;
   client: Promise<TerminalClient>;
   heard: boolean;
 }
-
-const restartedNotice = (pid: number | null) =>
-  `New shell${pid === null ? '' : ` (pid ${pid})`}. The previous session ended; this is a new one.`;
 
 class TerminalPool {
   private entries = new Map<string, PoolEntry>();
@@ -400,30 +396,16 @@ class TerminalPool {
     if (again) this.retried.add(key);
     for (const entry of this.entries.values()) {
       if (running(entry.info) === undefined || (entry.info.target?.key ?? '') !== key) continue;
-      if (again) {
-        this.draw(entry, entry.info);
-      } else {
-        entry.unreachable = true;
-        this.say(entry, unreachableNotice, 'unreachable');
-      }
+      if (again) this.draw(entry, entry.info);
+      else entry.shown.undrawn = 'disconnected';
     }
   }
 
   /** Draws an entry again that could not be, because something has said to try */
   private reach(entry: PoolEntry): void {
-    if (!entry.unreachable) return;
+    if (!entry.shown.undrawn) return;
     this.retried.delete(entry.info.target?.key ?? '');
     this.draw(entry, entry.info);
-    this.say(entry, null);
-  }
-
-  /**
-   * Says on the terminal that its shell has gone, where the user is already looking. The screen as it
-   * ended stays: a shell that died badly leaves the reason on it.
-   */
-  noteExit(terminalId: string, code: number | null): void {
-    const entry = this.entries.get(terminalId);
-    if (entry) this.say(entry, exitedNotice(entry.info, code), 'ended');
   }
 
   /**
@@ -465,17 +447,10 @@ class TerminalPool {
     // A command's number is its session's own
     entry.shown.folded = new Set();
     this.draw(entry, info);
-    if (replaced) this.say(entry, restartedNotice(info.pid), 'restarted');
-    else this.say(entry, null);
+    entry.shown.news = replaced ? { kind: 'restarted', pid: info.pid } : null;
   }
 
-  private say(entry: PoolEntry, text: string | null, kind?: 'ended' | 'restarted' | 'unreachable'): void {
-    entry.notice.textContent = text ?? '';
-    entry.notice.style.display = text === null ? 'none' : 'block';
-    entry.notice.dataset.terminalNotice = kind ?? '';
-  }
-
-  /** Draws what came to be shown while what draws it was loading, or says on it that it can't be */
+  /** Draws what came to be shown while what draws it was loading, or says of it that it can't be */
   private async drawOnceLoaded(): Promise<void> {
     const loaded = await loadDrawing().then(
       () => true,
@@ -484,7 +459,7 @@ class TerminalPool {
     for (const entry of this.entries.values()) {
       if (entry.session === undefined || entry.opening) continue;
       if (loaded) this.draw(entry, entry.info);
-      else this.say(entry, undrawnNotice, 'unreachable');
+      else entry.shown.undrawn = 'not-loaded';
     }
   }
 
@@ -493,7 +468,7 @@ class TerminalPool {
     const session = running(info);
     entry.info = info;
     entry.session = session;
-    entry.unreachable = false;
+    entry.shown.undrawn = null;
     if (session === undefined) return;
     if (!drawing) {
       void this.drawOnceLoaded();
@@ -546,6 +521,7 @@ class TerminalPool {
       },
       // Nothing is pasted that nobody could be asked about
       confirmPaste: async (text) => (await entry.handlers.onPaste?.(text)) ?? false,
+      onPasteError: (error) => this.notPasted(entry, error),
       copyOnSelect: this.copyOnSelect,
       cursorInactive: this.viewSettings.cursorInactive,
       linkPreview: this.viewSettings.linkPreview,
@@ -570,7 +546,7 @@ class TerminalPool {
       found: undefined,
     } satisfies Partial<ShownTerminal>);
     if (entry.attachedContainer) {
-      view.mount(entry.wrapper);
+      view.mount(entry.attachedContainer);
       if (this.toFocus === entry.terminalId) this.focus(entry.terminalId);
     }
     if (entry.shown.finding) void this.look(entry);
@@ -630,9 +606,37 @@ class TerminalPool {
 
   /** The keys that are the app's rather than the program's */
   private shortcut(entry: PoolEntry, event: KeyboardEvent): boolean {
-    if (event.type !== 'keydown' || shortcutOf(event) !== FIND_SHORTCUT) return false;
+    if (event.type !== 'keydown') return false;
+    entry.shown.news = null;
+    if (shortcutOf(event) !== FIND_SHORTCUT) return false;
     entry.handlers.onFind?.();
     return true;
+  }
+
+  private async paste(entry: PoolEntry, text: string): Promise<void> {
+    try {
+      if (!entry.view) throw new Error('Nothing draws the terminal yet');
+      await entry.view.paste(text);
+    } catch (error) {
+      this.notPasted(entry, error);
+    }
+  }
+
+  /** What was pasted didn't reach the program, by a key or from the menu: its connection has gone, or it is more than fits in one message */
+  private notPasted(entry: PoolEntry, error: unknown): void {
+    const isTooLarge = drawing !== undefined && error instanceof drawing.WireError && error.kind === 'LimitExceeded';
+    entry.shown.news = { kind: 'not-pasted', why: isTooLarge ? 'too-large' : 'not-taken' };
+  }
+
+  private async pasteClipboard(entry: PoolEntry): Promise<void> {
+    let text: string;
+    try {
+      text = await navigator.clipboard.readText();
+    } catch {
+      entry.shown.news = { kind: 'not-pasted', why: 'clipboard-unread' };
+      return;
+    }
+    if (text) await this.paste(entry, text);
   }
 
   /**
@@ -675,14 +679,6 @@ class TerminalPool {
       this.follow(existing, info);
       return existing.shown;
     }
-    const wrapper = document.createElement('div');
-    wrapper.style.cssText = 'position:relative;height:100%;width:100%';
-    const notice = document.createElement('div');
-    notice.style.cssText =
-      'display:none;position:absolute;left:0;right:0;bottom:0;z-index:3;padding:4px 10px;'
-      + 'background:rgb(var(--overlay) / 0.95);color:rgb(var(--fg-muted));border-top:1px solid rgb(var(--line-strong));'
-      + 'font:12px system-ui,sans-serif;pointer-events:none';
-    wrapper.appendChild(notice);
     const entry: PoolEntry = {
       terminalId: info.id,
       info,
@@ -690,8 +686,6 @@ class TerminalPool {
       opening: null,
       view: null,
       source: null,
-      wrapper,
-      notice,
       attachedContainer: null,
       handlers: {},
       shown: shallowReactive({
@@ -701,12 +695,12 @@ class TerminalPool {
         folded: new Set<number>(),
         finding: null,
         found: undefined,
+        undrawn: null,
+        news: null,
       }),
-      unreachable: false,
     };
     this.entries.set(info.id, entry);
     this.draw(entry, info);
-    if (info.exited) this.say(entry, exitedNotice(info, info.exited.code), 'ended');
     return entry.shown;
   }
 
@@ -727,10 +721,9 @@ class TerminalPool {
     this.reach(entry);
     if (entry.attachedContainer !== host) {
       entry.view?.unmount();
-      host.appendChild(entry.wrapper);
       entry.attachedContainer = host;
       entry.view?.setVisible(true);
-      entry.view?.mount(entry.wrapper);
+      entry.view?.mount(host);
     }
     if (this.toFocus === terminalId) this.focus(terminalId);
 
@@ -738,10 +731,8 @@ class TerminalPool {
       terminalId,
       copy: () => entry.view?.copy() ?? Promise.resolve(false),
       selectAll: () => entry.view?.selectAll(),
-      // What can't be sent is not pasted, as with the keyboard: its connection has gone, or it is larger than 8 MB
-      paste: (text) => {
-        entry.view?.paste(text).catch(() => {});
-      },
+      paste: (text) => void this.paste(entry, text),
+      pasteClipboard: () => this.pasteClipboard(entry),
       clear: () => entry.view?.clear(),
       find: (sought) => {
         entry.shown.finding = sought;
@@ -765,6 +756,10 @@ class TerminalPool {
         if (!released) entry.view?.fit();
       },
       followOutput: () => entry.view?.follow(),
+      reconnect: () => this.reach(entry),
+      dismissNews: () => {
+        entry.shown.news = null;
+      },
       release: () => {
         if (released) return;
         released = true;
@@ -780,7 +775,6 @@ class TerminalPool {
     // Told first: a view that is unmounted says nothing, and the broker would go on fitting the terminal to it
     entry.view?.setVisible(false);
     entry.view?.unmount();
-    entry.wrapper.remove();
     entry.attachedContainer = null;
     if (this.toFocus === terminalId) this.toFocus = null;
     entry.handlers = {};
@@ -797,7 +791,6 @@ class TerminalPool {
     if (!entry) return;
     entry.opening = null;
     this.undraw(entry);
-    entry.wrapper.remove();
     this.entries.delete(terminalId);
     this.latest.delete(terminalId);
     if (this.entries.size === 0) this.unfollowWindow();

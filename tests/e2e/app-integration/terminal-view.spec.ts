@@ -173,13 +173,11 @@ test('a terminal keeps its screen when its shell is replaced, and can be looked 
 
   await terminal.click({ button: 'right' });
   await appPage.getByRole('menuitem', { name: 'Restart terminal' }).click();
-  await expect(
-    appPage
-      .locator(`[data-apack-terminal="${terminalId}"] ~ [data-terminal-notice="restarted"], [data-terminal-notice="restarted"]`)
-      .first(),
-  ).toBeVisible();
+  const isNew = appPage.getByText(/^New shell \(pid \d+\)\. The previous session ended\.$/);
+  await expect(isNew).toBeVisible();
   // The new shell is typed at, under what the old one printed
   await type(appPage, terminalId, 'echo aft$((1+2))er\n');
+  await expect(isNew).toHaveCount(0);
   await expect.poll(() => screen(appPage, terminalId)).toContain('aft3er');
   expect(await screen(appPage, terminalId), 'the shell that replaced it started on an empty screen').toContain('bef2ore');
 });

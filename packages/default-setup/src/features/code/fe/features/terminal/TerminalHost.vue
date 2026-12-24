@@ -2,7 +2,7 @@
   <ContextMenu :items="menuItems" :label="`Actions for ${terminalSpokenOf(terminalInfo)}`">
     <div
       role="presentation"
-      class="relative h-full w-full px-2 py-1"
+      class="relative flex h-full w-full flex-col"
       :class="isFlashing ? 'bg-line-strong' : 'bg-surface'"
       :data-bell-flash="isFlashing || undefined"
       @pointerdown.capture="seen"
@@ -11,22 +11,31 @@
       @dragover="takeFileDrag"
       @drop="dropFiles"
     >
-      <!-- The terminal is as large as this with its padding, so it has none. A ref on the element around it would be bound for
-           the first terminal alone, since the menu draws a copy of that one -->
-      <div ref="container" class="h-full"></div>
-      <div class="pointer-events-none absolute inset-x-2 top-2 z-panel flex flex-col items-end gap-1">
-        <TerminalFindBar ref="findBar" class="pointer-events-auto" :shown="shown" :terminal="attachment" />
-        <CommandBlocks
-          v-if="listsCommands && shown.commands.length > 0"
-          class="pointer-events-auto"
-          :commands="shown.commands"
-          :folded="shown.folded"
-          @copy="attachment?.copyCommand($event)"
-          @rerun="attachment?.rerun($event)"
-          @fold="(command, folded) => attachment?.setFolded(command, folded)"
-        />
+      <TerminalNotice
+        :terminal-info="terminalInfo"
+        :shown="shown"
+        @restart="send({ type: 'terminal.RESTART', terminalId: terminalInfo.id })"
+        @reconnect="attachment?.reconnect()"
+        @dismiss="dismiss"
+      />
+      <div class="relative min-h-0 flex-1 px-2 py-1">
+        <!-- The terminal is as large as this with its padding, so it has none. A ref on the outermost element would be bound for
+             the first terminal alone, since the menu draws a copy of that one -->
+        <div ref="container" class="h-full"></div>
+        <div class="pointer-events-none absolute inset-x-2 top-2 z-panel flex flex-col items-end gap-1">
+          <TerminalFindBar ref="findBar" class="pointer-events-auto" :shown="shown" :terminal="attachment" />
+          <CommandBlocks
+            v-if="listsCommands && shown.commands.length > 0"
+            class="pointer-events-auto"
+            :commands="shown.commands"
+            :folded="shown.folded"
+            @copy="attachment?.copyCommand($event)"
+            @rerun="attachment?.rerun($event)"
+            @fold="(command, folded) => attachment?.setFolded(command, folded)"
+          />
+        </div>
+        <ScrollToBottomFob :visible="!shown.following" @click="attachment?.followOutput()" />
       </div>
-      <ScrollToBottomFob :visible="!shown.following" @click="attachment?.followOutput()" />
       <TerminalRewind :terminal-info="terminalInfo" />
       <PasteQuestion ref="pasteQuestion" @closed="attachment?.focus()" />
     </div>
@@ -48,6 +57,7 @@ import CommandBlocks from './CommandBlocks.vue';
 import PasteQuestion from './PasteQuestion.vue';
 import type { TerminalInfo } from './state.ts';
 import TerminalFindBar from './TerminalFindBar.vue';
+import TerminalNotice from './TerminalNotice.vue';
 import TerminalRewind from './TerminalRewind.vue';
 import { useStatusSeen } from './useStatusSeen.ts';
 
@@ -96,7 +106,7 @@ function menuItems(): MenuItem[] {
   return inGroups(
     [
       ...(shown.hasSelection ? [{ label: 'Copy', icon: Copy, run: () => void terminal?.copy() }] : []),
-      { label: 'Paste', icon: ClipboardPaste, run: pasteClipboard },
+      { label: 'Paste', icon: ClipboardPaste, run: () => void terminal?.pasteClipboard() },
       { label: 'Select all', icon: TextSelect, run: () => terminal?.selectAll() },
     ],
     [
@@ -128,10 +138,10 @@ function menuItems(): MenuItem[] {
   );
 }
 
-/** As a paste and not as input: the program is told that it is one, and what could run a command is shown first */
-async function pasteClipboard() {
-  const text = await navigator.clipboard.readText().catch(() => '');
-  if (text) attachment.value?.paste(text);
+/** What happened to it has been read, by somebody who goes on in it */
+function dismiss() {
+  attachment.value?.dismissNews();
+  attachment.value?.focus();
 }
 
 const carriesFiles = ({ dataTransfer }: DragEvent) => dataTransfer?.types.includes('Files') ?? false;

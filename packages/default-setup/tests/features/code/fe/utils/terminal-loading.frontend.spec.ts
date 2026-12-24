@@ -35,8 +35,8 @@ const host = () => document.body.appendChild(document.createElement('div'));
 /** Shows a terminal as a host does */
 function show(id: string) {
   const shownIn = host();
-  pool.ensure(terminalInfo(id as `${string}-${string}`));
-  return { shownIn, attachment: pool.attach(id, shownIn)! };
+  const shown = pool.ensure(terminalInfo(id as `${string}-${string}`));
+  return { shownIn, shown, attachment: pool.attach(id, shownIn)! };
 }
 
 it('asks for the drawing with the first terminal that is shown, and not for one that is only described', async () => {
@@ -100,15 +100,14 @@ it('leaves the keyboard where it is when a terminal that had no shell gets one',
   expect(views[0]!.focused).toBe(0);
 });
 
-it('says on a terminal that it can not be drawn', async () => {
-  const { shownIn } = show('load-1');
-  const notice = (inside: HTMLElement) => inside.querySelector<HTMLElement>('[data-terminal-notice="unreachable"]')?.textContent;
+it('says of a terminal that it can not be drawn', async () => {
+  const { shown } = show('load-1');
   (await request()).fail();
-  await vi.waitFor(() => expect(notice(shownIn)).toContain('could not be loaded'));
+  await vi.waitFor(() => expect(shown.undrawn).toBe('not-loaded'));
 
-  // A page has one try, so the next terminal says the same
+  // A page has one try, so it is said of the next terminal too
   const next = show('load-2');
-  await vi.waitFor(() => expect(notice(next.shownIn)).toContain('could not be loaded'));
+  await vi.waitFor(() => expect(next.shown.undrawn).toBe('not-loaded'));
   expect(requests).toHaveLength(1);
   expect(views).toHaveLength(0);
 });
