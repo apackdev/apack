@@ -125,7 +125,7 @@ A pack's `runtime/index.cjs` is its `pack.ts`, bundled with the backend modules 
 `definePack` answers. The build describes the manifest from that same value (`describePack`, `@apackdev/sdk/framework`), so a
 runtime and a manifest of one build have the same names. `bindPack(manifest, pack)` (`../bind.ts`) makes the `PackRegistration`
 that is registered: the manifest's facts (EARS names and rules, scripts, flow events) and the definition's code (commands, views,
-systems, services, projections, content writers, steps, migrations, `onInit`, `onShutdown`), and throws where one has a name the
+systems, services, projections, steps, migrations, `onInit`, `onShutdown`), and throws where one has a name the
 other hasn't. What two packs can't both have is asked before, of the manifests alone (`../claims.ts`, the host's guide).
 
 ## Host resolution for pack runtime code

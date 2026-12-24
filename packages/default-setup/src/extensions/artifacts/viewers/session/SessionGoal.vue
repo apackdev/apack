@@ -18,6 +18,7 @@
       v-model="words"
       class="mt-3"
       label="Goal"
+      hide-label
       :action="goal?.state === 'active' ? 'Save' : 'Start'"
       :sending="asked !== undefined"
       @say="give"

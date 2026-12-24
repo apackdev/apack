@@ -36,7 +36,7 @@ export function contentPackId(compiledDir: string): string {
   return _readContentIndex(compiledDir).packId;
 }
 
-/** Content a pack's compiled content directory with the appliers of the registered pack its content.json names */
+/** Writes a pack's compiled content, with the appliers of the registered pack that its content.json names */
 export function importCompiledContent(options: {
   compiledDir: string;
   include?: Record<string, ContentSelection | undefined>;

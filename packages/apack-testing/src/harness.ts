@@ -111,17 +111,12 @@ function storedBy({ registration: { ears } }: LoadedPack) {
 }
 
 /** Registers a pack as the app does one that is installed. `packDir` has its `pack.ts`, and `documents` is from there */
-function register(
-  pack: Pack,
-  { manifest, help, documents }: Pick<PackDescription, 'manifest' | 'help' | 'documents'>,
-  packDir?: string,
-): LoadedPack {
+function register(pack: Pack, { manifest, documents }: Pick<PackDescription, 'manifest' | 'documents'>, packDir?: string): LoadedPack {
   const loaded = {
     manifest,
     registration: bindPack(manifest, pack),
     // Where the app would find what its build made: of what a test reaches, its workers alone
     ...(packDir && { dir: path.join(packDir, 'dist') }),
-    ...(help && { help }),
   };
   registry.registerPack(loaded);
   if (packDir && documents) pages.set(manifest.id, path.join(packDir, documents));
@@ -320,6 +315,10 @@ export async function startShell(options: StartShellOptions): Promise<TestShell>
 export interface ImportContentOptions {
   /** Content to write, by key; all of it by default */
   keys?: string[];
+  /**
+   * What becomes of rows that are there already, as "Import pack content" in Settings has it. Without it a row that was
+   * written from the same content is left alone, and so is one that no content wrote
+   */
   mode?: ImportMode;
 }
 
@@ -343,7 +342,12 @@ export async function importContent(options: ImportContentOptions = {}): Promise
       content: { ...content, sources: Object.fromEntries(keys.map((key) => [key, sources[key]])) },
     });
     // What wasn't compiled has no file, and its applier says that it did nothing
-    const result = importCompiledContent({ compiledDir: outputDir, mode: options.mode });
+    const result = importCompiledContent({
+      compiledDir: outputDir,
+      mode: options.mode,
+      // As in the app: whoever replaces wants the pack's rows, whatever was made of them
+      force: options.mode === 'replace-on-collision',
+    });
     return Object.fromEntries(keys.flatMap((key) => (result[key] ? [[key, result[key]]] : [])));
   } finally {
     fs.rmSync(outputDir, { recursive: true, force: true });

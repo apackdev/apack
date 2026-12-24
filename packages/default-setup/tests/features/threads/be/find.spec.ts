@@ -87,6 +87,13 @@ describe('the search over threads', () => {
     expect(marked(hit!)).toEqual(['deploy']);
   });
 
+  it('shows what was said in one line, as it reads, and what was found marked in that', async () => {
+    say(thread('Plan').id, 'See [The deploy](apack-ref://page/Document-deploy)\n\n&nbsp;\n\n2\\. Deploy at 1 &lt; 2');
+    const [hit] = await find('deploy');
+    expect(hit?.detail).toMatch(/ · See The deploy 2\. Deploy at 1 < 2$/);
+    expect(marked(hit!)).toEqual(['deploy', 'Deploy']);
+  });
+
   it('leaves room for what was said where a word is in more names than there is room for', async () => {
     for (let at = 1; at <= 6; at++) say(thread(`Deploy ${at}`).id, `deploy number ${at}`);
     const kinds = async (limit: number) => (await find('deploy', limit)).map(({ open }) => open.type === 'OPEN_MESSAGE');

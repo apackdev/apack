@@ -5,7 +5,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { testPack } from '@apackdev/host/testing';
 import { blockRegistry } from '@apackdev/sdk/blocks';
-import { _contentWriterRegistry, CONTENT_INDEX_FILE } from '@apackdev/sdk/content';
+import { CONTENT_INDEX_FILE } from '@apackdev/sdk/content';
 import { choice, defineAction, defineFlow, defineStep, entity, object, relation, text, type AnyFeature } from '@apackdev/sdk/define';
 import { getDesignated, hasDesignation } from '@apackdev/sdk/designations';
 import {
@@ -70,7 +70,6 @@ const everything = (id: string, name: string, over: Partial<AnyFeature['definiti
         ...over,
       },
     },
-    contentWriters: { [name]: { find: () => undefined } as never },
     scripts: [defineAction({ id: name, label: name, category: 'General', run: () => null })],
     flows: [defineFlow({ id: name, label: name, triggers: [] })],
   });
@@ -88,7 +87,6 @@ const found = (id: string, name: string) => ({
   flowEvent: getFlowEvents().has(`${name}.added`),
   step: getShippedSteps().has(`${id}/${name}`),
   block: blockRegistry.has(`${name}-block`),
-  contentWriter: _contentWriterRegistry.get(name) !== undefined,
   script: getShippedScripts().some((script) => script.id === `${id}/${name}`),
   flow: getShippedFlows().some((flow) => flow.id === `${id}/${name}`),
 });
@@ -181,12 +179,8 @@ describe('a change to the packs', () => {
 
 describe('a pack that comes with the program', () => {
   it('is in the catalog for as long as it is registered, and none of the installed ones that run', () => {
-    registry.registerPack({
-      ...testPack({ id: 'memo-pack' }),
-      help: [{ id: 'start', title: 'Start', summary: 'How to', body: 'Go' }] as never,
-    });
+    registry.registerPack(testPack({ id: 'memo-pack' }));
     expect(registry.catalogPacks()).toMatchObject([{ manifest: { id: 'memo-pack' }, enabled: true }]);
-    expect(registry.help().articles).toMatchObject([{ packId: 'memo-pack', id: 'start' }]);
     expect(registry.loadedPacks()).toEqual([]);
     registry.unregisterPack('memo-pack');
     expect(registry.catalogPacks()).toEqual([]);

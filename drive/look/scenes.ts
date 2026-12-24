@@ -705,7 +705,7 @@ export const SCENES: readonly Scene[] = [
     async open(page) {
       await page.getByRole('treeitem', { name: 'Before the next version' }).click(SOON);
       await page
-        .getByRole('tree', { name: 'Tasks of Before the next version' })
+        .getByRole('tree', { name: 'Tasks in Before the next version' })
         .getByRole('treeitem', { name: /^Ask Brest/ })
         .click(SOON);
     },
@@ -717,7 +717,7 @@ export const SCENES: readonly Scene[] = [
     async open(page) {
       await page.getByRole('treeitem', { name: 'docs' }).click(SOON);
       await page
-        .getByRole('tree', { name: 'Files of docs' })
+        .getByRole('tree', { name: 'Files in docs' })
         .getByRole('treeitem', { name: /^design\.md/ })
         .waitFor(SOON);
     },
@@ -729,7 +729,7 @@ export const SCENES: readonly Scene[] = [
     async open(page) {
       await page.getByRole('treeitem', { name: 'docs' }).click(SOON);
       await page
-        .getByRole('tree', { name: 'Files of docs' })
+        .getByRole('tree', { name: 'Files in docs' })
         .getByRole('treeitem', { name: /^design\.md/ })
         .click(SOON);
       await inText(page, 'harmonic constants').waitFor(SOON);
@@ -753,15 +753,6 @@ export const SCENES: readonly Scene[] = [
     },
   },
 
-  {
-    at: 'default-setup/flows',
-    name: 'none',
-    async open(page, { flows }) {
-      await flows!.show('none');
-      await page.getByText('No flows yet').waitFor(SOON);
-    },
-    leave: (_page, { flows }) => flows!.show('all'),
-  },
   {
     at: 'default-setup/flows',
     name: 'nothing found',

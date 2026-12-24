@@ -27,7 +27,7 @@ function readRecord(root: string): GeneratedRecord | undefined {
   }
 }
 
-/** Generating reads modules and JSON, so an edit to a prompt or a stylesheet doesn't run it */
+/** Generating reads modules and JSON, so an edit to a help article or a stylesheet doesn't run it */
 const READ_FOR_GENERATED = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|vue|json)$/;
 
 function keyOf({ files, packages }: PackBuildInputs): string {

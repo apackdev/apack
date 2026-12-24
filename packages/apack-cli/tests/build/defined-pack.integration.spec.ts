@@ -184,7 +184,7 @@ it('ships a script as text that a person can read and the app can run, in a mini
   expect(Object.keys(integrity.files).filter((file) => file.endsWith('.map'))).toEqual([]);
   expect(manifest.scripts).toEqual(built(whole).manifest.scripts);
   const { code } = manifest.scripts![0]!;
-  expect(code).toBe('const shout = (word) => word.toUpperCase();\nreturn "Hello, " + shout(params.name);');
+  expect(code).toBe("const shout = (word) => word.toUpperCase();\nreturn 'Hello, ' + shout(params.name);");
   expect(await compileFunction(`return (async () => {\n${code}\n})();`, [...SCRIPT_NAMES])({ name: 'Ada' })).toBe('Hello, ADA');
 });
 

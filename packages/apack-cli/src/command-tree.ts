@@ -111,7 +111,7 @@ export const COMMANDS = {
       },
       test: {
         usage: '[--host <path>] [--contract] [--release] [--prebuilt] [runner args...]',
-        description: 'Run this pack’s tests',
+        description: "Run this pack's tests",
         load: async () => (await import('./commands/test')).test,
         detailedHelp: true,
       },
@@ -140,7 +140,7 @@ export const COMMANDS = {
       },
       clean: {
         takes: {},
-        description: 'Remove this pack’s generated files and build output',
+        description: "Remove this pack's generated files and build output",
         load: async () => (await import('./commands/clean')).clean,
         detailedHelp: true,
       },

@@ -55,7 +55,7 @@ async function carryOut(name: string, text: string, { thread, session, agent }: 
   const { usage, run } = commands[name];
   const say = createAnswer(thread);
   const show = (threadId: IdOf) => {
-    if (client) sendToWindow(client, 'threads', { type: 'SHOW_THREAD', threadId });
+    if (client) sendToWindow(client, 'threads', { type: 'OPEN_THREAD_CHAT', threadId });
     else broadcast('threads', { type: 'SHOW_THREAD', threadId });
   };
   try {

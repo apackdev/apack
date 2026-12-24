@@ -112,7 +112,7 @@ export const settings = {
     }),
     {
       label: 'Terminal targets',
-      help: 'Other places a terminal can run, such as another machine or a container, each as the command that runs apack-terminal’s proxy there. apack-terminal has to be installed in it. The terminal panel’s menu then offers “New Terminal on …”.',
+      help: "Other places a terminal can run, such as another machine or a container, each as the command that runs apack-terminal's proxy there. apack-terminal has to be installed in it. The terminal panel's menu then offers “New Terminal on …”.",
       default: [],
     },
   ),

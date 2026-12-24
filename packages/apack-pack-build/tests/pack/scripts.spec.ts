@@ -2,12 +2,14 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { definePack, text, type ScriptDefinition } from '@apackdev/sdk/define';
+import { definePack, type ScriptDefinition } from '@apackdev/sdk/define';
 import { afterAll, describe, expect, it } from 'vitest';
 import { scriptText } from '@apackdev/sdk/framework';
 import { asWritten, scriptProblems } from '../../src/pack/scripts.ts';
 
 const shout = (word: string) => word.toUpperCase();
+/** A script as the bundle of its pack has it */
+const bundled = (run: string): ScriptDefinition['run'] => Object.assign(() => undefined, { toString: () => run });
 
 const problemsOf = (...runs: ScriptDefinition['run'][]) =>
   scriptProblems(
@@ -49,8 +51,8 @@ it('has nothing to say of one that uses what is in its brackets, what it declare
 it.each<[string, ScriptDefinition['run'], string]>([
   ['a function beside it, named once', ({ params }) => shout(shout(String(params.name))), 'shout'],
   ['one it hands on', () => ({ shout }), 'shout'],
-  ['one that a package has', () => text(), 'text'],
-  ['two', () => [text, shout], 'text, shout'],
+  ['one that a package has', bundled('() => (0, import_define.text)()'), 'text'],
+  ['two', bundled('() => [import_define.text, shout]'), 'text, shout'],
 ])('names what is outside the script: %s', (_what, run, names) => {
   expect(problemsOf(() => 'fine', run)).toEqual([
     expect.stringMatching(`^The script "script-1" uses ${names} from outside its \`run\`\\.`),
@@ -70,9 +72,8 @@ describe('a script as its author wrote it', () => {
     const file = path.join(folder, 'script.ts');
     fs.writeFileSync(file, source.replace('▸', ''));
     const before = source.slice(0, source.indexOf('▸')).split('\n');
-    const loaded = Object.assign(() => undefined, { toString: () => '() => loaded' });
     const place = { file, line: before.length, column: before.at(-1)!.length + 1 };
-    return scriptText(asWritten({ id: 'mine', kind: 'action', label: 'Mine', params: {}, run: loaded }, place).run);
+    return scriptText(asWritten({ id: 'mine', kind: 'action', label: 'Mine', params: {}, run: bundled('() => loaded') }, place).run);
   };
 
   it.each([

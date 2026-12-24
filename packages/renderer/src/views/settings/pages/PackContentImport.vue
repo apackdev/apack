@@ -68,7 +68,11 @@ import { askPacks } from '@/transport/packs';
 
 const MODES = [
   { value: 'keep-existing', label: 'Keep', hint: 'Items you already have stay as they are.' },
-  { value: 'replace-on-collision', label: 'Replace', hint: 'Items you already have are replaced by the imported ones.' },
+  {
+    value: 'replace-on-collision',
+    label: 'Replace',
+    hint: 'Items you already have are replaced by the imported ones, also those you changed or moved to the trash.',
+  },
   { value: 'wipe-and-replace', label: 'Delete all first', hint: 'All existing items of the selected types are deleted before the import.' },
 ] as const;
 

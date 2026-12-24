@@ -59,7 +59,7 @@ it('starts one thread with the first message and says the second in it, though t
     [STARTED, 'And this'],
   ]);
   expect(ask.mock.calls[0]).toEqual(['agents', 'send', { agent: 'codex', plan: true, text: 'With a picture', references }]);
-  expect(show).toHaveBeenCalledExactlyOnceWith('threads', { type: 'SHOW_THREAD', threadId: STARTED });
+  expect(show).toHaveBeenCalledExactlyOnceWith('threads', { type: 'OPEN_THREAD_CHAT', threadId: STARTED });
 });
 
 it('says it in the thread that was open as it was written', async () => {

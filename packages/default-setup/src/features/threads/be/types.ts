@@ -255,8 +255,8 @@ export type ThreadTagOption = ThreadsSettings['tags'][number];
 export type ChatStateConfig = ThreadsSettings['chatStates'][number];
 
 /**
- * A message a search of the threads matched: where it is, and a window of its text around the first match, with each
- * match's place in the window, start and end in UTF-16 units, as a string's indexes count them
+ * A message a search of the threads matched: where it is, and a window of what it says, in one line, around the first
+ * match, with each match's place in the window, start and end in UTF-16 units, as a string's indexes count them
  */
 export interface MessageSearchResult {
   messageId: string;
@@ -266,7 +266,7 @@ export interface MessageSearchResult {
   timestamp: number;
   snippet: string;
   marks: Array<[start: number, end: number]>;
-  /** Whether the window starts after the text does, or ends before it */
+  /** Whether the window starts after the line does, or ends before it */
   clippedStart: boolean;
   clippedEnd: boolean;
 }
@@ -302,7 +302,7 @@ export interface StreamedText {
 
 /** What the threads system sends every window. What it stores they read by its views */
 export type OutgoingThreadsEvents =
-  /** Opens a thread in the chat: one a flow opened or started, or one another window asked for */
+  /** Shows a thread in the chat that nobody asked for in a window: one that a flow opened or started */
   { type: 'SHOW_THREAD'; threadId: IdOf } | ({ type: 'MESSAGE_TEXT_APPENDED' } & StreamedText);
 
 export interface ThreadsContext {}

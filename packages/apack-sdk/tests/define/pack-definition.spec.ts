@@ -339,10 +339,8 @@ describe('describePack', () => {
       content: {
         papers: { path: './papers', format: { format: 'json', entity: ['Note', 'Nota'], identity: ['title'] } },
       },
-      contentWriters: { Note: {}, Nota: {} },
     });
     expect(problemsOf(pack)).toEqual([
-      "contentWriters.Nota is for an entity the pack doesn't store",
       "content.papers becomes Nota, an entity the pack doesn't store",
       'features.loose.references.types.note is in the category "papers", which isn\'t there',
       'settings.shared.layout[0] shows "sise", which is no setting of it',

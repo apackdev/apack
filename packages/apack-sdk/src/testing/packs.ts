@@ -1,7 +1,6 @@
 // The registered packs in unit tests that run without an app: a plain in-memory stand-in tests fill directly.
 // startTestRuntime binds it over the registry it's given (the harness's), so what a test puts here is found first.
 import type { BlockDefinition } from '../blocks/types.ts';
-import type { ContentWriter } from '../content/writers.ts';
 import { _appSettingsDefinition } from '../define/app-settings.ts';
 import type { CatalogPack } from '../framework/pack-catalog.ts';
 import type { HelpArticle } from '../framework/pack-help.ts';
@@ -27,8 +26,6 @@ export interface TestPacks {
   readonly blocks: Map<string, BlockDefinition>;
   /** Services by name, over the registered packs' */
   readonly services: Map<string, unknown>;
-  /** Content writers by entity type */
-  readonly contentWriters: Map<string, ContentWriter>;
   /** Appliers by pack id */
   readonly appliers: Map<string, ContentApplier[]>;
   readonly help: Map<string, HelpArticle[]>;
@@ -49,7 +46,6 @@ function createTestPacks(): TestPacks {
     surfaces: new Set<string>(),
     blocks: new Map<string, BlockDefinition>(),
     services: new Map<string, unknown>(),
-    contentWriters: new Map<string, ContentWriter>(),
     appliers: new Map<string, ContentApplier[]>(),
     help: new Map<string, HelpArticle[]>(),
     earsEntities: new Map<string, string>(),
@@ -99,7 +95,6 @@ export function testPacksView(registered?: PackRegistryView): PackRegistryView {
     // A test names a ref as it likes, as it does a role's
     systemIds: () => [...new Set([...(registered?.systemIds() ?? []), ...testPacks.systems])] as FeatureRef[],
     surfaceIds: () => [...new Set([...(registered?.surfaceIds() ?? []), ...testPacks.surfaces])] as FeatureRef[],
-    contentWriters: (entity) => testPacks.contentWriters.get(entity) ?? registered?.contentWriters(entity),
     workerFile: (packId, name) => {
       if (!registered) throw new Error(`No pack is registered here, so "${packId}" has no worker "${name}"`);
       return registered.workerFile(packId, name);
