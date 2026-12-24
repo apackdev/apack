@@ -60,16 +60,16 @@ describe('the format of a build', () => {
     expect(_snapshotFormatMismatch(snapshot)).toBeUndefined();
     expect(_snapshotFormatMismatch({ format: PACK_SNAPSHOT_FORMAT + 1, sdkVersion: '9.0.0' })).toEqual({
       newer: true,
-      problem: `its snapshot is format ${PACK_SNAPSHOT_FORMAT + 1}, written by a newer apack CLI (SDK 9.0.0)`,
+      problem: `it was built with a newer version of apack (format ${PACK_SNAPSHOT_FORMAT + 1}, SDK 9.0.0)`,
     });
     expect(_snapshotFormatMismatch({ format: 0 })).toEqual({
       newer: false,
-      problem: 'its snapshot is format 0, written by an older apack CLI',
+      problem: 'it was built with an older version of apack (format 0)',
     });
   });
 
   it.each([null, undefined, [], 'snapshot', 7, { format: 'one' }])('is none for %j', (raw) => {
-    expect(_snapshotFormatMismatch(raw)).toEqual({ newer: false, problem: 'its snapshot is format (none), written by an older apack CLI' });
+    expect(_snapshotFormatMismatch(raw)).toEqual({ newer: false, problem: 'it was built with an older version of apack (no format)' });
   });
 
   it('can be asked for the format another app reads', () => {

@@ -71,7 +71,7 @@ What follows from it:
   one that still exists.
 - **`extractor`** is a hash, taken at build, of the grammars, the query files and the extraction and hashing source. A
   blob parsed by another is parsed again. Nothing has to remember to raise it.
-- **`names`** has a value index, as a note's `linkTargets` does. It answers "whose resolution could this change", which
+- **`names`** has a value index, as a page's `links` does. It answers "whose resolution could this change", which
   incremental updates depend on.
 - **`dirty`** is written in the unit that makes a file stale, and has a value index. It is the work queue, so a crash loses
   nothing and an answer can count what's pending.

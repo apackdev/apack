@@ -110,7 +110,7 @@ describe('one that can’t be loaded leaves the one before as it was', () => {
   });
 
   it.each<[string, unknown, string]>([
-    ['an entry that exports no frontend', undefined, "has no pack's frontend"],
+    ['an entry that exports no frontend', undefined, "isn't a pack's frontend"],
     ['an entry without the code of what the pack says it has', { id: 'mine', icons: { File: {} } }, 'notes'],
   ])('for %s', async (_what, exported, message) => {
     modules[at('two')] = exported;
@@ -132,7 +132,7 @@ it.each(['unload', 'abort'] as const)('is not registered when it arrives after a
     packs,
   );
   const controller = new AbortController();
-  const loading = expect(late.load(pack, controller.signal)).rejects.toThrow('cancelled');
+  const loading = expect(late.load(pack, controller.signal)).rejects.toThrow('canceled');
   if (action === 'unload') late.unload('mine');
   else controller.abort();
   arrive();

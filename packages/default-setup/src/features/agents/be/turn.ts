@@ -87,7 +87,7 @@ export function holdThread(thread: IdOf, begin: (held: () => boolean) => Work): 
     }
   };
   const over = hold().catch((error: unknown) => {
-    reportError({ error, title: 'An agent could not go on', source: 'agents', entityId: thread });
+    reportError({ error, title: "The agent couldn't continue", source: 'agents', entityId: thread });
   });
   slots.storeHandle(claim, { ...work, over });
 }
@@ -102,8 +102,8 @@ export function takeNext(thread: IdOf): void {
 
 /** Throws where something under way in a thread keeps it from what can't wait for it to be over */
 export function assertFree(thread: IdOf): void {
-  if (latestTurnOf(thread)?.state === 'waiting') throw new Error('The agent waits for your answer. Give that first, or stop it');
-  if (isHeld(thread)) throw new Error('A turn is under way. Wait for it, or stop it first');
+  if (latestTurnOf(thread)?.state === 'waiting') throw new Error('The agent is waiting for your answer. Answer it or stop it first.');
+  if (isHeld(thread)) throw new Error("The agent is working. Wait until it's done, or stop it first.");
 }
 
 /** Takes a thread from what holds it, which stops and writes nothing more. Settles once nothing of it runs */
@@ -193,7 +193,7 @@ export function settleTurns(): void {
     cancelQueued(turnsIn('queued'));
     const waiting = turnsIn('waiting').filter(({ requests }) => requests.some(({ kind }) => kind === 'input'));
     for (const turn of [...turnsIn('running'), ...waiting]) {
-      settleTurn(turn, { outcome: 'failed', error: 'The app was restarted before this was done' });
+      settleTurn(turn, { outcome: 'failed', error: 'apack was restarted before this was done' });
     }
     // The user stopped it, and the app went before it had
     for (const turn of turnsIn('stopped')) if (turn.endedAt === undefined) settleTurn(turn, { outcome: 'stopped' });
@@ -251,8 +251,8 @@ function takeTurn(id: IdOf, held: () => boolean, allowed: AllowedAlready | undef
         transact(() => changeSession(session.id, { ref, ...(model && { model }), ...(moved && { cwd, worktreeOf: now.cwd }) }));
       }),
       startsOver: heard((why) => {
-        const lost = why ? 'could not go on with its session' : 'no longer has its session';
-        const text = `⚠️ ${provider.name} ${lost}, so it starts a new one here and is told what was said.${why ? ` ${why}` : ''}`;
+        const lost = why ? "couldn't resume its session" : 'no longer has its session';
+        const text = `⚠️ ${provider.name} ${lost}, so it starts a new one here and is given the conversation so far.${why ? ` ${why}` : ''}`;
         chat.sendSystemMessage({ threadId: turn.thread, text });
       }),
       turn(ref) {
@@ -351,7 +351,7 @@ async function begin(turn: Turn, provider: AgentProvider, sink: TurnSink): Promi
   const { ref } = session;
   const at = inputOf(session);
   if (turn.compacts && !turn.compactsFrom) {
-    if (ref === undefined) throw new Error(`There is nothing to compact: ${provider.name} has no session of this thread`);
+    if (ref === undefined) throw new Error(`Nothing to compact: ${provider.name} has no session in this thread`);
     return provider.compact({ ...at, ref, words: turn.text }, sink);
   }
   const message = turn.message && query.ids(turn.message).ofType('Message').pickOne(['text', 'references']);

@@ -458,7 +458,7 @@ function problemWithText({ pattern, placeholder, minLength, maxLength }: TextRul
   if (text.length < minLength) return `Enter at least ${minLength} characters`;
   if (text.length > maxLength) return `Enter at most ${maxLength} characters`;
   if (matches(pattern, text)) return undefined;
-  return placeholder ? `Enter a value like ${placeholder}` : 'This isn’t a valid value';
+  return placeholder ? `Enter a value like ${placeholder}` : "This isn't a valid value";
 }
 
 function problemWithNumber({ min, max, step, unit }: ControlField & { kind: 'number' }, value: number): string | undefined {
@@ -481,6 +481,6 @@ function problemWithJson({ none }: Described, text: string): string | undefined 
     JSON.parse(text);
     return undefined;
   } catch {
-    return 'This isn’t valid JSON';
+    return "This isn't valid JSON";
   }
 }

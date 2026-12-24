@@ -1,6 +1,7 @@
 <template>
   <div class="flex flex-col gap-2">
-    <ul class="flex flex-col gap-1">
+    <LoadState inset :of="inUse" what="the tags" />
+    <ul v-if="inUse.data" class="flex flex-col gap-1">
       <li v-for="{ name, color, count } in tags" :key="name" class="flex items-center gap-2">
         <ColorPicker :model-value="color ?? null" :label="`Color of ${name}`" allow-clear @update:model-value="paint(name, $event)" />
         <TextField
@@ -34,6 +35,7 @@ import { confirm } from '@apackdev/sdk/fe';
 import Button from '@apackdev/ui/design/Button';
 import ColorPicker from '@apackdev/ui/design/ColorPicker';
 import IconButton from '@apackdev/ui/design/IconButton';
+import LoadState from '@apackdev/ui/design/LoadState';
 import TextField from '@apackdev/ui/design/TextField';
 import { formatCount } from '@apackdev/ui/format';
 import { useFeature } from '#generated/fe.ts';
@@ -41,6 +43,7 @@ import { told } from './told.ts';
 
 const { view, run, settings } = useFeature('pages');
 
+/** Which pages have which. Until that is known none is shown: one that pages have is only removed once the person has agreed */
 const inUse = view.tags();
 /** Those that are offered, in their order, then those only pages have */
 const tags = computed(() => {

@@ -146,7 +146,7 @@ describe('a slash command', () => {
     });
   });
 
-  it('shows the thread it goes on in to the window it was typed in alone', async () => {
+  it('opens the thread it goes on in, in the window it was typed in alone', async () => {
     const app = await openApp();
     const one = chatWith(work, claude.provider);
     one.say('say hello');
@@ -154,9 +154,11 @@ describe('a slash command', () => {
     const sent: Array<{ client?: string; event: { type: string } }> = [];
     const stopListening = testRootEvents.onSurfaceSend(({ event }, client) => sent.push({ client, event }));
     await app.asked('slash', { threadId: one.thread, name: 'fork', text: '' });
-    await settles(() => expect(one.shown().at(-1)).toMatch(/^assistant: Goes on in/));
+    await settles(() => expect(one.shown().at(-1)).toMatch(/^assistant: Continues in/));
     stopListening();
-    expect(sent.filter(({ event }) => event.type === 'SHOW_THREAD')).toMatchObject([{ client: window.client }]);
+    expect(sent.filter(({ event }) => ['OPEN_THREAD_CHAT', 'SHOW_THREAD'].includes(event.type))).toMatchObject([
+      { client: window.client, event: { type: 'OPEN_THREAD_CHAT' } },
+    ]);
   });
 });
 
@@ -356,12 +358,12 @@ describe('what a window reads', () => {
     one.say('run make it then say done');
     await one.asked();
     const other = chatWith(work, codex.provider);
-    other.say('ask Which colour? red, blue');
+    other.say('ask Which colour, 1\\. or 2\\.? red, blue');
     await other.asked();
     await settles(() =>
       expect(waiting()).toMatchObject([
         { threadId: one.thread, topic: 'A chat', agent: claude.provider.id, kind: 'permission', title: expect.stringMatching(/./) },
-        { threadId: other.thread, agent: codex.provider.id, kind: 'question', title: 'Which colour?' },
+        { threadId: other.thread, agent: codex.provider.id, kind: 'question', title: 'Which colour, 1. or 2.?' },
       ]),
     );
     const [first, second] = waiting();
@@ -369,7 +371,7 @@ describe('what a window reads', () => {
     await settles(() =>
       expect(attention(), 'and the list of what needs them has it').toMatchObject([
         { id: first!.blockId, reason: 'permission', title: 'A chat', detail: first!.title, since: first!.since, ...to(first!) },
-        { id: second!.blockId, reason: 'question', title: 'A chat', detail: 'Which colour?', ...to(second!) },
+        { id: second!.blockId, reason: 'question', title: 'A chat', detail: second!.title, ...to(second!) },
       ]),
     );
     one.stop();

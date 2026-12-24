@@ -4,7 +4,7 @@
 import { randomUUID } from 'node:crypto';
 import * as path from 'node:path';
 import type { RankDeclaration, RelationRules, RowRules } from '@elmdb/ears';
-import { PACK_LAYOUT, type PackSnapshot } from '@apackdev/pack-format';
+import { PACK_LAYOUT } from '@apackdev/pack-format';
 import { HOST_SYSTEM_EVENT_TYPES } from '@apackdev/sdk/events';
 import {
   systemAnswers,
@@ -34,8 +34,6 @@ export interface LoadedPack {
   readonly dir?: string;
   /** Which build of an installed pack it is. A pack without one comes with the program: the catalog has it for as long as it is registered */
   readonly build?: PackBuildFiles;
-  /** The help of a pack that comes with the program. An installed one's is in the catalog */
-  readonly help?: PackSnapshot['help'];
 }
 
 /** What a build was when it was loaded, whatever becomes of its folder since */
@@ -176,7 +174,6 @@ export function createPackRegistry({ installedPacksDir, appPackSourcesDir }: Pac
   );
   const asks = derived(() => new Map([...systems()].map(([ref, system]) => [ref, new Set(systemAnswers(system))])));
   const blocks = named(({ blocks = [] }) => blocks.map((block) => [block.type, block] as const));
-  const contentWriters = named(({ contentWriters = {} }) => Object.entries(contentWriters));
   const services = derived((): Record<string, unknown> => Object.assign({}, ...registrations().map(({ services }) => services)));
 
   const eventsTaken = derived(() => {
@@ -225,10 +222,10 @@ export function createPackRegistry({ installedPacksDir, appPackSourcesDir }: Pac
     },
 
     registerPack(pack) {
-      const { manifest, help } = pack;
+      const { manifest } = pack;
       change(manifest.id, () => {
         if (packs.has(manifest.id)) throw new Error(`Pack "${manifest.id}" is already registered`);
-        if (!pack.build) catalog.declare({ manifest, ...(help && { help }) });
+        if (!pack.build) catalog.declare({ manifest });
         put(pack);
       });
     },
@@ -310,7 +307,6 @@ export function createPackRegistry({ installedPacksDir, appPackSourcesDir }: Pac
           ]),
         ),
     ),
-    contentWriters: (entity) => contentWriters().get(entity),
     appliers: (packId) => packs.get(packId)?.registration.appliers ?? [],
     workerFile: (packId, name) => path.join(folderOf(packId, 'workers'), PACK_LAYOUT.workersDir, `${name}.cjs`),
   };

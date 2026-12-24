@@ -142,7 +142,7 @@ describe('stopping the app', () => {
     await app.stop();
 
     expect(logged).toEqual([
-      { message: 'Stopping the packs failed', why: expect.stringMatching(/^One of the packs did not answer, and did no work for 3s/) },
+      { message: 'Stopping the packs failed', why: expect.stringMatching(/^One of the packs didn't answer, and did no work for 3s/) },
     ]);
     expect(held()).toEqual(NOTHING);
   });

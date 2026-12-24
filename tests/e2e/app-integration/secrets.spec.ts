@@ -1,5 +1,5 @@
 // Settings → Providers end to end: API keys added and selected in the UI go to the host's encrypted store, and the key
-// strings end up in no log, stored file or renderer state.
+// strings end up in no log, no stored file and nowhere on the page.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { test, expect } from '@apackdev/testing';
@@ -17,7 +17,7 @@ function filesUnder(dir: string): string[] {
     .map((entry) => path.join(entry.parentPath, entry.name));
 }
 
-test('adds, selects and stores API keys without the key strings reaching logs, files or renderer state', async ({
+test('adds, selects and stores API keys without the key strings reaching logs, files or the page', async ({
   app,
   appPage,
   electronApp,
@@ -42,26 +42,14 @@ test('adds, selects and stores API keys without the key strings reaching logs, f
   }
   await openai.getByRole('button', { name: 'Use Personal' }).click();
 
-  const secrets = () =>
-    appPage.evaluate(
-      () =>
-        (window as any).applicationState.readSurface('host/settings').data.secrets as Array<{
-          label: string;
-          provider: string;
-          selected: boolean;
-        }>,
-    );
-  await expect
-    .poll(async () => (await secrets()).map((secret) => [secret.provider, secret.label, secret.selected]))
-    .toEqual([
-      ['openai', 'Work', false],
-      ['openai', 'Personal', true],
-    ]);
+  await expect(openai.getByTestId('secret-Personal')).toContainText('In use');
+  await expect(openai.getByTestId('secret-Work')).not.toContainText('In use');
 
-  // Nothing the renderer holds, and nothing on disk or in the logs, contains a key
-  const rendererState = await appPage.evaluate(() => JSON.stringify((window as any).applicationState.readSurface('host/settings').data));
-  expect(rendererState).not.toContain('E2EWORK');
-  expect(rendererState).not.toContain('E2EPERSONAL');
+  // Nothing the page shows, and nothing on disk or in the logs, contains a key
+  const shown = await appPage.content();
+  expect(shown).toContain('secret-Personal');
+  expect(shown).not.toContain('E2EWORK');
+  expect(shown).not.toContain('E2EPERSONAL');
 
   const { userData, logs } = await electronApp.evaluate(({ app: electron }) => ({
     userData: electron.getPath('userData'),

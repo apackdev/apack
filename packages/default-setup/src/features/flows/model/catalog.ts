@@ -66,9 +66,9 @@ export const eventOf = (catalog: FlowCatalog, on: FlowTrigger['on']): CatalogEve
 const SCHEDULE_PAYLOAD: ParamSchema = {
   type: 'object',
   properties: {
-    date: { type: 'string', title: 'Date', description: 'The day it runs, as 2026-12-23' },
-    time: { type: 'string', title: 'Time', description: 'When it runs, as 09:00' },
-    at: { type: 'number', title: 'Moment', description: 'In milliseconds since 1970, for code' },
+    date: { type: 'string', title: 'Date', description: 'The day it runs, such as 2026-12-23' },
+    time: { type: 'string', title: 'Time', description: 'The time it runs, such as 09:00' },
+    at: { type: 'number', title: 'Timestamp', description: 'In milliseconds since 1970, for code' },
   } satisfies Record<keyof ScheduledEvent, ParamSchema>,
   required: ['date', 'time', 'at'],
   additionalProperties: false,
@@ -90,7 +90,7 @@ export const paramsTakenBy = (catalog: FlowCatalog, step: FlowStep): ParamsSchem
 /** What starts a flow, in words: `Every weekday at 9:00 AM`, or an event by its name in the app */
 export function triggerInWords(catalog: FlowCatalog, on: FlowTrigger['on']): string {
   if ('schedule' in on) return scheduleInWords(on.schedule);
-  if (on.event === '') return 'Nothing starts it yet';
+  if (on.event === '') return 'Trigger not set';
   return eventOf(catalog, on)?.label ?? on.event;
 }
 
@@ -98,8 +98,8 @@ export function triggerInWords(catalog: FlowCatalog, on: FlowTrigger['on']): str
 export function startInWords(catalog: FlowCatalog, { event, parentId }: Pick<FlowRunNode, 'event' | 'parentId'>): string {
   if (parentId !== undefined) return 'Run by another flow';
   if (!event) return '';
-  if (event.isByHand) return 'Run by hand';
-  return event.name === SCHEDULED ? 'On its schedule' : triggerInWords(catalog, { event: event.name });
+  if (event.isByHand) return 'Run manually';
+  return event.name === SCHEDULED ? 'Run on schedule' : triggerInWords(catalog, { event: event.name });
 }
 
 /** What a step is called: by its user, or else after what it does */
@@ -108,7 +108,7 @@ export function stepInWords(catalog: FlowCatalog, step: FlowStep): string {
   const script = scriptOf(catalog, step)?.label;
   switch (step.type) {
     case 'action':
-      return script ?? (step.code === undefined ? 'Do something' : 'Run code');
+      return script ?? (step.code === undefined ? 'Action not set' : 'Run code');
     case 'model':
       return script ?? 'Ask a model';
     case 'branch':

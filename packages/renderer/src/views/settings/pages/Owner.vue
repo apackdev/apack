@@ -71,6 +71,6 @@ async function forget() {
   if (!sure) return;
   const result = await reset(target);
   if (result.status === 'saved') resets.value++;
-  else notify({ kind: 'error', title: `Couldn’t reset ${title} settings`, text: result.problems.join('\n') });
+  else notify({ kind: 'error', title: `Couldn't reset ${title} settings`, text: result.problems.join('\n') });
 }
 </script>

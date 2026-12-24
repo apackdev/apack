@@ -27,7 +27,7 @@ export interface ForkArgs {
 export function fork({ threadId, messageId }: ForkArgs, { refuse }: Refusing<'gone'>): { threadId: IdOf } {
   return transact(() => {
     const cut = cutThread(threadId, messageId, 'after');
-    if (!cut) throw refuse('gone', 'That message is not in the thread any more');
+    if (!cut) throw refuse('gone', 'This message is no longer in the thread');
     const thread = startThreadLike(threadId);
 
     const copies = sessionsOf(threadId).map((session) => {
@@ -115,7 +115,7 @@ async function copySession(
   transact(() => {
     goOnWithLeft(id, cut, left);
     if (left) return;
-    const text = `⚠️ ${provider.name} could not copy its session, so it starts a new one here and is told what was said.${why}`;
+    const text = `⚠️ Couldn't copy ${provider.name}'s session, so it starts a new one here and is given the conversation so far.${why}`;
     chat.sendSystemMessage({ threadId: thread, text });
   });
 }

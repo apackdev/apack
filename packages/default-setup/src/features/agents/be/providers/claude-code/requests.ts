@@ -58,7 +58,7 @@ function planIn({ plan, allowedPrompts }: Record<string, unknown>): string {
     (each) => (each?.prompt ? [`- ${each.tool ?? 'Bash'}: ${each.prompt}`] : []),
   );
   const text = typeof plan === 'string' ? plan.trim() : '';
-  return `${text || '(The plan is empty)'}${commands.length > 0 ? `\n\nIt asks to be allowed:\n\n${commands.join('\n')}` : ''}`;
+  return `${text || '(The plan is empty)'}${commands.length > 0 ? `\n\nRequested permissions:\n\n${commands.join('\n')}` : ''}`;
 }
 
 /** The questions it asks. The CLI takes an answer by its question's text, and an option by its label */

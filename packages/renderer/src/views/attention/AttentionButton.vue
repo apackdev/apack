@@ -28,7 +28,7 @@
       <EmptyState
         v-else-if="problems.length === 0"
         title="Nothing needs you"
-        text="Anything that’s waiting for you, failed or finished shows up here."
+        text="Anything that's waiting for you, failed or finished shows up here."
       />
       <ul v-if="problems.length > 0" class="shrink-0 border-line px-4 py-2 text-sm text-fg-muted" :class="{ 'border-t': items.length > 0 }">
         <li v-for="problem in problems" :key="problem" class="break-words">{{ problem }}</li>

@@ -6,8 +6,8 @@ import { catalog } from '../../../_support/flow-catalog.ts';
 describe('a step is called', () => {
   it.each<[string, Omit<FlowStep, 'id'>]>([
     ['Notify me', { type: 'action', action: 'my-pack/notify' }],
-    ['Do something', { type: 'action' }],
-    ['Do something', { type: 'action', action: 'my-pack/gone' }],
+    ['Action not set', { type: 'action' }],
+    ['Action not set', { type: 'action', action: 'my-pack/gone' }],
     ['Run code', { type: 'action', code: '' }],
     ['Summary', { type: 'model', prompt: 'my-pack/summary' }],
     ['Ask a model', { type: 'model', text: 'Hi' }],
@@ -25,7 +25,7 @@ describe('a step is called', () => {
 it('a trigger is said as what starts the flow', () => {
   expect(triggerInWords(catalog, { event: 'page.created' })).toBe('A page was created');
   expect(triggerInWords(catalog, { event: 'my.own' })).toBe('my.own');
-  expect(triggerInWords(catalog, { event: '' })).toBe('Nothing starts it yet');
+  expect(triggerInWords(catalog, { event: '' })).toBe('Trigger not set');
   expect(triggerInWords(catalog, { schedule: '0 * * * *' })).toBe('Every hour at :00');
 });
 
@@ -33,9 +33,9 @@ it('says what started a run: what happened, the time, a person or another flow',
   const started = (name: string, more = {}) => startInWords(catalog, { event: { name, payload: {} }, ...more });
   expect(started('page.created')).toBe('A page was created');
   expect(started('my.own')).toBe('my.own');
-  expect(started(SCHEDULED)).toBe('On its schedule');
+  expect(started(SCHEDULED)).toBe('Run on schedule');
   for (const name of ['page.created', SCHEDULED]) {
-    expect(startInWords(catalog, { event: { name, payload: {}, isByHand: true } })).toBe('Run by hand');
+    expect(startInWords(catalog, { event: { name, payload: {}, isByHand: true } })).toBe('Run manually');
   }
   expect(started('page.created', { parentId: 'RunNode-1' })).toBe('Run by another flow');
 });

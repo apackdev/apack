@@ -1,14 +1,23 @@
 import { expect, it } from 'vitest';
-import { inOneLine, shortened } from '#features/threads/one-line.ts';
+import { inOneLine, markedInOneLine, shortened } from '#features/threads/one-line.ts';
 
 it.each([
-  ['Two lines\n\n&nbsp;\n\nand an empty one between', 'Two lines and an empty one between'],
+  ['Two lines\n\n&nbsp;\n\nand an empty one between\n', 'Two lines and an empty one between'],
   ['1\\. Read `a\\_b`\n2\\. Is 1 &lt; 2 \\&amp; so?', '1. Read `a_b` 2. Is 1 < 2 &amp; so?'],
   ['Look in C:\\\\work and in \\dir', 'Look in C:\\work and in \\dir'],
   ['Read [Bread \\[old\\]](apack-ref://page/Document-bread) first', 'Read Bread [old] first'],
   [' &nbsp; ', ''],
 ])('says %j as a label does', (written, said) => {
   expect(inOneLine(written)).toBe(said);
+});
+
+it('marks in the line what is marked in the message, but what the line leaves out', () => {
+  const message = '\nBread:  [Rye \\[bread\\]](apack-ref://page/Document-bread)\n\n&nbsp;\n\n1\\. &lt;bread \\_bread';
+  const marks = [...message.matchAll(/_?bread/gi)].map(({ 0: found, index }) => [index, index + found.length] as const);
+  expect(marks).toHaveLength(5);
+  const line = markedInOneLine({ text: message, marks });
+  expect(line.text).toBe('Bread: Rye [bread] 1. <bread _bread');
+  expect(line.marks.map(([from, to]) => line.text.slice(from, to))).toEqual(['Bread', 'bread', 'bread', '_bread']);
 });
 
 it.each([

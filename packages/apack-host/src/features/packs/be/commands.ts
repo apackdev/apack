@@ -2,8 +2,8 @@
 // content. Whoever asks is told how it went; everyone who follows the packs sees what it changed.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { contentEntity, contentKeySelection, describeContentKey, previewPackContent, removeContentEntity } from '@apackdev/sdk/content';
-import { transact } from '@apackdev/sdk/ears';
+import { contentEntity, contentKeySelection, describeContentKey, previewPackContent } from '@apackdev/sdk/content';
+import { transact, untypedWrite } from '@apackdev/sdk/ears';
 import { getAppVersion, resolveAppEnvironment } from '@apackdev/sdk/env';
 import type { CommandScope, PackManifest } from '@apackdev/sdk/framework';
 import { HOST_PACK_ID, PACK_ID_PATTERN } from '@apackdev/sdk/ids';
@@ -58,9 +58,8 @@ function orRefuse<T>(refuse: CommandScope['refuse'], work: () => T): T {
 }
 
 /**
- * Writes the pack's version of one item over whatever is there. The one act in the app that overwrites the user's own
- * work, reached only from something they clicked: taking a newer version they were offered, or asking for the shipped
- * item back.
+ * Writes the pack's version of one item over whatever the user made of it, which only something they clicked asks for:
+ * taking a newer version they were offered, or having the shipped item back.
  *
  * It is an import of exactly one item — `force`, a selection of that item alone, and a write-only record — which is
  * what makes it structurally incapable of being an apply (`importCompiledContent` refuses `force` beside anything the
@@ -349,14 +348,17 @@ export function createPacksCommands(registry: PackRegistry, bus: PackBusTarget, 
 
     importContent: {
       refuses: ['refused'],
-      async run({ directory, include, mode }, { refuse }) {
+      async run({ directory, include, mode = 'replace-on-collision' }, { refuse }) {
         // Read first: a directory that can't name its pack fails before anything is imported
         const { packId } = orRefuse(refuse, () => previewPackContent(directory));
         /**
          * **Write-only, which is what makes this an import and not an apply.** The record starts empty, so no verdict
-         * here can be reached from what a previous apply wrote: nothing is read as the user's deletion or their edit,
-         * and no item is removed for having left the content. Putting a pack's data back is the request, and the modes
-         * are the whole of the policy.
+         * here can be reached from what a previous apply wrote: an item the user destroyed is made again, and none is
+         * removed for having left the content. Putting a pack's data back is the request, and the modes are the whole
+         * of the policy.
+         *
+         * **Replacing is forced**, since whoever asks for it wants the items as they are in the folder: each is written
+         * over the user's changes, over a row of their own with its name, and out of the trash.
          *
          * **What it wrote is recorded**: an import that rewrote fifty entities and recorded nothing would leave the
          * applied content describing the version before it, which the next boot's apply would read as fifty edits by the
@@ -369,6 +371,7 @@ export function createPacksCommands(registry: PackRegistry, bus: PackBusTarget, 
               compiledDir: directory,
               include: include && toContentSelection(include),
               mode,
+              force: mode === 'replace-on-collision',
               applied,
               verbose: true,
             });
@@ -404,9 +407,7 @@ export function createPacksCommands(registry: PackRegistry, bus: PackBusTarget, 
         transact(() => {
           const { entityType } = appliedContent.get(packId).items[key] ?? {};
           const entity = contentEntity(entityType, key);
-          // Through the owner's own delete: a flow's nodes and wiring go with it, and an entity type whose
-          // pack registered a `remove` writer is removed the way that pack removes one
-          if (entity) removeContentEntity(entityType!, entity.id);
+          if (entity) untypedWrite(entity.id).destroy();
           appliedContent.resolveOffer(packId, key, { choice: 'deleted' });
         });
         bus.send({ type: 'PACK_CHANGED', packId });
@@ -425,7 +426,7 @@ export function createPacksCommands(registry: PackRegistry, bus: PackBusTarget, 
 
     devReload: development(
       operation(async ({ packId }) => {
-        if (!PACK_ID_PATTERN.test(packId)) throw new Error(`"${packId}" is not a pack id`);
+        if (!PACK_ID_PATTERN.test(packId)) throw new Error(`"${packId}" isn't a pack ID`);
         await holding(packId, () => reloadPackById(registry, packId, bus));
       }),
     ),

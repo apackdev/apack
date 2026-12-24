@@ -68,7 +68,7 @@ function checkRunHistory(dir: string): void {
   try {
     const types = (database.schema as { types?: Record<string, unknown> } | null)?.types ?? {};
     if (!Object.prototype.hasOwnProperty.call(types, 'RunNode')) {
-      throw new Error(`${dir} is a database, but not a run history: its schema declares no RunNode`);
+      throw new Error(`${dir} is a database, but not a flow run history`);
     }
   } finally {
     database.close();

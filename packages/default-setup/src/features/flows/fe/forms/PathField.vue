@@ -5,7 +5,7 @@
     :hide-label="hideLabel"
     :size="size"
     :hint="known && `${known.from} · ${aboutPath(known)}`"
-    placeholder="Choose what is read…"
+    placeholder="Choose a value…"
     :model-value="modelValue || undefined"
     :options="options"
     :other="asPath"

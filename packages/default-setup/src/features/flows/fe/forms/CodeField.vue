@@ -2,7 +2,7 @@
   <div class="flex min-w-0 flex-col gap-1">
     <div class="flex items-center gap-1">
       <h4 class="min-w-0 flex-1 text-sm font-medium text-fg">{{ label }}</h4>
-      <IconButton :icon="Maximize2" label="Write it in a larger window" size="sm" @click="isLarge = true" />
+      <IconButton :icon="Maximize2" label="Edit in a larger window" size="sm" @click="isLarge = true" />
     </div>
     <CodeEditor
       v-if="!isLarge"

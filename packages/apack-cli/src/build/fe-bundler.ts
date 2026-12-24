@@ -43,9 +43,7 @@ export function findFEEntry(packDir: string): string | undefined {
  * emitted, because it is what the pack loads at runtime.
  *
  * `moduleSideEffects: 'no-treeshake'` is rollup's own primitive for it, so the module is retained
- * exactly as published. Nothing else changes: every other module is shaken as before, which is what
- * keeps the guarantees that rest on it — `fe-bundler-host-registry.integration.spec.ts`' EARS facade
- * among them.
+ * exactly as published. Every other module is shaken.
  */
 function opaqueVendorPlugin(deps: readonly string[]): VitePlugin {
   const declares = (source: string) => deps.some((dep) => source === dep || source.startsWith(`${dep}/`));
@@ -216,7 +214,7 @@ function packExternalsPlugin(packDir: string, build: FrontendSettings): VitePlug
         );
       }
 
-      // Only code that survives tree-shaking matters (e.g. generated files re-export BE modules)
+      // Only code that survives tree-shaking matters: what nothing in the window uses is gone by now
       const bindings = await resolveHostBindingPaths(this);
       const isBinding = (id: string) => bindings.some((file) => path.basename(file) === path.basename(id) && file === moduleFile(id));
       const hostId = Object.values(bundle)

@@ -5,11 +5,12 @@ import { Script } from 'node:vm';
 import ts from 'typescript';
 import { SCRIPT_NAMES, type Pack, type ScriptDefinition } from '@apackdev/sdk/define';
 import { scriptText } from '@apackdev/sdk/framework';
+import { withText } from './describe.ts';
 
 /** As TypeScript says of a name it doesn't find, whichever remedy it goes on to suggest */
 const NOT_FOUND = /^(?:Cannot find name|No value exists in scope for the shorthand property) '([^']+)'/;
-/** What becomes of an imported name: `import_define.text` in a pack's bundle, `__vite_ssr_import_0__.text` where vitest runs it */
-const IMPORTED = /^(?:import_|__vite_ssr_import_)\w+\.(\w+)/;
+/** What becomes of an imported name in the bundle that a pack is loaded from: `import_define.text` */
+const IMPORTED = /^import_\w+\.(\w+)/;
 
 /** Where a function is in the pack's own source, its line and column from 1 */
 export interface SourcePlace {
@@ -18,22 +19,14 @@ export interface SourcePlace {
   readonly column: number;
 }
 
-const withText = ({ run, ...script }: ScriptDefinition, text: string): ScriptDefinition => ({
-  ...script,
-  run: Object.assign(run.bind(undefined), { toString: () => text }),
-});
-
-/** A script of a pack that vitest loaded, whose loader has a name of its own for `import()` */
-export const asLoaded = (script: ScriptDefinition): ScriptDefinition =>
-  withText(script, script.run.toString().replaceAll('__vite_ssr_dynamic_import__(', 'import('));
-
 /**
  * A script as its author wrote it, which is what a person reads who opens it in the app. The bundle a pack is loaded from has
  * none of its comments and empty lines, and has other names where a module of the pack has the same at its top:
  * `run({ params, services: services2 })`.
  */
 export function asWritten(script: ScriptDefinition, { file, line, column }: SourcePlace): ScriptDefinition {
-  const source = ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.ESNext, true);
+  // JavaScript reads a line's end as `\n` however the file has it
+  const source = ts.createSourceFile(file, fs.readFileSync(file, 'utf8').replaceAll('\r\n', '\n'), ts.ScriptTarget.ESNext, true);
   const start = source.getPositionOfLineAndCharacter(line - 1, column - 1);
   const find = (node: ts.Node): ts.Node | undefined =>
     ts.isFunctionLike(node) && node.getStart(source) === start ? node : ts.forEachChild(node, find);
@@ -72,6 +65,32 @@ function withoutTypes(run: ts.Node, source: ts.SourceFile): string {
   };
   visit(run);
   return written + source.text.slice(done, run.end);
+}
+
+/**
+ * A script's code with its lines as far to the left as they go together. One that begins within a string stays where it is, since
+ * what is before it there is part of the string.
+ */
+export function atTheEdge(code: string): string {
+  const before = 'async () => {\n';
+  const source = ts.createSourceFile('script.js', `${before}${code}\n}`, ts.ScriptTarget.ESNext, true);
+  const strings: ts.Node[] = [];
+  const visit = (node: ts.Node): void => {
+    if (ts.isStringLiteral(node) || ts.isTemplateLiteralToken(node)) strings.push(node);
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+
+  let next = before.length;
+  const lines = code.split('\n').map((text, index) => {
+    const start = next;
+    next += text.length + 1;
+    // The first begins behind the brace, so it is at the edge already
+    const stays = index === 0 || strings.some((string) => string.getStart(source) < start && start < string.end);
+    return { text, stays };
+  });
+  const depths = lines.flatMap(({ text, stays }) => (stays || text.trim() === '' ? [] : [text.search(/\S/)]));
+  return lines.map(({ text, stays }) => (stays ? text : text.slice(Math.min(...depths)))).join('\n');
 }
 
 /** Whether Node can read it, as a method or as a function */

@@ -1,10 +1,10 @@
 <template>
   <div class="flex flex-col gap-3 p-3">
     <SchemaForm v-if="takesSomething" ref="form" v-model="given" :schema="script.params" />
-    <p v-else class="text-sm text-fg-subtle">It takes nothing.</p>
+    <p v-else class="text-sm text-fg-subtle">This script has no inputs.</p>
 
     <p class="flex items-center gap-2 text-xs text-fg-subtle">
-      It runs as it is written here, saved or not <Kbd v-if="shortcuts.run" :shortcut="shortcuts.run" />
+      Runs the script as it is here, unsaved changes included <Kbd v-if="shortcuts.run" :shortcut="shortcuts.run" />
     </p>
 
     <p v-if="stopper" role="status" class="flex items-center gap-2 text-sm text-fg-muted">
@@ -56,7 +56,7 @@ async function start() {
     const script = { kind, label, category: '', params, code };
     const answer = await run.run({ script, params: given.value }, { signal, heard: (text) => (said.value = text) });
     if (answer.ok) came('Done', { value: answer.value });
-    else came('It failed', { problem: answer.failure.message });
+    else came('Failed', { problem: answer.failure.message });
   } catch (error) {
     // Stopping it is all that ends it like this
     if (!signal.aborted) throw error;

@@ -98,7 +98,7 @@ export function activatePack(registry: PackRegistry, packId: string, busActor: P
     return false;
   };
 
-  if (!fs.existsSync(packDir)) return failed(`pack directory not found: ${packDir}`);
+  if (!fs.existsSync(packDir)) return failed(`its folder is missing: ${packDir}`);
 
   const pack = loadSingleExternalPack(registry, packDir);
   if ('problem' in pack) return failed(pack.problem);

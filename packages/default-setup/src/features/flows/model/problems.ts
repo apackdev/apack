@@ -31,9 +31,9 @@ export function problemsOf(document: FlowDocument, catalog: FlowCatalog): FlowPr
 }
 
 function inTrigger(on: FlowTrigger['on']): string[] {
-  if ('event' in on) return on.event === '' ? ['Choose what starts it'] : [];
+  if ('event' in on) return on.event === '' ? ['Choose an event'] : [];
   const problem = problemWithCron(on.schedule);
-  return problem ? [`This is no schedule: ${problem}`] : [];
+  return problem ? [`The schedule isn't valid: ${problem}`] : [];
 }
 
 type Found = Omit<FlowProblem, 'id'>;
@@ -41,25 +41,27 @@ type Found = Omit<FlowProblem, 'id'>;
 function inStep(step: FlowStep, catalog: FlowCatalog): Found[] {
   switch (step.type) {
     case 'action':
-      if (step.code !== undefined) return step.code.trim() === '' ? [{ text: 'Write what it does' }] : [];
+      if (step.code !== undefined) return step.code.trim() === '' ? [{ text: 'Enter some code' }] : [];
       if (!step.action) return [{ text: 'Choose an action' }];
-      return scriptOf(catalog, step) ? inParams(step, catalog) : [{ text: 'Its action is gone: choose another' }];
+      return scriptOf(catalog, step) ? inParams(step, catalog) : [{ text: 'The action no longer exists. Choose another' }];
     case 'model':
-      if (step.prompt) return scriptOf(catalog, step) ? inParams(step, catalog) : [{ text: 'Its prompt is gone: choose another' }];
-      return step.text?.trim() ? [] : [{ text: 'Write what to ask, or choose a prompt' }];
+      if (step.prompt) return scriptOf(catalog, step) ? inParams(step, catalog) : [{ text: 'The prompt no longer exists. Choose another' }];
+      return step.text?.trim() ? [] : [{ text: 'Enter what to ask, or choose a prompt' }];
     case 'branch':
       if (step.branches.length === 0) return [{ text: 'Add a branch' }];
       return step.branches.flatMap((branch, index) =>
-        isSaid(branch.when) ? [] : [{ text: `Say when "${branchName(branch, index)}" is taken` }],
+        isSaid(branch.when) ? [] : [{ text: `Add a condition to "${branchName(branch, index)}"` }],
       );
     case 'run-flow': {
       if (!step.flow) return [{ text: 'Choose a flow' }];
       const flow = catalog.flows.find(({ id }) => id === step.flow);
-      if (!flow) return [{ text: 'Its flow is gone: choose another' }];
-      return step.trigger && !flow.triggers.some(({ id }) => id === step.trigger) ? [{ text: 'The part of the flow it runs is gone' }] : [];
+      if (!flow) return [{ text: 'The flow no longer exists. Choose another' }];
+      return step.trigger && !flow.triggers.some(({ id }) => id === step.trigger)
+        ? [{ text: 'The trigger no longer exists. Choose another' }]
+        : [];
     }
     default:
-      return scriptOf(catalog, step) ? inParams(step, catalog) : [{ text: 'The pack it comes from is off, or gone' }];
+      return scriptOf(catalog, step) ? inParams(step, catalog) : [{ text: 'Its pack is turned off or removed' }];
   }
 }
 
@@ -68,7 +70,7 @@ function inParams(step: Extract<FlowStep, { params?: unknown }>, catalog: FlowCa
   const isGiven = (name: string) => [step.params?.[name], step.fallbacks?.[name]].some((value) => value !== undefined && value !== '');
   return required
     .filter((name) => !isGiven(name))
-    .map((name) => ({ text: `"${labelOf(name, properties[name] ?? {})}" is needed`, param: name }));
+    .map((name) => ({ text: `"${labelOf(name, properties[name] ?? {})}" is required`, param: name }));
 }
 
 /** Whether a condition is written: an unfinished one is never true */
@@ -100,17 +102,19 @@ function problemWithPath(path: string, at: string, document: FlowDocument, catal
   const before = stepsBefore(document, at);
   switch (root) {
     case undefined:
-      return `${path} leads nowhere: start with $.event, $.steps or $.last`;
+      return `"${path}" isn't a valid path. Start with $.event, $.steps or $.last`;
     case 'event': {
       const { on } = findStep(document, at)!.trigger;
-      return mayHold(payloadOf(catalog, on), rest) ? undefined : `"${triggerInWords(catalog, on)}" carries no ${rest.join('.')}`;
+      return mayHold(payloadOf(catalog, on), rest) ? undefined : `"${triggerInWords(catalog, on)}" has no ${rest.join('.')}`;
     }
     case 'steps': {
       const [id, ...within] = rest;
       if (id === undefined) return undefined;
       const read = before.find(({ step }) => step.id === id)?.step;
-      if (!read) return `No step called ${id} runs before this one`;
-      return mayHold(resultOf(catalog, read), within) ? undefined : `"${stepInWords(catalog, read)}" answers no ${within.join('.')}`;
+      if (!read) return `No step with the ID ${id} runs before this one`;
+      return mayHold(resultOf(catalog, read), within)
+        ? undefined
+        : `The result of "${stepInWords(catalog, read)}" has no ${within.join('.')}`;
     }
     case 'last':
       return before.length > 0 ? undefined : 'No step runs before this one';

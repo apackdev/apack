@@ -8,7 +8,7 @@ describe('validateCronExpression', () => {
   });
 
   it('rejects steps larger than field cardinality', () => {
-    expect(validateCronExpression('0 0 */32 * *')).toContain('exceeds range');
-    expect(validateCronExpression('0 0 * */13 *')).toContain('exceeds range');
+    expect(validateCronExpression('0 0 */32 * *')).toBe('The step 32 is too large for the day of the month');
+    expect(validateCronExpression('0 0 * */13 *')).toBe('The step 13 is too large for the month');
   });
 });

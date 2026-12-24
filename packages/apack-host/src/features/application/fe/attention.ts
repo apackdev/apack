@@ -64,7 +64,7 @@ export function attentionLeft(
 export const attentionHandlers = {
   ATTENTION_LISTED: ({ from, label, update }, { data, raise }) => {
     if (!update.ok) {
-      const problem = `Couldn’t check ${label}: ${update.error}`;
+      const problem = `Couldn't check ${label}: ${update.error}`;
       return { data: { attentionProblems: { ...data.attentionProblems, [from]: problem } } };
     }
     const { [from]: _over, ...attentionProblems } = data.attentionProblems;

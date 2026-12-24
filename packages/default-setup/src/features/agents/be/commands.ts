@@ -66,7 +66,7 @@ export const agentCommands = {
 
   /** Keeps what the composer of a thread is set to, for what is said in it next */
   choose({ threadId, agent, plan }: ChooseArgs, { refuse }: CommandScope<'gone'>): void {
-    if (!query.ids(threadId).exists()) throw refuse('gone', 'That thread was deleted');
+    if (!query.ids(threadId).exists()) throw refuse('gone', 'This thread was deleted');
     write(threadId).setMany({ agent, plan });
   },
 
@@ -101,7 +101,7 @@ export const agentCommands = {
   /** Whether an agent can be talked to: what it is started by, and who is signed in to it */
   async check({ agent: id }: { agent: string }, { refuse, signal }: CommandScope<'no-agent' | 'not-there'>): Promise<CheckedAgent> {
     const agent = PROVIDERS.find((each) => each.id === id);
-    if (!agent) throw refuse('no-agent', `There is no agent "${id}"`);
+    if (!agent) throw refuse('no-agent', `There's no agent "${id}"`);
     try {
       return await checkAgent(agent, signal);
     } catch (error) {

@@ -6,10 +6,10 @@ const category = 'Agents';
 export const commitMessage = definePrompt({
   id: 'commit-message',
   label: 'Commit message',
-  description: 'Asks for the message of a commit, when you have one written for you',
+  description: 'Tells an agent how to write a commit message for you',
   category,
   params: {
-    diff: text({ label: 'Changes', help: 'As git writes them', multiline: true }),
+    diff: text({ label: 'Changes', help: 'The output of git diff', multiline: true }),
     branch: optional(text()),
     repoName: optional(text({ label: 'Repository' })),
   },
@@ -36,7 +36,7 @@ Rules:
 export const recap = definePrompt({
   id: 'recap',
   label: 'Recap of a conversation',
-  description: 'Tells an agent how to sum a conversation up for you',
+  description: 'Tells an agent how to summarize a conversation for you',
   category,
   run() {
     return `Recap the conversation provided in the user message. Include:
@@ -51,7 +51,7 @@ Be concise — use bullet points and section headers. Don't editorialize.`;
 export const planAdvice = definePrompt({
   id: 'advice-planning',
   label: 'Advice while planning',
-  description: 'Told to Claude Code with every message it plans for. Empty it to say nothing',
+  description: 'Sent to Claude Code with every message in plan mode. Leave it empty to send nothing',
   category,
   run() {
     return `If the user's message is unrelated to the planning task, handle it directly. Take the user's request literally before reinterpreting through prior context. Use the simplest tool for the job — don't launch agents when a single Read/Grep suffices.`;
@@ -61,7 +61,7 @@ export const planAdvice = definePrompt({
 export const editAdvice = definePrompt({
   id: 'advice-editing',
   label: 'Advice while editing',
-  description: 'Told to Claude Code with every message it changes files for. Empty it to say nothing',
+  description: 'Sent to Claude Code with every message in edit mode. Leave it empty to send nothing',
   category,
   run() {
     return `Implement only what the plan specifies. If something unexpected comes up, flag it instead of working around it.`;

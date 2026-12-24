@@ -10,7 +10,7 @@ import { flowsSystem } from './be/system.ts';
 import { settings } from './settings.ts';
 
 export const flows = defineFeature({
-  description: 'Steps the app takes by itself: when something happens, on a schedule, or when you say so.',
+  description: 'Automate steps that run when something happens, on a schedule, or when you start them.',
   designation: 'flows',
   entities: { Flow },
   settings,

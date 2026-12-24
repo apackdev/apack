@@ -71,7 +71,7 @@
 
     <!-- The page is drawn over this by the main process, while there is one -->
     <div ref="area" class="flex min-h-0 flex-1 flex-col justify-center bg-surface">
-      <EmptyState v-if="page.problem" :icon="CircleAlert" title="This page can’t be shown" :text="whyNotShown">
+      <EmptyState v-if="page.problem" :icon="CircleAlert" title="This page can't be shown" :text="whyNotShown">
         <Button :icon="RotateCw" @click="control('reload')">Try again</Button>
       </EmptyState>
       <EmptyState v-else-if="data.tabs?.length === 0" :icon="Globe" title="No open tabs">
@@ -137,7 +137,7 @@ const address = computed(() => {
 
 /** What Chromium’s names for the commonest reasons mean, for whoever doesn’t know them */
 const REASONS: Readonly<Record<string, string>> = {
-  ERR_INTERNET_DISCONNECTED: 'You’re not connected to the internet',
+  ERR_INTERNET_DISCONNECTED: "You're not connected to the internet",
   ERR_NAME_NOT_RESOLVED: 'No site was found at this address',
   ERR_CONNECTION_REFUSED: 'The server refused the connection',
   ERR_CONNECTION_TIMED_OUT: 'The server took too long to respond',
@@ -263,7 +263,7 @@ async function clearData() {
     if (!forgotten.ok) throw new Error(forgotten.failure.message);
     notify({ kind: 'success', title: 'Browsing data cleared' });
   } catch (error) {
-    notify({ kind: 'error', title: 'Couldn’t clear browsing data', text: errorMessage(error) });
+    notify({ kind: 'error', title: "Couldn't clear browsing data", text: errorMessage(error) });
   }
 }
 

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { serveToolApp } from '@apackdev/host/testing/tool-app';
 import { writeApiRuntimeFile } from '@apackdev/host/transport/tool-socket';
 
-const installPackFromLocal = vi.fn(async () => ({ dir: '/installed', missingDependencies: [] }));
+const installPackFromLocal = vi.fn(async () => ({ dir: '/installed' }));
 vi.mock('@apackdev/host/packs', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@apackdev/host/packs')>()),
   installPackFromLocal,

@@ -57,9 +57,9 @@ describe('rows', () => {
 
   it('that aren’t there to be changed are what the flow says they are: a failure, nothing, or new', async () => {
     const [gone, fields] = ['Thread-gone', open];
-    await expect(run('change-row', { id: gone, fields })).rejects.toThrow('There is no row Thread-gone');
+    await expect(run('change-row', { id: gone, fields })).rejects.toThrow('There is no row with the ID Thread-gone');
     expect(await run('change-row', { fields, ifMissing: 'skip' })).toEqual({ updated: false });
-    await expect(run('change-row', { fields, ifMissing: 'create' })).rejects.toThrow('Say which type');
+    await expect(run('change-row', { fields, ifMissing: 'create' })).rejects.toThrow('Set the type');
     expect(await run('change-row', { id: gone, fields, ifMissing: 'create', type: 'Thread' })).toMatchObject({
       topic: 'Roof',
       updated: false,
@@ -88,12 +88,12 @@ describe('a question to the data', () => {
   it('says what was wrong with the query, and why one that writes is refused', async () => {
     mockInference("return create('Thread', { topic: 'x' })");
     await expect(run('ask-data', { question: 'Make one', model: 'openai:gpt-5' })).rejects.toThrow(
-      /it would change the data \(create\).*\n\nreturn create\('Thread'/,
+      /it would change data \(create\).*\n\nreturn create\('Thread'/,
     );
     mockInference("return query('Thread').of()");
     await expect(run('ask-data', { question: 'Any?', model: 'openai:gpt-5' })).rejects.toThrow(/of is not a function[^]*\.of\(\)/);
     await expect(run('ask-data', { question: 'Any?', model: 'my cousin' })).rejects.toThrow(
-      "No query was written: “my cousin” isn't a model",
+      "Couldn't write a query: “my cousin” isn't a model",
     );
   });
 });

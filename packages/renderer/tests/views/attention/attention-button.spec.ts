@@ -21,7 +21,7 @@ const WAITS = item('Terminal 2', 'waiting');
 const FAILED = item('Release notes', 'error', { detail: 'The connection was closed' });
 const DONE = item('Sign-in', 'done');
 const TOLD = item('Good morning', 'notice', { detail: 'Three threads are open' });
-const BROKEN = 'Couldn’t check Code: No such table';
+const BROKEN = "Couldn't check Code: No such table";
 
 const button = () => document.querySelector<HTMLButtonElement>('button[aria-haspopup]')!;
 const rows = () => Array.from(document.querySelectorAll('li button'));

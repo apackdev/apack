@@ -61,7 +61,7 @@ while ($line = [Console]::In.ReadLine()) {
                     Write-Event @{ event = "started" }
                 } catch {
                     Remove-Recognizer
-                    Write-Event @{ event = "error"; code = "not_available"; message = "Speech recognizer not available for language: $lang" }
+                    Write-Event @{ event = "error"; code = "not_available"; message = "Speech recognition isn't available for $lang, or no microphone is connected" }
                 }
             }
             "stop" {

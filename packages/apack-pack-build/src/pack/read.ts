@@ -1,29 +1,18 @@
 // What a build makes of a pack once its `pack.ts` has run.
-import * as fs from 'node:fs';
-import * as path from 'node:path';
 import { PACK_FILE } from '@apackdev/pack-format';
 import type { EditorLanguage, FilePath, Pack, PackBuildSettings, ScriptDefinition } from '@apackdev/sdk/define';
-import { describePack, frontendModulesOf, PackDefinitionError, type HelpDocument, type PackManifest } from '@apackdev/sdk/framework';
-import type { PackContent } from '../content-compiler.ts';
+import { frontendModulesOf, PackDefinitionError, type HelpDocument, type PackManifest } from '@apackdev/sdk/framework';
 import { compileHelp } from '../help.ts';
 import type { MachineSource } from '../validate-graphs.ts';
-import { definitionProblems, undefinedParts } from './checks.ts';
-import { contentOf } from './content.ts';
+import { definitionProblems } from './checks.ts';
 import { databaseProblems } from './database.ts';
+import { assertWhole, describe, withScripts, type PackDescription } from './describe.ts';
 import { typedDoors } from './doors.ts';
 import { frontendModules } from './frontend.ts';
 import { listPack } from './listing.ts';
 import { machinesOf } from './machines.ts';
 import { packPath } from './paths.ts';
-import { asLoaded, asWritten, scriptProblems, type SourcePlace } from './scripts.ts';
-
-export interface PackDescription {
-  readonly manifest: PackManifest;
-  readonly help?: readonly HelpDocument[];
-  readonly content: PackContent;
-  /** The folder of the pages it ships, from the pack's root */
-  readonly documents?: string;
-}
+import { asWritten, atTheEdge, scriptProblems, type SourcePlace } from './scripts.ts';
 
 /** A language whose types are to be bundled: `entry` is the module that exports them, from the pack's root */
 export interface LanguageSource extends Pick<EditorLanguage, 'inline'> {
@@ -31,6 +20,7 @@ export interface LanguageSource extends Pick<EditorLanguage, 'inline'> {
 }
 
 export interface DescribedPack extends PackDescription {
+  readonly help?: readonly HelpDocument[];
   readonly machines: readonly MachineSource[];
   /** How its frontend's bundle is to be made */
   readonly build: Pick<PackBuildSettings, 'bundleUi' | 'opaqueDeps'>;
@@ -59,16 +49,20 @@ export function describePackSource(
     const place = writtenAt(script.run);
     return place ? asWritten(script, place) : script;
   });
+  const fromRoot = (named: FilePath) => packPath(root, pack, named);
   const modules = frontendModulesOf(pack);
-  const described = describe(root, pack, definitionProblems(root, pack, modules));
-  const { manifest } = described;
+  const help = pack.definition.help && compileHelp(root, fromRoot(pack.definition.help), pack.definition);
+  const described = describe(root, pack, [...definitionProblems(root, pack, modules), ...(help?.problems ?? []), ...scriptProblems(pack)]);
+  const scripts = described.manifest.scripts?.map((script) => ({ ...script, code: atTheEdge(script.code) }));
+  const manifest: PackManifest = { ...described.manifest, ...(scripts && { scripts }) };
   const unstorable = databaseProblems(manifest);
   if (unstorable.length > 0) throw new PackDefinitionError(manifest.id, unstorable);
   const listing = listPack(root);
   const { build: { workers = {}, ...build } = {}, dsl = {} } = pack.definition;
-  const fromRoot = (named: FilePath) => packPath(root, pack, named);
   return {
     ...described,
+    manifest,
+    ...(help && { help: help.articles }),
     build,
     workers: mapValues(workers, fromRoot),
     languages: mapValues(dsl, ({ entry, inline }) => ({ entry: fromRoot(entry), inline })),
@@ -78,45 +72,5 @@ export function describePackSource(
   };
 }
 
-/**
- * Describes the pack that a test imported from the `pack.ts` at `root`. Only a bundle says where a definition is, so the
- * frontend modules it names, which no such test opens, aren't looked for.
- */
-export function describeImportedPack(root: string, pack: Pack): PackDescription {
-  assertWhole(pack);
-  return describe(root, { ...withScripts(pack, asLoaded), file: path.join(root, PACK_FILE) }, []);
-}
-
-const withScripts = (pack: Pack, as: (script: ScriptDefinition) => ScriptDefinition): Pack => ({
-  ...pack,
-  definition: { ...pack.definition, scripts: pack.definition.scripts?.map(as) },
-});
-
 const mapValues = <T, U>(of: Readonly<Record<string, T>>, make: (value: T) => U): Record<string, U> =>
   Object.fromEntries(Object.entries(of).map(([name, value]) => [name, make(value)]));
-
-/** Nothing else can read a pack with holes in it */
-function assertWhole(pack: Pack): void {
-  const holes = undefinedParts(pack);
-  if (holes.length > 0) throw new PackDefinitionError(pack.definition.id, holes);
-}
-
-function describe(root: string, pack: Pack, problems: readonly string[]): PackDescription {
-  const { version, license } = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')) as Record<string, string | undefined>;
-  const { help, documents } = pack.definition;
-  const folder = help && packPath(root, pack, help);
-  // One that isn't there has nothing in it to be wrong: that it has to be is said of every path of the definition
-  const compiled = folder !== undefined && fs.existsSync(path.join(root, folder)) ? compileHelp(root, folder, pack.definition) : undefined;
-  const manifest = describePack(pack, { version: version ?? '', license }, [
-    ...(version ? [] : ['package.json has to say the version of the pack']),
-    ...problems,
-    ...(compiled?.problems ?? []),
-    ...scriptProblems(pack),
-  ]);
-  return {
-    manifest,
-    ...(compiled && { help: compiled.articles }),
-    content: contentOf(root, pack, manifest),
-    ...(documents && { documents: packPath(root, pack, documents) }),
-  };
-}

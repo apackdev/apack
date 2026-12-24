@@ -58,7 +58,6 @@ export function registrationOf({ definition }: Pack, manifest: PackManifest): Pa
     ),
     scripts: manifest.scripts,
     flows: inBoth('flows', idsOf(manifest.flows), byId(definition.flows)).map(([, flow]) => flow),
-    contentWriters: Object.fromEntries(inBoth('contentWriters', manifest.contentWriters, definition.contentWriters)),
   };
 }
 

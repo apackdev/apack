@@ -65,7 +65,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
   it('keeps the command and its answer in the thread, and tells neither to an agent', async () => {
     const one = chat();
     const told = await toldToFlows(async () => {
-      expect(await one.types('/model')).toMatchObject({ text: 'It runs on its own choice.' });
+      expect(await one.types('/model')).toMatchObject({ text: "The model is the agent's default." });
     });
     expect(told).toMatchObject([
       {
@@ -94,9 +94,9 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
   it('says how a command is used, and why one could not be done', async () => {
     const one = chat();
     for (const line of ['/config', '/config get', '/import some', '/add-dir', '/add-dir --remember', '/set-dir']) {
-      expect((await one.types(line)).text).toMatch(new RegExp(`^It is \`${line.split(' ')[0]} .+\`\\.$`));
+      expect((await one.types(line)).text).toMatch(new RegExp(`^Usage: \`${line.split(' ')[0]} .+\`$`));
     }
-    expect((await one.types('/add-dir nowhere')).text).toBe(`⚠️ /add-dir: There is no folder \`${path.join(work.folder, 'nowhere')}\``);
+    expect((await one.types('/add-dir nowhere')).text).toBe(`⚠️ /add-dir: There's no folder \`${path.join(work.folder, 'nowhere')}\``);
   });
 
   it('leaves one it does not know to the flows', async () => {
@@ -111,14 +111,14 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     type(one.thread, '/status');
     transact(() => threadCommands.delete(one.thread));
     await settles(() => expect(work.fakes.journal().filter(({ agent }) => agent).length).toBeGreaterThan(1));
-    expect(() => type(one.thread, '/status')).toThrow('That thread was deleted');
+    expect(() => type(one.thread, '/status')).toThrow('This thread was deleted');
   });
 
   it('/status says what it is, who is signed in and what it works on', async () => {
     const one = chat();
     const { text } = await one.types('/status');
     expect(text).toMatch(/- Version: .*\d+\.\d+\.\d+/);
-    expect(text).toContain('- Signed in: user@example.com');
+    expect(text).toContain('- Account: user@example.com');
     expect(text).toContain('- Session: none yet');
     expect(text).toContain(`- Folder: \`${work.folder}\``);
     await one.hears('say hello');
@@ -131,15 +131,15 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     settingsOf('agents').set({ path: ['agents', provider.id], value: { program: '/no/such/program' } });
     const missing = (await one.types('/status')).text;
     expect(missing).toMatch(/- Version: .*\/no\/such\/program/);
-    expect(missing).toMatch(/- Signed in: .*\/no\/such\/program/);
+    expect(missing).toMatch(/- Account: .*\/no\/such\/program/);
   });
 
   it('/model chooses what its turns run on', async () => {
     const one = chat();
-    expect((await one.types('/model fake-large')).text).toBe('It runs on `fake-large` from its next turn on.');
+    expect((await one.types('/model fake-large')).text).toBe('The model is `fake-large` from the next turn on.');
     await one.hears('say hello');
     expect(one.session()).toMatchObject({ model: 'fake-large' });
-    expect((await one.types('/model')).text).toBe('It runs on `fake-large`.');
+    expect((await one.types('/model')).text).toBe('The model is `fake-large`.');
     await one.types('/model default');
     expect(one.session().settings).toEqual(free);
   });
@@ -147,15 +147,15 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
   it('/config reads and changes what holds wherever it is started', async () => {
     const one = chat();
     expect((await one.types('/config get some.key')).text).toBe('`some.key` is not set.');
-    expect((await one.types('/config set some.key {"deep": [1, 2]}')).text).toBe('`some.key` is `{"deep":[1,2]}` now.');
-    expect((await one.types('/config set some.other plain words')).text).toBe('`some.other` is `"plain words"` now.');
+    expect((await one.types('/config set some.key {"deep": [1, 2]}')).text).toBe('`some.key` is now `{"deep":[1,2]}`.');
+    expect((await one.types('/config set some.other plain words')).text).toBe('`some.other` is now `"plain words"`.');
     expect((await one.types('/config get some.key.deep')).text).toBe('`some.key.deep` is `[1,2]`.');
     expect((await one.types('/config get some')).text).toBe('`some` is `{"key":{"deep":[1,2]},"other":"plain words"}`.');
   });
 
   it('/context shows how full the session is', async () => {
     const one = chat();
-    expect((await one.types('/context')).text).toBe(`${provider.name} has no session of this thread yet.`);
+    expect((await one.types('/context')).text).toBe(`${provider.name} has no session in this thread yet.`);
     await one.hears('say hello');
     const { blocks } = await one.types('/context');
     const props = {
@@ -167,15 +167,15 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
 
   it('/compact shortens the session, once nothing is under way', async () => {
     const one = chat(strict);
-    expect((await one.types('/compact')).text).toBe('There is nothing to compact yet.');
+    expect((await one.types('/compact')).text).toBe("There's nothing to compact yet.");
     await one.hears('say hello');
     one.say('run make it then say done');
     await one.asked();
-    expect((await one.types('/compact')).text).toContain('The agent waits for your answer');
+    expect((await one.types('/compact')).text).toContain('The agent is waiting for your answer');
     one.stop();
     await one.quiet();
     one.say('wait go then say on it');
-    expect((await one.types('/compact')).text).toContain('A turn is under way');
+    expect((await one.types('/compact')).text).toContain('The agent is working');
     work.fakes.release('go');
     await one.quiet();
 
@@ -186,10 +186,10 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
 
   it('/fork goes on from the last answer in a thread of its own', async () => {
     const one = chat();
-    expect((await one.types('/fork')).text).toBe('There is no answer to go on from yet.');
+    expect((await one.types('/fork')).text).toBe("There's no reply to continue from yet.");
     await one.hears('say hello');
     const [forked, ...more] = await shownDuring(async () => {
-      expect((await one.types('/fork')).text).toBe('Goes on in **Fork 1 - A chat**.');
+      expect((await one.types('/fork')).text).toBe('Continues in **Fork 1 - A chat**.');
     });
     expect(more).toEqual([]);
     const other = inThread(forked, provider);
@@ -201,7 +201,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
 
   it('/rename names the thread and its session, or makes a name up', async () => {
     const one = chat();
-    expect((await one.types('/rename')).text).toBe('Nothing was said yet to name it after.');
+    expect((await one.types('/rename')).text).toBe("There's nothing in this thread to name it after yet.");
     await one.types('/rename Before there is a session');
     expect(threadOf(one.thread).topic).toBe('Before there is a session');
     await one.hears('say hello');
@@ -224,22 +224,24 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     await one.asked();
     type(one.thread, '/bypass');
     expect(await one.quiet()).toMatchObject({ state: 'done' });
-    expect(one.shown()).toContain('assistant: It asks for no permission in this thread any more.');
+    expect(one.shown()).toContain('assistant: The agent no longer asks for permission in this thread.');
     expect(one.session().settings).toMatchObject(provider.bypass);
-    expect((await one.types('/bypass')).text).toBe('It asks you again.');
+    expect((await one.types('/bypass')).text).toBe('The agent asks for permission again.');
     for (const setting of Object.keys(provider.bypass)) expect(one.session().settings).not.toHaveProperty(setting);
   });
 
   it('/goal gives it one, and says, holds and takes it back', async () => {
     const one = chat();
     const goal = () => one.session().goal;
-    for (const word of ['show', 'edit', 'clear', 'resume']) expect((await one.types(`/goal ${word}`)).text).toBe('It has no goal.');
-    expect((await one.types(`/goal ${'long '.repeat(1000)}`)).text).toContain('A goal has at most 4000 characters');
+    for (const word of ['show', 'edit', 'clear', 'resume']) expect((await one.types(`/goal ${word}`)).text).toBe('No goal is set.');
+    expect((await one.types(`/goal ${'long '.repeat(1000)}`)).text).toContain('A goal can have up to 4000 characters');
 
     type(one.thread, '/goal wait go then say on it');
     await settles(() => expect(goal()).toMatchObject({ text: 'wait go then say on it', state: 'active', turns: 1 }));
-    expect((await one.types('/goal')).text).toBe('It works towards this goal (1 turn so far): wait go then say on it');
-    expect((await one.types('/goal edit')).text).toBe('Say "/goal" and what it is to work towards in place of: wait go then say on it');
+    expect((await one.types('/goal')).text).toBe('Working on this goal (1 turn): wait go then say on it');
+    expect((await one.types('/goal edit')).text).toBe(
+      'To change the goal, type "/goal" and the new one. It is now: wait go then say on it',
+    );
     await one.types('/goal pause');
     work.fakes.release('go');
     await one.quiet();
@@ -261,7 +263,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     const one = chat();
     for (const word of ['clear', 'stop', 'off', 'reset', 'none', 'cancel']) {
       transact(() => changeSession(one.session().id, { goal: { text: 'All of it', state: 'active', turns: 1 } }));
-      expect((await one.types(`/goal ${word}`)).text).toBe('It works towards this no more: All of it');
+      expect((await one.types(`/goal ${word}`)).text).toBe('Goal cleared: All of it');
       expect(one.session().goal).toBeUndefined();
     }
   });
@@ -270,7 +272,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     const one = chat();
     type(one.thread, `/goal ${text}\nsay GOAL_MET`);
     await settles(() => expect(one.session().goal).toMatchObject({ text: `${text}\nsay GOAL_MET`, state: 'reached', turns: 1 }));
-    expect((await one.types('/goal show')).text).toBe(`It reached this goal (1 turn so far): ${text}\nsay GOAL_MET`);
+    expect((await one.types('/goal show')).text).toBe(`This goal was reached (1 turn): ${text}\nsay GOAL_MET`);
   });
 
   it('/goal gives it another in place of the one it has, once the turn that is under way is done', async () => {
@@ -280,7 +282,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     await settles(() => expect(goal()).toMatchObject({ turns: 1 }));
     const [first] = one.turns();
     expect((await one.types('/goal wait further then say GOAL_MET')).text).toBe(
-      'Once this turn is done it works towards: wait further then say GOAL_MET',
+      'After this turn, the agent starts on this goal: wait further then say GOAL_MET',
     );
     expect(goal()).toMatchObject({ text: 'wait further then say GOAL_MET', state: 'active', turns: 0, first: first.id });
 
@@ -305,14 +307,14 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
 
   it('/recap sums the thread up by the prompt for it, with what was done', async () => {
     const one = chat();
-    expect((await one.types('/recap')).text).toBe('Nothing was said in this thread yet.');
+    expect((await one.types('/recap')).text).toBe("There's nothing to summarize yet.");
     await one.hears('read notes.txt then say done');
     writeAnew('recap', 'return "Sum it up"');
     work.fakes.answerOneShotsWith('It read the notes.');
     expect((await one.types('/recap')).text).toBe('It read the notes.');
     const [asked] = work.fakes.journal().flatMap((entry) => entry.asked ?? []);
     expect(asked).toMatch(/\[User\] read notes\.txt then say done\n\n\[Assistant\] done\n\n\[Tools\]\n {2}- .*notes\.txt.* \(ok\)/);
-    expect(asked).not.toContain('Nothing was said');
+    expect(asked).not.toContain('nothing to summarize');
   });
 
   it('/instructions starts a thread with them, named after how they begin', async () => {
@@ -322,12 +324,12 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     const made = threadQueries.all().find(({ id }) => id !== one.thread)!;
     expect(made).toMatchObject({ topic, instructions: 'Write the notes of **every** harbour, in three lines each', status: 'Open' });
     expect(text).toBe(`Thread created: ${made.shortCode} — ${topic}`);
-    expect((await one.types('/instructions')).text).toBe('It is `/instructions <instructions>`.');
+    expect((await one.types('/instructions')).text).toBe('Usage: `/instructions <instructions>`');
   });
 
   it('/sessions lists its sessions, and shows how one began', async () => {
     const one = chat();
-    expect((await one.types('/sessions')).text).toBe('It has no sessions.');
+    expect((await one.types('/sessions')).text).toBe('No sessions found.');
     await one.hears('say one');
     await chat().hears('say two');
     const { text, blocks } = await one.types('/sessions');
@@ -359,7 +361,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     const other = path.join(work.folder, 'other');
     fs.mkdirSync(other);
     const one = chat();
-    expect((await one.types('/set-dir other')).text).toBe(`It works in \`${other}\`.`);
+    expect((await one.types('/set-dir other')).text).toBe(`This thread now works in \`${other}\`.`);
     expect(settingsOf('code').get().defaultBaseDirectory).toBe(other);
     await one.hears('say hello');
     expect(one.session().cwd).toBe(other);
@@ -373,7 +375,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
   it.each(Object.keys(provider.commands))('/%s, which is its own, is asked of it', async (name) => {
     const one = chat();
     const { text } = await one.types(`/${name}`);
-    expect(text).not.toMatch(/^⚠️|^It is /);
+    expect(text).not.toMatch(/^⚠️|^Usage: /);
     expect(commandsOf(provider)[name].description).not.toBe('');
   });
 });

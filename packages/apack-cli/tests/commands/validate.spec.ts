@@ -233,7 +233,7 @@ it('says whether dist is a build of what is there now', async () => {
   sealDist(root, { manifest });
   fs.appendFileSync(path.join(root, 'src/features/memos/feature.ts'), '// edited\n');
   const output = await run();
-  expect(output).toContain('Build: out of date, since its sources or its installed packages changed since it was built.');
+  expect(output).toContain('Build: out of date (its sources or its installed packages changed since it was built). Run');
   // A build is no part of whether the pack is right
   expect(output).toContain('+ Pack is valid');
 });

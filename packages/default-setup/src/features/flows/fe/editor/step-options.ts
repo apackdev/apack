@@ -22,15 +22,15 @@ export function stepOptions({ actions, steps }: FlowCatalog): SelectItems<AddedS
   });
   return [
     { heading: 'Steps' },
-    option({ type: 'model', text: '' }, 'answer', 'Ask a model', 'Has it write, sum up or decide something'),
+    option({ type: 'model', text: '' }, 'answer', 'Ask a model', 'Have it write, summarize or decide something'),
     option(
       { type: 'branch', branches: [{ when: { all: [NEW_COMPARISON] }, steps: [] }], else: [] },
       'choice',
       'Choose a branch',
-      'Goes on one way or another, by what is so',
+      'Take one path or another, depending on conditions',
     ),
-    option({ type: 'run-flow' }, 'flow', 'Run a flow', 'Takes the steps of another flow, and waits for it'),
-    option({ type: 'action', code: '' }, 'code', 'Run code', 'A few lines of JavaScript, for this flow alone'),
+    option({ type: 'run-flow' }, 'flow', 'Run a flow', 'Run the steps of another flow, and wait for them'),
+    option({ type: 'action', code: '' }, 'code', 'Run code', 'A few lines of JavaScript, for this flow only'),
     ...steps.map(({ type, label, description }) => option({ type }, label, label, description)),
     ...[...Map.groupBy(actions, ({ category }) => category)]
       .toSorted(([a], [b]) => a.localeCompare(b))

@@ -9,7 +9,7 @@ const appSettings = {
     default: 'dark',
     control: 'segmented',
     label: 'Appearance',
-    help: 'System matches your computer’s setting.',
+    help: "System matches your computer's setting.",
   }),
   shortcuts: record(nullable(text()), {
     default: {},
@@ -21,7 +21,7 @@ const appSettings = {
       notifications: bool({
         default: true,
         label: 'Notifications',
-        help: 'Shown while you’re in another app. Click one to go to what it’s about.',
+        help: "Shown while you're in another app. Click one to go to what it's about.",
       }),
       dockBadge: bool({
         default: true,

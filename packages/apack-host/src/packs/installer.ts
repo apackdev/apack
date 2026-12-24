@@ -132,7 +132,7 @@ function readManifestOf(dir: string): PackManifest {
 function assertHostCompatible(manifest: PackManifest, hostVersion?: string): void {
   if (!hostVersion || !manifest.hostVersion) return;
   if (!isHostCompatible(manifest.hostVersion, hostVersion)) {
-    throw new Error(`Pack ${manifest.id}@${manifest.version} requires apack ${manifest.hostVersion}; this is ${hostVersion}`);
+    throw new Error(`Pack ${manifest.id}@${manifest.version} requires apack ${manifest.hostVersion}, and this is version ${hostVersion}`);
   }
 }
 
@@ -360,7 +360,7 @@ async function installFromDirectory(dir: string, packsDir: string, options: Inst
     if (options.packFormat !== undefined || buildProblem.kind !== 'format')
       throw new Error(`Pack "${integrity.id}" can't be installed: ${buildProblem.message}`);
     log.warn(
-      `Pack "${integrity.id}" may not load: ${buildProblem.message}; which one apack reads isn't recorded in its data dir. The app checks the build before loading it and says under Settings → Installed packs what it refuses`,
+      `Pack "${integrity.id}" may not load: ${buildProblem.message} Which format apack reads isn't recorded in its data dir. The app checks the build before loading it and says under Settings → Installed packs what it refuses`,
     );
   }
 
@@ -480,11 +480,13 @@ export async function installPackFromGitHub(slug: string, targetPacksDir?: strin
   if (!sha256) {
     const checksumAsset = release.assets.find((a) => a.name === `${tgzAsset.name}.sha256`);
     if (!checksumAsset) {
-      throw new Error(`${asked} has no ${tgzAsset.name}.sha256; attach one to the release, or install with a checksum you know`);
+      throw new Error(
+        `${asked} has no ${tgzAsset.name}.sha256, so the download can't be verified. Attach one to the release, or install the pack with a checksum you know.`,
+      );
     }
     sha256 = (await (await fetchReleaseAsset(checksumAsset)).text()).trim().split(/\s+/)[0];
     if (!/^[0-9a-f]{64}$/i.test(sha256)) {
-      throw new Error(`${checksumAsset.name} in ${owner}/${repo} doesn't hold a sha256 checksum`);
+      throw new Error(`${checksumAsset.name} in ${owner}/${repo} doesn't contain a SHA-256 checksum`);
     }
   }
 
@@ -527,10 +529,10 @@ export async function uninstallPack(
   { installedPacksFile, onUnconfirmed }: Pick<InstallOptions, 'onUnconfirmed'> & { installedPacksFile: string },
 ): Promise<void> {
   // The id becomes a path that is deleted recursively: `..` would be the data dir, and `''` every pack
-  if (!PACK_ID_PATTERN.test(packId)) throw new Error(`"${packId}" is not a pack id`);
+  if (!PACK_ID_PATTERN.test(packId)) throw new Error(`"${packId}" isn't a pack ID`);
   const packsDir = path.resolve(targetPacksDir ?? resolveAppEnvironment().packsDir);
   const packDir = path.resolve(packsDir, packId);
-  if (path.dirname(packDir) !== packsDir) throw new Error(`"${packId}" is not a pack in ${packsDir}`);
+  if (path.dirname(packDir) !== packsDir) throw new Error(`"${packId}" isn't a pack in ${packsDir}`);
 
   if (!fs.existsSync(packDir)) {
     throw new Error(`"${packId}" isn't installed`);

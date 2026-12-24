@@ -28,11 +28,13 @@ async function openChat() {
     },
   );
   const id = thread('Release');
-  const { shell, send } = await openThreads(Chat);
+  const { shell, send, prompts } = await openThreads(Chat);
   await settles(() => button('Release, open artifacts'));
   return {
     id,
     send,
+    /** What the user was told in a notice */
+    told: () => prompts.notices.map(({ title, text }) => `${title}: ${text}`),
     canvas: () => shell.read()!.data.panelSizes.canvasHeight,
     async giveCanvas(size: number) {
       shell.stateSystem.send({ ref: 'host/application' }, { type: 'RESIZE_PANEL', panel: 'canvas', size });
@@ -200,6 +202,28 @@ describe('dictating', () => {
     }
     (await settles(() => button('Voice input'))).click();
     expect(asked).toEqual(['start', 'start', 'start']);
+  });
+
+  it('says why it could not begin or ended by itself, and nothing where the user ended it', async () => {
+    const { tell } = recogniser();
+    const { told } = await openChat();
+    const listen = async () => {
+      (await settles(() => button('Voice input'))).click();
+      tell({ event: 'started' });
+      return settles(() => button('Stop voice input'));
+    };
+    const nothingSaid = { event: 'error', code: 'recognition_error', message: 'No speech detected' } as const;
+
+    (await settles(() => button('Voice input'))).click();
+    tell({ event: 'error', code: 'spawn_failed', message: 'apack may not use the microphone' });
+    await listen();
+    tell(nothingSaid);
+    const expected = ["Couldn't start voice input: apack may not use the microphone", 'Voice input stopped: No speech detected'];
+    expect(told()).toEqual(expected);
+
+    (await listen()).click();
+    tell(nothingSaid);
+    expect(told()).toEqual(expected);
   });
 
   it('ends after the minutes that the settings give it, with its keys still held', async () => {

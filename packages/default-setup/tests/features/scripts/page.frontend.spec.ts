@@ -157,10 +157,10 @@ describe('a script', () => {
     await settles(() => expect(page()).toContain('Edited'));
     byRole('button', 'Changes').click();
     await settle();
-    expect(byRole('group', 'What you changed').querySelector('pre')!.textContent).toBe(SAY_CODE);
-    expect(field('What you changed: after').value).toBe("return 'Mine';");
+    expect(byRole('group', 'Your changes').querySelector('pre')!.textContent).toBe(SAY_CODE);
+    expect(field('Your changes: after').value).toBe("return 'Mine';");
 
-    await choose(byRole('button', 'More'), 'Reset…');
+    await choose(byRole('button', 'More actions'), 'Reset…');
     expect(prompts.confirmations).toMatchObject([{ title: 'Reset “Say it”?', danger: true }]);
     await settles(() => expect(byId({ id: SAY })).toMatchObject({ origin: 'shipped', code: SAY_CODE }));
     await settles(() => expect(field('Code of Say it').value).toBe(SAY_CODE));
@@ -195,7 +195,7 @@ describe('a script', () => {
     await settles(() => expect(page()).toMatch(/Done after .*Hello!/));
     await write(field('Words'), 'no');
     await press('Enter', { ctrlKey: true });
-    await settles(() => expect(page()).toMatch(/It failed after .*I won’t.*line 1/));
+    await settles(() => expect(page()).toMatch(/Failed after .*I won’t.*line 1/));
     expect(byId({ id: SAY })).toMatchObject({ origin: 'shipped' });
   });
 });

@@ -37,15 +37,15 @@ export const data = {
    */
   async ask(question: string, { model, signal }: { model?: string; signal?: AbortSignal } = {}): Promise<{ query: string; rows: unknown }> {
     const written = await untypedAsk(CONSOLE, 'writeCode', { kind: 'query', words: question, model }, { signal });
-    if (!written.ok) throw new Error(`No query was written: ${written.failure.message}`);
+    if (!written.ok) throw new Error(`Couldn't write a query: ${written.failure.message}`);
     const query = String(written.value).trim();
     const ran = await untypedAsk(CONSOLE, 'runCode', { kind: 'query', code: query }, { signal });
     if (ran.ok) return { query, rows: (ran.value as { result?: unknown }).result ?? null };
     const { message } = ran.failure;
     const missing = /^(\w+) is not defined/.exec(message)?.[1];
     const why =
-      missing && WRITE_HELPER_NAMES.includes(missing) ? `it would change the data (${missing}), and a question only reads` : message;
-    throw new Error(`The query that was written failed: ${why}\n\n${query}`);
+      missing && WRITE_HELPER_NAMES.includes(missing) ? `it would change data (${missing}), and a question can only read` : message;
+    throw new Error(`The query written for this question failed: ${why}\n\n${query}`);
   },
 };
 
@@ -57,7 +57,9 @@ export const scripts = {
   async run(name: string, params: Readonly<Record<string, unknown>> = {}, options?: ScriptRunOptions): Promise<unknown> {
     const found = findScripts().filter(({ id, label }) => id === name || label === name);
     if (found.length !== 1) {
-      throw new Error(found.length === 0 ? `There is no script "${name}"` : `Several scripts are called "${name}": name one by its id`);
+      throw new Error(
+        found.length === 0 ? `There is no script named "${name}"` : `Several scripts are named "${name}". Use the ID of one instead`,
+      );
     }
     return runScript(found[0]!, params, servicesFor, options);
   },

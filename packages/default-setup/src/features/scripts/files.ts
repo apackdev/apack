@@ -48,7 +48,7 @@ export function takeIn<T extends { id: string }, Now extends { id: string; label
   const known = new Map(there.map((item) => [item.id, item]));
   const news = [...found.values()].map((file) => ({ file, now: known.get(file.id) })).filter(({ file, now }) => !now || !isSame(file, now));
   const labels = news.flatMap(({ now }) => now?.label ?? []);
-  if (labels.length > 0 && !replace) throw refuse('would-replace', 'Some of these are there already', { labels });
+  if (labels.length > 0 && !replace) throw refuse('would-replace', 'Some of these already exist', { labels });
   return { ids: [...found.keys()], news };
 }
 

@@ -135,7 +135,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       expect(one.session().ref).not.toBe(ref);
       expect(one.shown().slice(2)).toEqual([
         'user: say three',
-        `system: ⚠️ ${provider.name} could not take its session back, so it starts a new one and is told what is left here.${said}`,
+        `system: ⚠️ Couldn't take ${provider.name}'s session back, so it starts a new one and is given the messages left here.${said}`,
         'assistant: three',
       ]);
       expect(toldTo(work.fakes)).toMatch(/You go on with a conversation the user had before.*say one/);
@@ -156,7 +156,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       const one = chat();
       const [, second] = await one.converse('say one', 'say two');
       one.revert(second);
-      expect(() => one.revert(second)).toThrow('That message is not in the thread any more');
+      expect(() => one.revert(second)).toThrow('This message is no longer in the thread');
       expect(one.shown()).toEqual(['user: say one', 'assistant: one']);
     });
 
@@ -190,7 +190,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       expect(one.shown().at(-1)).toBe('assistant: I was told: say one | recall');
       const kept = provider.rewindFiles !== undefined;
       expect(await readFile(file, 'utf8')).toBe(kept ? 'before' : 'now\n');
-      const why = `system: ⚠️ The files could not be put back. ${provider.name} keeps no copies of them.`;
+      const why = `system: ⚠️ Couldn't restore the files. ${provider.name} doesn't keep copies of them.`;
       expect(one.shown().includes(why)).toBe(!kept);
     });
   });
@@ -259,7 +259,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       const one = chat();
       await one.converse('say one');
       const { id } = transact(() => chatCommands.addMessage({ threadId: one.thread, text: '/status', sender: 'user', isCommand: true }));
-      expect(() => one.summarize(id)).toThrow('There is nothing to sum up');
+      expect(() => one.summarize(id)).toThrow('Nothing to summarize');
       expect(one.turns()).toHaveLength(1);
     });
 

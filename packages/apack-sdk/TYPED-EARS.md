@@ -95,7 +95,7 @@ The engine's types are `@elmdb/ears`' (elmdb's [`packages/ears`](https://github.
   which are required, what type each holds (`RowRules.fields`), which are indexed, searched or embedded, and the defaults, and the
   manifest carries them (`features.<id>.entities`). `create` numbers a short code, refuses a row without a required field and
   `delete` one of them (`REQUIRED_FIELD`), and the database refuses a value of another type (`FIELD_TYPE`) from every writer, the
-  untyped twins, content writers and the console included. A field that isn't declared is still taken.
+  untyped twins, a pack's content and the console included. A field that isn't declared is still taken.
 - `update(id, changes)` changes the fields it is given and no other. `null` clears one that may be absent (`Changes`), and is refused
   for any other whose type doesn't have it.
 - `delete` takes only an optional field (`OptionalField`): removing a required one would leave a row its shape

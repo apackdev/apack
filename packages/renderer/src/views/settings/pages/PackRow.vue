@@ -26,7 +26,7 @@
 
     <div class="flex flex-col gap-1 pb-3 pl-9 pr-4 text-xs empty:hidden">
       <p v-if="problem" role="alert" class="break-words text-danger">{{ problem.title }}: {{ problem.text }}</p>
-      <p v-if="pack.loadProblem" class="break-words text-danger">This pack isn’t running: {{ pack.loadProblem }}</p>
+      <p v-if="pack.loadProblem" class="break-words text-danger">This pack isn't running: {{ pack.loadProblem }}</p>
       <p v-if="pack.contentOffers.length && !isOpen" class="text-warning">
         The pack changed {{ formatCount(pack.contentOffers.length, 'item') }} that you also changed.
         <Button variant="link" tone="accent" @click="isOpen = true">Choose what to keep</Button>
@@ -75,7 +75,7 @@ const newer = computed(() => props.pack.appUpdate?.version ?? props.pack.availab
 function update() {
   const { id: packId, name, appUpdate } = props.pack;
   return attempt(
-    `Couldn’t update ${name}`,
+    `Couldn't update ${name}`,
     () =>
       appUpdate
         ? changePack(packId, 'Updating', 'updateFromApp', { packId, sourceRevision: appUpdate.sourceRevision })
@@ -89,7 +89,7 @@ const turning = ref<boolean>();
 async function turn(isOn: boolean) {
   const { id: packId, name } = props.pack;
   turning.value = isOn;
-  await attempt(`Couldn’t turn ${name} ${isOn ? 'on' : 'off'}`, () => askPacks('toggleEnabled', { packId }));
+  await attempt(`Couldn't turn ${name} ${isOn ? 'on' : 'off'}`, () => askPacks('toggleEnabled', { packId }));
   turning.value = undefined;
 }
 
@@ -105,12 +105,12 @@ async function restore({ version, sourceRevision }: AppPackSourceSummary) {
   const { id: packId, name } = props.pack;
   const isSure = await confirm({
     title: `Restore the built-in version of ${name}?`,
-    text: `Version ${version} replaces the installed files, and the pack is turned on. The pack’s data and settings are kept.`,
+    text: `Version ${version} replaces the installed files, and the pack is turned on. The pack's data and settings are kept.`,
     action: 'Restore',
   });
   if (!isSure) return;
   await attempt(
-    `Couldn’t restore ${name}`,
+    `Couldn't restore ${name}`,
     () => changePack(packId, 'Restoring', 'restore', { packId, sourceRevision }),
     `${name} was restored`,
   );
@@ -120,10 +120,10 @@ async function remove() {
   const { id: packId, name } = props.pack;
   const isSure = await confirm({
     title: `Remove ${name}?`,
-    text: 'The pack’s files are deleted. Its data and settings are kept.',
+    text: "The pack's files are deleted. Its data and settings are kept.",
     action: 'Remove',
     danger: true,
   });
-  if (isSure) await attempt(`Couldn’t remove ${name}`, () => changePack(packId, 'Removing', 'uninstall', { packId }));
+  if (isSure) await attempt(`Couldn't remove ${name}`, () => changePack(packId, 'Removing', 'uninstall', { packId }));
 }
 </script>

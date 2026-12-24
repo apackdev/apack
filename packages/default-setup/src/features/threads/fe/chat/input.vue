@@ -108,10 +108,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue';
 import type { Editor } from '@tiptap/core';
 import { CornerDownLeft, EllipsisVertical, Hash, Mic, MicOff, Paperclip, Sparkle, Square } from 'lucide-vue-next';
-import { useSurfaceDraft } from '@apackdev/sdk/fe';
+import { notify, useSurfaceDraft } from '@apackdev/sdk/fe';
 import { useExternalFileDrag } from '@apackdev/ui/composables/useExternalFileDrag';
 import { DOUBLE_ESC_MS } from '@apackdev/ui/components/tiptap/composables/createEditorKeyboard';
 import { commandIn } from '@apackdev/ui/components/tiptap/extensions/command-suggestion';
@@ -257,12 +257,6 @@ async function referencesOf(attached: Attachments, context: ContextReference[]):
   return Object.keys(references).length > 0 ? references : undefined;
 }
 
-const focus = () => field.value?.editor?.commands.focus('end');
-watch(
-  () => props.threadId,
-  () => void nextTick(focus),
-);
-
 watch(
   () => field.value?.editor,
   (editor) => editor?.registerPlugin(imagePaste((url) => void attachments.addImageAt(url))),
@@ -280,6 +274,21 @@ function addReference() {
     })
     .run();
 }
+
+// ─── Where the keys go ──────────────────────────────────────────────
+const focus = () => field.value?.editor?.commands.focus('end');
+
+/** Whether they were in it as it was taken away, to be drawn anew once the server was restarted. A window opens with them here */
+const hadKeys = useSurfaceDraft(featureRef('threads'), 'message-keys', true);
+onBeforeUnmount(() => {
+  hadKeys.value = card.value!.contains(document.activeElement);
+});
+// Its text is there a moment after the rest of it, and as it is made it has the place to write at its start
+watch(
+  () => field.value?.editor,
+  (editor) => editor?.on('create', () => hadKeys.value && focus()),
+  { once: true },
+);
 
 // ─── Who answers ────────────────────────────────────────────────────
 /** In the text, Shift+Tab takes the other phase. On the buttons around it, it goes back to the one before */
@@ -320,6 +329,8 @@ const {
   onResult(heard) {
     if (heard.trim()) field.value?.editor?.commands.insertContent(`${heard.trim()}. `);
   },
+  onError: (why, hadBegun) =>
+    notify({ kind: 'warning', title: hadBegun ? 'Voice input stopped' : "Couldn't start voice input", text: why }),
   maxDurationMs: () => settings.value && settings.value.recordingLimitMinutes * 60_000,
 });
 

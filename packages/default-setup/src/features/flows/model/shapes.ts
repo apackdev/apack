@@ -15,7 +15,7 @@ export function resultOf(catalog: FlowCatalog, step: FlowStep, answered?: unknow
   const result = whenItWorks(step, scriptOf(catalog, step)?.output) ?? shapeOf(answered);
   if (step.onError !== 'continue') return result;
   // The flow goes on after it failed, with why in the place of its result
-  const properties = { ...result.properties, error: { type: 'string', title: 'What went wrong' } };
+  const properties = { ...result.properties, error: { type: 'string', title: 'Error' } };
   return { ...result, type: 'object', properties, required: [] };
 }
 
@@ -65,10 +65,10 @@ export function pathsFor(
   const last = lastBefore(before);
   const resultIn = (step: FlowStep) => resultOf(catalog, step, answered(step.id));
   return [
-    ...within(['event'], payloadOf(catalog, trigger.on), { label: 'What happened', from: triggerInWords(catalog, trigger.on) }),
+    ...within(['event'], payloadOf(catalog, trigger.on), { label: 'Event', from: triggerInWords(catalog, trigger.on) }),
     ...before.flatMap(({ step, isCertain }) =>
       within(['steps', step.id], resultIn(step), {
-        label: 'Its result',
+        label: 'Result',
         from: stepInWords(catalog, step),
         ...(!isCertain && { isUnsure: true as const }),
       }),
@@ -77,8 +77,8 @@ export function pathsFor(
       ? [
           {
             path: '$.last',
-            label: 'The result before',
-            from: 'The step before',
+            label: 'Result',
+            from: 'Previous step',
             description: last.steps.length === 1 ? stepInWords(catalog, last.steps[0]!) : 'Whichever ran last',
             schema: last.steps.length === 1 ? resultIn(last.steps[0]!) : {},
             ...(!last.isCertain && { isUnsure: true as const }),

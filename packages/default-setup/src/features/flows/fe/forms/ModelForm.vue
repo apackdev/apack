@@ -2,7 +2,7 @@
   <ScriptChoice
     kind="prompt"
     :scripts="catalog.prompts"
-    none="Written here"
+    none="None (write your own)"
     :model-value="step.prompt"
     @update:model-value="patch(step.id, { prompt: $event })"
   />
@@ -23,11 +23,16 @@
     :model-value="step.model ?? ''"
     @update:model-value="patch(step.id, { model: $event || undefined })"
   />
-  <Disclosure v-model:open="isMoreOpen" label="More about how it answers" heading>
+  <Disclosure v-model:open="isMoreOpen" label="More options" heading>
     <div class="flex flex-col gap-4 pt-2">
       <ValueField
         name="system"
-        :schema="{ 'type': 'string', 'title': 'Told first', 'description': 'Who it is and how it should answer', 'x-control': 'textarea' }"
+        :schema="{
+          'type': 'string',
+          'title': 'Instructions',
+          'description': 'Who the model is and how it should answer',
+          'x-control': 'textarea',
+        }"
         :value="step.system"
         @change="patch(step.id, { system: asText($event) || undefined }, 'system')"
       />
@@ -63,10 +68,10 @@ const nameOf = (id: string) => availableModels.find((model) => model.id === id)?
 const about = ({ description, contextWindow, costPer1kInput, costPer1kOutput }: ModelCatalogEntry) =>
   [
     description,
-    contextWindow && `reads ${contextWindow >= 1e6 ? `${contextWindow / 1e6}M` : `${Math.round(contextWindow / 1000)}K`} tokens`,
+    contextWindow && `${contextWindow >= 1e6 ? `${contextWindow / 1e6}M` : `${Math.round(contextWindow / 1000)}K`} tokens of context`,
     costPer1kInput !== undefined
       && costPer1kOutput !== undefined
-      && `$${costPer1kInput * 1000} in and $${costPer1kOutput * 1000} out per million`,
+      && `$${costPer1kInput * 1000} in and $${costPer1kOutput * 1000} out per million tokens`,
   ]
     .filter(Boolean)
     .join(' · ');
@@ -99,11 +104,11 @@ const LIMITS = {
     temperature: {
       type: 'number',
       title: 'Temperature',
-      description: 'How freely it answers, from 0. Not every model takes one',
+      description: 'How much the answers may vary, from 0 to 2. Not every model supports it',
       minimum: 0,
       maximum: 2,
     },
-    maxTokens: { type: 'integer', title: 'Longest answer', description: 'In tokens, of about four letters each', minimum: 1 },
+    maxTokens: { type: 'integer', title: 'Maximum answer length', description: 'In tokens, each about four characters', minimum: 1 },
   },
 };
 /** Open where something is said in it already, and from then on as the person leaves it */

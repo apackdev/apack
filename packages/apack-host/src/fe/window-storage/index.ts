@@ -21,7 +21,7 @@ export interface WindowStorage {
   removeItem(key: string): void;
 }
 
-export interface WindowStorageMigration {
+interface WindowStorageMigration {
   /** The app version this targets: it runs when the stored version is older */
   target: string;
   description: string;

@@ -309,9 +309,9 @@ describe('readPackBuild', () => {
       const installed = await installPackFromLocal(stage, packsDir);
       const before = fs.readFileSync(path.join(installed.dir, 'integrity.json'), 'utf8');
       edit(path.join(stage, 'integrity.json'), (integrity) => (integrity[field] = field === 'id' ? 'another-pack' : '9.9.9'));
-      expect(() => readPackBuild(stage)).toThrow('identity does not match');
+      expect(() => readPackBuild(stage)).toThrow("isn't the one in the pack's manifest");
       const beforePlace = vi.fn();
-      await expect(installPackFromLocal(stage, packsDir, { beforePlace })).rejects.toThrow('identity does not match');
+      await expect(installPackFromLocal(stage, packsDir, { beforePlace })).rejects.toThrow("isn't the one in the pack's manifest");
       expect(beforePlace).not.toHaveBeenCalled();
       expect(fs.readFileSync(path.join(installed.dir, 'integrity.json'), 'utf8')).toBe(before);
     },
@@ -757,7 +757,7 @@ describe('installPackFromLocal (pack layout path)', () => {
     edit(path.join(source, 'dist/snapshot.json'), (snapshot) => delete snapshot.format);
 
     await expect(installPackFromLocal(source, packsDir, { packFormat: PACK_SNAPSHOT_FORMAT })).rejects.toThrow(
-      `Pack "demo-pack" can't be installed: its snapshot is format (none), written by an older apack CLI; this apack reads format ${PACK_SNAPSHOT_FORMAT}. Rebuild it with the apack CLI that matches this apack`,
+      `Pack "demo-pack" can't be installed: it was built with an older version of apack (no format), and this version reads format ${PACK_SNAPSHOT_FORMAT}. Install a newer version of the pack, or build it again.`,
     );
     expect(fs.existsSync(path.join(packsDir, 'demo-pack'))).toBe(false);
   });
@@ -768,7 +768,7 @@ describe('installPackFromLocal (pack layout path)', () => {
     const appFormat = PACK_SNAPSHOT_FORMAT + 1;
 
     await expect(installPackFromLocal(builtPack(), packsDir, { packFormat: appFormat })).rejects.toThrow(
-      `Pack "demo-pack" can't be installed: its snapshot is format ${PACK_SNAPSHOT_FORMAT}, written by an older apack CLI; this apack reads format ${appFormat}. Rebuild it with the apack CLI that matches this apack`,
+      `Pack "demo-pack" can't be installed: it was built with an older version of apack (format ${PACK_SNAPSHOT_FORMAT}), and this version reads format ${appFormat}. Install a newer version of the pack, or build it again.`,
     );
     expect(fs.existsSync(path.join(packsDir, 'demo-pack'))).toBe(false);
 
@@ -788,7 +788,7 @@ describe('installPackFromLocal (pack layout path)', () => {
   it('says a pack newer than the app reads needs the app updated', async () => {
     const source = builtPack();
     await expect(installPackFromLocal(source, path.join(tmp, 'packs'), { packFormat: PACK_SNAPSHOT_FORMAT - 1 })).rejects.toThrow(
-      `its snapshot is format ${PACK_SNAPSHOT_FORMAT}, written by a newer apack CLI; this apack reads format ${PACK_SNAPSHOT_FORMAT - 1}. Update apack to use it`,
+      `it was built with a newer version of apack (format ${PACK_SNAPSHOT_FORMAT}), and this version reads format ${PACK_SNAPSHOT_FORMAT - 1}. Update apack to use it.`,
     );
   });
 
@@ -804,8 +804,10 @@ describe('installPackFromLocal (pack layout path)', () => {
 
       expect(fs.existsSync(path.join(packsDir, 'demo-pack', 'apack.json'))).toBe(true);
       const warning = warn.mock.calls.flat().join('\n');
-      expect(warning).toContain(`"demo-pack" may not load: its snapshot is format ${PACK_SNAPSHOT_FORMAT + 1}`);
-      expect(warning).toContain("which one apack reads isn't recorded");
+      expect(warning).toContain(
+        `"demo-pack" may not load: it was built with a newer version of apack (format ${PACK_SNAPSHOT_FORMAT + 1})`,
+      );
+      expect(warning).toContain("Which format apack reads isn't recorded");
     } finally {
       warn.mockRestore();
     }
@@ -847,7 +849,7 @@ describe('installPackFromLocal (pack layout path)', () => {
   it('refuses a pack the host version does not satisfy', async () => {
     await expect(
       installPackFromLocal(builtPack({ hostVersion: '>=99.0.0' }), path.join(tmp, 'packs'), { hostVersion: '0.3.14' }),
-    ).rejects.toThrow(/requires apack >=99\.0\.0; this is 0\.3\.14/);
+    ).rejects.toThrow(/requires apack >=99\.0\.0, and this is version 0\.3\.14/);
   });
 
   it('accepts prerelease hosts within range', async () => {
@@ -973,7 +975,7 @@ describe('installPackFromGitHub', () => {
     const { name } = await mockRelease(null);
 
     await expect(installPackFromGitHub('acme/pack@v1.2.3', path.join(tmp, 'packs'))).rejects.toThrow(
-      `Release v1.2.3 of acme/pack has no ${name}.sha256; attach one to the release, or install with a checksum you know`,
+      `Release v1.2.3 of acme/pack has no ${name}.sha256, so the download can't be verified. Attach one to the release, or install the pack with a checksum you know.`,
     );
     expect(fs.existsSync(path.join(tmp, 'packs'))).toBe(false);
   });
@@ -987,7 +989,7 @@ describe('installPackFromGitHub', () => {
   it('refuses a checksum file that holds something else', async () => {
     await mockRelease('not a checksum');
 
-    await expect(installPackFromGitHub('acme/pack', path.join(tmp, 'packs'))).rejects.toThrow(/doesn't hold a sha256 checksum/);
+    await expect(installPackFromGitHub('acme/pack', path.join(tmp, 'packs'))).rejects.toThrow(/doesn't contain a SHA-256 checksum/);
   });
 });
 
@@ -1028,7 +1030,7 @@ describe('uninstallPack', () => {
     fs.mkdirSync(path.join(packsDir, 'demo-pack'), { recursive: true });
 
     await expect(uninstallPack(packId, packsDir, { installedPacksFile: path.join(tmp, 'installed-packs.json') })).rejects.toThrow(
-      `"${packId}" is not a pack id`,
+      `"${packId}" isn't a pack ID`,
     );
     expect(fs.existsSync(path.join(packsDir, 'demo-pack'))).toBe(true);
   });

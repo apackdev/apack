@@ -15,7 +15,7 @@
       <Select v-model="status" label="Status" hide-label size="sm" class="w-36 shrink-0" :options="statuses" />
       <slot name="actions" />
     </header>
-    <Banner v-if="failure" tone="danger">Couldn’t save the thread: {{ failure }}</Banner>
+    <Banner v-if="failure" tone="danger">Couldn't save the thread: {{ failure }}</Banner>
     <slot name="notices" />
     <div class="min-h-0 flex-1 overflow-y-auto">
       <div class="mx-auto flex max-w-4xl flex-col gap-6 p-4">

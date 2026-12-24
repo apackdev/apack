@@ -9,7 +9,6 @@ import type { ProjectionDefinition } from '../framework/projections.ts';
 import type { FeatureRef } from '../ids/refs.ts';
 import type { CatalogPack } from '../framework/pack-catalog.ts';
 import type { BlockDefinition } from '../blocks/types.ts';
-import type { ContentWriter } from '../content/writers.ts';
 import type { ContentApplier } from '../utils/apply-types.ts';
 import type { SettingsCatalog } from '../framework/pack-settings.ts';
 import type { HelpCatalog } from '../framework/pack-help.ts';
@@ -53,8 +52,6 @@ export interface PackRegistryView extends PackExtensionsView {
   systemIds(): readonly FeatureRef[];
   /** The refs of every registered surface, the host's included */
   surfaceIds(): readonly FeatureRef[];
-  /** The content writers registered for an entity type */
-  contentWriters(entity: string): ContentWriter | undefined;
   /** Where a registered pack's build has the bundle of a worker */
   workerFile(packId: string, name: string): string;
   /** A registered pack's appliers */

@@ -105,6 +105,7 @@ export type PacksAsks = {
       directory: string;
       /** Per content entry, `null` for all of its items or the names of some. One that is not named is imported whole */
       include?: Record<string, string[] | null>;
+      /** What becomes of items that are there already: they are replaced, unless it says otherwise */
       mode?: 'keep-existing' | 'replace-on-collision' | 'wipe-and-replace';
     };
     answer: { result: Record<string, ImportResult>; errors: string[] };

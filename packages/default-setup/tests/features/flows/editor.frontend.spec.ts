@@ -110,9 +110,9 @@ describe('a flow', () => {
     expect(focused().textContent).toContain('Choose a branch');
     await press('Enter');
     await settle();
-    expect(focused()).toBe(field('Name of branch 1'));
-    await write(field('Name of branch 1'), 'Ana');
-    tabTo('combobox', 'What is compared');
+    expect(focused()).toBe(field('Branch 1 name'));
+    await write(field('Branch 1 name'), 'Ana');
+    tabTo('combobox', 'Value to compare');
     await pick('by');
     tabTo('textbox', 'Compared with');
     await write(field('Compared with'), 'Ana');
@@ -162,7 +162,7 @@ describe('a flow', () => {
     shell.sendToSurface('flows', { type: 'NAVIGATE_BACK' });
     await settle();
     await open('New flow');
-    await settles(() => expect(focused()).toBe(card('Nothing starts it yet')));
+    await settles(() => expect(focused()).toBe(card('Trigger not set')));
   });
 
   it('is made while another is open, which keeps what was changed in it', async () => {
@@ -207,7 +207,7 @@ describe('a flow', () => {
     byRole('button', 'Compare').click();
     await settle();
     expect(window.document.querySelector('pre')!.textContent).toContain('"label": "Theirs"');
-    byRole('button', 'Go on with mine').click();
+    byRole('button', 'Keep mine').click();
     await settle();
     expect(field('Name').value).toBe('Ours');
     byRole('button', 'Save').click();
@@ -215,7 +215,7 @@ describe('a flow', () => {
 
     await write(field('Name'), 'Ours again');
     await theirs('Theirs again');
-    byRole('button', 'Take what is there').click();
+    byRole('button', 'Use saved version').click();
     await settle();
     expect(field('Name').value).toBe('Theirs again');
     expect(page()).not.toContain('This flow was changed somewhere else');
@@ -240,10 +240,10 @@ describe('a flow', () => {
     await settles(() => byRole('button', 'Changes').click());
     await settle();
     expect(window.document.querySelector('pre')!.textContent).toContain('"label": "Answer the door"');
-    expect(field('Beside what the app ships now: after').value).toContain('"label": "Answer it"');
-    byRole('button', 'Back to the steps').click();
+    expect(field('Compared with the built-in version: after').value).toContain('"label": "Answer it"');
+    byRole('button', 'Back to steps').click();
 
-    await choose(byRole('button', 'More'), 'Reset…');
+    await choose(byRole('button', 'More actions'), 'Reset…');
     await settles(() => expect(byId({ id: ANSWER })).toMatchObject({ origin: 'shipped' }));
     expect(prompts.confirmations).toHaveLength(1);
     await settles(() => expect(field('Name').value).toBe('Answer the door'));
@@ -323,14 +323,14 @@ describe('the steps', () => {
     await openPage('flows');
     await add('Mine', { id: 'note', type: 'action', action: 'my-pack/note' });
     await open('Mine');
-    const problem = () => window.document.querySelector('[role="img"][aria-label*="is needed"]')?.getAttribute('aria-label');
-    expect(problem()).toBe('"Title" is needed');
+    const problem = () => window.document.querySelector('[role="img"][aria-label*="is required"]')?.getAttribute('aria-label');
+    expect(problem()).toBe('"Title" is required');
     card('Take a note').click();
     await settle();
-    expect(page()).toContain('"Title" is needed');
+    expect(page()).toContain('"Title" is required');
     await write(field('Title'), 'Hello');
     expect(problem()).toBeUndefined();
-    expect(page()).not.toContain('is needed');
+    expect(page()).not.toContain('is required');
   });
 
   it('are left as they are by the keys that undo what is typed in a field', async () => {
@@ -359,18 +359,18 @@ describe('the steps', () => {
     // Into the words, where the cursor is
     field('Title').focus();
     field('Title').setSelectionRange(5, 5);
-    byRole('button', 'Take it from before: Title').focus();
+    byRole('button', 'Use data from an earlier step for Title').focus();
     await pick('by');
     expect(field('Title').value).toBe('From {{ $.event.by }}!');
 
-    byRole('button', 'Take it from before: Body').focus();
+    byRole('button', 'Use data from an earlier step for Body').focus();
     await pick('by');
     expect(byRole('combobox', 'Body').textContent).toContain('By');
-    byRole('button', 'How it is taken from before: Body').click();
+    byRole('button', 'Actions for Body').click();
     await settle();
-    byRole('menuitemcheckbox', 'Use something else if it is missing').click();
+    byRole('menuitemcheckbox', 'Use another value if missing').click();
     await settle();
-    await write(field('If it is missing'), 'nobody');
+    await write(field('If missing'), 'nobody');
     await press('s', { ctrlKey: true });
     const [kept] = await settles(() => {
       expect(stepsOf(id)[0]).toHaveProperty('fallbacks');
@@ -401,7 +401,7 @@ describe('running it', () => {
     expect(states).toEqual(['Done', 'Failed']);
     expect(page()).toMatch(/noted: Ana.*No Ana \(line 1\)/);
     // What the chosen step answered is beside it, and its form is a press away
-    expect(page()).toMatch(/It answered.*noted\s*"Ana"/);
+    expect(page()).toMatch(/Output.*noted\s*"Ana"/);
     byRole('radio', 'Step').click();
     await settle();
     expect(byRole('combobox', 'Title')).toBeTruthy();
@@ -420,7 +420,7 @@ describe('running it', () => {
     await press('Enter', { ctrlKey: true });
     await settles(() => expect(page()).toContain('Waiting'));
     byRole('button', 'Stop').click();
-    await settles(() => expect(byRole('status', page().match(/Stopped.*?Open this run/)?.[0] ?? '')).toBeTruthy());
+    await settles(() => expect(byRole('status', page().match(/Stopped.*?Open run/)?.[0] ?? '')).toBeTruthy());
   });
 
   it('shows one of the runs before on the cards', async () => {
@@ -436,10 +436,10 @@ describe('running it', () => {
       () => window.document.querySelector<HTMLElement>('aside li button') ?? expect.unreachable(`No run: ${page()}`),
     );
     run.click();
-    await settles(() => expect(page()).toMatch(/Done Someone rang · Today.*Open this run/));
+    await settles(() => expect(page()).toMatch(/Done Someone rang · Today.*Open run/));
     expect(window.document.querySelector('[aria-keyshortcuts] .text-fg-muted.text-xs')!.textContent).toBe('3');
-    byRole('button', 'Hide this run').click();
+    byRole('button', 'Hide run').click();
     await settle();
-    expect(page()).not.toContain('Open this run');
+    expect(page()).not.toContain('Open run');
   });
 });

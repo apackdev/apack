@@ -59,7 +59,8 @@ import pack from '../pack.ts';
 
 await setupPackTests({ pack });
 `,
-  'tests/memos.spec.ts': `import { importContent, startApp } from '@apackdev/testing/harness';
+  'tests/memos.spec.ts': `import { createRequire } from 'node:module';
+import { importContent, startApp } from '@apackdev/testing/harness';
 import { expect, it } from 'vitest';
 import { settingsOf } from '#generated/settings.ts';
 
@@ -85,6 +86,12 @@ it('writes the content it ships', async () => {
   const app = await startApp();
   expect(await app.watchView('memos', 'titles').next()).toMatchObject({ value: ['- Shipped'] });
 });
+
+it('is set up without a compiler, which every file of the tests would load again', () => {
+  const packages = Object.keys(createRequire(import.meta.url).cache).map((file) => file.split('/node_modules/').at(-1).split('/')[0]);
+  expect(packages).toContain('ajv');
+  expect(packages).not.toContain('typescript');
+});
 `,
 };
 
@@ -95,6 +102,6 @@ it('tests what a pack defines: its commands, views, settings and content', async
   expect(await callCli(root, 'codegen')).toMatchObject({ code: 0 });
   // inherent: runs a pack's own vitest suite — the nested runner is the thing under test
   const { output } = await runCommand(process.execPath, [VITEST, 'run'], root, { env: { CI: '', NO_COLOR: '1' } });
-  expect(output).toMatch(/Tests\s+3 passed/);
+  expect(output).toMatch(/Tests\s+4 passed/);
   expect(fs.existsSync(path.join(root, 'dist'))).toBe(false);
 });

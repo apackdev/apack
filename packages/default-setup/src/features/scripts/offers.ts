@@ -14,5 +14,5 @@ export const palette = [
   { id: 'run', title: 'Run this script', when: 'at.Script', shortcut: 'cmd+enter', event: run('run') },
   { id: 'save', title: 'Save this script', when: 'at.Script', shortcut: 'cmd+s', event: run('save') },
   { id: 'import', title: 'Import scripts', event: run('import') },
-  { id: 'export', title: 'Export every script', event: run('export') },
+  { id: 'export', title: 'Export all scripts', event: run('export') },
 ] as const satisfies readonly PaletteEntry[];

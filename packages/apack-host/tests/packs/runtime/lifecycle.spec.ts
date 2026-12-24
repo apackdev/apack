@@ -97,7 +97,7 @@ describe('a pack that is switched on', () => {
 
   it('is no pack at all without a folder', () => {
     expect(activate()).toBe(false);
-    expect(registry.loadProblem(ID)).toContain('pack directory not found');
+    expect(registry.loadProblem(ID)).toContain('its folder is missing');
     expect(told()).toEqual([]);
   });
 });

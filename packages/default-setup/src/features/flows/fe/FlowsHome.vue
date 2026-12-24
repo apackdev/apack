@@ -3,7 +3,7 @@
     <header class="flex h-header shrink-0 items-center gap-2 border-b border-line px-3">
       <Segmented
         :model-value="section"
-        label="What to list"
+        label="Show"
         hide-label
         size="sm"
         :options="SECTIONS"

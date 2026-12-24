@@ -20,7 +20,7 @@ vi.mock('#generated/fe.ts', async (load) => ({
 }));
 
 const isThere = { ok: true, value: { program: '/bin/agent', account: 'user@example.com' } };
-const isNot = { ok: false, failure: { kind: 'not-there', message: 'Codex was not found at "codex"' } };
+const isNot = { ok: false, failure: { kind: 'not-there', message: `Codex wasn't found at "codex"` } };
 let prompts: ReturnType<typeof fakePrompts>;
 
 beforeEach(() => {
@@ -80,7 +80,7 @@ it('imports nothing of a folder that was let go of again', async () => {
 it('says how an agent that is not there is installed, and goes on with the one that is', async () => {
   run.check.mockImplementation(async ({ agent }) => (agent === 'codex' ? isNot : isThere));
   await open();
-  expect(says()).toContain('Codex was not found at "codex"');
+  expect(says()).toContain(`Codex wasn't found at "codex"`);
   expect(says()).toContain('install-codex');
   expect(document.querySelector('[role="radiogroup"]')).toBeNull();
   await press('button', 'Start');

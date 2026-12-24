@@ -4,17 +4,15 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { byRole, fakeSettings, mount, startFeTestRuntime, stopFeTestRuntime, unmountAll } from '@apackdev/sdk/testing/fe';
 import AgentsSettings from '#features/agents/fe/AgentsSettings.vue';
 
-const { check } = vi.hoisted(() => ({ check: vi.fn() }));
+const { check, agents } = vi.hoisted(() => ({
+  check: vi.fn(),
+  agents: { now: {} as { data?: unknown; error?: string; refresh?: () => void } },
+}));
 vi.mock('#generated/fe.ts', async (load) => ({
   ...(await load<object>()),
   useFeature: () => ({
     view: {
-      agents: () => ({
-        data: [
-          { id: 'claude-code', name: 'Claude Code', install: 'install-claude', signIn: 'claude login' },
-          { id: 'codex', name: 'Codex', install: 'install-codex', signIn: 'codex login' },
-        ],
-      }),
+      agents: () => agents.now,
       newThread: () => ({ data: { agent: 'claude-code', plan: false } }),
     },
     run: { check },
@@ -31,6 +29,12 @@ async function open(stored: Record<string, unknown>) {
 }
 
 beforeEach(() => {
+  agents.now = {
+    data: [
+      { id: 'claude-code', name: 'Claude Code', install: 'install-claude', signIn: 'claude login' },
+      { id: 'codex', name: 'Codex', install: 'install-codex', signIn: 'codex login' },
+    ],
+  };
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   check.mockReset().mockResolvedValue({ ok: true, value: { program: '/bin/codex', account: 'user@example.com' } });
 });
@@ -51,21 +55,32 @@ function write(into: HTMLInputElement, text: string) {
 
 it('says that the one used last is taken, once the one that was chosen is turned off', async () => {
   const stored = await open({ defaultAgent: 'codex', oneOffAgent: 'codex' });
-  expect(byRole('combobox', 'Agent of new threads').textContent).toContain('Codex');
+  expect(byRole('combobox', 'Agent for new threads').textContent).toContain('Codex');
 
   inside('Codex', '[role="switch"]').click();
   await vi.runAllTimersAsync();
 
-  expect(byRole('combobox', 'Agent of new threads').textContent).toContain('The one used last (Claude Code)');
-  expect(byRole('combobox', 'Agent of short answers').textContent).toContain('The one of new threads (Claude Code)');
+  expect(byRole('combobox', 'Agent for new threads').textContent).toContain('Last used (Claude Code)');
+  expect(byRole('combobox', 'Agent for short answers').textContent).toContain('Same as new threads (Claude Code)');
   // It is the one again as soon as it can be chosen again
   expect(stored()).toMatchObject({ defaultAgent: 'codex', agents: { codex: { off: true } } });
+});
+
+it('says why the agents can’t be shown, and offers no choice among none', async () => {
+  const refresh = vi.fn();
+  agents.now = { error: 'The database is closed', refresh };
+  await open({ defaultAgent: 'codex' });
+
+  expect(document.querySelector('[role="alert"]')?.textContent).toContain('The database is closed');
+  expect(document.querySelector('[role="combobox"]')).toBeNull();
+  byRole('button', 'Try again').click();
+  expect(refresh).toHaveBeenCalledOnce();
 });
 
 it('leaves one that can be chosen, and says why', async () => {
   await open({ agents: { codex: { off: true } } });
   expect(inside('Claude Code', '[role="switch"]').matches(':disabled')).toBe(true);
-  expect(agent('Claude Code').textContent).toContain('At least one has to be');
+  expect(agent('Claude Code').textContent).toContain('At least one agent must be enabled');
   expect(inside('Codex', '[role="switch"]').matches(':disabled')).toBe(false);
 });
 
@@ -99,7 +114,7 @@ it('looks for an agent where the user just wrote that it is', async () => {
   let lookedAt: unknown;
   check.mockImplementation(async () => {
     lookedAt = stored();
-    return { ok: false, failure: { kind: 'not-there', message: 'Codex was not found at "/opt/codex"' } };
+    return { ok: false, failure: { kind: 'not-there', message: `Codex wasn't found at "/opt/codex"` } };
   });
   write(field('Codex', 'Program'), '/opt/codex');
   byRole('button', 'Check Codex').click();
@@ -107,7 +122,7 @@ it('looks for an agent where the user just wrote that it is', async () => {
 
   expect(check).toHaveBeenCalledExactlyOnceWith({ agent: 'codex' });
   expect(lookedAt).toMatchObject({ agents: { codex: { program: '/opt/codex' } } });
-  expect(inside('Codex', '[role="status"]').textContent).toContain('Codex was not found at "/opt/codex"');
+  expect(inside('Codex', '[role="status"]').textContent).toContain(`Codex wasn't found at "/opt/codex"`);
   expect(agent('Codex').textContent).toContain('install-codex');
 
   // It was not looked for where the user writes that it is now

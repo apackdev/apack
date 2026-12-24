@@ -33,7 +33,7 @@ export async function runScript(
   const { kind, label, params } = script;
   const outer = around.getStore() ?? [];
   if (outer.length >= DEEPEST)
-    throw new Error(`Scripts can run each other ${DEEPEST} deep, and "${label}" is one more: ${outer.join(' → ')}`);
+    throw new Error(`Scripts can run each other up to ${DEEPEST} levels deep, and "${label}" is one level more: ${outer.join(' → ')}`);
   const source = `${kind}:${label}`;
   const scope: ScriptScope = {
     params: fitParams(params, given),

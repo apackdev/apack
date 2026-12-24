@@ -38,7 +38,7 @@ export function goOnWithGoal({ session: sessionId, thread, reply }: Turn): void 
     changeSession(sessionId, { goal: { ...goal, state: 'ended' } });
     chat.sendSystemMessage({
       threadId: thread,
-      text: `Stopped after ${goal.turns} turns towards the goal: ${goal.text}\nSay "/goal resume" to go on.`,
+      text: `Goal not reached after ${goal.turns} turns: ${goal.text}\nType "/goal resume" to continue.`,
     });
     return;
   }

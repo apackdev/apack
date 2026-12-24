@@ -86,7 +86,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
         'assistant: [denied]',
         'asked: ✗ Denied — one',
         'assistant: [denied]',
-        'asked: Cancelled — two',
+        'asked: Canceled — two',
       ]);
     });
 
@@ -128,11 +128,11 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       one.say('run make it then say done');
       await one.asked();
       one.say('recall');
-      expect(one.shown().slice(1)).toEqual(['assistant: [running]', 'asked: Cancelled — make it', 'user: (queued) recall']);
+      expect(one.shown().slice(1)).toEqual(['assistant: [running]', 'asked: Canceled — make it', 'user: (queued) recall']);
       await one.quiet();
       expect(one.shown().slice(1)).toEqual([
         'assistant: [denied]',
-        'asked: Cancelled — make it',
+        'asked: Canceled — make it',
         'user: recall',
         'assistant: I was told: run make it then say done | recall',
       ]);
@@ -147,7 +147,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       await one.quiet();
       expect(one.shown()).toEqual([
         'user: wait go then plan a house then say built',
-        'asked: Cancelled — Plan',
+        'asked: Canceled — Plan',
         'user: say something else',
         'assistant: something else',
       ]);
@@ -201,7 +201,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       const asked = await one.asked();
       work.fakes.release('wonder');
       await one.quiet();
-      expect(one.shown().slice(-2)).toEqual([expect.stringMatching(/^asked: Cancelled — /), 'assistant: blue it is']);
+      expect(one.shown().slice(-2)).toEqual([expect.stringMatching(/^asked: Canceled — /), 'assistant: blue it is']);
       const { props } = query.ids(asked.open.blockId).ofType('Block').pickOne(['props'])!;
       expect(props).toMatchObject({ closed: true });
     });
@@ -335,7 +335,7 @@ it('says how many questions it has where they are several, as the block shows ea
       return query.ids(messageId).ofType('Message').pickOne(['text'])!.text;
     });
   expect(asked('Which colour?')).toBe('Which colour?');
-  expect(asked('Which colour?', 'How big?')).toBe('It has 2 questions');
+  expect(asked('Which colour?', 'How big?')).toBe('The agent has 2 questions');
 });
 
 describe('a secret', () => {

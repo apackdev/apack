@@ -1,7 +1,7 @@
 <template>
   <div class="flex min-h-0 flex-col">
     <div class="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-line px-3 py-1.5 text-xs text-fg-subtle">
-      <span class="min-w-0 flex-1">{{ words }}. What is on the screen is what is marked in green.</span>
+      <span class="min-w-0 flex-1">{{ words }}. Your version is marked in green.</span>
       <slot />
     </div>
     <DiffEditor

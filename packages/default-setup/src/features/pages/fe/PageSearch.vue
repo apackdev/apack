@@ -40,7 +40,7 @@
           <Highlight v-if="page.text" :text="page.text" :ranges="page.textMarks" class="ml-5 mt-0.5 line-clamp-2 text-xs text-fg-muted" />
         </li>
       </ul>
-      <Banner v-else-if="search.error !== undefined" tone="danger" inset>Couldn’t search: {{ search.error }}</Banner>
+      <Banner v-else-if="search.error !== undefined" tone="danger" inset>Couldn't search: {{ search.error }}</Banner>
       <p v-else-if="isAnswered" class="px-2 py-6 text-center text-sm text-fg-muted">
         {{ text.trim() ? `Nothing matches “${text.trim()}”` : `No page is tagged “${tag}”` }}
       </p>

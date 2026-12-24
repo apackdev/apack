@@ -29,13 +29,13 @@ export interface AppState {
   /** The app version the data was last migrated to; absent until the first migrations run records it */
   version?: string;
   /**
-   * Each external pack's version its migrations last ran to, by pack id.
+   * The version that each pack's own migrations last ran to, by pack id, for the packs that have any.
    *
    * Kept when the pack is uninstalled, as its applied content is: these say what has been done to the
    * data, and uninstalling a pack deletes its directory, not its entities. Forgetting them would run a
    * reinstalled pack's migrations again over data they have already moved. A pack reinstalled at the
-   * version it was therefore neither migrates nor re-applies — `services.appData` re-imports its content
-   * if the entities really are gone.
+   * version it was therefore neither migrates nor re-applies. If its entities really are gone, "Import pack
+   * content" in Settings brings back those that it ships.
    */
   packVersions: Record<string, string>;
   /**

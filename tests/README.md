@@ -9,7 +9,6 @@ that need a built application or external pack projects.
 | `e2e/ui/` | Rendered behavior that needs Electron | `npm run test:e2e -- ui/<spec>` |
 | `e2e/app-integration/` | Real process, API, filesystem and transport boundaries | `npm run test:e2e -- app-integration/<spec>` |
 | `acceptance/external-pack/` | The fixture packs built and checked, then run in the application | `npm run test:external-pack` |
-| `acceptance/pack-dev/` | CLI supervisor, watcher and frontend integration | The app-acceptance workflow |
 | `packs/` | Executable fixture pack projects, including their own tests | Through the acceptance commands |
 
 Use the cheapest boundary that proves the behavior. Package logic belongs in its package suite;

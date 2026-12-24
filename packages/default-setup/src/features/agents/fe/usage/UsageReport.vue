@@ -1,11 +1,11 @@
 <template>
   <EmptyState
     v-if="usage.total.turns === 0"
-    :title="`No agent has worked in the last ${usage.days.length} days`"
-    text="What their turns take is counted here."
+    :title="`No usage in the last ${usage.days.length} days`"
+    text="Tokens and cost appear here once an agent has worked."
   />
   <div v-else class="space-y-6 @container">
-    <p class="text-xs text-fg-muted">The last {{ usage.days.length }} days. What was deleted or taken back isn't counted.</p>
+    <p class="text-xs text-fg-muted">The last {{ usage.days.length }} days, without deleted threads and reverted turns.</p>
 
     <dl class="grid grid-cols-2 gap-x-4 gap-y-4 @lg:grid-cols-4">
       <div v-for="fact in facts" :key="fact.name">
@@ -18,22 +18,22 @@
     <section :aria-labelledby="`${id}-days`">
       <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
         <h4 :id="`${id}-days`" class="text-sm font-medium">By day</h4>
-        <Segmented v-model="shown" label="What the columns show" hide-label size="sm" :options="measures" />
+        <Segmented v-model="shown" label="Show" hide-label size="sm" :options="measures" />
       </div>
       <UsageChart :days="columns" :format="MEASURES[shown].format" :is-whole="shown !== 'cost'" />
-      <Disclosure label="As a table" class="-mx-3 mt-2">
-        <div class="px-3"><UsageTable caption="What the agents took each day" of="Day" :rows="days" /></div>
+      <Disclosure label="Show as table" class="-mx-3 mt-2">
+        <div class="px-3"><UsageTable caption="Usage by day" of="Day" :rows="days" /></div>
       </Disclosure>
     </section>
 
     <section :aria-labelledby="`${id}-agents`">
       <h4 :id="`${id}-agents`" class="mb-1 text-sm font-medium">By agent</h4>
-      <UsageTable caption="What each agent took" of="Agent" :rows="agents" />
+      <UsageTable caption="Usage by agent" of="Agent" :rows="agents" />
     </section>
 
     <section :aria-labelledby="`${id}-threads`">
       <h4 :id="`${id}-threads`" class="mb-1 text-sm font-medium">By thread</h4>
-      <UsageTable v-slot="{ row }" caption="What each thread took" of="Thread" :rows="threads">
+      <UsageTable v-slot="{ row }" caption="Usage by thread" of="Thread" :rows="threads">
         <Button variant="link" :aria-label="`Open ${row.name}`" @click="emit('openThread', row.sum.thread)">{{ row.name }}</Button>
       </UsageTable>
       <Button v-if="threads.length < usage.threads.length" variant="ghost" size="sm" class="-ml-2 mt-1" @click="showsAll = true">
@@ -112,7 +112,7 @@ const facts = computed(() => {
     { name: 'Tokens read', value: formatTokens(total.read), about: `${formatTokens(total.cached)} from the cache` },
     { name: 'Tokens written', value: formatTokens(total.written) },
     total.costed > 0
-      ? { name: 'Cost', value: formatCost(total.cost), about: reported ? `as reported, ${reported}` : 'as the agents reported it' }
+      ? { name: 'Cost', value: formatCost(total.cost), about: reported ? `as reported, ${reported}` : 'as reported by the agents' }
       : { name: 'Cost', value: '–', about: 'not reported by any agent' },
   ];
 });

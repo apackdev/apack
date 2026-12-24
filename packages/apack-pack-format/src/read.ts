@@ -101,7 +101,7 @@ function helpProblems(help: readonly HelpDocument[], features: readonly string[]
 export interface SnapshotFormatMismatch {
   /** Written by a newer apack than reads it: then an older build of the same pack may still do */
   newer: boolean;
-  /** `its snapshot is format 2, written by a newer apack CLI (SDK 0.4.0)` */
+  /** `it was built with a newer version of apack (format 2, SDK 0.4.0)` */
   problem: string;
 }
 
@@ -113,9 +113,9 @@ export function _snapshotFormatMismatch(
   const { format, sdkVersion } = (typeof snapshot === 'object' && snapshot !== null ? snapshot : {}) as Record<string, unknown>;
   if (format === readerFormat) return undefined;
   const newer = typeof format === 'number' && format > readerFormat;
-  const builtWith = typeof sdkVersion === 'string' && sdkVersion ? ` (SDK ${sdkVersion})` : '';
+  const sdk = typeof sdkVersion === 'string' && sdkVersion ? `, SDK ${sdkVersion}` : '';
   return {
     newer,
-    problem: `its snapshot is format ${typeof format === 'number' ? format : '(none)'}, written by ${newer ? 'a newer' : 'an older'} apack CLI${builtWith}`,
+    problem: `it was built with ${newer ? 'a newer' : 'an older'} version of apack (${typeof format === 'number' ? `format ${format}` : 'no format'}${sdk})`,
   };
 }

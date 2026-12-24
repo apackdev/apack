@@ -1,16 +1,9 @@
 import type { Value } from '@apackdev/state';
 import type { SurfaceChrome, TrailClickEvent } from '@apackdev/sdk/fe';
-import { createLogger } from '@apackdev/sdk/logger';
-import type { SecretMetadata, SecretsStatus } from '@apackdev/sdk/services';
 import { hostState } from '../../../state.ts';
 import { createHelpContext, reduceHelp, type HelpContext, type HelpEvent } from './help.ts';
 
-const logger = createLogger('host/settings');
-
 export interface SettingsContext {
-  /** The stored API keys, without values */
-  secrets: SecretMetadata[];
-  secretsStatus: SecretsStatus | null;
   /** The page that is open: one of the app's own by its name, or the path of whose settings it shows (`openSettings`) */
   page: string;
   /** What is searched for in all of the settings, whose results are shown in place of the page */
@@ -18,7 +11,7 @@ export interface SettingsContext {
   help: HelpContext;
 }
 
-export type SettingsEvents = { type: 'PAGE.OPEN'; page: string } | { type: 'SEARCH'; query: string } | TrailClickEvent | HelpEvent;
+type SettingsEvents = { type: 'PAGE.OPEN'; page: string } | { type: 'SEARCH'; query: string } | TrailClickEvent | HelpEvent;
 
 type SettingsShape = {
   data: SettingsContext;
@@ -31,24 +24,15 @@ export const settingsChrome: SurfaceChrome<Value<SettingsShape>> = {
 /** The Settings surface's state */
 const settingsState = hostState<SettingsShape, SettingsEvents>()({
   data: {
-    secrets: [],
-    secretsStatus: null,
     page: 'application',
     query: '',
     help: createHelpContext(),
   },
   follows: (follow) => ({
-    secrets: follow('secrets', 'stored', {
-      updated: (update) => {
-        if (update.ok) return { data: { secrets: update.value.secrets, secretsStatus: update.value.status } };
-        logger.error(`The API keys can't be shown: ${update.failure.message}`);
-      },
-    }),
     help: follow('help', 'catalog', {
-      updated: (update, { data }) => {
-        if (update.ok) return { data: { help: { ...data.help, catalog: update.value, loading: false } } };
-        logger.error(`Help can't be shown: ${update.failure.message}`);
-      },
+      updated: (update, { data: { help } }) => ({
+        data: { help: { ...help, ...(update.ok ? { catalog: update.value, problem: undefined } : { problem: update.failure.message }) } },
+      }),
     }),
   }),
   on: {

@@ -1,5 +1,11 @@
 <template>
-  <EmptyState v-if="tree.data === null" class="h-full" :icon="History" title="This run is gone" text="What a flow did is kept for 30 days.">
+  <EmptyState
+    v-if="tree.data === null"
+    class="h-full"
+    :icon="History"
+    title="This run is no longer available"
+    text="Runs are kept for 30 days."
+  >
     <Button @click="emit('close')">All runs</Button>
   </EmptyState>
   <section v-else-if="tree.data" :aria-label="tree.data.label" class="flex h-full min-h-0 flex-col">
@@ -10,7 +16,7 @@
         {{ [startedOn, formatDateTime(tree.data.startedAt)].filter(Boolean).join(' · ') }}
       </span>
       <Button v-if="tree.data.status === 'active'" size="sm" :icon="Square" @click="stop({ run: id })">Stop</Button>
-      <Button v-if="flowId" size="sm" :icon="FlowIcon" @click="emit('open-flow', flowId)">Open the flow</Button>
+      <Button v-if="flowId" size="sm" :icon="FlowIcon" @click="emit('open-flow', flowId)">Open flow</Button>
     </header>
     <LoadState :of="tree" what="the run" />
     <div role="presentation" class="@container min-h-0 flex-1 overflow-y-auto" @keydown.esc="onEscape">

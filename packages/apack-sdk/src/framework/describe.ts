@@ -139,7 +139,7 @@ type Found = (module: FrontendModule) => void;
 type Take = (path: FilePath, at: string[], atStart?: 'atStart') => true;
 
 function describe({ definition, file }: Pack, { version, license }: PackPackage, found: Found): PackManifest {
-  const { id, name, description, hostVersion, features, settings, scripts, flows, content, contentWriters, migrations } = definition;
+  const { id, name, description, hostVersion, features, settings, scripts, flows, content, migrations } = definition;
   const { documents, help, dsl, textEditor } = definition;
   const takeFrom =
     (from: string | undefined): Take =>
@@ -160,7 +160,6 @@ function describe({ definition, file }: Pack, { version, license }: PackPackage,
     scripts: scripts?.map(describeScript),
     flows: flows?.map(({ id, label, description }) => ({ id, label, description })),
     content: each(content, describeContent),
-    contentWriters: namesOf(contentWriters),
     migrations: migrations && {
       pack: each(migrations.pack, (migration) => migration.description),
       app: each(migrations.app, (migration) => migration.description),

@@ -8,9 +8,6 @@ export type { MarkdownItem, MarkdownTreeOptions } from '@apackdev/sdk/build';
 
 const FRONTMATTER_RE = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)(?:\r?\n)?/;
 
-/** `-` becomes a space: `getting-started` reads as `getting started` */
-export { toDisplayName };
-
 /** Splits a markdown file into YAML frontmatter (YAML 1.2) and body */
 export function parseMarkdownFile(text: string, file = '<markdown>'): { frontmatter: Record<string, unknown>; body: string } {
   const match = text.match(FRONTMATTER_RE);

@@ -67,7 +67,7 @@ export class SpeechHelperProcess {
     // Once it has exited and every line it wrote is read
     child.on('close', (code, signal) => {
       console.log(`[SpeechHelper] Exited with code ${code}, signal ${signal}`);
-      gone(new Error('Voice input stopped before it was ready'));
+      gone(new Error('Speech recognition ended before it was ready'));
     });
     // A command written as it exits: the exit says so
     child.stdin.on('error', () => {});

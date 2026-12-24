@@ -1,6 +1,6 @@
 <template>
   <div v-if="typeof value === 'string'" class="relative min-h-6">
-    <p class="whitespace-pre-wrap break-words pr-8 text-sm" :class="value === '' && 'text-fg-subtle'">{{ value || 'An empty text' }}</p>
+    <p class="whitespace-pre-wrap break-words pr-8 text-sm" :class="value === '' && 'text-fg-subtle'">{{ value || 'Empty text' }}</p>
     <CopyButton v-if="value" :text="value" class="absolute right-0 top-0" />
   </div>
   <DataRenderer v-else :data="value" />

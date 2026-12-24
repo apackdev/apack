@@ -1,6 +1,7 @@
 // What the windows read of the agents, live.
 import { query } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
+import { inOneLine } from '#features/threads/one-line.ts';
 import { agentOfNewThreads, plansNext } from './defaults.ts';
 import { PROVIDERS, providerOf } from './providers/index.ts';
 import { sessionById, sessionsOf, turnsIn, turnsOf, turnsSince } from './repository.ts';
@@ -125,7 +126,8 @@ export const agentViews = {
         const agent = sessionById(session)!.provider;
         return requests.map(({ kind, messageId, blockId }) => {
           const message = query.ids(messageId).ofType('Message').pickOne(['text', 'timestamp']);
-          return { threadId: thread, topic, agent, kind, messageId, blockId, title: message?.text ?? '', since: message?.timestamp ?? 0 };
+          const title = inOneLine(message?.text ?? '');
+          return { threadId: thread, topic, agent, kind, messageId, blockId, title, since: message?.timestamp ?? 0 };
         });
       })
       .toSorted((a, b) => a.since - b.since),

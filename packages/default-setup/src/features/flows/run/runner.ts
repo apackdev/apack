@@ -214,11 +214,13 @@ function isMet(when: FlowCondition, data: FlowData): boolean {
 
 async function runFlow(step: RunFlowStep, data: FlowData, run: Run, id: string): Promise<unknown> {
   const flow = step.flow === undefined ? undefined : run.tools.flow(step.flow);
-  if (!flow) throw new Error(step.flow === undefined ? 'No flow was chosen' : 'The flow it runs is gone');
+  if (!flow) throw new Error(step.flow === undefined ? 'No flow is chosen' : 'The flow no longer exists');
   const trigger = step.trigger === undefined ? flow.triggers[0] : flow.triggers.find((own) => own.id === step.trigger);
-  if (!trigger) throw new Error(`"${flow.label}" has nothing to run`);
+  if (!trigger) throw new Error(`"${flow.label}" has no trigger to run`);
   if (run.flows.length >= DEEPEST) {
-    throw new Error(`Flows can run each other ${DEEPEST} deep, and "${flow.label}" is one more: ${run.flows.join(' → ')}`);
+    throw new Error(
+      `Flows can run each other up to ${DEEPEST} levels deep, and "${flow.label}" is one level more: ${run.flows.join(' → ')}`,
+    );
   }
   const payload = step.event === undefined ? data.event : resolveValue(step.event, data);
   return startRun(flow, trigger, { name: BY_HAND, payload }, run.tools, run.signal, { parentId: id, flows: run.flows }).ended;

@@ -12,7 +12,9 @@ export function ownCopy({ name, payload }: FlowEvent): unknown {
   } catch (error) {
     const { at, value } = findUncopied(payload, [], new Set());
     const kind = typeof value === 'object' ? Object.prototype.toString.call(value).slice('[object '.length, -1) : typeof value;
-    throw new Error(`"${name}" carries something that can't be copied: ${formatPath(['event', ...at])} (${kind})`, { cause: error });
+    throw new Error(`The data of "${name}" includes something that can't be copied: ${formatPath(['event', ...at])} (${kind})`, {
+      cause: error,
+    });
   }
 }
 

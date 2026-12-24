@@ -8,7 +8,7 @@ const wrong = (value: unknown, at: string, wanted: string): Error =>
   new Error(value === undefined ? `${at} is missing` : `${at} should be ${wanted}`);
 
 export const textAt: Check<string> = (value, at) => {
-  if (typeof value !== 'string') throw wrong(value, at, 'a text');
+  if (typeof value !== 'string') throw wrong(value, at, 'text');
   return value;
 };
 
@@ -28,7 +28,7 @@ export const idAt =
   (value, at) => {
     const id = nameAt(value, at);
     if (!isShippedId(id) && !(id.startsWith(`${type}-`) && id.length > type.length + 1)) {
-      throw new Error(`${at} should be "${type}-…", or "<pack>/<name>" for one that a pack ships`);
+      throw new Error(`${at} should be "${type}-…", or "<pack>/<name>" for one that comes with a pack`);
     }
     return id;
   };
@@ -73,11 +73,11 @@ export function objectsIn(text: string): Array<Record<string, unknown>> {
   try {
     value = JSON.parse(text);
   } catch {
-    throw new Error('It is not JSON');
+    throw new Error('Not valid JSON');
   }
   const items = Array.isArray(value) ? value : [value];
-  if (items.length === 0) throw new Error('It is empty');
-  return items.map((item, index) => objectAt(item, items.length === 1 ? 'It' : `Item ${index + 1}`));
+  if (items.length === 0) throw new Error('The list is empty');
+  return items.map((item, index) => objectAt(item, items.length === 1 ? 'The file' : `Item ${index + 1}`));
 }
 
 /** What a file of something called `label` is named, without its ending: `Greet a new thread` is `greet-a-new-thread` */

@@ -3,10 +3,10 @@
     <div class="flex min-w-0 items-start justify-between gap-4">
       <h4 class="truncate text-sm font-medium text-fg">{{ agent.name }}</h4>
       <Switch
-        label="Can be chosen"
+        label="Enabled"
         :model-value="!own.off"
         :disabled="isOnly"
-        :hint="isOnly ? 'At least one has to be.' : undefined"
+        :hint="isOnly ? 'At least one agent must be enabled.' : undefined"
         @update:model-value="(isOn) => keep({ off: !isOn })"
       />
     </div>
@@ -21,7 +21,7 @@
       <TextField
         class="min-w-60 flex-1"
         label="Program"
-        placeholder="Found by itself when empty"
+        placeholder="Found automatically"
         spellcheck="false"
         :model-value="typed.program ?? own.program ?? ''"
         @update:model-value="(program) => write({ program })"
@@ -62,7 +62,7 @@ const { value: own, change } = useSavedSetting<Own>(
   () => settings.value.value?.agents[agent.id] ?? {},
   async (value) => {
     const result = await settings.set({ path: ['agents', agent.id], value });
-    if (result.status === 'refused') notify({ kind: 'error', title: `${agent.name} was not changed`, text: result.problems.join('; ') });
+    if (result.status === 'refused') notify({ kind: 'error', title: `Couldn't change ${agent.name}`, text: result.problems.join('; ') });
     return result;
   },
 );

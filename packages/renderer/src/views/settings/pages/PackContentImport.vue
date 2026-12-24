@@ -2,7 +2,7 @@
   <TransferPanel
     kind="import"
     label="Import pack content"
-    help="Import a pack’s content from the runtime/content folder of its build."
+    help="Import a pack's content from the runtime/content folder of its build."
     :look="look"
     :action="`Import ${formatCount(count, 'item')}`"
     :action-disabled="count === 0"
@@ -10,10 +10,10 @@
   >
     <template #choose="{ found }">
       <p v-if="found.unavailable.length" class="text-xs text-warning">
-        Can’t be imported: {{ found.unavailable.map(inWords).join(', ') }}. The installed version of “{{ found.packId }}” doesn’t support
+        Can't be imported: {{ found.unavailable.map(inWords).join(', ') }}. The installed version of “{{ found.packId }}” doesn't support
         this content.
       </p>
-      <p v-if="Object.keys(found.content).length === 0" class="text-sm text-fg-muted">There’s nothing to import in this folder.</p>
+      <p v-if="Object.keys(found.content).length === 0" class="text-sm text-fg-muted">There's nothing to import in this folder.</p>
       <ul v-else class="divide-y divide-line rounded-md border border-line">
         <li v-for="(items, key) in found.content" :key="key">
           <div class="flex items-start gap-1 px-2 py-1.5">
@@ -68,7 +68,11 @@ import { askPacks } from '@/transport/packs';
 
 const MODES = [
   { value: 'keep-existing', label: 'Keep', hint: 'Items you already have stay as they are.' },
-  { value: 'replace-on-collision', label: 'Replace', hint: 'Items you already have are replaced by the imported ones.' },
+  {
+    value: 'replace-on-collision',
+    label: 'Replace',
+    hint: 'Items you already have are replaced by the imported ones, also those you changed or moved to the trash.',
+  },
   { value: 'wipe-and-replace', label: 'Delete all first', hint: 'All existing items of the selected types are deleted before the import.' },
 ] as const;
 

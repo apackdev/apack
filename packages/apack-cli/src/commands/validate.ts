@@ -191,7 +191,7 @@ function printReport({ root, manifest, status, diagnostics, skippedChecks, build
     console.log('Generated files: none. "apack pack build --codegen" writes them, for an editor and a typecheck to read.');
   }
   if (build.status === 'none') console.log('Build: none. Run "apack pack build".');
-  else if (build.status === 'stale') console.log(`Build: out of date, since ${build.problem}. Run "apack pack build".`);
+  else if (build.status === 'stale') console.log(`Build: out of date (${build.problem}). Run "apack pack build".`);
   else console.log(`Build: current${build.options.length > 0 ? ` (${build.options.join(' ')})` : ''}, revision ${build.revision}`);
   console.log(status === 'valid' ? '\n+ Pack is valid' : `\nValidation ${status}.`);
 }

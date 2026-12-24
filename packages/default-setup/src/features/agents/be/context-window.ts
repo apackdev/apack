@@ -23,7 +23,7 @@ export function noteWindow(id: IdOf, window: ContextWindow): void {
 function tellOf(threadId: IdOf, { percentage, tokens, max }: ContextWindow, reached: number): void {
   const text = [
     `Context window is ${percentage}% full (${inShort(tokens)} / ${inShort(max)} tokens).`,
-    ...(reached >= 90 ? ['Consider starting a new session soon.'] : []),
+    ...(reached >= 90 ? ['Type /compact to shorten the conversation, or start a new thread.'] : []),
   ].join(' ');
   const variant = reached >= 90 ? 'error' : reached >= 75 ? 'warning' : 'info';
   chat.sendSystemMessage({ threadId, text, blocks: [{ type: 'note', props: { label: 'Context window', content: text, variant } }] });

@@ -177,7 +177,7 @@ describe('importing files', () => {
       failure: { kind: 'unreadable', message: 'b.json: label is empty' },
     });
     expect(await ask('scripts', 'importFiles', { files: [{ name: 'c.json', text: '{' }] })).toMatchObject({
-      failure: { message: 'c.json: It is not JSON' },
+      failure: { message: 'c.json: Not valid JSON' },
     });
     expect(mine()).toEqual([]);
   });
@@ -212,11 +212,11 @@ describe('what scripts call', () => {
     expect(await services.scripts.run(SAY, { words: 'hi' })).toBe('Said hi');
     await answered(ask('scripts', 'change', { id: SAY, changes: { code: "return 'Mine ' + params.words;" } }));
     expect(await services.scripts.run('Say it', { words: 'hi' })).toBe('Mine hi');
-    await expect(services.scripts.run('Say it')).rejects.toThrow('"Words" is needed');
-    await expect(services.scripts.run('Sing')).rejects.toThrow('There is no script "Sing"');
+    await expect(services.scripts.run('Say it')).rejects.toThrow('"Words" is required');
+    await expect(services.scripts.run('Sing')).rejects.toThrow('There is no script named "Sing"');
     await answered(ask('scripts', 'duplicate', { id: SAY }));
     await answered(ask('scripts', 'change', { id: mine()[0]!.id, changes: { label: 'Say it' } }));
-    await expect(services.scripts.run('Say it', { words: 'hi' })).rejects.toThrow('Several scripts are called "Say it"');
+    await expect(services.scripts.run('Say it', { words: 'hi' })).rejects.toThrow('Several scripts are named "Say it"');
   });
 
   it('reads and writes the app’s data, each write kept or, in one unit, all or none', () => {

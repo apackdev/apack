@@ -42,7 +42,7 @@ export function slash({ name, text, references, ...where }: SlashArgs, scope: Co
     emitFlowEvent('user.command', { command: name, text, threadId: thread, messageId, agent, plan, ...(references && { references }) });
     afterCommit(() => {
       carryOut(name, text, place, scope.client).catch((error: unknown) => {
-        reportError({ error, title: `/${name} could not be carried out`, source: 'agents', entityId: thread });
+        reportError({ error, title: `Couldn't run /${name}`, source: 'agents', entityId: thread });
       });
     });
     return { threadId: thread, messageId, started };
@@ -55,14 +55,14 @@ async function carryOut(name: string, text: string, { thread, session, agent }: 
   const { usage, run } = commands[name];
   const say = createAnswer(thread);
   const show = (threadId: IdOf) => {
-    if (client) sendToWindow(client, 'threads', { type: 'SHOW_THREAD', threadId });
+    if (client) sendToWindow(client, 'threads', { type: 'OPEN_THREAD_CHAT', threadId });
     else broadcast('threads', { type: 'SHOW_THREAD', threadId });
   };
   try {
     const answer = await run(text, { thread, session, meanwhile: say, show, signal: untilStopped() });
     if (answer) say(answer);
   } catch (error) {
-    say(error instanceof NotItsUsage ? `It is \`/${name} ${usage}\`.` : `⚠️ /${name}: ${errorMessage(error)}`);
+    say(error instanceof NotItsUsage ? `Usage: \`/${name} ${usage}\`` : `⚠️ /${name}: ${errorMessage(error)}`);
   }
 }
 

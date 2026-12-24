@@ -64,7 +64,7 @@ preferences follow the SDK `AppSettings` contract at `app`, with host-owned defa
 
 Default surface is Threads.
 
-Frontend components don't render untrusted text as markup: script injected into the app window reaches everything it can, the backend included. Markdown renders in a Tiptap viewer (`mode="viewer" variant="chat"`, which renders no raw HTML); `v-html` takes only the output of a function that escapes its input (`escapeHtml` from `@apackdev/sdk/utils/pure`, as `highlightSearchTerm` and `highlightMatches` do).
+Frontend components don't render untrusted text as markup: script injected into the app window reaches everything it can, the backend included. Markdown renders in a Tiptap viewer (`mode="viewer" variant="chat"`, which renders no raw HTML), and no component uses `v-html`.
 
 ## Systems
 
@@ -413,9 +413,10 @@ Logging and scripts:
 ## Tests
 
 The Vitest config has two projects. Ordinary specs use the backend harness and stub Vue files.
-`*.frontend.spec.ts` specs compile real Vue components in jsdom, with no backend setup; bind their
-frontend ports explicitly using `startFeTestRuntime`. Both projects resolve published packages, and
-both retain the small-test bounds. Keep component tests here with their owning pack source.
+`*.frontend.spec.ts` specs compile real Vue components in jsdom. They start with no backend: bind their frontend ports with
+`startFeTestRuntime`, or draw over the backend itself, which `tests/setup.ts` brings when a spec imports it before anything
+of the pack (`tests/_support/{flows,threads}-window.ts` do). Both projects resolve published packages, and both retain the
+small-test bounds. Keep component tests here with their owning pack source.
 
 A spec's path under `tests/` mirrors the source it covers: `src/features/flows/run/engine.ts` is covered by
 `tests/features/flows/run/engine.spec.ts`. No directory names a level, a cost half or a history — which half a spec runs

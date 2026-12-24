@@ -1,5 +1,5 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { JSDOM } from 'jsdom';
 import { Editor } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import { Markdown } from 'tiptap-markdown';
@@ -38,7 +38,6 @@ function addType(name: string, svgElements?: Drawing) {
 }
 
 const editors: Editor[] = [];
-let dom: JSDOM;
 beforeEach(() => {
   packs = [];
   bindings = new Map();
@@ -62,23 +61,10 @@ beforeEach(() => {
     },
     packs: { referenceTypes: () => bindings } as never,
   });
-  dom = new JSDOM('<!doctype html><html><body></body></html>');
-  // Keep Node's TextEncoder/Uint8Array realm intact for the pack's esbuild harness.
-  for (const key of [
-    'window',
-    'document',
-    'DOMParser',
-    'HTMLElement',
-    'Node',
-    'MutationObserver',
-    'MouseEvent',
-    'getComputedStyle',
-  ] as const)
-    vi.stubGlobal(key, key === 'window' ? dom.window : dom.window[key]);
 });
 afterEach(() => {
   for (const editor of editors.splice(0)) editor.destroy();
-  dom.window.close();
+  document.body.replaceChildren();
   stopFeTestRuntime();
   expect(listeners.size).toBe(0);
   vi.unstubAllGlobals();

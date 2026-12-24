@@ -42,6 +42,8 @@ export class FakeModel {
     this.pushEditOperations(null, [{ range: { startColumn: end, endColumn: end }, text }]);
   }
   onDidChangeContent = (listener: () => void) => this.changed.add(listener);
+  /** Nothing here has colors, so none change */
+  onDidChangeTokens = () => ({ dispose() {} });
   onWillDispose = (listener: () => void) => this.disposing.add(listener);
   dispose() {
     this.disposing.forEach((listener) => listener());

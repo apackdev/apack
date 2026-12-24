@@ -106,12 +106,12 @@ export function createPackCatalog() {
     },
 
     /** Has a pack that comes with the program, always on. Throws when it doesn't fit beside the others */
-    declare(pack: Omit<CatalogEntry, 'enabled' | 'dir' | 'build'>): void {
-      const { id } = pack.manifest;
-      if (current.packs.some(({ manifest }) => manifest.id === id)) throw new Error(`Pack "${id}" is declared twice`);
+    declare({ manifest }: Pick<CatalogEntry, 'manifest'>): void {
+      if (current.packs.some((pack) => pack.manifest.id === manifest.id)) throw new Error(`Pack "${manifest.id}" is declared twice`);
       const installed = current.packs.filter(({ dir }) => dir !== undefined);
-      withPack(current.packs, { ...pack, enabled: true });
-      publish({ packs: [...own(), { ...pack, enabled: true }, ...installed] });
+      const declared = { manifest, enabled: true };
+      withPack(current.packs, declared);
+      publish({ packs: [...own(), declared, ...installed] });
     },
     withdraw(packId: string): void {
       publish({ packs: current.packs.filter(({ manifest, dir }) => dir !== undefined || manifest.id !== packId) });
