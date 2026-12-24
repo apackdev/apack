@@ -21,9 +21,11 @@
     <Segmented v-if="run" v-model="side" label="What to see of it" hide-label size="sm" :options="SIDES" />
     <RunResult v-if="run && side === 'result'" :key="run.id" :run="run" />
     <template v-else>
-      <ul v-if="problems.length > 0" class="m-0 flex list-none flex-col gap-1 rounded-md bg-warning/10 px-2.5 py-2 text-sm text-warning">
-        <li v-for="{ text } in problems" :key="text">{{ text }}</li>
-      </ul>
+      <Banner v-if="problems.length > 0" tone="warning" inset>
+        <ul class="flex flex-col gap-1">
+          <li v-for="{ text } in problems" :key="text">{{ text }}</li>
+        </ul>
+      </Banner>
       <div :ref="(element) => (form = element as HTMLElement | null)" class="flex flex-col gap-4">
         <TriggerForm v-if="trigger" :trigger="trigger" />
         <ActionForm v-else-if="step?.type === 'action'" :step="step" />
@@ -50,6 +52,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
+import Banner from '@apackdev/ui/design/Banner';
 import CopyButton from '@apackdev/ui/design/CopyButton';
 import IconButton from '@apackdev/ui/design/IconButton';
 import Menu from '@apackdev/ui/design/Menu';

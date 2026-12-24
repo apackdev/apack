@@ -38,16 +38,11 @@
     </header>
 
     <LoadState :of="script" what="the script" />
-    <p v-if="form.failure" role="alert" class="shrink-0 border-b border-line bg-danger/10 px-3 py-1.5 text-sm text-danger">
-      It wasn't saved. {{ form.failure.message }}
-    </p>
-    <div
-      v-if="isBehind && !isComparing"
-      class="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-line bg-info/10 px-3 py-1.5 text-sm text-info"
-    >
-      <span>The app ships a newer version than the one you began with.</span>
-      <Button size="sm" variant="ghost" tone="accent" @click="isComparing = true">Compare</Button>
-    </div>
+    <Banner v-if="form.failure" tone="danger">It wasn't saved. {{ form.failure.message }}</Banner>
+    <Banner v-if="isBehind && !isComparing" tone="info">
+      The app ships a newer version than the one you began with.
+      <template #actions><Button size="sm" @click="isComparing = true">Compare</Button></template>
+    </Banner>
 
     <div class="@container min-h-0 flex-1 overflow-y-auto">
       <div class="flex min-h-full flex-col @4xl:h-full @4xl:flex-row">
@@ -95,6 +90,7 @@
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
 import { Copy, Download, Ellipsis, GitCompare, Hash, Play, Square, SquareFunction } from 'lucide-vue-next';
 import { notify, useDraft, usePageCommands, usePlace } from '@apackdev/sdk/fe';
+import Banner from '@apackdev/ui/design/Banner';
 import Button from '@apackdev/ui/design/Button';
 import CodeEditor from '@apackdev/ui/design/CodeEditor';
 import EmptyState from '@apackdev/ui/design/EmptyState';

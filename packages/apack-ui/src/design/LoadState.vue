@@ -6,20 +6,16 @@
     </EmptyState>
     <Spinner v-else size="lg" :label="`Loading ${what}`" class="late my-10 text-fg-subtle" />
   </div>
-  <div
-    v-else-if="failed"
-    role="alert"
-    class="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 bg-danger/10 px-3 py-1.5 text-sm text-danger"
-    :class="inset ? 'mb-2 rounded-md' : 'border-b border-line'"
-  >
-    <span class="min-w-0 break-words">Couldn’t load {{ what }} again: {{ failed.error }}</span>
-    <Button v-if="canTryAgain" size="sm" variant="ghost" @click="tryAgain">Try again</Button>
-  </div>
+  <Banner v-else-if="failed" tone="danger" :inset="inset" :class="inset && 'mb-2'">
+    Couldn’t load {{ what }} again: {{ failed.error }}
+    <template v-if="canTryAgain" #actions><Button size="sm" @click="tryAgain">Try again</Button></template>
+  </Banner>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue';
 import { CircleAlert } from 'lucide-vue-next';
+import Banner from './Banner.vue';
 import Button from './Button.vue';
 import EmptyState from './EmptyState.vue';
 import Spinner from './Spinner.vue';

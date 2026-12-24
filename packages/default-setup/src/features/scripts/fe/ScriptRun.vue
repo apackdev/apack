@@ -12,9 +12,7 @@
     </p>
     <template v-else-if="ended">
       <p class="text-xs text-fg-subtle">{{ ended.words }} after {{ formatDuration(ended.took) }}</p>
-      <p v-if="ended.problem" role="alert" class="whitespace-pre-wrap break-words rounded-md bg-danger/10 px-2.5 py-2 text-sm text-danger">
-        {{ ended.problem }}
-      </p>
+      <Banner v-if="ended.problem" tone="danger" inset class="whitespace-pre-wrap">{{ ended.problem }}</Banner>
       <ResultValue v-else-if="'value' in ended" :value="ended.value" />
     </template>
   </div>
@@ -23,6 +21,7 @@
 <script setup lang="ts">
 import { computed, onScopeDispose, ref, shallowRef, useTemplateRef } from 'vue';
 import SchemaForm, { startOf } from '@apackdev/ui/components/SchemaForm';
+import Banner from '@apackdev/ui/design/Banner';
 import Kbd from '@apackdev/ui/design/Kbd';
 import Spinner from '@apackdev/ui/design/Spinner';
 import { formatDuration } from '@apackdev/ui/format';

@@ -40,7 +40,7 @@
           <Highlight v-if="page.text" :text="page.text" :ranges="page.textMarks" class="ml-5 mt-0.5 line-clamp-2 text-xs text-fg-muted" />
         </li>
       </ul>
-      <p v-else-if="search.error !== undefined" role="alert" class="px-2 py-1 text-sm text-danger">Couldn’t search: {{ search.error }}</p>
+      <Banner v-else-if="search.error !== undefined" tone="danger" inset>Couldn’t search: {{ search.error }}</Banner>
       <p v-else-if="isAnswered" class="px-2 py-6 text-center text-sm text-fg-muted">
         {{ text.trim() ? `Nothing matches “${text.trim()}”` : `No page is tagged “${tag}”` }}
       </p>
@@ -52,6 +52,7 @@
 <script setup lang="ts">
 import { computed, ref, useId, useTemplateRef, watch } from 'vue';
 import Badge from '@apackdev/ui/design/Badge';
+import Banner from '@apackdev/ui/design/Banner';
 import Highlight from '@apackdev/ui/design/Highlight';
 import SearchBox from '@apackdev/ui/design/SearchBox';
 import { useDebounce } from '@apackdev/ui/composables/useDebounce';

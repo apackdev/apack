@@ -6,7 +6,7 @@
       <Button :icon="Plus" @click="asked = {}">Install…</Button>
     </template>
 
-    <p v-if="problem" role="alert" class="break-words text-xs text-danger">{{ problem.title }}: {{ problem.text }}</p>
+    <Banner v-if="problem" tone="danger" inset>{{ problem.title }}: {{ problem.text }}</Banner>
     <LoadState inset :of="list" what="the packs" />
 
     <Section v-if="packs.length || coming.length" frame="lined">
@@ -53,6 +53,7 @@ import { computed, ref, shallowRef } from 'vue';
 import { Blocks, Ellipsis, Plus } from 'lucide-vue-next';
 import { HOST, type AppPackSourceSummary, type PackListView } from '@apackdev/host/fe';
 import { untypedUseView } from '@apackdev/sdk/fe';
+import Banner from '@apackdev/ui/design/Banner';
 import Button from '@apackdev/ui/design/Button';
 import EmptyState from '@apackdev/ui/design/EmptyState';
 import LoadState from '@apackdev/ui/design/LoadState';
