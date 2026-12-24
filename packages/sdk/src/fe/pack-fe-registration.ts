@@ -16,6 +16,8 @@ export interface PackFEFeature {
   settingsForm?: Component;
   /** The components its settings page has parts from, by the path the page's `layout` names each by */
   settingsParts?: Readonly<Record<string, Component>>;
+  /** What its settings page is listed with, where it has no surface whose icon that is */
+  settingsIcon?: Component;
   /** The role the feature plays */
   designation?: string;
   /** This pack's surface to open when the app starts; only a feature with a surface claims it */

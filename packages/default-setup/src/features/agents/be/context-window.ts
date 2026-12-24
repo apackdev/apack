@@ -3,6 +3,7 @@
 import { transact } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import * as chat from '#features/threads/be/services/chat.ts';
+import { formatTokens } from '../words.ts';
 import { changeSession, sessionById } from './repository.ts';
 import type { ContextWindow } from './types.ts';
 
@@ -22,14 +23,9 @@ export function noteWindow(id: IdOf, window: ContextWindow): void {
 
 function tellOf(threadId: IdOf, { percentage, tokens, max }: ContextWindow, reached: number): void {
   const text = [
-    `Context window is ${percentage}% full (${inShort(tokens)} / ${inShort(max)} tokens).`,
+    `Context window is ${percentage}% full (${formatTokens(tokens)} / ${formatTokens(max)} tokens).`,
     ...(reached >= 90 ? ['Type /compact to shorten the conversation, or start a new thread.'] : []),
   ].join(' ');
   const variant = reached >= 90 ? 'error' : reached >= 75 ? 'warning' : 'info';
   chat.sendSystemMessage({ threadId, text, blocks: [{ type: 'note', props: { label: 'Context window', content: text, variant } }] });
-}
-
-function inShort(count: number): string {
-  if (count >= 1_000_000) return `${(count / 1_000_000).toFixed(1)}M`;
-  return count >= 1000 ? `${(count / 1000).toFixed(1)}k` : String(count);
 }

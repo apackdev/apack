@@ -11,6 +11,7 @@ export const agents = defineFeature({
   description: 'Run coding agents such as Claude Code and Codex in your threads.',
   entities: { AgentSession, Turn },
   settings,
+  settingsIcon: 'Bot',
   settingsLayout: [
     {
       title: 'Coding agents',

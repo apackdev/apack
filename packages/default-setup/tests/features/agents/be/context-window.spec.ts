@@ -3,6 +3,7 @@ import { expect, it } from 'vitest';
 import { settles } from '@apackdev/sdk/testing';
 import { noteWindow } from '#features/agents/be/context-window.ts';
 import { removeThreadRows } from '#features/agents/be/repository.ts';
+import { formatTokens } from '#features/agents/words.ts';
 import { transact } from '#generated/ears.ts';
 import { threadQueries, threadCommands } from '#features/threads/be/repository/index.ts';
 import { agentsAtWork } from './_support/agents-at-work.ts';
@@ -21,11 +22,11 @@ it('is told once for each share it reaches, and from the start again once it is 
     return one.shown().slice(before);
   };
   expect(told(10)).toEqual([]);
-  expect(told(26)).toEqual(['system: Context window is 26% full (52.0k / 200.0k tokens).']);
+  expect(told(26)).toEqual([`system: Context window is 26% full (${formatTokens(52_000)} / ${formatTokens(200_000)} tokens).`]);
   expect(told(40)).toEqual([]);
-  expect(told(76)).toEqual(['system: Context window is 76% full (152.0k / 200.0k tokens).']);
+  expect(told(76)).toEqual([`system: Context window is 76% full (${formatTokens(152_000)} / ${formatTokens(200_000)} tokens).`]);
   expect(told(91)).toEqual([
-    'system: Context window is 91% full (182.0k / 200.0k tokens). Type /compact to shorten the conversation, or start a new thread.',
+    `system: Context window is 91% full (${formatTokens(182_000)} / ${formatTokens(200_000)} tokens). Type /compact to shorten the conversation, or start a new thread.`,
   ]);
   expect(told(95)).toEqual([]);
   expect(told(5)).toEqual([]);

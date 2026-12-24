@@ -22,10 +22,11 @@ export interface SurfaceFrontendBinding extends FrontendIdentity {
   readonly binding: Surface;
 }
 
-/** What a pack's frontend has for one settings page: a component that draws it all, or one for a part, by its path */
+/** What a pack's frontend has for one settings page: a component that draws it all, or one for a part, by its path, and an icon */
 interface SettingsPageComponents {
   readonly form?: PackComponent;
   readonly parts?: Readonly<Record<string, PackComponent>>;
+  readonly icon?: PackComponent;
 }
 
 /** The window's registered pack frontends */
@@ -41,6 +42,8 @@ export interface FePackRegistry extends FePackRegistryView {
   settingsForm(target: SettingsTarget): PackComponent | undefined;
   /** The component that a part of that page names by `path` */
   settingsPart(target: SettingsTarget, path: string): PackComponent | undefined;
+  /** What that page is listed with, where its feature has no surface whose icon that is */
+  settingsIcon(target: SettingsTarget): PackComponent | undefined;
 }
 
 const pageKey = (target: SettingsTarget): string => settingsTargetPath(target).join('/');
@@ -51,8 +54,7 @@ function partsOf(registration: PackFERegistration, { build, registrationId }: Fr
   const features = Object.entries(registration.features ?? {}).map(([id, feature]) => ({ ref: resolveName(id, packId), ...feature }));
   const bind = <T>(binding: T) => Object.freeze({ packId, build, binding });
   const byType = <T extends { type: string }>(parts: readonly T[] = []) => parts.map((part) => [part.type, bind(part)] as const);
-  const page = (target: SettingsTarget, form?: PackComponent, parts?: SettingsPageComponents['parts']) =>
-    [pageKey(target), { form, parts }] as const;
+  const page = (target: SettingsTarget, components: SettingsPageComponents) => [pageKey(target), components] as const;
   return {
     identity: Object.freeze({ build, registrationId }),
     surfaces: features.flatMap(({ ref, surface }) => {
@@ -62,9 +64,11 @@ function partsOf(registration: PackFERegistration, { build, registrationId }: Fr
     }),
     designations: features.flatMap(({ ref, designation }) => (designation ? [[designation, ref] as const] : [])),
     settingsPages: [
-      ...features.map(({ ref, settingsForm, settingsParts: parts }) => page({ kind: 'feature', featureRef: ref }, settingsForm, parts)),
+      ...features.map(({ ref, settingsForm: form, settingsParts: parts, settingsIcon: icon }) =>
+        page({ kind: 'feature', featureRef: ref }, { form, parts, icon }),
+      ),
       ...[...new Set([...Object.keys(settingsForms), ...Object.keys(settingsParts)])].map((groupId) =>
-        page({ kind: 'pack', packId, groupId }, settingsForms[groupId], settingsParts[groupId]),
+        page({ kind: 'pack', packId, groupId }, { form: settingsForms[groupId], parts: settingsParts[groupId] }),
       ),
     ],
     stepIcons: Object.entries(registration.steps ?? {}).map(([name, icon]) => [`${packId}/${name}`, icon] as const),
@@ -146,6 +150,7 @@ export function createFePackRegistry(): FePackRegistry {
     designation: (role) => tables.designations.get(role),
     settingsForm: (target) => tables.settingsPages.get(pageKey(target))?.form,
     settingsPart: (target, path) => tables.settingsPages.get(pageKey(target))?.parts?.[path],
+    settingsIcon: (target) => tables.settingsPages.get(pageKey(target))?.icon,
     stepIcon: (type) => tables.stepIcons.get(type),
     artifactBindings: () => tables.artifacts,
     blockBindings: () => tables.blocks,

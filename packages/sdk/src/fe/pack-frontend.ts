@@ -125,6 +125,7 @@ function featureRegistration(
     ...(surface && { surface: surfaceRegistration(resolveName(featureId, packId), surface, modules.surface ?? {}, has, icon) }),
     ...(surface?.default && { default: true }),
     ...(settings?.form && { settingsForm: has(modules.settings?.form, 'settings', 'form') }),
+    ...(settings?.icon && { settingsIcon: icon(settings.icon) }),
     ...(settings?.layout && { settingsParts: partsOf(settings.layout, modules.settings, (part) => has(part, 'settings', 'parts')) }),
     ...(references && { references: referencesRegistration(references, modules.references, has, icon) }),
   };

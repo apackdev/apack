@@ -147,14 +147,29 @@ drive('look at everything', async ({ app, appPage: page, electronApp }) => {
         opened.add(known);
         return true;
       };
-      let openers = (await page.evaluate(findOpeners)).filter(isNew);
+      // With the pointer over none of them: a row shows some of its buttons only under it, and has them in its menu too
+      const drawnNow = async () => {
+        await page.mouse.move(1, 1);
+        return page.evaluate(findOpeners);
+      };
+      let openers = (await drawnNow()).filter(isNew);
       const drawAgain = async () => {
         await again();
-        const drawn = await page.evaluate(findOpeners);
-        openers = openers.map((one) => drawn.find(({ kind }) => kind === one.kind) ?? one);
+        const drawn = await drawnNow();
+        // A row whose menu was open is a selected one now, and drawn as such
+        openers = openers.map(
+          (one) => drawn.find(({ kind }) => kind === one.kind) ?? drawn.find(({ by, name }) => by === one.by && name === one.name) ?? one,
+        );
       };
+      let hasLedAway = false;
       for (let index = 0; index < openers.length; index++) {
-        let opener = openers[index];
+        const opener = openers[index];
+        /** Once more, over a screen that is drawn anew where what was chosen before has led away from it, or covers it */
+        const openIt = async () => {
+          if (hasLedAway || !(await page.locator(openers[index].selector).isVisible())) await drawAgain();
+          hasLedAway = false;
+          return open(openers[index]);
+        };
         // Without the time of day some rows begin with, a picture has the same name in every run
         const name = opener.name.replace(/\d+:\d\d(:\d\d)?( [AP]M)?/g, '').trim();
         const words = opener.by === 'press' ? name.slice(0, 40) : `menu of ${name.slice(0, 24)}`;
@@ -164,11 +179,7 @@ drive('look at everything', async ({ app, appPage: page, electronApp }) => {
         const picture = `${on}, ${words}${time > 1 ? ` (${time})` : ''}`;
         let asking: string[] = [];
         await attempt(picture, async () => {
-          if (!(await page.locator(opener.selector).isVisible())) {
-            await drawAgain();
-            opener = openers[index];
-          }
-          if (!(await open(opener))) return;
+          if (!(await openIt())) return;
           const shown = (await page.locator(OPEN).last().innerText()) || picture;
           if (taken.has(shown) || !isWanted(picture)) return;
           taken.add(shown);
@@ -179,13 +190,14 @@ drive('look at everything', async ({ app, appPage: page, electronApp }) => {
         for (const row of asking)
           await attempt(`${picture}, ${row}`, async () => {
             const before = await page.locator(OPEN).count();
-            await open(opener);
+            await openIt();
             await page.getByRole('menuitem', { name: row }).click(SOON);
             await page
               .locator('[role="menu"]')
               .first()
               .waitFor({ ...SOON, state: 'detached' });
             if (await hasOpened(before, row)) await take(`${picture}, ${row}`);
+            else hasLedAway = true;
           });
       }
     };
@@ -195,6 +207,8 @@ drive('look at everything', async ({ app, appPage: page, electronApp }) => {
       const isSettings = at.startsWith('settings/');
       const goThere = async () => {
         await page.setViewportSize({ width, height: Math.round(width * 0.7) });
+        // In a corner with nothing under it: a row shows what can be done with it while the pointer is over it, and no longer
+        await page.mouse.move(1, 1);
         await app.sendEvent({ type: 'RESTORE_CHAT' });
         await app.sendEvent({ type: 'RESIZE_PANEL', panel: 'canvas', size: isSettings ? SHARE.settings : SHARE.surface });
         await arrive();

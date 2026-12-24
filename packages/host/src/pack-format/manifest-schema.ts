@@ -90,6 +90,7 @@ const settings = z.strictObject({
     )
     .optional(),
   form: yes,
+  icon: text.optional(),
 });
 
 const surface = z.strictObject({

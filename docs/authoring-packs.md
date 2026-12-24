@@ -360,7 +360,8 @@ A setting is declared, with its words and what it starts as, and **the app draws
 no form, and give no default anywhere else.
 
 - `settingsLayout` puts them in parts, one of which may be a component of yours for what fields can't draw;
-  `settingsForm` replaces the whole page.
+  `settingsForm` replaces the whole page. The page is listed with the icon of the surface, or without one with
+  `settingsIcon`.
 - A shortcut is no setting. It belongs to an entry of [the palette](#the-palette-the-search-and-what-needs-the-person),
   written `cmd+shift+p`, and the person changes it on the page Shortcuts of Settings.
 - The backend reads `settingsOf('scribbles').get()`, and a component has `useFeature('scribbles').settings`.

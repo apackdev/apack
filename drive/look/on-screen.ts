@@ -27,7 +27,9 @@ export function findOpeners(): Opener[] {
   const isReachable = (element: Element) => {
     const { left, top, width, height } = element.getBoundingClientRect();
     const on = document.elementFromPoint(left + width / 2, top + Math.min(height / 2, 12));
-    return width >= 4 && height >= 4 && on !== null && (element.contains(on) || on.contains(element));
+    // One that keeps its room and isn't there, as what a pinned row can't do, leaves its place to what it stands in
+    const isThere = getComputedStyle(element).visibility === 'visible';
+    return isThere && width >= 4 && height >= 4 && on !== null && (element.contains(on) || on.contains(element));
   };
   const classOf = (element: Element | null) => element?.getAttribute('class') ?? '';
   const openers: Opener[] = [];

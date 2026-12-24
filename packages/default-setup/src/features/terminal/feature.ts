@@ -9,6 +9,7 @@ export const terminal = defineFeature({
   description: 'Runs the terminals in Code and restores them when apack starts again.',
   entities: { Terminal },
   settings,
+  settingsIcon: 'Terminal',
   settingsLayout: [
     { fields: ['restore', 'confirmClose', 'closeOnTabClose', 'max', 'shellIntegration'] },
     { title: 'Cursor', fields: ['cursorStyle', 'cursorInactiveStyle', 'cursorBlink'] },
