@@ -352,11 +352,6 @@
       "types": "./dist/design/TextField.d.ts",
       "default": "./dist/design/TextField.js"
     },
-    "./design/ToastNotification": {
-      "@apackdev/source": "./src/design/ToastNotification.ts",
-      "types": "./dist/design/ToastNotification.d.ts",
-      "default": "./dist/design/ToastNotification.js"
-    },
     "./design/Tooltip": {
       "@apackdev/source": "./src/design/Tooltip.ts",
       "types": "./dist/design/Tooltip.d.ts",

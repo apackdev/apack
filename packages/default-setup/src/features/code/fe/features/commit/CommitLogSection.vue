@@ -16,7 +16,7 @@
       <Tooltip :text="path" side="right" repeats>
         <span class="min-w-0 flex-1 truncate">History of {{ path }}</span>
       </Tooltip>
-      <Button size="sm" variant="ghost" @click="send({ type: 'SHOW_ALL' })">Whole history</Button>
+      <Button size="sm" variant="ghost" @click="send({ type: 'SHOW_ALL' })">Show all commits</Button>
     </div>
     <Tree label="Commits" :nodes="found" :row-height="SECTION_ROW" :menu="(node) => (node ? actionsOf(node.data.commit) : [])">
       <!-- The lanes run between neighbours of the whole history. What a search finds and what changed one file are none -->
@@ -31,7 +31,7 @@
         </SectionRow>
       </template>
       <template #after="{ node }"><RowActions :actions="actionsOf(node.data.commit)" /></template>
-      <template #empty><p class="px-1.5 py-1 text-xs text-fg-muted">No commits match “{{ query.trim() }}”</p></template>
+      <template #empty><p class="px-1.5 py-1 text-xs text-fg-muted">Nothing matches “{{ query.trim() }}”</p></template>
     </Tree>
     <Button v-if="history?.data.nextPage && !words" size="sm" variant="ghost" class="mt-1" @click="send({ type: 'READ_MORE' })"
       >Load more</Button
@@ -47,7 +47,7 @@
     @update:open="send({ type: 'CANCEL_REWORD' })"
     @submit="reword"
   >
-    <Spinner v-if="rewording?.message === null" label="Loading its message…" />
+    <Spinner v-if="rewording?.message === null" label="Loading the message…" />
     <TextArea v-else v-model="newMessage" label="Commit message" hide-label :rows="5" data-testid="reword-message" />
     <p v-if="whyNotReworded" role="alert" class="mt-2 whitespace-pre-wrap break-words text-xs text-danger">{{ whyNotReworded }}</p>
   </Dialog>
@@ -134,12 +134,12 @@ function actionsOf({ hash, parents }: Commit): RowAction[] {
       ? [
           { label: 'Reword this commit', icon: Pencil, run: () => send({ type: 'START_REWORD', hash }) },
           {
-            label: 'Fold into the one before, whose message stays',
+            label: 'Squash into the previous commit, keeping its message',
             icon: FoldVertical,
             run: () => send({ type: 'REWRITE', hash, action: 'squash' }),
           },
           {
-            label: 'Drop this commit, keeping those after it',
+            label: 'Drop this commit',
             icon: Trash2,
             run: () => send({ type: 'REWRITE', hash, action: 'drop' }),
           },
@@ -150,7 +150,7 @@ function actionsOf({ hash, parents }: Commit): RowAction[] {
       ? []
       : [
           {
-            label: 'Pick this commit onto what is checked out',
+            label: 'Cherry-pick this commit',
             icon: Cherry,
             run: () => sendRemotes({ type: 'START_OPERATION', kind: 'cherry-pick', target: hash }),
           },
@@ -175,10 +175,10 @@ const tag = (hash: string) =>
 const revert = (hash: string) =>
   whenAnswered(
     confirmWrite(
+      `Revert commit ${hash.slice(0, 7)}?`,
+      'This creates a new commit that undoes its changes.',
       'Revert commit',
-      `Are you sure you want to revert commit ${hash.slice(0, 7)}? This will create a new commit that undoes the changes.`,
-      'Revert commit',
-      'Reverting the new commit brings the changes back.',
+      'To bring the changes back, revert the new commit.',
     ),
     () => send({ type: 'REVERT', hash }),
   );
@@ -186,17 +186,17 @@ const revert = (hash: string) =>
 const reset = (hash: string) =>
   whenAnswered(
     confirmWrite(
-      'Reset to commit',
-      `Reset the branch to ${hash.slice(0, 7)}? The commits after it leave the branch, and what they changed stays in the files, unstaged.`,
-      'Reset to commit',
-      'Undo puts the branch back where it was.',
+      `Reset the branch to ${hash.slice(0, 7)}?`,
+      'Later commits are removed from the branch. Their changes stay in your files, unstaged.',
+      'Reset branch',
+      'Undo moves the branch back.',
     ),
     () => send({ type: 'RESET_TO', hash }),
   );
 
 function copyHash(hash: string) {
   void window.electronAPI?.clipboard.writeText(hash);
-  notify({ kind: 'success', title: 'Copied', text: 'Commit hash copied to clipboard' });
+  notify({ kind: 'success', title: 'Commit hash copied' });
 }
 
 // The message a commit gets in place of its own, which is there to begin with once it was read. The dialog stays until

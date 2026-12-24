@@ -4,7 +4,7 @@
     <template v-if="help.kind === 'github'">
       <template v-if="github?.data.account">
         <p>
-          GitHub refused apack's sign-in as {{ github.data.account.login }} for this repository: it may need access the sign-in lacks, or an
+          GitHub didn't accept apack's sign-in as {{ github.data.account.login }} for this repository. It may need more access, or your
           organization's single sign-on. Sign out and in again in Settings → Code, then try again.
         </p>
         <Button size="sm" class="mt-1.5" data-testid="sign-in-try-again" :loading="remotes?.pending.signIn" @click="setUp"
@@ -13,20 +13,19 @@
       </template>
       <template v-else>
         <p class="mb-1.5">
-          Git has no sign-in for {{ help.host }}. Signing in to GitHub gives it one, for apack's git alone: your git settings stay as they
-          are.
+          Git isn't signed in to {{ help.host }}. Sign in to GitHub to use that sign-in for Git in apack. Your own Git settings don't
+          change.
         </p>
         <GitHubAccount />
       </template>
     </template>
     <p v-else-if="help.kind === 'ssh'">
-      {{ help.host }} refused the SSH key it was offered, or was offered none. Add your key to the SSH agent (<code class="text-fg"
-        >ssh-add</code
-      >), then try again.
+      {{ help.host }} didn't accept your SSH key, or didn't get one. Add your key to the SSH agent (<code class="text-fg">ssh-add</code>),
+      then try again.
     </p>
     <p v-else>
-      Git has no saved username and password for {{ help.host }}. Sign in to it once from a terminal, with a credential helper that keeps
-      what you enter, then try again.
+      Git has no saved sign-in for {{ help.host }}. Sign in once from a terminal, with a credential helper that saves your password, then
+      try again.
     </p>
   </div>
 </template>

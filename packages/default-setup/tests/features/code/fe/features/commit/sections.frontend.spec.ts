@@ -1,25 +1,13 @@
 // What the panel has under the changes: the log, the stashes and the worktrees, each folded until it is opened, with what
 // can be done with one of them. Which of the three are there is chosen in a menu.
 import { expect, it } from 'vitest';
-import { settle } from '@apackdev/sdk/testing/fe';
+import { byRole, settle } from '@apackdev/sdk/testing/fe';
 import type { StashEntry, WorktreeEntry } from '@apackdev/git';
 import { button, focused, input, press, pressMenuKey } from '../../../../../_support/page.ts';
 import { changeOf } from './_support/commit.ts';
-import {
-  buttonOf,
-  byTestId,
-  choose,
-  commitOf,
-  menuOf,
-  openPanel,
-  pressButton,
-  REPOSITORY,
-  row,
-  rows,
-  said,
-  saidBy,
-  writeIn,
-} from './_support/panel.ts';
+import { buttonOf, byTestId, choose, menuOf, pressButton, row, rows, said, saidBy, writeIn } from '../../_support/on-screen.ts';
+import { REPOSITORY } from '../../_support/panel.ts';
+import { commitOf, openPanel } from './_support/panel.ts';
 
 const stash = (index: number, message: string): StashEntry => ({
   index,
@@ -55,8 +43,8 @@ it('offers of a commit only what git can do with it, and more of one that is in 
   await openLog();
   expect(rows('Commits')).toEqual(['commit bbbbbbb2', 'commit aaaaaaa1', 'commit ccccccc3']);
 
-  const ANEW = ['Reword this commit', 'Fold into the one before, whose message stays', 'Drop this commit, keeping those after it'];
-  const ELSEWHERE = 'Pick this commit onto what is checked out';
+  const ANEW = ['Reword this commit', 'Squash into the previous commit, keeping its message', 'Drop this commit'];
+  const ELSEWHERE = 'Cherry-pick this commit';
   expect(await menuOf('Commits', 'commit aaaaaaa1')).toEqual(expect.arrayContaining(ANEW));
   await press('Escape');
   await settle();
@@ -70,7 +58,7 @@ it('resets to a commit only once that is confirmed, and shows it busy until it i
   buttonOf('Commits', 'commit aaaaaaa1', 'Reset to this commit').click();
   expect(h.asked(), 'asked first').not.toContain('resetToCommit');
   await settle();
-  expect(h.prompts.confirmations[0]!.text).toContain('Undo puts the branch back');
+  expect(h.prompts.confirmations[0]!.text).toContain('Undo moves the branch back');
   expect(h.latestAsk('resetToCommit').event).toMatchObject({ hash: 'aaaaaaa1' });
   const reset = () => buttonOf('Commits', 'commit aaaaaaa1', 'Reset to this commit');
   expect(reset().getAttribute('aria-busy')).toBe('true');
@@ -83,7 +71,7 @@ it('says of a revert that it can be taken back, and reverts nothing where the pe
   const h = await openLog();
   buttonOf('Commits', 'commit aaaaaaa1', 'Revert this commit').click();
   await settle();
-  expect(h.prompts.confirmations[0]!.text).toContain('Reverting the new commit brings the changes back.');
+  expect(h.prompts.confirmations[0]!.text).toContain('To bring the changes back, revert the new commit.');
   expect(h.prompts.confirmations[0]!.text).not.toContain("can't be undone");
   expect(h.asked()).not.toContain('revertCommit');
 });
@@ -128,7 +116,7 @@ it('opens to the history of a file asked for elsewhere, until all of it is asked
   expect(rows('Commits')).toEqual(['commit aaaaaaa1']);
   expect(saidBy('file-history')).toContain('History of src/a.ts');
 
-  await pressButton('Whole history');
+  await pressButton('Show all commits');
   await h.answer('readHistory', { commits: LOG, cursor: 'more' });
   expect(saidBy('file-history')).toBeUndefined();
   await pressButton('Load more');
@@ -148,7 +136,7 @@ it('finds commits by their words, author, hash or branch, in a box that Escape e
   expect(await find('head -> main')).toEqual(['commit bbbbbbb2']);
   expect(button('Commits').parentElement!.textContent).toContain('1/3');
   expect(await find('nobody')).toEqual([]);
-  expect(said()).toContain('No commits match “nobody”');
+  expect(said()).toContain('Nothing matches “nobody”');
 
   await press('Escape');
   await settle();
@@ -185,9 +173,9 @@ it('drops a stash, and clears them all, only once that is confirmed', async () =
   await pressButton('Stashes');
   buttonOf('Stashes', 'wip', 'Drop').click();
   await settle();
-  await pressButton('Clear all stashes');
+  await pressButton('Drop all stashes');
 
-  expect(h.prompts.confirmations.map(({ title }) => title)).toEqual(['Drop stash', 'Clear all stashes']);
+  expect(h.prompts.confirmations.map(({ title }) => title)).toEqual(['Drop this stash?', 'Drop all stashes?']);
   expect(h.asked()).not.toEqual(expect.arrayContaining(['dropStash']));
   expect(h.asked()).not.toEqual(expect.arrayContaining(['clearStashes']));
 });
@@ -290,7 +278,7 @@ it('goes to another worktree, and removes one that is neither the main one nor l
 
   buttonOf('Worktrees', 'topic', 'Remove worktree').click();
   await settle();
-  expect(h.prompts.confirmations[0]!.text).toContain('Any uncommitted changes in the worktree will be lost.');
+  expect(h.prompts.confirmations[0]!.text).toContain("Git doesn't remove a worktree that has uncommitted changes.");
   expect(h.latestAsk('removeWorktree').event).toMatchObject({ path: '/work/topic' });
 });
 
@@ -299,10 +287,13 @@ it('makes a worktree beside the folder that is open, under the name of its branc
   await pressButton('Add worktree');
   const field = (label: string) =>
     [...document.querySelectorAll('input')].find((one) => one.labels?.[0]?.textContent?.trim() === label) ?? null;
-  expect(button('Create').disabled).toBe(true);
-  await writeIn(field('Branch name'), 'fix/slow');
-  expect(field('Path')?.value).toBe('/work/fix-slow');
+  const action = () =>
+    [...byRole('dialog', 'Add worktree').querySelectorAll('button')].find((one) => one.textContent?.trim() === 'Add worktree')!;
+  expect(action().disabled).toBe(true);
+  await writeIn(field('Branch'), 'fix/slow');
+  expect(field('Folder')?.value).toBe('/work/fix-slow');
 
-  await pressButton('Create');
+  action().click();
+  await settle();
   expect(h.latestAsk('addWorktree').event).toMatchObject({ path: '/work/fix-slow', branch: 'fix/slow', createBranch: true });
 });

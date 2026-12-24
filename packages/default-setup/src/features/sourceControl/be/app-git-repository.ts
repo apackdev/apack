@@ -115,21 +115,21 @@ const hostSaid = (printed: string): string | undefined => /^remote: error: (GH0\
 function saidOfRemote(code: GitErrorCode | undefined, printed: string): string | undefined {
   switch (code) {
     case 'unrelated-histories':
-      return 'This branch and the remote branch share no commit, so git will not bring them together. Merge with `--allow-unrelated-histories` from a terminal if they belong together.';
+      return "This branch and its remote branch have no commits in common, so Git won't merge them. If they belong together, merge with `--allow-unrelated-histories` in a terminal.";
     case 'host-refused':
-      return `The host refused the push: ${hostSaid(printed) ?? 'it gave a rule of its own.'}`;
+      return `The remote rejected the push: ${hostSaid(printed) ?? "it isn't allowed by the repository's rules."}`;
     case 'authentication':
-      return 'The remote asked for a sign-in that git does not have.';
+      return "The remote asked for a sign-in, and Git doesn't have one.";
     case 'permission':
-      return 'Permission denied. Check your repository access rights.';
+      return 'Permission denied. Check that you have access to this repository.';
     case 'remote-unreachable':
-      return "Cannot connect to remote repository. Check your network connection and the remote's address.";
+      return "Couldn't connect to the remote. Check your internet connection and the remote's address.";
     case 'non-fast-forward':
-      return 'Remote branch has diverged. Pull changes first.';
+      return "The remote branch has commits that this branch doesn't have. Pull first.";
     case 'diverged':
-      return "This branch and the remote branch have both moved on, and git is not set to merge or rebase them on a pull. Merge or rebase from a terminal, or set `pull.rebase` or `pull.ff` in git's config.";
+      return "This branch and its remote branch have diverged, and Git isn't set to merge or rebase when it pulls. Merge or rebase in a terminal, or set `pull.rebase` or `pull.ff` in your Git configuration.";
     case 'conflict':
-      return 'Merge conflicts detected. Resolve conflicts and commit.';
+      return 'There are merge conflicts. Resolve them, then commit.';
     case 'local-changes':
       return 'You have uncommitted changes. Commit or stash them first.';
     default:
@@ -143,18 +143,18 @@ const remoteFailure = (verb: 'push' | 'pull', error: unknown): unknown =>
   error instanceof GitError && error.code === 'aborted'
     ? error
     : error instanceof GitError
-      ? new GitError(`Failed to ${verb}: ${saidOfRemote(error.code, error.message) ?? error.message}`, error.code)
+      ? new GitError(`Couldn't ${verb}: ${saidOfRemote(error.code, error.message) ?? error.message}`, error.code)
       : error;
 
 /** What a commit or a branch that failed is said to have failed on, where the panel has plainer words than git's */
 function saidOfLocal(code: GitErrorCode | undefined): string | undefined {
   switch (code) {
     case 'signing-failed':
-      return 'The commit could not be signed: the signing program failed or could not be run. Check `gpg.program` and that its key is unlocked, or commit from a terminal to see what it said.';
+      return "The commit couldn't be signed. Check `gpg.program` and that your key is unlocked, or commit in a terminal to see the error.";
     case 'nothing-to-commit':
-      return 'There is nothing staged to commit.';
+      return 'Nothing is staged to commit.';
     case 'branch-exists':
-      return 'A branch of that name already exists. Choose another name, or use the existing branch.';
+      return 'A branch with this name already exists. Choose another name.';
     default:
       return undefined;
   }

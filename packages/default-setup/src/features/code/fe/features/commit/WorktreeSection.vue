@@ -27,10 +27,16 @@
     </div>
   </FoldedSection>
 
-  <Dialog v-model:open="isAdding" title="Add worktree" action="Create" :action-disabled="!branch.trim() || !path.trim()" @submit="add">
+  <Dialog
+    v-model:open="isAdding"
+    title="Add worktree"
+    action="Add worktree"
+    :action-disabled="!branch.trim() || !path.trim()"
+    @submit="add"
+  >
     <div class="space-y-3">
-      <TextField v-model="branch" label="Branch name" />
-      <TextField v-model="path" label="Path" />
+      <TextField v-model="branch" label="Branch" />
+      <TextField v-model="path" label="Folder" />
       <Checkbox v-model="isNewBranch" label="Create new branch" />
     </div>
   </Dialog>
@@ -81,8 +87,8 @@ const switchTo = (to: string) => send({ type: 'SWITCH_TO', path: to });
 const remove = (removed: string) =>
   whenAnswered(
     confirmWrite(
-      'Remove worktree',
-      'Are you sure you want to remove this worktree? Any uncommitted changes in the worktree will be lost.',
+      'Remove this worktree?',
+      "Its folder will be deleted and its branch kept. Git doesn't remove a worktree that has uncommitted changes.",
       'Remove worktree',
     ),
     () => send({ type: 'REMOVE', path: removed }),

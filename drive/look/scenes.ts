@@ -649,7 +649,7 @@ export const SCENES: readonly Scene[] = [
       await press(page, SOURCE_CONTROL);
       const said = 'Find a station however its name is typed\n\nCo-authored-by: Ines Moreau <ines@example.org>\nRefs: 14';
       await page.getByRole('textbox', { name: 'Commit message' }).fill(said, SOON);
-      await page.getByRole('list', { name: 'Trailers of the message' }).waitFor(SOON);
+      await page.getByRole('list', { name: 'Message trailers' }).waitFor(SOON);
     },
     leave: (page) => page.getByRole('textbox', { name: 'Commit message' }).fill('', SOON),
   },

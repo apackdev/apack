@@ -22,21 +22,19 @@ const NAMED = 5;
 export function confirmDiscard(paths: readonly string[], notKept: readonly string[]): Promise<boolean> {
   const what =
     paths.length === 1
-      ? `Are you sure you want to discard unstaged changes to:\n${paths[0]}`
-      : `Are you sure you want to discard unstaged changes to ${paths.length} files?`;
+      ? `Unstaged changes to this file will be discarded:\n${paths[0]}`
+      : `Unstaged changes to ${paths.length} files will be discarded.`;
   const isAnyKept = notKept.length < paths.length;
   const lost = [
-    `Too large to keep a copy of, so ${notKept.length === 1 ? "this can't" : "these can't"} be restored:`,
+    `${notKept.length === 1 ? 'This file is' : 'These files are'} too large to keep a copy of and can't be restored:`,
     ...notKept.slice(0, NAMED).map((path) => `• ${path}`),
     ...(notKept.length > NAMED ? [`and ${notKept.length - NAMED} more`] : []),
   ].join('\n');
   return confirm({
-    title: 'Discard changes',
-    text: [
-      what,
-      ...(isAnyKept ? ['What this removes is kept for 14 days, and Undo restores it.'] : []),
-      ...(notKept.length > 0 ? [lost] : []),
-    ].join('\n\n'),
+    title: 'Discard changes?',
+    text: [what, ...(isAnyKept ? ['A copy is kept for 14 days, and Undo restores it.'] : []), ...(notKept.length > 0 ? [lost] : [])].join(
+      '\n\n',
+    ),
     action: 'Discard changes',
     danger: true,
   });
