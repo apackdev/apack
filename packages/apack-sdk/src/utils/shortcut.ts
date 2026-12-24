@@ -16,6 +16,7 @@ const NAMED = {
   space: ['Space', 'Space', 'Space'],
   backspace: ['Backspace', '⌫', 'Backspace'],
   delete: ['Delete', '⌦', 'Delete'],
+  insert: ['Insert', 'Ins', 'Ins'],
   up: ['ArrowUp', '↑', '↑'],
   down: ['ArrowDown', '↓', '↓'],
   left: ['ArrowLeft', '←', '←'],
@@ -25,7 +26,11 @@ const NAMED = {
   pageup: ['PageUp', 'PgUp', 'PgUp'],
   pagedown: ['PageDown', 'PgDn', 'PgDn'],
 } as const;
-const FUNCTION_KEYS = ['f1', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7', 'f8', 'f9', 'f10', 'f11', 'f12'] as const;
+// prettier-ignore
+const FUNCTION_KEYS = [
+  'f1', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7', 'f8', 'f9', 'f10', 'f11', 'f12',
+  'f13', 'f14', 'f15', 'f16', 'f17', 'f18', 'f19', 'f20', 'f21', 'f22', 'f23', 'f24',
+] as const;
 
 /** Hands on what it found so far, so that it takes no depth of the compiler's: a type that names a shortcut may be deep in others */
 type CharactersOf<S extends string, Found = never> = S extends `${infer First}${infer Rest}` ? CharactersOf<Rest, Found | First> : Found;
@@ -128,7 +133,7 @@ export function asPressed(shortcut: Shortcut, isMac = primaryModifierIsMeta()): 
 
 /** What the accelerator does in every text field with these: selects, undoes, moves, deletes and runs the clipboard */
 const TEXT_ACCELERATORS = new Set(['v', 'z', 'up', 'down', 'left', 'right', 'home', 'end', 'backspace', 'delete']);
-const TEXT_ACCELERATORS_ALONE = new Set('acxy');
+const TEXT_ACCELERATORS_ALONE = new Set([...'acxy', 'insert']);
 /** Control with these moves and deletes in every text field of a Mac */
 const TEXT_CONTROLS = new Set('abdefhknoptvy');
 
