@@ -1,9 +1,9 @@
 <template>
   <PopoverRoot v-model:open="isOpen">
     <PopoverTrigger v-if="$slots.trigger" as-child><slot name="trigger" :open="isOpen" /></PopoverTrigger>
-    <PopoverAnchor v-if="anchor" :reference="anchor" />
     <PopoverPortal>
       <PopoverContent
+        :reference="anchor"
         :side="side"
         :align="align"
         :side-offset="6"
@@ -23,7 +23,7 @@
 
 <script setup lang="ts">
 import { watch } from 'vue';
-import { PopoverAnchor, PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger, type ReferenceElement } from 'reka-ui';
+import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger, type ReferenceElement } from 'reka-ui';
 import { useTrackedMenuOpen } from '@apackdev/sdk/fe';
 import type { Side } from './internal/place-beside.ts';
 import { focusFirstField } from './internal/first-field.ts';
