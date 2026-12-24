@@ -1,5 +1,5 @@
 import { bool, choice, entity, id, json, list, nullable, number, optional, relation, type RowOf, text } from '@apackdev/sdk/define';
-import type { BlockResponse, MessageReferences, StoredBlock, ThreadContext } from './be/types.ts';
+import type { BlockResponse, MessageReferences, StoredBlock } from './be/types.ts';
 
 /**
  * The fields a thread declares. Its short code is not one of them: the engine numbers it from the
@@ -9,17 +9,13 @@ export const Thread = entity(
   {
     topic: text(),
     instructions: text(),
-    sideTopics: optional(list(text())),
     timestamp: number(),
     lastMessageTimestamp: optional(number()),
     lastVisitedTimestamp: optional(number()),
     status: text(), // Dynamic statuses from settings
     tags: optional(list(text())), // Tag names from settings
-    forcedMode: optional(text()), // Forced mode name for this thread
     pinned: optional(bool()), // Thread tab should stay pinned in the UI
     archived: optional(bool()), // Thread is archived and hidden from lists
-    chatState: optional(text()), // Chat state indicator (idle, working, paused, error, success)
-    context: optional(json<ThreadContext>()), // Free-form per-feature state (e.g. claudeCode.sessionId)
     /** The agent its messages go to, by its id (`agents/be/providers/index.ts`) */
     agent: optional(text()),
     /** Whether the agent is to plan first, changing nothing until the plan is approved */
@@ -37,37 +33,18 @@ export type Thread = RowOf<typeof Thread>;
 export const Message = entity(
   {
     /**
-     * What the message says, and **the field both of its indexes read**: the text index `searchMessages`
-     * ranks on (`search`), and the trigram index `containing` and `matching` answer from (`substrings`).
-     *
-     * **The trigram index has no caller in this repo, and is declared on purpose.** It was deleted once for
-     * exactly that reason, which cost a measurement to undo, so the reason it is here is here: it is the
-     * capability the Developer page's console offers over a message's text, and what a reader would need before it
-     * could be written. Keeping it is a decision rather than an oversight
-     * (`docs/archive/plans/decisions.md`).
-     *
-     * It is affordable because a streamed reply is **appended** rather than rewritten: this field is written
-     * on folds and when the turn finishes, about eight times a turn instead of thirty, so maintaining both
-     * indexes costs ~9ms of a minute-long turn. Under the whole-field writes it replaced, the trigram index
-     * alone was ~61% of a turn's write time — so if this field ever goes back to being written whole, that
-     * is the figure to re-measure before assuming it is still cheap.
-     *
-     * A streaming message holds the compacted prefix here and the rest in `MessageText` children, so both
-     * indexes are behind by at most one fold until the turn ends.
+     * What the message says. Two indexes read it: the one of its words that `searchMessages` ranks by (`search`), and the
+     * one of its letters that `containing` and `matching` answer from (`substrings`), which has no caller here and is
+     * there for the console of the Developer page. Both stay cheap because a reply is appended to, as `MessageText` rows,
+     * and written here whole only now and then: until a turn is over they lack what is not here yet
      */
     text: text(),
     sender: choice({ options: ['user', 'assistant', 'system', 'marker'] }),
     timestamp: number(),
-    // Block-based interaction system
-    responseTimestamp: optional(number()), // Timestamp when the message was responded to
+    /** When it was answered */
+    responseTimestamp: optional(number()),
     blocks: optional(list(json<StoredBlock>())),
-    /**
-     * Response data for block-based interactions. See the `BlockResponse`
-     * union above for the full set of observed shapes. Always narrow
-     * before use via a parse helper — the raw field is stored as the
-     * exact value the frontend emitted, which may be a primitive
-     * (string / string[]) or a tagged object.
-     */
+    /** What the block that asks for something was answered with */
     blockResponse: optional(json<BlockResponse>()),
     forkable: optional(bool()),
     references: optional(json<MessageReferences>()),
@@ -75,8 +52,6 @@ export const Message = entity(
     command: optional(text()),
     /** Ephemeral UI state (e.g. 'queued' while waiting behind an active turn). */
     status: optional(nullable(choice({ options: ['queued', 'cancelled'] }))),
-    /** Free-form per-message metadata. Feature-namespaced (e.g. `{ cliUuid: '...' }`). */
-    context: optional(json<Record<string, unknown>>()),
     /** When true, collapse to a compact aside after the user responds. */
     autoHide: optional(bool()),
     /** When true, the collapsed aside aligns to the user (right) side. */
@@ -220,5 +195,3 @@ export const relations = {
   has_entry: relation(),
   duplicates: relation(),
 };
-
-export const roles = ['assistant_birth'] as const;

@@ -1,0 +1,50 @@
+import { bool, choice, id, json, list, object, optional, text } from '@apackdev/sdk/define';
+import type { MessageReferences } from '#features/threads/be/types.ts';
+
+const ofTurn = {
+  threadId: id(),
+  turnId: id(),
+  /** The agent, by its id */
+  agent: text(),
+};
+
+/** What the user said, by the thread and the message it is in */
+const ofMessage = {
+  threadId: id(),
+  messageId: id(),
+  text: text(),
+  /** The agent it was said to, by its id, and whether that one is to plan */
+  agent: text(),
+  plan: bool(),
+  references: optional(json<MessageReferences>()),
+};
+
+export const flowEvents = {
+  'user.message': object(ofMessage, { label: 'You sent a message', help: 'In a chat with an agent.' }),
+  'user.command': object(
+    { ...ofMessage, command: text() },
+    { label: 'You typed a command', help: 'In a chat, after a slash. `text` is what followed its name.' },
+  ),
+  'agent.turn.started': object(ofTurn, { label: 'An agent began', help: 'It works on what it was told.' }),
+  'agent.turn.asked': object(
+    { ...ofTurn, request: choice({ options: ['permission', 'plan', 'question', 'input', 'folder'] }) },
+    { label: 'An agent asked', help: 'It waits for you to answer.' },
+  ),
+  'agent.turn.ended': object(
+    { ...ofTurn, outcome: choice({ options: ['done', 'stopped', 'failed'] }), error: optional(text()) },
+    { label: 'An agent ended', help: 'It is done, was stopped, or failed.' },
+  ),
+  'thread.fork': object(
+    { sourceThreadId: id(), sourceMessageId: id(), newThreadId: id() },
+    { label: 'A thread was forked', help: 'A new one goes on from one of its messages.' },
+  ),
+  'thread.revert': object(
+    {
+      threadId: id(),
+      messageId: id(),
+      kind: choice({ options: ['revert', 'rewind', 'summarize'] }),
+      deletedMessageIds: list(text()),
+    },
+    { label: 'A thread was taken back', help: 'To before a message, with its files or without, or summed up from it on.' },
+  ),
+};

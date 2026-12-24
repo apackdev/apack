@@ -2,11 +2,7 @@
   <SettingsPage v-bind="$props">
     <Tools />
 
-    <Section
-      title="Model providers"
-      help="Add a key for each of your accounts, and choose the one that is used. Chatting takes one of OpenAI or Anthropic."
-      frame="lined"
-    >
+    <Section title="Model providers" help="Add a key for each of your accounts, and choose the one that is used." frame="lined">
       <p v-if="status" class="flex items-start gap-2 px-4 py-3 text-xs text-fg-muted" data-testid="secrets-protection">
         <ShieldCheck v-if="status.protection === 'os-keystore'" :size="14" class="mt-px shrink-0 text-success" aria-hidden="true" />
         <ShieldAlert v-else :size="14" class="mt-px shrink-0 text-warning" aria-hidden="true" />

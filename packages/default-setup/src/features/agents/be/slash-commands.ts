@@ -214,7 +214,7 @@ const everyAgents: Readonly<Record<string, SlashCommand>> = {
     usage: '[how many | session]',
     async run(text, { session }) {
       const agent = providerOf(sessionById(session)!.provider);
-      if (!text || /^\d+$/.test(text)) return listed(await agent.sessions.list({ limit: Number(text) || 50 }));
+      if (!text || /^\d+$/.test(text)) return listed(agent, await agent.sessions.list({ limit: Number(text) || 50 }));
       const found = await agent.sessions.read(text);
       if (!found) return `${agent.name} has no session \`${text}\`.`;
       const began = found.turns
@@ -233,7 +233,7 @@ const everyAgents: Readonly<Record<string, SlashCommand>> = {
       const session = sessionById(id)!;
       const agent = providerOf(session.provider);
       const cwd = folderOf(session);
-      if (!named) return listed(await agent.sessions.list({ cwd, limit: 50 }));
+      if (!named) return listed(agent, await agent.sessions.list({ cwd, limit: 50 }));
       const found = await findNamed(agent, named.replace(/^(["'])(.*)\1$/, '$2'), cwd);
       if (!found) return `${agent.name} has no session \`${named}\`.`;
 
@@ -266,9 +266,11 @@ const everyAgents: Readonly<Record<string, SlashCommand>> = {
       const session = sessionById(id)!;
       const agent = providerOf(session.provider);
       const cwd = folderOf(session);
-      const { threads, known, failed } = await importSessions(agent, {
-        ...(!words.includes('all') && cwd !== undefined && { folders: [cwd] }),
-        ...(!words.includes('no-limit') && { limit: 50 }),
+      const sessions = await agent.sessions.list({
+        ...(!words.includes('all') && { cwd }),
+        limit: words.includes('no-limit') ? Infinity : 50,
+      });
+      const { threads, known, failed } = await importSessions(agent, sessions, {
         signal,
         onFound: (count) => count > 0 && meanwhile(`Importing ${counted(count)}…`),
       });
@@ -351,7 +353,7 @@ const topicOf = (thread: IdOf): string => threadQueries.byId(thread)?.topic ?? '
 
 const counted = (sessions: number): string => `${sessions} session${sessions === 1 ? '' : 's'}`;
 
-const listed = (sessions: SessionSummary[]): CommandAnswer =>
+const listed = ({ id: agent }: AgentProvider, sessions: SessionSummary[]): CommandAnswer =>
   sessions.length === 0
     ? 'It has no sessions.'
-    : { text: counted(sessions.length), blocks: [{ type: 'session-list', props: { sessions } }] };
+    : { text: counted(sessions.length), blocks: [{ type: 'session-list', props: { agent, sessions } }] };

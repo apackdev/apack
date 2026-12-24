@@ -81,23 +81,23 @@ beforeEach(() => {
 
 describe('re-applying edited flows', () => {
   it('replaces a changed flow nobody edited, and still tracks it after', () => {
-    const counts = contentFlows(compiled(['Codex', 'Claude Code']));
+    const counts = contentFlows(compiled(['Command Listener', 'Root Flow']));
     expect(counts).toMatchObject({ updated: 2 });
     expect(counts.errors).toBeUndefined();
-    expect(flow('Codex')[0].contentHash).toMatch(/^changed-/);
+    expect(flow('Command Listener')[0].contentHash).toMatch(/^changed-/);
     // Tracked again: an edit after this replacement is detected
-    flowsCommands.updateNode(nodesOf('Codex')[0].id, { description: 'My note' });
-    expect(contentFlows(compiled(['Codex', 'Claude Code'], 'changed-again'))).toMatchObject({ updated: 1 });
-    expect(flow('Codex')[0].contentHash).not.toMatch(/^changed-again-/);
+    flowsCommands.updateNode(nodesOf('Command Listener')[0].id, { description: 'My note' });
+    expect(contentFlows(compiled(['Command Listener', 'Root Flow'], 'changed-again'))).toMatchObject({ updated: 1 });
+    expect(flow('Command Listener')[0].contentHash).not.toMatch(/^changed-again-/);
   });
 
   it('leaves a flow alone when one of its nodes was edited, and still replaces the others', () => {
-    const node = nodesOf('Codex')[0];
+    const node = nodesOf('Command Listener')[0];
     flowsCommands.updateNode(node.id, { description: 'My note' });
-    const counts = contentFlows(compiled(['Codex', 'Claude Code']));
+    const counts = contentFlows(compiled(['Command Listener', 'Root Flow']));
     expect(counts).toMatchObject({ updated: 1 });
     expect(flowsQueries.node(node.id)).toMatchObject({ description: 'My note' });
-    expect(flow('Codex')[0].contentHash).not.toMatch(/^changed-/);
+    expect(flow('Command Listener')[0].contentHash).not.toMatch(/^changed-/);
   });
 
   it("runs the flows a replaced flow's subflows name, when this content doesn't replace those flows", () => {
@@ -105,31 +105,29 @@ describe('re-applying edited flows', () => {
     const subflowRefs = nodesOf('Root Flow')
       .filter((node) => node.nodeType === 'subflow')
       .map((node) => (node as { flowRef?: string }).flowRef);
-    expect(subflowRefs.sort()).toEqual(
-      ['Claude Code', 'Codex', 'Command Listener', 'Onboarding Flow'].map((label) => flow(label)[0].id).sort(),
-    );
+    expect(subflowRefs).toEqual([flow('Command Listener')[0].id]);
   });
 
   it('leaves a flow alone when a node was removed from it', () => {
-    flowsCommands.deleteNode(nodesOf('Codex').at(-1)!.id);
-    expect(contentFlows(compiled(['Codex']))).toMatchObject({ updated: 0 });
+    flowsCommands.deleteNode(nodesOf('Command Listener').at(-1)!.id);
+    expect(contentFlows(compiled(['Command Listener']))).toMatchObject({ updated: 0 });
   });
 
   it('finds a renamed flow instead of applying a copy, and leaves it as renamed', () => {
-    flowsCommands.updateFlowLabel(flow('Codex')[0].id, 'My Codex');
-    const counts = contentFlows(compiled(['Codex']));
+    flowsCommands.updateFlowLabel(flow('Command Listener')[0].id, 'My listener');
+    const counts = contentFlows(compiled(['Command Listener']));
     expect(counts.created).toBe(0);
-    expect(flow('Codex')).toEqual([]);
-    expect(flow('My Codex')).toHaveLength(1);
+    expect(flow('Command Listener')).toEqual([]);
+    expect(flow('My listener')).toHaveLength(1);
   });
 
   it("doesn't count relations stored in another order as an edit", () => {
     // Relinking a transition (as loading relations from disk in another order would) keeps its content
-    const [transition] = nodesOf('Codex').flatMap((node) => findRelations({ source: node.id, kind: 'transitions_to' }));
+    const [transition] = nodesOf('Command Listener').flatMap((node) => findRelations({ source: node.id, kind: 'transitions_to' }));
     untypedWrite(transition.source)
       .unlink('transitions_to', transition.target)
       .link('transitions_to', transition.target, { info: transition.info });
-    expect(contentFlows(compiled(['Codex']))).toMatchObject({ updated: 1 });
+    expect(contentFlows(compiled(['Command Listener']))).toMatchObject({ updated: 1 });
   });
 
   /**
@@ -138,46 +136,46 @@ describe('re-applying edited flows', () => {
    * never gets a fix to one again. The write records its parts, so the next apply can see an edit.
    */
   it('adopts a flow whose parts were never recorded, and tracks it from then on', () => {
-    expect(applyUnrecorded(compiled(['Codex']))).toMatchObject({ updated: 1 });
-    expect(flow('Codex')[0].contentHash).toMatch(/^changed-/);
+    expect(applyUnrecorded(compiled(['Command Listener']))).toMatchObject({ updated: 1 });
+    expect(flow('Command Listener')[0].contentHash).toMatch(/^changed-/);
 
-    flowsCommands.updateNode(nodesOf('Codex')[0].id, { description: 'My note' });
-    expect(contentFlows(compiled(['Codex'], 'changed-again'))).toMatchObject({ updated: 0 });
+    flowsCommands.updateNode(nodesOf('Command Listener')[0].id, { description: 'My note' });
+    expect(contentFlows(compiled(['Command Listener'], 'changed-again'))).toMatchObject({ updated: 0 });
   });
 
   it("points a replaced flow's subflow steps at a written flow the user renamed", () => {
-    const codex = flow('Codex')[0].id;
-    flowsCommands.updateFlowLabel(codex, 'My Codex');
+    const listener = flow('Command Listener')[0].id;
+    flowsCommands.updateFlowLabel(listener, 'My listener');
     expect(contentFlows(compiled(['Root Flow']))).toMatchObject({ updated: 1, created: 0 });
     const refs = nodesOf('Root Flow')
       .filter((node) => node.nodeType === 'subflow')
       .map((node) => (node as { flowRef?: string }).flowRef);
-    expect(refs).toContain(codex);
-    expect(refs).not.toContain('Codex');
+    expect(refs).toContain(listener);
+    expect(refs).not.toContain('Command Listener');
   });
 
   it("points a replaced flow's subflow steps at the written flow, not a user's flow with its label", () => {
-    const codex = flow('Codex')[0].id;
-    const mine = flowsCommands.createFlow({ label: 'Codex' }).id;
+    const listener = flow('Command Listener')[0].id;
+    const mine = flowsCommands.createFlow({ label: 'Command Listener' }).id;
     expect(contentFlows(compiled(['Root Flow']))).toMatchObject({ updated: 1 });
     const refs = nodesOf('Root Flow')
       .filter((node) => node.nodeType === 'subflow')
       .map((node) => (node as { flowRef?: string }).flowRef);
-    expect(refs).toContain(codex);
+    expect(refs).toContain(listener);
     expect(refs).not.toContain(mine);
   });
 
   it("runs a user's flow with a written flow's name when the apply left that flow alone for it", () => {
-    flowsCommands.deleteFlow(flow('Codex')[0].id);
-    const mine = flowsCommands.createFlow({ label: 'Codex' }).id;
-    const counts = contentFlows(compiled(['Root Flow', 'Codex']));
+    flowsCommands.deleteFlow(flow('Command Listener')[0].id);
+    const mine = flowsCommands.createFlow({ label: 'Command Listener' }).id;
+    const counts = contentFlows(compiled(['Root Flow', 'Command Listener']));
     expect(counts).toMatchObject({ updated: 1, created: 0 });
     expect(counts.errors).toBeUndefined();
     const refs = nodesOf('Root Flow')
       .filter((node) => node.nodeType === 'subflow')
       .map((node) => (node as { flowRef?: string }).flowRef);
     expect(refs).toContain(mine);
-    expect(refs).not.toContain('Codex');
+    expect(refs).not.toContain('Command Listener');
   });
 });
 
@@ -187,27 +185,27 @@ describe('a flow the user deleted', () => {
    * entity left carrying its key and the rule that leaves a trashed note alone has nothing to read. What
    * answers for it is the applied content: a key the last apply wrote with nothing behind it now is theirs.
    *
-   * The second apply gives Codex a new `contentHash`, which is what would otherwise bring it back — an apply
+   * The second apply gives Command Listener a new `contentHash`, which is what would otherwise bring it back — an apply
    * of unchanged content skips every flow and would pass without the rule.
    */
   it('is not written again, given what the last apply wrote', () => {
-    flowsCommands.deleteFlow(flow('Codex')[0].id);
-    expect(flow('Codex'), 'a destroyed flow leaves nothing behind, which is the premise').toEqual([]);
+    flowsCommands.deleteFlow(flow('Command Listener')[0].id);
+    expect(flow('Command Listener'), 'a destroyed flow leaves nothing behind, which is the premise').toEqual([]);
 
     // Root Flow changes in the same run, so an apply that wrote nothing at all would fail here rather than
     // pass the assertion below. The exemptions are in apack-sdk's flow-applier spec
-    const counts = contentFlows(compiled(['Codex', 'Root Flow']));
+    const counts = contentFlows(compiled(['Command Listener', 'Root Flow']));
 
-    expect(flow('Codex'), 'the apply created the flow the user deleted').toEqual([]);
+    expect(flow('Command Listener'), 'the apply created the flow the user deleted').toEqual([]);
     expect(counts).toMatchObject({ created: 0, updated: 1 });
   });
 
   /** And an import carries no record, so asking for the pack's flows back puts it back */
   it('is written again by an import, which reads no record', () => {
-    flowsCommands.deleteFlow(flow('Codex')[0].id);
+    flowsCommands.deleteFlow(flow('Command Listener')[0].id);
 
-    expect(importFlows(compiled(['Codex']))).toMatchObject({ created: 1 });
-    expect(flow('Codex')).toHaveLength(1);
+    expect(importFlows(compiled(['Command Listener']))).toMatchObject({ created: 1 });
+    expect(flow('Command Listener')).toHaveLength(1);
   });
 });
 
@@ -215,41 +213,41 @@ describe('a flow whose name another flow already has', () => {
   const graph = (label: string) => ({ row: flow(label)[0], nodes: nodesOf(label) });
 
   it("isn't written over another pack's flow: the other flow is left as it is, and the apply reports it", () => {
-    const before = graph('Codex');
-    const counts = contentFlows(compiled(['Codex'], 'other', { only: ['Codex'], packId: 'other-pack' }));
+    const before = graph('Command Listener');
+    const counts = contentFlows(compiled(['Command Listener'], 'other', { only: ['Command Listener'], packId: 'other-pack' }));
     expect(counts).toMatchObject({ created: 0, updated: 0 });
-    expect(counts.errors).toEqual(['Flow "Codex": a flow with this name already exists (written by default-setup)']);
-    expect(graph('Codex')).toEqual(before);
+    expect(counts.errors).toEqual(['Flow "Command Listener": a flow with this name already exists (written by default-setup)']);
+    expect(graph('Command Listener')).toEqual(before);
     // default-setup still owns and updates its flow
-    expect(contentFlows(compiled(['Codex']))).toMatchObject({ updated: 1 });
-    expect(flow('Codex')[0].contentHash).toMatch(/^changed-/);
+    expect(contentFlows(compiled(['Command Listener']))).toMatchObject({ updated: 1 });
+    expect(flow('Command Listener')[0].contentHash).toMatch(/^changed-/);
   });
 
   it("isn't written over a user's flow with the ids the apply would write", () => {
     // A user's flow that has the compiled flow's ids, under another name
-    const codex = flow('Codex')[0].id;
-    for (const attr of ['contentHash', 'contentKey']) dropAttribute(codex, attr);
-    flowsCommands.updateFlowLabel(codex, 'My Codex');
-    const before = graph('My Codex');
+    const listener = flow('Command Listener')[0].id;
+    for (const attr of ['contentHash', 'contentKey']) dropAttribute(listener, attr);
+    flowsCommands.updateFlowLabel(listener, 'My listener');
+    const before = graph('My listener');
     // An import: with the record carried forward, a flow of ours that is no longer there reads as one the
     // user deleted and the apply stops before the collision check — the same outcome, a different sentence
-    const counts = importFlows(compiled(['Codex']));
+    const counts = importFlows(compiled(['Command Listener']));
     expect(counts.created).toBe(0);
-    expect(counts.errors).toEqual(['Flow "Codex": a flow with this name already exists (created by the user)']);
-    expect(graph('My Codex')).toEqual(before);
-    expect(flow('Codex')).toEqual([]);
+    expect(counts.errors).toEqual(['Flow "Command Listener": a flow with this name already exists (created by the user)']);
+    expect(graph('My listener')).toEqual(before);
+    expect(flow('Command Listener')).toEqual([]);
   });
 
   it("leaves a user's flow with the name alone", () => {
-    const pack = compiled(['Codex'], 'other', { only: ['Codex'], packId: 'other-pack' });
+    const pack = compiled(['Command Listener'], 'other', { only: ['Command Listener'], packId: 'other-pack' });
     // No default-setup flows: only the actions and prompts flows use
     resetDatabase();
     contentFlows(compiled([], 'changed', { only: [] }));
-    const mine = flowsCommands.createFlow({ label: 'Codex' }).id;
-    const before = graph('Codex');
+    const mine = flowsCommands.createFlow({ label: 'Command Listener' }).id;
+    const before = graph('Command Listener');
     expect(contentFlows(pack)).toMatchObject({ created: 0, skipped: 1 });
-    expect(flow('Codex')).toEqual([before.row]);
+    expect(flow('Command Listener')).toEqual([before.row]);
     expect(before.row.id).toBe(mine);
-    expect(nodesOf('Codex')).toEqual(before.nodes);
+    expect(nodesOf('Command Listener')).toEqual(before.nodes);
   });
 });

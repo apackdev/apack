@@ -16,6 +16,8 @@ export const AgentSession = entity(
     cut: optional(json<SessionCut>()),
     /** The folder its turns run in */
     cwd: optional(text()),
+    /** The user is to be asked for it, once, before the app's own folder is taken */
+    asksFolder: optional(bool()),
     /** Where that is a git worktree the agent made for itself: the folder it made it from */
     worktreeOf: optional(text()),
     /** Folders beside `cwd` it may use */

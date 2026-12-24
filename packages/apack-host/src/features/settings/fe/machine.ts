@@ -69,7 +69,7 @@ const settingsState = hostState<SettingsShape, SettingsEvents>()({
     testCli: each({
       whenPending: 'restart',
       args: (_key, provider) => provider,
-      // The code feature resolves CLIs: `resolve-cli` and the stored paths are its own
+      // The code feature runs them, and where each is is among its settings
       work: (provider, { signal }) => untypedAsk({ role: 'code' }, 'TEST_CLI_PROVIDER', { provider }, { signal }),
       done: (worked, { input: provider, data }) => {
         const outcome = worked.ok ? worked.value : worked;

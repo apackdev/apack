@@ -28,7 +28,7 @@ const ACTION = `
 
 // What an action sends, and who it says sent it
 const SENDING = `
-  services.emitter.broadcast('default-setup/threads', { type: 'SET_PHASE', phase: 'Edit' });
+  services.emitter.broadcast('default-setup/threads', { type: 'SHOW_THREAD', threadId: 'Thread-1' });
   return 'sent';
 `;
 
@@ -95,7 +95,7 @@ describe('the action sandbox', () => {
     expect(sent).toEqual([
       {
         to: 'default-setup/threads',
-        event: { type: 'SET_PHASE', phase: 'Edit' },
+        event: { type: 'SHOW_THREAD', threadId: 'Thread-1' },
         by: `${packId} (action:Summarise Thread)`,
       },
     ]);
@@ -114,7 +114,7 @@ describe('the action sandbox', () => {
       const escaped = (await runActionCode(
         `return {
         log: services.logger.info,
-        send: () => services.emitter.broadcast('default-setup/threads', { type: 'SET_PHASE', phase: 'Edit' })
+        send: () => services.emitter.broadcast('default-setup/threads', { type: 'SHOW_THREAD', threadId: 'Thread-1' })
       };`,
         { label: 'Escaped', params: {}, servicesForAction: access.servicesForAction },
       )) as { log(message: string): void; send(): void };

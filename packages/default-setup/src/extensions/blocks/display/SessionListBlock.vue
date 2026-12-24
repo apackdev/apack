@@ -4,38 +4,58 @@
       <span class="font-medium text-fg-muted">Sessions</span>
       <span class="tabular-nums text-fg-subtle">{{ sessions.length }}</span>
     </p>
-    <ul class="max-h-96 overflow-y-auto py-1">
-      <li
-        v-for="{ ref, title, cwd, updatedAt } in sessions"
-        :key="ref"
-        class="group flex min-h-8 items-center gap-3 py-1 pl-3 pr-1 text-xs hover:bg-hover"
-      >
-        <div class="min-w-0 flex-1">
-          <Tooltip :text="title" repeats>
-            <p class="truncate text-sm text-fg">{{ title }}</p>
-          </Tooltip>
-          <p class="flex min-w-0 gap-2 text-fg-subtle">
-            <span class="shrink-0 font-mono">{{ ref.slice(0, 8) }}</span>
-            <PathText v-if="cwd" :path="cwd" />
-          </p>
-        </div>
-        <span class="shrink-0 tabular-nums text-fg-subtle">{{ formatRelativeTime(updatedAt, now) }}</span>
-        <CopyButton :text="ref" :label="`Copy the id of ${title}`" class="opacity-0 focus-visible:opacity-100 group-hover:opacity-100" />
+    <ul class="max-h-96 overflow-y-auto p-1">
+      <li v-for="{ ref: session, title, cwd, updatedAt } in sessions" :key="session" class="flex items-center gap-1">
+        <Tooltip :text="title" repeats>
+          <RowButton :aria-label="`Go on with ${title}`" :disabled="isGoingOn" @click="goOnWith(session)">
+            <span class="text-fg">{{ title }}</span>
+            <span class="flex min-w-0 gap-2 text-xs text-fg-subtle">
+              <span class="shrink-0 font-mono">{{ session.slice(0, 8) }}</span>
+              <PathText v-if="cwd" :path="cwd" />
+            </span>
+            <template v-if="updatedAt" #after>
+              <span class="tabular-nums">{{ formatRelativeTime(updatedAt, now) }}</span>
+            </template>
+          </RowButton>
+        </Tooltip>
+        <CopyButton :text="session" :label="`Copy the id of ${title}`" />
       </li>
     </ul>
   </div>
 </template>
 
 <script setup lang="ts">
+import { ref } from 'vue';
+import type { IdOf } from '@apackdev/sdk/define';
+import { notify } from '@apackdev/sdk/fe';
 import { useNow } from '@apackdev/ui/composables/useNow';
 import CopyButton from '@apackdev/ui/design/CopyButton';
+import RowButton from '@apackdev/ui/design/RowButton';
 import Tooltip from '@apackdev/ui/design/Tooltip';
 import { formatRelativeTime } from '@apackdev/ui/format';
 import type { SessionSummary } from '#features/agents/be/provider.ts';
+import { ask } from '#generated/events.ts';
 import PathText from './PathText.vue';
 
-/** An agent's sessions. The id of one is what a session is taken up again by, so it is what is copied */
-defineProps<{ sessions: readonly SessionSummary[] }>();
+// The message it stands in makes no difference to it
+defineOptions({ inheritAttrs: false });
+
+/** An agent's sessions, each gone on with by a press. In a terminal its id does the same, so that can be copied */
+const { agent, threadId } = defineProps<{
+  /** Whose they are, by its id */
+  agent: string;
+  sessions: readonly SessionSummary[];
+  /** The thread it is shown in, which goes on with one where nothing was said in it yet */
+  threadId: IdOf;
+}>();
 
 const now = useNow();
+
+const isGoingOn = ref(false);
+async function goOnWith(session: string) {
+  isGoingOn.value = true;
+  const outcome = await ask('agents', 'slash', { threadId, agent, name: 'resume', text: session });
+  isGoingOn.value = false;
+  if (!outcome.ok) notify({ kind: 'error', title: 'It could not be gone on with', text: outcome.failure.message });
+}
 </script>

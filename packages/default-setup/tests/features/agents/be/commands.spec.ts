@@ -60,6 +60,8 @@ describe('what is said', () => {
     await one.quiet();
     expect(one.turns()).toMatchObject([{ plan: true }]);
     expect(sessionsOf(one.thread).find(({ id }) => id === one.turns()[0].session)).toMatchObject({ provider: codex.provider.id });
+    // A list of threads can be narrowed down to those of an agent
+    expect(thread(one.thread).tags).toEqual([claude.provider.id, codex.provider.id]);
   });
 
   it('goes to the agent of new threads in a new one, or to the one that was talked to last', async () => {

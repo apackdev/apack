@@ -7,7 +7,7 @@ import * as path from 'node:path';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { resetTestData, startApp } from '@apackdev/testing/harness';
 import { settingsOf } from '#generated/settings.ts';
-import { resolveGitPath } from '#features/code/be/utils/resolve-cli.ts';
+import { gitPath } from '#features/sourceControl/be/git-program.ts';
 import { refused } from '../../../_support/asks.ts';
 
 const dirs: string[] = [];
@@ -40,7 +40,9 @@ it('says there is no git where the user set it, and what to do about it', async 
 });
 
 it('takes the path the user set as it is, and otherwise one that is there', () => {
-  expect(resolveGitPath(' /opt/tools/git ')).toBe('/opt/tools/git');
-  const found = resolveGitPath('');
+  settingsOf('code').set({ path: ['cliPaths', 'git'], value: ' /opt/tools/git ' });
+  expect(gitPath()).toBe('/opt/tools/git');
+  settingsOf('code').set({ path: ['cliPaths', 'git'], value: '' });
+  const found = gitPath();
   expect(found === 'git' || fs.existsSync(found)).toBe(true);
 });

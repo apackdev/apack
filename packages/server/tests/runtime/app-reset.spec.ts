@@ -4,7 +4,7 @@
 // order). Runs the shipped pack's built runtime (npm run build:default-setup).
 import { appState } from '@apackdev/host/app-state';
 import { HOST } from '@apackdev/host/bus';
-import { transact, untypedQuery, untypedWrite } from '@apackdev/sdk/ears';
+import { transact, untypedQuery } from '@apackdev/sdk/ears';
 import { getAppVersion } from '@apackdev/sdk/env';
 import { flowRepository } from '@apackdev/sdk/repositories';
 import type { EARS } from '@elmdb/ears';
@@ -71,45 +71,16 @@ describe('services.appData.reset()', () => {
   });
 });
 
-it('restores unfinished onboarding and resumes it only after an explicit restart', async () => {
+it('brings back with a backup that the first setup was not done, and lets the flows wait for a restart', async () => {
   const { bus, services } = app;
-  const opened: unknown[] = [];
-  const unsubscribe = rootEvents.onOutgoing(({ to, event }) => {
-    if (to === 'default-setup/threads' && event.type === 'SHOW_THREAD') opened.push(event);
-  });
-  const threadId = () => untypedQuery.all().withRole('assistant_birth').ids()[0];
-  const context = () => threadId() && untypedQuery.ids(threadId()).pickOne(['context'])?.context;
-  // A window has loaded the pack's frontend
-  const clientReady = () => bus.send({ type: 'PACK_CLIENT_CONNECTED', packId: 'default-setup' });
-  try {
-    rootEvents.emitConnected();
-    clientReady();
-    await expect.poll(() => opened.length).toBe(1);
-    const id = threadId();
-    expect(id).toBeDefined();
-    const welcome = context() as { onboarding: Record<string, unknown> };
-    const progress = { ...welcome, onboarding: { ...welcome.onboarding, step: 'projects' } };
-    transact(() => untypedWrite(id).set('context', progress));
-    const backup = await services.appData.exportBackup(dataDir, { name: 'unfinished-onboarding' });
-    transact(() => untypedWrite(id).set('context', { onboarding: { step: 'changed after backup' } }));
-    services.onboarding.complete();
+  const backup = await services.appData.exportBackup(dataDir, { name: 'before-the-setup' });
+  services.onboarding.complete();
 
-    await services.appData.importBackup(backup);
-    const brain = bus.getSystem('default-setup/brain')!;
-    expect(brain.read()?.at).toBe('stopped');
-    expect(context()).toEqual(progress);
-    expect(services.onboarding.isComplete()).toBe(false);
-    clientReady();
-    expect(opened).toHaveLength(1);
+  await services.appData.importBackup(backup);
 
-    brain.send({ type: 'START_BRAIN' });
-    await expect.poll(() => opened.length).toBe(2);
-    expect(threadId()).toBe(id);
-    expect(context()).toEqual(progress);
-    clientReady();
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(opened).toHaveLength(2);
-  } finally {
-    unsubscribe();
-  }
+  expect(services.onboarding.isComplete()).toBe(false);
+  const brain = bus.getSystem('default-setup/brain')!;
+  expect(brain.read()?.at).toBe('stopped');
+  brain.send({ type: 'START_BRAIN' });
+  expect(brain.read()?.at).toMatch(/^running/);
 });

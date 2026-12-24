@@ -28,10 +28,6 @@ describe('typed backend answer refusals', () => {
         ok: false,
         failure: { kind: 'invalid' },
       });
-      expect(await app.ask('threads', 'FORK_THREAD', { threadId: '', messageId: 'm-1' })).toMatchObject({
-        ok: false,
-        failure: { kind: 'invalid' },
-      });
       expect(takeSystemErrors(), 'typed refusals must not report system errors').toEqual([]);
     } finally {
       await app.stop();

@@ -136,7 +136,7 @@ describe('services.emitter in actions', () => {
   it('rejects an event the surface or system does not receive', () => {
     expectTypeOf(() => {
       // @ts-expect-error the flows surface doesn't receive this event
-      services.emitter.broadcast('default-setup/flows', { type: 'SET_PHASE', phase: 'Edit' });
+      services.emitter.broadcast('default-setup/flows', { type: 'SHOW_THREAD', threadId: 't1' as IdOf });
       // @ts-expect-error unknown surface
       services.emitter.broadcast('unknown-surface', { type: 'ANYTHING' });
       // @ts-expect-error actions name every pack surface <pack>/<feature>, this pack's own too

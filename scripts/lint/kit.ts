@@ -8,21 +8,6 @@ import pluginVue from 'eslint-plugin-vue';
  * holds each to be so: one that is converted leaves this list with the change that converts it. A new screen never enters it.
  */
 export const NOT_ON_THE_KIT: Readonly<Record<string, readonly string[]>> = {
-  'rework/agents': [
-    'packages/default-setup/src/features/threads/fe/chat/FileBlock.vue',
-    'packages/default-setup/src/features/threads/fe/chat/ImageThumbnail.vue',
-    'packages/default-setup/src/features/threads/fe/chat/ModePhaseSelector.vue',
-    'packages/default-setup/src/features/threads/fe/chat/QuickPromptsPopup.vue',
-    'packages/default-setup/src/features/threads/fe/chat/RevertHistoryPopup.vue',
-    'packages/default-setup/src/features/threads/fe/chat/StatusLine.vue',
-    'packages/default-setup/src/features/threads/fe/chat/chat.vue',
-    'packages/default-setup/src/features/threads/fe/chat/input.vue',
-    'packages/default-setup/src/features/threads/fe/chat/interactions/InteractionContainer.vue',
-    'packages/default-setup/src/features/threads/fe/chat/message.vue',
-    'packages/default-setup/src/features/threads/fe/chat/pause-svg.vue',
-    'packages/default-setup/src/features/threads/fe/chat/square-svg.vue',
-    'packages/default-setup/src/features/threads/fe/settings.vue',
-  ],
   'rework/code': [
     'packages/default-setup/src/features/code/fe/canvas/TerminalView.vue',
     'packages/default-setup/src/features/code/fe/composables/useTerminalActions.ts',

@@ -6,10 +6,8 @@ import { RepositoryError } from '@apackdev/sdk/repositories';
 import { removeThreadRows } from '#features/agents/be/repository.ts';
 import { endTurn } from '#features/agents/be/turn.ts';
 import { query } from '#generated/ears.ts';
-import { tell } from '#generated/events.ts';
+import { emitFlowEvent, tell } from '#generated/events.ts';
 import { threadCommands, threadQueries } from './repository/index.ts';
-import { cliService } from '#features/code/be/services/cli.ts';
-import { codexService } from '#features/code/be/services/codex/index.ts';
 import { exportThreads } from './export-threads.ts';
 import { searchThreads } from './find.ts';
 import { importThreads } from './import-threads.ts';
@@ -55,6 +53,8 @@ export const threadsCommands = {
     orRefuse(refuse, () => threadCommands.update(existing(id, refuse), changes));
     const { status } = changes;
     if (status === undefined) return;
+    emitFlowEvent('thread.status.changed', { threadId: id, status });
+    // The flows of `features/brain` hear it by this one. Goes with that
     const payload = { threadId: id, status, userInduced: true };
     afterCommit(() => tell('brain', { type: 'TRIGGER_BRAIN_EVENT', eventType: 'thread.status.changed', payload }));
   },
@@ -84,9 +84,6 @@ export const threadsCommands = {
     for (const id of threads) {
       void endTurn(id);
       removeThreadRows(id);
-      // The flows of the chat run the agents themselves, and each ends its own
-      cliService.claudeCode.endTurn(id);
-      codexService.endTurn(id);
       threadCommands.delete(id);
     }
   },

@@ -9,11 +9,11 @@ apack is an AI-development environment and work platform. It features persistent
 
 ## ⚡ What You Can Do
 
-- **Chat with Claude Code** in threaded conversations that persist across sessions
-  - **Import existing sessions** from your Claude Code CLI history
+- **Chat with a coding agent**, Claude Code or Codex, in threaded conversations that persist across sessions
+  - **Import existing sessions** you had with it in a terminal
   - **Approve or deny** file edits, bash commands, and other tool requests inline
   - **Fork, revert, and rewind** conversations — branch from any message or roll back changes
-  - **View diffs, plans, and session stats** as artifacts alongside your conversation
+  - **View diffs and plans** as artifacts alongside your conversation, and what the session uses in its panel
 - **Organize work** with threads, tags, statuses, and a kanban board
 - **Write pages** in a tree of your own, with tasks, slash commands, and folders on disk among them
 - **Build automation flows** — write arbitrary javascript and orchestrate logic visually with a node-based editor
@@ -36,26 +36,26 @@ The interface has four areas:
 ## 🚀 Getting Started
 
 1. **Send your first message** — click `+ New thread` at the bottom of the chat, type a request, and hit Send
-2. **Set a project directory** — you'll be prompted to select a working directory
+2. **Choose a folder** — the chat asks which one the agent works in, once per thread
 3. **Handle permissions** — when an agent wants to edit files, you'll see an approve/deny prompt inline
-4. **Review artifacts** — diffs, plans, and session details appear as artifacts in the thread dashboard
-5. **Import past sessions** — use `/cc-import` to bring in existing Claude Code CLI sessions
+4. **Review artifacts** — diffs and plans appear in the thread dashboard, beside the session's settings and usage
+5. **Import past sessions** — use `/import` to bring in the sessions you had with the agent in a terminal
 
 ---
 
 ## 🧠 Key Concepts
 
 - **Thread** — a conversation container. Each thread carries its own artifacts, tags, and status.
-- **Artifact** — rich content attached to a thread: code diffs, plans, session stats, pages, and more.
-- **Flow** — a visual, node-based automation. Flows define how the system reacts to events — routing messages, handling permissions, running actions.
+- **Artifact** — rich content attached to a thread: code diffs, plans, pages, and more.
+- **Flow** — a visual, node-based automation. A flow runs when something happens, such as a turn of an agent ending, and carries out its steps.
 - **Action** — a reusable function invoked by flows. The actual logic behind each step.
-- **Mode** — threads operate in modes that determine how messages are routed and processed.
+- **Agent** — who answers in a thread. The picker beside the message box chooses it, and whether it makes a plan first.
 
 ---
 
 ## 💡 Tips
 
 - **Resize the chat** by dragging the divider between canvas and chat. Right-click the divider to maximize chat.
-- **Use commands** like `/cc-resume`, `/cc-fork`, `/cc-compact`, and `/cc-context` directly in chat. A page can be a command of your own.
+- **Use commands** like `/resume`, `/fork`, `/compact`, and `/context` directly in chat. A page can be a command of your own.
 - **Fork a conversation** from any message to explore a different approach without losing your original thread.
 - **Check the Brain surface** to see how flows execute in real time — useful for understanding and debugging automation.

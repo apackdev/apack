@@ -1,5 +1,5 @@
 // The applied content over this pack's real compiled content: what an apply records for all of it, and what a
-// second apply then decides. This is the gate that says the merge is right about 80-odd real items, which no
+// second apply then decides. This is the gate that says the merge is right about the items this pack ships, which no
 // table of constructed cases can (`apack-sdk/tests/content/merge.spec.ts` is that table).
 //
 // The subject is derived from the compiled index rather than listed here: a spec that reports nothing may have
@@ -117,7 +117,10 @@ describe('the applied content over this pack’s real content', () => {
       'flows',
       'prompts',
     ]);
-    expect(declared, 'the index declares nothing, so every case here would pass over nothing').toBeGreaterThan(50);
+    expect(
+      entries.filter(({ count }) => !count),
+      'a key without items, so every case here would pass over none of its',
+    ).toEqual([]);
     expect(first.record.written.size, 'an entry per declared item').toBe(declared);
     expect(
       [...first.record.written].filter(([, item]) => Object.keys(item.parts).length === 0),
@@ -141,17 +144,14 @@ describe('the applied content over this pack’s real content', () => {
    */
   it('records a part per field of every entity it wrote', () => {
     const disagree: Record<string, { parts: string[]; fields: string[] }> = {};
-    let compared = 0;
-    for (const [key, item] of first.record.written) {
-      if (isFlow(item)) continue;
-      const id = contentEntity(item.entityType, key)?.id;
-      if (!id) continue;
-      compared++;
+    const written = [...first.record.written].filter(([, item]) => !isFlow(item));
+    expect(written.length, 'nothing but flows was written').toBeGreaterThan(0);
+    for (const [key, item] of written) {
+      const id = contentEntity(item.entityType, key)!.id;
       const stored = Object.keys((query.ids([id]).pickAll()[0] ?? {}) as Record<string, unknown>);
       const missing = Object.keys(item.parts).filter((part) => !stored.includes(part));
       if (missing.length > 0) disagree[key] = { parts: Object.keys(item.parts).sort(), fields: stored.sort() };
     }
-    expect(compared, 'no entity was found to compare against').toBeGreaterThan(50);
     expect(disagree, 'a part names a field its entity does not hold').toEqual({});
   });
 
@@ -210,8 +210,8 @@ describe('the applied content over this pack’s real content', () => {
   });
 
   /**
-   * **The user's edit to one field of one item is kept, and named** — and nothing else of this pack's 80-odd
-   * items is held back by it, which is the freeze the plan was written to end.
+   * **The user's edit to one field of one item is kept, and named** — and nothing else this pack ships
+   * is held back by it.
    */
   it('keeps the user’s edit to one item, names the part, and applies the rest', () => {
     const [key, item] = [...first.record.written].find(([, value]) => !isFlow(value) && 'description' in value.parts)!;
@@ -232,7 +232,7 @@ describe('the applied content over this pack’s real content', () => {
   /**
    * **An upgrade from a version that recorded no parts adopts this pack's whole content, once.** This is
    * the path every existing install takes on the boot after the record arrives: nothing is known about any
-   * of the 80-odd items, so each is written again and recorded, and edits are honoured from the next apply.
+   * of the items, so each is written again and recorded, and edits are honoured from the next apply.
    */
   it('adopts every item on an apply whose record has never seen this pack', () => {
     const upgrade = apply(compiledDir({ bump: true }));

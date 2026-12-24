@@ -54,11 +54,7 @@ import { useSettingsSaves } from '@/views/settings/save';
 /** Where the programs are that the shipped Code feature runs, which are its settings */
 const CODE = { kind: 'feature', featureRef: resolveName('code', 'default-setup') } as const;
 
-const TOOLS = [
-  { id: 'claude-code', label: 'Claude Code CLI', hint: 'Install with npm:', install: 'npm install -g @anthropic-ai/claude-code' },
-  { id: 'codex', label: 'Codex CLI', hint: 'Install with npm:', install: 'npm install -g @openai/codex' },
-  { id: 'git', label: 'Git', hint: 'Install from git-scm.com, or with Homebrew:', install: 'brew install git' },
-];
+const TOOLS = [{ id: 'git', label: 'Git', hint: 'Install from git-scm.com, or with Homebrew:', install: 'brew install git' }];
 
 const { state, send } = useHostState('settings');
 const results = computed(() => state.value.data.cliTestResults ?? {});

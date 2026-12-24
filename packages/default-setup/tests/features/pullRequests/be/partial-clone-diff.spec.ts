@@ -6,7 +6,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { resetTestData, startApp } from '@apackdev/testing/harness';
-import { resolveGitPath } from '#features/code/be/utils/resolve-cli.ts';
+import { gitPath } from '#features/sourceControl/be/git-program.ts';
 
 const dirs: string[] = [];
 let app: Awaited<ReturnType<typeof startApp>> | undefined;
@@ -53,14 +53,12 @@ const refusesToFetch = await (async () => {
     await git(remote, 'commit', '--quiet', '-m', 'one');
     fs.writeFileSync(path.join(remote, 'a.txt'), 'two\n');
     await git(remote, 'commit', '--quiet', '-am', 'two');
-    await execFileWhileWorking(
-      resolveGitPath(),
-      ['clone', '--quiet', '--filter=blob:none', `file://${remote.replaceAll('\\', '/')}`, 'clone'],
-      { cwd: remote },
-    );
+    await execFileWhileWorking(gitPath(), ['clone', '--quiet', '--filter=blob:none', `file://${remote.replaceAll('\\', '/')}`, 'clone'], {
+      cwd: remote,
+    });
     const clone = path.join(remote, 'clone');
-    const old = String((await execFileWhileWorking(resolveGitPath(), ['rev-parse', 'HEAD~1:a.txt'], { cwd: clone })).stdout).trim();
-    return await execFileWhileWorking(resolveGitPath(), ['cat-file', 'blob', old], {
+    const old = String((await execFileWhileWorking(gitPath(), ['rev-parse', 'HEAD~1:a.txt'], { cwd: clone })).stdout).trim();
+    return await execFileWhileWorking(gitPath(), ['cat-file', 'blob', old], {
       cwd: clone,
       env: { ...process.env, GIT_NO_LAZY_FETCH: '1' },
     }).then(

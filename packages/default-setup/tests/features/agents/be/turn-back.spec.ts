@@ -122,17 +122,20 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       expect(await one.recalled()).toBe('assistant: I was told: say one | recall');
     });
 
-    it('that the agent can not follow has it start again, told what is left', async () => {
+    it.each([
+      ['can not follow', 'It lost its notes', ' It lost its notes'],
+      ['has nothing left of', undefined, ''],
+    ])('that the agent %s has it start again, told what is left', async (_, why, said) => {
       const one = chat();
       const [, second] = await one.converse('say one', 'say two');
       const { ref } = one.session();
-      failing(provider, 'rollBack', 'It lost its notes');
+      failing(provider, 'rollBack', why);
       one.revert(second);
       await one.converse('say three');
       expect(one.session().ref).not.toBe(ref);
       expect(one.shown().slice(2)).toEqual([
         'user: say three',
-        `system: ⚠️ ${provider.name} could not take its session back, so it starts a new one and is told what is left here. It lost its notes`,
+        `system: ⚠️ ${provider.name} could not take its session back, so it starts a new one and is told what is left here.${said}`,
         'assistant: three',
       ]);
       expect(toldTo(work.fakes)).toMatch(/You go on with a conversation the user had before.*say one/);

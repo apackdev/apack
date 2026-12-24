@@ -16,7 +16,6 @@ import type { actionService } from '#features/actions/be/services/action.ts';
 import type { Contract as BrainSystem } from '#features/brain/be/contract.ts';
 import type { Contract as CodeSystem } from '#features/code/be/contract.ts';
 import type { cliService } from '#features/code/be/services/cli.ts';
-import type { codexService } from '#features/code/be/services/codex/index.ts';
 import type { Contract as FlowsSystem } from '#features/flows/be/contract.ts';
 import type { pagesService } from '#features/pages/service.ts';
 import type { Contract as PromptsSystem } from '#features/prompts/be/contract.ts';
@@ -28,7 +27,6 @@ import type { Contract as TerminalSystem } from '#features/terminal/be/contract.
 import type { Contract as ThreadsSystem } from '#features/threads/be/contract.ts';
 import type { artifactService } from '#features/threads/be/services/artifact.ts';
 import type { chatService } from '#features/threads/be/services/chat.ts';
-import type { threadsService } from '#features/threads/be/services/threads.ts';
 import { packId } from '#generated/ref.ts';
 import type { scriptRepositories } from './repositories.ts';
 
@@ -102,9 +100,7 @@ export type Services = Omit<AppServices, 'secrets'> & {
   repository: typeof scriptRepositories;
   chat: typeof chatService;
   artifact: typeof artifactService;
-  threads: typeof threadsService;
   cli: typeof cliService;
-  codex: typeof codexService;
   github: typeof githubService;
   pages: typeof pagesService;
   action: typeof actionService;

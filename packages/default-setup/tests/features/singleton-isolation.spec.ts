@@ -1,28 +1,14 @@
-// PR 10 isolation & restart invariants across the 3 retired module singletons:
-// 1. Terminal (`terminalSystem` — terminals, signalCount, openings, rewinds, sessions)
-// 2. Threads (`threadsSystem` — explicit synchronous handle teardown without `thread-teardown.ts`)
-// 3. Brain Scheduler (`flowState` `arms` — per-instance schedule isolation, >24.8-day chunking, no double-fire)
+// What the terminals and the schedules of the flows hold is their system's own: two of them share nothing, and one that is
+// started again starts afresh.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { system, within, type AsksOf, type EventsOf, type State } from '@apackdev/state';
 import { stepRegistry } from '@apackdev/sdk/steps';
 import { importFlows, manualClock, resetTestData, startApp } from '@apackdev/testing/harness';
-import { threadCommands, chatCommands } from '#features/threads/be/repository/index.ts';
 import { settingsOf } from '#generated/settings.ts';
 import { schedule, transform } from '#extensions/steps/flow-helpers.ts';
 import { terminalSystem } from '#features/terminal/be/system.ts';
-import { threadsSystem } from '#features/threads/be/system.ts';
 import { brainSystem as brain, type BrainShape } from '#features/brain/be/system.ts';
 import { MAX_ARM_DELAY_MS } from '#features/brain/be/services/scheduler.ts';
-import {
-  claimTurn as claimClaudeTurn,
-  endAllTurns as endAllClaudeTurns,
-  storeHandle as storeClaudeHandle,
-} from '#features/code/be/services/claude-code/handle-store.ts';
-import {
-  claimTurn as claimCodexTurn,
-  forgetAllTurns as forgetAllCodexTurns,
-  storeHandle as storeCodexHandle,
-} from '#features/code/be/services/codex/handle-store.ts';
 import type { TerminalInfo } from '#features/terminal/be/types.ts';
 import { recordingBroker } from './terminal/be/_support/recording-broker.ts';
 import { answered } from '../_support/answered.ts';
@@ -79,12 +65,10 @@ function createStandaloneSystem(options: { clock?: ReturnType<typeof manualClock
 
 afterEach(() => {
   vi.restoreAllMocks();
-  endAllClaudeTurns();
-  forgetAllCodexTurns();
   resetTestData();
 });
 
-describe('PR 10 singleton isolation: terminal', () => {
+describe('the terminals', () => {
   it('isolates state, signalCount, and rewinds across restart without killing live broker sessions', async () => {
     const broker = recordingBroker({ pidBase: 6100 });
 
@@ -185,77 +169,7 @@ describe('PR 10 singleton isolation: terminal', () => {
   });
 });
 
-describe('PR 10 singleton isolation: threads explicit handle teardown', () => {
-  it('synchronously kills active Claude and aborts active Codex handles before DB mutations on REVERT/SUMMARIZE without duplicate invocations across restarts', async () => {
-    const order: string[] = [];
-    const origSoftDelete = chatCommands.softDeleteMessagesAfter.bind(chatCommands);
-
-    vi.spyOn(chatCommands, 'softDeleteMessagesAfter').mockImplementation((args) => {
-      order.push(`db:softDelete:${args.threadId}`);
-      return origSoftDelete(args);
-    });
-
-    // Cycle threadsSystem start/stop twice to prove no duplicate teardown callbacks accumulate
-    const warm1 = createStandaloneSystem();
-    warm1.sys.start('default-setup/threads', threadsSystem);
-    warm1.sys.stop();
-
-    const warm2 = createStandaloneSystem();
-    warm2.sys.start('default-setup/threads', threadsSystem);
-    warm2.sys.stop();
-
-    const live = createStandaloneSystem();
-    const handle = live.sys.start('default-setup/threads', threadsSystem);
-    try {
-      // 1. REVERT_THREAD
-      const { id: tRevert } = threadCommands.create({ topic: 'revert-me', instructions: '', tags: [], linkedThreads: [] });
-      const { id: msgRevert } = chatCommands.addMessage({
-        threadId: tRevert,
-        sender: 'user',
-        text: 'hello',
-      });
-      const killRevert = vi.fn(() => {
-        order.push(`claude:kill:${tRevert}`);
-      });
-      const abortRevert = vi.fn(async () => {
-        order.push(`codex:abort:${tRevert}`);
-      });
-      storeClaudeHandle(claimClaudeTurn(tRevert)!, { kill: killRevert } as never);
-      storeCodexHandle(claimCodexTurn(tRevert)!, { codexThreadId: 'cx-2', turnId: 'turn-2', abort: abortRevert } as never);
-
-      live.sys.send(handle, { type: 'REVERT_THREAD', threadId: tRevert, messageId: msgRevert });
-      expect(killRevert).toHaveBeenCalledTimes(1);
-      expect(abortRevert).toHaveBeenCalledTimes(1);
-      expect(order).toEqual([`claude:kill:${tRevert}`, `codex:abort:${tRevert}`, `db:softDelete:${tRevert}`]);
-
-      // 2. SUMMARIZE_THREAD
-      order.length = 0;
-      const { id: tSummarize } = threadCommands.create({ topic: 'summarize-me', instructions: '', tags: [], linkedThreads: [] });
-      const { id: msgSummarize } = chatCommands.addMessage({
-        threadId: tSummarize,
-        sender: 'user',
-        text: 'world',
-      });
-      const killSummarize = vi.fn(() => {
-        order.push(`claude:kill:${tSummarize}`);
-      });
-      const abortSummarize = vi.fn(async () => {
-        order.push(`codex:abort:${tSummarize}`);
-      });
-      storeClaudeHandle(claimClaudeTurn(tSummarize)!, { kill: killSummarize } as never);
-      storeCodexHandle(claimCodexTurn(tSummarize)!, { codexThreadId: 'cx-3', turnId: 'turn-3', abort: abortSummarize } as never);
-
-      live.sys.send(handle, { type: 'SUMMARIZE_THREAD', threadId: tSummarize, messageId: msgSummarize });
-      expect(killSummarize).toHaveBeenCalledTimes(1);
-      expect(abortSummarize).toHaveBeenCalledTimes(1);
-      expect(order).toEqual([`claude:kill:${tSummarize}`, `codex:abort:${tSummarize}`, `db:softDelete:${tSummarize}`]);
-    } finally {
-      live.sys.stop();
-    }
-  });
-});
-
-describe('PR 10 singleton isolation: brain schedule arms', () => {
+describe('the schedules of flows', () => {
   const noopStep = transform('return true', { label: 'tick' });
 
   it('isolates two concurrent brainSystem instances, prevents same-ms double-fire, and keeps flowState snapshot plain JSON', async () => {

@@ -183,7 +183,7 @@ describe('Type inference — typed EARS helpers', () => {
     // Type-level only: never called
     const check = (flowId: IdOf<'Flow'>, fromData: string) => {
       write(flowId).grant('root_flow').revoke('entry_event');
-      query.all().withRole('assistant_birth');
+      query.all().withRole('entry_event');
       // @ts-expect-error not a declared role
       write(flowId).grant('root_flw');
       // @ts-expect-error in a query by role too

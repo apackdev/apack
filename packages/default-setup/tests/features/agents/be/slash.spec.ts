@@ -320,7 +320,8 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     await chat().hears('say two');
     const { text, blocks } = await one.types('/sessions');
     expect(text).toBe('2 sessions');
-    expect(blocks).toMatchObject([{ type: 'session-list', props: { sessions: [{ cwd: work.folder }, { cwd: work.folder }] } }]);
+    const sessions = [{ cwd: work.folder }, { cwd: work.folder }];
+    expect(blocks).toMatchObject([{ type: 'session-list', props: { agent: provider.id, sessions } }]);
     expect((await one.types('/sessions 1')).text).toBe('1 session');
     const ref = provider.sessions.nameOf(one.session().ref!);
     expect((await one.types(`/sessions ${ref}`)).text).toBe(`### say one\n\n**You**: say one\n\n**${provider.name}**: one`);

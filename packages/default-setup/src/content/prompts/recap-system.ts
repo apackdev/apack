@@ -3,7 +3,7 @@ import type { PromptMeta } from '@apackdev/sdk/build';
 export const meta: PromptMeta = {
   label: 'Recap System',
   description: 'System prompt for conversation recap — instructs the model how to summarize',
-  category: 'claude-code',
+  category: 'agents',
   inputs: {},
 };
 

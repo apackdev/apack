@@ -2,7 +2,8 @@
 // sidebar of the chat, its recent and its archived threads and the tabs are each an answer to it.
 import { query } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
-import type { ThreadEntity } from './types.ts';
+import { withChatState } from './chat-state.ts';
+import type { ChatState, ThreadEntity } from './types.ts';
 
 /** Which threads: the ones all of this holds for. What is not given holds for every thread */
 export interface ThreadFilter {
@@ -59,17 +60,18 @@ const FIELDS = [
   'tags',
   'pinned',
   'archived',
-  'chatState',
   'timestamp',
   'lastVisitedTimestamp',
   'lastMessageTimestamp',
+  'turn',
 ] as const;
 
-type Stored = Pick<ThreadEntity, 'id' | (typeof FIELDS)[number]>;
+type Stored = Pick<ThreadEntity, 'id' | (typeof FIELDS)[number]> & { chatState: ChatState };
 
 export function listThreads({ filter = {}, order = 'used', pinnedFirst = false, limit }: ThreadListArgs): ThreadList {
   const all = filter.ids ? query.ids(filter.ids).ofType('Thread') : query('Thread');
-  const found = (filter.isRoot ? all.unlinkedFrom('parent_of') : all).pick(FIELDS).filter(holdsFor(filter));
+  const stored = (filter.isRoot ? all.unlinkedFrom('parent_of') : all).pick(FIELDS);
+  const found = withChatState(stored).filter(holdsFor(filter));
   const at = TIMES[order];
   const isFirst = ({ pinned }: Stored) => Number(pinnedFirst && pinned === true);
   const ordered = found.toSorted((a, b) => isFirst(b) - isFirst(a) || at(b) - at(a));
@@ -101,21 +103,19 @@ function holdsFor({ archived, pinned, statuses, exceptStatuses, tags, states, te
     && (!statuses || statuses.includes(thread.status))
     && !exceptStatuses?.includes(thread.status)
     && (!tags || tags.some((tag) => thread.tags?.includes(tag)))
-    && (!states || states.includes(stateOf(thread)))
+    && (!states || states.includes(thread.chatState))
     && words.every((word) => [thread.topic, thread.shortCode].some((name) => name.toLowerCase().includes(word)));
 }
 
-const stateOf = ({ chatState }: Stored): string => chatState ?? 'idle';
-
 function rowOf(thread: Stored): ThreadRow {
-  const { id, shortCode, topic, status, tags = [], pinned, archived } = thread;
+  const { id, shortCode, topic, status, tags = [], pinned, archived, chatState: state } = thread;
   return {
     id,
     shortCode,
     topic,
     status,
     tags,
-    state: stateOf(thread),
+    state,
     usedAt: TIMES.used(thread),
     ...(pinned && { pinned }),
     ...(archived && { archived }),

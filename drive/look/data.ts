@@ -399,7 +399,7 @@ const CONVERSATIONS: Record<string, string> = {
 };
 
 /** Where a message to an agent is written */
-export const composerIn = (page: Page) => page.locator('[data-onboarding-id="agent-chat-input"] .ProseMirror');
+export const composerIn = (page: Page) => page.getByRole('form', { name: 'New message' }).locator('.ProseMirror');
 
 /** Fills the app with the project's data, and answers what the pictures need to know of it */
 export async function fill(app: AppDriver, page: Page): Promise<LookData> {
@@ -438,7 +438,6 @@ export async function fill(app: AppDriver, page: Page): Promise<LookData> {
   await add("the agents' programs", () =>
     set(settingsOf('agents'), ['agents'], Object.fromEntries(Object.entries(agents.paths).map(([id, program]) => [id, { program }]))),
   );
-  await add("the agents' programs, as Code has them", () => set(settingsOf('code'), ['cliPaths'], agents.paths));
   await add('the sections of source control', () => set(settingsOf('code'), ['showWorktrees'], true));
   await add('the folder', () => app.send('default-setup/code', { type: 'SET_BASE_DIRECTORY', path: project }));
   await add('threads', () => {

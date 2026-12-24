@@ -59,7 +59,7 @@ export const claudeCode: AgentProvider = {
   },
 
   async account() {
-    const status = JSON.parse(await runAgent(claude, ['auth', 'status', '--json'])) as AuthStatus;
+    const status = JSON.parse(await runAgent(claude, ['auth', 'status', '--json'], { saysNoWith: 1 })) as AuthStatus;
     return status.loggedIn === true || status.authenticated === true ? (status.email ?? status.authMethod ?? 'an account') : undefined;
   },
 };

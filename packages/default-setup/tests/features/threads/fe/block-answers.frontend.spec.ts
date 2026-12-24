@@ -1,3 +1,5 @@
+// A message that asks for something: each kind of block says what was answered to it, and what is chosen and written in one
+// goes out as its answer
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { nextTick, reactive } from 'vue';
 import { system } from '@apackdev/state';
@@ -16,6 +18,11 @@ import TextInput from '#extensions/blocks/input/TextInput.vue';
 import TogglesBlock from '#extensions/blocks/display/TogglesBlock.vue';
 import { provide } from '#generated/fe.ts';
 import { button, mount, press, unmountAll } from '../../../_support/page.ts';
+
+const tell = vi.hoisted(() => vi.fn());
+vi.mock('#generated/events.ts', async (load) => ({ ...(await load<object>()), tell }));
+
+const MESSAGE = { id: 'Message-1', sender: 'assistant', text: '', timestamp: 1 };
 
 const components = {
   approval: ApprovalButtons,
@@ -66,6 +73,7 @@ beforeEach(() => {
 afterEach(() => {
   unmountAll();
   window.stop();
+  tell.mockClear();
   stopFeTestRuntime();
 });
 
@@ -109,7 +117,11 @@ const answered: Array<[string, Array<keyof typeof blocks>, BlockResponse, string
 it.each(answered)('shows the answer given to %s', async (_what, shown, response, text) => {
   await mount(
     InteractionContainer,
-    { blocks: shown.map((name) => blocks[name]), messageId: 'Message-1', isDisabled: true, response },
+    {
+      blocks: shown.map((name) => blocks[name]),
+      threadId: 'Thread-1',
+      message: { ...MESSAGE, blockResponse: response, responseTimestamp: 2 },
+    },
     (app) => {
       provide(app, window);
     },
@@ -118,10 +130,10 @@ it.each(answered)('shows the answer given to %s', async (_what, shown, response,
 });
 
 it('keeps what is chosen and written until it is sent, and sends what is switched on beside a folder along with it', async () => {
-  const sent: unknown[] = [];
-  vi.spyOn(window, 'send').mockImplementation((_to, event) => void sent.push(event));
   const draw = (...names: Array<keyof typeof blocks>) =>
-    mount(InteractionContainer, { blocks: names.map((name) => blocks[name]), messageId: 'Message-1' }, (app) => provide(app, window));
+    mount(InteractionContainer, { blocks: names.map((name) => blocks[name]), threadId: 'Thread-1', message: MESSAGE }, (app) =>
+      provide(app, window),
+    );
   const field = () => document.querySelector('textarea')!;
 
   await draw('text');
@@ -132,7 +144,7 @@ it('keeps what is chosen and written until it is sent, and sends what is switche
   expect(field().value).toBe('Do le');
   unmountAll();
 
-  const props = reactive({ blocks: [blocks.text], messageId: 'Message-1' });
+  const props = reactive({ blocks: [blocks.text], threadId: 'Thread-1', message: MESSAGE });
   await mount(InteractionContainer, props, (app) => provide(app, window));
   props.blocks = [{ ...blocks.text, id: 'Block-9' }];
   await nextTick();
@@ -145,13 +157,12 @@ it('keeps what is chosen and written until it is sent, and sends what is switche
   await draw('toggles', 'project');
   expect(document.querySelector('[role="switch"]')!.getAttribute('aria-checked')).toBe('true');
   document.querySelector<HTMLElement>('li button')!.click();
-  expect(sent).toMatchObject([
-    {
-      type: 'RESPOND_TO_BLOCK_INTERACTION',
-      messageId: 'Message-1',
-      response: { path: '/site', toggles: { worktree: true }, _source: 'project-select' },
-    },
-  ]);
+  expect(tell).toHaveBeenCalledExactlyOnceWith('threads', {
+    type: 'INTERACTIVE_MSG_RESPONSE',
+    threadId: 'Thread-1',
+    messageId: 'Message-1',
+    response: { path: '/site', toggles: { worktree: true }, _source: 'project-select' },
+  });
 });
 
 it('answers with what the pressed option decides, and with its flags', async () => {

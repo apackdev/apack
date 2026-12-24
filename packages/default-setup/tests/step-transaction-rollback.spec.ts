@@ -13,34 +13,25 @@ afterEach(() => {
 });
 
 describe('multi-row step transaction rollback across default-setup systems', () => {
-  it('threads: throwing mid-FORK_THREAD after copyMessagesUpTo rolls back the forked thread and copied messages', async () => {
+  it('agents: a fork that fails once its messages are copied leaves neither the new thread nor a copy', async () => {
     const source = threadCommands.create({ topic: 'Original thread', instructions: '' });
     const msg = chatCommands.addMessage({ threadId: source.id, text: 'hello', sender: 'user' });
-    const app = await startApp({ systems: ['threads'] });
-    await app.connect();
+    const app = await startApp({ systems: [] });
 
     setTestWriteUnitEnforcement(true);
-    let copiedMessages = 0;
-    const realCopy = chatCommands.copyMessagesUpTo.bind(chatCommands);
+    let copied = 0;
+    const copy = chatCommands.copyMessagesUpTo.bind(chatCommands);
     vi.spyOn(chatCommands, 'copyMessagesUpTo').mockImplementation((...args) => {
-      copiedMessages++;
-      return realCopy(...args);
-    });
-    // Throw AFTER createThread, linkFork, and copyMessagesUpTo have executed inside the same step.
-    vi.spyOn(threadCommands, 'markAsVisited').mockImplementation(() => {
-      throw new Error('simulated failure after message copy');
+      copied = copy(...args).size;
+      throw new Error('simulated failure after the messages are copied');
     });
 
-    const outcome = await app.ask('threads', 'FORK_THREAD', {
-      threadId: source.id,
-      messageId: msg.id,
-    });
+    const outcome = await app.ask('agents', 'fork', { threadId: source.id, messageId: msg.id });
 
     expect(outcome.ok).toBe(false);
-    expect(copiedMessages).toBe(1);
+    expect(copied).toBe(1);
     expect(query('Thread').ids()).toEqual([source.id]);
     expect(query('Message').ids()).toEqual([msg.id]);
-    expect(app.emitted('threads').filter((e) => e.type === 'SHOW_THREAD')).toEqual([]);
     takeSystemErrors();
   });
 

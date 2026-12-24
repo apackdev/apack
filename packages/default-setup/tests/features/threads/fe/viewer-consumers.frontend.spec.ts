@@ -145,7 +145,7 @@ it('renders current block bindings inside conversation node views and drops disa
         ConversationViewer,
         { messages: [message] },
         {
-          default: ({ content }: { content: object }) => h(ChatMessage, { message }, { default: () => h(content) }),
+          default: ({ content }: { content: object }) => h(ChatMessage, { message, threadId: 'Thread-1' }, { default: () => h(content) }),
         },
       ),
   });
@@ -187,7 +187,7 @@ it('keeps a message body mounted when its aside is expanded and collapsed', asyn
     render: () =>
       h(
         ChatMessage,
-        { message },
+        { message, threadId: 'Thread-1' },
         {
           default: () => h('p', { 'data-body': '' }, 'Body'),
         },
@@ -197,12 +197,12 @@ it('keeps a message body mounted when its aside is expanded and collapsed', asyn
   await nextTick();
   const body = f.root.querySelector('[data-body]')!;
   expect(body).not.toBeNull();
-  const bubble = body.closest<HTMLElement>('.group > .relative')!;
+  const bubble = body.closest<HTMLElement>('.group')!;
   expect(bubble.style.display).toBe('none');
-  f.root.querySelector<HTMLElement>('.cursor-pointer')!.click();
+  f.root.querySelector<HTMLElement>('[aria-expanded="false"]')!.click();
   await nextTick();
   expect(bubble.style.display).toBe('');
-  f.root.querySelector<HTMLButtonElement>('[title="Collapse"]')!.click();
+  f.root.querySelector<HTMLButtonElement>('[aria-label="Collapse"]')!.click();
   await nextTick();
   expect(bubble.style.display).toBe('none');
   expect(f.root.querySelector('[data-body]')).toBe(body);

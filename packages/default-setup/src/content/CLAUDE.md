@@ -54,5 +54,8 @@ Written entities keep their item's `contentHash` and `contentKey`, and the app r
 What a message in the chat can begin with for this pack's flows to carry out is a list in code, `features/threads/fe/chat/commands.ts`. To add one:
 
 1. Create the action (its `category` only groups it in the Actions UI)
-2. Add an `on("user.command", ...)` branch in a flow (`command-listener-flow.ts` for standalone, the Claude Code and Codex flows for `cc-*`/`cdx-*`)
+2. Add an `on("user.command", ...)` branch in a flow (`command-listener-flow.ts`)
 3. Add its name to the list, with what is typed after it
+
+A command of the coding agents (`/model`, `/fork`) is code, not content: `features/agents/be/slash-commands.ts`, or `commands.ts` of an agent's
+provider for one that agent alone has. The chat offers those of the thread's agent before these.

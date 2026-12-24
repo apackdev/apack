@@ -3,7 +3,7 @@ import type { PromptMeta } from '@apackdev/sdk/build';
 export const meta: PromptMeta = {
   label: 'Plan Phase Tips System',
   description: 'Behavioral tips injected during plan mode to supplement the CLI system prompt',
-  category: 'claude-code',
+  category: 'agents',
   inputs: {},
 };
 

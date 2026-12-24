@@ -210,14 +210,6 @@ describe('a yes or a no', () => {
     await choose('button', 'Deny');
     expect(answers).toEqual([{ approved: false, reason: 'Friday' }]);
   });
-
-  it('says that edits are accepted from now on with a yes alone', async () => {
-    await show(ApprovalButtons, { autoAcceptOption: true });
-    await choose('checkbox', 'Auto-accept file edits for session');
-    await choose('button', 'Deny');
-    await choose('button', 'Approve');
-    expect(answers).toEqual([{ approved: false }, { approved: true, autoAccept: true }]);
-  });
 });
 
 describe('a file or a folder', () => {

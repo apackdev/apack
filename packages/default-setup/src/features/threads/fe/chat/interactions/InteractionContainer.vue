@@ -1,71 +1,55 @@
 <template>
-  <div class="interaction-container mt-3 space-y-3">
-    <template v-for="block in blocks" :key="block.id">
-      <component
-        v-if="getBlockComponent(block.type)"
-        :is="getBlockComponent(block.type)"
-        :ref="(el: unknown) => captureRef(block.type, el)"
-        v-bind="blockBindings(block)"
-        @submit="getSubmitHandler(block.type)($event)"
-        @cancel="handleCancel"
-      />
-    </template>
+  <div class="space-y-3">
+    <component
+      :is="component"
+      v-for="{ block, component } in shown"
+      :key="block.id"
+      :ref="(drawn: unknown) => block.type === 'toggles' && keepToggles(drawn)"
+      v-bind="propsOf(block)"
+      @submit="submit(block.type, $event)"
+      @cancel="answer({ cancelled: true })"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue';
 import { getBlockBinding, useBlockDeclarations } from '@apackdev/sdk/fe';
+import type { IdOf } from '@apackdev/sdk/define';
+import { tell } from '#generated/events.ts';
+import type { BlockResponse, ShownMessage, StoredBlock } from '../../../be/types.ts';
 
-import type { BlockResponse, StoredBlock } from '#features/threads/be/types.ts';
-import { ref, computed } from 'vue';
-import { useState } from '#generated/fe.ts';
+/** Blocks of a message, drawn by whichever pack brings their type, and the answers of those that ask for one */
+const props = defineProps<{
+  blocks: readonly StoredBlock[];
+  message: ShownMessage;
+  threadId: IdOf;
+}>();
 
-interface Props {
-  blocks: StoredBlock[];
-  messageId: string;
-  isDisabled?: boolean;
-  response?: BlockResponse;
-}
-
-const props = withDefaults(defineProps<Props>(), {
-  isDisabled: false,
+const declarations = useBlockDeclarations();
+/** Those whose pack is here. A pack that comes later says so in its declarations */
+const shown = computed(() => {
+  void declarations.value;
+  return props.blocks.flatMap((block) => {
+    const component = getBlockBinding(block.type)?.binding.fe?.component;
+    return component ? [{ block, component }] : [];
+  });
 });
 
-const { child } = useState('threads');
-const { send: sendChat } = useState(() => child('activeChat'));
+/** The blocks that talk to the agents by themselves, which go by where they stand */
+const TALKING = ['request', 'session-list'];
 
-// ─── Block component resolution ─────────────────────────────────────
-const declarations = useBlockDeclarations();
-const getBlockComponent = (type: string) => {
-  void declarations.value;
-  return getBlockBinding(type)?.binding.fe?.component;
-};
-
-const blockBindings = (block: StoredBlock) => {
-  const base: Record<string, unknown> = { ...block.props };
-  if (declarations.value.find((entry) => entry.type === block.type)?.declaration.kind === 'input') {
-    base.blockId = block.id;
-    base.disabled = props.isDisabled;
-    base.response = responseForBlock(block.type);
-  }
-  return base;
-};
-
-// ─── Toggles ref (cross-block state) ────────────────────────────────
-/** What a toggles block exposes: where each of its toggles stands */
-interface Toggles {
-  values: Record<string, boolean>;
+function propsOf({ id, type, props: own }: StoredBlock): Record<string, unknown> {
+  if (TALKING.includes(type)) return { ...own, threadId: props.threadId, messageId: props.message.id, blockId: id };
+  const isInput = declarations.value.find((entry) => entry.type === type)?.declaration.kind === 'input';
+  return isInput ? { ...own, blockId: id, disabled: isAnswered.value, response: responseOf(type) } : own;
 }
-const isToggles = (el: unknown): el is Toggles => typeof el === 'object' && el !== null && 'values' in el;
 
-const togglesRef = ref<Toggles | null>(null);
-const captureRef = (type: string, el: unknown) => {
-  if (type === 'toggles') togglesRef.value = isToggles(el) ? el : null;
-};
+// ─── What was answered ──────────────────────────────────────────────
+const isAnswered = computed(() => !!props.message.responseTimestamp);
 
-// ─── Per-block response routing ─────────────────────────────────────
 /** The blocks an answer of this shape may be from, the likeliest first, unless it names its own */
-const mayHaveAnswered = (response: BlockResponse): string[] => {
+function mayHaveAnswered(response: BlockResponse): string[] {
   if (typeof response === 'string') return ['project-select', 'text', 'choice', 'file-picker'];
   if (Array.isArray(response)) return ['choice', 'file-picker'];
   if ('_source' in response && response._source) return [response._source];
@@ -74,49 +58,30 @@ const mayHaveAnswered = (response: BlockResponse): string[] => {
   if ('approved' in response) return ['approval'];
   if ('cancelled' in response) return ['text', 'choice', 'question', 'approval'];
   return [];
-};
+}
 
-const respondedBlockType = computed(() => {
-  if (!props.response) return undefined;
-  return mayHaveAnswered(props.response).find((type) => props.blocks.some((block) => block.type === type));
-});
+/** The answer of the message, for the block that gave it. How toggles stood is part of what another block answered */
+function responseOf(type: string): BlockResponse | null | undefined {
+  const { blockResponse } = props.message;
+  if (!isAnswered.value || !blockResponse || type === 'toggles') return blockResponse;
+  const answered = mayHaveAnswered(blockResponse).find((each) => props.blocks.some((block) => block.type === each));
+  return !answered || answered === type ? blockResponse : null;
+}
 
-const responseForBlock = (blockType: string) => {
-  if (!props.isDisabled || !props.response) return props.response;
-  if (!respondedBlockType.value) return props.response;
-  // They are part of what another block was answered with
-  if (blockType === 'toggles') return props.response;
-  return blockType === respondedBlockType.value ? props.response : null;
-};
+// ─── Answering ──────────────────────────────────────────────────────
+/** Where each toggle of a block of them stands, which goes along with the folder or file that is chosen beside it */
+let toggles: { values: Record<string, boolean> } | undefined;
+function keepToggles(drawn: unknown) {
+  toggles = typeof drawn === 'object' && drawn !== null && 'values' in drawn ? (drawn as typeof toggles) : undefined;
+}
 
-// ─── Event handlers ─────────────────────────────────────────────────
-const handleBlockResponse = (response: BlockResponse) => {
-  sendChat({
-    type: 'RESPOND_TO_BLOCK_INTERACTION',
-    messageId: props.messageId,
-    response,
-  });
-};
-
-const handleSubmitFrom = (blockType: string) => (response: BlockResponse) => {
-  const toggles = togglesRef.value?.values;
+function submit(type: string, response: BlockResponse) {
   const isPath = typeof response === 'string' || Array.isArray(response);
-  if (isPath && toggles && Object.keys(toggles).length > 0) {
-    handleBlockResponse({ path: response, toggles: { ...toggles }, _source: blockType });
-  } else {
-    handleBlockResponse(response);
-  }
-};
+  const values = { ...toggles?.values };
+  answer(isPath && Object.keys(values).length > 0 ? { path: response, toggles: values, _source: type } : response);
+}
 
-const submitHandlerCache = new Map<string, (r: BlockResponse) => void>();
-const getSubmitHandler = (type: string) => {
-  if (!submitHandlerCache.has(type)) {
-    submitHandlerCache.set(type, handleSubmitFrom(type));
-  }
-  return submitHandlerCache.get(type)!;
-};
-
-const handleCancel = () => {
-  handleBlockResponse({ cancelled: true });
-};
+function answer(response: BlockResponse) {
+  tell('threads', { type: 'INTERACTIVE_MSG_RESPONSE', messageId: props.message.id, threadId: props.threadId, response });
+}
 </script>

@@ -35,7 +35,7 @@ describe('a data dir opened by the app and by openAppDatabase', () => {
     await expect.poll(() => first.engine.query('Document').count()).toBeGreaterThan(0);
     transact(() => {
       untypedCreate('Document', { id: 'Document-child', title: 'child' });
-      untypedCreate('Document', { id: 'Document-parity', title: 'mine' }).grant('assistant_birth').link('has_page', 'Document-child');
+      untypedCreate('Document', { id: 'Document-parity', title: 'mine' }).grant('entry_event').link('has_page', 'Document-child');
     });
     await first.stop();
 
@@ -51,7 +51,7 @@ describe('a data dir opened by the app and by openAppDatabase', () => {
     expect(fromApp.entities.length).toBeGreaterThan(10);
     expect(fromApp.relations.length).toBeGreaterThan(0);
     expect(fromApp.entities.some(({ roles }) => roles.length > 0)).toBe(true);
-    expect(fromApp.entities.find(({ id }) => id === 'Document-parity')).toMatchObject({ roles: ['assistant_birth'] });
+    expect(fromApp.entities.find(({ id }) => id === 'Document-parity')).toMatchObject({ roles: ['entry_event'] });
     expect(fromTool).toEqual(fromApp);
     // The tool knows the shipped pack's entity types
     expect(db.schema.getRegisteredEntityTypes()).toEqual(types);
@@ -66,12 +66,12 @@ describe('what the tool writes', () => {
 
     const db = await openAppDatabase({ env: 'test', userDataDir: dataDir });
     expect(() => untypedCreate('Document', { id: 'Document-bare' })).toThrow(expect.objectContaining({ code: 'REQUIRED_FIELD' }));
-    untypedCreate('Document', { ...PAGE, id: 'Document-tool', title: 'from the tool' }).grant('assistant_birth');
+    untypedCreate('Document', { ...PAGE, id: 'Document-tool', title: 'from the tool' }).grant('entry_event');
     db.close();
 
     await using app = await startApp();
     expect(app.engine.getRow('Document-tool')?.title).toBe('from the tool');
-    expect([...app.engine.getRoles('Document-tool')]).toEqual(['assistant_birth']);
+    expect([...app.engine.getRoles('Document-tool')]).toEqual(['entry_event']);
   });
 });
 

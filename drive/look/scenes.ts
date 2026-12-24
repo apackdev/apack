@@ -376,7 +376,7 @@ export const SCENES: readonly Scene[] = [
     at: 'default-setup/flows',
     name: 'one',
     async open(page) {
-      await page.getByText('Claude Code', { exact: true }).first().dblclick(SOON);
+      await page.getByText('Command Listener', { exact: true }).first().dblclick(SOON);
       await page.locator('.vue-flow__node').first().waitFor(SOON);
     },
     opensMore: true,
@@ -385,7 +385,7 @@ export const SCENES: readonly Scene[] = [
     at: 'default-setup/flows',
     name: 'step',
     async open(page) {
-      await page.getByText('Claude Code', { exact: true }).first().dblclick(SOON);
+      await page.getByText('Command Listener', { exact: true }).first().dblclick(SOON);
       await openStep(page);
     },
     opensMore: true,

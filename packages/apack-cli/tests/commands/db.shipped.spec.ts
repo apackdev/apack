@@ -91,7 +91,7 @@ async function appDataDir(): Promise<string> {
       .set('data', { app: { personal: { name: 'Developer' } } });
     const alpha = untypedCreate('Document', { id: id('Document-a') })
       .set('title', 'Alpha')
-      .grant('assistant_birth');
+      .grant('entry_event');
     untypedCreate('Document', { id: id('Document-b') }).set('title', 'Beta, "quoted"');
     alpha.link('has_page', id('Document-b'));
   });
@@ -643,7 +643,7 @@ describe('apack db exec', () => {
     it('checks a settings write against the packs installed now, not those it first read', async () => {
       const dir = await appDataDir();
       const invalid =
-        "upsert(EARS.Entity.Settings, { id: 'Settings-app', data: { features: { 'default-setup/threads': { chat: { defaultMode: 5 } } } } })";
+        "upsert(EARS.Entity.Settings, { id: 'Settings-app', data: { features: { 'default-setup/threads': { clickToChat: 5 } } } })";
       const packDir = path.join(_appDirOf(dir), 'packs', 'default-setup');
       const err: string[] = [];
       const refused = () => err.filter((line) => line.startsWith('Error:'));
@@ -657,8 +657,8 @@ describe('apack db exec', () => {
         yield '.exit\n';
       }
       await dbRepl(['--write', '--data-dir', dir], { out: () => {}, err: (line) => err.push(line) }, Readable.from(lines()));
-      expect(refused(), 'the first refused, as must be a string; the second taken').toHaveLength(1);
-      expect(refused()[0]).toMatch(/must be string/);
+      expect(refused(), 'the first refused, as must be a boolean; the second taken').toHaveLength(1);
+      expect(refused()[0]).toMatch(/must be boolean/);
     });
 
     /** A running app whose console runs code as `run` says */
@@ -1167,7 +1167,7 @@ describe('apack db inspect', () => {
       '[Document] Document-b "Beta, "quoted""',
       '  <- has_page (1)',
       '    [Document] Document-a "Alpha"',
-      '      roles: assistant_birth',
+      '      roles: entry_event',
       '      -> has_page (1)',
       '          [Document] Document-b',
     ]);
@@ -1182,7 +1182,7 @@ describe('apack db inspect', () => {
     const dir = await appDataDir();
     const incoming = await ok(['inspect', 'Document-a', '--data-dir', dir, '--incoming']);
     // Document-a has one outgoing relation (has_page Document-b) and no incoming one, so only its own line is left
-    expect(incoming.out).toBe('[Document] Document-a "Alpha"\n  roles: assistant_birth');
+    expect(incoming.out).toBe('[Document] Document-a "Alpha"\n  roles: entry_event');
 
     await write(dir, () => {
       for (const n of [1, 2, 3, 4, 5, 6]) untypedCreate('Document', { id: id(`Document-many-${n}`) }).set('title', `Many ${n}`);
@@ -1229,7 +1229,7 @@ describe('apack db export', () => {
     await ok(['export', '--out', out, '--data-dir', dir]);
     const pages = JSON.parse(fs.readFileSync(path.join(out, 'Document.json'), 'utf-8'));
     expect(pages.map((n: { id: string }) => n.id).sort()).toEqual(['Document-a', 'Document-b']);
-    expect(pages.find((n: { id: string }) => n.id === 'Document-a')).toMatchObject({ title: 'Alpha', role: ['assistant_birth'] });
+    expect(pages.find((n: { id: string }) => n.id === 'Document-a')).toMatchObject({ title: 'Alpha', role: ['entry_event'] });
     expect(JSON.parse(fs.readFileSync(path.join(out, 'Relation.json'), 'utf-8'))).toEqual([
       expect.objectContaining({ kind: 'has_page', source: 'Document-a', target: 'Document-b' }),
     ]);
@@ -1282,7 +1282,7 @@ describe('apack db clear-settings', () => {
 
     expect(JSON.parse((await rows()).out)).toEqual(before.filter((entity) => entity !== 'Settings-app'));
     expect(JSON.parse((await ok(['query', 'return getRoles("Document-a")', '--data-dir', dir, '-o', 'json'])).out)).toEqual([
-      'assistant_birth',
+      'entry_event',
     ]);
     expect(
       JSON.parse(

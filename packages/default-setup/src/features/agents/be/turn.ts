@@ -12,11 +12,12 @@ import { query, transact, write } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { tell } from '#generated/events.ts';
 import { chatCommands } from '#features/threads/be/repository/index.ts';
+import * as chat from '#features/threads/be/services/chat.ts';
 import { cliService } from '#features/code/be/services/cli.ts';
 import { diffOfTurn, startOfTurn } from './changes.ts';
 import { noteWindow } from './context-window.ts';
 import { dropTurn, dropTurns, forgetDropped } from './cut.ts';
-import { tellFlows } from './flow-events.ts';
+import { tellFlows } from './tell-flows.ts';
 import { goOnWithGoal } from './goal.ts';
 import { keepPlan, noteBranch } from './plans.ts';
 import type { AgentProvider, RunningTurn, TurnEnd, TurnSink } from './provider.ts';
@@ -124,16 +125,17 @@ export function endAllTurns(): void {
 export type AllowedAlready = Pick<PermissionRequest, 'tool' | 'input'> & { choice: string };
 
 /** Starts a turn, which its thread has to be free for. One with no folder to work in asks for one first */
-export function startTurn(id: IdOf, { pickFolder = false, allowed }: { pickFolder?: boolean; allowed?: AllowedAlready } = {}): void {
+export function startTurn(id: IdOf, { allowed }: { allowed?: AllowedAlready } = {}): void {
   transact(() => {
     const turn = turnById(id)!;
     const before = sessionById(turn.session)!;
     changeSession(before.id, movedByWorktree(before));
     const session = sessionById(before.id)!;
-    const cwd = session.cwd ?? cliService.workingFolder();
+    const cwd = session.cwd ?? (session.asksFolder ? undefined : cliService.workingFolder());
     write(turn.thread).set('turn', id);
     if (turn.message) chatCommands.updateMessageState({ messageId: turn.message, updates: { status: null } });
-    if (!cwd || pickFolder) {
+    if (!cwd) {
+      changeSession(session.id, { asksFolder: undefined });
       const { settings } = providerOf(session.provider);
       ask(turn, 'folder', { kind: 'folder', ...(settings.properties.worktree && { worktree: true }) });
       return;
@@ -248,6 +250,11 @@ function takeTurn(id: IdOf, held: () => boolean, allowed: AllowedAlready | undef
         // What is changed from here on is changed there
         if (moved && start) start = startOfTurn(cwd);
         transact(() => changeSession(session.id, { ref, ...(model && { model }), ...(moved && { cwd, worktreeOf: now.cwd }) }));
+      }),
+      startsOver: heard((why) => {
+        const lost = why ? 'could not go on with its session' : 'no longer has its session';
+        const text = `⚠️ ${provider.name} ${lost}, so it starts a new one here and is told what was said.${why ? ` ${why}` : ''}`;
+        chat.sendSystemMessage({ threadId: turn.thread, text });
       }),
       turn(ref) {
         if (turn.compacts && !turn.compactsFrom) return;

@@ -4,12 +4,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { describeEnd, runAgent, startAgent, type AgentProcess } from '#features/agents/be/agent-process.ts';
+import type { AgentIdentity } from '#features/agents/be/programs.ts';
 import { settingsOf } from '#generated/settings.ts';
 
-const node = {
+const node: AgentIdentity = {
   id: 'node',
   name: 'Node',
-  program: { command: 'node', places: { win32: [], unix: [] }, install: 'brew install node' },
+  program: { command: 'node', places: { win32: [], unix: [] }, install: 'brew install node', signIn: 'node --sign-in' },
 };
 
 beforeEach(() => {

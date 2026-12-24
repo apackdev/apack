@@ -14,7 +14,7 @@ import { packId } from '#generated/ref.ts';
 import { agentChildEnvironment } from '#features/code/be/services/shell-environment.ts';
 import { githubService } from '#features/pullRequests/be/github.ts';
 import { GITHUB_TOKEN_USERNAME, storedSignIn } from '#features/pullRequests/be/sign-in.ts';
-import { resolveGitPath } from '#features/code/be/utils/resolve-cli.ts';
+import { gitPath } from './git-program.ts';
 import { signInHelpFor, type SignInHelp } from './sign-in-help.ts';
 
 const logger = createLogger('git');
@@ -525,9 +525,9 @@ export class AppGitRepository extends GitRepository {
   }
 }
 
-/** A working directory's repository, run with the git the user set or the first found (`resolveGitPath`) */
+/** A working directory's repository */
 export const openGitRepository = (workingDirectory: string): AppGitRepository =>
-  new AppGitRepository(workingDirectory, { ...APP_TIES, git: resolveGitPath() });
+  new AppGitRepository(workingDirectory, { ...APP_TIES, git: gitPath() });
 
 /** The watcher of a working directory's repository, logging where this app logs */
 export const openGitWatcher = (workingDirectory: string): GitWatcherService =>

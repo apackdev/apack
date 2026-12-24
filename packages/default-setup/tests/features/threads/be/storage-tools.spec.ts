@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { boundEars, type EarsEngine } from '@apackdev/sdk/ears';
-import { chatService } from '#features/threads/be/services/chat.ts';
+import { updateMessageToolEntry } from '#features/threads/be/services/chat.ts';
 import { query } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { threadCommands, chatCommands, chatQueries } from '#features/threads/be/repository/index.ts';
@@ -47,7 +47,7 @@ it.each([10, 50, 100])('appends %i distinct tools and patches one in place', (si
   using _units = enforceWriterUnits();
   const append = measure(entryRows, () => {
     for (const entry of entries) {
-      const row = chatService.updateMessageToolEntry(blockId, { ...entry, details: { input: input(entry.summary) } });
+      const row = updateMessageToolEntry(blockId, { ...entry, details: { input: input(entry.summary) } });
       if (!row) throw new Error(`No row returned for ${entry.id}`);
       entryRows.add(row);
     }
@@ -91,7 +91,7 @@ it.each([10, 50, 100])('appends %i distinct tools and patches one in place', (si
   const [entryRowId] = entryRows;
   const done = { ...entries[0]!, status: 'ok' as const };
   const update = measure(entryRows, () => {
-    const row = chatService.updateMessageToolEntry(blockId, { ...done, details: { output: 'file contents' } }, entryRowId);
+    const row = updateMessageToolEntry(blockId, { ...done, details: { output: 'file contents' } }, entryRowId);
     expect(row).toBe(entryRowId);
   });
   expect(displayed()).toMatchObject([done, ...entries.slice(1)]);

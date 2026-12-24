@@ -1,9 +1,7 @@
 import type { Read } from '@apackdev/state';
 import { surfaceStorage, type HotkeysMap } from '@apackdev/sdk/fe';
 import { ref as featureRef } from '#generated/ref.ts';
-import type { AgentMode as AgentModeConfig, AgentSettings, AgentThreadData } from '../../be/types.ts';
-import type { Message } from '../../entities.ts';
-import { blockRunCaughtUp, messageStreamBlocks, messageStreamText, runCaughtUp } from '../message-text.ts';
+import type { AgentThreadData, ThreadsSettings } from '../../be/types.ts';
 
 /** This surface's window storage: the prefix is its ref, so these names are scoped to it. */
 export const storage = surfaceStorage(featureRef('threads'));
@@ -11,17 +9,12 @@ export const storage = surfaceStorage(featureRef('threads'));
 /** How many messages a page of the chat holds, and how many more each `LOAD_MORE_MESSAGES` asks for */
 export const MESSAGE_PAGE_SIZE = 50;
 
-export type MessageStreamRun = { readonly at: number; readonly text: string };
-export type MessageBlockStreamRun = { readonly blockId: string; readonly at: number; readonly text: string };
-
 export const defaultChatThread: AgentThreadData = {
-  id: undefined,
   topic: '',
   instructions: '',
   status: 'backlog',
   timestamp: 0,
-  messages: [],
-  artifacts: [],
+  chatState: 'idle',
 };
 
 export function getInitialView(): 'list' | 'kanban' | 'dashboard' {
@@ -49,93 +42,7 @@ export function persistDashboardView() {
   } catch {}
 }
 
-export function extractChatSettings(chatSettings: AgentSettings) {
-  const hotkeys: HotkeysMap = {};
-  if (chatSettings.hotkeys) {
-    Object.entries(chatSettings.hotkeys).forEach(([key, value]) => {
-      if (value) hotkeys[key] = value;
-    });
-  }
-  return { chatSettings, hotkeys, modes: chatSettings.modes || [] };
-}
-
-export function resolveDefaultModePhase(
-  settings: Read<Partial<Pick<AgentSettings, 'defaultMode' | 'defaultPhase'>>> | undefined,
-  modes: readonly Read<AgentModeConfig>[],
-  fallbackMode: string,
-  fallbackPhase: string | undefined,
-): { mode: string; phase: string | undefined } {
-  const preferredMode = settings?.defaultMode ? modes.find((m) => m.name === settings.defaultMode) : undefined;
-  const fallbackModeConfig = modes.find((m) => m.name === fallbackMode);
-  const modeConfig = preferredMode && !preferredMode.hidden && !preferredMode.disabled ? preferredMode : fallbackModeConfig;
-  const mode = modeConfig?.name ?? fallbackMode;
-
-  const hasPhases = !!modeConfig?.phases?.length;
-  const preferredPhase = settings?.defaultPhase ? modeConfig?.phases?.find((p) => p.id === settings.defaultPhase) : undefined;
-  const fallbackPhaseConfig = fallbackPhase ? modeConfig?.phases?.find((p) => p.id === fallbackPhase) : undefined;
-  const phase = hasPhases ? (preferredPhase?.id ?? fallbackPhaseConfig?.id ?? modeConfig!.phases![0].id) : fallbackPhase;
-
-  return { mode, phase };
-}
-
-/** The messages `ids` name: the row each view last gave, with a streamed reply's run spliced in (G1) */
-export function messagesOf(
-  messageContents: Readonly<Record<string, Partial<Message>>>,
-  messageStreams: Readonly<Record<string, MessageStreamRun>>,
-  messageBlockStreams: Readonly<Record<string, MessageBlockStreamRun>>,
-  ids: readonly string[],
-): Partial<Message>[] {
-  return ids.flatMap((messageId) => {
-    const row = messageContents[messageId];
-    if (!row) return [];
-    const shown = messageStreamText(row.text, messageStreams[messageId]);
-    const blocks = messageStreamBlocks(row.blocks, messageBlockStreams[messageId]);
-    if (shown === row.text && blocks === row.blocks) return [row];
-    return [{ ...row, ...(shown === row.text ? {} : { text: shown }), ...(blocks === row.blocks ? {} : { blocks }) }];
-  });
-}
-
-export function pruneMessageStore(
-  messageContents: Readonly<Record<string, Partial<Message>>>,
-  messageStreams: Readonly<Record<string, MessageStreamRun>>,
-  messageBlockStreams: Readonly<Record<string, MessageBlockStreamRun>>,
-  ids: readonly string[],
-) {
-  const listed = [...new Set(ids)];
-  const nextContents = Object.fromEntries(
-    listed.flatMap((messageId) => (messageContents[messageId] ? [[messageId, messageContents[messageId]]] : [])),
-  );
-  const nextStreams = Object.fromEntries(
-    listed.flatMap((messageId) => (messageStreams[messageId] ? [[messageId, messageStreams[messageId]]] : [])),
-  );
-  const nextBlockStreams = Object.fromEntries(
-    listed.flatMap((messageId) => (messageBlockStreams[messageId] ? [[messageId, messageBlockStreams[messageId]]] : [])),
-  );
-  return {
-    messageViews: listed,
-    messageContents: nextContents,
-    messageStreams: nextStreams,
-    messageBlockStreams: nextBlockStreams,
-  };
-}
-
-export function applyMessageUpdate(
-  messageId: string,
-  message: Message | null,
-  messageContents: Readonly<Record<string, Partial<Message>>>,
-  messageStreams: Readonly<Record<string, MessageStreamRun>>,
-  messageBlockStreams: Readonly<Record<string, MessageBlockStreamRun>>,
-) {
-  const { [messageId]: _gone, ...rest } = messageContents;
-  const run = messageStreams[messageId];
-  const caughtUp = runCaughtUp(message?.text, run);
-  const { [messageId]: _spliced, ...streams } = messageStreams;
-  const blockRun = messageBlockStreams[messageId];
-  const blockCaughtUp = blockRunCaughtUp(message?.blocks, blockRun);
-  const { [messageId]: _splicedBlock, ...blockStreams } = messageBlockStreams;
-  return {
-    messageContents: message ? { ...rest, [messageId]: message } : rest,
-    messageStreams: caughtUp || !message ? streams : messageStreams,
-    messageBlockStreams: blockCaughtUp || !message ? blockStreams : messageBlockStreams,
-  };
+/** The shortcuts the settings have for the chat. One that was taken away is `null` */
+export function hotkeysOf(settings: Read<ThreadsSettings> | undefined): HotkeysMap {
+  return { ...settings?.chat.hotkeys };
 }
