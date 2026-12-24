@@ -22,7 +22,7 @@ In the folder of a pack, and without a name, it writes the test setup that pack 
 const EXAMPLE_CONTENT_TEMPLATE = `---
 title: Hello
 ---
-Written from src/content/examples/hello.md, as \`content.examples\` in ${PACK_FILE} says. Change either and build again.
+Written from src/content/examples/hello.md, as content.examples in ${PACK_FILE} says. Change either and build again.
 `;
 
 /**
