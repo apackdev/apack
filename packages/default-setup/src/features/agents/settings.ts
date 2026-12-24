@@ -4,7 +4,7 @@ export const settings = {
   agents: record(
     object({
       name: optional(text({ label: 'Name', help: 'What it is called here.' })),
-      off: optional(bool({ label: 'Turned off', help: 'It can not be chosen for what is said next.' })),
+      off: optional(bool({ label: 'Turned off', help: "It can't be chosen for what is said next." })),
       program: optional(
         text({
           label: 'Program',

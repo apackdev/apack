@@ -101,6 +101,12 @@ it('looks for an agent where the user just wrote that it is', async () => {
   expect(lookedAt).toMatchObject({ agents: { codex: { program: '/opt/codex' } } });
   expect(inside('Codex', '[role="status"]').textContent).toContain('Codex was not found at "/opt/codex"');
   expect(agent('Codex').textContent).toContain('install-codex');
+
+  // It was not looked for where the user writes that it is now
+  write(field('Codex', 'Program'), '/usr/bin/codex');
+  await vi.runAllTimersAsync();
+  expect(inside('Codex', '[role="status"]').textContent).toBe('');
+  expect(stored()).toMatchObject({ agents: { codex: { program: '/usr/bin/codex' } } });
 });
 
 it.each([

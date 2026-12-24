@@ -152,7 +152,7 @@ it('takes in nothing of a thread that can not be taken in whole, and the others 
 
 it.each([
   ['nothing', () => undefined, 'No exported-threads.json found'],
-  ['what is no JSON', () => '{', 'can not be read'],
+  ['what is no JSON', () => '{', "can't be read"],
   ['what holds no threads', () => '{}', 'has no threads in it'],
   ['what holds something else', () => '{"version":2,"threads":[null]}', 'has no threads in it'],
   ['threads of another version', () => '{"version":1,"threads":[]}', 'another version of the app'],

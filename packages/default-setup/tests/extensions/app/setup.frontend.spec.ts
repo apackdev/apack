@@ -91,6 +91,37 @@ it('says how an agent that is not there is installed, and goes on with the one t
   expect(byRole('radiogroup', 'Agent of new threads')).toBeDefined();
 });
 
+it('finds the folders and sessions of an agent that is there by the time it is looked for again', async () => {
+  const found = run.findFolders.getMockImplementation()!;
+  run.findFolders.mockResolvedValue({ ok: true, value: [{ path: '/work/shop', sessions: { 'claude-code': 3 } }] });
+  await open();
+  await press('checkbox', 'shop');
+  expect(says()).not.toContain('session of Codex');
+
+  run.findFolders.mockImplementation(found);
+  await press('button', 'Look for Codex again');
+  expect(byRole('checkbox', 'shop').getAttribute('aria-checked')).toBe('true');
+  await press('checkbox', 'site');
+  await press('checkbox', '1 session of Codex');
+  await press('button', 'Start');
+  expect(run.setUp).toHaveBeenCalledExactlyOnceWith({
+    folders: ['/work/shop', '/work/site'],
+    importFrom: ['codex'],
+    agent: 'claude-code',
+  });
+});
+
+it('goes by the look that began last, though one from before is answered after it', async () => {
+  const { promise, resolve } = Promise.withResolvers();
+  run.findFolders.mockReturnValueOnce(promise);
+  await open();
+  await press('button', 'Look for Codex again');
+  resolve({ ok: true, value: [{ path: '/work/site', sessions: { 'claude-code': 2 } }] });
+  await settle();
+  await press('checkbox', 'site');
+  expect(byRole('checkbox', '1 session of Codex')).toBeDefined();
+});
+
 it('can be left with nothing found and nobody there, and says what went wrong', async () => {
   run.check.mockResolvedValue(isNot);
   run.findFolders.mockResolvedValue({ ok: false, failure: { kind: 'failed', message: 'The disk is gone' } });

@@ -28,12 +28,12 @@
       />
       <Button :loading="checks[agent.id] === 'checking'" :aria-label="`Check ${agent.name}`" @click="checkIt">Check</Button>
     </div>
-    <AgentState :agent="agent" :check="checks[agent.id]" />
+    <AgentState :agent="agent" :check="program === checkedAt ? checks[agent.id] : undefined" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { notify, useSavedSetting } from '@apackdev/sdk/fe';
 import { useDebouncedSave } from '@apackdev/ui/composables/useDebounce';
 import Button from '@apackdev/ui/design/Button';
@@ -85,8 +85,11 @@ function write(change: Pick<Own, 'name' | 'program'>) {
 }
 
 const { checks, check } = useAgentChecks();
-/** Looks for it where the user just said it is */
+/** The path it is looked for at. What came of a check says nothing of another one */
+const program = computed(() => (typed.value.program ?? own.value.program ?? '').trim());
+const checkedAt = ref<string>();
 function checkIt() {
+  checkedAt.value = program.value;
   keepNow();
   void check(agent.id);
 }
