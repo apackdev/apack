@@ -5,8 +5,9 @@ Pile 1 says which. Written to be carried out by an agent that has not seen the c
 everything it needs is here or is a file this names.
 
 **The broker was rewritten since**, on the branch `v2-cutover` of its repository, and the app installs the rewrite:
-version 0.2.0, from the commit `6112b17`. Stage A and task C3 name files of the version before it, which are in
-`crates/` now or gone. Look for the same question in the new files first.
+version 0.2.0, from the commit `6112b17`. That branch has all of `master` and isn't merged into it, so the broker's part
+of this work starts from `v2-cutover` and goes back there. Once it is in `master`, read `master` for it. The two old
+failures below are named by files of the version before: look for the same question in `crates/`.
 
 ## Read this first (for whoever hands this off)
 
@@ -17,14 +18,14 @@ before handing off if you disagree; the agent is told not to.
 
 | Item | Where it is done | On 2026-12-23 |
 |---|---|---|
-| Control characters 0x80–0x9F in a marker | Stage A, task A1. Measured on 2026-11-12: they do **not** break a marker. The work is the test that pins it. | Open |
+| Control characters 0x80–0x9F in a marker | Stage A, task A1. Measured on 2026-11-12: they do **not** break a marker. The work is the test that pins it. | Open. The rewrite has no `tests/vouched.rs`, so A1 says where the case goes now |
 | `Rendering::look`'s unused return value | Stage A, task A2 | **Done**: the rewrite has no such function |
 | The pre-push check runs mutants one at a time | Stage A, task A3 | Open |
 | The broker repository tracks a `.DS_Store` (found while planning) | Stage A, task A4 | **Done**: it tracks none |
 | The app's pin is behind the broker's `master` | Stage B, task B1 | **Done**: the app installs the rewrite's release |
 | No committed end-to-end test for vouched marks | Stage C, task C1 | Open |
 | bash 5.1, 5.3 and bash-preexec untested | Stage C, task C2 | Open |
-| No mutation pass since the orphan fix | Stage C, task C3 | Open |
+| No mutation pass since the orphan fix | Stage C, task C3 | Open, and to be written anew: the files it names went with the rewrite |
 | The full chain never run on the vouched-marks change | Stage C, task C4 | **Done**: [the strict chain passed](../archive/references/evidence/terminal-program-status.md#the-strict-runs-passed) on 2026-11-19 on `8a303d0e9d`, which has the change. The rest of C4 merges this plan's own branch |
 
 **Pile 2: closed with no code, each for a reason.** The agent is told to leave these alone.
@@ -90,11 +91,8 @@ ESC ] 633 ; V ; F ; <number> ; <key> ; <status> ; <directory> BEL   it ended
 
 State on 2026-12-23, to check rather than trust:
 
-- The broker's `master` is `cfc498f`, the version before the rewrite. It includes
-  `spankyed/apack-terminal#10` (a watcher that ends brokers the proxy tests start), which task C3
-  depends on and checks for, and `#11` and `#12`.
-- The app installs `6112b17` of `v2-cutover`, which isn't merged into `master`. So a branch from
-  `origin/master`, as Stage A makes one, has none of the code that the app runs.
+- The broker's `master` is `cfc498f`, the version before the rewrite, and `v2-cutover` has it.
+- The app installs `6112b17`, from `v2-cutover`.
 
 ## Rules. Every one is a hard rule.
 
@@ -104,9 +102,9 @@ State on 2026-12-23, to check rather than trust:
    worktrees the setup steps create.
 2. Never `git stash`. The stash is shared between worktrees.
 3. Never switch a worktree to a branch another worktree has checked out.
-4. Never push to `master`. A change reaches it through a pull request you open (not as a draft) and
-   then merge yourself, **only** when every check named at that merge has passed. You have permission
-   to merge your own two pull requests and no others.
+4. Never push to `master`, nor to the broker's `v2-cutover`. A change reaches either through a pull
+   request you open (not as a draft) and then merge yourself, **only** when every check named at that
+   merge has passed. You have permission to merge your own two pull requests and no others.
    - Merge with a merge commit, never a squash or a rebase: `gh pr merge <number> --merge`. The app
      names a broker commit, and a squash leaves it naming a commit no branch holds.
    - A check that failed is a reason to stop and report (rule 17), not to merge anyway, retry until
@@ -162,14 +160,14 @@ One message at the very end, or at the point you stopped:
 
 ---
 
-## Stage A: the broker (one branch, one PR, four commits)
+## Stage A: the broker (one branch, one PR, two commits: A2 and A4 are done)
 
 ### Setup
 
 ```bash
 cd /Users/spankyed/Develop/Projects/apack/apack-terminal
 git fetch origin
-git worktree add -b chore/terminal-follow-ups ../apack-terminal-worktrees.noindex/follow-ups origin/master
+git worktree add -b chore/terminal-follow-ups ../apack-terminal-worktrees.noindex/follow-ups origin/v2-cutover
 cd ../apack-terminal-worktrees.noindex/follow-ups
 ```
 
@@ -177,12 +175,12 @@ Every shell command that builds or tests needs the terminal core's prebuilt libr
 environment first, in the same command:
 
 ```bash
-eval "$(cargo xtask vt-prebuilt 2>/dev/null | grep '^export')" && cargo nextest run
+eval "$(cargo xtask vt-prebuilt 2>/dev/null | grep '^export')" && cargo nextest run --workspace
 ```
 
-The suite is one test program: `tests/suite.rs` declares each file under `tests/` as a module, so a
-case in `tests/vouched.rs` is `vouched::<name>`. Run one module with `-E 'test(/^vouched::/)'` and
-one case with `-E 'test(=vouched::<name>)'`. The whole suite is about 426 cases in about 13 seconds.
+Each crate under `crates/` has its own tests, so a case in `crates/apack-vt-ghostty/src/command_tests.rs`
+is `command_tests::<name>` of `apack-vt-ghostty`. Run one module with
+`-p apack-vt-ghostty -E 'test(/^command_tests::/)'` and one case with `-E 'test(=command_tests::<name>)'`.
 
 ### A1. A marker holding a control character above ASCII is carried whole
 
@@ -193,8 +191,12 @@ a keyed start, both as UTF-8 text and as single raw bytes, and every marker was 
 hooks need no change. What is missing is the test that keeps it true when the terminal core is
 upgraded.
 
-**Do.** Add this case to the end of `tests/vouched.rs`. Its helpers (`keyed`, `start`, `finish`,
-`records`, `record`, `EXITED_0`, `KEY`) are already at the top of that file.
+**Do.** Add this case to `crates/apack-vt-ghostty/src/command_tests.rs`, which feeds what a shell
+prints to the real terminal core. It is written below as `tests/vouched.rs` had it, before the
+rewrite: its helpers (`keyed`, `start`, `finish`, `records`, `record`, `EXITED_0`, `KEY`) went with that
+file. Say the same with what is there now. `Shell` there makes an unkeyed session
+(`MarksMode::Claimed`), and the case needs one with a key (`MarksMode::Keyed`), whose records are
+`commands()` of the session.
 
 ```rust
 /// **A line holding one of the second set of control characters is carried whole.** A shell's hook
@@ -228,13 +230,14 @@ fn a_line_holding_a_control_character_above_ascii_is_carried_whole() {
 }
 ```
 
-**Done when** `cargo nextest run -E 'test(=vouched::a_line_holding_a_control_character_above_ascii_is_carried_whole)'`
+**Done when**
+`cargo nextest run -p apack-vt-ghostty -E 'test(=command_tests::a_line_holding_a_control_character_above_ascii_is_carried_whole)'`
 passes. If it fails, do not change the test or the broker: stop and report which code failed. That
 would be news, and it changes what the hooks must do.
 
 **Commit:** `test: a line holding a control character above ASCII is carried whole`
 
-### A2. `Rendering::look` returns nothing, because nothing reads what it returned
+### A2. `Rendering::look` returns nothing, because nothing reads what it returned (done)
 
 **Why.** `Rendering::look` (`src/vt/rows.rs`) fills a list, `changed`, with one flag per row, or
 leaves it empty when the whole screen may have changed. It also returns an enum, `Changed`, saying
@@ -296,7 +299,7 @@ grep -qx '.DS_Store' .gitignore || printf '.DS_Store\n' >> .gitignore
 Alone on the machine, once:
 
 ```bash
-eval "$(cargo xtask vt-prebuilt 2>/dev/null | grep '^export')" && cargo xtask pre-push
+eval "$(cargo xtask vt-prebuilt 2>/dev/null | grep '^export')" && cargo xtask pre-push --base origin/v2-cutover
 ```
 
 It runs format, lint, the suite, the generated-file checks, and the mutants of your change. It must
@@ -315,7 +318,7 @@ Then:
 
 ```bash
 git push -u origin chore/terminal-follow-ups
-gh pr create --base master --title "Four follow-ups: a control-character case, one unused return value, parallel pre-push mutants, .DS_Store" --body "<what each commit does and the check that passed, in plain sentences>"
+gh pr create --base v2-cutover --title "Two follow-ups: a control-character case, and parallel pre-push mutants" --body "<what each commit does and the check that passed, in plain sentences>"
 ```
 
 **Merge it yourself once its checks pass.** The broker's CI runs on every pull request. Wait for it
@@ -339,16 +342,15 @@ Task B1 is done, and nothing of Stage A changes what the app installs. Stage C n
 ### Setup
 
 Confirm the merge first: `git -C /Users/spankyed/Develop/Projects/apack/apack-terminal fetch origin`
-and check that `git log origin/master --oneline -8` shows the Stage A commits. If it does not, the
+and check that `git log origin/v2-cutover --oneline -8` shows the Stage A commits. If it does not, the
 merge did not happen: stop and report.
 
-Move the Stage A worktree to the merged `master` and build the broker binary the app will run:
+Move the Stage A worktree to the merged branch. The app runs the broker of the release it installs, so
+none is built here:
 
 ```bash
 cd /Users/spankyed/Develop/Projects/apack/apack-terminal-worktrees.noindex/follow-ups
-git checkout --detach origin/master
-git rev-parse HEAD            # this is the new pin; keep it
-eval "$(cargo xtask vt-prebuilt 2>/dev/null | grep '^export')" && cargo xtask package
+git checkout --detach origin/v2-cutover
 ```
 
 Make the app worktree (about five minutes: it installs and builds):
@@ -521,18 +523,19 @@ Remove your containers by name if any are left (`docker ps -a --filter name=foll
 
 **Commit:** `docs: the bash hook on 5.1 and 5.3 and under bash-preexec`, adding only the evidence doc.
 
-### C3. A mutation pass leaves no broker running
+### C3. A mutation pass leaves no broker running (skip it as it stands)
 
-**Needs** `spankyed/apack-terminal#10` merged. Check in the broker worktree:
-`grep -c ending_with_the_case tests/reaper.rs` must print 1 or more on `origin/master`. If it prints
-0, skip this task and say so.
+**It is written for the version before the rewrite**, whose `tests/reaper.rs` ended the brokers that the
+proxy tests had started (`spankyed/apack-terminal#10`). `v2-cutover` has neither that file nor
+`src/listening.rs`, and its proxy is `crates/apack-broker/src/proxy.rs`. Skip this task and say so, until
+somebody has named the files that hold the exit rules now, and what ends the brokers its suite starts.
 
 **Why.** A mutation pass edits the broker one small change at a time and runs the suite against each.
 Some of those changes break the rule by which a broker exits, and the tests' own cleanup could not
 reach brokers that the `proxy` command had started. Two such brokers were found running eight hours
 after a pass. #10 adds the cleanup. No pass has been run since to show it works.
 
-**Do,** in the broker worktree from Stage B (on the merged `master`), alone on the machine, in the
+**Do,** in the broker worktree from Stage B (on the merged branch), alone on the machine, in the
 background. The files named are the ones that hold the exit rules:
 
 ```bash
