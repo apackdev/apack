@@ -111,6 +111,8 @@ test('a flow is made with the keyboard alone, and says at its step why it can’
 
 test('a shipped action is changed, seen beside what ships, and put back', async ({ app, appPage }) => {
   await app.navigate(SCRIPTS);
+  // It opens where it was left, which is a script where another file had one open
+  await appPage.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('button', { name: 'Scripts' }).click();
   await appPage
     .getByRole('tree', { name: 'Scripts' })
     .getByRole('treeitem', { name: /^Notify/ })
