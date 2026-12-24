@@ -7,7 +7,7 @@
     <ul class="max-h-96 overflow-y-auto p-1">
       <li v-for="{ ref: session, title, cwd, updatedAt } in sessions" :key="session" class="flex items-center gap-1">
         <Tooltip :text="title" repeats>
-          <RowButton :aria-label="`Go on with ${title}`" :disabled="isGoingOn" @click="goOnWith(session)">
+          <RowButton :aria-label="`Resume ${title}`" :disabled="isGoingOn" @click="goOnWith(session)">
             <span class="text-fg">{{ title }}</span>
             <span class="flex min-w-0 gap-2 text-xs text-fg-subtle">
               <span class="shrink-0 font-mono">{{ session.slice(0, 8) }}</span>
@@ -18,7 +18,7 @@
             </template>
           </RowButton>
         </Tooltip>
-        <CopyButton :text="session" :label="`Copy the id of ${title}`" />
+        <CopyButton :text="session" :label="`Copy ID of ${title}`" />
       </li>
     </ul>
   </div>
@@ -56,6 +56,6 @@ async function goOnWith(session: string) {
   isGoingOn.value = true;
   const outcome = await ask('agents', 'slash', { threadId, agent, name: 'resume', text: session });
   isGoingOn.value = false;
-  if (!outcome.ok) notify({ kind: 'error', title: 'It could not be gone on with', text: outcome.failure.message });
+  if (!outcome.ok) notify({ kind: 'error', title: "Couldn't resume the session", text: outcome.failure.message });
 }
 </script>

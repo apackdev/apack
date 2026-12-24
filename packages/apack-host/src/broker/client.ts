@@ -478,8 +478,8 @@ function proveOwnBroker(greeting: Event, options: BrokerOptions, challenge: stri
   if (proof === brokerProof(options.key, challenge)) return;
   throw new BrokerError(
     'HANDSHAKE',
-    `what answered at ${options.socket} could not prove it is this app's terminal broker: another account may be `
-      + "holding its address, or a broker started without this app's key is still running there",
+    `The program that answered at ${options.socket} couldn't prove that it's apack's terminal broker. Another account may be `
+      + "using its address, or a broker started without apack's key is still running there.",
   );
 }
 
@@ -558,10 +558,9 @@ async function reach(options: BrokerOptions): Promise<net.Socket> {
   } catch (error) {
     // A start that ended with nothing answering: a broker holds the lock beside this socket and is not
     // listening on it — still binding, or its socket file was removed from under it
-    throw new Error(
-      `nothing answers at ${options.socket} though a terminal broker was started or already holds it: ${errorMessage(error)}`,
-      { cause: error },
-    );
+    throw new Error(`No terminal broker answers at ${options.socket}, though one was started or is running there: ${errorMessage(error)}`, {
+      cause: error,
+    });
   }
 }
 
@@ -764,7 +763,7 @@ function greetingWithin(connection: Connection, startMs = BROKER_START_MS): Prom
     connection.next((event) => event.kind === 'hello'),
     new Promise<never>((_, refuse) => {
       deadline = setTimeout(
-        () => refuse(new Error(`the broker accepted a connection and did not answer the greeting within ${startMs}ms`)),
+        () => refuse(new Error(`The terminal broker accepted a connection but didn't answer within ${startMs / 1000} s`)),
         startMs,
       );
       deadline.unref();
@@ -807,7 +806,7 @@ export async function holdBrokerSessions(options: BrokerOptions): Promise<{ clos
     greeted.destroy();
     throw new BrokerError(
       'HANDSHAKE',
-      `the broker speaks protocol ${greeting.kind === 'hello' ? greeting.protocol : '(none)'}; this app speaks ${PROTOCOL_VERSION}`,
+      `The terminal broker uses protocol ${greeting.kind === 'hello' ? greeting.protocol : '(none)'}, and apack uses ${PROTOCOL_VERSION}`,
     );
   }
   socket.resume();
@@ -837,7 +836,7 @@ export async function startBroker(options: BrokerOptions): Promise<Broker> {
   try {
     const greeting = await greetingWithin(connection, options.startMs);
     if (greeting.kind === 'hello' && greeting.protocol !== PROTOCOL_VERSION) {
-      throw new BrokerError('HANDSHAKE', `the broker speaks protocol ${greeting.protocol}; this app speaks ${PROTOCOL_VERSION}`);
+      throw new BrokerError('HANDSHAKE', `The terminal broker uses protocol ${greeting.protocol}, and apack uses ${PROTOCOL_VERSION}`);
     }
     proveOwnBroker(greeting, options, challenge);
   } catch (error) {
@@ -1088,10 +1087,7 @@ function ready(process_: ChildProcess, stderr: string[], startMs = BROKER_START_
   return new Promise((resolve, reject) => {
     const lines = createInterface({ input: process_.stdout! });
     const said = (why: string) => `${why}${stderr.length > 0 ? `: ${stderr.join('').trim()}` : ''}`;
-    const deadline = setTimeout(
-      () => reject(new Error(said(`the broker did not say where it was listening within ${startMs}ms`))),
-      startMs,
-    );
+    const deadline = setTimeout(() => reject(new Error(said(`The terminal broker wasn't ready within ${startMs / 1000} s`))), startMs);
     deadline.unref();
     // **The reader is closed however this ends.** `createInterface` puts the child's stdout into flowing
     // mode, which is a referenced handle that outlives this promise: left open it keeps the process alive
@@ -1105,15 +1101,15 @@ function ready(process_: ChildProcess, stderr: string[], startMs = BROKER_START_
     const fail = (why: string) => settle(() => reject(new Error(said(why))));
     // The reader re-emits whatever its input raises on its own `error`, as `frames` explains, and one with
     // no listener throws out of the event loop rather than refusing this start
-    lines.on('error', (error) => fail(`the broker's output could not be read (${error.message})`));
+    lines.on('error', (error) => fail(`The terminal broker's output couldn't be read (${error.message})`));
     // What a broker that will not listen says before it exits, which is why it will not
     let refused: string | undefined;
     lines.once('line', (line) => {
       if (line.startsWith('listening ')) settle(resolve);
       else if (line.startsWith('failed ')) refused = line.slice('failed '.length);
-      else fail(`the broker's first line was ${JSON.stringify(line)} rather than its socket`);
+      else fail(`The terminal broker began with ${JSON.stringify(line)} instead of its address`);
     });
-    process_.once('error', (error) => fail(`the broker could not be started (${error.message})`));
+    process_.once('error', (error) => fail(`The terminal broker couldn't be started (${error.message})`));
     // `close` and not `exit`: it comes once the broker's output has been read to its end, so what it said
     // of why it would not listen has arrived by then
     process_.once('close', (code) => {
@@ -1122,7 +1118,11 @@ function ready(process_: ChildProcess, stderr: string[], startMs = BROKER_START_
       // answer this start wanted, reached by whoever got there first
       if (code === BROKER_HELD_EXIT) settle(resolve);
       else
-        fail(refused === undefined ? `the broker exited with ${code} before it was listening` : `the broker could not listen: ${refused}`);
+        fail(
+          refused === undefined
+            ? `The terminal broker exited with ${code} before it was ready`
+            : `The terminal broker couldn't start: ${refused}`,
+        );
     });
   });
 }
@@ -1134,7 +1134,7 @@ function connect(path: string, startMs = BROKER_START_MS): Promise<net.Socket> {
     // same shape as the broker that prints nothing and wants the same answer
     const deadline = setTimeout(() => {
       socket.destroy();
-      reject(new Error(`no answer from the broker at ${path} within ${startMs}ms`));
+      reject(new Error(`The terminal broker at ${path} didn't answer within ${startMs / 1000} s`));
     }, startMs);
     deadline.unref();
     socket.once('connect', () => {
@@ -1246,7 +1246,7 @@ function frames(socket: net.Socket, listeners: Map<string, BrokerSessionListener
     }
   });
 
-  const ended = new Error('the broker connection ended');
+  const ended = new Error('The connection to the terminal broker ended');
   socket.once('close', () => {
     while (waiting.length > 0) waiting.shift()!.refuse(ended);
     if (leaving) return;

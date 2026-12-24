@@ -11,7 +11,7 @@ const threadsChrome: SurfaceChrome<Value<ThreadsShape>> = {
     },
     dashboard: {
       breadcrumb: ({ data: { openId, opened } }) => ({
-        label: openId && opened ? nameOf(opened) : 'Dashboard',
+        label: openId && opened ? nameOf(opened) : 'Artifacts',
         target: 'dashboard',
       }),
     },
@@ -19,7 +19,7 @@ const threadsChrome: SurfaceChrome<Value<ThreadsShape>> = {
       breadcrumb: { label: 'Board', target: 'kanban' },
     },
     create: {
-      breadcrumb: { label: 'New Thread', target: 'create' },
+      breadcrumb: { label: 'New thread', target: 'create' },
     },
     view: {
       breadcrumb: (snap) => ({

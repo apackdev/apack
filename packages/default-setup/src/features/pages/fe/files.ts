@@ -49,7 +49,7 @@ export function fileActions({ run, place, fresh, renaming, expand }: FileActions
     const stored = await Promise.all(files.map((file) => saveTexts(nodeIdOf(file))));
     const waiting = files[stored.indexOf(false)];
     if (!waiting) return true;
-    notify({ kind: 'warning', title: `What you typed in “${nameOf(waiting.file)}” isn't saved yet`, text: 'Open it to see why.' });
+    notify({ kind: 'warning', title: `Your changes to “${nameOf(waiting.file)}” aren't saved yet`, text: 'Open the file to see why.' });
     return false;
   }
 
@@ -92,8 +92,8 @@ export function fileActions({ run, place, fresh, renaming, expand }: FileActions
       const isIn = (file: ListedFile, folder: ListedFile) => file.id === folder.id && file.entry.file.startsWith(`${folder.entry.file}/`);
       const files = chosen.filter((file) => !chosen.some((other) => isIn(file, other)));
       const isSure = await confirm({
-        title: `Move ${files.length === 1 ? `“${files[0].entry.name}”` : formatCount(files.length, 'file')} to the system's trash?`,
-        text: 'It can be put back from there.',
+        title: `Move ${files.length === 1 ? `“${files[0].entry.name}”` : formatCount(files.length, 'file')} to the system trash?`,
+        text: `You can restore ${files.length === 1 ? 'it' : 'them'} from there.`,
         action: 'Move to trash',
         danger: true,
       });
@@ -102,7 +102,7 @@ export function fileActions({ run, place, fresh, renaming, expand }: FileActions
         const gone: string[] = [];
         for (const { entry } of those) {
           if (await window.electronAPI?.shell.trashItem(entry.path)) gone.push(entry.file);
-          else notify({ kind: 'error', title: `“${entry.name}” can't be moved to the trash`, text: 'It stays where it is.' });
+          else notify({ kind: 'error', title: `Couldn't move “${entry.name}” to the trash`, text: "It's still in its folder." });
         }
         if (gone.length > 0) await told(run.filesDeleted({ id, files: gone }));
         for (const file of gone) dropTexts(nodeIdOf({ id, file }));

@@ -78,7 +78,7 @@ export function copyMediaByRef(refs: readonly MediaRef[], exportDir: string): vo
 /** Takes the pictures of a text in from an export, as those of an entity, and answers the text with their addresses there */
 export function restoreMediaRefs(text: string, entityId: string, exportDir: string): string {
   // An export says itself what its entities are called
-  if (!isPlain(entityId)) throw new Error(`"${entityId}" is no id`);
+  if (!isPlain(entityId)) throw new Error(`"${entityId}" isn't a valid ID`);
   let restored = text;
   for (const ref of extractMediaRefs(text)) {
     const filePath = path.join(exportDir, 'media', ref.entityId, ref.filename);

@@ -46,7 +46,7 @@ it('says it anew as the time goes on', async () => {
 
 it('goes on with the one that is pressed, in the thread it stands in', async () => {
   await mount(SessionListBlock, given);
-  byRole('button', 'Go on with Read the notes').click();
+  byRole('button', 'Resume Read the notes').click();
   await settle();
   expect(asked).toHaveBeenCalledExactlyOnceWith('agents', 'slash', {
     threadId: 'Thread-1',
@@ -58,7 +58,7 @@ it('goes on with the one that is pressed, in the thread it stands in', async () 
 
 it('copies the whole id of one, which is what it is taken up again by', async () => {
   await mount(SessionListBlock, given);
-  byRole('button', 'Copy the id of Read the notes').click();
+  byRole('button', 'Copy ID of Read the notes').click();
   await settle();
   expect(writeText).toHaveBeenCalledExactlyOnceWith('77ff00aa-1111-4222-8333-444455556666');
 });

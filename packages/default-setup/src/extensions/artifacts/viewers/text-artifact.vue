@@ -1,5 +1,5 @@
 <template>
-  <DocumentCard :icon="FileText" :title="artifact.title || 'Text'" :text="text" empty-text="There is no text in it." plain />
+  <DocumentCard :icon="FileText" :title="artifact.title || 'Text'" :text="text" empty-text="This artifact is empty." plain />
 </template>
 
 <script setup lang="ts">

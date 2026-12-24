@@ -8,7 +8,7 @@
       v-if="isEmpty"
       class="flex-1"
       title="No artifacts yet"
-      text="What an agent makes in this thread is kept here, a plan or a document, beside its session."
+      text="Plans, documents and other things an agent makes in this thread appear here."
       :icon="Shapes"
     />
     <div v-else class="flex min-h-0 flex-1" :class="inline && 'flex-col'">

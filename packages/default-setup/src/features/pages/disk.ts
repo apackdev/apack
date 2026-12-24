@@ -23,9 +23,9 @@ export class DiskError extends Error {
   }
 }
 
-const isGone = (name: string) => `“${name}” is no longer there`;
-const isTaken = (name: string) => `“${name}” already exists there`;
-const isNotAllowed = (name: string) => `The system doesn't allow this for “${name}”`;
+const isGone = (name: string) => `“${name}” no longer exists`;
+const isTaken = (name: string) => `“${name}” already exists in that folder`;
+const isNotAllowed = (name: string) => `You don't have permission to access “${name}”`;
 const isElsewhere = (name: string) => `“${name}” can't be moved to another disk`;
 
 const REASONS: Readonly<Record<string, [DiskProblem, (name: string) => string]>> = {
@@ -34,8 +34,8 @@ const REASONS: Readonly<Record<string, [DiskProblem, (name: string) => string]>>
   EISDIR: ['not-found', isGone],
   EACCES: ['no-access', isNotAllowed],
   EPERM: ['no-access', isNotAllowed],
-  EROFS: ['no-access', (name) => `“${name}” is on a disk that can only be read`],
-  ENOSPC: ['no-access', (name) => `There is no room left on the disk for “${name}”`],
+  EROFS: ['no-access', (name) => `“${name}” is on a read-only disk`],
+  ENOSPC: ['no-access', (name) => `There isn't enough disk space for “${name}”`],
   EEXIST: ['taken', isTaken],
   EXDEV: ['invalid', isElsewhere],
 };
@@ -81,9 +81,9 @@ export async function directoryAt(typed: string): Promise<string> {
   const found = await onDisk(
     directory,
     () => fs.stat(directory),
-    () => `There is no folder “${named}”`,
+    () => `The folder “${named}” doesn't exist`,
   );
-  if (!found.isDirectory()) throw new DiskError('invalid', `“${path.basename(directory)}” is not a folder`);
+  if (!found.isDirectory()) throw new DiskError('invalid', `“${path.basename(directory)}” isn't a folder`);
   return directory;
 }
 
@@ -181,7 +181,7 @@ export async function writeText(folder: string, file: string, part: keyof FileTe
       await using handle = await fs.open(there, 'r+');
       const { lineEnd, tail, ...parts } = partsOf(there, await handle.readFile());
       const held = asShown(parts[part]);
-      if (held !== typed(base)) throw new DiskError('changed', `“${path.basename(file)}” was changed by something else`, held);
+      if (held !== typed(base)) throw new DiskError('changed', `“${path.basename(file)}” changed on disk while you were editing it`, held);
       parts[part] = typed(next).replaceAll('\n', lineEnd);
       const bytes = Buffer.from(parts.head + parts.text + (parts.text && tail));
       for (let at = 0; at < bytes.length;) at += (await handle.write(bytes, at, bytes.length - at, at)).bytesWritten;
@@ -213,34 +213,37 @@ function partsOf(there: string, bytes: Uint8Array): FileParts {
 /** A file's bytes as text that is written back as the same bytes */
 function textOf(there: string, bytes: Uint8Array): string {
   const name = path.basename(there);
-  if (bytes.byteLength > MOST_BYTES) throw new DiskError('not-text', `“${name}” is too long to be edited as a page`);
+  if (bytes.byteLength > MOST_BYTES) throw new DiskError('not-text', `“${name}” is too large to open as a page`);
   try {
     if (!bytes.includes(0)) return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
   } catch {
     // Bytes in no text
   }
-  throw new DiskError('not-text', `“${name}” doesn't hold text`);
+  throw new DiskError('not-text', `“${name}” isn't a text file`);
 }
 
 /** A name a person gave to a file, which is one name and not a way to somewhere else */
 function checkName(name: string): string {
   const said = name.trim();
-  if (!said) throw new DiskError('invalid', 'A file needs a name');
-  if (/[/\\]/.test(said) || said === '.' || said === '..') throw new DiskError('invalid', `“${said}” can't be the name of a file`);
+  if (!said) throw new DiskError('invalid', 'Enter a name');
+  if (/[/\\]/.test(said) || said === '.' || said === '..') throw new DiskError('invalid', `“${said}” isn't a valid name`);
   return said;
 }
+
+/** What is gone when something can't be made in it: the folder, and not what was to be in it */
+const isFolderGone = (there: string) => () => isGone(path.basename(path.dirname(there)));
 
 /** Makes a file in a folder, never over one that is there, and answers its path */
 export async function createFile(folder: string, within: string, name: string, text = ''): Promise<string> {
   const there = path.join(whereIs(folder, within), checkName(name));
-  await onDisk(there, () => fs.writeFile(there, text, { flag: 'wx' }));
+  await onDisk(there, () => fs.writeFile(there, text, { flag: 'wx' }), isFolderGone(there));
   await noteUserChange(there);
   return inFolder(folder, there);
 }
 
 export async function createFolder(folder: string, within: string, name: string): Promise<string> {
   const there = path.join(whereIs(folder, within), checkName(name));
-  await onDisk(there, () => fs.mkdir(there));
+  await onDisk(there, () => fs.mkdir(there), isFolderGone(there));
   await noteUserChange(there);
   return inFolder(folder, there);
 }

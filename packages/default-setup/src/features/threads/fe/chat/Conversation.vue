@@ -114,7 +114,7 @@ const activity = computed(() => {
   const { turn } = props.thread;
   if (turn?.state !== 'running' || turn.reply) return undefined;
   if (!turn.compacts) return 'Thinking…';
-  return turn.compactsFrom ? 'Summing up…' : 'Compacting…';
+  return turn.compactsFrom ? 'Summarizing…' : 'Compacting…';
 });
 
 // ─── Where it is scrolled to ────────────────────────────────────────

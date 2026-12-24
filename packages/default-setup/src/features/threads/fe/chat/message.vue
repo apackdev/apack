@@ -7,7 +7,7 @@
   >
     <div v-if="isMarker" class="flex w-full items-center gap-3 px-4 py-1">
       <div class="h-px flex-1 bg-line" />
-      <Tooltip :text="message.isOpen ? 'Hide the messages this stands for' : 'Show the messages this stands for'">
+      <Tooltip :text="message.isOpen ? 'Hide summarized messages' : 'Show summarized messages'">
         <Button
           variant="ghost"
           size="sm"
@@ -80,7 +80,7 @@
             v-if="isCut"
             class="pointer-events-none absolute inset-x-0 bottom-0 flex h-20 items-end justify-center bg-gradient-to-t from-raised via-raised/90 to-transparent pb-2"
           >
-            <Button variant="ghost" size="sm" :icon="ChevronDown" aria-expanded="false">Show all</Button>
+            <Button variant="ghost" size="sm" :icon="ChevronDown" aria-expanded="false">Show more</Button>
           </div>
         </div>
       </div>
@@ -88,7 +88,7 @@
       <TurnUsage v-if="message.took" v-bind="message.took" class="mt-1.5 px-1" />
       <p v-if="message.status" class="mt-1 flex items-center justify-end gap-1.5 px-1 text-xs text-fg-subtle">
         <span class="h-1.5 w-1.5 rounded-full" :class="message.status === 'queued' ? 'animate-pulse bg-warning' : 'bg-fg-subtle'" />
-        {{ message.status === 'queued' ? 'Queued' : 'Cancelled' }}
+        {{ message.status === 'queued' ? 'Queued' : 'Canceled' }}
       </p>
     </div>
   </div>

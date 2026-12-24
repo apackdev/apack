@@ -2,7 +2,7 @@
   <section
     class="flex h-full w-64 shrink-0 flex-col border-line bg-base"
     :class="pages.settings.tasksAt === 'right' ? 'border-l' : 'border-r'"
-    :aria-label="`Tasks of ${titleOf(list)}`"
+    :aria-label="`Tasks in ${titleOf(list)}`"
   >
     <header class="flex h-9 shrink-0 items-center gap-0.5 px-2">
       <RowButton class="flex-1 font-medium" :current="current === list.id" @click="pages.open(list.id)">
@@ -12,7 +12,7 @@
       </RowButton>
       <IconButton :icon="Plus" label="New task" @click="addTask" />
       <Menu :items="() => pageMenu(pages, list, { isOpen: true })" align="end">
-        <IconButton :icon="Ellipsis" label="What to do with the list" />
+        <IconButton :icon="Ellipsis" label="List actions" />
       </Menu>
     </header>
 
@@ -23,14 +23,14 @@
         v-model:expanded="expanded"
         v-model:selection="selection"
         v-model:renaming="renaming"
-        :label="`Tasks of ${titleOf(list)}`"
+        :label="`Tasks in ${titleOf(list)}`"
         :nodes="nodes"
         multiple
         renamable
         movable
         ordered
         :press-expands="false"
-        empty-text="No tasks in it"
+        empty-text="No subtasks"
         :can-move="canMove"
         :menu="menuOf"
         :validate-name="problemWith"
@@ -60,7 +60,7 @@
 
     <div v-if="done > 0" class="shrink-0 border-t border-line px-2 py-1">
       <RowButton :icon="list.hideCompleted ? Eye : EyeOff" @click="pages.change(list.id, { hideCompleted: !list.hideCompleted })">
-        {{ list.hideCompleted ? 'Show' : 'Hide' }} {{ done }} done
+        {{ list.hideCompleted ? 'Show' : 'Hide' }} {{ done }} completed
       </RowButton>
     </div>
   </section>

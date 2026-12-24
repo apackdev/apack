@@ -237,8 +237,8 @@ describe('the broker client', () => {
     // There first, keyless: what the app finds at its address
     running = await startBroker({ binary, socket, env });
 
-    await expect(startBroker({ binary, socket, env, key: 'the-key' })).rejects.toThrow(/could not prove it is this app's terminal broker/);
-    await expect(holdBrokerSessions({ binary, socket, env, key: 'the-key' })).rejects.toThrow(/could not prove/);
+    await expect(startBroker({ binary, socket, env, key: 'the-key' })).rejects.toThrow(/couldn't prove that it's apack's terminal broker/);
+    await expect(holdBrokerSessions({ binary, socket, env, key: 'the-key' })).rejects.toThrow(/couldn't prove/);
     const kinds = readFileSync(asked, 'utf8')
       .split('\n')
       .filter(Boolean)
@@ -248,7 +248,7 @@ describe('the broker client', () => {
 
   it('refuses a broker that speaks another protocol, naming both', async () => {
     await expect(broker({ hello: [{ kind: 'hello', protocol: 99 }] })).rejects.toThrow(
-      new RegExp(`broker speaks protocol 99.*app speaks ${PROTOCOL_VERSION}`),
+      new RegExp(`broker uses protocol 99.*apack uses ${PROTOCOL_VERSION}`),
     );
   });
 
@@ -503,7 +503,7 @@ describe('the broker client', () => {
       "#!/usr/bin/env node\nprocess.stderr.write('listening on the wrong stream\\n');\nsetInterval(() => {}, 1000);\n",
     );
 
-    await expect(startBroker({ binary, socket, startMs: 300 })).rejects.toThrow(/did not say where it was listening within 300ms/);
+    await expect(startBroker({ binary, socket, startMs: 300 })).rejects.toThrow(/wasn't ready within 0\.3 s/);
   });
 
   /**
@@ -515,7 +515,7 @@ describe('the broker client', () => {
     const { binary, socket } = brokerScript(FAKE);
     const env = { ...process.env, FAKE_SCRIPT: JSON.stringify({ hello: [{ kind: 'hello', protocol: 99 }] }) };
 
-    await expect(holdBrokerSessions({ binary, socket, env })).rejects.toThrow(/speaks protocol 99/);
+    await expect(holdBrokerSessions({ binary, socket, env })).rejects.toThrow(/uses protocol 99/);
   });
 
   /**
@@ -550,7 +550,7 @@ setInterval(() => {}, 1_000);
     writeFileSync(pids, '');
 
     await expect(startBroker({ binary, socket, startMs: 400, env: { ...process.env, FAKE_PIDS: pids } })).rejects.toThrow(
-      /did not say where it was listening/,
+      /wasn't ready within/,
     );
 
     // Spawned detached and its handle dropped on the way out, so nothing can reach it again: left running it
@@ -563,7 +563,7 @@ setInterval(() => {}, 1_000);
     const pids = path.join(directory!, 'pids');
     writeFileSync(pids, '');
 
-    await expect(holdBrokerSessions({ binary, socket, env: { ...process.env, FAKE_PIDS: pids } })).rejects.toThrow(/speaks protocol 99/);
+    await expect(holdBrokerSessions({ binary, socket, env: { ...process.env, FAKE_PIDS: pids } })).rejects.toThrow(/uses protocol 99/);
 
     // The refusal arrives as a `failed` frame, which rejects the await rather than reaching the version
     // check — so a teardown on that branch alone leaves the commonest refusal holding a connection for ever
@@ -577,7 +577,7 @@ setInterval(() => {}, 1_000);
     chmodSync(binary, 0o755);
 
     await expect(startBroker({ binary, socket: path.join(directory, 'b.sock') })).rejects.toThrow(
-      /exited with 7 before it was listening.*no socket for me/s,
+      /exited with 7 before it was ready.*no socket for me/s,
     );
   });
 
@@ -588,7 +588,7 @@ setInterval(() => {}, 1_000);
     chmodSync(binary, 0o755);
 
     await expect(startBroker({ binary, socket: path.join(directory, 'b.sock') })).rejects.toThrow(
-      /could not listen: its directory is open to other users/,
+      /couldn't start: its directory is open to other users/,
     );
   });
   /**

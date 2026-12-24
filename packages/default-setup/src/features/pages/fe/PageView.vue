@@ -8,7 +8,7 @@
         <EmptyState
           v-if="page === null"
           title="This page was deleted"
-          text="It is gone for good, and so are the pages that were under it."
+          text="The page and its subpages were permanently deleted."
           :icon="FileX"
         >
           <Button @click="pages.place.home()">All pages</Button>

@@ -16,14 +16,14 @@
         <IconButton
           v-if="download.state === 'completed'"
           :icon="FolderOpen"
-          :label="`Show ${nameOf(download)} in its folder`"
+          :label="`Show ${nameOf(download)} in folder`"
           size="sm"
           side="left"
           @click="emit('show', download.path)"
         />
         <IconButton
           :icon="X"
-          :label="download.state === 'progressing' ? `Stop ${nameOf(download)}` : `Remove ${nameOf(download)} from the list`"
+          :label="download.state === 'progressing' ? `Cancel ${nameOf(download)}` : `Remove ${nameOf(download)} from the list`"
           size="sm"
           side="left"
           @click="emit('remove', download.id)"
@@ -55,7 +55,7 @@ const isUnderWay = computed(() => props.downloads.some(({ state }) => state === 
 const nameOf = ({ path }: BrowserDownload) => path.split(/[\\/]/).at(-1);
 
 function sizeOf({ state, received, total }: BrowserDownload): string {
-  if (state === 'interrupted') return 'It broke off';
+  if (state === 'interrupted') return 'Interrupted';
   if (state === 'completed') return formatSize(received);
   return total > 0 ? `${formatSize(received)} of ${formatSize(total)}` : `${formatSize(received)} so far`;
 }

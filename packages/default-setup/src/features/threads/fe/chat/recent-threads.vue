@@ -26,7 +26,7 @@
           @chat="(threadId) => close(() => emit('open-thread-chat', threadId))"
         >
           <template #empty>
-            <EmptyState title="No threads yet" text="The ones you used last will be here." :icon="History" />
+            <EmptyState title="No threads yet" text="Threads you used recently appear here." :icon="History" />
           </template>
         </ThreadList>
       </template>
@@ -37,7 +37,7 @@
         <!-- It takes no focus, which stays in the text being written -->
         <IconButton
           :icon="PanelLeft"
-          label="Threads beside the chat"
+          label="Thread sidebar"
           :shortcut="shortcuts['threads-list']"
           size="sm"
           :pressed="hasSidebar"
@@ -61,7 +61,7 @@
               size="sm"
               class="max-w-full"
               aria-keyshortcuts="F2"
-              :aria-label="`${nameOf(current)}: show its artifacts`"
+              :aria-label="`${nameOf(current)}, open artifacts`"
               @click.stop="press"
               @keydown.f2.prevent="isRenaming = true"
             >
@@ -72,13 +72,13 @@
       </template>
     </div>
 
-    <ContextMenu :items="placesForNew" label="Where the new thread belongs">
+    <ContextMenu :items="placesForNew" label="New thread options">
       <span class="flex shrink-0 items-center">
         <Button variant="ghost" size="sm" :icon="Plus" @click.stop="emit('new-thread')">
           <span>New<span class="hidden @lg:inline">&nbsp;thread</span></span>
         </Button>
         <Menu :items="placesForNew" side="top" align="end">
-          <IconButton :icon="ChevronDown" label="In a project, or under another thread" size="sm" @click.stop />
+          <IconButton :icon="ChevronDown" label="New thread options" size="sm" @click.stop />
         </Menu>
       </span>
     </ContextMenu>
@@ -169,8 +169,13 @@ const titleEntries = (): MenuItem[] =>
     ? threadMenu([current.value], settings.value, {
         rename: () => (isRenaming.value = true),
         own: [
-          { label: 'Artifacts beside the chat', icon: Shapes, checked: props.hasArtifacts, run: () => emit('toggle-inline-dashboard') },
-          { label: 'Tabs over the chat', icon: PanelTop, checked: props.hasTabs, run: () => emit('toggle-inline-tabs') },
+          {
+            label: 'Show artifacts beside the chat',
+            icon: Shapes,
+            checked: props.hasArtifacts,
+            run: () => emit('toggle-inline-dashboard'),
+          },
+          { label: 'Show tabs above the chat', icon: PanelTop, checked: props.hasTabs, run: () => emit('toggle-inline-tabs') },
         ],
       })
     : [];
@@ -179,10 +184,10 @@ function placesForNew(): MenuItem[] {
   const projects = app.value?.projects ?? [];
   return [
     {
-      label: 'In project',
+      label: 'New thread in project',
       icon: FolderOpen,
       items: [
-        { label: 'No project (ask me)', run: () => emit('new-thread-no-project') },
+        { label: 'Choose a folder later', run: () => emit('new-thread-no-project') },
         ...projects.flatMap(({ name, color, directories }): MenuItem[] => [
           { separator: true },
           { heading: name },
@@ -196,7 +201,7 @@ function placesForNew(): MenuItem[] {
       ],
     },
     {
-      label: 'As child of',
+      label: 'New child thread of',
       icon: GitBranchPlus,
       items:
         recent.value.length > 0

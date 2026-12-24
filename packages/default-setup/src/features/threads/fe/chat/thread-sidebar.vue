@@ -3,7 +3,7 @@
     <header class="flex h-header shrink-0 items-center gap-1 pl-3 pr-2">
       <h2 class="min-w-0 flex-1 truncate text-sm font-medium text-fg">{{ isArchive ? 'Archived threads' : 'Threads' }}</h2>
       <IconButton :icon="Archive" label="Archived threads" :pressed="isArchive" size="sm" @click="isArchive = !isArchive" />
-      <IconButton :icon="X" label="Hide the sidebar" :shortcut="shortcuts['threads-list']" size="sm" @click="emit('close')" />
+      <IconButton :icon="X" label="Hide sidebar" :shortcut="shortcuts['threads-list']" size="sm" @click="emit('close')" />
     </header>
     <ThreadSearch class="flex-1" @open="(event) => emit('open', event)">
       <ThreadList
@@ -105,7 +105,7 @@ function groupEntries([{ id }]: readonly ThreadRow[]): MenuItem[] {
 }
 
 async function startGroup(threadId: string) {
-  const name = await ask({ title: 'New group', label: 'Name', placeholder: 'What these threads have in common', action: 'Create' });
+  const name = await ask({ title: 'New group', label: 'Name', placeholder: 'For example, Website', action: 'Create' });
   if (name) sendTabs({ type: 'GROUP_TAB', threadId, name });
 }
 </script>

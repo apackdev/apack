@@ -1,5 +1,5 @@
 <template>
-  <DocumentCard :icon="ClipboardList" :title="artifact.title || 'Plan'" :text="notes" empty-text="This plan has no notes yet.">
+  <DocumentCard :icon="ClipboardList" :title="artifact.title || 'Plan'" :text="notes" empty-text="This plan is empty.">
     <template #about>
       <span v-if="branch" class="truncate font-mono text-xs text-fg-subtle">{{ branch }}</span>
       <span v-if="prNumber" class="shrink-0 text-xs text-fg-subtle">#{{ prNumber }}</span>

@@ -7,7 +7,7 @@
     v-model:instructions="form.fields.instructions"
     v-model:tags="form.fields.tags"
     is-new
-    :back-label="parent ? 'Back to the thread' : 'All threads'"
+    :back-label="parent ? 'Back to thread' : 'All threads'"
     :images-of="imagesOf"
     :failure="form.failure?.message"
     @back="leave"

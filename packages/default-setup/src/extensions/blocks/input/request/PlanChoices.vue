@@ -2,9 +2,9 @@
   <ChoicesOrWords
     :block-id="blockId"
     draft="change"
-    opener="Ask for a change…"
-    label="What should be different?"
-    action="Ask for the change"
+    opener="Request changes…"
+    label="What should change?"
+    action="Request changes"
     :sending="sending !== undefined"
     @say="(words) => $emit('answer', { kind: 'plan', decision: 'revise', words })"
   >
@@ -21,12 +21,12 @@
     >
     <template #notes>
       <p :id="`${id}-afresh`" class="text-xs text-fg-subtle">
-        With a fresh start, a new thread carries it out and knows nothing but the plan
+        In a new thread, the agent starts with only the plan, not this conversation.
       </p>
       <SettingsNote
         v-if="request.settings"
         :id="`${id}-settings`"
-        lead="Once it is approved,"
+        lead="Approving also changes"
         :settings="request.settings"
         :schema="asker?.settings"
       />
@@ -49,7 +49,7 @@ defineEmits<{ answer: [answer: Extract<RequestAnswer, { kind: 'plan' }>] }>();
 /** Each with the notes under the buttons that are about it */
 const DECISIONS = [
   { decision: 'approve', label: 'Approve', about: ['settings'] },
-  { decision: 'approve-afresh', label: 'Approve with a fresh start', about: ['afresh', 'settings'] },
+  { decision: 'approve-afresh', label: 'Approve in a new thread', about: ['afresh', 'settings'] },
   { decision: 'deny', label: 'Deny', about: [] },
 ] as const;
 

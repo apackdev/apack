@@ -8,7 +8,7 @@
         label="Name"
         hide-label
         bare
-        placeholder="What is it about?"
+        placeholder="Thread name"
         class="min-w-0 flex-1 text-base font-medium"
         @blur="emit('named')"
       />
@@ -16,7 +16,7 @@
       <slot name="actions" />
     </header>
     <p v-if="failure" role="alert" class="shrink-0 border-b border-line bg-danger/10 px-3 py-1.5 text-sm text-danger">
-      It wasn’t saved. {{ failure }}
+      Couldn’t save the thread: {{ failure }}
     </p>
     <slot name="notices" />
     <div class="min-h-0 flex-1 overflow-y-auto">

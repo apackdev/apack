@@ -94,8 +94,8 @@ it('tells why something was not said, answers so, and goes on with what comes af
   expect(await Promise.all([refused, notUploaded, third])).toEqual([false, false, true]);
   // Each as soon as it is known
   expect(prompts.notices.map(({ title, text }) => `${title}: ${text}`).toSorted()).toEqual([
-    'Message not sent: The picture is gone',
-    'Message not sent: There is no such agent',
+    "Couldn't send the message: The picture is gone",
+    "Couldn't send the message: There is no such agent",
   ]);
   expect(said()).toEqual([
     [undefined, 'One'],
@@ -111,7 +111,7 @@ it('takes a message that is said again away once it was taken, and leaves it whe
 
   ask.mockResolvedValueOnce({ ok: false, failure: { kind: 'no-agent', message: 'There is no such agent' } });
   await sayAgain(cancelled);
-  expect(prompts.notices).toMatchObject([{ title: 'Message not sent', text: 'There is no such agent' }]);
+  expect(prompts.notices).toMatchObject([{ title: "Couldn't send the message", text: 'There is no such agent' }]);
   expect(tell).not.toHaveBeenCalled();
 
   // Pressed twice, it is said once

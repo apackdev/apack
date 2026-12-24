@@ -12,7 +12,7 @@
       :aria-expanded="listed.length > 0"
       :aria-controls="listId"
       :aria-activedescendant="place === -1 ? undefined : `${listId}-${place}`"
-      placeholder="Type an address or what to look for"
+      placeholder="Search or enter address"
       autocomplete="off"
       spellcheck="false"
       @focus="text ??= address"

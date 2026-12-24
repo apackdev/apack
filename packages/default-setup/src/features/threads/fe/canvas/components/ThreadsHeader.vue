@@ -1,6 +1,6 @@
 <template>
   <header class="@container flex h-header shrink-0 items-center gap-2 border-b border-line px-3">
-    <Segmented v-model="view" label="How to show the threads" hide-label size="sm" :options="VIEWS" />
+    <Segmented v-model="view" label="View" hide-label size="sm" :options="VIEWS" />
     <template v-if="view !== 'dashboard'">
       <Menu :items="filters" align="start">
         <Button variant="ghost" size="sm" :icon="Filter">Filter</Button>
@@ -8,7 +8,9 @@
       <Button v-if="chosen > 0" variant="ghost" size="sm" @click="clear">
         Clear filters <span class="tabular-nums text-fg-subtle">({{ chosen }})</span>
       </Button>
-      <Badge v-if="filter.archived" :icon="Archive" remove-label="Leave the archive" @remove="showArchive(false)"> Archived threads </Badge>
+      <Badge v-if="filter.archived" :icon="Archive" remove-label="Hide archived threads" @remove="showArchive(false)">
+        Archived threads
+      </Badge>
     </template>
     <span class="flex-1" />
     <SearchBox v-if="view !== 'dashboard'" v-model="text" label="Search threads" size="sm" class="min-w-0 max-w-56 flex-1" />
@@ -38,7 +40,7 @@ const tagsInUse = useFeature('threads').view.tags();
 const VIEWS = [
   { value: 'list', label: 'List', icon: List },
   { value: 'kanban', label: 'Board', icon: Columns3 },
-  { value: 'dashboard', label: 'Dashboard', icon: PanelLeft },
+  { value: 'dashboard', label: 'Artifacts', icon: PanelLeft },
 ] as const;
 const SHOW = { list: 'VIEW_LIST', kanban: 'VIEW_KANBAN', dashboard: 'VIEW_DASHBOARD' } as const;
 const view = computed({
@@ -75,7 +77,7 @@ function filters(): MenuItem[] {
       statuses.map(({ label, color }) => ({ value: label, label, color })),
     ),
     ...choices(
-      'What goes on',
+      'Activity',
       'states',
       chatStates.map(({ id, label, color }) => ({ value: id, label, color })),
     ),
@@ -87,7 +89,7 @@ function filters(): MenuItem[] {
     { separator: true },
     // On the board a thread stands under its status, whatever else it stands under
     ...(view.value === 'list'
-      ? [{ label: 'Only threads under no other', checked: isRoot, staysOpen: true, run: () => change({ isRoot: !isRoot }) }]
+      ? [{ label: 'Hide child threads', checked: isRoot, staysOpen: true, run: () => change({ isRoot: !isRoot }) }]
       : []),
     { label: 'Archived threads', checked: archived, run: () => showArchive(!archived) },
   ];

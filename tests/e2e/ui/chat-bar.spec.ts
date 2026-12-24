@@ -18,7 +18,7 @@ test('cuts the name of the open thread off where the bar under the chat has no r
     events: [{ type: 'OPEN_THREAD_CHAT', threadId: made.value }],
   });
 
-  const title = appPage.getByRole('button', { name: `${topic}: show its artifacts` });
+  const title = appPage.getByRole('button', { name: `${topic}, open artifacts` });
   await expect(title).toBeVisible();
   const edges = async () => {
     const [name, next] = [await title.boundingBox(), await newThreadIn(appPage).boundingBox()];
@@ -32,7 +32,7 @@ test('cuts the name of the open thread off where the bar under the chat has no r
 test('hears the keys of the chat in the middle of a message, and from another surface', async ({ app, appPage }) => {
   await app.navigate(PAGES);
   const chat = chatIn(appPage);
-  const message = chat.getByRole('textbox', { name: 'Message Agent' });
+  const message = chat.getByRole('textbox', { name: 'Message the agent' });
   await message.fill('Ship it');
 
   const shown = [

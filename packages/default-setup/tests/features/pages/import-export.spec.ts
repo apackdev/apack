@@ -66,7 +66,7 @@ describe('an export', () => {
   it('says that there is no folder to write to', async () => {
     const { run } = await startPages();
     const into = path.join(folderOf(), 'none');
-    expect(await refused(run.exportPages({ into }))).toMatchObject({ kind: 'not-found', message: `There is no folder “${into}”` });
+    expect(await refused(run.exportPages({ into }))).toMatchObject({ kind: 'not-found', message: `The folder “${into}” doesn't exist` });
   });
 });
 

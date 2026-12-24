@@ -255,7 +255,7 @@ describe('a setting', () => {
   });
 
   it('is said not to be all where the next turn plans', async () => {
-    const planning = 'It plans first: it changes nothing until you approve its plan';
+    const planning = 'Plan mode is on: the agent changes nothing until you approve its plan';
     await open([rowOf('claude-code', { plan: true })]);
     expect(text()).toContain(planning);
     app.rows[0]!.plan = false;
@@ -292,8 +292,8 @@ describe('a setting', () => {
   it('that its goal needs as it is can not be changed until it stops working towards that, and says so', async () => {
     const goal: AgentGoal = { text: 'Every spec passes', state: 'active', turns: 3 };
     await open([rowOf('codex', { goal, set: { sandbox: 'read-only' } })]);
-    expect(text()).toContain("SandboxFolderIt can't be changed while it works towards its goal.");
-    expect(text()).toContain("ApprovalsIts reviewerIt can't be changed while it works towards its goal.");
+    expect(text()).toContain("SandboxFolderThis can't be changed while the agent works on its goal.");
+    expect(text()).toContain("ApprovalsIts reviewerThis can't be changed while the agent works on its goal.");
     expect(has('radio', 'Read only')).toBe(false);
     expect(has('switch', 'Network')).toBe(true);
 
@@ -304,7 +304,7 @@ describe('a setting', () => {
 
   it('can be chosen before the first message', async () => {
     await open([], { agent: 'codex' });
-    expect(text()).toContain('It starts with your first message');
+    expect(text()).toContain('The session starts with your first message');
     expect(text()).toContain('npm install -g codex');
     await choose('switch', 'Network');
     expect(app.rows).toMatchObject([{ thread: 'Thread-1', agent: 'codex', set: { network: true } }]);
@@ -325,10 +325,10 @@ describe('a goal', () => {
   const goalIn = (state: AgentGoal['state']): AgentGoal => ({ text: 'Every spec passes', state, turns: 3 });
 
   it.each([
-    { state: 'active', says: 'Working towards it 3 of at most 50 turns', offers: ['Pause', 'Change…', 'Clear'] },
-    { state: 'paused', says: 'Paused 3 of at most 50 turns', offers: ['Resume', 'Change…', 'Clear'] },
-    { state: 'reached', says: 'Reached after 3 turns', offers: ['Go on', 'Another goal…', 'Clear'] },
-    { state: 'ended', says: 'Not reached after 3 turns', offers: ['Go on', 'Another goal…', 'Clear'] },
+    { state: 'active', says: 'In progress 3 of up to 50 turns', offers: ['Pause', 'Edit…', 'Clear'] },
+    { state: 'paused', says: 'Paused 3 of up to 50 turns', offers: ['Resume', 'Edit…', 'Clear'] },
+    { state: 'reached', says: 'Reached after 3 turns', offers: ['Continue', 'New goal…', 'Clear'] },
+    { state: 'ended', says: 'Not reached after 3 turns', offers: ['Continue', 'New goal…', 'Clear'] },
   ] as const)('that is $state says so, and offers what can be done', async ({ state, says, offers }) => {
     await open([rowOf('claude-code', { goal: goalIn(state) })]);
     const section = byRole('heading', 'Goal').closest('section')!;
@@ -339,9 +339,9 @@ describe('a goal', () => {
 
   it.each([
     { state: 'active', press: 'Pause', text: 'pause', after: 'Paused' },
-    { state: 'paused', press: 'Resume', text: 'resume', after: 'Working towards it' },
-    { state: 'reached', press: 'Go on', text: 'resume', after: 'Working towards it' },
-    { state: 'active', press: 'Clear', text: 'clear', after: 'Give it a goal…' },
+    { state: 'paused', press: 'Resume', text: 'resume', after: 'In progress' },
+    { state: 'reached', press: 'Continue', text: 'resume', after: 'In progress' },
+    { state: 'active', press: 'Clear', text: 'clear', after: 'Set a goal…' },
   ] as const)('that is $state is changed with $press', async ({ state, press: button, text: words, after }) => {
     await open([rowOf('claude-code', { goal: goalIn(state) })]);
     await choose('button', button);
@@ -353,61 +353,61 @@ describe('a goal', () => {
 
   it('is given in words, which may begin as one of the command does', async () => {
     await open([rowOf('claude-code')]);
-    await choose('button', 'Give it a goal…');
-    expect(document.activeElement).toBe(byRole('textbox', 'What it is to work towards'));
-    await enter('What it is to work towards', '  pause the leak  ');
+    await choose('button', 'Set a goal…');
+    expect(document.activeElement).toBe(byRole('textbox', 'Goal'));
+    await enter('Goal', '  pause the leak  ');
     expect(asked().map((one) => one.text)).toEqual(['pause the leak']);
-    expect(text()).toContain('Working towards it 1 of at most 50 turns');
+    expect(text()).toContain('In progress 1 of up to 50 turns');
     expect(text()).toContain('pause the leak');
-    expect(document.activeElement).toBe(byRole('button', 'Change…'));
+    expect(document.activeElement).toBe(byRole('button', 'Edit…'));
   });
 
   it.each([
-    { state: 'active', action: 'Change' },
+    { state: 'active', action: 'Save' },
     { state: 'paused', action: 'Start' },
   ] as const)('that is $state is changed from the words it has, and worked towards from then on', async ({ state, action }) => {
     await open([rowOf('claude-code', { goal: goalIn(state) })]);
-    await choose('button', 'Change…');
-    expect(byRole('textbox', 'What it is to work towards')).toHaveProperty('value', 'Every spec passes');
-    await write('What it is to work towards', 'Every spec passes twice');
+    await choose('button', 'Edit…');
+    expect(byRole('textbox', 'Goal')).toHaveProperty('value', 'Every spec passes');
+    await write('Goal', 'Every spec passes twice');
     await choose('button', action);
     expect(asked().map((one) => one.text)).toEqual(['Every spec passes twice']);
-    expect(text()).toContain('Working towards it 1 of at most 50 turns');
+    expect(text()).toContain('In progress 1 of up to 50 turns');
     expect(text()).toContain('Every spec passes twice');
   });
 
   it('that is over is followed by one of its own', async () => {
     await open([rowOf('claude-code', { goal: goalIn('reached') })]);
-    await choose('button', 'Another goal…');
-    expect(byRole('textbox', 'What it is to work towards')).toHaveProperty('value', '');
-    await enter('What it is to work towards', 'Ship it');
+    await choose('button', 'New goal…');
+    expect(byRole('textbox', 'Goal')).toHaveProperty('value', '');
+    await enter('Goal', 'Ship it');
     expect(asked().map((one) => one.text)).toEqual(['Ship it']);
   });
 
   it('that is refused keeps its words, and says why', async () => {
     await open([rowOf('claude-code')]);
     refuse('The thread is gone');
-    await choose('button', 'Give it a goal…');
-    await enter('What it is to work towards', 'Ship it');
+    await choose('button', 'Set a goal…');
+    await enter('Goal', 'Ship it');
     expect(document.querySelector('[role="alert"]')!.textContent).toBe('The thread is gone');
-    expect(byRole('textbox', 'What it is to work towards')).toHaveProperty('value', 'Ship it');
+    expect(byRole('textbox', 'Goal')).toHaveProperty('value', 'Ship it');
   });
 
   it('that is half written is there when the panel is drawn again, until it is given up', async () => {
     await open([rowOf('claude-code')]);
-    await choose('button', 'Give it a goal…');
-    await write('What it is to work towards', 'Ship');
+    await choose('button', 'Set a goal…');
+    await write('Goal', 'Ship');
     unmountAll();
     await open([rowOf('claude-code')]);
-    expect(byRole('textbox', 'What it is to work towards')).toHaveProperty('value', 'Ship');
+    expect(byRole('textbox', 'Goal')).toHaveProperty('value', 'Ship');
 
-    byRole('textbox', 'What it is to work towards').focus();
+    byRole('textbox', 'Goal').focus();
     await press('Escape');
     await settle();
-    expect(document.activeElement).toBe(byRole('button', 'Give it a goal…'));
+    expect(document.activeElement).toBe(byRole('button', 'Set a goal…'));
     unmountAll();
     await open([rowOf('claude-code')]);
-    expect(has('textbox', 'What it is to work towards')).toBe(false);
+    expect(has('textbox', 'Goal')).toBe(false);
   });
 });
 
@@ -446,21 +446,21 @@ describe('what is known of the session', () => {
       Folder: '/work/apack-harbor',
       'Worktree of': '/work/apack',
       'Other folders': '/work/state/work/link',
-      'Last ran on': 'opus-5',
-      Session: 'abc',
-      'In a terminal': 'claude --resume abc',
+      'Last model used': 'opus-5',
+      'Session ID': 'abc',
+      'Terminal command': 'claude --resume abc',
       Turns: '4',
-      Time: '1 min 34 s',
+      'Total time': '1 min 34 s',
       Tokens: `${formatTokens(10_000)} tokens read (${formatTokens(9000)} from the cache), ${formatTokens(2000)} written`,
-      'Thinking': `${formatTokens(500)} of those written`,
+      'Thinking': `${formatTokens(500)} of the tokens written`,
       Cost: formatCost(1.25),
     });
     expect(text()).not.toContain('npm install');
 
-    for (const name of ['Copy the path of the folder', "Copy the session's id", 'Copy the command']) await choose('button', name);
+    for (const name of ['Copy folder path', 'Copy session ID', 'Copy command']) await choose('button', name);
     expect(written).toEqual(['/work/apack-harbor', 'abc', 'claude --resume abc']);
 
-    await choose('button', 'Open in a terminal');
+    await choose('button', 'Open in terminal');
     expect(doors.openSurface.mock.calls).toEqual([
       ['code', { type: 'terminal.CREATE', target: 'tab', command: 'claude --resume abc', cwd: '/work/apack-harbor' }],
     ]);
@@ -468,9 +468,9 @@ describe('what is known of the session', () => {
 
   it('is little before its first turn: no folder, no tokens and no cost', async () => {
     await open([rowOf('codex')]);
-    expect(facts()).toEqual({ Folder: 'Chosen as it starts', Turns: '0' });
-    expect(has('button', 'Open in a terminal')).toBe(false);
-    expect(has('heading', 'How full the conversation is')).toBe(false);
+    expect(facts()).toEqual({ Folder: 'Chosen when the session starts', Turns: '0' });
+    expect(has('button', 'Open in terminal')).toBe(false);
+    expect(has('heading', 'Context window')).toBe(false);
   });
 
   it('is how full its conversation is, and with what where the agent says', async () => {
@@ -491,7 +491,7 @@ describe('what is known of the session', () => {
 
   it('is why its last turn failed', async () => {
     await open([rowOf('codex', { error: 'It ran out of tokens' })]);
-    expect(text()).toContain('Its last turn failed: It ran out of tokens');
+    expect(text()).toContain('The last turn failed: It ran out of tokens');
   });
 });
 
@@ -531,7 +531,7 @@ describe('a thread', () => {
 
   it('no agent has worked in says so', async () => {
     await open([]);
-    expect(text()).toContain('No agent has worked here yet');
+    expect(text()).toContain('No session yet');
   });
 
   it('says that it waits for its session, and why it can not be shown', async () => {

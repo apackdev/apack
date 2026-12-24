@@ -8,19 +8,19 @@ import type { PagePlace } from '../tree.ts';
 
 type Run = ReturnType<typeof useFeature<'pages'>>['run'];
 
-export const EXPORT_HELP = 'Each page becomes a Markdown file, with its pictures, in a new folder in the one you choose.';
+export const EXPORT_HELP = 'Saves each page as a Markdown file, along with its images, in a new folder inside the one you choose.';
 export const IMPORT_HELP =
-  'Each Markdown file in the folder becomes a page, and each folder in it a page with others under it. Pages that were exported from here are updated.';
+  'Each Markdown or text file becomes a page, and each folder becomes a page with subpages. Pages you exported earlier are updated to match their files.';
 
 const counted = (pages: number, pictures: number): string =>
-  pictures > 0 ? `${formatCount(pages, 'page')} and ${formatCount(pictures, 'picture')}` : formatCount(pages, 'page');
+  pictures > 0 ? `${formatCount(pages, 'page')} and ${formatCount(pictures, 'image')}` : formatCount(pages, 'page');
 
 /** Writes some pages with those under them, or every page */
 export async function exportInto(run: Run, into: string, ids?: PageId[]): Promise<TransferResult> {
   const written = await run.exportPages({ ids, into });
   if (!written.ok) return { failed: written.failure.message };
   const { directory, pages, pictures, problems } = written.value;
-  return { done: `${counted(pages, pictures)} written`, path: directory, problems };
+  return { done: `Exported ${counted(pages, pictures)}`, path: directory, problems };
 }
 
 export async function importFrom(run: Run, from: string, at: Partial<PagePlace> = {}): Promise<TransferResult> {
@@ -29,8 +29,8 @@ export async function importFrom(run: Run, from: string, at: Partial<PagePlace> 
   const { added, changed, same, pictures, problems } = read.value;
   const said = [
     added > 0 && `${counted(added, pictures)} added`,
-    changed > 0 && `${formatCount(changed, 'page')} changed`,
-    same > 0 && `${formatCount(same, 'page')} as before`,
+    changed > 0 && `${formatCount(changed, 'page')} updated`,
+    same > 0 && `${formatCount(same, 'page')} unchanged`,
   ];
-  return { done: said.filter(Boolean).join(', ') || 'There are no pages in this folder', problems };
+  return { done: said.filter(Boolean).join(', ') || 'No pages found in this folder', problems };
 }

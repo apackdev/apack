@@ -37,8 +37,7 @@ export function useRows(pages: Pages, { renaming, menu }: RowsOptions) {
       else void files.rename({ id: data.id, file: data.entry.file }, name);
     },
 
-    problemWith: ({ data }: Node, name: string) =>
-      'entry' in data && /[/\\]/.test(name) ? "The name of a file can't have a slash in it" : undefined,
+    problemWith: ({ data }: Node, name: string) => ('entry' in data && /[/\\]/.test(name) ? "A name can't contain / or \\" : undefined),
 
     /** Whether it is a file, whose extension is no part of its name to whoever renames it */
     isFile: ({ data }: Node) => 'entry' in data && data.entry.kind !== 'folder',

@@ -29,7 +29,7 @@
         tone="accent"
         :loading="typeof sending === 'object'"
         :disabled="sending === 'nothing' || !isComplete"
-        >Send</Button
+        >Submit</Button
       >
       <DeclineButton :sending="sending" @click="$emit('decline')" />
     </div>

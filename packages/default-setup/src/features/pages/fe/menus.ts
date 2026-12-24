@@ -79,33 +79,33 @@ export function pageMenu(pages: Pages, page: PageEntry, { rename, isOpen = false
         { label: 'New file', icon: FilePlus2, run: () => void files.addFile({ id, file: '' }) },
         { label: 'New folder', icon: FolderPlus, run: () => void files.addFolder({ id, file: '' }) },
         { separator: true },
-        { label: 'Read again', icon: RefreshCw, run: () => folders.refresh(id) },
-        { label: 'Show in the file manager', icon: FolderOpen, run: () => files.show(page.path!) },
+        { label: 'Refresh', icon: RefreshCw, run: () => folders.refresh(id) },
+        { label: 'Show in folder', icon: FolderOpen, run: () => files.show(page.path!) },
         { label: 'Copy path', icon: Copy, run: () => files.copyPath(page.path!) },
-        { label: 'Choose the folder again…', icon: FolderSync, run: () => pages.relinkFolder(id) },
+        { label: 'Locate folder…', icon: FolderSync, run: () => pages.relinkFolder(id) },
       ]
     : [
         hasTasks
           ? { label: 'New task', icon: CirclePlus, run: () => void add({ completed: false }, inside(id)) }
-          : { label: 'New page inside', icon: CirclePlus, run: () => void add({}, inside(id)) },
-        { label: 'New inside', icon: FilePlus2, items: newItems(pages, inside(id)) },
+          : { label: 'New subpage', icon: CirclePlus, run: () => void add({}, inside(id)) },
+        { label: 'Add to page', icon: FilePlus2, items: newItems(pages, inside(id)) },
       ];
   return [
-    ...(isInList && !isOpen ? [{ label: 'Open by itself', icon: AppWindow, run: () => open(id, { alone: true }) }] : []),
+    ...(isInList && !isOpen ? [{ label: 'Open as full page', icon: AppWindow, run: () => open(id, { alone: true }) }] : []),
     ...makes,
     { separator: true },
     ...(isTask(page)
       ? [
           page.completed
-            ? { label: 'Not done yet', icon: Undo2, run: () => void change(id, { completed: false }) }
-            : { label: 'Done', icon: Check, run: () => void change(id, { completed: true }) },
+            ? { label: 'Mark as not done', icon: Undo2, run: () => void change(id, { completed: false }) }
+            : { label: 'Mark as done', icon: Check, run: () => void change(id, { completed: true }) },
         ]
       : []),
     ...(hasTasks
       ? [
           page.hideCompleted
-            ? { label: 'Show what is done', icon: Eye, run: () => void change(id, { hideCompleted: false }) }
-            : { label: 'Hide what is done', icon: EyeOff, run: () => void change(id, { hideCompleted: true }) },
+            ? { label: 'Show completed', icon: Eye, run: () => void change(id, { hideCompleted: false }) }
+            : { label: 'Hide completed', icon: EyeOff, run: () => void change(id, { hideCompleted: true }) },
         ]
       : []),
     ...(rename ? [{ label: 'Rename', icon: PencilLine, run: rename }] : []),
@@ -125,7 +125,7 @@ export function pageMenu(pages: Pages, page: PageEntry, { rename, isOpen = false
     { label: 'Copy ID', icon: Copy, run: () => void navigator.clipboard.writeText(id) },
     { separator: true },
     ...(isChanged ? [{ label: 'Reset…', icon: RotateCcw, danger: true, run: () => void pages.resetShipped(page) }] : []),
-    { label: isFolder ? 'Remove from the pages' : 'Delete', icon: Trash2, danger: true, run: () => void pages.trash([id]) },
+    { label: isFolder ? 'Remove from Pages' : 'Delete', icon: Trash2, danger: true, run: () => void pages.trash([id]) },
   ];
 }
 
@@ -140,7 +140,7 @@ export interface ManyChosen {
 export function manyMenu(pages: Pages, { chosen, listed, remove }: ManyChosen): MenuItem[] {
   if (listed.length > 0) {
     return [
-      { heading: chosen.length > 0 ? `${chosen.length + listed.length} chosen` : formatCount(listed.length, 'file') },
+      { heading: chosen.length > 0 ? `${chosen.length + listed.length} selected` : formatCount(listed.length, 'file') },
       { label: chosen.length > 0 ? 'Delete' : 'Move to trash', icon: Trash2, danger: true, run: remove },
     ];
   }
@@ -153,7 +153,7 @@ export function manyMenu(pages: Pages, { chosen, listed, remove }: ManyChosen): 
     ...(tasks.length > 0
       ? [
           {
-            label: areDone ? 'Not done yet' : 'Done',
+            label: areDone ? 'Mark as not done' : 'Mark as done',
             icon: areDone ? Undo2 : Check,
             run: () => void pages.changeAll(tasks, { completed: !areDone }),
           },
@@ -182,7 +182,7 @@ export function fileMenu({ files }: Pages, file: ListedFile, rename?: () => void
         ]
       : []),
     ...(rename ? [{ label: 'Rename', icon: PencilLine, run: rename }] : []),
-    { label: 'Show in the file manager', icon: FolderOpen, run: () => files.show(entry.path) },
+    { label: 'Show in folder', icon: FolderOpen, run: () => files.show(entry.path) },
     { label: 'Copy path', icon: Copy, run: () => files.copyPath(entry.path) },
     { separator: true },
     { label: 'Move to trash', icon: Trash2, danger: true, run: () => void files.remove([file]) },
@@ -195,8 +195,8 @@ export function allMenu(pages: Pages, changeTags: () => void): MenuItem[] {
     { heading: 'New' },
     ...newItems(pages),
     { separator: true },
-    { label: 'Export every page…', icon: Download, run: () => pages.exportPages() },
-    { label: 'Tags…', icon: Settings2, run: changeTags },
+    { label: 'Export all pages…', icon: Download, run: () => pages.exportPages() },
+    { label: 'Manage tags…', icon: Settings2, run: changeTags },
     { separator: true },
     { label: 'Trash', icon: Trash2, run: () => pages.place.go('trash') },
   ];

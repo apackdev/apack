@@ -125,9 +125,9 @@ it('keeps the failure of an ask that only needed doing', async () => {
 
   h.send({ type: 'terminal.CLOSE', terminalId: 't-gone' });
   expect(h.latestAsk('CLOSE').event).toEqual({ type: 'CLOSE', terminalId: 't-gone' });
-  await h.latestAsk('CLOSE').refuse('Terminal not found');
+  await h.latestAsk('CLOSE').refuse('This terminal is no longer open');
 
-  expect(h.read().data.failures).toEqual([{ message: 'Terminal not found' }]);
+  expect(h.read().data.failures).toEqual([{ message: 'This terminal is no longer open' }]);
 });
 
 it('holds every failure until it is told, and drops only the ones told', async () => {

@@ -12,8 +12,8 @@
     @back="send({ type: 'VIEW_LIST' })"
   >
     <template #actions>
-      <Button variant="ghost" size="sm" :icon="MessageSquare" @click="openChat(threadId)">Chat</Button>
-      <Menu :items="entries" align="end"><IconButton :icon="Ellipsis" label="More" size="sm" /></Menu>
+      <Button variant="ghost" size="sm" :icon="MessageSquare" @click="openChat(threadId)">Open chat</Button>
+      <Menu :items="entries" align="end"><IconButton :icon="Ellipsis" label="More actions" size="sm" /></Menu>
     </template>
     <template #notices><LoadState :of="thread" what="the thread" /></template>
     <LinkedThreads :links="thread.data.linkedThreads ?? []" :of="threadId" :refusal="refusal" @change="link" />
@@ -24,9 +24,9 @@
         <dd class="text-fg-muted">{{ value }}</dd>
       </div>
       <div class="flex items-center gap-1.5">
-        <dt>Id</dt>
+        <dt>ID</dt>
         <dd class="flex items-center gap-1 font-mono text-fg-muted"
-          >{{ threadId }}<CopyButton :text="threadId" label="Copy its id" size="sm"
+          >{{ threadId }}<CopyButton :text="threadId" label="Copy ID" size="sm"
         /></dd>
       </div>
     </dl>
@@ -99,7 +99,7 @@ const about = computed(() => {
   const { shortCode, timestamp, lastMessageTimestamp } = thread.data ?? {};
   return [
     ['Short code', shortCode ?? ''],
-    ['Made', formatDateTime(timestamp)],
+    ['Created', formatDateTime(timestamp)],
     ['Last message', formatDateTime(lastMessageTimestamp ?? timestamp)],
   ] as const;
 });

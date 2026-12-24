@@ -14,7 +14,7 @@
     ordered
     :takes-files="takesFiles"
     :press-expands="false"
-    empty-text="No pages in it"
+    empty-text="No subpages"
     :can-move="canMove"
     :menu="menuOf"
     :validate-name="problemWith"

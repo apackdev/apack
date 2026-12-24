@@ -1,5 +1,5 @@
 <template>
-  <ContextMenu :items="menuOf" label="Bookmark">
+  <ContextMenu :items="menuOf" label="Bookmark actions">
     <nav aria-label="Bookmarks" class="scrollbar-none flex shrink-0 items-center gap-0.5 overflow-x-auto border-b border-line px-2 py-1">
       <Button
         v-for="bookmark in bookmarks"
@@ -39,7 +39,7 @@ function menuOf(clicked: Element): MenuItem[] {
   const url = clicked.closest<HTMLElement>('[data-url]')?.dataset.url;
   if (url === undefined) return [];
   return [
-    { label: 'Open in a new tab', icon: AppWindow, run: () => emit('open', url) },
+    { label: 'Open in new tab', icon: AppWindow, run: () => emit('open', url) },
     { separator: true },
     { label: 'Remove bookmark', icon: X, danger: true, run: () => emit('remove', url) },
   ];

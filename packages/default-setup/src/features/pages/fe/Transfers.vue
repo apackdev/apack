@@ -1,7 +1,7 @@
 <template>
   <div class="flex flex-col gap-4">
     <TransferPanel kind="import" label="Import pages" :help="IMPORT_HELP" :run="({ path }) => importFrom(run, path)" />
-    <TransferPanel kind="export" label="Export every page" :help="EXPORT_HELP" :run="({ path }) => exportInto(run, path)" />
+    <TransferPanel kind="export" label="Export all pages" :help="EXPORT_HELP" :run="({ path }) => exportInto(run, path)" />
   </div>
 </template>
 

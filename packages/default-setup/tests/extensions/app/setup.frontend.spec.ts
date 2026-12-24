@@ -55,8 +55,8 @@ it('takes in the folders and the sessions that were chosen, and starts new threa
   await open();
   await press('checkbox', 'site');
   await press('checkbox', 'shop');
-  expect(says()).toContain('5 sessions of Claude Code');
-  await press('checkbox', '5 sessions of Claude Code');
+  expect(says()).toContain('5 Claude Code sessions');
+  await press('checkbox', '5 Claude Code sessions');
   await press('radio', 'Codex');
   run.setUp.mockResolvedValue({ ok: true, value: { threads: 4, failed: 1 } });
   await press('button', 'Start');
@@ -65,13 +65,13 @@ it('takes in the folders and the sessions that were chosen, and starts new threa
     importFrom: ['claude-code'],
     agent: 'codex',
   });
-  expect(prompts.notices).toEqual([{ kind: 'warning', title: '4 sessions imported', text: '1 could not be read' }]);
+  expect(prompts.notices).toEqual([{ kind: 'warning', title: '4 sessions imported', text: "1 session couldn't be read." }]);
 });
 
 it('imports nothing of a folder that was let go of again', async () => {
   await open();
   await press('checkbox', 'site');
-  await press('checkbox', '1 session of Codex');
+  await press('checkbox', '1 Codex session');
   await press('checkbox', 'site');
   await press('button', 'Start');
   expect(run.setUp).toHaveBeenCalledExactlyOnceWith({ folders: [], importFrom: [], agent: 'claude-code' });
@@ -87,8 +87,8 @@ it('says how an agent that is not there is installed, and goes on with the one t
   expect(run.setUp.mock.calls[0]![0]).toMatchObject({ agent: 'claude-code' });
 
   run.check.mockResolvedValue(isThere);
-  await press('button', 'Look for Codex again');
-  expect(byRole('radiogroup', 'Agent of new threads')).toBeDefined();
+  await press('button', 'Check Codex again');
+  expect(byRole('radiogroup', 'Agent for new threads')).toBeDefined();
 });
 
 it('finds the folders and sessions of an agent that is there by the time it is looked for again', async () => {
@@ -96,13 +96,13 @@ it('finds the folders and sessions of an agent that is there by the time it is l
   run.findFolders.mockResolvedValue({ ok: true, value: [{ path: '/work/shop', sessions: { 'claude-code': 3 } }] });
   await open();
   await press('checkbox', 'shop');
-  expect(says()).not.toContain('session of Codex');
+  expect(says()).not.toContain('Codex session');
 
   run.findFolders.mockImplementation(found);
-  await press('button', 'Look for Codex again');
+  await press('button', 'Check Codex again');
   expect(byRole('checkbox', 'shop').getAttribute('aria-checked')).toBe('true');
   await press('checkbox', 'site');
-  await press('checkbox', '1 session of Codex');
+  await press('checkbox', '1 Codex session');
   await press('button', 'Start');
   expect(run.setUp).toHaveBeenCalledExactlyOnceWith({
     folders: ['/work/shop', '/work/site'],
@@ -115,11 +115,11 @@ it('goes by the look that began last, though one from before is answered after i
   const { promise, resolve } = Promise.withResolvers();
   run.findFolders.mockReturnValueOnce(promise);
   await open();
-  await press('button', 'Look for Codex again');
+  await press('button', 'Check Codex again');
   resolve({ ok: true, value: [{ path: '/work/site', sessions: { 'claude-code': 2 } }] });
   await settle();
   await press('checkbox', 'site');
-  expect(byRole('checkbox', '1 session of Codex')).toBeDefined();
+  expect(byRole('checkbox', '1 Codex session')).toBeDefined();
 });
 
 it('can be left with nothing found and nobody there, and says what went wrong', async () => {
@@ -130,8 +130,8 @@ it('can be left with nothing found and nobody there, and says what went wrong', 
   await press('button', 'Start');
   expect(run.setUp).toHaveBeenCalledExactlyOnceWith({ folders: [], importFrom: [], agent: undefined });
   expect(prompts.notices).toEqual([
-    { kind: 'error', title: 'Your folders could not be looked for', text: 'The disk is gone' },
-    { kind: 'error', title: 'The app was not set up', text: 'No room is left' },
+    { kind: 'error', title: "Couldn't look for your folders", text: 'The disk is gone' },
+    { kind: 'error', title: "Couldn't finish setting up apack", text: 'No room is left' },
   ]);
   expect(byRole('button', 'Start').matches(':disabled')).toBe(false);
 });

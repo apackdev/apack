@@ -3,13 +3,13 @@
     <template #actions>
       <Button variant="ghost" size="sm" :icon="Link2" :aria-expanded="isLinking" @click="isLinking = !isLinking">Link thread</Button>
       <Button v-if="of" variant="ghost" size="sm" :icon="Plus" @click="send({ type: 'SHOW_CREATE_FORM_AS_CHILD', parentThreadId: of })">
-        Create child
+        New child thread
       </Button>
     </template>
     <div v-if="isLinking" class="flex items-center gap-2">
-      <Select v-model="relation" label="Relation" hide-label size="sm" class="w-32" :options="RELATIONS" />
+      <Select v-model="relation" label="Relationship" hide-label size="sm" class="w-32" :options="RELATIONS" />
       <Picker label="Thread to link" :options="offered" @pick="add">
-        <Button size="sm" :icon="Search">Choose a thread</Button>
+        <Button size="sm" :icon="Search">Choose thread</Button>
       </Picker>
     </div>
     <p v-if="refusal" role="alert" class="text-sm text-danger">{{ refusal }}</p>
@@ -21,7 +21,7 @@
       nests
       :items="items"
       :view="linked"
-      :out="{ label: 'Remove the link', run: takeOut }"
+      :out="{ label: 'Remove link', run: takeOut }"
       @chat="(threadId) => send({ type: 'OPEN_THREAD_CHAT', threadId })"
     />
   </Section>
@@ -54,7 +54,7 @@ const emit = defineEmits<{ /** All of them, as they are to be */ change: [links:
 const RELATIONS = [
   { value: 'blocked by', label: 'Blocked by', branch: 'Blocked by' },
   { value: 'blocks', label: 'Blocks', branch: 'Blocks' },
-  { value: 'parent_of', label: 'Child', branch: 'Children' },
+  { value: 'parent_of', label: 'Child', branch: 'Child threads' },
   { value: 'duplicates', label: 'Duplicate of', branch: 'Duplicate of' },
 ] as const satisfies readonly { value: ThreadLink['relation']; label: string; branch: string }[];
 

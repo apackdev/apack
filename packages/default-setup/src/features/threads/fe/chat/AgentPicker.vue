@@ -1,7 +1,7 @@
 <template>
-  <div role="group" aria-label="Who answers" class="inline-flex min-w-0 overflow-hidden rounded-lg border border-line">
+  <div role="group" aria-label="Agent and mode" class="inline-flex min-w-0 overflow-hidden rounded-lg border border-line">
     <Menu :items="toAgents">
-      <ContextMenu :items="toAgentsOfNewChats" label="Agent of new chats">
+      <ContextMenu :items="toAgentsOfNewChats" label="Agent for new threads">
         <Button variant="ghost" class="min-w-0 !rounded-none">
           <span class="truncate">{{ agent === undefined ? 'Agent' : nameOf(agent) }}</span>
           <ChevronDown :size="14" class="shrink-0" aria-hidden="true" />
@@ -9,7 +9,7 @@
       </ContextMenu>
     </Menu>
     <Menu v-if="phases" :items="toPhases">
-      <ContextMenu :items="toPhasesOfNewChats" label="What new chats start with">
+      <ContextMenu :items="toPhasesOfNewChats" label="Mode for new threads">
         <Button
           variant="ghost"
           class="min-w-0 !rounded-none border-l border-line"
@@ -59,8 +59,8 @@ const toAgentsOfNewChats = computed((): MenuItem[] => {
   // One that was turned off since is not taken
   const chosen = ids.value.find((id) => id === settings.value.value?.defaultAgent);
   return [
-    { heading: 'Agent of new chats' },
-    { label: 'The one used last', checked: !chosen, run: () => void settings.reset(['defaultAgent']) },
+    { heading: 'Agent for new threads' },
+    { label: 'Last used', checked: !chosen, run: () => void settings.reset(['defaultAgent']) },
     ...ids.value.map((id) => ({
       label: nameOf(id),
       checked: id === chosen,
@@ -82,7 +82,7 @@ const toPhases = computed(() =>
   ),
 );
 const toPhasesOfNewChats = computed((): MenuItem[] => [
-  { heading: 'New chats start with' },
+  { heading: 'Mode for new threads' },
   ...phaseRows(
     (plan) => plan === settings.value.value?.plansFirst,
     (plan) => void settings.set({ path: ['plansFirst'], value: plan }),

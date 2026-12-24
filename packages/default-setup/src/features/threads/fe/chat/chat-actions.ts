@@ -17,7 +17,7 @@ export interface Said {
 /** Says something to an agent, in a thread or in one that is started with it */
 export async function say(where: Where, { text, command, references }: Said) {
   const outcome = await told(
-    'Message not sent',
+    "Couldn't send the message",
     command === undefined
       ? ask('agents', 'send', { ...where, text, references })
       : ask('agents', 'slash', { ...where, name: command, text, references }),
@@ -26,25 +26,26 @@ export async function say(where: Where, { text, command, references }: Said) {
   return outcome;
 }
 
-export const stop = (threadId: IdOf) => told('Not stopped', ask('agents', 'stop', { threadId }));
+export const stop = (threadId: IdOf) => told("Couldn't stop the agent", ask('agents', 'stop', { threadId }));
 
 /** Takes back a message that waits for the turn before it */
-export const unqueue = (messageId: IdOf) => told('Message not taken back', ask('agents', 'unqueue', { messageId }));
+export const unqueue = (messageId: IdOf) => told("Couldn't cancel the message", ask('agents', 'unqueue', { messageId }));
 
 /** Sets the agent a thread's next message goes to, or whether it plans first */
 export const choose = (threadId: IdOf, choice: Pick<Where, 'agent' | 'plan'>) =>
-  told('Not changed', ask('agents', 'choose', { threadId, ...choice }));
+  told("Couldn't save your choice", ask('agents', 'choose', { threadId, ...choice }));
 
 /** Takes the thread back to before a message, and with `restoreFiles` the files that were changed since */
 export const revert = (threadId: IdOf, messageId: IdOf, restoreFiles: boolean) =>
-  told('Not reverted', ask('agents', 'revert', { threadId, messageId, restoreFiles }));
+  told("Couldn't revert the conversation", ask('agents', 'revert', { threadId, messageId, restoreFiles }));
 
 /** Has the conversation from a message on summed up */
-export const summarize = (threadId: IdOf, messageId: IdOf) => told('Not summarized', ask('agents', 'summarize', { threadId, messageId }));
+export const summarize = (threadId: IdOf, messageId: IdOf) =>
+  told("Couldn't summarize the conversation", ask('agents', 'summarize', { threadId, messageId }));
 
 /** Goes on from a message in a thread of its own, which is shown */
 export async function fork(threadId: IdOf, messageId: IdOf) {
-  const outcome = await told('Not forked', ask('agents', 'fork', { threadId, messageId }));
+  const outcome = await told("Couldn't fork the conversation", ask('agents', 'fork', { threadId, messageId }));
   if (outcome.ok) show(outcome.value.threadId);
 }
 

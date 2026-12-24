@@ -7,7 +7,7 @@ test("this pack's pages are among the user's, and its slash command in the chat"
   const tree = appPage.getByRole('tree', { name: 'Pages' });
   const folder = tree.getByRole('treeitem', { name: 'How memos are kept' });
   await folder.click();
-  await expect(appPage.getByRole('textbox', { name: 'Text of the page' })).toHaveText('A memo is a line that you want to find again.');
+  await expect(appPage.getByRole('textbox', { name: 'Page text' })).toHaveText('A memo is a line that you want to find again.');
   await tree.press('ArrowRight');
   await expect(tree.getByRole('treeitem', { name: 'memo-list' })).toHaveAttribute('aria-level', '2');
 

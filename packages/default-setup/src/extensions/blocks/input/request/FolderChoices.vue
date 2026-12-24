@@ -3,12 +3,12 @@
     <Switch
       v-if="request.worktree"
       v-model="inWorktree"
-      label="In a worktree of its own"
-      hint="It works on a copy beside the folder, on a branch of its own."
+      label="Work in its own worktree"
+      hint="The agent works in a separate copy, on its own branch, and leaves the folder as it is."
       :disabled="sending !== undefined"
     />
     <FolderList v-if="folders.length > 0" :folders="folders" :sent="sent?.path" :disabled="sending !== undefined" @choose="workIn" />
-    <p v-else-if="settings && !selectDirectory" class="text-sm text-fg-muted">There is no project yet, whose folder it could work in.</p>
+    <p v-else-if="settings && !selectDirectory" class="text-sm text-fg-muted">No projects yet</p>
     <div class="flex flex-wrap gap-2">
       <Button
         v-if="selectDirectory"

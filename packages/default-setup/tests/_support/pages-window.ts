@@ -123,4 +123,4 @@ export function type(field: HTMLInputElement | HTMLTextAreaElement, text: string
   field.dispatchEvent(new Event('input', { bubbles: true }));
 }
 /** The editor of the text that is open, once there is one */
-export const textField = (name = 'Text of the page') => byRole('textbox', name) as TiptapEditorHTMLElement;
+export const textField = (name = 'Page text') => byRole('textbox', name) as TiptapEditorHTMLElement;

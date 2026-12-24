@@ -100,7 +100,7 @@ describe('a page', () => {
     await expect.poll(crumbs).toEqual(['Pages', 'Plans']);
 
     await press('Enter');
-    await expect.poll(focused).toBe('Text of the page');
+    await expect.poll(focused).toBe('Page text');
     textField().editor!.commands.insertContent('First, a list');
     const [plans] = query('Document').ids();
     await expect.poll(() => stored(plans)!.content).toBe('First, a list');
@@ -114,7 +114,7 @@ describe('a page', () => {
     await expect.poll(() => names()).toEqual(['Plans', 'Shopping']);
 
     click(rowOf('Plans'));
-    await expect.poll(focused).toBe('Text of the page');
+    await expect.poll(focused).toBe('Page text');
     textField().editor!.commands.insertContent('typed');
     click(rowOf('Shopping'));
     await expect.poll(() => stored(plans)!.content).toBe('typed');
@@ -128,7 +128,7 @@ describe('a page', () => {
     const plans = await answered(run.add({ page: { title: 'Plans' } }));
     send({ type: 'OPEN_ENTITY', id: plans });
     await nextTick();
-    expect(document.querySelector('[aria-label="Text of the page"]'), 'it is still read').toBeNull();
+    expect(document.querySelector('[aria-label="Page text"]'), 'it is still read').toBeNull();
     byRole('searchbox', 'Search pages').focus();
     await expect.poll(() => textField().editor).toBeDefined();
     await twoFrames();
@@ -176,7 +176,7 @@ describe('a page', () => {
     const { run, send } = await openWindow();
     const plans = await answered(run.add({ page: { title: 'Plans' } }));
     send({ type: 'OPEN_ENTITY', id: plans });
-    await expect.poll(focused).toBe('Text of the page');
+    await expect.poll(focused).toBe('Page text');
     type(titleField(), 'Plans\n  for the year');
     await expect.poll(() => stored(plans)!.title).toBe('Plans for the year');
     expect(titleField().value).toBe('Plans for the year');
@@ -202,9 +202,9 @@ describe('a page', () => {
     });
     const { run, send } = await openWindow();
     send({ type: 'OPEN_ENTITY', id: await answered(run.add({ page: { title: 'Plans' } })) });
-    await expect.poll(shown).toContain('Changed just now');
+    await expect.poll(shown).toContain('Edited just now');
     vi.advanceTimersByTime(5 * 60_000);
-    await expect.poll(shown).toContain('Changed 5m ago');
+    await expect.poll(shown).toContain('Edited 5m ago');
   });
 
   it('lists the pages in it, and those that link to it', async () => {
@@ -213,38 +213,38 @@ describe('a page', () => {
     await answered(run.add({ page: { title: 'Now' }, target: plans, position: 'inside' }));
     await answered(run.add({ page: { title: 'Diary', content: `See [Plans](apack-ref://page/${plans})` } }));
     send({ type: 'OPEN_ENTITY', id: plans });
-    await expect.poll(shown).toMatch(/Pages in this one Now.*Linked from Diary/);
+    await expect.poll(shown).toMatch(/Subpages Now.*Linked from Diary/);
   });
 
   it('is given a tag, and becomes a list of tasks from its menu', async () => {
     const { run, send } = await openWindow();
     const plans = await answered(run.add({ page: { title: 'Plans' } }));
     send({ type: 'OPEN_ENTITY', id: plans });
-    await expect.poll(focused).toBe('Text of the page');
-    click(byRole('button', 'Add a tag'));
+    await expect.poll(focused).toBe('Page text');
+    click(byRole('button', 'Add tags'));
     await expect.poll(focused).toBe('Tags');
     type(document.activeElement as HTMLInputElement, 'garden');
     await settle();
     await press('Enter');
     await expect.poll(() => stored(plans)!.tags).toEqual(['garden']);
 
-    await choose(byRole('button', 'What to do with the page'), 'Turn into', 'Task list');
+    await choose(byRole('button', 'Page actions'), 'Turn into', 'Task list');
     await expect.poll(shown).toContain('No tasks yet');
     click(buttonOf('New task', canvas()));
     await expect.poll(focused).toBe('Title');
-    await expect.poll(() => names('Tasks of Plans')).toEqual(['Untitled']);
+    await expect.poll(() => names('Tasks in Plans')).toEqual(['Untitled']);
   });
 
   it('keeps what two windows typed in the same line until the person chose', async () => {
     const { run, send } = await openWindow();
     const plans = await answered(run.add({ page: { title: 'Plans', content: 'Paint it red' } }));
     send({ type: 'OPEN_ENTITY', id: plans });
-    await expect.poll(focused).toBe('Text of the page');
+    await expect.poll(focused).toBe('Page text');
     const { editor } = textField();
     editor!.commands.setContent('Paint it green');
     await answered(run.save({ id: plans, field: 'content', text: 'Paint it blue', base: 'Paint it red' }));
 
-    await expect.poll(shown).toContain('The same lines were changed in another window.');
+    await expect.poll(shown).toContain('The same lines changed while you were editing them.');
     expect([stored(plans)!.content, editor!.getText()]).toEqual(['Paint it blue', 'Paint it green']);
     expect(shown(), 'no save is on its way while it waits for the person').toContain('Not saved');
     click(byRole('button', 'Keep mine'));
@@ -262,7 +262,7 @@ describe('the tree', () => {
     await expect.poll(() => names()).toEqual(['Plans', 'Shopping']);
     byRole('tree', 'Pages').focus();
     click(rowOf('Shopping'));
-    await expect.poll(focused).toBe('Text of the page');
+    await expect.poll(focused).toBe('Page text');
 
     byRole('tree', 'Pages').focus();
     await press('ArrowUp', { altKey: true });
@@ -292,7 +292,7 @@ describe('the tree', () => {
       .toMatchObject([{ title: 'Plans' }, { title: 'Taxes' }]);
     await choose(rowOf('Plans'), 'Delete');
     await expect.poll(() => names()).toEqual(['Home', 'Shopping']);
-    await expect.poll(() => prompts.notices).toMatchObject([{ title: '2 pages are in the trash' }]);
+    await expect.poll(() => prompts.notices).toMatchObject([{ title: 'Moved 2 pages to the trash' }]);
     prompts.notices[0].action!.run();
     await expect.poll(() => names()).toEqual(['Home', 'Plans', 'Shopping', 'Taxes']);
     drag(rowOf('Plans'), rowOf('Home'));
@@ -312,7 +312,9 @@ describe('the tree', () => {
     expect(shown()).not.toContain('Drop Markdown or text files');
     await expect.poll(() => titleField().value).toBe('Garden');
     expect(stored(query('Document').ids()[0])!.content).toBe('# To do\n\nPaint');
-    await expect.poll(() => prompts.notices).toMatchObject([{ title: 'Only Markdown and text files become pages', text: '1 left out' }]);
+    await expect
+      .poll(() => prompts.notices)
+      .toMatchObject([{ title: 'Only Markdown and text files can become pages', text: 'Skipped 1 file.' }]);
   });
 
   it('makes pages of the files that are dropped in the tree, between two rows or in one of them', async () => {
@@ -335,12 +337,12 @@ describe('a page that is deleted', () => {
     await answered(run.add({ page: { title: 'Now' }, target: plans, position: 'inside' }));
     await answered(run.add({ page: { title: 'Shopping' } }));
     send({ type: 'OPEN_ENTITY', id: plans });
-    await expect.poll(focused).toBe('Text of the page');
+    await expect.poll(focused).toBe('Page text');
 
-    await choose(byRole('button', 'What to do with the page'), 'Delete');
+    await choose(byRole('button', 'Page actions'), 'Delete');
     await expect.poll(() => names()).toEqual(['Shopping']);
     await expect.poll(shown).toContain('Moved to the trash just now');
-    await expect.poll(() => prompts.notices).toMatchObject([{ title: '“Plans” is in the trash', action: { label: 'Undo' } }]);
+    await expect.poll(() => prompts.notices).toMatchObject([{ title: 'Moved “Plans” to the trash', action: { label: 'Undo' } }]);
     expect(prompts.confirmations, 'nothing is lost yet, so nothing is asked').toEqual([]);
 
     prompts.notices[0].action!.run();
@@ -359,19 +361,19 @@ describe('a page that is deleted', () => {
     await answered(run.trash({ ids: [untitled] }));
 
     send({ type: 'PAGE.GO', name: 'trash', params: {} });
-    await expect.poll(shown).toMatch(/Untitled.*Plans and 1 page under it/);
-    click(byRole('button', 'Delete Plans for good'));
+    await expect.poll(shown).toMatch(/Untitled.*Plans and 1 subpage/);
+    click(byRole('button', 'Delete Plans permanently'));
     await settle();
     expect(stored(plans), 'the person backed out').toBeDefined();
     isSure = true;
-    click(byRole('button', 'Delete Plans for good'));
+    click(byRole('button', 'Delete Plans permanently'));
     await expect.poll(shown).not.toContain('Plans');
     click(byRole('button', 'Empty trash'));
-    await expect.poll(shown).toContain('Nothing in the trash');
+    await expect.poll(shown).toContain('Trash is empty');
 
     expect([stored(plans), stored(untitled)]).toEqual([undefined, undefined]);
-    const asked = { title: 'Delete “Plans” for good?', text: "1 page under it goes with it. This can't be undone." };
-    expect(prompts.confirmations).toMatchObject([asked, asked, { title: 'Delete 1 page for good?' }]);
+    const asked = { title: 'Permanently delete “Plans”?', text: "This also deletes 1 subpage and can't be undone." };
+    expect(prompts.confirmations).toMatchObject([asked, asked, { title: 'Permanently delete 1 page?' }]);
   });
 
   it('is said to be in the trash, where that can be undone, for no longer than it is there', async () => {
@@ -382,13 +384,13 @@ describe('a page that is deleted', () => {
       await choose(rowOf(title), 'Delete');
     }
     const told = () => prompts.notices.map(({ title }) => title);
-    await expect.poll(told).toEqual(['“Home” is in the trash', '“Plans” is in the trash', '“Shopping” is in the trash']);
+    await expect.poll(told).toEqual(['Moved “Home” to the trash', 'Moved “Plans” to the trash', 'Moved “Shopping” to the trash']);
 
     send({ type: 'PAGE.GO', name: 'trash', params: {} });
     click(await settles(() => byRole('button', 'Restore Plans')));
-    await expect.poll(told).toEqual(['“Home” is in the trash', '“Shopping” is in the trash']);
-    click(byRole('button', 'Delete Home for good'));
-    await expect.poll(told).toEqual(['“Shopping” is in the trash']);
+    await expect.poll(told).toEqual(['Moved “Home” to the trash', 'Moved “Shopping” to the trash']);
+    click(byRole('button', 'Delete Home permanently'));
+    await expect.poll(told).toEqual(['Moved “Shopping” to the trash']);
     click(byRole('button', 'Empty trash'));
     await expect.poll(told).toEqual([]);
   });
@@ -401,8 +403,8 @@ describe('a page that a pack ships', () => {
     await followPacks(new AbortController().signal);
     await expect.poll(() => names()).toEqual(['Tips']);
     click(rowOf('Tips'));
-    await expect.poll(focused).toBe('Text of the page');
-    const menu = byRole('button', 'What to do with the page');
+    await expect.poll(focused).toBe('Page text');
+    const menu = byRole('button', 'Page actions');
     expect(await openMenu(menu)).not.toContain('Reset…');
     await press('Escape');
 
@@ -424,19 +426,19 @@ describe('a list of tasks', () => {
     const ship = await answered(run.add({ page: { title: 'Ship', completed: false }, ...inList }));
     await answered(run.add({ page: { title: 'Rest', completed: false }, ...inList }));
     send({ type: 'OPEN_ENTITY', id: list });
-    await expect.poll(() => names('Tasks of Today')).toEqual(['Ship', 'Rest']);
+    await expect.poll(() => names('Tasks in Today')).toEqual(['Ship', 'Rest']);
     return { ...window, list, ship };
   }
 
   it('is beside the task that is open, whose text leaves the keys to it, unless that is opened by itself', async () => {
     await openList();
-    const ship = rowOf('Ship', 'Tasks of Today');
-    byRole('tree', 'Tasks of Today').focus();
+    const ship = rowOf('Ship', 'Tasks in Today');
+    byRole('tree', 'Tasks in Today').focus();
     click(ship);
     await expect.poll(() => titleField().value).toBe('Ship');
     await expect.poll(() => textField().editor).toBeDefined();
     await twoFrames();
-    expect([focused(), names('Tasks of Today')]).toEqual(['Tasks of Today', ['Ship', 'Rest']]);
+    expect([focused(), names('Tasks in Today')]).toEqual(['Tasks in Today', ['Ship', 'Rest']]);
 
     ship.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, detail: 2 }));
     await expect.poll(() => document.querySelectorAll('[role="tree"]').length).toBe(1);
@@ -452,19 +454,19 @@ describe('a list of tasks', () => {
   it('says how much is done, shows that apart, and hides it', async () => {
     const { ship } = await openList();
     click(byRole('checkbox', 'Ship is done'));
-    await expect.poll(() => names('Tasks of Today')).toEqual(['Rest', 'Ship']);
+    await expect.poll(() => names('Tasks in Today')).toEqual(['Rest', 'Ship']);
     expect([stored(ship)!.completed, shown()]).toEqual([true, expect.stringContaining('1/2')]);
     click(rowOf('Today').querySelector('[data-tree-chevron]')!);
     await expect.poll(() => names()).toEqual(['Today', '  Rest', '  Ship']);
     const icon = (name: string) => rowOf(name).querySelector('svg')!.innerHTML;
     expect(icon('Ship'), 'its icon in the tree says that it is done').not.toBe(icon('Rest'));
-    click(buttonOf('Hide 1 done', canvas()));
-    await expect.poll(() => names('Tasks of Today')).toEqual(['Rest']);
+    click(buttonOf('Hide 1 completed', canvas()));
+    await expect.poll(() => names('Tasks in Today')).toEqual(['Rest']);
   });
 });
 
 describe('a folder on disk', () => {
-  const FILES = 'Files of notes';
+  const FILES = 'Files in notes';
   /** Opens the page of a new folder that holds these, and shows `listed` */
   async function openFolder(
     files: Record<string, string>,
@@ -485,18 +487,18 @@ describe('a folder on disk', () => {
   it('shows its files, one of which is written in as a page is and goes on when it is renamed', async () => {
     const { crumbs, directory } = await openFolder({ 'plan.md': 'one', 'run.sh': 'ls' });
     click(rowOf('plan.md', FILES));
-    await expect.poll(focused).toBe('Text of the file');
-    const field = textField('Text of the file');
+    await expect.poll(focused).toBe('File text');
+    const field = textField('File text');
     field.editor!.commands.setContent('one two');
     await expect.poll(() => filesIn(directory)['plan.md']).toBe('one two');
 
-    const name = byRole('textbox', 'Name of the file') as HTMLInputElement;
+    const name = byRole('textbox', 'File name') as HTMLInputElement;
     field.editor!.commands.setContent('one two three');
     type(name, 'plans.md');
     name.dispatchEvent(new Event('change', { bubbles: true }));
     await expect.poll(crumbs).toEqual(['Pages', 'notes', 'plans.md']);
     expect(filesIn(directory), 'what was typed before went with it').toEqual({ 'plans.md': 'one two three', 'run.sh': 'ls' });
-    expect(textField('Text of the file'), 'with its cursor and what can be undone').toBe(field);
+    expect(textField('File text'), 'with its cursor and what can be undone').toBe(field);
     field.editor!.commands.setContent('four');
     await expect.poll(() => filesIn(directory)['plans.md']).toBe('four');
   });
@@ -517,7 +519,7 @@ describe('a folder on disk', () => {
       then.setDate(then.getDate() + days);
       fs.utimesSync(path.join(directory, name), then, then);
     }
-    click(byRole('button', 'Read again'));
+    click(byRole('button', 'Refresh'));
     const factsNow = () => ['art', 'b.csv', 'c.md'].map((name) => factsOf(rowOf(name, FILES)));
     await expect.poll(factsNow).toEqual([
       ['Folder', '', formatDateTime(changed)],
@@ -527,15 +529,15 @@ describe('a folder on disk', () => {
 
     click(byRole('button', 'Size'));
     await expect.poll(() => names(FILES)).toEqual(['art', 'c.md', 'b.csv']);
-    click(byRole('button', 'Changed'));
+    click(byRole('button', 'Modified'));
     await expect.poll(() => names(FILES)).toEqual(['art', 'b.csv', 'c.md']);
-    click(byRole('button', 'Changed'));
+    click(byRole('button', 'Modified'));
     await expect.poll(() => names(FILES)).toEqual(['art', 'c.md', 'b.csv']);
-    const button = byRole('button', 'Changed');
+    const button = byRole('button', 'Modified');
     expect([button.getAttribute('aria-pressed'), button.title]).toEqual(['true', 'Ascending']);
 
     send({ type: 'PAGE.GO', name: 'trash', params: {} });
-    await expect.poll(shown).toContain('Nothing in the trash');
+    await expect.poll(shown).toContain('Trash is empty');
     click(rowOf('notes'));
     await expect.poll(() => (document.querySelector(`[aria-label="${FILES}"]`) ? names(FILES) : [])).toEqual(['art', 'c.md', 'b.csv']);
   });
@@ -550,14 +552,14 @@ describe('a folder on disk', () => {
     });
     vi.stubGlobal('electronAPI', { shell: { trashItem } });
     click(rowOf('plan.md', FILES));
-    await expect.poll(focused).toBe('Text of the file');
-    const remove = () => choose(byRole('button', 'What to do with the file'), 'Move to trash');
+    await expect.poll(focused).toBe('File text');
+    const remove = () => choose(byRole('button', 'File actions'), 'Move to trash');
     await remove();
     expect(trashItem).not.toHaveBeenCalled();
-    expect(prompts.confirmations).toMatchObject([{ title: "Move “plan.md” to the system's trash?" }]);
+    expect(prompts.confirmations).toMatchObject([{ title: 'Move “plan.md” to the system trash?' }]);
     isSure = true;
     await remove();
-    await expect.poll(() => prompts.notices).toMatchObject([{ kind: 'error', title: "“plan.md” can't be moved to the trash" }]);
+    await expect.poll(() => prompts.notices).toMatchObject([{ kind: 'error', title: "Couldn't move “plan.md” to the trash" }]);
     hasTrash = true;
     await remove();
     await expect.poll(() => names(FILES)).toEqual(['other.md']);
@@ -569,8 +571,8 @@ describe('a folder on disk', () => {
     const { crumbs, directory, prompts } = await openFolder(files, ['plans', 'later.md', 'other.md'], { confirm: true });
     vi.stubGlobal('electronAPI', { shell: { trashItem: async (file: string) => (fs.rmSync(file, { recursive: true }), true) } });
     click(rowOf('later.md', FILES));
-    await expect.poll(focused).toBe('Text of the file');
-    textField('Text of the file').editor!.commands.setContent('two three');
+    await expect.poll(focused).toBe('File text');
+    textField('File text').editor!.commands.setContent('two three');
     await expect.poll(() => names()).toEqual(['notes', '  plans', '  later.md', '  other.md']);
     await chooseAlso('other.md');
     expect(chosen()).toEqual(['later.md', 'other.md']);
@@ -583,7 +585,7 @@ describe('a folder on disk', () => {
     await chooseAlso('now.md');
     await chooseAlso('plans');
     await choose(rowOf('now.md'), 'Move to trash');
-    expect(prompts.confirmations, 'the folder takes along what is in it').toMatchObject([{ title: "Move “plans” to the system's trash?" }]);
+    expect(prompts.confirmations, 'the folder takes along what is in it').toMatchObject([{ title: 'Move “plans” to the system trash?' }]);
     await expect.poll(() => names(FILES)).toEqual([]);
     expect(prompts.notices).toEqual([]);
   });
@@ -591,10 +593,10 @@ describe('a folder on disk', () => {
   it('says so when it is gone, and shows another that is chosen for it', async () => {
     const { directory, run, id } = await openFolder({ 'plan.md': 'one' });
     fs.renameSync(directory, `${directory}-moved`);
-    click(byRole('button', 'Read again'));
-    await expect.poll(shown).toContain("This folder can't be read");
+    click(byRole('button', 'Refresh'));
+    await expect.poll(shown).toContain("Couldn't open this folder");
     await answered(run.relinkFolder({ id, directory: `${directory}-moved` }));
-    await expect.poll(() => names('Files of notes-moved')).toEqual(['plan.md']);
+    await expect.poll(() => names('Files in notes-moved')).toEqual(['plan.md']);
   });
 });
 
@@ -633,7 +635,7 @@ describe('a folder that is asked for', () => {
     send({ type: 'PAGE.RUN', name: 'export' });
     await giveFolder(into, 'Export');
     unmountAll();
-    await expect.poll(() => prompts.notices).toMatchObject([{ kind: 'success', title: '1 page written' }]);
+    await expect.poll(() => prompts.notices).toMatchObject([{ kind: 'success', title: 'Exported 1 page' }]);
     expect(path.dirname(prompts.notices[0].text!)).toBe(into);
   });
 
@@ -646,7 +648,7 @@ describe('a folder that is asked for', () => {
     await expect.poll(() => names()).toEqual(['Plans', 'Shopping']);
     await choose(rowOf('Plans'), 'Export…');
     await giveFolder(into, 'Export');
-    await expect.poll(said).toContain('2 pages written');
+    await expect.poll(said).toContain('Exported 2 pages');
     const written = Object.keys(filesIn(into)).map((file) => file.split('/').slice(1).join('/'));
     expect(written).toEqual(['Plans/Now.md', 'Plans/index.md']);
     expect(fs.readdirSync(into)).toHaveLength(1);
@@ -659,11 +661,11 @@ describe('a folder that is asked for', () => {
     const { run } = await openWindow();
     await answered(run.add({ page: { title: 'Plans', content: 'one' } }));
     const settings = await mount(Transfers);
-    click(byRole('button', 'Export every page…'));
-    await expect.poll(() => settings.textContent).toContain('1 page written');
+    click(byRole('button', 'Export all pages…'));
+    await expect.poll(() => settings.textContent).toContain('Exported 1 page');
     chosen = path.join(into, fs.readdirSync(into)[0]!);
     click(byRole('button', 'Import pages…'));
-    await expect.poll(() => settings.textContent).toContain('1 page as before');
+    await expect.poll(() => settings.textContent).toContain('1 page unchanged');
     chosen = path.join(into, 'nowhere');
     click(byRole('button', 'Import pages…'));
     await expect.poll(() => settings.textContent).toContain('Import failed');
@@ -674,11 +676,11 @@ describe('a folder that is asked for', () => {
     vi.stubGlobal('electronAPI', { fileUtils: { selectDirectory: async () => directory }, shell: {} });
     const { crumbs, send } = await openWindow();
     send({ type: 'PAGE.RUN', name: 'link-folder' });
-    click(await settles(() => byRole('button', 'Choose the folder…')));
+    click(await settles(() => byRole('button', 'Choose folder…')));
     await expect.poll(() => (byRole('textbox', 'Folder') as HTMLInputElement).value).toBe(directory);
-    click(byRole('button', 'Show'));
+    click(byRole('button', 'Add'));
     await expect.poll(crumbs).toEqual(['Pages', 'notes']);
-    await expect.poll(() => names('Files of notes')).toEqual(['plan.md']);
+    await expect.poll(() => names('Files in notes')).toEqual(['plan.md']);
     await expect.poll(isAsked).toBe(false);
   });
 });
@@ -688,13 +690,13 @@ describe('the tags', () => {
 
   it('are gone to from the menu over the pages, which the space beside them has too', async () => {
     await openWindow();
-    const offered = await openMenu(byRole('button', 'More'));
+    const offered = await openMenu(byRole('button', 'More actions'));
     await press('Escape');
     await settle();
     expect(await openMenu(byRole('tree', 'Pages'))).toEqual(offered);
     await press('Escape');
     await settle();
-    await choose(byRole('tree', 'Pages'), 'Tags…');
+    await choose(byRole('tree', 'Pages'), 'Manage tags…');
     expect(byRole('dialog', 'Tags').contains(byRole('textbox', 'New tag'))).toBe(true);
   });
 
@@ -712,17 +714,17 @@ describe('the tags', () => {
     click(buttonOf('garden'));
     const found = () => [...document.querySelectorAll('nav [role="option"]')].map((option) => option.textContent!.trim());
     await expect.poll(found).toEqual(['Plans']);
-    click(byRole('button', 'Search all, not only garden'));
+    click(byRole('button', 'Remove the garden filter'));
     await expect.poll(() => names()).toEqual(['Plans', 'Shopping', 'Taxes']);
 
-    click(byRole('button', 'Change the tags'));
+    click(byRole('button', 'Manage tags'));
     const field = await settles(() => byRole('textbox', 'Name of shop') as HTMLInputElement);
     type(field, 'garden');
     field.dispatchEvent(new Event('change', { bubbles: true }));
     await expect.poll(() => tagsOf(shopping)).toEqual(['garden']);
     click(byRole('button', 'Remove home'));
     await expect.poll(() => tagsOf(plans)).toEqual(['garden']);
-    expect(prompts.confirmations).toMatchObject([{ title: 'Make “shop” and “garden” one tag?' }, { title: 'Remove “home” from 1 page?' }]);
+    expect(prompts.confirmations).toMatchObject([{ title: 'Merge “shop” into “garden”?' }, { title: 'Remove “home” from 1 page?' }]);
 
     type(byRole('textbox', 'New tag') as HTMLInputElement, 'later');
     await settle();
@@ -781,12 +783,12 @@ describe('the search over the tree', () => {
     expect(canvas().contains(document.activeElement)).toBe(true);
 
     send({ type: 'OPEN_ENTITY', id: plans });
-    await expect.poll(focused).toBe('Text of the page');
+    await expect.poll(focused).toBe('Page text');
     send({ type: 'PAGE.RUN', name: 'find' });
     await expect.poll(focused).toBe('Find in text');
 
     send({ type: 'PAGE.GO', name: 'trash', params: {} });
-    await expect.poll(shown).toContain('Nothing in the trash');
+    await expect.poll(shown).toContain('Trash is empty');
     send({ type: 'OPEN_ENTITY', id: plans });
     send({ type: 'PAGE.RUN', name: 'find' });
     await expect.poll(focused).toBe('Find in text');
@@ -804,6 +806,6 @@ describe('what the palette lists of the page', () => {
       send(event);
       await expect.poll(waiting, { message: title }).toBeUndefined();
     }
-    await expect.poll(shown).toContain('Nothing in the trash');
+    await expect.poll(shown).toContain('Trash is empty');
   });
 });

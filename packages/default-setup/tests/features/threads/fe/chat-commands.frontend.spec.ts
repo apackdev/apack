@@ -29,7 +29,7 @@ async function openChat() {
   );
   const id = thread('Release');
   const { shell, send } = await openThreads(Chat);
-  await settles(() => button('Release: show its artifacts'));
+  await settles(() => button('Release, open artifacts'));
   return {
     id,
     send,
@@ -49,8 +49,7 @@ const beside = () => [
 ];
 const stands = (expected: string[]) => settles(() => expect(beside()).toEqual(expected));
 /** Shows what was made in the thread, as a right click on the button of the threads does */
-const showArtifacts = () =>
-  button('Threads beside the chat').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+const showArtifacts = () => button('Thread sidebar').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
 
 describe('the threads beside the chat', () => {
   it('are shown and taken away by the keys that their buttons name', async () => {
@@ -58,8 +57,7 @@ describe('the threads beside the chat', () => {
     expect(beside()).toEqual([]);
     expect(await press('e', { ctrlKey: true })).toBe(true);
     await stands(['threads']);
-    for (const name of ['Threads beside the chat', 'Hide the sidebar'])
-      expect(button(name).getAttribute('aria-keyshortcuts'), name).toBe('Control+E');
+    for (const name of ['Thread sidebar', 'Hide sidebar']) expect(button(name).getAttribute('aria-keyshortcuts'), name).toBe('Control+E');
     await press('e', { ctrlKey: true });
     await stands([]);
   });
@@ -139,7 +137,7 @@ describe('dictating', () => {
     expect(await hold()).toBe(true);
     await settles(() => expect(asked).toEqual(['start']));
     tell({ event: 'started' });
-    await settles(() => button('Stop listening'));
+    await settles(() => button('Stop voice input'));
     await press('r', { ctrlKey: true, code: 'KeyR', repeat: true });
     expect(asked).toEqual(['start']);
 
@@ -171,7 +169,7 @@ describe('dictating', () => {
     const listen = async () => {
       (await settles(() => button('Voice input'))).click();
       tell({ event: 'started' });
-      return settles(() => button('Stop listening'));
+      return settles(() => button('Stop voice input'));
     };
     (await listen()).click();
     expect(asked).toEqual(['start', 'stop']);

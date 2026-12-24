@@ -34,7 +34,7 @@
                   class="flex-1"
                   bare
                   hide-label
-                  :label="`Text of ${nameOf(prompt)}`"
+                  :label="`Edit ${nameOf(prompt)}`"
                   :rows="1"
                   :max-rows="6"
                   :model-value="typed[prompt.id] ?? prompt.text"
@@ -71,7 +71,7 @@
             <CopyButton :text="prompt.text" :label="`Copy ${nameOf(prompt)}`" />
           </li>
         </ul>
-        <p v-else class="px-3 py-4 text-center text-sm text-fg-subtle">None yet. Press the pencil to add one.</p>
+        <p v-else class="px-3 py-4 text-center text-sm text-fg-subtle">No quick prompts yet. Click the pencil to add one.</p>
       </div>
     </template>
   </Popover>

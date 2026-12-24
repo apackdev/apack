@@ -120,8 +120,8 @@ async function openChat(page: Page, topic: string, said = topic) {
 const openConversation = (page: Page) => openChat(page, CONVERSATION, 'finds nothing');
 
 /** Shows something over the chat or beside it, or puts it away again */
-async function toggleInChat(page: Page, what: 'Tabs over the chat' | 'Artifacts beside the chat') {
-  await page.getByRole('button', { name: /show its artifacts$/ }).click({ ...SOON, button: 'right' });
+async function toggleInChat(page: Page, what: 'Show tabs above the chat' | 'Show artifacts beside the chat') {
+  await page.getByRole('button', { name: /, open artifacts$/ }).click({ ...SOON, button: 'right' });
   await page.getByRole('menuitemcheckbox', { name: what }).click(SOON);
 }
 
@@ -343,7 +343,7 @@ export const SCENES: readonly Scene[] = [
     leave: (page) => type(page, 'Search threads', ''),
   },
   { at: 'default-setup/threads', name: 'board', open: (page) => press(page, 'Board'), opensMore: true },
-  { at: 'default-setup/threads', name: 'dashboard', open: (page) => press(page, 'Dashboard'), opensMore: true },
+  { at: 'default-setup/threads', name: 'artifacts', open: (page) => press(page, 'Artifacts'), opensMore: true },
   { at: 'default-setup/threads', name: 'new', open: (page) => press(page, 'New thread'), opensMore: true },
   {
     at: 'default-setup/threads',
@@ -351,7 +351,7 @@ export const SCENES: readonly Scene[] = [
     async open(page) {
       const row = rowOf(page, CONVERSATION);
       await row.hover(SOON);
-      await row.getByRole('button', { name: 'Details' }).click(SOON);
+      await row.getByRole('button', { name: 'Open details' }).click(SOON);
     },
     opensMore: true,
   },
@@ -361,19 +361,19 @@ export const SCENES: readonly Scene[] = [
     name: 'conversation, its artifacts beside it',
     async open(page) {
       await openConversation(page);
-      await toggleInChat(page, 'Artifacts beside the chat');
+      await toggleInChat(page, 'Show artifacts beside the chat');
     },
     isChat: true,
     opensMore: true,
-    leave: (page) => toggleInChat(page, 'Artifacts beside the chat'),
+    leave: (page) => toggleInChat(page, 'Show artifacts beside the chat'),
   },
   {
     at: 'default-setup/threads',
     name: 'its session with an agent',
     async open(page) {
       await openChat(page, 'then say A station');
-      await press(page, /show its artifacts$/);
-      await page.getByRole('heading', { name: 'How full the conversation is' }).waitFor(SOON);
+      await press(page, /, open artifacts$/);
+      await page.getByRole('heading', { name: 'Context window' }).waitFor(SOON);
     },
     opensMore: true,
   },
@@ -382,7 +382,7 @@ export const SCENES: readonly Scene[] = [
     name: 'conversation, all threads beside it',
     async open(page) {
       await openConversation(page);
-      await press(page, 'Threads beside the chat');
+      await press(page, 'Thread sidebar');
       // Its headings are shut at first, and stay as they were left
       for (const name of ['Today', 'Pinned']) {
         await page.getByRole('treeitem', { name }).first().waitFor(SOON);
@@ -392,18 +392,18 @@ export const SCENES: readonly Scene[] = [
     },
     isChat: true,
     opensMore: true,
-    leave: (page) => press(page, 'Threads beside the chat'),
+    leave: (page) => press(page, 'Thread sidebar'),
   },
   {
     at: 'default-setup/threads',
     name: 'conversation, tabs over it',
     async open(page) {
       await openConversation(page);
-      await toggleInChat(page, 'Tabs over the chat');
+      await toggleInChat(page, 'Show tabs above the chat');
     },
     isChat: true,
     opensMore: true,
-    leave: (page) => toggleInChat(page, 'Tabs over the chat'),
+    leave: (page) => toggleInChat(page, 'Show tabs above the chat'),
   },
   {
     at: 'default-setup/threads',
@@ -686,7 +686,7 @@ export const SCENES: readonly Scene[] = [
     opensMore: true,
     // It would be one more in every picture after this one
     async leave(page) {
-      await press(page, 'What to do with the page');
+      await press(page, 'Page actions');
       await page.getByRole('menuitem', { name: 'Delete' }).click(SOON);
       await dismiss(page);
     },

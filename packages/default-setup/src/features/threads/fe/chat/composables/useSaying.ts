@@ -63,7 +63,7 @@ async function sayAfter(
     if (outcome.ok) place.threadId = outcome.value.threadId;
     return outcome.ok;
   } catch (error) {
-    notify({ kind: 'error', title: 'Message not sent', text: errorMessage(error) });
+    notify({ kind: 'error', title: "Couldn't send the message", text: errorMessage(error) });
     return false;
   }
 }

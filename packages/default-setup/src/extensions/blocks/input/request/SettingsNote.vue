@@ -1,5 +1,5 @@
 <template>
-  <p v-if="changes.length > 0" class="text-xs text-fg-subtle">{{ lead }} {{ changes.join(', ') }}</p>
+  <p v-if="changes.length > 0" class="text-xs text-fg-subtle">{{ lead }} {{ changes.join(', ') }}.</p>
 </template>
 
 <script setup lang="ts">
@@ -19,7 +19,7 @@ const { settings, schema } = defineProps<{
 const changes = computed(() =>
   Object.entries(settings).flatMap(([name, value]) => {
     const setting = schema?.properties[name];
-    return setting ? [`${setting.title} is “${nameOfValue(setting, value)}”`] : [];
+    return setting ? [`${setting.title} to “${nameOfValue(setting, value)}”`] : [];
   }),
 );
 </script>

@@ -97,7 +97,7 @@ describe('the tabs of a window', () => {
     thread('One');
     await openThreads(ThreadTabs);
     const own = ['Rename', 'Pin', 'Add to group'];
-    const ofThread = ['Details', 'Artifacts', 'Status', 'Copy short code', 'Archive', 'Delete'];
+    const ofThread = ['Open details', 'Open artifacts', 'Status', 'Copy short code', 'Archive', 'Delete'];
     expect(await menuOf(await tab('One'))).toEqual([...own, ...ofThread, 'Close', 'Close others']);
     const withKeys = [...document.querySelectorAll('[role="menuitem"][aria-keyshortcuts]')];
     expect(withKeys.map((row) => row.getAttribute('aria-keyshortcuts'))).toEqual(['Control+W']);
@@ -239,7 +239,7 @@ it('stand over the chat only while they are asked for there, with a button that 
   const props = { visible: true, onClose: vi.fn() };
   await openThreads(InlineTabBar, props);
   await tab('One');
-  button('Hide the tabs').click();
+  button('Hide tabs').click();
   expect(props.onClose).toHaveBeenCalledOnce();
   unmountAll();
 });

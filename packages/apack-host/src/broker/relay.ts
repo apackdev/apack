@@ -62,7 +62,7 @@ export interface Relay {
  */
 export async function serveRelay(socket: string, command: readonly string[], env: NodeJS.ProcessEnv = process.env): Promise<Relay> {
   const [program, ...args] = command;
-  if (program === undefined) throw new Error('A terminal target needs a command to reach it with');
+  if (program === undefined) throw new Error('A terminal target needs a command');
   let failure = '';
   /** Each run of the command still going, with when it began, whether it has answered, and its stderr */
   const running = new Map<ReturnType<typeof spawn>, { began: number; answered: boolean; said(): string }>();
@@ -73,7 +73,7 @@ export async function serveRelay(socket: string, command: readonly string[], env
    */
   const silence = (run: { began: number; said(): string }): string => {
     const said = run.said().trim();
-    return `${program} has run for ${((Date.now() - run.began) / 1000).toFixed(1)}s and written nothing${said ? `; it said: ${said}` : ''}`;
+    return `${program} ran for ${((Date.now() - run.began) / 1000).toFixed(1)} s without answering${said ? `: ${said}` : ''}`;
   };
 
   const server = net.createServer((connection) => {
@@ -112,7 +112,7 @@ export async function serveRelay(socket: string, command: readonly string[], env
       child.kill();
     });
     child.once('error', (error) => {
-      failure = `${program} could not be started (${error.message})`;
+      failure = `${program} couldn't be started (${error.message})`;
       logger.warn(failure);
       connection.destroy();
     });
@@ -139,7 +139,7 @@ export async function serveRelay(socket: string, command: readonly string[], env
 
   if ((await listen()) === 'in-use') {
     rmSync(socket, { force: true });
-    if ((await listen()) === 'in-use') throw new Error(`Could not listen on ${socket} for a terminal target`);
+    if ((await listen()) === 'in-use') throw new Error(`Couldn't listen on ${socket} for a terminal target`);
   }
   server.unref();
 

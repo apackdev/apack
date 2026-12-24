@@ -1,7 +1,7 @@
 <template>
   <div class="flex h-full min-h-0 bg-surface text-fg">
     <PagesPanel ref="panel" class="shrink-0 border-r border-line" :style="{ width: `${width}px` }" />
-    <PanelResizer orientation="horizontal" subtle label="Width of the tree" @resize="width = widthOf(width + $event)" />
+    <PanelResizer orientation="horizontal" subtle label="Resize page tree" @resize="width = widthOf(width + $event)" />
 
     <!-- The tree takes files too, at a place in it -->
     <div
@@ -21,7 +21,7 @@
         v-if="isDragging"
         class="pointer-events-none absolute inset-2 z-panel flex items-center justify-center rounded-lg border-2 border-dashed border-accent bg-accent/10 text-sm font-medium text-accent"
       >
-        Drop Markdown or text files to make pages of them
+        Drop Markdown or text files to add them as pages
       </div>
     </div>
     <FolderDialog />

@@ -29,7 +29,7 @@ test('a program in a terminal that waits is listed until it goes on, and its key
     await expect(item).toBeHidden();
 
     // From the middle of a message too, whose text has a use for most keys with U
-    await appPage.getByRole('textbox', { name: 'Message Agent' }).focus();
+    await appPage.getByRole('textbox', { name: 'Message the agent' }).focus();
     await appPage.keyboard.press('ControlOrMeta+Shift+u');
     await expect.poll(async () => (await app.getContext()).activeSurfaceId).toBe(CODE);
     // Going there answers nothing: it waits for as long as the program does

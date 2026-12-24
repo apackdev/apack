@@ -9,7 +9,7 @@
       </template>
     </div>
     <p v-if="found" class="flex min-w-0 items-center gap-1 text-fg-subtle">
-      <span class="shrink-0">Started by</span> <PathText :path="found.program" />
+      <span class="shrink-0">Program:</span> <PathText :path="found.program" />
     </p>
     <p v-if="command" class="flex min-w-0 items-center gap-1 text-fg-subtle">
       <span class="shrink-0">{{ command.lead }}</span>
@@ -45,18 +45,18 @@ const found = computed(() => (typeof check === 'object' && check.isThere ? check
 
 const said = computed((): { mark: keyof typeof MARKS | 'busy'; words: string } | undefined => {
   if (!check) return undefined;
-  if (check === 'checking') return { mark: 'busy', words: `Looking for ${agent.name}…` };
+  if (check === 'checking') return { mark: 'busy', words: `Checking ${agent.name}…` };
   if (!check.isThere) return { mark: 'bad', words: check.why };
   const { account, problem } = check;
   if (account) return { mark: 'good', words: `Signed in: ${account}` };
-  return { mark: 'half', words: problem ? `It does not say who is signed in: ${problem}` : 'Nobody is signed in to it' };
+  return { mark: 'half', words: problem ? `Couldn't tell who is signed in: ${problem}` : 'Not signed in' };
 });
 
 /** What is typed in a terminal next */
 const command = computed(() => {
   if (check === 'checking' || found.value?.account || found.value?.problem) return undefined;
   return found.value
-    ? { lead: 'To sign in:', text: agent.signIn, copy: `Copy what signs you in to ${agent.name}` }
-    : { lead: 'To install it:', text: agent.install, copy: `Copy what installs ${agent.name}` };
+    ? { lead: 'To sign in, run:', text: agent.signIn, copy: `Copy the command to sign in to ${agent.name}` }
+    : { lead: 'To install it, run:', text: agent.install, copy: `Copy the command to install ${agent.name}` };
 });
 </script>
