@@ -12,7 +12,7 @@ import type { MarkdownSerializerState } from 'prosemirror-markdown';
 import { EditorContent, NodeViewContent, NodeViewWrapper, VueNodeViewRenderer, nodeViewProps } from '@tiptap/vue-3';
 import { createLogger } from '@apackdev/sdk/logger';
 import { createExtensions, conversationMessageNodeName } from './extensions.ts';
-import { createViewerClickHandler } from './composables/createEditorClickHandler.ts';
+import { createViewerClickHandler } from './composables/internal/createEditorClickHandler.ts';
 import { useContributedEditor } from './internal/use-contributed-editor.ts';
 import ContributedEditorPopups from './internal/ContributedEditorPopups.vue';
 import { createConversationDocument, type ConversationMessage } from './internal/conversation-document.ts';

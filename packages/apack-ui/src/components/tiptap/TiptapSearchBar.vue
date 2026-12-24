@@ -18,7 +18,7 @@ import { nextTick, useTemplateRef } from 'vue';
 import type { Editor } from '@tiptap/core';
 import FindBar from '../../design/FindBar.vue';
 import { useExtensionState } from './composables/useExtensionState.ts';
-import { searchKey, type SearchMeta } from './extensions/search.ts';
+import { searchKey, type SearchMeta } from './extensions/internal/search.ts';
 import { onEditor } from './internal/on-editor.ts';
 
 /** Finds words in the text of an editor, over its corner. The keys that open it are the editor's own (`extensions/search.ts`) */

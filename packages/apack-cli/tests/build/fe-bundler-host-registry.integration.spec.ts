@@ -78,16 +78,14 @@ describe('bundlePackFE host binding guard', () => {
   });
 
   it('bundles @apackdev/ui with build.bundleUi and still leaves the shared SDK modules it imports to the host', async () => {
-    const { packDir, bundle } = makePack(
-      `import { createEditorClickHandler } from '@apackdev/ui/components/tiptap/composables/createEditorClickHandler';\n`
-        + `export const handler = createEditorClickHandler({ imageClick() {} });\n`,
-      { bundleUi: true },
-    );
+    const { packDir, bundle } = makePack("import { groupTab } from '@apackdev/ui/tabs';\nexport const group = groupTab;\n", {
+      bundleUi: true,
+    });
 
     await bundle();
 
     expect(await outputExternals(packDir)).toContain('@apackdev/sdk/fe');
-    expect(outputText(packDir)).toContain('createEditorClickHandler');
+    expect(outputText(packDir)).toContain('groupTab');
   });
 
   it("uses the host's ProseMirror and tiptap menus when a pack bundles @apackdev/ui", async () => {
