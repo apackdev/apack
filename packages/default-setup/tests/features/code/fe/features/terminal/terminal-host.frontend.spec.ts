@@ -215,6 +215,26 @@ describe('a recording of a terminal', () => {
     expect(terminal.element.contains(document.activeElement)).toBe(true);
   });
 
+  it.each(['its slider', 'what it draws'])('is left with Escape, from %s', async (from) => {
+    const { h, terminal, recording } = await lookingBack();
+    if (from === 'what it draws') recording.element.querySelector('textarea')!.focus();
+    await press('Escape');
+    expect(place()).toBeNull();
+    expect(terminal.element.contains(document.activeElement)).toBe(true);
+    expect(h.tellsOf('REWIND_CLOSE')).toHaveLength(1);
+  });
+
+  it('gives Tab to no program, so that it goes on from what is drawn', async () => {
+    const { recording } = await lookingBack();
+    const toProgram = vi.fn<(key: string) => void>();
+    recording.element.addEventListener('keydown', ({ key }) => toProgram(key));
+    recording.element.querySelector('textarea')!.focus();
+    await press('Tab');
+    await press('Tab', { shiftKey: true });
+    await press('a');
+    expect(toProgram.mock.calls).toEqual([['a']]);
+  });
+
   it('is closed with the terminal that it covers, as another tab is gone to', async () => {
     const { h, recording } = await lookingBack();
     h.hide();
@@ -229,6 +249,10 @@ describe('a recording of a terminal', () => {
     await writeIn(byRole('searchbox', 'Find in terminal'), 'word');
     expect(recording.searches.at(-1)).toBe('word');
     expect(terminal.searches).toEqual([]);
+    // Escape is the bar's while it has the keys, and closes nothing else
+    await press('Escape');
+    expect(place()?.querySelector('[role="search"]')).toBeNull();
+    expect(place()).not.toBeNull();
   });
 
   it('says that its connection was lost, in its own name', async () => {

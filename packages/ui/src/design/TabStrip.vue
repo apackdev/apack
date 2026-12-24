@@ -233,7 +233,7 @@ function act(event: KeyboardEvent, id: string | undefined, key: string): boolean
   else if (id === undefined) return false;
   else if (event.key === 'Enter' || event.key === ' ') emit('select', id);
   else if (event.key === 'F2' && canRename(tabOf(id))) renamingId.value = id;
-  else if ((event.key === 'Delete' || event.key === 'Backspace') && !event.repeat) closeByKey(id);
+  else if ((event.key === 'Delete' || event.key === 'Backspace') && !event.repeat) close([id]);
   else return false;
   return true;
 }
@@ -265,23 +265,17 @@ const { onMoveKey, shortcuts: moveShortcuts } = useMoveKeys<string>({
 
 const close = (ids: string[]) => emit('close', ids);
 
-// Closed by a key, the focus goes on to the tab beside it, once it is gone: a tab may ask to be saved first, or stay
-let closing: { id: string; beside: string | undefined } | undefined;
-function closeByKey(id: string) {
-  const at = stops.value.indexOf(id);
-  closing = { id, beside: stops.value[at + 1] ?? stops.value[at - 1] };
-  close([id]);
-}
-watch(
-  stops,
-  (keys) => {
-    if (!closing || keys.includes(closing.id)) return;
-    const { beside } = closing;
-    closing = undefined;
+// What has the focus can go: a tab that was closed, by a key or from its menu, perhaps once its owner had asked about it, or
+// one that a group folds away. The focus goes on to the nearest that stays. Before the strip is drawn anew, it still has it
+watch(stops, (now, before) => {
+  const held = before.find((key) => elementOf(key)?.contains(document.activeElement));
+  if (held === undefined || now.includes(held)) return;
+  const at = before.indexOf(held);
+  const beside = [...before.slice(at + 1), ...before.slice(0, at).reverse()].find((key) => now.includes(key));
+  void nextTick(() => {
     if (document.activeElement === document.body) focusOn(beside);
-  },
-  { flush: 'post' },
-);
+  });
+});
 
 const renamingId = ref<string>();
 const canRename = (tab: StripTab | undefined) =>
