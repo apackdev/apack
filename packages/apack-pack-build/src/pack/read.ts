@@ -15,7 +15,7 @@ import { frontendModules } from './frontend.ts';
 import { listPack } from './listing.ts';
 import { machinesOf } from './machines.ts';
 import { packPath } from './paths.ts';
-import { asLoaded, asWritten, scriptProblems, type SourcePlace } from './scripts.ts';
+import { asLoaded, asWritten, atTheEdge, scriptProblems, type SourcePlace } from './scripts.ts';
 
 export interface PackDescription {
   readonly manifest: PackManifest;
@@ -107,12 +107,14 @@ function describe(root: string, pack: Pack, problems: readonly string[]): PackDe
   const folder = help && packPath(root, pack, help);
   // One that isn't there has nothing in it to be wrong: that it has to be is said of every path of the definition
   const compiled = folder !== undefined && fs.existsSync(path.join(root, folder)) ? compileHelp(root, folder, pack.definition) : undefined;
-  const manifest = describePack(pack, { version: version ?? '', license }, [
+  const described = describePack(pack, { version: version ?? '', license }, [
     ...(version ? [] : ['package.json has to say the version of the pack']),
     ...problems,
     ...(compiled?.problems ?? []),
     ...scriptProblems(pack),
   ]);
+  const scripts = described.scripts?.map((script) => ({ ...script, code: atTheEdge(script.code) }));
+  const manifest: PackManifest = { ...described, ...(scripts && { scripts }) };
   return {
     manifest,
     ...(compiled && { help: compiled.articles }),

@@ -4,29 +4,26 @@
 /** What every script has in scope, whoever wrote it */
 export const SCRIPT_NAMES = ['params', 'services', 'signal', 'progress', 'log'] as const;
 
-// `async run({ params }) {`, `({ params }) =>` or `async function run() {`
-const HEAD = /^(?:async\b\s*)?(?:function\b\s*)?(?:[\w$]+\s*)?\(\s*(?:\{([^{}]*)\})?\s*,?\s*\)\s*(=>)?\s*/;
+// `async run({ params })`, `({ params }) =>` or `async function run()`
+const HEAD = /^(?:async\b\s*)?(?:function\b\s*)?(?:[\w$]+\s*)?\(\s*(?:\{([^{}]*)\})?\s*,?\s*\)\s*(?:=>)?\s*/;
+const COMMENTS = /^(?:\/\/.*\s*|\/\*[\s\S]*?\*\/\s*)*/;
 
 /**
- * What is between the braces of a script's `run`. There is nothing to take of one that is written another way, whose text
- * would not mean the same as a body: with an argument that isn't taken apart, or with a name in it changed.
+ * What is between the braces of a script's `run`, its lines as far in as they stand there. There is nothing to take of one that
+ * is written another way, whose text would not mean the same as a body: with an argument that isn't taken apart, or with a name
+ * in it changed.
  */
 export function scriptText(run: (scope: never) => unknown): string | undefined {
   const text = run.toString();
-  const [head, names = '', arrow] = HEAD.exec(text) ?? [];
+  const [head, names = ''] = HEAD.exec(text) ?? [];
   const taken = names
     .split(',')
     .map((name) => name.trim())
     .filter(Boolean);
   if (head === undefined || taken.some((name) => !(SCRIPT_NAMES as readonly string[]).includes(name))) return undefined;
-  const body = text.slice(head.length);
-  if (arrow && !body.startsWith('{')) return `return ${body.trim()};`;
-  return dedented(body.slice(body.indexOf('{') + 1, body.lastIndexOf('}')));
-}
-
-function dedented(text: string): string {
-  const lines = text.split('\n').map((line) => line.trimEnd());
-  const depth = Math.min(...lines.slice(1).flatMap((line) => (line === '' ? [] : [line.length - line.trimStart().length])));
-  const [first = '', ...rest] = lines;
-  return [first.trim(), ...rest.map((line) => line.slice(depth))].join('\n').trim();
+  const [comments] = COMMENTS.exec(text.slice(head.length))!;
+  const body = text.slice(head.length + comments.length);
+  if (body.startsWith('{')) return body.slice(1, body.lastIndexOf('}')).trim();
+  // An arrow that only answers. A comment before its answer comes before the `return`, which would end at the line otherwise
+  return `${comments}return ${body.trim()};`;
 }

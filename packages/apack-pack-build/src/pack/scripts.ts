@@ -33,7 +33,8 @@ export const asLoaded = (script: ScriptDefinition): ScriptDefinition =>
  * `run({ params, services: services2 })`.
  */
 export function asWritten(script: ScriptDefinition, { file, line, column }: SourcePlace): ScriptDefinition {
-  const source = ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.ESNext, true);
+  // JavaScript reads a line's end as `\n` however the file has it
+  const source = ts.createSourceFile(file, fs.readFileSync(file, 'utf8').replaceAll('\r\n', '\n'), ts.ScriptTarget.ESNext, true);
   const start = source.getPositionOfLineAndCharacter(line - 1, column - 1);
   const find = (node: ts.Node): ts.Node | undefined =>
     ts.isFunctionLike(node) && node.getStart(source) === start ? node : ts.forEachChild(node, find);
@@ -72,6 +73,32 @@ function withoutTypes(run: ts.Node, source: ts.SourceFile): string {
   };
   visit(run);
   return written + source.text.slice(done, run.end);
+}
+
+/**
+ * A script's code with its lines as far to the left as they go together. One that begins within a string stays where it is, since
+ * what is before it there is part of the string.
+ */
+export function atTheEdge(code: string): string {
+  const before = 'async () => {\n';
+  const source = ts.createSourceFile('script.js', `${before}${code}\n}`, ts.ScriptTarget.ESNext, true);
+  const strings: ts.Node[] = [];
+  const visit = (node: ts.Node): void => {
+    if (ts.isStringLiteral(node) || ts.isTemplateLiteralToken(node)) strings.push(node);
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+
+  let next = before.length;
+  const lines = code.split('\n').map((text, index) => {
+    const start = next;
+    next += text.length + 1;
+    // The first begins behind the brace, so it is at the edge already
+    const stays = index === 0 || strings.some((string) => string.getStart(source) < start && start < string.end);
+    return { text, stays };
+  });
+  const depths = lines.flatMap(({ text, stays }) => (stays || text.trim() === '' ? [] : [text.search(/\S/)]));
+  return lines.map(({ text, stays }) => (stays ? text : text.slice(Math.min(...depths)))).join('\n');
 }
 
 /** Whether Node can read it, as a method or as a function */
