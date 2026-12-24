@@ -48,7 +48,7 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, shallowRef, useTemplateRef, watch } from 'vue';
-import { ClipboardCopy, ClipboardPaste, Copy, Eraser, History, Pin, PinOff, RotateCcw, Search, TextSelect, Trash2 } from 'lucide-vue-next';
+import { ClipboardCopy, ClipboardPaste, Copy, Eraser, History, Pin, PinOff, RotateCcw, Search, TextSelect } from 'lucide-vue-next';
 import ContextMenu from '@apackdev/ui/design/ContextMenu';
 import type { MenuItem } from '@apackdev/ui/design/Menu';
 import ScrollToBottomFob from '@apackdev/ui/design/ScrollToBottomFob';
@@ -56,13 +56,14 @@ import { useState } from '#generated/fe.ts';
 import { nameOfTerminal } from '#features/terminal/terminal-name.ts';
 import { dropShellOf, dropText } from '../../utils/drop-text.ts';
 import { inGroups } from '../../utils/menu-groups.ts';
-import { FIND_SHORTCUT, terminalPool, type TerminalAttachment } from '../../utils/terminal-pool.ts';
+import { FIND_SHORTCUT, lastWithOutput, terminalPool, type TerminalAttachment } from '../../utils/terminal-pool.ts';
 import CommandBlocks from './CommandBlocks.vue';
 import PasteQuestion from './PasteQuestion.vue';
 import type { TerminalInfo } from './state.ts';
 import TerminalFindBar from './TerminalFindBar.vue';
 import TerminalNotice from './TerminalNotice.vue';
 import TerminalRewind from './TerminalRewind.vue';
+import { useClosing } from './useClosing.ts';
 import { useStatusSeen } from './useStatusSeen.ts';
 
 /** A terminal, drawn in a tab or under the panels for as long as this is mounted: another one is another of these, so give it a `key` */
@@ -75,6 +76,7 @@ const { terminalInfo, listsCommands = false } = defineProps<{
 const { send: sendCode, child } = useState('code');
 const { state: terminals, send } = useState(() => child('terminal'));
 useStatusSeen(() => terminalInfo.id);
+const { closing } = useClosing();
 
 /** The person is looking at it, so what was waiting for them to has been seen */
 const seen = () => send({ type: 'terminal.SEEN', terminalId: terminalInfo.id });
@@ -133,7 +135,7 @@ function menuItems(): MenuItem[] {
       {
         label: 'Copy last command output',
         icon: ClipboardCopy,
-        disabled: shown.commands.length === 0,
+        disabled: !lastWithOutput(shown.commands),
         run: () => void terminal?.copyLastOutput(),
       },
     ],
@@ -149,10 +151,7 @@ function menuItems(): MenuItem[] {
         : []),
       ...(recorded ? [{ label: 'Rewind…', icon: History, run: () => send({ type: 'terminal.REWIND', terminalId: id }) }] : []),
     ],
-    [
-      { label: 'Restart terminal', icon: RotateCcw, run: () => send({ type: 'terminal.RESTART', terminalId: id }) },
-      { label: 'Close terminal', icon: Trash2, danger: true, run: () => send({ type: 'terminal.CLOSE', terminalId: id }) },
-    ],
+    [{ label: 'Restart terminal', icon: RotateCcw, run: () => send({ type: 'terminal.RESTART', terminalId: id }) }, closing(id)],
   );
 }
 

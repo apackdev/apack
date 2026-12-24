@@ -2,7 +2,7 @@
 // gone to. Over the kit's own editor and the surface's real states.
 import type { TiptapEditorHTMLElement } from '@tiptap/core';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { settles, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
+import { fakeSettings, settles, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import { byRole } from '@apackdev/sdk/testing/fe';
 import RichText from '#features/code/fe/canvas/RichText.vue';
 import { provide } from '#generated/fe.ts';
@@ -16,7 +16,7 @@ const TEXT = 'The first line\n\nThe second, which is looked for\n';
 let h: CodeSurface;
 beforeEach(async () => {
   localStorage.clear();
-  startFeTestRuntime();
+  startFeTestRuntime({ settings: fakeSettings() });
   h = await startCode({ baseDirectory: '/work' });
 });
 afterEach(() => {

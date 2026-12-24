@@ -24,7 +24,9 @@ describe('a restore that fails', () => {
 
     const app = await startApp({ systems: ['terminal'] });
     await app.connect();
-    await app.settle();
+    // Answered once the restore is over: until then a new terminal may be the one whose shell comes first and is refused
+    const restored = await answered<TerminalInfo[]>(app.ask('terminal', 'LIST', {}, { client: WINDOW }));
+    expect(restored).toMatchObject([{ id, active: false }]);
 
     // The system is past initializing and answers the window that asks
     const opened = await answered<TerminalInfo>(app.ask('terminal', 'CREATE', { title: 'after the failure' }, { client: WINDOW }));

@@ -95,7 +95,7 @@ describe("a terminal's recording", () => {
 
   it('is not kept where terminals are not restored', async () => {
     const { app, broker } = await started();
-    settingsOf('code').set({ path: ['restoreTerminals'], value: false });
+    settingsOf('terminal').set({ path: ['restore'], value: false });
     await created(app);
     expect(broker.opened[0]!.options.record, 'recorded though nothing would read it back').toBeUndefined();
     await app.stop();
@@ -120,7 +120,7 @@ describe("a terminal's recording", () => {
   it.each([true, false])('is all that is with the recordings after a start, restoring terminals or not: %s', async (restoring) => {
     let id!: string;
     const { app } = await started(() => {
-      settingsOf('code').set({ path: ['restoreTerminals'], value: restoring });
+      settingsOf('terminal').set({ path: ['restore'], value: restoring });
       id = aRowNaming();
       aRecordingIn(recordingFor(id));
       // What a terminal left that was closed while nobody could remove it, and a file that is no recording
@@ -154,7 +154,7 @@ describe("a terminal's recording", () => {
     const terminal = await created(app);
     expect(terminalQueries.byId(terminal.id as IdOf)?.recorded).toBe(true);
 
-    settingsOf('code').set({ path: ['restoreTerminals'], value: false });
+    settingsOf('terminal').set({ path: ['restore'], value: false });
     await answered(app.ask('terminal', 'RESTART', { terminalId: terminal.id }, { client: WINDOW }));
     expect(terminalQueries.byId(terminal.id as IdOf)?.recorded, 'the shell that replaced it is not recorded').toBe(false);
     await app.stop();
@@ -251,7 +251,7 @@ describe('a terminal asked to keep running', () => {
 
   it('is refused where terminals are not restored, there being nothing that would find the shell again', async () => {
     const { app, broker } = await started();
-    settingsOf('code').set({ path: ['restoreTerminals'], value: false });
+    settingsOf('terminal').set({ path: ['restore'], value: false });
     const terminal = await created(app);
     expect(terminal.recorded).toBeUndefined();
 

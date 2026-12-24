@@ -9,6 +9,9 @@ tests cited below were inspected, not executed. It establishes code contracts an
 it does not establish live Claude/Codex detection accuracy or comparative performance. The resulting
 design is [Terminal runtime refactor target](../../deferred/terminal-runtime-refactor-target.md).
 
+**What it says of apack is so of that baseline.** Since then [a broker](../broker.md) holds every session and interprets
+what it prints, and a window only draws.
+
 ## Findings that determine the recommendation
 
 1. **Keeping an emulator alive across view mounts is already an apack capability.** Our

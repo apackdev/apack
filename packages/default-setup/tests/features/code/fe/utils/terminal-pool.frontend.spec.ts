@@ -233,7 +233,7 @@ describe('a shell replaced under a terminal', () => {
     terminalPool.attach(info.id, host());
     lastView().reportFollowing(false);
     lastView().reportSelection(true);
-    marks(lastView(), [command(4)]);
+    lastView().reportCommands(command(4));
     expect(shown).toMatchObject({ following: false, hasSelection: true, commands: [{ id: 4 }] });
 
     terminalPool.describe({ ...info, ...ANOTHER });
@@ -265,12 +265,6 @@ const command = (id: number, fields: Partial<CommandRecord> = {}): CommandRecord
   endLine: 9,
   ...fields,
 });
-/** The view holds the commands before it tells a host of them, as it does */
-const marks = (view: ReturnType<typeof lastView>, commands: CommandRecord[]) => {
-  view.commands = commands;
-  view.options.onCommands?.(commands);
-};
-
 describe('the output of a command, folded away', () => {
   it('is one header row where the output starts, and never while it is still arriving', async () => {
     const info = terminal();
@@ -278,7 +272,7 @@ describe('the output of a command, folded away', () => {
     const attachment = terminalPool.attach(info.id, host())!;
     const done = command(4);
     const running = command(6, { outcome: { kind: 'running' }, finishedMs: null, promptLine: 9, outputLine: 10, endLine: null });
-    marks(lastView(), [done, running]);
+    lastView().reportCommands(done, running);
 
     attachment.setFolded(done, true);
     attachment.setFolded(running, true);
@@ -296,20 +290,20 @@ describe('the output of a command, folded away', () => {
     const info = terminal();
     const shown = await drawn(info);
     const attachment = terminalPool.attach(info.id, host())!;
-    marks(lastView(), [command(4)]);
+    lastView().reportCommands(command(4));
     attachment.setFolded(command(4), true);
 
     opened[0]!.answer();
     opened[0]!.drop();
     await settled();
-    marks(lastView(), [command(4)]);
+    lastView().reportCommands(command(4));
     expect(views).toHaveLength(2);
     expect(lastView().folds).toEqual([{ first: 1, last: 8 }]);
 
     // Its command with that number is another one
     terminalPool.describe({ ...info, ...ANOTHER });
     await settled();
-    marks(lastView(), [command(4)]);
+    lastView().reportCommands(command(4));
     expect(views).toHaveLength(3);
     expect(lastView().folds).toEqual([]);
     expect(shown.folded.size).toBe(0);
@@ -321,7 +315,7 @@ describe('the output of a command, folded away', () => {
     const attachment = terminalPool.attach(info.id, host())!;
     const first = command(6);
     const overlapping = command(8, { promptLine: 5, outputLine: 5, endLine: 12 });
-    marks(lastView(), [first, overlapping]);
+    lastView().reportCommands(first, overlapping);
 
     expect(() => {
       attachment.setFolded(first, true);
@@ -336,7 +330,7 @@ describe('the commands of a terminal, as its host draws them', () => {
     const info = terminal();
     const shown = await drawn(info);
     const attachment = terminalPool.attach(info.id, host())!;
-    marks(lastView(), [command(4, { outcome: { kind: 'exited', code: 2 } })]);
+    lastView().reportCommands(command(4, { outcome: { kind: 'exited', code: 2 } }));
     expect(shown.commands.map(({ id }) => id)).toEqual([4]);
 
     attachment.rerun('make');
@@ -382,7 +376,7 @@ describe('the cursor and link settings a view is made with', () => {
     expect(lastView().options.linkPreview, 'the link preview a view is made with, unset').toBe('osc8');
   });
 
-  it('come from the code settings, and an unknown value is the default', () => {
+  it("come from the terminals' settings, and an unknown value is the default", () => {
     expect(viewSettingsOf({ cursorInactiveStyle: 'underline', cursorBlink: 'on', linkPreview: 'all' } as never)).toEqual({
       cursorInactive: 'underline',
       linkPreview: 'all',
@@ -829,7 +823,7 @@ describe('what a program printed', () => {
     expect(await attachment.copyLastOutput(), 'a shell that marks no commands had one to copy').toBe(false);
 
     // However a command ended, and whoever said so, it has printed all it will: only one still running has not
-    view.commands = [command(2), command(4, { outcome: { kind: 'claimed', code: null } }), command(6, { outcome: { kind: 'running' } })];
+    view.reportCommands(command(2), command(4, { outcome: { kind: 'claimed', code: null } }), command(6, { outcome: { kind: 'running' } }));
     expect(await attachment.copyLastOutput()).toBe(true);
     // The one still running has printed only part of what it will
     expect(view.selectedOutputs).toEqual([4]);

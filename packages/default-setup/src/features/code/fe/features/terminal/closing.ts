@@ -1,6 +1,9 @@
 // What a person is asked before terminals are closed, which ends whatever runs in them.
 import { confirm } from '@apackdev/sdk/fe';
 
+/** Whether the person is asked. Where nothing is set they are */
+export const asksBeforeClosing = (settings: { confirmClose?: boolean } | undefined): boolean => settings?.confirmClose !== false;
+
 /** Whether these are to be closed. They are given by the names that their tabs and their rows have */
 export function confirmClose(...names: readonly string[]): Promise<boolean> {
   const isOne = names.length === 1;

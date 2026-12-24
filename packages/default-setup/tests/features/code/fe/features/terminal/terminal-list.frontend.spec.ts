@@ -160,7 +160,7 @@ it('closes one by its cross, from its menu or with Delete, once the person agree
 });
 
 it('closes one at once where the settings say not to ask', async () => {
-  const h = await show({ code: { confirmTerminalClose: false } });
+  const h = await show({ terminal: { confirmClose: false } });
   buttonOf('Terminals', 'server', 'Close terminal').click();
   await settle();
   expect(h.closed()).toEqual(['b']);

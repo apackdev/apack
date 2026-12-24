@@ -2,6 +2,7 @@
 // what words, and when looking at the terminal says so to every window. The states are the real ones.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
+import { fakeSettings, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import { provide } from '#generated/fe.ts';
 import type { TerminalActivity } from '#features/code/fe/features/terminal/state.ts';
 import { statusSays, statusTitle, statusToShow, waited } from '#features/code/fe/features/terminal/status.ts';
@@ -33,12 +34,14 @@ let hasFocus: ReturnType<typeof vi.spyOn>;
 /** A window with two terminals */
 beforeEach(async () => {
   hasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+  startFeTestRuntime({ settings: fakeSettings() });
   h = await startCode();
   await h.listTerminals('t-1', 't-2');
 });
 afterEach(() => {
   unmountAll();
   h.stop();
+  stopFeTestRuntime();
   vi.restoreAllMocks();
 });
 

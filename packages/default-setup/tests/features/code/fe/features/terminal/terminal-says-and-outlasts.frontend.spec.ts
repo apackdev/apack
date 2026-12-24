@@ -1,23 +1,16 @@
 // What a terminal's tab shows that its screen does not — a bell, a notification, progress, that it keeps
 // running — and the recording a window opens to look back through one.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fakeSettings, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import { terminalState } from '#features/code/fe/features/terminal/state.ts';
 import { startMachine } from '../../_support/asks.ts';
-
-const TERMINAL_REPORTS = [
-  'TERMINAL_LIST_LOADED',
-  'TERMINAL_CREATED_FOR_WINDOW',
-  'TERMINAL_CLOSED_REPORT',
-  'TERMINAL_TAB_INFO_CHANGED',
-  'TERMINAL_OPEN_TAB_REQUEST',
-] as const;
 
 const aTerminal = (id: string) => ({ id, title: id, cwd: '/tmp', active: true }) as never;
 
 const running: Array<{ stop(): void }> = [];
 
 async function started() {
-  const h = startMachine(terminalState, { reports: TERMINAL_REPORTS });
+  const h = startMachine(terminalState, { reports: ['TERMINALS_CHANGED'] });
   running.push(h);
   h.send({ type: 'terminal.REFRESH_LIST' });
   await h.latestAsk('LIST').answer([aTerminal('t-1'), aTerminal('t-2')]);
@@ -31,10 +24,12 @@ async function started() {
   };
 }
 
-beforeEach(() => {});
+beforeEach(() => void startFeTestRuntime({ settings: fakeSettings() }));
 afterEach(() => {
   for (const h of running.splice(0)) h.stop();
+  stopFeTestRuntime();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe("what a terminal's program says off its screen", () => {
@@ -119,10 +114,10 @@ describe('looking back through a terminal', () => {
     await h.latestAsk('REWIND_SEEK').answer({ session: 'r-4', at: 700 });
     expect(asked().slice(1)).toEqual([{ type: 'REWIND_SEEK', session: 'r-4', at: 451 }]);
     expect(data().rewind?.at).toBe(451);
-    // It shows what was printed last before that moment
-    await h.latestAsk('REWIND_SEEK').answer({ session: 'r-4', at: 450 });
+    // Its beginning may no longer be kept by then, and the oldest moment that is comes in its place
+    await h.latestAsk('REWIND_SEEK').answer({ session: 'r-4', at: 500 });
     expect(asked()).toHaveLength(2);
-    expect(data().rewind?.at).toBe(450);
+    expect(data().rewind?.at).toBe(500);
   });
 
   it('is closed by whoever shows it, and not by one whose recording is no longer open', async () => {
@@ -146,5 +141,37 @@ describe('looking back through a terminal', () => {
     h.send({ type: 'terminal.REWIND_CLOSE', session: 'r-5' });
     expect(sent()).toEqual([{ type: 'REWIND_CLOSE', session: 'r-5' }]);
     expect(data().rewind).toBeNull();
+  });
+});
+
+describe("what a program's clipboard write does in a window", () => {
+  /**
+   * Has a program copy this, and answers what reached the main process. The function is a plain one: a mock would take
+   * up a refusal by itself, and none that nobody takes up would fail the run
+   */
+  async function copied(text: string, answer: () => Promise<boolean>) {
+    const taken: string[] = [];
+    vi.stubGlobal('electronAPI', {
+      clipboard: {
+        writeText: (written: string) => {
+          taken.push(written);
+          return answer();
+        },
+      },
+    });
+    const { h } = await started();
+    h.send({ type: 'terminal.CLIPBOARD', data: { terminalId: 't-1', text } });
+    // A promise nobody handles is reported after the turn in which it failed
+    await new Promise((resolve) => setImmediate(resolve));
+    return taken;
+  }
+
+  it('is handed to the main process, whether or not this window has the focus', async () => {
+    vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+    expect(await copied('copied by a program', async () => true)).toEqual(['copied by a program']);
+  });
+
+  it('that the main process fails to take leaves the window as it was: no error reaches it', async () => {
+    expect(await copied('x', () => Promise.reject(new Error('ipc failed')))).toEqual(['x']);
   });
 });

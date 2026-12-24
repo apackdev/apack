@@ -16,19 +16,6 @@ export const code = defineFeature({
   settingsLayout: [
     { title: 'Editor', fields: ['defaultBaseDirectory', 'enablePreview', 'mdEditorDefault'] },
     { title: 'GitHub', component: './fe/features/github/GitHubAccount.vue' },
-    {
-      title: 'Terminals',
-      fields: ['restoreTerminals', 'confirmTerminalClose', 'closeTerminalOnTabClose', 'maxTerminals', 'enableShellIntegration'],
-    },
-    {
-      title: 'Cursor, links and clipboard',
-      fields: ['cursorStyle', 'cursorInactiveStyle', 'cursorBlink', 'linkPreview', 'copyOnSelect', 'terminalClipboardWrite'],
-    },
-    {
-      title: 'Bell',
-      fields: ['bellFlash', 'bellNotification'],
-    },
-    { title: 'Scripts and targets', fields: ['terminalScripts', 'terminalTargets'] },
   ],
   commands: { ...codeCommands, fileOpened: noteOpened },
   search: findOpenable,

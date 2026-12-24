@@ -13,8 +13,8 @@ not draw. The broker keeps a record per command from them: the line, the directo
 rows its output is on. Anything that prints can print a mark — a file shown with `cat`, a log line, a
 network response — so a record built from any mark read is a claim by whatever is running in the pty.
 
-That is tolerable while a person is the only reader. It is not once a flow or an agent reads
-`session.commands()` (`@apackdev/sdk/services/terminal.ts`) and acts on "the build passed".
+That is tolerable while a person is the only reader. It is not once a flow or an agent hears that a command finished
+(`commandFinished`, [`terminal.ts`](../../packages/sdk/src/services/terminal.ts)) and acts on "the build passed".
 
 **It stops forged content, not hostile code.** A program running as the user in that shell can find the
 key: the hook unsets the environment variable so a child does not inherit it, but the shell's starting
@@ -29,31 +29,38 @@ boundary against local programs.
    its answer to "is a command running", come only from marks that carry the key. A session spawned
    without one — a terminal on a target, a shell with integration switched off, `cmd` — is **claimed**:
    every mark is believed, and everything it reports is typed as a claim.
-2. **Two keyed marks, each numbered.** A start (command N is beginning, here is its line) and a finish
-   (command N ended, here is its status and directory). A finish closes only the start with its number.
+2. **Three keyed marks, each numbered.** A prompt (one is about to be drawn), a start (a command is beginning, here is
+   its line) and a finish (that command ended, here is its status and directory). A prompt and a start each take the
+   next number. A finish has the number of the start it ends, and ends no other.
 3. **Numbers only go up.** The key appears in the terminal's own output, so a captured log or a session's
-   recording printed back would otherwise forge marks. A mark whose number is not past the last accepted
-   start is refused.
+   recording printed back would otherwise forge marks. A prompt or a start whose number is not past the last accepted
+   one is refused.
 4. **Free text is last**, so nothing a command line or a path holds can sit where the number or the key
    is read from. The line and the directory are percent-encoded, every control character included, so
    none can end the sequence it is carried in.
 5. **An unvouched status never has the type of a status.** A record's `outcome` is one tagged value
-   (`CommandOutcome`): `running`, `exited` with a code, `unknown` with why (`no_status`, `superseded`,
-   `session_ended`), or `claimed` with whatever status was claimed. `exited` is built only from a keyed
+   (`CommandOutcome`): `running`, `exited` with a code, `unknown` with why (`noStatus`, `superseded`,
+   `sessionEnded`), or `claimed` with whatever status was claimed. `exited` is built only from a keyed
    finish. `commandSucceeded` answers `true` for `exited` with 0 and for nothing else.
-6. **Refusals are counted.** `facts()` reports `vouched` and `refused`, so a hook out of step or a stream
-   that forges is visible rather than looking like a shell that marks nothing.
+6. **A refused mark is told to nobody.** So a hook that is out of step looks like a shell that marks nothing: none of its
+   commands is heard of, and none is reported wrongly.
 
 ## The marks
 
 ```
+ESC ] 633 ; V ; A ; <seq> ; <key> BEL
 ESC ] 633 ; V ; S ; <seq> ; <key> ; <line> BEL
 ESC ] 633 ; V ; F ; <seq> ; <key> ; <status> ; <cwd> BEL
 ```
 
-The hooks ([`shell-integration.ts`](../../packages/default-setup/src/features/terminal/be/shell-integration.ts)) go on printing
-the standard prompt marks, OSC 133 and OSC 7: the terminal core flags prompt rows from them and a tab's
-title follows the directory. In a keyed session the broker takes no record and no "idle" from them.
+The hooks ([`shell-integration.ts`](../../packages/default-setup/src/features/terminal/be/shell-integration.ts)) go on
+printing the standard marks too, OSC 133: the terminal core tells the rows of a prompt from the others by them. In a
+keyed session the broker takes nothing else from them, no record and no "idle". The directory of a keyed shell comes
+from its finish alone, so a terminal follows a `cd` when that command has ended, and the hooks announce none (OSC 7).
+
+bash's and zsh's hooks print one thing more, once, before the user's own configuration is read: an empty title (`ESC ] 2
+; BEL`). A shell that is started under a recording begins with the name the last program gave that terminal, and nothing
+but the new shell can take it back. fish names the terminal itself at each prompt.
 
 ## What each shell does
 
@@ -80,18 +87,19 @@ Known limits, each stated where the hook is written:
   the profile starts inherits it. bash, zsh and fish take it out before the user's configuration is read.
 - **A record's `cwd`** is where the shell was when the command ended in a keyed session, which is what a
   keyed finish carries, and where it began in a claimed one.
-- **Nothing here has run on Windows** outside the broker's own CI, whose Windows job runs one keyed case
-  through a ConPTY. The PowerShell hook was run on Linux.
+- **No keyed shell has run on Windows**, neither here nor in the broker's CI. The PowerShell hook was run on Linux, and
+  that before a prompt had a mark of its own; fish's was not run again since then either.
 
 ## Where it is proven
 
-- The broker's suite: properties over generated input (bytes that do not hold the key change no record;
-  the session's own stream fed again changes nothing), and cases against the real binary.
-- [`shell-marks.spec.ts`](../../packages/default-setup/tests/features/terminal/be/shell-marks.spec.ts) runs bash and zsh for
-  real: every keyed mark carries the key and the next number, a command's child has no key in its
-  environment, and the fields are where the grammar says for a line holding `;`, the mark's own text, or
-  control characters.
-- [`vouches-for-its-marks.spec.ts`](../../packages/default-setup/tests/features/terminal/be/vouches-for-its-marks.spec.ts): the
-  terminal feature mints a key where it arranges a hook and none where it does not.
+- The broker's suite: its rules in
+  `crates/apack-core/src/session_tests.rs` and in the simulation beside it (`crates/apack-sim`), a fuzz target of their
+  own (`v2_marks`), and a case against the real binary.
+- [`shell-marks.spec.ts`](../../packages/default-setup/tests/features/terminal/be/shell-marks.spec.ts) runs the shells
+  that are installed, bash and zsh where it was written, for real: every keyed mark carries the key and the next number,
+  a command's child has no key in its environment, and the fields are where the grammar says for a line holding `;`, the
+  mark's own text, or control characters.
+- [`vouches-for-its-marks.spec.ts`](../../packages/default-setup/tests/features/terminal/be/vouches-for-its-marks.spec.ts):
+  the terminal feature mints a key where it arranges a hook and none where it does not.
 - fish and PowerShell run by hand in containers, and the built app driven with a forged finish:
   [evidence](../archive/references/evidence/terminal-view.md).

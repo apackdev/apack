@@ -226,9 +226,9 @@ test('a terminal on a target is drawn and typed at like any other', async ({ app
   const broker = (createRequire(import.meta.url)('@apackdev/terminal') as { brokerBinary(): string | undefined }).brokerBinary();
   test.skip(broker === undefined || process.platform === 'win32', 'needs the broker @apackdev/terminal installs');
   const far = path.join(workDir!, 'far.sock');
-  // Named where a person names one: in the code feature's settings
-  await app.openSettings({ kind: 'feature', featureRef: CODE });
-  const target = appPage.getByRole('group', { name: 'Add to Terminal targets' });
+  // Named where a person names one
+  await app.openSettings({ kind: 'feature', featureRef: 'default-setup/terminal' });
+  const target = appPage.getByRole('group', { name: 'Add to Targets' });
   await target.getByLabel('Name').fill('elsewhere');
   await target.getByLabel('Command').fill(`"${broker}" proxy --socket "${far}"`);
   await target.getByLabel('Command').press('Enter');

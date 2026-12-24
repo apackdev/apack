@@ -75,10 +75,7 @@ export const codeSystem: SystemOf<Contract, CodeShape> = state<CodeShape, CodeEv
           tell('sourceControl', { type: 'CHECK', byWindow: by === 'window' });
         },
 
-        FEATURE_SETTINGS_UPDATED: (event, { data, raise, tell }) => {
-          // The terminals' settings are this feature's
-          tell('terminal', { type: 'SETTINGS_CHANGED' });
-
+        FEATURE_SETTINGS_UPDATED: (event, { data, raise }) => {
           const { defaultBaseDirectory = null } = event.settings as CodeSettings;
           // A new default moves the explorer there at once; the same one arriving again leaves the user where they are
           if (defaultBaseDirectory && defaultBaseDirectory !== data.defaultBaseDirectory) {

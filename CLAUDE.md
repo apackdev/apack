@@ -279,7 +279,8 @@ resolve it.
 The main branches of elmdb and apack-state tell of rewrites this app doesn't install. What it installs is described on
 their branch `legacy`: [the database](https://github.com/spankyed/elmdb/blob/legacy/docs/architecture/ears.md),
 [its search](https://github.com/spankyed/elmdb/blob/legacy/docs/architecture/search.md) and
-[state machines](https://github.com/spankyed/apack-state/blob/legacy/docs/design.md).
+[state machines](https://github.com/spankyed/apack-state/blob/legacy/docs/design.md). apack-terminal's
+`master` is the other way round, behind what the app installs: read it at the commit that its override names.
 
 ## Where to read on
 

@@ -19,17 +19,17 @@ Each item is a separate task when the time comes. Sizes are judgement, not measu
    first version frozen as public. (Small.)
 2. **A black-box conformance suite.** A language-neutral set of tests that drives the binary over the socket, so a
    client written by someone else can be checked against the same behaviour. Built from the existing binary
-   test vectors (`node/view-vectors.json`) and the protocol document. (Medium.)
+   test vectors (`node/wire-vectors-v2.json`) and the protocol document. (Medium.)
 3. **A specification a stranger can read.** Today `docs/architecture/protocol.md` is internal prose. Public would
    need a reference that stands alone: every request and event, its fields, its errors, and the state machine
    for sessions and waits. (Medium.)
-4. **Reproducible Windows libghostty build.** The Windows build of libghostty-vt is made out of band from signed
-   tarballs with a specific Zig version (`vt-windows-setup.ps1`). A stranger cannot repeat that today. Public
-   needs it either scripted from pinned inputs, or replaced by a published artifact. (Medium to large.)
-5. **Packaging.** The npm packages are private: a release of the repository has them as files, and the prebuilt broker
-   of each platform is an optional dependency already. Public needs: all of them published to npm; semantic version
-   tags; a changelog. The node package names no version of Node it runs on, and the view asks for 24.12: the two would
-   need to agree. (Medium.)
+4. **A libghostty-vt anybody can build again.** Mostly done with version 2: the job that makes a release builds it from
+   source for Linux and Windows (`.github/workflows/binaries.yml`), and nothing is made out of band. What is left is
+   that the source is named by a commit and not by a release of Ghostty's. (Small.)
+5. **Packaging.** The npm packages are published nowhere, though their manifests don't say `private`: a release of the
+   repository has them as files, and the prebuilt broker of each platform is an optional dependency already. Public
+   needs: all of them published to npm; semantic version tags; a changelog. The node package names no version of Node it
+   runs on, and the view asks for 24.12: the two would need to agree. (Medium.)
 6. **Signing and notarization.** A downloadable macOS or Windows binary needs signing. The app already has a
    packaging story; the broker's own binary needs to be covered by it. (Medium.)
 7. **A security policy.** How to report a vulnerability, what the broker promises and does not promise. The

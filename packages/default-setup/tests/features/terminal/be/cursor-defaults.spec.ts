@@ -2,14 +2,12 @@
 // whether it blinks; the broker holds it (`SetCursorDefaults`), so the app's part is to send it at spawn, at
 // take-up, and again when the setting changes. Each case reads what the recording broker was sent.
 import { afterEach, describe, expect, it } from 'vitest';
-import { getTestSettings, resetTestData, startApp } from '@apackdev/tools/testing/harness';
+import { resetTestData, startApp } from '@apackdev/tools/testing/harness';
 import { recordingBroker } from './_support/recording-broker.ts';
-import { cursorDefaultsOf } from '../../../../src/features/terminal/be/sessions.ts';
 import { settingsOf } from '#generated/settings.ts';
 import { answered } from '../../../_support/asks.ts';
 import type { TerminalInfo } from '#features/terminal/be/types.ts';
 
-const CODE = 'default-setup/code';
 const WINDOW = 'c-main';
 
 async function openATerminal(app: Awaited<ReturnType<typeof startApp>>) {
@@ -24,20 +22,19 @@ const sessionOf = (broker: ReturnType<typeof recordingBroker>) => broker.opened[
 describe('the cursor default a terminal is given', () => {
   afterEach(() => resetTestData());
 
-  it('is a bar whose blink is left to programs when the settings say nothing, or say what is not a blink', () => {
-    expect(cursorDefaultsOf(undefined)).toEqual({ style: 'bar', blink: 'program' });
-    expect(cursorDefaultsOf({ cursorBlink: 'sometimes' } as never)).toEqual({ style: 'bar', blink: 'program' });
-  });
+  it('is a bar whose blink is left to programs until a person chooses another', async () => {
+    const broker = recordingBroker({ pidBase: 4242 });
+    const app = await startApp({ systems: ['terminal'] });
+    await app.connect();
+    await openATerminal(app);
 
-  it('sends the style and the blink the settings chose, each blink as it is', () => {
-    expect(cursorDefaultsOf({ cursorStyle: 'underline', cursorBlink: 'off' } as never)).toEqual({ style: 'underline', blink: 'off' });
-    expect(cursorDefaultsOf({ cursorStyle: 'block', cursorBlink: 'program' } as never)).toEqual({ style: 'block', blink: 'program' });
-    expect(cursorDefaultsOf({ cursorBlink: 'on' } as never)).toEqual({ style: 'bar', blink: 'on' });
+    expect(broker.cursors).toEqual([{ id: sessionOf(broker), style: 'bar', blink: 'program' }]);
+    await app.stop();
   });
 
   it('is sent to a terminal at spawn, with the settings values', async () => {
-    settingsOf('code').set({ path: ['cursorStyle'], value: 'underline' });
-    settingsOf('code').set({ path: ['cursorBlink'], value: 'off' });
+    settingsOf('terminal').set({ path: ['cursorStyle'], value: 'underline' });
+    settingsOf('terminal').set({ path: ['cursorBlink'], value: 'off' });
     const broker = recordingBroker({ pidBase: 4242 });
     const app = await startApp({ systems: ['terminal'] });
     await app.connect();
@@ -50,7 +47,7 @@ describe('the cursor default a terminal is given', () => {
   });
 
   it("sends a blink a person chose as it is, where one left alone is the program's", async () => {
-    settingsOf('code').set({ path: ['cursorBlink'], value: 'on' });
+    settingsOf('terminal').set({ path: ['cursorBlink'], value: 'on' });
     const broker = recordingBroker({ pidBase: 4242 });
     const app = await startApp({ systems: ['terminal'] });
     await app.connect();
@@ -62,12 +59,12 @@ describe('the cursor default a terminal is given', () => {
 
   it('reaches a terminal that is already open when the setting changes', async () => {
     const broker = recordingBroker({ pidBase: 4242 });
-    const app = await startApp({ systems: ['terminal', 'code'] });
+    const app = await startApp({ systems: ['terminal'] });
     await app.connect();
     await openATerminal(app);
     const before = broker.cursors.length;
 
-    getTestSettings().set({ kind: 'feature', featureRef: CODE }, ['cursorStyle'], 'block');
+    settingsOf('terminal').set({ path: ['cursorStyle'], value: 'block' });
     await app.settle();
 
     expect(broker.cursors.slice(before), 'the open terminal was sent the new style').toContainEqual({

@@ -15,8 +15,8 @@ own. Paths start at `packages/default-setup`.
 | `threads`, `agents` | Chat: the conversations, their messages and what came of them; Claude Code and Codex, and the turns they take |
 | `flows`, `scripts` | [What runs by itself](../../docs/references/flow-runtime.md), on an event or at a time; the actions and prompts that a flow and a person run |
 | `pages` | Notes, documents and folders |
-| `code` | The Code surface: files, editors, search, and the panels of the three below |
-| `sourceControl`, `pullRequests`, `terminal` | Git, GitHub and terminals. Each is a backend, whose panel `code` draws |
+| `code` | The Code surface: files, editors and search, and all that is drawn of the three below, in its panels and tabs |
+| `sourceControl`, `pullRequests`, `terminal` | Git, GitHub and terminals. None has a surface of its own |
 | `browser` | The tabs and bookmarks of the in-app browser. Its pages belong to the main process |
 
 Beside the features, `src/extensions/` has what several of them have a part in: the viewers of artifacts, the blocks of
@@ -43,9 +43,13 @@ prompts the pack ships and the services a script is given, `src/flows/` three fl
   program that its settings name (`features/agents/be/programs.ts`), never the one of whoever runs it.
 - What a feature wants written without a thread, a commit message for one, it asks with `askOnce`
   (`features/agents/be/one-off.ts`): in no session, and without a tool or a folder to look in.
-- A terminal is held by [the broker](../../docs/references/broker.md), outside this process, so that a backend that
-  starts again finds it as it was. **Nothing here ends one but the person who closes it.** What an agent runs is this
-  pack's own child, and `onShutdown` ends it.
+- A terminal is a state of its own (`features/terminal/be/terminal.ts`), which outlasts its shell. [The
+  broker](../../docs/references/broker.md) holds the shell, outside this process, so that a backend that starts again
+  finds it as it was. **Stopping the backend ends no shell**: one goes when the person closes or restarts its terminal,
+  and at a start those go that no terminal has any more. What an agent runs is this pack's own child, and `onShutdown`
+  ends it.
+- A window draws terminals through `features/code/fe/utils/terminal-pool.ts` alone, which keeps each as it was drawn
+  while it is out of sight. Lint refuses `@apackdev/terminal-view` in every other module of the pack.
 
 ## What changes by itself
 

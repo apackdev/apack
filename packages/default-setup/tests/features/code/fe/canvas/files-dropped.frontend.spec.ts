@@ -1,7 +1,7 @@
 // Where a file let go on the canvas goes: on a terminal, its path is typed there, and anywhere else the file is opened.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
-import { startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
+import { fakeSettings, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import { provide as providePackState } from '#generated/fe.ts';
 import { mount, unmountAll } from '../../../../_support/page.ts';
 import { startCode, type CodeSurface } from '../_support/code-surface.ts';
@@ -23,7 +23,7 @@ let h: CodeSurface;
 beforeEach(async () => {
   localStorage.clear();
   views.length = 0;
-  startFeTestRuntime({ stateSystem: quietShell() });
+  startFeTestRuntime({ settings: fakeSettings(), stateSystem: quietShell() });
   Element.prototype.scrollIntoView = () => {};
   vi.stubGlobal('CSS', { escape: (text: string) => text });
   vi.stubGlobal('electronAPI', { fileUtils: { getPathForFile: (file: File) => `/notes/${file.name}` } });

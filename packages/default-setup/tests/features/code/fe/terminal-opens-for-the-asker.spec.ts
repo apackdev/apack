@@ -1,5 +1,6 @@
 // A terminal opens in the window that asked for it, and appears in every window's list.
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it } from 'vitest';
+import { fakeSettings, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import { terminalState } from '#features/code/fe/features/terminal/state.ts';
 import { startMachine } from './_support/asks.ts';
 
@@ -12,8 +13,10 @@ function startTerminal() {
   return h;
 }
 
+beforeEach(() => void startFeTestRuntime({ settings: fakeSettings() }));
 afterEach(() => {
   for (const h of running.splice(0)) h.stop();
+  stopFeTestRuntime();
 });
 
 const aTerminal = (id: string) => ({ id, title: id, cwd: '/tmp', submit: '\n' }) as never;
@@ -117,9 +120,9 @@ it('holds an intent only while its ask is outstanding, and keeps a failure to sh
 it('keeps the failure of an ask that only needed doing', async () => {
   const h = startTerminal();
 
-  h.send({ type: 'terminal.CLOSE', terminalId: 't-gone' });
-  expect(h.latestAsk('CLOSE').event).toEqual({ type: 'CLOSE', terminalId: 't-gone' });
-  await h.latestAsk('CLOSE').refuse('This terminal is no longer open');
+  h.send({ type: 'terminal.RESTART', terminalId: 't-gone' });
+  expect(h.latestAsk('RESTART').event).toEqual({ type: 'RESTART', terminalId: 't-gone' });
+  await h.latestAsk('RESTART').refuse('This terminal is no longer open');
 
   expect(h.read().data.failures).toEqual([{ message: 'This terminal is no longer open' }]);
 });
@@ -128,9 +131,9 @@ it('holds every failure until it is told, and drops only the ones told', async (
   const h = startTerminal();
   const failures = () => h.read().data.failures;
 
-  h.send({ type: 'terminal.CLOSE', terminalId: 't-1' });
+  h.send({ type: 'terminal.KEEP', terminalId: 't-1', kept: true });
   h.send({ type: 'terminal.RESTART', terminalId: 't-2' });
-  await h.latestAsk('CLOSE').refuse('first');
+  await h.latestAsk('KEEP').refuse('first');
   await h.latestAsk('RESTART').refuse('second');
   expect(failures(), 'the second does not replace the first').toEqual([{ message: 'first' }, { message: 'second' }]);
 

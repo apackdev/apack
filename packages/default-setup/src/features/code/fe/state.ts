@@ -4,7 +4,6 @@ import type { Each, EventScope, Read } from '@apackdev/state';
 import {
   canGoBack,
   canGoForward,
-  confirm,
   createNavHistory,
   goBack,
   goForward,
@@ -36,7 +35,6 @@ import {
 } from '@apackdev/ui/tabs';
 import type { OutgoingCodeEvents } from '#features/code/be/contract.ts';
 import type { TerminalInfo } from '#features/terminal/be/types.ts';
-import { terminalSpokenOf } from '#features/terminal/terminal-name.ts';
 import { ref } from '#generated/ref.ts';
 import { state, type PackNet } from '#generated/fe.ts';
 import type { CodeSettings } from '../be/types.ts';
@@ -66,7 +64,7 @@ import {
   type TabOf,
 } from './tabs/tabs.ts';
 import { isAtOrUnder, lastNameOf, movedPath, patternOf } from './utils/file-paths.ts';
-import { terminalPool, viewSettingsOf } from './utils/terminal-pool.ts';
+import { terminalPool } from './utils/terminal-pool.ts';
 
 const storage = surfaceStorage(ref('code'));
 
@@ -144,8 +142,11 @@ export type CodeEvent =
   | { type: 'GROUP_TAB'; id: string }
   | { type: 'CHANGE_GROUP'; id: string; change: Partial<Omit<StripGroup, 'id'>> }
   | { type: 'UNGROUP_TABS'; id: string }
-  /** Asks first where text would go that nobody saved, unless it is to go, and where a terminal would end, unless that was confirmed */
-  | { type: 'CLOSE_TABS'; ids: readonly string[]; discardEdits?: boolean; isConfirmed?: boolean }
+  /**
+   * Asks first where text would go that nobody saved, unless it is to go. The tab of a terminal ends that one with it, where
+   * the settings say so and no other is closed with it: the terminal asks, and its tab goes once that is agreed to
+   */
+  | { type: 'CLOSE_TABS'; ids: readonly string[]; discardEdits?: boolean }
   | { type: 'CLOSE_ACTIVE_TAB' }
   | { type: 'REOPEN_TAB' }
   | { type: 'SAVE_CLOSING' }
@@ -158,8 +159,6 @@ export type CodeEvent =
   // Terminals
   | { type: 'OPEN_TERMINAL' }
   | { type: 'OPEN_TERMINAL_TAB' }
-  | { type: 'SELECT_PANEL_TERMINAL'; terminalId: string }
-  | { type: 'CLOSE_PANEL_TERMINAL' }
   | { type: 'TOGGLE_PANEL_TERMINAL' }
   | { type: 'OPEN_TERMINAL_IN_TAB'; terminalId: string }
   | { type: 'MOVE_TERMINAL_TO_PANEL'; terminalId: string }
@@ -178,7 +177,6 @@ export type CodeShape = {
     /** Where a file that git names is, which is opened then */
     findFile: { readonly many: OpenedFile & { checkoutOf: string } };
     fileOpened: { readonly many: { path: string } };
-    confirmClose: { readonly single: { id: string; name: string } };
   };
   starts: {
     explorer: typeof explorerState;
@@ -248,12 +246,6 @@ function panelShown({ tell, child }: CodeScope, panel: PanelType | undefined, is
 
 /** Brings the side panel in, which the person may have hidden */
 const showSidePanel = ({ tell }: Pick<CodeScope, 'tell'>): void => tell({ surface: 'host/application' }, { type: 'SHOW_SIDE_PANEL' });
-
-/** What of the settings is read outside the data: the terminals' views are pooled for the whole window */
-function drawTerminalsAs(settings: CodeSettings | undefined): void {
-  terminalPool.setCopyOnSelect(settings?.copyOnSelect === true);
-  terminalPool.setViewSettings(viewSettingsOf(settings));
-}
 
 const PANEL_TERMINAL = 'panel-terminal';
 
@@ -331,10 +323,9 @@ const codeState = state<CodeShape, CodeEvent>()({
         if (!outcome.ok) return;
         const { settings, openedDirectory } = outcome.value;
         const baseDirectory = outcome.value.baseDirectory || '';
-        drawTerminalsAs(settings);
 
         tell(child('explorer'), { type: 'CODE_STARTED', data: { baseDirectory: baseDirectory || null } });
-        tell(child('terminal'), { type: 'CODE_STARTED', baseDirectory, settings });
+        tell(child('terminal'), { type: 'CODE_STARTED', baseDirectory });
         tell(child('search'), { type: 'CODE_STARTED', baseDirectory });
         tell(child('commit'), { type: 'CODE_STARTED', directory: baseDirectory, openedDirectory: openedDirectory ?? baseDirectory });
         tell(child('pr'), { type: 'CODE_STARTED', directory: baseDirectory });
@@ -359,13 +350,6 @@ const codeState = state<CodeShape, CodeEvent>()({
     }),
     // One that isn't remembered is only found further down the next time
     fileOpened: many('code', 'fileOpened', { done: () => {} }),
-    confirmClose: single({
-      args: ({ name }) => ({ name }),
-      work: ({ name }) => confirm({ title: `Close terminal "${name}"?`, action: 'Close', danger: true }),
-      done: (outcome, { input: { id }, raise }) => {
-        if (outcome.ok && outcome.value) raise({ type: 'CLOSE_TABS', ids: [id], isConfirmed: true });
-      },
-    }),
   }),
   on: {
     // ── The window's start, and its settings ──────────────────────────────────────────
@@ -384,11 +368,7 @@ const codeState = state<CodeShape, CodeEvent>()({
       cancel('codeStart');
       call('codeStart');
     },
-    FEATURE_SETTINGS_UPDATED: ({ settings }, { tell, child }) => {
-      drawTerminalsAs(settings);
-      tell(child('terminal'), { type: 'SYNC_SETTINGS', settings });
-      return { data: { settings } };
-    },
+    FEATURE_SETTINGS_UPDATED: ({ settings }) => ({ data: { settings } }),
     SURFACE_ACTIVATED: (_event, scope) => {
       const { data, tell, child } = scope;
       tell(child('terminal'), { type: 'terminal.REFRESH_LIST' });
@@ -514,6 +494,7 @@ const codeState = state<CodeShape, CodeEvent>()({
       const id = panelTerminalOf(terminals, tabs, data.panelTerminal.id);
       return { data: { ...withTabs(data, tabs), panelTerminal: { ...data.panelTerminal, id } } };
     },
+    TERMINALS_CLOSING: ({ ids }, { data }) => ({ data: withTabs(data, dropTabs(data.tabs, ids, 'seen')) }),
     TERMINAL_CREATED_FOR_WINDOW: ({ terminalInfo, target }, { data, read, child }) =>
       target === 'tab'
         ? terminalInTab(data, terminalInfo, read(child('terminal'))?.data.terminals)
@@ -575,19 +556,16 @@ const codeState = state<CodeShape, CodeEvent>()({
     CLOSE_ACTIVE_TAB: (_event, { data, raise }) => {
       if (data.tabs.active !== undefined) raise({ type: 'CLOSE_TABS', ids: [data.tabs.active] });
     },
-    CLOSE_TABS: ({ ids, discardEdits, isConfirmed }, { data, read, tell, child, call }) => {
+    CLOSE_TABS: ({ ids, discardEdits }, { data, read, tell, child }) => {
       const closing = data.tabs.tabs.filter((tab) => ids.includes(tab.id));
       if (closing.length === 0) return;
       if (!discardEdits && closing.some((tab) => tab.isUnsaved)) return { data: { closing: { ids, saving: [] } } };
       const [tab] = closing;
-      // Several at once close their tabs alone, and the terminals among them run on
-      if (closing.length === 1 && tab.kind === 'terminal') {
-        if (!isConfirmed && (data.settings?.confirmTerminalClose ?? true)) {
-          const terminal = read(child('terminal'))?.data.terminals.find(({ id }) => id === tab.id);
-          call('confirmClose', { id: tab.id, name: terminal ? terminalSpokenOf(terminal) : tab.name });
-          return;
-        }
-        if (data.settings?.closeTerminalOnTabClose ?? true) tell(child('terminal'), { type: 'terminal.CLOSE', terminalId: tab.id });
+      const terminals = read(child('terminal'))?.data;
+      const isThere = terminals?.terminals.some(({ id }) => id === tab.id);
+      if (closing.length === 1 && isThere && terminals?.settings?.closeOnTabClose !== false) {
+        tell(child('terminal'), { type: 'terminal.CLOSE', ids: [tab.id] });
+        return;
       }
       return { data: { ...withTabs(data, closeTabs(data.tabs, ids)), closing: null } };
     },
@@ -637,11 +615,6 @@ const codeState = state<CodeShape, CodeEvent>()({
       }
       showSidePanel(scope);
       return { data: { panelTerminal: { id: terminalId, isExpanded: true } } };
-    },
-    SELECT_PANEL_TERMINAL: ({ terminalId }, { data }) => ({ data: { panelTerminal: { ...data.panelTerminal, id: terminalId } } }),
-    CLOSE_PANEL_TERMINAL: (_event, { data: { panelTerminal }, tell, child }) => {
-      if (panelTerminal.id !== undefined) tell(child('terminal'), { type: 'terminal.CLOSE', terminalId: panelTerminal.id });
-      return { data: { panelTerminal: { isExpanded: false } } };
     },
     TOGGLE_PANEL_TERMINAL: (_event, { data: { panelTerminal } }) => ({
       data: { panelTerminal: { ...panelTerminal, isExpanded: !panelTerminal.isExpanded } },

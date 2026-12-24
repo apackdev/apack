@@ -1,5 +1,6 @@
 // Which terminal the panel shows, and whether the user can see it.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { fakeSettings, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import { aTerminal, startCode } from '../../_support/code-surface.ts';
 
 const running: Array<{ stop(): void }> = [];
@@ -11,9 +12,11 @@ const start = async () => {
 
 beforeEach(() => {
   localStorage.clear();
+  startFeTestRuntime({ settings: fakeSettings() });
 });
 afterEach(() => {
   for (const h of running.splice(0)) h.stop();
+  stopFeTestRuntime();
 });
 
 const closed = (h: Awaited<ReturnType<typeof start>>, terminalId: string) =>
@@ -23,7 +26,7 @@ describe('the terminal the panel shows next', () => {
   it('is never the one that just closed', async () => {
     const h = await start();
     await h.listTerminals('t-1', 't-2');
-    h.send({ type: 'SELECT_PANEL_TERMINAL', terminalId: 't-1' });
+    h.send({ type: 'SHOW_TERMINAL', terminalId: 't-1' });
 
     closed(h, 't-1');
 
@@ -33,7 +36,7 @@ describe('the terminal the panel shows next', () => {
   it('is nothing at all when the one that closed was the only one', async () => {
     const h = await start();
     await h.listTerminals('t-1');
-    h.send({ type: 'SELECT_PANEL_TERMINAL', terminalId: 't-1' });
+    h.send({ type: 'SHOW_TERMINAL', terminalId: 't-1' });
 
     closed(h, 't-1');
 
@@ -43,7 +46,7 @@ describe('the terminal the panel shows next', () => {
   it('is left alone when some other terminal closed', async () => {
     const h = await start();
     await h.listTerminals('t-1', 't-2');
-    h.send({ type: 'SELECT_PANEL_TERMINAL', terminalId: 't-2' });
+    h.send({ type: 'SHOW_TERMINAL', terminalId: 't-2' });
 
     closed(h, 't-1');
 
@@ -53,11 +56,10 @@ describe('the terminal the panel shows next', () => {
   it('is none that is in a tab, and the one it was left on when the window starts again', async () => {
     const h = await start();
     await h.listTerminals('t-1', 't-2', 't-3');
-    h.send({ type: 'SELECT_PANEL_TERMINAL', terminalId: 't-1' });
+    h.send({ type: 'SHOW_TERMINAL', terminalId: 't-1' });
     h.send({ type: 'OPEN_TERMINAL_IN_TAB', terminalId: 't-1' });
     expect(h.data().panelTerminal.id).toBe('t-2');
-    h.send({ type: 'SELECT_PANEL_TERMINAL', terminalId: 't-3' });
-    h.send({ type: 'TOGGLE_PANEL_TERMINAL' });
+    h.send({ type: 'SHOW_TERMINAL', terminalId: 't-3' });
     h.stop();
 
     const again = await start();

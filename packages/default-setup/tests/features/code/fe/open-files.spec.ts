@@ -3,7 +3,7 @@
 // what the backend is asked.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { RepositoryChange } from '@apackdev/git';
-import { fakePrompts, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
+import { fakePrompts, fakeSettings, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import { FOLDER, startCode, type CodeSurface } from './_support/code-surface.ts';
 
 let h: CodeSurface;
@@ -11,7 +11,7 @@ let prompts: ReturnType<typeof fakePrompts>;
 beforeEach(async () => {
   localStorage.clear();
   prompts = fakePrompts();
-  startFeTestRuntime({ prompts });
+  startFeTestRuntime({ prompts, settings: fakeSettings() });
   h = await startCode();
 });
 afterEach(() => {
