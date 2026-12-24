@@ -36,13 +36,25 @@ it("keeps what the app's main process and its windows copy from the system's cli
   for (const reaches of system) expect(reaches).not.toHaveBeenCalled();
 });
 
+/** An app that has loaded one window, which runs what it is given as `evaluate` says */
+const appWith = (evaluate: (run: () => void) => Promise<void>) =>
+  ({
+    evaluate: async () => undefined,
+    windows: () => [{ evaluate }],
+    context: () => ({ exposeFunction: async () => {}, addInitScript: async () => {} }),
+  }) as unknown as ElectronApplication;
+
+it('reaches a window that loads its page meanwhile, and says when one can not be reached', async () => {
+  vi.stubGlobal('navigator', {});
+  const loading = vi.fn(async (run: () => void) => run()).mockRejectedValueOnce(new Error('Execution context was destroyed'));
+  await giveOwnClipboard(appWith(loading));
+  expect(loading).toHaveBeenCalledTimes(2);
+  await expect(giveOwnClipboard(appWith(() => Promise.reject(new Error('the window is gone'))))).rejects.toThrow('the window is gone');
+});
+
 it('leaves a window alone that has no clipboard', async () => {
   vi.stubGlobal('navigator', {});
-  const loaded = { evaluate: vi.fn(async (run: () => void) => run()) };
-  await giveOwnClipboard({
-    evaluate: async () => undefined,
-    windows: () => [loaded],
-    context: () => ({ exposeFunction: async () => {}, addInitScript: async () => {} }),
-  } as unknown as ElectronApplication);
-  expect(loaded.evaluate).toHaveBeenCalledOnce();
+  const loaded = vi.fn(async (run: () => void) => run());
+  await giveOwnClipboard(appWith(loaded));
+  expect(loaded).toHaveBeenCalledOnce();
 });

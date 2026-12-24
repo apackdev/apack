@@ -36,6 +36,7 @@ export async function giveOwnClipboard(app: ElectronApplication): Promise<void> 
   await context.exposeFunction('_copyToOwn', (text: string) => app.evaluate(({ clipboard }, copied) => clipboard.writeText(copied), text));
   await context.exposeFunction('_readOwn', () => app.evaluate(({ clipboard }) => clipboard.readText()));
   await context.addInitScript(useOwn);
-  // The first window may have loaded by now
-  await Promise.all(app.windows().map((page) => page.evaluate(useOwn)));
+  // The first window may have loaded by now. One that is about to load its page drops what runs in it: once more then, in
+  // the page that it loads
+  await Promise.all(app.windows().map((page) => page.evaluate(useOwn).catch(() => page.evaluate(useOwn))));
 }
