@@ -18,7 +18,7 @@ src/
     fe.ts                  # useFeature, useState, provide, useSettings, usePackSettings, useAppSettings, openSurface
     ref.ts                 # packId, and ref(name): the name a feature has in the app
     pack-entry-fe.ts       # What a window loads of the pack
-  defs/                    # DSL type definitions (action.ts, prompt.ts, database.ts)
+  defs/                    # What the editors of scripts and of database queries know by name (script.ts, database.ts)
   features/                # A folder per feature
   extensions/              # What several features have a part in
     artifacts/             # Artifact types and their viewers (artifacts.ts lists them, for threads)
@@ -26,8 +26,8 @@ src/
     tiptap/                # Text editor extensions (reference suggestions, viewer decoration)
     app/                   # Welcome screen app extension
     help/                  # Bundled Markdown help articles
-  scripts/                 # The scripts it ships (index.ts lists them), and what a script may call (services.ts)
-  content/pages/           # The pages it ships
+  scripts/                 # The actions and prompts the pack ships, and the services that a script calls
+  content/pages/           # The pages the pack ships
 ```
 
 ## Features
@@ -84,7 +84,7 @@ navigated every window, six features announced an import to windows that had not
 
 | the kind | the channel | who hears it |
 |---|---|---|
-| **data** — what the feature stores, as a window shows it | a **view** (`follows` in machine, `useView` in components) | the window that follows it |
+| **data** — what the feature stores, as a window shows it | a **view** (`follows` in a machine, `useFeature(…).view` in a component) | the window that follows it |
 | a **result** — the answer to one window's read, write or command | an **ask** (`asks` in the contract, answered by `answers`, or a command) | whoever asked, on the ask's own channel |
 | **news** — something happened that every window should know | `broadcast` | every window |
 
@@ -110,9 +110,9 @@ place that lists threads asks the one view `threads`, each with its own filter, 
   commit panel does the same over a list it fetches: a staged file moves on the click to where git will list it
   (`@apackdev/git/staging`), and no status is shown until the write is answered.
 - **Surfaces follow their state-driving views directly in machine `follows`**: views whose results feed machine data
-  (the threads', the browser's tabs) live in `follows` rather than bouncing through component `useView` watchers.
-  Component-level `useView` is reserved for leaf UI display (such as live search popovers or trash dialogs) that never
-  sends synthetic `*.READ`/`*.LOADED` events back into a machine.
+  (the threads', the browser's tabs) live in `follows` rather than bouncing through watchers of a component's views.
+  A component's own `useFeature(…).view` is reserved for leaf UI display (such as live search popovers or trash dialogs)
+  that never sends synthetic `*.READ`/`*.LOADED` events back into a machine.
 
 **A result is an ask's answer.** Whatever a window or another system needs an answer to — a fetch, a write a surface
 holds its views behind, a command whose outcome the user is shown — is declared in the system's contract under `asks`,
@@ -145,10 +145,6 @@ and answers what its function returns, in one write unit. Pages is the worked ex
   answers it (`tests/features/code/fe/_support/asks.ts`); one driving a whole system through `startApp` asks with
   `app.ask`, which resolves to the ask's `Outcome`. `answered(app.ask(…))` is its answer and `refused(app.ask(…))` why it
   was refused (`tests/_support/asks.ts`), each failing the case on the other.
-- **A flow answers by the window's connection.** A flow run is started by an event, so an action has no ask to answer.
-  The system that starts the flow is asked by a window, so it puts that window's `currentClient()` in the brain event's
-  payload, the flow maps it into the action's params, and the action answers that window alone with
-  `services.emitter.sendToWindow(client, surface, event)`. An action with no `client` fails saying nobody asked; it never broadcasts.
 
 **News is a broadcast, and carries what happened rather than the rows it touched.** The repository changed
 (`repository.CHANGED`, on the watcher and on a write alike), the code surface's directory moved
@@ -409,15 +405,9 @@ Logging and scripts:
 
 ## Content
 
-- `src/scripts/` — the scripts it ships (`scripts` in `pack.ts`), prompts so far: code that uses nothing but what is in
-  its brackets, since a user who changes one is given its text
-- `src/content/pages/` — the pages it ships, a Markdown file with front matter each (`documents` in `pack.ts`). The
-  build copies the folder as it is, and the Pages feature reads it when the app starts and when a pack changes
-  (`features/pages/pack-pages.ts`): a page the user hasn't touched becomes what the pack has, one they changed or
-  deleted stays so ([its CLAUDE.md](src/content/CLAUDE.md)). A slash command of the user's own is a page of type
-  `command`; those of an agent are code (`features/agents/be/slash-commands.ts` and its provider's `commands.ts`)
-- `src/extensions/help/` — the help articles, Markdown in the folder `pack.ts` names as `help`, bundled into the runtime
-  and shown by the host's Help
+- `src/scripts/` — the actions and prompts the pack ships, as code (`defineAction`, `definePrompt`), listed under `scripts` in `pack.ts`. They have no row; what the user makes of one is a `Script` that takes its place
+- `src/content/pages/` — the pages it ships, a Markdown file with front matter each (`documents` in `pack.ts`). The build copies the folder as it is, and the Pages feature writes them when the app starts and when a pack changes (`features/pages/pack-pages.ts`): `src/content/CLAUDE.md` has what happens to one the user changed or deleted. A slash command of the user's own is a page of type `command`; those of an agent are code (`features/agents/be/slash-commands.ts` and its provider's `commands.ts`)
+- `src/extensions/help/` — Markdown articles, one file each, in the folder `pack.ts` names as `help`. The build puts them in the pack's snapshot, and the host's Help shows them
 
 ## Tests
 
@@ -539,6 +529,6 @@ supported data changes may declare versioned migrations in `pack.ts` (`migration
   `npm run lint:fix` repairs them. This is what `allowImportingTsExtensions` in `tsconfig.json`
   is for; nothing looks for a missing suffix.
 - `npm run typecheck` runs `vue-tsc` over the `.ts`, `.vue` and `src/defs/` files
-- Vitest config at `vitest.config.ts`. The pack has one tsconfig, whose `include` covers the tests, so `npm run typecheck` checks them with the source. Unit tests run on `@apackdev/testing/harness` (`tests/setup.ts`: `setupPackTests({ pack })`, the pack being what `pack.ts` exports), in memory, with no `@apackdev/host` or API imports (the pack rule `host-imports` and the lint rule `apack/imports` refuse them). Systems run with `startApp`, flows with `importFlows` (a root flow, `root: true`, or default-setup's own through `tests/_support/flows.ts`) and `runFlow`, as the app runs them, and the host's services and those the scripts take by name are mocked with `mockService` (`inference` with `mockInference`). A service of the pack that its own code imports is replaced in its module, with `vi.spyOn`. The registered packs are the harness's registry for the test file: a test that needs another pack registers one with the harness's `registerPack`/`unregisterPack`, and frontend layout tests supply explicit declaration entries and accepted callback bindings through `startFeTestRuntime` (`features/flows/fe/canvas/layout-utils.spec.ts`)
+- Vitest config at `vitest.config.ts`. The pack has one tsconfig, whose `include` covers the tests, so `npm run typecheck` checks them with the source. Unit tests run on `@apackdev/testing/harness` (`tests/setup.ts`: `setupPackTests({ pack })`, the pack being what `pack.ts` exports), in memory, with no `@apackdev/host` or API imports (the pack rule `host-imports` and the lint rule `apack/imports` refuse them). Systems run with `startApp` and flows with its `runFlow`, as the app runs them, and the host's services and those the scripts take by name are mocked with `mockService` (`inference` with `mockInference`). A service of the pack that its own code imports is replaced in its module, with `vi.spyOn`. The registered packs are the harness's registry for the test file: a test that needs another pack registers one with the harness's `registerPack`/`unregisterPack`, and a frontend spec that needs what a pack adds to a window gives `startFeTestRuntime` a catalog of its own (`features/threads/fe/block-answers.frontend.spec.ts`)
 - Installation does not run pack codegen: npm can run a workspace `prepare` hook before the CLI is linked, even with `--ignore-scripts`. For direct codegen, run `npm run packages:ensure` followed by `npm run generate:entries -w @app/default-setup` after installing dependencies. The root typecheck and `npm run build:default-setup` already build the public packages and generate entries before reading them.
 - `npm run build` is `apack pack build`, the same command every pack is built by: `dist` whole, or as it was (`packages/apack-cli/CLAUDE.md`, "A build"). `apack pack build --watch` makes a development build after each change to what the build reads and hands the app one that moved the backend, which is the edit loop `npm run dev` runs
