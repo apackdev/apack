@@ -153,6 +153,14 @@ describe('what is said of a pack', () => {
   });
 });
 
+it('keeps the list when it can’t be loaded again, and says so over it', async () => {
+  await show([pack()]);
+  settingsWindow.backend.show('host/packs list', { ok: false, error: 'the list is broken', commit: 0 });
+  await arrived();
+  expect(alerts()).toEqual([expect.stringContaining('Couldn’t load the packs again: the list is broken')]);
+  expect(said()).toContain('1.0.0');
+});
+
 it('says that they are on their way, why they could not be loaded, or that there are none', async () => {
   expect(document.body.textContent).toContain('Loading the packs');
   settingsWindow.backend.show('host/packs list', { ok: false, error: 'the list is broken', commit: 0 });

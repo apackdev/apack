@@ -51,6 +51,7 @@
     </header>
 
     <PausedBar />
+    <LoadState :of="[stored, catalog]" what="the flow" />
     <div
       v-if="isBehind"
       role="alert"

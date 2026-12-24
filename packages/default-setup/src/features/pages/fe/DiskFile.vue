@@ -50,7 +50,7 @@
         </div>
       </div>
     </div>
-    <LoadState v-else class="flex-1" :of="{ refresh: load }" what="the file" />
+    <LoadState v-else what="the file" />
   </article>
 </template>
 

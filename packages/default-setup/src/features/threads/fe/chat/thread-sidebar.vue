@@ -11,6 +11,7 @@
         class="flex-1 px-1.5 pb-1.5"
         :label="isArchive ? 'Archived threads' : 'Threads'"
         :items="items"
+        :view="view"
         :has-more="hasMore"
         :menu="isArchive ? undefined : groupEntries"
         @chat="(threadId) => emit('open', { type: 'OPEN_THREAD_CHAT', threadId })"
@@ -22,7 +23,8 @@
             :title="isArchive ? 'No archived threads' : 'No threads yet'"
             :icon="isArchive ? Archive : MessageCircle"
           />
-          <LoadState v-else :of="view" what="the threads" />
+          <!-- What was listed before is still there, and is none of these -->
+          <LoadState v-else what="the threads" />
         </template>
       </ThreadList>
     </ThreadSearch>

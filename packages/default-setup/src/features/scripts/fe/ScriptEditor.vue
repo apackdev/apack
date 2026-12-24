@@ -37,6 +37,7 @@
       <Menu :items="menuItems" align="end"><IconButton :icon="Ellipsis" label="More" size="sm" /></Menu>
     </header>
 
+    <LoadState :of="script" what="the script" />
     <p v-if="form.failure" role="alert" class="shrink-0 border-b border-line bg-danger/10 px-3 py-1.5 text-sm text-danger">
       It wasn't saved. {{ form.failure.message }}
     </p>

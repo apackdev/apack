@@ -27,9 +27,9 @@
         />
       </div>
 
-      <LoadState v-if="rows.data === undefined || rows.error !== undefined" class="flex-1" :of="rows" what="the rows" />
+      <LoadState :of="rows" what="the rows" />
       <DataTable
-        v-else-if="rows.data?.rows.length"
+        v-if="rows.data?.rows.length"
         class="min-h-0 flex-1"
         :label="`${place.type} rows`"
         :fields="rows.data.fields"

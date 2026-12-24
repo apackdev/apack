@@ -10,6 +10,7 @@
       <IconButton :icon="X" label="Close" size="sm" @click="emit('close')" />
     </header>
 
+    <LoadState :of="view" what="the row" />
     <div v-if="row" class="min-h-0 flex-1 overflow-y-auto">
       <div v-if="row.isInTrash || row.roles.length > 0" class="flex flex-wrap gap-1 px-3 pt-3">
         <Badge v-if="row.isInTrash" tone="warning">In the trash</Badge>
@@ -58,7 +59,6 @@
       </div>
     </div>
     <EmptyState v-else-if="row === null" title="Row not found" text="It was deleted, or its pack is turned off or removed." />
-    <LoadState v-else class="min-h-0 flex-1" :of="view" what="the row" />
   </section>
 </template>
 

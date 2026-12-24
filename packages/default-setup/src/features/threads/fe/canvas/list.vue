@@ -6,6 +6,7 @@
       class="flex-1 p-2"
       :label="filter.archived ? 'Archived threads' : 'Threads'"
       :items="threads"
+      :view="view"
       :opens="settings?.clickToChat === false ? 'details' : 'chat'"
       :selection="selection"
       multiple
@@ -39,7 +40,7 @@
         >
           <Button variant="solid" tone="accent" :icon="Plus" @click="send({ type: 'SHOW_CREATE_FORM' })">New thread</Button>
         </EmptyState>
-        <LoadState v-else :of="[view, others]" what="the threads" />
+        <LoadState v-else :of="others" what="the threads" />
       </template>
     </ThreadList>
   </div>

@@ -18,6 +18,7 @@
         class="flex-1 p-1.5"
         :label="status.label"
         :items="threads"
+        :view="view"
         :selection="selection"
         :query="filter.text"
         :has-more="hasMore"
@@ -27,16 +28,13 @@
         @update:selection="(ids) => emit('update:selection', ids)"
         @drag="(_event, given) => emit('update:dragged', given)"
         @more="more"
-      >
-        <template v-if="total === undefined" #empty><LoadState :of="view" what="the threads" /></template>
-      </ThreadList>
+      />
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, useTemplateRef } from 'vue';
-import LoadState from '@apackdev/ui/design/LoadState';
 import type { ThreadFilter, ThreadRow } from '#features/threads/be/thread-list.ts';
 import type { ThreadStatusOption } from '../../../be/types.ts';
 import { dotOf } from '../../components/dot-of.ts';

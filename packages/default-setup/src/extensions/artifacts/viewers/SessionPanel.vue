@@ -1,5 +1,6 @@
 <template>
   <div v-if="shown" class="flex min-w-0 max-w-2xl flex-col gap-6 text-fg">
+    <LoadState inset :of="[agents, sessions]" what="the session" />
     <header class="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2">
       <Segmented v-if="parts.length > 1" v-model="shownId" label="Agent" hide-label :options="options" />
       <h3 v-else class="min-w-0 truncate text-lg font-semibold">{{ nameOf(shown.agent.id) }}</h3>

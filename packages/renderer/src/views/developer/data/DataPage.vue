@@ -1,6 +1,7 @@
 <template>
-  <div class="flex min-h-0">
-    <template v-if="catalog.data">
+  <div class="flex min-h-0 flex-col">
+    <LoadState :of="catalog" what="the database" />
+    <div v-if="catalog.data" class="flex min-h-0 flex-1">
       <div class="shrink-0 border-r border-line" :style="{ width: `${width}px` }">
         <CatalogList :catalog="catalog.data" :type="rows?.type" @choose="choose" />
       </div>
@@ -18,8 +19,7 @@
         <RowsView v-else-if="rows" :key="rows.type" :place="rows" :is-type="isType" @go="go" />
         <EmptyState v-else class="h-full" :icon="Table2" title="Choose a type to see its rows" />
       </div>
-    </template>
-    <LoadState v-else class="flex-1" :of="catalog" what="the database" />
+    </div>
   </div>
 </template>
 

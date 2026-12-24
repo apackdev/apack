@@ -15,6 +15,7 @@
       <Button variant="ghost" size="sm" :icon="MessageSquare" @click="openChat(threadId)">Chat</Button>
       <Menu :items="entries" align="end"><IconButton :icon="Ellipsis" label="More" size="sm" /></Menu>
     </template>
+    <template #notices><LoadState :of="thread" what="the thread" /></template>
     <LinkedThreads :links="thread.data.linkedThreads ?? []" :of="threadId" :refusal="refusal" @change="link" />
     <ThreadMessages :ids="thread.data.messageIds" />
     <dl class="flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-line pt-3 text-xs text-fg-subtle">

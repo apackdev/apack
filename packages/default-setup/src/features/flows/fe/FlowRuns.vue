@@ -1,5 +1,6 @@
 <template>
   <div class="min-h-0 flex-1 overflow-y-auto p-2">
+    <LoadState inset :of="[runs, catalog]" what="the runs" />
     <template v-if="runs.data && catalog.data">
       <EmptyState
         v-if="runs.data.length === 0"
@@ -10,7 +11,6 @@
       <RunRows ref="rows" :runs="runs.data" :catalog="catalog.data" @open="emit('open', $event)" />
       <Button v-if="runs.data.length === limit" size="sm" variant="ghost" class="mt-1" @click="limit += PAGE">Show more</Button>
     </template>
-    <LoadState v-else :of="[runs, catalog]" what="the runs" />
   </div>
 </template>
 

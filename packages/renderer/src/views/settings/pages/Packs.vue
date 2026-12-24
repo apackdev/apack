@@ -7,7 +7,7 @@
     </template>
 
     <p v-if="problem" role="alert" class="break-words text-xs text-danger">{{ problem.title }}: {{ problem.text }}</p>
-    <LoadState v-if="!list.data" :of="list" what="the packs" />
+    <LoadState inset :of="list" what="the packs" />
 
     <Section v-if="packs.length || coming.length" frame="lined">
       <p v-for="[pack, doing] in coming" :key="pack" role="status" class="flex items-center gap-2 px-4 py-3 text-sm text-fg-muted">

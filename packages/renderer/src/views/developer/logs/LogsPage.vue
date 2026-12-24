@@ -33,18 +33,18 @@
       <IconButton :icon="FolderOpen" label="Show log file" size="sm" :disabled="!page.data" @click="showFile" />
     </div>
 
-    <LoadState v-if="!page.data || page.error !== undefined" class="flex-1" :of="page" what="the log" />
+    <LoadState :of="page" what="the log" />
     <EmptyState
-      v-else-if="page.data.total === 0"
+      v-if="page.data?.total === 0"
       class="flex-1"
       :title="after === undefined ? 'No log lines yet' : 'No new log lines'"
       text="New lines appear here as they are logged."
     />
-    <EmptyState v-else-if="lines.length === 0" class="flex-1" :title="nothing">
+    <EmptyState v-else-if="page.data && lines.length === 0" class="flex-1" :title="nothing">
       <Button v-if="isLookingFor" @click="showEvery">Show all lines</Button>
       <Button v-else @click="hidden = []">Show all sources</Button>
     </EmptyState>
-    <ContextMenu v-else :items="menuOf" label="Actions for this line">
+    <ContextMenu v-else-if="page.data" :items="menuOf" label="Actions for this line">
       <div class="min-h-0 flex-1 overflow-y-auto" @scroll="onScroll">
         <!-- The list hears the keys of the buttons in it -->
         <ol ref="list" role="presentation" @keydown="move" @focusin="onFocus">

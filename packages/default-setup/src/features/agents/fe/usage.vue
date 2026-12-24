@@ -1,6 +1,8 @@
 <template>
-  <UsageReport v-if="usage.data" :usage="usage.data" :name-of="nameOf" @open-thread="openEntity" />
-  <LoadState v-else :of="usage" what="the usage" />
+  <div>
+    <LoadState inset :of="usage" what="the usage" />
+    <UsageReport v-if="usage.data" :usage="usage.data" :name-of="nameOf" @open-thread="openEntity" />
+  </div>
 </template>
 
 <script setup lang="ts">

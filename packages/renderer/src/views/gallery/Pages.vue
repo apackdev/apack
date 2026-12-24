@@ -19,8 +19,9 @@
     </EmptyState>
   </Example>
   <Example of="LoadState" stacked>
-    <LoadState class="w-full" :of="{ refresh }" what="the packs" />
-    <LoadState class="w-full" :of="{ error: 'The list of them is broken.', refresh }" what="the packs" />
+    <LoadState what="the packs" />
+    <LoadState :of="{ error: 'The list of them is broken.', refresh }" what="the packs" />
+    <LoadState inset :of="{ data: [], error: 'The list of them is broken.', refresh }" what="the packs" />
   </Example>
   <Example of="PanelResizer" stacked>
     <div v-for="subtle in [false, true]" :key="`${subtle}`" class="flex h-24 w-full border border-line text-fg-muted">

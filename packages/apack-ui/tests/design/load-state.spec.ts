@@ -7,8 +7,9 @@ import LoadState, { type Loading } from '../../src/design/LoadState.vue';
 afterEach(unmountAll);
 
 /** What is loaded by hand: a view as a component reads it */
-function loading(error?: string) {
-  const one = reactive({ error, refresh: vi.fn(() => (one.error = undefined)) }) as { error?: string; refresh: ReturnType<typeof vi.fn> };
+function loading(error?: string, data?: unknown) {
+  type One = { data?: unknown; error?: string; refresh: ReturnType<typeof vi.fn> };
+  const one = reactive({ data, error, refresh: vi.fn(() => (one.error = undefined)) }) as One;
   return one satisfies Loading;
 }
 
@@ -33,6 +34,24 @@ it('says why it could not be loaded, and loads it again when asked to', async ()
   await tryAgain(root);
   expect(log.refresh).toHaveBeenCalledOnce();
   expect(said(root, 'status')).toBe('Loading the log');
+});
+
+it('is nothing once all of it is there, be it that there is none', async () => {
+  const [flows, runs] = [loading(undefined, []), loading()];
+  const root = await mount(LoadState, { of: [flows, runs], what: 'the runs' });
+  expect(said(root, 'status')).toBe('Loading the runs');
+  runs.data = null;
+  await nextTick();
+  expect(root.textContent).toBe('');
+});
+
+it('says over what is still there that it could not be loaded again, for as long as that is so', async () => {
+  const log = loading('The file is gone', ['a line']);
+  const root = await mount(LoadState, { of: log, what: 'the log' });
+  expect(said(root, 'alert')).toMatch(/Couldn’t load the log again: The file is gone.*Try again/);
+  await tryAgain(root);
+  expect(log.refresh).toHaveBeenCalledOnce();
+  expect(root.textContent).toBe('');
 });
 
 it('loads again those of several that failed, and no other', async () => {

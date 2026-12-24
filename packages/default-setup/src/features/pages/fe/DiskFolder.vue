@@ -83,7 +83,7 @@
         </template>
         <template #empty><EmptyState title="There is nothing in this folder" :icon="FolderOpen" /></template>
       </Tree>
-      <LoadState v-else :of="{ refresh: () => folders.refresh(page.id) }" what="the folder" />
+      <LoadState v-else what="the folder" />
     </div>
   </section>
 </template>

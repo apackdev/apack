@@ -7,8 +7,8 @@
       </div>
       <Button v-if="trashed.length > 0" :icon="Trash2" @click="pages.emptyTrash()">Empty trash</Button>
     </header>
-    <LoadState v-if="!view.data" :of="view" what="the trash" />
-    <EmptyState v-else-if="trashed.length === 0" title="Nothing in the trash" :icon="Trash2" />
+    <LoadState inset :of="view" what="the trash" />
+    <EmptyState v-if="view.data?.length === 0" title="Nothing in the trash" :icon="Trash2" />
     <ul v-else class="min-h-0 flex-1 overflow-y-auto pb-10">
       <li v-for="page in trashed" :key="page.id" class="flex items-center gap-1 py-0.5">
         <RowButton class="flex-1" @click="pages.open(page.id)">

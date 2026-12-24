@@ -79,6 +79,7 @@ it('has the quote where nothing was said, and not while that is still to be read
   unmountAll();
 
   expect((await conversation(undefined, [ASKED], { failure: 'The data is being replaced' })).text()).toContain('Look at the tides');
+  expect(document.querySelector('[role=alert]')?.textContent).toContain('Couldn’t load the messages again: The data is being replaced');
 });
 
 it('leaves out what a summary stands for', async () => {

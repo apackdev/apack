@@ -9,9 +9,9 @@
       </div>
     </header>
 
-    <div class="@container min-h-0 flex-1 overflow-y-auto p-2">
+    <LoadState :of="all" what="the scripts" />
+    <div v-if="all.data" class="@container min-h-0 flex-1 overflow-y-auto p-2">
       <Tree
-        v-if="all.data"
         v-model:selection="selection"
         v-model:renaming="renaming"
         :expanded="expanded"
@@ -53,7 +53,6 @@
           </EmptyState>
         </template>
       </Tree>
-      <LoadState v-else :of="all" what="the scripts" />
     </div>
   </div>
 </template>

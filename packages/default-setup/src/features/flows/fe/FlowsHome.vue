@@ -18,6 +18,7 @@
       </template>
     </header>
     <PausedBar />
+    <LoadState v-if="section === 'flows'" :of="all" what="the flows" />
     <FlowList
       v-if="all.data"
       v-show="section === 'flows'"
@@ -27,7 +28,6 @@
       @added="emit('added', $event)"
       @clear="query = ''"
     />
-    <LoadState v-else-if="section === 'flows'" class="flex-1" :of="all" what="the flows" />
     <slot v-if="section === 'runs'" />
   </div>
 </template>
