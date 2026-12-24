@@ -41,7 +41,7 @@ it('asks nothing while the window does not show the code surface, and asks for a
   expect(h.asked().toSorted()).toEqual(['readHistory', 'readStatus']);
 
   h.reset();
-  h.send({ type: 'commit.HIDDEN' });
+  h.send({ type: 'commit.HIDDEN', isStatusUsed: false });
   expect(h.read().at).toBe('open.hidden');
   h.send({ type: 'repository.CHANGED', changed: changeOf({ status: true }) });
   expect(h.asked(), 'hidden again').toEqual([]);
@@ -49,6 +49,32 @@ it('asks nothing while the window does not show the code surface, and asks for a
   h.send({ type: 'commit.SHOWN' });
   expect(h.read().at).toBe('open.shown');
   expect(h.asked(), 'what was missed is asked about once').toEqual(['readStatus']);
+});
+
+// The pull requests go by it for what is checked out, and the backend checks nothing more until a window has asked
+it('reads the status alone while another panel goes by it, and the rest once it is shown', () => {
+  const h = startCommit();
+  const askedBy = (does: () => void) => {
+    h.reset();
+    does();
+    return h.asked().toSorted();
+  };
+  h.send({ type: 'repository.CHANGED', changed: changeOf({ status: true, history: true }) });
+
+  const isUsed = () => h.send({ type: 'commit.HIDDEN', isStatusUsed: true });
+  expect(askedBy(isUsed), 'what it missed until then').toEqual(['readStatus']);
+  expect(askedBy(isUsed), 'which is read once').toEqual([]);
+
+  const changes = () => h.send({ type: 'repository.CHANGED', changed: changeOf({ status: true, stashes: true }) });
+  expect(askedBy(changes)).toEqual(['readStatus']);
+  expect(
+    askedBy(() => h.send({ type: 'commit.SHOWN' })),
+    'the rest',
+  ).toEqual(['readHistory', 'readStashes']);
+
+  h.send({ type: 'commit.HIDDEN', isStatusUsed: true });
+  h.send({ type: 'commit.HIDDEN', isStatusUsed: false });
+  expect(askedBy(changes), 'nobody goes by it any more').toEqual([]);
 });
 
 it('stays shown when another folder is opened', () => {

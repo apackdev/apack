@@ -41,7 +41,7 @@ it('opens the change of a file in a tab, and marks the one whose tab is in front
   const panel = await openPanel({ pr: PR, files: CHANGED });
   row(FILES, 'b.ts').click();
   await settle();
-  expect(panel.data().tabs.tabs).toMatchObject([{ kind: 'pull-request', path: 'src/b.ts', baseBranch: 'develop', prNumber: 5 }]);
+  expect(panel.data().tabs.tabs).toMatchObject([{ of: { path: 'src/b.ts', baseBranch: 'develop', prNumber: 5 } }]);
   expect(row(FILES, 'b.ts').getAttribute('aria-selected')).toBe('true');
 
   // The same file against another branch is another change
@@ -54,7 +54,7 @@ it('opens the change of a renamed file from where that was', async () => {
   const panel = await openPanel({ pr: PR, files: [{ ...fileOf('src/now.ts', 'renamed'), originalPath: 'src/before.ts' }] });
   row(FILES, 'now.ts').click();
   await settle();
-  expect(panel.data().tabs.tabs).toMatchObject([{ path: 'src/now.ts', originalPath: 'src/before.ts' }]);
+  expect(panel.latestAsk('readFileDiff').event).toMatchObject({ path: 'src/now.ts', originalPath: 'src/before.ts' });
   expect(row(FILES, 'now.ts').getAttribute('aria-selected')).toBe('true');
 });
 

@@ -66,7 +66,12 @@ const { code, open, comparison, send } = usePullRequest();
 const isWritten = computed(() => Boolean(open.value && within(open.value, 'open.create')));
 const isDetailed = computed(() => Boolean(open.value && within(open.value, 'open.selected.detail')));
 const files = computed(() => comparison.value && open.value?.data.compared[comparison.value.key]?.files);
-const failure = computed(() => open.value?.data.failure ?? null);
+/** What went wrong last, unless the notice over all of it says that already */
+const failure = computed(() => {
+  if (!open.value) return null;
+  const { failure: last, access } = open.value.data;
+  return access && access !== 'ok' && access.message === last?.message ? null : last;
+});
 
 /** Whether anything that is shown here is being read */
 const isReading = computed(() => {

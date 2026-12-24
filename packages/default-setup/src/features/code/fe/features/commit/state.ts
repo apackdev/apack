@@ -34,6 +34,8 @@ export type CommitReport =
 export type CommitShape = {
   data: {
     isShown: boolean;
+    /** Whether another panel goes by the status meanwhile, as the pull requests' does by what is checked out */
+    isStatusUsed: boolean;
     /** The parts under the changes that are shown */
     sections: Section[];
   };
@@ -84,7 +86,7 @@ export type CommitShape = {
         worktrees: typeof worktreesState;
       };
       states: {
-        /** Nothing is read again while nobody looks: what changed is gathered for when somebody does */
+        /** Nothing is read again while nobody looks, but a status that is used: what changed is gathered for when somebody does */
         hidden: { data: { missedChange: RepositoryChange | null } };
         shown: {};
       };
@@ -96,7 +98,7 @@ export type CommitEvent =
   | { type: 'CODE_STARTED'; directory: string; openedDirectory: string }
   | { type: 'repository.CHANGED'; changed: RepositoryChange }
   | { type: 'commit.SHOWN' }
-  | { type: 'commit.HIDDEN' }
+  | { type: 'commit.HIDDEN'; isStatusUsed: boolean }
   | { type: 'commit.TOGGLE_SECTION'; section: Section }
   | { type: 'commit.SELECT_REPOSITORY'; path: string }
   | { type: 'commit.REFRESH_STATUS' }
@@ -160,7 +162,7 @@ function bothChanges(one: Read<RepositoryChange> | null, other: Read<RepositoryC
 }
 
 export const commitState = state<CommitShape, CommitEvent>()({
-  data: { isShown: false, sections: [] },
+  data: { isShown: false, isStatusUsed: false, sections: [] },
   initial: 'closed',
   setup: ({ raise }) => {
     raise({ type: 'SECTIONS_KNOWN', sections: keptSections.get() });
@@ -172,7 +174,7 @@ export const commitState = state<CommitShape, CommitEvent>()({
     CODE_STARTED: ({ directory, openedDirectory }) =>
       directory ? { at: 'open', data: { directory, openedDirectory, ...UNREAD } } : { at: 'closed' },
     'commit.SHOWN': () => ({ data: { isShown: true } }),
-    'commit.HIDDEN': () => ({ data: { isShown: false } }),
+    'commit.HIDDEN': ({ isStatusUsed }) => ({ data: { isShown: false, isStatusUsed } }),
     'commit.TOGGLE_SECTION': ({ section }, { data }) => {
       const sections = data.sections.includes(section) ? data.sections.filter((one) => one !== section) : [...data.sections, section];
       keptSections.set(sections);
@@ -389,18 +391,26 @@ export const commitState = state<CommitShape, CommitEvent>()({
         hidden: {
           data: { missedChange: null },
           on: {
-            'commit.HIDDEN': () => {},
+            'commit.HIDDEN': ({ isStatusUsed }, { data: { missedChange }, raise }) => {
+              if (isStatusUsed && missedChange) raise({ type: 'repository.CHANGED', changed: missedChange });
+              return { data: { isStatusUsed } };
+            },
             'commit.SHOWN': (_event, { data: { missedChange }, raise }) => {
               if (missedChange) raise({ type: 'repository.CHANGED', changed: missedChange });
               return { at: 'open.shown', data: { isShown: true } };
             },
-            'repository.CHANGED': ({ changed }, { data }) => ({ data: { missedChange: bothChanges(data.missedChange, changed) } }),
+            'repository.CHANGED': ({ changed }, { data, reload }) => {
+              const missedChange = bothChanges(data.missedChange, changed);
+              if (!data.isStatusUsed || !changed.status) return { data: { missedChange } };
+              reload('status');
+              return { data: { missedChange: { ...missedChange, status: false } } };
+            },
           },
         },
         shown: {
           on: {
             'commit.SHOWN': () => {},
-            'commit.HIDDEN': () => ({ at: 'open.hidden', data: { isShown: false, missedChange: null } }),
+            'commit.HIDDEN': ({ isStatusUsed }) => ({ at: 'open.hidden', data: { isShown: false, isStatusUsed, missedChange: null } }),
             'repository.CHANGED': ({ changed }, { data, tell, child, call, reload }) => {
               if (changed.history || changed.refs) tell(child('history'), { type: 'READ' });
               if (changed.stashes) tell(child('stashes'), { type: 'READ' });

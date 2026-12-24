@@ -242,7 +242,7 @@ function tellText({ tell, child }: CodeScope, tab: Read<CodeTab> | undefined, ev
 /** Tells the panels which of them is shown. One that comes up is brought up to date */
 function panelShown({ tell, child }: CodeScope, panel: PanelType | undefined, isNew: boolean): void {
   tell(child('pr'), panel === 'pr' ? { type: 'pr.SHOWN', isNew } : { type: 'pr.HIDDEN' });
-  tell(child('commit'), { type: panel === 'commit' ? 'commit.SHOWN' : 'commit.HIDDEN' });
+  tell(child('commit'), panel === 'commit' ? { type: 'commit.SHOWN' } : { type: 'commit.HIDDEN', isStatusUsed: panel === 'pr' });
   if (isNew && panel === 'commit') tell(child('commit'), { type: 'commit.REFRESH_STATUS' });
 }
 
@@ -299,10 +299,7 @@ const codeState = state<CodeShape, CodeEvent>()({
     }),
     pullRequestDiff: start(pullRequestDiffState, {
       each: 'pullRequestDiffs',
-      given: (id, data) => {
-        const { folder, path, baseBranch, headBranch, prNumber } = tabOf(data, 'pull-request', id);
-        return { of: { folder, path, baseBranch, headBranch, prNumber } };
-      },
+      given: (id, data) => ({ of: tabOf(data, 'pull-request', id).of }),
     }),
   }),
   /** The views of the terminals live as long as the surface, and other programs may have changed files while the window was left */

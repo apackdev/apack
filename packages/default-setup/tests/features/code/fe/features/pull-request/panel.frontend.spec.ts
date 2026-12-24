@@ -3,6 +3,8 @@
 import { expect, it } from 'vitest';
 import { button } from '../../../../../_support/page.ts';
 import { pressButton, said } from '../../_support/on-screen.ts';
+import { REPOSITORY } from '../../_support/panel.ts';
+import { changeOf, statusOf } from '../commit/_support/commit.ts';
 import { buttons, drawPanel, openPanel, textIn, write } from './_support/panel.ts';
 import { fileOf, prOf } from './_support/pull-requests.ts';
 
@@ -62,6 +64,19 @@ it('publishes the branch, for a pull request to be of it', async () => {
   await pressButton('Publish branch');
   expect(panel.latestAsk('push').event).toMatchObject({ directory: '/work/repo' });
   expect(button('Publish branch').getAttribute('aria-busy')).toBe('true');
+});
+
+it('goes by the branch that is checked out as that changes, though Source Control is not shown', async () => {
+  const panel = await openPanel({ status: { branch: 'one', hasUpstream: false } });
+  expect(buttons()).toContain('Publish branch');
+
+  // Another one is checked out in a terminal
+  panel.send({ type: 'repository.CHANGED', directory: REPOSITORY, changed: changeOf({ status: true, history: true }) });
+  await panel.answer('readStatus', statusOf({ branch: 'two' }));
+  await panel.answer('findForBranch', null);
+  await panel.answer('suggestBase', 'main');
+  expect(buttons()).toContain('Create PR');
+  expect(buttons()).not.toContain('Publish branch');
 });
 
 it("leads from one picked from the list back to the branch's own", async () => {
@@ -127,6 +142,17 @@ it('says of a repository that is not at GitHub only that', async () => {
   expect(said()).not.toContain('No changes');
   expect(said()).not.toContain("Couldn't load");
   expect(buttons()).not.toContain('Learn more');
+});
+
+it('says once why GitHub answers nothing for now, whichever ask it was that heard it', async () => {
+  const message = 'GitHub has had as many questions as it takes for now.';
+  const once = (when: string) => expect(said().split(message), when).toHaveLength(2);
+  const panel = await drawPanel();
+  await panel.refuse('findForBranch', message, { kind: 'github', reason: 'rate-limited' });
+  once('in the place of what is not there');
+
+  await panel.answer('checkAccess', { access: 'rate-limited', message });
+  once('over it');
 });
 
 it('offers the sign-in where it is needed, and says why one that is held is not enough', async () => {
