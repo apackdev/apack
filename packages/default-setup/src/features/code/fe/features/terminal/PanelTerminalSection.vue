@@ -7,7 +7,7 @@
         <TerminalHost v-if="drawn" ref="terminal" :key="drawn.id" :terminal-info="drawn" />
         <div v-else class="flex h-full items-center justify-center text-xs text-fg-subtle">No terminal selected</div>
       </div>
-      <template v-if="terminals.length > 0">
+      <template v-if="Object.keys(terminals).length > 0">
         <PanelResizer orientation="horizontal" label="Resize the list of terminals" subtle @resize="resizeList" @keydown="resizeByKey" />
         <TerminalList class="shrink-0 overflow-y-auto" :style="{ width: `${listWidth}px` }" />
       </template>
@@ -29,8 +29,8 @@ const { height = 256 } = defineProps<{ height?: number }>();
 const { state: code, child } = useState('code');
 const { state: terminal } = useState(() => child('terminal'));
 const isExpanded = computed(() => code.value.data.panelTerminal.isExpanded);
-const terminals = computed(() => terminal.value?.data.terminals ?? []);
-const drawn = computed(() => terminals.value.find(({ id }) => id === code.value.data.panelTerminal.id));
+const terminals = computed(() => terminal.value?.data.terminals ?? {});
+const drawn = computed(() => terminals.value[code.value.data.panelTerminal.id ?? '']);
 
 const NARROWEST = 80;
 const WIDEST = 300;

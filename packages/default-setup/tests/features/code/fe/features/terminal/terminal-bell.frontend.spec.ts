@@ -2,18 +2,11 @@
 // setting says whether there is one, and a system notification is asked for only while the window is not focused, as
 // it is for what a program says in words. The state decides all of it; the component only paints the flash it reports.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { terminalState, BELL_FLASH_MS, BELL_WINDOW_MS, NOTIFY_WINDOW_MS } from '#features/code/fe/features/terminal/state.ts';
-import type { TerminalSettings } from '#features/terminal/be/types.ts';
 import { fakeSettings, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
+import { BELL_FLASH_MS, BELL_WINDOW_MS, NOTIFY_WINDOW_MS } from '#features/code/fe/features/terminal/signals.ts';
+import { terminalState } from '#features/code/fe/features/terminal/state.ts';
+import type { TerminalSettings } from '#features/terminal/be/types.ts';
 import { startMachine } from '../../_support/asks.ts';
-
-const TERMINAL_REPORTS = [
-  'TERMINAL_LIST_LOADED',
-  'TERMINAL_CREATED_FOR_WINDOW',
-  'TERMINAL_CLOSED_REPORT',
-  'TERMINAL_TAB_INFO_CHANGED',
-  'TERMINAL_OPEN_TAB_REQUEST',
-] as const;
 
 const aTerminal = (id: string) => ({ id, title: id, cwd: '/tmp', active: true }) as never;
 let bellsSent = 0;
@@ -26,25 +19,27 @@ async function window_(bell: TerminalSettings['bell'] = 'flash') {
   bellsSent = 0;
   stopFeTestRuntime();
   startFeTestRuntime({ settings: fakeSettings({ features: { 'default-setup/terminal': { bell } } }) });
-  const h = startMachine(terminalState, { reports: TERMINAL_REPORTS });
+  const h = startMachine(terminalState, { reports: ['TERMINALS_CHANGED'] });
   running.push(h);
   h.send({ type: 'terminal.REFRESH_LIST' });
   await h.latestAsk('LIST').answer([aTerminal('t-1'), aTerminal('t-2')]);
 
   // A flash begins where the terminal stops not flashing and starts: a change to some other field is not one
+  const flashing = (terminalId = 't-1') =>
+    (h.child('signals', terminalId) as { armed: { flash: boolean } } | undefined)?.armed.flash === true;
   const flashes: number[] = [];
   let now = 0;
   let wasFlashing = false;
   h.sys.subscribe(() => {
-    const flashing = h.read()?.data.bells['t-1'] === 'flashing';
-    if (flashing && !wasFlashing) flashes.push(now);
-    wasFlashing = flashing;
+    const isFlashing = flashing();
+    if (isFlashing && !wasFlashing) flashes.push(now);
+    wasFlashing = isFlashing;
   });
   return {
     bell: (terminalId = 't-1') => h.send(bellOf(terminalId, `${terminalId}#${++bellsSent}`)),
     says: (title: string, body: string, terminalId = 't-1') =>
       h.send({ type: 'terminal.NOTIFIED', data: { terminalId, notificationId: `${terminalId}#${++bellsSent}`, title, body } }),
-    flashing: (terminalId = 't-1') => h.read().data.bells[terminalId] === 'flashing',
+    flashing,
     flashStarts: () => flashes.slice(),
     advance: async (ms: number) => {
       now += ms;

@@ -17,6 +17,6 @@ export function useClosing() {
   return {
     closing: (id: string) => closing('Close terminal', [id]),
     /** Those there are as it is chosen: one that comes while the person is asked was no part of the question */
-    closingAll: () => closing('Close all terminals', state.value?.data.terminals.map(({ id }) => id) ?? []),
+    closingAll: () => closing('Close all terminals', Object.keys(state.value?.data.terminals ?? {})),
   };
 }

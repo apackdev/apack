@@ -43,7 +43,7 @@ import { explorerState, type CodeExplorerReport } from './features/explorer/stat
 import { githubState } from './features/github/state.ts';
 import { pullRequestState, type PullRequestReport } from './features/pull-request/state.ts';
 import { searchState } from './features/search/state.ts';
-import { terminalState, type CodeTerminalEvent, type CodeTerminalReport } from './features/terminal/state.ts';
+import { terminalState, type CodeTerminalEvent, type CodeTerminalReport, type Terminals } from './features/terminal/state.ts';
 import type { CodeInboxEvent, PanelType } from './inbox.ts';
 import { diffState, pullRequestDiffState, type DiffReport } from './tabs/diff.ts';
 import type { TextEvent } from './tabs/edited-text.ts';
@@ -221,7 +221,7 @@ const opened = (data: Data, tab: CodeTab) => ({
 });
 
 /** Opens a terminal in a tab beside the others, and gives the panel another where it had that one */
-function terminalInTab(data: Data, terminal: Read<TerminalInfo>, terminals: readonly Read<TerminalInfo>[] = []) {
+function terminalInTab(data: Data, terminal: Read<TerminalInfo>, terminals: Read<Terminals> = {}) {
   const next = withTabs(data, openTab(data.tabs, terminalTab(terminal)));
   return { data: { ...next, panelTerminal: { ...data.panelTerminal, id: panelTerminalOf(terminals, next.tabs, data.panelTerminal.id) } } };
 }
@@ -484,13 +484,13 @@ const codeState = state<CodeShape, CodeEvent>()({
     },
     /** Those that have ended take their tabs with them, and a tab says what its terminal is called by now */
     TERMINALS_CHANGED: ({ terminals }, { data }) => {
-      const ended = allTabs(data.tabs).filter((tab) => tab.kind === 'terminal' && !terminals.some(({ id }) => id === tab.id));
+      const ended = allTabs(data.tabs).filter((tab) => tab.kind === 'terminal' && !(tab.id in terminals));
       let tabs = dropTabs(
         data.tabs,
         ended.map((tab) => tab.id),
         'seen',
       );
-      for (const terminal of terminals) tabs = changeTab(tabs, terminal.id, { name: terminalTab(terminal).name });
+      for (const terminal of Object.values(terminals)) tabs = changeTab(tabs, terminal.id, { name: terminalTab(terminal).name });
       const id = panelTerminalOf(terminals, tabs, data.panelTerminal.id);
       return { data: { ...withTabs(data, tabs), panelTerminal: { ...data.panelTerminal, id } } };
     },
@@ -562,8 +562,8 @@ const codeState = state<CodeShape, CodeEvent>()({
       if (!discardEdits && closing.some((tab) => tab.isUnsaved)) return { data: { closing: { ids, saving: [] } } };
       const [tab] = closing;
       const terminals = read(child('terminal'))?.data;
-      const isThere = terminals?.terminals.some(({ id }) => id === tab.id);
-      if (closing.length === 1 && isThere && terminals?.settings?.closeOnTabClose !== false) {
+      const isThere = terminals && tab.id in terminals.terminals;
+      if (closing.length === 1 && isThere && terminals.settings?.closeOnTabClose !== false) {
         tell(child('terminal'), { type: 'terminal.CLOSE', ids: [tab.id] });
         return;
       }
@@ -621,7 +621,7 @@ const codeState = state<CodeShape, CodeEvent>()({
     }),
     OPEN_TERMINAL_IN_TAB: ({ terminalId }, { data, read, child }) => {
       const terminals = read(child('terminal'))?.data.terminals;
-      const terminal = terminals?.find(({ id }) => id === terminalId);
+      const terminal = terminals?.[terminalId];
       if (!terminal) return;
       terminalPool.focus(terminalId);
       return terminalInTab(data, terminal, terminals);

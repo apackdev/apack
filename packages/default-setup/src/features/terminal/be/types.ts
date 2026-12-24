@@ -62,7 +62,7 @@ export interface TerminalInfo {
    * whether the program in front was the one a record names. A terminal whose shell has gone keeps what
    * its programs finished or failed at until it is closed or started again.
    */
-  statuses?: TerminalStatus[];
+  statuses?: readonly TerminalStatus[];
   /**
    * What ends a typed line for this shell. A window that runs a command has to end it the way the shell it runs in
    * expects, which only the backend knows: typed into a Windows console, `\n` is echoed and never runs.
