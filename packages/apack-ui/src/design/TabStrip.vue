@@ -332,7 +332,7 @@ function groupItems(group: StripGroup): MenuItem[] {
         ]
       : []),
     {
-      label: 'Colour',
+      label: 'Color',
       icon: Palette,
       items: ALL_COLORS.map((color, index) => ({
         label: color[0].toUpperCase() + color.slice(1),

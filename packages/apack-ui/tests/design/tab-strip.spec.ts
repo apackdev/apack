@@ -235,7 +235,7 @@ describe('groups', () => {
 
   it('are renamed, recoloured, taken apart and closed from their menu', async () => {
     const { calls } = await openStrip({ ...grouped(), pinnable: true });
-    expect(await menuOf(labelOf('Lib'))).toEqual(['Pin group', 'Colour', 'Ungroup', 'Close group']);
+    expect(await menuOf(labelOf('Lib'))).toEqual(['Pin group', 'Color', 'Ungroup', 'Close group']);
     const field = byRole('textbox', 'Group name') as HTMLInputElement;
     expect(document.activeElement).toBe(field);
     field.value = 'Library';
@@ -245,7 +245,7 @@ describe('groups', () => {
     expect(document.querySelector('[role="menu"]')).toBeNull();
 
     await menuOf(labelOf('Lib'));
-    await openSub('Colour');
+    await openSub('Color');
     expect(byRole('menuitemcheckbox', 'Blue').getAttribute('aria-checked')).toBe('true');
     byRole('menuitemcheckbox', 'Green').click();
     await settle();
