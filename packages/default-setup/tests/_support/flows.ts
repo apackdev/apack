@@ -8,7 +8,7 @@ import { actionQueries } from '#features/actions/be/repository/index.ts';
 export function writeDefaultFlows(): void {
   importCompiledContent({
     compiledDir: path.resolve(__dirname, '../../dist', 'runtime', 'content'),
-    include: { library: new Set(), notes: new Set(), settings: new Set() },
+    include: { settings: new Set() },
   });
 }
 

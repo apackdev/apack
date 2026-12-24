@@ -44,7 +44,7 @@ function devPackFrontendsPlugin(serving: boolean): Plugin {
   const virtualContent = devPackFrontendsModule(packs);
   // Those packs' components are in this window's CSS too, and `tailwind.config.ts` is loaded by PostCSS
   // rather than from here, so this is how it is told. **A declaration, not an inference**: it must not read
-  // `NODE_ENV` to work out whether a dev server is running (`identity-guard.tree.spec.ts`), and nothing but a
+  // `NODE_ENV` to work out whether a dev server is running (the lint rule `apack/environment`), and nothing but a
   // serving config writes this.
   process.env.APACK_DEV_PACK_SOURCES = packs.map((pack) => dirname(dirname(dirname(pack.feEntry)))).join(delimiter);
   if (serving) console.log(`[dev-pack-frontends] serving from source: ${packs.map((pack) => pack.id).join(', ') || 'none'}`);

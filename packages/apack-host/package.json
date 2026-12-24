@@ -16,6 +16,7 @@
     "./backup": "./src/backup/index.ts",
     "./build/bundled-packages": "./src/build/bundled-packages.ts",
     "./build/discover": "./src/build/discover.ts",
+    "./build/folder-watches": "./src/build/folder-watches.ts",
     "./build/pack-inputs": "./src/build/pack-inputs.ts",
     "./build/pack-receipt": "./src/build/pack-receipt.ts",
     "./build/pack-workdir": "./src/build/pack-workdir.ts",

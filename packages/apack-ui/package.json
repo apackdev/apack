@@ -126,11 +126,6 @@
       "types": "./dist/components/tiptap/composables/useExtensionState.d.ts",
       "default": "./dist/components/tiptap/composables/useExtensionState.js"
     },
-    "./components/tiptap/composables/useSubDocumentTracking": {
-      "@apackdev/source": "./src/components/tiptap/composables/useSubDocumentTracking.ts",
-      "types": "./dist/components/tiptap/composables/useSubDocumentTracking.d.ts",
-      "default": "./dist/components/tiptap/composables/useSubDocumentTracking.js"
-    },
     "./components/tiptap/editor-config": {
       "@apackdev/source": "./src/components/tiptap/editor-config.ts",
       "types": "./dist/components/tiptap/editor-config.d.ts",
@@ -205,11 +200,6 @@
       "@apackdev/source": "./src/components/tiptap/extensions/search.ts",
       "types": "./dist/components/tiptap/extensions/search.d.ts",
       "default": "./dist/components/tiptap/extensions/search.js"
-    },
-    "./components/tiptap/extensions/sub-document-link": {
-      "@apackdev/source": "./src/components/tiptap/extensions/sub-document-link.ts",
-      "types": "./dist/components/tiptap/extensions/sub-document-link.d.ts",
-      "default": "./dist/components/tiptap/extensions/sub-document-link.js"
     },
     "./components/tiptap/place-after": {
       "@apackdev/source": "./src/components/tiptap/place-after.ts",

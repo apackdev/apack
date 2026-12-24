@@ -162,6 +162,7 @@ export function collectDiagnostics(app: PackagedApp, out: string): void {
     ['git-status.txt', 'git', ['status', '--short']],
   ] as const) {
     try {
+      // oxlint-disable-next-line apack/clock -- evidence of a failure that was found already, and better missing than waited for
       fs.writeFileSync(path.join(out, name), execFileSync(command, [...argv], { cwd: REPO_ROOT, timeout: 10000 }));
     } catch (error) {
       fs.writeFileSync(path.join(out, name), String(error));
@@ -182,6 +183,7 @@ export function collectDiagnostics(app: PackagedApp, out: string): void {
 export function verifyPackagedSigning(
   app: PackagedApp,
   run: (command: string, args: string[]) => void = (command, args) => {
+    // oxlint-disable-next-line apack/clock -- it asks Apple's servers
     execFileSync(command, args, { stdio: 'inherit', timeout: 30000 });
   },
 ): string[] {

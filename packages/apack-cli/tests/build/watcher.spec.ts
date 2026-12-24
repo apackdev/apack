@@ -70,12 +70,15 @@ const pass = () => vi.advanceTimersByTimeAsync(DEBOUNCE_MS);
 /** Whether another pass is asked for */
 const passPending = () => vi.getTimerCount() > 0;
 
-/** Starts the watcher on the pack as it is, built and in the app, and past the pass its own first watches ask for */
+/**
+ * Starts the watcher on the pack as it is, built and in the app, and past the pass its own first watches ask for. As on
+ * Windows unless a case says otherwise, where the watches on folders are all there are
+ */
 async function start(options: Partial<WatchOptions> = {}) {
   const watcher = startPackBuildWatcher(root, {
     built: readWatchedInputs(root),
     delivered: backendRevision(root),
-    platform: 'linux',
+    platform: 'win32',
     build,
     ...options,
   });
@@ -443,35 +446,38 @@ describe('closing', () => {
   });
 });
 
-describe('a watch on each file, which macOS needs', () => {
+describe('the watches for each file it knows, which macOS and Linux need', () => {
   /** A new watch reads its file once the system has armed it, which is real work that fake timers don't move */
   const armed = async () => {
     await new Promise((resolve) => fs.stat(root, resolve));
     await new Promise((resolve) => fs.stat(root, resolve));
   };
-  const source = () => path.join(root, SOURCE);
 
-  it('is held there and nowhere else', async () => {
-    for (const platform of ['darwin', 'linux'] as const) {
-      watches.length = 0;
-      const watcher = await start({ platform });
-      expect(held(source())).toHaveLength(platform === 'darwin' ? 1 : 0);
-      await watcher.close();
-    }
+  it.each([
+    { platform: 'darwin', on: 'the file', watched: ['apack.json', SOURCE] },
+    { platform: 'linux', on: 'its folder', watched: ['', 'src'] },
+    { platform: 'win32', on: 'nothing', watched: [] },
+  ] as const)('are on $on on $platform', async ({ platform, watched }) => {
+    const watcher = await start({ platform, directoryWatches: false });
+    await armed();
+    expect(watches.map((entry) => entry.directory).sort()).toEqual(watched.map((file) => path.join(root, file)));
+    await watcher.close();
   });
 
-  it('brings a save by itself', async () => {
-    const watcher = await start({ platform: 'darwin', directoryWatches: false });
+  it.each([
+    { platform: 'darwin', on: SOURCE },
+    { platform: 'linux', on: 'src' },
+  ] as const)('bring a save by themselves on $platform', async ({ platform, on }) => {
+    const watcher = await start({ platform, directoryWatches: false });
     await armed();
-    expect(watches.map((entry) => entry.directory).sort()).toEqual([path.join(root, 'apack.json'), source()]);
     save(SOURCE, 'second');
-    held(source())[0]!.receive('change', SOURCE);
+    held(path.join(root, on))[0]!.receive('change', path.basename(SOURCE));
     await pass();
     expect(build).toHaveBeenCalledTimes(1);
     await watcher.close();
   });
 
-  it('is opened on a new file by the pass that finds it, which asks for no other', async () => {
+  it('are opened on a new file by the pass that finds it, which asks for no other', async () => {
     const watcher = await start({ platform: 'darwin' });
     await armed();
     save('src/added.ts', 'export {};');

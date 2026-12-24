@@ -83,7 +83,6 @@ export async function openSettingsWindow({
       surfaceIds: fePacks.surfaces().map(({ id }) => id),
       activeSurfaceId: HOST.settings,
       surfaceVisibility: {},
-      commands: [],
       windowCommands,
       panelSizes: {},
     },

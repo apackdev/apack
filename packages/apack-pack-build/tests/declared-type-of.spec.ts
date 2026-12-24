@@ -147,8 +147,8 @@ describe('a contract whose type did not resolve', () => {
  * codegen is right to carry on — it needs each member's literal `type` and nothing more. Refusing these would make
  * the first build of a fresh checkout impossible.
  *
- * So what keeps a contract's *shape* honest is not this reader but `findContractLeafImports`
- * (`scripts/check-import-specifiers.ts`), which is why that rule is not redundant with the refusals above.
+ * So what keeps a contract's *shape* honest is not this reader but the pack rule `contract-leaves`, which is why that rule is
+ * not redundant with the refusals above.
  */
 describe('a collapse in a position no reader reads', () => {
   it('reads the inbox of a contract whose state did not resolve', () => {

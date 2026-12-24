@@ -99,11 +99,11 @@ describe("a pack's short code prefixes, read from its manifest", () => {
     writeInstalledPackFixture(path.dirname(manifestFile(dir, 'memos')), numbered('memos', 'Memo', 'MEM'));
     const schema = readInstalledSchema(schemaContext(dir));
     expect(schema.getRowRules?.('Memo')).toEqual({ required: [], shortCode: 'MEM' });
-    expect(schema.getRowRules?.('Document')).toMatchObject({ shortCode: 'DOC' });
+    expect(schema.getRowRules?.('Flow')).toMatchObject({ shortCode: 'FLW' });
     expect(schema.getRowRules?.('Unnumbered')).toBeUndefined();
-    expect([schema.entityTypeOfShortCode('MEM-4'), schema.entityTypeOfShortCode('DOC-4'), schema.entityTypeOfShortCode('XYZ-4')]).toEqual([
+    expect([schema.entityTypeOfShortCode('MEM-4'), schema.entityTypeOfShortCode('FLW-4'), schema.entityTypeOfShortCode('XYZ-4')]).toEqual([
       'Memo',
-      'Document',
+      'Flow',
       undefined,
     ]);
   });
@@ -119,8 +119,8 @@ describe("a pack's short code prefixes, read from its manifest", () => {
 
   it("are refused when a pack takes one of the SDK's, naming the SDK's type", () => {
     const dir = dataDirWithPacks();
-    writeInstalledPackFixture(path.dirname(manifestFile(dir, 'a')), numbered('a', 'Paper', 'DOC'));
-    expect(() => readInstalledSchema(schemaContext(dir))).toThrow(/DOC.*the SDK's Document/);
+    writeInstalledPackFixture(path.dirname(manifestFile(dir, 'a')), numbered('a', 'Paper', 'FLW'));
+    expect(() => readInstalledSchema(schemaContext(dir))).toThrow(/FLW.*the SDK's Flow/);
   });
 });
 

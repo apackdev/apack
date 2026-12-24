@@ -18,9 +18,7 @@ import type { Contract as CodeSystem } from '#features/code/be/contract.ts';
 import type { cliService } from '#features/code/be/services/cli.ts';
 import type { codexService } from '#features/code/be/services/codex/index.ts';
 import type { Contract as FlowsSystem } from '#features/flows/be/contract.ts';
-import type { Contract as LibrarySystem } from '#features/library/be/contract.ts';
-import type { libraryService } from '#features/library/be/services/library.ts';
-import type { Contract as NotesSystem } from '#features/notes/be/contract.ts';
+import type { pagesService } from '#features/pages/service.ts';
 import type { Contract as PromptsSystem } from '#features/prompts/be/contract.ts';
 import type { promptService } from '#features/prompts/be/services/prompt.ts';
 import type { Contract as PullRequestsSystem } from '#features/pullRequests/be/contract.ts';
@@ -45,8 +43,6 @@ interface Systems {
   sourceControl: SourceControlSystem;
   pullRequests: PullRequestsSystem;
   terminal: TerminalSystem;
-  notes: NotesSystem;
-  library: LibrarySystem;
   flows: FlowsSystem;
   actions: ActionsSystem;
   prompts: PromptsSystem;
@@ -81,8 +77,6 @@ interface Asked {
     | 'explorer.OPEN_FILE'
     | 'codeActions.OPEN_ACTION'
     | 'codePrompts.OPEN_PROMPT';
-  notes: 'NOTE.OPEN';
-  library: 'EDIT_DOCUMENT' | 'NAVIGATE_TO_FOLDER';
   flows: 'FLOW.SELECT' | 'NODE.DOUBLE_CLICK' | 'NODE.REVEAL';
   actions: 'ACTION.CREATE' | 'ACTION.UPDATE_INPUT' | 'ACTION.UPDATE_LABEL' | 'ACTION.DELETE' | 'ACTION.CREATE_INLINE' | 'ACTION.SELECT';
   prompts: 'PROMPT.UPDATE_INPUTS' | 'PROMPT.UPDATE_LABEL' | 'PROMPT.DELETE' | 'PROMPT.CREATE_INLINE' | 'PROMPT.SELECT';
@@ -112,7 +106,7 @@ export type Services = Omit<AppServices, 'secrets'> & {
   cli: typeof cliService;
   codex: typeof codexService;
   github: typeof githubService;
-  library: typeof libraryService;
+  pages: typeof pagesService;
   action: typeof actionService;
   prompt: typeof promptService;
 };

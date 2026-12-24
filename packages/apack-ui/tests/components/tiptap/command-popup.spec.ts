@@ -5,7 +5,7 @@ import type { Editor } from '@tiptap/vue-3';
 import { shallowReactive } from 'vue';
 import { byRole, mount, press, settle, unmountAll } from '@apackdev/sdk/testing/fe';
 import CommandSuggestionPopup from '../../../src/components/tiptap/CommandSuggestionPopup.vue';
-import { commandSuggestionKey, type SlashCommand } from '../../../src/components/tiptap/extensions/command-suggestion.ts';
+import { commandIn, commandSuggestionKey, type SlashCommand } from '../../../src/components/tiptap/extensions/command-suggestion.ts';
 import { closeTexts, openText } from '../../_support/text-editor.ts';
 
 let editor: Editor;
@@ -111,6 +111,20 @@ it('opens again for a slash that is written anew', async () => {
   await press('Escape');
   editor.commands.setContent('/commit all of it');
   expect(chosen()).toBe('commit');
+});
+
+it('answers what is written after a command, whatever its name would be in Markdown', async () => {
+  const command = { name: 'fix_the_*one*' };
+  props.commands = [command];
+  await type('/fix_the_*one');
+  expect(commandIn(editor)).toBeUndefined();
+  await type('* ');
+  expect(commandIn(editor)).toEqual({ command, text: '' });
+  await type('that is broken');
+  editor.commands.setTextSelection({ from: 21, to: 23 });
+  editor.commands.toggleBold();
+  editor.chain().setTextSelection(editor.state.doc.content.size).splitBlock().insertContent('and this').splitBlock().run();
+  expect(commandIn(editor)).toEqual({ command, text: 'that **is** broken\n\nand this' });
 });
 
 it('makes a command that is chosen text again with Escape', async () => {

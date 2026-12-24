@@ -1,8 +1,7 @@
 // The lock a tool holds while it changes a data dir's database, which an app checks before it opens the same one
 //
-// Its subprocesses are real ones, each compiling this package's source through tsx, so what the cases
-// below wait for is a file appearing or going. Every wait is driven by that file and bounded by the suite's
-// own `testTimeout` — see `waitFor`, which is where the bound being the suite's is load-bearing.
+// Its subprocesses are real ones, each compiling this package's source through tsx: a case waits for what one says, or
+// for its end.
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -97,49 +96,25 @@ function spawnChild(body: string, args: readonly string[], stdio: StdioOptions):
   return child;
 }
 
-/**
- * Polls until `done`, or fails naming what it was waiting for rather than leaving that to the assertion.
- *
- * **Every budget passed here has to fit inside the suite's `testTimeout`**, which is the deadline that
- * actually fires. One past it can only ever end as vitest's generic timeout, with this case's cleanup
- * unreached — a boot budgeted at 60s in a suite that gives a test 15s is what left the holders above
- * running.
- */
-async function waitFor(what: string, done: () => boolean, timeoutMs = 5_000): Promise<void> {
-  const deadline = Date.now() + timeoutMs;
-  while (!done()) {
-    if (Date.now() >= deadline) throw new Error(`Timed out after ${timeoutMs}ms waiting for ${what}`);
-    await new Promise((r) => setTimeout(r, 25));
-  }
+/** Resolves once `child` has said `word` on stderr. One that ends before it fails this with what it said instead */
+async function says(child: ChildProcess, word: string): Promise<void> {
+  let said = '';
+  const heard = new Promise<void>((resolve) => {
+    child.stderr!.setEncoding('utf-8').on('data', (chunk: string) => {
+      said += chunk;
+      if (said.includes(word)) resolve();
+    });
+  });
+  const ended = once(child, 'close').then(([code]) => {
+    throw new Error(`It ended with code ${code} before it said ${word}:\n${said}`);
+  });
+  await Promise.race([heard, ended]);
 }
 
 async function startHolder(dir: string): Promise<ChildProcess> {
   const holder = spawnChild(HOLD_UNTIL_SIGNALLED, [dir, SRC], ['ignore', 'ignore', 'pipe']);
-  // A holder that dies on boot would otherwise be indistinguishable from a slow one until the timeout,
-  // and its reason — an import this checkout's dist can't resolve, say — would be thrown away with it
-  let stderr = '',
-    ready = false;
-  holder.stderr!.setEncoding('utf-8');
-  holder.stderr!.on('data', (chunk: string) => {
-    stderr += chunk;
-    ready = stderr.includes('HOLDER_READY');
-  });
-  let died: string | null = null;
-  holder.on('exit', (code) => {
-    died = `the holder exited with code ${code}${stderr && `:\n${stderr}`}`;
-  });
-  // The holder compiles this package's source through tsx, which takes seconds when the whole unit suite
-  // is running beside it. The release it is asked for afterwards is immediate, and is the thing under
-  // test, so only the boot gets the long budget. The claim file is visible before holdDatabaseWriteLock
-  // returns: wait for the explicit ready witness after handler installation before sending a signal.
-  await waitFor(
-    'the holder to take the lock',
-    () => {
-      if (died) throw new Error(died);
-      return ready && fs.existsSync(lockFile(dir));
-    },
-    9_000,
-  );
+  // Said once the handlers are in place: the lock is there before `holdDatabaseWriteLock` returns
+  await says(holder, 'HOLDER_READY');
   return holder;
 }
 
@@ -261,8 +236,10 @@ describe('the database write lock', () => {
     async (signal) => {
       const dir = tempDir('write-lock-');
       const holder = await startHolder(dir);
+      expect(fs.existsSync(lockFile(dir))).toBe(true);
+      const exited = once(holder, 'exit');
       process.kill(holder.pid!, signal);
-      await waitFor(`the ${signal} handler to release the lock`, () => !fs.existsSync(lockFile(dir)), 3_000);
+      expect(await exited).toEqual([null, signal]);
       expect(fs.existsSync(lockFile(dir))).toBe(false);
     },
   );
@@ -272,11 +249,6 @@ describe('the database write lock', () => {
       holder = await startHolder(dir);
     const exited = once(holder, 'exit');
     expect(holder.kill(signal)).toBe(true);
-    await waitFor(
-      `forced ${signal} exit (pid ${holder.pid}, killed=${holder.killed})`,
-      () => holder.exitCode !== null || holder.signalCode !== null,
-      3_000,
-    );
     await exited;
     // No handler ran: preserve the witness, then prove the next holder can reclaim the dead process's lock.
     expect(fs.existsSync(lockFile(dir))).toBe(true);
@@ -291,34 +263,12 @@ describe('the database write lock', () => {
     const dir = tempDir('write-lock-');
     const start = path.join(dir, 'GO');
     const racers = [...Array(6)].map(() => spawnChild(RACE_FOR_LOCK, [dir, start, SRC], ['ignore', 'pipe', 'pipe']));
-    const said: string[] = [];
-    const spinning = new Set<number>();
-    let died: string | null = null;
-    racers.forEach((racer, index) => {
-      racer.stdout!.on('data', (d: Buffer) => said.push(String(d)));
-      // A racer that dies on boot, as the holder above, plus the one thing that says it is in the loop
-      racer.stderr!.setEncoding('utf-8');
-      racer.stderr!.on('data', (chunk: string) => {
-        if (chunk.includes('READY')) spinning.add(index);
-        else died = `a racer wrote to stderr:\n${chunk}`;
-      });
-      racer.on('exit', (code) => {
-        if (!said.length) died ??= `a racer exited with code ${code} before answering`;
-      });
-    });
-
-    const booted = (): boolean => {
-      if (died) throw new Error(died);
-      return spinning.size === racers.length;
-    };
-    // They boot through tsx at their own pace, so the start file is what lets them act together — and every
-    // racer says it is spinning for that file before any of them can see it. Waiting a fixed few seconds
-    // instead was a guess at six tsx boots, and the guess outgrew the budget the suite gives a test.
-    await waitFor('every racer to be spinning on the start file', booted, 9_000);
+    const answers = Promise.all(racers.map(async ({ stdout }) => String((await once(stdout!, 'data'))[0])));
+    // They start at their own pace, so the file is what lets them act together: each says that it looks for it by now
+    await Promise.all(racers.map((racer) => says(racer, 'READY')));
     fs.writeFileSync(start, 'go');
-    await waitFor('every racer to answer', () => said.length === racers.length, 3_000);
 
-    expect(said.filter((s) => s === 'ACQUIRED')).toHaveLength(1);
+    expect((await answers).toSorted()).toEqual(['ACQUIRED', ...Array<string>(5).fill('refused')]);
   });
 
   it("counts a lock from another machine, whose process it can't check", () => {

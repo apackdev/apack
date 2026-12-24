@@ -8,8 +8,8 @@ import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { REPO_ROOT } from '@apackdev/host/build/packages-built';
-import { Refusal, runCommand } from './lib/run-steps.ts';
+import { PACKAGES_PREBUILT_ENV, REPO_ROOT } from '@apackdev/host/build/packages-built';
+import { openRunner, Refusal, runCommand } from './lib/run-steps.ts';
 import { isUnder, readsFile, treePaths, withBinariesOf, withNeeds, type Step } from './lib/runner.ts';
 import { STEPS, suiteOf, SUITES, type Suite } from './lib/steps.ts';
 import { runWatched } from './lib/watched-spawn.ts';
@@ -148,7 +148,7 @@ async function runVitest(run: Run, options: readonly string[]): Promise<Ended> {
       ...run.files.map((file) => path.join(REPO_ROOT, file)),
       ...options,
     ],
-    { cwd: path.join(REPO_ROOT, cwd), env: withBinariesOf(REPO_ROOT) },
+    { cwd: path.join(REPO_ROOT, cwd), env: { ...withBinariesOf(REPO_ROOT), [PACKAGES_PREBUILT_ENV]: '1' } },
   );
   if (!fs.existsSync(report)) return { passed: false, specs: 0, cases: 0 };
   const { testResults, numPassedTests, numFailedTests } = JSON.parse(fs.readFileSync(report, 'utf8')) as {
@@ -223,12 +223,16 @@ await runCommand(async () => {
       ...(ofApp.length > 0 ? [() => runCommandLine(`npm run test:e2e -- ${quoted([...ofApp, ...options])}`, ofApp.length)] : []),
       ...(suites.length > 0 ? [() => runCommandLine(`node scripts/chain.ts --only ${quoted([suites.join(',')])}`)] : []),
     ];
+    const runner = openRunner(STEPS);
     // A spec that resolves the published packages, or starts the built command, would otherwise test an older build
     if (runs.length > 0 && !(await runCommandLine('npm run --silent packages:ensure')).passed) return 1;
     for (const step of steps) {
       ended.push(await step());
       if (bail && !ended.at(-1)!.passed) break;
     }
+    const failed = runs.filter((_, at) => ended[at]?.passed === false).flatMap(({ suites: those }) => those.map((suite) => suite.step));
+    for (const { step, why } of runner.staleNeedsOf(failed).filter((stale) => !stale.step.name.startsWith('package:')))
+      console.log(`They read what ${step.name} built, maybe before this: ${why}. To build it: npm run chain -- --only ${step.name}`);
   }
 
   const total = (count: 'specs' | 'cases') => ended.reduce((sum, each) => sum + each[count], 0);

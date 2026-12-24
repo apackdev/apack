@@ -1,22 +1,12 @@
 /**
- * Where a pack's own compiler resolves the `@apackdev` packages: their published `dist`, or a checkout's source.
+ * The pack rule `source-resolution`: a pack compiles against the packages' published `dist`, the one layout its author has.
  *
- * A pack compiles against `dist` — the one layout a pack author ever has — and both of its bundlers do so
- * unconditionally: `bundlePackRuntime` hands esbuild the pack's tsconfig, and esbuild reads `baseUrl`, `paths` and
- * `experimentalDecorators` from one but has no notion of `customConditions` at all (measured: the string does not
- * appear in its binary); the FE bundler names Vite's default client conditions outright. `tsc` is the odd one out,
- * because it *does* honour `customConditions`. So a pack linked to a checkout that enables `@apackdev/source`
- * typechecks green against workspace source while shipping bundles built from `dist`: the typecheck proved
- * nothing, and the author finds out after publishing.
+ * Both bundlers do so whatever the pack's config says, since esbuild knows no `customConditions`. `tsc` and Vitest honour
+ * them, so a pack linked to a checkout that turns `@apackdev/source` on is checked and tested against one thing and ships
+ * another. Of `tsc` it is asked where an import lands, which covers every way there: an `extends`, a `paths`, a reference.
+ * Nothing says that of a Vitest config before the run, so its text is read.
  *
- * **It resolves rather than reading config**: it asks what the compiler actually does, which catches every route to
- * source (an `extends` chain, a `paths` entry, a project reference), needs no config text parsed, and can name the
- * file it landed on.
- *
- * `assertSourceResolution` (`@apackdev/host/build/source-resolution`) is the same question with the opposite
- * expectation, asked of a host process. It lives in `@apackdev/host` and this does not, because this needs
- * `typescript`, which `@apackdev/host` deliberately does not declare — `packages/server` imports host, and the
- * compiler has no business in the backend's tree.
+ * `assertSourceResolution` (`@apackdev/host/build/source-resolution`) asks the opposite of a process of the app's.
  */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -26,26 +16,6 @@ import ts from 'typescript';
 import { readSource } from './pack-sources.ts';
 import { readPackTsconfig } from './pack-tsconfig.ts';
 import type { PackWideFinding } from './pack-rules.ts';
-
-/** One package a pack's compiler resolves to source, and the file it landed on */
-export interface SourceResolution {
-  readonly specifier: string;
-  /** Relative to the pack, `/`-separated: what the report prints */
-  readonly resolved: string;
-}
-
-/**
- * What this rule found, with "could not tell" as a value rather than as silence.
- *
- * `unreadable` is in the type because the alternative was returning `[]` for a pack whose `tsconfig.json` does
- * not parse — a pass, for a pack the rule never looked at. Having it in the result means a caller cannot drop it
- * without deleting a line.
- */
-export interface PackResolution {
-  readonly resolved: SourceResolution[];
-  /** Why the pack's compiler options could not be read, if they could not */
-  readonly unreadable?: string;
-}
 
 /** The package a file belongs to: the nearest directory at or above it holding a `package.json` */
 function packageRootOf(file: string): string | undefined {
@@ -59,15 +29,10 @@ function packageRootOf(file: string): string | undefined {
 }
 
 /**
- * Every `@apackdev` package this pack's `tsconfig.json` resolves to source instead of `dist`, or why that could
- * not be worked out.
- *
- * Empty for a pack with no tsconfig — there is nothing to resolve against and nothing to report — and, the
- * ordinary case, for one that resolves `dist`. A package the pack does not depend on does not resolve at all
- * and is skipped, rather than being reported as something worse than it is. A config that cannot be read comes
- * back as `unreadable`, never as an empty pass.
+ * Each `@apackdev` package that the pack's `tsconfig.json` resolves to its source, and where. `unreadable` says why that is not
+ * known: a pack whose config can't be read was not checked. A package that the pack doesn't have is none
  */
-export function packResolvesSource(packDir: string): PackResolution {
+export function packResolvesSource(packDir: string): { resolved: { specifier: string; resolved: string }[]; unreadable?: string } {
   let options: ts.CompilerOptions | undefined;
   try {
     options = readPackTsconfig(packDir)?.options;
@@ -75,11 +40,9 @@ export function packResolvesSource(packDir: string): PackResolution {
     return { resolved: [], unreadable: `${errorMessage(error)}, so where its imports resolve is not known` };
   }
   if (!options) return { resolved: [] };
-  // Any path under the pack's `src`: a bare specifier resolves from the containing file's directory outwards, and
-  // the file itself is never read, so it need not exist
+  // Any file of the pack's source, there or not: a package is looked for from its folder upwards
   const from = path.join(packDir, 'src', 'index.ts');
-  // TypeScript hands back a real path, so the report is relative to the pack's: on macOS a temp directory is
-  // reached through /var and realpaths to /private/var, and the difference climbed out of the pack entirely
+  // TypeScript answers a real path, and on a Mac a temporary folder's differs from the one it is reached by
   const base = fs.realpathSync(packDir);
   const resolved = SOURCE_PACKAGES.flatMap((specifier) => {
     const file = ts.resolveModuleName(specifier, from, options, ts.sys).resolvedModule?.resolvedFileName;
@@ -91,35 +54,10 @@ export function packResolvesSource(packDir: string): PackResolution {
   return { resolved };
 }
 
-/**
- * The pack's own Vite-family configs, which are the other place the condition can be turned on.
- *
- * Read as text rather than resolved, and that is not a relapse: `tsc` can be asked where it lands, but nothing
- * resolves a Vitest config's `resolve.conditions` until the run itself, and by then the pack's suite has
- * already passed against workspace source. What it cannot be is `definePackTestConfig`'s job — that helper *builds*
- * a config and never sees one, so a pack spreading its result and adding `resolve.conditions` is invisible to it.
- *
- * A string literal from the syntax tree, not a text search, so a comment about the condition is not a finding
- * and a pack may still write about it. Any literal, rather than only one inside `resolve.conditions`: there is
- * no other reason for a pack's config to name it, and matching the shape would mean guessing at how the
- * property was spelled.
- *
- * A pattern over the pack root rather than a list of filenames, so `vitest.config.js`, a `.mjs` and a
- * `vitest.workspace.ts` are covered — a list of four `.ts` spellings left every JS config unchecked, which is
- * not the shape an external pack is obliged to use. `readSource` reads all of them: `pack-sources.ts`'s
- * `SOURCE_FILE` covers `js|jsx|mjs|cjs`, and a non-`.vue` file is parsed whole.
- */
+/** A pack's own Vite and Vitest configs, in whichever language */
 const PACK_CONFIG = /^(?:vite|vitest)\.(?:config|workspace)\.[cm]?[jt]s$/;
 
-/**
- * `<config>:<line>: <condition>` for each of the pack's configs naming the source condition.
- *
- * The only findings this rule gives an `at`, and so the only ones that claim a site in the one-offence-one-message
- * dedupe — a claim nothing can currently match, because these sit at the pack root while the per-file rules read
- * `src` or `tests`. It is not dead: `check:specifiers` takes paths, so a caller can name the root and put a config
- * in both populations. The rule's other two findings have no `at` on purpose: an unreadable config is a sentence
- * about one, and a resolved path is where a specifier landed, outside the pack, which is evidence and not a place.
- */
+/** Each of those that names the condition, as a string and not in a comment: a config has no other reason to */
 export function configsNamingSourceCondition(packDir: string): PackWideFinding[] {
   return fs
     .readdirSync(packDir)

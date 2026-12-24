@@ -1,5 +1,5 @@
 import { appBuildOutput, recordBundledPackages } from '../../build/build-metadata.ts';
-import { rollupBundledPackages } from '@apackdev/host/build/bundled-packages';
+import { rollupBundledPackages } from '../apack-host/src/build/bundled-packages.ts';
 import { getChromeMajorVersion } from '@app/internal-electron-versions';
 import { defaultServerConditions, defineConfig } from 'vite';
 

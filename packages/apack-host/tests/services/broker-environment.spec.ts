@@ -77,9 +77,8 @@ describe("what the broker's shells inherit", () => {
 // (*expected a named pipe path*).
 describe('where the broker listens', () => {
   // Long enough to make the point about the 104-byte limit, and **not a platform data dir**: naming one
-  // here would be this repo deriving an app path outside `@apackdev/sdk/env`, which `identity-guard`
-  // refuses in a spec as readily as in source. What `socketPath` takes is any string; what it must not do
-  // is put it in the address.
+  // here would be this repo deriving an app path outside `@apackdev/sdk/env`. What `socketPath` takes is any string;
+  // what it must not do is put it in the address.
   const DATA_DIR = '/Users/someone/a-deeply-nested-synced-folder/apack/profiles/.ephemeral/12345-abcdefghij';
 
   it('is a named pipe on Windows, where a path is refused', () => {

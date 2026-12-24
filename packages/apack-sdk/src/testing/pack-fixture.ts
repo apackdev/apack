@@ -7,9 +7,8 @@ import * as path from 'node:path';
  * able to fire. Which module is a contract is what `apack.json` says, not what a file looks like, so a fixture
  * without a manifest is one several pack rules cannot speak about at all.
  *
- * **The feature id is deliberately not one `@app/default-setup` has.** Under a name that pack ships, its path
- * would name a fixture's invention and a real feature at once: in a grep, in a failure message, and in a spec
- * that writes a path meant to read as the real pack's. Keep it a name no pack takes.
+ * **The feature id is deliberately not one `@app/default-setup` has**, so that `src/features/memos/` names a fixture's
+ * invention alone, in a search and in a failure's message.
  */
 const DEFAULT_MANIFEST = {
   id: 'demo-pack',
@@ -72,13 +71,8 @@ export interface PackFixtureOptions {
  * `node_modules`. Complete *by default* is a convenience on top: a case that adds one offending file gets a tree
  * where every rule can speak, so it does not have to think about which parts of a pack a rule needs.
  *
- * **It is not what catches a fixture too thin for a rule to fire.** `import-specifiers.integration.spec.ts`
- * asserts per rule that it *found something in a tree written to offend it*, so a rule that cannot fire fails
- * loudly, naming itself, whatever wrote the tree. Where a thin fixture is the worry, the answer is such an
- * assertion in the spec that would be wrong, not a rule about how specs write files.
- *
  * **No pack can reach it.** It is `@apackdev/sdk/testing/pack-fixture`, an entry whose only branch is
- * `@apackdev/source`, a condition a pack's config may not declare (`check:specifiers`), and `testing/index.ts`,
+ * `@apackdev/source`, a condition a pack's config may not declare (the pack rule `source-resolution`), and `testing/index.ts`,
  * which packs do import, doesn't re-export it. `./runtime/internals` is the same shape. What reads a pack
  * directory is private — the pack rules and the source parser are `@apackdev/cli`'s, the layout and specifier
  * readers `@apackdev/host`'s — and the default manifest is chosen to make this repo's pack rules fire. A pack

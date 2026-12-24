@@ -19,6 +19,8 @@
       @blur="stopTyping"
       @input="type($event as InputEvent)"
       @keydown="onKey"
+      @mousedown="press"
+      @click="select"
       @auxclick.middle.prevent="leaveFor('open')"
     />
     <div
@@ -75,6 +77,7 @@ const emit = defineEmits<{
 
 const field = useTemplateRef('field');
 const input = () => (field.value?.$el as HTMLElement | undefined)?.querySelector('input');
+const hasFocus = () => document.activeElement === input();
 const listId = useId();
 
 /** What was typed, and nothing while the field only says where the page is */
@@ -114,9 +117,21 @@ function type({ inputType, isComposing }: InputEvent) {
   emit('type', text.value);
 }
 
+/** The press that is under way brings the keyboard here */
+let isEntering = false;
+function press() {
+  isEntering = !hasFocus();
+}
+
+/** Takes the whole address with the click that comes into the field, unless it went over a part of it, which is taken then */
+function select() {
+  const element = input();
+  if (isEntering && element && element.selectionStart === element.selectionEnd) element.select();
+}
+
 /** Forgets what was typed, once the field is left. It isn't when the person turns to another window. */
 function stopTyping() {
-  if (document.activeElement === input()) return;
+  if (hasFocus()) return;
   text.value = undefined;
   dismiss();
   emit('type', '');

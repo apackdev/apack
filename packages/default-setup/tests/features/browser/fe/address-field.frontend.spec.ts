@@ -71,6 +71,24 @@ it('says where the page is, but for what is typed until it is left', async () =>
   ]);
 });
 
+it('is selected by the click into it, where the next one places the cursor, and what a drag goes over by the drag', async () => {
+  /** What a browser does with a press, a move and a letting go */
+  const drag = (from: number, to: number) => {
+    field.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+    field.focus();
+    field.setSelectionRange(from, to);
+    field.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+  };
+  drag(5, 5);
+  expect(marked()).toBe('https://here.example/');
+  drag(5, 5);
+  expect([field.selectionStart, field.selectionEnd]).toEqual([5, 5]);
+
+  field.blur();
+  drag(8, 12);
+  expect(marked()).toBe('here');
+});
+
 describe('what is typed', () => {
   it('leads to the address it is, or else to a search for it', async () => {
     await type('example.com/a');

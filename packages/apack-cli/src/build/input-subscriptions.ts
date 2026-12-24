@@ -1,4 +1,5 @@
 import * as fs from 'node:fs';
+import { createFolderWatches } from '@apackdev/host/build/folder-watches';
 
 /**
  * Whether a watcher's error is only a directory below `directory` going away while Node's recursive watch scanned it, as
@@ -48,6 +49,7 @@ export function createInputSubscriptions(refused: (watched: string, error: unkno
     const { key, path: watched, recursive } = subscription;
     const entry: Held = {
       receive: subscription.receive,
+      // oxlint-disable-next-line apack/input-watch -- this is that module
       native: fs.watch(watched, { recursive }, (event, file) => {
         if (held.get(key) === entry) entry.receive(event, file);
       }),
@@ -94,17 +96,61 @@ export interface FileWatch {
 }
 
 export interface FileWatches {
-  /** Holds a kqueue watch on each file that exists, reopening one whose file was replaced. */
+  /** Holds a watch for each of these files that exists, whichever file it is by now, and has the others report nothing. */
   hold(files: readonly FileWatch[]): void;
   close(): void;
 }
 
 /**
- * Watches on single files, which reach an edit when FSEvents does not.
+ * Watches for known files, which reach an edit where the caller's own on whole folders may not. When no more can be opened
+ * (too many open files, say), that is said once, and the caller is left with its own.
  *
- * On macOS FSEvents can deliver an event minutes or hours late, or never, for every process at once. libuv watches a
- * single file with kqueue instead, which tells this process directly. A watch is keyed by the file's inode, because a
- * save that replaces the file leaves the old watch on a file nobody reads; the next `hold` opens one on the new file.
+ * Windows needs none: it reports every file of a watched folder by its name.
+ */
+export function createFileWatches(warn: (message: string) => void, platform: NodeJS.Platform = process.platform): FileWatches {
+  const stopped = (why: string) =>
+    warn(`[watch] Watching files one by one stopped (${why}); edits are seen through directory watches only`);
+  if (platform === 'darwin') return createKqueueWatches(stopped);
+  if (platform === 'linux') return createNamedWatches(stopped);
+  return { hold() {}, close() {} };
+}
+
+/**
+ * On Linux, a watch on each file's folder, which reports the file by its name.
+ *
+ * Node before 24.22 watches a tree there with a watch on every file, and opens no other when a save has replaced the file:
+ * that save is reported, and none after it.
+ */
+function createNamedWatches(stopped: (why: string) => void): FileWatches {
+  let receivers = new Map<string, () => void>();
+  let failed = false;
+  const folders = createFolderWatches(
+    (file) => receivers.get(file)?.(),
+    (error) => {
+      failed = true;
+      folders.close();
+      stopped(String(error));
+    },
+  );
+  return {
+    hold(files) {
+      receivers = new Map(files.map(({ file, receive }) => [file, receive]));
+      for (const { file } of files) if (!failed) folders.hold(file);
+    },
+    close() {
+      receivers.clear();
+      folders.close();
+    },
+  };
+}
+
+/**
+ * On macOS, a watch on each file.
+ *
+ * FSEvents, which serves the watches on folders, can deliver an event minutes or hours late, or never, for every process at
+ * once. libuv watches a single file with kqueue instead, which tells this process directly. A watch is keyed by the file's
+ * inode, because a save that replaces the file leaves the old watch on a file nobody reads; the next `hold` opens one on the
+ * new file.
  *
  * kqueue arms a watch when the event loop next polls, so an edit between opening it and that poll goes unseen. Each new
  * watch therefore re-reads its file's identity after the poll, and calls `receive` when it moved. An edit after an
@@ -113,11 +159,8 @@ export interface FileWatches {
  * kqueue also delivers on a poll, so a `hold` in the same turn as a save that replaced or deleted a file closes the old
  * watch with its event undelivered, and takes the new file as it already is. A watch closed by `hold` before it reported
  * its file going (a `rename` event) therefore calls `receive` itself.
- *
- * Elsewhere this holds nothing: a file watch there is no different from the directory watches the caller has. A watch
- * that cannot open (too many open files, say) warns once and leaves the caller on its directory watches.
  */
-export function createFileWatches(warn: (message: string) => void, platform: NodeJS.Platform = process.platform): FileWatches {
+function createKqueueWatches(stopped: (why: string) => void): FileWatches {
   type Identity = { readonly ino: number; readonly dev: number; readonly mtimeMs: number; readonly size: number };
   const identityOf = (stats: fs.Stats | undefined): Identity | undefined =>
     stats && { ino: stats.ino, dev: stats.dev, mtimeMs: stats.mtimeMs, size: stats.size };
@@ -128,14 +171,14 @@ export function createFileWatches(warn: (message: string) => void, platform: Nod
     const refusal = new Error(`Cannot watch "${watched}": ${String(error)}`, { cause: error });
     if (!failed) {
       failed = true;
-      warn(`[watch] Watching files one by one stopped (${refusal.message}); edits are seen through directory watches only`);
+      stopped(refusal.message);
       queueMicrotask(() => subscriptions.close());
     }
     return refusal;
   });
   return {
     hold(files) {
-      if (platform !== 'darwin' || failed) return;
+      if (failed) return;
       const wanted: InputSubscription[] = [];
       const fresh: Array<{ file: string; identity: Identity; receive: () => void }> = [];
       const receivers = new Map<string, () => void>();

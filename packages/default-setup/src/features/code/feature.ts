@@ -2,13 +2,17 @@
 // systems, commands, settings and entities are in the features of those names.
 import { defineFeature } from '@apackdev/sdk/define';
 import { codeCommands } from './be/commands.ts';
+import { findOpenable } from './be/find.ts';
+import { noteOpened } from './be/recent-files.ts';
 import { cliService } from './be/services/cli.ts';
 import { codexService } from './be/services/codex/index.ts';
 import { codeSystem } from './be/system.ts';
+import { RecentFile } from './entities.ts';
 import { settings } from './settings.ts';
 
 export const code = defineFeature({
   description: 'Work with project files, terminals and coding agents.',
+  entities: { RecentFile },
   settings,
   settingsLayout: [
     { title: 'Editor', fields: ['defaultBaseDirectory', 'enablePreview', 'mdEditorDefault'] },
@@ -36,7 +40,8 @@ export const code = defineFeature({
     { title: 'Scripts and targets', fields: ['terminalScripts', 'terminalTargets'] },
     { fields: ['hotkeys'] },
   ],
-  commands: codeCommands,
+  commands: { ...codeCommands, fileOpened: noteOpened },
+  search: findOpenable,
   system: codeSystem,
   surface: {
     label: 'Code',

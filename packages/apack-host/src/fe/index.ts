@@ -1,8 +1,8 @@
 // What `@apackdev/host/fe` offers a frontend: the things a window needs that aren't a feature's — the registered pack
 // frontends, the client's contract, a window's migrations, the ports the renderer implements — and, below, each
 // host feature's frontend. The features' halves are named here rather than each keeping a `public.ts` of its own:
-// this is the package's export surface, which is why naming a feature's frontend from here is not the crossing
-// `check:specifiers` refuses. A feature's modules are otherwise its own, exactly as a pack's are.
+// this is the package's export surface. A feature's modules are otherwise its own, exactly as a pack's are, and the lint rule
+// `apack/imports` refuses one that imports another's frontend.
 import { vueBinding } from '@apackdev/state/vue';
 import { HOST_PACK_ID, resolveName } from '@apackdev/sdk/ids';
 import type { ShellState } from '../features/application/fe/machine.ts';

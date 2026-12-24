@@ -3,10 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { importFlows, startApp } from '@apackdev/testing/harness';
 import { startTestRuntime } from '@apackdev/sdk/testing';
 import { create, on, update } from '#extensions/steps/flow-helpers.ts';
-import { query } from '#generated/ears.ts';
+import { create as createRow, query } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
-import { noteCommands } from '#features/notes/be/repository/index.ts';
-import { noteRow } from '../../_support/rows.ts';
 import * as createCompiler from '#extensions/steps/create/build.ts';
 import * as updateCompiler from '#extensions/steps/update/build.ts';
 
@@ -17,15 +15,15 @@ const errorMessage = (step: { result?: unknown }) => (result(step).error as { me
 describe('create step', () => {
   it('creates an entity of its type with the mapped and literal fields, labelled from its title, and completes with the row', async () => {
     importFlows({
-      Notes: {
+      Pages: {
         root: true,
         tracks: [
-          on('note', [
+          on('page', [
             [
-              create('Note', {
+              create('Document', {
                 label: 'add',
                 map: { title: '$.event.data.payload.title' },
-                params: noteRow({ content: 'body', favorite: false }),
+                params: { content: 'body', favorite: false },
               }),
             ],
           ]),
@@ -34,12 +32,12 @@ describe('create step', () => {
     });
     const app = await startBrain();
 
-    const run = await app.runFlow('Notes', { event: 'note', data: { title: 'Groceries' } });
+    const run = await app.runFlow('Pages', { event: 'page', data: { title: 'Groceries' } });
 
     expect(run.steps.map((s) => [s.label, s.status])).toEqual([['add', 'completed']]);
     const created = result(run.steps[0]);
-    expect(created).toMatchObject({ entityType: 'Note', title: 'Groceries', content: 'body', favorite: false, label: 'Groceries' });
-    expect(query.ids(created.id as IdOf<'Note'>).pickOne()).toMatchObject({
+    expect(created).toMatchObject({ entityType: 'Document', title: 'Groceries', content: 'body', favorite: false, label: 'Groceries' });
+    expect(query.ids(created.id as IdOf<'Document'>).pickOne()).toMatchObject({
       title: 'Groceries',
       content: 'body',
       label: 'Groceries',
@@ -48,18 +46,16 @@ describe('create step', () => {
 
   it("doesn't label the entity from its title when inferLabel is false", async () => {
     importFlows({
-      Notes: {
+      Pages: {
         root: true,
-        tracks: [
-          on('note', [[create('Note', { label: 'add', map: { title: '$.event.data.payload' }, params: noteRow(), inferLabel: false })]]),
-        ],
+        tracks: [on('page', [[create('Document', { label: 'add', map: { title: '$.event.data.payload' }, inferLabel: false })]])],
       },
     });
     const app = await startBrain();
 
-    const run = await app.runFlow('Notes', { event: 'note', data: 'Groceries' });
+    const run = await app.runFlow('Pages', { event: 'page', data: 'Groceries' });
 
-    // Nothing invents one in its place: a Note has no label unless the flow maps one
+    // Nothing invents one in its place: a page has no label unless the flow maps one
     expect(result(run.steps[0])).toMatchObject({ title: 'Groceries' });
     expect(result(run.steps[0]).label).toBeUndefined();
   });
@@ -79,27 +75,27 @@ describe('create step', () => {
   });
 
   it("fails naming an entity type that isn't registered, and writes nothing", async () => {
-    importFlows({ Notes: { root: true, tracks: [on('note', [[create('Nope', { label: 'add', params: { title: 'x' } })]])] } });
+    importFlows({ Pages: { root: true, tracks: [on('page', [[create('Nope', { label: 'add', params: { title: 'x' } })]])] } });
     const app = await startBrain();
-    const before = query('Note').pickAll().length;
+    const before = query('Document').pickAll().length;
 
-    const run = await app.runFlow('Notes', { event: 'note' });
+    const run = await app.runFlow('Pages', { event: 'page' });
 
     expect(run.steps.map((s) => [s.label, s.status])).toEqual([['add', 'failed']]);
     expect(errorMessage(run.steps[0])).toMatch(/Step "add"[\s\S]*"Nope"/);
-    expect(query('Note').pickAll().length).toBe(before);
+    expect(query('Document').pickAll().length).toBe(before);
   });
 });
 
 describe('update step', () => {
   it("updates the entity the previous step created, by its result's id", async () => {
     importFlows({
-      Notes: {
+      Pages: {
         root: true,
         tracks: [
-          on('note', [
+          on('page', [
             [
-              create('Note', { label: 'add', map: { title: '$.event.data.payload' }, params: noteRow() }),
+              create('Document', { label: 'add', map: { title: '$.event.data.payload' } }),
               update('$.lastStep.result.id', {
                 label: 'change',
                 map: { content: '$.steps[label=add].result.title' },
@@ -112,31 +108,31 @@ describe('update step', () => {
     });
     const app = await startBrain();
 
-    const run = await app.runFlow('Notes', { event: 'note', data: 'Groceries' });
+    const run = await app.runFlow('Pages', { event: 'page', data: 'Groceries' });
 
     expect(run.steps.map((s) => [s.label, s.status])).toEqual([
       ['add', 'completed'],
       ['change', 'completed'],
     ]);
-    const id = result(run.steps[0]).id as IdOf<'Note'>;
+    const id = result(run.steps[0]).id as IdOf<'Document'>;
     expect(result(run.steps[1])).toMatchObject({ id, updated: true, content: 'Groceries', favorite: true });
     expect(query.ids(id).pickOne()).toMatchObject({ title: 'Groceries', content: 'Groceries', favorite: true });
   });
 
   it('updates an entity by a literal id', async () => {
-    const note = noteCommands.create({ title: 'Note', content: 'original' }).id;
-    importFlows({ Notes: { root: true, tracks: [on('edit', [[update(note, { label: 'change', params: { content: 'changed' } })]])] } });
+    const page = createRow('Document', { title: 'Page', content: 'original' }).id();
+    importFlows({ Pages: { root: true, tracks: [on('edit', [[update(page, { label: 'change', params: { content: 'changed' } })]])] } });
     const app = await startBrain();
 
-    await app.runFlow('Notes', { event: 'edit' });
+    await app.runFlow('Pages', { event: 'edit' });
 
-    expect(query.ids(note).pickOne()).toMatchObject({ content: 'changed' });
+    expect(query.ids(page).pickOne()).toMatchObject({ content: 'changed' });
   });
 
   describe('onMissing', () => {
     const missing = (onMissing: 'fail' | 'ignore' | 'create' | undefined, extra: Record<string, unknown> = {}) => {
       importFlows({
-        Notes: {
+        Pages: {
           root: true,
           tracks: [
             on('edit', [
@@ -145,7 +141,7 @@ describe('update step', () => {
           ],
         },
       });
-      return startBrain().then((app) => app.runFlow('Notes', { event: 'edit', data: 'Note-missing' }));
+      return startBrain().then((app) => app.runFlow('Pages', { event: 'edit', data: 'Document-missing' }));
     };
 
     it.each([
@@ -154,22 +150,22 @@ describe('update step', () => {
     ] as const)('fails naming the id with %s', async (_, mode) => {
       const run = await missing(mode);
       expect(run.steps.map((s) => s.status)).toEqual(['failed']);
-      expect(errorMessage(run.steps[0])).toMatch(/"change"[\s\S]*"Note-missing"/);
+      expect(errorMessage(run.steps[0])).toMatch(/"change"[\s\S]*"Document-missing"/);
     });
 
     it('completes without writing with ignore', async () => {
-      const before = query('Note').pickAll().length;
+      const before = query('Document').pickAll().length;
       const run = await missing('ignore');
       expect(run.steps.map((s) => [s.status, result(s)])).toEqual([['completed', { updated: false }]]);
-      expect(query('Note').pickAll().length).toBe(before);
+      expect(query('Document').pickAll().length).toBe(before);
     });
 
     it('creates an entity of its entity type with create', async () => {
-      const run = await missing('create', { entity: 'Note', params: noteRow({ title: 'Made' }) });
+      const run = await missing('create', { entity: 'Document', params: { title: 'Made' } });
       expect(run.steps.map((s) => s.status)).toEqual(['completed']);
       const row = result(run.steps[0]);
-      expect(row).toMatchObject({ entityType: 'Note', title: 'Made', updated: false, created: true });
-      expect(query.ids(row.id as IdOf<'Note'>).pickOne()).toMatchObject({ title: 'Made' });
+      expect(row).toMatchObject({ entityType: 'Document', title: 'Made', updated: false, created: true });
+      expect(query.ids(row.id as IdOf<'Document'>).pickOne()).toMatchObject({ title: 'Made' });
     });
   });
 });
@@ -185,14 +181,19 @@ describe('create and update build', () => {
       map: { content: '$.event.data.payload' },
       params: { favorite: true },
       onMissing: 'create',
-      entity: 'Note',
+      entity: 'Document',
     });
     expect(updateCompiler.compile(dsl, 'Node-1', 1, compileCtx).entity).toMatchObject({ target: '$.lastStep.result.id' });
     expect(roundTrip(updateCompiler, dsl)).toEqual(dsl);
   });
 
   it("round-trips create's entity, fields and inferLabel", () => {
-    const dsl = create('Note', { label: 'add', map: { title: '$.event.data.payload' }, params: { content: 'body' }, inferLabel: false });
+    const dsl = create('Document', {
+      label: 'add',
+      map: { title: '$.event.data.payload' },
+      params: { content: 'body' },
+      inferLabel: false,
+    });
     expect(roundTrip(createCompiler, dsl)).toEqual(dsl);
   });
 
@@ -207,6 +208,6 @@ describe('create and update build', () => {
     expect(updateCompiler.validate(update('$.lastStep.result.id', { onMissing: 'create' }), 'p', ctx)).toEqual([
       { path: 'p.entity', message: '"onMissing: \'create\'" needs "entity", the entity type to create' },
     ]);
-    expect(updateCompiler.validate(update('Note-1', { onMissing: 'create', entity: 'Note' }), 'p', ctx)).toEqual([]);
+    expect(updateCompiler.validate(update('Document-1', { onMissing: 'create', entity: 'Document' }), 'p', ctx)).toEqual([]);
   });
 });

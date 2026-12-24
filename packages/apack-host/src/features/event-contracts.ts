@@ -5,20 +5,14 @@ import type { PackEventContracts } from '@apackdev/sdk/framework';
 
 export type ApplicationClientEvent =
   | { type: 'SET_SURFACE_VISIBILITY'; surface: string; visible: boolean }
-  | { type: 'SET_LAST_ACTIVE_SURFACE'; surface: string }
-  // The feature playing the `commands` designation wrote; the system reads the list again and publishes it
-  | { type: 'COMMANDS_CHANGED' };
+  | { type: 'SET_LAST_ACTIVE_SURFACE'; surface: string };
 
-export const APPLICATION_SYSTEM_EVENTS = eventTypes<ApplicationClientEvent>()(
-  'SET_SURFACE_VISIBILITY',
-  'SET_LAST_ACTIVE_SURFACE',
-  'COMMANDS_CHANGED',
-);
+export const APPLICATION_SYSTEM_EVENTS = eventTypes<ApplicationClientEvent>()('SET_SURFACE_VISIBILITY', 'SET_LAST_ACTIVE_SURFACE');
 
 /** The app shell is a surface that receives events like any other, though it is no tab */
 export const hostEventContracts = {
   application: {
-    system: { incoming: APPLICATION_SYSTEM_EVENTS, outgoing: ['SURFACE_VISIBILITY_UPDATED', 'COMMANDS_UPDATED'] },
+    system: { incoming: APPLICATION_SYSTEM_EVENTS, outgoing: ['SURFACE_VISIBILITY_UPDATED'] },
     surface: { receives: HOST_SURFACE_EVENT_TYPES['host/application'] },
   },
   developer: { surface: { receives: [] } },

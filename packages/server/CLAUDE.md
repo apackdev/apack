@@ -68,7 +68,7 @@ Packs reach these modules only through the bound `HostRuntime` (`@apackdev/sdk/e
 - `bindHost` takes one running app per process, so a spec starts the app again by stopping it first. A stopped one stays bound until then: what still runs of it can report an error, which nobody hears, and finds the databases closed.
 - The app's version is the root `package.json`'s, and a packaged app's is in the `build-manifest.json` that main names in `APACK_APP_MANIFEST`.
 
-This package keeps `elmdb` and `@elmdb/ears` as dependencies so the packaged app ships them (tsup leaves both external, so the host and the SDK it inlines share the one EARS installed beside the binding), but no code here imports `elmdb` (`check:specifiers`). It declares `msgpackr-extract`, EARS' `msgpackr`'s optional native codec, as an optional dependency of its own: electron-builder's collector leaves a linked package's dependencies' optional dependencies out, which `build/prod/verify-node-modules.mjs` refuses, and a direct declaration is what puts it in the packaged app.
+This package keeps `elmdb` and `@elmdb/ears` as dependencies so the packaged app ships them (tsup leaves both external, so the host and the SDK it inlines share the one EARS installed beside the binding), but no code here imports `elmdb` (the lint rule `apack/reserved`). It declares `msgpackr-extract`, EARS' `msgpackr`'s optional native codec, as an optional dependency of its own: electron-builder's collector leaves a linked package's dependencies' optional dependencies out, which `build/prod/verify-node-modules.mjs` refuses, and a direct declaration is what puts it in the packaged app.
 
 ## Host transport (`transport/tool-server.ts`)
 

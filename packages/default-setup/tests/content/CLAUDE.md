@@ -5,8 +5,7 @@ these. They read what the build made, which no import leads to, so `npm run spec
 
 ## What this is
 
-Writing is the step that writes a pack's shipped content — notes, library documents, actions, prompts, flows —
-into a user's database, and then *keeps doing it* on every upgrade without destroying what the user changed. That
+Writing is the step that writes a pack's shipped content — actions, prompts, flows — into a user's database, and then *keeps doing it* on every upgrade without destroying what the user changed. That
 second half is the hard part, and it is what these specs exist for.
 
 They compile default-setup's real content sources, import them into a scratch database the test discards — never the
@@ -23,16 +22,14 @@ vocabulary — *content* is the content, *import* is the act — and `src/conten
 |---|---|
 | `content-parity.spec.ts` | the gate itself: fresh content and re-applies in each import mode, against `__golden__/` |
 | `applied-content.spec.ts` | what an apply records for all of this pack's content, and what a second one then decides |
-| `edited-rows.spec.ts` | an entity the **user edited** survives a content change — the apply skips it and names the part |
-| `edited-flows.spec.ts` | the same for flows, matched by content key rather than label |
-| `notes-change-tracking.spec.ts` | notes' own change-tracking rules (goal-generic-content-compiler Decision 10) |
+| `edited-flows.spec.ts` | a flow the **user edited** survives a content change, matched by content key rather than label |
 | `harness.ts` | compiles, runs, and snapshots rows with ids and timestamps normalized |
 
 **Two ways to run the content, and a spec has to pick the right one** (`harness.ts`). `apply()` is an
 **import** — no record, which is the user asking for the pack's content back — and it is what the goldens are
 recorded through, because a scenario that applies one fixture version over another is about the import modes.
-`applyContent()` is an **apply**, carrying forward what the last one wrote, which is how the app's boot runs it:
-a spec about what the user's edit survives needs that record, because an apply with no entry for an item
+A record made with `applyAfter()` makes it an **apply**, carrying forward what the last one wrote, which is how the app's
+boot runs it: a spec about what the user's edit survives needs that record, because an apply with no entry for an item
 *adopts* it. Using `apply()` for an edit case is the mistake to watch for — it passes for the wrong reason,
 since nothing told the run which part of the item the user had changed.
 
@@ -46,9 +43,9 @@ This is the part that is easy to get wrong twice, so the rule is explicit:
 |---|---|---|
 | `label`, `description`, `category` | yes | move only when someone means them to |
 | `input` / `inputs` (the parameter schema) | yes | a contract; a silent change to it is exactly what this should catch |
-| relations, media, counts, display order | yes | the shape writing produced |
+| relations, counts | yes | the shape writing produced |
 | `actionFn` / `templateFn` (compiled body) | **no** | changes on every edit to the source |
-| an action's, a prompt's or a note's `contentHash` | **no** | hashes what the compiler wrote, so it changes with the body — *and* with a bundler or TypeScript upgrade where nothing was edited |
+| an action's or a prompt's `contentHash` | **no** | hashes what the compiler wrote, so it changes with the body — *and* with a bundler or TypeScript upgrade where nothing was edited |
 
 `content-parity.spec.ts`'s `forGolden` records an action or prompt **by exclusion** — everything except the compiled
 body and its hash — so a field added to an action later is covered without anyone remembering to add it.
@@ -98,9 +95,6 @@ and their `-u` could replace that, and don't, because:
   framework-owned mechanism here would be another thing to learn, not a convention joined.
 - **The diff is already better than a snapshot's.** These are committed files, so the readable diff is `git diff`
   after re-recording — which is the documented workflow. A failure message only has to point at it, and it does.
-- **The format is load-bearing.** `notes-change-tracking.spec.ts` reads these files as input data, so a swap would
-  have to write byte-identical JSON through a pre-serialized string, giving up the serializer that is the reason to
-  switch.
 
 One inconsistency is real and forced: the sibling files take a CLI flag (`--check`) and this one
 takes an environment variable, because vitest owns `argv`. `content-parity:update` hides that, so the flag convention

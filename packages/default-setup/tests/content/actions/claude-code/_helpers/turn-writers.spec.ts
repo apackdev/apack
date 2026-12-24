@@ -10,10 +10,8 @@
 // schedules a flush and writes through `services.chat` is a turn writer, and a turn writer must be named
 // by a spec that bounds what it writes. A fourth one fails here until somebody measures it.
 //
-// Read with the compiler rather than matched in the text, for the reason `check:specifiers`' own reader
-// records: a specifier inside a comment or a template literal is not one, and no regex over the text can
-// tell. In-pack precedent for building a program over this pack's own source:
-// `tests/tell-diagnostics.spec.ts`.
+// Read with the compiler rather than matched in the text: a specifier inside a comment or a template literal is not one,
+// and no regex over the text can tell. `tests/tell-diagnostics.spec.ts` builds a program over this pack's source as well.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import ts from 'typescript';

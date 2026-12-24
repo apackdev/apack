@@ -40,6 +40,7 @@ async function waitForPhase(marker: string, timeout: number, message: string): P
         if (child.exitCode !== null || child.signalCode !== null) throw new Error(`pack dev exited early: ${text}`);
         return text.includes(marker);
       },
+      // oxlint-disable-next-line apack/clock -- Playwright gives a wait nothing else, and no suite here says how long one may be
       { timeout, message },
     )
     .toBe(true);
@@ -75,6 +76,7 @@ try {
           if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
         }
       },
+      // oxlint-disable-next-line apack/clock -- Playwright gives a wait nothing else, and no suite here says how long one may be
       { timeout: BUILD_TIMEOUT_MS, message: 'watcher rebuilds and installs the changed declaration' },
     )
     .toBe('CLI rebuild memos');

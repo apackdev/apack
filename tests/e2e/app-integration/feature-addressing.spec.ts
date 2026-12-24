@@ -1,4 +1,4 @@
-// Pack code names a feature (`'code'`, `'default-setup/notes'`) and the app addresses it (`default-setup/code`).
+// Pack code names a feature (`'code'`, `'default-setup/pages'`) and the app addresses it (`default-setup/code`).
 // Each case here is a path where a name had to become an address and, when it didn't, the app went on running
 // with the click or the setting silently lost. Nothing below the running app catches that: these are the tests.
 import type { Page } from '@playwright/test';
@@ -50,7 +50,7 @@ test('a surface setting changed in Settings is what its canvas reads', async ({ 
 // Opening a surface by the name a pack's code gives it is a case of the fixture pack's own specs (memos' `shell.spec.ts`).
 // This keeps what only the running app shows: a menu of the toolbar opens Settings and has it show that feature's page
 test("a feature's settings open from its place in the toolbar", async ({ app, appPage }) => {
-  await app.navigate('default-setup/notes');
+  await app.navigate('default-setup/pages');
   await appPage.getByRole('navigation').getByRole('button', { name: 'Code', exact: true }).click({ button: 'right' });
   await appPage.getByRole('menuitem', { name: 'Code settings', exact: true }).click();
 

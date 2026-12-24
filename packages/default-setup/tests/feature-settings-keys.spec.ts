@@ -33,10 +33,10 @@ describe('feature settings identities', () => {
 it('rejects misspelled generated feature handles at compile time', () => {
   const typed = (): void => {
     // @ts-expect-error no settings definition has this name
-    settingsOf('nots');
+    settingsOf('pagse');
     // @ts-expect-error a raw target requires a qualified feature identity
     services.settings.get({ kind: 'feature', featureRef: 'threads' });
   };
-  expect(ref('notes')).toBe('default-setup/notes');
+  expect(ref('pages')).toBe('default-setup/pages');
   expect(typeof typed).toBe('function');
 });

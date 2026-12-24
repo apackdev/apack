@@ -31,15 +31,6 @@ const alive = (pid: number) => {
   }
 };
 
-/** Waits for the OS to agree the process is gone, or gives up so a case fails rather than hangs */
-async function reaped(pid: number): Promise<boolean> {
-  for (let waited = 0; waited < 100; waited += 1) {
-    if (!alive(pid)) return true;
-    await new Promise((settle) => setTimeout(settle, 50));
-  }
-  return false;
-}
-
 let open: Array<{ close(): void | Promise<void> }> = [];
 let directory: string | undefined;
 
@@ -72,10 +63,8 @@ describe.skipIf(!BINARY)('who ends a session', () => {
     const session = await client.open({ cols: 80, rows: 24 }, { onOutput() {}, onExit() {} });
     await client.close();
 
-    // **Nothing to await, so the wait is bare and listed as such.** The subject is a session that must
-    // *not* end, and attach is deliberately absent from this client — a second one cannot ask about a
-    // session it did not open — so there is no event that says "still here". Load can only make this pass
-    // falsely, never fail falsely, which is the shape `BARE_WAIT_BY_DESIGN` is for.
+    // A second client cannot ask about a session it did not open. Load can make this pass falsely, and never fail falsely
+    // oxlint-disable-next-line apack/test-waits -- the session must not end, and nothing says that it is still there
     await new Promise((settle) => setTimeout(settle, 500));
 
     expect(alive(session.pid!), 'the shell outlived the client that opened it').toBe(true);
@@ -119,6 +108,6 @@ describe.skipIf(!BINARY)('who ends a session', () => {
 
     await client.close();
 
-    expect(await reaped(session.pid!), 'a client with no owner left its shell running').toBe(true);
+    await settles(() => expect(alive(session.pid!), 'a client with no owner left its shell running').toBe(false));
   });
 });

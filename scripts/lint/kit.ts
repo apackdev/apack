@@ -49,7 +49,6 @@ export const NOT_ON_THE_KIT: Readonly<Record<string, readonly string[]>> = {
     'packages/default-setup/src/features/flows/fe/settings.vue',
     'packages/default-setup/src/features/prompts/**',
   ],
-  'rework/pages': ['packages/default-setup/src/features/library/**', 'packages/default-setup/src/features/notes/**'],
 };
 
 /** What there is for each element a browser has a control for */

@@ -1,4 +1,4 @@
-// What the threads and notes views cost, at two sizes of one fixture: work that stays the same as the data grows, held by
+// What the threads' views cost, at two sizes of one fixture: work that stays the same as the data grows, held by
 // crossings to elmdb (`testCalls`) and by what a view re-runs on. docs/archive/references/evidence/ears-query-efficiency.md has
 // the readings before and after.
 import { describe, expect, it } from 'vitest';
@@ -6,7 +6,6 @@ import { startApp } from '@apackdev/testing/harness';
 import { testCalls } from '@apackdev/sdk/testing';
 import { measureStorage, withQueryResults } from '../../../storage-work.ts';
 import { chatCommands, threadCommands, chatQueries, threadQueries } from '#features/threads/be/repository/index.ts';
-import { noteCommands, noteQueries } from '#features/notes/be/repository/index.ts';
 import { listArtifacts } from '#features/threads/be/artifacts.ts';
 import { searchThreads } from '#features/threads/be/find.ts';
 import { chatService } from '#features/threads/be/services/chat.ts';
@@ -14,7 +13,6 @@ import { listThreads } from '#features/threads/be/thread-list.ts';
 import { query, transact, write } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import type { Message } from '#features/threads/entities.ts';
-import type { NoteSummary } from '#features/notes/be/types.ts';
 
 const SIZES = [1, 2] as const;
 const PAGE_SIZE = 50;
@@ -39,8 +37,7 @@ function expectedPage(messages: ReturnType<typeof seedMessage>[], limit = PAGE_S
 
 /**
  * `40 × size` threads, the first holding `300 × size` messages, every 10th mentioning a deploy, then five markers and
- * three queued messages; the second a parent of the third, the last archived; and `60 × size` notes, the first holding
- * the second
+ * three queued messages; the second a parent of the third, the last archived
  */
 function populate(size: number) {
   return transact(() => {
@@ -69,14 +66,6 @@ function populate(size: number) {
     for (const { id } of threads.slice(2)) say(id, 'hello');
     threadCommands.setParent(threads[1]!.id, [threads[2]!.id]);
     threadCommands.update(threads.at(-1)!.id, { archived: true });
-    const first = noteCommands.create({ title: 'Note 0', content: 'body 0' }).id;
-    const matchingNotes: Pick<NoteSummary, 'id' | 'title' | 'parentId' | 'childCount'>[] = [];
-    for (let n = 1; n < 60 * size; n++) {
-      const note = { title: `Note ${n}`, content: `body ${n}` };
-      const parentId = n === 1 ? first : n === 2 ? matchingNotes[0]!.id : null;
-      const { id } = noteCommands.create(parentId ? { ...note, parentId } : note);
-      if (note.title.startsWith('Note 1')) matchingNotes.push({ id, title: note.title, parentId, childCount: n === 1 ? 1 : 0 });
-    }
     const listed = threads
       .slice(0, -1)
       .map((thread, i) => ({
@@ -84,7 +73,7 @@ function populate(size: number) {
         parentId: i === 2 ? threads[1]!.id : undefined,
       }))
       .reverse();
-    return { big, messages, listed, matchingNotes, other, recent };
+    return { big, messages, listed, other, recent };
   });
 }
 
@@ -259,8 +248,8 @@ describe('what reading one message costs as its blocks grow', () => {
 describe('what a view costs as the data grows', () => {
   for (const size of SIZES) {
     it(`reads as much at ×${size}: the chat page, the lists, the searches`, async () => {
-      const { big, messages, listed, matchingNotes, other, recent } = populate(size);
-      await startApp({ systems: ['threads', 'notes'] });
+      const { big, messages, listed, other, recent } = populate(size);
+      await startApp({ systems: ['threads'] });
 
       const page = measuredPage(big, messages);
       expect(page.answer).toMatchObject({ id: big, topic: 'Thread 0', ...expectedPage(messages) });
@@ -296,12 +285,6 @@ describe('what a view costs as the data grows', () => {
       const everywhere = counted(() => searchThreads({ text: 'deploy', limit: 20 }));
       expect(everywhere.answer).toHaveLength(20);
       expect(everywhere.reads, 'and the threads, whose names have it in none').toBe(5);
-
-      const notes = counted(() => noteQueries.search('note 1'));
-      // Note search specifies membership but no ordering.
-      const byTitle = (a: { title: string }, b: { title: string }) => a.title.localeCompare(b.title);
-      expect(notes.answer.toSorted(byTitle)).toMatchObject(matchingNotes.toSorted(byTitle));
-      expect(notes.reads, 'the notes, then parents and children for the matches in a read each').toBe(3);
 
       // Both transcript callers share a reader, so compare each with the seeded messages, including markers.
       const transcript = counted(() => threadQueries.messages(big));

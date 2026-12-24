@@ -7,14 +7,13 @@
 // dist otherwise, which is what a pack resolves. Relative imports name the .ts source and tsc rewrites them to .js
 // (rewriteRelativeImportExtensions), so the emitted JS resolves in Node and in bundlers as is.
 //
-// It lives here rather than in each package because it reads the repo's build rule
-// (@apackdev/host/build/packages-built), and a package's own scripts import no package above their layer.
+// It lives here rather than in each package because it takes `replaceDir` of @apackdev/host, and a package's own scripts
+// import no package above their layer.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { BareImports, assertExportTargetsBuilt, isDeclaration, rewriteDeclarationExtensions, walk } from './lib/published-imports.ts';
-import { runPackageBuild } from '@apackdev/host/build/packages-built';
 import { replaceDir } from '@apackdev/host/replace-dir';
 
 const repoRoot = path.resolve(import.meta.dirname, '..');
@@ -67,5 +66,4 @@ async function main(): Promise<void> {
   console.log(`Built ${pkg.name}@${pkg.version} into ${path.relative(process.cwd(), outDir)}`);
 }
 
-// The build's own success stamp: written only if main() returns, and cleared before it touches dist
-await runPackageBuild(JSON.parse(fs.readFileSync(path.join(pkgDir, 'package.json'), 'utf-8')).name, main);
+await main();

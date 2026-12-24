@@ -2,8 +2,9 @@
 // done nothing.
 import type { ChangesOf, CommandScope, NewOf } from '@apackdev/sdk/define';
 import { mergeText } from '@apackdev/sdk/utils/pure';
+import { create, now, query, update, write } from '#generated/ears.ts';
+import { settingsOf } from '#generated/settings.ts';
 import { readPageFile } from './codec.ts';
-import { create, now, query, settingsOf, update, write } from './doors.ts';
 import type { Document, PageId } from './entities.ts';
 import { addPage, checkPlace, DELETED, movePages, put } from './places.ts';
 import { destroy, putInTrash, takeOut, withWhatWentAlong } from './trash.ts';

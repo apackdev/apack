@@ -245,7 +245,7 @@ describe('registerPack entities', () => {
       'EARS collision: short code prefix MEM — Note of pack "second-pack" vs Memo of pack "first-pack"',
     );
     // Refused before the registry: a native declaration carries the prefix, and its schema knows the SDK's
-    expect(() => registerNumbered('second-pack', 'Note', 'DOC')).toThrow('"DOC" is the SDK\'s Document prefix');
+    expect(() => registerNumbered('second-pack', 'Note', 'FLW')).toThrow('"FLW" is the SDK\'s Flow prefix');
     expect(getPackRegistration('second-pack')).toBeNull();
   });
 
@@ -256,9 +256,9 @@ describe('registerPack entities', () => {
     } as unknown as PackRegistration);
     expect([
       registry.entityTypeOfShortCode('MEM-3'),
-      registry.entityTypeOfShortCode('DOC-1'),
+      registry.entityTypeOfShortCode('FLW-1'),
       registry.entityTypeOfShortCode('XYZ-1'),
-    ]).toEqual(['Memo', 'Document', undefined]);
+    ]).toEqual(['Memo', 'Flow', undefined]);
     unregisterPack('memo-pack');
     expect(registry.entityTypeOfShortCode('MEM-3')).toBeUndefined();
   });

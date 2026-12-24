@@ -72,7 +72,7 @@ async function panel(
 
   const shellSnap = {
     at: 'running.connected',
-    data: { surfaceIds: [], activeSurfaceId: '', surfaceVisibility: {}, commands: [], panelSizes: {} },
+    data: { surfaceIds: [], activeSurfaceId: '', surfaceVisibility: {}, panelSizes: {} },
   };
   stopRuntime = startFeTestRuntime({
     settings: fakeSettings({ features: { [CODE_SURFACE]: { showStashes: true, showCommits: true } } }),

@@ -3,7 +3,8 @@
 // did and how long it took, with the conditions they were taken under.
 //
 // - **Work** is counted: the instructions a run retired and the CPU it spent. Load does not move the first, so it needs
-//   no quiet machine. It sees no waiting: a sleep, or a disk, shows in the time alone.
+//   no quiet machine. It sees no waiting: a sleep, or a disk, shows in the time alone. On a Mac the instructions are those
+//   of the command's own process: of one that starts others, as `npm run` does, compare the CPU.
 // - **A time** is what load stretches. `--latency` first waits for the runs of other worktrees to end, keeps new ones
 //   from starting, and waits for the machine to be idle.
 // - `--against` runs both commands in turns, since a machine that gets busier would otherwise decide the comparison.
@@ -185,7 +186,7 @@ await runCommand(async () => {
     const instructions = figures(done, (each) => each.work.instructions);
     const cpu = figures(done, (each) => each.work.cpuMs);
     const work = [
-      instructions && `${spread(summarise(instructions), inUnits)} instructions`,
+      instructions && `${spread(summarise(instructions), inUnits)} instructions${wrapper === TIME ? ' in its own process' : ''}`,
       cpu && `${seconds(summarise(cpu).median)} CPU`,
       against && `${summarise(done.map((each) => each.cores)).median.toFixed(1)} cores busy`,
     ];
@@ -198,11 +199,13 @@ await runCommand(async () => {
       a.map((each) => each.ms),
       b.map((each) => each.ms),
     );
-    const [ofA, ofB] = [a, b].map((done) => figures(done, (each) => each.work.instructions));
-    const work = ofA && ofB && pairedDifference(ofA, ofB).share;
+    const work = (['instructions', 'cpuMs'] as const).flatMap((figure) => {
+      const [ofA, ofB] = [a, b].map((done) => figures(done, (each) => each.work[figure]));
+      const share = ofA && ofB && pairedDifference(ofA, ofB).share;
+      return share === undefined ? [] : [`, ${signed(share, `${(share * 100).toFixed(1)}%`)} ${figure === 'cpuMs' ? 'CPU' : figure}`];
+    });
     console.log(
-      `\nThe second takes ${signed(time.by, seconds(time.by))} (${signed(time.share, percent(time.share))})`
-        + `${work === undefined ? '' : `, and ${signed(work, `${(work * 100).toFixed(1)}%`)} instructions`}: the median of ${runs} pairs`,
+      `\nThe second takes ${signed(time.by, seconds(time.by))} (${signed(time.share, percent(time.share))})${work.join('')}: the median of ${runs} pairs`,
     );
   }
   return 0;

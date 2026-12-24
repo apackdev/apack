@@ -28,6 +28,6 @@ it('says the one thing that comes without a list', () => {
 });
 
 it('takes a pack that speaks of what every pack has', () => {
-  const Note = entity({ title: text(), about: id('Document') }, { indexed: ['title'], search: ['title'], shortCode: 'NTE' });
-  expect(problemsOf({ Note }, { central: { types: ['Note', 'Document'], relations: ['cites', 'contains'] } })).toEqual([]);
+  const Note = entity({ title: text(), about: id('Prompt') }, { indexed: ['title'], search: ['title'], shortCode: 'NTE' });
+  expect(problemsOf({ Note }, { central: { types: ['Note', 'Prompt'], relations: ['cites', 'contains'] } })).toEqual([]);
 });

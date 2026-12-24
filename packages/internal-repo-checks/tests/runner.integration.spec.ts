@@ -121,6 +121,21 @@ it('builds again when what it built is gone or was written to', async () => {
   expect(await run(root, [build])).toEqual({ build: 'passed' });
 });
 
+it('names the build that a check reads and that is older than its source', async () => {
+  const root = await repository({ ...built, 'other.txt': 'one' });
+  const reads = { ...reader, inputs: ['dist', 'other.txt'] };
+  await run(root, [build, reads]);
+  const older = () => {
+    const runner = new Runner([build, reads], { root, passes: path.join(root, '.git/passes'), here: path.join(root, '.git/here') });
+    return runner.staleNeedsOf([reads]).map(({ step, why }) => `${step.name}: ${why}`);
+  };
+  fs.writeFileSync(path.join(root, 'other.txt'), 'two');
+  expect(older(), 'the check reads that, and no build does').toEqual([]);
+
+  fs.writeFileSync(path.join(root, 'src/a.txt'), 'better');
+  expect(older()).toEqual(['build: src/a.txt changed']);
+});
+
 it('shares a check between worktrees, and builds in each', async () => {
   const root = await repository(built);
   const passes = temporary('passes');
@@ -210,4 +225,5 @@ it.runIf(process.platform === 'darwin')('refuses a sealed step a file it does no
     printed: expect.stringContaining('secret.txt: Operation not permitted') as string,
   });
   expect((await sealed(reads(['src', 'secret.txt']))).state).toBe('passed');
+  expect((await sealed({ ...reads(['src']), sourcesOfInputs: ['secret.txt'] })).state, 'what one of its inputs is built of').toBe('passed');
 });

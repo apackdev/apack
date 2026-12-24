@@ -15,4 +15,18 @@ export const EmptyLinePreserver = Paragraph.extend({
       } satisfies MarkdownNodeSpec,
     };
   },
+
+  addKeyboardShortcuts() {
+    return {
+      ...this.parent?.(),
+      // One at the very start has nothing before it to be joined with, so it would stay there for good
+      Backspace: ({ editor }) => {
+        const { doc, selection } = editor.state;
+        const first = doc.firstChild;
+        if (!selection.empty || selection.from !== 1 || doc.childCount < 2) return false;
+        if (first?.type.name !== this.name || first.childCount > 0) return false;
+        return editor.commands.deleteRange({ from: 0, to: first.nodeSize });
+      },
+    };
+  },
 });
