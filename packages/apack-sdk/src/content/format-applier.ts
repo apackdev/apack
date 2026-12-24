@@ -89,7 +89,7 @@ export function childContentKey(parentKey: string, record: ContentItem, identity
 export const contentKeyPrefix = (packId: string) => `${packId}:`;
 
 /**
- * A content key as something to show someone — `actions / Action "CDX: Start Server"`.
+ * A content key as something to show someone — `memos / Memo "Shopping list"`.
  *
  * The key already holds everything a reader needs: each level after the entry key is the entity type and
  * the identity values that name the item, which is why nothing has to be stored beside it to say what an
@@ -189,13 +189,14 @@ const recordApplied = (ctx: ApplyContext, key: string, item: AppliedItem): void 
 };
 
 /**
- * Content `<key>.content.json` records: finds each record's existing row, creates, updates or skips it,
- * and walks children under their parent row.
+ * Writes the records of `<key>.content.json`: finds the row of each, creates, updates or skips it, and walks
+ * its children under it. `resolve` (`merge.ts`) decides which:
  * - `keep-existing` skips an existing row and its subtree.
+ * - `force` updates whatever row there is, the user's own and one in the trash too.
  * - Otherwise a row with no stored hash is user-owned and left alone. A row whose stored hash matches
- *   the record's is left alone. A row whose hash differs is updated when the fields we wrote still hold
- *   what the applier wrote, and left alone when they don't, or weren't recorded (edited). Children are
- *   still visited.
+ *   the record's is left alone. A row whose hash differs is left alone when a field no longer holds what is
+ *   recorded that we wrote (edited), and updated when they all do or nothing is recorded. Children are still
+ *   visited.
  * - `wipe-and-replace` first removes every row of the entry's entity types, whoever created it (other
  *   packs' rows and the user's too), even when the file has no records of a type.
  * - A row another item's apply claimed (another pack's, or another entry's of this pack) isn't this record's.

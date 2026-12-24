@@ -1,6 +1,6 @@
 // The one table every verdict is reached through. It is a pure function over (applied, incoming, live), so
-// this is the whole of the merge rather than a sample of it: a new outcome is a row here, and the two
-// writers' specs beside it cover what each of them then does about one.
+// this is the whole of the merge rather than a sample of it: a new outcome is a row here, and the applier's
+// spec beside it covers what it then does about one.
 import { describe, expect, it } from 'vitest';
 import { resolve, resolveRemoval, type Resolution } from '../../src/content/merge.ts';
 import type { AppliedItem, ImportMode } from '../../src/utils/index.ts';
@@ -47,9 +47,8 @@ describe('an item the content declares', () => {
       { applied: ours, incoming: 'v2', live: { contentHash: 'v1' }, drifted: ['body'] },
       'conflict',
     ],
-    ['ours with no recorded parts: adopted once', { incoming: 'v2', live: { contentHash: 'v1' } }, 'fast-forward'],
-    // `force` is the user asking for the pack's version of this one item, so it overrides every branch that
-    // exists to protect them
+    ['ours with no recorded parts', { incoming: 'v2', live: { contentHash: 'v1' } }, 'fast-forward'],
+    // `force` is the user asking for the pack's version, so it overrides every branch that exists to protect them
     [
       'forced over the user’s edit',
       { applied: ours, incoming: 'v2', live: { contentHash: 'v1' }, drifted: ['body'], force: true },

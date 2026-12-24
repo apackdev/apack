@@ -1,4 +1,4 @@
-// The generic writer's merge at its edges: an entity we wrote with no recorded parts, items two packs' content
+// What the applier does at the edges of the merge: an entity we wrote with no recorded parts, items two packs' content
 // both identifies, content the pack has dropped, and an item the database refuses.
 import { boundEars as ears, untypedWrite } from '@apackdev/sdk/ears';
 import * as fs from 'node:fs';
@@ -149,7 +149,7 @@ describe('the applied content a run records', () => {
 
   /**
    * **The conflict is the thing this subsystem exists to make visible**, so the run names it and the parts
-   * that differ. Until Phase 4 of `docs/plans/pack-content-apply.md` draws it, `applyPacks` logs it.
+   * that differ: `applyPacks` logs it, and Settings puts it to the user.
    */
   it('names an item with the user’s edit and a newer version, and the parts that differ', () => {
     const first = applyRecord();
@@ -169,7 +169,7 @@ describe('the applied content a run records', () => {
   /**
    * **Under `theirs` the edit is the user's own writing, and nothing asks them about it.** The write is
    * identical either way — their version stays — so the only thing `onUserEdit` decides is whether a
-   * decision is recorded for anyone to draw. A note never produces one.
+   * decision is recorded for anyone to draw.
    */
   it('records no decision for a `theirs` entry the user edited', () => {
     const first = applyRecord();
@@ -207,9 +207,8 @@ describe('the applied content a run records', () => {
 
   /**
    * **A forced write puts back an entity the user threw away**, because the request is for the pack's item
-   * and an item still in the trash is not one. Only `force` reaches a trashed entity at all — every other
-   * path reads one as the user's deletion — and the fields a write sets are the record's, so nothing else
-   * would clear the mark.
+   * and an item still in the trash is not one. Only `force` reaches a trashed entity at all: every other
+   * path reads one as the user's deletion.
    */
   it('restores an entity the user trashed when the user asks for it back', () => {
     const first = applyRecord();
@@ -231,9 +230,8 @@ describe('the applied content a run records', () => {
   });
 
   /**
-   * **`force` is the one write that overwrites the user, and it is what taking an offered version does.**
-   * Every mode skips an edited item, so the flag rather than a mode is what makes "give me the pack's
-   * version of this one item" expressible at all.
+   * **`force` is the one write over a row that the user changed**: they take a version they were offered, ask for
+   * the shipped item back, or import the pack's items in place of theirs. No mode does that by itself.
    */
   it('writes the pack’s version over the user’s edit when the user asked for it', () => {
     const first = applyRecord();
@@ -285,12 +283,12 @@ describe('a content key as something to show someone', () => {
    * and a change to the format that this reader did not follow shows up as a key rendered raw.
    */
   it('names the entry, the entity type and the identity of every level', () => {
-    const root = `${contentKeyPrefix('default-setup')}actions`;
-    const action = childContentKey(root, { entity: 'Action', label: 'CDX: Start Server' } as ContentItem, ['label']);
+    const root = `${contentKeyPrefix('some-pack')}memos`;
+    const folder = childContentKey(root, { entity: 'Folder', name: 'To do: home' }, ['name', 'parent']);
 
-    expect(describeContentKey(action)).toBe('actions / Action "CDX: Start Server"');
-    expect(describeContentKey(childContentKey(action, { entity: 'Note', title: 'Archive' } as ContentItem, ['title', 'parent']))).toBe(
-      'actions / Action "CDX: Start Server" / Note "Archive"',
+    expect(describeContentKey(folder)).toBe('memos / Folder "To do: home"');
+    expect(describeContentKey(childContentKey(folder, { entity: 'Memo', name: 'Shopping list' }, ['name', 'parent']))).toBe(
+      'memos / Folder "To do: home" / Memo "Shopping list"',
     );
   });
 
@@ -364,10 +362,8 @@ describe('an entity the user deleted outright', () => {
   });
 });
 
+// It is the user's for good, unless they ask for the pack's version
 describe('a row with no stored contentHash', () => {
-  // The applier's user-owned rule (`format-applier.ts`: "skipped (untracked)"), which every entity type runs through. It is
-  // what makes a row the user's for good, so it is tested here once rather than per entity type: notes have their
-  // own case in default-setup, and actions and prompts had only a boolean in the content-parity golden.
   it('is left alone, and stays so however its record changes', () => {
     apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello' }]));
     dropAttribute(memo('Intro').id, 'contentHash');
@@ -380,7 +376,7 @@ describe('a row with no stored contentHash', () => {
     expect(memo('Intro').body).toBe('Hello');
   });
 
-  it('is not given one by a later content, which would take it back from the user', () => {
+  it('is not given one by later content, which would take it back from the user', () => {
     apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello' }]));
     dropAttribute(memo('Intro').id, 'contentHash');
 
@@ -391,17 +387,14 @@ describe('a row with no stored contentHash', () => {
 
 describe('an entity we wrote with no recorded parts', () => {
   /**
-   * **It is adopted: written once and re-stamped**, which is the one branch of the merge that can overwrite
-   * something the user typed. Every entity written before anything recorded *which part* we wrote is in
-   * this state, so the alternative is freezing all of them for good — a user who upgrades would then never
-   * get a fix again. The merge records ownership on adoption, so subsequent applies can distinguish user edits.
+   * **It is written anew**, although the user may have changed it: nothing says whether they did. An import finds
+   * it so, since it reads no record. What it writes is recorded, so the next apply can tell their edits.
    */
   it('is written once, and its edits are honoured from then on', () => {
     apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello' }]));
-    // No entry for it: an apply whose record has never seen this item, which an upgrade is
-    const upgrade = applyRecord();
+    const imported = applyRecord();
 
-    expect(apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello again', version: 'v2' }]), upgrade)).toEqual({
+    expect(apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello again', version: 'v2' }]), imported)).toEqual({
       created: 0,
       updated: 1,
       skipped: 0,
@@ -410,7 +403,7 @@ describe('an entity we wrote with no recorded parts', () => {
 
     // The write recorded its parts, so the next apply can see an edit and leaves it alone
     edit('Intro', { body: 'mine' });
-    const next = after(upgrade);
+    const next = after(imported);
     expect(apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello a third time', version: 'v3' }]), next)).toEqual({
       created: 0,
       updated: 0,
@@ -428,8 +421,7 @@ describe('an entity we wrote with no recorded parts', () => {
     expect(memo('Intro')).toMatchObject({ body: 'Hello again', pinned: true });
   });
 
-  /** An entity with no hash of ours is the user's by identity, which the adoption must not reach */
-  it('is not adopted when it carries no hash of ours', () => {
+  it('is not written when it carries no hash of ours, since it is the user’s then', () => {
     ears().create('Memo' as EARS.Entity, { name: 'Intro', body: 'theirs' });
 
     expect(apply(compiled('pack-a', [{ name: 'Intro', body: 'Hello' }]), applyRecord())).toEqual({ created: 0, updated: 0, skipped: 1 });
@@ -458,7 +450,7 @@ describe('content the pack has dropped', () => {
     expect(after(second).before.has(extraKey), 'the entry is dropped, so nothing recomputes the removal').toBe(false);
   });
 
-  /** Theirs once they have touched it: kept, and named so the user can decide (Phase 4 draws it) */
+  /** Theirs once they have touched it: kept, and named so that they can decide */
   it('is kept and flagged when the user has edited it', () => {
     const first = applyRecord();
     apply(
@@ -741,11 +733,11 @@ describe('wipe-and-replace', () => {
       .map((row) => row.name as string)
       .sort();
 
-  it("removes rows of every entity type the entry content, even types its records don't hold", () => {
+  it("removes rows of every entity type the entry names, even types its records don't hold", () => {
     ears().create('Folder' as EARS.Entity, { name: 'old folder' });
     ears().create('Memo' as EARS.Entity, { name: 'old memo', body: 'mine' });
 
-    // Only top-level memos: no Folder record, yet the entry content folders too
+    // Only top-level memos: no Folder record, yet the entry names folders too
     expect(wipeImport(compiled('pack-a', [{ name: 'Intro', body: 'Hello' }]))).toEqual({ created: 1, updated: 0, skipped: 0 });
 
     expect(folderNames()).toEqual([]);
@@ -761,7 +753,7 @@ describe('wipe-and-replace', () => {
     expect(memos('old memo')).toEqual([]);
   });
 
-  it("leaves entity types the entry doesn't content", () => {
+  it("leaves entity types the entry doesn't name", () => {
     const memosOnly = createFormatApplier({ key: 'memos', entities: ['Memo'], identity: ['name'] });
     ears().create('Folder' as EARS.Entity, { name: 'kept folder' });
 

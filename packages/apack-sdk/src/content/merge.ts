@@ -1,11 +1,8 @@
-// The one place an apply decides what to do with one content item. Every writer reads its own entity types
-// and hashes its own parts; what each of them does with the answer is this table, so a verdict is reached
-// once rather than once per writer.
+// The one place that decides what becomes of one item of a pack's content. What writes the items
+// (`format-applier.ts`) reads and hashes their rows, and does what this table answers.
 //
 // It is a three-way merge: what we applied last (`applied`), what the pack declares now (`incoming`), and
-// what is in the database (`live`). Five fingerprints each answered one corner of that before the applied
-// content existed, and the corner none of them covered — *which part* of an item the user changed — is why
-// editing one field of a flow froze all thirty of its entities against every later version.
+// what is in the database (`live`). The first tells what the user did from what the pack did.
 import type { AppliedItem, ImportMode } from '../utils/apply.ts';
 import type { ContentEditPolicy } from './edit-policy.ts';
 
@@ -81,12 +78,9 @@ export interface Merge {
  * The order is the rule. First the ways an entity is not there or not ours — gone, trashed, or carrying no
  * hash of ours at all — and only then the two that need the parts read.
  *
- * **An entity we wrote with no recorded parts is adopted**, which is the one branch that can overwrite
- * something the user typed. There is nothing to compare against — a pack applied before the record existed
- * wrote entities and recorded nothing about them — so the choice is to adopt them once or to freeze every
- * one of them for good, and freezing is how a user who upgrades gets no fix ever again. The write re-stamps
- * the item with its parts, so edits are honoured from the next apply on. This is the rule that replaced a
- * migration doing the same thing to the entities of one release.
+ * **An entity we wrote with no recorded parts is written anew**, although the user may have changed it:
+ * nothing says whether they did. An apply records whatever it writes, so this is an import, which reads no
+ * record. What it writes is recorded in turn, so edits are honoured from the next apply on.
  */
 export function resolve(input: MergeInput): Merge {
   const { applied, incoming, live, mode } = input;
