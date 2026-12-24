@@ -147,18 +147,22 @@
           @resolve="(side) => emit('resolveConflict', activeDiff!.path, side)"
         />
         <!-- The text of every open file, action and prompt, which stays while the tab in front holds something else -->
-        <div v-show="isText(activeFile)" class="h-full overflow-hidden">
-          <TextEditor
-            v-if="textTabs.length > 0"
-            ref="textEditor"
-            :tabs="textTabs"
-            :shown="isText(activeFile) ? activeFile.path : undefined"
-            :blame="blameLabels"
-            @change="(path, content) => emit('contentChange', path, content)"
-            @show="textShown"
-          />
+        <div v-show="isText(activeFile)" class="flex h-full flex-col overflow-hidden">
+          <OtherEncodingNote v-if="isOtherEncoding(activeFile)" />
+          <div class="min-h-0 flex-1">
+            <TextEditor
+              v-if="textTabs.length > 0"
+              ref="textEditor"
+              :tabs="textTabs"
+              :shown="isText(activeFile) ? activeFile.path : undefined"
+              :blame="blameLabels"
+              @change="(path, content) => emit('contentChange', path, content)"
+              @show="textShown"
+            />
+          </div>
         </div>
         <div v-if="textDiff" class="h-full overflow-hidden flex flex-col">
+          <OtherEncodingNote v-if="isOtherEncoding(activeFile)" />
           <DiffHunkBar
             v-if="diffHunks.length > 0"
             :hunks="diffHunks"
@@ -198,6 +202,7 @@ import TiptapEditor from '@apackdev/ui/components/tiptap/TiptapEditor';
 import DiffEditor from '@apackdev/ui/design/DiffEditor';
 import { getLanguageFromPath } from '@apackdev/ui/monaco/languages';
 import DeletedFileView from './DeletedFileView.vue';
+import OtherEncodingNote from './OtherEncodingNote.vue';
 import DiffHunkBar from './DiffHunkBar.vue';
 import ConflictView from './ConflictView.vue';
 import VideoPlayer from './VideoPlayer.vue';
@@ -275,6 +280,9 @@ const isNativeVideo = computed(() => {
   return nativeVideoExtensions.includes(ext);
 });
 
+/** Whether a tab's file is text that is not UTF-8, which is only read */
+const isOtherEncoding = (file: OpenFile | TerminalTab): boolean => 'isOtherEncoding' in file && file.isOtherEncoding === true;
+
 // Helper to check if a file should use rich text editor
 const isRichText = (file: OpenFile | TerminalTab): boolean => {
   return 'isRichText' in file && file.isRichText === true;
@@ -317,7 +325,9 @@ const isText = (file: (typeof props.openFiles)[number]): boolean =>
   && !('isBinary' in file && file.isBinary)
   && !('deletedFilePath' in file && file.deletedFilePath);
 
-const textTabs = computed(() => props.openFiles.filter(isText).map(({ path, content }): TextTab => ({ path, content })));
+const textTabs = computed(() =>
+  props.openFiles.filter(isText).map((file): TextTab => ({ path: file.path, content: file.content, isReadOnly: isOtherEncoding(file) })),
+);
 
 /** The diff the active tab shows: of two texts, of two images, or of a conflicted file, whose three sides are shown instead */
 const activeDiff = computed(() => {

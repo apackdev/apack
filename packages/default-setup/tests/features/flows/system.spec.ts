@@ -1,5 +1,5 @@
 // The flows as the app runs them: what starts one, what it does, and what a window sees of that.
-import type { FlowDocument, FlowStep, FlowTrigger } from '@apackdev/sdk/define';
+import type { AttentionItem, FlowDocument, FlowStep, FlowTrigger } from '@apackdev/sdk/define';
 import { onLog } from '@apackdev/sdk/logger';
 import { settles } from '@apackdev/sdk/testing';
 import { registerPack, startApp, unregisterPack, type TestApp } from '@apackdev/testing/harness';
@@ -156,7 +156,10 @@ describe('what needs the person', () => {
   const told = () => {
     const attention = app.watchView('flows', 'attention');
     onTestFinished(() => attention.stop());
-    return () => attention.updates.at(-1) as Array<{ reason: string; title: string; detail?: string; open: { params: object } }>;
+    return () => {
+      const last = attention.updates.at(-1);
+      return last?.ok ? (last.value as readonly AttentionItem[]) : [];
+    };
   };
 
   it('is what a step tells them, from wherever in the run, until they look at it', async () => {

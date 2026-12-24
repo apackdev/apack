@@ -177,13 +177,13 @@ describe('what the flows did', () => {
     await answerOf(ask('flows', 'setEnabled', { id, enabled: true }));
     await settles(() => {
       flows.emit('door.rang', {});
-      expect(attention.updates.at(-1)).toMatchObject([{ title: 'Broken' }]);
+      expect(attention.updates.at(-1)).toMatchObject({ value: [{ title: 'Broken' }] });
     });
     byRole('radio', 'Runs').click();
     const failed = await runRow('Broken');
-    expect(attention.updates.at(-1)).toHaveLength(1);
+    expect(attention.updates.at(-1)).toMatchObject({ value: [{ title: 'Broken' }] });
     failed.querySelector('button')!.click();
-    await settles(() => expect(attention.updates.at(-1)).toEqual([]));
+    await settles(() => expect(attention.updates.at(-1)).toMatchObject({ value: [] }));
     attention.stop();
   });
 });

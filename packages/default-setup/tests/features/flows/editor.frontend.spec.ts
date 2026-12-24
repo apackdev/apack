@@ -379,7 +379,8 @@ describe('running it', () => {
 
   it('asks nothing of a flow that reads nothing, and is stopped', async () => {
     await openPage('flows');
-    await add('Mine', code('wait', "progress('Waiting'); await new Promise(() => {});"));
+    // Its card shows the first line of it, which is not what it says as it runs
+    await add('Mine', code('wait', "// Until it is stopped\nprogress('Waiting'); await new Promise(() => {});"));
     await open('Mine');
     await press('Enter', { ctrlKey: true });
     await settles(() => expect(page()).toContain('Waiting'));

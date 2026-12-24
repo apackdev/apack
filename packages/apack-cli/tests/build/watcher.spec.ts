@@ -178,7 +178,7 @@ async function revisionOf(source: string): Promise<string> {
 }
 
 describe('what the app is given', () => {
-  it('is only a build whose backend changed', async () => {
+  it('is only a build whose backend changed, since a dev server serves it the frontend', async () => {
     const onBuilt = vi.fn(async () => {});
     const watcher = await start({ onBuilt });
     save('src/view.vue', '<template />');
@@ -187,7 +187,7 @@ describe('what the app is given', () => {
     expect(build).toHaveBeenCalledTimes(1);
     expect(onBuilt).toHaveBeenCalledTimes(1);
     expect(reloadPack).not.toHaveBeenCalled();
-    expect(said('log')).toEqual(['[watch] src/view.vue — built; the backend is unchanged']);
+    expect(said('log')).toEqual(['[watch] src/view.vue — built; nothing to deliver']);
     await watcher.close();
   });
 

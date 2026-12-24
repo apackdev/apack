@@ -75,12 +75,10 @@ export function oldManifest(root: string, pack: Pack, definition: BuiltPackManif
           ]),
         ),
       ),
-      dsl: each(dsl, ({ targets, globals, prefix }, language) => ({
+      dsl: each(dsl, ({ globals }, language) => ({
         entry: fromPack(languages[language].entry),
         inline: languages[language].inline as string[] | undefined,
-        targets: [...targets],
         globals,
-        prefix,
       })),
       textEditor: each(textEditor, ({ extensions, popups, isSuggestionActive }, editor) => ({
         extensions: byName(extensions, (part) => `${pathAt('textEditor', editor, 'extensions', part)}#default`),

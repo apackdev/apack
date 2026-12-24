@@ -12,8 +12,7 @@ const runs = () => services.runHistory.findRuns();
 it('starts no run once its app stopped, as the harness stops it after each test', async () => {
   const app = await startApp({ systems: ['flows'] });
   const steps = [{ id: 'tick', type: 'action', code: 'return { ticked: true }' }];
-  await app.ask('flows', {
-    type: 'add',
+  await app.ask('flows', 'add', {
     document: { label: 'Every second', enabled: true, triggers: [{ id: 'every', on: { schedule: EVERY_SECOND }, steps }] },
   });
   await settles(() => {

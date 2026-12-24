@@ -20,6 +20,7 @@ import { installPackInApp, type AppDelivery, type AppPlace } from '../app/app-ap
 import { findFEEntry, packDevServerConfig, packDevServerInputs } from '../build/fe-bundler.ts';
 import {
   backendRevision,
+  packRevision,
   readWatchedInputs,
   runPackBuild,
   startPackBuildWatcher,
@@ -52,8 +53,8 @@ import { removeDevServerMarker, writeDevServerMarker, DEV_SERVER_HOST } from '@a
 const HELP = `
 Usage: apack pack dev [--host <path>]
 
-Build this pack, start an app with it and watch its sources. Vite serves the frontend from them, and a
-change to anything the app's backend runs is built and handed to the app. Requires a pack directory.
+Build this pack, start an app with it and watch its sources: what you change is built and handed to the
+app. Requires a pack directory.
 
 A development app is launched with a debug port and publishes <dataDir>/session.json, which is
 what lets \`apack pack drive\` ask it questions instead of launching one of its own.
@@ -72,9 +73,10 @@ remembered and nothing is asked.
 Named profiles must be custom. A checkout also accepts --profile development for its shared data.
 For a checkout with no profile named, the shared development data dir is used.
 
-A checkout installs each build through its running app. A packaged app cannot be asked to, so
-its builds are copied in while it is stopped: a backend rebuild restarts the app this command
-started. Frontend changes use Vite HMR on either.
+A checkout's app gets the frontend from a dev server, so a change to it shows as you save. A build
+that changed anything else is installed while the app runs. A packaged app takes neither: a build
+that changed anything, the frontend included, is copied in while it is stopped, so the app this
+command started is restarted with each.
 `.trim();
 
 /**
@@ -150,7 +152,7 @@ function appLaunchEnv(place: AppPlace): NodeJS.ProcessEnv {
  * **It is computed from the resolved environment and from nothing else.** Not an argv flag anyone can pass,
  * not a session file's contents, not a variable: `development` only, so a `test` context (every `apack
  * test` run) and a packaged build a user installed never get one. `--remote-debugging-port` is
- * unauthenticated control of the renderer, and the renderer holds the app's API token, so the gate is the
+ * unauthenticated control of the renderer, and the renderer holds a port to the backend, so the gate is the
  * load-bearing part rather than a precaution. Chromium binds it to loopback by default and nothing here
  * widens that.
  *
@@ -300,6 +302,9 @@ async function session(args: string[], hooks: SessionHooks, target: 'app' | 'pac
   if (sharedDevelopment && (app.kind !== 'source' || mode.rm || withSecrets))
     throw new Error('The development profile requires a source host and cannot use --rm or --with-secrets.');
   if (sharedDevelopment) delete process.env.APACK_USER_DATA_DIR;
+  /** Whether every part of the pack reaches the app in a build. A checkout's windows have the frontend from a dev server */
+  const isPackaged = app.kind === 'packaged';
+  const build = (signal: AbortSignal) => runPackBuild(pack!.root, isPackaged ? ['--dev', '--frontend'] : ['--dev'], { signal });
   const env = developmentHostEnv(app, mode.kind !== 'shared' && !sharedDevelopment);
   setHostHandoff(app, process.env);
   const profile = sharedDevelopment ? undefined : profileFor(mode, cliDirs());
@@ -345,7 +350,7 @@ async function session(args: string[], hooks: SessionHooks, target: 'app' | 'pac
   };
   /** The app this command started and holds now; a restart replaces it */
   let held: ChildProcess | undefined;
-  /** The backend the app was given, once it took one (`backendRevision`) */
+  /** What the app was given of the pack, once it took a build (`WatchOptions.revision`) */
   let delivered: string | undefined;
   /** The session ends with the app it holds, unless that app was closed to restart it */
   const endWith = (child: ChildProcess) =>
@@ -440,7 +445,7 @@ async function session(args: string[], hooks: SessionHooks, target: 'app' | 'pac
     console.log('Running initial build...\n');
     // Read before the build, so the watcher finds an edit made while it runs or while the app starts
     built = readWatchedInputs(pack.root);
-    starting = runPackBuild(pack.root, ['--dev'], { signal: buildLifetime.signal });
+    starting = build(buildLifetime.signal);
     await starting;
   }
 
@@ -481,11 +486,11 @@ async function session(args: string[], hooks: SessionHooks, target: 'app' | 'pac
     verifyRunningSession();
     console.log(`Using the ${env} app already running.\n`);
   } else {
-    if (pack && app.kind === 'packaged') {
+    if (pack && isPackaged) {
       // Before the launch: a packaged app takes no install request, so its build is copied while nothing runs
       console.log(`Installing pack into ${userDataDir}...`);
       console.log(`  ${(await installToApp(pack.root, place)).dir}\n`);
-      delivered = backendRevision(pack.root);
+      delivered = packRevision(pack.root);
     }
     console.log(`Starting ${hostLabel(app)}...`);
     // Before the launch, so the runtime file this waits for is the one this app writes rather than whatever a
@@ -531,13 +536,13 @@ async function session(args: string[], hooks: SessionHooks, target: 'app' | 'pac
   }
 
   /**
-   * Delivers a packaged app a backend rebuild: close the app this command started, copy the build in, start it
-   * again. The relaunch runs even when the copy fails, since a refused install leaves the previous build in place.
+   * Delivers a packaged app a build: close the app this command started, copy the build in, start it again. The
+   * relaunch runs even when the copy fails, since a refused install leaves the previous build in place.
    */
   async function restartWithBuild(): Promise<AppDelivery> {
     const previous = held;
     if (!previous) return { status: 'failed', detail: 'this command did not start the app, so it cannot restart it' };
-    console.log('[watch] backend rebuilt — restarting the app with it');
+    console.log('[watch] restarting the app with the new build');
     held = undefined;
     hold.forgetApp();
     previous.kill();
@@ -565,8 +570,9 @@ async function session(args: string[], hooks: SessionHooks, target: 'app' | 'pac
   /** What the dev server running was configured from (`packDevServerInputs`) */
   let served: string | undefined;
   /**
-   * Serves the frontend of the pack `dist` was built from out of its source, starting again when what the server was
-   * configured from has moved. On the port it had, so a window that is showing the pack finds it there and reloads.
+   * Serves a checkout's app the frontend of the pack `dist` was built from out of its source, starting again when what the
+   * server was configured from has moved. On the port it had, so a window that is showing the pack finds it there and
+   * reloads. A packaged app has no use for one: its page may load from the app alone.
    */
   async function serveFrontend(root: string): Promise<void> {
     const { id: packId, build }: PackManifest = JSON.parse(fs.readFileSync(path.join(root, 'dist', PACK_LAYOUT.manifest), 'utf-8'));
@@ -596,17 +602,25 @@ async function session(args: string[], hooks: SessionHooks, target: 'app' | 'pac
   }
 
   try {
-    starting = serveFrontend(pack.root);
-    await starting;
+    if (!isPackaged) {
+      starting = serveFrontend(pack.root);
+      await starting;
+    }
     watcher = startPackBuildWatcher(pack.root, {
       built,
       delivered,
       place,
       signal: buildLifetime.signal,
-      onBuilt: () => serveFrontend(pack.root),
-      deliver: app.kind === 'packaged' ? restartWithBuild : () => installPackInApp(pack.root, place),
+      build,
+      ...(isPackaged
+        ? { revision: packRevision, deliver: restartWithBuild }
+        : { onBuilt: () => serveFrontend(pack.root), deliver: () => installPackInApp(pack.root, place) }),
     });
-    console.log('Frontend changes go to the app as you save. A change to the backend, content or manifest is built and reloads the pack.');
+    console.log(
+      isPackaged
+        ? 'What you change is built, and the app is restarted with it.'
+        : 'Frontend changes go to the app as you save. A change to the backend, content or manifest is built and reloads the pack.',
+    );
     console.log('Press Ctrl+C to stop.\n');
     await watcher.done;
   } finally {

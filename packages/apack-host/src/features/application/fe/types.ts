@@ -2,8 +2,10 @@ import type { Clock, Defect } from '@apackdev/state';
 import type { OpenEntity } from '@apackdev/sdk/events';
 // The app shell's state, events and the I/O it's given. Its machine (machine.ts) reads the rest of the app only
 // through these ports, so it runs the same in the renderer, over the API and the window, and in a pack's tests.
+import type { AttentionItem } from '@apackdev/sdk/define';
 import type { HotkeyEvent, SurfaceEvent, ShellPanelSizes, _HostBridge } from '@apackdev/sdk/fe';
-import type { HostSurfaceEvents, Message, _Asker } from '@apackdev/sdk/events';
+import type { ViewUpdate } from '@apackdev/sdk/framework';
+import type { HostSurfaceEvents, Message } from '@apackdev/sdk/events';
 import type { PackCommand } from '@apackdev/sdk/commands';
 import type { ShellClient, ShellFailure } from '../../../fe/client.ts';
 import type { ShellPackFrontends } from '../../../fe/pack-frontends.ts';
@@ -12,6 +14,7 @@ import type { FePackRegistry } from '../../../fe/pack-store.ts';
 import type { WindowSettings } from '../../../fe/window-settings.ts';
 import type { FeatureOffers } from '../../../packs/catalog-types.ts';
 import type { Uses } from '../uses.ts';
+import type { WindowAttention } from './attention.ts';
 import type { WindowCommand } from './palette/commands.ts';
 import type { PaletteChoice } from './palette/groups.ts';
 import type { SearchSource } from './palette/search.ts';
@@ -39,8 +42,8 @@ export interface ShellCatalog extends ShellSurfaceCatalog {
 
 /** The I/O the shell is given */
 export interface ShellOptions {
-  /** This window's registered pack frontends: the surfaces the shell starts with, and its default */
-  packs: Pick<FePackRegistry, 'getRegisteredSurfaces' | 'surfaceBindings' | 'designation'>;
+  /** This window's registered pack frontends: the surfaces the shell starts with, and what a new person is welcomed with */
+  packs: Pick<FePackRegistry, 'getRegisteredSurfaces' | 'surfaceBindings' | 'designation' | 'getAppExtension'>;
   catalog: ShellCatalog;
   client: ShellClient;
   settings: Pick<WindowSettings, 'port' | 'onFeatureChanged'>;
@@ -51,6 +54,8 @@ export interface ShellOptions {
   target?: EventTarget;
   /** What is pressed over a page of the in-app browser; left out where there is none */
   pageKeys?: _HostBridge['pageKeys'];
+  /** What the system tells of what needs the person; left out where there is no system to tell it */
+  attention?: _HostBridge['attention'];
   /** Optional clock override for the frontend `@apackdev/state` system; defaults to `boundFeHost().clock` or wall clock. */
   clock?: Clock;
   /** Optional hook called when the frontend `@apackdev/state` system reports a defect. */
@@ -65,52 +70,11 @@ export interface ShellParams {
   ownsLastActiveSurface?: boolean;
 }
 
-/** Who a message says made it */
-export type MessageSender = Pick<Message, 'from' | 'via'>;
-
-/**
- * Who made a request, in the two forms the shell needs — **one declaration rather than one per hop.** Both come
- * off the same `Message`, so they travel together and each survives however long the request waited for its
- * pack's frontend.
- *
- * The two are not the same fact and must not be collapsed into one field: `from` is a pack and `via` is what in
- * it, which is what a refusal can name usefully and what nothing can answer; `asker` is a participant, which is
- * the only thing that can be.
- */
-export interface RequestSender extends MessageSender {
-  /**
-   * Where an answer goes, so the receiving surface's handler is handed a `reply` that reaches whoever asked.
-   * Absent for the shell's own sends — a lifecycle event, a hotkey, a navigation — and for an `OPEN_SURFACE`,
-   * which is a navigation command rather than a question.
-   *
-   * The address whole, not a ref: it is built at the door it arrived through (`deliverInWindow` in the SDK, as
-   * `askerOf` does on the bus) and carried untouched from there to the delivery. It was a ref through four
-   * hops with the channel rebuilt at the end, which read as a fact about this queue and was a guess — right
-   * only while every request in it came from a window, and silently wrong for the first that did not.
-   */
-  asker?: _Asker;
-}
-
-/** Asking for a surface: which one, whether to open it or only hand it its events, and who asked */
-export interface SurfaceRequest {
+/** Asking for a surface: which one, whether to open it or only hand it its events, and who sent those (`Message.by`) */
+export interface SurfaceRequest extends Pick<Message, 'by'> {
   entityToken?: string;
   surface: string;
   select: boolean;
-  sender: RequestSender;
-  /**
-   * Whether this send is an answer to a question rather than something a person asked for. It travels with the
-   * request because the wait is what makes it matter: a reply to a surface whose pack is still loading sits in
-   * the queue, and what tells the user about it when loading settles would be a toast nobody could act on.
-   *
-   * Set only by `reply` (`deliverInWindow`, `@apackdev/sdk/events`). Not a property of the asker: a send *to* an
-   * asker is an answer, a send *from* one is not, and both carry the same `sender`.
-   */
-  answering?: string;
-  /**
-   * The call the send itself is, so the surface's own guards can read `callOf(event)` for a request as well as
-   * for an answer. Forwarded from the envelope by `deliverInWindow`.
-   */
-  call?: string;
 }
 
 /** A request with the events the surface is to be handed, as it waits for the surface's pack to load */
@@ -130,7 +94,16 @@ export interface PaletteState {
 }
 
 /** What a choice comes to */
-export type ChosenAction = Extract<ShellEvent, { type: 'RUN_COMMAND' | 'OPEN_SURFACE' }>;
+export type ChosenAction = Extract<ShellEvent, { type: 'RUN_COMMAND' | 'OPEN_SURFACE' | 'OPEN_ATTENTION' }>;
+
+/** What a feature lists now as needing the person, or why it can't */
+export interface AttentionListed {
+  type: 'ATTENTION_LISTED';
+  /** Its ref */
+  from: string;
+  label: string;
+  update: ViewUpdate<readonly AttentionItem[]>;
+}
 
 export interface ShellContext {
   /** What can be done by name in this window: what the window does itself, then what its surfaces do */
@@ -140,6 +113,14 @@ export interface ShellContext {
   palette: PaletteState;
   /** What the person chose in the palette so far, the host's (AppState) */
   uses: Uses;
+  /** What needs the person, in the order they go through it */
+  attention: readonly WindowAttention[];
+  /** Why a feature can't say what needs the person, by its ref and as it is shown. What it said last is still listed */
+  attentionProblems: Readonly<Record<string, string>>;
+  /** Where the person went last, by its key: the next one is counted from it */
+  lastAttention: string | null;
+  /** Where they go once its feature has listed it: a notification that was clicked can have opened the window */
+  wantedAttention: string | null;
   defaultToggles: {
     canvas: boolean;
   };
@@ -212,17 +193,9 @@ export type ShellEvent =
   | { type: 'SURFACE_DECLARATIONS_CHANGED' }
   | { type: 'SELECT_SURFACE'; surface: string; historyIndex?: number }
   | { type: 'OPEN_SURFACE'; surface: string; events: SurfaceEvent[]; entityToken?: string }
-  | ({ type: 'SEND_TO_SURFACE'; surface: string; events: SurfaceEvent[]; answering?: string; call?: string } & RequestSender)
+  | { type: 'SEND_TO_SURFACE'; surface: string; events: SurfaceEvent[]; by?: string }
   /** Hands an opened surface its events, once the shell has selected it */
-  | {
-      type: 'DELIVER_SURFACE_EVENTS';
-      surface: string;
-      events: SurfaceEvent[];
-      asker?: RequestSender['asker'];
-      answering?: string;
-      call?: string;
-      entityToken?: string;
-    }
+  | { type: 'DELIVER_SURFACE_EVENTS'; surface: string; events: SurfaceEvent[]; entityToken?: string }
   | { type: 'OPEN_PALETTE'; within?: SearchSource; inPage?: boolean }
   | { type: 'CLOSE_PALETTE' }
   | { type: 'CHOOSE'; choice: PaletteChoice }
@@ -235,12 +208,18 @@ export type ShellEvent =
   | { type: 'RUN_COMMAND'; command: string; isChosen?: boolean; inPage?: boolean }
   /** Its keys were let go of */
   | { type: 'RELEASE_COMMAND'; command: string }
+  /** The person gave commands other keys, or took them back */
+  | { type: 'SHORTCUTS_CHANGED' }
+  | AttentionListed
+  /** Goes to something that needs the person, by its key */
+  | { type: 'OPEN_ATTENTION'; key: string }
+  | { type: 'OPEN_NEXT_ATTENTION' }
   | { type: 'DEFAULT_TOGGLE'; area: 'canvas' }
   | { type: 'TRAIL_CLICK'; target: string; info?: unknown }
   | { type: 'DELIVER_ENTITY'; surface: string; event: OpenEntity }
   | { type: 'NOTIFY_ERROR'; title: string; detail: string }
-  | { type: '_START_PACK_SURFACES'; packId: string; registrationId: string; surfaceIds: string[] | null }
-  | { type: '_COMMIT_PACK_FRONTEND'; packId: string; registrationId: string; surfaceIds: string[] | null }
+  | { type: '_START_PACK_SURFACES'; packId: string; registrationId: string; surfaceIds: readonly string[] | null }
+  | { type: '_COMMIT_PACK_FRONTEND'; packId: string; registrationId: string; surfaceIds: readonly string[] | null }
   | { type: '_FINISH_PACK_UNLOAD'; packId: string; activateId?: string }
   | { type: 'RESIZE_PANEL'; panel: 'canvas' | 'inspection'; size: number }
   | { type: 'TOGGLE_INSPECTION_PANEL' }
@@ -250,8 +229,8 @@ export type ShellEvent =
   | { type: 'SWITCH_SURFACE_DOWN' }
   | { type: 'NAVIGATE_BACK' }
   | { type: 'NAVIGATE_FORWARD' }
+  /** Keys that no command took, for the hotkeys that features keep among their settings */
   | { type: 'FORWARD_HOTKEY'; event: HotkeyEvent }
-  | { type: 'PROCESS_GLOBAL_HOTKEY'; hotkeyEvent: HotkeyEvent; originalEvent?: { preventDefault(): void } }
   | { type: 'HOTKEYS_RECORDING_START' }
   | { type: 'HOTKEYS_RECORDING_END' }
   // What the host's application system and pack systems send this surface; their OPEN_SURFACE arrives as

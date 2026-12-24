@@ -5,10 +5,10 @@
       :key="index"
       :title="part.title"
       :help="part.help"
-      :frame="!isCards ? 'none' : 'component' in part ? 'padded' : 'lined'"
+      :frame="!isCards ? 'none' : part.component ? 'padded' : 'lined'"
       :query="query"
     >
-      <slot v-if="'component' in part" name="part" :component="part.component" />
+      <slot v-if="part.component" name="part" :component="part.component" />
       <template v-for="row in part.rows" v-else :key="row.path.join('\n')">
         <div v-if="'heading' in row" :class="isCards && 'px-4 py-3'" :style="indentOf(row)">
           <h4 class="text-sm font-medium text-fg-muted"><Highlight :text="row.heading" :query="query" /></h4>
@@ -23,6 +23,7 @@
           :value="valueAt(held, row.path)"
           :store="(value) => store(row.path, value)"
           :reset="reset && (() => reset!(row.path))"
+          :problem="problemOf?.(row.path)"
           :pause="save && PAUSE_MS"
           :is-beside="isCards"
           :query="query"
@@ -42,7 +43,7 @@ export { startOf, type FormLayout, type JsonSchema } from './internal/schema-fie
 export function foundInForm(query: string, schema: JsonSchema, layout?: FormLayout): string[] {
   const parts = readForm(schema, layout);
   return searchForm(parts, query).flatMap((part) => {
-    if ('component' in part || (part.title && parts.includes(part))) return part.title ?? [];
+    if (part.title && parts.includes(part)) return part.title;
     return part.rows.flatMap((row) => ('field' in row ? row.field.label : []));
   });
 }
@@ -77,12 +78,14 @@ const props = withDefaults(
     save?: (path: FieldPath, value: unknown) => Promise<SettingsWriteResult>;
     /** Makes one field its default again, which a button beside each that isn't then offers */
     reset?: (path: FieldPath) => Promise<SettingsWriteResult>;
+    /** What is wrong with what a field holds that only the owner can tell: something else holds it too */
+    problemOf?: (path: FieldPath) => string | undefined;
     /** Shows only what a search finds, with its words marked */
     query?: string;
     /** `cards` for a page: each part in a frame, and a control beside its name. `plain` for a panel or a dialog */
     variant?: 'plain' | 'cards';
   }>(),
-  { variant: 'plain', layout: undefined, defaults: undefined, save: undefined, reset: undefined, query: undefined },
+  { variant: 'plain', layout: undefined, defaults: undefined, save: undefined, reset: undefined, problemOf: undefined, query: undefined },
 );
 
 const emit = defineEmits<{ 'update:modelValue': [value: Record<string, unknown>] }>();

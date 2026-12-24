@@ -8,7 +8,6 @@ import { testPacks, testPacksView } from '../../src/testing/packs.ts';
 import { getAppVersion } from '../../src/env/index.ts';
 import { createLogger, reportError } from '../../src/logger/index.ts';
 import { boundHost, unbindHost } from '../../src/runtime/host-runtime.ts';
-import { _rootEvents } from '../../src/runtime/root-events.ts';
 import { untypedCreate } from '@apackdev/sdk/ears';
 import { repository } from '@apackdev/sdk/services';
 
@@ -17,25 +16,23 @@ process.env.APACK_USER_DATA_DIR ??= os.tmpdir();
 startTestRuntime({ entityTypes: ['Memo'] });
 
 describe('the test host', () => {
-  it('binds testRootEvents as the bus untypedBroadcast and untypedTell send on, which _rootEvents is', () => {
+  it('binds testRootEvents as the bus untypedBroadcast and untypedTell send on', () => {
     const toSurfaces: unknown[] = [];
     const incoming: unknown[] = [];
-    const stop = [testRootEvents.onSurfaceSend((e) => toSurfaces.push(e)), testRootEvents.onIncoming((e) => incoming.push(e))];
+    const stop = [testRootEvents.onSurfaceSend((e) => toSurfaces.push(e)), testRootEvents.onSystemSend((e) => incoming.push(e))];
     testPacks.designations.set('flows', 'flows-system');
     try {
       untypedBroadcast('memos', { type: 'MEMO_ADDED' });
       untypedTell('memos', { type: 'ADD_MEMO' });
       untypedTell({ role: 'flows' }, { type: 'FLOW_EVENT', name: 'app.started' });
-      _rootEvents.emitIncoming({ to: 'memos', event: { type: 'PING' } });
     } finally {
       stop.forEach((unsubscribe) => unsubscribe());
       testPacks.designations.delete('flows');
     }
-    expect(toSurfaces).toEqual([{ to: 'memos', call: expect.any(String), event: { type: 'MEMO_ADDED' } }]);
+    expect(toSurfaces).toEqual([{ to: 'memos', event: { type: 'MEMO_ADDED' } }]);
     expect(incoming).toEqual([
-      { to: 'memos', call: expect.any(String), event: { type: 'ADD_MEMO' } },
-      { to: 'flows-system', call: expect.any(String), event: { type: 'FLOW_EVENT', name: 'app.started' } },
-      { to: 'memos', event: { type: 'PING' } },
+      { to: 'memos', event: { type: 'ADD_MEMO' } },
+      { to: 'flows-system', event: { type: 'FLOW_EVENT', name: 'app.started' } },
     ]);
   });
 

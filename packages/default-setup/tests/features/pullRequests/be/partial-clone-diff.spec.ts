@@ -75,7 +75,7 @@ const refusesToFetch = await (async () => {
 it.runIf(refusesToFetch)('says a file diff needs a version the clone was not given, and fetches nothing', async () => {
   const directory = await partialClone();
 
-  const asked = await app!.ask('pullRequests', { type: 'readFileDiff', directory, path: 'a.txt', baseBranch: 'HEAD~1' }, asWindow);
+  const asked = await app!.ask('pullRequests', 'readFileDiff', { directory, path: 'a.txt', baseBranch: 'HEAD~1' }, asWindow);
 
   expect(asked).toEqual({
     ok: false,
@@ -88,7 +88,8 @@ it('fetches the version a file diff needs when the window asks it to', async () 
 
   const asked = await app!.ask(
     'pullRequests',
-    { type: 'readFileDiff', directory, path: 'a.txt', baseBranch: 'HEAD~1', fetchMissing: true },
+    'readFileDiff',
+    { directory, path: 'a.txt', baseBranch: 'HEAD~1', fetchMissing: true },
     asWindow,
   );
 

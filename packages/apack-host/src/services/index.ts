@@ -6,6 +6,7 @@ import { _installProjections, type HostRuntime, type RootEvents } from '@apackde
 import { _guardBareWrites } from '@apackdev/sdk/runtime/internals';
 import type { EarsClock, EarsDatabase, EarsEngine } from '@elmdb/ears';
 import type { PackRegistry } from '../packs/registry.ts';
+import type { StopPack } from '../packs/runtime/start.ts';
 import { createAppData } from './app-data.ts';
 import { createOnboarding } from './onboarding.ts';
 import { HOST } from '../refs.ts';
@@ -43,6 +44,8 @@ export interface HostRuntimeOptions {
   transport: { rootEvents: RootEvents };
   /** The app's registered packs (`createPackRegistry()`): packs read them through the SDK, the services reset them and apply their content */
   packs: PackRegistry;
+  /** Stops a pack where its systems run: one that can't go on once the app's data was reset or replaced */
+  stopPack: StopPack;
   appVersion: string;
   /** Whether the runtime offers counting its engines' calls (`HostRuntime.diagnostics`): a development app's choice */
   countCalls?: boolean;
@@ -57,6 +60,7 @@ export function createHostRuntime({
   runHistory,
   engine: rawEngine,
   packs,
+  stopPack,
   countCalls,
   clock,
 }: HostRuntimeOptions): HostRuntime & {
@@ -94,8 +98,9 @@ export function createHostRuntime({
     history: { service: runHistoryService, database: runHistory.database, engine: runHistory.engine },
     registry: packs,
     settings,
+    stopPack,
     projections,
-    onReplaced: () => transport.rootEvents.emitIncoming({ to: HOST.bus, event: { type: 'DATA_REPLACED' } }),
+    onReplaced: () => transport.rootEvents.emitSystemSend({ to: HOST.bus, event: { type: 'DATA_REPLACED' } }),
   });
   let cancelRefresh: (() => void) | undefined;
   /** Runs once a burst of commits from elsewhere has passed. Nothing waits on this timer to catch what it throws, and an uncaught error ends the process */
@@ -136,7 +141,7 @@ export function createHostRuntime({
       }
       // Whatever the answer, since each projection reads from its own cursor
       void projections.catchUp();
-      if (changed) transport.rootEvents.emitIncoming({ to: HOST.bus, event: { type: 'DATA_CHANGED_ELSEWHERE' } });
+      if (changed) transport.rootEvents.emitSystemSend({ to: HOST.bus, event: { type: 'DATA_CHANGED_ELSEWHERE' } });
     };
     if (clock) {
       try {

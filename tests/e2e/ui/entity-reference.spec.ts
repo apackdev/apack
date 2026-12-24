@@ -23,7 +23,7 @@ test('a reference in a stored thread message opens its note in another feature',
   try {
     await app.waitForSurface('default-setup/notes');
     await app.navigate('default-setup/notes');
-    await app.send('default-setup/notes', { type: 'CREATE_NOTE', title, content: body });
+    await app.ask('default-setup/notes', 'CREATE_NOTE', { title, content: body });
     await expect
       .poll(async () => {
         noteId = await appPage.evaluate(
@@ -60,7 +60,7 @@ test('a reference in a stored thread message opens its note in another feature',
         ],
       }),
     );
-    expect(await app.ask('default-setup/threads', { type: 'import', directory })).toEqual({ ok: true, value: { count: 1, errors: [] } });
+    expect(await app.ask('default-setup/threads', 'import', { directory })).toEqual({ ok: true, value: { count: 1, errors: [] } });
     imported = true;
     const reference = appPage.locator('.reference-pill').filter({ hasText: label });
     const openMessage = async () => {
@@ -80,8 +80,8 @@ test('a reference in a stored thread message opens its note in another feature',
     await expect(canvas.getByPlaceholder('Untitled', { exact: true })).toHaveValue(title);
     await expect(canvas.locator('.tiptap')).toContainText(body);
   } finally {
-    if (imported) await app.ask('default-setup/threads', { type: 'delete', ids: [threadId] });
-    if (noteId) await app.send('default-setup/notes', { type: 'DELETE_NOTE', id: noteId });
+    if (imported) await app.ask('default-setup/threads', 'delete', { ids: [threadId] });
+    if (noteId) await app.ask('default-setup/notes', 'DELETE_NOTE', { id: noteId });
     fs.rmSync(directory, { recursive: true, force: true });
   }
 });

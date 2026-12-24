@@ -78,8 +78,7 @@ describe('what follows from a change', () => {
     expect(services.runHistory.findRuns()).toEqual([]);
 
     const listens = answered<string>(
-      await running.app!.ask('flows', {
-        type: 'add',
+      await running.app!.ask('flows', 'add', {
         document: { label: 'Listens', enabled: true, triggers: [{ id: 'on', on: { event: 'terminal.status' }, steps: [] }] },
       }),
     );

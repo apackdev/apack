@@ -16,6 +16,8 @@ import { insertConsoleLog } from '../utils/insert-console-log.ts';
 export interface TextTab {
   path: string;
   content: string;
+  /** Whether nothing can be typed into it */
+  isReadOnly?: boolean;
 }
 
 /**
@@ -122,6 +124,11 @@ function create(monaco: Monaco, element: HTMLElement) {
     { immediate: true, flush: 'post' },
   );
   watch(() => props.blame, drawBlame, { flush: 'post' });
+  watch(
+    () => tabAt(props.shown)?.isReadOnly === true,
+    (readonly) => editor.updateOptions(editorOptions({ readonly })),
+    { immediate: true },
+  );
 }
 </script>
 

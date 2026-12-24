@@ -9,6 +9,7 @@
 // And moving a terminal from a tab into the panel removed the tab without pruning the group it emptied,
 // where every other removal in this machine prunes.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { state } from '@apackdev/state';
 import type { OpenFile } from '#features/code/fe/contract.ts';
 import { startMachine } from './_support/asks.ts';
 
@@ -186,6 +187,43 @@ describe('settling a restore that did not finish', () => {
   });
 });
 
+describe('showing a terminal that needs the person', () => {
+  /** How often the shell of the window was told to show the side panel, in place of the shell */
+  const shellOf = ({ sys }: ReturnType<typeof started>) => {
+    const shown = vi.fn();
+    sys.start('host/application', state<{}, { type: 'SHOW_SIDE_PANEL' }>()({ on: { SHOW_SIDE_PANEL: () => void shown() } }));
+    return shown;
+  };
+
+  it('goes to its tab, where it has one', () => {
+    const h = started();
+    const shown = shellOf(h);
+    h.send({
+      type: 'ADD_TAB',
+      tab: { path: 'terminal:t-1', isTerminal: true, terminalInfo: { id: 't-1', title: 't-1', cwd: '/tmp' } } as never,
+    });
+    h.send({ type: 'ADD_TAB', tab: { path: '/src/b.ts', content: '', originalContent: '', modified: false } as OpenFile });
+
+    h.send({ type: 'SHOW_TERMINAL', terminalId: 't-1' });
+
+    expect(dataOf(h)).toMatchObject({ activeFilePath: 'terminal:t-1', panelTerminalId: null });
+    expect(shown).not.toHaveBeenCalled();
+  });
+
+  it('opens the panel on it otherwise, whichever terminal was there, and the side panel that is in', () => {
+    const h = started();
+    const shown = shellOf(h);
+    h.send({ type: 'SELECT_PANEL_TERMINAL', terminalId: 't-1' });
+
+    h.send({ type: 'SHOW_TERMINAL', terminalId: 't-2' });
+    expect(dataOf(h)).toMatchObject({ panelTerminalId: 't-2', panelTerminalExpanded: true });
+    expect(shown).toHaveBeenCalledOnce();
+
+    h.send({ type: 'SHOW_TERMINAL', terminalId: 't-2' });
+    expect(dataOf(h).panelTerminalExpanded, 'asked again, it stays open').toBe(true);
+  });
+});
+
 describe('moving a terminal from a tab into the panel', () => {
   it('prunes the group it emptied', () => {
     const h = started();
@@ -360,6 +398,19 @@ describe('starting over a folder', () => {
   });
 });
 
+it('searches in one folder, and in all of them for the folder that is open', async () => {
+  const h = started();
+  await startOver(h, { baseDirectory: '/work' });
+  const lookedIn = () => (h.child('search') as { data: { searchOptions: { includePattern: string } } }).data.searchOptions.includePattern;
+
+  h.send({ type: 'SEARCH_IN_FOLDER', folder: '/work/src/app' });
+  expect(dataOf(h).selectedPanel).toBe('search');
+  expect(lookedIn()).toBe('src/app/**');
+
+  h.send({ type: 'SEARCH_IN_FOLDER', folder: '/work' });
+  expect(lookedIn()).toBe('');
+});
+
 describe('asking for what the surface starts from', () => {
   it('hears the ask made last: one still under way when the directory moves is stopped, and its answer changes nothing', async () => {
     const h = started();
@@ -385,7 +436,7 @@ describe('toggling quick open', () => {
     h.send({ type: 'TOGGLE_QUICK_OPEN' });
     expect(dataOf(h).isQuickOpenVisible).toBe(true);
     expect(dataOf(h).quickOpenLoading).toBe(true);
-    const first = h.asksOf('explorer.QUICK_OPEN_SEARCH');
+    const first = h.asksOf('findFiles');
     expect(first).toHaveLength(1);
     expect(first[0]!.stopped).toBe(false);
 
@@ -393,7 +444,7 @@ describe('toggling quick open', () => {
     expect(dataOf(h).isQuickOpenVisible).toBe(false);
     expect(dataOf(h).quickOpenLoading).toBe(false);
     expect(first[0]!.stopped, 'closing quick open cancels the in-flight search').toBe(true);
-    expect(h.asksOf('explorer.QUICK_OPEN_SEARCH'), 'closing quick open must not fire a new search').toHaveLength(1);
+    expect(h.asksOf('findFiles'), 'closing quick open must not fire a new search').toHaveLength(1);
   });
 });
 

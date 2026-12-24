@@ -8,10 +8,10 @@ export interface SettingsDefinition {
   title?: string;
   description?: string;
   /**
-   * The page in parts, in this order: some of the settings by name, or a component for what the schema can't say. A setting in
-   * none of them comes last
+   * The page in parts, in this order: some of the settings by name, or a component for what the schema can't say, with the
+   * names of the settings it draws. A setting in none of them comes last
    */
-  layout?: readonly ({ title?: string; fields: readonly string[] } | { title?: string; component: string })[];
+  layout?: readonly ({ title?: string; fields: readonly string[] } | { title?: string; component: string; fields?: readonly string[] })[];
   form?: string;
   /** Owning packs and their dependents share access by default; owner restricts mutation. */
   access?: 'shared' | 'owner';

@@ -94,9 +94,9 @@ const FIRES: Record<PackRuleKey, { onFile?: [code: string, problem: string][]; e
   },
   'raw-transport': {
     onFile: [
-      ['export const send = () => _rootEvents.emitOutgoing(event);\n', 'src/f.ts:1: _rootEvents'],
-      ["import { createLink } from '@apackdev/link';\n", 'src/f.ts:1: @apackdev/link'],
-      ["import { muxTransport } from '@apackdev/link/mux';\n", 'src/f.ts:1: @apackdev/link/mux'],
+      ['export const send = () => _rootEvents().emitOutgoing(event);\n', 'src/f.ts:1: _rootEvents'],
+      ["import { dial } from '@apackdev/link';\n", 'src/f.ts:1: @apackdev/link'],
+      ["import { scheduledPair } from '@apackdev/link/testing';\n", 'src/f.ts:1: @apackdev/link/testing'],
       ['export const port = window.electronAPI.backendPort;\n', 'src/f.ts:1: electronAPI.backendPort'],
       ['export const port = electronAPI.backendPort;\n', 'src/f.ts:1: electronAPI.backendPort'],
     ],
@@ -118,9 +118,6 @@ const FIRES: Record<PackRuleKey, { onFile?: [code: string, problem: string][]; e
   // Not a file's text but the pack's own module resolution, so its case needs a whole installed package to
   // resolve against
   'source-resolution': { elsewhere: 'source-resolution' },
-  // Where the file is, which one `src/f.ts` cannot express: a feature's component offends and an extension's
-  // does not, and the second half is the one worth pinning
-  'component-sends': { elsewhere: "component-sends flags a feature's component and allows an extension's" },
   // A feature layout, which one `src/f.ts` cannot express: the offence is which feature the file is in
   'cross-feature-imports': { elsewhere: "cross-feature-imports flags another feature's frontend and allows a feature its own" },
   // The pack as a whole: which module is a contract comes from the manifest, so its case needs one
@@ -128,22 +125,6 @@ const FIRES: Record<PackRuleKey, { onFile?: [code: string, problem: string][]; e
   'repository-casts': {
     onFile: [['const memos = repository as unknown as Repositories;\n', 'src/f.ts:1: repository as unknown as Repositories']],
     elsewhere: 'repository-casts allows the generated facade, which is this cast by design',
-  },
-  // Both answers, and both spellings of the key they are written under
-  'ask-answers': {
-    onFile: [
-      ["export const done = { type: 'ASK_ANSWERED', asked: 'SAVE', answer: 1 };\n", 'src/f.ts:1: ASK_ANSWERED:'],
-      ["reply({ 'type': 'ASK_FAILED', asked: 'SAVE', failure });\n", 'src/f.ts:1: ASK_FAILED:'],
-      ["export const on = { ASK_FAILED: { actions: 'showFailure' } };\n", 'src/f.ts:1: ASK_FAILED:'],
-    ],
-    elsewhere: "ask-answers leaves a pack's tests and its reads of an answer alone",
-  },
-  'reserved-event-keys': {
-    onFile: [
-      ["export const answer = { type: 'DONE', _call: mine };\n", 'src/f.ts:1: _call:'],
-      ["export const answer = { type: 'DONE', '_call': mine };\n", 'src/f.ts:1: _call:'],
-    ],
-    elsewhere: "reserved-event-keys leaves a pack's own fields and the call verbs alone",
   },
 };
 
@@ -201,49 +182,6 @@ describe('every rule', () => {
     expect(problems(dir, 'repository-casts')).toEqual(['src/hand-written.ts:1: repository as unknown as Repositories']);
   });
 
-  /**
-   * The acceptance half, which is the half a reservation needs: a key named `_call` is refused, and every
-   * neighbouring shape a pack legitimately writes is not — a field of its own whose name merely starts with
-   * an underscore, the two verbs that ask about a call without reading it, and the test helper that builds
-   * an answer.
-   */
-  it("reserved-event-keys leaves a pack's own fields and the call verbs alone", () => {
-    const dir = completePack({
-      'src/writes-it.ts': "export const bad = { type: 'DONE', _call: mine };\n",
-      'src/own-field.ts': "export const fine = { type: 'DONE', _callCount: 2, call: 'a-name' };\n",
-      'src/asks-it.ts': 'export const mine = (event: E) => answersCall(event, pending);\n',
-      'src/settles-it.ts': 'export const settle = (p: P, event: E) => settleCall(p, event);\n',
-      'src/in-a-test.ts': "export const answer = answerTo(call, { type: 'DONE' });\n",
-    });
-    expect(problems(dir, 'reserved-event-keys')).toEqual(['src/writes-it.ts:1: _call:']);
-  });
-
-  /**
-   * Telling an answer from another event is reading one, and a spec driving an asking machine has to hand it the
-   * answers its system would: neither is an answer written in place of a system's, or a transition for one.
-   */
-  it("ask-answers leaves a pack's tests and its reads of an answer alone", () => {
-    const dir = completePack({
-      'src/reads-it.ts': "export const taken = (event: E) => event.type === 'ASK_ANSWERED';\n",
-      'tests/drives-a-machine.spec.ts': "actor.send({ type: 'ASK_ANSWERED', asked: 'SAVE', answer: 1 });\n",
-    });
-    expect(packRuleProblems(dir, ['src', 'tests']).get('ask-answers') ?? []).toEqual([]);
-  });
-
-  /**
-   * And it reaches a pack's **tests**, which is where the key is reached for at all.
-   *
-   * A pack's own code has the verbs and no reason to name the key. A spec driving a machine directly has no
-   * delivery door in front of it, so it has to synthesise what a door would write — which is `answerTo`'s
-   * job, and this is what refuses the hand-rolled alternative. `apack pack test` passes `['tests']` for the
-   * same reason, so both entry points cover the same ground.
-   */
-  it("reserved-event-keys fires in a pack's tests as well as its src", () => {
-    const dir = completePack({ 'tests/drives-a-machine.spec.ts': "actor.send({ type: 'DONE', _call: mine });\n" });
-
-    expect(packRuleProblems(dir, ['src', 'tests']).get('reserved-event-keys')).toEqual(['tests/drives-a-machine.spec.ts:1: _call:']);
-  });
-
   it('raw-transport allows unrelated backendPort accesses, other electronAPI members, and similarly named packages', () => {
     const dir = completePack({
       'src/f.ts':
@@ -264,25 +202,6 @@ describe('every rule', () => {
       'src/features/memos/fe/state.ts': "console.log('x');\n",
     });
     expect(problems(dir, 'backend-console')).toEqual(['src/features/memos/be/system.ts:1: console.log']);
-  });
-
-  /**
-   * The exclusion is half the rule, so it is half the case.
-   *
-   * A feature's component has `useState('<feature>')` and so has somewhere else to send; an extension's does not —
-   * `#generated/fe` gives it no actor type and `cross-feature-imports` refuses it the feature's own — so
-   * `sendToSurface` is the only route it has. Flagging it would leave an author told to do something the
-   * pack contract does not let them do.
-   */
-  it("component-sends flags a feature's component and allows an extension's", () => {
-    const send = "import { sendToSurface } from '#generated/events.ts';\nsendToSurface('notes', { type: 'X' });\n";
-    const dir = completePack({
-      'src/features/memos/fe/panel.vue': `<script setup lang="ts">\n${send}</script>\n`,
-      'src/extensions/blocks/display/card.vue': `<script setup lang="ts">\n${send}</script>\n`,
-      // A feature's own machine is where the send belongs, and it is not a component
-      'src/features/memos/fe/state.ts': send,
-    });
-    expect(problems(dir, 'component-sends')).toEqual(['src/features/memos/fe/panel.vue:3: sendToSurface(…)']);
   });
 
   it("cross-feature-imports flags another feature's frontend and allows a feature its own", () => {
@@ -640,17 +559,12 @@ describe('when several rules are right about one site', () => {
       'own-modules',
       'pack-own-aliases',
       'internal-package-imports',
-      // component-sends sits beside untyped-sends: both answer "which send, from where"
       // window-storage sits beside backend-console: both say which API to reach for instead of a global
       'untyped-sends',
-      'component-sends',
       'raw-transport',
       'backend-console',
       'window-storage',
       'repository-casts',
-      // ask-answers and reserved-event-keys contest nothing: no other rule reads an object's properties
-      'ask-answers',
-      'reserved-event-keys',
     ]);
   });
 });

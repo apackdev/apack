@@ -25,7 +25,6 @@ export { createShellState, type ShellState } from '../features/application/fe/ma
 export type { ShellShape } from '../features/application/fe/shell-scope.ts';
 export { withHostLast } from '../features/application/fe/surfaces.ts';
 export { surfaceNavigationItems, type SurfaceNavigationItem } from './surface-navigation.ts';
-export { notifySurfaceActor, sendToSurfaceActor, type SurfaceEventTarget } from './surface-delivery.ts';
 export { computeCrumbs, type BreadcrumbItem, type TrailSurfaceState, type UpdateData } from '../features/application/fe/trail.ts';
 export {
   computeTrail,
@@ -38,8 +37,8 @@ export {
 export type { ShellNotify, ShellOptions, ShellParams, ShellStorage } from '../features/application/fe/types.ts';
 
 // What the palette lists and searches, and what needs the person (`features/application/fe/{palette,attention.ts}`)
-export { isWaiting, type WindowAttention } from '../features/application/fe/attention.ts';
-export { type WindowCommand } from '../features/application/fe/palette/commands.ts';
+export { describeAttention, isWaiting, type WindowAttention } from '../features/application/fe/attention.ts';
+export { conflictsOf, isInitialShortcut, type WindowCommand } from '../features/application/fe/palette/commands.ts';
 export {
   COMMANDS,
   paletteGroups,
@@ -50,7 +49,7 @@ export {
 } from '../features/application/fe/palette/groups.ts';
 export { createSearch, type AskSource, type SearchSource, type SourceAnswer } from '../features/application/fe/palette/search.ts';
 export { keepSelection, moveSelection, selectRow, selectTop } from '../features/application/fe/palette/selection.ts';
-export { PALETTE_COMMAND } from '../features/application/fe/palette/handlers.ts';
+export { NEXT_ATTENTION_COMMAND, PALETTE_COMMAND, SIDE_PANEL_COMMAND } from '../features/application/fe/palette/handlers.ts';
 export { weightOf, type Uses } from '../features/application/uses.ts';
 
 // The pack-frontend loader the shell is given (`features/packs/fe/`)

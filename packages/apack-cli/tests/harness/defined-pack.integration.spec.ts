@@ -67,16 +67,16 @@ it('answers what is asked of it, and a page follows what that changed', async ()
   const app = await startApp();
   const titles = app.watchView('memos', 'titles');
   expect(await titles.next()).toMatchObject({ value: [] });
-  expect(await app.ask('memos', { type: 'add', title: 'Milk' })).toMatchObject({ ok: true });
+  expect(await app.ask('memos', 'add', { title: 'Milk' })).toMatchObject({ ok: true });
   expect(await titles.next()).toMatchObject({ value: ['- Milk'] });
-  expect(await app.ask('memos', { type: 'add', title: 'Milk' })).toMatchObject({ ok: false, failure: { kind: 'taken' } });
+  expect(await app.ask('memos', 'add', { title: 'Milk' })).toMatchObject({ ok: false, failure: { kind: 'taken' } });
   expect(titles.updates).toHaveLength(2);
 });
 
 it('reads what the user set, and starts each test with nothing of the last', async () => {
   settingsOf('memos').set({ path: ['prefix'], value: '* ' });
   const app = await startApp();
-  await app.ask('memos', { type: 'add', title: 'Bread' });
+  await app.ask('memos', 'add', { title: 'Bread' });
   expect(await app.watchView('memos', 'titles').next()).toMatchObject({ value: ['* Bread'] });
 });
 

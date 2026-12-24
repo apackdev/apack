@@ -23,8 +23,8 @@ it('provides and resets app preferences without default-setup and owns returned 
   const settings = store();
   expect(settings.get({ kind: 'app' })).toEqual(appSettingsDefinition.defaults);
   expect(untypedQuery.ids(id).pickOne(['data'])).toBeUndefined();
-  const first = settings.get<{ hotkeys: { switchSurfaceUp: { modifiers: string[] } } }>({ kind: 'app' });
-  first.hotkeys.switchSurfaceUp.modifiers.push('changed');
+  const first = settings.get<{ shortcuts: Record<string, string> }>({ kind: 'app' });
+  first.shortcuts['host/application/palette'] = 'cmd+j';
   expect(settings.get({ kind: 'app' })).toEqual(appSettingsDefinition.defaults);
   settings.set({ kind: 'app' }, ['personal', 'name'], 'Ada');
   expect(settings.getOverrides()).toEqual({ app: { personal: { name: 'Ada' } } });
@@ -32,9 +32,22 @@ it('provides and resets app preferences without default-setup and owns returned 
   expect(settings.get({ kind: 'app' })).toEqual(appSettingsDefinition.defaults);
 });
 
+it('keeps the keys of each command by its name: others, none, and those of one that isn’t there', () => {
+  const settings = store();
+  const app = { kind: 'app' } as const;
+  settings.set(app, ['shortcuts', 'host/application/palette'], 'cmd+j');
+  settings.set(app, ['shortcuts', 'core/code/save'], null);
+  settings.set(app, ['shortcuts', 'gone/board/new'], 'cmd+n');
+  settings.reset(app, ['shortcuts', 'host/application/palette']);
+  const kept = { 'core/code/save': null, 'gone/board/new': 'cmd+n' };
+  expect([settings.get(app), settings.getOverrides()]).toMatchObject([{ shortcuts: kept }, { app: { shortcuts: kept } }]);
+  settings.reset(app, ['shortcuts']);
+  expect(settings.get(app)).toEqual(appSettingsDefinition.defaults);
+});
+
 it.each([
   [['projects'], [{ name: 'Missing directories and color' }]],
-  [['hotkeys', 'switchSurfaceUp', 'modifiers'], 1],
+  [['shortcuts', 'host/application/palette'], 1],
   [['personal', 'name'], undefined],
   [['unknown'], true],
 ])('refuses invalid app writes at %j without storing them', (path, value) => {

@@ -22,7 +22,7 @@ const window = { client: 'c-main' };
 async function openApp() {
   const app = await startApp({ systems: ['threads'] });
   await app.connect();
-  return { ...app, asked: (type: string, args: object) => app.ask('threads', { type, ...args }, window) };
+  return { ...app, asked: (type: string, args: object) => app.ask('threads', type, args, window) };
 }
 
 const thread = (topic: string) => threadCommands.create({ topic, instructions: '' }).id as IdOf;
@@ -97,7 +97,7 @@ describe('what a thread says of itself', () => {
     const app = await openApp();
     const id = thread('One');
     const told: unknown[] = [];
-    onTestFinished(testRootEvents.onIncoming(({ event }) => event.type === 'FLOW_EVENT' && told.push(event)));
+    onTestFinished(testRootEvents.onSystemSend(({ event }) => event.type === 'FLOW_EVENT' && told.push(event)));
     await app.asked('update', { id, topic: 'Renamed' });
     await app.asked('update', { id, status: 'Done' });
     await app.settle();

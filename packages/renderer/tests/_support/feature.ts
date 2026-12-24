@@ -1,7 +1,6 @@
 // The backend's half of a feature, played for what a component follows and asks of it: each view and each command is a
 // function the spec gives.
-import type { AskFailure } from '@apackdev/state';
-import { _settleAsk } from '@apackdev/sdk/events';
+import type { AskFailure, PortOutcome } from '@apackdev/state';
 import type { FeClient } from '@apackdev/sdk/runtime';
 
 type AskTypes = Record<string, { args: object; answer: unknown }>;
@@ -47,21 +46,25 @@ export function fakeFeature<V, Asks extends AskTypes>({ views, commands = {} }: 
       queueMicrotask(() => followed.get(following)?.());
       return () => void followed.delete(following);
     },
-    send({ event, call }) {
-      const { type, ...args } = event;
-      // Told of an ask nobody waits for any more, which here nothing needs to know
-      if (type === 'ASK_CANCELLED') return;
-      asked.push([type, args]);
-      void answerOf(type, args).then((answer) => _settleAsk({ answering: call, event: { asked: type, ...answer } }));
+    tell: () => {},
+    ask(_feature, name, args, _progress, done) {
+      let waiting = true;
+      asked.push([name, args as object]);
+      void answerOf(name, args as object).then((outcome) => {
+        if (waiting) done(outcome);
+      });
+      return () => {
+        waiting = false;
+      };
     },
   };
-  async function answerOf(name: string, args: object) {
+  async function answerOf(name: string, args: object): Promise<PortOutcome> {
     try {
       const command = (commands as Record<string, ((args: object) => unknown) | undefined>)[name];
       if (!command) throw new Refusal('unavailable', `This spec has no command "${name}"`);
-      return { type: 'ASK_ANSWERED', answer: await command(args) };
+      return { ok: true, value: await command(args) };
     } catch (error) {
-      return { type: 'ASK_FAILED', failure: error instanceof Refusal ? error.failure : { kind: 'failed', message: String(error) } };
+      return { ok: false, failure: error instanceof Refusal ? error.failure : { kind: 'failed', message: String(error) } };
     }
   }
 

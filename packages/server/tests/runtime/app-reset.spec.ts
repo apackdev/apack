@@ -6,7 +6,6 @@ import { appState } from '@apackdev/host/app-state';
 import { HOST } from '@apackdev/host/bus';
 import { transact, untypedQuery, untypedWrite } from '@apackdev/sdk/ears';
 import { getAppVersion } from '@apackdev/sdk/env';
-import { onIncoming } from '@apackdev/sdk/events';
 import type { EARS } from '@elmdb/ears';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { startApp, type App } from '../../src/runtime/index.ts';
@@ -60,7 +59,7 @@ describe('services.appData.reset()', () => {
   // What a system holds of the rows that are gone, and what each window shows of them, goes with this
   it('tells the bus that every row was replaced', async () => {
     const announced: string[] = [];
-    const stop = onIncoming((message) => {
+    const stop = rootEvents.onSystemSend((message) => {
       if (message.event.type === 'DATA_REPLACED') announced.push(message.to);
     });
 

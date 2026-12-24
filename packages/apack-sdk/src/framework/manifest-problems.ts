@@ -155,8 +155,8 @@ function* claims({ features, settings, scripts, flows, textEditor }: PackManifes
 }
 
 function* fieldsShown(owner: string, at: string, page: SettingsManifest | undefined): Generator<[string, string]> {
-  for (const [index, part] of (page?.layout ?? []).entries()) {
-    for (const field of 'fields' in part ? part.fields : []) yield [`The setting "${field}" of ${owner} is shown`, `${at}[${index}]`];
+  for (const [index, { fields = [] }] of (page?.layout ?? []).entries()) {
+    for (const field of fields) yield [`The setting "${field}" of ${owner} is shown`, `${at}[${index}]`];
   }
 }
 

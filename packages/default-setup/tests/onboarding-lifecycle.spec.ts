@@ -35,7 +35,7 @@ it('starts once a window is there, without keys, and once across connections and
   const state = structuredClone(progress());
   await app.connect();
   await app.connect();
-  expect(await app.ask('host/settings', { type: 'resetAll' })).toMatchObject({ ok: true });
+  expect(await app.ask('host/settings', 'resetAll')).toMatchObject({ ok: true });
   await app.settle();
   expect(setups()).toHaveLength(1);
   expect(thread()).toBe(first);

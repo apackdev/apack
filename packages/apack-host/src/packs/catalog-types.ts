@@ -108,5 +108,10 @@ export interface PackCatalogSnapshot {
 /** The built text of the types that a script of each kind may name, by pack and kind */
 export type DslDefinitions = Readonly<Record<string, Readonly<Record<string, string>>>>;
 
-/** The declarations everything a window looks up is found in, whichever part of the catalog it came from */
-export type DeclaredPacks = Pick<PackCatalogSnapshot, 'native' | 'packs' | 'problems' | 'sourcePacks'>;
+/**
+ * The declarations everything a window looks up is found in, whichever part of the catalog it came from. The files of an
+ * installed build and their hashes are nothing a window asks for: `buildRevision` names the build
+ */
+export interface DeclaredPacks extends Pick<PackCatalogSnapshot, 'native' | 'problems' | 'sourcePacks'> {
+  readonly packs: readonly Omit<PackCatalogEntry, 'integrity'>[];
+}

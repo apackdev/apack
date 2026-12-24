@@ -1,5 +1,5 @@
 // Framework
-export { type HostLifecycleEvents, type SystemEvents } from './framework/index.ts';
+export type { HostLifecycleEvents } from './framework/index.ts';
 
 // Helpers
 export { safeEvents } from './helpers/index.ts';

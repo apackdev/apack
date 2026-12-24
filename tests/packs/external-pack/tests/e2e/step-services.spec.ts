@@ -6,8 +6,7 @@ test("a flow runs an external pack's step, which writes with the pack's own code
   appPage,
 }) => {
   await app.waitForSurface('memos');
-  const made = await app.ask('default-setup/flows', {
-    type: 'add',
+  const made = await app.ask('default-setup/flows', 'add', {
     document: {
       label: 'Stamp by hand',
       enabled: true,

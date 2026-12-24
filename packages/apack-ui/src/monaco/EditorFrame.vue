@@ -24,7 +24,7 @@
 </template>
 
 <script setup lang="ts">
-import { effectScope, onMounted, ref, useTemplateRef } from 'vue';
+import { effectScope, onMounted, onScopeDispose, ref, useTemplateRef } from 'vue';
 import Button from '../design/Button.vue';
 import Spinner from '../design/Spinner.vue';
 import { createCodeTabExit } from './internal/tab-exit.ts';
@@ -48,7 +48,7 @@ onMounted(async () => {
   try {
     const monaco = await loadMonaco();
     // The frame can go while Monaco loads
-    if (scope.active) scope.run(() => props.create(monaco, host.value!));
+    if (scope.active) scope.run(() => createIn(host.value!, monaco));
   } catch (error) {
     console.error('The editor could not be loaded:', error);
     failure.value = error instanceof Error ? error.message : String(error);
@@ -56,6 +56,13 @@ onMounted(async () => {
     loading.value = false;
   }
 });
+
+function createIn(element: HTMLElement, monaco: Monaco) {
+  props.create(monaco, element);
+  // For its menus and its tooltips Monaco keeps the element of an editor that is gone. Once out of the frame, that is all
+  // it keeps: the frame would bring the component it is in, and every one around that
+  onScopeDispose(() => element.remove());
+}
 
 /** What can bring an editor that failed to load: the page itself has no second try (`loadMonaco`) */
 const reloadWindow = () => window.electronAPI?.apiStatus.reload();

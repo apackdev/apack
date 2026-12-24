@@ -64,8 +64,7 @@ export function checkProjections(registration: PackRegistration, staying: readon
         const whose = reg === registration ? '' : `, which "${registration.id}" would stop keeping`;
         throw new Error(
           `Pack "${registration.id}" can't register: projection "${reg.id}/${featureId}/${name}" derives from `
-            + `"${unordered}", which keeps no change order${whose}: give "${unordered}" "changeOrder": true in the apack.json `
-            + 'of the pack that declares it',
+            + `"${unordered}", which keeps no change order${whose}: give the entity \`changeOrder: true\` in the pack that declares it`,
         );
       }
     }

@@ -45,7 +45,7 @@ async function sourceControlOverAStoppedMerge() {
 }
 type Status = { files: Array<{ path: string; status: string; conflict?: string }>; branch: string; operation?: object };
 async function status(): Promise<Status> {
-  const call = app!.ask('sourceControl', { type: 'readStatus', directory }, { client: 'c-main' });
+  const call = app!.ask('sourceControl', 'readStatus', { directory }, { client: 'c-main' });
   return (await answered(call)) as Status;
 }
 
@@ -61,7 +61,7 @@ it('tells the window what git is in the middle of and how each file is in confli
 it('gives it up when the window asks, and has nothing in progress after', async () => {
   await sourceControlOverAStoppedMerge();
 
-  await answered(app!.ask('sourceControl', { type: 'moveOperation', directory, move: 'abort' }, { client: 'c-main' }));
+  await answered(app!.ask('sourceControl', 'moveOperation', { directory, move: 'abort' }, { client: 'c-main' }));
 
   const after = await status();
   expect(after.operation).toBeUndefined();
@@ -72,7 +72,7 @@ it('gives it up when the window asks, and has nothing in progress after', async 
 it('says why when it cannot be carried on with, and leaves it in progress', async () => {
   await sourceControlOverAStoppedMerge();
 
-  const call = app!.ask('sourceControl', { type: 'moveOperation', directory, move: 'continue' }, { client: 'c-main' });
+  const call = app!.ask('sourceControl', 'moveOperation', { directory, move: 'continue' }, { client: 'c-main' });
   expect((await refused(call)).message).toMatch(/unmerged|conflict/i);
   expect((await status()).operation).toMatchObject({ kind: 'merge' });
 });

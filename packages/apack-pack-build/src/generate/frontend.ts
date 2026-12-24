@@ -25,7 +25,7 @@ import { resolveName, type FeatureRef } from '@apackdev/sdk/ids';
 /** Own features accept local IDs or qualified refs; dependencies and host features use qualified refs. */
 export type FeatureName = ${names.map((name) => `'${name}'`).join(' | ')};
 
-/** This pack's id, as \`apack.json\` declares it: what its sends stamp as \`Message.from\` */
+/** This pack's id, as \`apack.json\` declares it: the sender its sends name (\`Message.by\`) */
 export const packId = '${manifest.id}';
 
 /** The ref of a feature this pack's code names */

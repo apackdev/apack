@@ -146,8 +146,7 @@ describe('a run that nobody was looking at', () => {
     const run = engineOf([flow('A', [trigger(steps('a'))]), flow('B', [trigger(steps('b'))])], breaks);
     run.ring('one');
     await rest();
-    const [{ id }] = run.entries as [{ id: string }];
-    expect(run.failed).toEqual([{ flow: { id: 'Flow-A', label: 'A' }, trigger: 'start', error: 'No key', run: id }]);
+    expect(run.failed).toEqual([{ flow: { id: 'Flow-A', label: 'A' }, trigger: 'start', error: 'No key', run: run.entries[0]!.id }]);
   });
 
   it('is not told of when the person ran it, or stopped it', async () => {

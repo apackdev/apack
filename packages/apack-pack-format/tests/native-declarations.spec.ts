@@ -77,7 +77,7 @@ const declaration = {
   artifacts: { document: { icon: 'File', fe: 'native/document.vue' } },
   blocks: { answer: { kind: 'input', fe: 'native/answer.vue', be: 'native/block.ts#Answer' } },
   dslDefinitions: { items: 'export interface Item {}' },
-  dsl: { items: { entry: 'native/items.ts', targets: ['monaco'], prefix: 'items', globals: { item: 'Item' } } },
+  dsl: { items: { entry: 'native/items.ts', globals: { item: 'Item' } } },
 } satisfies NativePackDeclaration;
 
 describe('native declaration admission', () => {
@@ -94,7 +94,7 @@ describe('native declaration admission', () => {
     for (const contributions of [
       { artifacts: { document: { icon: 'invalid-icon' } } },
       { blocks: { answer: { kind: 'unknown' } } },
-      { dsl: { items: { entry: 'native/types.ts#Export', targets: ['monaco'] } } },
+      { dsl: { items: { entry: 'native/types.ts#Export' } } },
     ]) {
       expect(_nativePackDeclarationProblem({ id, ...contributions })).toBeTypeOf('string');
       expect(ManifestSchema.safeParse({ id, name: 'Native', version: '1.0.0', extensions: contributions }).success).toBe(false);
@@ -103,11 +103,11 @@ describe('native declaration admission', () => {
 
   it('requires compiled native text editor data and rejects definitions without a declared target', () => {
     const { dslDefinitions, ...missing } = declaration;
-    expect(_nativePackDeclarationProblem(missing)).toContain('Missing compiled Monaco');
+    expect(_nativePackDeclarationProblem(missing)).toContain('Missing compiled script definitions');
     expect(_nativePackDeclarationProblem({ ...declaration, dslDefinitions: { ...dslDefinitions, foreign: '' } })).toContain(
       'undeclared DSL "foreign"',
     );
-    expect(_nativePackDeclarationProblem({ id: 'native', dslDefinitions: {} })).toContain('no declared Monaco');
+    expect(_nativePackDeclarationProblem({ id: 'native', dslDefinitions: {} })).toContain('no declared "dsl"');
   });
 
   it('refuses impure declarations before reading accessors or normalizing prototypes', () => {
@@ -146,7 +146,7 @@ describe('native declaration admission', () => {
         name: 'full system, asks, and surface contract',
         input: {
           shell: {
-            system: { incoming: ['START', 'QUERY'], outgoing: ['DONE'], asks: { QUERY: ['NOT_FOUND'] } },
+            system: { incoming: ['START'], outgoing: ['DONE'], asks: { QUERY: ['NOT_FOUND'] } },
             surface: { receives: ['DONE'] },
           },
         },
@@ -154,7 +154,7 @@ describe('native declaration admission', () => {
       },
       {
         name: 'own __proto__ ask preserved with Object.prototype',
-        input: JSON.parse('{"shell":{"system":{"incoming":["__proto__"],"outgoing":[],"asks":{"__proto__":["FAIL"]}}}}'),
+        input: JSON.parse('{"shell":{"system":{"incoming":[],"outgoing":[],"asks":{"__proto__":["FAIL"]}}}}'),
         native: true,
       },
     ];
@@ -200,16 +200,6 @@ describe('native declaration admission', () => {
         name: 'empty ask name',
         input: { shell: { system: { incoming: ['A'], outgoing: [], asks: { '': [] } }, surface: { receives: [] } } },
         match: 'empty ask name',
-      },
-      {
-        name: 'ask not in incoming',
-        input: { shell: { system: { incoming: ['A'], outgoing: [], asks: { MISSING: [] } }, surface: { receives: [] } } },
-        match: 'among the incoming',
-      },
-      {
-        name: 'own __proto__ ask not in incoming',
-        input: JSON.parse('{"shell":{"system":{"incoming":["A"],"outgoing":[],"asks":{"__proto__":[]}}}}'),
-        match: 'among the incoming',
       },
       { name: 'bad feature id', input: { 'Bad-Id': { surface: { receives: [] } } }, match: 'Invalid event contract feature id' },
       {

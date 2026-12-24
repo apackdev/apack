@@ -1,5 +1,5 @@
 // The flows there are now, what the running packs ship under what the user made of it, and what there is to build one from.
-import { outputSchema, paramsSchema } from '@apackdev/sdk/define';
+import { outputSchema, paramsSchema, type PackStep } from '@apackdev/sdk/define';
 import { getFlowEvents, getShippedFlows, getShippedSteps } from '@apackdev/sdk/framework';
 import { query } from '#generated/ears.ts';
 import { all as scriptSummaries } from '#features/scripts/views.ts';
@@ -45,7 +45,7 @@ export function findCatalog(): FlowCatalog {
 }
 
 /** A step that a running pack added, as something to run */
-export function findPackStep(type: string): RunnableScript | undefined {
+export function findPackStep(type: PackStep['type']): RunnableScript | undefined {
   const step = getShippedSteps().get(type);
   return step && { kind: 'step', label: step.label, params: paramsSchema(step.params), run: step.run };
 }

@@ -42,7 +42,7 @@ export function stop(): void {
 }
 
 export function hear(type: string, payload?: unknown): void {
-  for (const name of [...started]) void hearIn(name, type, payload);
+  for (const name of started) void hearIn(name, type, payload);
 }
 
 function startFlow(name: string): void {

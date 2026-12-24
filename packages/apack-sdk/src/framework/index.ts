@@ -1,7 +1,6 @@
 export {
   SYSTEM_EVENT_TYPES,
   type HostLifecycleEvents,
-  type SystemEvents,
   type SystemContract,
   type StateMatchesContract,
   type SystemMatchesContract,

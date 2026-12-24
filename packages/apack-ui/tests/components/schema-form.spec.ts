@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // A form drawn from a schema: when what is written is kept, what is said about what can't be, and lists of lines
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { h, nextTick } from 'vue';
+import { h, nextTick, shallowRef } from 'vue';
 import { byRole, mountHeld, press, unmountAll } from '@apackdev/sdk/testing/fe';
 import type { SettingsWriteResult } from '@apackdev/sdk/types';
 import SchemaForm, { foundInForm } from '../../src/components/SchemaForm.vue';
@@ -335,6 +335,32 @@ describe('a form that saves by itself', () => {
     expect(document.activeElement).toBe(spin());
   });
 
+  it('has none for a default as well as anything else', async () => {
+    const none = { type: 'object', properties: { note: { type: ['string', 'null'], title: 'Note' } } };
+    const modelValue: { note: string | null } = { note: 'mine' };
+    const { props } = await mountHeld(SchemaForm, { schema: none, defaults: { note: null }, modelValue, reset: vi.fn() });
+    expect(byRole('button', 'Reset Note')).toBeTruthy();
+    props.modelValue = { note: null };
+    await answered();
+    expect(document.querySelector('button[aria-label^="Reset"]')).toBeNull();
+  });
+
+  it('says what only its owner finds wrong with a field, until it is right', async () => {
+    const problem = shallowRef<string | undefined>('The path is the same');
+    await mountHeld(SchemaForm, {
+      schema,
+      modelValue: { path: '/opt', note: '/opt' },
+      save: vi.fn(),
+      problemOf: ([name]: readonly string[]) => (name === 'note' ? problem.value : undefined),
+    });
+    expect([...document.querySelectorAll('[aria-invalid="true"]')]).toEqual([field('Note')]);
+    expect(text()).toContain('The path is the same');
+    problem.value = undefined;
+    await answered();
+    expect(document.querySelector('[aria-invalid="true"]')).toBeNull();
+    expect(text()).not.toContain('The path is the same');
+  });
+
   it('resets one with no default when it is emptied', async () => {
     const { save, reset } = await draw({ note: 'mine' });
     await type(field('Note'), '');
@@ -490,11 +516,15 @@ it('only takes away the names that something else puts there, and goes on with t
 describe('the parts of a form', () => {
   const schema = {
     type: 'object',
-    properties: { fetch: { type: 'boolean', title: 'Fetch by itself' }, preview: { type: 'boolean', title: 'Preview tabs' } },
+    properties: {
+      fetch: { type: 'boolean', title: 'Fetch by itself' },
+      preview: { type: 'boolean', title: 'Preview tabs' },
+      name: { type: 'string', title: 'Sign in as' },
+    },
   };
   const layout = [
     { title: 'Git', fields: ['fetch'] },
-    { title: 'Account', component: './account.vue' },
+    { title: 'Account', component: './account.vue', fields: ['name'] },
   ];
   const slots = { part: ({ component }: { component: string }) => h('p', `drawn by ${component}`) };
 
@@ -504,6 +534,7 @@ describe('the parts of a form', () => {
     expect(headings).toEqual(['Git', 'Account']);
     expect(text()).toContain('drawn by ./account.vue');
     expect(byRole('switch', 'Preview tabs')).toBeTruthy();
+    expect(document.querySelector('input')).toBeNull();
   });
 
   it('are only those a search finds, its words marked', async () => {
@@ -519,6 +550,7 @@ describe('the parts of a form', () => {
     ['one in no part', 'tabs', ['Preview tabs']],
     ['a part, and not what is in it', 'git', ['Git']],
     ['a part that a component draws', 'account', ['Account']],
+    ['a setting that it draws', 'sign in', ['Sign in as']],
     ['nothing', 'bookmarks', []],
   ])('are searched without being drawn, which answers %s by name', (_what, query, names) => {
     expect(foundInForm(query, schema, layout)).toEqual(names);

@@ -12,19 +12,19 @@ describe('typed backend answer refusals', () => {
       systems: ['notes', 'library', 'threads'],
     });
     try {
-      expect(await app.ask('notes', { type: 'IMPORT_NOTES', directory: emptyDir })).toMatchObject({
+      expect(await app.ask('notes', 'IMPORT_NOTES', { directory: emptyDir })).toMatchObject({
         ok: false,
         failure: { kind: 'invalid' },
       });
-      expect(await app.ask('library', { type: 'IMPORT_LIBRARY', directory: emptyDir })).toMatchObject({
+      expect(await app.ask('library', 'IMPORT_LIBRARY', { directory: emptyDir })).toMatchObject({
         ok: false,
         failure: { kind: 'invalid' },
       });
-      expect(await app.ask('threads', { type: 'import', directory: emptyDir })).toMatchObject({
+      expect(await app.ask('threads', 'import', { directory: emptyDir })).toMatchObject({
         ok: false,
         failure: { kind: 'invalid' },
       });
-      expect(await app.ask('threads', { type: 'FORK_THREAD', threadId: '', messageId: 'm-1' })).toMatchObject({
+      expect(await app.ask('threads', 'FORK_THREAD', { threadId: '', messageId: 'm-1' })).toMatchObject({
         ok: false,
         failure: { kind: 'invalid' },
       });

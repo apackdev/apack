@@ -40,7 +40,7 @@ it("answers the history with parents, and a file's history across its rename", a
   await app.send('sourceControl', { type: 'FOLDER_SHOWN', directory });
   await app.settle();
 
-  const whole = app.ask('sourceControl', { type: 'readHistory', directory }, asWindow);
+  const whole = app.ask('sourceControl', 'readHistory', { directory }, asWindow);
   const data = await answered(whole);
   expect((data as Page).commits.map(({ subject, parents }) => [subject, parents.length])).toEqual([
     ['other', 1],
@@ -48,6 +48,6 @@ it("answers the history with parents, and a file's history across its rename", a
     ['first', 0],
   ]);
 
-  const ofFile = app.ask('sourceControl', { type: 'readHistory', directory, path: 'new.txt' }, asWindow);
+  const ofFile = app.ask('sourceControl', 'readHistory', { directory, path: 'new.txt' }, asWindow);
   expect(((await answered(ofFile)) as Page).commits.map(({ subject }) => subject)).toEqual(['renamed', 'first']);
 });

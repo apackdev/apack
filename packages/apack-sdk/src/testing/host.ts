@@ -1,81 +1,20 @@
 // The app a pack's systems, services and steps reach in unit tests, in memory: what the app binds when it starts
 // (`startApp()` in packages/server/src/runtime/index.ts), minus persistence and clients.
-import { EventEmitter } from 'node:events';
 import type { SettingsAdmin } from '../services/settings.ts';
 import { bindHost, type HostRuntime } from '../runtime/host-runtime.ts';
 import type { PackRegistryView } from '../runtime/packs-view.ts';
 import { testPacksView } from './packs.ts';
-import type { RootEvents } from '../runtime/root-events.ts';
-import type { Message } from '../events/index.ts';
+import { createRootEvents, type RootEvents } from '../runtime/root-events.ts';
 import type { EarsClock, EarsDatabase, EarsEngine } from '@elmdb/ears';
-import type { LogEvent, SystemErrorEvent } from '../logger/index.ts';
+import type { SystemErrorEvent } from '../logger/index.ts';
 import { _createRunHistory, type RunHistory } from '../services/run-history.ts';
 import { _openTestRunHistory } from './run-history.ts';
 import type { OnboardingService } from '../services/onboarding.ts';
 import type { SecretMetadata, SecretProvider, SecretsAdmin } from '../services/secrets.ts';
 import { _secretRules } from '../services/secrets-rules.ts';
 
-/** The test app's root event bus: what clients (and the test) send the backend, and what it sends them */
-export interface TestRootEvents extends RootEvents {
-  emitConnected(): void;
-}
-
-class TestEventBus extends EventEmitter implements TestRootEvents {
-  private subscribe<A extends unknown[]>(name: string, callback: (...args: A) => void): () => void {
-    const listener = (...args: unknown[]) => callback(...(args as A));
-    this.on(name, listener);
-    return () => {
-      this.off(name, listener);
-    };
-  }
-
-  emitLog(event: LogEvent): void {
-    this.emit('log', event);
-  }
-  emitConnected(): void {
-    this.emit('connected');
-  }
-  /** Each listener independently, as the app's bus does: a holder that throws must not keep another's state alive */
-  emitConnectionEnded(client: string): void {
-    for (const listener of this.listeners('connection-ended')) {
-      try {
-        (listener as (client: string) => void)(client);
-      } catch {
-        /* the app logs it; a test reads the state */
-      }
-    }
-  }
-  emitIncoming(message: Message): void {
-    this.emit('incoming', message);
-  }
-  emitSurfaceSend(message: Message): void {
-    this.emit('surface-send', message);
-  }
-  emitOutgoing(message: Message): void {
-    this.emit('outgoing', message);
-  }
-  onLog(callback: (event: LogEvent) => void): () => void {
-    return this.subscribe('log', callback);
-  }
-  onConnected(callback: () => void): () => void {
-    return this.subscribe('connected', callback);
-  }
-  onConnectionEnded(callback: (client: string) => void): () => void {
-    return this.subscribe('connection-ended', callback);
-  }
-  onIncoming(callback: (message: Message) => void): () => void {
-    return this.subscribe('incoming', callback);
-  }
-  onSurfaceSend(callback: (message: Message) => void): () => void {
-    return this.subscribe('surface-send', callback);
-  }
-  onOutgoing(callback: (message: Message) => void): () => void {
-    return this.subscribe('outgoing', callback);
-  }
-}
-
-/** The in-memory app's bus (the SDK's internal `_rootEvents` once started) */
-export const testRootEvents: TestRootEvents = new TestEventBus();
+/** The test app's root event bus: what a window (and the test) sends the backend, and what it sends them */
+export const testRootEvents: RootEvents = createRootEvents();
 
 const systemErrors: SystemErrorEvent[] = [];
 

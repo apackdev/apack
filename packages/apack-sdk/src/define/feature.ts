@@ -29,13 +29,16 @@ export type FlowEvents = Readonly<Record<string, Field<object, false, boolean>>>
 /** Settings always have a value, so a field without a default isn't one, unless it may be absent */
 export type SettingFields = Readonly<Record<string, Field<unknown, true, boolean> | Field<unknown, boolean, true>>>;
 
-/** One part of a settings page: some of the fields, or a component of the pack's own for what fields can't draw */
+/**
+ * One part of a settings page: some of the fields, or a component of the pack's own for what fields can't draw. The settings
+ * such a component draws are its `fields`: the page draws them nowhere else, and a search finds the part by them
+ */
 export type SettingsPart<K extends string = string> =
   | { readonly title?: string; readonly fields: readonly K[] }
-  | { readonly title?: string; readonly component: FilePath };
+  | { readonly title?: string; readonly component: FilePath; readonly fields?: readonly K[] };
 
 /** What every surface says, whatever draws it */
-interface SurfaceText {
+interface SurfaceText<Entry extends string> {
   /** Its name in the menu and at the top of its page */
   label: string;
   icon: IconName;
@@ -46,16 +49,16 @@ interface SurfaceText {
   /** Among the icons at the bottom of the menu */
   isPinned?: boolean;
   /** What the command palette lists for it. Choosing one opens the surface, unless it works `everywhere`, and sends it the event */
-  palette?: readonly PaletteEntry[];
+  palette?: readonly PaletteEntry<Entry>[];
   options?: { readonly headerClass?: string };
 }
 
 /** A surface that is one component. The shell keeps where it is (`usePlace`), so it needs no machine */
-export interface PageSurface<Opens extends string = string> extends SurfaceText {
+export interface PageSurface<Opens extends string = string, Entry extends string = string> extends SurfaceText<Entry> {
   /** The component: `./page.vue` */
   page: FilePath;
   /** As every surface's, but none can say `when` it applies: what a page holds is its components' */
-  palette?: readonly (PaletteEntry & { readonly when?: never })[];
+  palette?: readonly (PaletteEntry<Entry> & { readonly when?: never })[];
   /**
    * The entity types it opens, from a link anywhere in the app. Each has the place named after it: with `['Prompt']`, a
    * link to a prompt goes where `place.at('Prompt')` answers its `{ id }`
@@ -64,7 +67,7 @@ export interface PageSurface<Opens extends string = string> extends SurfaceText 
 }
 
 /** A surface a machine drives. Every module here is taken by its default export */
-export interface MachineSurface<Opens extends string = string> extends SurfaceText {
+export interface MachineSurface<Opens extends string = string, Entry extends string = string> extends SurfaceText<Entry> {
   /** The surface's `@apackdev/state` machine */
   state: FilePath;
   /** What fills the page: a component, or one for each of the machine's top-level states */
@@ -84,9 +87,9 @@ export interface MachineSurface<Opens extends string = string> extends SurfaceTe
 }
 
 /** Either kind, with no part of the other: what one ignores is a mistake at the line that says it */
-type AnySurface<Opens extends string> =
-  | (PageSurface<Opens> & { [Part in Exclude<keyof MachineSurface, keyof PageSurface>]?: never })
-  | (MachineSurface<Opens> & { page?: never });
+type AnySurface<Opens extends string, Entry extends string> =
+  | (PageSurface<Opens, Entry> & { [Part in Exclude<keyof MachineSurface, keyof PageSurface>]?: never })
+  | (MachineSurface<Opens, Entry> & { page?: never });
 
 /** What the text editor's `@` menu offers of this feature, and how a link to one is drawn */
 export interface References {
@@ -133,7 +136,17 @@ function inThisFile<K extends string, T extends object>(parts: Readonly<Record<K
 type SystemValue<M> = M extends AnyState ? Value<ShapeOf<M>> : {};
 
 /** Everything a feature may be made of. Only `description` is asked for */
-export interface FeatureDefinition<E, S, V, C, M, X, Setting extends string = string, Opens extends string = string> {
+export interface FeatureDefinition<
+  E,
+  S,
+  V,
+  C,
+  M,
+  X,
+  Entry extends string = string,
+  Setting extends string = string,
+  Opens extends string = string,
+> {
   /** What it is for, in a few words */
   description: string;
   /** What it stores, by type name (`entity`). Each is exported under that name from `entities.ts`, or from this file */
@@ -179,7 +192,7 @@ export interface FeatureDefinition<E, S, V, C, M, X, Setting extends string = st
    */
   attention?(system: SystemValue<M>): readonly AttentionItem[];
   /** Its place in the app's menu, and what draws it */
-  surface?: AnySurface<Opens>;
+  surface?: AnySurface<Opens, Entry>;
   /** The part it plays for the app, which finds it by this rather than by name: `{ role: 'agents' }` */
   designation?: string;
   /** What the user's own scripts call as `services.<name>`. Code in the pack imports what it needs instead */
@@ -205,8 +218,8 @@ export interface FeatureDefinition<E, S, V, C, M, X, Setting extends string = st
 }
 
 /** A feature as it was defined. `typeof prompts` is what types everything that uses it */
-export interface Feature<E = {}, S = {}, V = {}, C = {}, M = undefined, X = {}> extends Defined {
-  readonly definition: FeatureDefinition<E, S, V, C, M, X>;
+export interface Feature<E = {}, S = {}, V = {}, C = {}, M = undefined, X = {}, Entry extends string = string> extends Defined {
+  readonly definition: FeatureDefinition<E, S, V, C, M, X, Entry>;
 }
 
 /** Any feature, where its parts are read as data */
@@ -252,10 +265,11 @@ export function defineFeature<
   S extends SettingFields = {},
   M extends AnyState | undefined = undefined,
   X extends Readonly<Record<string, unknown>> = {},
+  Entry extends string = never,
 >(
   // A settings page shows the feature's own settings, and a surface opens its own entities or the SDK's
-  definition: FeatureDefinition<E, S, V, C, M, X, keyof NoInfer<S> & string, (keyof NoInfer<E> | keyof SdkEntityShapes) & string>,
-): Feature<E, S, V, C, M, X> {
+  definition: FeatureDefinition<E, S, V, C, M, X, Entry, keyof NoInfer<S> & string, (keyof NoInfer<E> | keyof SdkEntityShapes) & string>,
+): Feature<E, S, V, C, M, X, Entry> {
   return { definition, file: definitionFile() };
 }
 
@@ -313,6 +327,11 @@ export type FeatureEvents<F> = [F] extends [Feature<infer _E, infer _S, infer _V
 
 /** A feature's views, by name */
 export type ViewsOf<F> = [F] extends [Feature<infer _E, infer _S, infer V, infer _C, infer _M, infer _X>] ? Given<V> : never;
+
+/** What its surface lists in the palette, by the `id` of each entry */
+export type PaletteIdsOf<F> = [F] extends [Feature<infer _E, infer _S, infer _V, infer _C, infer _M, infer _X, infer Entry>]
+  ? Entry
+  : never;
 
 /** What a feature gives the user's scripts, by name */
 export type ServicesOf<F> = [F] extends [Feature<infer _E, infer _S, infer _V, infer _C, infer _M, infer X>] ? X : never;

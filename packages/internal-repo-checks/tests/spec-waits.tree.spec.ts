@@ -42,13 +42,6 @@ const BARE_WAIT_BY_DESIGN: Record<string, string> = {
     'the case it serves closes the only client, so no connection remains for an event to arrive on and the '
     + "OS is the only witness left. Its sibling, where a client is still connected, awaits the broker's own "
     + '`onExit` instead',
-  'packages/apack-host/tests/bus/reply.spec.ts > after':
-    "a delay inside the handler under test — a backend system's work is I/O, so it awaits before it answers, "
-    + 'which is what makes the delivery scope load-bearing. The cases await the answer',
-  'packages/apack-host/tests/bus/delivery-is-synchronous.spec.ts > onATimer':
-    'the timer *is* the subject: what the case asserts is that a send made from one carries no sender, '
-    + 'because the delivery it was scheduled in has ended. Awaiting an event instead would remove the only '
-    + 'thing being tested',
   'packages/apack-host/tests/database/write-lock.spec.ts > waitFor':
     'polls a file lock, which has no event to subscribe to, and already deadlines naming what it waited for — '
     + 'the poll half of the rule, done properly',

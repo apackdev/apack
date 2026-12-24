@@ -33,7 +33,7 @@ describe('a shell whose integration could not be written', () => {
     const app = await startApp({ systems: ['terminal'] });
     await app.connect();
 
-    const terminal = answered<TerminalInfo>(await app.ask('terminal', { type: 'CREATE', cols: 80, rows: 24 }, { client: WINDOW }));
+    const terminal = answered<TerminalInfo>(await app.ask('terminal', 'CREATE', { cols: 80, rows: 24 }, { client: WINDOW }));
 
     expect(terminal.id, 'the terminal broker.opened').toBeTruthy();
     expect(broker.opened, 'the shell was started').toHaveLength(1);
@@ -55,7 +55,7 @@ describe('a shell whose integration could not be written', () => {
     const app = await startApp({ systems: ['terminal'] });
     await app.connect();
 
-    answered<TerminalInfo>(await app.ask('terminal', { type: 'CREATE', cols: 80, rows: 24 }, { client: WINDOW }));
+    answered<TerminalInfo>(await app.ask('terminal', 'CREATE', { cols: 80, rows: 24 }, { client: WINDOW }));
 
     expect(fs.readdirSync(integrationDirectory()), 'the rc file was written').not.toHaveLength(0);
     const arranged = (broker.opened[0]!.options.args?.length ?? 0) > 0 || Object.keys(broker.opened[0]!.options.env ?? {}).length > 0;

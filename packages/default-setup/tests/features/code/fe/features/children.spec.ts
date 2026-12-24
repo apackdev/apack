@@ -8,9 +8,6 @@ vi.mock('#features/code/fe/utils/terminal-pool.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('#features/code/fe/utils/terminal-pool.ts')>()),
   terminalPool: { dispose: vi.fn(), syncProcesses: vi.fn(), disposeAll: vi.fn(), setCopyOnSelect: vi.fn(), setViewSettings: vi.fn() },
 }));
-vi.mock('#features/code/fe/utils/terminal-events.ts', () => ({
-  terminalEventBus: { emit: vi.fn(), clearOutput: vi.fn(), prunePersistedOutputs: vi.fn() },
-}));
 
 const codeState = (await import('#features/code/fe/state.ts')).default;
 
@@ -48,11 +45,7 @@ it('starts all six panel children natively and routes child asks through the sys
   const searchHandle = h.childHandle('search');
   (h.sys.send as (to: unknown, ev: unknown) => void)(searchHandle, { type: 'search.START', query: 'needle' });
 
-  expect(h.latestAsk('search.SEARCH_FILES').event).toMatchObject({
-    type: 'search.SEARCH_FILES',
-    path: '/work',
-    query: 'needle',
-  });
+  expect(h.latestAsk('searchFiles').event).toMatchObject({ folder: '/work', query: 'needle' });
   const search = h.child('search') as { at: string; data: { searchQuery: string } };
   expect(search.at).toBe('searching');
   expect(search.data.searchQuery).toBe('needle');
@@ -108,14 +101,14 @@ it('takes no news of the repository of a folder it does not show', async () => {
 it('opens a file another surface asks for in the explorer, wherever on the disk it is', async () => {
   const h = await startedOnPullRequests();
   h.send({ type: 'explorer.OPEN_FILE', path: '/elsewhere/run.py' });
-  expect(h.latestAsk('explorer.READ_FILE').event).toMatchObject({ path: '/elsewhere/run.py' });
+  expect(h.latestAsk('readFile').event).toMatchObject({ path: '/elsewhere/run.py' });
   expect(panels().selectedPanel).toBe('explorer');
 });
 
 it('takes a file opened from a pull request to the explorer, with the pull request a step back', async () => {
   const h = await startedOnPullRequests();
   h.send({ type: 'PR_OPEN_FILE', path: 'packages/app/a.ts', checkoutOf: '/work' });
-  expect(h.latestAsk('explorer.READ_FILE').event).toMatchObject({ path: 'packages/app/a.ts', checkoutOf: '/work' });
+  expect(h.latestAsk('readFile').event).toMatchObject({ path: 'packages/app/a.ts', checkoutOf: '/work' });
   expect(panels().selectedPanel).toBe('explorer');
 
   h.send({ type: 'NAVIGATE_BACK' });

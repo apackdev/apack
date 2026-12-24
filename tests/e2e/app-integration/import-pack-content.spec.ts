@@ -55,7 +55,7 @@ test('previews a compiled content directory by its content.json and imports the 
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-import-content-'));
   try {
     const directory = await compileContent(work);
-    expect(await app.ask('host/packs', { type: 'previewContent', directory })).toEqual({
+    expect(await app.ask('host/packs', 'previewContent', { directory })).toEqual({
       ok: true,
       value: expect.objectContaining({
         content: {
@@ -67,7 +67,7 @@ test('previews a compiled content directory by its content.json and imports the 
     });
 
     const importContent = (mode?: string) =>
-      app.ask('host/packs', { type: 'importContent', directory, include: { commands: null, notes: [`E2E Plan ${RUN}`] }, mode });
+      app.ask('host/packs', 'importContent', { directory, include: { commands: null, notes: [`E2E Plan ${RUN}`] }, mode });
     expect(await importContent()).toMatchObject({
       ok: true,
       value: {

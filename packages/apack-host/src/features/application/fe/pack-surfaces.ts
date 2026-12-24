@@ -1,17 +1,33 @@
 // The surfaces packs bring: running the frontend loader as the connection comes and goes, taking a pack's surfaces in,
 // replacing and removing them, and settling the requests that waited for one.
+import type { AppSettingsPage } from '@apackdev/sdk/fe';
 import { splitRef } from '@apackdev/sdk/ids';
+import { HOST } from '../../../refs.ts';
+import { attentionLeft } from './attention.ts';
 import { offered } from './palette/handlers.ts';
 import { packFrontendsPending, type ShellHandlers, type ShellScope } from './shell-scope.ts';
 import { askedAgain } from './surface-requests.ts';
-import { withHostLast } from './surfaces.ts';
+import { firstShown, isHostSurface, withHostLast } from './surfaces.ts';
 import type { ShellContext, WaitingRequest } from './types.ts';
 
-export const packSurfaceHandlers = ({ catalog, currentSurface, defaultSurfaceId, unavailable, refuse }: ShellScope) =>
+export const packSurfaceHandlers = ({
+  packs,
+  catalog,
+  settings,
+  currentSurface,
+  defaultSurfaceId,
+  unavailable,
+  refuse,
+  mayWelcome,
+}: ShellScope) =>
   ({
     SURFACE_DECLARATIONS_CHANGED: (_event, { data, raise, tell, child }) => {
       const claimed = defaultSurfaceId(data);
-      const patch: Partial<ShellContext> = { defaultSurfaceId: claimed, ...offered(catalog) };
+      const patch: Partial<ShellContext> = {
+        defaultSurfaceId: claimed,
+        ...offered({ catalog, settings }),
+        ...attentionLeft(data, catalog),
+      };
       if (data.wantsDefaultSurface && !data.pendingSurfaceId && claimed) {
         raise({ type: 'SELECT_SURFACE_BY_SHELL', surface: claimed });
       }
@@ -101,6 +117,16 @@ export const packSurfaceHandlers = ({ catalog, currentSurface, defaultSurfaceId,
       } else {
         patch.packLoadRunning = false;
         tell(child('packLoader'), { type: 'STOP' });
+        // Outside onboarding nothing takes it
+        if (!mayWelcome({ ...data, ...patch })) raise({ type: 'ONBOARDING_COMPLETE' });
+        // Where no pack brought a surface the window opened with Settings, whose page of the packs says why none runs
+        const isBare = packs.getRegisteredSurfaces().every(({ id }) => isHostSurface(id));
+        if (!data.packFrontendsLoaded && isBare && data.activeSurfaceId === HOST.settings) {
+          tell(
+            { peer: 'shellDeliver' },
+            { type: 'DELIVER', ref: HOST.settings, event: { type: 'PAGE.OPEN', page: 'packs' satisfies AppSettingsPage } },
+          );
+        }
         // Loading has settled: a surface still asked for is one no loaded pack provides
         if (data.awaitingSurface.length > 0 && catalog.status() !== 'loading') {
           const refused = data.awaitingSurface;
@@ -150,7 +176,7 @@ export const packSurfaceHandlers = ({ catalog, currentSurface, defaultSurfaceId,
       }
 
       if (newSurfaceIds.length > 0) {
-        // Start new surfaces in `sys` before committing `data.surfaceIds` so every subscriber sees running states.
+        // They run before the shell lists them, so whoever reads the list finds each running
         tell(
           { peer: 'shellLifecycle' },
           {
@@ -202,7 +228,7 @@ export const packSurfaceHandlers = ({ catalog, currentSurface, defaultSurfaceId,
       const activeSurfaceId = replacingActive
         ? newSurfaceIds.includes(data.activeSurfaceId)
           ? data.activeSurfaceId
-          : surfaceIds[0]
+          : firstShown({ packs, catalog }, surfaceIds, data.surfaceVisibility)
         : data.activeSurfaceId;
 
       const surfaceGenerations: Record<string, number> = { ...data.surfaceGenerations };
@@ -226,28 +252,10 @@ export const packSurfaceHandlers = ({ catalog, currentSurface, defaultSurfaceId,
         ...(activeSurfaceId ? { activeSurfaceId } : {}),
       };
 
+      if (replacingActive && activeSurfaceId) {
+        tell({ peer: 'shellDeliver' }, { type: 'DELIVER', ref: activeSurfaceId, event: { type: 'SURFACE_ACTIVATED' } });
+      }
       if (newSurfaceIds.length > 0) {
-        const ownsAppLayout = data.ownsLastActiveSurface;
-        for (const id of newSurfaceIds) {
-          tell(
-            { peer: 'shellDeliver' },
-            {
-              type: 'DELIVER',
-              ref: id,
-              event: { type: 'SURFACE_STARTED', ownsAppLayout },
-            },
-          );
-        }
-        if (replacingActive && activeSurfaceId) {
-          tell(
-            { peer: 'shellDeliver' },
-            {
-              type: 'DELIVER',
-              ref: activeSurfaceId,
-              event: { type: 'SURFACE_ACTIVATED' },
-            },
-          );
-        }
         const added = new Set<string>(newSurfaceIds);
         if (claimed && added.has(claimed)) {
           patch.wantsDefaultSurface = false;
@@ -264,15 +272,6 @@ export const packSurfaceHandlers = ({ catalog, currentSurface, defaultSurfaceId,
           patch.awaitingSurface = data.awaitingSurface.filter((work) => !added.has(work.surface));
           for (const request of arrived) raise(askedAgain(request));
         }
-      } else if (replacingActive && activeSurfaceId) {
-        tell(
-          { peer: 'shellDeliver' },
-          {
-            type: 'DELIVER',
-            ref: activeSurfaceId,
-            event: { type: 'SURFACE_ACTIVATED' },
-          },
-        );
       }
 
       if (packSurfaceIds !== null && data.busSubscribed) {
@@ -310,7 +309,9 @@ export const packSurfaceHandlers = ({ catalog, currentSurface, defaultSurfaceId,
       }
 
       const needsNavigate = removeSet.has(data.activeSurfaceId);
-      const activeSurfaceId = needsNavigate ? (remaining[0] ?? data.activeSurfaceId) : data.activeSurfaceId;
+      const activeSurfaceId = needsNavigate
+        ? (firstShown({ packs, catalog }, remaining, surfaceVisibility) ?? data.activeSurfaceId)
+        : data.activeSurfaceId;
 
       patch.surfaceIds = remaining;
       patch.surfaceVisibility = surfaceVisibility;

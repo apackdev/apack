@@ -88,7 +88,7 @@ function fixture(): PackManifest {
       },
     },
     extensions: {
-      dsl: { action: { entry: 'src/defs/action.ts', prefix: '@', targets: ['monaco'], globals: { memos: 'NoteDTO' } } },
+      dsl: { action: { entry: 'src/defs/action.ts', globals: { memos: 'NoteDTO' } } },
     },
   };
 }

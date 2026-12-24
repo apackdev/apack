@@ -265,12 +265,12 @@ describe('accepted service bindings', () => {
     const send = (action.emitter as { tell(to: { role: string }, event: { type: string }): void }).tell;
     const messages: unknown[] = [];
     const logs: unknown[] = [];
-    const stops = [testRootEvents.onIncoming((message) => messages.push(message)), testRootEvents.onLog((event) => logs.push(event))];
+    const stops = [testRootEvents.onSystemSend((message) => messages.push(message)), testRootEvents.onLog((event) => logs.push(event))];
     try {
       log('Hello');
       send({ role: 'mail' }, { type: 'RUN' });
       expect(logs).toContainEqual(expect.objectContaining({ source: 'action:Example', message: 'Hello' }));
-      expect(messages).toContainEqual(expect.objectContaining({ from: 'consumer', via: 'action:Example', event: { type: 'RUN' } }));
+      expect(messages).toContainEqual(expect.objectContaining({ by: 'consumer (action:Example)', event: { type: 'RUN' } }));
       packs.unregisterPack('consumer');
       expect(() => log('Late')).toThrow('revoked');
       expect(() => send({ role: 'mail' }, { type: 'LATE' })).toThrow('revoked');

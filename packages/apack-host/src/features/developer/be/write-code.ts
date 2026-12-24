@@ -16,7 +16,7 @@ export async function writeCode(
   { refuse, signal }: Pick<CommandScope<'no-answer'>, 'refuse' | 'signal'>,
 ): Promise<string> {
   if (!hasDesignation('agents')) throw refuse('no-answer', 'There is no agent to ask: the pack that has them is off.');
-  const answered = await untypedAsk(getDesignated('agents'), { type: 'ask', system: instructionsFor(kind), text: words }, { signal });
+  const answered = await untypedAsk(getDesignated('agents'), 'ask', { system: instructionsFor(kind), text: words }, { signal });
   if (!answered.ok) throw refuse('no-answer', answered.failure.message);
   const code = withoutFence(String(answered.value));
   if (!code) throw refuse('no-answer', 'The answer had no code in it.');

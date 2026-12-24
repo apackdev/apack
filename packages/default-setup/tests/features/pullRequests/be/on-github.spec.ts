@@ -66,23 +66,20 @@ async function pullRequestsOf(
 }
 
 /** The answer to one ask of a window's, which has to be answered rather than refused */
-const answered = async (
-  running: NonNullable<typeof app>,
-  event: { type: string; [key: string]: unknown },
-): Promise<Record<string, any>> => {
-  const outcome = await running.ask('pullRequests', { ...event, directory }, asWindow);
-  if (!outcome.ok) throw new Error(`${event.type} was refused: ${outcome.failure.message}`);
+const answered = async (running: NonNullable<typeof app>, name: string, args?: object): Promise<Record<string, any>> => {
+  const outcome = await running.ask('pullRequests', name, { ...args, directory }, asWindow);
+  if (!outcome.ok) throw new Error(`${name} was refused: ${outcome.failure.message}`);
   return outcome.value as Record<string, any>;
 };
 
 /** Why one ask of a window's was refused, which has to be refused */
-const refusal = async (running: NonNullable<typeof app>, event: { type: string; [key: string]: unknown }) => {
-  const outcome = await running.ask('pullRequests', { ...event, directory }, asWindow);
-  if (outcome.ok) throw new Error(`${event.type} was answered, not refused`);
+const refusal = async (running: NonNullable<typeof app>, name: string, args?: object) => {
+  const outcome = await running.ask('pullRequests', name, { ...args, directory }, asWindow);
+  if (outcome.ok) throw new Error(`${name} was answered, not refused`);
   return outcome.failure;
 };
 
-const access = (running: NonNullable<typeof app>) => answered(running, { type: 'checkAccess' });
+const access = (running: NonNullable<typeof app>) => answered(running, 'checkAccess');
 
 const repositoryAnswer = { body: { data: { repository: { pullRequests: { totalCount: 1 } } } } };
 
@@ -114,14 +111,14 @@ it("opens a pull request from the checkout's branch, and reads one's details wit
     ],
   });
 
-  const created = await answered(running, { type: 'create', title: 'Add the thing', body: 'It adds the thing.' });
+  const created = await answered(running, 'create', { title: 'Add the thing', body: 'It adds the thing.' });
   expect(created).toMatchObject({ number: 7, headRefName: 'feature/thing' });
   expect(requests.find((request) => request.path === '/repos/octo/repo/pulls')?.body).toMatchObject({
     head: 'feature/thing',
     base: 'main',
   });
 
-  const details = await answered(running, { type: 'readDetails', number: 7 });
+  const details = await answered(running, 'readDetails', { number: 7 });
   expect(details).toMatchObject({
     pr: { number: 7, mergeable: 'MERGEABLE' },
     comments: [{ body: 'Looks good', author: { login: 'hubot' } }],
@@ -130,17 +127,17 @@ it("opens a pull request from the checkout's branch, and reads one's details wit
 
 it('says why the pull requests could not be read, rather than that there are none', async () => {
   const signedOut = await pullRequestsOf(onStandIn(), {}, { signedIn: false });
-  expect(await refusal(signedOut.app, { type: 'list', state: 'open' })).toMatchObject({ reason: 'signed-out' });
-  expect(await refusal(signedOut.app, { type: 'findForBranch' })).toMatchObject({ reason: 'signed-out' });
+  expect(await refusal(signedOut.app, 'list', { state: 'open' })).toMatchObject({ reason: 'signed-out' });
+  expect(await refusal(signedOut.app, 'findForBranch')).toMatchObject({ reason: 'signed-out' });
   await signedOut.app.stop();
   app = undefined;
 
   const refused = await pullRequestsOf(onStandIn(), { graphql: [['pullRequests(', { status: 502, body: { message: 'Server Error' } }]] });
-  expect(await refusal(refused.app, { type: 'list', state: 'open' })).toMatchObject({
+  expect(await refusal(refused.app, 'list', { state: 'open' })).toMatchObject({
     reason: 'failed',
     message: expect.stringContaining('Server Error'),
   });
-  expect(await refusal(refused.app, { type: 'findForBranch' })).toMatchObject({ reason: 'failed' });
+  expect(await refusal(refused.app, 'findForBranch')).toMatchObject({ reason: 'failed' });
 });
 
 it('opens no pull request from a detached HEAD, and opens one from a branch under the name it has on the remote', async () => {
@@ -151,10 +148,10 @@ it('opens no pull request from a detached HEAD, and opens one from a branch unde
     { rest: { 'POST /repos/octo/repo/pulls': created } },
     { prepare: (directory) => git(directory, 'checkout', '--quiet', '--detach') },
   );
-  expect(await refusal(detached.app, { type: 'create', title: 'Add the thing', body: '' })).toMatchObject({
+  expect(await refusal(detached.app, 'create', { title: 'Add the thing', body: '' })).toMatchObject({
     message: expect.stringContaining('detached HEAD'),
   });
-  expect(await answered(detached.app, { type: 'findForBranch' })).toBeNull();
+  expect(await answered(detached.app, 'findForBranch')).toBeNull();
   expect(detached.requests, 'GitHub is asked nothing of a branch named HEAD').toEqual([]);
   await detached.app.stop();
   app = undefined;
@@ -177,7 +174,7 @@ it('opens no pull request from a detached HEAD, and opens one from a branch unde
       },
     },
   );
-  await answered(renamed.app, { type: 'create', title: 'Add the thing', body: '' });
+  await answered(renamed.app, 'create', { title: 'Add the thing', body: '' });
   expect(renamed.requests.find((request) => request.path === '/repos/octo/repo/pulls')?.body).toMatchObject({ head: 'feature/thing' });
 });
 
@@ -201,10 +198,10 @@ it('carries the description and each comment as written beside them as shown, wi
   web = running.web;
   const shown = '![shot](https://objects.example/signed)';
 
-  const details = await answered(running.app, { type: 'readDetails', number: 7 });
+  const details = await answered(running.app, 'readDetails', { number: 7 });
   expect(details.pr).toMatchObject({ body: shown, rawBody: written() });
   expect(details.comments[0]).toMatchObject({ body: shown, rawBody: written() });
-  expect((await answered(running.app, { type: 'readComments', number: 7 }))[0]).toMatchObject({
+  expect((await answered(running.app, 'readComments', { number: 7 }))[0]).toMatchObject({
     body: shown,
     rawBody: written(),
   });
@@ -227,13 +224,13 @@ it("deletes a pull request's branch through GitHub only where it is this reposit
   });
   const deletes = () => requests.filter((request) => request.method === 'DELETE');
 
-  expect(await refusal(running, { type: 'deleteBranch', number: 7 })).toMatchObject({ message: expect.stringContaining('fork') });
+  expect(await refusal(running, 'deleteBranch', { number: 7 })).toMatchObject({ message: expect.stringContaining('fork') });
   head = { headRefName: 'feature/thing', headRepository: ours };
-  expect(await refusal(running, { type: 'deleteBranch', number: 7 })).toMatchObject({ message: expect.stringContaining('#9') });
+  expect(await refusal(running, 'deleteBranch', { number: 7 })).toMatchObject({ message: expect.stringContaining('#9') });
   expect(deletes()).toEqual([]);
 
   others = [];
-  await answered(running, { type: 'deleteBranch', number: 7 });
+  await answered(running, 'deleteBranch', { number: 7 });
   expect(deletes().map((request) => request.path)).toEqual(['/repos/octo/repo/git/refs/heads/feature/thing']);
 });
 
@@ -260,7 +257,7 @@ it('asks once for a sign-in that cannot be read, for every git run and GitHub as
   const { app: running } = await pullRequestsOf(onStandIn(), { graphql: [['pullRequests(first: 0)', repositoryAnswer]] });
 
   for (let i = 0; i < 3; i++) expect(await access(running)).toMatchObject({ access: 'signed-out' });
-  expect(await running.ask('sourceControl', { type: 'readStatus', directory }, asWindow)).toMatchObject({ ok: true });
+  expect(await running.ask('sourceControl', 'readStatus', { directory }, asWindow)).toMatchObject({ ok: true });
   expect(reads).toBe(1);
 
   isReadable = true;
@@ -328,18 +325,18 @@ it("works from a fork on its parent's pull requests: listed and opened there, th
   });
   await git(directory, 'remote', 'add', 'upstream', `${web}/OCTO/repo.git`);
 
-  const listed = await answered(running, { type: 'list', state: 'open' });
+  const listed = await answered(running, 'list', { state: 'open' });
   expect(listed).toMatchObject({ prs: [{ number: 6, headInRemote: true }], next: null });
   expect(requests.find((request) => String(request.body?.query).includes('pullRequests(states:'))?.body.variables).toMatchObject({
     owner: 'octo',
     name: 'repo',
   });
 
-  expect(await answered(running, { type: 'findForBranch' }), "the parent's own branch of the name is not the fork's").toMatchObject({
+  expect(await answered(running, 'findForBranch'), "the parent's own branch of the name is not the fork's").toMatchObject({
     number: 6,
   });
 
-  await answered(running, { type: 'create', title: 'Add the thing', body: '' });
+  await answered(running, 'create', { title: 'Add the thing', body: '' });
   expect(requests.find((request) => request.path === '/repos/octo/repo/pulls')?.body).toMatchObject({
     head: 'someone:feature/thing',
     base: 'main',
@@ -347,11 +344,11 @@ it("works from a fork on its parent's pull requests: listed and opened there, th
 
   // A pull request's changes are fetched from the remote naming the parent, in whatever case it names it. The
   // stand-in is no git server, so the fetch fails, and git says where it went
-  const diff = { type: 'readBranchDiff', baseBranch: 'main', headBranch: 'other', prNumber: 6 };
-  expect(await refusal(running, diff)).toMatchObject({ message: expect.stringContaining('/OCTO/repo.git') });
+  const difference = () => refusal(running, 'readBranchDiff', { baseBranch: 'main', headBranch: 'other', prNumber: 6 });
+  expect(await difference()).toMatchObject({ message: expect.stringContaining('/OCTO/repo.git') });
   // and without one, they are not read from the fork's copy of its base, which may be behind
   await git(directory, 'remote', 'remove', 'upstream');
-  expect(await refusal(running, diff)).toMatchObject({ message: expect.stringContaining(`git remote add upstream ${web}/octo/repo.git`) });
+  expect(await difference()).toMatchObject({ message: expect.stringContaining(`git remote add upstream ${web}/octo/repo.git`) });
 });
 
 it('asks what a repository is a fork of once while its checkout is shown, again where asking failed, and again under another sign-in', async () => {
@@ -451,19 +448,19 @@ it.skipIf(process.platform === 'win32')(
         () => null,
       );
 
-    expect(await answered(running, { type: 'checkout', number: 8 })).toEqual({ branch: 'topic', checkout: 'created' });
+    expect(await answered(running, 'checkout', { number: 8 })).toEqual({ branch: 'topic', checkout: 'created' });
     expect(await branch()).toBe('topic');
     expect(await follows('topic')).toBe('origin/topic');
     expect(fs.existsSync(path.join(directory, 'ours.txt'))).toBe(true);
 
-    expect(await answered(running, { type: 'checkout', number: 9 })).toEqual({ branch: 'pr/9', checkout: 'created' });
+    expect(await answered(running, 'checkout', { number: 9 })).toEqual({ branch: 'pr/9', checkout: 'created' });
     expect(await branch()).toBe('pr/9');
     expect(await follows('pr/9'), "a fork's branch follows nothing here").toBeNull();
     expect(fs.existsSync(path.join(directory, 'theirs.txt'))).toBe(true);
 
     await proposes('more.txt', 'refs/pull/9/head');
     await git(directory, 'checkout', '--quiet', 'main');
-    expect((await answered(running, { type: 'checkout', number: 9 })).checkout).toBe('fast-forwarded');
+    expect((await answered(running, 'checkout', { number: 9 })).checkout).toBe('fast-forwarded');
     expect(fs.existsSync(path.join(directory, 'more.txt'))).toBe(true);
   },
 );
@@ -483,7 +480,7 @@ it('stamps PRDetails.fetchedAt after fetchPRDetailsSettled completes rather than
         ],
       ],
     });
-    const details = (await answered(running, { type: 'readDetails', number: 12 })) as { fetchedAt: number };
+    const details = (await answered(running, 'readDetails', { number: 12 })) as { fetchedAt: number };
     expect(details.fetchedAt).toBe(25_000);
   } finally {
     nowSpy.mockRestore();

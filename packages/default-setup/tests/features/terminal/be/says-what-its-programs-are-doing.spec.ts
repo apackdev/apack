@@ -19,7 +19,7 @@ stopsAfterEach();
 
 const listed = async (terminalId: string) => {
   const terminals = answered<Array<{ id: string; statuses?: TerminalStatus[] }>>(
-    await running.app!.ask('terminal', { type: 'LIST' }, { client: WINDOW }),
+    await running.app!.ask('terminal', 'LIST', {}, { client: WINDOW }),
   );
   return terminals.find((terminal) => terminal.id === terminalId);
 };
@@ -94,7 +94,7 @@ describe("what a terminal's programs say they are doing", () => {
       expect.objectContaining({ id: 'build', state: 'done' }),
     ]);
 
-    answered(await running.app!.ask('terminal', { type: 'RESTART', terminalId }, { client: WINDOW }));
+    answered(await running.app!.ask('terminal', 'RESTART', { terminalId }, { client: WINDOW }));
     await running.app!.nextEmit('code', 'terminal.RESTARTED');
     expect(await listed(terminalId), 'the new shell has said nothing').not.toHaveProperty('statuses');
   });

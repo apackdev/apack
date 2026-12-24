@@ -42,8 +42,8 @@ describe('publishing a session', () => {
   });
 
   /**
-   * The port is unauthenticated control of the renderer, and the renderer holds the app's API token. So the
-   * file is discoverable by the user and by nothing else — the posture the app's own `api-token` file has.
+   * The port is unauthenticated control of the renderer, and the renderer holds a port to the backend. So the
+   * file is discoverable by the user and by nothing else — the posture the app's own `api-runtime.json` has.
    */
   it('is readable only by its owner', () => {
     publishSession(session());
@@ -213,7 +213,7 @@ describe('the debug port for a launch', () => {
 /**
  * **The one gate between this design and an open port on a user's app.**
  *
- * `--remote-debugging-port` is unauthenticated control of the renderer, which holds the app's API token, so
+ * `--remote-debugging-port` is unauthenticated control of the renderer, which holds a port to the backend, so
  * its subject is input and it needs cases that fire: `development` is the only answer that gets a port.
  *
  * It lives here because **two** launchers need it, which is the whole reason it is a function. `apack pack dev`

@@ -1,4 +1,5 @@
 import { defineFeature } from '@apackdev/sdk/define';
+import { attentionOf } from './be/attention.ts';
 import { terminalSystem } from './be/system.ts';
 import { Terminal } from './entities.ts';
 import { flowEvents } from './flow-events.ts';
@@ -8,4 +9,5 @@ export const terminal = defineFeature({
   entities: { Terminal },
   system: terminalSystem,
   flowEvents,
+  attention: ({ data }) => attentionOf(data.terminals),
 });

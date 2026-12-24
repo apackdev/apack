@@ -98,7 +98,7 @@ it('captures every metadata container while retaining machines, components and c
     appExtensions: { welcome: 'native/welcome.vue' },
     artifacts: { card: { icon: 'Box', fe: 'native/card.vue' } },
     blocks: { answer: { fe: 'native/answer.vue' } },
-    dsl: { items: { entry: 'native/types.ts', targets: ['monaco'], prefix: 'items', globals: { item: 'Item' } } },
+    dsl: { items: { entry: 'native/types.ts', globals: { item: 'Item' } } },
     dslDefinitions: { items: 'initial' },
   };
   const registry = createFePackRegistry();

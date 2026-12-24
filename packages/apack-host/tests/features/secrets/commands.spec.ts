@@ -105,7 +105,7 @@ it('says there is no credential store, so the user can allow keeping keys withou
 
 it('tells every system that takes it that keys changed, whoever changed them, and never a value', async () => {
   const told: unknown[] = [];
-  const stopHearing = testRootEvents.onIncoming((message) => told.push(message));
+  const stopHearing = testRootEvents.onSystemSend((message) => told.push(message));
   const stopForwarding = forwardSecretsChanges(registry);
   try {
     await host.ask('secrets', 'add', { provider: 'openai', label: 'Work', value: KEY });

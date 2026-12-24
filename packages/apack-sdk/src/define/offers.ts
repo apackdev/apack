@@ -14,8 +14,9 @@ export interface OpenEvent {
 }
 
 /** Something a surface does, by name: from the palette, or by its shortcut */
-export interface PaletteEntry {
-  readonly id: string;
+export interface PaletteEntry<Id extends string = string> {
+  /** `useFeature(…).shortcuts` has the keys it has now under this name */
+  readonly id: Id;
   /** What it does, as it is listed: `New page` */
   readonly title: string;
   /**

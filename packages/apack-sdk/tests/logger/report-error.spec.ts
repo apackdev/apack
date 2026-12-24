@@ -1,8 +1,5 @@
-// reportError and createLogger on the test host: what a system or a script reports reaches the log and the user.
-//
-// Its sends carry `via` and no `from`. A report is made on behalf of whoever called `reportError`, and what it is
-// told about that caller is a source (`'bus'`, `'notes'`) — the same string its logger is named, and never a
-// pack. So `via` names it and `from` stays the pack's alone, which is the whole of why the envelope has two fields.
+// reportError and createLogger on the test host: what a system or a script reports reaches the log and the user. A report says
+// it is by the source it was given, the string its logger is named.
 import * as os from 'node:os';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createLogger, reportError, setDebugEnabled, type LogEvent } from '../../src/logger/index.ts';
@@ -76,24 +73,33 @@ describe('reportError', () => {
       message: 'boom',
       source: 'notes',
       operation: 'save',
-      answering: undefined,
       entityId: undefined,
       severity: 'error',
       stack: error.stack,
       timestamp: expect.any(Number),
     };
-    expect(outgoing).toEqual([{ to: 'host/application', event, via: 'notes' }]);
+    expect(outgoing).toEqual([{ to: 'host/application', event, by: 'notes' }]);
     expect(takeSystemErrors()).toEqual([event]);
     expect(logs).toEqual([expect.objectContaining({ level: 'error', source: 'notes', message: 'boom', stack: error.stack })]);
     expect(toSurfaces).toEqual([]);
   });
 
   // A report with no source still says where it came from, rather than falling back to nothing
-  it('names the source it was given, or a plain default, and never a pack', () => {
+  it('names a plain default when it was given no source', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const { outgoing } = capture(() => reportError({ error: new Error('boom') }));
-    expect(outgoing[0]).toMatchObject({ via: 'system' });
-    expect(outgoing[0]).not.toHaveProperty('from');
+    expect(outgoing[0]).toMatchObject({ by: 'system' });
+  });
+
+  it('tells the one window it is given, and every window otherwise', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const told: Array<string | undefined> = [];
+    const stop = testRootEvents.onOutgoing((_message, client) => told.push(client));
+    reportError({ error: new Error('boom'), client: 'window-1' });
+    reportError({ error: new Error('boom') });
+    stop();
+    takeSystemErrors();
+    expect(told).toEqual(['window-1', undefined]);
   });
 
   it("shows a user-safe message for a missing entity, and the report's own message over the error's", () => {

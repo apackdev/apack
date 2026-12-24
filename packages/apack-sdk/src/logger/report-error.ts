@@ -15,24 +15,10 @@ export interface ReportErrorInput {
   source?: string;
   title?: string;
   /**
-   * The verb that was attempted: `setPackEnabled`, `broadcast`, `tell`. A reader filters on it
-   * to pick out one kind of report from a list of them, so it names **one** fact and keeps naming it —
-   * `undeclared-incoming.spec.ts` separates the bus's inward reports from its outward ones this way, and the
-   * E2E fixture collects the outward ones to fail a test on a dropped send.
-   *
-   * That is why `answering` below is its own field and not a third value here. Folding it in was tried on
-   * 2026-10-07 and shipped a regression: the fixture's filter went on naming one value while the bus started
-   * sending two, so dropped answers stopped failing any Playwright test and nothing noticed.
+   * The verb that was attempted: `setPackEnabled`, `broadcast`, `tell`. A reader picks out one kind of report by it, as
+   * the end-to-end fixture does to fail a test on a dropped send, so one verb is always written the same.
    */
   operation?: string;
-  /**
-   * That the thing being reported was an **answer** rather than something a person asked for, from
-   * `Message.answering`. A separate axis from `operation`, which says which verb: a report can be an outward
-   * send *and* an answer, and a reader filtering for either must not lose the other.
-   *
-   * `true` or absent, never `false`, like the envelope field it comes from.
-   */
-  answering?: true;
   entityId?: string;
   /**
    * How loudly the app shows it. `fatal` replaces the window with an error page, `error` raises a
@@ -46,6 +32,8 @@ export interface ReportErrorInput {
   severity?: SystemErrorSeverity;
   /** Shown to the user instead of the error's own message */
   userMessage?: string;
+  /** The connection of the one window or tool to tell; every window when absent */
+  client?: string;
 }
 
 /** What the app shows for a system error: sent to the `host/application` surface */
@@ -56,8 +44,6 @@ export type SystemErrorEvent = {
   title?: string;
   source?: string;
   operation?: string;
-  /** That this reports an answer rather than a command — a separate axis from `operation`, which says the verb */
-  answering?: true;
   entityId?: string;
   severity: SystemErrorSeverity;
   stack?: string;
@@ -98,13 +84,12 @@ export function reportError(input: ReportErrorInput): void {
     message,
     source: input.source,
     operation: input.operation,
-    answering: input.answering,
     entityId: input.entityId,
     severity,
     stack: normalized.stack,
     timestamp: Date.now(),
   };
-  _rootEvents.emitLog({
+  _rootEvents().emitLog({
     level: 'error',
     source: input.source ?? 'system',
     message,
@@ -112,13 +97,10 @@ export function reportError(input: ReportErrorInput): void {
     meta: {
       errorId: event.errorId,
       operation: input.operation,
-      ...(input.answering ? { answering: input.answering } : {}),
       entityId: input.entityId,
       severity,
       error: normalized,
     },
   });
-  // `via`, not `from`: a report is sent on behalf of whoever called `reportError`, and that is a source
-  // (`'bus'`, `'action:Summarise'`) rather than a pack — the one thing this function is never told.
-  _rootEvents.emitOutgoing({ to: 'host/application', event, via: input.source ?? 'system' });
+  _rootEvents().emitOutgoing({ to: 'host/application', event, by: input.source ?? 'system' }, input.client);
 }

@@ -1,8 +1,8 @@
 // services.emitter names systems and surfaces `<packId>/<featureId>`: an action is content, so a bare name would
 // rebind on a copy into another pack. Both sends resolve against what the bound registry has registered, and a
 // name nothing is registered under throws at the call, naming the form to write — rather than being dropped by
-// the bus. `createActionEmitter` below is the same sends with a sender bound; what changes is the stamp on the
-// message, never what a name means.
+// the bus. `createActionEmitter` below is the same sends with a sender bound; what changes is who the message says
+// sent it, never what a name means.
 import * as os from 'node:os';
 import { describe, expect, it } from 'vitest';
 import { createActionEmitter } from '../../src/services/index.ts';
@@ -18,7 +18,10 @@ for (const ref of ['default-setup/threads', 'host/application']) testPacks.surfa
 
 function sent(send: () => void): unknown[] {
   const received: unknown[] = [];
-  const stops = [testRootEvents.onIncoming((event) => received.push(event)), testRootEvents.onSurfaceSend((event) => received.push(event))];
+  const stops = [
+    testRootEvents.onSystemSend((event) => received.push(event)),
+    testRootEvents.onSurfaceSend((event) => received.push(event)),
+  ];
   try {
     send();
   } finally {
@@ -35,8 +38,8 @@ describe('services.emitter', () => {
         createActionEmitter().tell('ext/notes', { type: 'GET_NOTES' });
       }),
     ).toEqual([
-      { to: 'default-setup/notes', call: expect.any(String), event: { type: 'GET_NOTES' } },
-      { to: 'ext/notes', call: expect.any(String), event: { type: 'GET_NOTES' } },
+      { to: 'default-setup/notes', event: { type: 'GET_NOTES' } },
+      { to: 'ext/notes', event: { type: 'GET_NOTES' } },
     ]);
   });
 
@@ -47,8 +50,8 @@ describe('services.emitter', () => {
         createActionEmitter().broadcast('host/application', { type: 'COMMANDS_UPDATED', commands: [] });
       }),
     ).toEqual([
-      { to: 'default-setup/threads', call: expect.any(String), event: { type: 'SET_PHASE', phase: 'Edit' } },
-      { to: 'host/application', call: expect.any(String), event: { type: 'COMMANDS_UPDATED', commands: [] } },
+      { to: 'default-setup/threads', event: { type: 'SET_PHASE', phase: 'Edit' } },
+      { to: 'host/application', event: { type: 'COMMANDS_UPDATED', commands: [] } },
     ]);
   });
 
@@ -77,46 +80,27 @@ describe('services.emitter', () => {
     expect(() => createActionEmitter().broadcast('ext/threads', { type: 'X' })).toThrow('No registered surface is named "ext/threads"');
     expect(() => createActionEmitter().tell('other/notes', { type: 'X' })).toThrow('No registered system is named "other/notes"');
   });
-
-  // `services.emitter` is what pack code reaches through `services`: only the pack that ran an action knows which
-  // action it was, so reached this way there is nothing to stamp
-  it('stamps nothing when no action is running', () => {
-    const [surface, system] = sent(() => {
-      createActionEmitter().broadcast('default-setup/threads', { type: 'SET_PHASE', phase: 'Edit' });
-      createActionEmitter().tell('default-setup/notes', { type: 'GET_NOTES' });
-    }) as Array<Record<string, unknown>>;
-    expect(surface).not.toHaveProperty('from');
-    expect(surface).not.toHaveProperty('via');
-    expect(system).not.toHaveProperty('from');
-    expect(system).not.toHaveProperty('via');
-  });
 });
 
-// What a pack running user-authored code builds per run (default-setup's `runActionCode`). The stamp is the whole
-// difference: the names it takes are refs either way, because an action is content that can be copied to another
-// pack, where a bare name would rebind (`emitter.spec.ts` above, and `facade-typing.spec.ts` in the CLI).
+// What a pack running user-authored code builds per run (default-setup's `runActionCode`). Who it says it is, is the
+// whole difference: the names it takes are refs either way, because an action is content that can be copied to another
+// pack, where a bare name would rebind (`facade-typing.spec.ts` in the CLI).
 describe('createActionEmitter', () => {
   const emitter = createActionEmitter({ from: 'default-setup', via: 'action:Summarise Thread' });
 
-  it('stamps the pack running the action and the action itself on what it sends', () => {
+  it('says which pack runs the action, and which action it is, on what it sends', () => {
     expect(
       sent(() => {
         emitter.broadcast('default-setup/threads', { type: 'SET_PHASE', phase: 'Edit' });
         emitter.tell('ext/notes', { type: 'GET_NOTES' });
       }),
     ).toEqual([
-      {
-        to: 'default-setup/threads',
-        call: expect.any(String),
-        event: { type: 'SET_PHASE', phase: 'Edit' },
-        from: 'default-setup',
-        via: 'action:Summarise Thread',
-      },
-      { to: 'ext/notes', call: expect.any(String), event: { type: 'GET_NOTES' }, from: 'default-setup', via: 'action:Summarise Thread' },
+      { to: 'default-setup/threads', event: { type: 'SET_PHASE', phase: 'Edit' }, by: 'default-setup (action:Summarise Thread)' },
+      { to: 'ext/notes', event: { type: 'GET_NOTES' }, by: 'default-setup (action:Summarise Thread)' },
     ]);
   });
 
-  it('still refuses a bare feature name, so the stamp buys no new way to name things', () => {
+  it('still refuses a bare feature name', () => {
     expect(
       sent(() => {
         expect(() => emitter.broadcast('threads', { type: 'SET_PHASE', phase: 'Edit' })).toThrow(

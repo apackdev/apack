@@ -45,7 +45,7 @@ describe('restoring a terminal whose session is still running', () => {
 
     const app = await startApp({ systems: ['terminal'] });
     await app.connect();
-    const listed = answered<TerminalInfo[]>(await app.ask('terminal', { type: 'LIST' }));
+    const listed = answered<TerminalInfo[]>(await app.ask('terminal', 'LIST'));
 
     expect(broker.adopted, 'the stored session was never offered to the broker').toEqual([survivor.id]);
     expect(broker.opened, 'a second shell was started for a terminal that already had one').toHaveLength(1);
@@ -64,7 +64,7 @@ describe('restoring a terminal whose session is still running', () => {
 
     const app = await startApp({ systems: ['terminal'] });
     await app.connect();
-    const listed = answered<TerminalInfo[]>(await app.ask('terminal', { type: 'LIST' }));
+    const listed = answered<TerminalInfo[]>(await app.ask('terminal', 'LIST'));
 
     // A window tells one shell from the next by the pid, and draws a seam where it changes. This is the
     // shell it was already watching, so there is nothing to draw — and any number here would draw it
@@ -82,7 +82,7 @@ describe('restoring a terminal whose session is still running', () => {
 
     const app = await startApp({ systems: ['terminal'] });
     await app.connect();
-    const listed = answered<TerminalInfo[]>(await app.ask('terminal', { type: 'LIST' }));
+    const listed = answered<TerminalInfo[]>(await app.ask('terminal', 'LIST'));
 
     expect(broker.adopted, 'the id was not offered, so the refusal never happened').toEqual(['broker-from-a-run-that-ended']);
     expect(broker.opened, 'a refused adoption has to fall back to one shell, and only one').toHaveLength(1);
@@ -97,7 +97,7 @@ describe('restoring a terminal whose session is still running', () => {
     const app = await startApp({ systems: ['terminal'] });
     await app.connect();
 
-    const info = answered<TerminalInfo>(await app.ask('terminal', { type: 'CREATE', cols: 80, rows: 24 }));
+    const info = answered<TerminalInfo>(await app.ask('terminal', 'CREATE', { cols: 80, rows: 24 }));
 
     // Unrecorded, this whole mechanism is inert: every row would fall through to a fresh shell for ever
     const row = terminalQueries.byId(info.id);

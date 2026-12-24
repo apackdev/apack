@@ -63,25 +63,21 @@ export const secretsStore: SecretsStore = {
   onChange: (listener) => appStore().onChange(listener),
 };
 
-/** The stored keys' metadata and their protection, as the API's procedures return them (no values) */
+/** What a window shows of the stored keys: their metadata and how they are protected, without a value */
 export function secretsSnapshot(): SecretsSnapshot {
   return { secrets: secretsStore.list(), status: secretsStore.status() };
 }
 
 /**
- * Sends every system that declares it `SECRETS_CHANGED` (no values) on the root event bus whenever the stored keys or
- * their protection change, through the API's procedures, `services.secrets` or a failing credential store, so it
- * refreshes its surface and key checks. The app calls it once at boot. Before a settings system is registered there's
- * none to tell (in `registry`): once it runs, it sends the current keys on CLIENT_CONNECTED. Returns the unsubscribe.
+ * Tells every system in `registry` that declares it `SECRETS_CHANGED` whenever the stored keys or their protection
+ * change, whoever changed them. Which keys the user has is the app's news: a feature starts what needed a key once there
+ * is one. The event says nothing of them, and a value least of all. Returns the unsubscribe.
  */
-export function forwardSecretsChanges(registry: Pick<PackRegistry, 'getSurfaceEventValidationMap' | 'getEventValidationMap'>): () => void {
+export function forwardSecretsChanges(registry: Pick<PackRegistry, 'getEventValidationMap'>): () => void {
   return secretsStore.onChange(() => {
-    // Every system that says it takes the event, not one designated feature: which keys the user has is the app's
-    // news, and more than the settings view acts on it — starting the assistant's first flow once it can call a
-    // model, for one. Never the values, which leave the store only through the API's own procedures.
     for (const [to, accepted] of registry.getEventValidationMap()) {
       if (accepted.has('*') || accepted.has('SECRETS_CHANGED')) {
-        _rootEvents.emitIncoming({ to, event: { type: 'SECRETS_CHANGED' } });
+        _rootEvents().emitSystemSend({ to, event: { type: 'SECRETS_CHANGED' } });
       }
     }
   });

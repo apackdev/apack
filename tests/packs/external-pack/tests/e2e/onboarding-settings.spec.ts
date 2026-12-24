@@ -11,8 +11,7 @@ test('real onboarding writes app and feature preferences without a settings asse
   // and their session directories. The authored flow and services remain real.
   const openJson = () => openSettingsJson(appPage, app);
   const lifecycle = async () => {
-    const asked = await app.ask('host/developer', {
-      type: 'runCode',
+    const asked = await app.ask('host/developer', 'runCode', {
       kind: 'query',
       code: `return {
         app: query('AppState').pickOne(['hasOnboarded']),

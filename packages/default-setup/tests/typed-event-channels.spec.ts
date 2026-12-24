@@ -69,20 +69,18 @@ describe('tell', () => {
     }).toBeFunction();
   });
 
-  it('rejects an unknown system, an unknown event type, a missing field and a union system or type', () => {
-    expectTypeOf((systemId: 'notes' | 'settings', isNotice: boolean) => {
+  it('rejects an unknown system, an unknown event type, a missing field, an ask and a union system or type', () => {
+    expectTypeOf((systemId: 'notes' | 'threads', isNotice: boolean) => {
       // @ts-expect-error not a system of this pack or its dependencies
-      tell('unknown-system', { type: 'GET_SETTINGS' });
-      // @ts-expect-error the settings system doesn't receive this event
-      tell('settings', { type: 'VIEW_NOTE', id: 'Note-1' });
-      // @ts-expect-error the flows don't receive what threads does, so a system can't send them one
-      tell('flows', { type: 'VIEW_THREAD', threadId: 'Thread-1' });
+      tell('unknown-system', { type: 'VIEW_NOTE', id: 'Note-1' });
+      // @ts-expect-error the flows don't receive what notes does, so a system can't send them one
+      tell('flows', { type: 'VIEW_NOTE', id: 'Note-1' });
       // @ts-expect-error VIEW_NOTE needs an id
       tell('notes', { type: 'VIEW_NOTE' });
-      // @ts-expect-error what a system answers is asked of it
+      // @ts-expect-error a note is deleted when it is asked: `ask('notes', 'DELETE_NOTE', …)`
       tell('notes', { type: 'DELETE_NOTE', id: 'Note-1' });
       // @ts-expect-error one system per send
-      tell(systemId, { type: 'GET_SETTINGS' });
+      tell(systemId, { type: 'VIEW_NOTE', id: 'Note-1' });
       // @ts-expect-error one event type per send
       tell('flows', { type: isNotice ? 'NOTICE' : 'FLOW_EVENT' });
       // @ts-expect-error the bus receives only PACK_CHANGED from pack code
@@ -93,15 +91,28 @@ describe('tell', () => {
 
 describe('ask', () => {
   // Wrapped in functions that never run: only their types are checked
-  it('takes what a feature answers, by name, with its arguments', () => {
-    expectTypeOf(() => {
-      void ask('notes', 'DELETE_NOTE', { id: 'Note-1' });
+  it("takes a system's ask or a feature's command by name, and answers what it declares", () => {
+    expectTypeOf(async () => {
+      const made = await ask('notes', 'CREATE_NOTE', { title: 'New' });
+      if (made.ok) expectTypeOf(made.value.note?.title).toEqualTypeOf<string | undefined>();
+      await ask('threads', 'GET_CHAT_START');
+      const sent = await ask('agents', 'send', { text: 'Hi' });
+      if (sent.ok) expectTypeOf(sent.value.started).toEqualTypeOf<boolean>();
+    }).toBeFunction();
+  });
+
+  it('rejects an unknown feature, a name it does not answer and wrong arguments', () => {
+    expectTypeOf(async () => {
+      // @ts-expect-error not a feature of this pack or its dependencies
+      await ask('unknown-feature', 'CREATE_NOTE', { title: 'New' });
+      // @ts-expect-error the notes system is told of a visit, and answers nothing
+      await ask('notes', 'VIEW_NOTE', { id: 'Note-1' });
       // @ts-expect-error DELETE_NOTE needs an id
-      void ask('notes', 'DELETE_NOTE');
-      // @ts-expect-error another feature answers this one
-      void ask('notes', 'GET_CHAT_START');
-      // @ts-expect-error an event is told, and answers nothing
-      void ask('notes', 'VIEW_NOTE', { id: 'Note-1' });
+      await ask('notes', 'DELETE_NOTE', {});
+      // @ts-expect-error and its arguments can't be left out
+      await ask('notes', 'DELETE_NOTE');
+      // @ts-expect-error what the app does with packs is its windows' to ask
+      await ask('host/packs', 'uninstall', { packId: 'other' });
     }).toBeFunction();
   });
 });

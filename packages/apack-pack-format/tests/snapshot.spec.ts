@@ -26,9 +26,9 @@ describe('snapshot data reader', () => {
       'invalid',
     );
   });
-  it('requires complete, exclusively declared Monaco definitions without requiring globals', () => {
+  it('requires complete, exclusively declared script definitions without requiring globals', () => {
     const data = snapshot();
-    data.manifest.extensions = { dsl: { rows: { entry: 'src/rows.ts', targets: ['monaco'] } } };
+    data.manifest.extensions = { dsl: { rows: { entry: 'src/rows.ts' } } };
     data.declarationRevision = _declarationRevision(data.manifest);
     expect(parseSnapshot(data).diagnostics).toMatchObject([{ code: 'snapshot.dslDefinitions', message: expect.stringContaining('rows') }]);
     data.dslDefinitions = { rows: 'declare module "@app/defs/rows" { export interface Row {} }' };
@@ -36,7 +36,7 @@ describe('snapshot data reader', () => {
     expect(parseDependencySnapshot(data).status).toBe('valid');
     data.dslDefinitions.foreign = 'export {}';
     expect(parseSnapshot(data).diagnostics[0].message).toContain('undeclared DSL "foreign"');
-    expect(parseSnapshot({ ...snapshot(), dslDefinitions: {} }).diagnostics[0].message).toContain('no declared Monaco targets');
+    expect(parseSnapshot({ ...snapshot(), dslDefinitions: {} }).diagnostics[0].message).toContain('no declared "dsl"');
     expect(parseSnapshot({ ...data, dslDefinitions: Object.create({ rows: 'inherited' }) }).diagnostics[0].message).toContain(
       'Missing compiled',
     );

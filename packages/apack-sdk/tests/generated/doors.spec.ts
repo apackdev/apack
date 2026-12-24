@@ -141,13 +141,17 @@ describe('data', () => {
   });
 });
 
-/** What one use of a door put on the bus */
+/** What one use of a door put on the bus, an ask as `[to, name, args]` */
 async function sent(use: () => unknown): Promise<unknown[]> {
   const messages: unknown[] = [];
   const stops = [
-    testRootEvents.onIncoming((message) => messages.push(message)),
+    testRootEvents.onSystemSend((message) => messages.push(message)),
     testRootEvents.onSurfaceSend((message) => messages.push(message)),
     testRootEvents.onOutgoing((message) => messages.push(message)),
+    testRootEvents.onAsk((to, name, args) => {
+      messages.push([to, name, args]);
+      return () => {};
+    }),
   ];
   try {
     void use();
@@ -158,21 +162,17 @@ async function sent(use: () => unknown): Promise<unknown[]> {
 }
 
 describe('messages', () => {
-  const call = expect.any(String);
-
   it("names the pack's own features by id and the host's by ref, and says which pack sent it", async () => {
     expect(await sent(() => tell('notes', { type: 'NOTE.OPEN', id: note }))).toEqual([
-      { to: 'mini/notes', event: { type: 'NOTE.OPEN', id: note }, from: 'mini', call },
+      { to: 'mini/notes', event: { type: 'NOTE.OPEN', id: note }, by: 'mini' },
     ]);
-    expect(await sent(() => tell('host/bus', { type: 'PACK_CHANGED', packId: 'x' }))).toMatchObject([{ to: 'host/bus', from: 'mini' }]);
-    expect(await sent(() => broadcast('notes', { type: 'NOTE.RENAMED', id: note }))).toMatchObject([{ to: 'mini/notes', from: 'mini' }]);
+    expect(await sent(() => tell('host/bus', { type: 'PACK_CHANGED', packId: 'x' }))).toMatchObject([{ to: 'host/bus', by: 'mini' }]);
+    expect(await sent(() => broadcast('notes', { type: 'NOTE.RENAMED', id: note }))).toMatchObject([{ to: 'mini/notes', by: 'mini' }]);
   });
 
   it('asks for a thing by its name, with what it takes beside it', async () => {
-    expect(await sent(() => ask('memos', 'add', { label: 'x' }))).toMatchObject([
-      { to: 'mini/memos', event: { type: 'add', label: 'x' }, from: 'mini' },
-    ]);
-    expect(await sent(() => ask('notes', 'count'))).toMatchObject([{ to: 'mini/notes', event: { type: 'count' } }]);
+    expect(await sent(() => ask('memos', 'add', { label: 'x' }))).toEqual([['mini/memos', 'add', { label: 'x' }]]);
+    expect(await sent(() => ask('notes', 'count'))).toEqual([['mini/notes', 'count', {}]]);
   });
 
   it('knows what each ask answers, and how it may fail', () => {
@@ -236,12 +236,7 @@ describe('what flows start on', () => {
   it('goes to the feature that runs them, once what it is said in is committed', async () => {
     testPacks.designations.set('flows', 'any/runner');
     expect(await sent(() => emitFlowEvent('note.renamed', renamed))).toEqual([
-      {
-        to: 'any/runner',
-        event: { type: 'FLOW_EVENT', name: 'note.renamed', payload: renamed },
-        from: 'mini',
-        call: expect.any(String),
-      },
+      { to: 'any/runner', event: { type: 'FLOW_EVENT', name: 'note.renamed', payload: renamed }, by: 'mini' },
     ]);
     const messages = await sent(() =>
       transact(() => {

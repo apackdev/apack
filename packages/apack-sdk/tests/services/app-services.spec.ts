@@ -85,6 +85,6 @@ describe('with an app', () => {
     emitter.broadcast('mini/notes', { type: 'GREETED' });
     for (const stop of stops) stop();
     expect(logged).toMatchObject([{ source: 'script:greet', message: 'hello' }]);
-    expect(sent).toMatchObject([{ to: 'mini/notes', from: 'mini', via: 'script:greet' }]);
+    expect(sent).toMatchObject([{ to: 'mini/notes', by: 'mini (script:greet)' }]);
   });
 });

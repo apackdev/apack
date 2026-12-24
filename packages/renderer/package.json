@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "cross-env NODE_OPTIONS=--max-old-space-size=4096 vite build",
+    "build": "cross-env NODE_OPTIONS=--max-old-space-size=4096 node ../../scripts/with-source.mjs vite build",
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "vue-tsc --build"

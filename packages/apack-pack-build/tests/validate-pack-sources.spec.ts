@@ -57,7 +57,7 @@ describe('validatePackSources', () => {
         services: { queries: 'src/hooks#queries' },
         blocks: { text: { be: 'src/hooks#block', fe: 'src/view.vue' } },
         artifacts: { text: { icon: 'File', fe: 'src/view.vue' } },
-        dsl: { test: { entry: 'src/types', targets: ['monaco'] } },
+        dsl: { test: { entry: 'src/types' } },
         textEditor: {
           editor: {
             extensions: { example: 'src/hooks#Example' },

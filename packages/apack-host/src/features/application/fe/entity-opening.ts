@@ -1,7 +1,7 @@
 import { state, type Value } from '@apackdev/state';
 import { entityTypeOf, type SurfaceEvent } from '@apackdev/sdk/fe';
 import type { EARS } from '@apackdev/sdk';
-import { newCall, type OpenEntity } from '@apackdev/sdk/events';
+import type { OpenEntity } from '@apackdev/sdk/events';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { isEqual } from '../../settings/document.ts';
 import {
@@ -135,6 +135,7 @@ export function destinationProblem(
 /** One owner from intent to delivery; the shell readiness queue carries only its token. */
 export function createEntityOpeningState(options: EntityOpeningOptions) {
   const { client, catalog, bindings } = options;
+  let requested = 0;
   const refuse = (report: (event: EntityOpeningReport) => void, request: EntityOpenRequest | null, detail: string) => {
     if (request) report({ type: 'NOTIFY_ERROR', title: `Couldn't open ${request.id}`, detail });
   };
@@ -147,7 +148,7 @@ export function createEntityOpeningState(options: EntityOpeningOptions) {
     on: {
       OPEN_ENTITY: (event, { data, report }) => {
         if (data.request) report({ type: 'ENTITY_OPEN_FINISHED', token: data.request.token });
-        const request: EntityOpenRequest = { id: event.id, token: newCall() };
+        const request: EntityOpenRequest = { id: event.id, token: `${ENTITY_OPENING_ID}:${++requested}` };
         if (typeof request.id !== 'string' || !request.id.includes('-')) {
           refuse(report, request, 'The entity ID is invalid.');
           report({ type: 'ENTITY_OPEN_FINISHED', token: request.token });

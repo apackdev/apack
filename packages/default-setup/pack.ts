@@ -64,8 +64,6 @@ export default definePack({
   dsl: {
     script: {
       entry: './src/defs/script.ts',
-      targets: ['monaco'],
-      prefix: 'script:',
       inline: ['ai', '@ai-sdk/provider', '@ai-sdk/provider-utils', '@ai-sdk/gateway', '@standard-schema/spec', 'json-schema', 'zod'],
       globals: {
         services: 'typeof _dsl.services',
@@ -76,8 +74,6 @@ export default definePack({
     },
     database: {
       entry: './src/defs/database.ts',
-      targets: ['monaco'],
-      prefix: 'database:',
       globals: {
         EARS: 'typeof _dsl.EARS',
         catalog: 'typeof _dsl.catalog',

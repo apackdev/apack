@@ -47,25 +47,23 @@ async function sourceControlOverARepository() {
 }
 
 /** What the window's ask is answered with */
-async function ask<T>(event: Record<string, unknown> & { type: string }): Promise<T> {
-  return (await answered(app!.ask('sourceControl', { directory, ...event }, asWindow))) as T;
+async function ask<T>(name: string, args?: object): Promise<T> {
+  return (await answered(app!.ask('sourceControl', name, { directory, ...args }, asWindow))) as T;
 }
 
 it('makes a tag at a commit, lists it, pushes it and deletes it here', async () => {
   const { remote } = await sourceControlOverARepository();
   const first = await git(directory, 'rev-parse', 'HEAD~1');
 
-  await ask({ type: 'createTag', name: 'v1', commit: first, message: 'The first' });
+  await ask('createTag', { name: 'v1', commit: first, message: 'The first' });
   expect(await git(directory, 'rev-parse', 'v1^{commit}')).toBe(first);
   expect(await git(directory, 'cat-file', '-t', 'v1'), 'annotated, having a message').toBe('tag');
-  expect((await ask<{ tags?: { name: string; commit: string }[] }>({ type: 'readBranches' })).tags).toEqual([
-    { name: 'v1', commit: first },
-  ]);
+  expect((await ask<{ tags?: { name: string; commit: string }[] }>('readBranches')).tags).toEqual([{ name: 'v1', commit: first }]);
 
-  await ask({ type: 'pushTag', name: 'v1' });
+  await ask('pushTag', { name: 'v1' });
   expect(await git(remote, 'rev-parse', 'v1^{commit}')).toBe(first);
 
-  await ask({ type: 'deleteTag', name: 'v1' });
+  await ask('deleteTag', { name: 'v1' });
   expect(await git(directory, 'tag', '--list')).toBe('');
   expect(await git(remote, 'tag', '--list'), 'and the remote keeps what was pushed').toBe('v1');
 });
@@ -74,7 +72,7 @@ it('renames the branch checked out, which stays checked out', async () => {
   await sourceControlOverARepository();
   const head = await git(directory, 'rev-parse', 'HEAD');
 
-  await ask({ type: 'renameBranch', name: 'main', to: 'trunk' });
+  await ask('renameBranch', { name: 'main', to: 'trunk' });
 
   expect(await git(directory, 'branch', '--show-current')).toBe('trunk');
   expect(await git(directory, 'rev-parse', 'trunk')).toBe(head);
@@ -86,7 +84,7 @@ it("stashes one file's changes and leaves the others as they are", async () => {
   fs.writeFileSync(path.join(directory, 'a.txt'), 'a changed\n');
   fs.writeFileSync(path.join(directory, 'b.txt'), 'b changed\n');
 
-  await ask({ type: 'stash', message: 'a.txt', paths: ['a.txt'] });
+  await ask('stash', { message: 'a.txt', paths: ['a.txt'] });
 
   expect(await git(directory, 'status', '--porcelain')).toBe('M b.txt');
   expect(await git(directory, 'stash', 'show', '--name-only', 'stash@{0}')).toBe('a.txt');

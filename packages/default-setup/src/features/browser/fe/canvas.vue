@@ -16,7 +16,7 @@
         <IconButton :icon="ArrowLeft" label="Back" :disabled="!page.canGoBack" @click="control('back')" />
         <IconButton :icon="ArrowRight" label="Forward" :disabled="!page.canGoForward" @click="control('forward')" />
         <IconButton v-if="page.isLoading" :icon="X" label="Stop" @click="control('stop')" />
-        <IconButton v-else :icon="RotateCw" label="Reload" shortcut="cmd+r" :disabled="!address" @click="control('reload')" />
+        <IconButton v-else :icon="RotateCw" label="Reload" :shortcut="shortcuts.reload" :disabled="!address" @click="control('reload')" />
       </div>
       <!-- One for each tab, so that what was typed for a page isn't carried over to another -->
       <AddressField
@@ -33,7 +33,7 @@
         <IconButton
           :icon="Star"
           :label="isBookmarked ? 'Remove bookmark' : 'Bookmark this page'"
-          shortcut="cmd+d"
+          :shortcut="shortcuts.bookmark"
           :pressed="isBookmarked"
           :disabled="!isLasting(address)"
           @click="toggleBookmark"
@@ -91,7 +91,7 @@ import {
   ZoomOut,
 } from 'lucide-vue-next';
 import { confirm, isAnyMenuOpen, noticesCorner, notify, type BrowserKey, type BrowserPage, type BrowserPageAction } from '@apackdev/sdk/fe';
-import { errorMessage, shortcutOf } from '@apackdev/sdk/utils/pure';
+import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { useDebounce } from '@apackdev/ui/composables/useDebounce';
 import Button from '@apackdev/ui/design/Button';
 import EmptyState from '@apackdev/ui/design/EmptyState';
@@ -100,6 +100,7 @@ import Menu, { type MenuItem } from '@apackdev/ui/design/Menu';
 import { ask } from '#generated/events.ts';
 import { useFeature, useState } from '#generated/fe.ts';
 import { isLasting } from '../address.ts';
+import type { ScreenTask } from '../tasks.ts';
 import AddressField from './components/AddressField.vue';
 import BookmarksBar from './components/BookmarksBar.vue';
 import BookmarksButton from './components/BookmarksButton.vue';
@@ -111,6 +112,7 @@ import { zoomBeside } from './zoom.ts';
 
 const { state, send } = useState('browser');
 const data = computed(() => state.value.data);
+const { view, shortcuts } = useFeature('browser');
 const browser = window.electronAPI?.browser;
 
 const tab = computed(() => data.value.tabs?.find(({ id }) => id === data.value.active));
@@ -131,7 +133,7 @@ function control(action: BrowserPageAction) {
 
 const typed = ref('');
 const { debounced: suggestSoon } = useDebounce((text: string) => (typed.value = text), 100);
-const suggestions = useFeature('browser').view.suggestions(() => (typed.value ? { typed: typed.value, now: Date.now() } : undefined), {
+const suggestions = view.suggestions(() => (typed.value ? { typed: typed.value, now: Date.now() } : undefined), {
   keepPrevious: true,
 });
 
@@ -152,7 +154,7 @@ watch(
 
 // --- Bookmarks -------------------------------------------------------------------------------------------------------
 
-const bookmarks = useFeature('browser').view.bookmarks();
+const bookmarks = view.bookmarks();
 const isBookmarked = computed(() => bookmarks.data?.some(({ url }) => url === address.value) ?? false);
 function removeBookmark(url: string) {
   void ask('browser', 'removeBookmark', { url });
@@ -198,22 +200,20 @@ function setZoom(to: number) {
 }
 
 const showInFolder = (path: string) => window.electronAPI?.shell.showItemInFolder(path);
+function openOutside() {
+  if (isLasting(address.value)) void window.electronAPI?.shell.openExternal(address.value);
+}
 
 function menu(): MenuItem[] {
   const hasPage = address.value !== '';
   return [
-    { label: 'Find in page', icon: Search, shortcut: 'cmd+f', disabled: !hasPage, run: startFinding },
+    { label: 'Find in page', icon: Search, shortcut: shortcuts.find, disabled: !hasPage, run: startFinding },
     { separator: true },
-    { label: 'Zoom in', icon: ZoomIn, shortcut: 'cmd+=', disabled: !hasPage, run: keys['='] },
-    { label: 'Zoom out', icon: ZoomOut, shortcut: 'cmd+-', disabled: !hasPage, run: keys['-'] },
-    { label: `Actual size (${Math.round(zoom.value * 100)}% now)`, shortcut: 'cmd+0', disabled: zoom.value === 1, run: keys['0'] },
+    { label: 'Zoom in', icon: ZoomIn, shortcut: 'cmd+=', disabled: !hasPage, run: zoomKeys['='] },
+    { label: 'Zoom out', icon: ZoomOut, shortcut: 'cmd+-', disabled: !hasPage, run: zoomKeys['-'] },
+    { label: `Actual size (${Math.round(zoom.value * 100)}% now)`, shortcut: 'cmd+0', disabled: zoom.value === 1, run: zoomKeys['0'] },
     { separator: true },
-    {
-      label: 'Open in your browser',
-      icon: ExternalLink,
-      disabled: !isLasting(address.value),
-      run: () => void window.electronAPI?.shell.openExternal(address.value),
-    },
+    { label: 'Open in your browser', icon: ExternalLink, disabled: !isLasting(address.value), run: openOutside },
     { label: 'Developer tools', icon: CodeXml, disabled: !hasPage, run: () => control('devtools') },
     { separator: true },
     { label: 'Clear browsing data…', icon: Eraser, danger: true, run: () => void clearData() },
@@ -238,31 +238,38 @@ async function clearData() {
   }
 }
 
-// --- Keys, from the window and from a page that has the keyboard ------------------------------------------------------
+// --- What the palette and its keys ask of this screen -----------------------------------------------------------------
 
-const keys: Record<BrowserKey, () => void> = {
-  't': () => send({ type: 'OPEN' }),
-  'w': () => void (tab.value && ask('browser', 'close', { ids: [tab.value.id] })),
-  'r': () => control('reload'),
-  'l': typeAddress,
-  'd': toggleBookmark,
-  'f': startFinding,
+const tasks: Record<ScreenTask, () => void> = {
+  'close': () => void (tab.value && ask('browser', 'close', { ids: [tab.value.id] })),
+  'address': typeAddress,
+  'find': startFinding,
+  'reload': () => control('reload'),
+  'bookmark': toggleBookmark,
+  'open-outside': openOutside,
+  'developer-tools': () => control('devtools'),
+  'clear-data': () => void clearData(),
+};
+// Not before it is drawn, when each has what it acts on
+onMounted(() =>
+  watch(
+    () => data.value.task,
+    (task) => {
+      if (!task) return;
+      send({ type: 'TASK.TAKEN' });
+      tasks[task]();
+    },
+    { immediate: true, flush: 'post' },
+  ),
+);
+
+/** Pressed over a page. While the keyboard is the window's, these size the app itself */
+const zoomKeys: Record<BrowserKey, () => void> = {
   '=': () => setZoom(zoomBeside(zoom.value, 'in')),
   '+': () => setZoom(zoomBeside(zoom.value, 'in')),
   '-': () => setZoom(zoomBeside(zoom.value, 'out')),
   '0': () => setZoom(1),
 };
-/** The others are the app's own zoom while the keyboard is the window's */
-const OF_WINDOW = ['t', 'w', 'r', 'l', 'd', 'f'] as const;
-
-function onKey(event: KeyboardEvent) {
-  const pressed = shortcutOf(event);
-  const key = OF_WINDOW.find((one) => pressed === `cmd+${one}`);
-  // Without a tab to close, that key is left to the window: a popout closes by it
-  if (!key || (key === 'w' && !tab.value)) return;
-  event.preventDefault();
-  keys[key]();
-}
 
 // --- Where the page is drawn -----------------------------------------------------------------------------------------
 
@@ -286,13 +293,11 @@ const sizes = new ResizeObserver(place);
 let stopHearing: (() => void) | undefined;
 onMounted(() => {
   if (area.value) sizes.observe(area.value);
-  window.addEventListener('keydown', onKey);
-  stopHearing = browser?.onKey((key) => keys[key]());
+  stopHearing = browser?.onKey((key) => zoomKeys[key]());
   if (tab.value && !address.value) typeAddress();
 });
 onBeforeUnmount(() => {
   sizes.disconnect();
-  window.removeEventListener('keydown', onKey);
   stopHearing?.();
   browser?.setPlace(null);
 });

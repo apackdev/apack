@@ -154,7 +154,7 @@ describe('the threads views', () => {
     const message = say(id, 'Hello');
     expect(await chat.next()).toMatchObject({ ok: true, value: { messageIds: [message] } });
 
-    expect(await app.ask('threads', { type: 'delete', ids: [id] }, window)).toMatchObject({ ok: true });
+    expect(await app.ask('threads', 'delete', { ids: [id] }, window)).toMatchObject({ ok: true });
     for (const view of [chat, detail]) await untilGone(view as TestView<unknown>);
   });
 });
@@ -172,7 +172,7 @@ describe('what a window asks the threads system', () => {
     threadCommands.markAsVisited(visited);
     const app = await connected();
 
-    const started = await app.ask('threads', { type: 'GET_CHAT_START' }, window);
+    const started = await app.ask('threads', 'GET_CHAT_START', {}, window);
     if (!started.ok) throw new Error(started.failure.message);
     const data = started.value as ChatStart;
     expect(data.currentThreadId).toBe(visited);

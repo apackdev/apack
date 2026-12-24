@@ -40,8 +40,7 @@ export async function startPages(from: { client?: string } = { client: 'window' 
   await app.connect();
   const run = new Proxy({} as Answered, {
     // An `await` of something that holds this looks for a `then`, which is no command
-    get: (_none, name: string) =>
-      name === 'then' ? undefined : (args?: object) => app.ask(`${PACK}/pages`, { ...args, type: name }, from),
+    get: (_none, name: string) => (name === 'then' ? undefined : (args?: object) => app.ask(`${PACK}/pages`, name, args, from)),
   });
   return {
     run,

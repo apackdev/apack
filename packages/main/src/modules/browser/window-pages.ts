@@ -8,8 +8,8 @@ import type { BrowserKey, BrowserPage, BrowserPageAction, BrowserPagePlace, Brow
 import { shortcutOf, webUrlProblem, type Shortcut } from '@apackdev/sdk/utils/pure';
 import { tellWindow } from '../../ipc.ts';
 
-/** What pressed over a page is the window's to do, which would otherwise not hear of it: a page has the keyboard to itself */
-const KEYS: Record<BrowserKey, true> = { t: true, w: true, r: true, l: true, d: true, f: true, '=': true, '+': true, '-': true, '0': true };
+/** What sizes the page it is pressed over, which its window does */
+const KEYS: Record<BrowserKey, true> = { '=': true, '+': true, '-': true, '0': true };
 const isBrowserKey = (key: string): key is BrowserKey => Object.hasOwn(KEYS, key);
 
 /** The code of a load that was given up: another began, or it was stopped, or it is a download */
@@ -31,7 +31,7 @@ export function createWindowPages(window: BrowserWindow, session: () => Session)
   let tabs: readonly BrowserPageTab[] = [];
   let shown: string | null = null;
   let place: BrowserPagePlace | null = null;
-  /** What is the window's of what is pressed over a page */
+  /** What pressed over a page is the window's to do, which would otherwise not hear of it: a page has the keyboard to itself */
   let shortcuts: ReadonlySet<Shortcut> = new Set();
   /** The page that one was last pressed over, and whether it is to have the keyboard again once it is drawn */
   let pressedOver: string | undefined;
@@ -143,12 +143,10 @@ export function createWindowPages(window: BrowserWindow, session: () => Session)
       if (input.type !== 'keyDown') return;
       const isMac = process.platform === 'darwin';
       const { key, code, meta: metaKey, control: ctrlKey, alt: altKey, shift: shiftKey, isComposing } = input;
-      const typed = key.toLowerCase();
-      // A letter with Shift is another command, while some keyboards have a sign only so
-      const isOther = altKey || (shiftKey && /[a-z]/.test(typed));
-      if ((isMac ? metaKey : ctrlKey) && !isOther && isBrowserKey(typed)) {
+      // Some keyboards have a sign with Shift only
+      if ((isMac ? metaKey : ctrlKey) && !altKey && isBrowserKey(key)) {
         event.preventDefault();
-        tellWindow(window, 'browser:key', typed);
+        tellWindow(window, 'browser:key', key);
         return;
       }
       const shortcut = shortcutOf({ key, code, metaKey, ctrlKey, altKey, shiftKey, isComposing }, isMac);

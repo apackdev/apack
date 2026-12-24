@@ -149,7 +149,8 @@ let entryProblems: string[];
 /** The entry of the frontend of a pack with those notes, as a build writes it and the pack's own type check reads it */
 function frontendEntry(): string {
   const { definition } = notes;
-  const surface = { ...definition.surface!, palette: PALETTE } as typeof definition.surface;
+  // Its type says that it puts nothing in the palette
+  const surface = { ...definition.surface!, palette: PALETTE } as unknown as typeof definition.surface;
   const file = path.join(MINI, 'src/features/notes/feature.ts');
   const pack = definePack({ id: 'mini', name: 'Mini', features: { notes: { definition: { ...definition, surface }, file } } });
   // The SDK's own specs import its source, which has no package name there

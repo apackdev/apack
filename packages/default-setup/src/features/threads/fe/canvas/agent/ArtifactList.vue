@@ -9,6 +9,10 @@
     "
     @wheel="isRow && scrollAlong($event)"
   >
+    <RowButton v-if="hasSession" :current="chosen === SESSION" :class="isRow && '!w-auto shrink-0'" @click="emit('showSession')">
+      <template #icon><Bot :size="14" class="shrink-0" aria-hidden="true" /></template>
+      Session
+    </RowButton>
     <RowButton
       v-for="{ id, type, title, color } in artifacts"
       :key="id"
@@ -26,20 +30,23 @@
 </template>
 
 <script setup lang="ts">
-import { FileText } from 'lucide-vue-next';
+import { Bot, FileText } from 'lucide-vue-next';
 import { getArtifactBinding, useArtifactDeclarations } from '@apackdev/sdk/fe';
 import RowButton from '@apackdev/ui/design/RowButton';
 import type { ArtifactRow } from '#features/threads/be/artifacts.ts';
+import { SESSION } from '../../state/tab-bar.ts';
 
-/** What was made in a thread, the latest first */
+/** The thread's session with its agent, and what was made in the thread, the latest first */
 defineProps<{
   artifacts: readonly ArtifactRow[];
-  /** The id of the one that is looked at */
+  /** Whether there is a session to look at */
+  hasSession: boolean;
+  /** The id of the one that is looked at, or `SESSION` */
   chosen: string | undefined;
   /** Side by side, over what is looked at */
   isRow?: boolean;
 }>();
-const emit = defineEmits<{ choose: [id: string] }>();
+const emit = defineEmits<{ choose: [id: string]; showSession: [] }>();
 
 /** The colours whoever makes one can give it */
 const COLORS: Record<string, string | undefined> = {
