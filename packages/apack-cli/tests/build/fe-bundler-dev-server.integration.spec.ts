@@ -8,10 +8,8 @@
  * An external that survived the build and not the dev server would be a pack whose frontend loads from
  * `dist` and 500s under `apack pack dev`.
  *
- * The ceiling of this path, worth knowing before reading a result here: the app imports the pack's entry
- * through `pack://`, outside Vite's module graph, so an edit is a `page reload` and never a component
- * update — no importer is in the graph to accept one. A pack whose source is on this disk is served from
- * the renderer's own graph instead, which is what `dev-pack-hmr.integration.spec.ts` holds.
+ * A window here is what it asks the server for. What a real one does with the answers, an edit above all, is held by
+ * `tests/e2e/app-integration/pack-dev.spec.ts`.
  *
  * In the expensive half because it stands a real Vite dev server up.
  */
@@ -19,12 +17,13 @@ import * as fs from 'node:fs';
 import { createRequire } from 'node:module';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import type { HotPayload } from 'vite';
+import { createLogger, type HotPayload, type InlineConfig, type Plugin, type ViteDevServer } from 'vite';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { packFixture } from '@apackdev/sdk/testing/pack-fixture';
 import { settles } from '@apackdev/sdk/testing/waiting';
-import { packDevServerConfig } from '../../src/build/fe-bundler';
+import { createPackDevServer, packDevServerConfig } from '../../src/build/fe-bundler';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
+import { PACK_LAYOUT } from '@apackdev/host/packs';
 import { DEV_SERVER_HOST } from '@apackdev/host/packs/dev-server';
 
 /** A host-shared module: the pack must get the app's instance, so the server leaves it for the import map */
@@ -32,7 +31,9 @@ const SHARED = '@apackdev/sdk/fe';
 /** A name it really exports, so the import under test is one a pack could actually write */
 const EXPORTED = 'useShell';
 
-let server: Awaited<ReturnType<typeof import('vite').createServer>>;
+let server: ViteDevServer;
+/** What the server printed as an error */
+const problems: string[] = [];
 let packDir: string;
 let entry: string;
 /** A module of a linked package, which is outside the pack and so outside the server's root */
@@ -50,7 +51,17 @@ beforeAll(async () => {
     packFixture({
       nodeModules: path.join(REPO_ROOT, 'node_modules'),
       files: {
-        'src/entry.ts': `export { ${EXPORTED} } from '${SHARED}';\nexport { linked } from '../../${path.basename(path.dirname(linked))}/linked.ts';\n`,
+        'src/entry.ts': `export { ${EXPORTED} } from '${SHARED}';
+export { linked } from '../../${path.basename(path.dirname(linked))}/linked.ts';
+export { default as page } from './page.vue';
+export const later = () => import('./later.ts');
+`,
+        // No class of the app's own, whose stylesheet has only those
+        'src/page.vue': '<template><p class="mt-[13px]">A page</p></template>\n<style>p { color: red }</style>\n',
+        // As a page is, loaded once it is opened
+        'src/later.ts': "export { Cron } from 'croner';\n",
+        // Read by Tailwind alone, since nothing imports it
+        'src/unused.ts': "export const unused = 'mb-[13px]';\n",
         // What a build writes, there from an earlier one
         'dist/runtime/fe.js': '',
         '.apack/build/runtime/fe.js': '',
@@ -60,23 +71,27 @@ beforeAll(async () => {
   entry = path.join(packDir, 'src', 'entry.ts');
   for (const file of [entry, linked]) sources.set(file, fs.readFileSync(file, 'utf8'));
 
-  const vite = await import('vite');
   if (process.platform === 'darwin') {
     // The system's file events, stalled: nothing that happens in a folder is reported
     const fsevents = createRequire(createRequire(import.meta.url).resolve('vite'))('fsevents') as { watch: () => () => Promise<void> };
     vi.spyOn(fsevents, 'watch').mockReturnValue(async () => {});
   }
-  // The config `apack pack dev` serves with, not a copy of it: the first draft of this spec wrote its own and left
-  // out `optimizeDeps.exclude`, which put the dep optimizer in the way of evidence about something else.
-  // **Listening on a real port, not middlewareMode**, because one of the two answers below is a response
-  // body: what the `pack://` handler proxies is an HTTP request, and a middleware is the only hook that runs
-  // after `vite:import-analysis`.
-  const config = await packDevServerConfig(packDir, entry, {});
-  server = await vite.createServer({ ...config, logLevel: 'silent', server: { ...config.server, port: 0, strictPort: false } });
+  ({ server, origin } = await startServer());
+});
+
+/**
+ * The server `apack pack dev` runs, from the config it makes and not a copy of it.
+ * **Listening on a real port, not middlewareMode**, because most answers below are response bodies: a window asks over
+ * HTTP, and a middleware is the only hook that runs after `vite:import-analysis`.
+ */
+async function startServer(also: InlineConfig = {}): Promise<{ server: ViteDevServer; origin: string }> {
+  const config = await packDevServerConfig(packDir, entry, {}, 0);
+  const customLogger = { ...createLogger('silent'), error: (problem: string) => void problems.push(problem) };
+  const server = await createPackDevServer({ ...config, customLogger, ...also, plugins: [also.plugins, config.plugins] });
   await server.listen();
   const address = server.httpServer!.address();
-  origin = `http://${DEV_SERVER_HOST}:${typeof address === 'object' && address !== null ? address.port : 0}`;
-});
+  return { server, origin: `http://${DEV_SERVER_HOST}:${typeof address === 'object' && address !== null ? address.port : 0}` };
+}
 
 afterAll(async () => {
   await server?.close();
@@ -94,16 +109,47 @@ it('claims a host-shared module and leaves it external', async () => {
   expect(resolved?.external, `${SHARED} was resolved into the pack instead of left to the host`).toBeTruthy();
 });
 
-// The half the plugin container cannot answer. `vite:import-analysis` rewrites what it serves, and an
-// external it rewrites to `/@id/<specifier>` — which the browser resolves against the module's own `pack://`
-// URL and asks *this* server for, where nothing can answer it. So the pack's frontend has to arrive naming
-// the specifier, for the document's import map to resolve.
-it('serves the pack entry with the specifier still bare', async () => {
-  // Under the name it has in a build, which is what the app asks for
-  const res = await fetch(`${origin}/runtime/fe.js`);
-  const code = await res.text();
+// As it starts it looks through the pack for packages to prepare, and what a window asks for waits until that is over. One
+// that is found only as a page is opened loads the window again
+it('answers a window that asks as it starts, and has found what a page takes from a package', async () => {
+  let asks!: () => void;
+  const asked = new Promise<void>((resolve) => (asks = resolve));
+  /** Holds that look back until it has been asked for a module, and has come as far as what this one imports */
+  const late: Plugin = {
+    name: 'late',
+    enforce: 'pre',
+    async resolveId(source, _importer, { scan }: { isEntry: boolean; scan?: boolean }) {
+      if (scan) await asked;
+      else if (source === './page.vue') setImmediate(asks);
+    },
+  };
+  const starting = await startServer({ plugins: [late], cacheDir: path.join(packDir, '.vite') });
+  try {
+    expect((await fetch(`${starting.origin}/src/entry.ts`)).status).toBe(200);
+    expect(starting.server.environments.client.depsOptimizer!.metadata.depInfoList.map(({ id }) => id)).toContain('croner');
+  } finally {
+    await starting.server.close();
+  }
+});
 
-  expect(res.ok, `the dev server answered ${res.status} for the pack entry`).toBe(true);
+/** What a window is served that loads the pack, by address: the entry under the name it has in a build, and all it imports */
+async function loadPack(url = `/${PACK_LAYOUT.feEntry}`, loaded = new Map<string, string>()): Promise<Map<string, string>> {
+  const response = await fetch(`${origin}${url}`);
+  const code = await response.text();
+  expect(response.ok, `the dev server answered ${response.status} for ${url}: ${code}`).toBe(true);
+  loaded.set(url, code);
+  for (const [, imported] of code.matchAll(/(?:from|import\(?)\s*"(\/[^"]+)"/g)) {
+    if (!loaded.has(imported!)) await loadPack(imported, loaded);
+  }
+  return loaded;
+}
+
+// The half the plugin container cannot answer. `vite:import-analysis` rewrites what it serves, and an
+// external it rewrites to `/@id/<specifier>` — which the browser asks *this* server for, where nothing can
+// answer it. So the pack's frontend has to arrive naming the specifier, for the document's import map to resolve.
+it('serves the pack entry with the specifier still bare', async () => {
+  const code = (await loadPack()).get('/src/entry.ts');
+
   expect(code, `${SHARED} was rewritten to a URL only this server could answer, so the import map never sees it`).not.toContain(
     `/@id/${SHARED}`,
   );
@@ -113,12 +159,57 @@ it('serves the pack entry with the specifier still bare', async () => {
   );
 });
 
+it("serves the classes of the pack's files", async () => {
+  expect([...(await loadPack()).values()].join('\n')).toContain('margin-top: 13px');
+});
+
+// A window imports what it takes from the app by names that this server has nothing for, which is as it should be
+it('reports nothing of a pack that has nothing wrong with it', async () => {
+  await loadPack();
+  await server.environments.client.waitForRequestsIdle();
+  expect(problems).toEqual([]);
+});
+
 // A build replaces `dist` while this server runs, which a watch held on it prevents on Windows
 it('watches nothing a build writes', async () => {
   const folders = () => Object.keys(server.watcher.getWatched()).map((folder) => path.relative(packDir, folder));
   // The deepest folder there is, so the ones beside it have been looked at too
   await settles(() => expect(folders()).toContain(path.join('src', 'features', 'memos')));
   expect(folders().filter((folder) => /^(dist|\.apack)\b/.test(folder))).toEqual([]);
+});
+
+// Vite changes a style in the page that is there. For the rest a built app's window loads its page again
+it('has a window load its page again for a save that changed more than a style', async () => {
+  await loadPack();
+  const sent = vi.spyOn(server.environments.client.hot, 'send');
+  /** What the window is told of a save, once Vite has told it what it takes for its own */
+  const toldOf = async (file: string, was: string, now: string) => {
+    sent.mockClear();
+    const text = fs.readFileSync(path.join(packDir, file), 'utf8');
+    expect(text).toContain(was);
+    fs.writeFileSync(path.join(packDir, file), text.replace(was, now));
+    await settles(() => expect(sent).toHaveBeenCalledWith(expect.objectContaining({ type: 'update' })));
+    return sent.mock.calls
+      .map(([message]: readonly [string | HotPayload, ...unknown[]]) => message)
+      .filter((message) => typeof message === 'string');
+  };
+  expect(await toldOf('src/page.vue', 'A page', 'Another page')).toEqual(['apack:needs-load']);
+  expect(await toldOf('src/page.vue', 'red', 'blue')).toEqual([]);
+  expect(await toldOf('src/unused.ts', '13px', '14px')).toEqual([]);
+});
+
+// The page that opened with it has failed, and Vite tells nobody of a module that it has served to none
+it('has a window load its page again for a style that was wrong from the start', async () => {
+  const file = path.join(packDir, 'src/slip.vue');
+  fs.writeFileSync(file, '<template><p>A slip</p></template>\n<style>p { color: red </style>\n');
+  expect((await fetch(`${origin}/src/slip.vue`)).status).toBe(200);
+  expect((await fetch(`${origin}/src/slip.vue?vue&type=style&index=0&lang.css`)).status).toBe(500);
+  expect(problems.splice(0), 'the slip is reported').toEqual([expect.stringContaining('Unclosed block')]);
+
+  const sent = vi.spyOn(server.environments.client.hot, 'send');
+  sent.mockClear();
+  fs.writeFileSync(file, '<template><p>A slip</p></template>\n<style>p { color: red }</style>\n');
+  await settles(() => expect(sent).toHaveBeenCalledWith('apack:needs-load'));
 });
 
 /** The ways a file is saved: an editor writes over it, and git, an agent or another editor puts a new one in its place */
@@ -146,7 +237,7 @@ async function openWindow() {
     ).length;
   const urls = new Map([
     // In this order: a file outside the root is served once something that was served imports it
-    [entry, `${origin}/runtime/fe.js`],
+    [entry, `${origin}/src/entry.ts`],
     [linked, `${origin}/@fs/${linked.split(path.sep).join('/').replace(/^\//, '')}`],
   ]);
   const held = new Map<string, string>();

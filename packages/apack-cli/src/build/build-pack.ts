@@ -224,10 +224,10 @@ function servedFromSource(root: string, feEntry: string): boolean {
 
 /**
  * The frontend entry of a development build that has no bundle. The pack still declares a frontend, which is what tells
- * a window to load one, and a window that isn't the dev server's says what to run instead of finding no file.
+ * a window to load one, and a window that no dev server gives it to says what to run instead of finding no file.
  */
 function writeFrontendStandIn(outputDir: string, packId: string): void {
-  const problem = `This is a development build of ${packId}, whose frontend only npm run dev serves. Run "apack pack build" for one the app can load.`;
+  const problem = `This is a development build of ${packId}, whose frontend only npm run dev and apack pack dev serve. Run "apack pack build" for one the app can load.`;
   fs.mkdirSync(outputDir, { recursive: true });
   fs.writeFileSync(path.join(outputDir, path.basename(PACK_LAYOUT.feEntry)), `throw new Error(${JSON.stringify(problem)});\n`);
 }

@@ -126,3 +126,13 @@ it('starts the app again on every build that changed what it loads, the frontend
   app.kill();
   await expect(ended).rejects.toThrow('The session ended');
 });
+
+it('starts no app for a session that was told to end while the pack was copied', async () => {
+  vi.mocked(console.log).mockImplementation((line: unknown) => {
+    if (!String(line).startsWith('Installing pack into')) return;
+    const [, terminate] = vi.mocked(process.on).mock.calls.find(([event]) => (event as string) === 'SIGTERM')!;
+    (terminate as () => void)();
+  });
+  await expect(dev(['--profile', 'mine'])).rejects.toMatchObject({ name: 'AbortError' });
+  expect(started).toEqual([]);
+});
