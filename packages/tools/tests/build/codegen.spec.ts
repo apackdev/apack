@@ -4,6 +4,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { packFixture } from '@apackdev/sdk/testing/pack-fixture';
+import { REPO_ROOT } from '@apackdev/host/build/packages-built';
 import { regenerateAfterScaffold, runCodegen } from '../../src/build/codegen.ts';
 import { readPackDefinition, type PackDefinition } from '../../src/build/pack-definition.ts';
 import { write } from '../_support/pack-builds.ts';
@@ -113,4 +114,11 @@ it('says what generates the files of a pack scaffolded before its packages are i
   expect(console.log).toHaveBeenCalledWith(
     expect.stringMatching(/src\/__generated__\/ not generated: @apackdev\/sdk is not installed\. Run: npm install/),
   );
+});
+
+it('sends nobody to npm for the files of a pack in a checkout, which has the packages', async () => {
+  fs.symlinkSync(path.join(REPO_ROOT, 'node_modules'), path.join(root, 'node_modules'), 'dir');
+  vi.mocked(readPackDefinition).mockRejectedValueOnce(new Error('no such export'));
+  expect(await regenerateAfterScaffold(root)).toBe(false);
+  expect(console.log).toHaveBeenCalledWith(expect.stringMatching(/not generated: no such export\. Run: apack pack build /));
 });
