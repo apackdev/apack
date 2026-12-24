@@ -117,7 +117,6 @@ export const aTerminal = (id: string, more: SaidOfTerminal = {}): TerminalInfo =
   id: id as TerminalInfo['id'],
   session: `session-of-${id}`,
   pid: null,
-  generation: 1,
   title: 'zsh',
   shell: '/bin/zsh',
   cwd: '/repo',
