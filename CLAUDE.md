@@ -186,9 +186,10 @@ from a registry.**
 - **Storage formats are 1 until a release has users.** A change to how data is stored edits format 1 in place: no bump, no
   upgrade step. The first release that ships to people other than us locks it. From then on a change to what people have
   stored is a [migration](packages/host/src/migrations/CLAUDE.md).
-- The terminal broker's `PROTOCOL_VERSION` is 1, and a change to what a message means is not a reason to move it
+- The terminal broker's `PROTOCOL_VERSION` is no number of ours: it comes with `@apackdev/terminal-view`, in one release
+  with the broker. The broker's address has it, so one of another version that still runs is never met
   ([broker](docs/references/broker.md)). `PACK_SNAPSHOT_FORMAT` and `PACK_LAYOUT_VERSION`, for what a built pack says of
-  itself and where its files lie, are not yours to bump either.
+  itself and where its files lie, are not yours to bump.
 
 ## Release metadata
 
