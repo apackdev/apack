@@ -367,14 +367,8 @@ const packages = [...WORKSPACES].flatMap(([dir, { scripts }]): Step[] =>
 
 const builds: Step[] = [
   ...packages,
-  // Apart from the build, so that a type check waits for no bundler. It writes from what the pack declares, never a component
-  {
-    ...shippedPack,
-    name: `generate:${PACK}`,
-    run: 'apack pack build --codegen',
-    reads: (file) => isOfPack(file) && !file.endsWith('.vue'),
-    outputs: [GENERATED],
-  },
+  // Apart from the build, so that a type check waits for no bundler
+  { ...shippedPack, name: `generate:${PACK}`, run: 'apack pack build --codegen', outputs: [GENERATED] },
   {
     ...shippedPack,
     name: `build:${PACK}`,
