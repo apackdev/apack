@@ -6,7 +6,7 @@ import { settings } from './settings.ts';
 import { all, byId } from './views.ts';
 
 export const scripts = defineFeature({
-  description: 'Actions that flows run, and prompts that models are asked',
+  description: 'Actions that flows run, and prompts that models are asked.',
   entities: { Script },
   settings,
   views: { all, byId },
