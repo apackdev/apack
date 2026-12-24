@@ -52,7 +52,7 @@ export class SpeechHelperProcess {
 
   async #start(): Promise<void> {
     const file = findHelper();
-    if (!file) throw new Error('There is no speech helper for this system');
+    if (!file) throw new Error("Voice input isn't available on this computer");
     const child = (this.#child = spawnHelper(file));
     const { promise: ready, resolve, reject } = Promise.withResolvers<void>();
     let isReady = false;
@@ -71,7 +71,7 @@ export class SpeechHelperProcess {
     // Once it has exited and every line it wrote is read
     child.on('close', (code, signal) => {
       console.log(`[SpeechHelper] Exited with code ${code}, signal ${signal}`);
-      gone(new Error('The speech helper exited before it was ready'));
+      gone(new Error('Voice input stopped before it was ready'));
     });
     // A command written as it exits: the exit says so
     child.stdin.on('error', () => {});
@@ -99,7 +99,7 @@ export class SpeechHelperProcess {
       // On macOS it asks the person for the microphone first, for as long as they take to answer. Elsewhere it is
       // waited for while it works, and never for a fixed time: a slow start on a busy machine is not a hang.
       if (process.platform === 'darwin' || child.pid === undefined) await ready;
-      else await answerWhileWorking(ready, { work: processWork(child.pid), what: 'The speech helper' });
+      else await answerWhileWorking(ready, { work: processWork(child.pid), what: 'Voice input' });
     } catch (error) {
       if (this.#child === child) this.kill();
       throw error;

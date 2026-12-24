@@ -38,7 +38,7 @@ interface Waiting {
 function failureOf(event: Extract<_ApiStatusEvent, { type: 'api:fatal' | 'api:stopped' | 'api:error' }>): ShellFailure {
   if (event.type === 'api:fatal') return { message: `[${event.source ?? 'api'}] ${event.message}`, stack: event.stack };
   const { message, stack } = typeof event.error === 'string' ? { message: event.error } : event.error;
-  return { message: message || 'The backend process stopped unexpectedly.', stack };
+  return { message: message || 'apack’s backend stopped unexpectedly.', stack };
 }
 
 const unavailable = (why: ShellFailure): Failure => ({ kind: 'unavailable', message: typeof why === 'string' ? why : why.message });

@@ -38,6 +38,6 @@ export interface ShellClient extends FeClient {
   subscribe(connection: ShellConnection): () => void;
   /** Acknowledges this window's accepted frontend lifetime before requesting startup data. */
   packClientReady(packId: string, registrationId: string): Promise<void>;
-  /** What the platform knows about the backend, for the error page when it doesn't answer */
+  /** What the platform knows about the backend, for the error page when it doesn't answer. Empty when nothing is known */
   describeConnection(): Promise<string>;
 }

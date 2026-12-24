@@ -21,7 +21,7 @@ import { surfaceRequestHandlers } from './surface-requests.ts';
 import type { ShellContext, ShellEvent, ShellOptions } from './types.ts';
 
 /** The title of the page that says the backend has not answered, which is the page a connection takes down */
-const UNREACHABLE = 'Unable to connect';
+const UNREACHABLE = "Couldn't connect";
 
 /**
  * Compiles only while the shell accepts every event the SDK's `HostShellEvent` lets frontend code send, and holds
@@ -166,8 +166,8 @@ export function createShellState(options: ShellOptions, runtime: ShellRuntimeBri
           unreachable: {
             run: async ({ outside, onExit }) => {
               onExit(() => notify.clearErrorPage(UNREACHABLE));
-              const details = await outside(() => client.describeConnection());
-              notify.errorPage(UNREACHABLE, details);
+              const stack = await outside(() => client.describeConnection());
+              notify.errorPage(UNREACHABLE, { message: "apack's backend didn't respond within 30 seconds.", stack });
             },
             failed: () => {},
             on: { CLIENT_CONNECTED: onFirstConnection(scope) },

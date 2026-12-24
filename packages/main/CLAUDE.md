@@ -147,7 +147,7 @@ A window draws and types at a terminal over a connection of its own to the broke
 
 ## Windows (`src/modules/WindowManager.ts`)
 
-- `start(app)` waits for `apiServer.waitForReady()`, for as long as the API process is working: it fails when the restarts run out, or when a launch that is alive does nothing (`answerWhileWorking`). An app whose API doesn't start, or whose first window can't be opened, says why in a Relaunch/Quit dialog and quits.
+- `start(app)` waits for `apiServer.waitForReady()`, for as long as the API process is working: it fails when the restarts run out, or when a launch that is alive does nothing (`answerWhileWorking`). An app whose API doesn't start, or whose first window can't be opened, says why in a Restart/Quit dialog and quits.
 - **There is one main window, held from when it is opened until it closes** (`#main`, a promise; a page can rename its window, so no lookup finds it). Everyone who asks for it meanwhile, or while it is open, gets that one: a link, and from when the app has started a second launch (`second-instance`) and macOS's `activate`. Asked for before the API is up, it waits for that first. A popout is held the same way, by the ref of its surface.
 - **A window is shown once its own page says `renderer:ready`**, which the renderer does when it has mounted, or its error page when it has failed, and 15 s on at the latest. Showing the main window closes the splash.
 - A page that can't be loaded takes its window with it, so the next time it is asked for is a fresh try. Once the app has started that ends nothing, since popouts may be open: a person who comes back to the app is told why in a dialog, a link is logged, and a popout's failure is the answer to the page that asked.
