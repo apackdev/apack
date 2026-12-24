@@ -23,7 +23,10 @@
       />
       <div class="min-h-0 min-w-0 flex-1 overflow-auto p-6">
         <SessionPanel v-if="active !== undefined && shown === SESSION" :thread-id="active" :agent="agent" />
-        <component :is="viewer" v-else-if="artifact.data" :artifact="artifact.data" />
+        <template v-else-if="shown">
+          <LoadState inset :of="artifact" what="the artifact" />
+          <component :is="viewer" v-if="artifact.data" :artifact="artifact.data" />
+        </template>
       </div>
     </div>
   </div>
@@ -35,6 +38,7 @@ import { Shapes } from 'lucide-vue-next';
 import type { IdOf } from '@apackdev/sdk/define';
 import { getArtifactBinding, useArtifactDeclarations } from '@apackdev/sdk/fe';
 import EmptyState from '@apackdev/ui/design/EmptyState';
+import LoadState from '@apackdev/ui/design/LoadState';
 import SessionPanel from '#extensions/artifacts/viewers/SessionPanel.vue';
 import TextArtifact from '#extensions/artifacts/viewers/text-artifact.vue';
 import { useFeature, useState } from '#generated/fe.ts';

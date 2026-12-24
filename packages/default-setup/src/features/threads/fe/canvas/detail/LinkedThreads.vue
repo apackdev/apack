@@ -14,12 +14,13 @@
     </div>
     <p v-if="refusal" role="alert" class="text-sm text-danger">{{ refusal }}</p>
     <ThreadList
-      v-if="items.length > 0"
+      v-if="links.length > 0"
       v-model:expanded="expanded"
       label="Linked threads"
       opens="details"
       nests
       :items="items"
+      :view="linked"
       :out="{ label: 'Remove the link', run: takeOut }"
       @chat="(threadId) => send({ type: 'OPEN_THREAD_CHAT', threadId })"
     />

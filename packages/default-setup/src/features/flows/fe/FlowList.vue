@@ -1,7 +1,6 @@
 <template>
   <div class="@container min-h-0 flex-1 overflow-y-auto p-2">
     <Tree
-      v-if="flows"
       v-model:selection="selection"
       v-model:renaming="renaming"
       label="Flows"
@@ -76,17 +75,17 @@ import RunState from './RunState.vue';
 import { useFlowActions } from './use-flow-actions.ts';
 
 /** Every flow, with what starts it, whether it does, and how it last went */
-const props = defineProps<{ flows: readonly FlowSummary[] | undefined; query: string }>();
+const props = defineProps<{ flows: readonly FlowSummary[]; query: string }>();
 const emit = defineEmits<{ open: [id: string]; added: [id: string]; clear: [] }>();
 
 const { view } = useFeature('flows');
 const { add, duplicate, rename, setEnabled, exportThese, remove } = useFlowActions();
 
-const last = view.lastRuns(() => ({ flows: (props.flows ?? []).map(({ id }) => id) }), { keepPrevious: true });
+const last = view.lastRuns(() => ({ flows: props.flows.map(({ id }) => id) }), { keepPrevious: true });
 const now = useNow();
 
 const nodes = computed((): TreeNode<FlowSummary>[] =>
-  (props.flows ?? [])
+  props.flows
     .filter(({ label, description, starts, id }) => hasWords(props.query, label, description, ...starts, id))
     .map((flow) => ({ id: flow.id, name: flow.label, icon: FlowIcon, data: flow })),
 );

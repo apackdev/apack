@@ -18,7 +18,9 @@
       </template>
     </header>
     <PausedBar />
+    <LoadState v-if="section === 'flows'" :of="all" what="the flows" />
     <FlowList
+      v-if="all.data"
       v-show="section === 'flows'"
       :flows="all.data"
       :query="query"
@@ -35,6 +37,7 @@ import { ref } from 'vue';
 import { usePageCommands } from '@apackdev/sdk/fe';
 import Button from '@apackdev/ui/design/Button';
 import IconButton from '@apackdev/ui/design/IconButton';
+import LoadState from '@apackdev/ui/design/LoadState';
 import Menu, { type MenuItem } from '@apackdev/ui/design/Menu';
 import SearchBox from '@apackdev/ui/design/SearchBox';
 import Segmented from '@apackdev/ui/design/Segmented';

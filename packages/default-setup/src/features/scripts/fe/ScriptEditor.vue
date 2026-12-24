@@ -37,6 +37,7 @@
       <Menu :items="menuItems" align="end"><IconButton :icon="Ellipsis" label="More" size="sm" /></Menu>
     </header>
 
+    <LoadState :of="script" what="the script" />
     <p v-if="form.failure" role="alert" class="shrink-0 border-b border-line bg-danger/10 px-3 py-1.5 text-sm text-danger">
       It wasn't saved. {{ form.failure.message }}
     </p>
@@ -65,7 +66,7 @@
           </p>
         </div>
         <aside
-          class="shrink-0 border-t border-line @4xl:w-80 @4xl:overflow-y-auto @4xl:border-l @4xl:border-t-0 @5xl:w-96"
+          class="shrink-0 grow border-t border-line bg-base @4xl:w-80 @4xl:grow-0 @4xl:overflow-y-auto @4xl:border-l @4xl:border-t-0 @5xl:w-96"
           :aria-label="side === 'run' ? 'Run it' : 'About it'"
         >
           <div class="px-3 pt-3">
@@ -87,6 +88,7 @@
       </div>
     </div>
   </section>
+  <LoadState v-else :of="script" what="the script" />
 </template>
 
 <script setup lang="ts">
@@ -97,6 +99,7 @@ import Button from '@apackdev/ui/design/Button';
 import CodeEditor from '@apackdev/ui/design/CodeEditor';
 import EmptyState from '@apackdev/ui/design/EmptyState';
 import IconButton from '@apackdev/ui/design/IconButton';
+import LoadState from '@apackdev/ui/design/LoadState';
 import Menu, { type MenuItem } from '@apackdev/ui/design/Menu';
 import Segmented from '@apackdev/ui/design/Segmented';
 import TextField from '@apackdev/ui/design/TextField';

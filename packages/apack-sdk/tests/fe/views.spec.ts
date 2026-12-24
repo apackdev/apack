@@ -84,6 +84,24 @@ describe('untypedUseView', () => {
     scope.stop();
   });
 
+  it('shows nothing of what was asked before beside why the new arguments were refused, and tries those again', async () => {
+    const id = ref('n-1');
+    const scope = effectScope();
+    const view = scope.run(() => untypedUseView('notes/notes', 'byId', () => ({ id: id.value }), { keepPrevious: true }))!;
+    open()[0].deliver({ ok: true, value: 'the first note', commit: 1 });
+
+    id.value = 'n-2';
+    await nextTick();
+    open()[0].deliver({ ok: false, error: 'the note is broken', commit: 2 });
+    expect(view).toMatchObject({ status: 'error', error: 'the note is broken', data: undefined });
+
+    view.refresh();
+    open()[0].deliver({ ok: true, value: 'the second note', commit: 3 });
+    open()[0].deliver({ ok: false, error: 'the note is broken again', commit: 4 });
+    expect(view, 'its own result stays').toMatchObject({ status: 'error', data: 'the second note' });
+    scope.stop();
+  });
+
   it('is idle while its arguments are absent, and unsubscribes with its scope', async () => {
     const id = ref<string | null>(null);
     const scope = effectScope();

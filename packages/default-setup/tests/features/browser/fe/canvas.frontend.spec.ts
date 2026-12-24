@@ -399,7 +399,7 @@ describe('a bookmark', () => {
 });
 
 describe('words in the page', () => {
-  const bar = () => document.querySelector('[aria-label="Find in page"]')?.closest('[role=presentation]');
+  const bar = () => document.querySelector('[role=search]');
   async function find(text: string) {
     await askScreen('find');
     await nextTick();
@@ -422,7 +422,7 @@ describe('words in the page', () => {
     expect(pages.last('find')).toEqual(['a', 'word', 'previous']);
 
     await press('Escape');
-    expect(bar()).toBeUndefined();
+    expect(bar()).toBeNull();
     expect([pages.last('find'), pages.last('focus')]).toEqual([['a', '', undefined], ['a']]);
   });
 
@@ -431,8 +431,12 @@ describe('words in the page', () => {
     await find('word');
     document.querySelectorAll<HTMLElement>('[role=tab]')[1].click();
     await nextTick();
-    expect(bar()).toBeUndefined();
+    expect(bar()).toBeNull();
     expect(pages.last('find')).toEqual(['a', '']);
+
+    await askScreen('find');
+    await nextTick();
+    expect(input('Find in page').value).toBe('');
   });
 });
 

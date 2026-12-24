@@ -1,10 +1,13 @@
 // The threads a list shows, live.
 import { computed, ref, watch, type ComputedRef } from 'vue';
+import type { ViewState } from '@apackdev/sdk/fe';
 import type { ThreadListArgs, ThreadRow } from '#features/threads/be/thread-list.ts';
 import { useFeature } from '#generated/fe.ts';
 
 export interface Threads {
   readonly threads: ComputedRef<readonly ThreadRow[]>;
+  /** What they are read with, which says why they could not be */
+  readonly view: ViewState<unknown>;
   /** How many there are, shown or not. Nothing until they are read */
   readonly total: ComputedRef<number | undefined>;
   readonly hasMore: ComputedRef<boolean>;
@@ -25,6 +28,7 @@ export function useThreads(args: () => Omit<ThreadListArgs, 'limit'>, step: numb
   const total = computed(() => list.data?.total);
   const hasMore = computed(() => (total.value ?? 0) > threads.value.length);
   return {
+    view: list,
     threads,
     total,
     hasMore,

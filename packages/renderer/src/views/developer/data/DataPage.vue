@@ -1,6 +1,7 @@
 <template>
-  <div class="flex min-h-0">
-    <template v-if="catalog.data">
+  <div class="flex min-h-0 flex-col">
+    <LoadState :of="catalog" what="the database" />
+    <div v-if="catalog.data" class="flex min-h-0 flex-1">
       <div class="shrink-0 border-r border-line" :style="{ width: `${width}px` }">
         <CatalogList :catalog="catalog.data" :type="rows?.type" @choose="choose" />
       </div>
@@ -18,9 +19,7 @@
         <RowsView v-else-if="rows" :key="rows.type" :place="rows" :is-type="isType" @go="go" />
         <EmptyState v-else class="h-full" :icon="Table2" title="Choose a type to see its rows" />
       </div>
-    </template>
-    <EmptyState v-else-if="catalog.error" class="flex-1" title="Couldn't read the database" :text="catalog.error" />
-    <div v-else class="flex flex-1 items-center justify-center text-fg-subtle"><Spinner size="lg" label="Loading the database" /></div>
+    </div>
   </div>
 </template>
 
@@ -30,8 +29,8 @@ import { Table2 } from 'lucide-vue-next';
 import { codeFor, HOST, type CatalogItem, type DeveloperFeature } from '@apackdev/host/fe';
 import { confirm, useFeature, usePlace } from '@apackdev/sdk/fe';
 import EmptyState from '@apackdev/ui/design/EmptyState';
-import Spinner from '@apackdev/ui/design/Spinner';
-import PanelResizer from '@apackdev/ui/layout/panel-resizer';
+import LoadState from '@apackdev/ui/design/LoadState';
+import PanelResizer from '@apackdev/ui/design/PanelResizer';
 import { usePanelSize } from '../panel-size.ts';
 import type { DeveloperPlaces, RowsPlace } from '../places.ts';
 import CatalogList from './CatalogList.vue';

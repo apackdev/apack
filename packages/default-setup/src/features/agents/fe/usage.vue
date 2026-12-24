@@ -1,15 +1,15 @@
 <template>
-  <UsageReport v-if="usage.data" :usage="usage.data" :name-of="nameOf" @open-thread="openEntity" />
-  <EmptyState v-else-if="usage.status === 'error'" title="What the agents took can't be read" :text="usage.error" />
-  <div v-else class="flex justify-center py-10"><Spinner label="Adding up what the agents took" class="text-fg-muted" /></div>
+  <div>
+    <LoadState inset :of="usage" what="the usage" />
+    <UsageReport v-if="usage.data" :usage="usage.data" :name-of="nameOf" @open-thread="openEntity" />
+  </div>
 </template>
 
 <script setup lang="ts">
 // What the agents took over the last days, in their settings
 import { ref, watch } from 'vue';
 import { openEntity } from '@apackdev/sdk/fe';
-import EmptyState from '@apackdev/ui/design/EmptyState';
-import Spinner from '@apackdev/ui/design/Spinner';
+import LoadState from '@apackdev/ui/design/LoadState';
 import { useFeature } from '#generated/fe.ts';
 import { useAgentName } from '../agent-name.ts';
 import UsageReport from './usage/UsageReport.vue';

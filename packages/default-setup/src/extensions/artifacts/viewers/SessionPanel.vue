@@ -1,5 +1,6 @@
 <template>
   <div v-if="shown" class="flex min-w-0 max-w-2xl flex-col gap-6 text-fg">
+    <LoadState inset :of="[agents, sessions]" what="the session" />
     <header class="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2">
       <Segmented v-if="parts.length > 1" v-model="shownId" label="Agent" hide-label :options="options" />
       <h3 v-else class="min-w-0 truncate text-lg font-semibold">{{ nameOf(shown.agent.id) }}</h3>
@@ -9,9 +10,8 @@
     </header>
     <AgentSession :key="`${threadId}:${shown.agent.id}`" :thread-id="threadId" :agent="shown.agent" :session="shown.session" />
   </div>
-  <EmptyState v-else-if="problem" title="The session can't be shown" :text="problem" />
   <EmptyState v-else-if="agents.data && sessions.data" title="No agent has worked here yet" />
-  <div v-else class="flex justify-center py-10"><Spinner label="Loading the session" class="text-fg-muted" /></div>
+  <LoadState v-else :of="[agents, sessions]" what="the session" />
 </template>
 
 <script setup lang="ts">
@@ -20,8 +20,8 @@ import { SquareTerminal } from 'lucide-vue-next';
 import type { IdOf } from '@apackdev/sdk/define';
 import Button from '@apackdev/ui/design/Button';
 import EmptyState from '@apackdev/ui/design/EmptyState';
+import LoadState from '@apackdev/ui/design/LoadState';
 import Segmented from '@apackdev/ui/design/Segmented';
-import Spinner from '@apackdev/ui/design/Spinner';
 import { openSurface, useFeature } from '#generated/fe.ts';
 import { useAgentName } from '#features/agents/agent-name.ts';
 import type { SessionInfo } from '#features/agents/be/views.ts';
@@ -40,7 +40,6 @@ const { threadId, agent } = defineProps<{
 const agents = useFeature('agents').view.agents();
 const sessions = useFeature('agents').view.sessions(() => ({ threadId }));
 const nameOf = useAgentName();
-const problem = computed(() => agents.error ?? sessions.error);
 
 /** Those the thread has a session with, and the one it is to have next */
 const parts = computed(() =>

@@ -1,7 +1,9 @@
 <template>
-  <div class="@container relative min-h-0 w-full flex-grow overflow-hidden">
-    <div ref="scroller" class="isolate flex h-full min-h-0 flex-col overflow-y-auto" @scroll="onScroll">
-      <p v-if="!messages.length && !thread.instructions" class="m-auto max-w-sm text-center italic text-fg-subtle">{{ quote }}</p>
+  <div class="@container relative flex min-h-0 w-full flex-grow flex-col overflow-hidden">
+    <LoadState v-if="messages.length" :of="reading" what="the messages" />
+    <div ref="scroller" class="isolate flex min-h-0 flex-1 flex-col overflow-y-auto" @scroll="onScroll">
+      <LoadState v-if="!messages.length && (failure !== undefined || !isComplete)" :of="reading" what="the messages" />
+      <p v-else-if="!messages.length && !thread.instructions" class="m-auto max-w-sm text-center italic text-fg-subtle">{{ quote }}</p>
       <!-- As wide as what a message is written in, with whatever a scrollbar takes beside it -->
       <div v-else ref="content" class="ml-[10cqw] w-[80cqw] space-y-1 py-2">
         <div v-if="pagination.hasMore" class="flex justify-center py-3">
@@ -51,6 +53,7 @@ import type { Read } from '@apackdev/state';
 import ConversationViewer from '@apackdev/ui/components/tiptap/ConversationViewer';
 import TiptapEditor from '@apackdev/ui/components/tiptap/TiptapEditor';
 import Button from '@apackdev/ui/design/Button';
+import LoadState from '@apackdev/ui/design/LoadState';
 import ScrollToBottomFob from '@apackdev/ui/design/ScrollToBottomFob';
 import Spinner from '@apackdev/ui/design/Spinner';
 import type { AgentThreadData, ShownMessage } from '../../be/types.ts';
@@ -65,6 +68,8 @@ const props = defineProps<{
   messages: readonly ShownMessage[];
   /** Whether those are all there are to show: none is still being read */
   isComplete: boolean;
+  /** Why they could not be read */
+  failure?: string;
   pagination: { readonly hasMore: boolean; readonly isLoading: boolean };
   /** The message to bring into view */
   focusMessageId?: string;
@@ -76,6 +81,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   'load-older': [];
+  'read-again': [];
   /** The message to bring into view is there, or is as shown as it can be */
   'focus-shown': [];
   'open-picture': [src: string];
@@ -88,6 +94,12 @@ const NEAR = 100;
 
 const scroller = useTemplateRef('scroller');
 const content = useTemplateRef('content');
+
+const reading = computed(() => ({
+  data: props.messages.length > 0 ? props.messages : undefined,
+  error: props.failure,
+  refresh: () => emit('read-again'),
+}));
 
 const visible = computed(() => props.messages.filter((message) => !message.compacted));
 const byId = computed(() => new Map<string, ShownMessage>(visible.value.map((message) => [message.id, message])));

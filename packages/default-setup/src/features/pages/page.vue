@@ -32,7 +32,7 @@
 import { computed, ref, useTemplateRef, watch } from 'vue';
 import { usePageCommands } from '@apackdev/sdk/fe';
 import { useExternalFileDrag } from '@apackdev/ui/composables/useExternalFileDrag';
-import PanelResizer from '@apackdev/ui/layout/panel-resizer';
+import PanelResizer from '@apackdev/ui/design/PanelResizer';
 import DiskFile from './fe/DiskFile.vue';
 import FolderDialog from './fe/FolderDialog.vue';
 import { providePages } from './fe/pages.ts';

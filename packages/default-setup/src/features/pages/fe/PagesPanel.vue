@@ -15,7 +15,10 @@
         </PanelSection>
         <PanelSection name="tree" label="Pages" class="flex shrink-0 grow flex-col">
           <!-- All that is left under the heading is the tree's: its menu opens there too, and files can be dropped there -->
-          <div class="grow"><PageTree :menu="menu" /></div>
+          <div class="grow">
+            <LoadState inset :of="pages.read" what="the pages" />
+            <PageTree v-if="pages.read.data" :menu="menu" />
+          </div>
         </PanelSection>
         <PanelSection v-if="tags.length > 0" name="tags" label="Tags" :opens="false">
           <template #beside>
@@ -58,6 +61,7 @@ import { computed, ref, useTemplateRef } from 'vue';
 import { Ellipsis, FilePlus2, Settings2, Trash2 } from 'lucide-vue-next';
 import Dialog from '@apackdev/ui/design/Dialog';
 import IconButton from '@apackdev/ui/design/IconButton';
+import LoadState from '@apackdev/ui/design/LoadState';
 import Menu from '@apackdev/ui/design/Menu';
 import RowButton from '@apackdev/ui/design/RowButton';
 import { allMenu } from './menus.ts';

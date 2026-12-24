@@ -39,10 +39,25 @@ import {
 const shipping = new Map<string, string | undefined>();
 vi.mock(import('@apackdev/sdk/framework'), async (original) => ({ ...(await original()), getShippedDocuments: () => shipping }));
 
+/** Why a view can't answer, by its name, for as long as it can't */
+const broken = vi.hoisted(() => new Map<string, string>());
+vi.mock(import('#features/pages/views.ts'), async (original) => {
+  const module = await original();
+  const { byId, search } = module.views;
+  const breakable =
+    <Args extends unknown[], Answer>(name: string, read: (...args: Args) => Answer) =>
+    (...args: Args): Answer => {
+      if (broken.has(name)) throw new Error(broken.get(name));
+      return read(...args);
+    };
+  return { ...module, views: { ...module.views, byId: breakable('byId', byId), search: breakable('search', search) } };
+});
+
 afterEach(() => {
   unmountAll();
   vi.unstubAllGlobals();
   shipping.clear();
+  broken.clear();
 });
 
 const stored = (id: PageId) => query.withTrashed.ids(id).pickOne();
@@ -55,6 +70,8 @@ async function chooseAlso(name: string): Promise<void> {
   click(rowOf(name), { metaKey: true });
   await expect.poll(chosen).toContain(name);
 }
+/** What went wrong, as it is said */
+const alerts = () => [...document.querySelectorAll('[role="alert"]')].map((alert) => alert.textContent!.replace(/\s+/g, ' ').trim());
 /** Answers the question for a folder, once it is asked */
 async function giveFolder(directory: string, action: string): Promise<HTMLInputElement> {
   const field = await settles(() => byRole('textbox', 'Folder') as HTMLInputElement);
@@ -116,6 +133,31 @@ describe('a page', () => {
     await expect.poll(() => textField().editor).toBeDefined();
     await twoFrames();
     expect(focused()).toBe('Search pages');
+  });
+
+  it('stays under the hands of who writes in it while it can’t be read again, and gives way to another that can’t be', async () => {
+    const { run } = await openWindow();
+    const plans = await answered(run.add({ page: { title: 'Plans' } }));
+    await answered(run.add({ page: { title: 'Shopping' } }));
+    await expect.poll(() => names()).toEqual(['Plans', 'Shopping']);
+    click(rowOf('Plans'));
+    await expect.poll(focused).toBe('Text of the page');
+    const field = textField();
+
+    broken.set('byId', 'The page is broken');
+    field.editor!.commands.insertContent('Low water');
+    await expect.poll(alerts).toEqual([expect.stringContaining('Couldn’t load the page again: The page is broken')]);
+    field.editor!.commands.insertContent(' at six');
+    await expect.poll(() => stored(plans)!.content).toBe('Low water at six');
+    expect(textField(), 'with its cursor, and all that can be undone').toBe(field);
+    expect(focused()).toBe('Text of the page');
+
+    click(rowOf('Shopping'));
+    await expect.poll(shown).toMatch(/Couldn’t load the page ?The page is broken/);
+    broken.clear();
+    click(buttonOf('Try again'));
+    await expect.poll(() => titleField().value).toBe('Shopping');
+    expect(alerts()).toEqual([]);
   });
 
   it('is made in another by the button on its row, which is no part of what the row is called', async () => {
@@ -720,6 +762,14 @@ describe('the search over the tree', () => {
     await press('ArrowDown');
     await press('Enter');
     await expect.poll(() => second.startsWith(titleField().value)).toBe(true);
+  });
+
+  it('says so when it can’t be done', async () => {
+    const { run } = await openWindow();
+    await answered(run.add({ page: { title: 'Plans' } }));
+    broken.set('search', 'The index is broken');
+    type(byRole('searchbox', 'Search pages') as HTMLInputElement, 'plans');
+    await expect.poll(alerts).toContain('Couldn’t search: The index is broken');
   });
 
   it('is what finds something at the start, as the text that is open is once there is one', async () => {

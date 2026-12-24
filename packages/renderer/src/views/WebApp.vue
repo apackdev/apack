@@ -57,7 +57,6 @@
             v-if="!isOnboarding"
             orientation="vertical"
             label="Resize main area"
-            :collapsed="chatMaximized || isShut"
             @resize="handleCanvasResize"
             @click="handleCanvasClick"
             @right-click="chatMaximized ? handleChatRestore() : handleChatMaximize()"
@@ -75,7 +74,6 @@
           v-if="canShowPanel && !isOnboarding"
           orientation="horizontal"
           label="Resize side panel"
-          :collapsed="!isPanelOpen"
           @resize="handleInspectionResize"
           @click="handleInspectionClick"
         />
@@ -104,7 +102,7 @@ import { useSurfaceNavigation } from '@/views/layout/surface-navigation';
 import CanvasArea from '@/views/layout/CanvasArea.vue';
 import type { HeaderMenuItem } from '@/views/layout/SurfaceHeader.vue';
 import InspectionPanel from '@/views/layout/InspectionPanel.vue';
-import PanelResizer from '@apackdev/ui/layout/panel-resizer';
+import PanelResizer from '@apackdev/ui/design/PanelResizer';
 import { applicationState } from '@/main';
 import { NEXT_ATTENTION_COMMAND, PALETTE_COMMAND, SIDE_PANEL_COMMAND, useHostState } from '@apackdev/host/fe';
 import { isChatShut, openSettings } from '@apackdev/sdk/fe';

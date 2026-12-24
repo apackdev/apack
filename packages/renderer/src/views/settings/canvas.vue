@@ -14,9 +14,11 @@
         :description="page.description"
         v-bind="page.props"
       />
-      <p v-else role="status" class="text-sm text-fg-muted">{{
-        status === 'loading' ? 'Loading settings…' : 'Settings aren’t available: apack isn’t connected to its backend.'
-      }}</p>
+      <LoadState
+        v-else
+        :of="{ error: status === 'disconnected' ? 'apack isn’t connected to its backend.' : undefined }"
+        what="the settings"
+      />
     </div>
   </div>
 </template>
@@ -25,6 +27,7 @@
 import { computed } from 'vue';
 import { useHostState } from '@apackdev/host/fe';
 import { useSettingsStatus } from '@apackdev/sdk/fe';
+import LoadState from '@apackdev/ui/design/LoadState';
 import { useSettingsPages } from './page-list';
 import SettingsNav from './SettingsNav.vue';
 import SettingsSearch from './SettingsSearch.vue';

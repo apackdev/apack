@@ -1,5 +1,6 @@
 <template>
   <div class="min-h-0 flex-1 overflow-y-auto p-2">
+    <LoadState inset :of="[runs, catalog]" what="the runs" />
     <template v-if="runs.data && catalog.data">
       <EmptyState
         v-if="runs.data.length === 0"
@@ -17,6 +18,7 @@
 import { ref, useTemplateRef, watch } from 'vue';
 import Button from '@apackdev/ui/design/Button';
 import EmptyState from '@apackdev/ui/design/EmptyState';
+import LoadState from '@apackdev/ui/design/LoadState';
 import { History } from 'lucide-vue-next';
 import { useFeature } from '#generated/fe.ts';
 import RunRows from './RunRows.vue';

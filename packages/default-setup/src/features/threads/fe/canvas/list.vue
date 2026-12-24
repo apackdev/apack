@@ -6,6 +6,7 @@
       class="flex-1 p-2"
       :label="filter.archived ? 'Archived threads' : 'Threads'"
       :items="threads"
+      :view="view"
       :opens="settings?.clickToChat === false ? 'details' : 'chat'"
       :selection="selection"
       multiple
@@ -39,6 +40,7 @@
         >
           <Button variant="solid" tone="accent" :icon="Plus" @click="send({ type: 'SHOW_CREATE_FORM' })">New thread</Button>
         </EmptyState>
+        <LoadState v-else :of="others" what="the threads" />
       </template>
     </ThreadList>
   </div>
@@ -49,6 +51,7 @@ import { computed, useTemplateRef, watch } from 'vue';
 import { Archive, MessageCircle, Plus, SearchX } from 'lucide-vue-next';
 import Button from '@apackdev/ui/design/Button';
 import EmptyState from '@apackdev/ui/design/EmptyState';
+import LoadState from '@apackdev/ui/design/LoadState';
 import { useFeature, useSettings, useState } from '#generated/fe.ts';
 import ThreadList from '../components/ThreadList.vue';
 import { useListFilter } from '../composables/useListFilter.ts';
@@ -61,7 +64,7 @@ const { value: settings } = useSettings('threads');
 const { filter, selection, select, clear } = useListFilter();
 
 const asked = computed(() => threadFilter(filter.value));
-const { threads, total, hasMore, more } = useThreads(() => ({ filter: asked.value, order: 'created', pinnedFirst: true }), 20);
+const { view, threads, total, hasMore, more } = useThreads(() => ({ filter: asked.value, order: 'created', pinnedFirst: true }), 20);
 
 /** With none to show: whether there are any that are left out */
 const others = useFeature('threads').view.threads(() =>

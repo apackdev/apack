@@ -15,6 +15,7 @@
       <Button variant="ghost" size="sm" :icon="MessageSquare" @click="openChat(threadId)">Chat</Button>
       <Menu :items="entries" align="end"><IconButton :icon="Ellipsis" label="More" size="sm" /></Menu>
     </template>
+    <template #notices><LoadState :of="thread" what="the thread" /></template>
     <LinkedThreads :links="thread.data.linkedThreads ?? []" :of="threadId" :refusal="refusal" @change="link" />
     <ThreadMessages :ids="thread.data.messageIds" />
     <dl class="flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-line pt-3 text-xs text-fg-subtle">
@@ -30,6 +31,7 @@
       </div>
     </dl>
   </ThreadEditor>
+  <LoadState v-else-if="thread.data === undefined" :of="thread" what="the thread" />
 </template>
 
 <script setup lang="ts">
@@ -41,6 +43,7 @@ import { useDebounce } from '@apackdev/ui/composables/useDebounce';
 import Button from '@apackdev/ui/design/Button';
 import CopyButton from '@apackdev/ui/design/CopyButton';
 import IconButton from '@apackdev/ui/design/IconButton';
+import LoadState from '@apackdev/ui/design/LoadState';
 import Menu, { type MenuItem } from '@apackdev/ui/design/Menu';
 import { formatDateTime } from '@apackdev/ui/format';
 import type { ThreadLink } from '#features/threads/be/types.ts';

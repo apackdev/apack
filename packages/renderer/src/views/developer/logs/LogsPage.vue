@@ -33,21 +33,18 @@
       <IconButton :icon="FolderOpen" label="Show log file" size="sm" :disabled="!page.data" @click="showFile" />
     </div>
 
-    <EmptyState v-if="page.error" class="flex-1" title="Couldn't read the log" :text="page.error" />
-    <div v-else-if="!page.data" class="flex flex-1 items-center justify-center text-fg-subtle"
-      ><Spinner size="lg" label="Loading the log"
-    /></div>
+    <LoadState :of="page" what="the log" />
     <EmptyState
-      v-else-if="page.data.total === 0"
+      v-if="page.data?.total === 0"
       class="flex-1"
       :title="after === undefined ? 'No log lines yet' : 'No new log lines'"
       text="New lines appear here as they are logged."
     />
-    <EmptyState v-else-if="lines.length === 0" class="flex-1" :title="nothing">
+    <EmptyState v-else-if="page.data && lines.length === 0" class="flex-1" :title="nothing">
       <Button v-if="isLookingFor" @click="showEvery">Show all lines</Button>
       <Button v-else @click="hidden = []">Show all sources</Button>
     </EmptyState>
-    <ContextMenu v-else :items="menuOf" label="Actions for this line">
+    <ContextMenu v-else-if="page.data" :items="menuOf" label="Actions for this line">
       <div class="min-h-0 flex-1 overflow-y-auto" @scroll="onScroll">
         <!-- The list hears the keys of the buttons in it -->
         <ol ref="list" role="presentation" @keydown="move" @focusin="onFocus">
@@ -94,11 +91,11 @@ import Button from '@apackdev/ui/design/Button';
 import ContextMenu from '@apackdev/ui/design/ContextMenu';
 import EmptyState from '@apackdev/ui/design/EmptyState';
 import IconButton from '@apackdev/ui/design/IconButton';
+import LoadState from '@apackdev/ui/design/LoadState';
 import type { MenuItem } from '@apackdev/ui/design/Menu';
 import Popover from '@apackdev/ui/design/Popover';
 import SearchBox from '@apackdev/ui/design/SearchBox';
 import Segmented from '@apackdev/ui/design/Segmented';
-import Spinner from '@apackdev/ui/design/Spinner';
 import TagField from '@apackdev/ui/design/TagField';
 import { formatCount } from '@apackdev/ui/format';
 import { copyText } from '../copy-text.ts';

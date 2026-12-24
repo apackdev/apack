@@ -18,6 +18,7 @@
     <p v-if="failure" role="alert" class="shrink-0 border-b border-line bg-danger/10 px-3 py-1.5 text-sm text-danger">
       It wasn’t saved. {{ failure }}
     </p>
+    <slot name="notices" />
     <div class="min-h-0 flex-1 overflow-y-auto">
       <div class="mx-auto flex max-w-4xl flex-col gap-6 p-4">
         <Section title="Instructions">
@@ -65,7 +66,7 @@ const status = defineModel<string>('status', { required: true });
 const instructions = defineModel<string>('instructions', { required: true });
 const tags = defineModel<string[]>('tags', { required: true });
 const emit = defineEmits<{ 'back': []; /** The name was left */ 'named': [] }>();
-defineSlots<{ default(): unknown; /** At the end of the header */ actions(): unknown }>();
+defineSlots<{ default(): unknown; /** At the end of the header */ actions(): unknown; /** Under the header */ notices?(): unknown }>();
 
 const { value: settings } = useSettings('threads');
 

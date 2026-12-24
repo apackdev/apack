@@ -40,7 +40,7 @@ import ContextMenu from '@apackdev/ui/design/ContextMenu';
 import Disclosure from '@apackdev/ui/design/Disclosure';
 import IconButton from '@apackdev/ui/design/IconButton';
 import SearchBox from '@apackdev/ui/design/SearchBox';
-import PanelResizer from '@apackdev/ui/layout/panel-resizer';
+import PanelResizer from '@apackdev/ui/design/PanelResizer';
 import { useSectionsMenu } from '../../composables/useSectionsMenu.ts';
 
 /** A part of the panel under the changes: folded until it is opened, and then as high as it was made */

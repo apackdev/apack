@@ -540,7 +540,7 @@ describe('a thread', () => {
     expect(text()).toContain('Loading the session');
     app.error = 'The data is being replaced';
     await nextTick();
-    expect(text()).toContain("The session can't be shown");
+    expect(text()).toContain('Couldn’t load the session');
     expect(text()).toContain('The data is being replaced');
   });
 });

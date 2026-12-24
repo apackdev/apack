@@ -1,5 +1,5 @@
 <template>
-  <div class="h-full bg-base text-base text-fg">
+  <div class="h-full bg-surface text-base text-fg">
     <!-- It stays while something is open, so its search and what is selected are there when the person comes back -->
     <FlowsHome
       v-show="!open && !ran"

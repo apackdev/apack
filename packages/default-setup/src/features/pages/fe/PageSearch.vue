@@ -6,7 +6,7 @@
         v-model="text"
         label="Search pages"
         class="min-w-0 flex-1"
-        :loading="isSearching && !isAnswered"
+        :loading="isSearching && !isAnswered && search.error === undefined"
         :aria-controls="isSearching ? listId : undefined"
         :aria-activedescendant="active ? idOf(active) : undefined"
         @keydown="onKey"
@@ -42,6 +42,7 @@
           <Highlight v-if="page.text" :text="page.text" :ranges="page.textMarks" class="ml-5 mt-0.5 line-clamp-2 text-xs text-fg-muted" />
         </li>
       </ul>
+      <p v-else-if="search.error !== undefined" role="alert" class="px-2 py-1 text-sm text-danger">Couldn’t search: {{ search.error }}</p>
       <p v-else-if="isAnswered" class="px-2 py-6 text-center text-sm text-fg-muted">
         {{ text.trim() ? `Nothing matches “${text.trim()}”` : `No page is tagged “${tag}”` }}
       </p>

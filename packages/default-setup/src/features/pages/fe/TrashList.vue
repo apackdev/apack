@@ -7,8 +7,9 @@
       </div>
       <Button v-if="trashed.length > 0" :icon="Trash2" @click="pages.emptyTrash()">Empty trash</Button>
     </header>
-    <EmptyState v-if="view.data && trashed.length === 0" title="Nothing in the trash" :icon="Trash2" />
-    <ul class="min-h-0 flex-1 overflow-y-auto pb-10">
+    <LoadState inset :of="view" what="the trash" />
+    <EmptyState v-if="view.data?.length === 0" title="Nothing in the trash" :icon="Trash2" />
+    <ul v-else class="min-h-0 flex-1 overflow-y-auto pb-10">
       <li v-for="page in trashed" :key="page.id" class="flex items-center gap-1 py-0.5">
         <RowButton class="flex-1" @click="pages.open(page.id)">
           <template #icon><PageIcon :page="page" /></template>
@@ -30,6 +31,7 @@ import { useNow } from '@apackdev/ui/composables/useNow';
 import Button from '@apackdev/ui/design/Button';
 import EmptyState from '@apackdev/ui/design/EmptyState';
 import IconButton from '@apackdev/ui/design/IconButton';
+import LoadState from '@apackdev/ui/design/LoadState';
 import RowButton from '@apackdev/ui/design/RowButton';
 import { formatCount, formatRelativeTime } from '@apackdev/ui/format';
 import { titleOf } from '../tree.ts';

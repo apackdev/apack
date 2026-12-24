@@ -117,8 +117,8 @@ function createPages() {
     stored,
     all,
     tree,
-    /** Whether the pages were read at all */
-    isRead: computed(() => read.data !== undefined),
+    /** What the pages are read with. It has nothing until they are there, and says why they could not be read */
+    read,
     /** Those that were open last, the latest first */
     recent: view.recent({ limit: 20 }),
     inTrash,

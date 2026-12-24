@@ -16,7 +16,7 @@ import {
 } from '../../../_support/threads-window.ts';
 import { settles, takeSystemErrors } from '@apackdev/sdk/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { defineComponent, h } from 'vue';
+import { defineComponent, h, shallowReactive } from 'vue';
 import ThreadList from '#features/threads/fe/components/ThreadList.vue';
 import { useThreads } from '#features/threads/fe/composables/useThreads.ts';
 import type { ThreadListArgs } from '#features/threads/be/thread-list.ts';
@@ -34,6 +34,15 @@ const listOf = (args: ThreadListArgs = { order: 'created' }, step = 50) =>
       return () => h(ThreadList, { label: 'Threads', items: list.threads.value, hasMore: list.hasMore.value, onMore: list.more, ...attrs });
     },
   });
+
+it('says that there are none once they are read, and not before', async () => {
+  const view: { data?: unknown } = shallowReactive({ data: undefined });
+  await openThreads(defineComponent(() => () => h(ThreadList, { label: 'Threads', items: [], view }, { empty: () => 'No threads yet' })));
+  expect(document.body.textContent).toContain('Loading the threads');
+  expect(document.body.textContent).not.toContain('No threads yet');
+  view.data = [];
+  await settles(() => expect(document.body.textContent).toContain('No threads yet'));
+});
 
 const linksOf = (id: Parameters<typeof stored>[0]) => threadQueries.linkedThreads(id).map(({ relation, topic }) => `${relation} ${topic}`);
 

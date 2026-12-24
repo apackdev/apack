@@ -116,10 +116,16 @@ export async function openSettingsWindow({
     await arrived();
   };
   if (settings) await showSettings(settings);
+  /** Ends the connection the settings come over */
+  const disconnect = () => {
+    windowSettings.disconnect();
+    windowCatalog.disconnect();
+  };
 
   return {
     backend,
     showSettings,
+    disconnect,
     askedOfShell,
     prompts,
     draw: () =>
@@ -132,8 +138,7 @@ export async function openSettingsWindow({
     async close() {
       unmountAll();
       surfaces.stop();
-      windowSettings.disconnect();
-      windowCatalog.disconnect();
+      disconnect();
       stopFeTestRuntime();
       for (const { id } of packs) fePacks.unregisterPackFE(id);
       backend.end();

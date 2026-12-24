@@ -3,6 +3,7 @@
     <TextArea label="What it is for" :model-value="document.description ?? ''" @update:model-value="describe" />
     <section aria-labelledby="flow-runs">
       <h3 id="flow-runs" class="mb-1 text-sm font-medium">What it did</h3>
+      <LoadState inset :of="runs" what="the runs" />
       <RunRows v-if="runs.data?.length" :runs="runs.data" :catalog="catalog" is-of-one-flow :shown="shown" @open="emit('show', $event)" />
       <p v-else-if="runs.data" class="text-xs text-fg-subtle">It hasn't run yet.</p>
     </section>
@@ -10,6 +11,7 @@
 </template>
 
 <script setup lang="ts">
+import LoadState from '@apackdev/ui/design/LoadState';
 import TextArea from '@apackdev/ui/design/TextArea';
 import { useFeature } from '#generated/fe.ts';
 import RunRows from '../RunRows.vue';

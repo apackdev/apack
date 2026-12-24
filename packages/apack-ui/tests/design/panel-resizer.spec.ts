@@ -2,15 +2,15 @@
 // Moving a panel's edge without a mouse
 import { afterEach, expect, it, vi } from 'vitest';
 import { byRole, mount, press, unmountAll } from '@apackdev/sdk/testing/fe';
-import PanelResizer from '../../src/layout/panel-resizer.vue';
+import PanelResizer from '../../src/design/PanelResizer.vue';
 
 afterEach(unmountAll);
 
 async function resizer(orientation: 'horizontal' | 'vertical') {
   const resized = vi.fn();
   const clicked = vi.fn();
-  await mount(PanelResizer, { orientation, onResize: resized, onClick: clicked });
-  byRole('separator', 'Resize panel').focus();
+  await mount(PanelResizer, { orientation, label: 'Resize the list', onResize: resized, onClick: clicked });
+  byRole('separator', 'Resize the list').focus();
   return { resized, clicked };
 }
 

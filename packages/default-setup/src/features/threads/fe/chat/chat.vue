@@ -21,11 +21,13 @@
           :thread="thread"
           :messages="messages"
           :is-complete="isComplete"
+          :failure="open?.failure"
           :pagination="pagination"
           :focus-message-id="focusMessageId"
           :is-working="isWorking"
           :quote="quote"
           @load-older="sendChat({ type: 'LOAD_MORE_MESSAGES' })"
+          @read-again="sendChat({ type: 'READ_AGAIN' })"
           @focus-shown="sendChat({ type: 'FOCUSED_MESSAGE_SHOWN' })"
           @open-picture="openPicture"
           @resend="resend"
@@ -95,7 +97,7 @@ import { isChatShut, useShell } from '@apackdev/sdk/fe';
 import Checkbox from '@apackdev/ui/design/Checkbox';
 import Dialog from '@apackdev/ui/design/Dialog';
 import ImageLightbox from '@apackdev/ui/design/ImageLightbox';
-import PanelResizer from '@apackdev/ui/layout/panel-resizer';
+import PanelResizer from '@apackdev/ui/design/PanelResizer';
 import Setup from '#extensions/app/Setup.vue';
 import type { Where } from '#features/agents/be/agents.ts';
 import { openSurface, useFeature, useSettings, useState } from '#generated/fe.ts';
@@ -124,7 +126,7 @@ const conversation = useTemplateRef('conversation');
 const composer = useTemplateRef('composer');
 
 // ─── What is shown ──────────────────────────────────────────────────
-const open = computed(() => (chat.value && within(chat.value, 'open') ? chat.value.data : undefined));
+const open = computed(() => (chat.value && within(chat.value, 'open.page') ? chat.value.data : undefined));
 const thread = computed(() => chat.value?.data.currentThread ?? defaultChatThread);
 const messages = computed(() => (open.value ? shownMessages(open.value) : []));
 const pagination = computed(() => chat.value?.data.messagePagination ?? { hasMore: false, isLoading: false });

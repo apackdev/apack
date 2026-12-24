@@ -22,10 +22,11 @@
           class="max-h-80 p-1"
           label="Recent threads"
           :items="recent"
+          :view="list"
           @chat="(threadId) => close(() => emit('open-thread-chat', threadId))"
         >
           <template #empty>
-            <EmptyState v-if="list.data" title="No threads yet" text="The ones you used last will be here." :icon="History" />
+            <EmptyState title="No threads yet" text="The ones you used last will be here." :icon="History" />
           </template>
         </ThreadList>
       </template>

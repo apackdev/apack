@@ -1,7 +1,7 @@
 <template>
   <div class="h-full overflow-y-auto">
     <EmptyState
-      v-if="pages.isRead.value && pages.all.value.length === 0"
+      v-if="pages.read.data?.length === 0"
       title="No pages yet"
       text="Write one, bring in a folder of Markdown files, or show a folder on disk among your pages."
       :icon="NotebookText"
@@ -10,7 +10,7 @@
       <Button :icon="Upload" @click="pages.importPages()">Import…</Button>
       <Button :icon="HardDrive" @click="pages.linkFolder()">Folder on disk…</Button>
     </EmptyState>
-    <div v-else-if="pages.isRead.value" class="mx-auto flex min-h-full w-full max-w-2xl flex-col px-6 pb-10 pt-12">
+    <div v-else-if="pages.read.data" class="mx-auto flex min-h-full w-full max-w-2xl flex-col px-6 pb-10 pt-12">
       <h1 class="pb-5 text-center text-xl font-semibold text-fg">{{ greeting }}</h1>
       <PageSearch ref="search" v-model="text" class="min-h-0">
         <template #beside><Button variant="solid" tone="accent" :icon="Plus" @click="pages.add({})">New page</Button></template>
