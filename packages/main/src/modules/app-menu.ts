@@ -12,7 +12,7 @@ export interface AppMenuEnvironment {
  *
  * **On macOS it is the app's whole menu bar**, and the only place some commands exist at all, so it carries
  * them — with Cmd+Q bound to hide and Cmd+Shift+Q to quit, because a terminal full of work is not something
- * to lose to a mistyped Cmd+Q.
+ * to lose to a mistyped Cmd+Q. The item with Cmd+Q stands right above Quit, and says that the app keeps running.
  *
  * **Everywhere else no menu bar is drawn**: every window is `frame: false` with the app's own controls
  * (`WindowManager`), so an application menu there contributes nothing a user can see and nothing but global
@@ -67,15 +67,15 @@ export function appMenuTemplate(
           : []),
         { role: 'services' },
         { type: 'separator' },
-        {
-          label: `Hide ${appName}`,
-          accelerator: 'CommandOrControl+Q',
-          click: () => app.hide(),
-        },
         { role: 'hide', accelerator: 'CommandOrControl+H' },
         { role: 'hideOthers' },
         { role: 'unhide' },
         { type: 'separator' },
+        {
+          label: `Hide ${appName} and Keep Running`,
+          accelerator: 'CommandOrControl+Q',
+          click: () => app.hide(),
+        },
         {
           label: `Quit ${appName}`,
           accelerator: 'CommandOrControl+Shift+Q',
