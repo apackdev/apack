@@ -46,6 +46,8 @@
       </ul>
     </section>
 
+    <DeletedPages v-if="pack.enabled && hasDesignation('pages')" :pack="pack" :attempt="attempt" />
+
     <dl class="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-1">
       <template v-for="{ name, value, isProblem } in facts" :key="name">
         <dt class="text-fg-subtle">{{ name }}</dt>
@@ -80,6 +82,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue';
 import type { InstalledPackSummary } from '@apackdev/host/fe';
+import { hasDesignation } from '@apackdev/sdk/fe';
 import { inWords } from '@apackdev/sdk/utils/pure';
 import Badge from '@apackdev/ui/design/Badge';
 import Button from '@apackdev/ui/design/Button';
@@ -87,6 +90,7 @@ import Disclosure from '@apackdev/ui/design/Disclosure';
 import { formatCount, formatDate } from '@apackdev/ui/format';
 import { askPacks } from '@/transport/packs';
 import type { useAttempts } from './attempts';
+import DeletedPages from './DeletedPages.vue';
 
 /** Everything about an installed pack: what the user has to decide about its content, where it is from, and what it brings */
 const props = defineProps<{

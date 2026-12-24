@@ -89,7 +89,7 @@ await appPage.waitForSelector('.loaded-indicator');
 ## Surface refs
 
 A spec here is no pack's, so it names every surface, and every system, by its ref: `default-setup/threads` (the one the
-app opens on), `default-setup/notes`, `host/settings`. A bare id is a pack's own feature, which only a run with
+app opens on), `default-setup/pages`, `host/settings`. A bare id is a pack's own feature, which only a run with
 `PACK_DIR` has.
 
 ## Writing tests
@@ -111,19 +111,19 @@ For one-off visual verification, write a script in `drive/` — gitignored apart
 config, and outside every test glob:
 
 ```ts
-// drive/notes.ts
+// drive/pages.ts
 import { drive } from '@apackdev/testing';
 
 drive('check something', async ({ app, appPage }) => {
-  await app.navigate('default-setup/notes');
-  await appPage.locator('.note-item').first().click();
-  await app.screenshot('notes-detail');
+  await app.navigate('default-setup/pages');
+  await appPage.getByRole('treeitem', { name: 'Welcome to apack' }).click();
+  await app.screenshot('welcome-page');
 });
 ```
 
 ```bash
 npm run dev:drive                    # everything in drive/, windows shown
-npm run dev:drive -- drive/notes.ts  # one script
+npm run dev:drive -- drive/pages.ts  # one script
 ```
 
 The import is `drive`, not `test`, and that is the point: the same runner under a name that says what the

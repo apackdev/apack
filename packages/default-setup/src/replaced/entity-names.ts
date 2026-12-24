@@ -13,7 +13,7 @@ export const entityNames: readonly string[] = [
   'AgentSession',
   'Turn',
   'Terminal',
-  'Note',
+  'Document',
   'BrowserTab',
   'BrowserGroup',
   'BrowserBookmark',

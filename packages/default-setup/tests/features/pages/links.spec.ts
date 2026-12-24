@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { formatReferenceHref } from '@apackdev/sdk/framework';
 import { PAGE_REFERENCE } from '#features/pages/entities.ts';
-import { linksIn, withoutLinksTo } from '#features/pages/links.ts';
+import { linksIn, referencesIn, withoutLinksTo } from '#features/pages/links.ts';
 
 const link = (label: string, id: string, type = PAGE_REFERENCE) => `[${label}](${formatReferenceHref({ type, id })})`;
 
@@ -37,6 +37,14 @@ describe('the pages a text links to', () => {
     );
     expect(linksIn(text)).toEqual(['Document-real']);
   });
+});
+
+it('names what a text refers to, pages and other things, each once and as its reader sees it', () => {
+  const text = `${link('A \\[draft\\]', 'Document-a')} ${link('Talk', 'Thread-1', 'thread')} ${link('Again', 'Document-a')} \`${link('x', 'Document-x')}\``;
+  expect(referencesIn(text)).toEqual([
+    { type: PAGE_REFERENCE, id: 'Document-a', label: 'A [draft]' },
+    { type: 'thread', id: 'Thread-1', label: 'Talk' },
+  ]);
 });
 
 it('leaves the words of a link to a page that is gone, and every other link', () => {

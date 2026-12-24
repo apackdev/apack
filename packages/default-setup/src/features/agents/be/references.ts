@@ -2,9 +2,9 @@
 import { dirname, parse } from 'node:path';
 import { readMediaBuffer } from '@apackdev/sdk/utils';
 import type { IdOf } from '@apackdev/sdk/define';
-import { noteQueries } from '#features/notes/be/repository/index.ts';
+import type { PageId } from '#features/pages/entities.ts';
+import { pagesService } from '#features/pages/service.ts';
 import { threadQueries } from '#features/threads/be/repository/index.ts';
-import { libraryQueries } from '#features/library/be/repository/index.ts';
 import type { ContextReference, MessageReferences } from '#features/threads/be/types.ts';
 import type { TurnImage } from './provider.ts';
 import { sessionsOf } from './repository.ts';
@@ -41,28 +41,16 @@ export function namesOfAttached({ files = [], context = [], images = [] }: Messa
 }
 
 function describe({ refType, refId, label }: ContextReference): string | undefined {
-  const id = refId as IdOf;
   switch (refType) {
-    case 'note': {
-      const note = noteQueries.byIdDTO(id);
-      return note ? `--- Note: ${note.title} ---\n${note.content}\n---` : `[Note: ${label} (not found)]`;
-    }
     case 'thread': {
+      const id = refId as IdOf;
       const thread = threadQueries.byId(id);
       if (!thread) return `[Thread: ${label} (not found)]`;
       const refs = sessionsOf(id).flatMap(({ provider, ref }) => (ref ? [`${provider} session ${ref}`] : []));
       return `[Thread: ${thread.topic}${refs.length > 0 ? ` (${refs.join(', ')})` : ''}]`;
     }
-    case 'document': {
-      const linked = libraryQueries.resolveSymlinkPath(id);
-      if (linked) return `[Library doc: ${label} → ${linked.absolutePath}]`;
-      const text = libraryQueries.getText(id);
-      return text ? `--- Doc: ${label} ---\n${text}\n---` : `[Library doc: ${label} (not found)]`;
-    }
-    case 'folder': {
-      const linked = libraryQueries.resolveSymlinkPath(id);
-      return `[Library folder: ${label} ${linked ? `→ ${linked.absolutePath}` : `(id: ${id})`}]`;
-    }
+    case 'page':
+      return pagesService.asText(refId as PageId) ?? `[Page: ${label} (not found)]`;
     default:
       return undefined;
   }

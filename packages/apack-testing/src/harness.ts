@@ -94,7 +94,7 @@ let inTest = false;
 /** The test file's registered packs: the pack under test, and any other pack a test registers */
 const registry = createPackRegistry({ nativeDeclarations: [hostDeclaration], serviceOverrides: serviceMocks });
 // The app's own features as the app registers them, so what a pack asks of them, follows or contributes to them (its
-// settings, its content import, the chat's commands) is tested through what serves it in the app
+// settings, its content import) is tested through what serves it in the app
 registry.registerPack(
   hostRegistration({
     application: { machine: createApplicationSystem(registry), receives: APPLICATION_SYSTEM_EVENTS },
@@ -118,9 +118,13 @@ function declareFeatures(manifest: Pick<PackManifest, 'id' | 'features'>): void 
   }
 }
 
+/** Where the pages are that each pack a test registers ships, or nothing for one that ships none */
+const documentsOf = new Map<string, string | undefined>();
+
 /** The runtime also recognizes declared refs before their actors start, and finds a test's mocks where the packs' services are. */
 const runtimePacks: PackRegistryView = {
   ...registry,
+  documents: () => new Map([...registry.documents(), ...documentsOf]),
   getRegisteredServices: () => ({ ...registry.getRegisteredServices(), ...Object.fromEntries(serviceMocks) }),
   systemIds: () => [...new Set([...registry.systemIds(), ...declaredRefs.systems])] as FeatureRef[],
   surfaceIds: () => [...new Set([...registry.surfaceIds(), ...declaredRefs.surfaces])] as FeatureRef[],
@@ -128,9 +132,10 @@ const runtimePacks: PackRegistryView = {
 
 /**
  * Registers another pack in the test file's registry, as the app registers an installed one: its commands, feature
- * settings, appliers, services and the rest are what the pack under test then reads. Unregister it when the test is done.
+ * settings, appliers, services and the rest are what the pack under test then reads. `documents` is the folder with the pages
+ * it ships. Unregister it when the test is done.
  */
-export function registerPack(registration: PackRegistration): void {
+export function registerPack(registration: PackRegistration, { documents }: { documents?: string } = {}): void {
   const declaration = nativePackDeclarationFixture(registration);
   const before = registry.catalog.getSnapshot().native;
   registry.catalog.setNative([...before.filter((pack) => pack.id !== declaration.id), declaration]);
@@ -140,11 +145,13 @@ export function registerPack(registration: PackRegistration): void {
     registry.catalog.setNative(before);
     throw error;
   }
+  documentsOf.set(registration.id, documents);
 }
 
 /** Unregisters a pack `registerPack` registered */
 export function unregisterPack(packId: string): void {
   registry.unregisterPack(packId);
+  documentsOf.delete(packId);
   registry.catalog.setNative(registry.catalog.getSnapshot().native.filter((pack) => pack.id !== packId));
 }
 

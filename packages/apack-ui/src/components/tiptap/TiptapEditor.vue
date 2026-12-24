@@ -40,7 +40,6 @@ import TiptapBubbleMenu from './TiptapBubbleMenu.vue';
 import TiptapImageBubbleMenu from './TiptapImageBubbleMenu.vue';
 import { createImageHandlers } from './composables/createImageHandlers.ts';
 import { createEditorClickHandler, createViewerClickHandler } from './composables/createEditorClickHandler.ts';
-import { useSubDocumentTracking } from './composables/useSubDocumentTracking.ts';
 import { createKeyboardHandler } from './composables/createEditorKeyboard.ts';
 import { createTabExit, TAB_EXIT_HINT } from './composables/internal/tab-exit.ts';
 import './tiptap-theme.css';
@@ -84,9 +83,6 @@ const props = withDefaults(
 const emit = defineEmits<{
   (e: 'update:modelValue', value: string): void;
   (e: 'submit'): void;
-  (e: 'noteLinkClick', noteId: string): void;
-  (e: 'subDocumentLinkDeleted', noteId: string): void;
-  (e: 'subDocumentLinkRestored', noteId: string): void;
   (e: 'focusTitle'): void;
   (e: 'history-prev'): void;
   (e: 'history-next'): void;
@@ -117,10 +113,8 @@ function onWrapperClick(event: MouseEvent) {
   editor.value.chain().focus('end').run();
 }
 
-const { suppressNodeDeletionEvents, onTransaction: subDocOnTransaction } = useSubDocumentTracking({
-  subDocumentLinkDeleted: (id) => emit('subDocumentLinkDeleted', id),
-  subDocumentLinkRestored: (id) => emit('subDocumentLinkRestored', id),
-});
+/** While the text is changed from here: nobody typed that, so it isn't told */
+let isOurs = false;
 
 /**
  * The text as it was given, with what the editor writes it as: it has one spelling for what Markdown has several. What
@@ -148,7 +142,7 @@ function selectStart(e: { state: import('@tiptap/pm/state').EditorState; view: i
   e.view.dispatch(tr);
 }
 
-// Set content without recording in undo history so note switches can't be undone.
+// Set content without recording in undo history so switching to another text can't be undone.
 //
 // Do NOT call `markdown.parser.parse(content)` here and pass the HTML result
 // to setContent. The tiptap-markdown Markdown extension already overrides
@@ -165,11 +159,11 @@ function resetContent(content: string, resetSelection = false) {
     resetDocument();
     return;
   }
-  suppressNodeDeletionEvents.value = true;
+  isOurs = true;
   editor.value.chain().setMeta('addToHistory', false).setContent(content).run();
   if (resetSelection) selectStart(editor.value);
   take(content, getMarkdown());
-  suppressNodeDeletionEvents.value = false;
+  isOurs = false;
 }
 
 /** How many empty lines a document ends with, after its first */
@@ -192,14 +186,14 @@ function showChange(content: string) {
   }
   const start = state.doc.content.findDiffStart(next.content);
   const end = state.doc.content.findDiffEnd(next.content);
-  suppressNodeDeletionEvents.value = true;
+  isOurs = true;
   if (start !== null && end) {
     // Beside something alike, what is the same from the start and what is from the end share a part
     const shared = Math.max(0, start - Math.min(end.a, end.b));
     view.dispatch(state.tr.replace(start, end.a + shared, next.slice(start, end.b + shared)).setMeta('addToHistory', false));
   }
   take(content, getMarkdown());
-  suppressNodeDeletionEvents.value = false;
+  isOurs = false;
 }
 
 // Build editorProps from composables
@@ -214,7 +208,6 @@ const imageHandlers = cfg.editorInteractions
 const clickHandler = cfg.editorInteractions
   ? {
       handleClick: createEditorClickHandler({
-        noteLinkClick: (id) => emit('noteLinkClick', id),
         imageClick: (src) => emit('imageClick', src),
       }),
     }
@@ -277,12 +270,12 @@ const { editor, groups, generation, problem, resetDocument } = useContributedEdi
   },
   onCreate: ({ editor: e }) => {
     // The first change is where the editor adds its own last line, which nobody typed
-    suppressNodeDeletionEvents.value = true;
+    isOurs = true;
     selectStart(e);
-    suppressNodeDeletionEvents.value = false;
+    isOurs = false;
   },
   onUpdate: () => {
-    if (suppressNodeDeletionEvents.value) return;
+    if (isOurs) return;
     const written = getMarkdown();
     const md = given && given.source !== given.written ? keepSpelling(given.source, given.written, written) : written;
     if (md === held) return;
@@ -290,7 +283,6 @@ const { editor, groups, generation, problem, resetDocument } = useContributedEdi
     emitted.push(md);
     emit('update:modelValue', md);
   },
-  ...(cfg.subDocumentTracking && { onTransaction: subDocOnTransaction }),
 }));
 
 // At once, as the page may tell it something before `onCreate`, and its first change adds its own last line

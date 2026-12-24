@@ -33,7 +33,7 @@ import ColorPicker from '@apackdev/ui/design/ColorPicker';
 import IconButton from '@apackdev/ui/design/IconButton';
 import TextField from '@apackdev/ui/design/TextField';
 import { formatCount } from '@apackdev/ui/format';
-import { useFeature } from './doors.ts';
+import { useFeature } from '#generated/fe.ts';
 import { told } from './told.ts';
 
 const { view, run, settings } = useFeature('pages');

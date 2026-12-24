@@ -1,5 +1,6 @@
 import type { AnyExtension } from '@tiptap/vue-3';
 import { markInputRule } from '@tiptap/core';
+import type { Node as DocumentNode } from '@tiptap/pm/model';
 import Code from '@tiptap/extension-code';
 import StarterKit from '@tiptap/starter-kit';
 import Link from '@tiptap/extension-link';
@@ -14,7 +15,6 @@ import { Markdown, type MarkdownStorage } from 'tiptap-markdown';
 import { CodeBlockCopy } from './extensions/code-block-copy.ts';
 import Highlight from '@tiptap/extension-highlight';
 import { ResizableImage } from './extensions/resizable-image.ts';
-import { SubDocumentLink } from './extensions/sub-document-link.ts';
 import { getEditorConfig } from './editor-config.ts';
 import { ListShiftEnter } from './extensions/list-shift-enter.ts';
 import { MarkdownParseFixes } from './extensions/markdown-parse-fixes.ts';
@@ -29,9 +29,9 @@ import { CommandSuggestion, type SlashCommand } from './extensions/command-sugge
 import { TextColor } from './internal/text-color.ts';
 
 declare module '@tiptap/core' {
-  // `Markdown` keeps this on every editor made here. Its package doesn't declare it, nor the parser that is part of it
+  // `Markdown` keeps this on every editor made here. Its package doesn't declare it, nor the two that do its work
   interface Storage {
-    markdown: MarkdownStorage & { parser: { parse(markdown: string): string } };
+    markdown: MarkdownStorage & { parser: { parse(markdown: string): string }; serializer: { serialize(document: DocumentNode): string } };
   }
 }
 
@@ -70,7 +70,6 @@ function createFullExtensions(mode: TiptapMode): AnyExtension[] {
   // unconditionally in createExtensions below so the chat viewer can render
   // `> …` blockquotes (from Claude responses and tool-use annotations).
   return [
-    SubDocumentLink,
     Table.configure({ resizable: mode !== 'viewer' }),
     TableRow,
     TableCell,

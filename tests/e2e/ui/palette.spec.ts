@@ -13,7 +13,7 @@ test('goes to a surface by its name, and lists what was chosen before first', as
   const first = appPage.getByRole('option').first();
   const openSurface = async () => (await app.getContext()).activeSurfaceId;
 
-  await app.navigate('default-setup/notes');
+  await app.navigate('default-setup/pages');
   await appPage.getByRole('button', { name: NAME }).click();
   await expect(field).toBeFocused();
   await appPage.keyboard.type('settings');
@@ -36,7 +36,7 @@ test('goes to a surface by its name, and lists what was chosen before first', as
 });
 
 test('finds a page of Settings, and opens it', async ({ app, appPage }) => {
-  await app.navigate('default-setup/notes');
+  await app.navigate('default-setup/pages');
   await appPage.keyboard.press('ControlOrMeta+k');
   await expect(fieldOf(appPage)).toBeFocused();
   await appPage.keyboard.type('packs');

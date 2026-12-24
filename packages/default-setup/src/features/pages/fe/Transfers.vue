@@ -8,7 +8,7 @@
 <script setup lang="ts">
 // The part of the settings that brings pages in and writes them all out
 import TransferPanel from '@apackdev/ui/components/TransferPanel';
-import { useFeature } from './doors.ts';
+import { useFeature } from '#generated/fe.ts';
 import { EXPORT_HELP, exportInto, IMPORT_HELP, importFrom } from './transfers.ts';
 
 const { run } = useFeature('pages');

@@ -10,7 +10,7 @@ let sent: string[];
 beforeEach(() => {
   vi.stubGlobal('navigator', { platform: 'MacIntel', userAgent: navigator.userAgent });
   sent = [];
-  const shell = { at: 'running', data: { surfaceIds: [], activeSurfaceId: '', surfaceVisibility: {}, commands: [], panelSizes: {} } };
+  const shell = { at: 'running', data: { surfaceIds: [], activeSurfaceId: '', surfaceVisibility: {}, panelSizes: {} } };
   startFeTestRuntime({
     stateSystem: {
       read: () => shell,

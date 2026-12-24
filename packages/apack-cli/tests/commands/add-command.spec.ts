@@ -1,102 +1,62 @@
-// `apack pack add command` and `add document` both write a markdown document into the pack's content — the
-// friction they remove is the folder, its line in `pack.ts` and the frontmatter convention, none of which
-// is the thing being added. They share `content-document.ts`; what differs is the SDK content key and the body.
+// What `apack pack add` writes of a pack's content: a file in the folder `pack.ts` names for its kind, and that name where
+// there is none yet.
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { expect, it } from 'vitest';
+import { parse } from 'yaml';
 import { addCommand } from '../../src/commands/add/command.ts';
 import { openDefinition } from '../../src/commands/add/definition.ts';
 import { addDocument } from '../../src/commands/add/document.ts';
 import { addAction } from '../../src/commands/add/action.ts';
 import { addPrompt } from '../../src/commands/add/prompt.ts';
 
-/** A pack with no feature, and `content` where it has some */
-function pack(content?: string): string {
+/** A pack with no feature, and what else its `pack.ts` says */
+function pack(more: Record<string, string> = {}): string {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'add-command-'));
-  const parts = ["id: 'memo-pack'", "name: 'Memos'", 'features: {}', ...(content ? [`content: ${content}`] : [])];
+  const parts = ["id: 'memo-pack'", "name: 'Memos'", 'features: {}', ...Object.entries(more).map(([name, code]) => `${name}: ${code}`)];
   fs.writeFileSync(
     path.join(root, 'pack.ts'),
     `import { definePack } from '@apackdev/sdk/define';\n\nexport default definePack({\n${parts.map((part) => `  ${part},\n`).join('')}});\n`,
   );
   return root;
 }
-/** What `pack.ts` says of the pack's content */
-const contentOf = (root: string) => openDefinition(root, 'pack.ts').read(['content'])?.getText();
+/** What `pack.ts` says under this name */
+const namedIn = (root: string, name: string) => openDefinition(root, 'pack.ts').read([name])?.getText();
 const read = (root: string, file: string) => fs.readFileSync(path.join(root, file), 'utf-8');
 
-// The key is the SDK's, so a pack with no dependencies at all can ship a command
-it("names the folder of the SDK's commands in pack.ts, and writes the document", async () => {
+it('writes a command as a page, and names the folder of those in pack.ts', async () => {
   const root = pack();
 
-  await addCommand(['standup', '--placeholder', 'Topic'], root);
+  await addCommand(['standup', '--description', 'What I did: "all" of it', '--content', 'Write a standup about $ARGUMENTS'], root);
 
-  expect(contentOf(root)).toBe("{ commands: './src/content/commands' }");
-  expect(read(root, 'src/content/commands/commands.md')).toBe('---\nname: Commands\n---\n<!-- section:field -->\n**standup**: Topic\n');
+  expect(namedIn(root, 'documents')).toBe("'./src/content/pages'");
+  const [front, text] = read(root, 'src/content/pages/standup.md').slice(4).split('---\n');
+  expect(parse(front)).toEqual({ title: 'standup', type: 'command', description: 'What I did: "all" of it' });
+  expect(text).toBe('\nWrite a standup about $ARGUMENTS\n');
 });
 
-// A pack keeps its commands in one folder, so a second one joins those it has, wherever that is
-it('writes a second document into the folder the pack already names', async () => {
-  const kept = "{ commands: { path: './src/content/slash', onUserEdit: 'offer' } }";
-  const root = pack(kept);
+it('writes into the folder of pages the pack already names, and under the page it is given', async () => {
+  const root = pack({ documents: "'./src/handbook/'" });
 
-  await addCommand(['retro', '--document', 'team'], root);
+  await addDocument(['getting-started', '--folder', 'guides', '--content', 'Install it.', '--tag', 'help'], root);
 
-  expect(contentOf(root)).toBe(kept);
-  expect(read(root, 'src/content/slash/team.md')).toContain('**retro**: Arguments');
+  expect(namedIn(root, 'documents')).toBe("'./src/handbook/'");
+  expect(read(root, 'src/handbook/guides/getting-started.md')).toBe('---\ntitle: Getting Started\ntags: ["help"]\n---\n\nInstall it.\n');
 });
 
-// A command is one line of a document, so a second one joins the field section rather than becoming a
-// document of its own — which is what lets a caller add several without editing markdown in between
-it('appends a command to a document that is already there', async () => {
+it.each([
+  ['a command', addCommand, 'Write here what is sent in place of the command'],
+  ['a document', addDocument, 'What is in a folder named retro beside this file goes under it'],
+])('says in %s what to write there, and leaves one that is there as it is', async (_what, scaffold, explained) => {
   const root = pack();
-  await addCommand(['standup', '--placeholder', 'Topic'], root);
+  await scaffold(['retro'], root);
+  const written = read(root, 'src/content/pages/retro.md');
+  expect(written).toContain(explained);
 
-  await addCommand(['retro', '--placeholder', 'Sprint'], root);
+  await scaffold(['retro', '--content', 'Another'], root);
 
-  expect(read(root, 'src/content/commands/commands.md')).toBe(
-    '---\nname: Commands\n---\n<!-- section:field -->\n**standup**: Topic\n**retro**: Sprint\n',
-  );
-});
-
-// The field section's span ends where the next marker starts, so the line lands inside it
-it('appends inside the field section of a document that has others', async () => {
-  const root = pack();
-  const file = path.join(root, 'src/content/commands/commands.md');
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, '---\nname: Commands\n---\n<!-- section:field -->\n**standup**: Topic\n\n<!-- section:text -->\nNotes.\n');
-
-  await addCommand(['retro'], root);
-
-  expect(read(root, 'src/content/commands/commands.md')).toBe(
-    '---\nname: Commands\n---\n<!-- section:field -->\n**standup**: Topic\n**retro**: Arguments\n<!-- section:text -->\nNotes.\n',
-  );
-});
-
-it('refuses a command the document already defines', async () => {
-  const root = pack();
-  await addCommand(['standup'], root);
-
-  await expect(addCommand(['standup'], root)).rejects.toThrow('already defines "/standup"');
-});
-
-// A document with no field section holds no commands, so the caller means a different document
-it('refuses a document with no field section', async () => {
-  const root = pack();
-  const file = path.join(root, 'src/content/commands/commands.md');
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, '---\nname: Commands\n---\n<!-- section:text -->\nProse only.\n');
-
-  await expect(addCommand(['retro'], root)).rejects.toThrow(/no .*section:field.* section/);
-});
-
-// Default-setup's own command documents live a folder down, so the scaffold has to be able to put one there
-it('nests a document in the folder it is given, which the compiler reads as a collection', async () => {
-  const root = pack();
-
-  await addCommand(['standup', '--folder', 'internal'], root);
-
-  expect(read(root, 'src/content/commands/internal/commands.md')).toContain('**standup**: Arguments');
+  expect(read(root, 'src/content/pages/retro.md')).toBe(written);
 });
 
 it('refuses a folder that is not a name', async () => {
@@ -105,45 +65,13 @@ it('refuses a folder that is not a name', async () => {
   await expect(addCommand(['standup', '--folder', '../escaped'], root)).rejects.toThrow(/Folder name must be lowercase/);
 });
 
-it("writes a document the same way, and names the folder of the SDK's documents", async () => {
-  const root = pack();
-
-  await addDocument(['getting-started', '--folder', 'guides'], root);
-
-  expect(contentOf(root)).toBe("{ documents: './src/content/documents' }");
-  const body = read(root, 'src/content/documents/guides/getting-started.md');
-  expect(body).toContain('name: Getting Started');
-  expect(body).toContain('<!-- section:text -->');
-});
-
 // Each kind has its folder, and adding one kind says nothing of another's
 it('keeps what the pack says of its other content', async () => {
-  const root = pack("{ commands: './src/content/commands' }");
+  const root = pack({ content: "{ flows: './src/content/flows' }" });
 
-  await addDocument(['notes'], root);
+  await addPrompt(['greet'], root);
 
-  expect(contentOf(root)).toBe("{ commands: './src/content/commands', documents: './src/content/documents' }");
-});
-
-// These are mostly run by an agent, which has the content in hand: scaffolding boilerplate for it to edit
-// afterwards would be two steps where one does
-it('writes the body it is given, in the section it is given', async () => {
-  const root = pack();
-
-  await addDocument(['runbook', '--content', 'Restart the API, then reload the pack.', '--section', 'code'], root);
-
-  expect(read(root, 'src/content/documents/runbook.md')).toBe(
-    '---\nname: Runbook\ntags: [default]\n---\n<!-- section:code -->\nRestart the API, then reload the pack.\n',
-  );
-});
-
-// Without content it explains the convention instead, which is what a person opening the file needs
-it('explains the section convention when given no body', async () => {
-  const root = pack();
-
-  await addDocument(['notes'], root);
-
-  expect(read(root, 'src/content/documents/notes.md')).toContain('A `<!-- section:<type> -->` marker starts a section');
+  expect(namedIn(root, 'content')).toBe("{ flows: './src/content/flows', prompts: './src/content/prompts' }");
 });
 
 // A scaffolded file is only read when `pack.ts` names its folder
@@ -155,16 +83,16 @@ it.each([
 
   await scaffold(['greet'], root);
 
-  expect(contentOf(root)).toBe(`{ ${key}: './src/content/${key}' }`);
+  expect(namedIn(root, 'content')).toBe(`{ ${key}: './src/content/${key}' }`);
   expect(read(root, file)).toContain("label: 'Greet'");
 });
 
 it('writes a prompt where the pack keeps them', async () => {
   const kept = "{ prompts: { path: './src/content/templates', onUserEdit: 'offer' } }";
-  const root = pack(kept);
+  const root = pack({ content: kept });
 
   await addPrompt(['greet'], root);
 
-  expect(contentOf(root)).toBe(kept);
+  expect(namedIn(root, 'content')).toBe(kept);
   expect(read(root, 'src/content/templates/greet.ts')).toContain("label: 'Greet'");
 });

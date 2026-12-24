@@ -25,6 +25,10 @@ export const isTask = (page: Pick<PageEntry, 'completed'>): boolean => page.comp
 /** The word a slash command is typed by: its title, without the slash some give it and without spaces */
 export const commandName = (title: string): string => title.trim().replace(/^\/+/, '').replace(/\s+/g, '-');
 
+/** What a slash command says with what was typed after its name: in the places its text has for it, or else after the text */
+export const filledIn = (content: string, typed: string): string =>
+  (content.includes('$ARGUMENTS') ? content.replaceAll('$ARGUMENTS', () => typed) : `${content}\n\n${typed}`).trim();
+
 /**
  * Rows as one list in tree order: a page, then all that is under it, siblings by their places. A row whose parent isn't
  * among them comes at the top, after what stands there: a page has to be seen somewhere, whoever made it.

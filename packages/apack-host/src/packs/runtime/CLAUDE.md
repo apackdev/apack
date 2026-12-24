@@ -225,7 +225,7 @@ Initialization and apply errors after the registration swap roll back what initi
 4. send the bus `RELOAD_PACK` with old and new system ids: it stops each running one, starts those still registered, and sends them `CLIENT_CONNECTED`, then asks them to publish
 5. send the bus `PACK_CHANGED`
 
-`PACK_CHANGED { packId }` goes to every running system once a change is complete, and the bus then asks each to publish (`SEND_STATE`) — which is how systems that read what a pack registers or content (the chat's slash commands, the library's documents) send their data again, without any of them handling the fact. It's never sent between unregistering a pack and registering it again: a system reading another pack's services then would find them gone. Importing a pack's content sends it too.
+`PACK_CHANGED { packId }` goes to every running system once a change is complete, and the bus then asks each to publish (`SEND_STATE`) — which is how systems that read what a pack registers or content send their data again, without any of them handling the fact. It's never sent between unregistering a pack and registering it again: a system reading another pack's services then would find them gone. Importing a pack's content sends it too.
 
 The app's migrations run only at boot (and in an app reset). An external pack's run whenever it starts: at boot, on activation (install, update, enable) and on reload, each against its own recorded version.
 

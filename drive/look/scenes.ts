@@ -91,16 +91,16 @@ async function write(page: Page, text: string) {
 }
 const emptyMessage = (page: Page) => composerIn(page).fill('');
 
-/** Opens a note from the list beside it, which comes after what the surface itself says of it */
-async function openNote(page: Page, title: string, holds: string) {
-  await page.getByText(title, { exact: true }).last().click(SOON);
+/** Opens a page from the tree beside it */
+async function openPage(page: Page, title: string, holds: string) {
+  await page.getByRole('treeitem', { name: title }).click(SOON);
   await page.locator('.ProseMirror').getByText(holds).waitFor(SOON);
 }
-const openText = (page: Page) => openNote(page, 'How a tide is worked out', 'harmonic constants');
+const openText = (page: Page) => openPage(page, 'How a tide is worked out', 'harmonic constants');
 
-/** Opens the note with a picture, and chooses the picture */
+/** Opens the page with a picture, and chooses the picture */
 async function choosePicture(page: Page) {
-  await openNote(page, 'What the harbour office said', 'chart datum');
+  await openPage(page, 'What the harbour office said', 'chart datum');
   await page.locator('.ProseMirror img').first().click(SOON);
   await page.getByRole('button', { name: 'View image' }).waitFor(SOON);
 }
@@ -342,9 +342,9 @@ export const SCENES: readonly Scene[] = [
   { at: 'default-setup/prompts', name: 'one', open: (page) => page.locator('tbody tr button').first().click(SOON), opensMore: true },
   { at: 'default-setup/prompts', name: 'new', open: (page) => press(page, 'New Prompt'), opensMore: true },
 
-  { at: 'default-setup/notes', name: 'one', open: openText, opensMore: true },
+  { at: 'default-setup/pages', name: 'one', open: openText, opensMore: true },
   {
-    at: 'default-setup/notes',
+    at: 'default-setup/pages',
     name: 'one, a word chosen',
     async open(page) {
       await openText(page);
@@ -354,7 +354,7 @@ export const SCENES: readonly Scene[] = [
     opensMore: true,
   },
   {
-    at: 'default-setup/notes',
+    at: 'default-setup/pages',
     name: 'one, find',
     async open(page) {
       await openText(page);
@@ -363,9 +363,9 @@ export const SCENES: readonly Scene[] = [
       await page.keyboard.type('station');
     },
   },
-  { at: 'default-setup/notes', name: 'picture', open: choosePicture },
+  { at: 'default-setup/pages', name: 'picture', open: choosePicture },
   {
-    at: 'default-setup/notes',
+    at: 'default-setup/pages',
     name: 'picture, in full',
     async open(page) {
       await choosePicture(page);
@@ -373,8 +373,16 @@ export const SCENES: readonly Scene[] = [
       await page.getByRole('dialog').waitFor(SOON);
     },
   },
-  { at: 'default-setup/notes', name: 'search', open: (page) => press(page, 'Search notes') },
-  { at: 'default-setup/library', name: 'new document', open: (page) => press(page, 'New Document'), opensMore: true },
+  {
+    at: 'default-setup/pages',
+    name: 'search',
+    async open(page) {
+      await page.getByRole('searchbox', { name: 'Search pages' }).first().click(SOON);
+      await page.keyboard.type('station');
+      await page.locator('mark').first().waitFor(SOON);
+    },
+  },
+  { at: 'default-setup/pages', name: 'new', open: (page) => press(page, 'New page'), opensMore: true },
 
   { at: 'host/developer', name: 'rows', open: (page) => openRow(page, /^Action/), opensMore: true },
   { at: 'host/developer', name: 'one row', open: openFirstRow },

@@ -5,7 +5,6 @@ import { dataLiteral, propertyKey } from '../code-literals.ts';
 import { _declarationRevision } from '@apackdev/pack-format';
 import { _packEntityTypes, _packRanks, _packRelationRules, _packRelationTypes, _packRoles } from '@apackdev/sdk/framework';
 import { formatEntities } from '../content/items.ts';
-import { SDK_ENTITIES } from '@apackdev/sdk/types';
 import { resolveContentSources, type ResolvedContentSource } from '../content/resolve.ts';
 import { repositoryEntries } from './repositories.ts';
 import { HEADER, WORKERS_DIR, toIdentifier, toImportPath } from './output.ts';
@@ -30,8 +29,6 @@ const SPECIALTY_APPLIERS: Record<string, { factory: string; options: Record<stri
   actions: { factory: 'createFormatApplier', options: { key: 'actions', entities: ['Action'], identity: ['label'] } },
   prompts: { factory: 'createFormatApplier', options: { key: 'prompts', entities: ['Prompt'], identity: ['label'] } },
   flows: { factory: 'createFlowApplier', options: {} },
-  documents: { factory: 'createDocumentsApplier', options: {} },
-  commands: { factory: 'createCommandsApplier', options: {} },
 };
 
 /**
@@ -92,28 +89,12 @@ export function generateAppliers(context: GenerationContext): string {
       continue;
     }
 
-    /**
-     * The declared commands apply as ordinary Document content, so removal, offers and the three-way
-     * merge are the machinery every other entry uses — there is no second path for a command.
-     */
-    if (source.kind === 'declared') {
-      applierImports.add('createFormatApplier');
-      const options = {
-        key,
-        entities: [SDK_ENTITIES.Document],
-        identity: ['name'],
-        ...(source.onUserEdit && { onUserEdit: source.onUserEdit }),
-      };
-      registrations.push(`createFormatApplier(${dataLiteral(options)})`);
-      continue;
-    }
-
     if (source.kind === 'specialty') {
       const specialty = SPECIALTY_APPLIERS[key]!;
       applierImports.add(specialty.factory);
       const options = { ...specialty.options, ...(source.onUserEdit && { onUserEdit: source.onUserEdit }) };
-      // A factory with a fixed key (`createFlowApplier()`, the document appliers) takes no options at all
-      // when the entry declares none, which is most packs
+      // A factory with a fixed key (`createFlowApplier()`) takes no options at all when the entry declares none,
+      // which is most packs
       registrations.push(`${specialty.factory}(${Object.keys(options).length > 0 ? dataLiteral(options) : ''})`);
       continue;
     }

@@ -65,7 +65,7 @@ onBeforeUnmount(() => {
   if (!props.editor.isDestroyed) PRESSES.forEach((name) => props.editor.view.dom.removeEventListener(name, onPress));
 });
 
-const NOT_TEXT = ['image', 'subDocumentLink', 'reference'];
+const NOT_TEXT = ['image', 'reference'];
 
 /** Not for what a right click selects, which has a menu of its own */
 function shouldShow({ editor, state }: { editor: CoreEditor; state: EditorState }) {
