@@ -23,7 +23,8 @@ const say: ScriptManifest = {
 };
 const SAY = 'my-pack/say';
 
-const mine = () => all().filter(({ id }) => id !== SAY);
+/** All but what a pack ships as it is */
+const mine = () => all().filter(({ id, origin }) => id !== SAY && origin !== 'shipped');
 const at = (id: string): ScriptItem => byId({ id })!;
 
 beforeEach(async () => {

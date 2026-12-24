@@ -51,7 +51,7 @@ describe('the list of flows', () => {
       await row(label);
       byRole('switch', `${label} starts by itself`).click();
     }
-    await settles(() => expect(all().map(({ enabled }) => enabled)).toEqual([true, true]));
+    await settles(() => expect(all().filter(({ enabled }) => enabled)).toHaveLength(2));
 
     // The engine hears of a flow that was turned on a moment later
     await settles(() => {
@@ -78,7 +78,7 @@ describe('the list of flows', () => {
     await settles(() => expect(prompts.notices).toHaveLength(1));
     expect(prompts.notices[0]).toMatchObject({ kind: 'error', title: 'Nothing was imported' });
     expect(prompts.notices[0]!.text).toContain('photo.json');
-    expect(all()).toHaveLength(1);
+    expect(all().filter(({ origin }) => origin === 'own')).toEqual([]);
   });
 
   it('deletes and resets what is selected with the key for it, once the person says so', async () => {

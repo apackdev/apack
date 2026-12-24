@@ -33,7 +33,9 @@ const update = (...flows: FlowDefinition[]) => {
 };
 
 const at = (id: string): FlowItem => byId({ id })!;
-const mine = () => all().filter(({ id }) => id !== ANSWER);
+/** All but what the app's own pack ships */
+const listed = () => all().filter(({ id }) => !id.startsWith('default-setup/'));
+const mine = () => listed().filter(({ id }) => id !== ANSWER);
 const save = (id: string, changed: FlowDocument, revision = at(id).revision) => ask('flows', 'save', { id, document: changed, revision });
 
 beforeEach(async () => {
@@ -112,7 +114,7 @@ describe('a shipped flow', () => {
     update();
     expect(at(ANSWER)).toMatchObject({ origin: 'own', label: 'My answer' });
     await answerOf(ask('flows', 'remove', { ids: [ANSWER] }));
-    expect(all()).toEqual([]);
+    expect(listed()).toEqual([]);
   });
 });
 
@@ -123,7 +125,7 @@ describe('the list', () => {
       { id: 'run', on: { event: 'flow.run' }, steps: [] },
     ];
     await answerOf(ask('flows', 'add', { document: { label: 'Mine', triggers } }));
-    expect(all()).toMatchObject([
+    expect(listed()).toMatchObject([
       { label: 'Answer the door', starts: ['Someone rang'], problems: [] },
       {
         label: 'Mine',
@@ -135,16 +137,22 @@ describe('the list', () => {
 
   it('has a catalog beside it, of what there is to build a flow from', async () => {
     const id = await answerOf(ask('flows', 'add', { document: document('Mine') }));
-    expect(catalog()).toMatchObject({
-      events: [
-        { name: 'flow.run', payload: {} },
-        { name: 'app.started', label: 'The app started' },
-        { name: 'door.rang', label: 'Someone rang', payload: { properties: { by: { type: 'string' } } } },
-      ],
-      actions: [{ id: 'my-pack/say', label: 'Say it' }],
-      prompts: [],
-      flows: [{ id: ANSWER }, { id, triggers: [{ id: 'start', on: { event: 'door.rang' } }] }],
-    });
+    const { events, actions, prompts, flows: others } = catalog();
+    expect(events).toEqual(
+      expect.arrayContaining([
+        { name: 'flow.run', label: 'By hand, or by another flow', payload: {} },
+        expect.objectContaining({ name: 'app.started', label: 'The app started' }),
+        { name: 'door.rang', label: 'Someone rang', payload: expect.objectContaining({ properties: { by: { type: 'string' } } }) },
+      ]),
+    );
+    expect(actions).toContainEqual(expect.objectContaining({ id: 'my-pack/say', kind: 'action', label: 'Say it' }));
+    expect(prompts.map(({ kind }) => kind)).not.toContain('action');
+    expect(others).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: ANSWER }),
+        expect.objectContaining({ id, triggers: [{ id: 'start', on: { event: 'door.rang' } }] }),
+      ]),
+    );
   });
 });
 

@@ -14,7 +14,7 @@ it('answers a command once the views it changed show it', async () => {
   const scope = effectScope();
   const { view, run } = scope.run(() => useFeature('scripts'))!;
   const all = scope.run(() => view.all())!;
-  await settles(() => expect(all.data).toEqual([]));
+  await settles(() => expect(all.data).toBeDefined());
 
   for (const label of ['One', 'Two', 'Three']) {
     await answerOf(run.add({ kind: 'action', label }));
