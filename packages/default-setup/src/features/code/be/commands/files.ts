@@ -121,7 +121,7 @@ export async function moveFiles(
   return moved;
 }
 
-/** Copies files into a folder. One whose name is taken there gets a number after it */
+/** Copies files into a folder, and folders with what is in them. One whose name is taken there gets a number after it */
 export async function copyFiles({ paths, folder }: { paths: string[]; folder: string }, { refuse }: FileScope): Promise<void> {
   await at(folder, refuse, async (target) => {
     for (const path of paths.map(whole)) await noteUserChange(await files.copyInto(path, target));

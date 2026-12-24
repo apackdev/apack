@@ -110,10 +110,10 @@ export async function renameFile(file: string, to: string): Promise<void> {
   await fs.rename(file, to);
 }
 
-/** Refuses to move a folder into itself or a folder in it, which leaves it nowhere to be */
-function refuseIntoItself(file: string, to: string): void {
+/** Refuses to put a folder into itself or a folder in it: moved it has nowhere to be, and copied it never ends */
+function refuseIntoItself(file: string, to: string, done: 'moved' | 'copied'): void {
   if (!(path.normalize(to) + path.sep).startsWith(path.normalize(file) + path.sep)) return;
-  throw new FileError('IO_ERROR', "A folder can't be moved into itself or a folder inside it", file);
+  throw new FileError('IO_ERROR', `A folder can't be ${done} into itself or a folder inside it`, file);
 }
 
 /**
@@ -130,7 +130,7 @@ export async function moveFiles(
     if (moves.slice(0, index).some((other) => other.to === to)) {
       throw new FileError('IO_ERROR', `More than one of these items is named "${path.basename(to)}"`, to);
     }
-    refuseIntoItself(from, to);
+    refuseIntoItself(from, to, 'moved');
     await naming(from, refuseTaken(from, to));
   }
   await fs.mkdir(folder, { recursive: true });
@@ -146,8 +146,19 @@ const naming = (file: string, work: Promise<void>): Promise<void> =>
     throw fileErrorOf(error, file);
   });
 
-/** Copies a file into a folder under its own name, or where something has that, with a number after it */
+/**
+ * Copies a file, or a folder with what is in it, into a folder, and answers where: under its own name, or where something has
+ * that, with a number after it
+ */
 export async function copyInto(file: string, folder: string): Promise<string> {
+  try {
+    return (await fs.stat(file)).isDirectory() ? await copyFolder(file, folder) : await copyFile(file, folder);
+  } catch (error) {
+    throw fileErrorOf(error, file);
+  }
+}
+
+async function copyFile(file: string, folder: string): Promise<string> {
   const { name, ext } = path.parse(file);
   for (let number = 0; ; number++) {
     const copy = path.join(folder, `${name}${number > 0 ? ` (${number})` : ''}${ext}`);
@@ -155,7 +166,22 @@ export async function copyInto(file: string, folder: string): Promise<string> {
       await fs.copyFile(file, copy, fs.constants.COPYFILE_EXCL);
       return copy;
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw fileErrorOf(error, file);
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
     }
+  }
+}
+
+/** All of it or nothing: what was copied before something couldn't be is taken away again */
+async function copyFolder(copied: string, folder: string): Promise<string> {
+  const from = await fs.realpath(copied);
+  refuseIntoItself(from, await fs.realpath(folder), 'copied');
+  const copy = await createFolder(folder, path.basename(copied));
+  try {
+    // A link in it is copied as it is written: it would lead back into what was copied otherwise
+    await fs.cp(from, copy, { recursive: true, verbatimSymlinks: true });
+    return copy;
+  } catch (error) {
+    await fs.rm(copy, { recursive: true, force: true });
+    throw error;
   }
 }
