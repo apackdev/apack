@@ -55,7 +55,6 @@ it('brings in all there is unless the person says otherwise', async () => {
       directory: PREVIEW.directory,
       include: { actions: null, notes: null, prompts: [] },
       mode: 'replace-on-collision',
-      restartBrain: false,
     },
   ]);
   expect(document.body.textContent).toContain('Actions: 1 added, 0 replaced, 0 skipped');
@@ -68,14 +67,12 @@ it('brings in the kinds and the items that are chosen, the way that is', async (
   await click('checkbox', 'Build');
   expect((byRole('checkbox', 'Actions') as HTMLInputElement).indeterminate).toBe(true);
   await click('radio', 'Keep');
-  await click('checkbox', 'Restart the brain afterwards');
   await click('button', 'Import 1 item');
   expect(imported()).toEqual([
     {
       directory: PREVIEW.directory,
       include: { actions: ['Test'], notes: [], prompts: [] },
       mode: 'keep-existing',
-      restartBrain: true,
     },
   ]);
 });

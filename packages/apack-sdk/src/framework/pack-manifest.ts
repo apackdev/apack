@@ -3,10 +3,11 @@
 //
 // It is the pack's definition (`@apackdev/sdk/define`) as data, part for part: `describePack` makes it.
 import type { RankDeclaration, RelationRules, RowRules } from '@elmdb/ears';
-import type { BlockParts, MachineSurface, References, SettingsPart, StepParts } from '../define/feature.ts';
+import type { BlockParts, MachineSurface, References, SettingsPart } from '../define/feature.ts';
 import type { FlowDefinition } from '../define/flow.ts';
 import type { EditorLanguage } from '../define/pack.ts';
 import type { ParamSchema, ParamsSchema, ScriptDefinition } from '../define/script.ts';
+import type { StepDefinition } from '../define/step.ts';
 import type { ContentEditPolicy } from './declaration-types.ts';
 import type { SettingsSchema } from './settings-definition.ts';
 
@@ -51,11 +52,10 @@ export interface ReferencesManifest {
   readonly categories: Readonly<Record<string, Omit<References['categories'][string], 'useItems'>>>;
 }
 
-export interface StepManifest extends AsData<Omit<StepParts, 'fe'>> {
-  readonly fe: Omit<StepParts['fe'], 'components' | 'layout'> & {
-    readonly components?: { readonly node?: true; readonly form?: true };
-    readonly layout?: true;
-  };
+/** A kind of step it adds to flows: the list of steps and the form of one are drawn from this */
+export interface StepManifest extends Pick<StepDefinition, 'label' | 'icon' | 'description'> {
+  readonly params: ParamsSchema;
+  readonly output?: ParamSchema;
 }
 
 export interface FeatureManifest {
@@ -87,7 +87,7 @@ export interface FeatureManifest {
 /** One kind of content the pack ships compiled, and what the app does with each item of it */
 export interface ContentManifest {
   readonly onUserEdit?: ContentEditPolicy;
-  /** The entities its items become and what says which row an item is, for all but the SDK's own kinds of content */
+  /** The entities its items become, and what says which row an item is */
   readonly entities?: readonly string[];
   readonly identity?: readonly string[];
   /** The relation that nests one item in another */

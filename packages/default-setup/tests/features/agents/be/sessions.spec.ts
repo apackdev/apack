@@ -4,7 +4,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
-import { importSessions, type ImportArgs } from '#features/agents/be/import.ts';
+import { importSessions, type ImportOptions } from '#features/agents/be/import.ts';
 import { findSession } from '#features/agents/be/repository.ts';
 import { findNamed, startThreadWith } from '#features/agents/be/sessions.ts';
 import { revert } from '#features/agents/be/turn-back.ts';
@@ -37,7 +37,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     it('holds what was said in it, and can be taken back into it', async () => {
       const session = await read(await elsewhere(['say one', 'say two', 'say three']));
       const thread = transact(() => startThreadWith(provider, session, 'From a terminal', ['kept']));
-      expect(threadOf(thread)).toMatchObject({ topic: 'From a terminal', agent: provider.id, tags: ['kept'] });
+      expect(threadOf(thread)).toMatchObject({ topic: 'From a terminal', agent: provider.id, tags: ['kept', provider.id] });
       const one = inThread(thread, provider);
       expect(one.shown()).toEqual([
         'user: say one',
@@ -87,10 +87,13 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
   });
 
   describe('importing them', () => {
-    const importing = (args: Partial<ImportArgs> = {}) =>
-      importSessions(provider, { signal: new AbortController().signal, folders: [work.folder], ...args });
+    const importing = async (which: { cwd?: string; limit?: number } = {}, options: Partial<ImportOptions> = {}) =>
+      importSessions(provider, await provider.sessions.list({ cwd: work.folder, limit: Infinity, ...which }), {
+        signal: scope.signal,
+        ...options,
+      });
 
-    it('makes a thread of each that has none, of the folders that are meant', async () => {
+    it('makes a thread of each that has none', async () => {
       const other = fs.realpathSync(await mkdtemp(path.join(tmpdir(), 'other-')));
       onTestFinished(() => rm(other, { recursive: true, force: true }));
       const here = [await elsewhere(['say one']), await elsewhere(['say two'])];
@@ -100,29 +103,33 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       await known.quiet();
 
       const found: number[] = [];
-      const first = await importing({ onFound: (count) => found.push(count) });
+      const first = await importing({}, { onFound: (count) => found.push(count) });
       expect(first).toMatchObject({ known: 1, failed: 0 });
       expect(first.threads.map((thread) => findSession(thread, provider.id)!.ref).sort()).toEqual([...here].sort());
       expect(first.threads.map((thread) => threadOf(thread).topic).sort()).toEqual(
         ['say one', 'say two'].map((title) => `[${path.basename(work.folder)}] ${title}`),
       );
-      expect(threadOf(first.threads[0])).toMatchObject({ tags: ['imported'], agent: provider.id });
+      const { timestamp, lastMessageTimestamp, lastVisitedTimestamp, ...thread } = threadOf(first.threads[0]);
+      expect(thread).toMatchObject({ tags: ['imported', provider.id], agent: provider.id });
+      // Among the threads that were last used it stands where the session was
+      expect(lastVisitedTimestamp).toBe(lastMessageTimestamp);
+      expect(lastVisitedTimestamp).toBeLessThan(timestamp);
       expect(findSession(first.threads[0], provider.id)).toMatchObject({ cwd: work.folder });
 
-      const all = await importing({ folders: undefined, onFound: (count) => found.push(count) });
+      const all = await importing({ cwd: undefined }, { onFound: (count) => found.push(count) });
       expect(all).toMatchObject({ known: 3, failed: 0 });
       expect(all.threads.map((thread) => findSession(thread, provider.id)!.ref)).toEqual([there]);
       expect(found).toEqual([2, 1]);
     });
 
-    it('goes on past one that can not be read, takes no more than it is told to, and stops where nobody waits', async () => {
+    it('goes on past one that can not be read, and stops where nobody waits', async () => {
       for (const text of ['say one', 'say two', 'say three']) await elsewhere([text]);
       const reading = vi.spyOn(provider.sessions, 'read').mockRejectedValueOnce(new Error('out of order'));
       onTestFinished(() => void reading.mockRestore());
       const some = await importing({ limit: 2 });
       expect(some).toMatchObject({ known: 0, failed: 1 });
       expect(some.threads).toHaveLength(1);
-      expect(await importing({ signal: AbortSignal.abort() })).toMatchObject({ threads: [], failed: 0 });
+      expect(await importing({}, { signal: AbortSignal.abort() })).toMatchObject({ threads: [], failed: 0 });
       expect((await importing()).threads).toHaveLength(2);
     });
   });

@@ -4,27 +4,8 @@ import type { AppGitRepository } from '#features/sourceControl/be/app-git-reposi
 import { withRepository } from '#features/sourceControl/be/repositories.ts';
 import { gitHubApiFor } from '#features/pullRequests/be/on-github.ts';
 import type { GhPullRequest, GhPRComment, GhReviewThread } from '#features/pullRequests/be/types.ts';
-import { claudeCode } from './claude-code/index.ts';
-import type {
-  QueryOptions,
-  QueryHandle,
-  AuthStatus,
-  SessionInfo,
-  SessionListOptions,
-  SessionTranscriptEntry,
-  SessionViewOptions,
-} from './claude-code/index.ts';
-import type { ExecOnceOptions, ExecOnceResult } from './claude-code/runner.ts';
-import { claimTurn, hasTurn, holdsTurn, storeHandle, getHandle, releaseTurn, endTurn } from './claude-code/handle-store.ts';
-import type { TurnClaim } from '#features/agents/be/turn-slots.ts';
-import { codexExec } from './codex/runner.ts';
-import type { CodexExecOptions, CodexExecResult } from './codex/runner.ts';
-import { testCli, isCliName } from '../utils/resolve-cli.ts';
 import { realPathOf } from '../utils/real-path.ts';
 import { userChangesSince } from './user-changes.ts';
-import { configDir } from './claude-code/sessions.ts';
-import { readSettings, writeSettings, type ClaudeSettings } from './claude-code/settings-file.ts';
-import fs from 'fs';
 import path from 'path';
 import os from 'os';
 
@@ -76,69 +57,6 @@ export interface CliServiceType {
     findPRForBranch(branch?: string, opts?: GitFolderOptions): Promise<GhPullRequest | null>;
     getPRDetails(number: number, repo?: { owner: string; name: string }): Promise<GhPullRequest & { comments: GhPRComment[] }>;
     getReviewThreads(number: number, repo?: { owner: string; name: string }): Promise<GhReviewThread[]>;
-  };
-  /** Clear-cache resolve + exec test — same path as the Settings test button. */
-  testCli(provider: string): Promise<{ success: true; resolvedPath: string } | { success: false; error: string }>;
-  /** The user's Claude Code CLI */
-  claudeCode: {
-    query(opts: Omit<QueryOptions, 'cwd'> & { cwd?: string }): Promise<QueryHandle>;
-    version(): Promise<string>;
-    authStatus(): Promise<AuthStatus>;
-    listSessions(opts?: SessionListOptions): Promise<SessionInfo[]>;
-    /** List sessions across ALL project directories (not just the configured cwd). */
-    listAllSessions(opts?: { limit?: number }): Promise<SessionInfo[]>;
-    /**
-     * Parse a session's JSONL transcript into an in-memory array of entries.
-     * Used by `CC: Handle Rewind` to retroactively backfill `context.cliUuid`
-     * on pre-existing user messages from Claude's own session file.
-     * `cwd` defaults to the configured project directory.
-     */
-    viewSession(id: string, opts?: Omit<SessionViewOptions, 'cwd'> & { cwd?: string }): Promise<SessionTranscriptEntry[]>;
-    /** Parse a JSONL file directly by path (bypasses cwd→bucket lookup). */
-    viewSessionByFile(filePath: string, opts?: { limit?: number; offset?: number }): Promise<SessionTranscriptEntry[]>;
-    /** Takes a thread for a new turn, before anything of it is started; nothing when it has one, starting or running */
-    claimTurn(threadId: string): TurnClaim | undefined;
-    /** Whether a thread has a turn, starting or running */
-    hasTurn(threadId: string): boolean;
-    /** Whether a turn is still its thread's: false once it was released, or ended by someone else */
-    holdsTurn(claim: TurnClaim): boolean;
-    /**
-     * Keeps a turn's query handle, so other actions can write control_responses. False when the turn was ended while
-     * it was starting, and the handle with it.
-     */
-    storeHandle(claim: TurnClaim, handle: QueryHandle): boolean;
-    /** The query handle of a thread's turn; nothing while the turn is starting, or when there is none */
-    getHandle(threadId: string): QueryHandle | undefined;
-    /** Gives a turn's thread back, the turn being over */
-    releaseTurn(claim: TurnClaim): void;
-    /** Ends a thread's turn, starting or running, and gives the thread back (pause, revert, summarize, thread delete) */
-    endTurn(threadId: string): void;
-    /**
-     * Low-level one-shot CLI invocation. Used by `CC: Handle Revert` to run
-     * `claude --resume <sid> --rewind-files <uuid>` for file-rewind on revert.
-     * `cwd` defaults to the configured project directory.
-     */
-    exec(args: readonly string[], opts?: Omit<ExecOnceOptions, 'cwd'> & { cwd?: string }): Promise<ExecOnceResult>;
-    /** The CLI's user-scope settings.json (~/.claude/settings.json): none when there is no file, refused when it can't be read as settings */
-    readSettings(): Promise<ClaudeSettings>;
-    /** Replaces the CLI's user-scope settings.json with these, whole */
-    writeSettings(settings: ClaudeSettings): Promise<void>;
-    /** List skill files from user (~/.claude/skills/) and project (.claude/skills/) dirs. */
-    listSkills(): Promise<Array<{ name: string; scope: string; path: string }>>;
-    /** List memory/CLAUDE.md files from known locations. */
-    listMemoryFiles(): Promise<Array<{ name: string; scope: string; path: string }>>;
-    /** Rename a Claude Code session by appending a metadata entry to its JSONL file. */
-    renameSession(id: string, title: string, opts?: { cwd?: string }): Promise<void>;
-    /** Check whether a session JSONL file exists under the given (or default) project directory. */
-    sessionExists(id: string, opts?: { cwd?: string }): Promise<boolean>;
-  };
-  /** Codex CLI wrapper for one-shot tasks. */
-  codex: {
-    /**
-     * Low-level one-shot CLI invocation via `codex exec`.
-     * `cwd` defaults to the configured project directory.
-     */
-    exec(args: readonly string[], opts?: Omit<CodexExecOptions, 'cwd'> & { cwd?: string }): Promise<CodexExecResult>;
   };
 }
 
@@ -194,13 +112,6 @@ function createCliService(): CliServiceType {
   return {
     workingFolder,
     userChangesSince,
-    testCli(provider: string) {
-      if (!isCliName(provider)) {
-        return Promise.resolve({ success: false as const, error: `Unknown CLI provider: ${provider}` });
-      }
-      const storedPath = settingsOf('code').get().cliPaths[provider];
-      return testCli(provider, storedPath);
-    },
     git: {
       async readCurrentBranch(opts): Promise<string> {
         return withGitRepo((repo) => repo.readCurrentBranch(), opts?.cwd);
@@ -255,126 +166,6 @@ function createCliService(): CliServiceType {
       async getReviewThreads(number: number, repo?: { owner: string; name: string }): Promise<GhReviewThread[]> {
         const api = await withGitRepo((repository) => gitHubApiFor(repository, repo));
         return api.getReviewThreads(number);
-      },
-    },
-    claudeCode: {
-      query(opts) {
-        const cwd = opts.cwd ?? resolveCwd();
-        // Asks the CLI to write each user message back (`--replay-user-messages`): that copy carries the `uuid` the
-        // message is saved under, by which a session is rewound or forked at it (Agent SDK, file checkpointing). The
-        // turn as it was sent has none. A caller's own `replayUserMessages` wins.
-        return claudeCode.query({ replayUserMessages: true, ...opts, cwd });
-      },
-      version() {
-        return claudeCode.system.version();
-      },
-      authStatus() {
-        return claudeCode.auth.status();
-      },
-      listSessions(opts) {
-        const cwd = opts?.cwd ?? resolveCwd();
-        return claudeCode.sessions.list({ ...opts, cwd });
-      },
-      listAllSessions(opts) {
-        return claudeCode.sessions.listAll(opts);
-      },
-      viewSession(id, opts) {
-        const cwd = opts?.cwd ?? resolveCwd();
-        return claudeCode.sessions.view(id, { ...opts, cwd });
-      },
-      viewSessionByFile(filePath, opts) {
-        return claudeCode.sessions.viewByFile(filePath, opts);
-      },
-      claimTurn,
-      hasTurn,
-      holdsTurn,
-      storeHandle,
-      getHandle,
-      releaseTurn,
-      endTurn,
-      exec(args, opts) {
-        const cwd = opts?.cwd ?? resolveCwd();
-        return claudeCode.exec(args, { ...opts, cwd });
-      },
-      readSettings,
-      writeSettings,
-      async listSkills() {
-        const results: Array<{ name: string; scope: string; path: string }> = [];
-        const dirs = [
-          { dir: path.join(configDir(), 'skills'), scope: 'user' },
-          { dir: path.join(resolveCwd(), '.claude', 'skills'), scope: 'project' },
-        ];
-        for (const { dir, scope } of dirs) {
-          try {
-            const entries = await fs.promises.readdir(dir, { withFileTypes: true });
-            for (const entry of entries) {
-              if (entry.isFile() && entry.name.endsWith('.md')) {
-                results.push({
-                  name: entry.name.replace(/\.md$/, ''),
-                  scope,
-                  path: path.join(dir, entry.name),
-                });
-              }
-            }
-          } catch {
-            /* dir doesn't exist */
-          }
-        }
-        return results;
-      },
-      async listMemoryFiles() {
-        const cwd = resolveCwd();
-        const results: Array<{ name: string; scope: string; path: string }> = [];
-        const candidates = [
-          { filePath: path.join(os.homedir(), '.claude', 'CLAUDE.md'), name: 'CLAUDE.md', scope: 'user' },
-          { filePath: path.join(cwd, 'CLAUDE.md'), name: 'CLAUDE.md', scope: 'project' },
-          { filePath: path.join(cwd, 'CLAUDE.local.md'), name: 'CLAUDE.local.md', scope: 'local' },
-        ];
-        for (const { filePath, name, scope } of candidates) {
-          try {
-            await fs.promises.access(filePath);
-            results.push({ name, scope, path: filePath });
-          } catch {
-            /* doesn't exist */
-          }
-        }
-        // Scan rules directories
-        const rulesDirs = [
-          { dir: path.join(os.homedir(), '.claude', 'rules'), scope: 'user' },
-          { dir: path.join(cwd, '.claude', 'rules'), scope: 'project' },
-        ];
-        for (const { dir, scope } of rulesDirs) {
-          try {
-            const entries = await fs.promises.readdir(dir, { withFileTypes: true });
-            for (const entry of entries) {
-              if (entry.isFile() && entry.name.endsWith('.md')) {
-                results.push({
-                  name: `rules/${entry.name}`,
-                  scope,
-                  path: path.join(dir, entry.name),
-                });
-              }
-            }
-          } catch {
-            /* dir doesn't exist */
-          }
-        }
-        return results;
-      },
-      async renameSession(id, title, opts) {
-        const cwd = opts?.cwd ?? resolveCwd();
-        await claudeCode.sessions._experimental_rename(id, title, { cwd });
-      },
-      async sessionExists(id, opts) {
-        const cwd = opts?.cwd ?? resolveCwd();
-        const info = await claudeCode.sessions.find(id, { cwd });
-        return info !== null;
-      },
-    },
-    codex: {
-      exec(args, opts) {
-        const cwd = opts?.cwd ?? resolveCwd();
-        return codexExec(args, { ...opts, cwd });
       },
     },
   };

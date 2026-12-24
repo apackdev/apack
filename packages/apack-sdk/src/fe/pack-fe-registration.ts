@@ -4,7 +4,6 @@ import type { SurfaceDefinition } from './surface.ts';
 import type { TextEditorExtensions } from './text-editor-extensions.ts';
 import type { ArtifactDefinition } from '../artifacts/types.ts';
 import type { BlockDefinition } from '../blocks/types.ts';
-import type { StepDefinition } from '../steps/types.ts';
 
 /**
  * A feature's frontend: its surface, the role it plays and whether it's the surface to open by default. A feature with
@@ -36,7 +35,8 @@ export interface PackFERegistration {
   settingsForms?: Record<string, Component>;
   /** Pack settings group id → the components its page has parts from, as a feature's `settingsParts` */
   settingsParts?: Record<string, Readonly<Record<string, Component>>>;
-  steps?: StepDefinition[];
+  /** The icon of each kind of step the pack adds to flows, by its name */
+  steps?: Readonly<Record<string, Component>>;
   textEditor?: Record<string, TextEditorExtensions>;
   appExtensions?: Record<string, Component>;
   artifacts?: ArtifactDefinition[];

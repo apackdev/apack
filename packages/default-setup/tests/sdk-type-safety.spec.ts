@@ -19,6 +19,14 @@ import { loadJSON, detectChanges, toIdentifierSet, type ApplyResult, type DiffRe
 import { breadcrumb, breadcrumbWithParams, breadcrumbList, contextMenuFn, type ContextMenuItem } from '@apackdev/sdk/fe';
 import type { IdOf } from '@apackdev/sdk/define';
 
+/** What every script needs beside its label */
+const script = {
+  kind: 'action' as const,
+  category: 'Mine',
+  params: { type: 'object' as const, properties: {} },
+  code: 'return 1',
+};
+
 // ─── Compile-time type assertions ──────────────────────────────────────
 // Checked by `vue-tsc` (npm run typecheck:pack). Each assertion pins the exact type with
 // toEqualTypeOf (or an expected error): `not.toBeAny()`, toHaveProperty and toMatchTypeOf are too
@@ -26,11 +34,11 @@ import type { IdOf } from '@apackdev/sdk/define';
 
 describe('Type inference — EARS runtime', () => {
   it('create() returns a WriteBuilder of the type it was given', () => {
-    expectTypeOf(untypedCreate<'Action'>).returns.toEqualTypeOf<WriteBuilder<'Action'>>();
+    expectTypeOf(untypedCreate<'Script'>).returns.toEqualTypeOf<WriteBuilder<'Script'>>();
   });
 
   it('newId() brands the id with a declared entity type', () => {
-    expectTypeOf(newId('Action')).toEqualTypeOf<IdOf<'Action'>>();
+    expectTypeOf(newId('Script')).toEqualTypeOf<IdOf<'Script'>>();
   });
 
   it('QueryBuilder.map() is generic over its return type', () => {
@@ -47,15 +55,15 @@ describe('Type inference — EARS runtime', () => {
 });
 
 describe('Type inference — typed EARS helpers', () => {
-  const actionId = 'Action-1' as IdOf<'Action'>;
+  const scriptId = 'Script-1' as IdOf<'Script'>;
 
   it('the row with a branded id reads the declared shape', () => {
-    expectTypeOf(() => query.ids(actionId).pickOne()!.actionFn).returns.toEqualTypeOf<string>();
+    expectTypeOf(() => query.ids(scriptId).pickOne()!.code).returns.toEqualTypeOf<string>();
   });
 
   it('a query by type, and by a field, reads the declared shape', () => {
     // Wrapped in functions: only their types are checked
-    expectTypeOf(() => query('Prompt').pickAll()[0].templateFn).returns.toEqualTypeOf<string>();
+    expectTypeOf(() => query('Flow').pickAll()[0].label).returns.toEqualTypeOf<string>();
     expectTypeOf(() => query('Thread').where('status', 'active').pickAll()[0].topic).returns.toEqualTypeOf<string>();
     const check = () => {
       // @ts-expect-error not a field of Thread
@@ -67,18 +75,18 @@ describe('Type inference — typed EARS helpers', () => {
   });
 
   it("create may leave out the short code a shape numbers, which reads back as its type's", () => {
-    const action = create('Action', { label: 'test', input: {}, actionFn: 'fn()' }).row();
-    expectTypeOf(action.shortCode).toEqualTypeOf<`ACT-${number}`>();
-    expect(action.shortCode).toMatch(/^ACT-\d+$/);
+    const written = create('Script', { ...script, label: 'test' }).row();
+    expectTypeOf(written.shortCode).toEqualTypeOf<`SCR-${number}`>();
+    expect(written.shortCode).toMatch(/^SCR-\d+$/);
     // Type-level only: the engine refuses these rows at runtime too
     const check = () => {
-      create('Action', { label: 'test', input: {}, actionFn: 'fn()', shortCode: 'ACT-40' });
-      // @ts-expect-error a short code is its type's, ACT-<n>
-      create('Action', { label: 'test', input: {}, actionFn: 'fn()', shortCode: 'X-1' });
+      create('Script', { ...script, label: 'test', shortCode: 'SCR-40' });
+      // @ts-expect-error a short code is its type's, SCR-<n>
+      create('Script', { ...script, label: 'test', shortCode: 'X-1' });
       // @ts-expect-error a field the shape requires, and doesn't number, is still required
-      create('Action', { input: {}, actionFn: 'fn()' });
-      // @ts-expect-error not a field of Action
-      create('Action', { label: 'test', input: {}, actionFn: 'fn()', notAField: 1 });
+      create('Script', { ...script });
+      // @ts-expect-error not a field of Script
+      create('Script', { ...script, label: 'test', notAField: 1 });
     };
     expectTypeOf(check).toBeFunction();
   });
@@ -97,22 +105,22 @@ describe('Type inference — typed EARS helpers', () => {
 
   it('creates a row with every field its shape requires, and its identity in the same object', () => {
     // Type-level only: never called
-    const check = (givenId: IdOf<'Action'>) => {
-      create('Action', { label: 'a', input: {}, actionFn: 'fn()' });
-      create('Action', { id: givenId, createdAt: 1, label: 'a', input: {}, actionFn: 'fn()', category: 'c' });
-      upsert('Action', { id: givenId, label: 'a', input: {}, actionFn: 'fn()' });
-      // @ts-expect-error actionFn is required
-      create('Action', { label: 'a', input: {} });
+    const check = (givenId: IdOf<'Script'>) => {
+      create('Script', { ...script, label: 'a' });
+      create('Script', { id: givenId, createdAt: 1, ...script, label: 'a', category: 'c' });
+      upsert('Script', { id: givenId, ...script, label: 'a' });
+      // @ts-expect-error code is required
+      create('Script', { label: 'a', kind: 'action', category: 'c', params: script.params });
       // @ts-expect-error a row is required where the shape requires fields
-      create('Action');
-      // @ts-expect-error not a field of Action
-      create('Action', { label: 'a', input: {}, actionFn: 'fn()', labl: 'x' });
+      create('Script');
+      // @ts-expect-error not a field of Script
+      create('Script', { ...script, label: 'a', labl: 'x' });
       // @ts-expect-error the type argument is the row's entity type; a row never carries its own
-      create('Action', { label: 'a', input: {}, actionFn: 'fn()', entityType: 'Action' });
+      create('Script', { ...script, label: 'a', entityType: 'Script' });
       // @ts-expect-error upsert may create, so it is held to the same row
-      upsert('Action', { id: givenId, label: 'a' });
+      upsert('Script', { id: givenId, label: 'a' });
       // @ts-expect-error upsert's row always names the id it is written under
-      upsert('Action', { label: 'a', input: {}, actionFn: 'fn()' });
+      upsert('Script', { ...script, label: 'a' });
     };
     expectTypeOf(check).toBeFunction();
   });
@@ -179,54 +187,39 @@ describe('Type inference — typed EARS helpers', () => {
     expectTypeOf(check).toBeFunction();
   });
 
-  it('names only declared roles, in a role write and a query by role', () => {
-    // Type-level only: never called
-    const check = (flowId: IdOf<'Flow'>, fromData: string) => {
-      write(flowId).grant('root_flow').revoke('entry_event');
-      query.all().withRole('assistant_birth');
-      // @ts-expect-error not a declared role
-      write(flowId).grant('root_flw');
-      // @ts-expect-error in a query by role too
-      query.all().withRole('pinned');
-      // @ts-expect-error a role that arrives as data may be none of them
-      write(flowId).grantExclusive(fromData, []);
-    };
-    expectTypeOf(check).toBeFunction();
-  });
-
   it('write names only declared fields, checks their values, and takes an options argument', () => {
     // Type-level only: never called, since no entity has this id
     const check = () => {
-      write(actionId, { touch: false }).setMany({ label: 'renamed' });
-      write(actionId).set('label', 'renamed').delete('description');
+      write(scriptId, { touch: false }).setMany({ label: 'renamed' });
+      write(scriptId).set('label', 'renamed').delete('description');
       // @ts-expect-error wrong type for a declared field
-      write(actionId).setMany({ label: 42 });
-      // @ts-expect-error not a field of Action
-      write(actionId).setMany({ labl: 'renamed' });
-      // @ts-expect-error not a field of Action
-      write(actionId).set('labl', 'renamed');
-      // @ts-expect-error not a field of Action
-      write(actionId).delete('labl');
+      write(scriptId).setMany({ label: 42 });
+      // @ts-expect-error not a field of Script
+      write(scriptId).setMany({ labl: 'renamed' });
+      // @ts-expect-error not a field of Script
+      write(scriptId).set('labl', 'renamed');
+      // @ts-expect-error not a field of Script
+      write(scriptId).delete('labl');
       // @ts-expect-error a required field is replaced with set, never removed
-      write(actionId).delete('label');
+      write(scriptId).delete('label');
       // @ts-expect-error the engine writes updatedAt
-      write(actionId).set('updatedAt', 1);
+      write(scriptId).set('updatedAt', 1);
       // A plain id names no entity type, so its writes are unchecked
-      write('Action-x' as IdOf).set('anything', 1);
+      write('Script-x' as IdOf).set('anything', 1);
     };
     expectTypeOf(check).toBeFunction();
   });
 
   it('a field picked by a branded id is typed by its shape, and none answers undefined', () => {
-    expectTypeOf(query.ids(actionId).pickOne(['actionFn'])?.actionFn).toEqualTypeOf<string | undefined>();
+    expectTypeOf(query.ids(scriptId).pickOne(['code'])?.code).toEqualTypeOf<string | undefined>();
   });
 
   it('pick picks the requested fields', () => {
-    expectTypeOf(query('Action').pick(['label', 'actionFn'])[0]).toEqualTypeOf<
-      { id: IdOf<'Action'> } & Pick<PackShapes['Action'], 'label' | 'actionFn'>
+    expectTypeOf(query('Script').pick(['label', 'code'])[0]).toEqualTypeOf<
+      { id: IdOf<'Script'> } & Pick<PackShapes['Script'], 'label' | 'code'>
     >();
-    // @ts-expect-error not a field of Action
-    query('Action').pick(['notAField']);
+    // @ts-expect-error not a field of Script
+    query('Script').pick(['notAField']);
   });
 
   it('where takes an element of a declared list field', () => {
@@ -257,8 +250,8 @@ describe('Type inference — Logger and utilities', () => {
   });
 
   it('ChangeBlock<T> is generic', () => {
-    type Action = { name: string };
-    expectTypeOf<ChangeBlock<Action>['removed']>().toEqualTypeOf<Array<Action | string> | undefined>();
+    type Step = { name: string };
+    expectTypeOf<ChangeBlock<Step>['removed']>().toEqualTypeOf<Array<Step | string> | undefined>();
   });
 
   it('ApplyResult fields are numbers', () => {
@@ -289,67 +282,67 @@ describe('Generic flow — runtime verification', () => {
   beforeEach(() => resetTestData());
 
   it("create's row() and pickOne() read the entity back typed by its id, with no shape to name", () => {
-    const entity = create('Action', { input: {}, label: 'TypedAction', actionFn: 'fn()', category: 'test' }).row();
-    expectTypeOf(entity.actionFn).toEqualTypeOf<string>();
+    const entity = create('Script', { ...script, label: 'TypedAction', category: 'test' }).row();
+    expectTypeOf(entity.code).toEqualTypeOf<string>();
 
     const found = query.ids(entity.id).pickOne();
-    expectTypeOf(found).toEqualTypeOf<ShapeOf<PackShapes, 'Action'> | undefined>();
+    expectTypeOf(found).toEqualTypeOf<ShapeOf<PackShapes, 'Script'> | undefined>();
     expect(found).toEqual(entity);
     // An id with no type in it is narrowed by ofType, which checks the entity's type rather than asserting it
     const plain: IdOf = entity.id;
-    expect(query.ids(plain).ofType('Action').pickOne()?.label).toBe('TypedAction');
-    expect(query.ids(plain).ofType('Prompt').pickOne()).toBeUndefined();
+    expect(query.ids(plain).ofType('Script').pickOne()?.label).toBe('TypedAction');
+    expect(query.ids(plain).ofType('Flow').pickOne()).toBeUndefined();
   });
 
   it('a query by type returns every row of it', () => {
-    create('Action', { input: {}, label: 'A1', actionFn: 'fn1()' });
-    create('Action', { input: {}, label: 'A2', actionFn: 'fn2()' });
+    create('Script', { ...script, label: 'A1' });
+    create('Script', { ...script, label: 'A2' });
 
-    const all = query('Action').pickAll();
+    const all = query('Script').pickAll();
     expect(all).toHaveLength(2);
     expect(all[0].label).toBeDefined();
-    expect(all[0].actionFn).toBeDefined();
+    expect(all[0].code).toBeDefined();
   });
 
   it('a query by a field returns the declared shape', () => {
-    create('Action', { input: {}, label: 'CatA', actionFn: 'fn()', category: 'alpha' });
-    create('Action', { input: {}, label: 'CatB', actionFn: 'fn()', category: 'beta' });
+    create('Script', { ...script, label: 'CatA', category: 'alpha' });
+    create('Script', { ...script, label: 'CatB', category: 'beta' });
 
-    const results = query('Action').where('category', 'alpha').pickAll();
+    const results = query('Script').where('category', 'alpha').pickAll();
     expect(results).toHaveLength(1);
     expect(results[0].label).toBe('CatA');
     expect(results[0].category).toBe('alpha');
   });
 
   it('query() fluent chain produces typed results', () => {
-    create('Action', { input: {}, label: 'Chain', actionFn: 'fn()' });
+    create('Script', { ...script, label: 'Chain' });
 
-    const ids = query('Action' as any).ids();
+    const ids = query('Script').ids();
     expect(Array.isArray(ids)).toBe(true);
     expect(ids.length).toBe(1);
 
-    const count = query('Action' as any).count();
+    const count = query('Script').count();
     expect(typeof count).toBe('number');
     expect(count).toBe(1);
 
-    const exists = query('Action' as any).exists();
+    const exists = query('Script').exists();
     expect(typeof exists).toBe('boolean');
     expect(exists).toBe(true);
   });
 
   it('query().map() returns correctly typed array', () => {
     // The row map() then walks
-    create('Action', { input: {}, label: 'MapTest', actionFn: 'fn()' });
+    create('Script', { ...script, label: 'MapTest' });
 
-    const labels = query('Action' as any).map((entityId) => `prefix-${entityId}`);
+    const labels = query('Script').map((entityId) => `prefix-${entityId}`);
     expect(labels).toHaveLength(1);
-    expect(labels[0]).toContain('prefix-Action-');
+    expect(labels[0]).toContain('prefix-Script-');
   });
 
   it('create() fluent chain writes the entity it created', () => {
-    const id = untypedCreate('Action', { label: 'TxChain', input: {}, actionFn: 'return 1', status: 'active' }).id();
+    const id = untypedCreate('Script', { ...script, label: 'TxChain', status: 'active' }).id();
 
-    expect(id).toMatch(/^Action-/);
+    expect(id).toMatch(/^Script-/);
     const label = query.ids(id).pickOne(['label'] as const);
     expect(label).toMatchObject({ label: 'TxChain' });
   });

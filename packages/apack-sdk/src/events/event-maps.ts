@@ -75,7 +75,7 @@ export type TypedSendToWindow<M extends SurfaceEvents> = (<P extends keyof M & s
   & ((client: string, surface: FeatureRef, event: FeatureSettingsUpdated) => void);
 
 /**
- * `tell`; `type` picks the event, so a missing field names it. A role (`{ role: 'brain' }`) names whichever system plays
+ * `tell`; `type` picks the event, so a missing field names it. A role (`{ role: 'agents' }`) names whichever system plays
  * it, which the build can't know, so its event is unchecked. Any feature's system, by its ref, takes what every one does
  */
 export type TypedTell<S extends SystemEventMap> = (<Id extends keyof S & string, Type extends S[Id]['type']>(

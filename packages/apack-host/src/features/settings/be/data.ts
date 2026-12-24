@@ -6,7 +6,6 @@ import { AppDataBusyError, BackupExistsError, services, UnknownBackupDatabasesEr
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { feedView, hostView } from '../../../views/index.ts';
 import type { CommandsFor } from '../../commands.ts';
-import { restartBrain } from '../../restart-brain.ts';
 import type { DataAsks, DataWork } from '../asks.ts';
 
 /** The folder a person wrote, `~` being their own. Nothing for one that isn't the whole path of a folder */
@@ -57,12 +56,7 @@ export function createDataFeature() {
   const commands: CommandsFor<DataAsks> = {
     resetApp: {
       refuses: ['busy'],
-      run: (_args, { refuse }) =>
-        shown('reset', refuse, async () => {
-          await services.appData.reset();
-          // Every system hears that the data was replaced. The brain has runs to stop and flows to start besides
-          restartBrain();
-        }),
+      run: (_args, { refuse }) => shown('reset', refuse, () => services.appData.reset()),
     },
     exportBackup: {
       refuses: ['busy', 'folder', 'name'],
@@ -77,11 +71,7 @@ export function createDataFeature() {
       async run({ folder, skipUnknownDatabases }, { refuse }) {
         const source = folderAt(folder);
         if (!source) throw refuse('folder', NO_FOLDER);
-        return shown('restore', refuse, async () => {
-          const restored = await services.appData.importBackup(source, { skipUnknownDatabases });
-          restartBrain();
-          return restored;
-        });
+        return shown('restore', refuse, () => services.appData.importBackup(source, { skipUnknownDatabases }));
       },
     },
   };

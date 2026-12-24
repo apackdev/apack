@@ -17,7 +17,6 @@
     "@apackdev/sdk": "*",
     "@apackdev/state": "0.1.0",
     "@elmdb/ears": "0.1.0",
-    "esbuild": "^0.25.0",
     "json-schema-to-typescript": "^15.0.4",
     "mdast-util-from-markdown": "^2.0.2",
     "mdast-util-to-markdown": "^2.1.2",

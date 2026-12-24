@@ -15,13 +15,12 @@ import {
   type SurfaceLifecycleEvent,
   type TrailClickEvent,
 } from '@apackdev/sdk/fe';
-import type { IdOf } from '@apackdev/sdk/define';
 import { state } from '#generated/state.ts';
-import type { AgentSettings, ChatStart, ThreadsSettings } from '../be/types.ts';
+import type { ChatStart, ThreadsSettings } from '../be/types.ts';
 import type { ThreadRow } from '#features/threads/be/thread-list.ts';
 import type { OutgoingThreadsEvents } from '#features/threads/be/types.ts';
 import type { ThreadsContext, ThreadsInboxEvent } from './contract.ts';
-import { extractChatSettings, getInitialView, persistDashboardView, persistKanbanView, persistListView } from './state/shared.ts';
+import { getInitialView, hotkeysOf, persistDashboardView, persistKanbanView, persistListView } from './state/shared.ts';
 import { threadsCatalogState } from './state/catalog.ts';
 import { threadsActiveChatState, type ActiveChatReport } from './state/active-chat.ts';
 import { keptTabs, threadsTabBarState, type ThreadsTabBarReport } from './state/tab-bar.ts';
@@ -169,15 +168,13 @@ const threadsState = state<ThreadsShape, ThreadsEvents>()({
       done: (outcome, { tell, child, raise, input: { wasUp } }) => {
         if (!outcome.ok) return;
         const start: ChatStart = outcome.value;
-        const extracted = extractChatSettings(start.settings?.chat || { modes: [], hotkeys: {} });
 
         tell(child('catalog'), { type: 'SETTINGS_UPDATED', settings: start.settings });
-        tell(child('activeChat'), { type: 'SETTINGS_UPDATED', settings: start.settings, initial: true });
 
         const threadToLoad = wasUp ?? start.currentThreadId;
         if (threadToLoad) raise({ type: 'OPEN_THREAD_CHAT', threadId: threadToLoad, restore: true });
 
-        return { data: { hotkeys: extracted.hotkeys } };
+        return { data: { hotkeys: hotkeysOf(start.settings) } };
       },
     }),
   }),
@@ -190,11 +187,7 @@ const threadsState = state<ThreadsShape, ThreadsEvents>()({
     },
     FEATURE_SETTINGS_UPDATED: (event, { tell, child }) => {
       tell(child('catalog'), { type: 'SETTINGS_UPDATED', settings: event.settings });
-      tell(child('activeChat'), { type: 'SETTINGS_UPDATED', settings: event.settings });
-      const chat = (event.settings as unknown as { chat?: AgentSettings })?.chat;
-      if (chat) {
-        return { data: { hotkeys: extractChatSettings(chat).hotkeys } };
-      }
+      return { data: { hotkeys: hotkeysOf(event.settings) } };
     },
     OPEN_ENTITY: (event, { raise }) => {
       if (entityIs<'Thread'>({ event }, { entity: 'Thread' })) raise({ type: 'SELECT_THREAD', id: event.id });
@@ -206,20 +199,14 @@ const threadsState = state<ThreadsShape, ThreadsEvents>()({
     VIEW_THREAD: (event, { raise }) => {
       raise({ type: 'SELECT_THREAD', id: event.threadId });
     },
-    SHOW_THREAD: (event, { data, tell, child }) => {
-      tell(child('tabBar'), { type: 'ENSURE_TAB', threadId: event.threadId });
-      tell(child('activeChat'), { type: 'OPEN_CHAT', threadId: event.threadId, restore: event.restore, askBackend: false });
-      return {
-        at: 'dashboard',
-        data: { navHistory: pushNavHistory(data.navHistory, 'dashboard') },
-      };
+    SHOW_THREAD: ({ threadId }, { raise }) => {
+      raise({ type: 'OPEN_THREAD_CHAT', threadId });
     },
     OPEN_THREAD_CHAT: (event, { data, tell, child }) => {
-      const restore = 'restore' in event ? event.restore : undefined;
       tell(child('tabBar'), { type: 'ENSURE_TAB', threadId: event.threadId });
-      tell(child('activeChat'), { type: 'OPEN_CHAT', threadId: event.threadId, restore, askBackend: true });
+      tell(child('activeChat'), { type: 'OPEN_CHAT', threadId: event.threadId });
       // The chat a window opens with stands beside the page it was left on
-      if (restore) return;
+      if ('restore' in event && event.restore) return;
       return {
         at: 'dashboard',
         data: { navHistory: pushNavHistory(data.navHistory, 'dashboard') },
@@ -274,22 +261,10 @@ const threadsState = state<ThreadsShape, ThreadsEvents>()({
       }
     },
     // External broadcasts & inbox events fanned out to owning orthogonal children
-    FLASH_CHAT_STATE: (event, { tell, child }) => {
-      tell(child('catalog'), event);
-    },
     SELECT_ARTIFACT: (event, { tell, child }) => {
       tell(child('tabBar'), event);
     },
-    SET_MODE: (event, { tell, child }) => {
-      tell(child('activeChat'), event);
-    },
-    SET_PHASE: (event, { tell, child }) => {
-      tell(child('activeChat'), event);
-    },
     MESSAGE_TEXT_APPENDED: (ev, { tell, child }) => {
-      tell(child('activeChat'), ev);
-    },
-    MESSAGE_BLOCK_TEXT_APPENDED: (ev, { tell, child }) => {
       tell(child('activeChat'), ev);
     },
     OPEN_MESSAGE: (event, { tell, child }) => {
@@ -299,16 +274,12 @@ const threadsState = state<ThreadsShape, ThreadsEvents>()({
     THREAD_DROP_TAB: ({ threadId }, { tell, child }) => {
       tell(child('tabBar'), { type: 'DROP_TAB', threadId });
     },
-    CHAT_SHOW_THREAD: ({ threadId }, { raise }) => {
-      raise({ type: 'SHOW_THREAD', threadId: threadId as IdOf });
-    },
-    CHAT_OPEN_THREAD: ({ threadId, restore }, { raise }) => {
-      raise({ type: 'OPEN_THREAD_CHAT', threadId, restore });
+    CHAT_OPEN_THREAD: ({ threadId }, { raise }) => {
+      raise({ type: 'OPEN_THREAD_CHAT', threadId });
     },
     TAB_DROPPED: ({ threadId, next }, { tell, child }) => {
       // Switch activeChat in place without changing root page state (`list`/`kanban` stays where the user is).
-      if (next) tell(child('activeChat'), { type: 'OPEN_CHAT', threadId: next, askBackend: true });
-      else tell(child('activeChat'), { type: 'CLOSE_IF_MATCHING', threadId });
+      tell(child('activeChat'), next ? { type: 'OPEN_CHAT', threadId: next } : { type: 'CLOSE_CHAT', threadId });
     },
   },
   states: {

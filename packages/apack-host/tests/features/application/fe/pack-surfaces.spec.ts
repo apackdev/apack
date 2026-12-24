@@ -20,7 +20,7 @@ beforeEach(() => {
   shell = fakeShell({ surfaces: [builtInNotes] });
   fake = shell.client;
   packClientReady = fake.packClientReady;
-  app = createShell(shell.options, { ownsLastActiveSurface: false }).start();
+  app = createShell(shell.options).start();
 });
 
 afterEach(() => app.stop());

@@ -5,7 +5,7 @@ import { createLogger } from '@apackdev/sdk/logger';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { agentChildEnvironment } from '#features/code/be/services/shell-environment.ts';
-import { resolveGitPath } from '#features/code/be/utils/resolve-cli.ts';
+import { gitPath } from '#features/sourceControl/be/git-program.ts';
 import { ownSecrets } from '#generated/settings.ts';
 import { githubService } from './github.ts';
 import type { GitHubAccount } from './github.ts';
@@ -69,7 +69,7 @@ export function forgetSignIn(): void {
  */
 export function forgetInGit(token: string, web: string, environment: NodeJS.ProcessEnv): Promise<void> {
   const { protocol, host } = new URL(web);
-  const run = execFileWhileWorking(resolveGitPath(), ['credential', 'reject'], { env: environment });
+  const run = execFileWhileWorking(gitPath(), ['credential', 'reject'], { env: environment });
   run.child.stdin?.end(`protocol=${protocol.replace(':', '')}\nhost=${host}\nusername=${GITHUB_TOKEN_USERNAME}\npassword=${token}\n\n`);
   return run.then(
     () => undefined,

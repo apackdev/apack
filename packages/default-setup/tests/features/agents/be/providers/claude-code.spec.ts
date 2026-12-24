@@ -9,9 +9,8 @@ import { claudeCode } from '#features/agents/be/providers/claude-code/index.ts';
 import { summaryOf } from '#features/agents/be/providers/claude-code/tools.ts';
 import { settingsOf } from '#features/agents/be/settings-schema.ts';
 import { revert } from '#features/agents/be/turn-back.ts';
-import { transact } from '#generated/ears.ts';
-import { promptCommands } from '#features/prompts/be/repository/index.ts';
 import { settingsOf as featureSettingsOf } from '#generated/settings.ts';
+import { writeAnew } from '../../../../_support/shipped-scripts.ts';
 import { agentsAtWork, listener, takeTurn } from '../_support/agents-at-work.ts';
 import { chatWith, scope } from '../_support/chats.ts';
 
@@ -257,16 +256,17 @@ describe('a plan', () => {
   });
 
   it.each([
-    ['made', true, 'Plan Phase Tips System'],
-    ['carried out', false, 'Edit Phase Tips System'],
-  ])('is %s on advice the user may change, or take away', async (_, plan, label) => {
+    ['made', true, 'advice-planning'],
+    ['carried out', false, 'advice-editing'],
+  ])('is %s on advice the user may change, or take away', async (_, plan, advice) => {
     const rules = async (instructions?: string) => {
       const heard = await turn('rules', { plan, instructions });
       await heard.ended;
       return heard.text;
     };
+    writeAnew(advice, '');
     expect(await rules()).toBe('My rules: none');
-    transact(() => promptCommands.create({ label, inputs: {}, templateFn: 'return "Take your time"' }));
+    writeAnew(advice, 'return "Take your time"');
     expect(await rules('Be kind')).toBe('My rules: Be kind\n\nTake your time');
   });
 

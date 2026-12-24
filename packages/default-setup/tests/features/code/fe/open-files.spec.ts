@@ -31,15 +31,6 @@ const isBehind = (named: string) => h.tab(named).isBehind === true;
 const gone = { kind: 'file', code: 'NOT_FOUND' };
 const locked = { kind: 'file', code: 'PERMISSION_DENIED' };
 
-const showAction = async (code = 'one') => {
-  h.send({ type: 'codeActions.OPEN_ACTION', actionId: 'Action-1' });
-  await h.latestAsk('readScript').answer({ name: 'Greet', code, params: {} });
-};
-const showPrompt = async (code = 'one') => {
-  h.send({ type: 'codePrompts.OPEN_PROMPT', promptId: 'Prompt-1' });
-  await h.latestAsk('readScript').answer({ name: 'Ask', code, params: {} });
-};
-
 type Diff = { originalContent?: string; modifiedContent: string; isImage?: boolean; isOtherEncoding?: boolean };
 const diffRead = (path: string, diff: Diff) => h.latestOf('readDiff', path).answer({ path, staged: false, originalContent: '', ...diff });
 const openDiff = async (path: string, diff: Diff) => {
@@ -380,25 +371,6 @@ describe('typing while a save is on its way', () => {
     expect(isUnsaved('/work/a.ts')).toBe(false);
   });
 
-  it('leaves an action and a prompt edited, too', async () => {
-    await showAction();
-    h.type('Action-1', 'two');
-    save();
-    h.type('Action-1', 'three');
-    expect(h.latestAsk('saveScript').event).toMatchObject({ of: 'action', id: 'Action-1', code: 'two' });
-    await h.latestAsk('saveScript').answer(undefined);
-    expect(h.held('Action-1').text?.text).toBe('three');
-    expect(isUnsaved('Action-1')).toBe(true);
-
-    await showPrompt();
-    h.type('Prompt-1', 'two');
-    save();
-    h.type('Prompt-1', 'three');
-    expect(h.latestAsk('saveScript').event).toMatchObject({ of: 'prompt', id: 'Prompt-1', code: 'two' });
-    await h.latestAsk('saveScript').answer(undefined);
-    expect(isUnsaved('Prompt-1')).toBe(true);
-  });
-
   it('keeps the tab and its text when the save fails, and says why', async () => {
     await h.open('/work/a.ts', 'one\n');
     h.type('/work/a.ts', 'two\n');
@@ -496,18 +468,6 @@ describe('closing an edited tab', () => {
 
     expect(h.held('/work/a.ts').text?.text).toBe('typed, not saved\n');
     expect(asked()).toMatchObject({ saving: [], failure: 'Could not save a.ts: Permission denied' });
-  });
-
-  it('asks about an edited action, and closes it once it is saved', async () => {
-    await showAction();
-    h.type('Action-1', 'two');
-    h.close('Action-1');
-    expect(asked()).toMatchObject({ ids: ['Action-1'] });
-
-    h.send({ type: 'SAVE_CLOSING' });
-    await h.latestAsk('saveScript').answer(undefined);
-
-    expect(h.names()).toEqual([]);
   });
 
   it('asks about every edited tab of a group being closed, and closes them once all are saved', async () => {

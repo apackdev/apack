@@ -10,18 +10,15 @@ import { openSettingsWindow, settingsOf, textSettings, type SettingsWindow } fro
 
 const STORED = {
   projects: [{ name: 'Stored', directories: ['/one'], color: 'blue' }],
-  cliPaths: { git: '/stored' },
   name: 'Stored',
 };
 const SETTINGS = settingsOf(
   {
     packs: { first: { preferences: textSettings('First', 'name') } },
-    features: { 'default-setup/code': { schema: { type: 'object' }, defaults: {} } },
   },
   {
     app: { projects: STORED.projects, personal: { name: STORED.name } },
     packs: { first: { preferences: { name: STORED.name } } },
-    features: { 'default-setup/code': { cliPaths: STORED.cliPaths } },
   },
 );
 
@@ -69,12 +66,6 @@ const FORMS = {
     field: 'Project name',
     save: { target: app, path: ['projects'], value: [{ ...STORED.projects[0], name: 'Typed last' }] },
     over: STORED.projects,
-  },
-  'tools': {
-    page: 'providers' as const,
-    field: 'Git',
-    save: { target: { kind: 'feature', featureRef: 'default-setup/code' }, path: ['cliPaths'], value: { git: 'Typed last' } },
-    over: STORED.cliPaths,
   },
   "pack's own": {
     page: first,

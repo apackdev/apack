@@ -25,12 +25,14 @@
   >
     <template #icon="{ node, isOpen }"><RowIcon :item="node.data" :is-open="isOpen" /></template>
     <template #after="{ node }">
+      <!-- A screen reader would read it as a part of each row's name. The row's menu has it too -->
       <IconButton
         v-if="'page' in node.data && node.data.page.path === undefined"
         :icon="Plus"
         :label="`New page in ${node.name}`"
         size="sm"
         tabindex="-1"
+        aria-hidden="true"
         class="!h-5 !w-5 opacity-0 focus-visible:opacity-100 group-hover/row:opacity-100"
         @click="pages.add({}, { target: node.data.page.id, position: 'inside' })"
       />

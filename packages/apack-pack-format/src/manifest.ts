@@ -12,7 +12,6 @@ import {
   type PackDependencySnapshot,
   type PackEntityDeclaration,
   type PackFeatureEntry,
-  type PackFlowHelpers,
   type PackLifecycleConfig,
   type PackManifest,
   type PackMigrationDeclaration,
@@ -24,8 +23,6 @@ import {
   type PackTypeManifest,
   type ProvenanceKind,
   type ReferenceDeclarations,
-  type StepDSLMeta,
-  type StepEntry,
 } from '@apackdev/sdk/framework';
 import { resolveName } from '@apackdev/sdk/ids';
 
@@ -38,7 +35,6 @@ export type {
   DslEntry,
   PackDependencySnapshot,
   PackFeatureEntry,
-  PackFlowHelpers,
   PackLifecycleConfig,
   PackManifest,
   PackMigrationDeclaration,
@@ -49,8 +45,6 @@ export type {
   PackSystemEntry,
   PackTypeManifest,
   ProvenanceKind,
-  StepDSLMeta,
-  StepEntry,
 };
 
 /**
@@ -70,7 +64,7 @@ export function packFeatures(manifest: { features?: Record<string, PackFeatureEn
 /**
  * The format of a pack's build, recorded in its snapshot: everything another apack reads from what `apack pack build`
  * wrote. A dependent's codegen reads the facade types in `facades['pack-types']` and the exports generated code imports
- * from them, `types`, `provenance` and its kinds, `flowHelpers`, and the manifest's fields. The app loads the
+ * from them, `types`, `provenance` and its kinds, and the manifest's fields. The app loads the
  * registration the runtime bundle exports, and refuses to install or load a build in another format.
  *
  * Bump it with any change the other side would misread: a field, facade export, provenance kind, manifest or

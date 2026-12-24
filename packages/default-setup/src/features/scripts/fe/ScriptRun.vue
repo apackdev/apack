@@ -26,7 +26,7 @@ import Spinner from '@apackdev/ui/design/Spinner';
 import { formatDuration } from '@apackdev/ui/format';
 import type { ScriptFields } from '../model/items.ts';
 import ResultValue from '../shared/ResultValue.vue';
-import { useFeature } from '../window.ts';
+import { useFeature } from '#generated/fe.ts';
 
 /** Runs a script with what is filled in, and shows what came of it */
 const props = defineProps<{ script: ScriptFields }>();

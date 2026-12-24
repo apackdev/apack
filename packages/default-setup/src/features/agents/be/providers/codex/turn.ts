@@ -16,7 +16,7 @@ const PLAN = 'plan';
 
 export async function startTurn(turn: TurnInput, sink: TurnSink): Promise<RunningTurn> {
   const server = await connect();
-  const thread = await openThread(server, turn);
+  const thread = await openThread(server, turn, sink);
   const conversation = converse(server, thread, turn, sink, turn.plan);
   const before = thread.isNew ? turn.history : turn.unheard;
   await conversation.say([textInput(before ? `${before}\n\n${turn.text}` : turn.text), ...turn.images.map(imageInput)]);

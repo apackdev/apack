@@ -13,7 +13,12 @@ import { HOST } from '../../../src/refs.ts';
 import { PAGES } from './pages.ts';
 
 const registry = createNativePackTestRegistry();
-startTestRuntime({ packs: registry, ...PAGES });
+startTestRuntime({
+  packs: registry,
+  ...PAGES,
+  entityTypes: [...PAGES.entityTypes, 'Tag'],
+  relationKinds: [...PAGES.relationKinds, 'mentions', 'replaces'],
+});
 
 interface Asked {
   system: string;
@@ -70,19 +75,19 @@ describe('the agent is told', () => {
     const kinds = async () => (await told('query')).match(/^\w+ \(\d+\).*$/gm);
     expect(await kinds()).toBeNull();
 
-    const prompt = (label: string) => untypedCreate('Prompt', { label, inputs: {}, templateFn: '' }).id();
-    const work = untypedCreate('Document', { title: 'Work' }).id();
-    for (const title of ['One', 'Two']) untypedWrite(work).link('has_page', untypedCreate('Document', { title }).id());
-    untypedWrite(work).link('contains', prompt('Summary'));
-    const flow = untypedCreate('Flow', { label: 'Morning', flowType: 'sequence' }).id();
-    untypedWrite(flow).link('contains', untypedCreate('Node', { nodeType: 'event', label: 'Start' }).id());
-    const links = ['contains (2): Document → Prompt, Flow → Node', 'has_page (2): Document → Document'];
-    expect(await kinds()).toEqual(links);
+    const page = (title: string) => untypedCreate('Document', { title }).id();
+    const work = page('Work');
+    for (const title of ['One', 'Two']) untypedWrite(work).link('has_page', page(title));
+    untypedWrite(work).link('mentions', untypedCreate('Tag', { name: 'Urgent' }).id());
+    untypedWrite(page('Home')).link('mentions', page('Garden'));
+    const links = ['has_page (2): Document → Document', 'mentions (2): Document → Tag, Document → Document'];
+    expect((await kinds())?.toSorted()).toEqual(links);
 
     // More rows without a link than it looks at, in front of the ones that have it
-    for (let at = 0; at < 60; at++) prompt(`Prompt ${at}`);
-    untypedWrite(prompt('First')).link('instance_of', prompt('Second'));
-    expect((await kinds())?.toSorted()).toEqual([...links, 'instance_of (1)']);
+    const tag = (name: string) => untypedCreate('Tag', { name }).id();
+    for (let at = 0; at < 60; at++) tag(`Tag ${at}`);
+    untypedWrite(tag('First')).link('replaces', tag('Second'));
+    expect((await kinds())?.toSorted()).toEqual([...links, 'replaces (1)']);
   });
 
   it('names that the code can call, and those that write only where it can', async () => {

@@ -1,0 +1,113 @@
+// The agents on their page of the settings: what each is called and started by, whether it is there, and which of them is
+// meant where nobody says
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { byRole, fakeSettings, mount, startFeTestRuntime, stopFeTestRuntime, unmountAll } from '@apackdev/sdk/testing/fe';
+import AgentsSettings from '#features/agents/fe/AgentsSettings.vue';
+
+const { check } = vi.hoisted(() => ({ check: vi.fn() }));
+vi.mock('#generated/fe.ts', async (load) => ({
+  ...(await load<object>()),
+  useFeature: () => ({
+    view: {
+      agents: () => ({
+        data: [
+          { id: 'claude-code', name: 'Claude Code', install: 'install-claude', signIn: 'claude login' },
+          { id: 'codex', name: 'Codex', install: 'install-codex', signIn: 'codex login' },
+        ],
+      }),
+      newThread: () => ({ data: { agent: 'claude-code', plan: false } }),
+    },
+    run: { check },
+  }),
+}));
+
+let settings: ReturnType<typeof fakeSettings>;
+/** Opens the page over what is set, and answers how that reads now */
+async function open(stored: Record<string, unknown>) {
+  settings = fakeSettings({ features: { 'default-setup/agents': { agents: {}, ...stored } } });
+  startFeTestRuntime({ settings });
+  await mount(AgentsSettings);
+  return () => settings.get<Record<string, unknown>>({ kind: 'feature', featureRef: 'default-setup/agents' });
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  check.mockReset().mockResolvedValue({ ok: true, value: { program: '/bin/codex', account: 'user@example.com' } });
+});
+afterEach(() => {
+  unmountAll();
+  stopFeTestRuntime();
+  vi.useRealTimers();
+});
+
+const agent = (name: string) => byRole('group', name);
+const inside = <E extends HTMLElement>(name: string, selector: string) => agent(name).querySelector<E>(selector)!;
+const field = (of: string, label: string) =>
+  [...agent(of).querySelectorAll('input')].find((input) => input.labels?.[0]?.textContent?.trim() === label)!;
+function write(into: HTMLInputElement, text: string) {
+  into.value = text;
+  into.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+it('says that the one used last is taken, once the one that was chosen is turned off', async () => {
+  const stored = await open({ defaultAgent: 'codex', oneOffAgent: 'codex' });
+  expect(byRole('combobox', 'Agent of new threads').textContent).toContain('Codex');
+
+  inside('Codex', '[role="switch"]').click();
+  await vi.runAllTimersAsync();
+
+  expect(byRole('combobox', 'Agent of new threads').textContent).toContain('The one used last (Claude Code)');
+  expect(byRole('combobox', 'Agent of short answers').textContent).toContain('The one of new threads (Claude Code)');
+  // It is the one again as soon as it can be chosen again
+  expect(stored()).toMatchObject({ defaultAgent: 'codex', agents: { codex: { off: true } } });
+});
+
+it('leaves one that can be chosen, and says why', async () => {
+  await open({ agents: { codex: { off: true } } });
+  expect(inside('Claude Code', '[role="switch"]').matches(':disabled')).toBe(true);
+  expect(agent('Claude Code').textContent).toContain('At least one has to be');
+  expect(inside('Codex', '[role="switch"]').matches(':disabled')).toBe(false);
+});
+
+it('keeps what an agent is called once the user pauses, and nothing of a field that was emptied', async () => {
+  const stored = await open({ agents: { codex: { program: '/opt/codex' } } });
+  write(field('Codex', 'Name'), 'My coder');
+  expect(settings.updates).toEqual([]);
+  await vi.advanceTimersByTimeAsync(500);
+  expect(stored()).toMatchObject({ agents: { codex: { name: 'My coder', program: '/opt/codex' } } });
+
+  write(field('Codex', 'Program'), ' ');
+  await vi.advanceTimersByTimeAsync(500);
+  expect(stored()).toEqual({ agents: { codex: { name: 'My coder' } } });
+});
+
+it('looks for an agent where the user just wrote that it is', async () => {
+  const stored = await open({});
+  let lookedAt: unknown;
+  check.mockImplementation(async () => {
+    lookedAt = stored();
+    return { ok: false, failure: { kind: 'not-there', message: 'Codex was not found at "/opt/codex"' } };
+  });
+  write(field('Codex', 'Program'), '/opt/codex');
+  byRole('button', 'Check Codex').click();
+  await vi.runAllTimersAsync();
+
+  expect(check).toHaveBeenCalledExactlyOnceWith({ agent: 'codex' });
+  expect(lookedAt).toMatchObject({ agents: { codex: { program: '/opt/codex' } } });
+  expect(inside('Codex', '[role="status"]').textContent).toContain('Codex was not found at "/opt/codex"');
+  expect(agent('Codex').textContent).toContain('install-codex');
+});
+
+it.each([
+  ['who is signed in', { account: 'user@example.com' }, 'Signed in: user@example.com', undefined],
+  ['that nobody is, and how one is', {}, 'Nobody is signed in to it', 'codex login'],
+  ['why it can not say who', { problem: 'It gave no answer' }, 'It does not say who is signed in: It gave no answer', undefined],
+])('says %s', async (_what, found, said, typed) => {
+  check.mockResolvedValue({ ok: true, value: { program: '/bin/codex', ...found } });
+  await open({});
+  byRole('button', 'Check Codex').click();
+  await vi.runAllTimersAsync();
+  expect(inside('Codex', '[role="status"]').textContent).toContain(said);
+  expect(agent('Codex').querySelector('code')?.textContent).toBe(typed);
+  expect(agent('Codex').textContent).toContain('/bin/codex');
+});

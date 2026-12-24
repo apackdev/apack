@@ -8,7 +8,7 @@ export { bool, choice, id, json, list, nullable, number, object, optional, recor
 export type { Field, Fields, Held, IdOf, JsonSchema } from './fields.ts';
 export { entity, relation } from './entity.ts';
 export type { ChangesOf, Entity, EntityOptions, NewOf, Relation, RowOf } from './entity.ts';
-export { defineArtifacts, defineBlocks, defineFeature, defineStep } from './feature.ts';
+export { defineArtifacts, defineBlocks, defineFeature } from './feature.ts';
 export type {
   AnyFeature,
   Feature,
@@ -53,6 +53,7 @@ export type {
   SettingsGroup,
   TextEditorParts,
 } from './pack.ts';
+export { defineStep, type StepDefinition } from './step.ts';
 export { defineAction, definePrompt, outputSchema, paramsSchema } from './script.ts';
 export { SCRIPT_NAMES } from './script-text.ts';
 export type { ParamSchema, ParamsSchema, PromptAnswer, PromptMessage, ScriptDefinition, ScriptScope } from './script.ts';

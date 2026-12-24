@@ -50,6 +50,23 @@ const CustomCode = Code.extend({
   },
 });
 
+/**
+ * The starter kit, with its underline on ⌘U alone. It has it on the capital letter as well, for Caps Lock, and so takes ⇧⌘U
+ * too, by which the window goes to what needs the person. With Caps Lock on, ⌘U is still found by the key it is on.
+ */
+const Starter = StarterKit.extend({
+  addExtensions() {
+    return (this.parent?.() ?? []).map((extension) => {
+      if (extension.name !== 'underline') return extension;
+      return extension.extend({
+        addKeyboardShortcuts() {
+          return { 'Mod-u': () => this.editor.commands.toggleUnderline() };
+        },
+      });
+    });
+  },
+});
+
 export type TiptapMode = 'editor' | 'input' | 'viewer';
 export type TiptapVariant = 'full' | 'chat';
 
@@ -68,7 +85,7 @@ interface CreateExtensionsOptions {
 function createFullExtensions(mode: TiptapMode): AnyExtension[] {
   // Note: BlockquotePipe is NOT in this list anymore — it's pushed
   // unconditionally in createExtensions below so the chat viewer can render
-  // `> …` blockquotes (from Claude responses and tool-use annotations).
+  // `> …` blockquotes (which agents write, and notes on what a tool did).
   return [
     Table.configure({ resizable: mode !== 'viewer' }),
     TableRow,
@@ -88,7 +105,7 @@ export function createExtensions({ mode, variant = 'full', placeholder, commands
   const cfg = getEditorConfig(mode, variant);
 
   const extensions: AnyExtension[] = [
-    StarterKit.configure({
+    Starter.configure({
       paragraph: false,
       trailingNode: cfg.editable && cfg.richFormatting ? {} : false,
       codeBlock: false,

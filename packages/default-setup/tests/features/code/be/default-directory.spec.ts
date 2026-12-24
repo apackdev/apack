@@ -83,7 +83,7 @@ describe("the code explorer's directory", () => {
     expect(explorerDirectory()).toBe(browsed);
 
     await setCodeSetting('baseDirectory', elsewhere);
-    await setCodeSetting('autoFetchRemote', true);
+    await setCodeSetting('enablePreview', false);
 
     expect(explorerDirectory()).toBe(browsed);
   });

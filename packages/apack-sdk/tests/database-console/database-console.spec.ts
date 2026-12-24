@@ -17,17 +17,17 @@ import { resetTestData, startTestRuntime } from '../../src/testing/index.ts';
 
 process.env.APACK_ENV ??= 'test';
 process.env.APACK_USER_DATA_DIR ??= os.tmpdir();
-startTestRuntime();
+startTestRuntime({ entityTypes: ['Memo'], relationKinds: ['contains'], roles: ['daily'] });
 
 beforeEach(() => resetTestData());
 
-const scope = { EARS: { Entity: { Flow: 'Flow' }, RelKind: {} } };
+const scope = { EARS: { Entity: { Memo: 'Memo' }, RelKind: {} } };
 /** Every helper is an operation, but `engineCalls`, which holds three */
 const typeOf = (helper: string) => (helper === 'engineCalls' ? 'object' : 'function');
 
 describe('the helpers console code sees', () => {
-  // Spelled out, so adding or moving one is a deliberate change: the Developer page, the `query` flow step and
-  // `apack db query`/`exec` all rest on what a query can and cannot reach
+  // Spelled out, so adding or moving one is a deliberate change: the Developer page and
+  // `apack db query`/`exec` rest on what a query can and cannot reach
   it('gives a query these, and nothing that writes', async () => {
     expect([...READ_HELPER_NAMES].sort()).toEqual([
       'catalog',
@@ -55,18 +55,17 @@ describe('the helpers console code sees', () => {
 
 describe('runQueryCode', () => {
   it('returns what the code returns, reading the installed engine and the EARS it is given', async () => {
-    // The row brings its code, so no numbering sequence joins the entities the stats count
-    untypedCreate('Flow', { id: 'Flow-1', shortCode: 'FLW-1', label: 'Main', flowType: 'workflow' });
-    await expect(runQueryCode('return query(EARS.Entity.Flow).pickAll().map((f) => f.label)', scope)).resolves.toEqual(['Main']);
-    await expect(runQueryCode('return getRow("Flow-1")?.label', scope)).resolves.toBe('Main');
-    await expect(runQueryCode('return getSchemaStats().entities', scope)).resolves.toEqual({ Flow: 1 });
+    untypedCreate('Memo', { id: 'Memo-1', label: 'Main' });
+    await expect(runQueryCode('return query(EARS.Entity.Memo).pickAll().map((f) => f.label)', scope)).resolves.toEqual(['Main']);
+    await expect(runQueryCode('return getRow("Memo-1")?.label', scope)).resolves.toBe('Main');
+    await expect(runQueryCode('return getSchemaStats().entities', scope)).resolves.toEqual({ Memo: 1 });
   });
 
   it("can't write: every write helper is undefined, and the error is the code's", async () => {
     for (const name of WRITE_HELPER_NAMES) {
       await expect(runQueryCode(`return ${name}`, scope)).rejects.toThrow(new Error(`${name} is not defined`));
     }
-    expect(untypedQuery('Flow').ids()).toEqual([]);
+    expect(untypedQuery('Memo').ids()).toEqual([]);
   });
 
   it('refuses blank code rather than answering undefined', async () => {
@@ -80,33 +79,28 @@ describe('runQueryCode', () => {
 
 describe('runTransactionCode', () => {
   it('writes with the write helpers and reads with the read helpers', async () => {
-    const id = await runTransactionCode(
-      "const id = create(EARS.Entity.Flow, { label: 'New', flowType: 'workflow' }).id(); return getRow(id)?.label",
-      scope,
-    );
+    const id = await runTransactionCode("const id = create(EARS.Entity.Memo, { label: 'New' }).id(); return getRow(id)?.label", scope);
     expect(id).toBe('New');
-    expect(untypedQuery('Flow').ids()).toHaveLength(1);
+    expect(untypedQuery('Memo').ids()).toHaveLength(1);
   });
 
   it('keeps none of its writes when it throws part way, and prefixes its error', async () => {
-    await expect(
-      runTransactionCode("create(EARS.Entity.Flow, { label: 'Lost', flowType: 'workflow' }); throw new Error('boom')", scope),
-    ).rejects.toThrow('Transaction failed: boom\n  Nothing it wrote was kept: a transaction is undone as a whole.');
-    expect(untypedQuery('Flow').ids()).toEqual([]);
+    await expect(runTransactionCode("create(EARS.Entity.Memo, { label: 'Lost' }); throw new Error('boom')", scope)).rejects.toThrow(
+      'Transaction failed: boom\n  Nothing it wrote was kept: a transaction is undone as a whole.',
+    );
+    expect(untypedQuery('Memo').ids()).toEqual([]);
   });
 
   it('refuses code that would split the unit: an await, or a returned promise, keeping nothing', async () => {
-    await expect(runTransactionCode("await 1; create(EARS.Entity.Flow, { label: 'Lost', flowType: 'workflow' })", scope)).rejects.toThrow(
-      /^Transaction failed:/,
+    await expect(runTransactionCode("await 1; create(EARS.Entity.Memo, { label: 'Lost' })", scope)).rejects.toThrow(/^Transaction failed:/);
+    await expect(runTransactionCode("create(EARS.Entity.Memo, { label: 'Lost' }); return Promise.resolve(3)", scope)).rejects.toThrow(
+      /^Transaction failed: transaction code must be synchronous, and this returned a promise/,
     );
-    await expect(
-      runTransactionCode("create(EARS.Entity.Flow, { label: 'Lost', flowType: 'workflow' }); return Promise.resolve(3)", scope),
-    ).rejects.toThrow(/^Transaction failed: transaction code must be synchronous, and this returned a promise/);
-    expect(untypedQuery('Flow').ids()).toEqual([]);
+    expect(untypedQuery('Memo').ids()).toEqual([]);
   });
 
   describe('code that runs after its unit ended', () => {
-    const FLOW = "{ label: 'Late', flowType: 'workflow' }";
+    const MEMO = "{ label: 'Late' }";
 
     /** Runs `run`, lets what it left behind run, and answers the errors logged about it: none means nothing ran late */
     async function lateErrors(run: () => Promise<unknown>): Promise<string[]> {
@@ -121,36 +115,36 @@ describe('runTransactionCode', () => {
     }
 
     it('writes nothing from a returned promise, and says so', async () => {
-      const code = `return (async () => { create(EARS.Entity.Flow, { label: 'Early', flowType: 'workflow' }); await 0; create(EARS.Entity.Flow, ${FLOW}); })()`;
+      const code = `return (async () => { create(EARS.Entity.Memo, { label: 'Early' }); await 0; create(EARS.Entity.Memo, ${MEMO}); })()`;
       const errors = await lateErrors(async () => {
         await expect(runTransactionCode(code, scope)).rejects.toThrow('this returned a promise.\n  Nothing it wrote was kept');
       });
       expect(errors).toEqual([expect.stringContaining('create ran after its transaction ended')]);
-      expect(untypedQuery('Flow').ids()).toEqual([]);
+      expect(untypedQuery('Memo').ids()).toEqual([]);
     });
 
     it('writes nothing from an async function it did not return, whose code still succeeds', async () => {
       const errors = await lateErrors(async () => {
         await expect(
-          runTransactionCode(`(async () => { await 0; create(EARS.Entity.Flow, ${FLOW}); })(); return 'ok'`, scope),
+          runTransactionCode(`(async () => { await 0; create(EARS.Entity.Memo, ${MEMO}); })(); return 'ok'`, scope),
         ).resolves.toBe('ok');
       });
       expect(errors).toEqual([expect.stringContaining('create ran after its transaction ended')]);
-      expect(untypedQuery('Flow').ids()).toEqual([]);
+      expect(untypedQuery('Memo').ids()).toEqual([]);
     });
 
     it('writes nothing from a timer, so "nothing was kept" is true of code that threw', async () => {
       const errors = await lateErrors(async () => {
         await expect(
-          runTransactionCode(`setTimeout(() => create(EARS.Entity.Flow, ${FLOW}), 0); throw new Error('boom')`, scope),
+          runTransactionCode(`setTimeout(() => create(EARS.Entity.Memo, ${MEMO}), 0); throw new Error('boom')`, scope),
         ).rejects.toThrow('Nothing it wrote was kept');
       });
       expect(errors).toEqual([expect.stringContaining('create ran after its transaction ended')]);
-      expect(untypedQuery('Flow').ids()).toEqual([]);
+      expect(untypedQuery('Memo').ids()).toEqual([]);
     });
 
     it('closes a builder held past the unit, chained inside it, whose reads still answer', async () => {
-      const id = untypedCreate('Flow', { label: 'Before', flowType: 'workflow' }).id();
+      const id = untypedCreate('Memo', { label: 'Before' }).id();
       const code = `const held = write('${id}').set('label', 'Inside'); setTimeout(() => { globalThis.heldAnswers = [held.id(), held.row().label]; held.set('label', 'Late').set('label', 'Later'); held.destroy(); }, 0); return 1`;
       const errors = await lateErrors(() => runTransactionCode(code, scope));
       expect(errors.map((message) => message.split(' ran after')[0])).toEqual([
@@ -161,14 +155,14 @@ describe('runTransactionCode', () => {
       expect((globalThis as { heldAnswers?: unknown }).heldAnswers).toEqual([id, 'Inside']);
       delete (globalThis as { heldAnswers?: unknown }).heldAnswers;
       expect(
-        untypedQuery('Flow')
+        untypedQuery('Memo')
           .pick(['label'])
           .map((row) => row.label),
       ).toEqual(['Inside']);
     });
 
     it('hands late code a builder with no entity, that chains and can be awaited', async () => {
-      const code = `setTimeout(async () => { const late = await write('Flow-none').set('label', 'Late'); globalThis.lateAnswers = [late.id(), late.row(), late.destroy()]; }, 0); return 1`;
+      const code = `setTimeout(async () => { const late = await write('Memo-none').set('label', 'Late'); globalThis.lateAnswers = [late.id(), late.row(), late.destroy()]; }, 0); return 1`;
       const errors = await lateErrors(async () => {
         await runTransactionCode(code, scope);
         await new Promise((resolve) => setTimeout(resolve, 0));
@@ -176,26 +170,26 @@ describe('runTransactionCode', () => {
       expect(errors.map((message) => message.split(' ran after')[0])).toEqual(['write', "write builder's set", "write builder's destroy"]);
       expect((globalThis as { lateAnswers?: unknown }).lateAnswers).toEqual([undefined, undefined, undefined]);
       delete (globalThis as { lateAnswers?: unknown }).lateAnswers;
-      expect(untypedQuery('Flow').ids()).toEqual([]);
+      expect(untypedQuery('Memo').ids()).toEqual([]);
     });
 
     it('removes no relation', async () => {
-      const source = untypedCreate('Flow', { label: 'From', flowType: 'workflow' });
-      const target = untypedCreate('Flow', { label: 'To', flowType: 'workflow' }).id();
+      const source = untypedCreate('Memo', { label: 'From' });
+      const target = untypedCreate('Memo', { label: 'To' }).id();
       source.link('contains', target);
-      const [relation] = untypedQuery('Flow').where('label', 'From').outEdges('contains');
+      const [relation] = untypedQuery('Memo').where('label', 'From').outEdges('contains');
       const errors = await lateErrors(() => runTransactionCode(`setTimeout(() => removeRelation('${relation!.id}'), 0); return 1`, scope));
       expect(errors).toEqual([expect.stringContaining('removeRelation ran after its transaction ended')]);
-      expect(untypedQuery('Flow').where('label', 'From').outEdges('contains')).toHaveLength(1);
+      expect(untypedQuery('Memo').where('label', 'From').outEdges('contains')).toHaveLength(1);
     });
 
     it('still writes through a builder inside the unit, chained', async () => {
       const id = await runTransactionCode(
-        "const b = create(EARS.Entity.Flow, { label: 'New', flowType: 'workflow' }); b.set('label', 'A').set('label', 'B'); return b.id()",
+        "const b = create(EARS.Entity.Memo, { label: 'New' }); b.set('label', 'A').set('label', 'B'); return b.id()",
         scope,
       );
       expect(
-        untypedQuery('Flow')
+        untypedQuery('Memo')
           .pick(['label'])
           .map((row) => row.label),
       ).toEqual(['B']);
@@ -213,35 +207,32 @@ describe('engineCalls', () => {
 
 describe('getSchemaStats', () => {
   it('counts entities, attribute kinds, relation kinds and roles', () => {
-    untypedCreate('Flow', { id: 'Flow-1', label: 'a', flowType: 'workflow' });
-    untypedCreate('Flow', { id: 'Flow-2', label: 'b', flowType: 'workflow' }).link('contains', 'Flow-1').grant('root_flow');
+    untypedCreate('Memo', { id: 'Memo-1', label: 'a' });
+    untypedCreate('Memo', { id: 'Memo-2', label: 'b' }).link('contains', 'Memo-1').grant('daily');
     const stats = getSchemaStats();
-    expect(stats.entities.Flow).toBe(2);
+    expect(stats.entities.Memo).toBe(2);
     expect(stats.attributes.label).toEqual({ entityCount: 2, totalValues: 2 });
     expect(stats.relations.contains).toEqual({ total: 1, uniqueSources: 1, uniqueTargets: 1 });
-    expect(stats.roles).toEqual({ root_flow: 1 });
+    expect(stats.roles).toEqual({ daily: 1 });
   });
 });
 
 // Console code queries the whole database, so it names every installed pack's entity types, whichever pack runs the
 // console: the Developer page and `apack db` read the same names
 describe('the EARS console code sees', () => {
-  it("adds the packs' entity types and relation kinds to the SDK's, keeping the SDK's own", () => {
-    const ears = consoleEars({ entities: { Memo: 'Memo' }, relKinds: { mentions: 'mentions' }, roles: {} }) as {
-      Entity: Record<string, string>;
-      RelKind: Record<string, string>;
-    };
-
-    expect(ears.Entity).toMatchObject({ Memo: 'Memo', Flow: 'Flow' });
-    expect(ears.RelKind).toMatchObject({ mentions: 'mentions', CONTAINS: 'contains' });
+  it('names the entity types, relation kinds and roles that are declared', () => {
+    expect(consoleEars({ entities: { Memo: 'Memo' }, relKinds: { MENTIONS: 'mentions' }, roles: { DAILY: 'daily' } })).toMatchObject({
+      Entity: { Memo: 'Memo' },
+      RelKind: { MENTIONS: 'mentions' },
+      RoleKind: { DAILY: 'daily' },
+    });
   });
 
   it("names a registered pack's entity type, not only the pack whose console it is", async () => {
-    const ears = installedEars() as { Entity: Record<string, string> };
-    expect(ears.Entity.Flow).toBe('Flow');
-
-    // Another installed pack's type, as its registration declares it
     startTestRuntime({ entityTypes: ['Memo', 'Note'] });
+    expect(() => (installedEars() as { Entity: Record<string, string> }).Entity.Memo).toThrow(/not an entity type/);
+
+    // As the pack's registration declares it
     testPacks.earsEntities.set('Memo', 'Memo');
     untypedCreate('Memo', { id: 'Memo-1' as EARS.EntityId }).set('title', 'theirs');
     untypedCreate('Note', { id: 'Note-1' as EARS.EntityId }).set('title', 'ours');

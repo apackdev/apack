@@ -10,16 +10,16 @@ const set = (feature: FeatureName, path: string[], value: unknown) =>
 it.each<[FeatureName, string[], unknown]>([
   ['code', ['maxTerminals'], -1],
   ['code', ['maxTerminals'], 1.5],
-  ['code', ['autoFetchIntervalSeconds'], 59],
   ['code', ['baseDirectory'], 1],
-  ['code', ['cliPaths'], { shell: 1 }],
   ['code', ['terminalScripts'], [{ id: 'x', label: 'X' }]],
+  ['sourceControl', ['autoFetchIntervalSeconds'], 59],
+  ['sourceControl', ['trailersRemovedOnCommit'], ['two words']],
   ['pages', ['tasksAt'], 'center'],
   ['threads', ['recentThreadsSortOrder'], 'unknown'],
   ['threads', ['recentThreadsLimit'], -1],
   ['threads', ['recordingLimitMinutes'], 0],
   ['threads', ['recordingLimitMinutes'], 61],
-  ['threads', ['chat', 'modes'], [{ id: 'x', name: 'X', description: 'Mode', extra: true }]],
+  ['threads', ['chat', 'quickPrompts'], [{ id: 'x', text: 'X', extra: true }]],
   ['pages', ['tags'], [{ name: 'Tag', color: false }]],
 ])('refuses %s %j = %j', (feature, path, value) => {
   expect(() => set(feature, path, value)).toThrow();

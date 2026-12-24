@@ -2,10 +2,7 @@ import { expect, it, vi } from 'vitest';
 import { system, type AnyState, type State } from '@apackdev/state';
 import { defectGuard } from '@apackdev/state/testing';
 import type { OpenEntity } from '@apackdev/sdk/events';
-import actions from '#features/actions/fe/state.ts';
-import prompts from '#features/prompts/fe/state.ts';
 import threads from '#features/threads/fe/state.ts';
-import flows from '#features/flows/fe/state.ts';
 
 vi.hoisted(() => {
   (globalThis as { addEventListener?: unknown }).addEventListener ??= () => {};
@@ -56,15 +53,9 @@ function startStateSurface(ref: string, def: AnyState): DestinationActor {
     },
   };
 }
-const destinations: Array<[string, () => DestinationActor]> = [
-  ['actions', () => startStateSurface('default-setup/actions', actions)],
-  ['prompts', () => startStateSurface('default-setup/prompts', prompts)],
-  ['threads', () => startStateSurface('default-setup/threads', threads)],
-  ['flows', () => startStateSurface('default-setup/flows', flows)],
-];
 
-it.each(destinations)('%s ignores an entity it does not declare as a destination', (_, start) => {
-  const actor = start();
+it('leaves an entity alone that is none of its own', () => {
+  const actor = startStateSurface('default-setup/threads', threads);
   try {
     const before = actor.getSnapshot();
     tell.mockClear();

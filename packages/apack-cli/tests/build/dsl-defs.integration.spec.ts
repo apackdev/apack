@@ -199,9 +199,9 @@ describe('withoutRenameSuffixes', () => {
   it('keeps the suffixes of a name two declarations share, so they stay apart', () => {
     const code = [
       "declare namespace EARS { const Entity: { readonly Relation: 'Relation' }; }",
-      "declare namespace EARS$1 { const Entity: { readonly Flow: 'Flow' }; }",
-      'declare const flow: typeof EARS$1.Entity.Flow;',
-      'export { EARS$1 as EARS, flow };',
+      "declare namespace EARS$1 { const Entity: { readonly Memo: 'Memo' }; }",
+      'declare const memo: typeof EARS$1.Entity.Memo;',
+      'export { EARS$1 as EARS, memo };',
       '',
     ].join('\n');
     expect(withoutRenameSuffixes(code)).toBe(code);

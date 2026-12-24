@@ -11,5 +11,6 @@ export const codex: AgentIdentity = {
       unix: ['/opt/homebrew/bin/codex', '/usr/local/bin/codex', '~/.nvm/versions/node/*/bin/codex'],
     },
     install: 'npm install -g @openai/codex',
+    signIn: 'codex login',
   },
 };

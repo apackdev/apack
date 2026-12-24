@@ -7,9 +7,7 @@ import {
   GENERATED_ENTITY_DESTINATIONS_FILE,
   GENERATED_EVENT_CONTRACTS_FILE,
   HEADER,
-  STEPS_BUILD_MODULE,
   _depTypesFile,
-  depFlowHelpersFile,
   depTypesHeader,
 } from './generate/output.ts';
 import { checkConventionalExports, entityDestinations, eventContracts } from './generate/targets.ts';
@@ -23,15 +21,12 @@ import { generateEvents } from './generate/events.ts';
 import { generateServices, generateTypes } from './generate/services.ts';
 import { generatePackTypes, generateReferences, generateRepositories, generateRepository } from './generate/repositories.ts';
 import { generateAppliers, generateContentRuntime, generateWorkers } from './generate/content.ts';
-import { generateFlowHelpers, generateStepTypes } from './generate/flow-helpers.ts';
-import { generateStepsBuild } from './generate/contributions.ts';
 import { createGenerationContext, type GenerateEntriesOptions } from './generate/context.ts';
 
 export {
   GENERATED_ENTITY_DESTINATIONS_FILE,
   GENERATED_EVENT_CONTRACTS_FILE,
   PACK_TYPES_FACADE,
-  STEPS_BUILD_MODULE,
   _depTypesFile,
   _depTypesVersion,
 } from './generate/output.ts';
@@ -78,22 +73,10 @@ export const runtimeServices = _createPackServices();
         const snap = depSnapshots.get(depId)!;
         return [_depTypesFile(depId), `${HEADER}${depTypesHeader(depId, snap.manifest.version)}\n${depFacades.get(depId)!}`];
       }),
-      // Each dependency's flow helpers module and its declarations, from its snapshot
-      ...[...depSnapshots].flatMap(([depId, snap]) =>
-        snap.flowHelpers
-          ? [
-              [depFlowHelpersFile(depId, '.js'), `${HEADER}\n${snap.flowHelpers.module}`],
-              [depFlowHelpersFile(depId, '.d.ts'), `${HEADER}\n${snap.flowHelpers.types}`],
-            ]
-          : [],
-      ),
       ['src/__generated__/references.ts', generateReferences(context)],
       ['src/__generated__/appliers.ts', generateAppliers(context)],
       ['src/__generated__/workers.ts', generateWorkers(context)],
       ['src/__generated__/content-runtime.ts', generateContentRuntime(context)],
-      ['src/__generated__/flow-helpers.ts', generateFlowHelpers(context)],
-      ['src/__generated__/step-types.ts', generateStepTypes(context)],
-      [STEPS_BUILD_MODULE, generateStepsBuild(context)],
     ] as [string, string][]
   ).filter(([, content]) => content);
 

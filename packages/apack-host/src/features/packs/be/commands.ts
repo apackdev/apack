@@ -34,7 +34,6 @@ import { reloadPackById } from '../../../packs/runtime/reload.ts';
 import { interruptedReplacementProblem } from '../../../packs/staging.ts';
 import { checkForUpdates } from '../../../packs/updater.ts';
 import type { CommandsFor } from '../../commands.ts';
-import { restartBrain } from '../../restart-brain.ts';
 import type { PacksAsks } from '../asks.ts';
 
 const logger = createLogger('packs');
@@ -336,7 +335,7 @@ export function createPacksCommands(registry: PackRegistry, bus: PackBusTarget, 
 
     importContent: {
       refuses: ['refused'],
-      async run({ directory, include, mode, ...options }, { refuse }) {
+      async run({ directory, include, mode }, { refuse }) {
         // Read first: a directory that can't name its pack fails before anything is imported
         const { packId } = orRefuse(refuse, () => previewPackContent(directory));
         /**
@@ -365,7 +364,6 @@ export function createPacksCommands(registry: PackRegistry, bus: PackBusTarget, 
         );
         // The running systems read what the import changed
         bus.send({ type: 'PACK_CHANGED', packId });
-        if (options.restartBrain) restartBrain();
         return { result, errors: importErrors(result) };
       },
     },

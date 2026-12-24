@@ -248,7 +248,7 @@ export async function init(args: string[]) {
     ...wholeTestSetup().files,
     'tests/content.spec.ts': renderTemplate('pack/tests/content.spec.ts', { ENTITY }),
   });
-  writeFeature(dir, { id: feature, label: toLabel(name), description: 'A list to add to, which is what this pack starts as' });
+  writeFeature(dir, { id: feature, label: toLabel(name), description: 'A list to add to, which is what this pack starts as.' });
 
   console.log(`\nCreated pack "${name}" at ./${name}/`);
   console.log(`\nWhere to start:`);

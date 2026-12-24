@@ -8,8 +8,8 @@ const line = (fields: object) => JSON.stringify({ timestamp, startupId: 'run-1',
 
 describe("the server's lines", () => {
   it('say when, how bad, who and what', () => {
-    expect(readLogLine(line({ level: 'warn', message: 'Slow', source: 'default-setup/brain', meta: { ms: 0 } }))).toEqual([
-      { at, run: 'run-1', level: 'warn', source: 'default-setup/brain', message: 'Slow', data: { ms: 0 } },
+    expect(readLogLine(line({ level: 'warn', message: 'Slow', source: 'default-setup/flows', meta: { ms: 0 } }))).toEqual([
+      { at, run: 'run-1', level: 'warn', source: 'default-setup/flows', message: 'Slow', data: { ms: 0 } },
     ]);
   });
 
@@ -56,9 +56,9 @@ describe("a window's lines", () => {
 
 describe("the main process's lines", () => {
   it('have the name in front of them as their source', () => {
-    const message = '[API Server]: [default-setup/brain] Started';
+    const message = '[API Server]: [default-setup/flows] Started';
     expect(readLogLine(line({ message, args: [message] }))).toEqual([
-      { at, run: 'run-1', level: 'info', source: 'API Server', message: '[default-setup/brain] Started' },
+      { at, run: 'run-1', level: 'info', source: 'API Server', message: '[default-setup/flows] Started' },
     ]);
   });
 

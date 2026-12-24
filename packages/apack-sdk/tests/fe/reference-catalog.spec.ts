@@ -35,7 +35,6 @@ describe('frontend reference declaration access', () => {
       blocks: () => [],
       events: () => [],
       dsl: () => [],
-      steps: () => [],
       references: () => declarations,
       subscribe: () => () => {},
     };
@@ -70,7 +69,6 @@ describe('frontend reference declaration access', () => {
       blocks: () => [],
       events: () => [],
       dsl: () => [],
-      steps: () => [],
       references: () => [],
       subscribe(listener) {
         listeners.add(listener);

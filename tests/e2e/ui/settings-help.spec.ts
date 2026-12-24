@@ -11,7 +11,7 @@ test('Settings Help searches bundled articles and opens feature help', async ({ 
   await expect(reader.getByRole('button', { name: ARTICLE })).toBeVisible();
   await reader.getByRole('searchbox', { name: 'Search help' }).fill(BODY_ONLY_TERM);
   await expect(reader.getByRole('button', { name: ARTICLE })).toBeVisible();
-  await expect(reader.getByRole('button', { name: 'How do I enable TTS?' })).toHaveCount(0);
+  await expect(reader.getByRole('button', { name: 'How do I speak a message instead of typing it?' })).toHaveCount(0);
   await reader.getByRole('button', { name: ARTICLE }).click();
   await expect(reader.getByTestId('help-article-title')).toContainText('sign in to GitHub');
   await reader.getByRole('button', { name: 'Back', exact: true }).click();

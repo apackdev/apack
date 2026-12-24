@@ -78,7 +78,6 @@ describe('snapshot data reader', () => {
       ...snapshot(),
       sdkVersion: '0.4.0',
       provenance: { entities: { Memo: 'ancestor' }, surfaces: { 'fixture-pack/notes': 'fixture-pack' } },
-      flowHelpers: { exports: ['memo'], module: 'export const memo = 1;', types: 'export declare const memo: number;' },
     };
     const before = structuredClone(data);
     expect(parseSnapshot(data)).toEqual({ status: 'valid', diagnostics: [], skippedChecks: [], snapshot: data });
@@ -108,7 +107,7 @@ describe('snapshot data reader', () => {
     expect(parseSnapshot(data).status).toBe('invalid');
   });
 
-  it('checks entity grammar and SDK ownership before decoding original record keys', () => {
+  it('checks entity grammar before decoding original record keys', () => {
     const data = snapshot();
     data.manifest.data = { entities: { Memo: {} } };
     data.declarationRevision = _declarationRevision(data.manifest);
@@ -118,11 +117,8 @@ describe('snapshot data reader', () => {
     expect(parseSnapshot(data).diagnostics.some((issue) => issue.message.includes('PascalCase entity wire name'))).toBe(true);
     data.manifest.data.entities = { Memo: { shape: 'src/types.ts#' } };
     expect(parseSnapshot(data).diagnostics.some((issue) => issue.message.includes('path#exportName'))).toBe(true);
-    data.manifest.data.entities = { Flow: {} };
-    expect(parseSnapshot(data).diagnostics.some((issue) => issue.message.includes('defined by the SDK'))).toBe(true);
-    delete data.manifest.data;
-    data.manifest.data = { relations: { contains: {} } };
-    expect(parseSnapshot(data).diagnostics.some((issue) => issue.path.join('.') === 'manifest.data.relations')).toBe(true);
+    data.manifest.data = { relations: { Contains: {} } };
+    expect(parseSnapshot(data).diagnostics.some((issue) => issue.path.join('.').startsWith('manifest.data.relations'))).toBe(true);
   });
 
   it.each([
@@ -135,7 +131,6 @@ describe('snapshot data reader', () => {
     ['types', {}, ['types', 'entities']],
     ['types', { entities: { Memo: 1 }, relKinds: {}, roles: {} }, ['types', 'entities', 'Memo']],
     ['facades', { 'pack-types': false }, ['facades', 'pack-types']],
-    ['flowHelpers', { exports: [], module: '' }, ['flowHelpers', 'types']],
     ['provenance', { unknownKind: {} }, ['provenance', 'unknownKind']],
     ['provenance', { entities: { Memo: false } }, ['provenance', 'entities', 'Memo']],
   ])('refuses malformed %s at its actual path', (field, value, path) => {
@@ -203,8 +198,8 @@ describe('compiled entity destinations', () => {
   it('accepts known entities only at an own declared surface feature', () => {
     const data = snapshot();
     data.manifest.features = { notes: { description: 'Opens notes', surface: { label: 'Notes', state: 'src/notes.ts' } } };
-    data.types.entities = { Note: 'Note' };
-    data.entityDestinations = { Note: 'notes', Action: 'notes' };
+    data.types.entities = { Note: 'Note', Page: 'Page' };
+    data.entityDestinations = { Note: 'notes', Page: 'notes' };
     data.eventContracts = { notes: { surface: { receives: [] } } };
     data.declarationRevision = _declarationRevision(data.manifest);
     expect(parseSnapshot(data).snapshot?.entityDestinations).toEqual(data.entityDestinations);

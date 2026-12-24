@@ -19,7 +19,7 @@ import { _guardBareWrites, _setWriteUnitEnforcement } from '../ears/write-unit-g
 // oxlint-disable-next-line apack/reserved -- a test runtime has a database of its own, and so a cursor
 import { _installProjections, type ProjectionRunner } from '../runtime/projections.ts';
 export { nativePackDeclarationFixture } from './pack-declaration.ts';
-import { SDK_ENTITIES, SDK_REL_KINDS, SDK_RELATION_RULES, SDK_ROW_RULES, SDK_ROLES, _withSdkIndexes } from '../types/sdk-entities.ts';
+import { _withSdkIndexes } from '../types/sdk-entities.ts';
 import type { EARS } from '../types/entities.ts';
 import type { PackRegistryView } from '../runtime/packs-view.ts';
 import { _isHostBound } from '../runtime/host-runtime.ts';
@@ -49,7 +49,7 @@ export interface TestRuntimeStartOptions {
   entityTypes?: readonly string[];
   /** Relation kinds beyond the SDK's; later calls add theirs */
   relationKinds?: readonly string[];
-  /** Roles beyond the SDK's; later calls add theirs */
+  /** Roles; later calls add theirs */
   roles?: readonly string[];
   /** What each entity type's created row is held to, beyond the SDK's; later calls add theirs */
   rowRules?: Readonly<Record<string, RowRules>>;
@@ -85,12 +85,12 @@ export interface TestRuntimeStartOptions {
   clock?: EarsClock;
 }
 
-const entityTypes = new Set<string>(Object.values(SDK_ENTITIES));
-const relationKinds = new Set<string>(Object.values(SDK_REL_KINDS));
-const roles = new Set<string>(Object.values(SDK_ROLES));
-const rowRules = new Map<string, RowRules>(Object.entries(SDK_ROW_RULES));
+const entityTypes = new Set<string>();
+const relationKinds = new Set<string>();
+const roles = new Set<string>();
+const rowRules = new Map<string, RowRules>();
 const rowDefaults = new Map<string, Readonly<Record<string, unknown>>>();
-const relationRules = new Map<string, RelationRules>(Object.entries(SDK_RELATION_RULES));
+const relationRules = new Map<string, RelationRules>();
 const ranks = new Map<string, RankDeclaration>();
 let started: Pick<TestRuntimeStartOptions, 'packs' | 'appVersion' | 'onboarding' | 'settings' | 'serviceOverrides' | 'clock'> | undefined;
 let engine: EarsEngine | undefined;
@@ -125,13 +125,13 @@ function installFreshEngine(): EarsEngine {
 
 /**
  * @internal A new database in a temporary directory of its own, apart from the test runtime's, and an engine over it:
- * the SDK's entity types, relation kinds and roles plus those given, a type held only to the rules given. For host
+ * the entity types and relation kinds given, a type held only to the rules given. For host
  * specs that build an engine of their own
  */
 export function _openTestDatabase({
   entityTypes: types = [],
   relationKinds: kinds = [],
-  roles: given = [],
+  roles = [],
   rowRules: rules = {},
   clock,
 }: Pick<TestRuntimeStartOptions, 'entityTypes' | 'relationKinds' | 'roles' | 'rowRules' | 'clock'> = {}): {
@@ -139,9 +139,9 @@ export function _openTestDatabase({
   engine: EarsEngine;
 } {
   const { database } = databases.open({
-    types: Object.fromEntries([...Object.values(SDK_ENTITIES), ...types].map((type) => [type, _withSdkIndexes(rules[type])])),
-    relations: Object.fromEntries([...Object.values(SDK_REL_KINDS), ...kinds].map((kind) => [kind, SDK_RELATION_RULES[kind] ?? {}])),
-    roles: [...Object.values(SDK_ROLES), ...given],
+    types: Object.fromEntries(types.map((type) => [type, _withSdkIndexes(rules[type])])),
+    relations: Object.fromEntries(kinds.map((kind) => [kind, {}])),
+    roles,
   });
   return { database, engine: createEarsEngine({ database, ...(clock && { clock }) }) };
 }
