@@ -102,7 +102,7 @@ it('begins none while another is in progress, and says which', async () => {
 
   const second = app!.ask('sourceControl', 'startOperation', { directory, kind: 'rebase', target: 'side' }, asWindow);
 
-  expect(((await refused(second)) as { message: string }).message).toMatch(/merge of side is in progress/);
+  expect((await refused(second)).message).toMatch(/merge of side is in progress/);
 });
 
 it('says what a merge would do before it is done', async () => {

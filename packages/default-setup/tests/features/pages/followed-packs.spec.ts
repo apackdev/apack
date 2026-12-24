@@ -8,7 +8,8 @@ import { query, transact, write } from '#generated/ears.ts';
 import type { PageId } from '#features/pages/entities.ts';
 import { views } from '#features/pages/views.ts';
 import { folderOf } from '../../_support/folders.ts';
-import { answerOf, drawn, refusalOf, startPages } from '../../_support/pages.ts';
+import { answered, refused } from '../../_support/asks.ts';
+import { drawn, startPages } from '../../_support/pages.ts';
 
 const running = new Set<string>();
 /** Has a pack run, with the pages in a folder, or with none */
@@ -84,20 +85,20 @@ it("stay as they are while the pack's folder can't be read, which is said, and t
 it('are had back as the pack ships them: one that was changed, and those that were deleted', async () => {
   const { run, settle } = await installed();
   const id = idOf('start');
-  await answerOf(run.save({ id, field: 'content', text: 'Mine', base: 'Begin here' }));
+  await answered(run.save({ id, field: 'content', text: 'Mine', base: 'Begin here' }));
   expect(page('start').isChanged).toBe(true);
-  await answerOf(run.resetShipped({ id }));
+  await answered(run.resetShipped({ id }));
   expect(page('start')).toMatchObject({ content: 'Begin here', isChanged: false });
 
   expect(views.deletedOfPacks().setup).toBe(0);
-  await answerOf(run.trash({ ids: [idOf('guide')] }));
-  await answerOf(run.emptyTrash());
-  await answerOf(run.trash({ ids: [idOf('tips')] }));
+  await answered(run.trash({ ids: [idOf('guide')] }));
+  await answered(run.emptyTrash());
+  await answered(run.trash({ ids: [idOf('tips')] }));
   expect(views.deletedOfPacks().setup).toBe(3);
-  await answerOf(run.restoreShipped({ pack: 'setup' }));
+  await answered(run.restoreShipped({ pack: 'setup' }));
   await settle();
   expect([drawn(), views.deletedOfPacks().setup]).toEqual(['tips guide(start)', 0]);
 
-  const mine = await answerOf(run.add({ page: { title: 'Mine' } }));
-  expect(await refusalOf(run.resetShipped({ id: mine }))).toMatchObject({ kind: 'not-found' });
+  const mine = await answered(run.add({ page: { title: 'Mine' } }));
+  expect(await refused(run.resetShipped({ id: mine }))).toMatchObject({ kind: 'not-found' });
 });

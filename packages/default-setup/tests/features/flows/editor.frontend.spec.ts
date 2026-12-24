@@ -10,7 +10,7 @@ import { runs } from '#features/flows/run/history.ts';
 import { flows } from '#features/flows/services.ts';
 import { all, byId } from '#features/flows/views.ts';
 import { ask } from '#generated/events.ts';
-import { answerOf } from '../../_support/answered.ts';
+import { answered } from '../../_support/asks.ts';
 
 const ANSWER = 'my-pack/answer';
 const NOTE: FlowStep = { id: 'note', type: 'action', action: 'my-pack/note', params: { title: 'It rang' } };
@@ -48,7 +48,7 @@ const card = (name: string) => byRole('button', name);
 const focused = () => window.document.activeElement as HTMLElement;
 const at = (id: string) => documentOf(byId({ id })!);
 const stepsOf = (id: string) => at(id).triggers[0]!.steps;
-const add = (...made: Parameters<typeof document>) => answerOf(ask('flows', 'add', { document: document(...made) }));
+const add = (...made: Parameters<typeof document>) => answered(ask('flows', 'add', { document: document(...made) }));
 
 /** Opens a flow from the list */
 async function open(label: string) {
@@ -179,7 +179,7 @@ describe('a flow', () => {
     const id = await add('Mine');
     await open('Mine');
     const theirs = async (label: string) => {
-      await answerOf(ask('flows', 'save', { id, document: document(label), revision: byId({ id })!.revision }));
+      await answered(ask('flows', 'save', { id, document: document(label), revision: byId({ id })!.revision }));
       await settles(() => expect(page()).toContain('This flow was changed somewhere else'));
     };
 
@@ -391,7 +391,7 @@ describe('running it', () => {
   it('shows one of the runs before on the cards', async () => {
     await openPage('flows');
     const id = await add('Mine', code('count', 'return params.event.by.length;'));
-    await answerOf(ask('flows', 'setEnabled', { id, enabled: true }));
+    await answered(ask('flows', 'setEnabled', { id, enabled: true }));
     await settles(() => {
       flows.emit('door.rang', { by: 'Ana' });
       expect(runs({ flow: id, limit: 1 })).toHaveLength(1);

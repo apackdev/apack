@@ -8,7 +8,7 @@
 import { describe, expect, it } from 'vitest';
 import { resetTestData, startApp, takeSystemErrors } from '@apackdev/testing/harness';
 import { recordingBroker } from './_support/recording-broker.ts';
-import { answered } from '../../../_support/answered.ts';
+import { answered } from '../../../_support/asks.ts';
 import { terminalQueries } from '#features/terminal/be/repository/index.ts';
 import type { TerminalInfo } from '#features/terminal/be/types.ts';
 
@@ -18,9 +18,9 @@ async function aTerminal() {
   const broker = recordingBroker({ pidBase: 5000 });
   const app = await startApp({ systems: ['terminal'] });
   await app.connect();
-  const info = answered<TerminalInfo>(await app.ask('terminal', 'CREATE', { cols: 80, rows: 24 }, { client: WINDOW }));
+  const info = await answered<TerminalInfo>(app.ask('terminal', 'CREATE', { cols: 80, rows: 24 }, { client: WINDOW }));
   await app.settle();
-  const list = async () => answered<TerminalInfo[]>(await app.ask('terminal', 'LIST', {}, { client: WINDOW }));
+  const list = () => answered<TerminalInfo[]>(app.ask('terminal', 'LIST', {}, { client: WINDOW }));
   const emittedOf = (type: string) => app.emitted('code').filter((e) => e.type === type);
   return { broker, app, info, list, emittedOf };
 }
@@ -81,7 +81,7 @@ describe('restarting a terminal', () => {
 
     broker.endShell('broker-1', 139);
     await app.settle();
-    answered(await app.ask('terminal', 'RESTART', { terminalId: info.id }, { client: WINDOW }));
+    await answered(app.ask('terminal', 'RESTART', { terminalId: info.id }, { client: WINDOW }));
     const restarted = (await app.nextEmit('code', 'terminal.RESTARTED')).data as TerminalInfo;
 
     expect(restarted.id, 'the same terminal').toBe(info.id);
@@ -100,7 +100,7 @@ describe('restarting a terminal', () => {
   it('restarts a shell that is still running, and the old one ending reaches nobody', async () => {
     const { app, info, emittedOf } = await aTerminal();
 
-    answered(await app.ask('terminal', 'RESTART', { terminalId: info.id }, { client: WINDOW }));
+    await answered(app.ask('terminal', 'RESTART', { terminalId: info.id }, { client: WINDOW }));
     const restarted = (await app.nextEmit('code', 'terminal.RESTARTED')).data as TerminalInfo;
     await app.settle();
 
@@ -133,7 +133,7 @@ describe('closing a terminal whose shell has already gone', () => {
     await app.settle();
     expect(await list(), 'kept, so the user can read what it said').toHaveLength(1);
 
-    answered(await app.ask('terminal', 'CLOSE', { terminalId: info.id }, { client: WINDOW }));
+    await answered(app.ask('terminal', 'CLOSE', { terminalId: info.id }, { client: WINDOW }));
     await app.settle();
 
     expect(await list(), 'so the close finishes here').toEqual([]);
@@ -213,7 +213,7 @@ describe('a restart that cannot start a shell', () => {
     });
     await app.settle();
 
-    answered(await app.ask('terminal', 'CLOSE', { terminalId: info.id }, { client: WINDOW }));
+    await answered(app.ask('terminal', 'CLOSE', { terminalId: info.id }, { client: WINDOW }));
     await app.settle();
     expect(await list()).toEqual([]);
     await app.stop();
