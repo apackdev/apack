@@ -48,10 +48,6 @@ One helper per kind of run:
 
 A question attaches to an existing app and needs no runner.
 
-- **`timeout` in `definePackE2EConfig` has to stay a literal.** `suite-timeouts.spec.ts` reads a config's
-  timeouts as text rather than importing one (importing creates a temp data dir), follows the delegation to
-  this module and holds the value to the large size budget. It reads **one helper's body**, not the file,
-  because a neighbour declaring `timeout: 0` made reading the file whole report the root suite's as 0ms.
 - **The helpers take the caller's word last**, because nothing reads their settings back. The rule for which
   settings a helper may lock is **the ones the tool or its own docs read back**, and neither helper has
   any such setting.
@@ -112,7 +108,7 @@ ends when the worker's pipe closes, and nothing read from outside tells that one
 Windows has no process groups to read, so nothing is judged there, nor in a pool of threads, whose one process's
 descendants are every file's.
 
-The run's dir is named `<prefix><pid>-XXXXXX`; `isolatedDataDir` first removes dirs with its prefix whose process is gone, left by runs that crashed before their teardown. The per-worker split matters when spec files run in parallel: without it, a spec resetting the media store deletes another worker's files mid-test. The entry uses only Node built-ins (`src/vitest.ts`, `vitest-worker.ts`), so it loads without the `@apackdev/source` condition; the guard inlines `@apackdev/sdk/progress` and the global setup `@apackdev/host/build/packages-built`. The bundle ships them as separate entries, since vitest loads the worker, guard and teardown modules by path. The global setup also `provide`s the vitest project's root (`PROJECT_ROOT_KEY`), which the harness `inject`s to find the pack. A pack's config sets no `resolve.conditions`: a pack resolves the `@apackdev` packages' built `dist`, so there is nothing to select, and `check:specifiers` fails a pack config that declares the `@apackdev/source` condition. This is the config `apack pack init` scaffolds (`apack-cli/src/commands/init.ts`). default-setup's `vitest.config.ts` uses `isolatedDataDir` and is a pack config too: it also declares no condition, and `npm run typecheck:pack` and `npm run test:external-pack` run `packages:ensure` first so the `dist` it reads is current.
+The run's dir is named `<prefix><pid>-XXXXXX`; `isolatedDataDir` first removes dirs with its prefix whose process is gone, left by runs that crashed before their teardown. The per-worker split matters when spec files run in parallel: without it, a spec resetting the media store deletes another worker's files mid-test. The entry uses only Node built-ins (`src/vitest.ts`, `vitest-worker.ts`, `vitest-teardown.ts`), so it loads without the `@apackdev/source` condition; the guard inlines `@apackdev/sdk/progress`. The bundle ships them as separate entries, since vitest loads the worker, guard and teardown modules by path. The global setup also `provide`s the vitest project's root (`PROJECT_ROOT_KEY`), which the harness `inject`s to find the pack. A pack's config sets no `resolve.conditions`: a pack resolves the `@apackdev` packages' built `dist`, so there is nothing to select, and the pack rule `source-resolution` fails a config that declares the `@apackdev/source` condition. This is the config `apack pack init` scaffolds (`apack-cli/src/commands/init.ts`). default-setup's `vitest.config.ts` uses `isolatedDataDir` and is a pack config too: it also declares no condition, and `npm run typecheck:pack` and `npm run test:external-pack` run `packages:ensure` first so the `dist` it reads is current.
 
 ## Keeping a checkout's packages current
 
@@ -429,7 +425,7 @@ The fixture honors the CLI's resolved `APACK_HOST_EXECUTABLE` or `APACK_HOST_ROO
   Playwright's own `close()` is not waited for past it. That close is the exported `closeApp(app, { userDataDir,
   keepProfile })`.
 - **A spec that needs an app of its own starts it with `launchApp({ userDataDir, environment?, args?, logFile? })`**,
-  never with Playwright's `_electron` (the `electron-launch` repo check refuses that). It starts the app as the
+  never with Playwright's `_electron` (the lint rule `apack/reserved` refuses that). It starts the app as the
   fixture does, captures its output and watches its quit, and hands back the app, its shell's window and a
   `close({ keepProfile })` that is `closeApp`. `keepProfile` is whether a later launch reads what Chromium writes:
   one that reads only what the backend stored does not, and waiting for the profile under load is a wait of minutes

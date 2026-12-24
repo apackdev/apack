@@ -72,7 +72,7 @@ app.ask(feature, name, args)     // Ask a feature's command or its system, and r
 app.reloadPack(packId)           // Have the app load a pack's rebuilt files, as `apack pack dev` does
 ```
 
-A spec reaches a system through `app.send` and `app.ask` and nothing else; the repo check `e2e-door` refuses one
+A spec reaches a system through `app.send` and `app.ask` and nothing else; the lint rule `apack/reserved` refuses one
 that calls the renderer's door they use. Both go over the window's own connection, so the backend takes them for this
 window's. Nothing answers what is told: use `ask` when the spec needs the answer, rather than watching a surface for a
 side effect of it.

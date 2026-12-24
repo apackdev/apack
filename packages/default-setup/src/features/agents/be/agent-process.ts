@@ -37,8 +37,8 @@ export async function runAgent(
   { cwd, env, input, signal, timeoutMs = 30_000 }: AgentRunOptions & { input?: string; signal?: AbortSignal; timeoutMs?: number } = {},
 ): Promise<string> {
   const program = await programOf(agent);
-  // The one clock here, and the caller's: an answer that is asked of a model waits on the network, which no reading of
-  // the process's work describes. The rest of its life is `runProcess`'s
+  // The caller's clock, and the only one: the rest of its life is `runProcess`'s
+  // oxlint-disable-next-line apack/clock -- a model is asked over the network, and nothing of the process says whether it answers
   const deadline = AbortSignal.timeout(timeoutMs);
   const outcome = await runProcess(program, args, {
     cwd,

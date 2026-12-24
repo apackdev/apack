@@ -5,6 +5,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { EARS, EarsEngine } from '@elmdb/ears';
 import { _openTestDatabase, catchUpTestProjections, resetTestData, startTestRuntime, testPacks } from '../../src/testing/index.ts';
+// oxlint-disable-next-line apack/reserved -- what this tests
 import { _installProjections } from '../../src/runtime/projections.ts';
 import { boundEars, untypedCreate, untypedQuery, untypedWrite } from '../../src/ears/index.ts';
 import { onLog } from '../../src/logger/logger.ts';

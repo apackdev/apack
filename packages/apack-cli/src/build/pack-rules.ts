@@ -1,113 +1,64 @@
-// Source rules shared by pack build, validation and the repository checks.
-// Only development conventions may be allowed through apack.json checks.allow.
+// What a pack's code is held to, whoever asks: a build applies it, `apack pack validate` reports it, and `apack pack test`
+// applies it to the tests. A pack may leave the conventions among them out, by `checks.allow`.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import ts from 'typescript';
 import { ALLOWABLE_PACK_CHECKS, PACK_FILE, PackChecksSchema, _namingRefusedValue } from '@apackdev/pack-format';
 import { isDefinedPack, readPackText } from '@apackdev/pack-build';
-import { ownModuleFindings, type OwnModuleSpecifier } from '@apackdev/host/build/own-module-specifiers';
+import { ownModuleFindings } from '@apackdev/host/build/own-module-specifiers';
 import { readSubpathImports } from '@apackdev/host/build/subpath-imports';
 import { moduleOf, readSource, sourceFiles, type SourceView } from './pack-sources.ts';
 import { contractLeafFindings, crossFeatureFindings } from './pack-features.ts';
 import { configsNamingSourceCondition, packResolvesSource } from './pack-resolution.ts';
 
-/** Where a file sits in the pack, which is all any of these rules needs besides the file itself */
+/** Where a file sits in the pack */
 export interface PackPlace {
   /** The pack root */
   readonly packDir: string;
-  /**
-   * The file, relative to the pack root, `/`-separated.
-   *
-   * Named for what it is relative to, because that was a bug: a runner passing a repo-relative path here
-   * resolved every relative specifier to `<pack>/<pack>/…`, which turned `own-modules` off for the whole form
-   * without failing anything. Whatever a runner *prints* is its own business and not this.
-   */
+  /** The file from the pack root, `/`-separated */
   readonly packRelative: string;
-  /** Relative to the `src` or `tests` root it was found under — what the backend-path rules read */
+  /** The file from the pack's `src` or `tests`, `/`-separated */
   readonly inRoot: string;
-  /** A `__generated__` path segment: codegen's output, which some rules exempt */
+  /** Codegen wrote it */
   readonly generated: boolean;
-  /** The pack's `package.json` `imports`, read once */
+  /** The pack's `package.json` `imports` */
   readonly imports: Record<string, string>;
 }
 
-/**
- * One finding, with the span of the code it is about.
- *
- * The span is what lets the set report one message per offence. `import { _rootEvents } from '@apackdev/host/bus'`
- * breaks three rules — the package is not installed, the name is `@internal`, and `_rootEvents` is the raw
- * transport — and a pack author who has to delete one line should be told once, by the rule whose cause is the
- * most fundamental. Without spans the only way to tell "three rules, one site" from "three rules, one line"
- * would be the line number, and two real offences do share a line.
- */
+/** One finding, with the characters of the file it is about, by which two rules that are right about one import are known to be */
 export interface PackFinding {
   readonly line: number;
   readonly what: string;
-  /**
-   * What the finding is *about*, when `what` words it rather than naming it. Absent means `what` is already the
-   * subject, which is every rule that reports a bare specifier.
-   *
-   * The third part of the split: `at` is where a finding is, `what` is how it reads, this is which offence it is —
-   * and it is what lets two rules wording one offence differently be recognised as one. `own-modules` says
-   * "'x' names no file — write 'x.ts'" where `contract-leaves` says `x`; keyed on the wording, a pack author was
-   * told twice about one import.
-   */
+  /** What it is about, where `what` words it and doesn't name it */
   readonly subject?: string;
   readonly start: number;
   readonly end: number;
 }
 
-/**
- * A finding whose subject is the pack rather than one file's text.
- *
- * Structured rather than a formatted string, because the two consumers write a path differently — `apack pack validate`
- * relative to the pack, as its author reads it, and `check:specifiers` relative to the repo, so a finding in one of
- * five packs says which — and free-form strings gave them no way to tell a path from prose. The repo's runner used
- * to prefix the whole string and substitute inside `(reached from …)`, which knew one rule's wording and would have
- * mangled another's: `source-resolution` reports `@apackdev/sdk -> ../apack-sdk/src/index.ts`, whose path points
- * outside the pack and must not be rewritten at all.
- *
- * So `what` is the rule's wording, `at` the place in the pack it is about when it is about one, and `from` a second
- * place the wording refers to. `formatPackWide` composes them, once, for both consumers.
- */
+/** A finding about the pack. `at` is the place in the pack it is about, if it is about one, and `from` a second one it speaks of */
 export interface PackWideFinding {
   readonly what: string;
   readonly at?: { readonly file: string; readonly line?: number };
   readonly from?: string;
-  /** What the finding is about, when `what` words it rather than naming it — see `PackFinding.subject` */
   readonly subject?: string;
 }
 
-/** A whole-pack finding as a line, with `where` writing a pack-relative path the way this consumer wants it */
-export function formatPackWide(found: PackWideFinding, where: (file: string) => string = (file) => file): string {
-  const place = found.at === undefined ? '' : `${where(found.at.file)}${found.at.line === undefined ? '' : `:${found.at.line}`}: `;
-  return `${place}${found.what}${found.from === undefined ? '' : ` (reached from ${where(found.from)})`}`;
+/** A finding about the pack as a line */
+function formatPackWide({ what, at, from }: PackWideFinding): string {
+  const place = at === undefined ? '' : `${at.file}${at.line === undefined ? '' : `:${at.line}`}: `;
+  return `${place}${what}${from === undefined ? '' : ` (reached from ${from})`}`;
 }
 
 export interface PackRule {
-  /**
-   * The rule's name, which `apack.json checks.allow` and `--rule` take.
-   *
-   * `string` rather than `PackRuleKey`, because that union is derived from this list below and a rule cannot be
-   * typed by a union it defines. So a misspelled key here does not fail at the declaration — it fails at the two
-   * places that pin the set: the precedence case and the firing-case coverage in `pack-rules.spec.ts`.
-   */
+  /** Its name, which `checks.allow` takes */
   readonly key: string;
-  /** The sentence reported when it fires, the same one `check:specifiers` prints */
+  /** What is said when it finds something */
   readonly rule: string;
-  /** Whether a pack may allow it in `apack.json checks.allow`: true only when a violation has no runtime effect */
+  /** Whether a pack may leave it out: only where breaking it has no effect at runtime */
   readonly switchable: boolean;
-  /** Per file, over its parsed source. Most rules are this: an offence is something a file says */
+  /** What it finds in a file */
   check?(view: SourceView, at: PackPlace): PackFinding[];
-  /**
-   * The pack as a whole, for a rule whose subject is not any one file's text — what its compiler resolves, what
-   * its manifest wires together.
-   *
-   * A finding that names an `at` takes part in the one-offence-one-message dedupe below, on that site: it has a
-   * place another rule can be right about, even though it has no byte span. One that names none does not, and
-   * that is the case the exemption was written for — `source-resolution` reports `@apackdev/sdk -> …/src/index.ts`,
-   * where the path is evidence and not a location, so there is no site to claim.
-   */
+  /** What it finds in the pack, for a rule that is about more than one file's text */
   checkPack?(packDir: string): PackWideFinding[];
 }
 
@@ -158,17 +109,9 @@ const repositoryCast = (node: ts.Node): string[] | undefined => {
 };
 
 /**
- * Every pack rule, **in precedence order**: when several are right about one site, the first reports it and the
- * rest stand down (`packRuleProblems`). The order is the order of causes — what stops the pack loading at all,
- * then what stops a specifier resolving, then what breaks on an app update, then the conventions — so an author
- * deleting one import is told the thing that matters about it.
- *
- * **Where one fix subsumes another, the subsuming one comes first**, even against that grouping. An extensionless
- * cross-feature import is both unresolvable and a crossing, and cause order alone would hand it to `own-modules`:
- * the author adds `.ts`, re-runs, and is then told the import should not exist at all. The first fix was wasted,
- * so `cross-feature-imports` outranks `own-modules` despite sitting a group later by cause. Measured before it was
- * moved: the five rules it passed contest no site with it, and the only tests that changed were the two recording
- * this order.
+ * Every rule, the first to be right about a place first: the others say nothing about it (`packRuleProblems`). What stops a
+ * pack from loading comes before what an app's update breaks, and that before a convention. Where one repair makes another
+ * needless it comes first: an import of another feature's frontend goes, so its missing extension is not worth a word.
  */
 const RULE_LIST = [
   {
@@ -178,16 +121,10 @@ const RULE_LIST = [
       + "neither its tsconfig nor its Vitest config may resolve a checkout's source: esbuild and Vite's pack "
       + 'bundler ignore the @apackdev/source condition, so a pack that declares it typechecks and tests against '
       + 'source while both its bundles are built from dist',
-    // The finding is the site, not the advice: the sentence above is printed once per rule by
-    // `refusePackRuleViolations` and appended to each finding by `apack pack validate`, so advice carried here too
-    // arrived twice, three times over for a pack that resolves all three packages
     checkPack(packDir) {
       const { resolved, unreadable } = packResolvesSource(packDir);
-      // A config the rule could not read is its own finding, not an empty pass: the pack author is told the
-      // check did not run, which is the one thing silence cannot say
-      // None of these is a place in the pack: the first is a sentence about a config, and the second's path is
-      // where the specifier landed, which is outside the pack and is evidence rather than a location
       return [
+        // A pack whose config can't be read was not checked, and is told so
         ...(unreadable === undefined ? [] : [{ what: unreadable }]),
         ...resolved.map(({ specifier, resolved: file }) => ({ what: `${specifier} -> ${file}` })),
         ...configsNamingSourceCondition(packDir),
@@ -254,17 +191,14 @@ const RULE_LIST = [
       + 'extensionless specifier in ESM, so one works only while a build guesses the suffix and this one does not — '
       + 'and the .js a pack would otherwise name is a file it never emits, since it ships one bundle',
     check(view, place) {
-      const found: OwnModuleSpecifier[] = view.specifiers.map(({ text, line, start, end }) => ({
-        file: place.packRelative,
+      const found = view.specifiers.map(({ text, ...at }) => ({ file: place.packRelative, specifier: text, ...at }));
+      return ownModuleFindings(place.packDir, found).map(({ specifier, named, line, start, end }) => ({
         line,
-        specifier: text,
+        what: `'${specifier}' names no file — write '${named}'`,
+        subject: specifier,
         start,
         end,
       }));
-      return ownModuleFindings(place.packDir, found).map(({ line, specifier, named, start, end }) =>
-        // The specifier is the subject; the sentence around it is only how this rule words it
-        ({ line, what: `'${specifier}' names no file — write '${named}'`, subject: specifier, start: start as number, end: end as number }),
-      );
     },
   },
   {
@@ -294,7 +228,7 @@ const RULE_LIST = [
   },
   {
     key: 'untyped-sends',
-    rule: 'Pack code uses the typed facades: broadcast, sendToSurface and tell from ' + '#generated/events',
+    rule: 'Pack code uses the typed facades: broadcast, sendToSurface and tell from #generated/events',
     check(view, place) {
       if (place.generated) return [];
       return view.visit((node) => {
@@ -321,23 +255,9 @@ const RULE_LIST = [
         const module = moduleOf(node);
         if (module && (/^@apackdev\/sdk\/rpc(\/|$)/.test(module) || /^@apackdev\/link(\/|$)/.test(module))) return [module];
         if (ts.isIdentifier(node) && node.text === '_rootEvents') return ['_rootEvents'];
-        if (
-          ts.isPropertyAccessExpression(node)
-          && node.name.text === 'backendPort'
-          && ts.isPropertyAccessExpression(node.expression)
-          && node.expression.name.text === 'electronAPI'
-        ) {
-          return ['electronAPI.backendPort'];
-        }
-        if (
-          ts.isPropertyAccessExpression(node)
-          && node.name.text === 'backendPort'
-          && ts.isIdentifier(node.expression)
-          && node.expression.text === 'electronAPI'
-        ) {
-          return ['electronAPI.backendPort'];
-        }
-        return undefined;
+        if (!ts.isPropertyAccessExpression(node) || node.name.text !== 'backendPort') return undefined;
+        const holder = ts.isPropertyAccessExpression(node.expression) ? node.expression.name : node.expression;
+        return ts.isIdentifier(holder) && holder.text === 'electronAPI' ? ['electronAPI.backendPort'] : undefined;
       });
     },
   },
@@ -362,16 +282,12 @@ const RULE_LIST = [
       + 'namespace per window, so a hand-written key is a name two packs can pick, and one a rename cannot '
       + 'reach: the key outlives whatever vocabulary its author typed, because changing it orphans the data',
     check(view, place) {
-      // Source only. A pack's test asserting what its surface stored has to read storage, and routing that
-      // through the handle would make the test assert through the thing it is testing.
+      // A test of what a surface stored reads the storage itself
       if (place.packRelative.startsWith('tests/')) return [];
       return view.visit((node) => {
         if (!ts.isIdentifier(node) || (node.text !== 'localStorage' && node.text !== 'sessionStorage')) return undefined;
         const parent = node.parent;
-        // The name as a **property** is two different things, and one exclusion for both is how a rule
-        // keeps a hole: `io.localStorage` and `{ localStorage: fake }` name somebody's own field, while
-        // `window.localStorage` and `globalThis.localStorage` are the window's store spelled the long
-        // way — the first shape a pack reaches for once the bare name is refused.
+        // `io.localStorage` and `{ localStorage: fake }` name a field of somebody's own, and `window.localStorage` the window's
         if (ts.isPropertyAccessExpression(parent) && parent.name === node) {
           return ts.isIdentifier(parent.expression) && WINDOW_GLOBALS.has(parent.expression.text) ? [node.text] : undefined;
         }
@@ -387,91 +303,42 @@ const RULE_LIST = [
       + "#generated/repository, which types its own and its dependencies' — never through a cast of the engine's "
       + 'registry',
     check(view, place) {
-      // The generated facade *is* this cast (`export const repository = earsRepository as unknown as
-      // Repositories`), and escapes the shape below only by its import alias. Exempt it for what it is, so that
-      // renaming that local in codegen cannot fail every pack's build.
+      // The generated facade is this cast
       if (place.generated) return [];
       return view.visit(repositoryCast);
     },
   },
 ] as const satisfies readonly Omit<PackRule, 'switchable'>[];
 
-/**
- * Every rule's name, derived from the list above rather than written beside it.
- *
- * It was a union of eleven strings next to an array of eleven rules, so adding one was two edits and only the
- * second was checked. One declaration now: the list is the definition, and everything that takes a key — the
- * `allow` list a pack writes, the repo's own entry points, the specs — is typed against what the list holds.
- */
+/** Every rule's name */
 export type PackRuleKey = (typeof RULE_LIST)[number]['key'];
 
-/**
- * Every rule, as a consumer reads one: every optional member present, and the key narrowed to the union above.
- *
- * A tuple of literal types is what makes that union derivable, and it is also a union of object types whose
- * members lack the properties they do not declare — where every consumer asks a rule whether it has a `check` or
- * a `checkPack`. Widening to `PackRule` alone would take the key back to `string` with them, so the key is put
- * back: an assignment TypeScript checks, since each entry's key is one of the literals the union is made of.
- */
 const SWITCHABLE: readonly PackRuleKey[] = ALLOWABLE_PACK_CHECKS;
 export const PACK_RULES: readonly (PackRule & { readonly key: PackRuleKey })[] = RULE_LIST.map((rule) => ({
   ...rule,
   switchable: SWITCHABLE.includes(rule.key),
 }));
 
-/**
- * Every source file under `within` — each a directory or a single file, relative to the pack — with where it sits.
- *
- * **The only place a `PackPlace` is built.** There used to be a second, in the repo's own script, and two of the
- * five fields had drifted from what this interface declares: one turned a rule off, the other was one nested
- * directory away from doing the same. A rule sees the same place whoever ran it, or the claim that it is the same
- * rule wherever it runs is not checkable.
- *
- * A single file, not only a directory, because `check:specifiers <paths>` names files — and a rule that reads a
- * place must not be able to tell how the caller arrived at the file.
- */
-export function packPlaces(packDir: string, within: readonly string[]): { view: SourceView; place: PackPlace }[] {
+/** Every source file under `within`, folders of the pack, with where it sits */
+function packPlaces(packDir: string, within: readonly string[]): { view: SourceView; place: PackPlace }[] {
   const imports = readSubpathImports(packDir);
-  const found: { view: SourceView; place: PackPlace }[] = [];
-  for (const entry of within) {
-    const at = path.join(packDir, entry);
-    if (!fs.existsSync(at)) continue;
-    for (const file of fs.statSync(at).isFile() ? [at] : sourceFiles(at)) {
+  const folders = within.map((folder) => path.join(packDir, folder)).filter((folder) => fs.existsSync(folder));
+  return folders.flatMap((folder) =>
+    [...sourceFiles(folder)].map((file) => {
       const packRelative = path.relative(packDir, file).split(path.sep).join('/');
-      // The half is the file's first segment, not the directory the caller happened to name: pointed at one
-      // feature or one file, the old reading gave `be/system.ts` or `''`, and the two rules that match this as a
-      // path shape then quietly matched nothing. They fail open, so nothing said so.
-      const [, ...belowHalf] = packRelative.split('/');
-      found.push({
-        view: readSource(file),
-        place: {
-          packDir,
-          packRelative,
-          inRoot: belowHalf.join('/'),
-          generated: packRelative.split('/').includes('__generated__'),
-          imports,
-        },
-      });
-    }
-  }
-  return found;
+      const inRoot = packRelative.slice(packRelative.indexOf('/') + 1);
+      const generated = packRelative.split('/').includes('__generated__');
+      return { view: readSource(file), place: { packDir, packRelative, inRoot, generated, imports } };
+    }),
+  );
 }
 
 /**
- * Every rule's findings over the pack, by key, with the rules the pack allows left out.
+ * Every rule's findings over the pack, by its key, without the rules the pack allows itself.
  *
- * One pass over the files: each is read and parsed once and every rule sees the same view, which is what makes
- * running nine rules cost about what running one used to.
- *
- * **One offence, one message.** Several rules can be right about one line —
- * `import { _rootEvents } from '@apackdev/host/bus'` breaks three — and a pack author deleting one import should
- * be told once, by the rule whose cause comes first: the package is not installed for a pack, so whether the
- * name is `@internal` and whether it is the raw transport are beside the point. So a finding whose span sits
- * inside one an earlier rule already claimed is dropped, and `PACK_RULES`' order *is* that precedence —
- * declared there, with each rule's reason, rather than decided here.
- *
- * Spans, not lines: two real offences do share a line (`import …; console.log(…)`), and both should be
- * reported. `pack-rules.spec.ts` holds the order to what it claims.
+ * One message for one offence. `import { _rootEvents } from '@apackdev/host/bus'` breaks three rules, and its author has one
+ * line to delete: the first rule that finds something at a place takes it (`RULE_LIST`). A place is characters and not a
+ * line, since two offences may share one.
  */
 export function packRuleProblems(packDir: string, dirs: readonly string[] = ['src']): Map<PackRuleKey, string[]> {
   // Source-only callers need no manifest; owned packs use the same checks schema as full validation.
@@ -491,18 +358,7 @@ export function packRuleProblems(packDir: string, dirs: readonly string[] = ['sr
   const allowed = new Set<PackRuleKey>(result.data.allow ?? []);
   const rules = PACK_RULES.filter((rule) => !allowed.has(rule.key));
   const problems = new Map<PackRuleKey, string[]>();
-  /**
-   * The offences a whole-pack rule claimed, so a per-file rule does not report one of them a second time.
-   *
-   * `file\0line\0what` — the offence, not the line of output: a closure finding's line carries a
-   * `(reached from …)` suffix that the per-file rule reporting the same import would not write. And not the
-   * `file:line` alone, because two specifiers do share a line and they are two offences.
-   *
-   * Byte spans are what the per-file pass compares, and a whole-pack finding has none, which is why this is the
-   * one place the two kinds are matched on a site rather than a span. Measured before this existed: a contract
-   * leaf importing another feature's frontend was reported by `contract-leaves` and by `cross-feature-imports`,
-   * identically, and `apack pack validate` printed both.
-   */
+  /** What the rules about the pack found, by file, line and subject: they have no characters to compare */
   const claimedWide = new Set<string>();
   const site = (file: string, line: number, subject: string) => `${file}\u0000${line}\u0000${subject}`;
   for (const rule of rules) {
@@ -517,16 +373,11 @@ export function packRuleProblems(packDir: string, dirs: readonly string[] = ['sr
     const claimed: { start: number; end: number }[] = [];
     for (const rule of rules) {
       const kept = (rule.check?.(view, place) ?? []).filter((finding) => {
-        // A whole-pack rule already reported this offence. Its span goes into `claimed` all the same, so a third
-        // rule reporting the import around it stands down too — the site is taken, not just this wording of it.
         if (claimedWide.has(site(place.packRelative, finding.line, finding.subject ?? finding.what))) {
           claimed.push({ start: finding.start, end: finding.end });
           return false;
         }
-        // Overlapping a span an earlier rule claimed, so it is the same offence seen another way. Overlap
-        // rather than containment, because the spans nest both ways: `host-imports` reports the specifier and
-        // `internal-package-imports` the whole import around it, so a containment test would let whichever
-        // rule reported the *wider* span win regardless of the order declared below.
+        // One rule reports a specifier and another the whole import around it, so what counts is whether they overlap
         if (claimed.some(({ start, end }) => finding.start < end && start < finding.end)) return false;
         claimed.push({ start: finding.start, end: finding.end });
         return true;
@@ -545,13 +396,7 @@ export function packRuleProblems(packDir: string, dirs: readonly string[] = ['sr
 /** Where the pack says which rules it allows itself */
 const declaringFile = (packDir: string): string => (isDefinedPack(packDir) ? PACK_FILE : 'apack.json');
 
-/**
- * Throws naming every rule that fired, or returns.
- *
- * Every rule, not the first: a pack author fixes them in one pass rather than in one build each. A switchable
- * rule's block ends with the line that allows it, and a rule that is not switchable does not offer one,
- * because manifest validation refuses the key.
- */
+/** Throws with everything the rules found, and with how to allow what a pack may */
 export function refusePackRuleViolations(packDir: string, dirs?: readonly string[]): void {
   const problems = packRuleProblems(packDir, dirs);
   if (problems.size === 0) return;

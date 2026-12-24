@@ -9,7 +9,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { PACKAGES_PREBUILT_ENV, REPO_ROOT } from '@apackdev/host/build/packages-built';
-import { Refusal, runCommand } from './lib/run-steps.ts';
+import { openRunner, Refusal, runCommand } from './lib/run-steps.ts';
 import { isUnder, readsFile, treePaths, withBinariesOf, withNeeds, type Step } from './lib/runner.ts';
 import { STEPS, suiteOf, SUITES, type Suite } from './lib/steps.ts';
 import { runWatched } from './lib/watched-spawn.ts';
@@ -223,12 +223,16 @@ await runCommand(async () => {
       ...(ofApp.length > 0 ? [() => runCommandLine(`npm run test:e2e -- ${quoted([...ofApp, ...options])}`, ofApp.length)] : []),
       ...(suites.length > 0 ? [() => runCommandLine(`node scripts/chain.ts --only ${quoted([suites.join(',')])}`)] : []),
     ];
+    const runner = openRunner(STEPS);
     // A spec that resolves the published packages, or starts the built command, would otherwise test an older build
     if (runs.length > 0 && !(await runCommandLine('npm run --silent packages:ensure')).passed) return 1;
     for (const step of steps) {
       ended.push(await step());
       if (bail && !ended.at(-1)!.passed) break;
     }
+    const failed = runs.filter((_, at) => ended[at]?.passed === false).flatMap(({ suites: those }) => those.map((suite) => suite.step));
+    for (const { step, why } of runner.staleNeedsOf(failed).filter((stale) => !stale.step.name.startsWith('package:')))
+      console.log(`They read what ${step.name} built, maybe before this: ${why}. To build it: npm run chain -- --only ${step.name}`);
   }
 
   const total = (count: 'specs' | 'cases') => ended.reduce((sum, each) => sum + each[count], 0);

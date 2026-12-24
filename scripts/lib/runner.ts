@@ -291,6 +291,15 @@ export class Runner {
       : 'its command, Node or the environment changed';
   }
 
+  /** The steps that build what `named` read and have to run again before it is what their source says, each with why */
+  staleNeedsOf(named: readonly Step[]): { readonly step: Step; readonly why: string }[] {
+    const needed = withNeeds(named, this.#steps).filter((step) => !named.includes(step));
+    return needed.flatMap((step) => {
+      const why = this.whyStale(step);
+      return why === undefined ? [] : [{ step, why }];
+    });
+  }
+
   /** Runs one step, unless it has passed on what it reads now */
   async #runStep(step: Step, options: { width: number; force: boolean; sealed: boolean; logs: string }): Promise<Result> {
     const inputs = this.inputsOf(step);

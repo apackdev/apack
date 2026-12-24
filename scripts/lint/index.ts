@@ -1,12 +1,16 @@
-// The lint rules of our own, as the eslint plugin `apack`. Each is a file here, named for what it asks, with a spec in
-// `packages/internal-repo-checks/tests/lint/`; which files one holds for is said in `eslint.config.ts`, and for the screens
-// in `./kit.ts`.
+// The lint rules of our own, as the plugin `apack` of both linters, with their specs in
+// `packages/internal-repo-checks/tests/lint/`. Which files a rule holds for is said where it is turned on: in
+// `.oxlintrc.json`, and for what only eslint reads, a Vue template, in `eslint.config.ts` and `./kit.ts`.
 import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { ESLint } from 'eslint';
 import { buttonHasName } from './button-has-name.ts';
+import { fileNames } from './file-names.ts';
+import { clock, environment, injectedClock, inputWatch, repoFiles, reserved, sharedPackages, testWaits } from './forbidden.ts';
+import { imports } from './imports.ts';
 import { STYLESHEETS } from './kit.ts';
+import { reason } from './reason.ts';
 import { THEME_FILES, themeClasses, themeColors } from './theme-classes.ts';
 
 /**
@@ -28,5 +32,22 @@ function version(): string {
 
 export const apack: ESLint.Plugin = {
   meta: { name: 'apack', version: version() },
-  rules: { 'button-has-name': buttonHasName, 'theme-classes': themeClasses, 'theme-colors': themeColors },
+  rules: {
+    'button-has-name': buttonHasName,
+    'theme-classes': themeClasses,
+    'theme-colors': themeColors,
+    imports,
+    'file-names': fileNames,
+    reason,
+    reserved,
+    'shared-packages': sharedPackages,
+    'repo-files': repoFiles,
+    environment,
+    'injected-clock': injectedClock,
+    'input-watch': inputWatch,
+    clock,
+    'test-waits': testWaits,
+  },
 };
+
+export default apack;

@@ -17,7 +17,7 @@ interface Manifest {
   readonly name: string;
   readonly main?: string;
   readonly bin?: Readonly<Record<string, string>>;
-  readonly exports?: unknown;
+  readonly exports?: Readonly<Record<string, unknown>>;
   readonly files?: readonly string[];
   readonly scripts?: Readonly<Record<string, string>>;
   readonly dependencies?: Readonly<Record<string, string>>;
@@ -46,12 +46,17 @@ const PACK = 'default-setup';
 /** What Electron's main process starts from its place on disk, and imports nothing of */
 export const STARTED_FROM_DISK = ['@app/server', '@app/renderer', '@apackdev/cli'];
 
-/** The workspaces `dir` imports, and what they import in turn. As it is published, that is less what only its specs import */
+/** The packages a workspace's manifest names, but for what it only starts. As it is published, less what only its specs import */
+export const namesOf = ({ name, dependencies, devDependencies, peerDependencies }: Manifest, published = false): string[] =>
+  Object.keys({ ...dependencies, ...peerDependencies, ...(published ? {} : devDependencies) }).filter(
+    (dependency) => name !== '@app/main' || !STARTED_FROM_DISK.includes(dependency),
+  );
+
+/** The workspaces `dir` imports, and what they import in turn */
 function importedBy(dir: string, published = false, seen = new Set([dir])): string[] {
-  const { name, dependencies, devDependencies, peerDependencies } = WORKSPACES.get(dir)!;
-  return Object.keys({ ...dependencies, ...peerDependencies, ...(published ? {} : devDependencies) }).flatMap((dependency) => {
+  return namesOf(WORKSPACES.get(dir)!, published).flatMap((dependency) => {
     const imported = dirOf.get(dependency);
-    if (imported === undefined || seen.has(imported) || (name === '@app/main' && STARTED_FROM_DISK.includes(dependency))) return [];
+    if (imported === undefined || seen.has(imported)) return [];
     seen.add(imported);
     return [imported, ...importedBy(imported, published, seen)];
   });
@@ -79,6 +84,7 @@ const BY_PATH: Record<string, readonly string[]> = {
     'scripts',
     'build',
     'types',
+    'eslint.config.ts',
     'playwright.config.ts',
     'packages/apack-cli/src',
     'packages/apack-cli/tsconfig.json',
@@ -176,6 +182,9 @@ const SUITE_SETUP = [
   'packages/apack-sdk/src/progress.ts',
   'packages/apack-sdk/tsconfig.json',
 ];
+
+/** All that a workspace's files may import by path */
+export const takenBy = (dir: string): string[] => [...TOOLS, ...SUITE_SETUP, ...compiled(dir)];
 
 /** The vitest configurations of each workspace */
 const CONFIGURATIONS = [...WORKSPACES.keys()].flatMap((dir) =>
@@ -292,8 +301,7 @@ const recordedFiles: Step[] = [...WORKSPACES].flatMap(([dir, { scripts }]) =>
       name,
       run,
       cwd: `packages/${dir}`,
-      // The one about exports also looks through every other source for a component that has none
-      ...(name === 'exports:check' ? EVERY_SOURCE : { inputs: [...TOOLS, ...compiled(dir)] }),
+      inputs: [...TOOLS, ...compiled(dir)],
     })),
 );
 
@@ -399,8 +407,6 @@ const checks: Step[] = [
   },
   { name: 'lint:check', run: 'npm run lint:check', ...EVERY_SOURCE, cores: 2 },
   { name: 'format:check', run: 'npm run format:check', ...EVERY_SOURCE, cores: 2 },
-  // The pack rules it asks as well come with the CLI's source, which takes the SDK by its name
-  { name: 'check:specifiers', run: 'node scripts/check-import-specifiers.ts', ...EVERY_SOURCE, inputs: ['.', ...PUBLISHED] },
   ...recordedFiles,
   // What holds of the pack's state machines is known from their types, which its build doesn't look at
   // The rules on a pack hold for its specs too

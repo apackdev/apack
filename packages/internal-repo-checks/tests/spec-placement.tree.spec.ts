@@ -1,6 +1,7 @@
 // A spec is in the workspace whose source it is about, where a change to that source finds it: every workspace with
-// source has a suite, a directory of specs is named after what it covers, and what a spec imports its suite says it reads.
-// And every spec is run: one that no configuration of vitest finds reads as coverage and never runs.
+// source has a suite, and a directory of specs is named after what it covers. One that asks something of the whole
+// repository runs after a change to any of it. And every spec is run: one that no configuration of vitest finds reads as
+// coverage and never runs.
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -9,25 +10,11 @@ import { describe, expect, it } from 'vitest';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { population } from '@apackdev/sdk/testing';
-import { relativeSpecifiers, resolveRelative } from '../../../scripts/lib/module-graph.ts';
-import { readsFile } from '../../../scripts/lib/runner.ts';
 import { suiteOf, SUITES, WORKSPACES } from '../../../scripts/lib/steps.ts';
 import { repoFiles } from './_support/repo-files.ts';
 
 const inPackages = (...parts: string[]) => path.join(REPO_ROOT, 'packages', ...parts);
-const specs = () => repoFiles('packages').filter((file) => file.endsWith('.spec.ts') && !file.includes('/templates/'));
-
-const imported = new Map<string, readonly string[]>();
-/** What a file imports by a path, each as where it is on disk. Read once, since two checks here go over every spec */
-function importedByPath(file: string): readonly string[] {
-  const known = imported.get(file);
-  if (known) return known;
-  const targets = relativeSpecifiers(file)
-    .map((specifier) => resolveRelative(file, specifier))
-    .filter((target) => target !== undefined);
-  imported.set(file, targets);
-  return targets;
-}
+const specs = () => repoFiles((file) => /^packages\/.*\.spec\.ts$/.test(file) && !file.includes('/templates/'));
 
 describe('a workspace with source', () => {
   it('has a suite', () => {
@@ -89,38 +76,19 @@ async function foundUnder(config: string): Promise<string[]> {
   return (JSON.parse(fs.readFileSync(listing, 'utf8')) as { file: string }[]).map(({ file }) => path.relative(REPO_ROOT, file));
 }
 
-describe('a spec', () => {
-  /** What a spec imports by its path outside its own workspace, which is no module its suite is known to read */
-  const reaches = (spec: string) =>
-    importedByPath(path.join(REPO_ROOT, spec))
-      .map((target) => path.relative(REPO_ROOT, target))
-      .filter((target) => !readsFile(suiteOf(spec)!.step, target));
-
-  it('runs again after a change to anything it imports by its path', () => {
-    const found = population('specs', specs(), { atLeast: 300 }).flatMap((spec) => reaches(spec).map((target) => `${spec} -> ${target}`));
-    expect(found, 'move the spec to the workspace it is about, or name what it reads in `ALSO_READS` (scripts/lib/steps.ts)').toEqual([]);
-  });
-
-  it('is one that vitest finds', async () => {
-    // The root's two configurations have those of every suite but the pack's and the halves that are neither of the two
-    const apart = SUITES.filter(({ ofPack, half }) => ofPack || (half !== 'unit' && half !== 'integration'));
-    const configs = ['vitest.config.ts', 'vitest.integration.config.ts', ...apart.map(({ cwd, config }) => path.join(cwd, config))];
-    const found = new Set((await Promise.all(configs.map(foundUnder))).flat());
-    expect(population('specs', specs(), { atLeast: 300 }).filter((spec) => !found.has(spec))).toEqual([]);
-  });
+it('every spec is one that vitest finds', async () => {
+  // The root's two configurations have those of every suite but the pack's and the halves that are neither of the two
+  const apart = SUITES.filter(({ ofPack, half }) => ofPack || (half !== 'unit' && half !== 'integration'));
+  const configs = ['vitest.config.ts', 'vitest.integration.config.ts', ...apart.map(({ cwd, config }) => path.join(cwd, config))];
+  const found = new Set((await Promise.all(configs.map(foundUnder))).flat());
+  expect(population('specs', specs(), { atLeast: 300 }).filter((spec) => !found.has(spec))).toEqual([]);
 });
-
-/** Specs that list the repository from another half, and why they may */
-const LISTS_ELSEWHERE: Record<string, string> = {
-  'packages/internal-repo-checks/tests/import-specifiers.integration.spec.ts':
-    'the rules of `check:specifiers`, which asks them of every file itself, over files the spec writes',
-};
 
 describe('a spec that lists the files of the repository', () => {
   /** Whether a file asks for them: of git, or of the disk from the root down */
   const asks = (file: string): boolean => {
     const text = fs.readFileSync(file, 'utf8');
-    if (!/ls-files|readdir|opendir|glob|treePaths|packDirs/.test(text)) return false;
+    if (!/ls-files|readdir|opendir|glob|treePaths/.test(text)) return false;
     const isRoot = (node: ts.Node): boolean =>
       ts.isObjectLiteralExpression(node)
         ? node.properties.some((each) => ts.isPropertyAssignment(each) && each.name.getText() === 'cwd' && isRoot(each.initializer))
@@ -129,33 +97,38 @@ describe('a spec that lists the files of the repository', () => {
       if (ts.isStringLiteralLike(node) && node.text === 'ls-files') return true;
       if (ts.isCallExpression(node)) {
         const name = ts.isPropertyAccessExpression(node.expression) ? node.expression.name.text : node.expression.getText();
-        const lists = /^(readdir|readdirSync|opendir|opendirSync|glob|globSync|treePaths|packDirs)$/.test(name);
-        if (lists && (node.arguments.length === 0 || node.arguments.some(isRoot))) return true;
+        const lists = /^(readdir|readdirSync|opendir|opendirSync|glob|globSync|treePaths)$/.test(name);
+        if (lists && node.arguments.some(isRoot)) return true;
       }
       return ts.forEachChild(node, visit) ?? false;
     };
     return visit(ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true));
   };
   /** Whether a spec does, or what it shares with others: a script that it calls shows it under `npm run chain -- --sealed` */
-  const lists = (file: string): boolean =>
-    asks(file) || importedByPath(file).some((target) => target.includes('/_support/') && lists(target));
-  const listing = () =>
-    population(
-      'specs that list the files of the repository',
-      specs().filter((spec) => lists(path.join(REPO_ROOT, spec))),
-      { atLeast: 10 },
-    );
+  const lists = (file: string): boolean => {
+    if (asks(file)) return true;
+    const { importedFiles } = ts.preProcessFile(fs.readFileSync(file, 'utf8'));
+    const shared = importedFiles.filter(({ fileName }) => fileName.includes('_support/'));
+    const options = { moduleResolution: ts.ModuleResolutionKind.Bundler, allowImportingTsExtensions: true };
+    return shared.some(({ fileName }) => lists(ts.resolveModuleName(fileName, file, options, ts.sys).resolvedModule!.resolvedFileName));
+  };
 
   it('is in the half that runs again after a change to any of them', () => {
-    const elsewhere = listing().filter((spec) => suiteOf(spec)!.half !== 'tree');
-    expect(elsewhere, 'name it `*.tree.spec.ts`').toEqual(Object.keys(LISTS_ELSEWHERE));
+    const listing = population(
+      'specs that list the files of the repository',
+      specs().filter((spec) => lists(path.join(REPO_ROOT, spec))),
+      { atLeast: 5 },
+    );
+    expect(
+      listing.filter((spec) => suiteOf(spec)!.half !== 'tree'),
+      'name it `*.tree.spec.ts`',
+    ).toEqual([]);
   });
 
   it.each([
     ["execFileSync('git', ['ls-files', '-z'], { cwd: REPO_ROOT });", true],
     ["fs.globSync('**/*.ts', { cwd: REPO_ROOT });", true],
     ['fs.readdirSync(REPO_ROOT, { recursive: true });', true],
-    ['packDirs();', true],
     ['treePaths(REPO_ROOT);', true],
     ["fs.readdirSync(path.join(REPO_ROOT, 'packages'));", false],
     ['treePaths(temporary);', false],

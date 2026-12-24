@@ -60,8 +60,9 @@ export function pairedDifference(a: readonly number[], b: readonly number[]): { 
 }
 
 /**
- * The work a run did: instructions retired, and the CPU it and what it waited for spent. Load does not move the
- * first: a loop retired 0.07% more on a full machine than on an idle one while it took twice as long (2026-11-07)
+ * The work a run did: the CPU that it and what it started spent, and the instructions it retired, which load does not
+ * move: a loop retired 0.07% more on a full machine than on an idle one while it took twice as long (2026-11-07).
+ * `TIME` counts the instructions of the command's own process, and `PERF` also those of what it started
  */
 export interface Work {
   readonly instructions?: number;

@@ -126,9 +126,9 @@ through `scripts/app-dev.mjs`, so a pack's session and the app's own have one im
 ## What a pack is held to
 
 `pack-rules.ts` holds the source rules as a table, over one parse of each file (`pack-sources.ts`): a build applies them,
-`pack validate` reports them, `pack test` applies them to `tests/`, and `npm run check:specifiers` applies them to this
-repository's packs. A pack may leave one of the switchable ones out through `checks.allow` in its manifest.
-`pack-features.ts` has the rule on features reaching into each other. What a state machine may do is checked with types,
+`pack validate` reports them, over the source and the tests, and `pack test` applies them to `tests/`. The pack the app ships
+is held to them by `check:default-setup`, a step of `npm run chain`. A pack may leave one of the switchable ones out through
+`checks.allow` in its manifest. `pack-features.ts` has the two rules on how features reach each other. What a state machine may do is checked with types,
 by `@apackdev/pack-build`.
 
 A pack names its own modules through `#` imports in its `package.json`, each naming a file that is there, so esbuild,

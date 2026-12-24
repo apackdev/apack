@@ -4,7 +4,8 @@ import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import { population } from '@apackdev/sdk/testing';
 import { REPO_ROOT } from '../../../scripts/lib/packaged-app.ts';
-import { SUITES, WORKSPACES } from '../../../scripts/lib/steps.ts';
+import { isUnder } from '../../../scripts/lib/runner.ts';
+import { STARTED_FROM_DISK, SUITES, WORKSPACES, namesOf } from '../../../scripts/lib/steps.ts';
 import { repoFiles } from './_support/repo-files.ts';
 import { OTHER_REPOSITORY_PACKAGES, isFirstParty } from '@apackdev/host/build/bundled-packages';
 import { REPOSITORIES, releaseOf, releaseUrl, repositoryOf } from '../../../scripts/lib/external-packages.mjs';
@@ -17,6 +18,7 @@ import { REPOSITORIES, releaseOf, releaseUrl, repositoryOf } from '../../../scri
  * (`npm run deps:local`). A `file:` spec in a workspace manifest is a path only this checkout has: published, it names
  * nothing, and kept, it puts a second answer to "where does this come from" beside the root's.
  */
+const THIS_FILE = path.basename(import.meta.filename);
 const DEPENDENCY_FIELDS = ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'] as const;
 
 /** `<package>: <field>.<dependency> is <spec>` for every `file:` spec the manifests hold */
@@ -92,13 +94,70 @@ describe('workspace manifests', () => {
   });
 });
 
+/**
+ * The workspaces each may name in its manifest. One that is under another never knows of it: the SDK runs in a pack, in a
+ * test and in the app alike, and the bridge into the window is sandboxed. A manifest names all that its code imports, by
+ * the lint rule `apack/imports`
+ */
+const MAY_NAME: Record<string, readonly string[]> = {
+  '@apackdev/sdk': [],
+  '@apackdev/ui': ['@apackdev/sdk'],
+  '@apackdev/pack-format': ['@apackdev/sdk'],
+  '@apackdev/pack-build': ['@apackdev/sdk', '@apackdev/pack-format'],
+  '@apackdev/host': ['@apackdev/sdk', '@apackdev/pack-format', '@apackdev/pack-build'],
+  '@apackdev/testing': ['@apackdev/sdk', '@apackdev/pack-format', '@apackdev/pack-build', '@apackdev/host'],
+  '@apackdev/cli': [
+    '@apackdev/sdk',
+    '@apackdev/pack-format',
+    '@apackdev/pack-build',
+    '@apackdev/host',
+    '@apackdev/testing',
+    '@apackdev/ui',
+  ],
+  '@app/default-setup': ['@apackdev/sdk', '@apackdev/ui', '@apackdev/pack-format', '@apackdev/pack-build', '@apackdev/testing'],
+  '@app/server': ['@apackdev/sdk', '@apackdev/pack-format', '@apackdev/host'],
+  '@app/renderer': ['@apackdev/sdk', '@apackdev/ui', '@apackdev/host'],
+  '@app/preload': ['@apackdev/sdk', '@app/internal-electron-versions'],
+  '@app/main': ['@apackdev/sdk', '@apackdev/host', '@app/preload', '@app/internal-electron-versions', ...STARTED_FROM_DISK],
+  '@app/internal-electron-versions': [],
+  '@app/internal-repo-checks': ['@apackdev/sdk', '@apackdev/pack-format', '@apackdev/host'],
+};
+
+it('a workspace names those that are under it, and none beside or above', () => {
+  const workspaces = [...WORKSPACES.values()] as { name: string; [field: string]: unknown }[];
+  expect(workspaces.map(({ name }) => name).sort(), 'every workspace is in the table').toEqual(Object.keys(MAY_NAME).sort());
+  const named = workspaces.flatMap((manifest) =>
+    DEPENDENCY_FIELDS.flatMap((field) => Object.keys((manifest[field] ?? {}) as Record<string, string>))
+      .filter((dependency) => dependency in MAY_NAME)
+      .map((dependency) => ({ workspace: manifest.name, dependency })),
+  );
+  expect(
+    population('dependencies between workspaces', named, { atLeast: 20 }).filter(
+      ({ workspace, dependency }) => !MAY_NAME[workspace]!.includes(dependency),
+    ),
+  ).toEqual([]);
+});
+
+// The steps of `npm run chain` run again for what a manifest names, so one that names too much runs them for nothing
+it('a workspace names none that it has no use for', () => {
+  const code = repoFiles((file) => !/package\.json$|\.md$/.test(file) && !file.endsWith(THIS_FILE));
+  const unused = [...WORKSPACES].flatMap(([dir, manifest]) => {
+    const texts = code
+      .filter((file) => isUnder(file, `packages/${dir}`))
+      .map((file) => fs.readFileSync(path.join(REPO_ROOT, file), 'utf8'));
+    return namesOf(manifest)
+      .filter((name) => name in MAY_NAME && !texts.some((text) => text.includes(name)))
+      .map((name) => `packages/${dir}/package.json: ${name}`);
+  });
+  expect(unused).toEqual([]);
+});
+
 describe("the workspaces' type checks", () => {
   // One that took another workspace's build would hold its code to whatever was last built, and pass
   it('read the source of what they import, but for a pack, which takes the packages as they are published', () => {
     const packs = ['tests/packs/', 'packages/apack-cli/templates/', ...SUITES.filter(({ ofPack }) => ofPack).map(({ cwd }) => `${cwd}/`)];
-    const configs = repoFiles('*tsconfig*.json')
-      .filter((file) => !packs.some((pack) => file.startsWith(pack)))
-      .map((file) => {
+    const configs = repoFiles((file) => /^tsconfig.*\.json$/.test(path.basename(file)) && !packs.some((pack) => file.startsWith(pack))).map(
+      (file) => {
         const parsed = ts.getParsedCommandLineOfConfigFile(path.join(REPO_ROOT, file), undefined, {
           ...ts.sys,
           readDirectory: () => [],
@@ -108,7 +167,8 @@ describe("the workspaces' type checks", () => {
         })!;
         const { include } = parsed.raw as { include?: string[] };
         return { file, compiles: include !== undefined, conditions: parsed.options.customConditions };
-      });
+      },
+    );
     const compiling = population(
       'configurations that compile something',
       configs.filter(({ compiles }) => compiles),
