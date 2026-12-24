@@ -9,8 +9,8 @@ it.each<[string, (push: MadeAsk) => Promise<void>, object]>([
   ['it is pushed', (push) => push.answer(undefined), { kind: 'success', title: 'Pushed 2 commits' }],
   [
     'git refuses it',
-    (push) => push.refuse('Failed to push', { kind: 'git' }),
-    { kind: 'error', title: "Couldn't push", text: 'Failed to push' },
+    (push) => push.refuse("Couldn't push: the remote is ahead", { kind: 'git' }),
+    { kind: 'error', title: "Couldn't push: the remote is ahead" },
   ],
 ])('holds how far along a push is, as its ask says, and says so and lets go of it once %s', async (_when, end, notice) => {
   const h = startCommit();

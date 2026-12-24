@@ -5,6 +5,7 @@
       mode="editor"
       show-gutter
       class="ml-2 h-full p-4"
+      :label="name"
       :model-value="file?.data.text?.text ?? ''"
       @update:model-value="(text) => send({ type: 'TYPED', text })"
     />
@@ -13,11 +14,16 @@
 
 <script setup lang="ts">
 import { computed, useTemplateRef, watch } from 'vue';
+import { focusUnlessCovered } from '@apackdev/sdk/fe';
 import TiptapEditor from '@apackdev/ui/components/tiptap/TiptapEditor';
 import { useState } from '#generated/fe.ts';
 
 /** A file of Markdown, edited as what it says */
-const props = defineProps<{ /** Its tab's */ id: string }>();
+const props = defineProps<{
+  /** Its tab's */
+  id: string;
+  name: string;
+}>();
 
 const { child } = useState('code');
 const { state: file, send } = useState(() => child('file', props.id));
@@ -38,7 +44,10 @@ watch(
         if (within >= 0) found = at + within;
       });
     }
-    if (found !== undefined) editor.chain().setTextSelection(found).focus().scrollIntoView().run();
+    if (found !== undefined) {
+      editor.chain().setTextSelection(found).scrollIntoView().run();
+      focusUnlessCovered(() => editor.commands.focus());
+    }
     send({ type: 'WENT' });
   },
   { immediate: true, flush: 'post' },

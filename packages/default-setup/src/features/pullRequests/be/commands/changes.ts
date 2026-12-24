@@ -29,12 +29,12 @@ export async function readFileDiff(
   { directory, fetchMissing, ...where }: { directory: string; fetchMissing?: boolean } & PRFileDiffWhere,
   { refuse }: CommandScope<{ 'content-missing': PRFileDiffWhere; github: { reason: GitHubApiFailure }; git: GitFailure }>,
 ): Promise<GitDiff> {
-  const { path, baseBranch, headBranch } = where;
+  const { path, originalPath = path, baseBranch, headBranch } = where;
   try {
     return await withRepository(directory, async (repository) => {
       const isImage = repository.isImageFile(path);
-      const sideAt = (commit: string) =>
-        isImage ? repository.getFileContentFromBranchAsDataUrl(path, commit) : repository.readFileContentFromBranch(path, commit);
+      const sideAt = (commit: string, name: string) =>
+        isImage ? repository.getFileContentFromBranchAsDataUrl(name, commit) : repository.readFileContentFromBranch(name, commit);
       const read = async (): Promise<GitDiff> => {
         const { original, head } = await comparisonOf(repository, where);
         // A side that is missing reads as empty, which is right for a file one branch does not have and wrong
@@ -42,7 +42,7 @@ export async function readFileDiff(
         if (!(await repository.commitsExist(original, head))) {
           throw new Error(`Couldn't compare the branches: ${baseBranch} or ${headBranch ?? 'HEAD'} isn't in this repository`);
         }
-        const [originalContent, modifiedContent] = await Promise.all([sideAt(original), sideAt(head)]);
+        const [originalContent, modifiedContent] = await Promise.all([sideAt(original, originalPath), sideAt(head, path)]);
         return { path, staged: false, originalContent, modifiedContent, isImage };
       };
       return fetchMissing ? repository.fetchingMissing(read) : read();

@@ -84,10 +84,10 @@ export function setUpSignIn(
 ): void {
   const refused = (message: string, failure = {}) => refuse('git', message, { ...(during && { during }), ...failure });
   if (!isHostName(host)) throw refused(`Not a host name: ${JSON.stringify(host)}`);
-  if (host !== 'github.com') throw refused(`The app signs git in to GitHub, not to ${host}.`);
+  if (host !== 'github.com') throw refused(`apack can sign Git in to GitHub only, not to ${host}.`);
   if (!storedSignIn()) {
     // Still the sign-in that is missing, so the offer stays
-    throw refused(`Sign in to GitHub to give git a sign-in for ${host}.`, { code: 'authentication', signIn: { host, kind: 'github' } });
+    throw refused(`Sign in to GitHub to use Git with ${host}.`, { code: 'authentication', signIn: { host, kind: 'github' } });
   }
   repositoryOf(directory)?.resumeAutoFetch();
   tell('sourceControl', { type: 'WRITTEN', directory });
@@ -114,7 +114,7 @@ export async function startOperation(
     refuse,
     async (repository) => {
       const { operation } = await repository.readSnapshot();
-      if (operation) throw new Error(`A ${operation.kind} of ${operation.subject} is in progress: carry it on or give it up first.`);
+      if (operation) throw new Error(`A ${operation.kind} of ${operation.subject} is in progress. Finish or abort it first.`);
       try {
         if (kind === 'merge') await repository.merge(target);
         else if (kind === 'rebase') await repository.rebaseOnto(target);

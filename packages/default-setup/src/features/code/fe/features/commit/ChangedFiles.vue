@@ -31,23 +31,15 @@
       </template>
       <template #after="{ node }">
         <Tooltip v-if="node.data.nameNotText" :text="NAME_NOT_TEXT">
-          <span class="shrink-0 text-2xs text-warning" data-testid="name-not-text">name not text</span>
+          <span class="shrink-0 text-2xs text-warning" data-testid="name-not-text">invalid name</span>
         </Tooltip>
         <LineCount :count="counts.get(`${node.data.staged} ${node.data.path}`)" />
-        <Tooltip :text="changeOf(node.data).words" repeats>
-          <span
-            role="img"
-            class="w-3 shrink-0 text-center text-xs font-medium"
-            :class="changeOf(node.data).tone"
-            :aria-label="changeOf(node.data).words"
-            >{{ changeOf(node.data).letter }}</span
-          >
-        </Tooltip>
+        <ChangeLetter :status="node.data.status" :about="node.data.conflict && CONFLICTS[node.data.conflict]" />
         <RowActions :actions="actionsOf(node.data).buttons" always />
       </template>
     </Tree>
     <p v-for="folder in cutShort" :key="folder" class="break-words px-1.5 py-1 text-xs text-fg-subtle">
-      {{ folder }} holds more files than are listed here. Staging or discarding its row covers all of them.
+      {{ folder }} has more files than are listed here. Staging or discarding the folder includes all of them.
     </p>
   </section>
 </template>
@@ -68,6 +60,8 @@ import type { MenuItem } from '@apackdev/ui/design/Menu';
 import Tooltip from '@apackdev/ui/design/Tooltip';
 import Tree, { type TreeNode } from '@apackdev/ui/design/Tree';
 import { diffTab } from '../../tabs/tabs.ts';
+import { wholeName } from '../../utils/file-paths.ts';
+import ChangeLetter from '../ChangeLetter.vue';
 import LineCount from './LineCount.vue';
 import RowActions, { type RowAction } from './RowActions.vue';
 import { useCommit } from './useCommit.ts';
@@ -84,13 +78,12 @@ defineSlots<{ /** Buttons for all of them */ default?(): unknown }>();
 
 const { code, commit, status, send } = useCommit();
 
-const NAME_NOT_TEXT = "Its name isn't valid text, so git can't be asked about it by name. What is done to all files leaves it out.";
+const NAME_NOT_TEXT = "This file's name isn't valid text, so Git can't act on it by name. Actions on all files skip it.";
 
 const lastSlash = (path: string) => path.replace(/\/$/, '').lastIndexOf('/');
 /** A folder's name keeps the slash git ends it with */
 const nameOf = (path: string) => path.slice(lastSlash(path) + 1);
 const directoryOf = (path: string) => path.slice(0, Math.max(lastSlash(path), 0));
-const wholeName = ({ path, originalPath }: GitStatusFile) => (originalPath ? `${originalPath} → ${path}` : path);
 
 const openFolders = computed(() => commit.value?.data.openFolders ?? {});
 const cutShort = computed(() => files.map(({ path }) => path).filter((path) => openFolders.value[path]?.truncated));
@@ -122,30 +115,14 @@ function toggleFolder(ids: readonly string[]) {
 
 const counts = computed(() => new Map(status.value?.counts?.map((count) => [`${count.staged} ${count.path}`, count])));
 
-const CHANGES = {
-  modified: { letter: 'M', words: 'Modified', tone: 'text-warning' },
-  added: { letter: 'A', words: 'Added', tone: 'text-success' },
-  deleted: { letter: 'D', words: 'Deleted', tone: 'text-danger' },
-  renamed: { letter: 'R', words: 'Renamed', tone: 'text-info' },
-  copied: { letter: 'C', words: 'Copied', tone: 'text-info' },
-  untracked: { letter: 'U', words: 'Untracked', tone: 'text-fg-subtle' },
-  typechange: { letter: 'T', words: 'Changed to another kind of file', tone: 'text-warning' },
-  unmerged: { letter: 'C', words: 'In conflict', tone: 'text-danger' },
-} satisfies Record<GitStatusFile['status'], { letter: string; words: string; tone: string }>;
-
-/** How a file is in conflict: "here" is the side the checkout was on, as git's "ours" is */
+/** How a file is in conflict: "ours" is the side the checkout was on, as it is to git */
 const CONFLICTS: Record<ConflictKind, string> = {
-  'both-modified': 'Modified on both sides',
-  'both-added': 'Added on both sides',
-  'both-deleted': 'Deleted on both sides',
-  'added-by-us': 'Added here',
-  'added-by-them': 'Added by the incoming side',
-  'deleted-by-us': 'Deleted here, modified by the incoming side',
-  'deleted-by-them': 'Modified here, deleted by the incoming side',
+  'both-modified': 'modified in both',
+  'both-added': 'added in both',
+  'both-deleted': 'deleted in both',
+  'added-by-us': 'added in ours',
+  'added-by-them': 'added in theirs',
+  'deleted-by-us': 'deleted in ours, modified in theirs',
+  'deleted-by-them': 'modified in ours, deleted in theirs',
 };
-
-function changeOf(file: GitStatusFile) {
-  const { letter, words, tone } = CHANGES[file.status];
-  return { letter, words: file.conflict ? `${words}: ${CONFLICTS[file.conflict]}` : words, tone };
-}
 </script>

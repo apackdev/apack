@@ -21,10 +21,10 @@ it('says what cannot be brought back before anything is discarded, and discards 
   await h.latestAsk('previewDiscard').answer(['big/video.bin']);
 
   const [asked] = h.prompts.confirmations;
-  expect(asked).toMatchObject({ title: 'Discard changes', danger: true });
-  expect(asked!.text).toContain('discard unstaged changes to 2 files');
+  expect(asked).toMatchObject({ title: 'Discard changes?', danger: true });
+  expect(asked!.text).toContain('Unstaged changes to 2 files will be discarded');
   expect(asked!.text).toContain('kept for 14 days, and Undo restores it');
-  expect(asked!.text).toContain("this can't be restored:\n• big/video.bin");
+  expect(asked!.text).toContain("This file is too large to keep a copy of and can't be restored:\n• big/video.bin");
 
   await settle();
   expect(sent(h).at(-1)).toEqual({ type: 'discard', directory: '/work/one', paths: ['big/', 'a.txt'] });

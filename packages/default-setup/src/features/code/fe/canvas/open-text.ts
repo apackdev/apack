@@ -3,6 +3,7 @@ import type { editor } from 'monaco-editor';
 import { getLanguageFromPath } from '@apackdev/ui/monaco/languages';
 import type { Monaco } from '@apackdev/ui/monaco/load';
 import { bindModelText } from '@apackdev/ui/monaco/text';
+import { focusUnlessCovered } from '@apackdev/sdk/fe';
 import type { Read } from '@apackdev/state';
 import { useState } from '#generated/fe.ts';
 import type { TabOf } from '../tabs/tabs.ts';
@@ -65,7 +66,7 @@ export const OpenText = defineComponent(
         if (!to) return;
         editor.revealLineInCenter(to.line);
         editor.setPosition({ lineNumber: to.line, column: to.column });
-        editor.focus();
+        focusUnlessCovered(() => editor.focus());
         send({ type: 'WENT' });
       },
       { immediate: true, flush: 'post' },

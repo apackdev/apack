@@ -61,13 +61,13 @@ export type RemotesEvent =
 export function foretell(preview: Read<MergePreview> | null | undefined): string | undefined {
   switch (preview?.kind) {
     case 'fast-forward':
-      return 'a fast-forward';
+      return 'fast-forward';
     case 'clean':
-      return 'merges cleanly';
+      return 'no conflicts';
     case 'conflicts':
-      return `would conflict in ${preview.files.join(', ')}`;
+      return `conflicts in ${preview.files.join(', ')}`;
     case 'up-to-date':
-      return 'nothing to bring in';
+      return 'already up to date';
     default:
       return undefined;
   }
@@ -109,7 +109,7 @@ export const remotesState = state<RemotesShape, RemotesEvent>()({
         report({ type: 'PROGRESS_OVER', during: 'push' });
         if (outcome.ok) return sayDone('Pushed', input, 'Nothing to push');
         failed(outcome, { report });
-        notify({ kind: 'error', title: "Couldn't push", text: outcome.failure.message });
+        notify({ kind: 'error', title: outcome.failure.message });
       },
     }),
     pull: single('sourceControl', 'pull', {
@@ -119,7 +119,7 @@ export const remotesState = state<RemotesShape, RemotesEvent>()({
         report({ type: 'PROGRESS_OVER', during: 'pull' });
         if (outcome.ok) return sayDone('Pulled', input, 'Already up to date');
         failed(outcome, { report });
-        notify({ kind: 'error', title: "Couldn't pull", text: outcome.failure.message });
+        notify({ kind: 'error', title: outcome.failure.message });
       },
     }),
     checkout: single('sourceControl', 'checkout', {
@@ -183,7 +183,7 @@ export const remotesState = state<RemotesShape, RemotesEvent>()({
       whenPending: 'restart',
       args: inFolder,
       done: (outcome, { input: { name }, report }) => {
-        if (outcome.ok) notify({ kind: 'success', title: 'Tag pushed', text: `${name} is on the remote` });
+        if (outcome.ok) notify({ kind: 'success', title: `Pushed tag ${name}` });
         else failed(outcome, { report });
         return { data: { tagBusy: null } };
       },

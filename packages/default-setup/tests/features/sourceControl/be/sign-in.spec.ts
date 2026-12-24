@@ -68,7 +68,7 @@ it('tells the window that pushed why the push failed, that it can be run again, 
 
   expect(await refused(call)).toEqual({
     kind: 'git',
-    message: 'Failed to push: The remote asked for a sign-in that git does not have.',
+    message: "Couldn't push: The remote asked for a sign-in, and Git doesn't have one.",
     code: 'authentication',
     during: 'push',
     signIn: { host: '127.0.0.1', kind: 'https' },
@@ -92,7 +92,7 @@ describe('taking the offer to sign in to GitHub', () => {
 
     expect(await refused(call)).toEqual({
       kind: 'git',
-      message: 'Sign in to GitHub to give git a sign-in for github.com.',
+      message: 'Sign in to GitHub to use Git with github.com.',
       code: 'authentication',
       during: 'pull',
       signIn: { host: 'github.com', kind: 'github' },
@@ -106,7 +106,7 @@ describe('taking the offer to sign in to GitHub', () => {
     const option = ask('setUpSignIn', { host: '--help' });
     expect(await refused(option)).toMatchObject({ message: 'Not a host name: "--help"' });
     const elsewhere = ask('setUpSignIn', { host: 'gitlab.com' });
-    expect(await refused(elsewhere)).toEqual({ kind: 'git', message: 'The app signs git in to GitHub, not to gitlab.com.' });
+    expect(await refused(elsewhere)).toEqual({ kind: 'git', message: 'apack can sign Git in to GitHub only, not to gitlab.com.' });
   });
 });
 

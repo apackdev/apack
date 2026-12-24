@@ -8,7 +8,7 @@
     :found="words ? found.length : undefined"
   >
     <template #beside>
-      <IconButton :icon="Trash2" label="Clear all stashes" size="sm" @click="clear" />
+      <IconButton :icon="Trash2" label="Drop all stashes" size="sm" @click="clear" />
     </template>
     <Tree
       label="Stashes"
@@ -27,7 +27,7 @@
         <RowActions v-if="data.stash" :actions="actionsOf(data.stash)" />
         <LineCount v-else :count="data.file" />
       </template>
-      <template #empty><p class="px-1.5 py-1 text-xs text-fg-muted">No stashes match “{{ query.trim() }}”</p></template>
+      <template #empty><p class="px-1.5 py-1 text-xs text-fg-muted">Nothing matches “{{ query.trim() }}”</p></template>
     </Tree>
   </FoldedSection>
 </template>
@@ -103,10 +103,13 @@ const actionsOf = (stash: Stash): RowAction[] => [
 ];
 
 const drop = (index: number) =>
-  whenAnswered(confirmWrite('Drop stash', 'Are you sure you want to drop this stash?', 'Drop stash'), () => send({ type: 'DROP', index }));
+  whenAnswered(confirmWrite('Drop this stash?', 'It is removed without applying its changes.', 'Drop stash', 'Undo brings it back.'), () =>
+    send({ type: 'DROP', index }),
+  );
 
 const clear = () =>
-  whenAnswered(confirmWrite('Clear all stashes', 'Are you sure you want to clear all stashes?', 'Clear all stashes'), () =>
-    send({ type: 'CLEAR' }),
+  whenAnswered(
+    confirmWrite('Drop all stashes?', 'They are removed without applying their changes.', 'Drop all stashes', 'Undo brings them back.'),
+    () => send({ type: 'CLEAR' }),
   );
 </script>

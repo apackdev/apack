@@ -7,6 +7,7 @@ import TextEditor from '#features/code/fe/canvas/TextEditor.vue';
 import { provide as providePackState } from '#generated/fe.ts';
 import { fake } from '../../../../_support/monaco.ts';
 import { mount, unmountAll } from '../../../../_support/page.ts';
+import { openPopover } from '../../../../_support/popover.ts';
 import { startCode, type CodeSurface } from '../_support/code-surface.ts';
 
 vi.mock('monaco-editor', async () => (await import('../../../../_support/monaco.ts')).monaco);
@@ -144,6 +145,22 @@ it('goes to the line a file was opened at, once it is there and also when it is 
   h.click(CODE, { at: { line: 30, column: 1 } });
   await settle();
   expect(editor.at).toEqual({ lineNumber: 30, column: 1 });
+});
+
+it('takes the keys as it goes to a line, but not from what was opened over the window while the file was read', async () => {
+  h.click(CODE, { at: { line: 12, column: 3 } });
+  const { editor, show } = await draw(CODE);
+  await h.landed(CODE, 'code');
+  await settle();
+  expect(document.activeElement).toBe(editor.field);
+
+  h.click(NOTES, { at: { line: 3, column: 1 } });
+  await show();
+  const over = await openPopover();
+  await h.landed(NOTES, 'notes');
+  await show(NOTES);
+  expect(h.held(NOTES).goTo, 'it was gone to').toBeUndefined();
+  expect(over.hasKeys()).toBe(true);
 });
 
 it('only reads what is not UTF-8, and is typed into again once the file is', async () => {

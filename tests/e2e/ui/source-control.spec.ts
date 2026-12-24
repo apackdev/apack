@@ -58,7 +58,7 @@ test('a change is looked at, staged, committed and carried to another branch, an
   await expect(page.getByText('No changes to commit')).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Commit message' })).toHaveValue('');
 
-  await page.getByRole('button', { name: 'Create new branch' }).click();
+  await page.getByRole('button', { name: 'New branch' }).click();
   await page.getByRole('dialog', { name: 'New branch' }).getByRole('textbox', { name: 'Name' }).fill('topic');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('button', { name: 'Branch: topic' })).toBeVisible();

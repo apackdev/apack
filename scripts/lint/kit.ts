@@ -13,7 +13,6 @@ export const NOT_ON_THE_KIT: Readonly<Record<string, readonly string[]>> = {
     'packages/default-setup/src/features/code/fe/composables/useTerminalActions.ts',
     'packages/default-setup/src/features/code/fe/features/EmptyState.vue',
     'packages/default-setup/src/features/code/fe/features/explorer/**',
-    'packages/default-setup/src/features/code/fe/features/pull-request/**',
     'packages/default-setup/src/features/code/fe/features/search/**',
     'packages/default-setup/src/features/code/fe/features/terminal/**',
   ],

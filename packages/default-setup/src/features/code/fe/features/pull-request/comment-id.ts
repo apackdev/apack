@@ -1,10 +1,11 @@
+import type { Read } from '@apackdev/state';
 import type { GhPRComment } from '#features/pullRequests/be/types.ts';
 
 /**
- * Extract the numeric GitHub "database id" from an issue comment by parsing its URL.
- * Optimistic placeholder comments have URLs like `pending-${n}` and return null.
+ * The number GitHub knows a comment by, which its address ends with. One that was just written has no address yet, and
+ * so nothing to be changed or deleted by
  */
-export function getCommentDatabaseId(comment: GhPRComment): number | null {
-  const match = comment.url.match(/issuecomment-(\d+)/);
-  return match ? parseInt(match[1]) : null;
+export function getCommentDatabaseId({ url }: Read<Pick<GhPRComment, 'url'>>): number | null {
+  const match = /issuecomment-(\d+)/.exec(url);
+  return match ? Number(match[1]) : null;
 }

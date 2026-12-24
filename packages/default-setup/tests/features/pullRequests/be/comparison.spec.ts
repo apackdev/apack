@@ -90,6 +90,23 @@ it("reads a file's original side where the branch left its base, so what the bas
   });
 });
 
+it("reads a renamed file's original side where the file was", async () => {
+  const { running, root } = await pullRequestOver();
+  const author = path.join(root, 'author');
+  await git(author, 'checkout', '--quiet', 'feature');
+  await git(author, 'mv', 'a.txt', 'b.txt');
+  await commit(author, 'b.txt', 'one\nb\n', 'renamed');
+  await git(author, 'push', '--quiet', 'origin', 'feature', 'feature:refs/pull/1/head');
+
+  const [renamed] = (await answered(running, 'readBranchDiff', pr)) as { path: string; originalPath?: string }[];
+  expect(renamed).toMatchObject({ path: 'b.txt', originalPath: 'a.txt', status: 'renamed' });
+  expect(await answered(running, 'readFileDiff', { path: 'b.txt', originalPath: renamed!.originalPath, ...pr })).toMatchObject({
+    path: 'b.txt',
+    originalContent: 'one\n',
+    modifiedContent: 'one\nb\n',
+  });
+});
+
 it('compares with a base the checkout has only on the remote', async () => {
   const { running } = await pullRequestOver({
     prepare: async (checkout) => {

@@ -85,7 +85,7 @@ export const composerState = state<ComposerShape, ComposerEvent>()({
       },
     }),
     confirmAmend: single({
-      work: ({ why }) => confirmPublished(why, 'Amend here anyway'),
+      work: ({ why }) => confirmPublished(why, 'Amend anyway'),
       done: (outcome, { input: { message }, call }) => {
         if (outcome.ok && outcome.value) call('amend', { message, evenIfPublished: true });
       },

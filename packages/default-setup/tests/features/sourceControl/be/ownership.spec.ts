@@ -82,6 +82,6 @@ it('writes nothing for a repository git already reads', async () => {
 
   const trusted = app!.ask('sourceControl', 'trustOwnership', { directory }, asWindow);
 
-  expect(await refused(trusted)).toMatchObject({ message: 'Git already reads this repository' });
+  expect(await refused(trusted)).toMatchObject({ message: 'Git already trusts this repository' });
   expect(fs.readFileSync(global, 'utf8')).toBe('');
 });

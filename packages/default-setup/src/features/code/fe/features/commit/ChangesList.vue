@@ -11,8 +11,8 @@
       is-in-conflict
       @show="show"
     >
-      <IconButton :icon="RotateCcw" label="Accept all ours (HEAD)" tone="danger" size="sm" @click="acceptAllOurs" />
-      <IconButton :icon="Plus" label="Stage all merge files" size="sm" @click="stage(conflicts.map(({ path }) => path))" />
+      <IconButton :icon="RotateCcw" label="Accept all ours" tone="danger" size="sm" @click="acceptAllOurs" />
+      <IconButton :icon="Plus" label="Stage all merge changes" size="sm" @click="stage(conflicts.map(({ path }) => path))" />
     </ChangedFiles>
     <ChangedFiles v-if="unstaged.length > 0" title="Changes" :files="unstaged" :actions-of="unstagedActions" @show="show">
       <IconButton
@@ -32,7 +32,7 @@
       />
     </ChangedFiles>
   </template>
-  <EmptyState v-else-if="isClean" :icon="GitCommit" title="No changes to commit" text="Working tree is clean" />
+  <EmptyState v-else-if="isClean" :icon="GitCommit" title="No changes to commit" />
 </template>
 
 <script setup lang="ts">
@@ -72,8 +72,8 @@ const resolve = (path: string, strategy: 'ours' | 'theirs') => send({ type: 'com
 const acceptAllOurs = () =>
   whenAnswered(
     confirmWrite(
-      'Accept all ours (HEAD)',
-      'Accept HEAD version for all conflicted files? This discards all incoming changes from the merge/stash.',
+      'Accept all ours?',
+      'Every file with conflicts will use our version. The incoming changes to these files will be lost.',
       'Accept all ours',
     ),
     () => send({ type: 'commit.RESOLVE_ALL_CONFLICTS', strategy: 'ours' }),
@@ -120,7 +120,7 @@ function conflictActions(file: GitStatusFile): FileActions {
   const settling: RowAction[] = [
     { label: 'Accept ours', icon: RotateCcw, run: () => resolve(file.path, 'ours') },
     { label: 'Accept theirs', icon: Check, run: () => resolve(file.path, 'theirs') },
-    { label: 'Mark as resolved (stage as is)', icon: Plus, run: () => stage([file.path]) },
+    { label: 'Mark as resolved', icon: Plus, run: () => stage([file.path]) },
   ];
   return withCommon(file, settling, settling);
 }
@@ -132,7 +132,7 @@ function unstagedActions(file: GitStatusFile): FileActions {
   const submodule: RowAction[] = file.submodule?.commit
     ? [
         {
-          label: isUpdating ? `Updating submodule${progressOf('submodule')}` : 'Update submodule to the commit this repository records',
+          label: isUpdating ? `Updating submodule${progressOf('submodule')}` : 'Update submodule to the recorded commit',
           icon: FolderSync,
           isBusy: isUpdating,
           disabled: Boolean(updating) && !isUpdating,

@@ -3,12 +3,12 @@
   <template v-if="commit && !commit.data.failure">
     <NoticeLine v-if="status && (!status.watching || status.watchSilent)" data-testid="watch-notice">
       {{ status.watching ? WATCH_IS_SILENT : 'Live updates are off for this repository.' }}
-      It is read again when you return to this window or press Refresh.
+      Changes appear when you return to this window or click Refresh.
     </NoticeLine>
 
     <NoticeLine v-if="status?.slowStatus" data-testid="slow-status">
-      Reading this repository's status took {{ (status.slowStatus.ms / 1000).toFixed(1) }}s. Git can make it faster by
-      {{ speedUps(status.slowStatus) }}, which is written to this repository's settings.
+      Reading this repository's status took {{ formatDuration(status.slowStatus.ms) }}. Git can speed this up by
+      {{ speedUps(status.slowStatus) }}. Turning this on changes the repository's Git settings.
       <template #action>
         <Button size="sm" data-testid="speed-up-status" :loading="commit.pending.speedUp" @click="send({ type: 'commit.SPEED_UP_STATUS' })"
           >Turn on</Button
@@ -17,8 +17,8 @@
     </NoticeLine>
 
     <NoticeLine v-if="status?.fetchSuspended">
-      Fetching by itself is off: the remote asked for a sign-in and nobody was there to give one. It starts again after a push or a pull
-      that works, or when the fetch settings change.
+      Automatic fetching is off because the remote asked for a sign-in. It starts again after a successful push or pull, or when you change
+      the fetch settings.
       <template v-if="status.signIn" #below><SignInHelp :help="status.signIn" class="mt-1.5" /></template>
     </NoticeLine>
   </template>
@@ -43,7 +43,7 @@
 
   <template v-if="recovery && commit && !commit.data.failure">
     <NoticeLine v-if="recovery.data.lastUndoable" dismissible data-testid="write-undo" @dismiss="sendRecovery({ type: 'DISMISS_UNDO' })">
-      Done: {{ recovery.data.lastUndoable.summary }}.
+      Last action: {{ recovery.data.lastUndoable.summary }}
       <template #action>
         <Button size="sm" :loading="recovery.pending.undoLast" @click="sendRecovery({ type: 'UNDO_LAST' })">Undo</Button>
       </template>
@@ -69,7 +69,7 @@
     >
 
     <NoticeLine v-if="status?.truncated">
-      Too many changes to list them all. Showing the first {{ formatCount(commit.data.files.length) }}.
+      Too many changes to list. Showing the first {{ formatCount(commit.data.files.length) }}.
     </NoticeLine>
   </template>
 
@@ -86,7 +86,7 @@
       <Button
         v-if="status.operation.kind === 'rebase'"
         size="sm"
-        title="Leave out the commit the rebase stopped at"
+        title="Skip the commit the rebase stopped at"
         :disabled="isMoving"
         @click="move('skip')"
         >Skip commit</Button
@@ -102,7 +102,7 @@ import type { OperationMove, RepositoryOperation } from '@apackdev/git';
 import type { Read } from '@apackdev/state';
 import Button from '@apackdev/ui/design/Button';
 import Select from '@apackdev/ui/design/Select';
-import { formatCount } from '@apackdev/ui/format';
+import { formatCount, formatDuration } from '@apackdev/ui/format';
 import { useState } from '#generated/fe.ts';
 import type { SlowStatus } from '#features/sourceControl/be/types.ts';
 import { confirmWrite } from './confirmations.ts';
@@ -116,13 +116,13 @@ const { state: recovery, send: sendRecovery } = useState(() => part('recovery'))
 const { state: remotes, send: sendRemotes } = useState(() => part('remotes'));
 
 const WATCH_IS_SILENT =
-  "Live updates aren't arriving for this repository: changes keep turning up that the watch never reported, as a network drive or the system's limit on watches can cause.";
+  "Live updates aren't working for this repository. This can happen on a network drive, or when the system's limit on watched files is reached.";
 
 /** What of git's own is off that would make it faster, as what turning it on does */
 const speedUps = ({ fileMonitor, fileMonitorAvailable, untrackedCache }: SlowStatus) =>
   [
-    ...(!fileMonitor && fileMonitorAvailable ? ['watching for changes itself'] : []),
-    ...(untrackedCache ? [] : ['remembering untracked files']),
+    ...(!fileMonitor && fileMonitorAvailable ? ['watching the files for changes'] : []),
+    ...(untrackedCache ? [] : ['caching untracked files']),
   ].join(' and ');
 
 const repositories = computed(() =>
@@ -133,15 +133,15 @@ const repositories = computed(() =>
 );
 
 function discarded({ paths, notKept }: { readonly paths: readonly string[]; readonly notKept: readonly string[] }): string {
-  const what = `Discarded ${paths.length === 1 ? paths[0] : `${paths.length} changes`}. What was removed is kept for 14 days.`;
+  const what = `Discarded ${paths.length === 1 ? paths[0] : `${paths.length} changes`}. A copy is kept for 14 days.`;
   if (notKept.length === 0) return what;
-  return `${what} ${notKept.length === 1 ? 'One file was' : `${notKept.length} files were`} too large to keep.`;
+  return `${what} ${notKept.length === 1 ? 'One file was' : `${notKept.length} files were`} too large to keep a copy of.`;
 }
 
 const leftAlone = (paths: readonly string[]) =>
   paths.length === 1
-    ? `Restored, except ${paths[0]}, which has changed since and was left as it is.`
-    : `Restored, except ${paths.length} files, which have changed since and were left as they are.`;
+    ? `Everything was restored except ${paths[0]}, which has changed since.`
+    : `Everything was restored except ${paths.length} files, which have changed since.`;
 
 function underWay({ kind, subject, branch, step, steps }: Read<RepositoryOperation>): string {
   switch (kind) {
@@ -160,8 +160,8 @@ function underWay({ kind, subject, branch, step, steps }: Read<RepositoryOperati
 
 const whatIsLeft = computed(() => {
   const count = conflicts.value.length;
-  if (count === 0) return 'Nothing is in conflict. Continue to finish it.';
-  return `${count} ${count === 1 ? 'file is' : 'files are'} in conflict. Settle ${count === 1 ? 'it' : 'them'}, then continue.`;
+  if (count === 0) return 'No conflicts left. Continue to finish.';
+  return `${formatCount(count, 'file')} ${count === 1 ? 'has' : 'have'} conflicts. Resolve them, then continue.`;
 });
 
 const isMoving = computed(() => remotes.value?.pending.moveOperation === true);
@@ -170,9 +170,9 @@ const move = (how: OperationMove) => sendRemotes({ type: 'MOVE_OPERATION', move:
 const abort = (kind: RepositoryOperation['kind']) =>
   whenAnswered(
     confirmWrite(
-      `Abort the ${kind}`,
-      `Give up the ${kind} in progress? The repository goes back to where it was before it began, and what was settled in it so far is lost.`,
-      `Abort the ${kind}`,
+      `Abort the ${kind}?`,
+      `The repository returns to its state before the ${kind}. Any conflicts you resolved will be lost.`,
+      `Abort ${kind}`,
     ),
     () => move('abort'),
   );

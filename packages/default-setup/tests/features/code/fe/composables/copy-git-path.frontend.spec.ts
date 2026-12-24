@@ -6,13 +6,15 @@ import { startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import { settle } from '@apackdev/sdk/testing/fe';
 import { provide } from '#generated/fe.ts';
 import ChangesList from '#features/code/fe/features/commit/ChangesList.vue';
-import FileTreeItem from '#features/code/fe/features/pull-request/FileTreeItem.vue';
-import { button, mount, press, unmountAll } from '../../../../_support/page.ts';
+import { comparisonWith } from '#features/code/fe/features/pull-request/comparison.ts';
+import PRComparison from '#features/code/fe/features/pull-request/PRComparison.vue';
+import { mount, press, unmountAll } from '../../../../_support/page.ts';
 import { startCode, type CodeSurface } from '../_support/code-surface.ts';
 import { quietShell } from '../_support/shell.ts';
 import { statusOf } from '../features/commit/_support/commit.ts';
 
 const FILE = 'packages/app/a.ts';
+const CHANGED = [{ path: FILE, status: 'modified' as const, staged: false }];
 let h: CodeSurface;
 const written = vi.fn<(text: string) => Promise<boolean>>(async () => true);
 
@@ -20,7 +22,7 @@ beforeEach(async () => {
   startFeTestRuntime({ stateSystem: quietShell() });
   vi.stubGlobal('electronAPI', { clipboard: { writeText: written } });
   h = await startCode({ baseDirectory: '/work/packages' });
-  await h.latestAsk('readStatus').answer(statusOf({ files: [{ path: FILE, status: 'modified', staged: false }] }));
+  await h.latestAsk('readStatus').answer(statusOf({ files: CHANGED }));
 });
 afterEach(() => {
   unmountAll();
@@ -32,11 +34,11 @@ afterEach(() => {
 
 const rows: [string, Component, Record<string, unknown>][] = [
   ['a changed file', ChangesList, {}],
-  ['a file of a pull request', FileTreeItem, { item: { name: 'a.ts', path: FILE, type: 'file', status: 'modified' } }],
+  ['a file of a pull request', PRComparison, { comparison: comparisonWith('main'), files: CHANGED }],
 ];
 
-/** What the file is shown by: a row of a tree, or a button with its name */
-const shown = () => document.querySelector<HTMLElement>('[role="treeitem"]') ?? button('a.ts');
+/** The row the file is shown by, under those of its folders where they have one */
+const shown = () => [...document.querySelectorAll<HTMLElement>('[role="treeitem"]')].at(-1)!;
 
 it.each(rows)('copies where %s is on disk, and its name in the repository', async (_what, row, props) => {
   await mount(row, props, (app) => provide(app, h.sys));

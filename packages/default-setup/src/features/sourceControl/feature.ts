@@ -7,7 +7,7 @@ import { flowEvents } from './flow-events.ts';
 import { settings } from './settings.ts';
 
 export const sourceControl = defineFeature({
-  description: 'The Git repository that is open in Code: its changes, commits, branches, stashes and worktrees.',
+  description: 'Review changes, commit, and manage the branches, stashes and worktrees of the repository open in Code.',
   entities: { TrustedRepository },
   settings,
   settingsLayout: [

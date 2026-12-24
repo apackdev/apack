@@ -5,7 +5,7 @@ import { startCommit } from './_support/commit.ts';
 
 const GITHUB = { host: 'github.com', kind: 'github' } as const;
 const REFUSED = 'Failed: the remote asked for a sign-in';
-const NO_SIGN_IN = 'Sign in to GitHub to give git a sign-in for github.com.';
+const NO_SIGN_IN = 'Sign in to GitHub to use Git with github.com.';
 
 async function panelRefused(during: 'push' | 'pull') {
   const h = startCommit();
