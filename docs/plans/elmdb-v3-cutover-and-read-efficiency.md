@@ -100,9 +100,9 @@ and the affected store in UI, CLI and diagnostics. Retire assumptions about `isO
 
 ## Schema and pack contracts
 
-Generate one pack-facing model from the [manifest](../../packages/apack-pack-format/src/declaration-schema.ts),
-[declarations](../../packages/apack-sdk/src/framework/data-declaration.ts) and
-[host schema](../../packages/apack-host/src/database/schema.ts). Port the [generator](../../packages/apack-pack-build/src/generate-entries.ts)
+Generate one pack-facing model from the [manifest](../../packages/apack-sdk/src/framework/pack-manifest.ts),
+[declarations](../../packages/apack-sdk/src/define/entity.ts) and
+[host schema](../../packages/apack-host/src/database/schema.ts). Port the [generator](../../packages/apack-pack-build/src/pack/doors.ts)
 and its callers together. V3 returns `{ id, typeName, trashed, fields }` and has explicit create,
 patch, link and batch operations. Keep engine administration out of pack code. A permanent facade
 emulating the old fluent API would hide missing semantics. Fail generation on an unsupported
