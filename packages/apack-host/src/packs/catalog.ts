@@ -137,7 +137,7 @@ export function createContributionCatalog(appSettings: SettingsDefinition) {
     for (const owner of helpOwners) {
       if (owner.help === undefined) {
         if (owner.manifest.extensions?.help)
-          problems.push({ packId: owner.manifest.id, message: 'Help data is unavailable; build the complete pack.' });
+          problems.push({ packId: owner.manifest.id, message: "This pack's help articles are missing. Build or install the pack again." });
         continue;
       }
       const problem = _helpDataProblem(owner.help, Object.keys(owner.manifest.features ?? {}));

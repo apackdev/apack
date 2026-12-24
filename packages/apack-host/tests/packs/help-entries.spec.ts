@@ -45,7 +45,7 @@ describe('the pack-qualified help catalog', () => {
     registry.catalog.setSources([declaration('unbuilt', 'Unbuilt')]);
     expect(registry.help()).toEqual({
       articles: [],
-      problems: [{ packId: 'unbuilt', message: 'Help data is unavailable; build the complete pack.' }],
+      problems: [{ packId: 'unbuilt', message: "This pack's help articles are missing. Build or install the pack again." }],
     });
     expect(registry.getPackRegistration('unbuilt')).toBeNull();
   });
