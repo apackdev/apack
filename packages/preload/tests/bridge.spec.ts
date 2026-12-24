@@ -161,7 +161,7 @@ describe("a window's connection to the terminal broker", () => {
   it('hands the page what arrives, as long as it listens, and carries what the page sends from the first moment', async () => {
     const { stream, port, heard, hear, until } = await connected();
     // Sent before anything has read the other end, which is where a page's first message is while main finds the broker
-    stream.send(bytes('attach'));
+    stream.write(bytes('attach'));
     const stop = stream.onData((chunk) => hear(`first ${text(chunk)}`));
     stream.onData((chunk) => hear(`second ${text(chunk)}`));
     const received = new Promise<Uint8Array>((resolve) => {
@@ -203,9 +203,9 @@ describe("a window's connection to the terminal broker", () => {
       port.addEventListener('close', () => resolve());
     });
     port.start();
-    stream.send(bytes('typed'));
+    stream.write(bytes('typed'));
     stream.close();
-    stream.send(bytes('too late'));
+    stream.write(bytes('too late'));
     await over;
     await until(() => heard.length > 0);
     expect(heard).toEqual(['closed']);

@@ -63,8 +63,8 @@ export const REPOSITORIES = {
   'apack-terminal': {
     tag: 'bin',
     packages: {
-      '@apackdev/terminal': { file: 'apackdev-terminal-0.1.0.tgz', dir: 'node' },
-      '@apackdev/terminal-view': { file: 'apackdev-terminal-view-0.1.0.tgz', dir: 'view' },
+      '@apackdev/terminal': { file: 'apackdev-terminal-0.2.0.tgz', dir: 'node' },
+      '@apackdev/terminal-view': { file: 'apackdev-terminal-view-0.2.0.tgz', dir: 'view' },
     },
   },
 };

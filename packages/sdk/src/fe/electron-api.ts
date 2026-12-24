@@ -73,9 +73,8 @@ export interface _HostBridge {
   shell: {
     openExternal: (url: string) => Promise<void>;
     /**
-     * Opens a link a terminal program printed or declared, under the terminal's own policy: http, https and mailto open
-     * directly; any other scheme opens only when the person confirms in a dialog; a file link, and one with credentials, is
-     * refused. Answers whether the link was opened.
+     * Opens a link that a program in a terminal printed or declared, under the terminal's own policy: http, https and mailto
+     * open, and any other scheme and an address with credentials are refused. Answers whether the link was opened.
      */
     openTerminalLink: (url: string) => Promise<boolean>;
     showItemInFolder: (filePath: string) => Promise<void>;
@@ -200,8 +199,8 @@ export interface _HostBridge {
   };
   terminal: {
     /**
-     * Connects this window to the terminal broker, as a view. The main process holds the socket, since a
-     * sandboxed window can open none, and has exchanged the broker's greeting before the first byte arrives.
+     * Connects this window to a terminal broker, to draw its sessions. The main process holds the socket, since a
+     * sandboxed window can open none, and has made sure of the broker before the first byte arrives.
      * Reached through `terminalViews` (`@apackdev/sdk/fe`), not from here.
      */
     views: (target?: string) => TerminalViewStream;

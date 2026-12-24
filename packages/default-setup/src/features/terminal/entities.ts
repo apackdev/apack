@@ -1,4 +1,4 @@
-import { entity, number, optional, type RowOf, text } from '@apackdev/sdk/define';
+import { bool, entity, number, optional, type RowOf, text } from '@apackdev/sdk/define';
 
 export const Terminal = entity({
   title: text(),
@@ -7,31 +7,25 @@ export const Terminal = entity({
    * **No pid, and `session` is not one.** After a restart a stored pid may name a process that the OS has
    * since given to something else, and whoever ends a terminal by it ends that one.
    *
-   * A broker session id is the opposite kind of name. The broker owns that namespace and never reissues an
-   * id, so a stale one names nothing rather than something else: offering it costs one request refused with
-   * `NO_SUCH_SESSION`. What is forbidden here is a persisted handle that can be *mistaken* for a live one, not
-   * a persisted name.
-   *
-   * The live descriptor carries a pid, because the renderer tells a new shell from the previous one by it; that
-   * is a diagnostic, not a handle.
+   * A session's id is the opposite kind of name: it is given once, whichever broker is running, so a stale one names
+   * nothing rather than something else, and offering it costs one question. What is forbidden here is a persisted
+   * handle that can be *mistaken* for a live one, not a persisted name.
    */
   shell: text(),
   cwd: text(),
-  cols: number(),
-  rows: number(),
   /**
-   * The broker session this terminal's shell is running in, while one is.
+   * The session this terminal's shell is running in, while one is.
    *
-   * **What makes a shell survivable rather than merely surviving.** Sessions outlive the API on purpose, so
-   * that restarting it does not take a user's shells down — but a restarted API that cannot name them again
-   * leaves them running and unreachable, and spawns a fresh shell beside each. The id is the only thing it
-   * needs: the broker's feed is one slot, so output for a session already arrives on whatever connection
-   * greeted last.
+   * **What makes a shell survivable rather than merely surviving.** Sessions outlive the API on purpose, so that
+   * restarting it does not take a user's shells down. One that can't name them again leaves them running and
+   * unreachable, and starts a fresh shell beside each. Its id is all it needs to take one up.
    *
-   * Absent for a row written before its session started, and stale after a full app restart, which ends
-   * every session — so it is offered to the broker rather than trusted (see `shell`).
+   * Absent for a row written before its session started, and stale after a full app restart, which ends every session
+   * that was not kept: so it is offered to the broker rather than trusted (see `shell`).
    */
   session: optional(text()),
+  /** Whether that session is recorded, which its broker doesn't say of one that is taken up again */
+  recorded: optional(bool()),
   /**
    * Where the terminal runs when it is not this machine: the id of one of the code settings'
    * `terminalTargets`. A name, as `session` is: a target that has since been removed from the settings

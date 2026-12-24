@@ -10,8 +10,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resetTestData, startApp, takeSystemErrors } from '@apackdev/tools/testing/harness';
 import { recordingBroker } from './_support/recording-broker.ts';
 import { settingsOf } from '#generated/settings.ts';
-import { terminalCommands } from '#features/terminal/be/repository/index.ts';
+import { terminalCommands, terminalQueries } from '#features/terminal/be/repository/index.ts';
+import { recordingFor } from '#features/terminal/be/sessions.ts';
 import { services } from '@apackdev/sdk/services';
+import type { IdOf } from '@apackdev/sdk/define';
 import { newId } from '#generated/ears.ts';
 import { defaultShell } from '#features/terminal/be/known-shells.ts';
 import type { TerminalInfo } from '#features/terminal/be/types.ts';
@@ -37,19 +39,27 @@ async function created(app: App, title = 'one'): Promise<TerminalInfo> {
 
 afterEach(() => {
   resetTestData();
+  fs.rmSync(recordingsFolder(), { recursive: true, force: true });
 });
 
-/** A row as the run before this one left it, naming the session it had if it had one */
-function aRowNaming(session?: string) {
+const recordingsFolder = () => path.dirname(recordingFor('a-terminal'));
+
+/** Something in `folder`, as a session that was recorded there leaves it */
+function aRecordingIn(folder: string) {
+  fs.mkdirSync(folder, { recursive: true });
+  fs.writeFileSync(path.join(folder, '0.log'), 'what its shell printed');
+}
+
+/** A row as the run before this one left it, naming the session it had if it had one, and whether that was recorded */
+function aRowNaming(session?: string, recorded?: boolean) {
   const id = newId('Terminal');
   terminalCommands.create({
     id,
     title: 'from before',
     shell: defaultShell(),
     cwd: '/tmp',
-    cols: 80,
-    rows: 24,
     ...(session && { session }),
+    ...(recorded !== undefined && { recorded }),
   });
   return id;
 }
@@ -60,11 +70,11 @@ describe("a terminal's recording", () => {
     const terminal = await created(app);
     const first = broker.opened[0]!.options;
     expect(first.record, 'named for the terminal, so the shell after this one finds it').toContain(terminal.id);
-    expect(first).toMatchObject({ restore: false, images: true });
+    expect(first.restore).toBe(false);
 
     await answered(app.ask('terminal', 'RESTART', { terminalId: terminal.id }, { client: WINDOW }));
     await app.nextEmit('code', 'terminal.RESTARTED');
-    expect(broker.opened[1]!.options).toMatchObject({ record: first.record, restore: true, images: true });
+    expect(broker.opened[1]!.options).toMatchObject({ record: first.record, restore: true });
     await app.stop();
   });
 
@@ -88,7 +98,6 @@ describe("a terminal's recording", () => {
     settingsOf('code').set({ path: ['restoreTerminals'], value: false });
     await created(app);
     expect(broker.opened[0]!.options.record, 'recorded though nothing would read it back').toBeUndefined();
-    expect(broker.opened[0]!.options.images).toBe(true);
     await app.stop();
   });
 
@@ -98,14 +107,58 @@ describe("a terminal's recording", () => {
     await created(app, 'two');
     const recording = broker.opened[0]!.options.record!;
     const ofTheOther = broker.opened[1]!.options.record!;
-    fs.mkdirSync(path.dirname(recording), { recursive: true });
-    for (const file of [recording, ofTheOther]) fs.writeFileSync(file, 'what its shell printed');
+    for (const folder of [recording, ofTheOther]) aRecordingIn(folder);
 
     await answered(app.ask('terminal', 'CLOSE', { terminalId: terminal.id }, { client: WINDOW }));
     await app.nextEmit('code', 'terminal.CLOSED');
 
     await vi.waitFor(() => expect(fs.existsSync(recording)).toBe(false));
     expect(fs.existsSync(ofTheOther), 'the recording of a terminal that is open went with it').toBe(true);
+    await app.stop();
+  });
+
+  it.each([true, false])('is all that is with the recordings after a start, restoring terminals or not: %s', async (restoring) => {
+    let id!: string;
+    const { app } = await started(() => {
+      settingsOf('code').set({ path: ['restoreTerminals'], value: restoring });
+      id = aRowNaming();
+      aRecordingIn(recordingFor(id));
+      // What a terminal left that was closed while nobody could remove it, and a file that is no recording
+      aRecordingIn(recordingFor('Terminal-closed'));
+      fs.writeFileSync(`${recordingFor(id)}.recording`, 'as an older apack kept them');
+    });
+    await answered(app.ask('terminal', 'LIST', {}, { client: WINDOW }));
+
+    expect(fs.readdirSync(recordingsFolder())).toEqual([id]);
+    expect(fs.readdirSync(recordingFor(id)), 'what it holds').not.toEqual([]);
+    await app.stop();
+  });
+
+  it('can be looked back through once its session is taken up again, which does not say that it has one', async () => {
+    let recordedId!: string;
+    let otherId!: string;
+    const { app } = await started(async () => {
+      const recorded = await services.terminal.open({ cols: 80, rows: 24 }, { onExit() {} });
+      const other = await services.terminal.open({ cols: 80, rows: 24 }, { onExit() {} });
+      recordedId = aRowNaming(recorded.id, true);
+      otherId = aRowNaming(other.id, false);
+    });
+
+    const listed = await answered<TerminalInfo[]>(app.ask('terminal', 'LIST', {}, { client: WINDOW }));
+    expect(listed.find(({ id }) => id === recordedId)?.recorded).toBe(true);
+    expect(listed.find(({ id }) => id === otherId)?.recorded).toBeUndefined();
+    expect(await app.ask('terminal', 'REWIND', { terminalId: recordedId }, { client: WINDOW })).toMatchObject({ ok: true });
+    await app.stop();
+  });
+
+  it('is noted in the row of the terminal, for the run that takes its session up', async () => {
+    const { app } = await started();
+    const terminal = await created(app);
+    expect(terminalQueries.byId(terminal.id as IdOf)?.recorded).toBe(true);
+
+    settingsOf('code').set({ path: ['restoreTerminals'], value: false });
+    await answered(app.ask('terminal', 'RESTART', { terminalId: terminal.id }, { client: WINDOW }));
+    expect(terminalQueries.byId(terminal.id as IdOf)?.recorded, 'the shell that replaced it is not recorded').toBe(false);
     await app.stop();
   });
 });
@@ -208,9 +261,9 @@ describe('looking back through a terminal', () => {
   it('opens its recording for the window that asked, shows the moment asked for, and closes', async () => {
     const { app, broker } = await started();
     const terminal = await created(app);
-    const rewound = await app.ask('terminal', 'REWIND', { terminalId: terminal.id, cols: 100, rows: 30 }, { client: WINDOW });
+    const rewound = await app.ask('terminal', 'REWIND', { terminalId: terminal.id }, { client: WINDOW });
     expect(rewound).toEqual({ ok: true, value: { terminalId: terminal.id, session: 'rewind-1', first: 1_000, last: 9_000 } });
-    expect(broker.rewound[0]).toMatchObject({ recording: broker.opened[0]!.options.record, cols: 100, rows: 30 });
+    expect(broker.rewound[0]?.recording).toBe(broker.opened[0]!.options.record);
 
     expect(
       await app.ask('terminal', 'REWIND_SEEK', { session: 'rewind-1', at: 50_000 }, { client: WINDOW }),
@@ -229,7 +282,7 @@ describe('looking back through a terminal', () => {
     const { app, broker } = await started();
     const terminal = await created(app);
     broker.refuseRewind();
-    expect(await app.ask('terminal', 'REWIND', { terminalId: terminal.id, cols: 80, rows: 24 }, { client: WINDOW })).toMatchObject({
+    expect(await app.ask('terminal', 'REWIND', { terminalId: terminal.id }, { client: WINDOW })).toMatchObject({
       ok: false,
       failure: { kind: 'failed' },
     });
@@ -237,23 +290,11 @@ describe('looking back through a terminal', () => {
     await app.stop();
   });
 
-  it('is drawn at the grid the window showing it fitted', async () => {
-    const { app, broker } = await started();
-    const terminal = await created(app);
-    await answered(app.ask('terminal', 'REWIND', { terminalId: terminal.id, cols: 80, rows: 24 }, { client: WINDOW }));
-
-    await app.send('terminal', { type: 'REWIND_RESIZE', session: 'rewind-1', cols: 132, rows: 40 }, { client: WINDOW });
-    await app.settle();
-
-    expect(broker.rewound[0]).toMatchObject({ cols: 132, rows: 40 });
-    await app.stop();
-  });
-
   it('closes the recording a window was looking at when that window opens another', async () => {
     const { app, broker } = await started();
     const [one, two] = [await created(app, 'one'), await created(app, 'two')];
-    await answered(app.ask('terminal', 'REWIND', { terminalId: one.id, cols: 80, rows: 24 }, { client: WINDOW }));
-    await answered(app.ask('terminal', 'REWIND', { terminalId: two.id, cols: 80, rows: 24 }, { client: WINDOW }));
+    await answered(app.ask('terminal', 'REWIND', { terminalId: one.id }, { client: WINDOW }));
+    await answered(app.ask('terminal', 'REWIND', { terminalId: two.id }, { client: WINDOW }));
     await app.settle();
 
     expect(broker.rewound.map(({ closed }) => closed)).toEqual([true, false]);
@@ -263,7 +304,7 @@ describe('looking back through a terminal', () => {
   it('closes a recording whose window has gone', async () => {
     const { app, broker } = await started();
     const terminal = await created(app);
-    await answered(app.ask('terminal', 'REWIND', { terminalId: terminal.id, cols: 80, rows: 24 }, { client: WINDOW }));
+    await answered(app.ask('terminal', 'REWIND', { terminalId: terminal.id }, { client: WINDOW }));
     await app.endConnection('c-another');
     await app.settle();
     expect(broker.rewound[0]!.closed, 'closed for a window that never opened it').toBe(false);

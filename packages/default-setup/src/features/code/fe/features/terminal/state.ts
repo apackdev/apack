@@ -93,9 +93,6 @@ export type CodeTerminalReport =
   /** One this window asked for, and where it is to be shown: in a tab, and else below the panel */
   | { type: 'TERMINAL_CREATED_FOR_WINDOW'; terminalInfo: TerminalInfo; target: 'tab' | null };
 
-/** A grid the pty runs at: broadcast when it moved, or the answer to this window's own fit when that was refused */
-type TerminalGrid = { terminalId: string; cols: number; rows: number };
-
 type CreateCallInput = {
   args: TerminalAsks['CREATE']['args'];
   /** `'tab'` routes the created terminal to a canvas tab; otherwise it goes to the panel */
@@ -113,9 +110,6 @@ export type CodeTerminalEvent =
   | { type: 'terminal.CLOSE'; terminalId: string }
   | { type: 'terminal.RESTART'; terminalId: string }
   | { type: 'terminal.INPUT'; terminalId: string; data: string }
-  | { type: 'terminal.RESIZE'; terminalId: string; cols: number; rows: number; cellWidth?: number; cellHeight?: number }
-  /** This window has stopped drawing that terminal, so its fit should stop holding the grid down */
-  | { type: 'terminal.DETACHED'; terminalId: string }
   | { type: 'terminal.RENAME'; terminalId: string; customTitle: string }
   | { type: 'terminal.REFRESH_LIST' }
   | TerminalNews
@@ -124,10 +118,9 @@ export type CodeTerminalEvent =
   // The person was told of these failures, which stop being held: the canvas says so as it shows them
   | { type: 'terminal.FAILURES_TOLD'; told: readonly TerminalAskFailure[] }
   | { type: 'terminal.KEEP'; terminalId: string; kept: boolean }
-  | { type: 'terminal.REWIND'; terminalId: string; cols: number; rows: number }
+  | { type: 'terminal.REWIND'; terminalId: string }
   | { type: 'terminal.REWIND_SEEK'; at: number }
-  | { type: 'terminal.REWIND_CLOSE' }
-  | { type: 'terminal.REWIND_RESIZE'; cols: number; rows: number };
+  | { type: 'terminal.REWIND_CLOSE' };
 
 type CodeTerminalShape = {
   data: CodeTerminalData;
@@ -142,7 +135,6 @@ type CodeTerminalShape = {
     create: { readonly many: CreateCallInput };
     close: { readonly many: TerminalAsks['CLOSE']['args'] };
     restart: { readonly many: TerminalAsks['RESTART']['args'] };
-    resize: { readonly many: TerminalAsks['RESIZE']['args'] };
     rename: { readonly many: TerminalAsks['RENAME']['args'] };
     keep: { readonly many: TerminalAsks['KEEP']['args'] };
     rewind: { readonly many: TerminalAsks['REWIND']['args'] };
@@ -164,19 +156,6 @@ function showNotification(title: string, body: string, tag: string): void {
 
 function withFailure(failures: readonly Read<TerminalAskFailure>[], message: string): TerminalAskFailure[] {
   return [...failures, { message }];
-}
-
-function applyTerminalGrid(terminals: readonly Read<TerminalInfo>[], grid: TerminalGrid): TerminalInfo[] {
-  const updated: TerminalInfo[] = terminals.map((terminal) => {
-    const clone: TerminalInfo = {
-      ...(terminal as TerminalInfo),
-      ...(terminal.statuses ? { statuses: terminal.statuses.map((s) => ({ ...s })) } : {}),
-    };
-    return terminal.id === grid.terminalId ? { ...clone, cols: grid.cols, rows: grid.rows } : clone;
-  });
-  const described = updated.find((terminal) => terminal.id === grid.terminalId);
-  if (described) terminalPool.describe(described);
-  return updated;
 }
 
 export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
@@ -253,15 +232,6 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
     restart: many('terminal', 'RESTART', {
       done: (outcome, { data }) => (outcome.ok ? undefined : { data: { failures: withFailure(data.failures, outcome.failure.message) } }),
     }),
-    resize: many('terminal', 'RESIZE', {
-      done: (outcome, { data }) => {
-        if (!outcome.ok) return { data: { failures: withFailure(data.failures, outcome.failure.message) } };
-        // Refused fit answers with the grid the pty runs at instead
-        if (outcome.value !== null) {
-          return { data: { terminals: applyTerminalGrid(data.terminals, outcome.value) } };
-        }
-      },
-    }),
     rename: many('terminal', 'RENAME', {
       done: (outcome, { data }) => (outcome.ok ? undefined : { data: { failures: withFailure(data.failures, outcome.failure.message) } }),
     }),
@@ -322,12 +292,6 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
     },
     'terminal.INPUT': ({ terminalId, data: inputData }, { tell }) => {
       tell('terminal', { type: 'INPUT', terminalId, data: inputData });
-    },
-    'terminal.DETACHED': ({ terminalId }, { tell }) => {
-      tell('terminal', { type: 'STOPPED_FITTING', terminalId });
-    },
-    'terminal.RESIZE': ({ terminalId, cols, rows, cellWidth, cellHeight }, { call }) => {
-      call('resize', { terminalId, cols, rows, cellWidth, cellHeight });
     },
     'terminal.RENAME': ({ terminalId, customTitle }, { call }) => {
       call('rename', { terminalId, customTitle });
@@ -460,8 +424,8 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
       if (described) terminalPool.describe(described);
       return { data: { terminals } };
     },
-    'terminal.REWIND': ({ terminalId, cols, rows }, { call }) => {
-      call('rewind', { terminalId, cols, rows });
+    'terminal.REWIND': ({ terminalId }, { call }) => {
+      call('rewind', { terminalId });
     },
     'terminal.REWIND_SEEK': ({ at }, { data, call }) => {
       if (data.rewind) call('seek', { session: data.rewind.session, at });
@@ -473,13 +437,5 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
       }
       return { data: { rewind: null } };
     },
-    'terminal.REWIND_RESIZE': ({ cols, rows }, { data, tell }) => {
-      if (data.rewind) {
-        tell('terminal', { type: 'REWIND_RESIZE', session: data.rewind.session, cols, rows });
-      }
-    },
-    'terminal.RESIZED': ({ data: grid }, { data }) => ({
-      data: { terminals: applyTerminalGrid(data.terminals, grid) },
-    }),
   },
 });

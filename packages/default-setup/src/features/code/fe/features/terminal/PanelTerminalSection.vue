@@ -402,9 +402,6 @@ const attachTerminal = (terminalId: string) => {
     }
 
     attachment = terminalPool.attach(terminalId, container.value, {
-      onResize: ({ cols, rows, cellWidth, cellHeight }) => {
-        send({ type: 'terminal.RESIZE', terminalId, cols, rows, cellWidth, cellHeight });
-      },
       onSelectionChange: (has) => {
         hasSelection.value = has;
       },
@@ -437,12 +434,7 @@ const detachTerminal = ({ handingOver = false } = {}) => {
   // An attach still awaiting its module load is no longer current, so it will draw nothing
   attaching += 1;
   // Releasing is also how a host another has taken over from detaches nothing (F1)
-  const letGo = attachment?.release() ?? false;
-  // **The backend holds the grid to the smallest fit of the windows showing it**, so a window that has
-  // stopped showing one has to say so or it goes on holding that terminal small for every other window.
-  // Only when this host is what let go: during a remount the new host has already attached, and this would
-  // drop the fit it just recorded.
-  if (letGo && attachment) send({ type: 'terminal.DETACHED', terminalId: attachment.terminalId });
+  attachment?.release();
   attachment = null;
   hasSelection.value = false;
   // Letting go ends any outstanding request to focus, for the same reason the guard above does: the attach

@@ -48,8 +48,8 @@ These hold for every page but those of the in-app browser, whose rules are in `s
   without the query of the address.
 - There is no list of approved sites. The app opens links that people wrote, so a list would block what they open, or
   grow until it approves everything.
-- A terminal's link has a door of its own (`terminal-link-access.ts`), since a program's output is trusted less:
-  `mailto:` opens as well, `file:` and what holds code never do, and any other scheme is asked about first.
+- A terminal's link has a door of its own (`terminal-link-access.ts`): `mailto:` opens there as well, and nothing else
+  does that the rule above refuses.
 
 ## The in-app browser (`src/modules/browser/`)
 

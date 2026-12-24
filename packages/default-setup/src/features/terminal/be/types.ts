@@ -26,14 +26,7 @@ export interface TerminalInfo {
   title: string;
   /** The name the person gave it, shown instead of `title` */
   customTitle?: string;
-  /**
-   * The shell's process id, for a diagnostic: `null` when it is not known.
-   *
-   * A window tells one generation from the next by it, which is what draws the seam between a dead shell's
-   * output and its replacement's. It is unknown for a session taken up again rather than started (the broker
-   * answers a pid only for a spawn), and there no seam is to be drawn: the shell is the one the window was
-   * already watching.
-   */
+  /** The shell's process id, for a diagnostic: `null` while there is no shell, and where the broker didn't say */
   pid: number | null;
   shell?: string;
   cwd: string;
@@ -42,9 +35,8 @@ export interface TerminalInfo {
    * How many shells this terminal has had, counting from one.
    *
    * Its id, its tab and its place in that tab outlive the process behind it, so a shell that crashed and one the
-   * person restarted both leave the terminal where it was and start a new generation under it. The window tells one
-   * generation from the next by the pid and writes the seam; this is what says how many there have been, for a window
-   * that was not watching.
+   * person restarted both leave the terminal where it was and start a new generation under it. A window tells one from
+   * the next by `session`; this says how many there have been, for a window that was not watching.
    */
   generation: number;
   /**
@@ -77,13 +69,6 @@ export interface TerminalInfo {
    * its programs finished or failed at until it is closed or started again.
    */
   statuses?: TerminalStatus[];
-  /**
-   * The session's columns when this was published, which is where a window starts from and not a live reading: a pty
-   * has one size, the smallest of what the windows showing it fitted, and only the broker answers what it is now
-   */
-  cols: number;
-  /** The session's rows when this was published; see `cols` */
-  rows: number;
   /**
    * What ends a typed line for this shell. A window that runs a command has to end it the way the shell it runs in
    * expects, which only the backend knows: typed into a Windows console, `\n` is echoed and never runs.
@@ -122,12 +107,6 @@ export type TerminalNews =
    * was. A shell that exits 0 is a person closing their terminal and sends `CLOSED` instead
    */
   | { type: 'terminal.CRASHED'; data: { terminalId: string; code: number | null } }
-  /**
-   * The grid the pty runs at now, which every window showing the terminal draws at: not necessarily the one a window
-   * asked for, since it is the smallest any of them fitted. A window whose own fit was refused is told by the answer to
-   * its `RESIZE`, that being news to nobody else
-   */
-  | { type: 'terminal.RESIZED'; data: { terminalId: string; cols: number; rows: number } }
   /** A new shell is running under a terminal that was already there; `generation` says how many it has had */
   | { type: 'terminal.RESTARTED'; data: TerminalInfo }
   | { type: 'terminal.RENAMED'; data: { terminalId: string; customTitle: string } }

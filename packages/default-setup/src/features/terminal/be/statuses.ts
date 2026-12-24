@@ -1,6 +1,6 @@
 // What a terminal's programs say they are doing (OSC 7501), shaped for the windows that show it: the text made
 // plain, each record marked with whether the person has looked since, and what changed between two readings.
-import type { ProgramStatusRecord } from '@apackdev/sdk/services';
+import type { ProgramStatusRecord, TerminalEvent } from '@apackdev/sdk/services';
 import type { TerminalStatus } from './types.ts';
 
 /**
@@ -20,6 +20,17 @@ export const toldStatuses = (records: readonly ProgramStatusRecord[], seen: numb
     message: plainStatusText(record.message),
     seen: record.changed <= seen,
   }));
+
+/** The records once one of them has changed or is gone, by id: so the program's own comes before what is beneath it */
+export function afterStatus(
+  records: readonly ProgramStatusRecord[],
+  event: Extract<TerminalEvent, { kind: 'programStatus' | 'programStatusCleared' }>,
+): ProgramStatusRecord[] {
+  const id = event.kind === 'programStatus' ? event.record.id : event.id;
+  const others = records.filter((record) => record.id !== id);
+  const standing = event.kind === 'programStatus' ? [...others, event.record] : others;
+  return standing.sort((a, b) => (a.id < b.id ? -1 : 1));
+}
 
 /** A record that is in a state it was not in before, with the state it was in, or `null` where it is new */
 export interface StatusMove {

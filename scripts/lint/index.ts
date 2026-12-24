@@ -7,7 +7,17 @@ import * as path from 'node:path';
 import type { ESLint } from 'eslint';
 import { buttonHasName } from './button-has-name.ts';
 import { fileNames } from './file-names.ts';
-import { clock, environment, injectedClock, inputWatch, repoFiles, reserved, sharedPackages, testWaits } from './forbidden.ts';
+import {
+  clock,
+  environment,
+  injectedClock,
+  inputWatch,
+  repoFiles,
+  reserved,
+  sharedPackages,
+  terminalView,
+  testWaits,
+} from './forbidden.ts';
 import { imports } from './imports.ts';
 import { STYLESHEETS } from './kit.ts';
 import { reason } from './reason.ts';
@@ -40,6 +50,7 @@ export const apack: ESLint.Plugin = {
     'file-names': fileNames,
     reason,
     reserved,
+    'terminal-view': terminalView,
     'shared-packages': sharedPackages,
     'repo-files': repoFiles,
     environment,

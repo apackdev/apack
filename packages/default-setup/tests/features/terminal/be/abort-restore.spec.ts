@@ -32,8 +32,6 @@ describe('terminalSystem restore gate abort safety', () => {
       title: 'Restoring',
       shell: defaultShell(),
       cwd: '/tmp',
-      cols: 80,
-      rows: 24,
       session: 'session-before',
     });
 

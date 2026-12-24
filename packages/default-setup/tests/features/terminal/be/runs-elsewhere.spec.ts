@@ -19,8 +19,8 @@ import type { TerminalInfo } from '#features/terminal/be/types.ts';
 import { answered } from '../../../_support/asks.ts';
 
 const WINDOW = 'c-main';
-const DEVBOX = { id: 'tt_devbox', label: 'devbox', command: 'ssh -p 2222 "dev box" apack-terminal proxy /tmp/t.sock' };
-const DEVBOX_ARGV = ['ssh', '-p', '2222', 'dev box', 'apack-terminal', 'proxy', '/tmp/t.sock'];
+const DEVBOX = { id: 'tt_devbox', label: 'devbox', command: 'ssh -p 2222 "dev box" apack-terminal proxy --socket /tmp/t.sock' };
+const DEVBOX_ARGV = ['ssh', '-p', '2222', 'dev box', 'apack-terminal', 'proxy', '--socket', '/tmp/t.sock'];
 
 async function started(beforeStart?: (broker: ReturnType<typeof recordingBroker>) => Promise<void> | void) {
   fs.rmSync(integrationDirectory(), { recursive: true, force: true });
@@ -43,8 +43,6 @@ const rowOn = (target: string, session?: string) => {
     title: 'from before',
     shell: '',
     cwd: '',
-    cols: 80,
-    rows: 24,
     target,
     ...(session && { session }),
   });
@@ -61,7 +59,11 @@ describe('a terminal on a target', () => {
 
     expect(broker.opened.map(({ target }) => target)).toEqual([DEVBOX_ARGV]);
     const asked = broker.opened[0]!.options;
-    expect(asked, 'a path on this machine was handed to another').toEqual({ cols: 80, rows: 24, colors: expect.anything(), images: true });
+    expect(asked, 'a path on this machine was handed to another').toEqual({
+      cols: 80,
+      rows: 24,
+      env: { COLORFGBG: '15;0' },
+    });
     expect(fs.existsSync(integrationDirectory()), 'a startup file was written for a shell that cannot read it').toBe(false);
     expect(opened).toMatchObject({ title: 'devbox', target: { id: DEVBOX.id, label: 'devbox', key: `key:${DEVBOX_ARGV.join(' ')}` } });
     expect(terminalQueries.byId(opened.id)?.target).toBe(DEVBOX.id);
@@ -234,7 +236,7 @@ describe('a terminal on a target', () => {
     await app.settle();
 
     expect(opened.recorded).toBeUndefined();
-    expect(await app.ask('terminal', 'REWIND', { terminalId: opened.id, cols: 80, rows: 24 }, { client: WINDOW })).toMatchObject({
+    expect(await app.ask('terminal', 'REWIND', { terminalId: opened.id }, { client: WINDOW })).toMatchObject({
       ok: false,
       failure: { kind: 'not-found' },
     });

@@ -158,19 +158,3 @@ it('asks for the list again when a terminal is created while it is being listed'
   await second!.answer([aTerminal('t-1')]);
   expect(terminals(h)).toEqual(['t-1']);
 });
-
-it('takes the grid its own fit was answered with', async () => {
-  const h = startTerminal();
-  h.send({ type: 'terminal.REFRESH_LIST' });
-  await h.latestAsk('LIST').answer([aTerminal('t-1')]);
-
-  h.send({ type: 'terminal.RESIZE', terminalId: 't-1', cols: 120, rows: 40 });
-  await h.latestAsk('RESIZE').answer({ terminalId: 't-1', cols: 80, rows: 24 });
-  const held = () => h.read().data.terminals[0];
-  expect(held()).toMatchObject({ cols: 80, rows: 24 });
-
-  // A fit that took is answered with nothing, and changes nothing
-  h.send({ type: 'terminal.RESIZE', terminalId: 't-1', cols: 100, rows: 30 });
-  await h.latestAsk('RESIZE').answer(null);
-  expect(held()).toMatchObject({ cols: 80, rows: 24 });
-});

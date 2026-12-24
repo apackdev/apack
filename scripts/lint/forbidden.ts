@@ -19,8 +19,6 @@ const importOf = (name: string) => `${IMPORT}[source.value=/^${literally(name)}(
 /** What is one module's to use, for everyone else to reach through it */
 export const reserved = forbids({
   [importOf('elmdb')]: 'Only `@elmdb/ears/database` opens a database: go through it',
-  [importOf('@apackdev/terminal-view')]:
-    'A terminal is drawn through the attachment that `terminal-pool.ts` gives, so what draws it is behind one module',
   ':matches(ImportSpecifier[imported.name="_electron"], MemberExpression[property.name="_electron"])':
     'The fixture starts the app under test: a spec that needs one of its own asks `launchApp` (`@apackdev/tools/testing`)',
   'MemberExpression[property.name="__e2eSystems"]':
@@ -29,6 +27,12 @@ export const reserved = forbids({
     "Electron keeps the last call alone, so a second takes every other scheme's privileges away: add to `PRIVILEGED_SCHEMES`",
   'ImportSpecifier[imported.name="_installProjections"]':
     '`createHostRuntime` installs the projections: a second consumer would move the cursor they share',
+});
+
+/** What draws a terminal, for everything a window shows one in */
+export const terminalView = forbids({
+  [importOf('@apackdev/terminal-view')]:
+    'A terminal is drawn through the attachment that `terminal-pool.ts` gives, so what draws it is behind one module',
 });
 
 /** Which packages a process loads once, for what bundles packs and what loads them */

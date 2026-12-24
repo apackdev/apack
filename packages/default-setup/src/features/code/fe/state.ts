@@ -411,7 +411,6 @@ const codeState = state<CodeShape, CodeEvent>()({
     'terminal.TITLED': toTerminal,
     'terminal.CLOSED': toTerminal,
     'terminal.CRASHED': toTerminal,
-    'terminal.RESIZED': toTerminal,
     'terminal.RESTARTED': toTerminal,
     'terminal.RENAMED': toTerminal,
     'terminal.CWD_CHANGED': toTerminal,

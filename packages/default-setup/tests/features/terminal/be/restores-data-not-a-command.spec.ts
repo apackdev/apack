@@ -15,7 +15,7 @@ import { defaultShell } from '#features/terminal/be/known-shells.ts';
 /** A row as something that is not this app might have left it */
 function writeATerminalRow(shell: string, cwd: string) {
   const id = newId('Terminal');
-  terminalCommands.create({ id, title: 'restored', shell, cwd, cols: 80, rows: 24 });
+  terminalCommands.create({ id, title: 'restored', shell, cwd });
   return id;
 }
 

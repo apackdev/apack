@@ -10,54 +10,31 @@
 import { mockService } from '@apackdev/tools/testing/harness';
 import type {
   ProgramStatusRecord,
-  TerminalCellSize,
-  TerminalColors,
+  TerminalCommand,
   TerminalCursorBlink,
   TerminalCursorStyle,
-  TerminalService,
-  TerminalTarget,
   TerminalEvent,
   TerminalListeners,
   TerminalRewind,
+  TerminalService,
   TerminalSession,
+  TerminalSessionOptions,
+  TerminalSessions,
   TerminalSessionSummary,
+  TerminalTarget,
 } from '@apackdev/sdk/services';
-
-/** The options the service was opened with, whole, so a case reads the field it is about */
-export interface OpenOptions {
-  cols: number;
-  rows: number;
-  shell?: string;
-  args?: readonly string[];
-  env?: Record<string, string>;
-  unset?: readonly string[];
-  cwd?: string;
-  colors?: TerminalColors;
-  record?: string;
-  restore?: boolean;
-  images?: boolean;
-  marksKey?: string;
-}
 
 export interface OpenedSession {
   id: string;
   /** The command of the target it was opened on, or `null` for this machine */
   target: readonly string[] | null;
   pid: number;
-  options: OpenOptions;
-  /**
-   * Whether the listeners arrived *with* the open, so there is no moment in which output has nowhere to go. A
-   * service that registers them afterwards hands this `false`.
-   */
-  listenersGivenAtOpen: boolean;
-  /** Whether the session was opened to be sent its bytes, which one a window draws is not */
-  asksForBytes: boolean;
+  /** What the service was opened with, whole, so a case reads the field it is about */
+  options: TerminalSessionOptions;
 }
 
 export interface RecordingBroker {
   readonly opened: readonly OpenedSession[];
-  /** Each resize, with the size of a cell where the caller gave one */
-  readonly resized: ReadonlyArray<{ id: string; cols: number; rows: number; cell?: TerminalCellSize }>;
   readonly written: ReadonlyArray<{ id: string; data: string }>;
   /** The sessions `terminate()` was called on, in order */
   readonly terminated: readonly string[];
@@ -73,6 +50,8 @@ export interface RecordingBroker {
   endShell(id: string, code: number | null, signal?: string | null): void;
   /** The session's program did something that is not on its screen, which its holder is told as it happens */
   happens(id: string, event: TerminalEvent): void;
+  /** This and no more is what the session's programs say they are doing now: its holder is told of each record, and of each that went */
+  programsSay(id: string, records: readonly ProgramStatusRecord[]): void;
   /** The sessions the broker still has: opened and not yet ended */
   readonly live: readonly string[];
   /** The sessions `adopt()` was asked for, in order, whether or not the broker still had them */
@@ -83,7 +62,10 @@ export interface RecordingBroker {
   targetsUnreachable(why: string | undefined): void;
   /** How many times a target was asked for anything while it could not be reached */
   readonly refusedByTarget: number;
-  /** The session's shell reports that a command it started has ended */
+  /** Refuses to look for the nth session it is asked to take up (1-based), as a broker that answers too late does */
+  refuseAdopt(nth: number, why?: string): void;
+  /** The session's shell reports that a command began, or that the one it started has ended */
+  reportsCommandStarted(id: string): void;
   reportsCommandFinished(id: string): void;
   /**
    * Refuses to end a session, as a broker that has gone or lost the socket does.
@@ -93,24 +75,24 @@ export interface RecordingBroker {
    * second chance — there is no later `onExit` to finish the job.
    */
   refuseTerminate(id: string, why?: string): void;
-  /**
-   * Holds the **next** resize of that session until `settleResize`, as a broker a socket away does.
-   *
-   * **Every other call here answers in the same turn, which hides every ordering question.** A real resize
-   * is a round trip, so two decisions about one pty — a window's fit, and a window going — are in flight
-   * together and answer in whatever order the broker gets to them. What that costs when the app writes the
-   * grid on the answer is a `cols`/`rows` that describes a size the pty is not running at.
-   */
-  deferResize(id: string): void;
-  /** Lets a held resize answer */
-  settleResize(id: string): void;
   /** The sessions asked to outlive the app, as `keep()` last left each */
   readonly kept: readonly string[];
-  /** The recordings opened to be looked back through, at the grid each was last drawn at, with every moment each was asked to show */
-  readonly rewound: ReadonlyArray<{ id: string; recording: string; cols: number; rows: number; sought: number[]; closed: boolean }>;
+  /** The recordings opened to be looked back through, with every moment each was asked to show */
+  readonly rewound: ReadonlyArray<{ id: string; recording: string; sought: number[]; closed: boolean }>;
   /** Says a recording does not exist, so opening it is refused */
   refuseRewind(why?: string): void;
 }
+
+/** A command as a shell with a key reports it: when it begins, and when it has succeeded */
+const STARTED: TerminalCommand = {
+  id: 2,
+  command: 'make',
+  cwd: null,
+  startedMs: 1_700_000_000_000,
+  finishedMs: null,
+  outcome: { kind: 'running' },
+};
+const FINISHED: TerminalCommand = { ...STARTED, cwd: '/tmp', finishedMs: 1_700_000_001_000, outcome: { kind: 'exited', code: 0 } };
 
 /**
  * Installs the double. `pidBase` only keeps one spec's pids apart from another's in a failure message; no
@@ -124,20 +106,17 @@ export function recordingBroker({
   beforeOpen?: () => Promise<void> | void;
 } = {}): RecordingBroker {
   const opened: OpenedSession[] = [];
-  const resized: Array<{ id: string; cols: number; rows: number; cell?: TerminalCellSize }> = [];
   const written: Array<{ id: string; data: string }> = [];
   const terminated: string[] = [];
   const cursors: Array<{ id: string; style: TerminalCursorStyle; blink: TerminalCursorBlink }> = [];
   const listening = new Map<string, TerminalListeners>();
   const refusals = new Map<number, string>();
+  const refusedAdoptions = new Map<number, string>();
   const refusedTerminations = new Map<string, string>();
   const statuses = new Map<string, readonly ProgramStatusRecord[]>();
-  /** Sessions whose next resize is held, and what releases each */
-  const deferredResizes = new Map<string, () => void>();
-  const heldResizes = new Map<string, Promise<void>>();
   const live = new Set<string>();
   const kept = new Set<string>();
-  const rewound: Array<{ id: string; recording: string; cols: number; rows: number; sought: number[]; closed: boolean }> = [];
+  const rewound: Array<{ id: string; recording: string; sought: number[]; closed: boolean }> = [];
   let rewindRefusal: string | undefined;
   let unreachable: string | undefined;
   let refusedByTarget = 0;
@@ -154,51 +133,29 @@ export function recordingBroker({
    * One session handle for both routes, because what a holder may do with a session does not depend on how
    * it came to hold it — and because this file's own history is six copies that drifted.
    */
-  const handle = (id: string, handlePid: number | null, target: readonly string[] | null = null, asked?: OpenOptions): TerminalSession => ({
+  const handle = (id: string, target: readonly string[] | null, asked?: TerminalSessionOptions): TerminalSession => ({
     id,
-    // As the broker answers: recorded where a recording was asked for, and unsaid for one taken up again
+    // As the host answers: recorded where a recording was asked for, and unsaid for one taken up again
     recorded: asked === undefined ? null : asked.record !== undefined,
     restored: asked?.restore === true && asked.record !== undefined,
+    kept: kept.has(id),
+    statuses: statuses.get(id) ?? [],
     // As the host names a target to a window: by a key made from its command
     target: target === null ? null : `key:${target.join(' ')}`,
-    pid: handlePid,
+    pid: opened.find((one) => one.id === id)?.pid ?? null,
     write: async (data: string) => {
       written.push({ id, data });
     },
-    resize: async (cols: number, rows: number, cell?: TerminalCellSize) => {
-      resized.push(cell ? { id, cols, rows, cell } : { id, cols, rows });
-      const held = heldResizes.get(id);
-      if (held === undefined) return;
-      heldResizes.delete(id);
-      await held;
-    },
-    facts: async () => ({
-      cwd: null,
-      command: null,
-      running: false,
-      outcome: null,
-      finished: 0,
-      vouched: false,
-      refused: 0,
-      statuses: statuses.get(id) ?? [],
-    }),
     setCursorDefaults: async (style: TerminalCursorStyle, blink: TerminalCursorBlink) => {
       cursors.push({ id, style, blink });
     },
-    pause: async () => {},
-    resume: async () => {},
-    owns: async (pid: number) => pid === handlePid,
-    signal: async () => {},
-    commands: async () => [],
-    commandOutput: async () => null,
     keep: async (keeping: boolean) => {
       if (keeping) kept.add(id);
       else kept.delete(id);
     },
-    // **A signal, as the broker's kill is**, and a signal is not an exit code: `portable-pty` kills with
-    // SIGHUP and the protocol reports that by name with no code at all. A double answering a number here
-    // would let the service decide a close by reading the code — the one thing that cannot work, so a case
-    // would pass while the app marked every closed terminal crashed
+    // **A signal, as the broker's kill is**, and a signal is not an exit code: the end is reported by the
+    // signal's name with no code at all. A double answering a number here would let the service decide a
+    // close by reading the code, so a case would pass while the app marked every closed terminal crashed
     terminate: async () => {
       const refusal = refusedTerminations.get(id);
       // Nothing is recorded and no exit is delivered: a refused kill ended nothing, and the caller has
@@ -209,63 +166,55 @@ export function recordingBroker({
     },
   });
 
-  /** The service for one broker: this machine's, or the one a target's command reaches */
-  const serviceFor = (target: readonly string[] | null): TerminalService => ({
-    open: async (options: OpenOptions, listeners: TerminalListeners) => {
+  /** The sessions of one broker: this machine's, or the one a target's command reaches */
+  const sessionsOf = (target: readonly string[] | null): TerminalSessions => ({
+    open: async (options, listeners) => {
       if (beforeOpen) await beforeOpen();
       reach(target);
       next += 1;
       const refusal = refusals.get(next);
       if (refusal !== undefined) throw new Error(refusal);
       const id = `broker-${next}`;
-      const pid = pidBase + next;
       listening.set(id, listeners);
       live.add(id);
-      opened.push({
-        id,
-        target,
-        pid,
-        options,
-        listenersGivenAtOpen: typeof listeners?.onEvent === 'function',
-        asksForBytes: typeof listeners?.onOutput === 'function',
-      });
-      return handle(id, pid, target, options);
+      opened.push({ id, target, pid: pidBase + next, options });
+      return handle(id, target, options);
     },
 
     /**
      * Takes up a session the broker still has, as a restarted service does.
      *
-     * **Refuses an id it does not know**, which is the case that matters: a full app restart ends every
+     * **Answers `null` for an id it does not know**, which is the case that matters: a full app restart ends every
      * session, so a stored id is stale far more often than not, and a double that answered for any id would
      * let the fall-back to a fresh shell go untested.
      */
-    adopt: async (id: string, listeners: TerminalListeners) => {
+    adopt: async (id, listeners) => {
       reach(target);
       adopted.push(id);
-      if (!live.has(id)) throw new Error(`no session ${id}`);
+      const refusal = refusedAdoptions.get(adopted.length);
+      if (refusal !== undefined) throw new Error(refusal);
+      if (!live.has(id)) return null;
       listening.set(id, listeners);
-      // As the broker does: a pid is answered for a spawn and for nothing else
-      return handle(id, null, target);
+      return handle(id, target);
     },
 
     sessions: async (): Promise<TerminalSessionSummary[]> =>
       (reach(target), [...live]).map((id) => ({
         id,
-        pid: opened.find((one) => one.id === id)?.pid ?? 0,
+        pid: opened.find((one) => one.id === id)?.pid ?? null,
         cols: 80,
         rows: 24,
         kept: kept.has(id),
-        recorded: opened.find((one) => one.id === id)?.options.record !== undefined,
-        title: null,
+        title: '',
         cwd: null,
-        command: null,
-        running: false,
-        statuses: statuses.get(id) ?? [],
       })),
+  });
 
-    rewind: async (recording: string, size: { cols: number; rows: number }): Promise<TerminalRewind> => {
+  const service: TerminalService = {
+    ...sessionsOf(null),
+    rewind: async (recording): Promise<TerminalRewind> => {
       if (rewindRefusal !== undefined) throw new Error(rewindRefusal);
-      const entry = { id: `rewind-${rewound.length + 1}`, recording, ...size, sought: [] as number[], closed: false };
+      const entry = { id: `rewind-${rewound.length + 1}`, recording, sought: [] as number[], closed: false };
       rewound.push(entry);
       return {
         id: entry.id,
@@ -277,29 +226,32 @@ export function recordingBroker({
           entry.sought.push(shown);
           return shown;
         },
-        resize: async (cols: number, rows: number) => {
-          entry.cols = cols;
-          entry.rows = rows;
-        },
         close: async () => {
           entry.closed = true;
         },
       };
     },
+    at: (to: TerminalTarget) => sessionsOf(to.command),
+  };
 
-    at: (to: TerminalTarget) => serviceFor(to.command),
-  });
-
-  mockService('terminal', serviceFor(null));
+  mockService('terminal', service);
 
   const listenersFor = (id: string): TerminalListeners => {
     const found = listening.get(id);
     if (!found) throw new Error(`no session ${id} was opened; these were: ${opened.map((o) => o.id).join(', ') || 'none'}`);
     return found;
   };
+  const happens = (id: string, event: TerminalEvent): void => {
+    // The broker holds what a session's programs say they are doing, and answers it to whoever takes the session up after
+    if (event.kind === 'programStatus' || event.kind === 'programStatusCleared') {
+      const changed = event.kind === 'programStatus' ? event.record.id : event.id;
+      const others = (statuses.get(id) ?? []).filter((one) => one.id !== changed);
+      statuses.set(id, event.kind === 'programStatus' ? [...others, event.record] : others);
+    }
+    listenersFor(id).onEvent?.(event);
+  };
   return {
     opened,
-    resized,
     written,
     terminated,
     adopted,
@@ -319,10 +271,11 @@ export function recordingBroker({
       live.delete(id);
       listenersFor(id).onExit(code, signal);
     },
-    happens: (id, event) => {
-      // The broker holds what a session's programs say they are doing, and answers it to whoever asks after
-      if (event.kind === 'programStatus') statuses.set(id, event.statuses);
-      listenersFor(id).onEvent?.(event);
+    happens,
+    programsSay: (id, records) => {
+      const gone = (statuses.get(id) ?? []).filter((before) => !records.some((record) => record.id === before.id));
+      for (const record of records) happens(id, { kind: 'programStatus', record });
+      for (const before of gone) happens(id, { kind: 'programStatusCleared', id: before.id });
     },
     refuseOpen: (nth, why = 'the broker would not start') => {
       refusals.set(nth, why);
@@ -336,24 +289,10 @@ export function recordingBroker({
     refuseTerminate: (id, why = 'the broker would not end the session') => {
       refusedTerminations.set(id, why);
     },
-    reportsCommandFinished: (id) => {
-      listenersFor(id).onEvent?.({ kind: 'commandFinished', outcome: { kind: 'exited', code: 0 } });
+    refuseAdopt: (nth, why = 'the broker did not answer') => {
+      refusedAdoptions.set(nth, why);
     },
-    deferResize: (id) => {
-      let release = () => {};
-      heldResizes.set(
-        id,
-        new Promise<void>((resolve) => {
-          release = () => {
-            resolve();
-          };
-        }),
-      );
-      deferredResizes.set(id, release);
-    },
-    settleResize: (id) => {
-      deferredResizes.get(id)?.();
-      deferredResizes.delete(id);
-    },
+    reportsCommandStarted: (id) => happens(id, { kind: 'commandStarted', record: STARTED }),
+    reportsCommandFinished: (id) => happens(id, { kind: 'commandFinished', record: FINISHED }),
   };
 }

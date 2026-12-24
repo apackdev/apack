@@ -5,6 +5,7 @@ import { state, system, type AnyEvent } from '@apackdev/state';
 import { fakeSettings, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import { provide as providePackState } from '#generated/fe.ts';
 import type { CodeSettings } from '#features/code/be/types.ts';
+import { fakeStream, settled } from './terminal-view.ts';
 import type { TerminalActivity, TerminalInfo, TerminalRewindView } from '#features/code/fe/features/terminal/state.ts';
 
 /** The ref the code surface runs under, which is what a settings target names it by */
@@ -36,27 +37,31 @@ export interface CodeSurfaceHarness {
   setRewind(rewind: TerminalRewindView | null): Promise<void>;
   selectPanelTerminal(terminalId: string | null): Promise<void>;
   togglePanel(): Promise<void>;
-  /** Vue's queue and the panel's watcher, which attaches a tick after a change */
+  /** Vue's queue, the panel's watcher, which attaches a tick after a change, and the broker's answer for what that shows */
   settle(): Promise<void>;
   /** Unmounts the host alone, which is what a tab switch or a panel drag does to it */
   unmount(): void;
   stop(): void;
 }
 
+/** By terminal, the number of the session it runs in: a terminal that is described again has the one it had */
+const numbers = new Map<string, number>();
+const sessionOf = (id: string): string => {
+  if (!numbers.has(id)) numbers.set(id, numbers.size + 1);
+  return `${numbers.get(id)}-1700000000000`;
+};
+
 /** A terminal, with the fields a host reads */
 export const terminalInfo = (id: TerminalInfo['id'], fields: Partial<TerminalInfo> = {}): TerminalInfo => ({
   // The session a window draws it from, which every running terminal has; a case about one that ended passes none
   id,
-  session: `session-of-${id}`,
+  session: sessionOf(id),
   title: 'zsh',
   pid: 4242,
   shell: '/bin/zsh',
   cwd: '/tmp',
   active: true,
   generation: 1,
-  cols: 80,
-  rows: 24,
-  // The host's number, as a session carries it; a case that cares about the bound passes its own
   submit: '\n',
   ...fields,
 });
@@ -66,8 +71,6 @@ const TERMINAL_EVENT_TYPES = [
   'terminal.CLOSE',
   'terminal.RESTART',
   'terminal.INPUT',
-  'terminal.DETACHED',
-  'terminal.RESIZE',
   'terminal.RENAME',
   'terminal.REFRESH_LIST',
   'terminal.SEEN',
@@ -75,7 +78,6 @@ const TERMINAL_EVENT_TYPES = [
   'terminal.REWIND',
   'terminal.REWIND_SEEK',
   'terminal.REWIND_CLOSE',
-  'terminal.REWIND_RESIZE',
   'terminal.FAILURES_TOLD',
 ] as const;
 
@@ -168,6 +170,7 @@ export function startCodeSurface(options: CodeSurfaceOptions = {}): CodeSurfaceH
   const terminalHandle = sys.child(codeHandle, 'terminal');
 
   const stopRuntime = startFeTestRuntime({
+    terminalViews: fakeStream,
     settings: fakeSettings({
       features: { [CODE_SURFACE]: { confirmTerminalClose: false, terminalScripts: [], ...options.settings } },
     }),
@@ -177,11 +180,12 @@ export function startCodeSurface(options: CodeSurfaceOptions = {}): CodeSurfaceH
   document.body.appendChild(root);
   let app: App | undefined;
 
-  // Three turns: the change, the watcher's own `await nextTick()`, and the render its attach causes
+  // Three ticks: the change, the watcher's own `await nextTick()`, and the render its attach causes
   const settle = async () => {
     await nextTick();
     await nextTick();
     await nextTick();
+    await settled();
   };
 
   return {

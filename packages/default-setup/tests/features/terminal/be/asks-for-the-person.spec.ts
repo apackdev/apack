@@ -22,7 +22,7 @@ beforeEach(async () => {
 
 /** Its programs say that this is what they are doing now, and this alone */
 async function says(...statuses: Partial<ProgramStatusRecord>[]) {
-  terminal.broker.happens(terminal.session, { kind: 'programStatus', statuses: statuses.map(record) });
+  terminal.broker.programsSay(terminal.session, statuses.map(record));
   await running.app!.settle();
 }
 const reasons = () => listed().map(({ reason }) => reason);
