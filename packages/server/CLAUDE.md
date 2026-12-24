@@ -59,6 +59,10 @@ and kept in `app-events.log`.
 
 - It holds the host and the SDK, from their source, and **no pack**. Each pack's backend is loaded from its own `dist`,
   so `npm run build:default-setup` comes before a start by hand and before the specs that run the shipped pack.
+- **What `dependencies` names stays outside it, and goes into the packaged app as it is.** All else that the host and
+  the SDK import is inside. So a package the host takes is named here too when it can't be bundled, as one with native
+  code or with files of its own can't, and gets a line in `TAKEN_UNNAMED`
+  (`packages/internal-repo-checks/tests/unused-dependencies.tree.spec.ts`), since no file here names it.
 - `elmdb` and `@elmdb/ears` stay outside it, so that all of the app has one copy. They are dependencies here because
   that is what puts them into the packaged app, and `msgpackr-extract` for the same reason: the packager leaves out what
   is optional to a dependency's dependency.

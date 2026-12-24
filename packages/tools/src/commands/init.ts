@@ -6,6 +6,7 @@ import * as readline from 'node:readline';
 import { spawnSync } from 'node:child_process';
 import { PACK_FILE } from '@apackdev/host/pack-format';
 import { renderTemplate } from '../templates.ts';
+import { checkoutFor } from '../build/checkout-packages.ts';
 import { cliVersion, findPackRootOrNone, sdkVersion } from '../utils';
 import { entityOf, isFreeName, writeFeature } from './add/feature-files.ts';
 import { toCamelCase, toLabel, validateName } from './add/write';
@@ -259,6 +260,10 @@ export async function init(args: string[]) {
   });
   writeFeature(dir, { id: feature, label: toLabel(name), description: 'A list to add to, which is what this pack starts as.' });
 
+  // In a checkout of apack the packages are there already. Anywhere else `npm install` brings them, and generates then
+  const inCheckout = checkoutFor(dir) !== undefined;
+  if (inCheckout) await (await import('../build/codegen.ts')).regenerateAfterScaffold(dir);
+
   console.log(`\nCreated pack "${name}" at ./${name}/`);
   console.log(`\nWhere to start:`);
   console.log(`  ${PACK_FILE}: what the pack is made of`);
@@ -266,9 +271,11 @@ export async function init(args: string[]) {
   console.log(`  src/features/${feature}/page.vue: that feature's page`);
   console.log(`\nNext steps:`);
   console.log(`  cd ${name}`);
-  const upgrade = npmUpgradeStep();
-  if (upgrade) console.log(`  ${upgrade}`);
-  console.log(`  npm install`);
+  if (!inCheckout) {
+    const upgrade = npmUpgradeStep();
+    if (upgrade) console.log(`  ${upgrade}`);
+    console.log(`  npm install`);
+  }
   console.log(`  npm test`);
   console.log(`  apack pack add feature <name> --description "What the feature does"`);
   console.log(`  apack pack build`);

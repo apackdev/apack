@@ -62,7 +62,7 @@ pack that a build would refuse is refused here, with all that is wrong with it.
 | `app.system(id)` | A running system: `read()` and `send(event)` |
 | `app.runFlow(flow, { trigger?, payload? })` | Runs one trigger of a flow, by the flow's id or the flow itself, and answers the whole run once it ended, a failed one too. It needs the system `default-setup/flows` |
 | `app.settle()` | Until nothing is queued any more |
-| `startShell({ surfaces, isMain?, prompts?, catalog?, … })` | The window's shell with this pack's surface machines, over the same bus. Without `isMain` it is a window that a surface was popped out into. `fakePrompts` answers what they ask a person. In jsdom a surface's commands, which the pack's definition has, run by their keys |
+| `startShell({ surfaces, isMain?, prompts?, catalog?, … })` | The window's shell with this pack's surface machines, over the same bus. Without `isMain` it is a window that a surface was popped out into. `fakePrompts` answers what they ask a person. In jsdom a surface's commands, which the pack's definition has, run by their keys, and its page is drawn with `mount` of `@apackdev/sdk/testing/fe` |
 | `mockService(name, members)`, `mockInference(reply)` | Stands in for what code reaches through `services`, or for the models, for one test and only inside it. A module that another imports isn't reached |
 | `registerPack(pack, { packDir? })`, `unregisterPack(id)` | Another pack beside this one, as `definePack({ … })` answers it |
 | `getTestSettings()`, `addTestSecret(provider, label)`, `testMediaPath(id?)`, `manualClock()` | What a person has set, a key, where media lands, time that a test moves |
@@ -79,7 +79,7 @@ sources.
 
 | Of `app` | |
 |---|---|
-| `navigate(surface)`, `openSettings(page)` | Opens it, once the window has it, and waits until it is drawn. A surface that never comes is reported with those there are |
+| `navigate(surface)`, `openSettings(page)` | Opens it, once the window has it, and waits until it is drawn. A surface that never comes is reported with those there are. The page of a feature's settings is `{ kind: 'feature', featureRef: '<packId>/<featureId>' }` |
 | `ask(feature, name, args?)` | Asks as a window does. Answers with the `Outcome` |
 | `send(system, event)` | Tells a system something, and resolves once it was handled |
 | `sendEvent(event)`, `getState()`, `getContext()` | The shell itself |
@@ -99,7 +99,8 @@ A surface or a system is named as the pack's own code names it: its own by id, a
 - The app's output is in `app-<worker>.log` beside the test's results; a failed launch quotes the lines that matter.
 - `APACK_HOST_ROOT` and `APACK_HOST_EXECUTABLE` say which app is tested, else the checkout this comes from.
   `E2E_DATA_DIR` takes a data dir the caller keeps (one worker then), `E2E_SCREENSHOT_DIR` and `E2E_REPORT_DIR` where
-  those go, and `DEBUG_E2E=1` prints the app's output as it comes.
+  those go, and `DEBUG_E2E=1` prints the app's output as it comes. `apack pack test` takes no such folder from
+  outside: a pack's pictures are in its `.apack/tests/screenshots`.
 
 ## A session on an app that is open
 

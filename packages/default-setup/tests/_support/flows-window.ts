@@ -6,7 +6,7 @@ import { resolveName } from '@apackdev/sdk/define';
 import { byRole, fakePrompts, mount, settle } from '@apackdev/sdk/testing/fe';
 import { startApp, startShell } from '@apackdev/tools/testing/harness';
 import { vi } from 'vitest';
-import { shallowRef, type Component } from 'vue';
+import { shallowRef } from 'vue';
 
 vi.mock('@apackdev/ui/design/CodeEditor', () => import('./code-editor.ts'));
 vi.mock('@apackdev/ui/design/DiffEditor', () => import('./diff-editor.ts'));
@@ -28,7 +28,7 @@ export async function openPage(feature: keyof typeof PAGES, answers: Answers = {
   const app = await startApp({ systems: ['flows'] });
   const prompts = fakePrompts(answers);
   const shell = await startShell({ surfaces: { [feature]: surface }, prompts });
-  const root = await mount(surface.canvas as Component);
+  const root = await mount(surface.canvas);
   return { app, shell, prompts, root };
 }
 

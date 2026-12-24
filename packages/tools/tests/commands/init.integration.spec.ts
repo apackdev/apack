@@ -5,6 +5,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { packFixture } from '@apackdev/sdk/testing/pack-fixture';
+import { REPO_ROOT } from '@apackdev/host/build/packages-built';
 import { openDefinition } from '../../src/commands/add/definition.ts';
 import { callCli } from '../_support/pack-builds.ts';
 
@@ -47,10 +48,20 @@ it('scaffolds a pack with a feature to start from, before anything is installed'
   expect([said('id'), said('name'), said('features')]).toEqual(["'test-pack'", "'Test Pack'", '{ testPack }']);
   expect(JSON.parse(read(pack, 'package.json'))).toMatchObject({ name: '@apack-pack/test-pack', version: '0.1.0' });
   expect(output).toContain('Created pack "test-pack" at ./test-pack/');
+  expect(output).toContain('npm install');
 
   const again = await callCli(parent, 'init', ['test-pack']);
   expect(again.code).toBe(1);
   expect(again.output).toContain('Directory "test-pack" already exists');
+});
+
+it('has nothing to install for a pack in a checkout, whose packages are there, and generates at once', async () => {
+  const folder = path.join(parent, 'in-a-checkout');
+  fs.mkdirSync(folder);
+  fs.symlinkSync(path.join(REPO_ROOT, 'node_modules'), path.join(folder, 'node_modules'), 'dir');
+  const output = await init(folder, 'test-pack');
+  expect(missing(path.join(folder, 'test-pack'), ['src/__generated__/ears.ts', 'src/__generated__/fe.ts'])).toEqual([]);
+  expect(output).not.toContain('npm install');
 });
 
 it('gives a pack the part of the test setup it lacks, once', async () => {
