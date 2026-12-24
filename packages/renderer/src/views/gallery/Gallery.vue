@@ -7,7 +7,8 @@
       </nav>
       <Segmented label="Theme" hide-label size="sm" :model-value="theme" :options="THEMES" @update:model-value="draw" />
     </header>
-    <main class="mx-auto flex max-w-6xl flex-col gap-12 px-6 py-8">
+    <!-- Isolated, so that what lies over an example's own content still goes under the header -->
+    <main class="isolate mx-auto flex max-w-6xl flex-col gap-12 px-6 py-8">
       <section v-for="{ id, name, part } in PARTS" :id="id" :key="id" :aria-labelledby="`${id}-name`" class="scroll-mt-16">
         <h2 :id="`${id}-name`" class="mb-4 text-lg font-medium">{{ name }}</h2>
         <div class="grid grid-cols-2 items-start gap-4"><component :is="part" /></div>
