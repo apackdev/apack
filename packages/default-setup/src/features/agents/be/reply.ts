@@ -9,6 +9,7 @@ import type { IdOf } from '@apackdev/sdk/define';
 import { chatCommands, chatQueries } from '#features/threads/be/repository/index.ts';
 import * as chat from '#features/threads/be/services/chat.ts';
 import type { ToolActivityEntry } from '#features/threads/be/types.ts';
+import { shortened } from '#features/threads/one-line.ts';
 import type { Message } from '#features/threads/entities.ts';
 import type { ToolUse, TurnEnd } from './provider.ts';
 import { changeTurn } from './repository.ts';
@@ -27,7 +28,7 @@ export interface Reply {
   use(id: string, use: Partial<ToolUse>): void;
   /** Completes the message, for the user is asked something: what comes after goes in one below */
   pause(): void;
-  /** The user answered: a tool that waited for it runs */
+  /** Nothing is asked any more: a tool that waited for the answer runs */
   goOn(): void;
   /** Completes all of it, with why the turn failed where it did */
   end(how: TurnEnd): void;
@@ -42,6 +43,8 @@ export function createReply(turn: Turn): Reply {
   let message: MessageWriter | undefined;
   /** The tools of each message so far, the last message's last */
   const tools: ToolWriter[] = [];
+  /** Whether the user is asked something */
+  let waits = false;
 
   const current = () => (message ??= createMessageWriter(addMessage(turn, '')));
   const say = (delta: string, part: string) => {
@@ -58,7 +61,7 @@ export function createReply(turn: Turn): Reply {
       if (held) {
         held.write(id, use);
         // One the user was asked about, whose message was complete by then
-        if (held.messageId !== message?.id) held.settle();
+        if (held.messageId !== message?.id) held.settle(waits);
         return;
       }
       const { id: messageId, thinking } = current();
@@ -69,9 +72,13 @@ export function createReply(turn: Turn): Reply {
     pause() {
       message?.end();
       message = undefined;
-      tools.at(-1)?.settle({ waiting: true });
+      waits = true;
+      tools.at(-1)?.settle(waits);
     },
-    goOn: () => tools.at(-1)?.settle(),
+    goOn() {
+      waits = false;
+      tools.at(-1)?.settle(waits);
+    },
     end(how) {
       if (how.outcome === 'failed') say(`⚠️ ${how.error}`, 'error');
       message?.end();
@@ -94,7 +101,7 @@ export function completeMessages(messages: readonly Message[], outcome: TurnEnd[
       if (type === 'request' && !props.closed) closeRequest({ messageId, blockId });
       if (type === 'thinking' && props.state === 'streaming') {
         chatCommands.compactMessageBlock({ blockId });
-        chatCommands.changeBlockProps({ blockId, props: { label: 'Thought', state: 'done' } });
+        chatCommands.changeBlockProps({ blockId, props: { state: 'done' } });
       }
       if (type !== 'tool-activity') continue;
       const entries = props.entries as ToolActivityEntry[];
@@ -162,31 +169,31 @@ function createThinkingWriter(messageId: IdOf) {
   let block: IdOf | undefined;
   /** When the stretch it is in began */
   let since: number | undefined;
-  let thoughtFor = 0;
-  /** The time the row's label says it took, once it says so */
-  let saidFor: number | undefined;
+  let durationMs = 0;
+  /** How long it took as the row has it, once it has that */
+  let keptMs: number | undefined;
 
   const text = createGrowingText({
     feed: (at, more) => block && chat.streamText({ messageId, blockId: block, at, text: more }),
     keep: (at, more) => block && chat.appendMessageBlockText(block, at, more),
   });
 
-  /** Writes the block whole, which is for when it appears and when its label changes */
+  /** Writes the block whole, which is for when it appears and when it says something else of itself */
   const write = () => {
-    const thinking = since !== undefined;
-    if (!thinking) saidFor = thoughtFor;
-    const label = thinking ? 'Thinking' : `Thought for ${formatDuration(thoughtFor)}`;
-    const props = { content: text.all, label, state: thinking ? 'streaming' : 'done', defaultOpen: false };
+    const isThinking = since !== undefined;
+    if (!isThinking) keptMs = durationMs;
+    const stands = isThinking ? { state: 'streaming' } : { state: 'done', durationMs };
+    const props = { content: text.all, ...stands, defaultOpen: false };
     block = chat.updateMessageBlock(messageId, { type: 'thinking', props }, block);
     text.isWritten();
   };
 
-  /** Ends the stretch it is in. The label says how long it took from the first one on, and all of it once it is over */
+  /** Ends the stretch it is in. The block says how long the first one took, and how long all of them did once it is over */
   const close = () => {
     if (since === undefined) return;
-    thoughtFor += Date.now() - since;
+    durationMs += Date.now() - since;
     since = undefined;
-    if (saidFor === undefined) write();
+    if (keptMs === undefined) write();
     else text.flush();
     if (block) chat.streamText({ messageId, blockId: block, at: text.all.length, text: '', done: true });
   };
@@ -201,7 +208,7 @@ function createThinkingWriter(messageId: IdOf) {
     end() {
       close();
       text.stop();
-      if (saidFor !== undefined && saidFor !== thoughtFor) write();
+      if (keptMs !== undefined && keptMs !== durationMs) write();
     },
     drop: () => void text.stop(),
   };
@@ -229,9 +236,9 @@ function createToolWriter(messageId: IdOf, planning: boolean) {
     messageId,
     write,
     has: (id: string) => uses.has(id),
-    /** Says how its tools stand, no more of them coming. One that waits for the user is not at work */
-    settle({ waiting = false } = {}) {
-      if (some('running') && !waiting) change({ state: 'streaming' });
+    /** Says how its tools stand, no more of them coming: one that isn't over is at work, or `waits` for the user */
+    settle(waits: boolean) {
+      if (some('running')) change({ state: waits ? 'waiting' : 'streaming' });
       else change({ state: some('error') ? 'error' : 'done' });
     },
     end(outcome: TurnEnd['outcome']) {
@@ -304,13 +311,4 @@ function paragraphAfter(text: string): string {
 }
 
 /** The start of what a tool gave, in a line */
-function summaryOf(output: string | undefined): string | undefined {
-  const line = output?.trim();
-  if (!line) return undefined;
-  return line.length > 120 ? `${line.slice(0, 117)}…` : line;
-}
-
-export function formatDuration(ms: number): string {
-  if (ms < 60_000) return `${(ms / 1000).toFixed(1)}s`;
-  return `${Math.floor(ms / 60_000)}m ${Math.round((ms % 60_000) / 1000)}s`;
-}
+const summaryOf = (output = ''): string | undefined => shortened(output.trim(), 120) || undefined;

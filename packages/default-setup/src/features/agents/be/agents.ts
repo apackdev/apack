@@ -4,10 +4,10 @@ import type { CommandScope } from '@apackdev/sdk/framework';
 import { query, transact, write } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { chatCommands, threadCommands } from '#features/threads/be/repository/index.ts';
-import { inOneLine } from '#features/threads/one-line.ts';
+import { inOneLine, shortened } from '#features/threads/one-line.ts';
 import { settingsOf } from '#generated/settings.ts';
 import type { MessageReferences } from '#features/threads/be/types.ts';
-import { agentOfNewThreads } from './defaults.ts';
+import { agentOfNewThreads, plansNext } from './defaults.ts';
 import { changePlan, headingOf } from './plans.ts';
 import { PROVIDERS, providerOf } from './providers/index.ts';
 import {
@@ -58,7 +58,7 @@ export interface Sent {
 export type Refusing<Kinds extends string> = Pick<CommandScope<Kinds>, 'refuse'>;
 
 /** What a thread is called that begins with `text`, which is Markdown */
-export const topicFrom = (text: string): string => inOneLine(text).slice(0, 40).trim() || 'New Thread';
+export const topicFrom = (text: string): string => shortened(inOneLine(text), 40) || 'New Thread';
 
 /** A thread, and its session with the agent it talks to from now on */
 export interface Place {
@@ -77,11 +77,11 @@ export function placeFor(
   said: string,
   { refuse }: Refusing<'gone' | 'no-agent'>,
 ): Place {
-  const found = threadId && query.ids(threadId).ofType('Thread').pickOne(['agent', 'plan']);
+  const found = threadId ? query.ids(threadId).ofType('Thread').pickOne(['agent', 'plan']) : undefined;
   if (threadId && !found) throw refuse('gone', 'That thread was deleted');
-  const provider = agent ?? (found ? found.agent : undefined) ?? agentOfNewThreads().id;
+  const provider = agent ?? found?.agent ?? agentOfNewThreads().id;
   if (!PROVIDERS.some(({ id }) => id === provider)) throw refuse('no-agent', `There is no agent "${provider}". Choose another one`);
-  const plans = plan ?? (found ? found.plan : undefined) ?? settingsOf('agents').get().plansFirst;
+  const plans = plan ?? plansNext(found);
 
   const thread = threadId ?? threadCommands.create({ topic: topicFrom(said), instructions: '' }).id;
   if (!threadId) threadCommands.markAsVisited(thread);

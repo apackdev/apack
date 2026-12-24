@@ -5,6 +5,7 @@ import type { Readable } from 'node:stream';
 import { withoutAppProcessEnv } from '@apackdev/sdk/env';
 import { createLogger } from '@apackdev/sdk/logger';
 import { processWork, runProcess, workSignal, type WorkReading } from '@apackdev/sdk/progress';
+import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { decodeNdjson, encodeNdjsonLine } from '#features/code/be/utils/ndjson.ts';
 import { programOf, type AgentIdentity } from './programs.ts';
 import { createStderrTail } from './stderr-tail.ts';
@@ -168,7 +169,7 @@ export class AgentNotFound extends Error {
 
   constructor({ name, program: { install } }: AgentIdentity, program: string, cause: Error) {
     const where = `${name} was not found at "${program}"`;
-    super(`${where}. Install it with \`${install}\`, or set its path in Settings`, { cause });
+    super(`${where}. Install it with \`${install}\`, or set its path in Settings.`, { cause });
     this.where = where;
   }
 }
@@ -178,6 +179,28 @@ function notStarted(agent: AgentIdentity, at: { program: string; cwd?: string },
   // A folder that is gone reads as the program not being there
   if (at.cwd !== undefined && !fs.existsSync(at.cwd)) return new Error(`The folder ${at.cwd} is not there any more`, { cause: error });
   return code === 'ENOENT' || code === 'EACCES' ? new AgentNotFound(agent, at.program, error) : error;
+}
+
+/**
+ * Has `hear` take each line an agent says, until it is gone. One that it fails on, as it may on what another version of the
+ * agent writes, is noted and passed over: a line is no reason to lose all that comes after it.
+ */
+export async function hearLines<Line>(
+  agent: AgentIdentity,
+  { lines }: Pick<AgentProcess, 'lines'>,
+  hear: (line: Line) => void,
+): Promise<void> {
+  for await (const line of lines) {
+    try {
+      hear(line as Line);
+    } catch (error) {
+      logger.warn('a line of an agent could not be read', {
+        agent: agent.id,
+        line: JSON.stringify(line).slice(0, 200),
+        error: errorMessage(error),
+      });
+    }
+  }
 }
 
 /** The values of a stream of JSON lines. A line that is none is noted and passed over */

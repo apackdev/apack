@@ -5,6 +5,7 @@ import * as path from 'node:path';
 import { decodeNdjson } from '#features/code/be/utils/ndjson.ts';
 import { eachAtMost } from '../../at-most.ts';
 import type { SessionAt, SessionSummary, SessionTranscript } from '../../provider.ts';
+import { nameFrom } from '../../session-name.ts';
 import { configFolder } from './program.ts';
 import { textOf } from './tools.ts';
 
@@ -25,7 +26,6 @@ interface SessionLine {
 
 /** How much of a file's start and end is looked through for its title, which the CLI writes again as it goes */
 const TITLE_BYTES = 4096;
-const TITLE_LENGTH = 60;
 
 /** What a session is found by */
 type SessionPlace = Pick<SessionAt, 'ref' | 'cwd'>;
@@ -161,7 +161,7 @@ async function summaryOf({ ref, path: file, size, updatedAt }: SessionFile): Pro
   let title = await titleIn(file, size);
   for await (const line of linesOf(file)) {
     cwd ??= line.cwd;
-    if (line.type === 'user' && !line.isMeta) title ||= textOf(line.message?.content).slice(0, TITLE_LENGTH);
+    if (line.type === 'user' && !line.isMeta) title ||= nameFrom(textOf(line.message?.content));
     if (cwd && title) break;
   }
   return { ref, title: title || `Session ${ref.slice(0, 8)}`, cwd, updatedAt };

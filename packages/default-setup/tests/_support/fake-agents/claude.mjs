@@ -160,14 +160,11 @@ function converse() {
     }
   }
 
-  /** Asks the app whether a tool may be used, and gives its answer; none where the turn is stopped, or `takenBack` aborts */
-  function permission(tool, input, toolUseId, takenBack) {
+  /** Asks the app for something, such as whether a tool may be used, and gives its answer; none where it gave none, the
+   *  turn is stopped or `takenBack` aborts */
+  function ask(request, takenBack) {
     const requestId = randomUUID();
-    emit({
-      type: 'control_request',
-      request_id: requestId,
-      request: { subtype: 'can_use_tool', tool_name: tool, input, tool_use_id: toolUseId },
-    });
+    emit({ type: 'control_request', request_id: requestId, request });
     return new Promise((resolve) => {
       asked.set(requestId, resolve);
       AbortSignal.any([stop.signal, ...(takenBack ? [takenBack] : [])]).addEventListener('abort', () => {
@@ -272,7 +269,8 @@ function converse() {
       stream({ type: 'content_block_stop', index: 0 });
       assistant({ type: 'tool_use', id: toolUseId, name: tool, input });
       end();
-      const verdict = asks ? await permission(tool, input, toolUseId, takenBack) : { behavior: 'allow', updatedInput: input };
+      const request = { subtype: 'can_use_tool', tool_name: tool, input, tool_use_id: toolUseId };
+      const verdict = asks ? await ask(request, takenBack) : { behavior: 'allow', updatedInput: input };
       if (!verdict) return undefined;
       const answered = (output, isError) => {
         const block = { type: 'tool_result', tool_use_id: toolUseId, content: output, ...(isError && { is_error: true }) };
@@ -357,6 +355,11 @@ function converse() {
             break;
           case 'rules':
             await write('text', `My rules: ${option('--append-system-prompt') ?? 'none'}`);
+            break;
+          case 'mumble':
+            emit(null);
+            stream();
+            await ask();
             break;
           case 'fail':
             throw new TurnFailed(said);

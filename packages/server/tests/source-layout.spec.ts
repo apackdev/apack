@@ -17,8 +17,8 @@ const SRC = path.resolve(__dirname, '..', 'src');
 /** The jobs this package does, one folder each */
 const JOBS = ['adapters', 'boot', 'runtime', 'transport'];
 
-/** What may sit at the root of src/: the entry node runs, and the types entry */
-const ROOT_FILES = ['server.ts', 'types.ts'];
+/** What may sit at the root of src/: the entry node runs */
+const ROOT_FILES = ['server.ts'];
 
 /**
  * **Every read of the tree goes through a guard**, because each case below filters it for offenders and
@@ -44,13 +44,13 @@ describe('packages/server/src', () => {
     expect(folders, 'app runtime belongs in @apackdev/host; a new folder here is a new job').toEqual(JOBS);
   });
 
-  it('keeps at its root only the entry and the types entry', () => {
+  it('keeps at its root only the entry', () => {
     const files = entries()
       .filter((e) => e.isFile())
       .map((e) => e.name)
       .sort();
 
-    expect(files).toEqual([...ROOT_FILES].sort());
+    expect(files).toEqual(ROOT_FILES);
   });
 
   it('names no folder for a layer, at any depth', () => {

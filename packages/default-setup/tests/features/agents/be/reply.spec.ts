@@ -3,7 +3,7 @@
 // On a clock the spec moves, since the subject is what happens when. What is written is read back from the store.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { testRootEvents } from '@apackdev/sdk/testing';
-import { completeLeftReply, createReply, formatDuration, type Reply } from '#features/agents/be/reply.ts';
+import { completeLeftReply, createReply, type Reply } from '#features/agents/be/reply.ts';
 import { addSession, addTurn, turnById } from '#features/agents/be/repository.ts';
 import { createSummary } from '#features/agents/be/summary.ts';
 import type { Turn } from '#features/agents/entities.ts';
@@ -141,17 +141,17 @@ describe('what it says', () => {
 describe('what it thinks', () => {
   it('is there at once, and is timed over every stretch of it', () => {
     reply.think('First.', 'a');
-    expect(blockOf('thinking').props).toMatchObject({ content: 'First.', label: 'Thinking', state: 'streaming' });
+    expect(blockOf('thinking').props).toMatchObject({ content: 'First.', state: 'streaming' });
     vi.advanceTimersByTime(2000);
     reply.say('Well', 'b');
-    expect(blockOf('thinking').props).toMatchObject({ label: 'Thought for 2.0s', state: 'done' });
+    expect(blockOf('thinking').props).toMatchObject({ state: 'done', durationMs: 2000 });
     vi.advanceTimersByTime(60_000);
 
     reply.think('Then more.', 'c');
     vi.advanceTimersByTime(3000);
     reply.end({ outcome: 'done' });
     expect(messages()).toHaveLength(1);
-    expect(blockOf('thinking').props).toMatchObject({ content: 'First.\n\nThen more.', label: 'Thought for 5.0s', state: 'done' });
+    expect(blockOf('thinking').props).toMatchObject({ content: 'First.\n\nThen more.', state: 'done', durationMs: 5000 });
     // The first of it came with the block, and the windows were sent the rest
     const sent = fed.filter(({ blockId, text }) => blockId && text);
     expect(sent.map(({ at, text }) => [at, text])).toEqual([[6, '\n\nThen more.']]);
@@ -179,7 +179,7 @@ describe('the tools it uses', () => {
     const { id } = messages().at(-1)!;
     const [entry] = chatQueries.blocksForCopy(id)[0].props.entries as Array<Record<string, unknown>>;
     expect(entry).toMatchObject({ kind: 'run', summary: 'make', details: { input: { command: 'make' }, error: 'x'.repeat(200) } });
-    expect(entry.outputSummary).toBe(`${'x'.repeat(117)}…`);
+    expect(entry.outputSummary).toBe(`${'x'.repeat(119)}…`);
   });
 
   it.each([
@@ -193,15 +193,18 @@ describe('the tools it uses', () => {
     expect(blockOf('tool-activity').props.state).toBe(state);
   });
 
-  it('are at work while one runs, and not while it waits for the user', () => {
+  it('are at work while one runs, and wait while the user is asked something', () => {
     const state = () => blockOf('tool-activity', messages()[0]).props.state;
-    reply.use('1', { tool: 'Bash', summary: 'make', status: 'running' });
+    reply.use('1', { tool: 'Read', summary: 'a.txt', status: 'running' });
+    reply.use('2', { tool: 'Bash', summary: 'make', status: 'running' });
     expect(state()).toBe('streaming');
     reply.pause();
-    expect(state()).toBe('done');
+    expect(state()).toBe('waiting');
+    reply.use('1', { status: 'ok' });
+    expect(state(), 'the other one is not over').toBe('waiting');
     reply.goOn();
     expect(state()).toBe('streaming');
-    reply.use('1', { status: 'ok' });
+    reply.use('2', { status: 'ok' });
     expect(state()).toBe('done');
     expect(messages()).toHaveLength(1);
   });
@@ -336,9 +339,3 @@ describe('what a session is shortened to', () => {
     expect(messages()[0].compacted).toBeUndefined();
   });
 });
-
-it.each([
-  [900, '0.9s'],
-  [59_900, '59.9s'],
-  [125_000, '2m 5s'],
-])('says %i ms as %s', (ms, said) => expect(formatDuration(ms)).toBe(said));

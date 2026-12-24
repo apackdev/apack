@@ -5,6 +5,7 @@ import { query } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { namesOfAttached } from './references.ts';
 import { turnsOf } from './repository.ts';
+import { USER_SAYS } from './session-name.ts';
 import type { AgentSession, Turn } from '../entities.ts';
 
 interface Line {
@@ -22,13 +23,13 @@ export function toldBefore(turn: Turn, session: AgentSession): { unheard?: strin
   const history = [
     'You go on with a conversation the user had before. What was said in it:',
     transcriptOf(lines),
-    'Go on from where it was left. The user now says:',
+    `Go on from where it was left. ${USER_SAYS}`,
   ].join('\n\n');
   const unheard = session.ref === undefined ? [] : unheardBy(session.id, lines);
   if (unheard.length === 0) return { history };
   return {
     history,
-    unheard: ['Since you last answered, this was said here without you:', transcriptOf(unheard), 'The user now says:'].join('\n\n'),
+    unheard: ['Since you last answered, this was said here without you:', transcriptOf(unheard), USER_SAYS].join('\n\n'),
   };
 }
 

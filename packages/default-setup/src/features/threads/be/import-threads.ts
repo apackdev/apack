@@ -26,7 +26,7 @@ export function importThreads(folder: string): { created: number; errors: string
       if (untypedQuery.withTrashed.ids(thread.id as IdOf).exists()) {
         errors.push(`"${thread.topic}" is here already, and was left as it is`);
       } else {
-        // One that can not be taken in to its end is not there in part
+        // One that can't be taken in to its end is not there in part
         errors.push(...transact(() => takeIn(thread, folder)));
         cameIn.add(thread.id);
       }
@@ -52,7 +52,7 @@ function readThreads(folder: string): { threads: ExportedThread[] } | { error: s
   try {
     read = JSON.parse(fs.readFileSync(file, 'utf8'));
   } catch (error) {
-    return { error: `${EXPORT_FILE} can not be read: ${errorMessage(error)}` };
+    return { error: `${EXPORT_FILE} can't be read: ${errorMessage(error)}` };
   }
   if (!Array.isArray(read?.threads) || read.threads.some((thread) => typeof thread?.topic !== 'string')) {
     return { error: `${EXPORT_FILE} has no threads in it` };

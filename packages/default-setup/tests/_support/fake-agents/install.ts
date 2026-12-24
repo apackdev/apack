@@ -24,6 +24,8 @@ export interface FakeAgents {
   journal(): JournalEntry[];
   /** Lets every `wait <name>` step go on, in the turns there are and the ones to come */
   release(name: string): void;
+  /** Has the ones to come wait again, once `release` has let them go on */
+  hold(name: string): void;
   /** Has the Codex app server take until `release('start')` to answer as it starts */
   startSlowly(): void;
   /** What a one-shot is answered with from here on */
@@ -53,6 +55,7 @@ export function installFakeAgents(directory: string): FakeAgents {
             .map((line) => JSON.parse(line) as JournalEntry)
         : [],
     release: (name) => fs.writeFileSync(path.join(directory, 'released', name), ''),
+    hold: (name) => fs.rmSync(path.join(directory, 'released', name)),
     startSlowly: () => fs.writeFileSync(path.join(directory, 'slow-start'), ''),
     answerOneShotsWith: (answer) => fs.writeFileSync(path.join(directory, 'one-shot-answer'), answer),
     signOut: () => fs.writeFileSync(path.join(directory, 'signed-out'), ''),
