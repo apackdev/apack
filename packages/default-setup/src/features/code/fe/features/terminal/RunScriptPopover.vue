@@ -74,7 +74,7 @@ import ReorderList from '@apackdev/ui/design/ReorderList';
 import RowButton from '@apackdev/ui/design/RowButton';
 import TextField from '@apackdev/ui/design/TextField';
 import Tooltip from '@apackdev/ui/design/Tooltip';
-import type { TerminalScript } from '../../../be/types.ts';
+import type { TerminalScript } from '#features/terminal/be/types.ts';
 
 /** The commands the person saved to run in a terminal, and where they write them */
 const props = defineProps<{

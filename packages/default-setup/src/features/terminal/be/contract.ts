@@ -9,9 +9,7 @@ export type IncomingTerminalEvents =
   | { type: 'INPUT'; terminalId: string; data: string }
   /** The person is looking at that terminal: what its programs have said they finished or failed at is seen */
   | { type: 'STATUS_SEEN'; terminalId: string }
-  | { type: 'REWIND_CLOSE'; session: string }
-  /** The Code feature's settings changed, which are the terminals' too: a live terminal keeps the cursor it was given until it is told */
-  | { type: 'SETTINGS_CHANGED' };
+  | { type: 'REWIND_CLOSE'; session: string };
 
 /**
  * What a window asks of the terminals. A terminal that is not there, or a broker that refused, is a failure whoever
@@ -19,7 +17,7 @@ export type IncomingTerminalEvents =
  */
 export type TerminalAsks = {
   /**
-   * `target` is one of the settings' `terminalTargets`, by id: somewhere other than this machine to run it. Without a
+   * `target` is one of the settings' `targets`, by id: somewhere other than this machine to run it. Without a
    * `cwd` it starts in the user's home. Answered with the terminal *you* asked for: its id does not exist until it is
    * created, so nothing the asker sent could identify it. Every window hears `terminal.CREATED` as well, and none of
    * them opens it

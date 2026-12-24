@@ -155,7 +155,7 @@ second protocol. `services.terminal.at({ command })` is the same service for tha
 which broker it is on (`TerminalSession.target`), and a window asks for its stream by that. A window can
 be pointed only at a socket the app made for a target.
 
-Targets are named in the settings (`terminalTargets`), and a terminal on one is opened from the panel's menu. Nothing of this machine's is asked of the far side — no shell, directory, startup file or
+Targets are named in Settings → Terminal, and a terminal on one is opened from the panel's menu. Nothing of this machine's is asked of the far side — no shell, directory, startup file or
 recording — so a terminal on a target has no command marks unless its own shell emits them, and is not
 recorded. The broker's binary has to be installed there; nothing puts it there.
 

@@ -55,12 +55,6 @@ export interface SearchResult {
   matches: SearchMatch[];
 }
 
-export interface TerminalScript {
-  id: string;
-  label: string;
-  command: string;
-}
-
 // Settings types
 export type CodeSettings = Held<typeof settings>;
 

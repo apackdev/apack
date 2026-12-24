@@ -1,14 +1,17 @@
 // Code surface starts its panel children directly via `@apackdev/state` `starts`, so components read and send
 // straight to each child handle and every child ask crosses the surface's system port with full sender identity.
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it } from 'vitest';
 import type { RepositoryChange } from '@apackdev/git';
+import { fakeSettings, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import codeState from '#features/code/fe/state.ts';
 import { startMachine } from '../_support/asks.ts';
 
 let h: ReturnType<typeof startMachine<any, any>> | undefined;
+beforeEach(() => void startFeTestRuntime({ settings: fakeSettings() }));
 afterEach(() => {
   h?.stop();
   h = undefined;
+  stopFeTestRuntime();
 });
 
 /** The code surface over `/work`, showing the pull request panel */

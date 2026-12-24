@@ -75,8 +75,8 @@ describe('the terminals', () => {
     expect(broker.rewound[0]!.closed).toBe(true);
     expect(broker.terminated).toEqual([]);
 
-    // App #2 with restoreTerminals: false starts completely clean (zero leaked terminals, bells from 1 again)
-    settingsOf('code').set({ path: ['restoreTerminals'], value: false });
+    // App #2 with `restore` off starts completely clean (zero leaked terminals, bells from 1 again)
+    settingsOf('terminal').set({ path: ['restore'], value: false });
     const app2 = await startApp({ systems: ['terminal'] });
     await app2.connect();
     const listed2 = await answered<TerminalInfo[]>(app2.ask('terminal', 'LIST', {}, { client: 'c-2' }));
@@ -95,7 +95,7 @@ describe('the terminals', () => {
 
   it('isolates two concurrent terminalSystem instances and preserves plain-JSON snapshots', async () => {
     const broker = recordingBroker({ pidBase: 6200 });
-    settingsOf('code').set({ path: ['restoreTerminals'], value: false });
+    settingsOf('terminal').set({ path: ['restore'], value: false });
 
     const a = createStandaloneSystem();
     const b = createStandaloneSystem();

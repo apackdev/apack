@@ -1,4 +1,4 @@
-// A terminal on a target: somewhere other than this machine, named in the code settings by the command
+// A terminal on a target: somewhere other than this machine, named in their settings by the command
 // that reaches it.
 //
 // The host's service is stood in for, so what is pinned here is what the app decides: that the target's
@@ -25,7 +25,7 @@ const DEVBOX_ARGV = ['ssh', '-p', '2222', 'dev box', 'apack-terminal', 'proxy', 
 async function started(beforeStart?: (broker: ReturnType<typeof recordingBroker>) => Promise<void> | void) {
   fs.rmSync(integrationDirectory(), { recursive: true, force: true });
   const broker = recordingBroker({ pidBase: 8000 });
-  settingsOf('code').set({ path: ['terminalTargets'], value: [DEVBOX] });
+  settingsOf('terminal').set({ path: ['targets'], value: [DEVBOX] });
   await beforeStart?.(broker);
   const app = await startApp({ systems: ['terminal'] });
   await app.connect();

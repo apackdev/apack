@@ -1,5 +1,6 @@
 // A terminal opens in the window that asked for it, and appears in every window's list.
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it } from 'vitest';
+import { fakeSettings, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import { terminalState } from '#features/code/fe/features/terminal/state.ts';
 import { startMachine } from './_support/asks.ts';
 
@@ -12,8 +13,10 @@ function startTerminal() {
   return h;
 }
 
+beforeEach(() => void startFeTestRuntime({ settings: fakeSettings() }));
 afterEach(() => {
   for (const h of running.splice(0)) h.stop();
+  stopFeTestRuntime();
 });
 
 const aTerminal = (id: string) => ({ id, title: id, cwd: '/tmp', submit: '\n' }) as never;
