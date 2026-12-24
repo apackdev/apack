@@ -11,4 +11,4 @@ A pack brings features to apack. Threads, Code, Pages and the others are in the 
 
 **If a pack doesn't run,** the reason is under its name. The other packs run without it.
 
-**Pages that a pack brings** change when the pack is updated, for as long as you leave them alone, and stay when you turn the pack off or remove it. One that you change is yours from then on, and no update touches it. **Reset…** in its menu gives you the pack's text back. One that you delete stays deleted, until you bring it back: open the pack under Settings → Installed packs.
+**Pages that a pack brings** change when the pack is updated, for as long as you leave them alone, and stay when you turn the pack off or remove it. One that you change is yours from then on, and no update touches it. **Reset…** in its menu gives you the pack's text back. One that you delete stays deleted until you restore it: open the pack under Settings → Installed packs.
