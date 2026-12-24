@@ -14,15 +14,18 @@
       <!-- The terminal is as large as this with its padding, so it has none. A ref on the element around it would be bound for
            the first terminal alone, since the menu draws a copy of that one -->
       <div ref="container" class="h-full"></div>
-      <CommandBlocks
-        v-if="listsCommands && shown.commands.length > 0"
-        class="absolute right-2 top-2 z-panel"
-        :commands="shown.commands"
-        :folded="shown.folded"
-        @copy="attachment?.copyCommand($event)"
-        @rerun="attachment?.rerun($event)"
-        @fold="(command, folded) => attachment?.setFolded(command, folded)"
-      />
+      <div class="pointer-events-none absolute inset-x-2 top-2 z-panel flex flex-col items-end gap-1">
+        <TerminalFindBar ref="findBar" class="pointer-events-auto" :shown="shown" :terminal="attachment" />
+        <CommandBlocks
+          v-if="listsCommands && shown.commands.length > 0"
+          class="pointer-events-auto"
+          :commands="shown.commands"
+          :folded="shown.folded"
+          @copy="attachment?.copyCommand($event)"
+          @rerun="attachment?.rerun($event)"
+          @fold="(command, folded) => attachment?.setFolded(command, folded)"
+        />
+      </div>
       <ScrollToBottomFob :visible="!shown.following" @click="attachment?.followOutput()" />
       <TerminalRewind :terminal-info="terminalInfo" />
     </div>
@@ -39,9 +42,10 @@ import { useState } from '#generated/fe.ts';
 import { terminalSpokenOf } from '#features/terminal/terminal-name.ts';
 import { dropShellOf, dropText } from '../../utils/drop-text.ts';
 import { inGroups } from '../../utils/menu-groups.ts';
-import { terminalPool, type TerminalAttachment } from '../../utils/terminal-pool.ts';
+import { FIND_SHORTCUT, terminalPool, type TerminalAttachment } from '../../utils/terminal-pool.ts';
 import CommandBlocks from './CommandBlocks.vue';
 import type { TerminalInfo } from './state.ts';
+import TerminalFindBar from './TerminalFindBar.vue';
 import TerminalRewind from './TerminalRewind.vue';
 import { useStatusSeen } from './useStatusSeen.ts';
 
@@ -65,11 +69,13 @@ const isFlashing = computed(() => terminals.value?.data.bells[terminalInfo.id] =
 // terminal is mounted for much that nobody asked for: another tab was gone to, a panel was drawn again
 const shown = terminalPool.ensure(terminalInfo);
 const container = useTemplateRef('container');
+const findBar = useTemplateRef('findBar');
 const attachment = shallowRef<TerminalAttachment | null>(null);
 onMounted(() => {
   attachment.value = terminalPool.attach(terminalInfo.id, container.value!, {
     // A path a program printed opens as the file it names, where the explorer opens every other
     onOpenPath: (path, at) => sendCode({ type: 'OPEN_FILE', path, at }),
+    onFind: () => void findBar.value?.open(),
   });
   seen();
 });
@@ -91,7 +97,7 @@ function menuItems(): MenuItem[] {
     ],
     [
       { label: 'Clear', icon: Eraser, run: () => terminal?.clear() },
-      { label: 'Find…', icon: Search, run: () => terminal?.find() },
+      { label: 'Find…', icon: Search, shortcut: FIND_SHORTCUT, run: () => void findBar.value?.open() },
       {
         label: 'Copy last command output',
         icon: ClipboardCopy,

@@ -559,166 +559,84 @@ it('takes Escape as no to a paste that would run, and keeps it from the rest of 
   expect([await answered, left]).toEqual([false, false]);
 });
 
-describe('finding text in a terminal', () => {
-  const bar = (within: HTMLElement) => within.querySelector<HTMLElement>('[data-terminal-find]');
-  const typeInto = (input: HTMLInputElement, text: string) => {
-    input.value = text;
-    input.dispatchEvent(new Event('input'));
-  };
-  const press = (target: HTMLElement, key: string, init: KeyboardEventInit = {}) =>
-    target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init }));
+describe('finding words in a terminal', () => {
+  const error = { text: 'error', matchCase: false };
 
-  it('asks the session, says which match of how many, and steps through them', async () => {
+  it('asks the session, says at which of how many places it is, and goes from the newest to the older ones', async () => {
     const info = terminal();
-    await drawn(info);
-    const mountedIn = host();
-    const attachment = terminalPool.attach(info.id, mountedIn)!;
+    const shown = await drawn(info);
+    const attachment = terminalPool.attach(info.id, host())!;
     const view = lastView();
     view.matches = 3;
+    attachment.find(error);
+    expect(shown.found, 'it says how many there are before the session has').toBeUndefined();
+    await settled();
+    expect([view.searches, view.matchCases]).toEqual([['error'], [false]]);
+    expect(shown).toMatchObject({ finding: error, found: { current: 1, total: 3, more: false } });
 
-    attachment.find();
-    const input = bar(mountedIn)!.querySelector('input')!;
-    expect(document.activeElement, 'the person has to click before they can type what to find').toBe(input);
-    typeInto(input, 'error');
-    await vi.waitFor(() => {
-      expect(bar(mountedIn)!.querySelector('[data-terminal-find-count]')!.textContent).toBe('1 of 3');
-    });
-    expect(view.searches).toEqual(['error']);
-
-    press(input, 'Enter');
-    expect(bar(mountedIn)!.querySelector('[data-terminal-find-count]')!.textContent).toBe('2 of 3');
-    press(input, 'Enter', { shiftKey: true });
-    expect(bar(mountedIn)!.querySelector('[data-terminal-find-count]')!.textContent).toBe('1 of 3');
-
-    view.matches = 0;
-    typeInto(input, 'nowhere');
-    await vi.waitFor(() => {
-      expect(bar(mountedIn)!.querySelector('[data-terminal-find-count]')!.textContent).toBe('No results');
-    });
-  });
-
-  it('announces the count, matches the case the person asked for, and says 1000+ past the thousand it holds', async () => {
-    const info = terminal();
-    await drawn(info);
-    const mountedIn = host();
-    const attachment = terminalPool.attach(info.id, mountedIn)!;
-    const view = lastView();
-    view.matches = 1500;
-    attachment.find();
-    const input = bar(mountedIn)!.querySelector('input')!;
-    const count = bar(mountedIn)!.querySelector<HTMLElement>('[data-terminal-find-count]')!;
-    expect(count.getAttribute('role')).toBe('status');
-    expect(count.getAttribute('aria-live')).toBe('polite');
-
-    typeInto(input, 'Error');
-    await vi.waitFor(() => {
-      expect(count.textContent).toBe('1 of 1000+');
-    });
-    expect(view.matchCases).toEqual([false]);
-
-    const toggle = bar(mountedIn)!.querySelector<HTMLButtonElement>('button[aria-label="Match case"]')!;
-    toggle.click();
-    expect(toggle.getAttribute('aria-pressed')).toBe('true');
-    await vi.waitFor(() => {
-      expect(view.matchCases.at(-1)).toBe(true);
-    });
-    expect(view.searches.at(-1), 'the toggle searched again for what was typed').toBe('Error');
-
-    // Shift+Enter from the newest goes round to the oldest held match, which is the thousandth
-    press(input, 'Enter', { shiftKey: true });
-    expect(count.textContent).toBe('1000 of 1000+');
-    press(input, 'Enter');
-    expect(count.textContent).toBe('1 of 1000+');
-  });
-
-  it('says a search that stopped short found none in the newest output, and counts what it did find as not all there may be', async () => {
-    const info = terminal();
-    await drawn(info);
-    const mountedIn = host();
-    const attachment = terminalPool.attach(info.id, mountedIn)!;
-    const view = lastView();
-    attachment.find();
-    const input = bar(mountedIn)!.querySelector('input')!;
-    const count = bar(mountedIn)!.querySelector<HTMLElement>('[data-terminal-find-count]')!;
-
-    // Nothing found by a search that did not look through everything is not nothing there
-    view.matches = 0;
-    view.stoppedShort = true;
-    typeInto(input, 'Error');
-    await vi.waitFor(() => {
-      expect(count.textContent).toBe('None in the newest output');
-    });
-
-    view.matches = 2;
-    typeInto(input, 'Errors');
-    await vi.waitFor(() => {
-      expect(count.textContent).toBe('1 of 2+');
-    });
-
-    // And one that looked through everything says there are none
-    view.matches = 0;
-    view.stoppedShort = false;
-    typeInto(input, 'Errorz');
-    await vi.waitFor(() => {
-      expect(count.textContent).toBe('No results');
-    });
-  });
-
-  it('counts again when output changes what was found, while the bar is open', async () => {
-    const info = terminal();
-    await drawn(info);
-    const mountedIn = host();
-    const attachment = terminalPool.attach(info.id, mountedIn)!;
-    const view = lastView();
-    view.matches = 1;
-    attachment.find();
-    const input = bar(mountedIn)!.querySelector('input')!;
-    const count = bar(mountedIn)!.querySelector<HTMLElement>('[data-terminal-find-count]')!;
-    typeInto(input, 'error');
-    await vi.waitFor(() => {
-      expect(count.textContent).toBe('1 of 1');
-    });
+    attachment.stepTo('next');
+    expect(shown.found!.current).toBe(2);
+    attachment.stepTo('previous');
+    expect(shown.found!.current).toBe(1);
 
     view.reportFound(4);
-    expect(count.textContent, 'the count stayed as the last search left it').toBe('1 of 4');
+    expect(shown.found!.total, 'the count stayed as the search left it while output went on').toBe(4);
 
-    press(input, 'Escape');
-    // A bar that is gone says nothing, and a change after it closed throws nothing
-    view.reportFound(6);
-    expect(bar(mountedIn)).toBeNull();
+    // Found nowhere, which a view that found nothing before tells of only as its answer
+    view.matches = 0;
+    attachment.find({ text: 'Error', matchCase: true });
+    await settled();
+    expect(view.matchCases.at(-1)).toBe(true);
+    expect(shown.found).toMatchObject({ total: 0 });
   });
 
-  it('closes on Escape, with nothing left marked and the terminal typed at again', async () => {
+  it('says nothing of places once there are no words to find, whatever is still answered of those before', async () => {
     const info = terminal();
-    await drawn(info);
-    const mountedIn = host();
-    const attachment = terminalPool.attach(info.id, mountedIn)!;
-    const view = lastView();
-    attachment.find();
-    typeInto(bar(mountedIn)!.querySelector('input')!, 'x');
-    const left = press(bar(mountedIn)!.querySelector('input')!, 'Escape');
+    const shown = await drawn(info);
+    const attachment = terminalPool.attach(info.id, host())!;
+    lastView().matches = 3;
+    attachment.find(error);
+    attachment.find({ text: '', matchCase: false });
+    await settled();
+    expect(shown).toMatchObject({ finding: { text: '' }, found: undefined });
 
-    expect(bar(mountedIn)).toBeNull();
-    expect(left, 'used here, so nothing else in the window acts on it').toBe(false);
-    expect(view.searches.at(-1), 'the matches of a search nobody is looking at stayed marked').toBe('');
-    expect(view.focused).toBe(1);
-    // Asked for again, there is one bar and not two
-    attachment.find();
-    attachment.find();
-    expect(mountedIn.querySelectorAll('[data-terminal-find]')).toHaveLength(1);
+    attachment.find(error);
+    attachment.find(null);
+    await settled();
+    expect(shown).toMatchObject({ finding: null, found: undefined });
+    expect(lastView().searches.at(-1), 'the places of a search nobody is looking at stayed marked').toBe('');
+    lastView().reportFound(6);
+    expect(shown.found).toBeUndefined();
   });
 
-  it("opens on the app's key and leaves the shell's own Control-F to the shell", async () => {
+  it('goes on in the shell that replaced the one it began in', async () => {
+    const info = terminal();
+    const shown = await drawn(info);
+    lastView().matches = 3;
+    terminalPool.attach(info.id, host())!.find(error);
+    await settled();
+
+    terminalPool.describe({ ...info, ...ANOTHER });
+    await settled();
+    expect(lastView().session).toBe(9001);
+    expect(lastView().searches).toEqual(['error']);
+    expect(shown.found, 'what was found in the shell before is said of this one').toMatchObject({ total: 0 });
+  });
+
+  it("is asked for by the app's keys, and the shell's own Control-F is left to the shell", async () => {
     const info = terminal();
     await drawn(info);
-    const mountedIn = host();
-    terminalPool.attach(info.id, mountedIn);
-    const key = (init: KeyboardEventInit) => lastView().options.onKey!(new KeyboardEvent('keydown', { code: 'KeyF', ...init }));
+    const onFind = vi.fn();
+    terminalPool.attach(info.id, host(), { onFind });
+    const isTaken = (type: 'keydown' | 'keyup', init: KeyboardEventInit) =>
+      lastView().options.onKey!(new KeyboardEvent(type, { key: 'f', code: 'KeyF', ...init }));
 
-    expect(key({ ctrlKey: true }), 'readline never saw its own key').toBe(false);
-    expect(bar(mountedIn)).toBeNull();
-    expect(key({ ctrlKey: true, shiftKey: true })).toBe(true);
-    expect(bar(mountedIn)).not.toBeNull();
+    expect(isTaken('keydown', { ctrlKey: true }), 'readline never saw its own key').toBe(false);
+    expect(isTaken('keydown', { ctrlKey: true, shiftKey: true, altKey: true })).toBe(false);
+    expect(onFind).not.toHaveBeenCalled();
+    expect(isTaken('keydown', { key: 'F', ctrlKey: true, shiftKey: true })).toBe(true);
+    expect(isTaken('keyup', { key: 'F', ctrlKey: true, shiftKey: true })).toBe(false);
+    expect(onFind).toHaveBeenCalledOnce();
   });
 });
 

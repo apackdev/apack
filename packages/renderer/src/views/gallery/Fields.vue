@@ -28,7 +28,21 @@
     <SearchBox v-model="searched" label="Search notes" />
     <SearchBox v-model="searched" size="sm" label="Search notes" loading />
   </Example>
-  <Example of="FindBar"><FindBar v-model="found" label="Find in page" :of="12" :at="3" /></Example>
+  <Example of="FindBar"><FindBar v-model="found" class="w-full" label="Find in page" :of="12" :at="3" /></Example>
+  <Example of="FindBar, where the newest is first" stacked>
+    <FindBar
+      v-for="none in [false, true]"
+      :key="String(none)"
+      v-model="found"
+      v-model:match-case="matchesCase"
+      label="Find in terminal"
+      newest-first
+      :of="none ? 0 : 200"
+      :at="3"
+      more
+      none="None in recent output"
+    />
+  </Example>
   <Example of="RenameField" stacked>
     <RenameField
       v-if="isRenaming"
@@ -77,6 +91,7 @@ const code = ref('npm run spec -- gallery');
 const count = ref<number | undefined>(1000);
 const searched = ref('');
 const found = ref('carrots');
+const matchesCase = ref(true);
 const isRenaming = ref(false);
 const tags = ref<readonly string[]>(['bug', 'later']);
 const shortcut = ref<Shortcut | null>('cmd+j');

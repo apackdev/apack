@@ -140,10 +140,10 @@ test('the commands a shell runs are marked, and text on its screen is found', as
   }).toPass();
 
   await appPage.getByRole('menuitem', { name: 'Find…' }).click();
-  const find = appPage.locator('[data-terminal-find]');
-  await find.locator('input').fill('mar2ked');
-  await expect(find.locator('[data-terminal-find-count]')).toHaveText(/^1 of \d+$/);
-  await find.locator('input').press('Escape');
+  const find = appPage.getByRole('search', { name: 'Find in terminal' });
+  await find.getByRole('searchbox').fill('mar2ked');
+  await expect(find.getByText(/^1 of \d+$/)).toBeVisible();
+  await find.getByRole('searchbox').press('Escape');
   await expect(find).toHaveCount(0);
 });
 
