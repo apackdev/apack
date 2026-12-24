@@ -64,6 +64,21 @@ describe('a terminal in the pool', () => {
     expect(lastView().disposed, 'letting go of a terminal ended its view').toBe(false);
   });
 
+  it('has the keyboard once a person went to it: at once where it is seen, else as it comes up, and never by itself', () => {
+    const info = terminal();
+    terminalPool.focus(info.id);
+    terminalPool.ensure(info);
+    expect(lastView().focused).toBe(0);
+    const attachment = terminalPool.attach(info.id, host())!;
+    expect(lastView().focused).toBe(1);
+
+    terminalPool.focus(info.id);
+    expect(lastView().focused).toBe(2);
+    attachment.release();
+    terminalPool.attach(info.id, host());
+    expect(lastView().focused, 'a host that shows it again took the keyboard').toBe(2);
+  });
+
   /**
    * During a remount the new host attaches before the old one releases. The old one's release must detach
    * nothing and say so, or it would take the terminal off the screen and tell the backend to drop a fit

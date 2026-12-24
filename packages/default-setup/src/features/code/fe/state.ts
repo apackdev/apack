@@ -648,6 +648,8 @@ const codeState = state<CodeShape, CodeEvent>()({
     OPEN_TERMINAL_TAB: (_event, { data, tell, child }) =>
       tell(child('terminal'), { type: 'terminal.CREATE', cwd: data.baseDirectory, target: 'tab' }),
     SHOW_TERMINAL: ({ terminalId }, scope) => {
+      // Whoever goes to a terminal types there next
+      terminalPool.focus(terminalId);
       if (tabWith(scope.data.tabs, terminalId)) return scope.raise({ type: 'SELECT_TAB', id: terminalId });
       showSidePanel(scope);
       return { data: { panelTerminal: { id: terminalId, isExpanded: true } } };

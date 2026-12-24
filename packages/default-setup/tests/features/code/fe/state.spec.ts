@@ -17,6 +17,7 @@ vi.mock('#features/code/fe/utils/terminal-pool.ts', async (importOriginal) => ({
     setCopyOnSelect: vi.fn(),
     setViewSettings: vi.fn(),
     isShown: vi.fn(() => false),
+    focus: vi.fn(),
   },
 }));
 const { terminalPool } = await import('#features/code/fe/utils/terminal-pool.ts');
@@ -55,6 +56,7 @@ afterEach(() => {
   stopFeTestRuntime();
   // Stopping a surface disposes its pool, which is one case's subject and no other's
   vi.mocked(terminalPool.disposeAll).mockClear();
+  vi.mocked(terminalPool.focus).mockClear();
 });
 
 describe('the tabs of the last time', () => {
@@ -139,6 +141,9 @@ describe('the tabs of the last time', () => {
 });
 
 describe('showing a terminal that needs the person', () => {
+  /** Which were given the keyboard, for what the person answers */
+  const typedInto = () => vi.mocked(terminalPool.focus).mock.calls.flat();
+
   it('goes to its tab, where it has one', async () => {
     const h = await start();
     const asked = shellOf(h);
@@ -148,6 +153,7 @@ describe('showing a terminal that needs the person', () => {
     h.send({ type: 'SHOW_TERMINAL', terminalId: 'Terminal-1' });
 
     expect(h.data().tabs.active).toBe('Terminal-1');
+    expect(typedInto()).toEqual(['Terminal-1']);
     expect(h.data().panelTerminal).toEqual({ isExpanded: false });
     expect(asked).toEqual([]);
   });
@@ -161,6 +167,7 @@ describe('showing a terminal that needs the person', () => {
     h.send({ type: 'SHOW_TERMINAL', terminalId: 'Terminal-2' });
     expect(h.data().panelTerminal).toEqual({ id: 'Terminal-2', isExpanded: true });
     expect(asked).toEqual([{ type: 'SHOW_SIDE_PANEL' }]);
+    expect(typedInto()).toEqual(['Terminal-2']);
 
     h.send({ type: 'SHOW_TERMINAL', terminalId: 'Terminal-2' });
     expect(h.data().panelTerminal.isExpanded, 'asked again, it stays open').toBe(true);

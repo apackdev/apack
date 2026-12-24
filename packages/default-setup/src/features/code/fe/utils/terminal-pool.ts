@@ -335,8 +335,8 @@ class TerminalPool {
   private latest = new Map<string, TerminalInfo>();
   /** The brokers a connection has been made again to since anything last said to try: `lost` tries once */
   private retried = new Set<string>();
-  /** The terminal a host gave the keyboard while what draws it was still loading: the last one, where there were several */
-  private toFocus: PoolEntry | null = null;
+  /** The terminal that has the keyboard as soon as it is on the screen and drawn: the last one asked for */
+  private toFocus: string | null = null;
   /** By broker: `''` for the app's own, and a target's key for one somewhere else */
   private connections = new Map<string, BrokerConnection>();
   /** Unregisters this pool's renderer teardown hook once all views are gone. */
@@ -527,13 +527,18 @@ class TerminalPool {
     this.applyFolds(entry);
     if (!mounted) return;
     view.mount(entry.wrapper);
-    if (this.toFocus === entry) this.focus(entry);
+    if (this.toFocus === entry.terminalId) this.focus(entry.terminalId);
   }
 
-  /** Gives the terminal the keyboard, once it is drawn if that is about to happen: one with no shell may never be */
-  private focus(entry: PoolEntry): void {
-    this.toFocus = entry.view || entry.session === undefined ? null : entry;
-    entry.view?.focus();
+  /**
+   * Gives a terminal the keyboard, for a person who asked for it: at once where it is on the screen, else as it comes there.
+   * One with no shell may never be drawn, so it is not waited for
+   */
+  focus(terminalId: string): void {
+    const entry = this.entries.get(terminalId);
+    const isThere = entry?.attachedContainer && (entry.view || entry.session === undefined);
+    this.toFocus = isThere ? null : terminalId;
+    if (isThere) entry.view?.focus();
   }
 
   /**
@@ -821,6 +826,7 @@ class TerminalPool {
       entry.attachedContainer = host;
       entry.view?.mount(entry.wrapper);
     }
+    if (this.toFocus === terminalId) this.focus(terminalId);
     handlers.onFollowingChange?.(entry.following);
 
     return {
@@ -845,7 +851,7 @@ class TerminalPool {
       rerun: (text) => {
         entry.view?.typeText(`${text}\r`);
       },
-      focus: () => this.focus(entry),
+      focus: () => this.focus(terminalId),
       refit: () => {
         if (!released) entry.view?.fit();
       },
@@ -867,7 +873,7 @@ class TerminalPool {
     entry.view?.unmount();
     entry.wrapper.remove();
     entry.attachedContainer = null;
-    if (this.toFocus === entry) this.toFocus = null;
+    if (this.toFocus === terminalId) this.toFocus = null;
     entry.handlers = {};
     return true;
   }
