@@ -33,7 +33,7 @@ export interface SettingsManifest {
 
 /** A surface: what the menu shows, and which modules the frontend has for it */
 export interface SurfaceManifest extends AsData<
-  Pick<MachineSurface, 'label' | 'icon' | 'default' | 'defaultVisible' | 'isPinned' | 'palette' | 'hotkeys' | 'options'>
+  Pick<MachineSurface, 'label' | 'icon' | 'default' | 'defaultVisible' | 'isPinned' | 'palette' | 'options'>
 > {
   /** One component is all it is. Every other surface has a machine */
   readonly page?: true;

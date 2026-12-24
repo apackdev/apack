@@ -34,7 +34,6 @@ const SURFACE_KEYS = {
   panel: true,
   chat: true,
   isPinned: true,
-  hotkeys: true,
   options: true,
   fallbackPanel: true,
 } satisfies Record<keyof SurfaceDefinition, true>;
@@ -75,21 +74,6 @@ function surfaceBindingProblem(declaration: SurfaceDeclaration, surface: unknown
         return problem('canvas.routes');
     } else if (!isComponent(surface.canvas)) return problem('canvas');
   }
-  if (
-    declaration.hotkeys === undefined
-      ? surface.hotkeys !== undefined
-      : !Array.isArray(surface.hotkeys)
-        || surface.hotkeys.length !== declaration.hotkeys.length
-        || declaration.hotkeys.some((hotkey, index) => {
-          const actual = (surface.hotkeys as unknown[])[index];
-          return (
-            !sameKeys(actual, Object.keys(hotkey))
-            || (actual as Record<string, unknown>).action !== hotkey.action
-            || (actual as Record<string, unknown>).global !== hotkey.global
-          );
-        })
-  )
-    return problem('hotkeys');
   if (
     declaration.options === undefined
       ? surface.options !== undefined

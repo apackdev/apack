@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { state } from '@apackdev/state';
 import type { PaletteEntry } from '@apackdev/sdk/define';
-import type { HotkeyEvent, Surface } from '@apackdev/sdk/fe';
+import type { Surface } from '@apackdev/sdk/fe';
 import { primaryModifierIsMeta, type Shortcut } from '@apackdev/sdk/utils/pure';
 import { createShell, type ShellRuntime } from '../../../../src/fe/index.ts';
 import { fakeShell } from './fakes.ts';
@@ -25,10 +25,10 @@ type Heard =
   | { type: 'CLOSE' }
   | { type: 'OPEN_TAB'; tab?: string };
 
-/** A surface that holds the tab open in it, and records the rest of what it hears; `HOTKEY` is a key that came the old way */
+/** A surface that holds the tab open in it, and records the rest of what it hears */
 function surface(id: string): Surface {
   const record = ({ type }: { type: string }) => void heard.push([type, id]);
-  const machine = state<{ data: { tab: string | undefined } }, Heard | HotkeyEvent>()({
+  const machine = state<{ data: { tab: string | undefined } }, Heard>()({
     data: { tab: undefined },
     on: {
       NEW: record,
@@ -37,7 +37,6 @@ function surface(id: string): Surface {
       START: record,
       CLOSE: record,
       OPEN_TAB: ({ tab }) => ({ data: { tab } }),
-      HOTKEY_PRESSED: ({ key }) => void heard.push([`HOTKEY ${key}`, id]),
     },
   });
   return { id, label: id, icon: 'Zap', state: machine, canvas: {} } as unknown as Surface;
@@ -114,11 +113,7 @@ it('leaves a press to what listens after it when no command is on those keys her
   expect(press('cmd+n')).toBe(false);
   app.send({ type: 'SELECT_SURFACE', surface: 'mine/board' });
   expect(press('cmd+w')).toBe(false);
-  // Neither ran a command: each came the old way, to the surface that was open
-  expect(heard).toEqual([
-    ['HOTKEY n', 'mine/notes'],
-    ['HOTKEY w', 'mine/board'],
-  ]);
+  expect(heard).toEqual([]);
 
   app.sendToSurface('mine/board', { type: 'OPEN_TAB', tab: 'first' });
   expect(press('cmd+w')).toBe(true);

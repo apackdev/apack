@@ -1,8 +1,7 @@
 // A JSON Schema read as a form: which fields it has, how each is asked for, and what is wrong with what is written in one.
 // It reads no more of a schema than a form needs. What it can't draw is asked for as JSON, so nothing goes missing, and
 // whoever stores a value holds it to the whole schema.
-import { hotkeyOf, shortcutOfHotkey, type KeyboardShortcut } from '@apackdev/sdk/fe';
-import { hasOwn, inWords, isPlainObject, parseShortcut, randomId, type Shortcut } from '@apackdev/sdk/utils/pure';
+import { hasOwn, inWords, isPlainObject, parseShortcut, randomId } from '@apackdev/sdk/utils/pure';
 import { DEFAULT_COLORS } from '../../design/internal/colors.ts';
 
 export type JsonSchema = Readonly<Record<string, unknown>>;
@@ -42,9 +41,7 @@ interface TextRules {
 
 /** What one control asks for */
 export type ControlField =
-  | (Described & { kind: 'switch' | 'color' | 'json' })
-  /** Keys to press together. A hotkey setting holds an object of them, another the shortcut as it is written */
-  | (Described & { kind: 'shortcut'; isText: boolean })
+  | (Described & { kind: 'switch' | 'color' | 'shortcut' | 'json' })
   | (Described & { kind: 'choice'; choices: Choice[]; isSegmented: boolean })
   | (Described & { kind: 'number'; min?: number; max?: number; step?: number; unit?: string; isSlider: boolean })
   | (Described & TextRules & { kind: 'text' | 'long-text' | 'directory' })
@@ -191,15 +188,13 @@ function readField(name: string, settled: Settled, holder: Holder): SchemaField 
       return { ...described, kind: 'number', min, max, step, unit: textIn(schema['x-unit']), isSlider };
     }
     case 'string': {
-      if (control === 'color') return { ...described, kind: 'color' };
-      if (control === 'shortcut') return { ...described, kind: 'shortcut', isText: true };
+      if (control === 'color' || control === 'shortcut') return { ...described, kind: control };
       const kind = control === 'directory' ? 'directory' : control === 'textarea' ? 'long-text' : 'text';
       return { ...described, kind, ...readText(schema) };
     }
     case 'array':
       return readList(settled, described, holder.root);
     case 'object':
-      if (control === 'shortcut') return { ...described, kind: 'shortcut', isText: false };
       return readRecord(settled, described, holder.root);
     default:
       return { ...described, kind: 'json' };
@@ -367,11 +362,8 @@ export function shownFor(field: SchemaField, value: unknown): unknown {
       return value === true;
     case 'number':
       return value ?? undefined;
-    case 'shortcut': {
-      const shortcut =
-        typeof value === 'string' ? parseShortcut(value) : isPlainObject(value) && shortcutOfHotkey(value as unknown as KeyboardShortcut);
-      return shortcut || (field.none ? null : undefined);
-    }
+    case 'shortcut':
+      return (typeof value === 'string' && parseShortcut(value)) || (field.none ? null : undefined);
     default:
       return value ?? (field.none ? null : undefined);
   }
@@ -388,8 +380,6 @@ export function valueFor(field: SchemaField, shown: unknown): unknown {
       return Object.fromEntries((shown as { name: string; value: unknown }[]).map(({ name, value }) => [name, value]));
     case 'json':
       return shown === '' ? none : (JSON.parse(shown as string) as unknown);
-    case 'shortcut':
-      return shown ? (field.isText ? shown : hotkeyOf(shown as Shortcut)) : none;
     default:
       return shown ?? none;
   }

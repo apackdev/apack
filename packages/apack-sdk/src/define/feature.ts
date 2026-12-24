@@ -79,8 +79,6 @@ export interface MachineSurface<Opens extends string = string, Entry extends str
   chrome?: FilePath;
   /** The entity types it opens, from a link anywhere in the app: its machine hears `OPEN_ENTITY`, with the `id` */
   opens?: readonly Opens[];
-  /** The feature's settings that hold a shortcut, each by its name in `hotkeys`. A `global` one works in every surface */
-  hotkeys?: readonly { readonly action: string; readonly global?: boolean }[];
   /** Offers its `panel` beside surfaces that have none, while `isShown` answers true of its state */
   fallbackPanel?: { readonly label: string; readonly toggle: { readonly type: string }; readonly isShown: FilePath };
 }

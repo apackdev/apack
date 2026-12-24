@@ -189,18 +189,13 @@ export function record<T, D extends Readonly<Record<string, NoInfer<T>>> | undef
  */
 export function object<F extends Fields, D extends NoInfer<Held<F>> | undefined = undefined>(
   fields: F,
-  options: FieldText & {
-    default?: D;
-    /** Recorded as a person presses it, for the fields of a shortcut: `{ key: text(), modifiers: list(text()), global: optional(bool()) }` */
-    control?: 'shortcut';
-  } = {},
+  options: FieldText & { default?: D } = {},
 ): Field<Held<F>, false, Has<D> extends true ? true : AllDefaulted<F>> {
   const fallback = options.default ?? (missingDefaults(fields).length === 0 ? defaultsOf(fields) : undefined);
-  const made = field<Held<F>, Held<F> | undefined>(
-    { type: 'any' },
-    { ...objectSchema(fields), 'x-control': options.control },
-    { ...options, default: fallback as Held<F> | undefined },
-  );
+  const made = field<Held<F>, Held<F> | undefined>({ type: 'any' }, objectSchema(fields), {
+    ...options,
+    default: fallback as Held<F> | undefined,
+  });
   return made as Field<Held<F>, false, Has<D> extends true ? true : AllDefaulted<F>>;
 }
 
