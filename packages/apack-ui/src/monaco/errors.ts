@@ -1,7 +1,14 @@
 // The errors Monaco throws and recovers from: it cancels its pending work as an editor goes, and its diff can ask for a
-// range that is gone. This module names no part of Monaco, so that a window, which reports any other uncaught error as
-// fatal, can filter them before Monaco is there.
+// range or a line that is gone. This module names no part of Monaco, so that a window, which reports any other uncaught
+// error as fatal, can filter them before Monaco is there.
 let installed = false;
+
+/**
+ * What a diff says of a text that has just got shorter: it is laid out once more with the pieces of the text before,
+ * until the difference is worked out anew. Monaco caught it by then, as its own stack in the words tells: a line that
+ * somebody else asks Monaco for, and it doesn't have, is said without one.
+ */
+const LINE_GONE = 'Illegal value for lineNumber\n\n';
 
 /**
  * Whether an error is one that Monaco recovers from. Vue hands on those that an editor throws as it goes. A cancellation
@@ -9,7 +16,12 @@ let installed = false;
  */
 export function isRecoverableMonacoError(error: unknown): boolean {
   if (!(error instanceof Error)) return false;
-  return (error.name === 'Canceled' && error.message === 'Canceled') || error.message.includes('cannot be after endLineNumberExclusive');
+  const { name, message } = error;
+  return (
+    (name === 'Canceled' && message === 'Canceled')
+    || message.includes('cannot be after endLineNumberExclusive')
+    || message.startsWith(LINE_GONE)
+  );
 }
 
 /**
