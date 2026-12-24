@@ -303,12 +303,27 @@ async function openAttention(page: Page, what: Name) {
   await page.getByRole('dialog').getByRole('button', { name: what }).first().waitFor(SOON);
 }
 
+/** Has a program write what tells the terminal something and is not on its screen */
+const tells = (what: string) => `printf "\\033]${what}\\033\\\\"`;
+/** Has it say what it is doing */
+const says = (state: string) => tells(`7501;state=${state}`);
+
 /** Has a program in a terminal say that it waits for the person, who goes to see what does */
 async function haveProgramWait(page: Page) {
   await openTerminal(page);
-  const says = (state: string) => `printf "\\033]7501;state=${state}\\033\\\\"`;
   await page.keyboard.type(`sh -c '${says('blocked:kind=permission')}; read go; ${says('working')}'\n`);
   await openAttention(page, /permission/i);
+}
+
+/** Opens some terminals whose programs say something each, once another is shown: to look at one is to have seen it */
+async function openSpeakingTerminals(page: Page) {
+  const all = [says('blocked:kind=permission'), `${says('working')}; ${tells('9;4;1;40')}`, says('done'), 'printf "\\a"'];
+  for (const what of all) {
+    await openTerminal(page);
+    await page.keyboard.type(`sh -c 'sleep 6; ${what}; read rest'\n`);
+  }
+  await openTerminal(page);
+  await page.getByRole('img', { name: 'Rang the bell' }).first().waitFor(SOON);
 }
 
 /** Lets it go on, after which it waits no more */
@@ -694,6 +709,7 @@ export const SCENES: readonly Scene[] = [
     },
     leave: foldTerminals,
   },
+  { at: 'default-setup/code', name: 'terminals that say something', open: openSpeakingTerminals, leave: foldTerminals },
   { at: 'default-setup/code', name: 'go to a file', open: (page) => palette(page, 'station', { keys: 'ControlOrMeta+p' }) },
   { at: 'default-setup/code', name: 'needs you', open: haveProgramWait, leave: goOn },
 

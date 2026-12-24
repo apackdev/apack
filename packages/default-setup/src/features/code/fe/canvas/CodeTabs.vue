@@ -19,7 +19,7 @@
     @ungroup="(id) => send({ type: 'UNGROUP_TABS', id })"
   >
     <template #after="{ tab }">
-      <TerminalTabBadge v-if="tabWith(tab.id)?.kind === 'terminal'" :terminal-id="tab.id" />
+      <TerminalMarks v-if="tabWith(tab.id)?.kind === 'terminal'" :terminal-id="tab.id" />
       <Tooltip v-else-if="tabWith(tab.id)?.isBehind" text="Changed on disk">
         <TriangleAlert :size="12" class="shrink-0 text-warning" role="img" aria-label="Changed on disk" />
       </Tooltip>
@@ -35,7 +35,7 @@ import type { MenuItem } from '@apackdev/ui/design/Menu';
 import TabStrip, { type StripTab } from '@apackdev/ui/design/TabStrip';
 import Tooltip from '@apackdev/ui/design/Tooltip';
 import { useFeature, useState } from '#generated/fe.ts';
-import TerminalTabBadge from '../features/terminal/TerminalTabBadge.vue';
+import TerminalMarks from '../features/terminal/TerminalMarks.vue';
 import { labelOf } from '../tabs/tabs.ts';
 import { iconOfTab } from '../utils/file-icons.ts';
 
