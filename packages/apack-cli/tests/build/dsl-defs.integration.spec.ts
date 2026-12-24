@@ -142,6 +142,24 @@ describe('bundleDslDefs', () => {
     expect(inlined).not.toMatch(/from 'nested-dep'/);
   });
 
+  it('writes the same text from the same sources, whichever file is read sooner', async () => {
+    write('src/keyed.ts', 'export declare function keyed<K extends string>(...names: K[]): { names: K; has: { [N in K]: boolean } };\n');
+    write('src/defs/console.ts', "export * from '../a.ts';\nexport * from '../b.ts';\n");
+    // Both name `second`, and TypeScript writes a type's members in the order in which it met their names
+    const sources = { 'src/a.ts': "keyed('second')", 'src/b.ts': "keyed('first', 'second')" };
+    const defsWithLong = (long: string) => {
+      for (const [file, value] of Object.entries(sources)) {
+        const comment = file === long ? `// ${'long '.repeat(1_000_000)}\n` : '';
+        write(file, `${comment}import { keyed } from './keyed.ts';\nexport const ${path.basename(file, '.ts')} = ${value};\n`);
+      }
+      return consoleDefs();
+    };
+
+    const defs = await defsWithLong('src/a.ts');
+    expect(defs).toMatch(/b: \{\s+names: "second" \| "first";\s+has: \{\s+second: boolean;\s+first: boolean;/);
+    expect(await defsWithLong('src/b.ts')).toBe(defs);
+  });
+
   it.each(['./gone.ts', '#own/gone', '@apackdev/sdk/gone'])('fails on an import of %s, naming the entry and the module', async (gone) => {
     write('src/defs/console.ts', `export type { Missing } from '${gone}';\n`);
     await expect(bundleDslDefs(dir, manifest({}))).rejects.toThrow(/^console: /);
