@@ -82,6 +82,27 @@ describe('a search', () => {
     expect(matches[0].lineText.length).toBeLessThan(1_000);
   });
 
+  it('hands over the files in the order of their paths', async () => {
+    const paths = ['src/one', 'src/two', 'tests'].flatMap((folder) =>
+      Array.from({ length: 40 }, (_, index) => `${folder}/${String(index).padStart(2, '0')}.txt`),
+    );
+    for (const file of paths.toReversed()) write(file, 'needle\n');
+
+    const { results } = await search('needle');
+
+    expect(results.map((result) => path.relative(dir, result.path).replaceAll(path.sep, '/'))).toEqual(paths);
+  });
+
+  it('finds the same each time where it stops before it has read every file', async () => {
+    const names = Array.from({ length: 30 }, (_, index) => `${String(index).padStart(2, '0')}.txt`);
+    for (const name of names) write(name, 'needle\n'.repeat(MAX_SEARCH_MATCHES / 10));
+
+    const { results, complete } = await search('needle');
+
+    expect(complete).toBe(false);
+    expect(results.map((result) => path.basename(result.path))).toEqual(names.slice(0, 10));
+  });
+
   it('stops once it has found the most one search may, and says there may be more', async () => {
     fs.writeFileSync(path.join(dir, 'a.txt'), 'needle\n'.repeat(MAX_SEARCH_MATCHES - 1));
     expect(await search('needle')).toMatchObject({ complete: true });
