@@ -135,7 +135,6 @@ describe('boot lifecycle bridge', () => {
 
     // Suspend arrives during boot, before the app's clock follows it
     portEmitter.emit('message', { data: { type: 'power', state: 'suspended' } });
-    expect(bridge.powerState()).toBe('suspended');
 
     const seen: string[] = [];
     const unregister = bridge.registerPowerState((state) => seen.push(state));
@@ -148,11 +147,13 @@ describe('boot lifecycle bridge', () => {
     portEmitter.emit('message', { data: { type: 'power', state: 'active' } });
     expect(seen).toEqual(['suspended', 'active']);
 
-    // Unregistering stops delivery while bridge still tracks state
+    // Unregistering stops delivery, and whoever registers next hears what the power is by then
     unregister();
     portEmitter.emit('message', { data: { type: 'power', state: 'suspended' } });
     expect(seen).toEqual(['suspended', 'active']);
-    expect(bridge.powerState()).toBe('suspended');
+    const next: string[] = [];
+    bridge.registerPowerState((state) => next.push(state));
+    expect(next).toEqual(['suspended']);
   });
 
   it('queues early window ports, drops ones that close before registration, and delivers live ones on register', () => {

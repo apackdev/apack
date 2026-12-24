@@ -220,12 +220,6 @@ const launches = new WeakMap<ElectronApplication, { started: number; connected: 
 function reportLaunchPhase(phase: string, started: number, pid?: number): void {
   console.log('[e2e.launch]', JSON.stringify({ phase, elapsedMs: performance.now() - started, at: Date.now(), pid }));
 }
-/** Parent-process monotonic time immediately before launching this owned application's process. */
-export function applicationLaunchStartedAt(app: ElectronApplication): number {
-  const started = launches.get(app)?.started;
-  if (started === undefined) throw new Error('The application was not launched by this fixture');
-  return started;
-}
 
 const userDataDirs = new WeakMap<ElectronApplication, string>();
 const outputTails = new WeakMap<ElectronApplication, string[]>();

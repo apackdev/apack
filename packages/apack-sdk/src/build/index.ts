@@ -1,9 +1,5 @@
 // Content authoring & validation types
 export type {
-  ActionMeta,
-  PromptMeta,
-  ValidationError,
-  ValidationResult,
   ContentFieldSource,
   ContentFieldSpec,
   ContentTreeSpec,

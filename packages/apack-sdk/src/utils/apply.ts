@@ -169,9 +169,3 @@ export function loadJSON<T>(filePath: string): T | null {
 export function selectsAll(inc: ContentSelection | undefined): boolean {
   return inc === undefined || inc === true;
 }
-
-export function filterBySelection<T>(items: T[], getKey: (item: T) => string, inc: ContentSelection | undefined): T[] {
-  if (selectsAll(inc)) return items;
-  const set = inc as ReadonlySet<string>;
-  return items.filter((item) => set.has(getKey(item)));
-}

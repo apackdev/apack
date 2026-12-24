@@ -198,7 +198,6 @@ describe('stored', () => {
     get: (name) => stored.get(name) ?? null,
     set: (name, value) => void stored.set(name, value),
     remove: (name) => void stored.delete(name),
-    names: () => [...stored.keys()],
   };
   const isFile = (row: OpenTab): row is FileTab => !row.id.startsWith('diff:');
   const again = (state: Tabs<FileTab>) => {

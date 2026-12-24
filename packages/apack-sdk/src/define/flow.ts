@@ -1,13 +1,6 @@
 // Flows: what starts one, and the steps it takes. A flow is plain data, the same whether a pack ships it or a user made it,
 // so it is saved, exported and compared whole.
 
-/**
- * What a step can read, anywhere it takes a value: `$.event.title` (what started the run), `$.steps.ask.text` (the result
- * of the step with that id), `$.last` (the result of the step before) and `$.flow.id`. A text may hold several:
- * `Hello {{ $.event.name }}`.
- */
-export type FlowPath = `$.${string}`;
-
 /** How a condition compares the value at its path with its own */
 export const COMPARISONS = [
   'equals',
@@ -27,6 +20,7 @@ export const COMPARISONS = [
 ] as const;
 
 export interface FlowComparison {
+  /** What is compared, by its path: `$.event.title` */
   path: string;
   op: (typeof COMPARISONS)[number];
   /** What it is compared with: a value, or a path. `empty`, `not-empty` and `missing` take none */
@@ -46,8 +40,12 @@ export interface FlowStepBase {
   onError?: 'continue';
 }
 
-/** What is handed to a script: values, or paths to them, by the names of its params */
+/** What is handed to a script, by the names of its params */
 interface WithParams {
+  /**
+   * Values, or paths to them: `$.event.title` (what started the run), `$.steps.ask.text` (the result of the step with that id),
+   * `$.last` (the result of the step before) and `$.flow.id`. A text may hold several: `Hello {{ $.event.name }}`
+   */
   params?: Record<string, unknown>;
   /** What a param is instead when the path it was given holds nothing */
   fallbacks?: Record<string, unknown>;

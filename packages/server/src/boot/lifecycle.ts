@@ -44,7 +44,6 @@ export interface LifecycleBridge {
   installShutdownBridge(): void;
   isShutdownRequested(): boolean;
   registerGracefulShutdown(handler: () => void): void;
-  powerState(): PowerState;
   registerPowerState(handler: (state: PowerState) => void): () => void;
   registerWindowPortHandler(handler: (port: UtilityMessagePort, info: WindowPortInfo) => void): () => void;
   registerWindowGoneHandler(handler: (windowId: number) => void): () => void;
@@ -170,10 +169,6 @@ export function createLifecycleBridge(
     }
   }
 
-  function powerState(): PowerState {
-    return currentPowerState;
-  }
-
   function registerPowerState(handler: (state: PowerState) => void): () => void {
     installShutdownBridge();
     powerHandler = handler;
@@ -224,7 +219,6 @@ export function createLifecycleBridge(
     installShutdownBridge,
     isShutdownRequested,
     registerGracefulShutdown,
-    powerState,
     registerPowerState,
     registerWindowPortHandler,
     registerWindowGoneHandler,
