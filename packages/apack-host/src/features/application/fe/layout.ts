@@ -1,6 +1,6 @@
 // How the window's panels are laid out, as pure changes to the sizes. Which of them are saved is the machine's call:
 // sizes the user chose are; the chat onboarding maximizes for the moment isn't.
-import type { ShellPanelSizes } from '@apackdev/sdk/fe';
+import { isChatShut, type ShellPanelSizes } from '@apackdev/sdk/fe';
 import type { ShellStorage } from './types.ts';
 
 const DEFAULT_SIZES: ShellPanelSizes = {
@@ -21,9 +21,14 @@ export function resized(sizes: ShellPanelSizes, panel: 'canvas' | 'inspection', 
     : { ...sizes, inspectionWidth: Math.max(300, Math.min(800, size)) };
 }
 
-/** The chat filling the main area; a canvas collapsed to almost nothing gets its half back for when it returns */
+/** The chat with room to be read and written in: one that was shut has its half of the main area again */
+export function chatShown(sizes: ShellPanelSizes): ShellPanelSizes {
+  return isChatShut(sizes) ? { ...sizes, canvasHeight: DEFAULT_SIZES.canvasHeight } : sizes;
+}
+
+/** The chat filling the main area. The canvas returns with room for both of them */
 export function chatMaximized(sizes: ShellPanelSizes): ShellPanelSizes {
-  return { ...sizes, chatMaximized: true, ...(sizes.canvasHeight >= 93 ? { canvasHeight: 50 } : {}) };
+  return { ...chatShown(sizes), chatMaximized: true };
 }
 
 export function chatRestored(sizes: ShellPanelSizes): ShellPanelSizes {

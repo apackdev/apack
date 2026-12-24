@@ -1,5 +1,5 @@
 <template>
-  <section :aria-label="label" class="relative flex h-full flex-grow flex-col border-b border-line bg-surface">
+  <section :aria-label="label" class="relative flex flex-col border-b border-line bg-surface">
     <SurfaceHeader
       :breadcrumbs="breadcrumbs"
       :menu-items="menuItems"

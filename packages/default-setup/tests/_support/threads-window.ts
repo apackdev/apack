@@ -50,6 +50,8 @@ export async function openThreads(component: Component, props: Record<string, un
   await settle();
   return {
     prompts,
+    /** What the window is laid out by */
+    shell,
     /** Says something to the threads of this window, as a part of it that isn't drawn here does */
     send,
     /** Which of its views the window is on */

@@ -42,7 +42,7 @@ export { _surfaceRunning, _readSurfaceData, _useSurfaceData } from './surface-da
 export { untypedUseView, type UseViewOptions, type ViewState } from './views.ts';
 export { freshKey } from './fresh-key.ts';
 export type { ViewRequest, ViewUpdate } from '../framework/views.ts';
-export { useShell, type Shell, type HostShellEvent, type HostShellState, type ShellPanelSizes } from './shell.ts';
+export { isChatShut, useShell, type Shell, type HostShellEvent, type HostShellState, type ShellPanelSizes } from './shell.ts';
 export { ask, confirm, notify, type Confirmation, type Notice, type Question, type ShellPrompts } from './prompts.ts';
 export { _setNoticesCorner, isAnyMenuOpen, noticesCorner, onMenuOpenChange, useTrackedMenuOpen, type NoticesCorner } from './menu-state.ts';
 export { useDslDeclarations } from './dsl-reader.ts';

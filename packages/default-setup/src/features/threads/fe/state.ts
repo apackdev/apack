@@ -60,7 +60,13 @@ type ThreadsRouteEvent =
   | { type: 'VIEW_DASHBOARD' }
   | { type: 'NAVIGATE_BACK' }
   | { type: 'NAVIGATE_FORWARD' }
-  | { type: 'OPEN_THREAD_CHAT'; threadId: string; restore?: boolean };
+  | {
+      type: 'OPEN_THREAD_CHAT';
+      threadId: string;
+      restore?: boolean;
+      /** A flow or an agent opens it, and not the person */
+      isUnasked?: boolean;
+    };
 
 type ThreadsEvents =
   | OutgoingThreadsEvents
@@ -200,13 +206,14 @@ const threadsState = state<ThreadsShape, ThreadsEvents>()({
       raise({ type: 'SELECT_THREAD', id: event.threadId });
     },
     SHOW_THREAD: ({ threadId }, { raise }) => {
-      raise({ type: 'OPEN_THREAD_CHAT', threadId });
+      raise({ type: 'OPEN_THREAD_CHAT', threadId, isUnasked: true });
     },
     OPEN_THREAD_CHAT: (event, { data, tell, child }) => {
       tell(child('tabBar'), { type: 'ENSURE_TAB', threadId: event.threadId });
       tell(child('activeChat'), { type: 'OPEN_CHAT', threadId: event.threadId });
       // The chat a window opens with stands beside the page it was left on
       if ('restore' in event && event.restore) return;
+      if (data.hasChat && !('isUnasked' in event)) tell({ surface: 'host/application' }, { type: 'SHOW_CHAT' });
       return {
         at: 'dashboard',
         data: { navHistory: pushNavHistory(data.navHistory, 'dashboard') },

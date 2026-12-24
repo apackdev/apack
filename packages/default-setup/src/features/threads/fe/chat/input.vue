@@ -78,7 +78,7 @@
             :save="(prompts) => threadsSettings.set({ path: ['chat', 'quickPrompts'], value: prompts })"
             :insert-on-number-key="settings?.chat.quickPromptNumberKeyInserts ?? true"
             :anchor="promptsAnchor"
-            :chat-text="() => field?.editor?.view.dom ?? null"
+            :chat-text="chatText"
           />
           <IconButton
             v-if="isSpeechSupported"
@@ -168,6 +168,8 @@ const emit = defineEmits<{
   'open-picture': [src: string];
   'show-folder': [];
   'close-quick-prompts': [];
+  /** Something is written in it by a key from anywhere in the window, which the user is to see */
+  show: [];
 }>();
 
 const threadsSettings = useSettings('threads');
@@ -297,6 +299,11 @@ watch(promptsAnchor, (anchor) => {
 watch(isPromptsOpen, (isOpen) => {
   if (!isOpen && props.quickPromptsAt) emit('close-quick-prompts');
 });
+/** The text one goes into that was taken with no other text to put it in */
+function chatText() {
+  emit('show');
+  return field.value?.editor?.view.dom ?? null;
+}
 
 // ─── Speaking ───────────────────────────────────────────────────────
 const {
@@ -317,6 +324,7 @@ function onKeydown(event: KeyboardEvent) {
   const { textToSpeech } = hotkeysOf(settings.value);
   if (!textToSpeech || !matchesHotkey(event, textToSpeech)) return;
   event.preventDefault();
+  emit('show');
   startSpeech();
 }
 function onKeyup() {
@@ -334,6 +342,7 @@ onUnmounted(() => {
 // ─── Escape, and going back ─────────────────────────────────────────
 const isGoingBack = ref(false);
 function goBack() {
+  emit('show');
   // The list takes the keys of the text
   focus();
   isGoingBack.value = true;
