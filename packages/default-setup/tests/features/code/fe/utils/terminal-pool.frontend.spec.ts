@@ -155,7 +155,7 @@ describe('a shell replaced under a terminal', () => {
     terminalPool.attach(info.id, shown);
     const old = lastView();
 
-    terminalPool.describe({ ...info, ...ANOTHER, pid: 9001, generation: 2 });
+    terminalPool.describe({ ...info, ...ANOTHER, pid: 9001 });
     await settled();
 
     expect(old.disposed, 'the view of a session that is gone was kept').toBe(true);
@@ -487,6 +487,53 @@ describe('the room a terminal has', () => {
     ]);
     await vi.advanceTimersByTimeAsync(RESIZE_SETTLE_MS * 2);
     expect(told(), 'a size held back was told for a terminal that is off the screen').toHaveLength(2);
+  });
+});
+
+/** What it shows has the size that its terminal had, which a window that looks back can't change */
+describe('a recording that is looked back through', () => {
+  /** A place with room for this many cells of the terminals' own size, with the strip beside the rows */
+  const roomFor = (cols: number, rows: number, place = host()) => {
+    Object.defineProperty(place, 'clientWidth', { configurable: true, value: 8 + cols * 14 * 0.6 });
+    Object.defineProperty(place, 'clientHeight', { configurable: true, value: rows * 14 * 1.25 });
+    return place;
+  };
+  const letters = () => lastView().font.size;
+  // jsdom has no canvas, and what measures a font here needs none (`measure`)
+  beforeEach(() => {
+    const canvas = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    return () => canvas.mockRestore();
+  });
+
+  it('is drawn in letters small enough to show all of it, and no smaller than that takes', async () => {
+    const info = terminal();
+    terminalPool.ensure(info, { isRecording: true });
+    await settled();
+    const place = roomFor(80, 20);
+    terminalPool.attach(info.id, place);
+    const source = sources.at(-1)!;
+
+    source.shows({ cols: 80, rows: 20 });
+    expect(letters()).toBe(14);
+    source.shows({ cols: 80, rows: 24 });
+    expect(letters(), 'the newest rows are cut off').toBe(11.5);
+    source.shows({ cols: 160, rows: 24 });
+    expect(letters(), 'the ends of its lines are cut off').toBe(7);
+
+    roomFor(160, 24, place);
+    lastView().reportFit(160, 24);
+    expect(letters(), 'it was not drawn larger as its room grew').toBe(14);
+    source.shows({ cols: 500, rows: 24 });
+    expect(letters(), 'it was drawn in letters nobody can read').toBe(6);
+  });
+
+  it('is the only one drawn so: a terminal is given the size its window has room for', async () => {
+    const info = terminal();
+    await drawn(info);
+    terminalPool.attach(info.id, roomFor(80, 20));
+    sources.at(-1)!.shows({ cols: 160, rows: 48 });
+    lastView().reportFit(80, 20);
+    expect(letters(), 'its letters shrink for as long as a new size settles').toBe(14);
   });
 });
 
@@ -925,7 +972,7 @@ describe('a host mounted with a terminal as it was', () => {
     const before = terminal();
     await drawn(before);
     // The shell under it was replaced while a tab went on holding the terminal as it was
-    terminalPool.describe({ ...before, ...ANOTHER, pid: 4242, generation: 2 });
+    terminalPool.describe({ ...before, ...ANOTHER, pid: 4242 });
     await settled();
     const current = lastView();
 

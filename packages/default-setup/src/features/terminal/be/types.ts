@@ -32,14 +32,6 @@ export interface TerminalInfo {
   cwd: string;
   active: boolean;
   /**
-   * How many shells this terminal has had, counting from one.
-   *
-   * Its id, its tab and its place in that tab outlive the process behind it, so a shell that crashed and one the
-   * person restarted both leave the terminal where it was and start a new generation under it. A window tells one from
-   * the next by `session`; this says how many there have been, for a window that was not watching.
-   */
-  generation: number;
-  /**
    * Whether what it prints is kept in a recording, which is what it can be looked back through from and
    * what lets its shell be kept running and found again. A terminal on a target is not, and nor is one
    * started while restoring terminals is off.
@@ -107,7 +99,7 @@ export type TerminalNews =
    * was. A shell that exits 0 is a person closing their terminal and sends `CLOSED` instead
    */
   | { type: 'terminal.CRASHED'; data: { terminalId: string; code: number | null } }
-  /** A new shell is running under a terminal that was already there; `generation` says how many it has had */
+  /** A new shell is running under a terminal that was already there: `session` is another one */
   | { type: 'terminal.RESTARTED'; data: TerminalInfo }
   | { type: 'terminal.RENAMED'; data: { terminalId: string; customTitle: string } }
   | { type: 'terminal.CWD_CHANGED'; data: { terminalId: string; cwd: string; title?: string } }

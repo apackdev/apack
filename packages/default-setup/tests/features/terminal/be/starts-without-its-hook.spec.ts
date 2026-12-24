@@ -60,4 +60,33 @@ describe('a shell whose integration could not be written', () => {
     await app.stop();
     resetTestData();
   });
+
+  it('leaves a hook alone that is as it should be, which the shell of another terminal may be reading', async () => {
+    recordingBroker({ pidBase: 3000 });
+    removeHooks();
+    const app = await startApp({ systems: ['terminal'] });
+    await app.connect();
+    const hooks = () =>
+      fs
+        .readdirSync(integrationDirectory(), { recursive: true, encoding: 'utf8' })
+        .map((name) => ({ name, file: fs.statSync(path.join(integrationDirectory(), name)).ino }));
+
+    await answered<TerminalInfo>(app.ask('terminal', 'CREATE', {}, { client: WINDOW }));
+    const written = hooks();
+    await answered<TerminalInfo>(app.ask('terminal', 'CREATE', {}, { client: WINDOW }));
+    expect(hooks()).toEqual(written);
+
+    const changed = path.join(integrationDirectory(), written.find(({ name }) => path.extname(name) || name.startsWith('.'))!.name);
+    const contents = fs.readFileSync(changed, 'utf8');
+    fs.writeFileSync(changed, 'as an older apack wrote it');
+    await answered<TerminalInfo>(app.ask('terminal', 'CREATE', {}, { client: WINDOW }));
+    expect(fs.readFileSync(changed, 'utf8')).toBe(contents);
+    expect(
+      hooks().map(({ name }) => name),
+      'something was left beside them',
+    ).toEqual(written.map(({ name }) => name));
+
+    await app.stop();
+    resetTestData();
+  });
 });

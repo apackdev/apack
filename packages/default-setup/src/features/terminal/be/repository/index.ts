@@ -74,8 +74,7 @@ export const terminalCommands = {
 
   /**
    * The terminal is gone, so its row goes to the trash: **the one way a Terminal row ends**. Nothing reads a
-   * closed terminal, so there is nothing to keep of it: `restoreAllTerminals` opens what the query answers, and
-   * that is the whole of what a row is for.
+   * closed terminal, so there is nothing to keep of it: a row is there for its terminal to come back from.
    */
   markClosed: (id: IdOf): void => {
     // **Already gone is the desired state, not an error.** A kill closes the row and the exit that follows
