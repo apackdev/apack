@@ -17,9 +17,8 @@ export interface CodeExample {
 /** `value` as a script writes it, in the quotes the examples have */
 const quoted = (value: string) => `'${value.replaceAll('\\', '\\\\').replaceAll("'", String.raw`\'`)}'`;
 
-/** The type with the most rows, which has something to show. The flows are the SDK's own, so their type is always there */
-const busiest = ({ types }: DataCatalog) =>
-  types.reduce((most, type) => (type.rows > most.rows ? type : most), { name: 'Flow', rows: 0 }).name;
+/** The type with the most rows, which has something to show. The app's own types are always there, whatever packs are not */
+const busiest = ({ types }: DataCatalog) => types.toSorted((a, b) => b.rows - a.rows)[0]!.name;
 
 /** Code that shows some of what was chosen */
 export function codeFor({ kind, name }: CatalogItem): string {
@@ -48,8 +47,8 @@ export function firstCode(kind: CodeRequest['kind'], catalog: DataCatalog): stri
 return query(${type}).reverse().limit(10).pickAll();
 
 // What a query is made of, in this order:
-//   what to find    has('label')  lacks('label')  where('label', 'Main')  withRole('root_flow')
-//   what it leads to    out('contains')  in('contains')  ofType('Node')
+//   what to find    has('label')  lacks('label')  where('label', 'Main')
+//   what it leads to    out('contains')  in('contains')  ofType('Message')
 //   which of them   orderBy('label', 'desc')  reverse()  distinct()  limit(20)
 //   what to answer  pickAll()  pick(['label'])  pickOne()  ids()  first()  count()  exists()  explain()
 `;
@@ -63,6 +62,38 @@ return id && getRow(id);
 //   write(id).link('contains', other)  .unlink('contains', other)
 //   write(id).destroy()
 `;
+}
+
+/** What rows are linked to, by the kind of link there is most of */
+function linkExamples({ relations }: DataCatalog): CodeExample[] {
+  const [linked] = relations.toSorted((a, b) => b.count - a.count);
+  if (!linked) return [];
+  const kind = quoted(linked.kind);
+  const first = `const [link] = findRelations({ kind: ${kind} });
+if (!link) return 'No row is linked by ${linked.kind} yet';`;
+  return [
+    {
+      title: 'What a row leads to',
+      text: `The rows that the first row with a link of ${linked.kind} is linked to`,
+      code: `${first}
+return query.ids(link.source).out(${kind}).pickAll();
+`,
+    },
+    {
+      title: 'What leads to a row',
+      text: `The rows that have a link of ${linked.kind} to the first one it leads to`,
+      code: `${first}
+return query.ids(link.target).in(${kind}).pickAll();
+`,
+    },
+    {
+      title: 'Rows with something counted',
+      text: `Rows with a link of ${linked.kind}, each with how many it has`,
+      code: `const links = Map.groupBy(findRelations({ kind: ${kind} }), (link) => link.source);
+return [...links].slice(0, 20).map(([id, to]) => ({ ...getRow(id), links: to.length }));
+`,
+    },
+  ];
 }
 
 /**
@@ -83,50 +114,26 @@ export function examplesOf(kind: CodeRequest['kind'], catalog: DataCatalog): Cod
         text: 'How many there are, the most first',
         code: `return catalog().types.toSorted((a, b) => b.count - a.count).map(({ name, count }) => ({ name, count }));\n`,
       },
-      {
-        title: 'What a row leads to',
-        text: 'The nodes of the first flow',
-        code: `const flow = query('Flow').first();
-if (!flow) return 'There is no flow yet';
-return query.ids(flow).out('contains', 'Node').pick(['label', 'nodeType']);
-`,
-      },
-      {
-        title: 'What leads to a row',
-        text: 'The flows that hold a node',
-        code: `const node = query('Node').first();
-if (!node) return 'There is no node yet';
-return query.ids(node).in('contains', 'Flow').pick(['label']);
-`,
-      },
-      {
-        title: 'Rows with something counted',
-        text: 'Every flow, with how many nodes it has',
-        code: `return query('Flow').pick(['label', 'description']).map((flow) => ({
-  ...flow,
-  nodes: query.ids(flow.id).out('contains', 'Node').count(),
-}));
-`,
-      },
+      ...linkExamples(catalog),
       {
         title: 'How a query finds its rows',
         text: 'The index each step read, how many rows it looked at and how many it kept',
-        code: `return query('Flow').where('flowType', 'workflow').orderBy('label').limit(20).explain();\n`,
+        code: `return query(${quoted(type)}).orderBy('createdAt', 'desc').limit(20).explain();\n`,
       },
     ];
-  return [ROLE_EXAMPLE, ...(catalog.types.some(({ name }) => name === 'Document') ? PAGE_EXAMPLES : [])];
+  return [...catalog.roles.slice(0, 1).map(roleExample), ...(catalog.types.some(({ name }) => name === 'Document') ? PAGE_EXAMPLES : [])];
 }
 
-const ROLE_EXAMPLE: CodeExample = {
+const roleExample = (role: string): CodeExample => ({
   title: 'Give a role to one row alone',
-  text: 'The root flow is the one with the role root_flow. Name another here to move it',
-  code: `const holders = query.all().withRole('root_flow').ids();
+  text: `Who has the role ${role} keeps it. Name another row here to move it`,
+  code: `const holders = query.all().withRole(${quoted(role)}).ids();
 const next = holders[0];
-if (!next) return 'No flow is the root flow yet';
-write(next).grantExclusive('root_flow', holders);
-return { before: holders, now: query.all().withRole('root_flow').ids() };
+if (!next) return 'No row has this role yet';
+write(next).grantExclusive(${quoted(role)}, holders);
+return { before: holders, now: query.all().withRole(${quoted(role)}).ids() };
 `,
-};
+});
 
 const PAGE_EXAMPLES: readonly CodeExample[] = [
   {

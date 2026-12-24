@@ -2,7 +2,6 @@
  * The names a pack's data declarations and its dependencies' add up to, and the `EARS` namespace written from them.
  */
 import type { PackManifest, PackProvenance, PackTypeManifest, ProvenanceKind } from '@apackdev/pack-format';
-import { _reservedEntries, SDK_ENTITIES, SDK_REL_KINDS, SDK_ROLES } from '@apackdev/sdk/types';
 import { hasOwn } from '@apackdev/sdk/utils/pure';
 import {
   _packEntities,
@@ -20,9 +19,6 @@ interface RegistryEntry {
   source: string;
 }
 
-/** The registry source of the entities the SDK owns */
-const SDK_SOURCE = '@apackdev/sdk';
-
 export function mergeRegistries(
   ownId: string,
   manifest: PackManifest,
@@ -36,28 +32,16 @@ export function mergeRegistries(
    */
   depProvenance: Map<string, PackProvenance> = new Map(),
 ) {
-  /** What each kind of declared name reads from: the SDK's own, a dependency's snapshot field and its provenance */
+  /** What each kind of declared name reads from: a dependency's snapshot field and its provenance */
   const KINDS = {
-    entity: { sdkOwned: SDK_ENTITIES, fromDep: (dep: PackTypeManifest) => dep.entities, provenance: 'entities' },
-    relKind: { sdkOwned: SDK_REL_KINDS, fromDep: (dep: PackTypeManifest) => dep.relKinds, provenance: 'relKinds' },
-    role: { sdkOwned: SDK_ROLES, fromDep: (dep: PackTypeManifest) => dep.roles, provenance: 'roles' },
-  } as const satisfies Record<
-    string,
-    { sdkOwned: Record<string, string>; fromDep: (dep: PackTypeManifest) => Record<string, string>; provenance: ProvenanceKind }
-  >;
+    entity: { fromDep: (dep: PackTypeManifest) => dep.entities, provenance: 'entities' },
+    relKind: { fromDep: (dep: PackTypeManifest) => dep.relKinds, provenance: 'relKinds' },
+    role: { fromDep: (dep: PackTypeManifest) => dep.roles, provenance: 'roles' },
+  } as const satisfies Record<string, { fromDep: (dep: PackTypeManifest) => Record<string, string>; provenance: ProvenanceKind }>;
 
   function merge(own: Record<string, string> = {}, kind: keyof typeof KINDS) {
-    // The SDK's own entities, relation kinds and roles are in every pack, and no pack declares them
-    const { sdkOwned, fromDep, provenance: provenanceKind } = KINDS[kind];
-    const errors = _reservedEntries(own, sdkOwned).map((entry) => `${kind} ${entry} is defined by the SDK; remove it from apack.json`);
-    for (const [depId, dep] of depManifests) {
-      const depEntries = fromDep(dep);
-      for (const entry of _reservedEntries(depEntries, sdkOwned)) {
-        errors.push(`${kind} ${entry} from "${depId}" is defined by the SDK: rebuild "${depId}" with the current apack CLI`);
-      }
-    }
-    if (errors.length > 0) throw new Error(`Type conflicts:\n  ${errors.join('\n  ')}`);
-
+    const { fromDep, provenance: provenanceKind } = KINDS[kind];
+    const errors: string[] = [];
     const map = new Map<string, RegistryEntry>();
     // Each name and each value has one source
     const valueSources = new Map<string, string>();
@@ -93,8 +77,6 @@ export function mergeRegistries(
       }
     }
     if (errors.length > 0) throw new Error(`Type conflicts:\n  ${errors.join('\n  ')}`);
-
-    for (const [key, value] of Object.entries(sdkOwned)) map.set(key, { value, source: SDK_SOURCE });
     return map;
   }
 
@@ -102,14 +84,14 @@ export function mergeRegistries(
   const entities = merge(_packEntityTypes(manifest), 'entity');
   const relKinds = merge(_packRelationTypes(manifest), 'relKind');
   // The kinds declared weighted: the pack's own, and those its dependencies' trees declare, which each snapshot's
-  // provenance names; a weighted kind is always one of the relation kinds, the SDK declaring none
+  // provenance names; a weighted kind is always one of the relation kinds
   const weightedKinds = new Set(
     [
       ...Object.keys(_packWeightedKinds(manifest)),
       ...[...depProvenance.values()].flatMap((provenance) => Object.keys(provenance.weightedKinds ?? {})),
     ].filter((kind) => relKinds.has(kind)),
   );
-  // A rank index names what a pack and its dependencies declare, and the SDK: opening the app's database refuses anything
+  // A rank index names what a pack and its dependencies declare: opening the app's database refuses anything
   // else, so a build hears of it first
   const ownRanks = _packRanks(manifest);
   const entityWires = new Set([...entities.values()].map(({ value }) => value));
@@ -117,7 +99,7 @@ export function mergeRegistries(
   for (const [name, { types, relations }] of Object.entries(ownRanks)) {
     const unknown = [...types.filter((type) => !entityWires.has(type)), ...relations.filter((kind) => !kindWires.has(kind))];
     if (unknown.length)
-      throw new Error(`data.ranks.${name} names ${unknown.join(', ')}, which neither this pack, its dependencies nor the SDK declares`);
+      throw new Error(`data.ranks.${name} names ${unknown.join(', ')}, which neither this pack nor its dependencies declare`);
   }
   const rankIndexes = new Map<string, string>(Object.keys(ownRanks).map((name) => [name, manifest.id]));
   for (const provenance of depProvenance.values()) {
@@ -187,11 +169,8 @@ export function emitEARS(ownId: string, registry: ReturnType<typeof mergeRegistr
   const relKindMembers = emitNamespaceMembers(ownId, registry.relKinds);
   const roleMembers = emitNamespaceMembers(ownId, registry.roles);
 
-  // A pack with no entities of its own or its dependencies' keeps an open Entity type; the SDK's
-  // Relation alone doesn't close it
-  const declaresEntities = [...registry.entities.values()].some(({ source }) => source !== SDK_SOURCE);
-  const entityUnion = declaresEntities ? [...registry.entities.keys()].map((k) => `Entity.${k}`).join(' | ') : 'string';
-  // Closed: the SDK's kinds and roles are in every pack, so neither list is ever empty
+  // A pack with no entities of its own or its dependencies' keeps an open Entity type
+  const entityUnion = registry.entities.size > 0 ? [...registry.entities.keys()].map((k) => `Entity.${k}`).join(' | ') : 'string';
   const relKindList = [...registry.relKinds.keys()].map((k) => `RelKind.${k}`).join(', ');
   const weightedKindList = [...registry.weightedKinds].map((k) => `RelKind.${k}`).join(', ');
   const rankIndexList = [...registry.rankIndexes].map((name) => JSON.stringify(name)).join(', ');
@@ -213,7 +192,7 @@ ${entityValue}${prototypeExport('Entity', registry.entities)}
   export namespace RelKind {
 ${relKindMembers.join('\n')}
   }
-  /** Every relation kind this pack may link with: its own, its dependencies' and the SDK's */
+  /** Every relation kind this pack may link with: its own and its dependencies' */
   export const RELATION_KINDS = [${relKindList}] as const;
   export type RelKind = (typeof RELATION_KINDS)[number];
   /** The relation kinds declared \`weighted\`, whose links take a weight: its own and its dependencies' */
@@ -228,7 +207,7 @@ ${relKindMembers.join('\n')}
   export namespace RoleKind {
 ${roleMembers.join('\n')}
   }
-  /** Every role this pack may grant: its own, its dependencies' and the SDK's */
+  /** Every role this pack may grant: its own and its dependencies' */
   export const ROLES = [${roleList}] as const;
   export type RoleKind = (typeof ROLES)[number];
   /** Whether a role that arrived as data is one of them */

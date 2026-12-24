@@ -28,6 +28,8 @@ export interface FakeAgents {
   startSlowly(): void;
   /** What a one-shot is answered with from here on */
   answerOneShotsWith(answer: string): void;
+  /** Has nobody signed in to them any more */
+  signOut(): void;
 }
 
 const SOURCES = ['script.mjs', 'claude.mjs', 'codex.mjs'];
@@ -53,5 +55,6 @@ export function installFakeAgents(directory: string): FakeAgents {
     release: (name) => fs.writeFileSync(path.join(directory, 'released', name), ''),
     startSlowly: () => fs.writeFileSync(path.join(directory, 'slow-start'), ''),
     answerOneShotsWith: (answer) => fs.writeFileSync(path.join(directory, 'one-shot-answer'), answer),
+    signOut: () => fs.writeFileSync(path.join(directory, 'signed-out'), ''),
   };
 }

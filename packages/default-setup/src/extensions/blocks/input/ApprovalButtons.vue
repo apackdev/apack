@@ -14,12 +14,6 @@
       :placeholder="reasonPlaceholder"
       :disabled="disabled"
     />
-    <Checkbox
-      v-if="autoAcceptOption && !options?.length"
-      v-model="acceptsEdits"
-      label="Auto-accept file edits for session"
-      :disabled="disabled"
-    />
     <div class="flex flex-wrap gap-2">
       <Button
         v-for="(choice, index) in choices"
@@ -36,7 +30,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import Button from '@apackdev/ui/design/Button';
-import Checkbox from '@apackdev/ui/design/Checkbox';
 import TextArea from '@apackdev/ui/design/TextArea';
 import type { BlockResponse } from '#features/threads/be/types.ts';
 import { useBlockDraft } from './parts/block-draft.ts';
@@ -71,8 +64,6 @@ const {
   reasonRows?: number;
   approveLabel?: string;
   denyLabel?: string;
-  /** Offers, beside a yes or a no, that edits to files are not asked about any more */
-  autoAcceptOption?: boolean;
   /** What it is answered with, in place of the yes and the no */
   options?: ApprovalOption[];
   disabled?: boolean;
@@ -88,13 +79,12 @@ const LOOKS = {
 } as const;
 
 const reason = useBlockDraft(blockId, 'reason', modelValue);
-const acceptsEdits = useBlockDraft(blockId, 'edits', false);
 
 const choices = computed((): ApprovalOption[] =>
   options?.length
     ? options
     : [
-        { label: approveLabel, variant: 'primary', flags: { approved: true, ...(acceptsEdits.value && { autoAccept: true }) } },
+        { label: approveLabel, variant: 'primary', flags: { approved: true } },
         { label: denyLabel, variant: 'neutral', flags: { approved: false } },
       ],
 );

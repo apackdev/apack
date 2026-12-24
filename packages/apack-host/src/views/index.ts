@@ -13,7 +13,8 @@
 // **A view may be of another database** (`WatchedElsewhere`: the run history's, by `historyView`), which then watches it.
 //
 // **What needs the person may be told from a system** as well as from the rows: `attention` is given where its feature's
-// system is and what it holds, and restarts whenever that changes, as well as running after a commit.
+// system is and what it holds, and restarts whenever that changes, as well as running after a commit. Of one that can't
+// say yet (`undefined`) nothing is told, so whoever subscribed keeps what it said before.
 //
 // Who subscribes is the caller's: the server link bus holds one subscription per `@apackdev/link` follow, so a window
 // closing its link ends its own, and the test harness one per watch a spec opens.
@@ -237,7 +238,10 @@ export function createViewHost({ ears, packs, systems }: ViewHostOptions): ViewH
     const watching = (isElsewhere ? (read as unknown as WatchedElsewhere) : ears()).watch(
       reading(shared, read),
       {
-        next: (value, commit) => deliver(shared, { ok: true, value, commit: at(commit) }),
+        next: (value, commit) => {
+          if (value === undefined && shared.request.view === ATTENTION) return;
+          deliver(shared, { ok: true, value, commit: at(commit) });
+        },
         error: (error, commit) => deliver(shared, { ok: false, error: errorMessage(error), commit: at(commit) }),
       },
       { label: `${shared.request.ref} · ${shared.request.view}` },

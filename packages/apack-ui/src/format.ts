@@ -52,8 +52,11 @@ export function formatDateTime(at: Moment | null | undefined, now: Moment = Date
   return `${name}, ${formatTime(date)}`;
 }
 
-/** How long ago it was: `just now`, `5m ago`, `3h ago`, `12d ago`, and the day itself once that is over a month */
-export function formatRelativeTime(at: Moment | null | undefined, now: Moment = Date.now()): string {
+/**
+ * How long ago it was: `just now`, `5m ago`, `3h ago`, `12d ago`, and the day itself once that is over a month. On a page
+ * `now` is `useNow()`'s, with which it goes on by itself
+ */
+export function formatRelativeTime(at: Moment | null | undefined, now: Moment): string {
   const date = toDate(at);
   if (!date) return '';
   const elapsed = new Date(now).getTime() - date.getTime();

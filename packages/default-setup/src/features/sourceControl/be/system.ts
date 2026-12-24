@@ -4,6 +4,7 @@
 import { given, type Read } from '@apackdev/state';
 import { changedAnything, type RepositoryChange } from '@apackdev/git';
 import type { IncomingOnlyEventsOf } from '@apackdev/sdk/events';
+import type { HostLifecycleEvents } from '@apackdev/sdk/framework';
 import { setDebugEnabled } from '@apackdev/sdk/logger';
 import { checkOpenFiles } from '#features/code/be/open-files.ts';
 import { settingsOf } from '#generated/settings.ts';
@@ -47,7 +48,7 @@ export interface ShownFolder {
 }
 
 type SourceControlShape = {
-  internal: { type: 'NOTED' } | { type: 'FETCH_DUE' } | { type: 'CHECKED'; changed: RepositoryChange };
+  internal: { type: 'NOTED' } | { type: 'FETCH_DUE' } | { type: 'OUTDATED' } | { type: 'CHECKED'; changed: RepositoryChange };
   states: {
     closed: {};
     open: {
@@ -87,7 +88,7 @@ const checks = (check: Check, { data, snapshot }: Now, also: Partial<ShownFolder
 const checksIfSeen = (check: Check, byWindow: boolean, now: Now): Step =>
   now.data.unasked && !byWindow ? { data: { owed: { ...both(check, now.data.owed), mayWriteIndex: false } } } : checks(check, now);
 
-const settings = () => settingsOf('code').get();
+const settings = () => settingsOf('sourceControl').get();
 
 /** Off unless the setting asks for it, whatever the build: a status runs for most file events */
 const logCommandsAsSet = () => setDebugEnabled(GIT_COMMAND_LOG, settings().logGitCommands);
@@ -95,15 +96,22 @@ const logCommandsAsSet = () => setDebugEnabled(GIT_COMMAND_LOG, settings().logGi
 const fetchAsSet = (repository: AppGitRepository) =>
   repository.setFetchConfig(settings().autoFetchRemote, settings().autoFetchIntervalSeconds);
 
-/** The watches of each folder a running system shows */
-const watches = new Map<string, RepositoryWatch>();
+/** What a running system has open of each folder it shows */
+const opened = new Map<string, { repository: AppGitRepository; watch: RepositoryWatch }>();
 
-export const sourceControlSystem: SystemOf<Contract, SourceControlShape> = state<SourceControlShape, IncomingOnlyEventsOf<Contract>>()({
+/** Whether what is open is still what others are given: not once git was set to another one, or could not be used */
+const isCurrent = (directory: string): boolean => opened.get(directory)?.repository === repositoryOf(directory);
+
+const EVERYTHING: RepositoryChange = { status: true, diffs: true, history: true, stashes: true, worktrees: true, refs: true };
+
+type SourceControlEvent = IncomingOnlyEventsOf<Contract> | Extract<HostLifecycleEvents, { type: 'FEATURE_SETTINGS_UPDATED' }>;
+
+export const sourceControlSystem: SystemOf<Contract, SourceControlShape> = state<SourceControlShape, SourceControlEvent>()({
   initial: 'closed',
   setup: logCommandsAsSet,
   on: {
     FOLDER_SHOWN: ({ directory }) => shows(directory),
-    SETTINGS_CHANGED: logCommandsAsSet,
+    FEATURE_SETTINGS_UPDATED: logCommandsAsSet,
   },
   states: {
     closed: {},
@@ -115,9 +123,10 @@ export const sourceControlSystem: SystemOf<Contract, SourceControlShape> = state
         fetchAsSet(repository);
         repository.whenFetchDue(() => raise({ type: 'FETCH_DUE' }));
         const watch = watchRepository(openGitWatcher(directory), repository, () => raise({ type: 'NOTED' }));
-        watches.set(directory, watch);
+        const own = { repository, watch };
+        opened.set(directory, own);
         return () => {
-          if (watches.get(directory) === watch) watches.delete(directory);
+          if (opened.get(directory) === own) opened.delete(directory);
           watch.stop();
           repository.whenFetchDue(undefined);
           void release();
@@ -133,7 +142,7 @@ export const sourceControlSystem: SystemOf<Contract, SourceControlShape> = state
       calls: ({ single, many }) => ({
         // Whether the watches could be brought in line or not, git says what differs
         checkWatches: many({
-          work: ({ directory }) => watches.get(directory)?.check(),
+          work: ({ directory }) => opened.get(directory)?.watch.check(),
           done: (_outcome, { input: { byWindow }, data, snapshot, call }) => {
             // Somebody has come back to the repository, which is when what the remote has is worth knowing
             call('fetchIfDue', data.directory);
@@ -166,14 +175,16 @@ export const sourceControlSystem: SystemOf<Contract, SourceControlShape> = state
       }),
       on: {
         FOLDER_SHOWN: ({ directory }, { data }) => (directory === data.directory ? undefined : shows(directory)),
-        CHECK: ({ byWindow }, { data, call }) => {
-          call('checkWatches', { directory: data.directory, byWindow });
+        CHECK: ({ byWindow }, { data: { directory }, call, raise }) => {
+          if (!isCurrent(directory)) return raise({ type: 'OUTDATED' });
+          call('checkWatches', { directory, byWindow });
         },
         WRITTEN: ({ directory }, { data, arm }) => {
           if (directory === data.directory) arm('written');
         },
         STATUS_ASKED: ({ directory }, now) => {
           if (directory !== now.data.directory) return;
+          if (!isCurrent(directory)) return shows(directory);
           const { owed } = now.data;
           // What was put off is checked now, for the windows that did not ask as well as the one that did
           return owed ? checks({ ...owed }, now, { unasked: false, owed: null }) : { data: { unasked: false } };
@@ -184,10 +195,10 @@ export const sourceControlSystem: SystemOf<Contract, SourceControlShape> = state
         FETCH: ({ directory }, { data, call }) => {
           if (directory === data.directory) call('fetch', directory);
         },
-        SETTINGS_CHANGED: (_event, { data, snapshot, call }) => {
+        FEATURE_SETTINGS_UPDATED: (_event, { data, snapshot, call, raise }) => {
           logCommandsAsSet();
           const repository = repositoryOf(data.directory);
-          if (!repository) return;
+          if (!repository || !isCurrent(data.directory)) return raise({ type: 'OUTDATED' });
           const wasSuspended = repository.isAutoFetchSuspended;
           fetchAsSet(repository);
           if (!wasSuspended || repository.isAutoFetchSuspended) return;
@@ -201,6 +212,11 @@ export const sourceControlSystem: SystemOf<Contract, SourceControlShape> = state
         NOTED: (_event, now) => checksIfSeen(HINT, false, now),
         FETCH_DUE: (_event, { data, call }) => {
           call('fetchIfDue', data.directory);
+        },
+        // Every window reads it again, with the git there is now
+        OUTDATED: (_event, { data: { directory }, broadcast }) => {
+          broadcast('code', { type: 'repository.CHANGED', directory, changed: EVERYTHING });
+          return { at: 'open', data: { ...firstShown(directory), unasked: true } };
         },
       },
       states: {

@@ -10,8 +10,8 @@ type PackQuery<E extends string> = QueryBuilder<E, PackSchema>;
 // ─── query entry points ────────────────────────────────────────────────────
 
 describe('Typed QueryBuilder — query entry points', () => {
-  it('query(Entity.Action) returns QueryBuilder<"Action">', () => {
-    expectTypeOf(query('Action')).toEqualTypeOf<PackQuery<'Action'>>();
+  it('query(Entity.Script) returns QueryBuilder<"Script">', () => {
+    expectTypeOf(query('Script')).toEqualTypeOf<PackQuery<'Script'>>();
   });
 
   it('query(Entity.Thread) returns QueryBuilder<"Thread">', () => {
@@ -75,7 +75,7 @@ describe('Typed QueryBuilder — query entry points', () => {
 // consts need no runtime value.
 declare const untypedBuilder: PackQuery<string>;
 declare const threadBuilder: PackQuery<'Thread'>;
-declare const actionBuilder: PackQuery<'Action'>;
+declare const scriptBuilder: PackQuery<'Script'>;
 
 describe('Typed QueryBuilder — ofType() narrows', () => {
   it('ofType() narrows untyped builder to specific entity', () => {
@@ -83,7 +83,7 @@ describe('Typed QueryBuilder — ofType() narrows', () => {
   });
 
   it('ofType() narrows from one entity to a different entity', () => {
-    expectTypeOf<ReturnType<typeof actionBuilder.ofType<'Thread'>>>().toEqualTypeOf<PackQuery<'Thread'>>();
+    expectTypeOf<ReturnType<typeof scriptBuilder.ofType<'Thread'>>>().toEqualTypeOf<PackQuery<'Thread'>>();
   });
 });
 
@@ -91,8 +91,8 @@ describe('Typed QueryBuilder — ofType() narrows', () => {
 
 describe('Typed QueryBuilder — fluent chaining preserves type', () => {
   it('where() preserves entity type', () => {
-    type Result = ReturnType<PackQuery<'Action'>['where']>;
-    expectTypeOf<Result>().toEqualTypeOf<PackQuery<'Action'>>();
+    type Result = ReturnType<PackQuery<'Script'>['where']>;
+    expectTypeOf<Result>().toEqualTypeOf<PackQuery<'Script'>>();
   });
 
   it('orderBy() preserves entity type', () => {
@@ -111,18 +111,13 @@ describe('Typed QueryBuilder — fluent chaining preserves type', () => {
   });
 
   it('reverse() preserves entity type', () => {
-    type Result = ReturnType<PackQuery<'Action'>['reverse']>;
-    expectTypeOf<Result>().toEqualTypeOf<PackQuery<'Action'>>();
+    type Result = ReturnType<PackQuery<'Script'>['reverse']>;
+    expectTypeOf<Result>().toEqualTypeOf<PackQuery<'Script'>>();
   });
 
   it('within() preserves entity type', () => {
     type Result = ReturnType<PackQuery<'Thread'>['within']>;
     expectTypeOf<Result>().toEqualTypeOf<PackQuery<'Thread'>>();
-  });
-
-  it('withRole() preserves entity type', () => {
-    type Result = ReturnType<PackQuery<'Action'>['withRole']>;
-    expectTypeOf<Result>().toEqualTypeOf<PackQuery<'Action'>>();
   });
 
   it('linkedWith(), linkedTo() and linkedFrom() preserve entity type', () => {
@@ -139,8 +134,8 @@ describe('Typed QueryBuilder — fluent chaining preserves type', () => {
   });
 
   it('forEach() preserves entity type', () => {
-    type Result = ReturnType<PackQuery<'Action'>['forEach']>;
-    expectTypeOf<Result>().toEqualTypeOf<PackQuery<'Action'>>();
+    type Result = ReturnType<PackQuery<'Script'>['forEach']>;
+    expectTypeOf<Result>().toEqualTypeOf<PackQuery<'Script'>>();
   });
 });
 
@@ -157,8 +152,8 @@ describe('Typed QueryBuilder — groupBy returns typed ids', () => {
 
 describe('Typed QueryBuilder — terminal methods', () => {
   it('ids() returns ids tagged with the entity type', () => {
-    type Result = ReturnType<PackQuery<'Action'>['ids']>;
-    expectTypeOf<Result>().toEqualTypeOf<IdOf<'Action'>[]>();
+    type Result = ReturnType<PackQuery<'Script'>['ids']>;
+    expectTypeOf<Result>().toEqualTypeOf<IdOf<'Script'>[]>();
   });
 
   it('count() returns number', () => {
@@ -172,13 +167,13 @@ describe('Typed QueryBuilder — terminal methods', () => {
   });
 
   it('first() returns a tagged id | undefined', () => {
-    type Result = ReturnType<PackQuery<'Action'>['first']>;
-    expectTypeOf<Result>().toEqualTypeOf<IdOf<'Action'> | undefined>();
+    type Result = ReturnType<PackQuery<'Script'>['first']>;
+    expectTypeOf<Result>().toEqualTypeOf<IdOf<'Script'> | undefined>();
   });
 
   it('last() returns a tagged id | undefined', () => {
-    type Result = ReturnType<PackQuery<'Action'>['last']>;
-    expectTypeOf<Result>().toEqualTypeOf<IdOf<'Action'> | undefined>();
+    type Result = ReturnType<PackQuery<'Script'>['last']>;
+    expectTypeOf<Result>().toEqualTypeOf<IdOf<'Script'> | undefined>();
   });
 
   it('ids() of an untyped builder stay plain', () => {

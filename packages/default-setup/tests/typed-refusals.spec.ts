@@ -6,29 +6,11 @@ import { describe, expect, it } from 'vitest';
 import { startApp, takeSystemErrors } from '@apackdev/testing/harness';
 
 describe('typed backend answer refusals', () => {
-  it('refuses invalid import payloads with kind "invalid" across flows, actions, prompts, and threads', async () => {
+  it('refuses what threads cannot read with kind "invalid"', async () => {
     const emptyDir = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-typed-refusals-'));
-    const app = await startApp({
-      systems: ['flows', 'actions', 'prompts', 'threads'],
-    });
+    const app = await startApp({ systems: ['threads'] });
     try {
-      expect(await app.ask('flows', 'IMPORT_DSL', { dsl: { badFlow: { steps: 'not-valid' } } })).toMatchObject({
-        ok: false,
-        failure: { kind: 'invalid' },
-      });
-      expect(await app.ask('actions', 'IMPORT_ACTIONS', { actions: 'not-an-array' })).toMatchObject({
-        ok: false,
-        failure: { kind: 'invalid' },
-      });
-      expect(await app.ask('prompts', 'IMPORT_PROMPTS', { prompts: 'not-an-array' })).toMatchObject({
-        ok: false,
-        failure: { kind: 'invalid' },
-      });
       expect(await app.ask('threads', 'import', { directory: emptyDir })).toMatchObject({
-        ok: false,
-        failure: { kind: 'invalid' },
-      });
-      expect(await app.ask('threads', 'FORK_THREAD', { threadId: '', messageId: 'm-1' })).toMatchObject({
         ok: false,
         failure: { kind: 'invalid' },
       });

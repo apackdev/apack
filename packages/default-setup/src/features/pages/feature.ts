@@ -1,4 +1,4 @@
-import { defineFeature, type ServicesOf } from '@apackdev/sdk/define';
+import { defineFeature } from '@apackdev/sdk/define';
 import { commands } from './commands.ts';
 import { Document, PackPages, PAGE_REFERENCE, PageTree, relations } from './entities.ts';
 import { fileCommands } from './files.ts';
@@ -46,7 +46,3 @@ export const pages = defineFeature({
   },
   surface: { label: 'Pages', icon: 'NotebookText', page: './page.vue', opens: ['Document'], defaultVisible: false, palette },
 });
-
-declare module '@apackdev/sdk/define' {
-  interface ScriptServices extends ServicesOf<typeof pages> {}
-}

@@ -1,54 +1,32 @@
-// Schedules are owned by each flow state's `@apackdev/state` arms: stopping the app disarms every flow's
-// schedule immediately (and `onShutdown` marks active runs stopped), so a real schedule from one test never
-// ticks into the next.
+// A flow on a real schedule starts no run once its app has stopped, so none of one test's reaches the next.
 //
-// It starts and stops a real pack backend and then waits to prove a cron schedule does *not* tick into the
-// next test: the wait is the assertion, and shortening it removes what the test checks.
-import { describe, expect, it } from 'vitest';
-import { importFlows, startApp, type TestApp } from '@apackdev/testing/harness';
-import { settles, testRootEvents } from '@apackdev/sdk/testing';
-import { action, schedule } from '#extensions/steps/flow-helpers.ts';
-import { actionCommands } from '#features/actions/be/repository/index.ts';
+// It waits to prove that something does *not* happen: the wait is the assertion, and shortening it removes what is checked.
+import { expect, it } from 'vitest';
+import { startApp } from '@apackdev/testing/harness';
+import { settles } from '@apackdev/sdk/testing';
 import { services } from '@apackdev/sdk/services';
 
-const activeFlowIds = (app: TestApp) => Object.keys((app.system('brain').read().data as { flows?: Record<string, unknown> }).flows ?? {});
-
 const EVERY_SECOND = '* * * * * *';
+const runs = () => services.runHistory.findRuns();
 // oxlint-disable-next-line apack/test-waits -- that a schedule does not tick can only be waited for
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-describe('a real schedule', () => {
-  // An action step, which has a runtime handler: its run node completes only once the brain ran it
-  const startEverySecond = async () => {
-    actionCommands.create({ label: 'Tick', actionFn: 'return { ticked: true }' });
-    importFlows({ 'Every Second': { root: true, tracks: [schedule(EVERY_SECOND, [[action('Tick', { label: 'tick' })]])] } });
-    const app = await startApp({ systems: ['brain'] });
-    await app.connect();
-    return app;
-  };
-  const ranTick = (app: TestApp) =>
-    expect(app.flowSteps('Every Second')).toContainEqual(
-      expect.objectContaining({ label: 'tick', status: 'completed', result: { ticked: true } }),
-    );
-
-  it("doesn't tick once its app stopped, as the harness stops it after each test", async () => {
-    const app = await startEverySecond();
-    await settles(() => ranTick(app));
-    // from the app running, so the empty list after stopping means stopped rather than never started
-    expect(activeFlowIds(app)).not.toEqual([]);
-
-    app.stop();
-
-    const ticks: unknown[] = [];
-    const unsubscribe = testRootEvents.onSystemSend(({ event }) => {
-      if (event.type === 'TRIGGER_BRAIN_EVENT') ticks.push(event);
-    });
-    try {
-      await wait(2_200);
-    } finally {
-      unsubscribe();
-    }
-    expect(ticks).toEqual([]);
-    expect(services.runHistory.findRuns().filter((r) => r.status === 'active')).toEqual([]);
+it('starts no run once its app stopped, as the harness stops it after each test', async () => {
+  const app = await startApp({ systems: ['flows'] });
+  const steps = [{ id: 'tick', type: 'action', code: 'return { ticked: true }' }];
+  const made = await app.ask('flows', 'add', {
+    document: { label: 'Every second', triggers: [{ id: 'every', on: { schedule: EVERY_SECOND }, steps }] },
   });
+  await app.ask('flows', 'setEnabled', { id: made.ok && made.value, enabled: true });
+  await settles(() => {
+    const [run] = runs();
+    expect(run && services.runHistory.tree(run.id)).toMatchObject({ status: 'completed', children: [{ result: { ticked: true } }] });
+  });
+
+  await app.stop();
+
+  const before = runs().length;
+  await wait(2_200);
+  expect(runs()).toHaveLength(before);
+  expect(runs().filter(({ status }) => status === 'active')).toEqual([]);
 });

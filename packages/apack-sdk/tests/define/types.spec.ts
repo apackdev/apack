@@ -224,6 +224,7 @@ describe('a feature', () => {
           }));
         },
       }),
+      defineFeature({ description: 'x', system: running, attention: ({ at }) => (at === 'idle' ? [] : undefined) }),
       // @ts-expect-error a hit that opens nothing
       defineFeature({ description: 'x', search: ({ text }) => [{ id: text, title: text }] }),
       defineFeature({

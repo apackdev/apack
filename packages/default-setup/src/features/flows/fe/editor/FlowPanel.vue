@@ -11,7 +11,7 @@
 
 <script setup lang="ts">
 import TextArea from '@apackdev/ui/design/TextArea';
-import { useFeature } from '#features/scripts/window.ts';
+import { useFeature } from '#generated/fe.ts';
 import RunRows from '../RunRows.vue';
 import { useEditor } from './use-editor.ts';
 

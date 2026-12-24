@@ -1,4 +1,3 @@
-import type { StepDefinition } from '@apackdev/sdk/steps';
 import { state } from '@apackdev/state';
 import { nativeFrontendDeclarationFixture } from '@apackdev/sdk/testing';
 // The renderer's frontend binding: SDK frontend code reaches the backend and the application actor only through it
@@ -11,7 +10,7 @@ Object.assign(window, { electronAPI: main.bridge });
 const { bindRendererHost, disposeRendererRuntime, onRendererDispose, rendererClock } = await import('@/runtime');
 const { fePacks } = await import('@/runtime/packs');
 const { resolveName } = await import('@apackdev/sdk/ids');
-const { hostClock, onHostDispose, untypedOpenSurface, getStepFrontendBindings, getDesignated, textEditorExtensionsRegistry } =
+const { hostClock, onHostDispose, untypedOpenSurface, stepIcon, getDesignated, textEditorExtensionsRegistry } =
   await import('@apackdev/sdk/fe');
 const { untypedAsk, untypedTell } = await import('@apackdev/sdk/events');
 const { unbindFeHost } = await import('@apackdev/sdk/runtime/internals');
@@ -39,29 +38,20 @@ const settingsAddress = resolveName('default-setup/settings');
 
 it("gives the SDK's frontend lookups the window's registered pack frontends", () => {
   const mentions = { extensions: {} };
-  const icon = vi.fn();
-  const note = {
-    type: 'note',
-    node: { label: 'Note' },
-    fe: { nodeConfig: { icon, category: 'data', connectionRules: { inputs: 1, outputs: 1 } } },
-  } satisfies StepDefinition;
+  const NoteIcon = vi.fn();
   const registration = {
     id: 'fe-host-pack',
     features: {
       notebookMain: { surface: { label: 'Notebook', state: state<Record<string, never>, never>()({}) }, designation: 'notebook' },
     },
-    steps: [note],
+    steps: { note: NoteIcon },
     textEditor: { mentions },
   };
   fePacks.registerPackFE({ kind: 'native', declaration: nativeFrontendDeclarationFixture(registration) }, registration);
   try {
     bindRendererHost(() => stateSystem as never);
     expect(textEditorExtensionsRegistry.getAll()).toEqual([{ packId: 'fe-host-pack', groupId: 'mentions', binding: mentions }]);
-    expect(getStepFrontendBindings().get('note')?.binding).toEqual(note);
-    expect(getStepFrontendBindings().get('note')?.binding.fe?.nodeConfig.icon).toBe(icon);
-    expect(getStepFrontendBindings().get('note')).toMatchObject({ packId: 'fe-host-pack', declaration: { node: { label: 'Note' } } });
-    note.node.label = 'Caller mutation';
-    expect(getStepFrontendBindings().get('note')?.binding.node?.label).toBe('Note');
+    expect(stepIcon('fe-host-pack/note')).toBe(NoteIcon);
     expect(getDesignated('notebook')).toBe('fe-host-pack/notebookMain');
   } finally {
     fePacks.unregisterPackFE('fe-host-pack');

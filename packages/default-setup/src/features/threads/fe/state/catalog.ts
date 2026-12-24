@@ -1,12 +1,10 @@
-// What the lists of threads in one window share: what they leave out, what is selected in them, and what a flow shows on a
-// thread for a while. The threads themselves are the view's (`../composables/useThreads.ts`), and what is done to them is
-// commands (`../thread-actions.ts`).
+// What the lists of threads in one window share: what they leave out, and what is selected in them. The threads
+// themselves are the view's (`../composables/useThreads.ts`), and what is done to them is commands
+// (`../thread-actions.ts`).
 import type { Read } from '@apackdev/state';
 import type { ThreadFilter } from '#features/threads/be/thread-list.ts';
-import { state, type PackNet } from '#generated/state.ts';
+import { state } from '#generated/state.ts';
 import type { ThreadsSettings } from '../../be/types.ts';
-
-type ThreadsAsks = PackNet['systems']['threads']['asks'];
 
 /** What the list and the board show, by what a person chose in their header */
 export interface ListFilter {
@@ -24,37 +22,17 @@ export interface ThreadsCatalogData {
   settings: ThreadsSettings | null;
   filter: ListFilter;
   selection: string[];
-  /** By thread: the state a flow shows on it, until then */
-  chatStateOverrides: Record<string, { id: string; expiresAt: number }>;
-  threadsImport: { status: 'idle' | 'importing' | 'success' | 'error'; errors: string[]; importedCount: number };
-  threadsExport: { status: 'idle' | 'exporting' | 'success' | 'error'; errors: string[]; filePath: string; threadCount: number };
 }
 
 export type ThreadsCatalogEvent =
   | { type: 'SETTINGS_UPDATED'; settings: ThreadsSettings }
-  | { type: 'FLASH_CHAT_STATE'; threadId: string; stateId: string; durationMs?: number }
   | { type: 'SET_FILTER'; change: Partial<ListFilter> }
   /** Nothing that was chosen leaves a thread out any more. With nothing chosen, those under others are shown too */
   | { type: 'CLEAR_FILTER' }
-  | { type: 'SELECT_THREADS'; ids: string[] }
-  | { type: 'THREADS.IMPORT'; directory: string }
-  | { type: 'THREADS.RESET_IMPORT_STATUS' }
-  | { type: 'THREADS.EXPORT'; directory: string }
-  | { type: 'THREADS.RESET_EXPORT_STATUS' };
-
-type ThreadsCatalogShape = {
-  data: ThreadsCatalogData;
-  arms: { chatStateOverride: { readonly each: 'at arm' } };
-  calls: {
-    imported: { readonly many: ThreadsAsks['import']['args'] };
-    exported: { readonly many: ThreadsAsks['export']['args'] };
-  };
-};
+  | { type: 'SELECT_THREADS'; ids: string[] };
 
 const NO_CHOICE = { statuses: [], tags: [], states: [], text: '' };
 export const FIRST_FILTER: ListFilter = { ...NO_CHOICE, archived: false, isRoot: true };
-const NO_IMPORT = { status: 'idle' as const, errors: [], importedCount: 0 };
-const NO_EXPORT = { status: 'idle' as const, errors: [], filePath: '', threadCount: 0 };
 
 /** Whether anything was chosen that leaves threads out */
 export const isChosen = ({ statuses, tags, states, text }: Read<ListFilter>): boolean =>
@@ -70,43 +48,12 @@ export const threadFilter = ({ archived, statuses, tags, states, text, isRoot }:
   ...(isRoot && !archived && { isRoot }),
 });
 
-export const threadsCatalogState = state<ThreadsCatalogShape, ThreadsCatalogEvent>()({
+export const threadsCatalogState = state<{ data: ThreadsCatalogData }, ThreadsCatalogEvent>()({
   data: {
     settings: null,
     filter: FIRST_FILTER,
     selection: [],
-    chatStateOverrides: {},
-    threadsImport: NO_IMPORT,
-    threadsExport: NO_EXPORT,
   },
-  arms: ({ each }) => ({
-    chatStateOverride: each({
-      expired: ({ key: threadId, data }) => {
-        const { [threadId]: _over, ...chatStateOverrides } = data.chatStateOverrides;
-        return { data: { chatStateOverrides } };
-      },
-    }),
-  }),
-  calls: ({ many }) => ({
-    imported: many('threads', 'import', {
-      done: (outcome) => ({
-        data: {
-          threadsImport: outcome.ok
-            ? { status: 'success' as const, errors: outcome.value.errors, importedCount: outcome.value.count }
-            : { status: 'error' as const, errors: outcome.failure.message.split('\n'), importedCount: 0 },
-        },
-      }),
-    }),
-    exported: many('threads', 'export', {
-      done: (outcome) => ({
-        data: {
-          threadsExport: outcome.ok
-            ? { status: 'success' as const, errors: [], ...outcome.value }
-            : { status: 'error' as const, errors: [outcome.failure.message], filePath: '', threadCount: 0 },
-        },
-      }),
-    }),
-  }),
   on: {
     SETTINGS_UPDATED: ({ settings }, { data }) => {
       const isRoot = settings.showOnlyRootThreads;
@@ -114,24 +61,10 @@ export const threadsCatalogState = state<ThreadsCatalogShape, ThreadsCatalogEven
       const isChanged = isRoot !== data.settings?.showOnlyRootThreads;
       return { data: { settings, ...(isChanged && { filter: { ...data.filter, isRoot } }) } };
     },
-    FLASH_CHAT_STATE: ({ threadId, stateId, durationMs = 3000 }, { data, now, arm }) => {
-      arm('chatStateOverride', threadId, durationMs);
-      return { data: { chatStateOverrides: { ...data.chatStateOverrides, [threadId]: { id: stateId, expiresAt: now + durationMs } } } };
-    },
     SET_FILTER: ({ change }, { data }) => ({ data: { filter: { ...data.filter, ...change } } }),
     CLEAR_FILTER: (_event, { data: { filter } }) => ({
       data: { filter: { ...filter, ...NO_CHOICE, isRoot: filter.isRoot && isChosen(filter) } },
     }),
     SELECT_THREADS: ({ ids }) => ({ data: { selection: ids } }),
-    'THREADS.IMPORT': ({ directory }, { data, call }) => {
-      call('imported', { directory });
-      return { data: { threadsImport: { ...data.threadsImport, status: 'importing' } } };
-    },
-    'THREADS.RESET_IMPORT_STATUS': () => ({ data: { threadsImport: NO_IMPORT } }),
-    'THREADS.EXPORT': ({ directory }, { data, call }) => {
-      call('exported', { directory });
-      return { data: { threadsExport: { ...data.threadsExport, status: 'exporting' } } };
-    },
-    'THREADS.RESET_EXPORT_STATUS': () => ({ data: { threadsExport: NO_EXPORT } }),
   },
 });

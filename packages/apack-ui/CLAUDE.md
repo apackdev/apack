@@ -7,16 +7,16 @@ The Vue components, editors and composables every screen is drawn with, the app'
 | Where | What |
 |---|---|
 | `src/tokens.css`, `src/tailwind-preset.ts`, `src/theme.ts` | The colours of the dark and the light theme; the names of those colours, and of the text sizes, layers and durations, as Tailwind classes; the theme in effect, for what draws without classes |
-| `src/design/` | The controls. To press: `Button`, `IconButton`, `CopyButton`, `RowButton`, `Disclosure`. To fill in: `TextField`, `TextArea`, `NumberField`, `Select`, `Segmented`, `Switch`, `Checkbox`, `Slider`, `TagField`, `ShortcutField`, `DirectoryField`, `RenameField`, `SearchBox`, `FindBar`, `ColorPicker`, `EmojiPicker`. Over the page: `Dialog`, `Popover`, `Menu`, `ContextMenu`, `Picker`, `Tooltip`, `ImageLightbox`. Many things at once: `Tree`, `TabStrip`, `ReorderList`. A page: `Section`, `ActionRow`, `EmptyState`. To look at: `Badge`, `Kbd`, `Highlight`, `Spinner`. Code: `CodeEditor`, `DiffEditor` |
+| `src/design/` | The controls. To press: `Button`, `IconButton`, `CopyButton`, `RowButton`, `Disclosure`. To fill in: `TextField`, `TextArea`, `NumberField`, `Select`, `Segmented`, `Switch`, `Checkbox`, `Slider`, `TagField`, `ShortcutField`, `DirectoryField`, `RenameField`, `SearchBox`, `FindBar`, `ColorPicker`, `EmojiPicker`. Over the page: `Dialog`, `Popover`, `Menu`, `ContextMenu`, `Picker`, `Tooltip`, `ImageLightbox`. Many things at once: `Tree`, `TabStrip`, `ReorderList`, `NamesToRemove`. A page: `Section`, `ActionRow`, `EmptyState`. To look at: `Badge`, `Kbd`, `Highlight`, `Spinner`. Code: `CodeEditor`, `DiffEditor` |
 | `src/monaco/` | What the two code editors run on. Monaco itself loads when the first editor opens |
-| `src/components/` | Larger pieces: a form drawn from a JSON schema (`SchemaForm`), bringing in and writing out what is kept (`TransferPanel`, and `TransferEnd` alone for how it ended), the rich text editor (`tiptap/`), JSON shown and edited, the nodes of the flow canvas |
-| `src/composables/` | What a mouse does, for the keyboard too: moving, dragging, popups, tabs; saving after a pause; what a screen reader is told |
+| `src/components/` | Larger pieces: a form drawn from a JSON schema (`SchemaForm`), bringing in and writing out what is kept (`TransferPanel`, and `TransferEnd` alone for how it ended), the rich text editor (`tiptap/`), a value shown whole (`DataRenderer`) |
+| `src/composables/` | What a mouse does, for the keyboard too: moving, dragging, tabs; saving after a pause; what a screen reader is told |
 | `src/tabs.ts` | The open tabs a `TabStrip` draws, as plain data for a machine to hold: their order and groups, which one comes up when another closes, what can be opened again, and how they are stored |
 | `src/format.ts` | Dates, durations, sizes and counts in words. A shortcut's are `@apackdev/sdk/utils/pure`'s |
 
 **To see them**, `gallery.html` of the window shows each in its variants, in both themes (`packages/renderer/src/views/gallery/`): on the server `npm run dev` starts, or in the built app, for a script run by `npm run dev:drive`: `await appPage.goto(new URL('gallery.html?theme=light', appPage.url()).href)`.
 
-`TrackedContextMenuRoot`, `ToastNotification` and `CollapsibleSection` are there for the screens that still use them. Anything new takes `ContextMenu` or `Menu`, `Disclosure` for a row that opens what is under it, and tells or asks the person with `notify`, `confirm` and `ask` of `@apackdev/sdk/fe`, which the window draws.
+`TrackedContextMenuRoot` and `ToastNotification` are there for the screens that still use them. Anything new takes `ContextMenu` or `Menu`, `Disclosure` for a row that opens what is under it, and tells or asks the person with `notify`, `confirm` and `ask` of `@apackdev/sdk/fe`, which the window draws.
 
 ## Adding a component
 

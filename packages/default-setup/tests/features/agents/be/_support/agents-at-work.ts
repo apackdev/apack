@@ -83,6 +83,8 @@ export interface HeardTurn {
   sessions: Array<{ ref: string; cwd?: string; model?: string }>;
   /** The last of those */
   readonly ref: string;
+  /** Every time it said that it starts a new session in place of the one it was to go on with, with why */
+  startedOver: Array<string | undefined>;
   /** What the agent calls the turn */
   turn: string;
   /** The reply, each part a paragraph, and in how many pieces it came */
@@ -117,6 +119,7 @@ export function listener(): { heard: Omit<HeardTurn, 'running'>; sink: TurnSink 
     get ref() {
       return heard.sessions.at(-1)?.ref ?? '';
     },
+    startedOver: [],
     turn: '',
     get text() {
       return [...text.values()].join('\n\n');
@@ -154,6 +157,7 @@ export function listener(): { heard: Omit<HeardTurn, 'running'>; sink: TurnSink 
     heard,
     sink: {
       session: onTime('session', (session) => heard.sessions.push(session)),
+      startsOver: onTime('startsOver', (why) => heard.startedOver.push(why)),
       turn: onTime('turn', (ref) => {
         heard.turn = ref;
       }),

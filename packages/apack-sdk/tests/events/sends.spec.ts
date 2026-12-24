@@ -102,7 +102,7 @@ describe('from a window', () => {
     stop = startFeTestRuntime({
       client: { tell: told, ...(answer && { ask: answer }) },
       stateSystem: { send: shell } as never,
-      packs: { designation: (role: string) => (role === 'brain' ? 'memo-pack/runner' : undefined) } as never,
+      packs: { designation: (role: string) => (role === 'runs-things' ? 'memo-pack/runner' : undefined) } as never,
     });
     return { told, shell };
   }
@@ -115,14 +115,17 @@ describe('from a window', () => {
     const { told } = openWindow(answer);
     const onBus = sent(() => {
       createSends({ by: 'memo-pack' }).tell('memo-pack/memos', { type: 'ADD_MEMO' });
-      untypedTell({ role: 'brain' }, { type: 'START' });
+      untypedTell({ role: 'runs-things' }, { type: 'START' });
     });
     expect(onBus).toEqual([]);
     expect(told.mock.calls).toEqual([
       ['memo-pack/memos', { type: 'ADD_MEMO' }, { cause: 'memo-pack' }],
       ['memo-pack/runner', { type: 'START' }, undefined],
     ]);
-    await expect(untypedAsk({ role: 'brain' }, 'start')).resolves.toEqual({ ok: false, failure: { kind: 'taken', message: 'Taken' } });
+    await expect(untypedAsk({ role: 'runs-things' }, 'start')).resolves.toEqual({
+      ok: false,
+      failure: { kind: 'taken', message: 'Taken' },
+    });
     expect(answer.mock.calls[0]!.slice(0, 3)).toEqual(['memo-pack/runner', 'start', {}]);
   });
 

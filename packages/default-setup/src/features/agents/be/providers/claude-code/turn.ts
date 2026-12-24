@@ -1,6 +1,6 @@
 // A turn of Claude Code: a process of its own, told one message, and read line by line until it is gone.
 import { describeEnd, startAgent, type AgentProcess } from '../../agent-process.ts';
-import { findPrompt } from '../../prompts.ts';
+import { promptText } from '../../prompts.ts';
 import type { RunningTurn, TurnEnd, TurnImage, TurnInput, TurnSink } from '../../provider.ts';
 import { claude, claudeEnv } from './program.ts';
 import type { AssistantLine, ClaudeLine, ControlRequestLine, PermissionResult, ResultLine, UserLine } from './protocol.ts';
@@ -29,7 +29,7 @@ const READ_ONLY_TOOLS = [
 ];
 
 /** What it says of a session it can't go on with, or not from where it is told to */
-const SESSION_GONE = /No conversation found with session ID|No message found with message\.uuid|Failed to resume session/i;
+const CAN_NOT_GO_ON = /No conversation found with session ID|No message found with message\.uuid|Failed to resume session/i;
 
 type Content =
   | string
@@ -44,7 +44,7 @@ interface Opening {
 export async function startTurn(turn: TurnInput, sink: TurnSink): Promise<RunningTurn> {
   const { ref, cwd, images, text } = turn;
   const { model, effort, permissionMode, worktree } = turn.settings();
-  const advice = findPrompt(turn.plan ? 'Plan Phase Tips System' : 'Edit Phase Tips System');
+  const advice = await promptText(turn.plan ? 'advice-planning' : 'advice-editing');
   const instructions = [turn.instructions, advice].filter(Boolean).join('\n\n');
   const args = [
     ...(model ? ['--model', String(model)] : []),
@@ -61,10 +61,12 @@ export async function startTurn(turn: TurnInput, sink: TurnSink): Promise<Runnin
     content: contentOf(above(turn.history, text), images),
   };
   const goesOn = ref !== undefined && (await hasSession({ ref: idOf(ref), cwd }));
-  return converse(turn, sink, {
+  const running = await converse(turn, sink, {
     opening: goesOn ? { args: [...args, ...resuming(ref)], content: contentOf(above(turn.unheard, text), images) } : afresh,
     ...(goesOn && { otherwise: afresh }),
   });
+  if (ref !== undefined && !goesOn) sink.startsOver();
+  return running;
 }
 
 const above = (before: string | undefined, text: string) => (before ? `${before}\n\n${text}` : text);
@@ -120,8 +122,9 @@ export async function converse(
   const takeTurn = async (): Promise<TurnEnd> => {
     const end = await read(cli, sink, { ask, withdraw: (id) => asked.delete(id) });
     if (stopped && end.outcome === 'failed') return { outcome: 'stopped' };
-    if (!otherwise || end.outcome !== 'failed' || !SESSION_GONE.test(end.error)) return end;
+    if (!otherwise || end.outcome !== 'failed' || !CAN_NOT_GO_ON.test(end.error)) return end;
     cli = await begin(otherwise);
+    sink.startsOver(end.error);
     otherwise = undefined;
     if (stopped) cli.kill();
     return takeTurn();

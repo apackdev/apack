@@ -8,6 +8,7 @@ import { h, nextTick, ref, watch } from 'vue';
 import type { Editor } from '@tiptap/vue-3';
 import { Selection } from '@tiptap/pm/state';
 import { mount, press, startFeTestRuntime, stopFeTestRuntime, unmountAll } from '@apackdev/sdk/testing/fe';
+import { primaryModifierIsMeta } from '@apackdev/sdk/utils/pure';
 import ConversationViewer from '../../../src/components/tiptap/ConversationViewer.vue';
 import TiptapEditor from '../../../src/components/tiptap/TiptapEditor.vue';
 
@@ -78,6 +79,27 @@ it('pauses on an Escape that has nothing else to do: not the one that lets Tab l
 
   await press('Escape');
   expect(paused).toHaveBeenCalledOnce();
+});
+
+it.each([
+  ['a page', { mode: 'editor' }],
+  ['a message', { mode: 'input', variant: 'chat' }],
+])('underlines the text of %s with ⌘U, and leaves ⇧⌘U to the window', async (_kind, props) => {
+  const text = await textOf({ ...props, modelValue: 'Hello' });
+  const { editor } = text as unknown as { editor: Editor };
+  editor.commands.selectAll();
+  /** Presses U with ⌘, or with Ctrl off a Mac: whether the editor took it, and whether the text is underlined then */
+  const pressed = (key: string, shiftKey = false) => {
+    const held = primaryModifierIsMeta() ? { metaKey: true } : { ctrlKey: true };
+    const event = new KeyboardEvent('keydown', { key, keyCode: 85, shiftKey, ...held, bubbles: true, cancelable: true });
+    text.dispatchEvent(event);
+    return { isTaken: event.defaultPrevented, isUnderlined: editor.isActive('underline') };
+  };
+
+  expect(pressed('U', true)).toEqual({ isTaken: false, isUnderlined: false });
+  expect(pressed('u')).toEqual({ isTaken: true, isUnderlined: true });
+  // Caps Lock is on
+  expect(pressed('U')).toEqual({ isTaken: true, isUnderlined: false });
 });
 
 describe('what a text is for', () => {

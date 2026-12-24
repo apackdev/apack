@@ -63,7 +63,7 @@ export interface Message {
 /** Who sent a message, as every report of one says it: ` by "default-setup"`, or nothing for one that doesn't say */
 export const senderSuffix = ({ by }: Pick<Message, 'by'>): string => (by ? ` by "${by}"` : '');
 
-/** A system: its ref, or the role it plays (`{ role: 'brain' }`), found when the message is sent */
+/** A system: its ref, or the role it plays (`{ role: 'agents' }`), found when the message is sent */
 export type SystemTarget = string | { role: string };
 
 /** The role of the feature that runs the user's flows */

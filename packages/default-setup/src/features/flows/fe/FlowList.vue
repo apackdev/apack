@@ -66,9 +66,10 @@ import Tooltip from '@apackdev/ui/design/Tooltip';
 import Tree, { type TreeNode } from '@apackdev/ui/design/Tree';
 import { formatRelativeTime } from '@apackdev/ui/format';
 import { Copy, Download, Pencil, Plus, Power, PowerOff, TriangleAlert } from 'lucide-vue-next';
+import { hasWords } from '#features/scripts/model/search.ts';
 import { removalItem } from '#features/scripts/shared/ask-to-remove.ts';
 import OriginBadge from '#features/scripts/shared/OriginBadge.vue';
-import { useFeature } from '#features/scripts/window.ts';
+import { useFeature } from '#generated/fe.ts';
 import type { FlowSummary } from '../views.ts';
 import { FlowIcon } from './icons.ts';
 import RunState from './RunState.vue';
@@ -84,15 +85,11 @@ const { add, duplicate, rename, setEnabled, exportThese, remove } = useFlowActio
 const last = view.lastRuns(() => ({ flows: (props.flows ?? []).map(({ id }) => id) }), { keepPrevious: true });
 const now = useNow();
 
-const nodes = computed((): TreeNode<FlowSummary>[] => {
-  const words = props.query.toLowerCase().split(/\s+/).filter(Boolean);
-  return (props.flows ?? [])
-    .filter(({ label, description = '', starts, id }) => {
-      const text = `${label} ${description} ${starts.join(' ')} ${id}`.toLowerCase();
-      return words.every((word) => text.includes(word));
-    })
-    .map((flow) => ({ id: flow.id, name: flow.label, icon: FlowIcon, data: flow }));
-});
+const nodes = computed((): TreeNode<FlowSummary>[] =>
+  (props.flows ?? [])
+    .filter(({ label, description, starts, id }) => hasWords(props.query, label, description, ...starts, id))
+    .map((flow) => ({ id: flow.id, name: flow.label, icon: FlowIcon, data: flow })),
+);
 
 const selection = ref<string[]>([]);
 const renaming = ref<string | null>(null);

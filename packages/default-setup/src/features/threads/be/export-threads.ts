@@ -93,8 +93,9 @@ export function exportThreads(outputDir: string): { filePath: string; threadCoun
     };
 
     if (thread.createdAt) exported.createdAt = thread.createdAt;
-    if (thread.sideTopics?.length) exported.sideTopics = thread.sideTopics;
     if (thread.pinned) exported.pinned = thread.pinned;
+    if (thread.agent) exported.agent = thread.agent;
+    if (thread.plan !== undefined) exported.plan = thread.plan;
     if (forkedFrom) exported.forkedFrom = forkedFrom;
 
     exportedThreads.push(exported);

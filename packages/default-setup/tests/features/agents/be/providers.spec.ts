@@ -234,16 +234,18 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       const heard = await turn('recall', { ref, unheard: 'Someone said: two', history: 'Someone said: one, two' });
       await heard.ended;
       expect(heard.ref).toBe(ref);
+      expect(heard.startedOver).toEqual([]);
       expect(toldTo(work.fakes)).toContain('Someone said: two');
       expect(toldTo(work.fakes)).not.toContain('Someone said: one, two');
     });
 
-    it('is started afresh where the agent has it no more, and told all that was said', async () => {
+    it('is started afresh where the agent has it no more, which it says, and told all that was said', async () => {
       const gone = '11111111-2222-4333-8444-555555555555';
       const heard = await turn('say here', { ref: gone, unheard: 'Someone said: two', history: 'Someone said: one, two' });
       expect(await heard.ended).toEqual({ outcome: 'done' });
       expect(heard.text).toBe('here');
       expect(heard.ref).not.toBe(gone);
+      expect(heard.startedOver).toEqual([undefined]);
       expect(toldTo(work.fakes)).toContain('Someone said: one, two');
     });
 
@@ -343,8 +345,10 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       expect(told).toContain(text);
     });
 
-    it('says who is signed in, and what is wrong where it can not be asked', async () => {
+    it('says who is signed in, that nobody is, and what is wrong where it can not be asked', async () => {
       expect(await provider.account()).toBe('user@example.com');
+      work.fakes.signOut();
+      expect(await provider.account()).toBeUndefined();
       provider.close?.();
       writeFileSync(work.fakes.paths[provider.id as 'codex'], '#!/bin/sh\necho out of order >&2\nexit 9\n');
       await expect(provider.account()).rejects.toThrow(`${provider.name} ended with exit code 9: out of order`);

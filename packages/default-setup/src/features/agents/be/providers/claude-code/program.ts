@@ -20,6 +20,7 @@ export const claude: AgentIdentity = {
       ],
     },
     install: 'npm install -g @anthropic-ai/claude-code',
+    signIn: 'claude auth login',
   },
 };
 

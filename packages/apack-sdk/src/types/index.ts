@@ -1,19 +1,5 @@
 export { EARS } from './entities.ts';
-export type { SdkEntityShapes, FlowEntity, NodeBase, ActionEntity, ActionParameter, PromptEntity, TemplateInput } from './sdk-entities.ts';
-export type { RunNodeKind } from '../steps/types.ts';
-// The SDK-owned entity types, relation kinds and roles
-export {
-  SDK_ENTITIES,
-  SDK_INDEXES,
-  SDK_REL_KINDS,
-  SDK_RELATION_RULES,
-  SDK_ROLES,
-  SDK_ROW_RULES,
-  SDK_SHAPED_ENTITIES,
-  SDK_SHORT_CODES,
-  _withSdkIndexes,
-} from './sdk-entities.ts';
-export { _reservedEntries } from './reserved-names.ts';
+export { SDK_INDEXES, _withSdkIndexes } from './sdk-entities.ts';
 export type { AppSettings, AppAddress, AppPersonalInfo, AppProject } from './app-settings.ts';
 export type { KeyboardShortcut } from '../fe/hotkeys.ts';
 export { settingsTargetPath } from './settings.ts';

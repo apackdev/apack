@@ -30,13 +30,21 @@ function environmentOf(env: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
   return { ...inherited, ...env };
 }
 
+export interface AgentAsking extends AgentRunOptions {
+  input?: string;
+  signal?: AbortSignal;
+  timeoutMs?: number;
+  /** The exit code by which it says no. What it printed is an answer then too */
+  saysNoWith?: number;
+}
+
 /** Runs the agent once, on `input` where it reads any, and gives what it printed. Rejects with what went wrong, in words for the user */
 export async function runAgent(
   agent: AgentIdentity,
   args: readonly string[],
-  { cwd, env, input, signal, timeoutMs = 30_000 }: AgentRunOptions & { input?: string; signal?: AbortSignal; timeoutMs?: number } = {},
+  { cwd, env, input, signal, timeoutMs = 30_000, saysNoWith }: AgentAsking = {},
 ): Promise<string> {
-  const program = await programOf(agent);
+  const program = programOf(agent);
   // The caller's clock, and the only one: the rest of its life is `runProcess`'s
   // oxlint-disable-next-line apack/clock -- a model is asked over the network, and nothing of the process says whether it answers
   const deadline = AbortSignal.timeout(timeoutMs);
@@ -53,6 +61,7 @@ export async function runAgent(
     case 'not-started':
       throw notStarted(agent, { program, cwd }, failure.error);
     case 'exited':
+      if (failure.exitCode === saysNoWith && failure.stdout.trim()) return failure.stdout.trim();
       throw new Error(describeEnd(agent, failure));
     // Whichever signal aborted first is the reason it was stopped for
     case 'aborted':
@@ -90,7 +99,7 @@ export async function startAgent(
   args: readonly string[],
   { cwd, env, killGraceMs = KILL_GRACE_MS }: AgentRunOptions & { killGraceMs?: number },
 ): Promise<AgentProcess> {
-  const program = await programOf(agent);
+  const program = programOf(agent);
   const child = spawn(program, args, { cwd, env: environmentOf(env), stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
   const gone = new Promise<ProcessEnd>((resolve) => {
     child.once('close', (exitCode, signal) => resolve({ exitCode, signal, stderr: stderr.text() }));
@@ -152,14 +161,23 @@ export function describeEnd({ name }: AgentIdentity, { exitCode, signal, stderr 
   return `${name} ${how}${said ? `: ${said}` : ''}`;
 }
 
-function notStarted({ name, program: { install } }: AgentIdentity, at: { program: string; cwd?: string }, error: Error): Error {
+/** An agent whose program is not there, or can not be run */
+export class AgentNotFound extends Error {
+  /** Where it was looked for, for a screen that says itself what can be done about it */
+  readonly where: string;
+
+  constructor({ name, program: { install } }: AgentIdentity, program: string, cause: Error) {
+    const where = `${name} was not found at "${program}"`;
+    super(`${where}. Install it with \`${install}\`, or set its path in Settings`, { cause });
+    this.where = where;
+  }
+}
+
+function notStarted(agent: AgentIdentity, at: { program: string; cwd?: string }, error: Error): Error {
   const { code } = error as NodeJS.ErrnoException;
   // A folder that is gone reads as the program not being there
   if (at.cwd !== undefined && !fs.existsSync(at.cwd)) return new Error(`The folder ${at.cwd} is not there any more`, { cause: error });
-  if (code !== 'ENOENT' && code !== 'EACCES') return error;
-  return new Error(`${name} was not found at "${at.program}". Install it with \`${install}\`, or set its path in Settings`, {
-    cause: error,
-  });
+  return code === 'ENOENT' || code === 'EACCES' ? new AgentNotFound(agent, at.program, error) : error;
 }
 
 /** The values of a stream of JSON lines. A line that is none is noted and passed over */

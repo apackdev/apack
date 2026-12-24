@@ -1,9 +1,10 @@
 // What an agent asks the user in a thread, and what each answer comes to: whichever agent it is.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { settles } from '@apackdev/sdk/testing';
 import { addTurn, changeTurn, sessionById, turnById } from '#features/agents/be/repository.ts';
 import { findOpenRequest, putRequest, settleRequest } from '#features/agents/be/requests.ts';
 import { settleTurns } from '#features/agents/be/turn.ts';
+import { cliService } from '#features/code/be/services/cli.ts';
 import type { PlanArtifactContent } from '#features/threads/be/types.ts';
 import { query, transact } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
@@ -13,16 +14,15 @@ import { AGENTS, askedIn, chatWith, permit, quietIn, reply, restartApp, shownIn 
 
 const work = agentsAtWork();
 
-/** How far each plan of a thread is, in the order they were made */
-const plansOf = (thread: IdOf) =>
+/** The plans of a thread, in the order they were made */
+const planContentsOf = (thread: IdOf) =>
   query
     .ids(thread)
     .out('has', 'Artifact')
     .pick(['content'] as const)
-    .map(({ content }) => {
-      const { notes, status } = content as PlanArtifactContent;
-      return `${notes}: ${status}`;
-    });
+    .map(({ content }) => content as PlanArtifactContent);
+/** How far each of them is */
+const plansOf = (thread: IdOf) => planContentsOf(thread).map(({ notes, status }) => `${notes}: ${status}`);
 
 /** A turn of which nothing runs, the user having said no */
 const over = { state: 'stopped', requests: [], endedAt: expect.any(Number) };
@@ -104,11 +104,10 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       const one = chat();
       one.say('run make it then say done');
       await one.asked();
-      restartApp();
+      await restartApp(work);
       permit(await one.asked());
       const { id } = one.turns()[1];
-      await one.quiet();
-      expect(one.turns().map((turn) => turn.id)).toContain(id);
+      expect(await one.quiet()).toMatchObject({ id, state: 'done' });
       expect(toldTo(work.fakes)).toContain('waited for the user to allow this');
     });
 
@@ -116,7 +115,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       const one = chat();
       one.say('run make it then say done');
       await one.asked();
-      restartApp();
+      await restartApp(work);
       permit(await one.asked(), false);
       expect(one.turns()).toMatchObject([over]);
       expect(one.shown()).toEqual(['user: run make it then say done', 'assistant: [denied]', 'asked: ✗ Denied — make it']);
@@ -219,11 +218,11 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       const one = chat();
       one.say('ask Which colour? red, blue');
       await one.asked();
-      restartApp();
+      await restartApp(work);
       const asked = await one.asked();
       if (asked.request.kind !== 'question') throw new Error(`It asks for ${asked.request.kind}`);
       reply(asked, { kind: 'question', answers: { [asked.request.questions[0].id]: { selected: ['blue'], words: 'but dark' } } });
-      await one.quiet();
+      expect(await one.quiet()).toMatchObject({ state: 'done' });
       expect(toldTo(work.fakes)).toMatch(/The user answered what you asked:.*Which colour\?.*blue, but dark/);
     });
   });
@@ -248,6 +247,20 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       expect(await one.quiet()).toMatchObject({ state: 'done' });
       expect(one.turns()).toHaveLength(1);
       expect(one.shown()).toEqual(['user: plan # A house then say built', 'asked: ✓ Approved — Plan', 'assistant: built']);
+    });
+
+    it('keeps the branch it was made on, and the pull request of that, once it is answered', async ({ onTestFinished }) => {
+      onTestFinished(() => {
+        vi.restoreAllMocks();
+      });
+      vi.spyOn(cliService.git, 'readCurrentBranch').mockResolvedValue('houses');
+      vi.spyOn(cliService.github, 'findPRForBranch').mockResolvedValue({ number: 7 } as never);
+      const { one, asked } = await planned();
+      const madeOn = { branch: 'houses', prNumber: '7' };
+      await settles(() => expect(planContentsOf(one.thread)).toMatchObject([{ ...madeOn, status: 'draft' }]));
+      reply(asked, { kind: 'plan', decision: 'approve' });
+      expect(planContentsOf(one.thread)).toMatchObject([{ ...madeOn, status: 'approved' }]);
+      await one.quiet();
     });
 
     it('is made again as the user says', async () => {
@@ -287,16 +300,16 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       ['revise', 'The user wants the plan you made changed', true],
     ] as const)('answered after a restart of the app goes to a turn that takes it up: %s', async (decision, words, plan) => {
       const { one } = await planned();
-      restartApp();
+      await restartApp(work);
       reply(await askedIn(one.thread), { kind: 'plan', decision, words: 'smaller' });
       expect(one.turns()[1].plan).toBe(plan);
-      await one.quiet();
+      expect(await one.quiet()).toMatchObject({ state: 'done' });
       expect(toldTo(work.fakes)).toContain(words);
     });
 
     it('that is turned down after a restart of the app ends the turn', async () => {
       const { one } = await planned();
-      restartApp();
+      await restartApp(work);
       reply(await askedIn(one.thread), { kind: 'plan', decision: 'deny' });
       expect(one.turns()).toMatchObject([over]);
       expect(plansOf(one.thread)).toEqual(['# A house: rejected']);
@@ -304,7 +317,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
 
     it('can be carried out afresh after a restart of the app, which ends the turn that made it', async () => {
       const { one } = await planned();
-      restartApp();
+      await restartApp(work);
       const { threadId } = reply(await askedIn(one.thread), { kind: 'plan', decision: 'approve-afresh' });
       expect(one.turns()).toMatchObject([over]);
       expect(await quietIn(threadId!)).toMatchObject({ state: 'done' });
@@ -353,6 +366,19 @@ describe('a secret', () => {
     transact(() => settleRequest(turnById(turn)!, open, { kind: 'input', values: { name: 'me', key: 'hunter2' } }));
     expect(props()).toMatchObject({ closed: true, answer: { kind: 'input', values: { name: 'me' } } });
     expect(JSON.stringify(query('Message').pickAll()) + JSON.stringify(props())).not.toContain('hunter2');
+  });
+
+  it('reaches the agent that asked for it, with what else was filled in, and is in no row then either', async () => {
+    const { provider } = AGENTS.find(({ provider: { id } }) => id === 'codex')!;
+    const one = chatWith(work, provider);
+    one.say('confide The key to the harbour');
+    const asked = await one.asked();
+    expect(asked.request).toMatchObject({ kind: 'input', fields: [{ label: 'The key to the harbour', secret: true }, { id: 'where' }] });
+    reply(asked, { kind: 'input', values: { secret: 'hunter2', where: 'The south' } });
+    expect(await one.quiet()).toMatchObject({ state: 'done' });
+    expect(one.shown().at(-1)).toBe('assistant: I was given: secret, where');
+    expect(toldTo(work.fakes)).toMatch(/hunter2.*The south/s);
+    expect(JSON.stringify([query('Message').pickAll(), query('Block').pickAll(), query('Turn').pickAll()])).not.toContain('hunter2');
   });
 
   it('is asked for no more once the app was restarted, since only the agent that asked could be told it', () => {

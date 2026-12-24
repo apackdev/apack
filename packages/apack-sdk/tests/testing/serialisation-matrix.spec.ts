@@ -10,7 +10,7 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { _SERIALISATION_INPUTS, _SERIALISATION_MATRIX, _answer, type _SerialisationInput } from '../../src/testing/serialisation-matrix.ts';
 import { redactSecrets } from '../../src/utils/redact.ts';
-import { truncateResult } from '../../src/steps/index.ts';
+import { truncateResult } from '../../src/utils/truncate-result.ts';
 import { createLogger, type LogEvent } from '../../src/logger/index.ts';
 import { bindHost, unbindHost } from '../../src/runtime/host-runtime.ts';
 

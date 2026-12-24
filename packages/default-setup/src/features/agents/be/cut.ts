@@ -3,7 +3,7 @@
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { query, transact } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
-import { chatService as chat } from '#features/threads/be/services/chat.ts';
+import * as chat from '#features/threads/be/services/chat.ts';
 import type { AgentProvider, SessionLeft } from './provider.ts';
 import { changeSession, changeTurn, sessionById, sessionsOf, turnsOf } from './repository.ts';
 import { inputOf } from './session-settings.ts';
@@ -66,10 +66,15 @@ export async function forgetDropped(id: IdOf, provider: AgentProvider): Promise<
   if (!session?.cut) return;
   const { thread, ref, cut } = session;
   let left: SessionLeft | undefined;
+  let why = '';
   try {
     left = ref === undefined ? undefined : await provider.rollBack({ ...inputOf(session), ref }, cut);
   } catch (error) {
-    const text = `⚠️ ${provider.name} could not take its session back, so it starts a new one and is told what is left here. ${errorMessage(error)}`;
+    why = ` ${errorMessage(error)}`;
+  }
+  // With nothing of its own to keep, it has nothing to forget by starting again
+  if (ref !== undefined && !left && cut.kept.length > 0) {
+    const text = `⚠️ ${provider.name} could not take its session back, so it starts a new one and is told what is left here.${why}`;
     chat.sendSystemMessage({ threadId: thread, text });
   }
   transact(() => {

@@ -78,12 +78,6 @@ it('lists what a current build holds when asked: the events of each feature, and
         written: true,
         count: 2,
         items: [{ key: 'Morning' }, { key: 'Night' }],
-        references: [
-          { item: 'Morning', path: 'steps[0]', kind: 'static', target: { key: 'steps', item: 'Sweep' } },
-          { item: 'Morning', path: 'steps[1]', kind: 'static', target: { key: 'steps', item: 'Sweep' } },
-          { item: 'Morning', path: 'steps[2]', kind: 'static', target: { key: 'steps', item: 'Mop' } },
-          { item: 'Night', path: 'steps[0]', kind: 'dynamic', target: { key: 'steps' } },
-        ],
       },
     ],
   });
@@ -103,10 +97,7 @@ content steps: 1
 
 content plans: 2
   Morning
-    uses steps: Sweep
-    uses steps: Mop, which this pack does not hold
   Night
-    uses steps: one it picks as it runs
 `);
   const { build } = JSON.parse(await run('--json'));
   expect(build).toMatchObject({ events: { sync: { surface: { receives: ['STARTED'] } } }, content: { packId: 'checked-pack' } });

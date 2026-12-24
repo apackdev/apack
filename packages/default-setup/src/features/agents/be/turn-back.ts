@@ -4,12 +4,11 @@
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { query, transact, write } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
-import { tell } from '#generated/events.ts';
+import { emitFlowEvent, tell } from '#generated/events.ts';
 import { chatCommands } from '#features/threads/be/repository/index.ts';
-import { chatService as chat } from '#features/threads/be/services/chat.ts';
+import * as chat from '#features/threads/be/services/chat.ts';
 import { stop, type Refusing } from './agents.ts';
 import { cutThread, dropTurns } from './cut.ts';
-import { tellFlows } from './flow-events.ts';
 import { providerOf } from './providers/index.ts';
 import { addTurn, changeSession, removeTurns, sessionsOf } from './repository.ts';
 import { inputOf } from './session-settings.ts';
@@ -52,7 +51,7 @@ export function revert(
         for (const { session, left } of shortened) if (left.dropped.length > 0) await putFilesBack(session, left.dropped[0]);
       },
     }));
-    tellFlows('thread.revert', { threadId, messageId, kind: restoreFiles ? 'rewind' : 'revert', deletedMessageIds: deletedIds });
+    emitFlowEvent('thread.revert', { threadId, messageId, kind: restoreFiles ? 'rewind' : 'revert', deletedMessageIds: deletedIds });
   });
 }
 
@@ -73,7 +72,7 @@ export function summarize({ threadId, messageId }: TurnBackArgs, scope: Refusing
       text: summaryPrompt(text),
     });
     takeNext(threadId);
-    tellFlows('thread.revert', { threadId, messageId, kind: 'summarize', deletedMessageIds: [] });
+    emitFlowEvent('thread.revert', { threadId, messageId, kind: 'summarize', deletedMessageIds: [] });
   });
 }
 

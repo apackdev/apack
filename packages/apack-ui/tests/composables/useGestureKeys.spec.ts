@@ -1,11 +1,10 @@
 // @vitest-environment jsdom
 // What a mouse does with its right button and with a modifier held, from the keyboard
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { effectScope, h, nextTick, reactive, ref, type EffectScope } from 'vue';
+import { effectScope, h, nextTick, reactive, type EffectScope } from 'vue';
 import { ContextMenuContent, ContextMenuItem, ContextMenuPortal, ContextMenuRoot, ContextMenuTrigger } from 'reka-ui';
 import { byRole, mount, press, unmountAll } from '@apackdev/sdk/testing/fe';
 import { useGestureKeys } from '../../src/composables/useGestureKeys.ts';
-import { DrawnMenu } from '../_support/drawn-menu.ts';
 
 let scope: EffectScope;
 const platform = (name: string) => vi.stubGlobal('navigator', { platform: name, userAgent: navigator.userAgent });
@@ -107,27 +106,6 @@ it('leaves the first item alone when the mouse opened the menu', async () => {
   button.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
 
   await vi.waitFor(() => expect(document.activeElement?.getAttribute('role')).toBe('menu'));
-});
-
-it('opens a menu drawn by hand on its first item, and gives the focus back', async () => {
-  const copied = vi.fn();
-  await mount({
-    setup() {
-      const isOpen = ref(false);
-      return () =>
-        h('div', { onContextmenu: () => (isOpen.value = true) }, [
-          h('button', 'Row'),
-          h(DrawnMenu, { show: isOpen.value, rows: { Copy: copied }, onClose: () => (isOpen.value = false) }),
-        ]);
-    },
-  });
-  byRole('button', 'Row').focus();
-
-  await press('F10', { shiftKey: true });
-  expect(focused()).toBe('Copy');
-  await press('Enter');
-  expect(copied).toHaveBeenCalledOnce();
-  expect(focused()).toBe('Row');
 });
 
 it('asks at the item a list says its keys are on, on every platform', async () => {

@@ -70,6 +70,8 @@ const props = defineProps<{
   none: string;
   /** For a list that another led to: what this one has, which leads back to it */
   heading?: string;
+  /** The one that is marked at first, by its id: the first of them, where it isn't given */
+  start?: string;
 }>();
 
 const emit = defineEmits<{
@@ -81,10 +83,15 @@ const emit = defineEmits<{
 
 const listId = useId();
 const panel = useTemplateRef('panel');
-const marked = ref(0);
+const startOf = () =>
+  Math.max(
+    props.items.findIndex(({ id }) => id === props.start),
+    0,
+  );
+const marked = ref(startOf());
 watch(
   () => props.items,
-  () => (marked.value = 0),
+  () => (marked.value = startOf()),
 );
 
 const place = ref({ left: 0, top: 0 });
@@ -152,6 +159,7 @@ function onPress({ target }: MouseEvent) {
 
 onMounted(() => {
   putInPlace();
+  if (marked.value > 0) void mark(marked.value);
   dom.addEventListener('keydown', onKeydown, true);
   document.addEventListener('mousedown', onPress, true);
   window.addEventListener('scroll', putInPlace, true);

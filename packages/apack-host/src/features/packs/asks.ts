@@ -63,7 +63,6 @@ export type PacksAsks = {
       /** Per content entry, `null` for all of its items or the names of some. One that is not named is imported whole */
       include?: Record<string, string[] | null>;
       mode?: 'keep-existing' | 'replace-on-collision' | 'wipe-and-replace';
-      restartBrain?: boolean;
     };
     answer: { result: Record<string, ImportResult>; errors: string[] };
     refuses: 'refused';

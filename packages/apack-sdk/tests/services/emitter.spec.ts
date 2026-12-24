@@ -46,11 +46,11 @@ describe('services.emitter', () => {
   it("sends to the surface a <packId>/<featureId> name is, the host's included", () => {
     expect(
       sent(() => {
-        createActionEmitter().broadcast('default-setup/threads', { type: 'SET_PHASE', phase: 'Edit' });
+        createActionEmitter().broadcast('default-setup/threads', { type: 'SHOW_THREAD', threadId: 'Thread-1' });
         createActionEmitter().broadcast('host/application', { type: 'ONBOARDING_COMPLETE' });
       }),
     ).toEqual([
-      { to: 'default-setup/threads', event: { type: 'SET_PHASE', phase: 'Edit' } },
+      { to: 'default-setup/threads', event: { type: 'SHOW_THREAD', threadId: 'Thread-1' } },
       { to: 'host/application', event: { type: 'ONBOARDING_COMPLETE' } },
     ]);
   });
@@ -66,7 +66,7 @@ describe('services.emitter', () => {
   it('throws for a bare feature name, naming the pack it most likely means, and sends nothing', () => {
     expect(
       sent(() => {
-        expect(() => createActionEmitter().broadcast('threads', { type: 'SET_PHASE', phase: 'Edit' })).toThrow(
+        expect(() => createActionEmitter().broadcast('threads', { type: 'SHOW_THREAD', threadId: 'Thread-1' })).toThrow(
           'No registered surface is named "threads": actions name a surface "<packId>/<featureId>" — did you mean "default-setup/threads"?',
         );
         expect(() => createActionEmitter().tell('pages', { type: 'GET_PAGES' })).toThrow(
@@ -91,11 +91,11 @@ describe('createActionEmitter', () => {
   it('says which pack runs the action, and which action it is, on what it sends', () => {
     expect(
       sent(() => {
-        emitter.broadcast('default-setup/threads', { type: 'SET_PHASE', phase: 'Edit' });
+        emitter.broadcast('default-setup/threads', { type: 'SHOW_THREAD', threadId: 'Thread-1' });
         emitter.tell('ext/pages', { type: 'GET_PAGES' });
       }),
     ).toEqual([
-      { to: 'default-setup/threads', event: { type: 'SET_PHASE', phase: 'Edit' }, by: 'default-setup (action:Summarise Thread)' },
+      { to: 'default-setup/threads', event: { type: 'SHOW_THREAD', threadId: 'Thread-1' }, by: 'default-setup (action:Summarise Thread)' },
       { to: 'ext/pages', event: { type: 'GET_PAGES' }, by: 'default-setup (action:Summarise Thread)' },
     ]);
   });
@@ -103,7 +103,7 @@ describe('createActionEmitter', () => {
   it('still refuses a bare feature name', () => {
     expect(
       sent(() => {
-        expect(() => emitter.broadcast('threads', { type: 'SET_PHASE', phase: 'Edit' })).toThrow(
+        expect(() => emitter.broadcast('threads', { type: 'SHOW_THREAD', threadId: 'Thread-1' })).toThrow(
           'No registered surface is named "threads"',
         );
       }),

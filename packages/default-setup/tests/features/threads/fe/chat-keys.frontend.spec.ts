@@ -1,9 +1,9 @@
 // What the chat's popups and files do for someone using only the keyboard
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { nextTick, reactive } from 'vue';
+import { reactive } from 'vue';
 import { fakeSettings, startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import FileBlock from '#features/threads/fe/chat/FileBlock.vue';
-import QuickPromptsPopup from '#features/threads/fe/chat/QuickPromptsPopup.vue';
+import QuickPrompts from '#features/threads/fe/chat/QuickPrompts.vue';
 import { announced, button, focused, mount, press, unmountAll } from '../../../_support/page.ts';
 
 beforeEach(() => startFeTestRuntime({ settings: fakeSettings() }));
@@ -31,14 +31,13 @@ it('puts a quick prompt in the chat when it is picked from the keyboard', async 
       props.open = open;
     },
   });
-  await mount(QuickPromptsPopup, props);
-  button('Quick message').focus();
+  await mount(QuickPrompts, props);
+  button('Quick prompts').focus();
   await press('Enter');
-  await vi.waitFor(() => expect(document.querySelector('[data-prompt-id="p"]')).not.toBeNull());
-
-  document.querySelector<HTMLElement>('[data-prompt-id="p"]')!.focus();
+  // The first one has the focus, so that Enter alone takes it
+  await vi.waitFor(() => expect(document.activeElement?.textContent).toContain('Review this'));
   await press('Enter');
-  expect(pasted).toEqual(['Review this']);
+  await vi.waitFor(() => expect(pasted).toEqual(['Review this']));
 });
 
 it('moves a prompt from its grip, and the focus stays there', async () => {
@@ -50,14 +49,13 @@ it('moves a prompt from its grip, and the focus stays there', async () => {
       return { status: 'saved' };
     },
   });
-  await mount(QuickPromptsPopup, props);
+  await mount(QuickPrompts, props);
   await vi.waitFor(() => button('Edit prompts'));
   button('Edit prompts').focus();
   await press('Enter');
   button('Move First').focus();
   await press('ArrowDown', { altKey: true });
-  await nextTick();
-  expect(props.prompts.map(({ text }) => text)).toEqual(['Second', 'First']);
+  await vi.waitFor(() => expect(props.prompts.map(({ text }) => text)).toEqual(['Second', 'First']));
   expect([focused(), announced()]).toEqual(['Move First', 'First, 2 of 2']);
 });
 
@@ -80,8 +78,8 @@ it('moves a prompt twice in a row, and saves the order it shows', async () => {
         });
       }),
   });
-  await mount(QuickPromptsPopup, props);
-  button('Quick message').focus();
+  await mount(QuickPrompts, props);
+  button('Quick prompts').focus();
   await press('Enter');
   await vi.waitFor(() => button('Edit prompts'));
   button('Edit prompts').focus();
