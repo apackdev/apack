@@ -141,10 +141,10 @@ it('names a feature that could not look, beside what the others found', async ()
 it('says that nothing was found, once nobody looks any more', async () => {
   const { find } = await open();
   await type('zebra');
-  expect(document.body.textContent).not.toContain('Nothing found');
+  expect(document.body.textContent).not.toContain('Nothing matches');
   await find(PAGES);
   await find(THREADS);
-  expect(said()).toBe('Nothing found for “zebra”');
+  expect(said()).toBe('Nothing matches “zebra”');
   expect(selected()).toBeUndefined();
   expect(await press('Enter')).toBe(false);
 });

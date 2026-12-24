@@ -86,7 +86,7 @@ it('finds a command by its keys too, and changes them where they are found', asy
 it('says that there is nothing with these words', async () => {
   await search('zeppelin');
   expect(found()).toEqual([]);
-  expect(document.body.textContent).toContain('Nothing is called “zeppelin”');
+  expect(document.body.textContent).toContain('Nothing matches “zeppelin”');
 });
 
 /** Two packs that call a page of theirs alike */
