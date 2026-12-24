@@ -15,7 +15,7 @@ import { query, create, upsert, newId, write, type PackSchema, type PackShapes }
 import type { Thread, Message } from '#features/threads/entities.ts';
 import { resetTestData } from '@apackdev/sdk/testing';
 import { createLogger, type Logger } from '@apackdev/sdk/logger';
-import { loadJSON, detectChanges, toIdentifierSet, type ApplyResult, type DiffResult, type ChangeBlock } from '@apackdev/sdk/utils';
+import { loadJSON, detectChanges, type ApplyResult, type DiffResult } from '@apackdev/sdk/utils';
 import { breadcrumb, breadcrumbWithParams, breadcrumbList, contextMenuFn, type ContextMenuItem } from '@apackdev/sdk/fe';
 import type { IdOf } from '@apackdev/sdk/define';
 
@@ -242,16 +242,6 @@ describe('Type inference — Logger and utilities', () => {
   it('detectChanges<T> returns DiffResult<T>', () => {
     type Item = { name: string; slug: string };
     expectTypeOf<ReturnType<typeof detectChanges<Item>>>().toEqualTypeOf<DiffResult<Item>>();
-  });
-
-  it('toIdentifierSet<T> returns Set<string>', () => {
-    type Tag = { name: string; slug: string };
-    expectTypeOf(toIdentifierSet<Tag>).returns.toEqualTypeOf<Set<string>>();
-  });
-
-  it('ChangeBlock<T> is generic', () => {
-    type Step = { name: string };
-    expectTypeOf<ChangeBlock<Step>['removed']>().toEqualTypeOf<Array<Step | string> | undefined>();
   });
 
   it('ApplyResult fields are numbers', () => {

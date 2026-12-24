@@ -12,7 +12,7 @@ const WORD = 'GOAL_MET';
 const REACHED = new RegExp(`\\b${WORD}\\b`);
 
 /** What an agent is told of its goal, at first and with each turn after */
-export function goalPrompt({ text, turns }: Pick<AgentGoal, 'text' | 'turns'>): string {
+function goalPrompt({ text, turns }: Pick<AgentGoal, 'text' | 'turns'>): string {
   return [
     turns > 1 ? 'Go on working towards your goal. It is the user who set it:' : 'The user set you a goal to work towards:',
     `<goal>\n${text}\n</goal>`,

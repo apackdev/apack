@@ -1,17 +1,13 @@
+// The pictures the app keeps. Each is a file in the folder of the entity it belongs to, and a text shows it by its address,
+// `media://<entityId>/<filename>`, with `?w=50` after it where it is shown smaller.
 import { createHash } from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
 import { _getMediaPath, ensureDirectoryExists } from './paths.ts';
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
 export interface MediaRef {
   entityId: string;
   filename: string;
-  alt: string;
-  originalUrl: string;
 }
 
 export interface ResolvedMedia extends MediaRef {
@@ -19,11 +15,7 @@ export interface ResolvedMedia extends MediaRef {
   mimeType: string;
 }
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-const MEDIA_RE = /!\[([^\]]*)\]\((media:\/\/([^/]+)\/([^)]+))\)/g;
+const ADDRESS = /media:\/\/([^/\s]+)\/([^)?]+)/g;
 
 const MIME_TYPES: Record<string, string> = {
   '.png': 'image/png',
@@ -35,75 +27,31 @@ const MIME_TYPES: Record<string, string> = {
   '.bmp': 'image/bmp',
 };
 
-function getMimeType(filename: string): string {
-  const ext = path.extname(filename).toLowerCase();
-  return MIME_TYPES[ext] || 'application/octet-stream';
-}
-
-// ---------------------------------------------------------------------------
-// Public API
-// ---------------------------------------------------------------------------
-
-/** Extract all media:// references from a markdown string. */
-export function extractMediaRefs(markdown: string): MediaRef[] {
-  const refs: MediaRef[] = [];
-  let match: RegExpExecArray | null;
-  const re = new RegExp(MEDIA_RE.source, MEDIA_RE.flags);
-  while ((match = re.exec(markdown)) !== null) {
-    refs.push({
-      alt: match[1],
-      originalUrl: match[2],
-      entityId: match[3],
-      filename: match[4].split('?')[0],
-    });
-  }
-  return refs;
-}
-
-/** Resolve a MediaRef to an absolute file path with mime type. Returns null if file doesn't exist. */
-export function resolveMedia(ref: MediaRef): ResolvedMedia | null {
-  const filePath = path.join(_getMediaPath(), ref.entityId, ref.filename);
-  if (!fs.existsSync(filePath)) return null;
-  return {
-    ...ref,
-    filePath,
-    mimeType: getMimeType(ref.filename),
-  };
-}
-
-/** Read a media file into a Buffer. Returns null if the file doesn't exist. */
-export function readMediaBuffer(ref: MediaRef): { data: Buffer; mimeType: string } | null {
-  const resolved = resolveMedia(ref);
-  if (!resolved) return null;
-  return {
-    data: fs.readFileSync(resolved.filePath),
-    mimeType: resolved.mimeType,
-  };
-}
-
-/** Extract media refs from markdown and resolve to file paths, filtering out missing files. */
-export function extractAndResolveImages(markdown: string): ResolvedMedia[] {
-  return extractMediaRefs(markdown)
-    .map((ref) => resolveMedia(ref))
-    .filter((img): img is ResolvedMedia => img !== null);
-}
-
-/** An image loaded into memory, shaped as a model message's image content part. */
-export interface ImagePart {
-  type: 'image';
-  image: Buffer;
-  mimeType: string;
-}
+/** Whether it names one thing in a folder, and leads nowhere else */
+const isPlain = (name: string): boolean => name === path.basename(name) && !['', '.', '..'].includes(name);
 
 /**
- * Extract media refs from markdown and read each image into memory, filtering out missing
- * files. Prefer `extractAndResolveImages` when file paths will do: this loads every image.
+ * Whether these name a file in the folder of one entity. A text comes from anywhere, so what it calls a picture may lead to
+ * any file there is
  */
-export function extractImageParts(markdown: string): ImagePart[] {
-  return extractMediaRefs(markdown)
-    .map((ref) => readMediaBuffer(ref))
-    .filter((img): img is NonNullable<typeof img> => img !== null)
-    .map((img) => ({ type: 'image' as const, image: img.data, mimeType: img.mimeType }));
+const isInFolder = ({ entityId, filename }: MediaRef): boolean => isPlain(entityId) && isPlain(filename);
+
+/** The pictures whose addresses are in a text, or the one whose address it is */
+export function extractMediaRefs(text: string): MediaRef[] {
+  return [...text.matchAll(ADDRESS)].map(([, entityId, filename]) => ({ entityId, filename })).filter(isInFolder);
+}
+
+/** Where a picture is, and what it is. Null where there is none */
+export function resolveMedia(ref: MediaRef): ResolvedMedia | null {
+  const filePath = path.join(_getMediaPath(), ref.entityId, ref.filename);
+  if (!isInFolder(ref) || !fs.existsSync(filePath)) return null;
+  return { ...ref, filePath, mimeType: MIME_TYPES[path.extname(ref.filename).toLowerCase()] || 'application/octet-stream' };
+}
+
+/** Reads a picture whole. Null where there is none */
+export function readMediaBuffer(ref: MediaRef): { data: Buffer; mimeType: string } | null {
+  const found = resolveMedia(ref);
+  return found && { data: fs.readFileSync(found.filePath), mimeType: found.mimeType };
 }
 
 /**
@@ -119,102 +67,29 @@ export async function storeMedia(entityId: string, file: string): Promise<string
   return `media://${entityId}/${filename}`;
 }
 
-/** Rewrite media:// URLs to flat relative paths using a filename map. */
-export function rewriteMediaUrls(markdown: string, mediaFilenameMap: Map<string, string>): string {
-  return markdown.replace(/media:\/\/([^/]+)\/([^)\s]+)/g, (_match, entityId, filename) => {
-    const qIdx = filename.indexOf('?');
-    const cleanFilename = qIdx >= 0 ? filename.substring(0, qIdx) : filename;
-    const queryString = qIdx >= 0 ? filename.substring(qIdx) : '';
-    const key = `${entityId}/${cleanFilename}`;
-    const mapped = mediaFilenameMap.get(key) || cleanFilename;
-    return `media/${mapped}${queryString}`;
-  });
-}
-
-/** Remove ![](media://...) image syntax from markdown, returning clean text. */
-export function stripMediaRefs(markdown: string): string {
-  return markdown
-    .replace(MEDIA_RE, '')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
-}
-
-// ---------------------------------------------------------------------------
-// Export / Import media helpers
-// ---------------------------------------------------------------------------
-
-/** Copy media files to outputDir/media/{entityId}/{filename}. Returns files copied. */
-export function copyMediaByRef(refs: MediaRef[], outputDir: string): number {
-  let copied = 0;
+/** Copies pictures into an export, where each is at `media/<entityId>/<filename>`. One that is gone is passed over */
+export function copyMediaByRef(refs: readonly MediaRef[], exportDir: string): void {
   for (const ref of refs) {
-    const resolved = resolveMedia(ref);
-    if (!resolved) continue;
-    const destDir = path.join(outputDir, 'media', ref.entityId);
-    ensureDirectoryExists(destDir);
-    fs.copyFileSync(resolved.filePath, path.join(destDir, ref.filename));
-    copied++;
+    const found = resolveMedia(ref);
+    if (found) copyInto(path.join(exportDir, 'media', ref.entityId), found);
   }
-  return copied;
 }
 
-/** Copy media to flat outputDir/media/{flatName} using a ref-key→filename map. Returns files copied. */
-export function copyFlatMedia(mediaFilenameMap: Map<string, string>, outputDir: string): number {
-  let copied = 0;
-  const mediaDir = path.join(outputDir, 'media');
-  for (const [refKey, flatName] of mediaFilenameMap) {
-    const [entityId, filename] = refKey.split('/');
-    const resolved = resolveMedia({ alt: '', originalUrl: '', entityId, filename });
-    if (!resolved) continue;
-    ensureDirectoryExists(mediaDir);
-    fs.copyFileSync(resolved.filePath, path.join(mediaDir, flatName));
-    copied++;
+/** Takes the pictures of a text in from an export, as those of an entity, and answers the text with their addresses there */
+export function restoreMediaRefs(text: string, entityId: string, exportDir: string): string {
+  // An export says itself what its entities are called
+  if (!isPlain(entityId)) throw new Error(`"${entityId}" is no id`);
+  let restored = text;
+  for (const ref of extractMediaRefs(text)) {
+    const filePath = path.join(exportDir, 'media', ref.entityId, ref.filename);
+    if (!fs.existsSync(filePath)) continue;
+    copyInto(path.join(_getMediaPath(), entityId), { ...ref, filePath });
+    restored = restored.replaceAll(`media://${ref.entityId}/${ref.filename}`, `media://${entityId}/${ref.filename}`);
   }
-  return copied;
+  return restored;
 }
 
-/** Restore media from JSON export: copy files and rewrite entity IDs. */
-export function restoreJsonMediaRefs(content: string, newEntityId: string, importDir: string): { content: string; mediaRestored: number } {
-  const refs = extractMediaRefs(content);
-  if (refs.length === 0) return { content, mediaRestored: 0 };
-
-  let rewritten = content;
-  let mediaRestored = 0;
-  for (const ref of refs) {
-    const srcFile = path.join(importDir, 'media', ref.entityId, ref.filename);
-    if (!fs.existsSync(srcFile)) continue;
-    const destDir = path.join(_getMediaPath(), newEntityId);
-    ensureDirectoryExists(destDir);
-    fs.copyFileSync(srcFile, path.join(destDir, ref.filename));
-    mediaRestored++;
-    rewritten = rewritten.split(`media://${ref.entityId}/`).join(`media://${newEntityId}/`);
-  }
-  return { content: rewritten, mediaRestored };
-}
-
-/** Restore media from Markdown export: copy flat files and rewrite to media:// URLs. */
-export function restoreMarkdownMediaRefs(
-  content: string,
-  newEntityId: string,
-  rootImportDir: string,
-): { content: string; mediaRestored: number } {
-  const mediaRefPattern = /media\/([^)\s]+)/g;
-  let match: RegExpExecArray | null;
-  const processedFiles = new Set<string>();
-  let rewritten = content;
-  let mediaRestored = 0;
-
-  while ((match = mediaRefPattern.exec(content)) !== null) {
-    const rawFilename = match[1];
-    const cleanFilename = rawFilename.split('?')[0];
-    if (processedFiles.has(cleanFilename)) continue;
-    processedFiles.add(cleanFilename);
-    const srcFile = path.join(rootImportDir, 'media', cleanFilename);
-    if (!fs.existsSync(srcFile)) continue;
-    const destDir = path.join(_getMediaPath(), newEntityId);
-    ensureDirectoryExists(destDir);
-    fs.copyFileSync(srcFile, path.join(destDir, cleanFilename));
-    mediaRestored++;
-    rewritten = rewritten.split(`media/${rawFilename}`).join(`media://${newEntityId}/${rawFilename}`);
-  }
-  return { content: rewritten, mediaRestored };
+function copyInto(directory: string, { filename, filePath }: Pick<ResolvedMedia, 'filename' | 'filePath'>): void {
+  ensureDirectoryExists(directory);
+  fs.copyFileSync(filePath, path.join(directory, filename));
 }
