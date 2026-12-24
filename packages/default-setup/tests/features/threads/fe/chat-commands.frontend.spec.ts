@@ -28,11 +28,13 @@ async function openChat() {
     },
   );
   const id = thread('Release');
-  const { shell, send } = await openThreads(Chat);
+  const { shell, send, prompts } = await openThreads(Chat);
   await settles(() => button('Release, open artifacts'));
   return {
     id,
     send,
+    /** What the user was told in a notice */
+    told: () => prompts.notices.map(({ title, text }) => `${title}: ${text}`),
     canvas: () => shell.read()!.data.panelSizes.canvasHeight,
     async giveCanvas(size: number) {
       shell.stateSystem.send({ ref: 'host/application' }, { type: 'RESIZE_PANEL', panel: 'canvas', size });
@@ -98,8 +100,12 @@ it('opens the quick prompts where the pointer is, and closes them by the same ke
   await openChat();
   window.dispatchEvent(new MouseEvent('mousemove', { clientX: 120, clientY: 80 }));
   const isOpen = () => isThere('[role="dialog"][aria-label="Quick prompts"]');
+  const place = () =>
+    document.querySelector<HTMLElement>('[data-reka-popper-content-wrapper]')!.style.transform.match(/-?\d+/g)!.map(Number);
   expect(await press('d', { ctrlKey: true })).toBe(true);
   await settles(() => expect(isOpen()).toBe(true));
+  // Over the pointer or under it
+  await settles(() => expect([place()[0], Math.abs(place()[1]! - 80)]).toEqual([120, 6]));
   await press('d', { ctrlKey: true });
   await settles(() => expect(isOpen()).toBe(false));
   expect(button('Quick prompts').getAttribute('aria-keyshortcuts')).toBe('Control+D');
@@ -183,6 +189,41 @@ describe('dictating', () => {
       await letGo(key);
       expect(asked).toEqual(['start', 'stop']);
     }
+  });
+
+  it('begins anew after the system ended it, for want of words or for another window', async () => {
+    const { asked, tell } = recogniser();
+    await openChat();
+    for (const ending of [{ event: 'error', code: 'recognition_error', message: 'No speech detected' }, { event: 'stopped' }] as const) {
+      (await settles(() => button('Voice input'))).click();
+      tell({ event: 'started' });
+      await settles(() => expect(isThere('[aria-label="Voice input"]')).toBe(false));
+      tell(ending);
+    }
+    (await settles(() => button('Voice input'))).click();
+    expect(asked).toEqual(['start', 'start', 'start']);
+  });
+
+  it('says why it could not begin or ended by itself, and nothing where the user ended it', async () => {
+    const { tell } = recogniser();
+    const { told } = await openChat();
+    const listen = async () => {
+      (await settles(() => button('Voice input'))).click();
+      tell({ event: 'started' });
+      return settles(() => button('Stop voice input'));
+    };
+    const nothingSaid = { event: 'error', code: 'recognition_error', message: 'No speech detected' } as const;
+
+    (await settles(() => button('Voice input'))).click();
+    tell({ event: 'error', code: 'spawn_failed', message: 'apack may not use the microphone' });
+    await listen();
+    tell(nothingSaid);
+    const expected = ["Couldn't start voice input: apack may not use the microphone", 'Voice input ended: No speech detected'];
+    expect(told()).toEqual(expected);
+
+    (await listen()).click();
+    tell(nothingSaid);
+    expect(told()).toEqual(expected);
   });
 
   it('ends after the minutes that the settings give it, with its keys still held', async () => {

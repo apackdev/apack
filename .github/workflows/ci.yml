@@ -17,13 +17,13 @@ on:
   workflow_dispatch:
     inputs:
       app_acceptance:
-        description: Run the app suites and focused recovery, service and pack dev acceptance on disposable macOS
+        description: Run the app suites and focused recovery and service acceptance on disposable macOS
         type: boolean
         default: false
       app_acceptance_suite:
-        description: App acceptance suite; all also exercises the source CLI
+        description: App acceptance suite
         type: choice
-        options: [all, app, external, cli, build, integration]
+        options: [all, app, external, build, integration]
         default: all
       app_acceptance_test:
         description: Playwright name pattern; integration requires space-separated integration spec file paths

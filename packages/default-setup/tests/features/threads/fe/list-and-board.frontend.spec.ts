@@ -15,8 +15,10 @@ import {
 import { settles } from '@apackdev/sdk/testing';
 import { byRole, settle } from '@apackdev/sdk/testing/fe';
 import { afterEach, describe, expect, it } from 'vitest';
+import { defineComponent, h } from 'vue';
 import Board from '#features/threads/fe/canvas/kanban.vue';
 import List from '#features/threads/fe/canvas/list.vue';
+import { useState } from '#generated/fe.ts';
 import { settingsOf } from '#generated/settings.ts';
 import { announced, button, press } from '../../../_support/page.ts';
 
@@ -146,6 +148,22 @@ describe('the views', () => {
     await close();
     const { view: again } = await openThreads(List);
     expect(again()).toBe('kanban');
+  });
+
+  it('look for the same, though it was typed as another was opened', async () => {
+    thread('Plan');
+    thread('Holiday');
+    const ofTheWindow = defineComponent(() => {
+      const { state } = useState('threads');
+      return () => h(state.value.at === 'kanban' ? Board : List);
+    });
+    await openThreads(ofTheWindow);
+    await lists(['Holiday', 'Plan']);
+    await writeIn(search(), 'holi');
+    byRole('radio', 'Board').click();
+    await settles(() => expect(document.querySelector('section')).not.toBeNull());
+    expect(search().value).toBe('holi');
+    await lists(['Holiday']);
   });
 });
 

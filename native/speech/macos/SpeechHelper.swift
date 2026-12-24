@@ -33,7 +33,7 @@ class SpeechHelper: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
         speechRecognizer = SFSpeechRecognizer(locale: Locale(identifier: lang))
 
         guard let speechRecognizer = speechRecognizer, speechRecognizer.isAvailable else {
-            emitEvent(["event": "error", "code": "not_available", "message": "Speech recognizer not available for language: \(lang)"])
+            emitEvent(["event": "error", "code": "not_available", "message": "Speech recognition isn't available for \(lang)"])
             return
         }
 
@@ -63,12 +63,12 @@ class SpeechHelper: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
 
         guard let mic = AVCaptureDevice.default(for: .audio),
               let input = try? AVCaptureDeviceInput(device: mic) else {
-            emitEvent(["event": "error", "code": "mic_failed", "message": "Could not access microphone"])
+            emitEvent(["event": "error", "code": "mic_failed", "message": "There is no microphone that can be used"])
             return
         }
 
         guard session.canAddInput(input) else {
-            emitEvent(["event": "error", "code": "mic_failed", "message": "Could not add microphone input to capture session"])
+            emitEvent(["event": "error", "code": "mic_failed", "message": "The microphone can't be used"])
             return
         }
         session.addInput(input)
@@ -77,7 +77,7 @@ class SpeechHelper: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
         output.setSampleBufferDelegate(self, queue: captureQueue)
 
         guard session.canAddOutput(output) else {
-            emitEvent(["event": "error", "code": "capture_failed", "message": "Could not add audio output to capture session"])
+            emitEvent(["event": "error", "code": "capture_failed", "message": "The microphone can't be recorded from"])
             return
         }
         session.addOutput(output)
@@ -131,7 +131,7 @@ class SpeechHelper: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate {
         requestAuthorization { [weak self] authorized in
             guard let self = self else { return }
             if !authorized {
-                self.emitEvent(["event": "error", "code": "not_authorized", "message": "Microphone or speech recognition permission denied"])
+                self.emitEvent(["event": "error", "code": "not_authorized", "message": "apack may not use the microphone or speech recognition. Turn it on under both in System Settings → Privacy & Security."])
                 exit(1)
             }
             self.emitEvent(["event": "ready"])

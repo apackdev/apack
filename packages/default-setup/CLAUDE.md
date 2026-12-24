@@ -64,7 +64,7 @@ preferences follow the SDK `AppSettings` contract at `app`, with host-owned defa
 
 Default surface is Threads.
 
-Frontend components don't render untrusted text as markup: script injected into the app window reaches everything it can, the backend included. Markdown renders in a Tiptap viewer (`mode="viewer" variant="chat"`, which renders no raw HTML); `v-html` takes only the output of a function that escapes its input (`escapeHtml` from `@apackdev/sdk/utils/pure`, as `highlightSearchTerm` and `highlightMatches` do).
+Frontend components don't render untrusted text as markup: script injected into the app window reaches everything it can, the backend included. Markdown renders in a Tiptap viewer (`mode="viewer" variant="chat"`, which renders no raw HTML), and no component uses `v-html`.
 
 ## Systems
 
