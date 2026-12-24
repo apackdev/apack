@@ -11,7 +11,6 @@ import { sourceControl } from './src/features/sourceControl/feature.ts';
 import { terminal } from './src/features/terminal/feature.ts';
 import { threads } from './src/features/threads/feature.ts';
 import { scripts as shippedScripts } from './src/scripts/index.ts';
-import { assistant } from './src/settings.ts';
 
 export default definePack({
   id: 'default-setup',
@@ -31,7 +30,6 @@ export default definePack({
     flows,
     scripts,
   },
-  settings: { assistant: { title: 'Assistant', fields: assistant } },
   scripts: shippedScripts,
   documents: './src/content/pages',
   help: './src/extensions/help',

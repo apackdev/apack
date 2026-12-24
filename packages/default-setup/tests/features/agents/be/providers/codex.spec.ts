@@ -3,12 +3,13 @@ import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { settles } from '@apackdev/sdk/testing';
-import type { SessionAt } from '#features/agents/be/provider.ts';
+import type { SessionAt, ToolUse } from '#features/agents/be/provider.ts';
 import { connect } from '#features/agents/be/providers/codex/app-server.ts';
 import { codexAgent } from '#features/agents/be/providers/codex/index.ts';
-import type { CodexNotification, CodexQuestion, CodexRequest } from '#features/agents/be/providers/codex/protocol.ts';
+import type { CodexNotification, CodexQuestion, CodexRequest, CommandAction } from '#features/agents/be/providers/codex/protocol.ts';
 import { answerWithoutAsking, requestFor, resultOf } from '#features/agents/be/providers/codex/requests.ts';
 import type { CodexSettings } from '#features/agents/be/providers/codex/settings.ts';
+import { createToolReader } from '#features/agents/be/providers/codex/tools.ts';
 import { settingsOf } from '#features/agents/be/settings-schema.ts';
 import type { RequestAnswer } from '#features/agents/be/types.ts';
 import { settingsOf as featureSettingsOf } from '#generated/settings.ts';
@@ -99,6 +100,20 @@ describe('what a turn used', () => {
     await heard.ended;
     expect(heard.usage.tokens).toEqual({ input: 100, output: 3, cacheRead: 20, reasoning: 2 });
   });
+});
+
+it.each<[does: string, Array<CommandAction['type']>, ToolUse['kind']]>([
+  ['reads files alone', ['read', 'read'], 'read'],
+  ['looks through files alone', ['listFiles', 'search'], 'search'],
+  ['does more than one of these', ['read', 'search'], 'run'],
+  ['does what it can not tell', ['read', 'unknown'], 'run'],
+  ['is not said to do anything', [], 'run'],
+])('says of a command that %s what it does', (_, types, kind) => {
+  const uses: Array<Partial<ToolUse>> = [];
+  const { started } = createToolReader({ tool: (_id, use) => uses.push(use), changed: () => {} });
+  const commandActions = types.map((type) => ({ type }));
+  started({ type: 'commandExecution', id: 'item-1', status: 'inProgress', command: 'any', cwd: '/', commandActions });
+  expect(uses).toMatchObject([{ tool: 'command', summary: 'any', kind }]);
 });
 
 describe('the app server', () => {

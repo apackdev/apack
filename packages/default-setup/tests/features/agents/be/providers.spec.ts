@@ -63,10 +63,17 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
       const heard = await turn('read notes.txt then say done');
       await heard.ended;
       const [tool] = heard.tools.values();
+      expect(tool.kind).toBe('read');
       expect(tool.summary).toContain('notes.txt');
       expect(JSON.stringify(tool.details.input)).toContain('notes.txt');
       expect(tool.details.output).toContain('the contents of notes.txt');
       expect(heard.states).toEqual(['running', 'ok']);
+    });
+
+    it('says what its tools do, whatever it calls them', async () => {
+      const heard = await turn('run make tides then write notes.txt hello there then say done', { settings: free });
+      await heard.ended;
+      expect([...heard.tools.values()].map(({ kind }) => kind)).toEqual(['run', expect.stringMatching(/^(write|edit)$/)]);
     });
 
     it('says which files it changed', async () => {

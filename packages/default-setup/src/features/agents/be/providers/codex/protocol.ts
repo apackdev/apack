@@ -168,10 +168,22 @@ export type ToolItem = {
   status: 'inProgress' | 'completed' | 'failed' | 'declined';
   durationMs?: number | null;
 } & (
-  | { type: 'commandExecution'; command: string; cwd: string; aggregatedOutput?: string | null; exitCode?: number | null }
+  | {
+      type: 'commandExecution';
+      command: string;
+      cwd: string;
+      commandActions?: CommandAction[];
+      aggregatedOutput?: string | null;
+      exitCode?: number | null;
+    }
   | { type: 'fileChange'; changes: FileChange[] }
   | { type: 'mcpToolCall'; server: string; tool: string; arguments?: unknown; error?: { message: string } | null }
 );
+
+/** Something a command does, as far as it can tell: it reads files and looks through them by commands alone */
+export interface CommandAction {
+  type: 'read' | 'listFiles' | 'search' | 'unknown';
+}
 
 /** A file that was changed. One that was moved is an update of where it was, which says where it went */
 export interface FileChange {
