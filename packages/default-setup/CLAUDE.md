@@ -17,7 +17,6 @@ src/
     fe.ts                  # useFeature, useState, provide, useSettings, usePackSettings, useAppSettings, openSurface
     ref.ts                 # packId, and ref(name): the name a feature has in the app
     pack-entry-fe.ts       # What a window loads of the pack
-  settings.ts              # The settings no feature owns (`assistant`)
   defs/                    # DSL type definitions (action.ts, prompt.ts, database.ts)
   features/                # A folder per feature
   extensions/              # What several features have a part in
@@ -53,11 +52,11 @@ Each feature lives in `src/features/<id>/`, and `pack.ts` lists it. The doors re
 `pack.ts` `features` lists them. A folder with a `feature.ts` that `pack.ts` doesn't list isn't part of the pack yet, and the build says so. What looks into the app itself is the host's: the Developer page (its data and its log) and the pages of Settings.
 
 Settings persistence, validation and app preferences belong to the host (`host/settings` in
-`@apackdev/host`); the renderer supplies the Settings view. This pack declares its shared assistant
-name in `src/settings.ts`, stored at `packs['default-setup'].assistant`. Each feature declares its
-fields and defaults in its `settings.ts`, stored under its fully qualified feature ref. The app draws the form
-from them (`SchemaForm`, `@apackdev/ui`), so a new setting gets its row by having a `label` and a `help`
-there. One that a person doesn't set, such as the folder opened last, is `readOnly: true`, and has no row.
+`@apackdev/host`); the renderer supplies the Settings view. Each feature declares its fields and defaults in
+its `settings.ts`, stored under its fully qualified feature ref. The app draws the form from them
+(`SchemaForm`, `@apackdev/ui`), so a new setting gets its row by having a `label` and a `help` there. One that
+a person doesn't set, such as the folder opened last, is `readOnly: true`, and has no row. A pack can have
+settings that no feature owns too, by group (`settings` of `pack.ts`): this one has none.
 
 Backend code uses `settingsOf('<feature>')` or `packSettingsOf('<group>')` from `#generated/settings.ts`;
 components use `useSettings('<feature>')` or `usePackSettings('<group>')` from `#generated/fe.ts`. App
@@ -143,7 +142,8 @@ what its function returns, in one write unit. Pages is the worked example of tho
   error in a pack, and nothing runs where a name arrived as data.
 - **A spec that drives an asking machine gives its window a port** which keeps what the machine asks until the case
   answers it (`tests/features/code/fe/_support/asks.ts`); one driving a whole system through `startApp` asks with
-  `app.ask`, which resolves to the ask's `Outcome`.
+  `app.ask`, which resolves to the ask's `Outcome`. `answered(app.ask(…))` is its answer and `refused(app.ask(…))` why it
+  was refused (`tests/_support/asks.ts`), each failing the case on the other.
 - **A flow answers by the window's connection.** A flow run is started by an event, so an action has no ask to answer.
   The system that starts the flow is asked by a window, so it puts that window's `currentClient()` in the brain event's
   payload, the flow maps it into the action's params, and the action answers that window alone with

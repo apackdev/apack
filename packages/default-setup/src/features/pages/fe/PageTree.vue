@@ -6,6 +6,7 @@
     v-model:renaming="pages.renaming.value"
     label="Pages"
     :nodes="nodes"
+    :row-height="28"
     multiple
     renamable
     :file-names="isFile"
@@ -33,7 +34,7 @@
         size="sm"
         tabindex="-1"
         aria-hidden="true"
-        class="!h-5 !w-5 opacity-0 focus-visible:opacity-100 group-hover/row:opacity-100"
+        class="hidden !h-5 !w-5 group-hover/row:inline-flex"
         @click="pages.add({}, { target: node.data.page.id, position: 'inside' })"
       />
     </template>
@@ -44,13 +45,18 @@
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
 import { Plus } from 'lucide-vue-next';
 import IconButton from '@apackdev/ui/design/IconButton';
+import type { MenuItem } from '@apackdev/ui/design/Menu';
 import Tree, { type TreePlace } from '@apackdev/ui/design/Tree';
 import { shownUnder } from '../tree.ts';
-import { allMenu, newItems } from './menus.ts';
 import { newPlaceOf, nodesOf, type Item, type Node } from './nodes.ts';
 import { usePages } from './pages.ts';
 import RowIcon from './RowIcon.vue';
 import { useRows } from './rows.ts';
+
+const props = defineProps<{
+  /** What opens beside its rows */
+  menu: () => MenuItem[];
+}>();
 
 const pages = usePages();
 const { tree, folders, files } = pages;
@@ -60,7 +66,7 @@ const nodes = computed(() => nodesOf(shownUnder(tree.value), (page) => shownUnde
 const selection = ref<string[]>([]);
 const { canMove, isFile, menuOf, move, problemWith, remove, rename } = useRows(pages, {
   renaming: pages.renaming,
-  menu: () => [...newItems(pages), { separator: true }, ...allMenu(pages)],
+  menu: props.menu,
 });
 
 function open({ id, data }: Node) {

@@ -1,6 +1,7 @@
 // The tools a turn uses, read from its items: each as a row of the reply, and the files they change.
+import type { ToolKind } from '#features/threads/entities.ts';
 import type { ToolUse, TurnSink } from '../../provider.ts';
-import type { CodexItem, FileChange, ToolItem } from './protocol.ts';
+import type { CodexItem, CommandAction, FileChange, ToolItem } from './protocol.ts';
 
 const TOOLS = new Set<string>(['commandExecution', 'fileChange', 'mcpToolCall'] satisfies ToolItem['type'][]);
 
@@ -24,14 +25,17 @@ export function createToolReader(sink: Pick<TurnSink, 'tool' | 'changed'>) {
   };
 }
 
-function describe(item: ToolItem): Pick<ToolUse, 'tool' | 'summary' | 'details'> {
+function describe(item: ToolItem): Pick<ToolUse, 'tool' | 'summary' | 'details'> & Partial<Pick<ToolUse, 'kind'>> {
   switch (item.type) {
     case 'commandExecution': {
-      const { command, cwd, aggregatedOutput: output } = item;
-      return { tool: 'command', summary: command, details: { input: { command, cwd }, ...(output && { output }) } };
+      const { command, cwd, commandActions, aggregatedOutput: output } = item;
+      const details = { input: { command, cwd }, ...(output && { output }) };
+      return { tool: 'command', kind: kindOf(commandActions), summary: command, details };
     }
-    case 'fileChange':
-      return { tool: 'file_change', summary: item.changes.map(summaryOf).join(', ') || 'File changes', details: {} };
+    case 'fileChange': {
+      const summary = item.changes.map(summaryOf).join(', ') || 'File changes';
+      return { tool: 'file_change', kind: 'edit', summary, details: {} };
+    }
     case 'mcpToolCall':
       return {
         tool: `${item.server}/${item.tool}`,
@@ -39,6 +43,13 @@ function describe(item: ToolItem): Pick<ToolUse, 'tool' | 'summary' | 'details'>
         details: { input: item.arguments, ...(item.error && { error: item.error.message }) },
       };
   }
+}
+
+/** What a command does, where all it does is one of these things */
+function kindOf(actions: CommandAction[] = []): ToolKind {
+  const only = (...types: Array<CommandAction['type']>) => actions.length > 0 && actions.every(({ type }) => types.includes(type));
+  if (only('read')) return 'read';
+  return only('search', 'listFiles') ? 'search' : 'run';
 }
 
 function statusOf(item: ToolItem): ToolUse['status'] {

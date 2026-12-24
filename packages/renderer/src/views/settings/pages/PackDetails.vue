@@ -55,7 +55,7 @@
       </template>
     </dl>
 
-    <Disclosure heading label="What it brings">
+    <Disclosure heading label="What it brings" class="-ml-1.5">
       <template #about><span class="truncate">{{ summary }}</span></template>
       <div class="mt-1 flex flex-col gap-3 pl-1.5">
         <ul v-if="pack.features.length" class="flex flex-col gap-2">

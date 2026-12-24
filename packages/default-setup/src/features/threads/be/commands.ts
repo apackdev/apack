@@ -10,12 +10,7 @@ import { threadCommands, threadQueries } from './repository/index.ts';
 import { exportThreads } from './export-threads.ts';
 import { searchThreads } from './find.ts';
 import { importThreads } from './import-threads.ts';
-import type { ThreadLinkRelation } from './types.ts';
-
-export interface ThreadLink {
-  relation: ThreadLinkRelation;
-  id: IdOf;
-}
+import type { ThreadLink } from './types.ts';
 
 /** What a thread says of itself */
 export interface ThreadFields {

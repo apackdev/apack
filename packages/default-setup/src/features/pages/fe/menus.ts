@@ -18,6 +18,7 @@ import {
   PencilLine,
   RefreshCw,
   RotateCcw,
+  Settings2,
   SquareSlash,
   Star,
   StarOff,
@@ -188,10 +189,14 @@ export function fileMenu({ files }: Pages, file: ListedFile, rename?: () => void
   ];
 }
 
-/** What can be done with all the pages, and where nothing else is */
-export function allMenu(pages: Pages): MenuItem[] {
+/** What can be made, and what can be done with all the pages: for a button, and for the space beside them */
+export function allMenu(pages: Pages, changeTags: () => void): MenuItem[] {
   return [
+    { heading: 'New' },
+    ...newItems(pages),
+    { separator: true },
     { label: 'Export every page…', icon: Download, run: () => pages.exportPages() },
+    { label: 'Tags…', icon: Settings2, run: changeTags },
     { separator: true },
     { label: 'Trash', icon: Trash2, run: () => pages.place.go('trash') },
   ];

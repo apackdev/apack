@@ -87,6 +87,12 @@ const reloadWindow = () => window.electronAPI?.apiStatus.reload();
   z-index: 1001 !important;
 }
 
+/* What of a diff is in sight is marked on the ruler beside it, three times as wide as a scrollbar: as strong as one, it
+   would be a grey bar over the changes the ruler is there to show, all the way down where the whole diff is in sight */
+.editor-frame :deep(.diffOverview .diffViewport:not(:hover, :active)) {
+  opacity: 0.4;
+}
+
 /* Monaco draws a button's tooltip outside the editor and over the button (monaco-editor#5177), where it would take the
    click. The rest of what it draws there, its menus among them, keeps its clicks. */
 :global(.context-view:has(.monaco-hover[role='tooltip'])) {

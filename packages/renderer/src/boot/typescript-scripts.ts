@@ -41,12 +41,34 @@ const placed = (found: ts.Diagnostic[], read: string, file: string, ahead = 0): 
   }));
 };
 
+/** A member that a value doesn't have, with none that looks like it */
+const NO_SUCH_MEMBER = 2339;
+
 /**
- * Whether the author of a script is told. They are told what the grammar refuses (the codes below 2000) and what is
- * wrong with a name. The rest is about types, which a script doesn't write down, so most of it would be about what
- * TypeScript failed to work out.
+ * Whether the author of a script is told. They are told what the grammar refuses (the codes below 2000), what is wrong
+ * with a name, and which param the script doesn't take. The rest is about types, which a script doesn't write down, so
+ * most of it would be about what TypeScript failed to work out, or about a service of a pack that these declarations
+ * don't know.
  */
-const isTold = ({ code }: Diagnostic): boolean => code < 2000 || NAME_ERRORS.has(code);
+const isTold = (found: ts.Diagnostic, service: ts.LanguageService): boolean =>
+  found.code < 2000 || NAME_ERRORS.has(found.code) || (found.code === NO_SUCH_MEMBER && isParam(found, service));
+
+/** Whether what is missing was looked for in `params`: as `params.name`, or as `const { name } = params` */
+function isParam({ file, start }: ts.Diagnostic, service: ts.LanguageService): boolean {
+  if (!file || start === undefined) return false;
+  const name = nodeAt(file, start);
+  const holder = typescript.isPropertyAccessExpression(name.parent)
+    ? name.parent.expression
+    : typescript.findAncestor(name, typescript.isVariableDeclaration)?.initializer;
+  if (!holder || !typescript.isIdentifier(holder) || holder.text !== 'params') return false;
+  // Not one that the script declares itself
+  const declared = service.getProgram()!.getTypeChecker().getSymbolAtLocation(holder)?.declarations ?? [];
+  return declared.every((declaration) => declaration.getSourceFile() !== file);
+}
+
+/** The innermost node of `node` at a place in its file */
+const nodeAt = (node: ts.Node, at: number): ts.Node =>
+  typescript.forEachChild(node, (child) => (child.pos <= at && at < child.end ? nodeAt(child, at) : undefined)) ?? node;
 
 /**
  * Monaco's TypeScript worker, with a program of its own for every script: what a script may name and how it is read are
@@ -116,7 +138,9 @@ export class AppTypeScriptWorker extends TypeScriptWorker {
   override async getSemanticDiagnostics(file: string): Promise<Diagnostic[]> {
     if (!this.isScript(file)) return [];
     const checked = functionPath(file);
-    return placed(this.scriptService(file).getSemanticDiagnostics(checked), checked, file, HEAD.length).filter(isTold);
+    const service = this.scriptService(file);
+    const found = service.getSemanticDiagnostics(checked).filter((diagnostic) => isTold(diagnostic, service));
+    return placed(found, checked, file, HEAD.length);
   }
 
   override async getSuggestionDiagnostics(file: string): Promise<Diagnostic[]> {

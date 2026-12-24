@@ -36,7 +36,6 @@
         >
           <!-- Only its header is drawn while the chat has the rest of the window, and an empty one while onboarding -->
           <CanvasArea
-            data-onboarding-id="canvas-area"
             :header-only="isOnboarding || chatMaximized"
             @crumb-click="(target: string, info?: unknown) => send({ type: 'TRAIL_CLICK', target, info })"
             @menu-action="handleMenuAction"
@@ -65,7 +64,6 @@
           <!-- The chat has what is left below the canvas -->
           <section
             aria-label="Chat"
-            data-onboarding-id="chat-area"
             class="relative flex flex-col bg-surface"
             :style="
               isOnboarding || chatMaximized
@@ -91,7 +89,6 @@
         <!-- The side panel (hidden during onboarding) -->
         <InspectionPanel
           v-if="canShowPanel && shell.data.panelSizes.inspectionWidth > 0 && !isOnboarding"
-          data-onboarding-id="inspection-panel"
           :style="{ width: `${shell.data.panelSizes.inspectionWidth}px` }"
           :label="`${activeSurface.panel ? activeSurface.label : fallbackSurface?.label} Inspection`"
         >

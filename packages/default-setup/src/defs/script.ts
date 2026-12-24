@@ -7,7 +7,7 @@ import type { PackServices } from '../scripts/services.ts';
 
 declare const scope: ScriptScope;
 
-// The pack's are named beside the app's, since the declarations made of this file leave out what is added to a module
+// The pack's are named beside the app's: the declarations made of this file have no package in them to add to
 export const services: ScriptScope['services'] & PackServices = scope.services;
 export const signal = scope.signal;
 export const progress = scope.progress;
