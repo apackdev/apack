@@ -17,6 +17,7 @@ import {
   ListChecks,
   PencilLine,
   RefreshCw,
+  Replace,
   RotateCcw,
   Settings2,
   SquareSlash,
@@ -117,6 +118,7 @@ export function pageMenu(pages: Pages, page: PageEntry, { rename, isOpen = false
       : [
           {
             label: 'Turn into',
+            icon: Replace,
             items: KINDS.map(({ label, is, changes }) => ({ label, checked: is(page), run: () => void change(id, changes) })),
           },
         ]),
