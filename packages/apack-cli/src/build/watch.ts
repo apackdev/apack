@@ -18,14 +18,13 @@ import {
   type PackInputHashes,
 } from '@apackdev/host/build/pack-inputs';
 import { findPackBuildPackages, linkedPackageFiles } from '@apackdev/host/build/pack-receipt';
-import { packageSourceFiles, REPO_ROOT } from '@apackdev/host/build/packages-built';
 import { PACK_LAYOUT, readPackIntegrity } from '@apackdev/host/packs';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { reloadPack, type AppDelivery, type AppPlace } from '../app/app-api.ts';
 import { cliBin } from '../utils';
 import { clearBuildLockOf } from './build-lock.ts';
 import { withBuildSignals } from './build-signals.ts';
-import { checkoutBuildUnits, checkoutFor } from './checkout-packages.ts';
+import { checkoutFor, checkoutWorkspaces } from './checkout-packages.ts';
 import { createFileWatches, createInputSubscriptions, type InputSubscription } from './input-subscriptions.ts';
 
 const DEBOUNCE_MS = 300;
@@ -61,6 +60,17 @@ export interface WatchedInputs {
   readonly savedAt: number;
 }
 
+/** A workspace's manifest and source, but for what an editor leaves there and the guides */
+function sourceFiles(workspace: string): string[] {
+  const source = fs.readdirSync(path.join(workspace, 'src'), { recursive: true, withFileTypes: true });
+  return [
+    path.join(workspace, 'package.json'),
+    ...source
+      .filter((entry) => entry.isFile() && !entry.name.startsWith('.') && !entry.name.endsWith('.md'))
+      .map((entry) => path.join(entry.parentPath, entry.name)),
+  ];
+}
+
 /**
  * The files whose change is a reason to build: the pack's own, npm's record of what is installed, the sources of the
  * packages a checkout builds for this pack (the build brings those up to date itself), and what is built of any other
@@ -73,7 +83,7 @@ function watchedFiles(root: string): string[] {
     ...new Set([
       ...packInputFiles(root).map((file) => path.join(root, file)),
       ...(install ? [install] : []),
-      ...packageSourceFiles(checkoutBuildUnits(root)).map((file) => path.join(REPO_ROOT, file)),
+      ...checkoutWorkspaces(root).flatMap(sourceFiles),
       ...elsewhere.flatMap((directory) => linkedPackageFiles(directory)),
     ]),
   ];
@@ -122,9 +132,9 @@ function watchedDirectories(root: string, changed: () => void): InputSubscriptio
       child,
     );
   }
-  for (const input of checkoutBuildUnits(root).flatMap((unit) => unit.inputs)) {
-    const isDirectory = fs.statSync(input, { throwIfNoEntry: false })?.isDirectory() ?? false;
-    watch(isDirectory ? input : path.dirname(input), isDirectory);
+  for (const workspace of checkoutWorkspaces(root)) {
+    watch(workspace, false);
+    watch(path.join(workspace, 'src'), true);
   }
   const { install, linked } = findPackBuildPackages(root);
   if (install) watch(path.dirname(install), false);

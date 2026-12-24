@@ -7,7 +7,6 @@
 //   import { setupPackTests } from '@apackdev/testing/harness';
 //   import pack from '../pack.ts';
 //   await setupPackTests({ pack });
-import { assertCheckoutPackagesFresh } from './checkout-freshness.ts';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -41,7 +40,7 @@ import { createSettingsStore } from '@apackdev/host/settings';
 import { getSettingsCatalog, onPackCatalogChanged, type ContentRuntime } from '@apackdev/sdk/framework';
 import { sendToRunningApps, setAppPacks, stopRunningApps } from './app.ts';
 import { startShell as startShellFor, stopRunningShells, type StartShellOptions, type TestShell } from './shell.ts';
-import { PROJECT_ROOT_KEY } from './vitest-teardown.ts';
+import { PACKAGES_BEHIND_KEY, PROJECT_ROOT_KEY } from './vitest-teardown.ts';
 import { compileFlowDSL, type FlowDSL } from '@apackdev/sdk/build';
 import { compilePack, compileHelp } from '@apackdev/pack-build';
 import { parseContentIndex, CONTENT_INDEX_FILE, PACK_FILE, type PackManifest, type PackSnapshot } from '@apackdev/pack-format';
@@ -249,10 +248,10 @@ function runsAlongsideAnother(test: Readonly<RunnerTestCase>): boolean {
   return search(test.file);
 }
 
-/** The vitest project's root, when isolatedDataDir's globalSetup provided it */
-function projectRoot(): string | undefined {
-  const root = (inject as (key: string) => unknown)(PROJECT_ROOT_KEY);
-  return typeof root === 'string' ? root : undefined;
+/** What isolatedDataDir's globalSetup provided under `key`, if it did */
+function provided(key: string): string | undefined {
+  const value = (inject as (key: string) => unknown)(key);
+  return typeof value === 'string' ? value : undefined;
 }
 
 function findPackDir(from: string): string {
@@ -283,8 +282,8 @@ function originOf({ manifest, dir, documents, declarationRevision, eventContract
  * registered in the test file's registry; the database emptied before each test. Call it once, from a vitest setup file.
  */
 export async function setupPackTests(options: PackTestOptions): Promise<void> {
-  // From a checkout, this bundle is built on demand: refuse to test yesterday's packages silently
-  assertCheckoutPackagesFresh();
+  const behind = provided(PACKAGES_BEHIND_KEY);
+  if (behind) throw new Error(behind);
   if (context) {
     throw new Error(
       "setupPackTests() already ran in this process. Call it once, from a vitest setup file, and keep vitest's "
@@ -295,7 +294,7 @@ export async function setupPackTests(options: PackTestOptions): Promise<void> {
   if (!process.env.APACK_USER_DATA_DIR) {
     throw new Error('APACK_USER_DATA_DIR is unset: use isolatedDataDir() from @apackdev/testing/vitest in vitest.config.ts');
   }
-  const packDir = options.packDir ?? findPackDir(projectRoot() ?? process.cwd());
+  const packDir = options.packDir ?? findPackDir(provided(PROJECT_ROOT_KEY) ?? process.cwd());
   const tested = 'pack' in options ? definedPack(packDir, options.pack) : declaredPack(packDir, options);
   const { manifest, declarationRevision, registration, eventContracts } = tested;
   registry.catalog.setSources([

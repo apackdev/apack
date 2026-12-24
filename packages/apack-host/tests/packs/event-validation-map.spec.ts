@@ -143,7 +143,7 @@ describe('a host surface', () => {
     expect(registry.getSurfaceEventValidationMap().get('host/developer')).toEqual(receives());
     expect(registry.getSurfaceEventValidationMap().get('host/settings')).toEqual(receives(...HOST_SURFACE_EVENT_TYPES['host/settings']));
     expect(registry.getSurfaceEventValidationMap().get('host/application')).toEqual(
-      receives('CLIENT_CONNECTED', 'SURFACE_VISIBILITY_UPDATED', 'COMMANDS_UPDATED', 'ONBOARDING_COMPLETE', 'OPEN_SURFACE'),
+      receives(...HOST_SURFACE_EVENT_TYPES['host/application']),
     );
   });
 

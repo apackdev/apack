@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { REPO_ROOT } from '@apackdev/host/build/packages-built';
+import { PACKAGES_PREBUILT_ENV, REPO_ROOT } from '@apackdev/host/build/packages-built';
 import { Refusal, runCommand } from './lib/run-steps.ts';
 import { isUnder, readsFile, treePaths, withBinariesOf, withNeeds, type Step } from './lib/runner.ts';
 import { STEPS, suiteOf, SUITES, type Suite } from './lib/steps.ts';
@@ -148,7 +148,7 @@ async function runVitest(run: Run, options: readonly string[]): Promise<Ended> {
       ...run.files.map((file) => path.join(REPO_ROOT, file)),
       ...options,
     ],
-    { cwd: path.join(REPO_ROOT, cwd), env: withBinariesOf(REPO_ROOT) },
+    { cwd: path.join(REPO_ROOT, cwd), env: { ...withBinariesOf(REPO_ROOT), [PACKAGES_PREBUILT_ENV]: '1' } },
   );
   if (!fs.existsSync(report)) return { passed: false, specs: 0, cases: 0 };
   const { testResults, numPassedTests, numFailedTests } = JSON.parse(fs.readFileSync(report, 'utf8')) as {

@@ -27,7 +27,6 @@ build/prod/logs/
 
 # A config a bundler compiled to load it (`bundle-require`, through tsup), written beside the config for the
 # length of a build. Ignored so a repo-wide walk that honours this file cannot enumerate one and then find it
-# gone: oxlint reads `.` with `--ignore-path .gitignore`, and a cold chain failed once on exactly that race.
-# `inputFiles` in @apackdev/host/build/packages-built skips the same pattern, for the walks that do not read this
+# gone, as a lint of `.` beside a build would.
 *.bundled_*.mjs
 *.bundled_*.cjs

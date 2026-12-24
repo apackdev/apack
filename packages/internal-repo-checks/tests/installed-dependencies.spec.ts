@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
-import { duplicateCopies, lockfileDrift } from '../../../scripts/lib/installed-dependencies.ts';
+import { duplicateCopies, linkedFiles, lockfileDrift } from '../../../scripts/lib/installed-dependencies.ts';
 import { missingBroker } from '../../../scripts/lib/broker-installed.mjs';
 import { pruneNestedOverrides, verifyHoistedOverrides } from '../../../scripts/lib/external-packages.mjs';
 
@@ -261,4 +261,23 @@ describe('override switching cleanup and hoisting verification', () => {
     fs.symlinkSync(wrongElmdb, path.join(root, 'packages', 'apack-host', 'node_modules', 'elmdb'), dirLinkType);
     expect(verifyHoistedOverrides(root, specs)).toEqual(['elmdb: duplicate nested install at packages/apack-host/node_modules/elmdb']);
   });
+});
+
+it('knows a package that is linked from another checkout by when each of its files was written, and says nothing of one that is installed', () => {
+  const root = aDir('linked-deps-');
+  const checkout = path.join(root, 'apack');
+  const built = path.join(root, 'state/dist/index.js');
+  for (const dir of [checkout, path.dirname(built), path.join(root, 'state/node_modules/other')]) fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(built, '');
+  const taking = (spec: string) => {
+    fs.writeFileSync(path.join(checkout, 'package.json'), JSON.stringify({ overrides: { '@apackdev/state': spec } }));
+    return linkedFiles(checkout);
+  };
+  expect(taking('https://example.com/state.tgz')).toEqual([]);
+
+  const before = taking('file:../state');
+  expect(before.map((file) => path.relative(root, file.split(' ')[0]!))).toEqual(['state', 'state/dist', 'state/dist/index.js']);
+  expect(taking('file:../state')).toEqual(before);
+  fs.utimesSync(built, 1, 1);
+  expect(taking('file:../state')).not.toEqual(before);
 });

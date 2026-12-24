@@ -15,7 +15,7 @@ import { packBuildLock } from '../../src/build/build-lock.ts';
 import { buildHeld, HELD_COMPILER } from '../_support/held-build.ts';
 import { CLI, write } from '../_support/pack-builds.ts';
 
-packagesBuiltOrRefuse('npm run packages:ensure');
+await packagesBuiltOrRefuse();
 
 const MANIFEST = {
   id: 'watched-pack',

@@ -58,7 +58,7 @@
               ref="title"
               variant="ghost"
               size="sm"
-              class="min-w-0"
+              class="max-w-full"
               aria-keyshortcuts="F2"
               :aria-label="`${nameOf(current)}: show its artifacts`"
               @click.stop="press"

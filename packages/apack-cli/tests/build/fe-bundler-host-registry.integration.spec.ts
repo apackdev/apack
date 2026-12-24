@@ -9,7 +9,7 @@ import { bundleExternals } from '../_support/pack-builds';
 import { packagesBuiltOrRefuse, REPO_ROOT } from '@apackdev/host/build/packages-built';
 
 // A pack resolves the packages' built dist
-packagesBuiltOrRefuse('npm run packages:ensure');
+await packagesBuiltOrRefuse();
 
 const tmpDirs: string[] = [];
 

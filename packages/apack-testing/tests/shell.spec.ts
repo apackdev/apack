@@ -110,3 +110,17 @@ it('tells a surface once the views its window follows show what was stored', asy
   await ask('announce', 'milk');
   expect(heard).toEqual(['shown milk', 'told of milk', 'answered for milk']);
 });
+
+it.each([
+  ['the app’s main window', { isMain: true }, true],
+  ['one that a surface was popped out into', {}, false],
+])('tells a surface once, as it starts, that it is in %s', async (_window, options, ownsAppLayout) => {
+  const started: unknown[] = [];
+  const surface = state<{}, { type: 'SURFACE_STARTED'; ownsAppLayout: boolean }>()({
+    on: { SURFACE_STARTED: (event) => void started.push(event.ownsAppLayout) },
+  });
+  const app = await startApp({ systems: [] });
+  await app.connect();
+  await startShell('memo-pack', { surfaces: { memos: { state: surface as never } }, ...options }, registry, {});
+  expect(started).toEqual([ownsAppLayout]);
+});
