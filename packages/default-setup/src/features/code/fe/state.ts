@@ -434,6 +434,7 @@ const codeState = state<CodeShape, CodeEvent>()({
       // The panels are of the folder this window shows: another folder's news is of one it has left, or has yet to ask about
       if (event.directory !== data.baseDirectory) return;
       tell(child('commit'), event);
+      tell(child('explorer'), event);
       // The commits and the branches are all of a repository a pull request is read from
       if (event.changed.history || event.changed.refs) tell(child('pr'), { type: 'repository.CHANGED' });
     },

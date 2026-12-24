@@ -19,7 +19,7 @@ interface NamedFile {
 
 /** A path as the disk has it. One that isn't whole would lead on from wherever the app was started */
 function whole(path: string): string {
-  if (!isAbsolute(path)) throw new files.FileError('INVALID_PATH', `${path || 'Nothing'} is not a whole path`, path);
+  if (!isAbsolute(path)) throw new files.FileError('INVALID_PATH', `"${path}" isn't a full path`, path);
   return normalize(path);
 }
 
@@ -39,7 +39,7 @@ const atNamed = <T>({ path, checkoutOf }: NamedFile, refuse: FileScope['refuse']
 
 async function fromTop(folder: string, path: string): Promise<string> {
   const directories = await withRepository(folder, (repository) => repository.resolveGitDirectories());
-  if (!directories) throw new files.FileError('INVALID_PATH', `${folder} is in no git checkout`, path);
+  if (!directories) throw new files.FileError('INVALID_PATH', `${folder} isn't in a Git repository`, path);
   const inside = directories.prefix.split('/').filter(Boolean);
   // Gone up from as the folder was opened, so its files keep the paths the explorer shows them by; a folder opened
   // through a link is not inside the checkout by that spelling, and the one it leads to is
@@ -79,8 +79,13 @@ export async function writeFile({ content, ...file }: NamedFile & { content: str
   });
 }
 
-export async function createFolder({ path }: { path: string }, { refuse }: FileScope): Promise<void> {
-  await at(path, refuse, files.createFolder);
+/** Makes a folder in another, and answers where. One whose name is taken there gets a number after it */
+export async function createFolder({ folder, name }: { folder: string; name: string }, { refuse }: FileScope): Promise<string> {
+  return at(folder, refuse, async (target) => {
+    const made = await files.createFolder(target, name);
+    await noteUserChange(made);
+    return made;
+  });
 }
 
 export async function deleteFile({ path }: { path: string }, { refuse }: FileScope): Promise<void> {
@@ -116,7 +121,7 @@ export async function moveFiles(
   return moved;
 }
 
-/** Copies files into a folder. One whose name is taken there gets a number after it */
+/** Copies files into a folder, and folders with what is in them. One whose name is taken there gets a number after it */
 export async function copyFiles({ paths, folder }: { paths: string[]; folder: string }, { refuse }: FileScope): Promise<void> {
   await at(folder, refuse, async (target) => {
     for (const path of paths.map(whole)) await noteUserChange(await files.copyInto(path, target));

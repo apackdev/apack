@@ -33,6 +33,9 @@ drive('open the pages and look', async ({ app, appPage }) => {
 - Pictures land in `.apack/drive/screenshots/`. `app.report(name, value)` writes `.apack/drive/results/<name>.json` and
   prints one line, `[drive:report] <name> <json>`: the way to read an answer rather than look at it.
 - The window is as large as the app opens it.
+- **Don't look for a row of thousands by its role.** To read their names Playwright makes a live `Range` for each text there,
+  and until those are collected each row that goes walks over all of them: a folder of 2,000 files took 2 to 15 seconds to
+  close, and 30 ms without (2026-12-24). Find its place with `appPage.evaluate`, and press there with `appPage.mouse`.
 
 ## Every screen at once
 

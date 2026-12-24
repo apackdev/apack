@@ -21,10 +21,11 @@
     :style="{ height: `${height}px`, paddingLeft: `${inset}px` }"
   >
     <span v-if="row.node.isCurrent" class="absolute inset-y-1 left-0 w-0.5 rounded-full bg-accent" aria-hidden="true" />
+    <!-- They show at once: fading in, those of 2,000 rows held the window up for 120 ms as the pointer came to them (2026-12-24) -->
     <span
       v-for="level in row.level - 1"
       :key="level"
-      class="pointer-events-none absolute inset-y-0 w-px bg-line opacity-0 transition-opacity duration-fast group-hover/tree:opacity-100"
+      class="pointer-events-none invisible absolute inset-y-0 w-px bg-line group-hover/tree:visible"
       :style="{ left: `${insetOf(level) + 7}px` }"
       aria-hidden="true"
     />

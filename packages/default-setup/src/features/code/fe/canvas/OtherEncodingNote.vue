@@ -1,5 +1,5 @@
 <template>
-  <Banner tone="info" role="note">This file isn't UTF-8 text, so it can only be read here. Saving it would change its bytes.</Banner>
+  <Banner tone="info" role="note">This file isn't UTF-8 text, so it's read-only here. Saving it would change its contents.</Banner>
 </template>
 
 <script setup lang="ts">

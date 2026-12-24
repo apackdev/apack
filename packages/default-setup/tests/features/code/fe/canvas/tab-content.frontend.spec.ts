@@ -24,7 +24,7 @@ const { default: TabContent } = await import('#features/code/fe/canvas/TabConten
 const FOLDER = '/work';
 const NOTES = '/work/notes.md';
 const CODE = '/work/src/index.ts';
-const OTHER_ENCODING = "This file isn't UTF-8 text, so it can only be read here. Saving it would change its bytes.";
+const OTHER_ENCODING = "This file isn't UTF-8 text, so it's read-only here. Saving it would change its contents.";
 
 let h: CodeSurface;
 beforeEach(async () => {
@@ -234,9 +234,9 @@ describe('a file', () => {
     expect(document.querySelector('img')).toMatchObject({ alt: 'logo.png', src: 'data:image/png;base64,AA==' });
 
     await opened('/work/program', 'binary');
-    expect(page()).toContain('This is a binary file and cannot be displayed');
+    expect(page()).toContain("Binary files can't be shown");
     await opened('/work/film.avi', 'video');
-    expect(page()).toContain('This video format is not supported for in-app playback');
+    expect(page()).toContain("This video format can't be played in apack");
   });
 
   it('that can’t be read says why, and is read when it is tried again', async () => {
@@ -289,7 +289,7 @@ describe("a pull request's change", () => {
       .latestAsk('readFileDiff')
       .refuse("This clone doesn't have the version of a.ts that is needed here", { kind: 'content-missing' });
     await settle();
-    expect(missing()?.textContent).toContain('a.ts is not in this clone');
+    expect(missing()?.textContent).toContain("a.ts hasn't been downloaded");
 
     document.querySelector<HTMLButtonElement>('[data-testid="pr-fetch-missing"]')!.click();
     const { folder: directory, ...where } = of;

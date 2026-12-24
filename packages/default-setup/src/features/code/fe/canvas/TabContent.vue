@@ -1,7 +1,7 @@
 <template>
   <div class="h-full overflow-hidden bg-surface">
     <div v-if="!front" class="flex h-full items-center justify-center">
-      <EmptyState :icon="FileCode" title="Open a file from the explorer to start editing" />
+      <EmptyState :icon="FileCode" title="Open a file from the Explorer to start editing" />
     </div>
     <!-- Its terminal is in the list a moment after the window starts -->
     <TerminalView v-else-if="front.kind === 'terminal' && terminal" :key="front.id" :terminal-info="terminal" class="h-full" />

@@ -26,18 +26,19 @@ export function fileErrorOf(error: unknown, at: string): FileError {
   return new FileError('IO_ERROR', message, at);
 }
 
-const extensionOf = (name: string): string => path.extname(name).slice(1);
-
-/** What is in a folder, its folders first */
+/** What is in a folder, its folders first. What git keeps of a repository there is left out: nothing in it is for a person to change */
 export async function listFolder(folder: string): Promise<FileInfo[]> {
   const entries = await fs.readdir(folder, { withFileTypes: true }).catch((error: NodeJS.ErrnoException) => {
-    throw error.code === 'ENOENT' ? new FileError('NOT_FOUND', 'Directory not found', folder) : error;
+    throw error.code === 'ENOENT' ? new FileError('NOT_FOUND', 'Folder not found', folder) : error;
   });
-  const listed = entries.map((entry): FileInfo => {
-    const at = { name: entry.name, path: path.join(folder, entry.name) };
-    return entry.isDirectory() ? { ...at, type: 'directory' } : { ...at, type: 'file', extension: extensionOf(entry.name) };
-  });
-  return listed.sort((a, b) => (a.type === b.type ? a.name.localeCompare(b.name) : a.type === 'directory' ? -1 : 1));
+  return entries
+    .filter(({ name }) => name !== '.git')
+    .map((entry): FileInfo => ({
+      name: entry.name,
+      path: path.join(folder, entry.name),
+      type: entry.isDirectory() ? 'directory' : 'file',
+    }))
+    .sort((a, b) => (a.type === b.type ? a.name.localeCompare(b.name) : a.type === 'directory' ? -1 : 1));
 }
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
@@ -60,12 +61,13 @@ const IMAGE_TYPES: Record<string, string> = {
 export async function readFile(file: string): Promise<FileContent> {
   // Asked before it is read: a file written meanwhile is another than this says, however much of it was read
   const stats = await fs.stat(file);
-  if (stats.isDirectory()) throw new FileError('IO_ERROR', 'Cannot read directory as file', file);
+  if (stats.isDirectory()) throw new FileError('IO_ERROR', 'This is a folder, not a file', file);
   const facts = { size: stats.size, version: versionOf(stats) };
 
-  const extension = extensionOf(file).toLowerCase();
+  const extension = path.extname(file).slice(1).toLowerCase();
   if (VIDEO_EXTENSIONS.has(extension)) return { ...facts, kind: 'video', content: '' };
-  if (stats.size > MAX_FILE_SIZE) throw new FileError('FILE_TOO_LARGE', `File size exceeds ${MAX_FILE_SIZE} bytes`, file);
+  if (stats.size > MAX_FILE_SIZE)
+    throw new FileError('FILE_TOO_LARGE', `Files larger than ${MAX_FILE_SIZE / 1024 / 1024} MB can't be opened here`, file);
 
   const imageType = IMAGE_TYPES[extension];
   if (imageType) return { ...facts, kind: 'image', content: `data:${imageType};base64,${await fs.readFile(file, 'base64')}` };
@@ -80,9 +82,25 @@ export async function writeFile(file: string, content: string): Promise<void> {
   await writeText(file, content);
 }
 
-export async function createFolder(folder: string): Promise<void> {
-  await fs.mkdir(folder, { recursive: true });
+/** Makes something in a folder, and answers where: under the name it is to have, or where something has that, with a number after it */
+async function madeIn(
+  folder: string,
+  { name, ext }: { name: string; ext: string },
+  make: (at: string) => Promise<unknown>,
+): Promise<string> {
+  for (let number = 1; ; number++) {
+    const at = path.join(folder, `${name}${number > 1 ? ` (${number})` : ''}${ext}`);
+    try {
+      await make(at);
+      return at;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+    }
+  }
 }
+
+/** What stands after a dot in a folder's name says nothing of its kind, so that its number comes after all of it */
+export const createFolder = (folder: string, name: string): Promise<string> => madeIn(folder, { name, ext: '' }, (at) => fs.mkdir(at));
 
 /** Deletes a file, or a folder with what is in it. Of a link only the link goes */
 export async function deleteFile(file: string): Promise<void> {
@@ -99,10 +117,10 @@ export async function renameFile(file: string, to: string): Promise<void> {
   await fs.rename(file, to);
 }
 
-/** Refuses to move a folder into itself or a folder in it, which leaves it nowhere to be */
-function refuseIntoItself(file: string, to: string): void {
+/** Refuses to put a folder into itself or a folder in it: moved it has nowhere to be, and copied it never ends */
+function refuseIntoItself(file: string, to: string, done: 'moved' | 'copied'): void {
   if (!(path.normalize(to) + path.sep).startsWith(path.normalize(file) + path.sep)) return;
-  throw new FileError('IO_ERROR', 'Cannot move a directory into itself or its descendants', file);
+  throw new FileError('IO_ERROR', `A folder can't be ${done} into itself or a folder inside it`, file);
 }
 
 /**
@@ -117,9 +135,9 @@ export async function moveFiles(
   const moves = files.map((from) => ({ from, to: path.join(folder, path.basename(from)) }));
   for (const [index, { from, to }] of moves.entries()) {
     if (moves.slice(0, index).some((other) => other.to === to)) {
-      throw new FileError('IO_ERROR', `More than one of these would be ${to}`, to);
+      throw new FileError('IO_ERROR', `More than one of these items is named "${path.basename(to)}"`, to);
     }
-    refuseIntoItself(from, to);
+    refuseIntoItself(from, to, 'moved');
     await naming(from, refuseTaken(from, to));
   }
   await fs.mkdir(folder, { recursive: true });
@@ -135,16 +153,32 @@ const naming = (file: string, work: Promise<void>): Promise<void> =>
     throw fileErrorOf(error, file);
   });
 
-/** Copies a file into a folder under its own name, or where something has that, with a number after it */
+/**
+ * Copies a file, or a folder with what is in it, into a folder, and answers where: under its own name, or where something has
+ * that, with a number after it
+ */
 export async function copyInto(file: string, folder: string): Promise<string> {
-  const { name, ext } = path.parse(file);
-  for (let number = 0; ; number++) {
-    const copy = path.join(folder, `${name}${number > 0 ? ` (${number})` : ''}${ext}`);
-    try {
-      await fs.copyFile(file, copy, fs.constants.COPYFILE_EXCL);
-      return copy;
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw fileErrorOf(error, file);
-    }
+  try {
+    return (await fs.stat(file)).isDirectory() ? await copyFolder(file, folder) : await copyFile(file, folder);
+  } catch (error) {
+    throw fileErrorOf(error, file);
+  }
+}
+
+const copyFile = (file: string, folder: string): Promise<string> =>
+  madeIn(folder, path.parse(file), (at) => fs.copyFile(file, at, fs.constants.COPYFILE_EXCL));
+
+/** All of it or nothing: what was copied before something couldn't be is taken away again */
+async function copyFolder(copied: string, folder: string): Promise<string> {
+  const from = await fs.realpath(copied);
+  refuseIntoItself(from, await fs.realpath(folder), 'copied');
+  const copy = await createFolder(folder, path.basename(copied));
+  try {
+    // A link in it is copied as it is written: it would lead back into what was copied otherwise
+    await fs.cp(from, copy, { recursive: true, verbatimSymlinks: true });
+    return copy;
+  } catch (error) {
+    await fs.rm(copy, { recursive: true, force: true });
+    throw error;
   }
 }

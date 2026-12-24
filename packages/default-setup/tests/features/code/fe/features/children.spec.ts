@@ -46,9 +46,9 @@ it('starts all six panel children natively and routes child asks through the sys
   (h.sys.send as (to: unknown, ev: unknown) => void)(searchHandle, { type: 'search.START', query: 'needle' });
 
   expect(h.latestAsk('searchFiles').event).toMatchObject({ folder: '/work', query: 'needle' });
-  const search = h.child('search') as { at: string; data: { searchQuery: string } };
+  const search = h.child('search') as { at: string; data: { query: string } };
   expect(search.at).toBe('searching');
-  expect(search.data.searchQuery).toBe('needle');
+  expect(search.data.query).toBe('needle');
 });
 
 it("shows the commit panel with the branch as it is once a pull request's base is checked out", async () => {
@@ -86,6 +86,16 @@ it('has the pull requests read again when the commits or the branches moved, and
   expect(checks()).toBe(before + 1);
   h.send(changedIn('/work', { refs: true }));
   expect(checks()).toBe(before + 2);
+});
+
+it('has the explorer read its folders again when files came or went', async () => {
+  const h = await startedOnPullRequests();
+  sendTo('explorer', { type: 'explorer.SHOWN' });
+  const reads = () => h.asksOf('listFolder').length;
+  const before = reads();
+
+  h.send(changedIn('/work', { status: true }));
+  expect(reads()).toBe(before + 1);
 });
 
 it('takes no news of the repository of a folder it does not show', async () => {

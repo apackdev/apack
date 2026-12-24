@@ -8,8 +8,8 @@ const NEXT_MS = 300;
 let lastHiddenAt = -Infinity;
 
 /**
- * When a tooltip shows: `on` goes on the element it is about, which `anchor` holds while the tooltip is shown. A press, a
- * key and a scroll hide it.
+ * When a tooltip shows: `on` goes on the element it is about, which `anchor` holds while the tooltip is shown. `show` shows
+ * it without the pointer or the focus resting there. A press, a key and a scroll hide it.
  */
 export function useTooltip() {
   const anchor = shallowRef<Element>();
@@ -40,6 +40,7 @@ export function useTooltip() {
 
   return {
     anchor,
+    show,
     on: {
       onPointerenter: (event: PointerEvent) => event.pointerType !== 'touch' && rest(event),
       onPointerleave: hide,

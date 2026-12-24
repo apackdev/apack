@@ -309,7 +309,7 @@ describe('starting over a folder', () => {
 
 it('searches in one folder, and in all of them for the folder that is open', async () => {
   const h = await start({ baseDirectory: '/work' });
-  const lookedIn = () => (h.child('search') as { data: { searchOptions: { includePattern: string } } }).data.searchOptions.includePattern;
+  const lookedIn = () => (h.child('search') as { data: { options: { includePattern: string } } }).data.options.includePattern;
 
   h.send({ type: 'SEARCH_IN_FOLDER', folder: '/work/src/app' });
   expect(h.data().selectedPanel).toBe('search');

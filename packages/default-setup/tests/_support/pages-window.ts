@@ -3,7 +3,7 @@ import type { TiptapEditorHTMLElement } from '@tiptap/core';
 import { pageSurface } from '@apackdev/sdk/fe';
 import { resolveName } from '@apackdev/sdk/define';
 import { fakePrompts } from '@apackdev/sdk/testing';
-import { byRole, mount, press, settle } from '@apackdev/sdk/testing/fe';
+import { byRole, mount } from '@apackdev/sdk/testing/fe';
 import { startShell } from '@apackdev/tools/testing/harness';
 import { expect } from 'vitest';
 import page from '#features/pages/page.vue';
@@ -53,60 +53,6 @@ export function rowOf(name: string, tree?: string): HTMLElement {
   const row = rows(tree).find((element) => nameOf(element) === name);
   if (!row) throw new Error(`There is no row “${name}” among ${names(tree).join(', ')}`);
   return row;
-}
-
-export const click = (element: Element, given: MouseEventInit = {}): boolean =>
-  element.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, ...given }));
-
-const menuItems = () => [...document.querySelectorAll<HTMLElement>('[role^="menuitem"]')];
-const labelOf = (item: HTMLElement) => item.textContent!.trim();
-
-/** Opens the menu of a button, of a row in a tree, or of the space beside its rows, and answers what it has */
-export async function openMenu(from: HTMLElement): Promise<string[]> {
-  if (from.matches('[role="treeitem"], [role="tree"]'))
-    from.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
-  else {
-    from.focus();
-    await press('Enter');
-  }
-  await settle();
-  return menuItems().map(labelOf);
-}
-
-/** Chooses something from a menu, and from the ones within it, once it is there */
-export async function choose(from: HTMLElement, ...labels: string[]): Promise<void> {
-  await openMenu(from);
-  for (const label of labels) {
-    await expect.poll(() => menuItems().map(labelOf)).toContain(label);
-    menuItems()
-      .find((item) => labelOf(item) === label)!
-      .focus();
-    await press('Enter');
-    await settle();
-  }
-}
-
-/** Drops files from outside the app on a row, this far down it: 0 is its top, 1 its bottom */
-export function dropFiles(files: File[], onto: HTMLElement, part: number): void {
-  onto.getBoundingClientRect = () => new DOMRect(0, 0, 100, 20);
-  for (const type of ['dragover', 'drop']) {
-    const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientY: part * 20 });
-    onto.dispatchEvent(Object.assign(event, { dataTransfer: { types: ['Files'], files } }));
-  }
-}
-
-/** Drags a row, with all that is chosen beside it, and lets go in the middle of another */
-export function drag(from: HTMLElement, onto: HTMLElement): void {
-  const dataTransfer = { types: [], files: [], setDragImage: () => {} };
-  onto.getBoundingClientRect = () => new DOMRect(0, 0, 100, 20);
-  for (const [type, element] of [
-    ['dragstart', from],
-    ['dragover', onto],
-    ['drop', onto],
-    ['dragend', from],
-  ] as const) {
-    element.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, cancelable: true, clientY: 10 }), { dataTransfer }));
-  }
 }
 
 /** The button that says this, among other things */

@@ -120,12 +120,12 @@ describe('the tabs', () => {
     await open('/work/src/a.ts', '/work/b.ts');
     h.close('/work/b.ts');
     await settle();
-    const ofFile = ['Copy relative path', 'Reveal in explorer', 'File history', 'Blame', 'Reopen closed tab'];
+    const ofFile = ['Copy relative path', 'Show in Explorer', 'File history', 'Show blame', 'Reopen closed tab'];
     expect(await menuOf('a.ts')).toEqual(expect.arrayContaining(ofFile));
 
     await choose('Copy relative path');
     expect(written.mock.calls).toEqual([['src/a.ts']]);
-    await openMenu('a.ts', 'Blame');
+    await openMenu('a.ts', 'Show blame');
     expect(h.latestAsk('readBlame').event).toMatchObject({ directory: '/work', path: 'src/a.ts' });
     await h.latestAsk('readBlame').answer([]);
     await settle();
@@ -133,7 +133,7 @@ describe('the tabs', () => {
     await openMenu('a.ts', 'File history');
     expect(h.latestAsk('readHistory').event).toMatchObject({ directory: '/work' });
     expect(h.data().selectedPanel).toBe('commit');
-    await openMenu('a.ts', 'Reveal in explorer');
+    await openMenu('a.ts', 'Show in Explorer');
     expect(h.data().selectedPanel).toBe('explorer');
 
     await openMenu('a.ts', 'Reopen closed tab');
@@ -173,7 +173,7 @@ describe('the tabs', () => {
     h.send({ type: 'terminal.RENAMED', data: { terminalId: 'Terminal-1', customTitle: 'server' } } as never);
     await settle();
 
-    await openMenu('server', 'Kill terminal');
+    await openMenu('server', 'Close terminal');
     expect(h.latestAsk('CLOSE').event).toMatchObject({ terminalId: 'Terminal-1' });
     await openMenu('server', 'Move to panel');
     expect(h.names()).toEqual(['zsh']);
@@ -206,9 +206,9 @@ describe('what is said under the tabs', () => {
     await open('/work/a.ts');
     h.type('/work/a.ts', 'typed\n');
     await settle();
-    expect(statusBar()).toContain('Modified');
+    expect(statusBar()).toContain('Unsaved changes');
     expect(button('Save')).toBeDefined();
-    expect(button('Load changes')).toBeUndefined();
+    expect(button('Reload from disk')).toBeUndefined();
 
     await h.changedOnDisk('/work/a.ts');
     await h.landed('/work/a.ts', 'by something else\n');
@@ -220,10 +220,10 @@ describe('what is said under the tabs', () => {
     await h.latestAsk('writeFile').refuse('The disk is full', { kind: 'file', code: 'UNKNOWN' });
     await h.landed('/work/a.ts', 'by something else\n');
 
-    button('Load changes')!.click();
+    button('Reload from disk')!.click();
     await settle();
     expect(h.held('/work/a.ts').text?.text).toBe('by something else\n');
-    expect(statusBar()).toContain('File refreshed');
+    expect(statusBar()).toContain('Reloaded from disk');
   });
 });
 

@@ -1,9 +1,9 @@
 <template>
   <DiffSides v-if="change?.data.diff" ref="sides" :diff="change.data.diff" @leave="(place) => emit('leave', place)" />
   <div v-else-if="change?.data.isMissing" class="flex h-full items-center justify-center bg-surface">
-    <EmptyState data-testid="pr-content-missing" :icon="CloudDownload" :title="`${name} is not in this clone`" :text="missing">
+    <EmptyState data-testid="pr-content-missing" :icon="CloudDownload" :title="`${name} hasn't been downloaded`" :text="missing">
       <Button size="sm" data-testid="pr-fetch-missing" :loading="change.pending.read" @click="send({ type: 'FETCH_MISSING' })">
-        Download it
+        Download
       </Button>
     </EmptyState>
   </div>
@@ -26,7 +26,7 @@ const emit = defineEmits<{ leave: [place: { path: string; line: number }] }>();
 const { child } = useState('code');
 const { state: change, send } = useState(() => child('pullRequestDiff', props.id));
 const missing = computed(
-  () => `This repository was cloned without every version of its files, and ${change.value?.data.of.path} needs one it does not have.`,
+  () => `This repository is a partial clone, and it doesn't have the version of ${change.value?.data.of.path} that is needed here.`,
 );
 
 const sides = useTemplateRef('sides');

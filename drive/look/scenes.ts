@@ -165,15 +165,27 @@ async function choosePicture(page: Page) {
   await page.getByRole('button', { name: 'View image' }).waitFor(SOON);
 }
 
+/** Opens a folder in Code's explorer, unless it is open: a press on one that is closes it */
+async function showInFolder(page: Page, folder: string, file: string) {
+  if (!(await page.getByRole('treeitem', { name: file }).isVisible())) await rowOf(page, folder).click(SOON);
+  await page.getByRole('treeitem', { name: file }).waitFor(SOON);
+}
+
+/** Selects files of the project in the explorer, without opening them */
+async function selectFiles(page: Page, folder: string, ...files: string[]) {
+  await press(page, 'Explorer');
+  await showInFolder(page, folder, files[0]!);
+  // Lets go of what is selected still
+  await page.getByRole('tree', { name: 'Files' }).focus(SOON);
+  await page.keyboard.press('Escape');
+  for (const file of files) await page.getByRole('treeitem', { name: file }).click({ ...SOON, modifiers: ['ControlOrMeta'] });
+}
+
 /** Opens a file of the project from Code's explorer, in a tab that stays, and waits for what it is drawn with */
 async function openFile(page: Page, folder: string, file: string, drawnWith = '.monaco-editor .view-line') {
   await press(page, 'Explorer');
-  const row = page.getByRole('treeitem', { name: file });
-  if (!(await row.isVisible())) {
-    await page.getByRole('treeitem', { name: folder }).first().click(SOON);
-    await page.keyboard.press('ArrowRight');
-  }
-  await row.dblclick(SOON);
+  await showInFolder(page, folder, file);
+  await page.getByRole('treeitem', { name: file }).dblclick(SOON);
   await tabOf(page, file).and(page.locator('[aria-selected="true"]')).waitFor(SOON);
   await page.locator(drawnWith).first().waitFor(SOON);
 }
@@ -193,6 +205,13 @@ async function arrangeFiles(page: Page) {
   for (const file of ['stations.ts', 'search.ts', 'tides.ts']) await openFile(page, 'src', file);
   await startGroup(page, 'stations.ts', 'Search');
   await fromTab(page, 'search.ts', 'Add to group', 'Search');
+}
+
+/** Searches in the files of the project, and waits for what is said of it */
+async function searchFiles(page: Page, text: string, { finds }: { finds: Name }) {
+  await press(page, 'Search');
+  await type(page, 'Search in files', text);
+  await page.getByText(finds).first().waitFor(SOON);
 }
 
 /** Opens a script or a flow from the list of them, and waits for the page it has */
@@ -455,15 +474,73 @@ export const SCENES: readonly Scene[] = [
   }).map(([name, panel]): Scene => ({ at: 'default-setup/code', name, open: (page) => press(page, panel), opensMore: true })),
   {
     at: 'default-setup/code',
+    name: 'explorer, several selected',
+    async open(page) {
+      await selectFiles(page, 'src', 'search.ts', 'stations.ts');
+      await page.getByRole('treeitem', { name: 'stations.ts' }).click({ ...SOON, button: 'right' });
+      await page.getByRole('menuitem', { name: 'Copy paths' }).waitFor(SOON);
+    },
+  },
+  {
+    at: 'default-setup/code',
+    name: 'explorer, a name is typed',
+    async open(page) {
+      await selectFiles(page, 'src', 'stations.ts');
+      await page.keyboard.press('F2');
+      await page.keyboard.type('tides');
+      await page.keyboard.press('Enter');
+      await page.getByRole('textbox', { name: 'Name of stations.ts' }).waitFor(SOON);
+    },
+  },
+  {
+    at: 'default-setup/code',
+    name: 'explorer, a file is to be deleted',
+    async open(page) {
+      await changeFile(page);
+      await selectFiles(page, 'src', 'tides.ts', 'stations.ts');
+      await page.keyboard.press('Delete');
+      await page.getByRole('alertdialog').waitFor(SOON);
+    },
+    async leave(page) {
+      await page.keyboard.press('Escape');
+      await closeTabs(page);
+    },
+  },
+  {
+    at: 'default-setup/code',
     name: 'search, something found',
+    open: (page) => searchFiles(page, 'station', { finds: /^\d+ results?/ }),
+    opensMore: true,
+  },
+  {
+    at: 'default-setup/code',
+    name: 'search, in some files',
+    async open(page) {
+      await searchFiles(page, 'the', { finds: /^\d+ results?/ });
+      await type(page, 'Include', '*.md, docs');
+      await type(page, 'Exclude', 'src');
+      await press(page, 'Match case');
+      await page.getByText(/ in 2 files$/).waitFor(SOON);
+    },
+    async leave(page) {
+      await press(page, 'Match case');
+      for (const name of ['Include', 'Exclude']) await type(page, name, '');
+    },
+  },
+  {
+    at: 'default-setup/code',
+    name: 'search, nothing found',
+    open: (page) => searchFiles(page, 'xyzzy', { finds: 'Nothing matches “xyzzy”' }),
+  },
+  {
+    at: 'default-setup/code',
+    name: 'search, not a pattern',
     async open(page) {
       await press(page, 'Search');
-      await type(page, 'Search in files', 'station');
-      await page
-        .getByText(/^\d+ results?/)
-        .first()
-        .waitFor(SOON);
+      await press(page, 'Use regular expression');
+      await searchFiles(page, 'station(', { finds: /isn't a valid regular expression/ });
     },
+    leave: (page) => press(page, 'Use regular expression'),
   },
   { at: 'default-setup/code', name: 'file', open: (page) => openFile(page, 'src', 'stations.ts'), opensMore: true, leave: closeTabs },
   {
@@ -520,7 +597,7 @@ export const SCENES: readonly Scene[] = [
     'markdown': ['design.md', '.ProseMirror'],
     'picture': ['pier.svg', 'img[alt="pier.svg"]'],
     'file, not UTF-8': ['heights-1987.txt', '[role="note"]'],
-    'file, no text': ['tables.bin', 'text=This is a binary file'],
+    'file, no text': ['tables.bin', "text=Binary files can't be shown"],
   }).map(([name, [file, drawnWith]]): Scene => ({
     at: 'default-setup/code',
     name,
@@ -558,7 +635,7 @@ export const SCENES: readonly Scene[] = [
     async open(page, data) {
       await data.show('merge');
       await openChange(page, 'tides.ts');
-      await page.getByRole('button', { name: 'Take ours' }).first().waitFor(SOON);
+      await page.getByRole('button', { name: 'Accept ours' }).first().waitFor(SOON);
     },
     async leave(page, data) {
       await closeTabs(page);

@@ -162,8 +162,9 @@ it('notes each file the user changes, wherever it was and is, for a turn of an a
   await answered(ask('moveFiles', { paths: [at('moved')], folder: at('into') }));
   await answered(ask('copyFiles', { paths: [at('copied')], folder: at('into') }));
   await answered(ask('deleteFile', { path: at('deleted') }));
+  await answered(ask('createFolder', { folder: directory, name: 'created' }));
 
-  expect(noted()).toEqual(['deleted', 'into/copied', 'into/moved', 'moved', 'named', 'renamed', 'written']);
+  expect(noted()).toEqual(['created', 'deleted', 'into/copied', 'into/moved', 'moved', 'named', 'renamed', 'written']);
 });
 
 it('refuses a path that does not say where it starts', async () => {
@@ -194,14 +195,84 @@ it('copies a file under a name that is free: its own, or that with a number', as
   const directory = temporaryDirectory();
   const at = (...parts: string[]) => path.join(directory, ...parts);
   fs.mkdirSync(at('into'));
-  for (const file of ['a.b.txt', 'into/a.b (1).txt']) fs.writeFileSync(at(file), file);
+  for (const file of ['a.b.txt', 'into/a.b (2).txt']) fs.writeFileSync(at(file), file);
 
   for (const _copy of ['its own name', 'the first number is taken']) {
     await answered(ask('copyFiles', { paths: [at('a.b.txt')], folder: at('into') }));
   }
 
-  expect(fs.readdirSync(at('into')).sort()).toEqual(['a.b (1).txt', 'a.b (2).txt', 'a.b.txt']);
-  expect(fs.readFileSync(at('into', 'a.b (1).txt'), 'utf-8')).toBe('into/a.b (1).txt');
+  expect(fs.readdirSync(at('into')).sort()).toEqual(['a.b (2).txt', 'a.b (3).txt', 'a.b.txt']);
+  expect(fs.readFileSync(at('into', 'a.b (2).txt'), 'utf-8')).toBe('into/a.b (2).txt');
+});
+
+it('copies a folder with all that is in it, its links as they are written, beside one that has its name', async () => {
+  const directory = temporaryDirectory();
+  const at = (...parts: string[]) => path.join(directory, ...parts);
+  fs.mkdirSync(at('from', 'lib.old', 'deep', 'empty'), { recursive: true });
+  fs.writeFileSync(at('from', 'lib.old', 'deep', 'a.txt'), 'a');
+  fs.symlinkSync(path.join('deep', 'a.txt'), at('from', 'lib.old', 'link.txt'));
+  fs.mkdirSync(at('into', 'lib.old'), { recursive: true });
+
+  const copy = (folder: string) => answered(ask('copyFiles', { paths: [at('from', 'lib.old')], folder }));
+  await copy(at('into'));
+  await copy(at('from'));
+
+  for (const copied of [at('into', 'lib.old (2)'), at('from', 'lib.old (2)')]) {
+    expect(fs.readdirSync(copied, { recursive: true }).sort(), copied).toEqual(
+      ['deep', path.join('deep', 'a.txt'), path.join('deep', 'empty'), 'link.txt'].sort(),
+    );
+    expect(fs.readlinkSync(path.join(copied, 'link.txt'))).toBe(path.join('deep', 'a.txt'));
+  }
+  expect(fs.readdirSync(at('into', 'lib.old')), 'the one that was there').toEqual([]);
+
+  fs.symlinkSync(at('from', 'lib.old'), at('shortcut'), 'dir');
+  await answered(ask('copyFiles', { paths: [at('shortcut')], folder: at('into') }));
+  expect(fs.lstatSync(at('into', 'shortcut')).isDirectory(), 'what a link to a folder leads to').toBe(true);
+  expect(fs.readdirSync(at('into', 'shortcut')).sort()).toEqual(['deep', 'link.txt']);
+});
+
+it('copies no folder into itself or one inside it, also by the way of a link, and has made nothing then', async () => {
+  const directory = temporaryDirectory();
+  const at = (...parts: string[]) => path.join(directory, ...parts);
+  fs.mkdirSync(at('lib', 'deep'), { recursive: true });
+  fs.symlinkSync(at('lib', 'deep'), at('way-in'), 'dir');
+
+  for (const folder of [at('lib'), at('lib', 'deep'), at('way-in')]) {
+    expect(await refused(ask('copyFiles', { paths: [at('lib')], folder })), folder).toMatchObject({
+      kind: 'file',
+      message: "A folder can't be copied into itself or a folder inside it",
+    });
+  }
+  expect(fs.readdirSync(at('lib'), { recursive: true })).toEqual(['deep']);
+});
+
+it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)('leaves nothing of a folder that could not all be copied', async () => {
+  const directory = temporaryDirectory();
+  const at = (...parts: string[]) => path.join(directory, ...parts);
+  fs.mkdirSync(at('lib'));
+  fs.mkdirSync(at('into'));
+  fs.writeFileSync(at('lib', 'a.txt'), 'a');
+  fs.writeFileSync(at('lib', 'locked.txt'), 'locked', { mode: 0o000 });
+
+  expect(await refused(ask('copyFiles', { paths: [at('lib')], folder: at('into') }))).toMatchObject({
+    kind: 'file',
+    code: 'PERMISSION_DENIED',
+    path: at('lib'),
+  });
+  expect(fs.readdirSync(at('into'))).toEqual([]);
+});
+
+it('makes a folder under a name that is free, which it answers, and never takes one that is there for the new one', async () => {
+  const directory = temporaryDirectory();
+  fs.mkdirSync(path.join(directory, 'New folder'));
+  fs.writeFileSync(path.join(directory, 'New folder (2)'), 'a file');
+
+  const make = (folder: string) => ask('createFolder', { folder, name: 'New folder' });
+  expect(await answered(make(directory))).toBe(path.join(directory, 'New folder (3)'));
+  expect(await answered(make(path.join(directory, 'New folder')))).toBe(path.join(directory, 'New folder', 'New folder'));
+  expect(await refused(make(path.join(directory, 'gone')))).toMatchObject({ kind: 'file', code: 'NOT_FOUND' });
+  expect(await refused(make('gone'))).toMatchObject({ kind: 'file', code: 'INVALID_PATH', path: 'gone' });
+  expect(fs.readdirSync(directory).sort()).toEqual(['New folder', 'New folder (2)', 'New folder (3)']);
 });
 
 it('deletes a link to a folder, and leaves what is in the folder', async () => {

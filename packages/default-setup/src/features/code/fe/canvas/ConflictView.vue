@@ -2,10 +2,10 @@
   <!-- A conflicted file as its three sides, in place of the markers git wrote into one file -->
   <div class="flex h-full flex-col bg-surface" data-testid="conflict-view">
     <Banner tone="warning">
-      Both sides changed {{ path }}. Take one side, or edit the file and stage it.
+      Both sides changed {{ path }}. Accept one side, or edit the file and stage it.
       <template #actions>
-        <Button size="sm" data-testid="take-ours" @click="emit('resolve', 'ours')">Take ours</Button>
-        <Button size="sm" data-testid="take-theirs" @click="emit('resolve', 'theirs')">Take theirs</Button>
+        <Button size="sm" data-testid="take-ours" @click="emit('resolve', 'ours')">Accept ours</Button>
+        <Button size="sm" data-testid="take-theirs" @click="emit('resolve', 'theirs')">Accept theirs</Button>
       </template>
     </Banner>
     <div class="grid min-h-0 flex-1 grid-cols-3 divide-x divide-line">
@@ -33,7 +33,7 @@ const emit = defineEmits<{ resolve: [side: 'ours' | 'theirs'] }>();
 /** Ours, then what both started from, then theirs: the way a merge reads, left to right */
 const sides = computed(() => [
   { label: 'Ours', content: props.conflict.ours },
-  { label: 'Both started from', content: props.conflict.base },
+  { label: 'Base', content: props.conflict.base },
   { label: 'Theirs', content: props.conflict.theirs },
 ]);
 </script>

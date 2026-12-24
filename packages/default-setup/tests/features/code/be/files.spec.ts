@@ -91,9 +91,16 @@ it('lists a folder with a link that leads nowhere, the link among its files and 
 
   expect(await listFolder(dir)).toEqual([
     { name: 'z', path: at('z'), type: 'directory' },
-    { name: 'a.txt', path: at('a.txt'), type: 'file', extension: 'txt' },
-    { name: 'broken', path: at('broken'), type: 'file', extension: '' },
+    { name: 'a.txt', path: at('a.txt'), type: 'file' },
+    { name: 'broken', path: at('broken'), type: 'file' },
   ]);
+});
+
+it('lists nothing of what git keeps of a repository: its folder, or in a worktree the file that names it', async () => {
+  for (const name of ['.gitignore', '.git/HEAD', 'worktree/.git', 'worktree/a.txt']) write(name, '');
+
+  expect((await listFolder(dir)).map(({ name }) => name)).toEqual(['worktree', '.gitignore']);
+  expect((await listFolder(at('worktree'))).map(({ name }) => name)).toEqual(['a.txt']);
 });
 
 it('reads text as text, an image as a URL, and says of a video or another binary file only that it is one', async () => {
@@ -116,8 +123,12 @@ it('says why a file is not read', async () => {
   write('large.txt', '');
   fs.truncateSync(at('large.txt'), 10 * 1024 * 1024 + 1);
 
-  await expect(readFile(at('large.txt'))).rejects.toMatchObject({ code: 'FILE_TOO_LARGE', path: at('large.txt') });
-  await expect(readFile(dir)).rejects.toMatchObject({ code: 'IO_ERROR', message: 'Cannot read directory as file' });
+  await expect(readFile(at('large.txt'))).rejects.toMatchObject({
+    code: 'FILE_TOO_LARGE',
+    message: "Files larger than 10 MB can't be opened here",
+    path: at('large.txt'),
+  });
+  await expect(readFile(dir)).rejects.toMatchObject({ code: 'IO_ERROR', message: 'This is a folder, not a file' });
 });
 
 describe('the bytes of a text', () => {
