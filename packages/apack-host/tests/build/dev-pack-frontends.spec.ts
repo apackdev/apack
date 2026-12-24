@@ -77,14 +77,20 @@ describe('the packs a dev server serves from source', () => {
 
   // This is how a pack outside the workspace joins the loop — `tests/packs/*` among them, which is what the
   // devex requirement is checked against
-  it('takes the directories APACK_DEV_PACK_DIRS names, relative to the cwd, separated by : or ,', () => {
+  it('takes the directories APACK_DEV_PACK_DIRS names, whole or from the cwd, separated as in PATH or by commas', () => {
     const packages = path.join(tmp, 'packages');
     writePack(packages, 'workspace-pack', true);
-    writePack(path.join(tmp, 'fixtures'), 'outside-one', true);
+    // With a drive's colon on Windows
+    const one = writePack(path.join(tmp, 'fixtures'), 'outside-one', true);
     writePack(path.join(tmp, 'fixtures'), 'outside-two', true);
 
-    expect(idsOf(packages, 'fixtures/outside-one,fixtures/outside-two').sort()).toEqual(['outside-one', 'outside-two', 'workspace-pack']);
-    expect(idsOf(packages, 'fixtures/outside-one:fixtures/outside-two').sort()).toEqual(['outside-one', 'outside-two', 'workspace-pack']);
+    for (const separator of [path.delimiter, ',']) {
+      expect(idsOf(packages, [one, 'fixtures/outside-two'].join(separator)).sort()).toEqual([
+        'outside-one',
+        'outside-two',
+        'workspace-pack',
+      ]);
+    }
   });
 
   it('keeps one entry per pack id when a directory is named twice', () => {
@@ -108,8 +114,8 @@ describe('the packs a dev server serves from source', () => {
     writePack(path.join(tmp, 'fixtures'), 'unbuilt', false);
 
     expect(idsOf(packages, 'fixtures/unbuilt,fixtures/absent')).toEqual(['fine']);
-    expect(warnings.join('\n')).toMatch(/fixtures\/unbuilt, which has no .*pack-entry-fe\.ts/);
-    expect(warnings.join('\n')).toMatch(/fixtures\/absent, which has no pack\.ts/);
+    expect(warnings.join('\n')).toMatch(/fixtures.unbuilt, which has no .*pack-entry-fe\.ts/);
+    expect(warnings.join('\n')).toMatch(/fixtures.absent, which has no pack\.ts/);
   });
 });
 

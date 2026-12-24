@@ -3,8 +3,8 @@
 //
 // **A file event is a hint; the files' content is the truth.** Events come twice, late or not at all — macOS delivers the
 // ones on folders minutes or hours late at times — so an event only asks for a pass, and a pass reads the inputs and
-// compares them with the ones it last built. What it reads is one list of files (`watchedFiles`), and on macOS each has a
-// watch of its own, which does arrive (`createFileWatches`).
+// compares them with the ones it last built. What it reads is one list of files (`watchedFiles`), and where the watches on
+// the pack's folders can miss a save of one, each is watched by itself as well (`createFileWatches`).
 import { spawn } from 'node:child_process';
 import { hash } from 'node:crypto';
 import { once } from 'node:events';
