@@ -1,6 +1,4 @@
 // The git that repositories are worked with.
-import { execFileWhileWorking } from '@apackdev/sdk/progress';
-import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { settingsOf } from '#generated/settings.ts';
 import { findProgram, type Program } from '#features/code/be/utils/find-program.ts';
 
@@ -21,15 +19,4 @@ const git: Program = {
 };
 
 /** The path of it. Whether it can be used is the engine's to ask, before its first command: nothing is run to find it */
-export const gitPath = (): string => findProgram(git, settingsOf('code').get().cliPaths.git);
-
-/** Runs it, and says where it is or why it can't be run */
-export async function testGit(): Promise<{ success: true; resolvedPath: string } | { success: false; error: string }> {
-  const resolvedPath = gitPath();
-  try {
-    await execFileWhileWorking(resolvedPath, ['--version'], { timeout: 10_000 });
-    return { success: true, resolvedPath };
-  } catch (error) {
-    return { success: false, error: errorMessage(error) || 'Command failed' };
-  }
-}
+export const gitPath = (): string => findProgram(git, settingsOf('sourceControl').get().gitPath);

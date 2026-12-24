@@ -138,7 +138,7 @@ it('is due nothing once the repository is closed, or told to stop', async () => 
 
 it('fetches the repository that is shown with no window asking, and announces what it brought', async () => {
   const repo = await cloneBehindItsRemote();
-  settingsOf('code').set({ path: ['autoFetchRemote'], value: true });
+  settingsOf('sourceControl').set({ path: ['autoFetchRemote'], value: true });
   const app = await startApp({ systems: ['sourceControl'] });
   closing.unshift(() => app.stop());
   await app.connect();

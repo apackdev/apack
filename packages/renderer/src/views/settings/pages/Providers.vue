@@ -1,7 +1,5 @@
 <template>
   <SettingsPage v-bind="$props">
-    <Tools />
-
     <Section title="Model providers" help="Add a key for each of your accounts, and choose the one that is used." frame="lined">
       <p v-if="status" class="flex items-start gap-2 px-4 py-3 text-xs text-fg-muted" data-testid="secrets-protection">
         <ShieldCheck v-if="status.protection === 'os-keystore'" :size="14" class="mt-px shrink-0 text-success" aria-hidden="true" />
@@ -57,7 +55,6 @@ import { API_KEY_URLS } from '@/views/settings/constants';
 import SettingsPage, { type PageHeading } from '@/views/settings/SettingsPage.vue';
 import KeyDialog from './KeyDialog.vue';
 import KeyList from './KeyList.vue';
-import Tools from './Tools.vue';
 
 defineProps<PageHeading>();
 

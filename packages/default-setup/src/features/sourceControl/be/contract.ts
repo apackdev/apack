@@ -17,9 +17,7 @@ export type IncomingSourceControlEvents =
   /** What the remote has is worth knowing now: it is fetched, if the settings ask for that and a fetch is due */
   | { type: 'FETCH_IF_DUE'; directory: string }
   /** What the remote has changed, by what was done to a pull request there: it is fetched, whatever the settings ask for */
-  | { type: 'FETCH'; directory: string }
-  /** The Code feature's settings changed, which are source control's too: when to fetch, and whether git's commands are logged */
-  | { type: 'SETTINGS_CHANGED' };
+  | { type: 'FETCH'; directory: string };
 
 export type Contract = {
   incoming: IncomingSourceControlEvents;

@@ -46,6 +46,9 @@
       </template>
     </ReorderList>
   </Example>
+  <Example of="NamesToRemove">
+    <NamesToRemove label="Trusted folders" :names="trusted" class="w-full" @remove="trusted = trusted.filter((name) => name !== $event)" />
+  </Example>
   <Example of="ReorderHandle"><ReorderHandle name="Water the garden" :index="0" :count="1" /></Example>
 </template>
 
@@ -54,6 +57,7 @@ import { computed, ref } from 'vue';
 import { FileText, Pencil, Terminal, Trash2 } from 'lucide-vue-next';
 import Badge from '@apackdev/ui/design/Badge';
 import type { MenuItem } from '@apackdev/ui/design/Menu';
+import NamesToRemove from '@apackdev/ui/design/NamesToRemove';
 import ReorderHandle from '@apackdev/ui/design/ReorderHandle';
 import ReorderList from '@apackdev/ui/design/ReorderList';
 import SearchBox from '@apackdev/ui/design/SearchBox';
@@ -120,5 +124,6 @@ function changeGroup(id: string, to: Partial<StripGroup>) {
   groups.value = groups.value.map((group) => (group.id === id ? { ...group, ...to } : group));
 }
 
+const trusted = ref<readonly string[]>(['/Users/ada/work/engine', '/Users/ada/work/notes']);
 const steps = ref<readonly { name: string }[]>([{ name: 'Install' }, { name: 'Build' }, { name: 'Test' }]);
 </script>

@@ -291,6 +291,11 @@
       "types": "./dist/design/NameSaveHeader.d.ts",
       "default": "./dist/design/NameSaveHeader.js"
     },
+    "./design/NamesToRemove": {
+      "@apackdev/source": "./src/design/NamesToRemove.ts",
+      "types": "./dist/design/NamesToRemove.d.ts",
+      "default": "./dist/design/NamesToRemove.js"
+    },
     "./design/NumberField": {
       "@apackdev/source": "./src/design/NumberField.ts",
       "types": "./dist/design/NumberField.d.ts",
