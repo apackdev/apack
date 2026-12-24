@@ -27,7 +27,7 @@ export const settings = {
   }),
   logGitCommands: bool({
     label: 'Log git commands',
-    help: 'Write every git command the panel runs to the app’s log, with how long it took and whether it worked.',
+    help: "Write every git command the panel runs to the app's log, with how long it took and whether it worked.",
     default: false,
   }),
 };
