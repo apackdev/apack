@@ -17,7 +17,7 @@ export type CodeTab = OpenTab
     /** A change of a file in the working tree or the index, which git names from the top of the checkout `folder` is in */
     | { kind: 'diff'; folder: string; path: string; isStaged: boolean }
     /** A file's change in a pull request */
-    | ({ kind: 'pull-request' } & PullRequestFile)
+    | { kind: 'pull-request'; path: string; of: PullRequestFile }
     /** Its id is the terminal's */
     | { kind: 'terminal'; name: string }
   );
@@ -58,7 +58,8 @@ export const diffTab = (folder: string, path: string, isStaged: boolean): TabOf<
 export const pullRequestTab = (of: PullRequestFile): TabOf<'pull-request'> => ({
   kind: 'pull-request',
   id: idOf('pull-request', of.folder, of.path, of.baseBranch, of.headBranch, of.prNumber),
-  ...of,
+  path: of.path,
+  of,
 });
 
 export const terminalTab = ({ id, customTitle, title }: Read<TerminalInfo>): TabOf<'terminal'> => ({

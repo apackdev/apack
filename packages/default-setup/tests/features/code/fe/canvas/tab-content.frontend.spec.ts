@@ -271,7 +271,7 @@ describe('a file', () => {
 });
 
 describe("a pull request's change", () => {
-  const of = { folder: FOLDER, path: 'a.ts', baseBranch: 'main', headBranch: 'feature-a', prNumber: 1 };
+  const of = { folder: FOLDER, path: 'a.ts', originalPath: 'was.ts', baseBranch: 'main', headBranch: 'feature-a', prNumber: 1 };
   const missing = () => document.querySelector('[data-testid="pr-content-missing"]');
   beforeEach(async () => {
     h.send({ type: 'PR_OPEN_DIFF', of });
