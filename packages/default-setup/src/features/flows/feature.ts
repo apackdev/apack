@@ -1,4 +1,4 @@
-import { defineFeature, type ServicesOf } from '@apackdev/sdk/define';
+import { defineFeature } from '@apackdev/sdk/define';
 import { add, duplicate, exportTo, importFiles, remove, rename, save, setEnabled } from '#features/flows/commands.ts';
 import { Flow } from './entities.ts';
 import { flowEvents } from './flow-events.ts';
@@ -23,7 +23,3 @@ export const flows = defineFeature({
   services: { flows: flowsService },
   surface: { label: 'Flows', icon: 'Workflow', page: './page.vue', opens: ['Flow'] },
 });
-
-declare module '@apackdev/sdk/define' {
-  interface ScriptServices extends ServicesOf<typeof flows> {}
-}

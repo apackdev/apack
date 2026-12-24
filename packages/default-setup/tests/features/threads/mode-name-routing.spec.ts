@@ -1,6 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { mockService, startApp } from '@apackdev/testing/harness';
-import type { Services } from '../../../src/replaced/services.ts';
+import { beforeEach, describe, expect, it, onTestFinished } from 'vitest';
+import { startApp } from '@apackdev/testing/harness';
+import { ACTIONS } from '#features/brain/be/content.ts';
 import { settingsOf } from '#generated/settings.ts';
 import { runFlow } from '../../_support/chat-flows.ts';
 import { phaseTipPromptLabel } from '../../../src/content/actions/claude-code/chat.ts';
@@ -16,10 +16,10 @@ describe('mode name routing', () => {
 
   describe('Claude Code user messages', () => {
     beforeEach(async () => {
-      // The chat action would drive the CLI: mocked, so it never starts
-      mockService<Services, 'cli'>('cli', { claudeCode: {} } as never);
-      mockService<Services, 'chat'>('chat', { updateMessageState: vi.fn(), sendBlockMessage: vi.fn() });
-      mockService<Services, 'threads'>('threads', { updateChatState: vi.fn() });
+      // It would drive the CLI
+      const chatAction = ACTIONS.get('Claude Code Chat')!;
+      ACTIONS.set('Claude Code Chat', async () => undefined);
+      onTestFinished(() => void ACTIONS.set('Claude Code Chat', chatAction));
       await startApp({ systems: ['brain'] });
     });
 

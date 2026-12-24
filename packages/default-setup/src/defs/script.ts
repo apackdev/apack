@@ -3,10 +3,12 @@
  * itself from what the script takes.
  */
 import type { ScriptScope } from '@apackdev/sdk/define';
+import type { PackServices } from '../scripts/services.ts';
 
 declare const scope: ScriptScope;
 
-export const services = scope.services;
+// The pack's are named beside the app's, since the declarations made of this file leave out what is added to a module
+export const services: ScriptScope['services'] & PackServices = scope.services;
 export const signal = scope.signal;
 export const progress = scope.progress;
 export const log = scope.log;

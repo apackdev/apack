@@ -146,7 +146,7 @@ describe('the list', () => {
       ]),
     );
     expect(actions).toContainEqual(expect.objectContaining({ id: 'my-pack/say', kind: 'action', label: 'Say it' }));
-    expect(prompts.map(({ kind }) => kind)).not.toContain('action');
+    expect(prompts.map((prompt) => prompt.id)).not.toContain('my-pack/say');
     expect(others).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ id: ANSWER }),

@@ -79,15 +79,24 @@ describe('what follows from a change', () => {
 
     const listens = answered<string>(
       await running.app!.ask('flows', 'add', {
-        document: { label: 'Listens', enabled: true, triggers: [{ id: 'on', on: { event: 'terminal.status' }, steps: [] }] },
+        document: { label: 'Listens', triggers: [{ id: 'on', on: { event: 'terminal.status' }, steps: [] }] },
       }),
     );
-    broker.happens(session, { kind: 'programStatus', statuses: [record({ state: 'done', changed: 2 })] });
-    await settles(() =>
-      expect(services.runHistory.findRuns({ flowId: listens })).toMatchObject([
-        { status: 'completed', event: { name: 'terminal.status', payload: { app: 'codex', state: 'done', previous: 'working' } } },
-      ]),
-    );
+    await running.app!.ask('flows', 'setEnabled', { id: listens, enabled: true });
+    // The flows hear of one that was turned on a moment later, so the program goes on until one of its turns started it
+    let changed = 1;
+    await settles(() => {
+      broker.happens(session, {
+        kind: 'programStatus',
+        statuses: [record({ state: changed % 2 === 1 ? 'done' : 'working', changed: ++changed })],
+      });
+      expect(services.runHistory.findRuns({ flowId: listens })).toContainEqual(
+        expect.objectContaining({
+          status: 'completed',
+          event: { name: 'terminal.status', payload: expect.objectContaining({ app: 'codex', state: 'done', previous: 'working' }) },
+        }),
+      );
+    });
     expect(takeSystemErrors()).toEqual([]);
   });
 });

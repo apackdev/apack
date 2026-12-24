@@ -4,7 +4,7 @@ import { state } from '#generated/state.ts';
 import type { Contract } from './contract.ts';
 import { hear, start, stop } from './run.ts';
 
-interface BrainShape {
+export interface BrainShape {
   data: { isWindowThere: boolean };
 }
 
