@@ -3,7 +3,7 @@
 import { TestClock } from '@apackdev/clock/testing';
 import { describe, expect, it } from 'vitest';
 import type { BrokerMsg, SessionSummary } from '@apackdev/terminal-view';
-import type { TerminalSession, TerminalSessionOptions } from '@apackdev/sdk/services';
+import type { ProgramStatusRecord, TerminalSession, TerminalSessionOptions } from '@apackdev/sdk/services';
 import { brokerKey, socketPath, type TerminalServiceOptions } from '../../src/services/terminal.ts';
 import { proven, scriptedBroker, type Answer } from '../_support/scripted-broker.ts';
 import { afterwards, holder, ownDataFolder, service } from '../_support/terminal-service.ts';
@@ -11,15 +11,8 @@ import { afterwards, holder, ownDataFolder, service } from '../_support/terminal
 const folder = ownDataFolder();
 
 describe("when a session's holder is told of it", () => {
-  /** A session of a broker of the case's own, which answers what attaches to it with `attach` */
-  const opened = async (
-    attach: Answer,
-    {
-      sessions = [],
-      options,
-      ...given
-    }: Partial<TerminalServiceOptions> & { sessions?: SessionSummary[]; options?: Partial<TerminalSessionOptions> } = {},
-  ): Promise<{ held: ReturnType<typeof holder>; session: TerminalSession }> => {
+  /** A broker of the case's own with one session, which answers what attaches to that with `attach` */
+  const startBroker = async (attach: Answer, sessions: SessionSummary[]): Promise<void> => {
     const broker = await scriptedBroker(
       socketPath(),
       proven(brokerKey(), (msg) => {
@@ -29,6 +22,17 @@ describe("when a session's holder is told of it", () => {
       }),
     );
     afterwards(() => broker.close());
+  };
+  /** A session that is opened on such a broker */
+  const opened = async (
+    attach: Answer,
+    {
+      sessions = [],
+      options,
+      ...given
+    }: Partial<TerminalServiceOptions> & { sessions?: SessionSummary[]; options?: Partial<TerminalSessionOptions> } = {},
+  ): Promise<{ held: ReturnType<typeof holder>; session: TerminalSession }> => {
+    await startBroker(attach, sessions);
     const held = holder();
     return { held, session: await service(given).open({ cols: 80, rows: 24, ...options }, held.listeners) };
   };
@@ -78,40 +82,79 @@ describe("when a session's holder is told of it", () => {
     createdMs: 5,
     droppedEvents: 0,
   };
+  /** That a program was done at `sinceMs`, by the clock that the session began at 5 of */
+  const done = (id: string, sinceMs: number, app: string | null = null): ProgramStatusRecord => ({
+    id,
+    state: 'done',
+    kind: null,
+    progress: null,
+    app,
+    title: null,
+    message: null,
+    changed: 1,
+    sinceMs,
+    confirmed: 'unknown',
+  });
 
-  it('is first of all, for a title and a folder that came before anybody could hear them', async () => {
-    const { held } = await opened(() => [ATTACHED, { kind: 'title', title: 'late' }], { sessions: [LISTED] });
+  it('is first of all, for what came before anybody could hear it', async () => {
+    const { held } = await opened(
+      () => [
+        { ...ATTACHED, statuses: [done('build', 6)] },
+        { kind: 'title', title: 'late' },
+      ],
+      {
+        sessions: [LISTED],
+      },
+    );
     await held.isTitled('late');
     expect(held.events).toEqual([
       { kind: 'title', title: 'early' },
       { kind: 'cwdChanged', cwd: '/somewhere' },
+      { kind: 'programStatus', record: done('build', 6) },
       { kind: 'title', title: 'late' },
     ]);
   });
 
   it('is never, for what the shell that a recording brought back had said', async () => {
-    const { held, session } = await opened(() => [ATTACHED, { kind: 'title', title: 'its own' }], {
-      sessions: [LISTED],
-      options: { record: folder, restore: true },
-    });
+    const statuses = [done('of the one before', 4), done('of its own', 6)];
+    const { held, session } = await opened(
+      () => [
+        { ...ATTACHED, statuses },
+        { kind: 'title', title: 'its own' },
+      ],
+      {
+        sessions: [LISTED],
+        options: { record: folder, restore: true },
+      },
+    );
     expect(session.restored).toBe(true);
     await held.isTitled('its own');
-    expect(held.events).toEqual([{ kind: 'title', title: 'its own' }]);
+    expect(held.events).toEqual([
+      { kind: 'programStatus', record: done('of its own', 6) },
+      { kind: 'title', title: 'its own' },
+    ]);
+  });
+
+  /** Told again, each start of the app's server would be news of what was over long ago */
+  it('is never, for what whoever takes it up is given with it', async () => {
+    const statuses = [done('of the one before', 4), done('of its own', 6)];
+    await startBroker(
+      () => [
+        { ...ATTACHED, statuses },
+        { kind: 'title', title: 'late' },
+      ],
+      [LISTED],
+    );
+    const held = holder();
+    const taken = await service().adopt('1-5', held.listeners);
+
+    expect(taken!.statuses).toEqual([done('of its own', 6)]);
+    await held.isTitled('late');
+    expect(held.events.map(({ kind }) => kind)).toEqual(['title', 'cwdChanged', 'title']);
   });
 
   it('is after a while, for a status that names a program where nobody can say what is in front', async () => {
-    const record = {
-      id: '',
-      state: 'done',
-      kind: null,
-      progress: null,
-      app: 'make',
-      title: null,
-      message: null,
-      changed: 1,
-      sinceMs: 0,
-      confirmed: 'unknown',
-    } as const;
+    const record = done('', 6, 'make');
     const time = new TestClock();
     afterwards(() => time.close());
     const { held } = await opened(

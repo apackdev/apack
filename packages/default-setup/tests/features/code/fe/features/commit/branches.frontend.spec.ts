@@ -165,6 +165,15 @@ it('pushes or pulls with the button beside it, which says how much there is, or 
   await h.reread({ commitsBehind: 1, pullPreview: { kind: 'conflicts', files: ['a.ts'] } });
   expect(sync().getAttribute('aria-label')).toBe('Pull (1 commit behind): conflicts in a.ts');
 
+  await h.reread({ commitsAhead: 2, commitsBehind: 1 });
+  expect(sync().getAttribute('aria-label'), 'the remote refuses a push before this').toBe('Pull (1 commit behind)');
+  sync().click();
+  await settle();
+  expect(h.asked()).toContain('pull');
+  await h.answer('pull');
+
   await h.reread({ hasUpstream: false });
   expect(button('This branch has no remote branch yet. Publish it first.').disabled).toBe(true);
+  await h.reread({ commitsAhead: 2, operation: { kind: 'merge', subject: 'side' } });
+  expect(button('Finish or abort the operation in progress first.').disabled).toBe(true);
 });

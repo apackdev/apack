@@ -689,7 +689,7 @@ export const terminalSystem: SystemOf<Contract, TerminalShape> = state<
         done({ ok: false, error });
         return;
       }
-      const { resumes: _prevResumes, status: _prevStatus, ...rest } = terminal as TerminalRecord;
+      const { resumes: _prevResumes, status: said, ...rest } = terminal as TerminalRecord;
       const { recorded: _wasRecorded, target: _prevTarget, ...described } = terminal.info;
       const nextInfo: Omit<TerminalInfo, 'active' | 'exited'> = {
         ...described,
@@ -703,7 +703,8 @@ export const terminalSystem: SystemOf<Contract, TerminalShape> = state<
         ...rest,
         info: nextInfo,
         ...(resumes !== undefined ? { resumes } : {}),
-        ...(status !== undefined ? { status } : {}),
+        // The new shell may have said something by now; what the one before it said goes with that one
+        ...(status !== undefined ? { status } : said?.session === sessionId ? { status: said } : {}),
       };
       const published = publishedTerminal(updated);
       broadcast(surfaceId, { type: 'terminal.RESTARTED', data: published });

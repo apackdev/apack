@@ -92,7 +92,7 @@ import { useSettings, useState } from '#generated/fe.ts';
 import { useCommit } from './useCommit.ts';
 
 /** The message being written, and what is done with it or, with nothing to commit, with the remote */
-const { status, files, staged, whyNot, progressOf, part } = useCommit();
+const { status, files, staged, whyNot, toSync, progressOf, part } = useCommit();
 const { state: composer, send } = useState(() => part('composer'));
 const { state: history } = useState(() => part('history'));
 const { state: remotes, send: sendRemotes } = useState(() => part('remotes'));
@@ -111,7 +111,7 @@ const hasCommits = computed(() => (history.value?.data.commits.length ?? 0) > 0)
 const isRemoved = ({ key }: Read<Trailer>) =>
   settings.value?.trailersRemovedOnCommit.some((removed) => removed.toLowerCase() === key.toLowerCase()) === true;
 
-const canCommit = computed(() => message.value.trim() !== '' && staged.value.length > 0 && !whyNot.value.commit && !isCommitting.value);
+const canCommit = computed(() => message.value.trim() !== '' && !whyNot.value.commit && !isCommitting.value);
 
 function commit() {
   if (canCommit.value) send({ type: 'COMMIT' });
@@ -124,14 +124,6 @@ function commitByKey(event: KeyboardEvent) {
   commit();
 }
 
-/** What there is to do with the remote, with how many commits: `null` publishes the branch */
-const toSync = computed((): { type: 'PUSH' | 'PULL'; commits: number | null } | undefined => {
-  if (!status.value) return undefined;
-  const { hasUpstream, commitsAhead, commitsBehind } = status.value;
-  if (!hasUpstream) return { type: 'PUSH', commits: null };
-  if (commitsAhead > 0) return { type: 'PUSH', commits: commitsAhead };
-  return commitsBehind > 0 ? { type: 'PULL', commits: commitsBehind } : undefined;
-});
 const syncing = computed(() => {
   if (isPushing.value) return `Pushing${progressOf('push')}`;
   if (remotes.value?.pending.pull) return `Pulling${progressOf('pull')}`;

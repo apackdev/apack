@@ -58,6 +58,22 @@ describe.skipIf(!RUNS_SHELLS)("a terminal's recording", () => {
     ).reads((lines) => lines.includes('the old one') && lines.indexOf('the new one') > lines.indexOf('the old one'));
   });
 
+  it('brings back nothing that the shell before had said of itself', async () => {
+    const record = recording();
+    const terminals = service();
+    const says = (name: string) => running(`printf '\\033]7501;state=done:id=${name}\\033\\\\'; ${title(name)}; read rest`);
+    const first = holder();
+    const before = await terminals.open({ ...says('old'), record }, first.listeners);
+    await first.isTitled('old');
+    await before.terminate();
+
+    const heard = holder();
+    await terminals.open({ ...says('new'), record, restore: true }, heard.listeners);
+    await heard.isTitled('new');
+    await heard.hears((event) => event.kind === 'programStatus' && event.record.id === 'new', 'What it is doing');
+    expect(heard.events).toHaveLength(2);
+  });
+
   it('is done without when it cannot be read, and when it cannot be written', async () => {
     const terminals = service();
     const garbled = recording();
