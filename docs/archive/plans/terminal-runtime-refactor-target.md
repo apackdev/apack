@@ -1,29 +1,34 @@
 # Terminal runtime refactor target
 
-Status: **active as design.** It authorizes nothing by itself; a goal does.
+Status: **archived on 2026-12-24.** What it asked of the terminal's runtime is built. The one part that is not, how an
+agent in a terminal is observed, is [a document of its own](../../deferred/agent-observation.md). The rest stands as it
+was written in November 2026, before most of it: [the terminal broker](../../references/broker.md) says what the app
+has.
 
-Its three halves are owned separately now:
+## Outcome (2026-12-24)
 
-- **Ownership** — the broker, the host service and the ownership tables — was delivered by
-  [goal-terminal-ownership](../archive/goals/goal-terminal-ownership.md), which is complete. That goal kept
-  xterm.js and took emulator replacement out of its scope, which is why the order this document originally
-  named — migration first, then ownership — was inverted: both are answers to who owns a session, and
-  sequencing them the other way moves ownership twice.
-- **One terminal implementation** is [goal-one-vt-core](../archive/goals/goal-one-vt-core.md), which this document's
-  recommendation of a "headless Ghostty terminal core" asked for and which only became buyable when
-  `libghostty-vt` 1.0 shipped a stable C ABI.
-- **The agent-observation pipeline** — adapter capabilities, the status reducer, provenance, honest
-  `unknown`, completion events — has no goal. This document remains its design authority and that work is
-  unowned, not dropped.
+- **Ownership** (the broker, the host's service, who owns what) was delivered by
+  [goal-terminal-ownership](../goals/goal-terminal-ownership.md). The order this document names, migration first and
+  then ownership, was inverted: both are answers to who owns a session, and sequencing them the other way moves
+  ownership twice.
+- **One terminal core** was delivered by [goal-one-vt-core](../goals/goal-one-vt-core.md) and
+  [goal-terminal-view](../goals/goal-terminal-view.md). This document prefers a second copy of the terminal in the
+  window. There is none: a window draws the rows that the broker sends it, which is named here as the alternative.
+- **Recordings** are the broker's, and a terminal begins again under what its own holds.
+- **Agent observation** has no goal. Since this was written a program can [say what it is
+  doing](../goals/goal-terminal-program-status.md), and the app has [one list of what needs the
+  person](../goals/goal-needs-you.md).
 
-  Two things it can stand on have come since. A program can [say what it is
-  doing](../archive/goals/goal-terminal-program-status.md) with a sequence of its own, which Claude Code and Codex send,
-  so an agent that reports needs no rule for its screen. And the app has [one list of what needs the
-  person](../archive/goals/goal-needs-you.md), which is where such an agent would be shown. What reading a hidden screen
-  needs is in the protocol, and the host offers a pack none of it, since nothing asked for it: the rows of a screen and
-  of what is above it (`FetchRows`), the text of a range (`TextOf`), a search (`SetSearch`), the commands with their
-  output, and a wait for a text, a status, an idle shell or the end (`Wait`). Each is a request with a number of its
-  own, so two of them on one session don't take each other's answer.
+Where the result differs:
+
+- No window controls a terminal alone. Every window that shows one may type in it, and its size is the largest that all
+  of them have room for.
+- Quitting ends the shells, and a person can have one terminal go on. There is no setting for all of them.
+- What a pack may do with terminals is no permission of its own yet. That is [the pack isolation
+  goal's](../../goals/goal-pack-security-isolation.md).
+
+The runtime matrix at the end was not gone through as a list. What the broker's own suite proves is described in its
+repository, in `docs/architecture/testing.md`.
 
 ## Recommendation
 
@@ -38,11 +43,11 @@ The architectural gain is **one process and terminal-state authority independent
 Our existing terminal pool already keeps an emulator alive across view mounts; retaining that
 capability is a prerequisite, not a new benefit attributed to herdr.
 
-Adopt herdr's useful contracts, not its entire application. Its terminal abstraction still delegates
-to a pane runtime with presentation dependencies, and its Claude/Codex status rules can mistake an
-unrecognized screen for idle. We can establish cleaner boundaries and more honest status semantics.
-The [code review and source evidence](../references/evidence/herdr-terminal-architecture-review.md)
-records the inspected revision, execution traces, tests and limitations behind this proposal.
+Adopt herdr's useful contracts, not its entire application. Its terminal abstraction still delegates to a pane runtime
+with presentation dependencies, and its Claude/Codex status rules can mistake an unrecognized screen for idle. We can
+establish cleaner boundaries and more honest status semantics. The [code review and source
+evidence](../../references/evidence/herdr-terminal-architecture-review.md) records the inspected revision, execution
+traces, tests and limitations behind this proposal.
 
 ## Intended user experience
 
@@ -113,12 +118,11 @@ Neither arrangement exposes an unrestricted broker socket to pack JavaScript.
 | Renderer presentation controller | One attachment per local host, focus, scroll anchor, selection, rendering and accessibility | Process creation/kill policy, authoritative history, global status inference |
 | EARS and surface storage | EARS stores app relationships/bookmarks and selected durable metadata; surface storage stores local presentation preferences | A byte-stream mirror, live PID authority or per-frame dimensions |
 
-Place native session ownership in the host platform, outside the Code pack. Code contributes the
-terminal UI and uses the service. Other authorized packs, the CLI and agent workflows use that same
-contract. Pack unload/reload detaches its presentation; session termination follows explicit ownership
-policy. Coordinate access with the existing
-[pack security isolation goal](../goals/goal-pack-security-isolation.md), without inventing a parallel
-permission registry or claiming an unsandboxed pack is confined by API conventions alone.
+Place native session ownership in the host platform, outside the Code pack. Code contributes the terminal UI and uses
+the service. Other authorized packs, the CLI and agent workflows use that same contract. Pack unload/reload detaches its
+presentation; session termination follows explicit ownership policy. Coordinate access with the existing [pack security
+isolation goal](../../goals/goal-pack-security-isolation.md), without inventing a parallel permission registry or
+claiming an unsandboxed pack is confined by API conventions alone.
 
 ## Domain model and lifecycle
 
@@ -165,117 +169,7 @@ incompatible native-core upgrade is not promised by a snapshot file.
 
 ## Agent observation and attention
 
-This is the first product capability to deliver after the prerequisites, rather than an optional badge
-added after a native rewrite. It must work without a visible terminal and without global hooks for
-ordinary manually launched Claude/Codex sessions.
-
-### Keep identity, activity, readiness and outcome distinct
-
-Herdr's four-state model and unseen-idle `done` presentation are useful inspiration. Our model should
-keep independently meaningful facts instead of turning them into a larger ambiguous status enum:
-
-| Dimension | Proposed values and meaning |
-|---|---|
-| Process | Starting, alive, stopping, exited, lost |
-| Agent activity | Unknown, working, awaiting input, idle |
-| Readiness | Unknown, prompt ready, not interactive, suspended/background |
-| Attention reason | Permission, question, authentication, startup/trust dialog, failure, or unknown |
-| Last turn outcome | Completed, interrupted, failed, or unknown; also whether reported or inferred |
-| User awareness | Last acknowledged completion/attention event per user, with presentation state per window |
-
-Store evidence with source kind, adapter/rule version, process/agent epoch, source sequence, observed
-terminal revision and a reason code. Prefer a categorical provenance such as `reported` or `inferred`
-over an invented numeric confidence score. An explicit provider outcome can be stronger than a visual
-inference, but only for the lifecycle events that provider actually reports.
-
-An idle prompt is not proof that the preceding work succeeded. A shell exit is not successful agent
-completion. A permission prompt is not permission to approve it. A provider conversation ID does not
-establish any of those facts by itself.
-
-### Observation pipeline
-
-1. **Identify the agent instance.** Prefer an app-managed launch registration or scoped provider session
-   report. Otherwise inspect the live foreground process/job using platform mechanisms. Track process
-   start identity and job control; invalidate screen evidence when a replacement takes over. Support
-   explicit launch hints for wrappers without treating an inherited name as authoritative.
-2. **Collect bounded semantic evidence.** Read the canonical active screen/live tail, parsed title and
-   progress, command markers and process facts. Detect against live state independent of user scrolling.
-   Incremental VT parsing handles sequences split anywhere across chunks; do not regex raw PTY chunks.
-3. **Classify evidence through an adapter.** Start with data-only Claude and Codex manifests with explicit
-   regions, priorities, AND/OR/NOT gates and transcript-view exclusions. Bound regex/input complexity,
-   compile rules once and associate every result with the adapter and observed revision.
-4. **Reduce evidence in one place.** A pure reducer uses source capabilities, epochs and freshness to
-   produce effective activity/readiness/outcome. Display metadata cannot take lifecycle authority.
-   Duplicate/stale reports do not transition state. Loss of a signal becomes unknown or a retained
-   explicitly stale observation, never a fabricated successful completion.
-5. **Publish transitions and attention.** Emit a stable event ID once per meaningful transition, retain
-   completion history independently of current state, and let clients acknowledge what they saw. A
-   fresh working turn must not erase an unseen previous completion.
-
-Use revision-triggered scheduling for screen work plus bounded process/liveness checks and explicit
-expiry deadlines. A status timer must not repeatedly format the entire scrollback or inspect every
-process tree. Hidden terminals parse and classify; they do not draw frames. Pin a coherent observation
-revision before extraction and discard results whose owner changed while analysis ran.
-
-### Evidence precedence
-
-| Situation | Reducer behavior |
-|---|---|
-| Structured runner/provider emits an exact current turn event | Use it for the event dimension the adapter supports; retain explicit failure/interruption |
-| Reporter sends only session identity | Associate the session; keep screen/process classification for activity |
-| Known CLI shows a recognized live attention dialog | Mark inferred awaiting-input with rule/reason; do not answer it automatically |
-| Known CLI shows positive working or ready evidence | Show inferred working or idle/readiness as supported by that rule |
-| Known CLI has no matching rule or title is missing/static | Unknown; keep the last observation with age if useful, without announcing completion |
-| Transcript viewer or agent suspended behind a shell | Do not classify historical/other-job text as live agent state; annotate observation limits |
-| Provider reports conflict with fresh strong screen evidence | Apply the adapter's documented dimension-specific policy; surface a conflict instead of silently overwriting strong evidence |
-| Process/agent instance changes | Invalidate old titles, reports, pending attention and source sequence ownership |
-
-Herdr's `default_known_agent_idle_fallback` is the clearest behavior to reject. Its stabilization cap
-only delays that inference. Our default should favor an honest unknown badge over a false finished
-notification or automated input into an unrecognized approval dialog.
-
-### Claude and Codex adapters
-
-For manually launched interactive CLIs, borrow the shape of herdr's manifests: process-gated live
-regions, spinner/title and footer evidence, explicit approval forms, transcript exclusions, queued-input
-handling and startup readiness separate from turn completion. Treat each CLI version range as a
-tested compatibility claim; static titles, reduced-motion output, narrow windows and optional OSC
-settings are required variants.
-
-Add optional structured integration only when it demonstrably improves coverage. Herdr currently
-uses session-only hooks for both Claude and Codex, and its history includes removing lifecycle hooks.
-Do not assume a `Stop` callback proves final completion or a pre-permission event covers cancellation,
-denial, interruption and every return-to-work transition. Validate the full lifecycle before granting
-authority. If a source cannot report a resolution, bound its authority and reconcile with fresh
-evidence; merely expiring a timer must not mark the turn completed.
-
-Where apack already launches an agent through a structured runner, use its exact session/turn/tool
-events. Future provider-protocol adapters may be stronger still, but switching a manually launched
-interactive CLI to an API-driven client changes the product and is separate work. Current
-[Claude hook documentation](https://code.claude.com/docs/en/hooks) and
-[Codex app-server source](https://github.com/openai/codex/tree/main/codex-rs/app-server) provide candidate
-contracts to test, not proof that a single hook mapping is complete for every installed version.
-
-Integration setup must be explicit, scoped and reversible. Prefer per-launch/provider-supported
-configuration; do not silently rewrite users' global agent settings. Use a tiny bundled reporter over
-local IPC rather than spawning Python and parsing arbitrary transcripts for every state change.
-Reporter capabilities are session-scoped, carry a reporter epoch/sequence, and grant no app API or
-other-session control. Terminal child code can still spoof its own status; observation is not a
-security authority.
-
-### APIs and user interface
-
-Provide typed session `read`, `observe`, `explain` and `wait` operations. Reads name their source
-(active screen, recent output, command output) and return revision, truncation and process epoch.
-Wait subscribes from a revision with cancellation/deadline and explicit history-gap outcomes, rather
-than polling the renderer. A UI can show “awaiting permission, inferred by Claude rule X” with a
-bounded explanation. Raw screen snippets remain on-demand diagnostics because they can contain secrets.
-
-Keep three actions separate: raw key input, bracketed paste and submit-text. Submit-text is an ordered
-request with a known agent/process epoch and an explicit readiness requirement. Report admission,
-bytes written and observed execution separately. If connection loss leaves a write outcome ambiguous,
-return that fact; never blindly resend a possibly executed command. “Idle” alone must not cause an
-orchestrator to type into a session. Screen heuristics cannot make automated approval safe.
+Open, and [a document of its own](../../deferred/agent-observation.md) since 2026-12-24.
 
 ## Native broker and dependency strategy
 
@@ -514,29 +408,7 @@ for hidden-session truth. No permanent dual runtime or compatibility layer is re
 
 ### Agent observation acceptance matrix
 
-Use pinned real Claude/Codex versions and explicit terminal settings. Capture minimal redacted
-observations and expected transitions, not an uncontrolled archive of user transcripts.
-
-- Startup idle versus working with a visible composer; normal turn; queued follow-up; slow tool or
-  network pause with no output; background task still active.
-- Permission/question/authentication/trust dialogs, including allow, deny, Escape and Ctrl+C. A
-  completion-like title or old prompt must not override an unresolved current dialog.
-- Successful completion, cancellation, failure, reconnect failure, process crash and shell return.
-  Unknown stays unknown where the CLI exposes insufficient evidence.
-- Static titles, OSC disabled, reduced motion, narrow/short geometry, wrapping, transcript viewer,
-  user scrolled into history, alternate screen, and concurrent terminals running different versions.
-- Agent clear/resume/fork/compact and another same-kind process replacing it; subagent reports,
-  duplicate/reordered reports, dropped lifecycle callbacks, job suspension and foreground return.
-- A transcript containing approval/idle phrases, adversarial printed text and unrecognized new UI.
-  None can grant permission or automatically satisfy submit readiness.
-
-Test reducer/manifest mechanics with synthetic inputs and recorded-clock decisions. Separately test
-the shipped Claude/Codex rules against a small reviewed corpus and live workflows; generic engine
-tests alone cannot prove agent compatibility. Report false finished/ready/attention classifications,
-unknown coverage and detection latency for each supported version/settings combination. A single
-aggregate accuracy percentage hides the mistakes that matter. The release gate requires no false
-completion/readiness claims in the required adversarial cases; broader live accuracy remains measured
-evidence rather than a universal guarantee.
+With [the part it accepts](../../deferred/agent-observation.md#acceptance-matrix).
 
 ### Runtime acceptance matrix
 
@@ -557,11 +429,11 @@ evidence rather than a universal guarantee.
 - Verify app packaging, native/WASM build agreement, permissions, offline assets, recovery and
   accessible interaction in an installed Electron build.
 
-During implementation use the repository's focused `npm run spec` loop and the applicable final chain
-gate from `CLAUDE.md`. Native crate tests and packaged Electron scenarios supplement that gate.
-Follow [bounded validation](../../CLAUDE.md#keep-validation-bounded) and the
-[Windows workflow](../references/guides/windows-development-vm.md); this design review itself requires
-no native builds or implementation suites.
+During implementation use the repository's focused `npm run spec` loop and the applicable final chain gate from
+`CLAUDE.md`. Native crate tests and packaged Electron scenarios supplement that gate. Follow [bounded
+validation](../../../CLAUDE.md#keep-validation-bounded) and the [Windows
+workflow](../../references/guides/windows-development-vm.md); this design review itself requires no native builds or
+implementation suites.
 
 ## Decisions to settle before production implementation
 

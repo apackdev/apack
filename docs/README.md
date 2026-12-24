@@ -116,6 +116,7 @@ the code, an open plan or a document of elmdb's points to are here. The rest is 
   [program status](archive/references/evidence/terminal-program-status.md);
   [version 1](archive/plans/apack-terminal-v1.md), [the package](archive/plans/apack-terminal-as-a-package.md),
   [from xterm.js to Ghostty](archive/plans/xterm-to-ghostty-web.md),
+  [the runtime's refactor target](archive/plans/terminal-runtime-refactor-target.md),
   [the Ghostty review](archive/issues/ISSUE-ghostty-integration-review.md),
   [the integration review](archive/issues/ISSUE-terminal-integration-review.md).
 - **Checks, tests and builds:** [what the rules cost to learn](archive/references/pipeline-lessons.md),
