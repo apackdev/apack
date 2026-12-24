@@ -11,7 +11,6 @@ export type {
   ApplyRecord,
   ApplyResult,
   ContentApplier,
-  ContentOffer,
   ContentSelection,
   ImportMode,
   ImportResult,
@@ -42,26 +41,11 @@ export function importCompiledContent(options: {
   include?: Record<string, ContentSelection | undefined>;
   mode?: ImportMode;
   applied?: ApplyRecord;
-  /** Overwrite the user's edits; see `ApplyContext.force` */
-  force?: boolean;
   verbose?: boolean;
 }): Record<string, ImportResult> {
   const log = options.verbose ? console.log.bind(console) : () => {};
   const result: Record<string, ImportResult> = {};
   const packId = contentPackId(options.compiledDir);
-  /**
-   * **`force` is structurally out of an apply's reach.** An apply hands over what the last one wrote, so a
-   * record with anything in `before` is an apply by construction — and a run that both converges toward the
-   * pack and overwrites the user is the one combination nothing here is allowed to be. A restore passes a
-   * write-only record, which is also what a pack applying for the first time has, and that case writes
-   * nothing of anyone's.
-   */
-  if (options.force && (options.applied?.before.size ?? 0) > 0) {
-    throw new Error(
-      "force overwrites the user's edits and so belongs to an import; an apply reads what it last wrote and must not pass it",
-    );
-  }
-
   const wiped = new Set<string>();
   for (const applier of boundHost().packs.appliers(packId)) {
     const inc = options.include?.[applier.key];
@@ -76,7 +60,6 @@ export function importCompiledContent(options: {
       mode: options.mode,
       wiped,
       applied: options.applied,
-      ...(options.force === true && { force: true }),
       log,
     });
   }

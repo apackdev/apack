@@ -286,13 +286,12 @@ const describeScript = ({ id, kind, label, description, category = 'General', pa
   code: scriptText(run) ?? '',
 });
 
-function describeContent({ onUserEdit, format }: ContentSource): ContentManifest {
+function describeContent({ format }: ContentSource): ContentManifest {
   const { entity, identity } = format;
   const files = 'format' in format && format.format === 'markdown-tree' ? format : undefined;
   const entities = typeof entity === 'string' ? [entity] : entity;
   const folders = files?.tree?.branchEntity;
   return {
-    onUserEdit,
     entities: folders === undefined ? entities : [...new Set([...entities, folders])],
     identity,
     relKind: files?.tree?.relKind,

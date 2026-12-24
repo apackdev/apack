@@ -565,9 +565,9 @@ export const noteTheDay = defineFlow({
 - **Pages** are a folder of Markdown files (`documents`). One that the person changes or deletes is theirs from then on.
 - **Rows of its own entities** (`content`) are made from files as the pack is built: a JSON file, a folder of Markdown
   files, or anything that a function of the pack reads. `identity` names the fields that say which row an item is. A row
-  that the person changed is theirs too, the whole of it; with `onUserEdit: 'offer'` Settings shows them that the pack
-  has a newer one, and they choose. The name of a source stays: under a new one its rows are written again, beside those
-  there are. [The fixture pack](../tests/packs/external-pack/pack.ts) ships memos in two ways.
+  that the person changed is theirs too, the whole of it, whatever the pack ships later. The name of a source stays:
+  under a new one its rows are written again, beside those there are. [The fixture
+  pack](../tests/packs/external-pack/pack.ts) ships memos in two ways.
 - **Help** is a folder of Markdown articles, found under Settings → Help. It says what the interface can't.
 - Everyone else calls what a pack ships `<pack>/<id>`.
 

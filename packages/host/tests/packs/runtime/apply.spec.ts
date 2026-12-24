@@ -4,11 +4,11 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { testPack } from '@apackdev/host/testing';
-import { contentFile, type ContentIndex } from '@apackdev/sdk/content';
+import { contentFile, createFormatApplier, type ContentIndex } from '@apackdev/sdk/content';
 import { entity, text } from '@apackdev/sdk/define';
+import { untypedQuery, untypedWrite } from '@apackdev/sdk/ears';
 import { _appDirOf, importCompiledContent, type ApplyRecord } from '@apackdev/sdk/utils';
-import { onLog } from '@apackdev/sdk/events';
-import { resetTestData, testPacks } from '@apackdev/sdk/testing';
+import { resetTestData, startTestRuntime, testPacks } from '@apackdev/sdk/testing';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { appliedContent } from '../../../src/app-state/index.ts';
 import { packRecord } from '../../../src/packs/installed.ts';
@@ -60,10 +60,7 @@ const importing = (does: (record: ApplyRecord) => void = () => undefined) =>
 /** One that wrote these items, each with a hash of its title */
 const writing = (items: Record<string, string>) =>
   importing((record) => {
-    for (const [key, title] of Object.entries(items)) {
-      record.defined.add(key);
-      record.written.set(key, { entityType: 'Note', parts: { title } });
-    }
+    for (const [key, title] of Object.entries(items)) record.written.set(key, { entityType: 'Note', parts: { title } });
   });
 
 describe('when a pack’s content is applied', () => {
@@ -74,8 +71,7 @@ describe('when a pack’s content is applied', () => {
     applyPacks([pack], apply);
     expect(apply).toHaveBeenCalledExactlyOnceWith({
       compiledDir: contentDir(pack),
-      mode: 'replace-on-collision',
-      applied: { before: new Map(), defined: new Set(), written: new Map(), removed: new Set(), offers: new Map() },
+      applied: { before: new Map(), written: new Map(), removed: new Set() },
     });
     expect(appliedContent.get(pack.id).revision).toBe(contentRevision(contentDir(pack)));
 
@@ -108,6 +104,31 @@ describe('when a pack’s content is applied', () => {
     applyPacks([pack], importCompiledContent);
     for (const { apply } of appliers) expect(apply).toHaveBeenCalledOnce();
   });
+});
+
+it('brings the rows to each version that the pack ships, but for those that the user changed or deleted', () => {
+  startTestRuntime({ entityTypes: ['Note'] });
+  const pack = installed();
+  testPacks.appliers.set(pack.id, [createFormatApplier({ key: 'notes', entities: ['Note'], identity: ['title'] })]);
+  onTestFinished(() => void testPacks.appliers.delete(pack.id));
+  const index: ContentIndex = { version: 1, packId: pack.id, entries: [] };
+  fs.writeFileSync(path.join(contentDir(pack), 'content.json'), JSON.stringify(index));
+  const applied = (body: string) => {
+    const records = ['Changed', 'Deleted', 'Plain'].map((title) => ({ entity: 'Note', title, body, contentHash: `${title} ${body}` }));
+    ship(pack, JSON.stringify({ records }));
+    expect(applyPacks([pack])).toEqual([]);
+    return untypedQuery('Note').orderBy('title').pickAll();
+  };
+
+  const [changed, deleted] = applied('first');
+  untypedWrite(changed!.id).set('body', 'mine');
+  untypedWrite(deleted!.id).destroy();
+  for (const body of ['second', 'third']) {
+    expect(applied(body)).toMatchObject([
+      { title: 'Changed', body: 'mine' },
+      { title: 'Plain', body },
+    ]);
+  }
 });
 
 describe('content that can’t be applied', () => {
@@ -213,37 +234,15 @@ describe('what is remembered of the items', () => {
     expect(itemsOf(pack)).toEqual({ a: note('other'), b: note('two') });
   });
 
-  it('goes with an item that was removed, and stays for one that is left to the user', () => {
+  it('goes with an item that was removed, and stays for one that is left alone', () => {
     const pack = installed();
-    applyPacks([pack], writing({ kept: 'one', removed: 'two', edited: 'three' }));
+    applyPacks([pack], writing({ kept: 'one', removed: 'two' }));
     ship(pack, 'second');
     applyPacks(
       [pack],
-      importing((record) => {
-        record.defined.add('kept');
-        record.removed.add('removed');
-        record.offers.set('edited', { kind: 'removed', parts: ['title'] });
-      }),
+      importing((record) => void record.removed.add('removed')),
     );
-    expect(itemsOf(pack)).toEqual({ kept: note('one'), edited: { ...note('three'), offer: { kind: 'removed', parts: ['title'] } } });
-  });
-
-  it('is logged where the user has to decide: which item by name, and what of it', () => {
-    const pack = installed();
-    const messages: Array<[message: string, meta: unknown]> = [];
-    onTestFinished(onLog(({ level, message, meta }) => void (level === 'warn' && messages.push([message, meta]))));
-    const key = `notes-pack:notes/${encodeURIComponent(JSON.stringify(['Note', 'Echo']))}`;
-    const offer = { kind: 'update', parts: ['title', 'body'], contentHash: 'echo-v2' } as const;
-    applyPacks(
-      [pack],
-      importing((record) => void record.offers.set(key, { ...offer, parts: [...offer.parts] })),
-    );
-    expect(messages).toEqual([
-      [
-        '1 of notes-pack\'s items have your edits and a newer version waiting:\n  notes / Note "Echo" (title, body)',
-        { packId: 'notes-pack', items: { [key]: offer } },
-      ],
-    ]);
+    expect(itemsOf(pack)).toEqual({ kept: note('one') });
   });
 });
 

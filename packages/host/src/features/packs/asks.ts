@@ -1,7 +1,7 @@
 // What the packs feature is asked to do, and what a window follows of it. A leaf that the window's code reads too.
 import type { PackContentPreview } from '@apackdev/sdk/content';
 import type { CatalogPack, PackManifest } from '@apackdev/sdk/framework';
-import type { ContentOffer, ImportResult } from '@apackdev/sdk/utils';
+import type { ImportMode, ImportResult } from '@apackdev/sdk/utils';
 import type { LoadedPackEntry } from '../../packs/layout-types.ts';
 
 /** A pack's version as the app ships it */
@@ -11,13 +11,6 @@ export interface AppPackSourceSummary {
   version: string;
   /** Which build it is, for asking to have exactly that one installed */
   sourceRevision: string;
-}
-
-/** An item of a pack's content that the user changed, and that the pack has changed or dropped since */
-export interface PackContentOffer extends ContentOffer {
-  /** Its content key, which is what deciding about it names */
-  key: string;
-  label: string;
 }
 
 /** An installed pack: what it says of itself, what the app has recorded of it, and what is wrong with it */
@@ -41,10 +34,6 @@ export interface InstalledPackSummary {
   appSourceProblem?: string;
   /** Why it doesn't run, although it is on */
   loadProblem?: string;
-  /** What the user has to decide about its content */
-  contentOffers: PackContentOffer[];
-  /** What they decided to keep as they changed it */
-  contentKept: Array<Pick<PackContentOffer, 'key' | 'label'>>;
 }
 
 /** `follow('host/packs', 'list')`: the packs as the page of Settings about them shows them */
@@ -73,12 +62,6 @@ interface PackPlaced {
 /** `busy`: another operation holds the pack. `refused`: it was not done, or was done with a problem the message states */
 type PackRefusal = 'busy' | 'refused';
 
-/** One item of a pack's content, by its content key */
-interface ContentItem {
-  packId: string;
-  key: string;
-}
-
 export type PacksAsks = {
   install: { args: { packSlug: string; sourceKind?: string; sha256?: string }; answer: PackPlaced; refuses: PackRefusal };
   /** Puts the user's own version where an app default is */
@@ -106,17 +89,11 @@ export type PacksAsks = {
       /** Per content entry, `null` for all of its items or the names of some. One that is not named is imported whole */
       include?: Record<string, string[] | null>;
       /** What becomes of items that are there already: they are replaced, unless it says otherwise */
-      mode?: 'keep-existing' | 'replace-on-collision' | 'wipe-and-replace';
+      mode?: ImportMode;
     };
     answer: { result: Record<string, ImportResult>; errors: string[] };
     refuses: 'refused';
   };
-  /** Writes the pack's version of one item over the user's: the version they were offered, or the shipped one back */
-  restoreContentItem: { args: ContentItem; answer: void; refuses: 'refused' };
-  /** Keeps the user's own item against the version they were offered, which is not offered again */
-  dismissContentOffer: { args: ContentItem; answer: void };
-  /** Deletes an item the pack no longer ships */
-  deleteContentItem: { args: ContentItem; answer: void };
 
   /** The window that asks has loaded a pack's frontend, so the pack's systems may start talking to it */
   clientReady: { args: { packId: string; registrationId: string }; answer: void; refuses: 'refused' };

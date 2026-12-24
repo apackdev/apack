@@ -1,11 +1,8 @@
 // What windows follow of the packs: the list that Settings draws, and what a window builds its surfaces, forms and
 // editors from: what each pack says of itself, and which of them run.
-import { describeContentKey } from '@apackdev/sdk/content';
-import { boundEars } from '@apackdev/sdk/ears';
 import { resolveAppEnvironment } from '@apackdev/sdk/utils';
 import type { PackManifest } from '@apackdev/sdk/framework';
 import { reportError } from '@apackdev/sdk/events';
-import { appliedContent } from '../../../app-state/index.ts';
 import type { AppPackSource } from '../../../packs/app-sources.ts';
 import { devServerUrl } from '../../../packs/dev-server.ts';
 import { packRecord, packRecords } from '../../../packs/installed.ts';
@@ -14,15 +11,6 @@ import type { LoadedPackEntry } from '../../../packs/layout-types.ts';
 import type { PackRegistry } from '../../../packs/registry.ts';
 import { hostView } from '../../../views/index.ts';
 import type { AppPackSourceSummary, InstalledPackSummary, PackCatalogUpdate, PackListView } from '../asks.ts';
-
-/** The last apply's unresolved offers and kept items, in stable key order */
-function contentOffersOf(packId: string): Pick<InstalledPackSummary, 'contentOffers' | 'contentKept'> {
-  const items = Object.entries(appliedContent.get(packId).items).sort(([a], [b]) => a.localeCompare(b));
-  return {
-    contentOffers: items.flatMap(([key, item]) => (item.offer ? [{ key, label: describeContentKey(key), ...item.offer }] : [])),
-    contentKept: items.flatMap(([key, item]) => (item.dismissed && !item.offer ? [{ key, label: describeContentKey(key) }] : [])),
-  };
-}
 
 const summaryOf = ({ id, manifest: { name, version }, sourceRevision }: AppPackSource): AppPackSourceSummary => ({
   id,
@@ -46,15 +34,15 @@ function installedPacksOf(registry: PackRegistry): InstalledPackSummary[] {
       shippedRevision,
     } = packRecord(id, records);
     const common = { id, name: manifest?.name ?? id, manifest, dir, enabled, updatesWith, installedAt, installedFrom };
-    const problem = { loadProblem: registry.loadProblem(id), ...contentOffersOf(id) };
-    if (updatesWith !== 'app') return { ...common, availableVersion, updateCheckError, ...problem };
+    const loadProblem = registry.loadProblem(id);
+    if (updatesWith !== 'app') return { ...common, availableVersion, updateCheckError, loadProblem };
     const source = sources.get(id);
     const unusable = appPackSources.problems.filter((each) => each.id === id).map(({ message }) => message);
     return {
       ...common,
       ...(source && source.sourceRevision !== shippedRevision && { appUpdate: summaryOf(source) }),
       ...(!source && { appSourceProblem: unusable.join('; ') || "This version of apack doesn't include it" }),
-      ...problem,
+      loadProblem,
     };
   };
   const readable = packs.flatMap(({ manifest, dir, enabled }) =>
@@ -103,12 +91,9 @@ export function createPackViews(registry: PackRegistry) {
       list: hostView(list, (listener) => {
         const stop = onRegistryChanged(listener);
         listeners.add(listener);
-        // What a pack's content offers the user is rows, which an apply, a reset or a backup import writes too
-        const offers = boundEars().watch(() => appliedContent.all(), { next: listener, error: listener });
         return () => {
           stop();
           listeners.delete(listener);
-          offers.stop();
         };
       }),
       catalog: hostView(catalog, onRegistryChanged),
