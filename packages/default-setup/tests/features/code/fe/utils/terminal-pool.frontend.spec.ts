@@ -548,15 +548,17 @@ describe('what a host shows and asks of a terminal', () => {
   });
 });
 
-it('takes Escape as no to a paste that would run, and keeps it from the rest of the window', async () => {
+it('asks its host about a paste that could run something, and pastes none that there is nobody to ask about', async () => {
   const info = terminal();
   await drawn(info);
-  const mountedIn = host();
-  terminalPool.attach(info.id, mountedIn);
-  const answered = lastView().options.confirmPaste!('one\ntwo');
-  const cancel = mountedIn.querySelector('[data-terminal-paste-answer="cancel"]')!;
-  const left = cancel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
-  expect([await answered, left]).toEqual([false, false]);
+  const onPaste = vi.fn(async () => true);
+  const attachment = terminalPool.attach(info.id, host(), { onPaste })!;
+  expect(await lastView().options.confirmPaste!('one\ntwo')).toBe(true);
+  expect(onPaste).toHaveBeenCalledWith('one\ntwo');
+
+  attachment.release();
+  expect(await lastView().options.confirmPaste!('one\ntwo')).toBe(false);
+  expect(onPaste).toHaveBeenCalledOnce();
 });
 
 describe('finding words in a terminal', () => {

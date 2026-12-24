@@ -169,6 +169,8 @@ export function viewModule(): Record<string, unknown> {
   class TerminalView implements FakeView {
     readonly session: number;
     readonly element = document.createElement('div');
+    /** What has the keys while the terminal has them */
+    private readonly field = this.element.appendChild(document.createElement('textarea'));
     mountedIn: HTMLElement | null = null;
     mounts = 0;
     disposed = false;
@@ -197,6 +199,7 @@ export function viewModule(): Record<string, unknown> {
     ) {
       this.copyOnSelect = options.copyOnSelect ?? false;
       this.session = source.sessionId;
+      this.field.setAttribute('aria-label', 'Terminal input');
       this.themes.push(options.theme);
       views.push(this);
     }
@@ -227,6 +230,7 @@ export function viewModule(): Record<string, unknown> {
     }
     focus(): void {
       this.focused += 1;
+      this.field.focus();
     }
     setCopyOnSelect(on: boolean): void {
       this.copyOnSelect = on;

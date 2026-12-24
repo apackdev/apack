@@ -76,10 +76,10 @@ test('a paste that could run a command is shown to the person, and runs nothing 
     );
 
   await paste('echo held\x1b[201~\recho IN$((40+2))J\r');
-  const asking = appPage.locator('[data-terminal-paste-confirm]');
+  const asking = appPage.getByRole('alertdialog', { name: 'Paste this text?' });
   await expect(asking).toBeVisible();
   await expect(asking).toContainText('echo held');
-  await asking.locator('[data-terminal-paste-answer="cancel"]').click();
+  await asking.getByRole('button', { name: 'Cancel' }).click();
   await expect(asking).toHaveCount(0);
 
   // Something after it, so there is an end to wait for
