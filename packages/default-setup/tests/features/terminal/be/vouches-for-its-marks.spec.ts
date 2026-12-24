@@ -50,7 +50,7 @@ describe.skipIf(process.platform === 'win32')('a terminal whose shell has a hook
     const { app, broker } = await started();
     const terminal = await answered<TerminalInfo>(app.ask('terminal', 'CREATE', { shell: '/bin/bash' }, { client: WINDOW }));
     broker.endShell(broker.opened[0]!.id, 1);
-    await app.settle();
+    await app.nextEmit('code', 'terminal.CRASHED');
     await answered(app.ask('terminal', 'RESTART', { terminalId: terminal.id }, { client: WINDOW }));
 
     expect(broker.opened).toHaveLength(2);

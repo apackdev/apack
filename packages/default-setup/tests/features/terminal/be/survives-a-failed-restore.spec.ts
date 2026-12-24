@@ -3,11 +3,12 @@
 //
 // **What this covers is the failure that can happen**, a shell that can't be started or taken up, which each terminal
 // survives by itself. The `failed` of the state that reads the rows has no firing case: it reads a setting and makes a query.
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { resetTestData, startApp, takeSystemErrors } from '@apackdev/tools/testing/harness';
 import { recordingBroker } from './_support/recording-broker.ts';
 import { terminalCommands, terminalQueries } from '#features/terminal/be/repository/index.ts';
 import { services } from '@apackdev/sdk/services';
+import { settles } from '@apackdev/sdk/testing';
 import { newId } from '#generated/ears.ts';
 import { defaultShell } from '#features/terminal/be/known-shells.ts';
 import { answered } from '../../../_support/asks.ts';
@@ -30,7 +31,6 @@ describe('a restore that fails', () => {
 
     // The system is past initializing and answers the window that asks
     const opened = await answered<TerminalInfo>(app.ask('terminal', 'CREATE', { title: 'after the failure' }, { client: WINDOW }));
-    await app.settle();
 
     expect(opened, 'the system never left initializing, so nothing answered').toBeDefined();
     await app.stop();
@@ -52,18 +52,17 @@ describe('a restore that fails', () => {
     const app = await startApp({ systems: ['terminal'] });
     try {
       await app.connect();
-      await app.settle();
 
+      const shown = () => answered<TerminalInfo[]>(app.ask('terminal', 'LIST', {}, { client: WINDOW }));
+      expect((await shown()).map(({ id, active, exited }) => ({ id, active, exited }))).toEqual(
+        expect.arrayContaining([first, second].map((id) => ({ id, active: false, exited: { code: null, unreached: true } }))),
+      );
       expect(
         terminalQueries
           .all()
           .map((row) => row.id)
           .sort(),
       ).toEqual([first, second].sort());
-      const shown = () => answered<TerminalInfo[]>(app.ask('terminal', 'LIST', {}, { client: WINDOW }));
-      expect((await shown()).map(({ id, active, exited }) => ({ id, active, exited }))).toEqual(
-        expect.arrayContaining([first, second].map((id) => ({ id, active: false, exited: { code: null, unreached: true } }))),
-      );
 
       await answered(app.ask('terminal', 'RESTART', { terminalId: first }, { client: WINDOW }));
       expect((await shown()).find(({ id }) => id === first)).toMatchObject({ title: 'first', active: true });
@@ -85,7 +84,7 @@ describe('a restore that fails', () => {
     const app = await startApp({ systems: ['terminal'] });
     try {
       await app.connect();
-      await vi.waitFor(() => expect(broker.opened).toHaveLength(1));
+      await settles(() => expect(broker.opened).toHaveLength(1));
       const listing = answered<TerminalInfo[]>(app.ask('terminal', 'LIST', {}, { client: WINDOW }));
       slow.resolve();
       expect(

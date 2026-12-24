@@ -9,6 +9,7 @@
 // `pack.ts`, so the real service is in the module graph before any `vi.mock` in a test file registers.
 import { describe, expect, it } from 'vitest';
 import { startApp, takeSystemErrors } from '@apackdev/tools/testing/harness';
+import { reported } from './_support/reported.ts';
 
 /** The connection the ask arrived on, which is what makes it a window's */
 const WINDOW = 'c-main';
@@ -45,11 +46,8 @@ describe('a terminal failure', () => {
     await app.connect();
 
     await app.send('terminal', { type: 'INPUT', terminalId: 'gone', data: 'ls\n' }, { client: WINDOW });
-    await app.settle();
 
-    const reported = takeSystemErrors();
-    expect(reported).toHaveLength(1);
-    expect(reported[0]).toMatchObject({
+    expect(await reported()).toMatchObject({
       title: "Couldn't send input to the terminal",
       message: 'This terminal is no longer open',
       operation: 'input',

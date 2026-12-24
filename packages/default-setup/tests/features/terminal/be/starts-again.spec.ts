@@ -8,8 +8,10 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
+import { settles } from '@apackdev/sdk/testing';
 import { resetTestData, startApp, takeSystemErrors } from '@apackdev/tools/testing/harness';
 import { recordingBroker } from './_support/recording-broker.ts';
+import { reported } from './_support/reported.ts';
 import { answered } from '../../../_support/asks.ts';
 import { terminalCommands, terminalQueries } from '#features/terminal/be/repository/index.ts';
 import type { TerminalInfo } from '#features/terminal/be/types.ts';
@@ -21,7 +23,6 @@ async function aTerminal() {
   const app = await startApp({ systems: ['terminal'] });
   await app.connect();
   const info = await answered<TerminalInfo>(app.ask('terminal', 'CREATE', {}, { client: WINDOW }));
-  await app.settle();
   const list = () => answered<TerminalInfo[]>(app.ask('terminal', 'LIST', {}, { client: WINDOW }));
   const emittedOf = (type: string) => app.emitted('code').filter((e) => e.type === type);
   return { broker, app, info, list, emittedOf };
@@ -32,7 +33,7 @@ describe('a shell ending under its terminal', () => {
     const { broker, app, info, list, emittedOf } = await aTerminal();
 
     broker.endShell('broker-1', 0);
-    await app.settle();
+    await app.nextEmit('code', 'terminal.CLOSED');
 
     expect(await list(), 'a clean exit closes the terminal').toEqual([]);
     expect(emittedOf('terminal.CLOSED')).toEqual([expect.objectContaining({ data: { terminalId: info.id } })]);
@@ -45,7 +46,7 @@ describe('a shell ending under its terminal', () => {
     const { broker, app, info, list, emittedOf } = await aTerminal();
 
     broker.endShell('broker-1', 139);
-    await app.settle();
+    await app.nextEmit('code', 'terminal.CRASHED');
 
     const [kept] = await list();
     expect(kept?.id, 'the terminal is still there to be read').toBe(info.id);
@@ -62,7 +63,7 @@ describe('a shell ending under its terminal', () => {
     const { broker, app, info, list, emittedOf } = await aTerminal();
 
     broker.endShell('broker-1', null);
-    await app.settle();
+    await app.nextEmit('code', 'terminal.CRASHED');
 
     expect(await list()).toHaveLength(1);
     expect(emittedOf('terminal.CRASHED')).toEqual([expect.objectContaining({ data: { terminalId: info.id, code: null } })]);
@@ -81,7 +82,7 @@ describe('restarting a terminal', () => {
     const { broker, app, info, list } = await aTerminal();
 
     broker.endShell('broker-1', 139);
-    await app.settle();
+    await app.nextEmit('code', 'terminal.CRASHED');
     await answered(app.ask('terminal', 'RESTART', { terminalId: info.id }, { client: WINDOW }));
     const restarted = (await app.nextEmit('code', 'terminal.RESTARTED')).data as TerminalInfo;
 
@@ -103,9 +104,9 @@ describe('restarting a terminal', () => {
 
     await answered(app.ask('terminal', 'RESTART', { terminalId: info.id }, { client: WINDOW }));
     const restarted = (await app.nextEmit('code', 'terminal.RESTARTED')).data as TerminalInfo;
+    await settles(() => expect(broker.terminated).toEqual([info.session]));
     await app.settle();
 
-    expect(broker.terminated).toEqual([info.session]);
     expect(restarted.session).toBe(broker.opened[1]!.id);
     expect(restarted.pid).not.toBe(info.pid);
     expect(emittedOf('terminal.CLOSED'), 'the replaced session read as the terminal closing').toEqual([]);
@@ -124,7 +125,7 @@ describe('restarting a terminal', () => {
     broker.endAtOnce(2, code);
 
     expect(await app.ask('terminal', 'RESTART', { terminalId: info.id }, { client: WINDOW })).toMatchObject({ ok: true });
-    await app.settle();
+    await app.nextEmit('code', news);
     expect(emittedOf('terminal.RESTARTED')).toHaveLength(1);
     expect(emittedOf(news)).toHaveLength(1);
     await app.stop();
@@ -134,7 +135,7 @@ describe('restarting a terminal', () => {
   it('takes up the shell again whose connection was lost, which may be running still', async () => {
     const { broker, app, info, list } = await aTerminal();
     broker.losesConnection(info.session!);
-    await app.settle();
+    await app.nextEmit('code', 'terminal.CRASHED');
     expect((await list())[0]).toMatchObject({ active: false, exited: { code: null } });
 
     await answered(app.ask('terminal', 'RESTART', { terminalId: info.id }, { client: WINDOW }));
@@ -151,9 +152,8 @@ describe('restarting a terminal', () => {
     });
     const refused = await app.ask('terminal', 'RESTART', { terminalId: info.id }, { client: WINDOW });
     expect(refused).toMatchObject({ ok: false, failure: { message: 'the disk is full' } });
-    await app.settle();
     expect(broker.opened).toHaveLength(2);
-    expect(broker.terminated, 'a shell goes on that no row names').toEqual(broker.opened.map(({ id }) => id));
+    await settles(() => expect(broker.terminated, 'a shell goes on that no row names').toEqual(broker.opened.map(({ id }) => id)));
     expect((await list())[0]).toMatchObject({ id: info.id, active: false });
 
     await answered(app.ask('terminal', 'RESTART', { terminalId: info.id }, { client: WINDOW }));
@@ -166,7 +166,7 @@ describe('restarting a terminal', () => {
   it('looks for no shell that was seen to end', async () => {
     const { broker, app, info } = await aTerminal();
     broker.endShell(info.session!, null, 'SIGKILL');
-    await app.settle();
+    await app.nextEmit('code', 'terminal.CRASHED');
 
     await answered(app.ask('terminal', 'RESTART', { terminalId: info.id }, { client: WINDOW }));
     expect(broker.adopted).toEqual([]);
@@ -179,7 +179,7 @@ describe('restarting a terminal', () => {
     const { broker, app, info, list } = await aTerminal();
     const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'a-worktree-'));
     broker.happens(info.session!, { kind: 'cwdChanged', cwd: folder });
-    await app.settle();
+    await app.nextEmit('code', 'terminal.CWD_CHANGED');
     fs.rmSync(folder, { recursive: true });
 
     await answered(app.ask('terminal', 'RESTART', { terminalId: info.id }, { client: WINDOW }));
@@ -205,11 +205,11 @@ describe('closing a terminal whose shell has already gone', () => {
   it('completes the close itself, there being no exit left to wait for', async () => {
     const { broker, app, info, list, emittedOf } = await aTerminal();
     broker.endShell('broker-1', 139);
-    await app.settle();
+    await app.nextEmit('code', 'terminal.CRASHED');
     expect(await list(), 'kept, so the user can read what it said').toHaveLength(1);
 
     await answered(app.ask('terminal', 'CLOSE', { terminalId: info.id }, { client: WINDOW }));
-    await app.settle();
+    await app.nextEmit('code', 'terminal.CLOSED');
 
     expect(await list(), 'so the close finishes here').toEqual([]);
     expect(emittedOf('terminal.CLOSED'), 'every window is told, or they go on drawing it').toEqual([
@@ -226,14 +226,11 @@ describe('closing a terminal whose shell has already gone', () => {
   it('reports a failure when writing to it, rather than reporting one that landed nowhere', async () => {
     const { broker, app, info, emittedOf } = await aTerminal();
     broker.endShell('broker-1', 139);
-    await app.settle();
+    await app.nextEmit('code', 'terminal.CRASHED');
 
     await app.send('terminal', { type: 'INPUT', terminalId: info.id, data: 'ls\n' }, { client: WINDOW });
-    await app.settle();
 
-    expect(takeSystemErrors(), 'there is no pty on the other end').toEqual([
-      expect.objectContaining({ source: 'terminal', operation: 'input' }),
-    ]);
+    expect(await reported(), 'there is no pty on the other end').toMatchObject({ source: 'terminal', operation: 'input' });
     expect(emittedOf('terminal.CLOSED')).toEqual([]);
     await app.stop();
     resetTestData();
@@ -249,7 +246,7 @@ describe('a close the broker refuses', () => {
       ok: false,
       failure: { kind: 'broker-refused' },
     });
-    await app.settle();
+    await app.nextEmit('code', 'terminal.CLOSED');
 
     expect(await list(), 'the terminal is gone from here').toEqual([]);
     expect(emittedOf('terminal.CLOSED'), 'so the windows have to hear it as well').toEqual([
@@ -269,7 +266,6 @@ describe('a terminal whose first shell cannot be started', () => {
       ok: false,
       failure: { kind: 'failed', message: 'forkpty: Resource temporarily unavailable' },
     });
-    await app.settle();
 
     expect((await list()).map(({ id }) => id)).toEqual([info.id]);
     expect(terminalQueries.all().map(({ id }) => id)).toEqual([info.id]);
@@ -288,7 +284,7 @@ describe('a restart that cannot start a shell', () => {
     expect(await app.ask('terminal', 'RESTART', { terminalId: info.id }, { client: WINDOW })).toMatchObject({
       ok: false,
     });
-    await app.settle();
+    await app.nextEmit('code', 'terminal.CRASHED');
 
     const [kept] = await list();
     expect(kept?.active).toBe(false);
@@ -306,10 +302,8 @@ describe('a restart that cannot start a shell', () => {
     expect(await app.ask('terminal', 'RESTART', { terminalId: info.id }, { client: WINDOW })).toMatchObject({
       ok: false,
     });
-    await app.settle();
 
     await answered(app.ask('terminal', 'CLOSE', { terminalId: info.id }, { client: WINDOW }));
-    await app.settle();
     expect(await list()).toEqual([]);
     await app.stop();
     resetTestData();
