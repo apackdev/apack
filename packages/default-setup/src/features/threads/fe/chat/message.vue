@@ -34,9 +34,10 @@
     </template>
 
     <!-- Hidden and not left out where something else stands for it: its text is drawn once, into this very place -->
-    <div v-show="!isMarker && !isFolded && message.sender !== 'system'" class="group min-w-0 max-w-full">
-      <div class="relative">
-        <!-- Over the edge between two messages, where neither has text, and over the line that says what one took -->
+    <div v-show="!isMarker && !isFolded && message.sender !== 'system'" class="min-w-0 max-w-full">
+      <div class="group relative">
+        <!-- Over the edge between two messages, where neither has text, or over the line that says what one took: whoever points
+             at that line reads it, as it is no part of what brings the buttons up -->
         <MessageToolbar
           class="pointer-events-none absolute -right-4 z-panel opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-has-[:focus-visible]:pointer-events-auto group-has-[:focus-visible]:opacity-100"
           :class="message.took ? '-bottom-7' : '-bottom-5'"
