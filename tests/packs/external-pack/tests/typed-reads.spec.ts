@@ -1,6 +1,7 @@
-// What a component reads of a feature through `#generated/fe`, typed from what the feature answers.
+// What a window reads of a feature through `#generated/fe`, typed from what the feature answers.
 import { describe, expect, it } from 'vitest';
-import { useFeature } from '#generated/fe.ts';
+import { state as windowState, useFeature } from '#generated/fe.ts';
+import { state } from '#generated/state.ts';
 
 describe("typed reads of a feature's views", () => {
   it('types what a view answers, and refuses a view or a feature the pack has not', () => {
@@ -17,5 +18,14 @@ describe("typed reads of a feature's views", () => {
       return text;
     };
     expect(reads).toBeTypeOf('function');
+  });
+
+  it('has a machine follow one in a window, and none in the backend, where nobody would answer it', () => {
+    const machines = () => [
+      windowState()({ follows: (follow) => ({ all: follow('memos', 'all', { updated: () => {} }) }) }),
+      // @ts-expect-error a view is what windows follow
+      state()({ follows: (follow) => ({ all: follow('memos', 'all', { updated: () => {} }) }) }),
+    ];
+    expect(machines).toBeTypeOf('function');
   });
 });

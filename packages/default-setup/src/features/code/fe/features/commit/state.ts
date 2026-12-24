@@ -7,7 +7,7 @@ import type { BlameLine, FoundRepository, GitStatusFile, RepositoryChange } from
 import { withStaged, withUnstaged } from '@apackdev/git/staging';
 import { surfaceStorage } from '@apackdev/sdk/fe';
 import { ref } from '#generated/ref.ts';
-import { state } from '#generated/state.ts';
+import { state } from '#generated/fe.ts';
 import type { CheckoutStatus, GitProgressDuring } from '#features/sourceControl/be/types.ts';
 import { folderOf, inFolder } from '../../utils/in-folder.ts';
 import { composerState } from './composer.ts';

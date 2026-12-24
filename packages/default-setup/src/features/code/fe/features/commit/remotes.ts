@@ -3,7 +3,7 @@ import { given, type Read } from '@apackdev/state';
 import { notify } from '@apackdev/sdk/fe';
 import type { MergePreview, OperationMove } from '@apackdev/git';
 import { formatCount } from '@apackdev/ui/format';
-import { state } from '#generated/state.ts';
+import { state } from '#generated/fe.ts';
 import type { Branches, StartableOperation } from '#features/sourceControl/be/types.ts';
 import { folderOf, inFolder } from '../../utils/in-folder.ts';
 import { failed, progressed, type PartReport } from './reports.ts';

@@ -1,5 +1,5 @@
 // What the browser's screen draws, as its views give it: which tab is up, and what a tab and a group are called.
-import type { PackNet } from '#generated/state.ts';
+import type { PackNet } from '#generated/fe.ts';
 import { shownAddress } from '../address.ts';
 
 type Views = PackNet['views']['browser'];

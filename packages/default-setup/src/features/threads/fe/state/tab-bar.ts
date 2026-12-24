@@ -19,7 +19,7 @@ import {
 } from '@apackdev/ui/tabs';
 import type { ArtifactRow } from '#features/threads/be/artifacts.ts';
 import type { ThreadRow } from '#features/threads/be/thread-list.ts';
-import { state, type PackNet } from '#generated/state.ts';
+import { state, type PackNet } from '#generated/fe.ts';
 import { isKept, tellFailure } from '../thread-actions.ts';
 import { storage } from './shared.ts';
 

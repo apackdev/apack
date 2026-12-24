@@ -2,7 +2,7 @@
 // amend of the last.
 import { given, type Read } from '@apackdev/state';
 import type { Trailer } from '@apackdev/git';
-import { state } from '#generated/state.ts';
+import { state } from '#generated/fe.ts';
 import { folderOf, inFolder } from '../../utils/in-folder.ts';
 import { confirmPublished } from './confirmations.ts';
 import { failed, type PartReport } from './reports.ts';

@@ -2,7 +2,7 @@
 // started yet. What the user does in it is asked of the agents where they do it (`../chat/chat-actions.ts`).
 import { given, within, type Read } from '@apackdev/state';
 import type { IdOf } from '@apackdev/sdk/define';
-import { state } from '#generated/state.ts';
+import { state } from '#generated/fe.ts';
 import type { AgentThreadData, StreamedText } from '../../be/types.ts';
 import type { Where } from '#features/agents/be/agents.ts';
 import { noMessages, withMessages, withRow, withText, type MessageStore } from './messages.ts';

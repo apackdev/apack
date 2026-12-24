@@ -38,7 +38,7 @@ import type { OutgoingCodeEvents } from '#features/code/be/contract.ts';
 import type { TerminalInfo } from '#features/terminal/be/types.ts';
 import { terminalSpokenOf } from '#features/terminal/terminal-name.ts';
 import { ref } from '#generated/ref.ts';
-import { state, type PackNet } from '#generated/state.ts';
+import { state, type PackNet } from '#generated/fe.ts';
 import type { CodeSettings } from '../be/types.ts';
 import { commitState, type CommitReport } from './features/commit/state.ts';
 import { explorerState, type CodeExplorerReport } from './features/explorer/state.ts';

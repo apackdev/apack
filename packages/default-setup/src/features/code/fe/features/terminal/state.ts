@@ -1,5 +1,5 @@
 import type { Read } from '@apackdev/state';
-import { state, type PackNet } from '#generated/state.ts';
+import { state, type PackNet } from '#generated/fe.ts';
 import type { CodeSettings } from '../../../be/types.ts';
 import type { TerminalInfo, TerminalNews } from '#features/terminal/be/types.ts';
 import { terminalPool } from '../../utils/terminal-pool.ts';

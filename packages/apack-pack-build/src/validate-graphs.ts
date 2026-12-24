@@ -2,6 +2,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import ts from 'typescript';
 import { analyseGraphs, composeGraphs, type GraphFinding, type StateGraph } from '@apackdev/state/graph';
+import { GENERATED_DIR } from '@apackdev/pack-format';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { packValidation, type PackDiagnostic, type PackValidation } from './diagnostics.ts';
 import { checkMachineHandlerDiscipline } from './validate-machine-handlers.ts';
@@ -22,7 +23,8 @@ export interface MachineSource {
 
 const TS_SOURCE_EXT = /\.(?:ts|tsx|mts|cts)$/;
 const TS_DECL_EXT = /\.d\.(?:ts|mts|cts)$/;
-const GENERATED_STATE_SPECIFIER = /^#generated\/state(?:\.[cm]?[jt]s)?$/;
+/** A generated module a machine takes `state` from: the backend's `state.ts`, or a window's `fe.ts` */
+const STATE_DOOR = /(?:^#generated|__generated__)\/(state|fe)(?:\.[cm]?[jt]s)?$/;
 
 function toPosix(filePath: string): string {
   return filePath.split(path.sep).join('/');
@@ -65,7 +67,8 @@ function loadCompilerOptions(tsconfigPath: string): ts.CompilerOptions {
 
 interface DiscoveredFiles {
   readonly files: string[];
-  readonly usesGeneratedState: boolean;
+  /** The generated modules their machines take `state` from, by path from the pack's root */
+  readonly doors: ReadonlySet<string>;
   readonly options: ts.CompilerOptions;
   readonly host: ts.CompilerHost;
 }
@@ -99,10 +102,9 @@ function resolveLocalModule(
 function discoverReachableStateFiles(realPackRoot: string, entryFiles: readonly string[], tsconfigPath: string): DiscoveredFiles {
   const options = loadCompilerOptions(tsconfigPath);
   const host = ts.createCompilerHost(options);
-  const generatedStateFile = path.join(realPackRoot, 'src', '__generated__', 'state.ts');
+  const doors = new Set<string>();
   const visited = new Set<string>();
   const queue = [...entryFiles];
-  let usesGeneratedState = false;
 
   while (queue.length > 0) {
     const file = queue.pop()!;
@@ -112,25 +114,19 @@ function discoverReachableStateFiles(realPackRoot: string, entryFiles: readonly 
     if (!text) continue;
     const info = ts.preProcessFile(text, true, true);
     for (const imported of info.importedFiles) {
-      if (GENERATED_STATE_SPECIFIER.test(imported.fileName)) {
-        usesGeneratedState = true;
+      const door = STATE_DOOR.exec(imported.fileName);
+      if (door) {
+        doors.add(`${GENERATED_DIR}/${door[1]}.ts`);
         continue;
       }
       const resolved = ts.resolveModuleName(imported.fileName, file, options, host).resolvedModule;
-      if (!resolved) {
-        if (imported.fileName.includes('__generated__/state')) usesGeneratedState = true;
-        continue;
-      }
+      if (!resolved) continue;
       const target = canonicalPath(resolved.resolvedFileName);
-      if (target === generatedStateFile) {
-        usesGeneratedState = true;
-        continue;
-      }
       if (isLocalSourcePath(target, realPackRoot) && !visited.has(target)) queue.push(target);
     }
   }
 
-  return { files: [...visited], usesGeneratedState, options, host };
+  return { files: [...visited], doors, options, host };
 }
 
 interface SourceSpan {
@@ -526,7 +522,7 @@ function diagnosticFromFinding(realPackRoot: string, at: readonly string[], find
 /**
  * Read-only static state-graph analysis and whole-pack composition (`analyseGraphs` + `composeGraphs`).
  * Defects invalidate the pack; uncertain readings and structural advisories surface as warnings;
- * missing `tsconfig.json` or absent `src/__generated__/state.ts` (when imported) is reported as skipped.
+ * a missing `tsconfig.json`, or an absent generated module that a machine takes `state` from, is reported as skipped.
  */
 export function validatePackGraphs(packRoot: string, machines: readonly MachineSource[]): PackValidation {
   try {
@@ -548,14 +544,15 @@ export function validatePackGraphs(packRoot: string, machines: readonly MachineS
     }
 
     const entryFileSet = [...new Set(entries.map((entry) => entry.file))];
-    const { files, usesGeneratedState, options, host } = discoverReachableStateFiles(realPackRoot, entryFileSet, tsconfigPath);
-    if (usesGeneratedState && !fs.existsSync(path.join(realPackRoot, 'src', '__generated__', 'state.ts'))) {
+    const { files, doors, options, host } = discoverReachableStateFiles(realPackRoot, entryFileSet, tsconfigPath);
+    const absent = [...doors].filter((door) => !fs.existsSync(path.join(realPackRoot, door)));
+    if (absent.length > 0) {
       return packValidation(
         [],
         [
           {
             check: 'state-graph',
-            reason: 'Generated state bindings (src/__generated__/state.ts) are absent; run "apack pack build --codegen" first.',
+            reason: `The generated modules its machines are written with are absent (${absent.join(', ')}); run "apack pack build --codegen" first.`,
           },
         ],
       );
