@@ -71,7 +71,7 @@ it('offers in the menu of a row all that can be done with its file, which the ke
   await press('ArrowUp');
   await pressMenuKey();
   await settle();
-  expect(offered()).toEqual(['Open file', 'Copy path', 'Copy relative path', 'Stage', 'Stash this file', 'Discard changes']);
+  expect(offered()).toEqual(['Open file', 'Copy path', 'Copy relative path', 'Stage', 'Stash this file', 'Discard changes…']);
   await choose('Stash this file');
   expect(h.latestAsk('stash').event).toMatchObject({ message: 'a.ts', paths: ['a.ts'] });
 
@@ -83,7 +83,7 @@ it('discards every change git can be asked about by name, once the person knows 
   const h = await openPanel({ status: { files: [file('b.ts'), file('c.ts'), unnamed] }, confirm: true });
   expect(row('Changes', 'b\\377d').textContent).toContain('invalid name');
 
-  await pressButton('Discard all changes');
+  await pressButton('Discard all changes…');
   expect(h.latestAsk('previewDiscard').event.paths).toEqual(['b.ts', 'c.ts']);
   await h.answer('previewDiscard', ['b.ts']);
 
@@ -100,7 +100,7 @@ it('settles a conflict with one side or as it stands, and with our side everywhe
   buttonOf('Merge changes', 'b.ts', 'Mark as resolved').click();
   expect(h.latestAsk('stage').event.paths).toEqual(['b.ts']);
 
-  await pressButton('Accept all ours');
+  await pressButton('Accept all ours…');
   expect(h.prompts.confirmations).toMatchObject([{ danger: true }]);
   expect(h.asked(), 'the person said no').not.toContain('resolveAllConflicts');
 });

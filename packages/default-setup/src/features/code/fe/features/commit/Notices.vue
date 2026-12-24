@@ -91,7 +91,7 @@
         @click="move('skip')"
         >Skip commit</Button
       >
-      <Button size="sm" tone="danger" :disabled="isMoving" @click="abort(status.operation.kind)">Abort</Button>
+      <Button size="sm" tone="danger" :disabled="isMoving" @click="abort(status.operation.kind)">Abort…</Button>
     </div>
   </div>
 </template>

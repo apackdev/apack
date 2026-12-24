@@ -43,24 +43,24 @@ it('offers of a commit only what git can do with it, and more of one that is in 
   await openLog();
   expect(rows('Commits')).toEqual(['commit bbbbbbb2', 'commit aaaaaaa1', 'commit ccccccc3']);
 
-  const ANEW = ['Reword this commit', 'Squash into the previous commit, keeping its message', 'Drop this commit'];
+  const ANEW = ['Reword this commit…', 'Squash into the previous commit, keeping its message', 'Drop this commit'];
   const ELSEWHERE = 'Cherry-pick this commit';
   expect(await menuOf('Commits', 'commit aaaaaaa1')).toEqual(expect.arrayContaining(ANEW));
   await press('Escape');
   await settle();
   const offered = await menuOf('Commits', 'commit ccccccc3');
   expect(offered).toContain(ELSEWHERE);
-  expect(offered).not.toEqual(expect.arrayContaining(['Reword this commit']));
+  expect(offered).not.toEqual(expect.arrayContaining(['Reword this commit…']));
 });
 
 it('resets to a commit only once that is confirmed, and shows it busy until it is answered', async () => {
   const h = await openLog({ confirm: true });
-  buttonOf('Commits', 'commit aaaaaaa1', 'Reset to this commit').click();
+  buttonOf('Commits', 'commit aaaaaaa1', 'Reset to this commit…').click();
   expect(h.asked(), 'asked first').not.toContain('resetToCommit');
   await settle();
   expect(h.prompts.confirmations[0]!.text).toContain('Undo moves the branch back');
   expect(h.latestAsk('resetToCommit').event).toMatchObject({ hash: 'aaaaaaa1' });
-  const reset = () => buttonOf('Commits', 'commit aaaaaaa1', 'Reset to this commit');
+  const reset = () => buttonOf('Commits', 'commit aaaaaaa1', 'Reset to this commit…');
   expect(reset().getAttribute('aria-busy')).toBe('true');
 
   await h.refuse('resetToCommit', 'refused');
@@ -69,7 +69,7 @@ it('resets to a commit only once that is confirmed, and shows it busy until it i
 
 it('says of a revert that it can be taken back, and reverts nothing where the person refuses', async () => {
   const h = await openLog();
-  buttonOf('Commits', 'commit aaaaaaa1', 'Revert this commit').click();
+  buttonOf('Commits', 'commit aaaaaaa1', 'Revert this commit…').click();
   await settle();
   expect(h.prompts.confirmations[0]!.text).toContain('To bring the changes back, revert the new commit.');
   expect(h.prompts.confirmations[0]!.text).not.toContain("can't be undone");
@@ -78,7 +78,7 @@ it('says of a revert that it can be taken back, and reverts nothing where the pe
 
 it('rewords a commit from its message in full, and keeps what was written where git refuses it', async () => {
   const h = await openLog();
-  buttonOf('Commits', 'commit bbbbbbb2', 'Reword this commit').click();
+  buttonOf('Commits', 'commit bbbbbbb2', 'Reword this commit…').click();
   await settle();
   await h.answer('readCommitMessage', 'Subject\n\nAnd why');
   const message = () => byTestId('reword-message') as HTMLTextAreaElement;
@@ -98,7 +98,7 @@ it('rewords a commit from its message in full, and keeps what was written where 
 
 it('tags a commit with the name the person writes, and copies the hash of one', async () => {
   const h = await openLog({ ask: 'v2' });
-  buttonOf('Commits', 'commit aaaaaaa1', 'Tag this commit').click();
+  buttonOf('Commits', 'commit aaaaaaa1', 'Tag this commit…').click();
   await settle();
   expect(h.latestAsk('createTag').event).toMatchObject({ name: 'v2', commit: 'aaaaaaa1' });
 
@@ -171,9 +171,9 @@ it('drops a stash, and clears them all, only once that is confirmed', async () =
   const h = await openPanel({ confirm: false });
   await h.answer('readStashes', [stash(0, 'On main: wip')]);
   await pressButton('Stashes');
-  buttonOf('Stashes', 'wip', 'Drop').click();
+  buttonOf('Stashes', 'wip', 'Drop…').click();
   await settle();
-  await pressButton('Drop all stashes');
+  await pressButton('Drop all stashes…');
 
   expect(h.prompts.confirmations.map(({ title }) => title)).toEqual(['Drop this stash?', 'Drop all stashes?']);
   expect(h.asked()).not.toEqual(expect.arrayContaining(['dropStash']));
@@ -276,7 +276,7 @@ it('goes to another worktree, and removes one that is neither the main one nor l
   expect(h.latestAsk('switchWorktree').event).toMatchObject({ path: '/work/held' });
   await h.answer('switchWorktree');
 
-  buttonOf('Worktrees', 'topic', 'Remove worktree').click();
+  buttonOf('Worktrees', 'topic', 'Remove worktree…').click();
   await settle();
   expect(h.prompts.confirmations[0]!.text).toContain("Git doesn't remove a worktree that has uncommitted changes.");
   expect(h.latestAsk('removeWorktree').event).toMatchObject({ path: '/work/topic' });
@@ -284,7 +284,7 @@ it('goes to another worktree, and removes one that is neither the main one nor l
 
 it('makes a worktree beside the folder that is open, under the name of its branch, unless another path is written', async () => {
   const h = await openWorktrees();
-  await pressButton('Add worktree');
+  await pressButton('Add worktree…');
   const field = (label: string) =>
     [...document.querySelectorAll('input')].find((one) => one.labels?.[0]?.textContent?.trim() === label) ?? null;
   const action = () =>
