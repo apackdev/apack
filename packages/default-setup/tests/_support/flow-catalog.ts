@@ -14,7 +14,7 @@ export const catalog: FlowCatalog = {
         tags: list(text()),
       }),
     },
-    { name: 'app.started', label: 'The app started', payload: outputSchema({}) },
+    { name: 'app.started', label: 'apack started', payload: outputSchema({}) },
   ],
   actions: [
     {

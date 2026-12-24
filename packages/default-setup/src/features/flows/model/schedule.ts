@@ -131,7 +131,7 @@ function daysInWords(days: readonly number[]): string {
 export function problemWithCron(cron: string): string | undefined {
   const problem = validateCronExpression(cron);
   if (problem !== null) return problem;
-  return nextRun(cron, Date.now()) === undefined ? 'It never comes' : undefined;
+  return nextRun(cron, Date.now()) === undefined ? 'It never runs' : undefined;
 }
 
 /** When a schedule next comes after a moment, in the computer's own time zone, if it ever does */

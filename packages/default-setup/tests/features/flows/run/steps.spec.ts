@@ -44,7 +44,7 @@ describe('an action step', () => {
     const lost = { type: 'action', action: 'double', params: { n: '$.event.gone' } };
     expect(await perform({ ...lost, fallbacks: { n: '5' } }, { double }).result).toEqual({ n: 10 });
     const { result, given } = perform(lost, { double });
-    await expect(result).rejects.toThrow('"N" is needed');
+    await expect(result).rejects.toThrow('"N" is required');
     expect(given).toEqual([{}]);
   });
 
@@ -55,8 +55,8 @@ describe('an action step', () => {
   });
 
   it('fails when its action is gone', async () => {
-    await expect(perform({ type: 'action', action: 'gone' }).result).rejects.toThrow('Its action is gone');
-    await expect(perform({ type: 'action' }).result).rejects.toThrow('No action was chosen');
+    await expect(perform({ type: 'action', action: 'gone' }).result).rejects.toThrow('The action no longer exists');
+    await expect(perform({ type: 'action' }).result).rejects.toThrow('No action is chosen');
   });
 });
 
@@ -70,7 +70,7 @@ describe('a step that a pack added', () => {
   });
 
   it('fails when the pack is off', async () => {
-    await expect(perform({ type: 'my-pack/twice' }).result).rejects.toThrow('The pack it comes from is off, or gone');
+    await expect(perform({ type: 'my-pack/twice' }).result).rejects.toThrow('Its pack is turned off or removed');
   });
 });
 
@@ -132,12 +132,12 @@ describe('a model step', () => {
   });
 
   it.each([
-    ['its prompt is gone', { prompt: 'gone' }, {}, 'Its prompt is gone'],
+    ['its prompt is gone', { prompt: 'gone' }, {}, 'The prompt no longer exists'],
     ['its prompt fails', {}, { code: 'return params.of.a.b;' }, /reading 'b'.*\(line 1\)$/],
-    ['its prompt is not given what it needs', { params: {} }, {}, '"Of" is needed'],
-    ['its prompt answers something else', {}, { code: 'return { a: 1 };' }, 'A prompt answers a text, or a list of messages'],
+    ['its prompt is not given what it needs', { params: {} }, {}, '"Of" is required'],
+    ['its prompt answers something else', {}, { code: 'return { a: 1 };' }, 'A prompt must return text or a list of messages'],
     ['there is nothing to ask', {}, { code: 'return " ";' }, 'There is nothing to ask the model'],
-    ['the model is none', { model: 'opus' }, {}, '"opus" is no model: name one as provider:model'],
+    ['the model is none', { model: 'opus' }, {}, `"opus" isn't a model. Write it as provider:model`],
   ])('fails without asking anything when %s', async (_when, more, prompt, message) => {
     const { result, calls } = ask(more, prompt);
     await expect(result).rejects.toThrow(message);

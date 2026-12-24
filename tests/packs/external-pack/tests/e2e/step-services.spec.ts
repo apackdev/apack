@@ -31,7 +31,7 @@ test("a flow runs an external pack's step, which writes with the pack's own code
   await togglePack(app, 'e2e-fixture');
   try {
     await app.navigate('default-setup/flows');
-    await expect(appPage.getByRole('img', { name: 'The pack it comes from is off, or gone' })).toBeVisible();
+    await expect(appPage.getByRole('img', { name: 'Its pack is turned off or removed' })).toBeVisible();
   } finally {
     await togglePack(app, 'e2e-fixture');
     await app.waitForSurface('e2e-fixture/memos');

@@ -151,9 +151,9 @@ describe('a flow that a step runs', () => {
   });
 
   it.each([
-    ['is gone', call(), [], 'call: The flow it runs is gone'],
-    ['was never chosen', call({ flow: undefined }), [greet], 'call: No flow was chosen'],
-    ['has lost the trigger', call({ trigger: 'gone' }), [greet], 'call: "Greet" has nothing to run'],
+    ['is gone', call(), [], 'call: The flow no longer exists'],
+    ['was never chosen', call({ flow: undefined }), [greet], 'call: No flow is chosen'],
+    ['has lost the trigger', call({ trigger: 'gone' }), [greet], 'call: "Greet" has no trigger to run'],
   ])('fails the step when it %s', async (_when, step, others, message) => {
     const run = start(flow('Outer', [trigger([step])]), {}, { others });
     await expect(run.ended).rejects.toThrow(message);
@@ -174,7 +174,7 @@ describe('a flow that a step runs', () => {
   it('that runs itself ends, naming how it got there', async () => {
     const itself = flow('Loop', [trigger([{ id: 'again', type: 'run-flow', flow: 'Flow-Loop' }])]);
     const run = start(itself, {}, { others: [itself] });
-    await expect(run.ended).rejects.toThrow('Flows can run each other 10 deep, and "Loop" is one more: Loop → Loop');
+    await expect(run.ended).rejects.toThrow('Flows can run each other up to 10 levels deep, and "Loop" is one level more: Loop → Loop');
     expect(run.entries.filter(({ kind }) => kind === 'flow')).toHaveLength(10);
   });
 });
@@ -194,7 +194,7 @@ describe('an event that carries more than data', () => {
     ['nothing but a symbol', Symbol('it'), '$.event (symbol)'],
   ])('fails the run, saying where: %s', async (_what, payload, where) => {
     const run = start(flow('Greet', [trigger(steps('a'))]), {}, { event: { name: 'rang', payload } });
-    await expect(run.ended).rejects.toThrow(`"rang" carries something that can't be copied: ${where}`);
+    await expect(run.ended).rejects.toThrow(`The data of "rang" includes something that can't be copied: ${where}`);
     expect(run.lines()).toEqual(['Greet failed']);
   });
 

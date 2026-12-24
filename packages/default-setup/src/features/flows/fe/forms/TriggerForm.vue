@@ -1,27 +1,27 @@
 <template>
-  <Segmented label="What starts it" hide-label size="sm" :options="KINDS" :model-value="kind" @update:model-value="turnInto" />
+  <Segmented label="Trigger type" hide-label size="sm" :options="KINDS" :model-value="kind" @update:model-value="turnInto" />
   <template v-if="kind === 'event'">
     <Select
       searchable
       label="Event"
-      placeholder="Choose what happens…"
+      placeholder="Choose an event…"
       :hint="eventOf(catalog, trigger.on)?.description"
       :options="events"
       :other="ofOnesOwn"
       :model-value="'event' in trigger.on ? trigger.on.event || undefined : undefined"
       @update:model-value="$event && change({ on: { event: $event } })"
     />
-    <p v-if="carried.length > 0" class="text-xs text-fg-subtle">It carries {{ carried.join(', ') }}, which each step can read.</p>
+    <p v-if="carried.length > 0" class="text-xs text-fg-subtle">Every step can read the event's {{ carried.join(', ') }}.</p>
   </template>
   <ScheduleForm
     v-else-if="'schedule' in trigger.on"
     :cron="trigger.on.schedule"
     @change="change({ on: { schedule: $event } }, 'schedule')"
   />
-  <p v-else class="text-sm text-fg-subtle">Nothing starts these steps by themselves. You run them, or another flow does.</p>
+  <p v-else class="text-sm text-fg-subtle">These steps run only when you or another flow runs them.</p>
   <Select
     v-if="kind !== 'hand'"
-    label="When it comes again before the steps are done"
+    label="If triggered again while running"
     :options="OVERLAPS"
     :model-value="trigger.overlap ?? 'queue'"
     @update:model-value="change({ overlap: $event === 'queue' ? undefined : $event })"
@@ -45,15 +45,15 @@ const props = defineProps<{ trigger: FlowTrigger }>();
 const { document, catalog, edit } = useEditor();
 
 const KINDS = [
-  { value: 'event', label: 'Something happens' },
-  { value: 'schedule', label: 'A schedule' },
-  { value: 'hand', label: 'By hand' },
+  { value: 'event', label: 'Event' },
+  { value: 'schedule', label: 'Schedule' },
+  { value: 'hand', label: 'Manual' },
 ] as const;
 type Kind = (typeof KINDS)[number]['value'];
 const OVERLAPS: SelectItems<NonNullable<FlowTrigger['overlap']>> = [
-  { value: 'queue', label: 'It waits for its turn' },
-  { value: 'skip', label: 'It is let go' },
-  { value: 'parallel', label: 'Both go on at once' },
+  { value: 'queue', label: 'Wait until the run is done' },
+  { value: 'skip', label: 'Skip' },
+  { value: 'parallel', label: 'Run at the same time' },
 ];
 
 const kind = computed((): Kind => {
@@ -72,11 +72,11 @@ const events = computed((): SelectItems<string> => {
     .filter(({ name }) => name !== BY_HAND)
     .map(({ name, label, description }) => ({ value: name, label, description }));
   const isOffered = !('event' in on) || on.event === '' || offered.some(({ value }) => value === on.event);
-  return isOffered ? offered : [{ value: on.event, label: on.event, description: 'An event of your own' }, ...offered];
+  return isOffered ? offered : [{ value: on.event, label: on.event, description: 'Custom event' }, ...offered];
 });
 /** What a script sends by a name of its own */
 const ofOnesOwn = (words: string): SelectOption<string> | undefined =>
-  /^[\w.-]+$/.test(words) ? { value: words, label: words, description: 'An event of your own, which a script sends' } : undefined;
+  /^[\w.-]+$/.test(words) ? { value: words, label: words, description: 'Custom event, sent by a script' } : undefined;
 
 const carried = computed(() =>
   Object.entries(eventOf(catalog.value, props.trigger.on)?.payload.properties ?? {}).map(([name, schema]) =>

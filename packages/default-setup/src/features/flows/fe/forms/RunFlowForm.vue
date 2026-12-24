@@ -9,18 +9,18 @@
     @update:model-value="patch(step.id, { flow: $event, trigger: undefined })"
   />
   <Button v-if="flow" size="sm" variant="ghost" :icon="FlowIcon" class="self-start" @click="place.go('Flow', { id: flow.id })"
-    >Open it</Button
+    >Open flow</Button
   >
   <Select
     v-if="flow && flow.triggers.length > 1"
-    label="Which of its parts"
+    label="Trigger"
     :options="flow.triggers.map(({ id, on }) => ({ value: id, label: triggerInWords(catalog, on) }))"
     :model-value="step.trigger ?? flow.triggers[0]?.id"
     @update:model-value="patch(step.id, { trigger: $event })"
   />
   <Segmented
     v-if="flow"
-    label="What it reads as the event"
+    label="Event data"
     size="sm"
     :options="EVENTS"
     :model-value="step.event === undefined ? 'own' : 'other'"
@@ -40,7 +40,7 @@
     <ValueField
       v-else
       name="event"
-      :schema="{ title: 'The event' }"
+      :schema="{ title: 'Event data' }"
       :value="step.event"
       @change="patch(step.id, { event: $event ?? {} }, 'event')"
     />
@@ -67,8 +67,8 @@ const { catalog, patch } = useEditor();
 const place = usePlace<{ Flow: { id: string } }>();
 
 const EVENTS = [
-  { value: 'own', label: "This run's own" },
-  { value: 'other', label: 'Something else' },
+  { value: 'own', label: 'Same as this run' },
+  { value: 'other', label: 'Custom' },
 ] as const;
 
 const flow = computed(() => catalog.value.flows.find(({ id }) => id === props.step.flow));

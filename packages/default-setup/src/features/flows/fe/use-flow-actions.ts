@@ -19,12 +19,12 @@ export function useFlowActions() {
   }
 
   return {
-    add: () => done('It could not be made', run.add({ document: newFlow() })),
-    duplicate: (id: string) => done('It could not be copied', run.duplicate({ id })),
-    rename: (id: string, label: string) => done('It could not be renamed', run.rename({ id, label })),
+    add: () => done("Couldn't create the flow", run.add({ document: newFlow() })),
+    duplicate: (id: string) => done("Couldn't duplicate the flow", run.duplicate({ id })),
+    rename: (id: string, label: string) => done("Couldn't rename the flow", run.rename({ id, label })),
     setEnabled: (ids: readonly string[], enabled: boolean) =>
       Promise.all(
-        ids.map((id) => done(enabled ? 'It could not be turned on' : 'It could not be turned off', run.setEnabled({ id, enabled }))),
+        ids.map((id) => done(enabled ? "Couldn't turn on the flow" : "Couldn't turn off the flow", run.setEnabled({ id, enabled }))),
       ),
     importFiles: () => importChosen('flow', run.importFiles),
     exportThese: (ids: readonly string[]) => exportChosen('flow', [...ids], run.exportTo),
@@ -32,7 +32,12 @@ export function useFlowActions() {
     async remove(flows: ReadonlyArray<Pick<FlowSummary, 'id' | 'label' | 'origin'>>): Promise<boolean> {
       if (!(await askToRemove('flow', flows))) return false;
       const removed = await run.remove({ ids: flows.map(({ id }) => id) });
-      if (!removed.ok) notify({ kind: 'error', title: 'They are still there', text: removed.failure.message });
+      if (!removed.ok)
+        notify({
+          kind: 'error',
+          title: `Couldn't delete or reset ${flows.length === 1 ? 'the flow' : 'the flows'}`,
+          text: removed.failure.message,
+        });
       return removed.ok;
     },
   };

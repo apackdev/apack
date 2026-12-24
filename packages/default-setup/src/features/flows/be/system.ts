@@ -79,7 +79,7 @@ export const flowsSystem: SystemOf<Contract, FlowsShape> = state<
   answers: {
     runNow: ({ flow, trigger, payload }, { refuse }) => {
       const started = flow.triggers.find(({ id }) => id === trigger);
-      if (!started) throw refuse('not-found', 'What starts it was deleted');
+      if (!started) throw refuse('not-found', 'The trigger was deleted');
       return engine!.runNow(flow, started, payload);
     },
     stop: ({ run }) => engine!.stop(run),

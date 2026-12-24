@@ -1,6 +1,6 @@
 <template>
   <Banner v-if="settings.isPaused" tone="warning" role="status">
-    All flows are paused. What starts one waits, and so does every run before its next step.
+    All flows are paused. Runs wait before their next step, and scheduled runs are skipped until you resume.
     <template #actions><Button size="sm" :icon="Play" @click="set({ path: ['isPaused'], value: false })">Resume</Button></template>
   </Banner>
 </template>

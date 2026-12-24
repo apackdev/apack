@@ -21,7 +21,7 @@ export async function importChosen(noun: Noun, take: (args: ImportArgs) => Promi
     const { labels = [] } = taken.failure;
     const isMeant = await confirm({
       title: labels.length === 1 ? `Replace “${labels[0]}”?` : `Replace ${formatCount(labels.length, noun)}?`,
-      text: labels.length === 1 ? 'It is not as it is in the file.' : `They are not as they are in the files: ${labels.join(', ')}.`,
+      text: labels.length === 1 ? 'The file has a different version.' : `The files have different versions of these: ${labels.join(', ')}.`,
       action: 'Replace',
       danger: true,
     });
@@ -46,7 +46,7 @@ export async function exportChosen(
   if (!folder) return;
   const written = await write({ ids, folder });
   if (written.ok) notify({ kind: 'success', title: `Exported ${formatCount(ids.length, noun)}`, text: folder });
-  else notify({ kind: 'error', title: 'They could not be exported', text: written.failure.message });
+  else notify({ kind: 'error', title: `Couldn't export the ${noun}s`, text: written.failure.message });
 }
 
 async function chooseFiles(): Promise<ChosenFile[] | undefined> {

@@ -24,9 +24,9 @@ export function askToRemove(noun: 'script' | 'flow', meant: readonly Removable[]
   const edited = meant.filter(({ origin }) => origin === 'edited');
   const named = (items: readonly Removable[]) => (items.length === 1 ? `“${items[0]!.label}”` : formatCount(items.length, noun));
   if (own.length === 0) {
-    const text = `What you changed in ${edited.length === 1 ? 'it' : 'them'} is lost, for good.`;
+    const text = "Your changes are replaced with the built-in version. This can't be undone.";
     return confirm({ title: `Reset ${named(edited)}?`, text, action: 'Reset', danger: true });
   }
   const title = edited.length === 0 ? `Delete ${named(own)}?` : `Delete ${named(own)} and reset ${named(edited)}?`;
-  return confirm({ title, text: "It can't be undone.", action: 'Delete', danger: true });
+  return confirm({ title, text: "This can't be undone.", action: 'Delete', danger: true });
 }

@@ -1,6 +1,6 @@
 <template>
   <Badge v-if="origin === 'edited'" tone="info">Edited</Badge>
-  <Badge v-else-if="origin === 'shipped'">Built in</Badge>
+  <Badge v-else-if="origin === 'shipped'">Built-in</Badge>
 </template>
 
 <script setup lang="ts">

@@ -2,7 +2,7 @@
   <div class="flex h-full min-h-0 flex-col">
     <header class="flex h-header shrink-0 items-center gap-2 border-b border-line px-3">
       <SearchBox v-model="query" label="Search scripts" size="sm" class="min-w-0 max-w-56 flex-1" />
-      <Segmented v-model="kind" label="Which scripts to list" hide-label size="sm" :options="KINDS" />
+      <Segmented v-model="kind" label="Show" hide-label size="sm" :options="KINDS" />
       <div class="ml-auto flex shrink-0 items-center gap-1">
         <Menu :items="newItems" align="end"><Button size="sm" variant="solid" tone="accent" :icon="Plus">New</Button></Menu>
         <Menu :items="moreItems" align="end"><IconButton :icon="Ellipsis" label="Import and export" size="sm" /></Menu>
@@ -19,7 +19,7 @@
         :nodes="nodes"
         multiple
         :renamable="({ data }) => data.script !== undefined || !isBuiltIn(data.category)"
-        :validate-name="(_node, name) => (name.trim() ? undefined : 'Give it a name')"
+        :validate-name="(_node, name) => (name.trim() ? undefined : 'Enter a name')"
         :menu="menuOf"
         :query="query"
         :row-height="30"
@@ -48,7 +48,7 @@
           <span v-else class="ml-auto flex shrink-0"><OriginBadge :origin="node.data.script.origin" /></span>
         </template>
         <template #empty>
-          <EmptyState :icon="SquareFunction" :title="query ? `Nothing matches “${query}”` : 'There are no scripts yet'">
+          <EmptyState :icon="SquareFunction" :title="query ? `Nothing matches “${query}”` : 'No scripts yet'">
             <Button v-if="query" @click="query = ''">Clear search</Button>
           </EmptyState>
         </template>
@@ -192,13 +192,13 @@ function menuOf(node: TreeNode<Row> | undefined): MenuItem[] {
 async function add(kind: ScriptSummary['kind']) {
   const added = await run.add({ kind, ...FIRST_LINES[kind] });
   if (added.ok) emit('added', added.value);
-  else notify({ kind: 'error', title: 'It could not be made', text: added.failure.message });
+  else notify({ kind: 'error', title: `Couldn't create the ${kind}`, text: added.failure.message });
 }
 
 async function duplicate({ id }: ScriptSummary) {
   const copied = await run.duplicate({ id });
   if (copied.ok) emit('added', copied.value);
-  else notify({ kind: 'error', title: 'It could not be copied', text: copied.failure.message });
+  else notify({ kind: 'error', title: "Couldn't duplicate the script", text: copied.failure.message });
 }
 
 const exportThese = (scripts: readonly ScriptSummary[]) =>
@@ -212,13 +212,18 @@ async function rename({ data: { script, category } }: TreeNode<Row>, name: strin
   const renamed = script
     ? await run.change({ id: script.id, changes: { label: name } })
     : await run.renameCategory({ from: category, to: name });
-  if (!renamed.ok) notify({ kind: 'error', title: 'It could not be renamed', text: renamed.failure.message });
+  if (!renamed.ok) notify({ kind: 'error', title: `Couldn't rename the ${script ? 'script' : 'category'}`, text: renamed.failure.message });
 }
 
 async function remove(meant: readonly ScriptSummary[]) {
   if (await askToRemove('script', meant)) {
     const removed = await run.remove({ ids: meant.map(({ id }) => id) });
-    if (!removed.ok) notify({ kind: 'error', title: 'They could not be deleted', text: removed.failure.message });
+    if (!removed.ok)
+      notify({
+        kind: 'error',
+        title: `Couldn't delete or reset ${meant.length === 1 ? 'the script' : 'the scripts'}`,
+        text: removed.failure.message,
+      });
   }
 }
 

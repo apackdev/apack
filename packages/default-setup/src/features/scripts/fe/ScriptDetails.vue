@@ -4,7 +4,7 @@
       :model-value="description ?? ''"
       label="Description"
       :rows="2"
-      placeholder="What it is for"
+      placeholder="What this script does"
       @update:model-value="description = $event || undefined"
     />
     <Select
@@ -14,12 +14,14 @@
       :searchable="categories.length > 10"
       @update:model-value="setCategory"
     />
-    <ScriptParams v-model="params" label="What it takes" hint="Asked for where it is used, and read as params.name." />
+    <ScriptParams v-model="params" label="Inputs" hint="Filled in wherever the script is used. The code reads each one as params.name." />
     <ScriptParams
       v-model="answer"
-      label="What it answers"
+      label="Output"
       :hint="
-        kind === 'prompt' ? 'With these, the model answers them rather than text' : 'What later steps of a flow are offered of its result'
+        kind === 'prompt'
+          ? 'If you add any, the model answers with these instead of text.'
+          : 'What later steps of a flow can choose from its result.'
       "
       is-answer
     />
@@ -53,7 +55,7 @@ const categoryOptions = computed((): SelectItems<string | typeof NEW> => [
   { value: NEW, label: 'New category…', icon: Plus },
 ]);
 async function setCategory(chosen: string | typeof NEW) {
-  const name = chosen === NEW ? await ask({ title: 'New category', label: 'Name', action: 'Use it' }) : chosen;
+  const name = chosen === NEW ? await ask({ title: 'New category', label: 'Name', action: 'Add' }) : chosen;
   if (name) category.value = name;
 }
 

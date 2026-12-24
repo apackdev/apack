@@ -1,18 +1,18 @@
 <template>
   <div class="flex flex-col gap-3 bg-surface px-3 pb-3 pt-2">
-    <TextField ref="name" v-model="typed" label="Name in the code" :error="problem" />
-    <Select :model-value="param.kind" label="Kind" :options="KINDS" @update:model-value="emit('change', withKind(param, $event))" />
+    <TextField ref="name" v-model="typed" label="Name in code" :error="problem" />
+    <Select :model-value="param.kind" label="Type" :options="KINDS" @update:model-value="emit('change', withKind(param, $event))" />
     <TagField
       v-if="param.kind === 'choice'"
       :model-value="(param.schema.enum ?? []).map(String)"
       label="Choices"
       allow-new
-      placeholder="Type one and press Enter"
+      placeholder="Type a choice and press Enter"
       @update:model-value="change({ enum: $event })"
     />
     <TextField
       :model-value="param.schema.title ?? ''"
-      label="Name to show"
+      label="Display name"
       :placeholder="labelOf(param.name, {})"
       @update:model-value="change({ title: $event || undefined })"
     />
@@ -22,11 +22,7 @@
       :rows="1"
       @update:model-value="change({ description: $event || undefined })"
     />
-    <Switch
-      :model-value="param.isRequired"
-      :label="isAnswer ? 'It is always there' : 'It has to be given'"
-      @update:model-value="setRequired"
-    />
+    <Switch :model-value="param.isRequired" :label="isAnswer ? 'Always present' : 'Required'" @update:model-value="setRequired" />
     <SchemaForm
       v-if="!isAnswer && !param.isRequired"
       :schema="startSchema"
@@ -84,6 +80,6 @@ const setRequired = (isRequired: boolean) => change(isRequired ? { default: unde
 
 const startSchema = computed(() => {
   const kind = Object.entries(props.param.schema).filter(([key]) => key !== 'default' && key !== 'description');
-  return { type: 'object', properties: { start: { ...Object.fromEntries(kind), title: 'When nothing is given' } } };
+  return { type: 'object', properties: { start: { ...Object.fromEntries(kind), title: 'Default' } } };
 });
 </script>

@@ -3,8 +3,8 @@
     v-if="script.data === null"
     class="h-full"
     :icon="SquareFunction"
-    title="This script is gone"
-    text="It was deleted, or the pack it came with is off."
+    title="This script is no longer available"
+    text="It was deleted, or its pack is turned off."
   >
     <Button @click="emit('close')">All scripts</Button>
   </EmptyState>
@@ -34,13 +34,13 @@
       <Button v-if="runner?.isRunning" size="sm" :icon="Square" @click="runner.stop()">Stop</Button>
       <Button v-else size="sm" :icon="Play" @click="tryIt">Run</Button>
       <Button size="sm" variant="solid" tone="accent" :disabled="!form.dirty" :loading="form.saving" @click="save">Save</Button>
-      <Menu :items="menuItems" align="end"><IconButton :icon="Ellipsis" label="More" size="sm" /></Menu>
+      <Menu :items="menuItems" align="end"><IconButton :icon="Ellipsis" label="More actions" size="sm" /></Menu>
     </header>
 
     <LoadState :of="script" what="the script" />
-    <Banner v-if="form.failure" tone="danger">It wasn't saved. {{ form.failure.message }}</Banner>
+    <Banner v-if="form.failure" tone="danger">Couldn't save the script: {{ form.failure.message }}</Banner>
     <Banner v-if="isBehind && !isComparing" tone="info">
-      The app ships a newer version than the one you began with.
+      The built-in version has changed since you edited this script.
       <template #actions><Button size="sm" @click="isComparing = true">Compare</Button></template>
     </Banner>
 
@@ -55,17 +55,17 @@
           />
           <CodeEditor v-else v-model:value="form.fields.code" class="min-h-0 flex-1" :libs="libs" :label="`Code of ${form.fields.label}`" />
           <p class="shrink-0 border-t border-line px-3 py-1.5 text-xs text-fg-subtle">
-            {{ form.fields.kind === 'prompt' ? 'What it returns is asked of the model.' : 'What it returns is its result.' }}
-            It can do all that the app can, with your files and programs too:
+            {{ form.fields.kind === 'prompt' ? 'The text the code returns is sent to the model.' : 'What the code returns is its result.' }}
+            It can do anything the app can, and use your files and programs too:
             <code class="font-mono">await import('node:fs/promises')</code>
           </p>
         </div>
         <aside
           class="shrink-0 grow border-t border-line bg-base @4xl:w-80 @4xl:grow-0 @4xl:overflow-y-auto @4xl:border-l @4xl:border-t-0 @5xl:w-96"
-          :aria-label="side === 'run' ? 'Run it' : 'About it'"
+          :aria-label="side === 'run' ? 'Run' : 'Details'"
         >
           <div class="px-3 pt-3">
-            <Segmented v-model="side" label="What is beside the code" hide-label size="sm" :options="SIDES" />
+            <Segmented v-model="side" label="Show" hide-label size="sm" :options="SIDES" />
           </div>
           <ScriptRun v-show="side === 'run'" ref="runner" :script="form.fields" />
           <ScriptDetails
@@ -153,7 +153,7 @@ const libs = useDslLibs('script', () => form.fields && paramTypes(form.fields.pa
 const categories = computed(() => [...new Set(props.scripts.map(({ category }) => category))].toSorted((a, b) => a.localeCompare(b)));
 
 const SIDES = [
-  { value: 'details', label: 'About' },
+  { value: 'details', label: 'Details' },
   { value: 'run', label: 'Run' },
 ] as const;
 const side = ref<(typeof SIDES)[number]['value']>('details');
@@ -174,7 +174,7 @@ const menuItems = (): MenuItem[] => {
   return [
     { label: 'Duplicate', icon: Copy, run: () => void duplicate() },
     { label: 'Export…', icon: Download, run: () => void exportChosen('script', [props.id], run.exportTo) },
-    { label: 'Copy its id', icon: Hash, run: () => void copyId() },
+    { label: 'Copy ID', icon: Hash, run: () => void copyId() },
     ...(removal ? [{ separator: true } as const, removal] : []),
   ];
 };
@@ -182,7 +182,7 @@ const menuItems = (): MenuItem[] => {
 async function duplicate() {
   const copied = await run.duplicate({ id: props.id });
   if (copied.ok) emit('open', copied.value);
-  else notify({ kind: 'error', title: 'It could not be copied', text: copied.failure.message });
+  else notify({ kind: 'error', title: "Couldn't duplicate the script", text: copied.failure.message });
 }
 
 async function copyId() {
@@ -194,7 +194,12 @@ async function remove() {
   const about = script.data;
   if (!about || !(await askToRemove('script', [about]))) return;
   const removed = await run.remove({ ids: [about.id] });
-  if (!removed.ok) return notify({ kind: 'error', title: 'It is still there', text: removed.failure.message });
+  if (!removed.ok)
+    return notify({
+      kind: 'error',
+      title: about.origin === 'own' ? "Couldn't delete the script" : "Couldn't reset the script",
+      text: removed.failure.message,
+    });
   form.reset();
   isComparing.value = false;
   if (about.origin === 'own') emit('close');

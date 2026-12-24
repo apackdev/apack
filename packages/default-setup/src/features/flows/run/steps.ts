@@ -23,7 +23,7 @@ export function performStep(step: LeafStep, data: FlowData, scope: StepScope, to
   if (step.type === 'model') return askModel(step, data, scope, tools);
   if (!isPackStep(step)) return act(step, data, scope, tools);
   const added = tools.packStep(step.type);
-  if (!added) throw new Error('The pack it comes from is off, or gone');
+  if (!added) throw new Error('Its pack is turned off or removed');
   return run(added, resolveParams(step, data), scope, tools);
 }
 
@@ -37,9 +37,9 @@ function act(step: ActionStep, data: FlowData, scope: StepScope, tools: StepTool
       scope,
     );
   }
-  if (!step.action) throw new Error('No action was chosen');
+  if (!step.action) throw new Error('No action is chosen');
   const action = tools.script(step.action);
-  if (!action) throw new Error('Its action is gone');
+  if (!action) throw new Error('The action no longer exists');
   return run(action, resolveParams(step, data), scope, tools);
 }
 
@@ -50,9 +50,9 @@ function run(script: RunnableScript, params: Record<string, unknown>, scope: Ste
 
 async function askModel(step: ModelStep, data: FlowData, scope: StepScope, tools: StepTools): Promise<unknown> {
   const { model = DEFAULT_MODEL, temperature, maxTokens } = step;
-  if (!isModelId(model)) throw new Error(`"${model}" is no model: name one as provider:model, like ${DEFAULT_MODEL}`);
+  if (!isModelId(model)) throw new Error(`"${model}" isn't a model. Write it as provider:model, like ${DEFAULT_MODEL}`);
   const prompt = step.prompt ? tools.script(step.prompt) : undefined;
-  if (step.prompt && !prompt) throw new Error('Its prompt is gone');
+  if (step.prompt && !prompt) throw new Error('The prompt no longer exists');
   const answer = prompt ? await run(prompt, resolveParams(step, data), scope, tools) : resolveValue(step.text, data);
 
   const messages = messagesOf(answer);
@@ -93,7 +93,7 @@ async function askModel(step: ModelStep, data: FlowData, scope: StepScope, tools
 /** What a prompt answered, or a text that was written, as the messages it stands for */
 function messagesOf(answer: unknown): PromptMessage[] {
   if (Array.isArray(answer) && answer.length > 0 && answer.every(isMessage)) return answer;
-  if (typeof answer === 'object' && answer !== null) throw new Error('A prompt answers a text, or a list of messages: { role, content }');
+  if (typeof answer === 'object' && answer !== null) throw new Error('A prompt must return text or a list of messages: { role, content }');
   return [{ role: 'user', content: asText(answer) }];
 }
 

@@ -108,15 +108,15 @@ describe('what a step is offered to read', () => {
     };
     const paths = pathsFor(flow([notify, code, target]), catalog, 'target', (step) => seen[step]);
     expect(paths.slice(6).map(({ path, label, schema: { type } }) => [path, label, type])).toEqual([
-      ['$.steps.notify', 'Its result', 'object'],
+      ['$.steps.notify', 'Result', 'object'],
       ['$.steps.notify.seen', 'Seen', 'number'],
-      ['$.steps.code', 'Its result', 'object'],
+      ['$.steps.code', 'Result', 'object'],
       ['$.steps.code.count', 'Count', 'number'],
       ['$.steps.code.rows', 'Rows', 'array'],
       ['$.steps.code.by', 'By', 'object'],
       ['$.steps.code.by.name', 'Name', 'string'],
       ['$.steps.code.at', 'At', undefined],
-      ['$.last', 'The result before', 'object'],
+      ['$.last', 'Result', 'object'],
     ]);
   });
 

@@ -116,7 +116,7 @@ it('an event that carries more than data fails what it would start, and the next
   flows.emit('rang', { n: 2 });
   await settles(() => expect(ids.map(of)).toEqual([1, 2].map(() => ['completed', 'failed', 'completed'])));
   expect(ids.map((flow) => runs({ flow, limit: 2 })[1]!.error)).toEqual(
-    ids.map(() => `"rang" carries something that can't be copied: $.event.call (function)`),
+    ids.map(() => `The data of "rang" includes something that can't be copied: $.event.call (function)`),
   );
 });
 

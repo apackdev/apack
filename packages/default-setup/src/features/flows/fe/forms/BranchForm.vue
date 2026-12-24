@@ -7,7 +7,7 @@
           <TextField
             bare
             class="min-w-0 flex-1 text-sm font-medium"
-            :label="`Name of branch ${index + 1}`"
+            :label="`Branch ${index + 1} name`"
             hide-label
             :placeholder="branchName({}, index)"
             :model-value="branch.label ?? ''"
@@ -19,16 +19,16 @@
       </section>
     </template>
   </ReorderList>
-  <Button size="sm" :icon="Plus" class="self-start" @click="add">Add a branch</Button>
+  <Button size="sm" :icon="Plus" class="self-start" @click="add">Add branch</Button>
   <Switch
-    label="Otherwise, do something else"
-    hint="Steps for when none of the branches is taken. Without them the flow goes on after it"
+    label="Add an “Otherwise” branch"
+    hint="Its steps run when no other branch is taken. Without it, the flow continues with the next step"
     :model-value="step.else !== undefined"
     @update:model-value="patch(step.id, { else: $event ? [] : undefined, elseLabel: undefined })"
   />
   <TextField
     v-if="step.else"
-    label="What that is called"
+    label="Name of that branch"
     :placeholder="elseName({})"
     :model-value="step.elseLabel ?? ''"
     @update:model-value="patch(step.id, { elseLabel: $event || undefined }, 'else')"
