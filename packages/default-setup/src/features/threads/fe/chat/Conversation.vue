@@ -36,7 +36,11 @@
         <p v-if="activity" class="flex items-center gap-2 px-2 pb-3 text-sm text-fg-subtle"><Spinner size="sm" /> {{ activity }}</p>
       </div>
     </div>
-    <div class="pointer-events-none absolute bottom-0 left-0 right-4 h-10 bg-gradient-to-b from-surface/0 to-surface" />
+    <!-- What goes on below fades out. At the end nothing does, and the buttons of the last message stand there -->
+    <div
+      class="pointer-events-none absolute bottom-0 left-0 right-4 h-10 bg-gradient-to-b from-surface/0 to-surface transition-opacity"
+      :class="isAtEnd && 'opacity-0'"
+    />
     <ScrollToBottomFob :visible="!isAtEnd && messages.length > 0" @click="toEnd('smooth')" />
   </div>
 </template>

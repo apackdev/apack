@@ -36,9 +36,10 @@
     <!-- Hidden and not left out where something else stands for it: its text is drawn once, into this very place -->
     <div v-show="!isMarker && !isFolded && message.sender !== 'system'" class="group min-w-0 max-w-full">
       <div class="relative">
+        <!-- Over the edge between two messages, where neither has text, and over the line that says what one took -->
         <MessageToolbar
           class="pointer-events-none absolute -right-4 z-panel opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 group-has-[:focus-visible]:pointer-events-auto group-has-[:focus-visible]:opacity-100"
-          :class="message.took ? '-bottom-1' : '-bottom-3'"
+          :class="message.took ? '-bottom-7' : '-bottom-5'"
           :message="message"
           :thread-id="threadId"
           :is-tail="isTail"
