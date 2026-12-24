@@ -82,10 +82,9 @@
         <InspectionPanel
           v-if="canShowPanel && shell.data.panelSizes.inspectionWidth > 0 && !isOnboarding"
           :style="{ width: `${shell.data.panelSizes.inspectionWidth}px` }"
-          :label="`${activeSurface.panel ? activeSurface.label : fallbackSurface?.label} side panel`"
+          :label="`${activeSurface.label} side panel`"
         >
-          <SurfacePane v-if="activeSurface.panel" :surface="activeSurface" area="panel" />
-          <SurfacePane v-else-if="fallbackShown && fallbackSurface" :surface="fallbackSurface" area="panel" />
+          <SurfacePane :surface="activeSurface" area="panel" />
         </InspectionPanel>
       </div>
     </div>
@@ -93,9 +92,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onScopeDispose, shallowRef, useTemplateRef, watch } from 'vue';
+import { computed, useTemplateRef } from 'vue';
 import { within } from '@apackdev/state';
-import { CircleHelp, Settings as SettingsIcon, ExternalLink, PanelRight, PanelTop, Terminal } from 'lucide-vue-next';
+import { CircleHelp, Settings as SettingsIcon, ExternalLink, PanelRight, PanelTop } from 'lucide-vue-next';
 import Toolbar from '@/views/layout/Toolbar.vue';
 import { popOut } from '@/views/layout/popout';
 import { useSurfaceNavigation } from '@/views/layout/surface-navigation';
@@ -138,31 +137,6 @@ const defaultSurface = computed(() => {
   return applicationState.surface(id) ?? null;
 });
 
-/** The surface offering its panel for surfaces without one (`fallbackPanel`), which says itself when it shows */
-const fallbackSurface = computed(() => {
-  void shell.value.data.surfaceIds;
-  void shell.value.data.surfaceGenerations;
-  return applicationState.surfaces().find((p) => p.fallbackPanel && p.panel);
-});
-const fallbackState = shallowRef<{ readonly at: string; readonly data: unknown } | undefined>(undefined);
-const readFallback = () => {
-  const surface = fallbackSurface.value;
-  if (!surface) {
-    fallbackState.value = undefined;
-    return;
-  }
-  const snap = applicationState.system.read({ ref: surface.id }) as { at?: string; data?: unknown } | undefined;
-  fallbackState.value = snap ? { at: snap.at ?? '', data: snap.data } : undefined;
-};
-watch(() => fallbackSurface.value?.id, readFallback, { immediate: true, flush: 'sync' });
-onScopeDispose(
-  applicationState.system.subscribe((changed) => {
-    const id = fallbackSurface.value?.id;
-    if (id && changed.includes(id)) readFallback();
-  }),
-);
-const fallbackShown = computed(() => !!fallbackState.value && !!fallbackSurface.value?.fallbackPanel?.isShown(fallbackState.value));
-
 // The default pack's canvas when the default toggle is on, and the open surface's otherwise. `defaultSurface`
 // is null until a pack claims it, which is every window's first moment, so the open surface is the fallback
 const canvasSurface = computed(() => (shell.value.data.defaultToggles.canvas ? defaultSurface.value : null) ?? activeSurface.value);
@@ -170,7 +144,7 @@ const trail = useSurfaceTrail(canvasSurface);
 
 const currentSurfaceId = computed(() => canvasSurface.value.id);
 
-const canShowPanel = computed(() => fallbackShown.value || !!activeSurface.value.panel);
+const canShowPanel = computed(() => !!activeSurface.value.panel);
 const isPanelOpen = computed(() => shell.value.data.panelSizes.inspectionWidth > 0);
 
 const allMenuItems = computed<HeaderMenuItem[]>(() => {
@@ -206,16 +180,6 @@ const allMenuItems = computed<HeaderMenuItem[]>(() => {
           },
         ]
       : []),
-    ...(fallbackSurface.value
-      ? [
-          {
-            label: fallbackSurface.value.fallbackPanel!.label,
-            icon: Terminal,
-            event: { type: 'APP_TOGGLE_FALLBACK_PANEL' },
-            isActive: fallbackShown.value,
-          },
-        ]
-      : []),
   ];
 
   return [...surfaceItems, ...defaultItems];
@@ -236,12 +200,6 @@ const handleMenuAction = (event: ContextMenuItem['event']) => {
   // assumed: without this a menu item declaring no `text` would copy the string "undefined".
   if (event.type === 'APP_COPY_TO_CLIPBOARD' && typeof event.text === 'string') {
     navigator.clipboard.writeText(event.text);
-    return;
-  }
-
-  if (event.type === 'APP_TOGGLE_FALLBACK_PANEL') {
-    const surface = fallbackSurface.value;
-    if (surface?.fallbackPanel) applicationState.sendToSurface(surface.id, surface.fallbackPanel.toggle);
     return;
   }
 

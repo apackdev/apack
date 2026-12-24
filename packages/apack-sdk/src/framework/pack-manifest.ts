@@ -34,7 +34,6 @@ export interface SurfaceManifest
   readonly panel?: true;
   readonly chat?: true;
   readonly chrome?: true;
-  readonly fallbackPanel?: Omit<NonNullable<MachineSurface['fallbackPanel']>, 'isShown'>;
   /** The entity types it opens */
   readonly opens?: readonly string[];
 }

@@ -304,6 +304,7 @@ describe('what is wrong', () => {
   it.each<[string, JsonSchema, unknown, string[]]>([
     ['a text that is needed', { type: 'string' }, '', ['Enter a value']],
     ['one of blanks', { type: 'string' }, '  ', ['Enter a value']],
+    ['one that is offered some', { type: 'string', examples: ['Thread'] }, '', ['Choose a value']],
     ['a short one', { type: 'string', minLength: 3 }, 'ab', ['Enter at least 3 characters']],
     ['one in another form', { type: 'string', pattern: '^[a-z]+$', 'x-placeholder': 'main' }, 'A 1', ['Enter a value like main']],
     ['a number that isn’t there', { type: 'number' }, undefined, ['Enter a number']],

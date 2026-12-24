@@ -2,7 +2,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { PACK_FILE } from '@apackdev/pack-format';
-import type { EditorLanguage, FilePath, Pack, PackBuildSettings } from '@apackdev/sdk/define';
+import type { EditorLanguage, FilePath, Pack, PackBuildSettings, ScriptDefinition } from '@apackdev/sdk/define';
 import { describePack, frontendModulesOf, PackDefinitionError, type HelpDocument, type PackManifest } from '@apackdev/sdk/framework';
 import type { PackContent } from '../content-compiler.ts';
 import { compileHelp } from '../help.ts';
@@ -15,7 +15,7 @@ import { frontendModules } from './frontend.ts';
 import { listPack } from './listing.ts';
 import { machinesOf } from './machines.ts';
 import { packPath } from './paths.ts';
-import { asWritten, scriptProblems } from './scripts.ts';
+import { asLoaded, asWritten, scriptProblems, type SourcePlace } from './scripts.ts';
 
 export interface PackDescription {
   readonly manifest: PackManifest;
@@ -47,10 +47,18 @@ export interface DescribedPack extends PackDescription {
 /**
  * Describes the pack at `root` and holds what it says against the files there. Throws what has to change before it can be
  * built: all that is wrong with the definition and its files in one error, and of one that is right what the database
- * wouldn't take.
+ * wouldn't take. `writtenAt` says where the pack's source has a function of the bundle it was loaded from.
  */
-export function describePackSource(root: string, pack: Pack): DescribedPack {
-  assertWhole(pack);
+export function describePackSource(
+  root: string,
+  loaded: Pack,
+  writtenAt: (run: ScriptDefinition['run']) => SourcePlace | undefined,
+): DescribedPack {
+  assertWhole(loaded);
+  const pack = withScripts(loaded, (script) => {
+    const place = writtenAt(script.run);
+    return place ? asWritten(script, place) : script;
+  });
   const modules = frontendModulesOf(pack);
   const described = describe(root, pack, definitionProblems(root, pack, modules));
   const { manifest } = described;
@@ -76,8 +84,13 @@ export function describePackSource(root: string, pack: Pack): DescribedPack {
  */
 export function describeImportedPack(root: string, pack: Pack): PackDescription {
   assertWhole(pack);
-  return describe(root, { ...pack, file: path.join(root, PACK_FILE) }, []);
+  return describe(root, { ...withScripts(pack, asLoaded), file: path.join(root, PACK_FILE) }, []);
 }
+
+const withScripts = (pack: Pack, as: (script: ScriptDefinition) => ScriptDefinition): Pack => ({
+  ...pack,
+  definition: { ...pack.definition, scripts: pack.definition.scripts?.map(as) },
+});
 
 const mapValues = <T, U>(of: Readonly<Record<string, T>>, make: (value: T) => U): Record<string, U> =>
   Object.fromEntries(Object.entries(of).map(([name, value]) => [name, make(value)]));
@@ -88,8 +101,7 @@ function assertWhole(pack: Pack): void {
   if (holes.length > 0) throw new PackDefinitionError(pack.definition.id, holes);
 }
 
-function describe(root: string, loaded: Pack, problems: readonly string[]): PackDescription {
-  const pack: Pack = { ...loaded, definition: { ...loaded.definition, scripts: loaded.definition.scripts?.map(asWritten) } };
+function describe(root: string, pack: Pack, problems: readonly string[]): PackDescription {
   const { version, license } = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')) as Record<string, string | undefined>;
   const { help, documents } = pack.definition;
   const folder = help && packPath(root, pack, help);

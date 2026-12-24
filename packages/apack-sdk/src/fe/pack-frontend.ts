@@ -8,7 +8,7 @@ import type { SurfaceChrome } from './chrome.ts';
 import type { PackFEFeature, PackFERegistration } from './pack-fe-registration.ts';
 import { pageSurface } from './page-surface.ts';
 import type { ReferenceBindings } from './reference-types.ts';
-import type { Surface, SurfaceDefinition } from './surface.ts';
+import type { SurfaceDefinition } from './surface.ts';
 import type { TextEditorExtensions } from './text-editor-extensions.ts';
 
 /** What a pack's frontend bundle exports by default */
@@ -35,7 +35,6 @@ interface FeatureModules {
     readonly panel?: Component;
     readonly chat?: Component;
     readonly chrome?: SurfaceChrome<never>;
-    readonly fallbackPanel?: { readonly isShown?: NonNullable<Surface['fallbackPanel']>['isShown'] };
   };
   readonly settings?: SettingsModules;
   readonly references?: {
@@ -138,7 +137,7 @@ function surfaceRegistration(
   has: Has,
   icon: Icon,
 ): SurfaceDefinition {
-  const { label, isPinned, options, opens, fallbackPanel } = declared;
+  const { label, isPinned, options, opens } = declared;
   const shared = { label, icon: icon(declared.icon), ...(isPinned !== undefined && { isPinned }), ...(options && { options }) };
   if (declared.page) return { ...shared, ...pageSurface({ ref, label, page: has(modules.page, 'surface', 'page'), opens }) };
   const canvas = has(modules.canvas, 'surface', 'canvas') as Component | Record<string, Component>;
@@ -152,9 +151,6 @@ function surfaceRegistration(
     ...(declared.panel && { panel: has(modules.panel, 'surface', 'panel') }),
     ...(declared.chat && { chat: has(modules.chat, 'surface', 'chat') }),
     ...(declared.chrome && { chrome: has(modules.chrome, 'surface', 'chrome') }),
-    ...(fallbackPanel && {
-      fallbackPanel: { ...fallbackPanel, isShown: has(modules.fallbackPanel?.isShown, 'surface', 'fallbackPanel', 'isShown') },
-    }),
   };
 }
 
