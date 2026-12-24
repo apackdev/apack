@@ -1,7 +1,7 @@
 import type { AppSettings } from './app-settings.ts';
 
 /** Object fields are addressable; arrays are replaced as a whole. */
-export type SettingsPath<T, Depth extends unknown[] = []> = Depth['length'] extends 6
+type SettingsPath<T, Depth extends unknown[] = []> = Depth['length'] extends 6
   ? never
   : {
       [K in keyof T & string]:
@@ -22,7 +22,7 @@ export type SettingUpdate<T = unknown> = (unknown extends T
       : never
     : never) & { condition?: SettingsWriteCondition };
 
-export type SettingsValue<T, P extends readonly string[]> = P extends readonly [infer K, ...infer Rest]
+type SettingsValue<T, P extends readonly string[]> = P extends readonly [infer K, ...infer Rest]
   ? K extends keyof NonNullable<T>
     ? Rest extends readonly string[]
       ? Rest extends []
@@ -93,7 +93,7 @@ export interface SettingsProblem {
 }
 
 /** A recovery action names the settings revision it was shown. */
-export interface SettingsRecoveryVersion {
+interface SettingsRecoveryVersion {
   runId: string;
   revision: number;
 }

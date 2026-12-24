@@ -495,7 +495,6 @@ export async function fill(app: AppDriver, page: Page): Promise<LookData> {
     const outcome = await set(settingsOf('agents'), ['agents'], value);
     if (!outcome.ok) throw new Error(outcome.failure.message);
   }
-  await add('the sections of source control', () => set(settingsOf('code'), ['showWorktrees'], true));
   const show = (checkout: 'project' | 'merge') =>
     app.send('default-setup/code', { type: 'SET_BASE_DIRECTORY', path: checkout === 'project' ? project : other });
   await add('the folder', () => show('project'));

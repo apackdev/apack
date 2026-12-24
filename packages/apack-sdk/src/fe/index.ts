@@ -54,9 +54,7 @@ export {
   type TextEditorExtensionsBinding,
 } from './text-editor-extensions.ts';
 
-export { default, default as breadcrumb, breadcrumbWithParams, breadcrumbList, staticBreadcrumbList } from './breadcrumb.ts';
-export { safeEvents, safeEvents as feSafeEvents, type ExtractEvent } from './safe-events.ts';
-export { contextMenu, contextMenuFn, type ContextMenuItem, type ContextMenuMeta } from './context-menu.ts';
+export type { ContextMenuItem } from './context-menu.ts';
 export { createNavHistory, pushNavHistory, goBack, goForward, canGoBack, canGoForward, type NavHistory } from './nav-history.ts';
 export { getNextAvailableColor, ALL_COLORS, type TabGroupColor } from './tab-groups.ts';
 export type { TrailClickEvent } from './route-trailer.ts';
@@ -67,11 +65,9 @@ export { terminalViews, type TerminalViewStream } from './terminal-views.ts';
 export { useSavedSetting, useSettingsDraft } from './settings-draft.ts';
 export {
   untypedUseSettings,
-  useFeatureSettings,
   useSettingsSave,
   useSettingsStatus,
   useAppSettings,
-  usePackSettings,
   type FeSettingsHandle,
   type ReadonlyFeSettingsHandle,
   type SettingsPort,

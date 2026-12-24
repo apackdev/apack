@@ -189,7 +189,7 @@ export type ShellEvent =
   | { type: 'SELECT_SURFACE_BY_SHELL'; surface: string }
   | { type: 'SURFACE_DECLARATIONS_CHANGED' }
   | { type: 'SELECT_SURFACE'; surface: string; historyIndex?: number }
-  | { type: 'OPEN_SURFACE'; surface: string; events: SurfaceEvent[]; entityToken?: string }
+  | { type: 'OPEN_SURFACE'; surface: string; events?: SurfaceEvent[]; entityToken?: string }
   | { type: 'SEND_TO_SURFACE'; surface: string; events: SurfaceEvent[]; by?: string }
   /** Hands an opened surface its events, once the shell has selected it */
   | { type: 'DELIVER_SURFACE_EVENTS'; surface: string; events: SurfaceEvent[]; entityToken?: string }

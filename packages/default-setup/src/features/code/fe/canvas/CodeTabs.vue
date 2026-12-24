@@ -94,7 +94,7 @@ function menuOfFile(path: string): MenuItem[] {
       label: 'File history',
       icon: History,
       run: () => {
-        sendHistory({ type: 'SHOW_FILE_HISTORY', path: named });
+        sendHistory({ type: 'SHOW_FILE', path: named });
         send({ type: 'SELECT_PANEL', panel: 'commit' });
       },
     },

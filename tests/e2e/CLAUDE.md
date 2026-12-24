@@ -2,11 +2,10 @@
 
 Read [the test placement guide](../README.md) for ownership and commands. This suite contains real
 Electron checks: `smoke/` is the app gate, `ui/` checks rendered behavior, and `app-integration/` checks
-real process boundaries. The chain gates on all three: `smoke/` as `test:smoke`, the rest as `test:e2e` after
-it. One-off driving belongs in `drive/`.
+real process boundaries. The chain gates on all three as one step, `test:e2e`. One-off driving belongs in `drive/`.
 
 Run the affected spec with `npm run test:e2e -- ui/<spec>` or
-`npm run test:e2e -- app-integration/<spec>`. Tests use the built app; rebuild the affected output first.
+`npm run test:e2e -- app-integration/<spec>`. Either builds what has changed of the app first.
 
 - Never kill processes by broad pattern; stop only a process owned by the current run.
 - Tests use isolated profiles and run alongside developer apps. Do not close those apps.
@@ -140,18 +139,9 @@ separate explanations for one such bug were argued from the source and both were
 
 ### The app under test is built, not source
 
-This is the thing that wastes a cycle. `npm run test:e2e` runs `packages:ensure` and then Playwright — it does
-**not** rebuild the app. Electron launches built output, so an edit to backend source is not in the run
-unless you rebuild first:
-
-| You edited | Rebuild with |
-|---|---|
-| `packages/apack-host/src/**`, `packages/apack-sdk/src/**`, `packages/server/src/**` | `npm run build:server` (bundles them into the API) |
-| `packages/renderer/src/**` | `npm run build -w @app/renderer` |
-| `packages/main/src/**`, `packages/preload/src/**` | `npm run build -w @app/main`, `-w @app/preload` |
-| a built-in pack (`packages/default-setup/**`) | `npm run build:default-setup` |
-
-A first instrumented run that prints nothing usually means this, not that the line wasn't reached.
+Electron launches built output. `npm run test:e2e` builds what has changed first (`npm run build:app`), so an edit is in
+the run. `npx playwright test` builds nothing and runs what it finds: an instrumented run of it that prints nothing
+usually means that, not that the line wasn't reached.
 
 ### Getting output back
 
@@ -166,7 +156,7 @@ console.error(`[DROPDBG] t=${Date.now()} surface=${surfaceId} keys=[${[...map.ke
 ```
 
 ```bash
-npm run build:server && DEBUG_E2E=1 npm run test:e2e -- tests/e2e/app-integration/surface-sends.spec.ts --grep "reloaded pack" \
+DEBUG_E2E=1 npm run test:e2e -- tests/e2e/app-integration/surface-sends.spec.ts --grep "reloaded pack" \
   2>&1 | grep -oE "\[DROPDBG\] t=[0-9]+ .*" | head -20
 ```
 

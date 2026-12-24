@@ -7,7 +7,6 @@ export * from './pure.ts';
 
 // --- Paths (direct) ---
 export {
-  getUserDataPath,
   _getLmdbPath,
   _getRunHistoryPath,
   _getSecretsFilePath,
@@ -25,10 +24,10 @@ export { extractMediaRefs, resolveMedia, readMediaBuffer, storeMedia, copyMediaB
 export type { MediaRef, ResolvedMedia } from './media.ts';
 
 // --- Export utilities (direct) ---
-export { writeExportJson, stripInternalFields } from './export.ts';
+export { writeExportJson } from './export.ts';
 
 // --- Content (direct) ---
-export { importCompiledContent, loadJSON, selectsAll, filterBySelection, registeredContentKeys, applyRecord } from './apply.ts';
+export { importCompiledContent, loadJSON, selectsAll, registeredContentKeys, applyRecord } from './apply.ts';
 export type {
   ApplyResult,
   ImportResult,

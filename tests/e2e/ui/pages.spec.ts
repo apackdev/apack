@@ -64,6 +64,7 @@ test('a page outlives the app, moves under another, comes back from the trash, a
 
     // How many rows there are decides nothing about the window's height. Where it does, all of them are laid out again for each
     // letter typed beside them
+    await expect(canvasOf(page)).toBeVisible();
     const canvas = await canvasOf(page).boundingBox();
     await driver.ask(PAGES, 'addPages', { files: Array.from({ length: 100 }, (_, at) => ({ name: `Page ${at}.md`, text: '' })) });
     await expect(rowOf(page, 'Page 99')).toBeAttached();

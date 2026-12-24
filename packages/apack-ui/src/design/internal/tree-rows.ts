@@ -34,7 +34,7 @@ export interface TreeRow<T> {
   note: 'loading' | 'empty' | 'problem' | undefined;
 }
 
-export const isBranch = (node: TreeNode): boolean => node.children !== undefined || node.isBranch === true;
+const isBranch = (node: TreeNode): boolean => node.children !== undefined || node.isBranch === true;
 
 /** The rows a tree shows from top to bottom: every node whose branches above it are all open */
 export function shownRows<T>(nodes: readonly TreeNode<T>[], open: ReadonlySet<string>): TreeRow<T>[] {

@@ -40,10 +40,6 @@ export class SpeechHelperProcess {
     return findHelper() !== undefined;
   }
 
-  isRunning(): boolean {
-    return this.#child !== undefined;
-  }
-
   /** Settles once the helper takes commands, starting it when it isn't running */
   ready(): Promise<void> {
     if (!this.#child) this.#ready = this.#start();

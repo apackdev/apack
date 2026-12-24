@@ -116,7 +116,4 @@ export const settings = {
       default: [],
     },
   ),
-  showStashes: bool({ label: 'Show stashes', default: true }),
-  showCommits: bool({ label: 'Show commits', default: true }),
-  showWorktrees: bool({ label: 'Show worktrees', default: false }),
 };
