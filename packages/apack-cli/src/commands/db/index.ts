@@ -24,7 +24,7 @@ const COMMANDS: Record<string, { run: (args: string[], io: DbIo) => Promise<void
   'clear-settings': { run: dbClearSettings, usage: CLEAR_SETTINGS_USAGE },
 };
 
-export const DB_USAGE = `
+const DB_USAGE = `
 Usage: apack db <command> [options]
 
 The app's database. While apack runs on the data dir, exec and repl --write route through the running app's local

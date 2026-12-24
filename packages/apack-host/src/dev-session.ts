@@ -29,7 +29,7 @@ import { writePrivateFile } from './private-file.ts';
 import { recordIsStale } from './process-liveness.ts';
 
 /** Who started the app, which is the whole of what decides whether another tool may take it. */
-export const SESSION_STARTERS = ['dev', 'drive'] as const;
+const SESSION_STARTERS = ['dev', 'drive'] as const;
 export type SessionStarter = (typeof SESSION_STARTERS)[number];
 
 /**

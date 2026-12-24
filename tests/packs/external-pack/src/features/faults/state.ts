@@ -1,3 +1,3 @@
-import { state } from '#generated/state.ts';
+import { state } from '#generated/fe.ts';
 
 export default state()({});

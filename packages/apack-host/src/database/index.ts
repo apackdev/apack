@@ -10,7 +10,6 @@ export {
   type DatabaseStoreOptions,
 } from './open.ts';
 export { readInstalledSchema, type DatabaseSchema, type InstalledSchema, type SchemaContext } from './schema.ts';
-export { findAppDataPaths } from './layout.ts';
 export { findRunningApp, publishRunningApp, appLockFile, type RunningApp } from './running.ts';
 export { assertNoDatabaseWriter, findDatabaseWriter, holdDatabaseWriteLock, type DatabaseWriteLock } from './write-lock.ts';
 

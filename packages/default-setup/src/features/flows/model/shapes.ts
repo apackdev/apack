@@ -115,7 +115,7 @@ export function findPath(paths: readonly PathOption[], path: string): PathOption
 }
 
 /** The shape that one value shows */
-export function shapeOf(value: unknown): ParamSchema {
+function shapeOf(value: unknown): ParamSchema {
   if (Array.isArray(value)) return { type: 'array', items: shapeOf(value[0]) };
   if (isPlainObject(value)) {
     return { type: 'object', properties: Object.fromEntries(Object.entries(value).map(([name, part]) => [name, shapeOf(part)])) };

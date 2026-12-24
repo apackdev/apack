@@ -15,7 +15,7 @@ export interface ReportErrorInput {
   source?: string;
   title?: string;
   /**
-   * The verb that was attempted: `setPackEnabled`, `broadcast`, `tell`. A reader picks out one kind of report by it, as
+   * The verb that was attempted: `refresh`, `broadcast`, `tell`. A reader picks out one kind of report by it, as
    * the end-to-end fixture does to fail a test on a dropped send, so one verb is always written the same.
    */
   operation?: string;

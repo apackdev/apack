@@ -25,7 +25,7 @@ function serviceOf(source: string): Record<string, () => unknown> {
 }
 
 it.each([
-  ["require('@apackdev/sdk/cron').cronToHuman('0 * * * *')", expect.any(String)],
+  ["require('@apackdev/sdk/cron').validateCronExpression('61 * * * *')", expect.any(String)],
   ["require('@apackdev/sdk/utils/compare-versions').compareVersions('1.1.0', '1.0.0')", 1],
   ["typeof require('@apackdev/sdk/logger').createLogger", 'function'],
 ])('has %s from the app, long after it was loaded', (call, answer) => {

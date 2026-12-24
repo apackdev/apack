@@ -115,8 +115,9 @@ jobs:
         run: node scripts/with-source.mjs tsx tests/acceptance/pack-dev/test-pack-dev.ts
       - name: Real LMDB import and rollback
         if: ${{ !cancelled() && inputs.suite == 'all' && steps.preparation.outcome == 'success' }}
-        working-directory: packages/apack-host
-        run: node ../../scripts/with-source.mjs node ../../node_modules/vitest/vitest.mjs run tests/backup/import.spec.ts --maxWorkers 2
+        run: >-
+          node scripts/with-source.mjs node node_modules/vitest/vitest.mjs run
+          --project '@apackdev/host' packages/apack-host/tests/backup/import.spec.ts --maxWorkers=2
       - name: Retain app evidence
         if: always()
         uses: actions/upload-artifact@v6

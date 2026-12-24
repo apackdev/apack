@@ -11,4 +11,3 @@ export { packValidation, type PackDiagnostic, type PackValidation, type SkippedP
 
 // What it ships as content
 export { compileContent, type CompileContentOptions, type ContentToCompile, type PackContent } from './content-compiler.ts';
-export { compileBuiltinFormat } from './content/format.ts';

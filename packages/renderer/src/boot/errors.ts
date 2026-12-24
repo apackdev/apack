@@ -4,7 +4,7 @@
 import { installMonacoErrorFilters, isRecoverableMonacoError } from '@apackdev/ui/monaco/errors';
 
 /** A thrown value as the log takes it: an Error's message and stack, a string as itself, anything else as JSON */
-export function serializeRendererError(error: unknown): { message: string; stack?: string; meta?: unknown } {
+function serializeRendererError(error: unknown): { message: string; stack?: string; meta?: unknown } {
   if (error instanceof Error) {
     return { message: error.message || error.toString(), stack: error.stack };
   }

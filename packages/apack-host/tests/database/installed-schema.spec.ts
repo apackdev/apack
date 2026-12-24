@@ -65,7 +65,6 @@ it('holds the rows of a pack’s entities to what the app holds them to', () => 
   expect(schema.entities.Memo).toBe('Memo');
   expect(schema.getRowRules?.('Memo')).toMatchObject({ required: ['stars', 'title'], shortCode: 'MEM', indexes: ['stars'] });
   expect(schema.getRowRules?.('Unknown')).toBeUndefined();
-  expect(['MEM-4', 'XYZ-4'].map(schema.entityTypeOfShortCode)).toEqual(['Memo', undefined]);
 });
 
 // `--schema-from` names a place, so one flag covers every pack behind it: a manifest, a pack's folder, or a folder of packs

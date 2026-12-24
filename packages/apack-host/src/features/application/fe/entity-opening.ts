@@ -13,7 +13,7 @@ import {
 import type { SurfaceFrontendBinding } from '../../../fe/pack-store.ts';
 import type { ShellClient } from '../../../fe/client.ts';
 
-export const ENTITY_OPENING_ID = 'entity-opening';
+const ENTITY_OPENING_ID = 'entity-opening';
 
 /** What a person is told while the window has no connection */
 export const NOT_CONNECTED = "apack isn't connected to its backend.";
@@ -97,10 +97,7 @@ function destinationDetail(selection: EntityDestination): string {
   }
 }
 
-export function destinationProblem(
-  options: Pick<EntityOpeningOptions, 'catalog' | 'bindings'>,
-  request: EntityOpenRequest,
-): string | undefined {
+function destinationProblem(options: Pick<EntityOpeningOptions, 'catalog' | 'bindings'>, request: EntityOpenRequest): string | undefined {
   const selection = findEntityDestination(options.catalog, entityTypeOf(request.id));
   if (selection.status !== 'declared') return destinationDetail(selection);
   if (!request.target) return undefined;

@@ -86,11 +86,7 @@ export function socketPath(platform: NodeJS.Platform = process.platform, dataDir
  * Where the socket in front of a terminal target is (`broker/relay.ts`): beside the app's own broker's,
  * named by the target's key.
  */
-export function relaySocketPath(
-  key: string,
-  platform: NodeJS.Platform = process.platform,
-  dataDir = resolveAppEnvironment().userDataDir,
-): string {
+function relaySocketPath(key: string, platform: NodeJS.Platform = process.platform, dataDir = resolveAppEnvironment().userDataDir): string {
   const own = socketPath(platform, dataDir);
   if (platform === 'win32') return `${own}-r-${key}`;
   // Longer than the broker's own name, so held to the same limit for itself
@@ -323,7 +319,7 @@ function rgb(color: TerminalColor): [number, number, number] {
 }
 
 /** A session's colours as the broker takes them */
-export function brokerColors(colors: TerminalColors): BrokerColors {
+function brokerColors(colors: TerminalColors): BrokerColors {
   return {
     foreground: rgb(colors.foreground),
     background: rgb(colors.background),

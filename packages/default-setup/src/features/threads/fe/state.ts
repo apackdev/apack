@@ -12,7 +12,7 @@ import {
   type SurfaceLifecycleEvent,
   type TrailClickEvent,
 } from '@apackdev/sdk/fe';
-import { state, type PackNet } from '#generated/state.ts';
+import { state, type PackNet } from '#generated/fe.ts';
 import type { ChatStart, ThreadsSettings } from '../be/types.ts';
 import type { ThreadRow } from '#features/threads/be/thread-list.ts';
 import type { OutgoingThreadsEvents } from '#features/threads/be/types.ts';

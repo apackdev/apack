@@ -20,7 +20,7 @@ function sleepSync(ms: number): void {
 }
 
 /** `fs.renameSync`, retried while Windows reports the file briefly held by another process */
-export function renameRetrying(from: string, to: string): void {
+function renameRetrying(from: string, to: string): void {
   for (let attempt = 1; ; attempt++) {
     try {
       fs.renameSync(from, to);

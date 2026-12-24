@@ -136,7 +136,7 @@ export async function openablePathProblem(filePath: string): Promise<string | un
  * started, a folder that holds everything the person has, and what the app keeps. A link is judged by where it stands,
  * since the trash takes it and leaves what it leads to.
  */
-export async function trashablePathProblem(filePath: string): Promise<string | undefined> {
+async function trashablePathProblem(filePath: string): Promise<string | undefined> {
   if (!path.isAbsolute(filePath)) return 'it is not a full path';
   const file = await placeOf(path.resolve(filePath)).catch(() => undefined);
   if (file === undefined) return 'there is no such file';

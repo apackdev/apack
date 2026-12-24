@@ -2,7 +2,6 @@
 // checked against while the app runs.
 import type { EARS } from '@elmdb/ears';
 import type { HelpTarget } from '../framework/pack-help.ts';
-import type { NormalizeAsks } from './ask.ts';
 import { eventTypes } from './event-types.ts';
 
 /** A surface's feature had its settings changed: as they now apply. Its system hears it too, with what changed */
@@ -41,9 +40,6 @@ export type HostSurfaceEvents = {
 
 /** What the host's systems are asked by pack code, by ref: nothing yet */
 export type HostSystemAsks = {};
-
-/** Normalized asks for a host system ref, `{}` when that host system declares none. */
-export type HostSystemAsksOf<K extends string> = K extends keyof HostSystemAsks ? NormalizeAsks<HostSystemAsks[K]> : {};
 
 /** What the host's systems are told by pack code, by ref */
 export type HostSystemEvents = {

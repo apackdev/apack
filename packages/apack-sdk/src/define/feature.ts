@@ -303,7 +303,7 @@ type InternalEventsOf<C> = C extends { internal: infer Events extends { type: st
 // No parameter here is constrained, and none is indexed before it is matched: either would have TypeScript work out every
 // feature of a pack to check one name, and two features that use each other would then have no type at all.
 
-type SystemAsks<M> = M extends State<infer _S, infer _E, infer A, infer _G> ? A : {};
+type AnswersOf<M> = M extends State<infer _S, infer _E, infer A, infer _G> ? A : {};
 /** What was given, or nothing: where none was, TypeScript infers the constraint, which has every name */
 type Given<T> = string extends keyof T ? {} : T;
 
@@ -315,8 +315,11 @@ export type SettingsOf<F> = Held<SettingFieldsOf<F>>;
 
 /** What a feature can be asked, by name: its commands, and what its system answers */
 export type FeatureAsks<F> = [F] extends [Feature<infer _E, infer _S, infer _V, infer C, infer M, infer _X>]
-  ? Simplify<SystemAsks<M> & { [N in keyof Given<C>]: CommandAsk<Given<C>[N]> }>
+  ? Simplify<AnswersOf<M> & { [N in keyof Given<C>]: CommandAsk<Given<C>[N]> }>
   : never;
+
+/** What a feature's system answers, by name, which leaves its commands out: no machine answers those */
+export type SystemAsks<F> = [F] extends [Feature<infer _E, infer _S, infer _V, infer _C, infer M, infer _X>] ? AnswersOf<M> : never;
 
 /** The events a feature's system takes from others. Those the app sends every system are its alone to send */
 export type FeatureEvents<F> = [F] extends [Feature<infer _E, infer _S, infer _V, infer _C, infer M, infer _X>]

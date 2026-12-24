@@ -13,7 +13,7 @@ import { writePrivateRuntimeFile } from '../private-file.ts';
 import { recordIsStale } from '../process-liveness.ts';
 import type { AppEnv } from '@apackdev/sdk/env';
 
-export const API_RUNTIME_FILE_NAME = 'api-runtime.json';
+const API_RUNTIME_FILE_NAME = 'api-runtime.json';
 
 /**
  * macOS caps `AF_UNIX` `sockaddr_un.sun_path` at 104 bytes (including the NUL terminator).

@@ -77,11 +77,7 @@ export interface SystemContract {
 }
 
 /** The events a contract says the system's own children send it; nobody else's to send */
-export type ContractInternal<C> = C extends { internal: infer Events } ? Events : never;
-/** The events a contract says the system sends to surfaces */
-export type ContractOutgoing<C> = C extends { outgoing: infer Events } ? Events : never;
-/** A contract's context, `{}` when it declares none */
-export type ContractContext<C> = C extends { context: infer Context } ? Context : {};
+type ContractInternal<C> = C extends { internal: infer Events } ? Events : never;
 
 /**
  * Whether a backend system matches its feature's contract: `true`, or a sentence saying how they differ.

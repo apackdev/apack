@@ -85,7 +85,7 @@ function runBundle(root: string, file: string): Pack {
     exported = _withDefinitionFiles(definedIn, () => require(bundle) as { default?: Pack });
   } catch (error) {
     const at = error instanceof Error ? thrownAt(error, bundle, root, sourceOf) : undefined;
-    const where = at ? `${path.relative(root, at.file)}:${at.line}` : PACK_FILE;
+    const where = at ? `${path.relative(root, at.file).split(path.sep).join('/')}:${at.line}` : PACK_FILE;
     // Node says in lines of its own which files asked for a module that isn't there: here that is the bundle, which nobody wrote
     const [reason] = errorMessage(error).split('\nRequire stack:');
     throw new Error(

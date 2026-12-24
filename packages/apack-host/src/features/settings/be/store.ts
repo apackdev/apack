@@ -33,7 +33,6 @@ export interface SettingsStoreOptions {
   /** Omit only for a fixed catalog, such as a one-shot validator. */
   onCatalogChanged?: (listener: () => void) => () => void;
 }
-export type SettingsStore = ReturnType<typeof createSettingsStore>;
 
 export function createSettingsStore({ ears, catalog, onCatalogChanged }: SettingsStoreOptions) {
   const listeners = new Set<(change: SettingsChange) => void>();

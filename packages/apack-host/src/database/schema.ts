@@ -74,8 +74,6 @@ export interface InstalledSchema extends DatabaseSchema {
   getRowRules(type: string): RowRules | undefined;
   /** What a new row of a type starts with, in the fields that whoever creates it doesn't give */
   getRowDefaults(type: string): Readonly<Record<string, unknown>> | undefined;
-  /** The entity type a short code belongs to, from the installed packs' prefixes, as the app answers it */
-  entityTypeOfShortCode(code: string): string | undefined;
 }
 
 /** The directories and files of a data dir the schema is read from */

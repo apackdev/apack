@@ -1,12 +1,13 @@
 // The renderer's frontend binding: SDK frontend code reaches the backend and the application actor only through it
 import { afterEach, expect, it, vi } from 'vitest';
+import type { FeClock } from '@apackdev/sdk/fe';
 import type { PackManifest } from '@apackdev/sdk/framework';
 import { arrived, mainProcess } from '../transport/main-process.ts';
 
 const main = mainProcess();
 Object.assign(window, { electronAPI: main.bridge });
 
-const { bindRendererHost, disposeRendererRuntime, onRendererDispose, rendererClock } = await import('@/runtime');
+const { bindRendererHost, disposeRendererRuntime, onRendererDispose } = await import('@/runtime');
 const { windowCatalog } = await import('@/runtime/catalog');
 const { fePacks } = await import('@/runtime/packs');
 const { resolveName } = await import('@apackdev/sdk/ids');
@@ -107,67 +108,48 @@ it("tells and asks the backend over the window's connection", async () => {
   expect(await count).toEqual({ ok: true, value: 3 });
 });
 
-it('exposes one shared ClockController and runs dispose hooks before closing it with zero waiting timers', () => {
+/** Whether `clock` still takes something to run later */
+const isOpen = (clock: FeClock): boolean => {
+  try {
+    clock.after(60_000, () => {})();
+    return true;
+  } catch (error) {
+    expect(String(error)).toMatch(/closed/i);
+    return false;
+  }
+};
+
+it('gives the window one clock, and closes it after the hooks have run, the last registered first', () => {
   bindRendererHost(() => stateSystem as never);
-  const controller = rendererClock();
-  expect(controller).toBeDefined();
-  expect(hostClock()).toBe(controller!.clock);
-
+  const clock = hostClock()!;
   const order: string[] = [];
-  const cancelFirst = hostClock()!.after(60_000, () => {});
-  const cancelSecond = hostClock()!.after(60_000, () => {});
-  expect(controller!.waiting()).toBe(2);
-
-  onRendererDispose(() => {
-    order.push('first');
-    cancelFirst();
-    // Still open while teardown hooks run: another timer could still cancel cleanly before close
-    expect(controller!.waiting()).toBe(0);
-  });
-  onHostDispose(() => {
-    order.push('second');
-    cancelSecond();
-    expect(controller!.waiting()).toBe(1);
-  });
+  onRendererDispose(() => order.push(`first, ${isOpen(clock) ? 'open' : 'closed'}`));
+  onHostDispose(() => order.push(`second, ${isOpen(clock) ? 'open' : 'closed'}`));
 
   disposeRendererRuntime();
+  expect(order).toEqual(['second, open', 'first, open']);
+  expect(isOpen(clock)).toBe(false);
 
-  expect(order).toEqual(['second', 'first']);
-  expect(controller!.waiting()).toBe(0);
-  expect(rendererClock()).toBeUndefined();
-  expect(() => controller!.clock.after(10, () => {})).toThrowError(/closed/i);
-
-  // Idempotent on repeat teardown
+  // A second teardown finds nothing left to do
   expect(() => disposeRendererRuntime()).not.toThrow();
+  expect(order).toHaveLength(2);
 });
 
-it('tears down registered hooks before closing the shared clock on window pagehide', () => {
+it('does so when the window goes', () => {
   bindRendererHost(() => stateSystem as never);
-  const controller = rendererClock()!;
-  const cancel = hostClock()!.after(60_000, () => {});
-  let waitingAtCleanup = -1;
-
-  onHostDispose(() => {
-    cancel();
-    waitingAtCleanup = controller.waiting();
-  });
+  const clock = hostClock()!;
+  let atCleanup: boolean | undefined;
+  onHostDispose(() => (atCleanup = isOpen(clock)));
 
   window.dispatchEvent(new Event('pagehide'));
-
-  expect(waitingAtCleanup).toBe(0);
-  expect(controller.waiting()).toBe(0);
-  expect(rendererClock()).toBeUndefined();
-  expect(() => controller.clock.after(10, () => {})).toThrowError(/closed/i);
+  expect(atCleanup).toBe(true);
+  expect(isOpen(clock)).toBe(false);
 });
 
-it('runs remaining dispose hooks and closes the clock even when one hook throws', () => {
+it('runs the remaining hooks and closes the clock when one hook throws', () => {
   bindRendererHost(() => stateSystem as never);
-  const controller = rendererClock()!;
-  const cancel = hostClock()!.after(60_000, () => {});
-  const secondRan = vi.fn(() => {
-    cancel();
-  });
-
+  const clock = hostClock()!;
+  const secondRan = vi.fn();
   onHostDispose(secondRan);
   onHostDispose(() => {
     throw new Error('boom');
@@ -175,29 +157,29 @@ it('runs remaining dispose hooks and closes the clock even when one hook throws'
 
   expect(() => disposeRendererRuntime()).toThrow('boom');
   expect(secondRan).toHaveBeenCalledTimes(1);
-  expect(controller.waiting()).toBe(0);
-  expect(() => controller.clock.after(10, () => {})).toThrowError(/closed/i);
+  expect(isOpen(clock)).toBe(false);
 });
 
 it('keeps the active runtime intact if bindRendererHost is called twice, and still wires pagehide when re-binding after a throwing teardown', () => {
   bindRendererHost(() => stateSystem as never);
-  const firstController = rendererClock()!;
+  const first = hostClock()!;
   onHostDispose(() => {
     throw new Error('prior teardown failed');
   });
 
-  // Duplicate bind without unbind throws and leaves the first lifecycle running
+  // A second binding is refused, and the first one's clock stays the window's
   expect(() => bindRendererHost(() => stateSystem as never)).toThrow(/already bound/i);
-  expect(rendererClock()).toBe(firstController);
-  expect(() => firstController.clock.after(10, () => {})()).not.toThrow();
+  expect(hostClock()).toBe(first);
+  expect(isOpen(first)).toBe(true);
 
-  // After unbinding, re-binding still wires pagehide on the new lifecycle even when the previous teardown throws
+  // Once it is unbound a new one is taken, though the teardown of the one before throws
   unbindFeHost();
   expect(() => bindRendererHost(() => stateSystem as never)).toThrow('prior teardown failed');
-  const secondController = rendererClock()!;
-  expect(secondController).not.toBe(firstController);
-  expect(() => firstController.clock.after(10, () => {})).toThrowError(/closed/i);
+  const second = hostClock()!;
+  expect(second).not.toBe(first);
+  expect(isOpen(first)).toBe(false);
+  expect(isOpen(second)).toBe(true);
 
   window.dispatchEvent(new Event('pagehide'));
-  expect(() => secondController.clock.after(10, () => {})).toThrowError(/closed/i);
+  expect(isOpen(second)).toBe(false);
 });

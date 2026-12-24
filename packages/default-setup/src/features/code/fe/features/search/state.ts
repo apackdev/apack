@@ -1,4 +1,4 @@
-import { state } from '#generated/state.ts';
+import { state } from '#generated/fe.ts';
 import type { SearchResult } from '#features/code/be/types.ts';
 
 export interface CodeSearchData {

@@ -8,7 +8,7 @@
  */
 
 /** A source file's code, with block comments, line comments and nothing else removed */
-export function codeOf(source: string): string {
+function codeOf(source: string): string {
   return source
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .split('\n')
