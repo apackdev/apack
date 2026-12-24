@@ -100,10 +100,9 @@ const command = (id: number, text: string, outcome: CommandRecord['outcome'], mo
   outcome,
   ...more,
 });
-/** Has the shell mark these, which the view holds before it tells of them */
+/** Has the shell mark these, which is all that it has marked by then */
 async function marks(...commands: CommandRecord[]) {
-  lastView().commands = commands;
-  lastView().options.onCommands?.(commands);
+  lastView().reportCommands(...commands);
   await nextTick();
 }
 
@@ -279,6 +278,17 @@ describe('the commands that were run in a terminal', () => {
     expect(actions(rows()[0]!)).toEqual(['Copy output (off)', 'Run again (off)', 'Hide output (off)']);
     expect(actions(rows()[1]!)).toEqual(['Copy output', 'Run again', 'Hide output (off)']);
     expect(actions(rows()[6]!)).toEqual(['Copy output', 'Run again', 'Hide output']);
+  });
+
+  it('are listed as each comes, and say how it ended once it has', async () => {
+    await showTerminal({}, { listsCommands: true });
+    const [ls, make] = [command(1, 'ls', { kind: 'exited', code: 0 }), command(2, 'make', { kind: 'running' })];
+    await marks(ls);
+    await pressButton('Commands (1)');
+    await marks(ls, make);
+    expect(rows().map(says)).toEqual(['make Running', 'ls Exit code 0']);
+    await marks(ls, { ...make, outcome: { kind: 'exited', code: 2 } });
+    expect(rows().map(says)).toEqual(['make Exit code 2', 'ls Exit code 0']);
   });
 
   it('have their output copied or hidden and are run again, and what is hidden stays so while another tab is in front', async () => {
