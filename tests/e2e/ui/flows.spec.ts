@@ -59,6 +59,8 @@ test('an example is turned on, and tried with what may happen: each of its steps
 
   await expect(ran(appPage)).toContainText('Done');
   await expect(ran(appPage)).toContainText('Run manually');
+  // The cards are longer than their place, and are followed to the last one that was taken
+  await expect(card(appPage, 'Tell me')).toBeInViewport();
   const panel = appPage.getByRole('complementary', { name: 'Step details' });
   await card(appPage, 'How did it end?').click();
   await expect(panel).toContainText('It failed');
