@@ -195,14 +195,14 @@ it('copies a file under a name that is free: its own, or that with a number', as
   const directory = temporaryDirectory();
   const at = (...parts: string[]) => path.join(directory, ...parts);
   fs.mkdirSync(at('into'));
-  for (const file of ['a.b.txt', 'into/a.b (1).txt']) fs.writeFileSync(at(file), file);
+  for (const file of ['a.b.txt', 'into/a.b (2).txt']) fs.writeFileSync(at(file), file);
 
   for (const _copy of ['its own name', 'the first number is taken']) {
     await answered(ask('copyFiles', { paths: [at('a.b.txt')], folder: at('into') }));
   }
 
-  expect(fs.readdirSync(at('into')).sort()).toEqual(['a.b (1).txt', 'a.b (2).txt', 'a.b.txt']);
-  expect(fs.readFileSync(at('into', 'a.b (1).txt'), 'utf-8')).toBe('into/a.b (1).txt');
+  expect(fs.readdirSync(at('into')).sort()).toEqual(['a.b (2).txt', 'a.b (3).txt', 'a.b.txt']);
+  expect(fs.readFileSync(at('into', 'a.b (2).txt'), 'utf-8')).toBe('into/a.b (2).txt');
 });
 
 it('copies a folder with all that is in it, its links as they are written, beside one that has its name', async () => {

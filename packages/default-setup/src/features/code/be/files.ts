@@ -82,18 +82,25 @@ export async function writeFile(file: string, content: string): Promise<void> {
   await writeText(file, content);
 }
 
-/** Makes a folder in another, and answers where: under the name it is to have, or where something has that, with a number after it */
-export async function createFolder(folder: string, name: string): Promise<string> {
+/** Makes something in a folder, and answers where: under the name it is to have, or where something has that, with a number after it */
+async function madeIn(
+  folder: string,
+  { name, ext }: { name: string; ext: string },
+  make: (at: string) => Promise<unknown>,
+): Promise<string> {
   for (let number = 1; ; number++) {
-    const made = path.join(folder, number === 1 ? name : `${name} (${number})`);
+    const at = path.join(folder, `${name}${number > 1 ? ` (${number})` : ''}${ext}`);
     try {
-      await fs.mkdir(made);
-      return made;
+      await make(at);
+      return at;
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
     }
   }
 }
+
+/** What stands after a dot in a folder's name says nothing of its kind, so that its number comes after all of it */
+export const createFolder = (folder: string, name: string): Promise<string> => madeIn(folder, { name, ext: '' }, (at) => fs.mkdir(at));
 
 /** Deletes a file, or a folder with what is in it. Of a link only the link goes */
 export async function deleteFile(file: string): Promise<void> {
@@ -158,18 +165,8 @@ export async function copyInto(file: string, folder: string): Promise<string> {
   }
 }
 
-async function copyFile(file: string, folder: string): Promise<string> {
-  const { name, ext } = path.parse(file);
-  for (let number = 0; ; number++) {
-    const copy = path.join(folder, `${name}${number > 0 ? ` (${number})` : ''}${ext}`);
-    try {
-      await fs.copyFile(file, copy, fs.constants.COPYFILE_EXCL);
-      return copy;
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
-    }
-  }
-}
+const copyFile = (file: string, folder: string): Promise<string> =>
+  madeIn(folder, path.parse(file), (at) => fs.copyFile(file, at, fs.constants.COPYFILE_EXCL));
 
 /** All of it or nothing: what was copied before something couldn't be is taken away again */
 async function copyFolder(copied: string, folder: string): Promise<string> {
