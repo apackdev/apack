@@ -6,6 +6,7 @@
     v-model:renaming="pages.renaming.value"
     label="Pages"
     :nodes="nodes"
+    :row-height="28"
     multiple
     renamable
     :file-names="isFile"
@@ -33,7 +34,7 @@
         size="sm"
         tabindex="-1"
         aria-hidden="true"
-        class="!h-5 !w-5 opacity-0 focus-visible:opacity-100 group-hover/row:opacity-100"
+        class="hidden !h-5 !w-5 group-hover/row:inline-flex"
         @click="pages.add({}, { target: node.data.page.id, position: 'inside' })"
       />
     </template>
