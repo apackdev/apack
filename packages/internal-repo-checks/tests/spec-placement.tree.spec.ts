@@ -79,8 +79,8 @@ async function foundUnder(config: string): Promise<string[]> {
 it('every spec is one that vitest finds', async () => {
   // The root's two configurations have those of every suite but the pack's and the halves that are neither of the two
   const apart = SUITES.filter(({ ofPack, half }) => ofPack || (half !== 'unit' && half !== 'integration'));
-  const configs = ['vitest.config.ts', 'vitest.integration.config.ts', ...apart.map(({ cwd, config }) => path.join(cwd, config))];
-  const found = new Set((await Promise.all(configs.map(foundUnder))).flat());
+  const configs = new Set(['vitest.config.ts', 'vitest.integration.config.ts', ...apart.map(({ cwd, config }) => path.join(cwd, config))]);
+  const found = new Set((await Promise.all([...configs].map(foundUnder))).flat());
   expect(population('specs', specs(), { atLeast: 300 }).filter((spec) => !found.has(spec))).toEqual([]);
 });
 

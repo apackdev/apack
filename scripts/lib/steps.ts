@@ -52,13 +52,13 @@ export const namesOf = ({ name, dependencies, devDependencies, peerDependencies 
     (dependency) => name !== '@app/main' || !STARTED_FROM_DISK.includes(dependency),
   );
 
-/** The workspaces `dir` imports, and what they import in turn */
+/** The workspaces `dir` imports, and what they import in turn. The pack imports builds, which have that in them */
 function importedBy(dir: string, published = false, seen = new Set([dir])): string[] {
   return namesOf(WORKSPACES.get(dir)!, published).flatMap((dependency) => {
     const imported = dirOf.get(dependency);
     if (imported === undefined || seen.has(imported)) return [];
     seen.add(imported);
-    return [imported, ...importedBy(imported, published, seen)];
+    return [imported, ...(dir === PACK ? [] : importedBy(imported, published, seen))];
   });
 }
 
@@ -106,13 +106,15 @@ const around = (files: readonly string[]) =>
 
 /**
  * What an import of a workspace reads: what its `exports` name, and how that is compiled. Of source beside its build a
- * pack takes the build, others the source. A bundle (`dist/package`) is no build of the source that is exported beside it
+ * pack takes the build, others the source. A bundle is no build of the source that is exported beside it: it is a package
+ * (`dist/package`), with a manifest of its own
  */
 function exportedBy(dir: string, toPack: boolean): string[] {
   const { exports, main } = WORKSPACES.get(dir)!;
   // A path that a colon follows is the name of an export, and not where it is
   const named = [...JSON.stringify(exports ?? main ?? '').matchAll(/"\.\/([^"]+)"(?!:)/g)].map(([, file]) => file!);
   const compiledAs = ['package.json', 'tsconfig.json'].filter((name) => fs.existsSync(path.join(REPO_ROOT, 'packages', dir, name)));
+  if (named.some((file) => file.startsWith('dist/package/'))) named.push('dist/package/package.json');
   const files = [...compiledAs, ...named.filter((file) => !file.includes('/'))];
   const folders = Map.groupBy(
     named.filter((file) => file.includes('/')),
@@ -155,6 +157,8 @@ const PACK_DIR = `packages/${PACK}`;
 /** What is generated into the shipped pack's source, and what is built of the whole */
 const GENERATED = `${PACK_DIR}/src/__generated__`;
 const BUILT_PACK = `${PACK_DIR}/dist`;
+/** What it was built of, the packages too. The app leaves it behind, and only an archive is refused over it */
+const RECEIPT = `${BUILT_PACK}/build-receipt.json`;
 /** Of the shipped pack's folder, what it is made of and what is built of that: not its specs, nor what tools write there */
 const isOfPack = (file: string) =>
   !isUnder(file, PACK_DIR) || isUnder(file, GENERATED) || isUnder(file, BUILT_PACK) || isPackInputPath(file.slice(PACK_DIR.length + 1));
@@ -186,12 +190,16 @@ const SUITE_SETUP = [
 /** All that a workspace's files may import by path */
 export const takenBy = (dir: string): string[] => [...TOOLS, ...SUITE_SETUP, ...compiled(dir)];
 
-/** The vitest configurations of each workspace */
+/**
+ * The vitest configurations of each workspace, with the half of its specs that each runs: `vitest.config.ts` those that
+ * start nothing, and `vitest.<half>.config.ts` the others. The pack's one runs two: the specs that render are a half too
+ */
 const CONFIGURATIONS = [...WORKSPACES.keys()].flatMap((dir) =>
-  fs
-    .readdirSync(path.join(REPO_ROOT, 'packages', dir))
-    .filter((file) => /^vitest\.(\w+\.)?config\.ts$/.test(file))
-    .map((config) => ({ dir, config })),
+  fs.readdirSync(path.join(REPO_ROOT, 'packages', dir)).flatMap((config) => {
+    const named = /^vitest\.(?:(\w+)\.)?config\.ts$/.exec(config);
+    const halves = dir === PACK ? ['unit', 'frontend'] : [named?.[1] ?? 'unit'];
+    return named ? halves.map((half) => ({ dir, config, half })) : [];
+  }),
 );
 /** What a vitest over all suites that resolve source loads: the root's configurations and each suite's, the window's with its build's */
 const HOST_CONFIGURATIONS = [
@@ -203,7 +211,6 @@ const HOST_CONFIGURATIONS = [
 
 /** What a suite's specs read from disk besides what they import */
 const ALSO_READS: Record<string, readonly string[]> = {
-  [`test:unit:${PACK}`]: [GENERATED, `${BUILT_PACK}/runtime/content`],
   // An app started from source asks each package for its source, the kit too
   'test:unit:server': [BUILT_PACK, `${PACK_DIR}/pack.ts`, 'packages/apack-ui/package.json'],
   // Every module of the kit is one that a pack's frontend can share with the window
@@ -216,8 +223,8 @@ const ALSO_READS: Record<string, readonly string[]> = {
   'test:shipped:apack-cli': [PACK_DIR, BUILT_PACK],
   // The window's dev server, with the frontends of the shipped pack and of one that is no workspace
   'test:integration:renderer': [PACK_DIR, GENERATED, 'tests/packs/external-pack', 'tests/packs/external-pack/src/__generated__'],
-  // `npm run spec`, asked about files of this repository
-  'test:integration:internal-repo-checks': [...EVERY_MANIFEST, ...HOST_CONFIGURATIONS],
+  // `npm run spec`, asked about files of this repository: it looks for the specs here that import one
+  'test:integration:internal-repo-checks': [...EVERY_MANIFEST, ...HOST_CONFIGURATIONS, 'packages/internal-repo-checks/tests'],
   'test:unit:internal-repo-checks': [
     ...EVERY_MANIFEST,
     // What the linters hold the code to, with the stylesheets that say which colours there are
@@ -243,14 +250,14 @@ const typechecks: Step[] = [...WORKSPACES].flatMap(([dir, { scripts }]) =>
     : [],
 );
 
-/** The specs one vitest configuration runs */
+/** Specs that one vitest runs */
 export interface Suite {
   readonly step: Step;
-  /** The workspace's name, its directory from the repository's root, and the configuration in it */
-  readonly workspace: string;
+  /** Its workspace's directory from the repository's root, the configuration in it, and what vitest calls it */
   readonly cwd: string;
   readonly config: string;
-  /** `unit` for the specs that start nothing, and otherwise what their file names say: `integration`, `shipped`, `tree` */
+  readonly project: string;
+  /** `unit` for the specs that start nothing, and otherwise what their file names say, such as `integration` */
   readonly half: string;
   /** Whether it resolves the published packages, as a pack's does, rather than their source */
   readonly ofPack: boolean;
@@ -259,30 +266,40 @@ export interface Suite {
 }
 
 /**
- * The suites: `vitest.config.ts` runs a workspace's specs that start nothing, and `vitest.<half>.config.ts` those that
- * build a pack, install one or start a process, which stop at the first failure. The `tree` half asks what holds of the
- * whole repository, as the lint does, so it reads every file but the documentation and says all that it finds
+ * The suites. A half that builds a pack, installs one or starts a process stops at the first failure. The `tree` half asks
+ * what holds of the whole repository, as the lint does, so it reads every file but the documentation and says all that it
+ * finds. The others read only their own specs. Those of the pack that don't render are given an empty component for every
+ * `.vue` file, so they read none
  */
-export const SUITES: readonly Suite[] = CONFIGURATIONS.map(({ dir, config }) => {
+export const SUITES: readonly Suite[] = CONFIGURATIONS.map(({ dir, config, half }) => {
   const { name: workspace, scripts } = WORKSPACES.get(dir)!;
-  const half = config === 'vitest.config.ts' ? 'unit' : config.split('.')[1]!;
-  const ofTree = half === 'tree';
-  const name = ofTree ? 'check:tree' : `test:${half}:${dir}`;
-  const cwd = `packages/${dir}`;
   const ofPack = dir === PACK;
-  const besides = [
-    ...TOOLS,
-    ...SUITE_SETUP,
-    ...(scripts?.pretest?.includes('ensure-packages-built') ? PUBLISHED : []),
-    ...(ALSO_READS[name] ?? []),
-  ];
-  const run = `${ofPack ? '' : 'node ../../scripts/with-source.mjs '}vitest run --config ${config}${half === 'unit' || ofTree ? '' : ' --bail=1'}`;
-  const reads = ofTree
-    ? { inputs: ['.', ...besides], reads: (file: string) => !file.startsWith('docs/') }
-    : { inputs: [...besides, ...compiled(dir)], ...(ofPack ? {} : { reads: isOfPack }) };
-  const width = half === 'unit' ? cores - 1 : Math.ceil(cores / 2);
-  const step = withoutGuides({ name, run, cwd, ...reads, cores: width, coresOption: '--maxWorkers' });
-  return { step, workspace, cwd, config, half, ofPack, besides };
+  const ofTree = half === 'tree';
+  const project = ofPack ? `${workspace}:${half === 'unit' ? 'backend' : half}` : workspace;
+  const name = ofTree ? 'check:tree' : ofPack ? project.replace('@app/', 'test:unit:') : `test:${half}:${dir}`;
+  const cwd = `packages/${dir}`;
+  // A pack's is set up by what it imports. Another takes the packages as built where it has them built before it
+  const setUpBy = [...SUITE_SETUP, ...(scripts?.pretest?.includes('ensure-packages-built') ? PUBLISHED : [])];
+  const besides = [...TOOLS, ...(ofPack ? [GENERATED] : setUpBy), ...(ALSO_READS[name] ?? [])];
+  const startsProcesses = half === 'integration' || half === 'shipped';
+  const run = `vitest run --config ${config}${ofPack ? ` --project ${project}` : ''}${startsProcesses ? ' --bail=1' : ''}`;
+  const isOther = (file: string) =>
+    (file === RECEIPT && half !== 'shipped')
+    || (file.endsWith('.spec.ts') && suiteOf(file)?.step.name !== name && !besides.some((input) => isUnder(file, input)));
+  const step = withoutGuides({
+    name,
+    run: ofPack ? run : `node ../../scripts/with-source.mjs ${run}`,
+    cwd,
+    ...(ofTree
+      ? { inputs: ['.', ...besides], reads: (file: string) => !file.startsWith('docs/') }
+      : {
+          inputs: [...besides, ...compiled(dir)],
+          reads: (file: string) => !isOther(file) && (ofPack ? half === 'frontend' || !file.endsWith('.vue') : isOfPack(file)),
+        }),
+    cores: startsProcesses || ofTree ? Math.ceil(cores / 2) : cores - 1,
+    coresOption: '--maxWorkers',
+  });
+  return { step, cwd, config, project, half, ofPack, besides };
 });
 
 /** The suite a spec is in, by the half its name says. None for the app's own specs and the fixture packs' */
@@ -350,8 +367,14 @@ const packages = [...WORKSPACES].flatMap(([dir, { scripts }]): Step[] =>
 
 const builds: Step[] = [
   ...packages,
-  // Apart from the build, so that a type check waits for no bundler
-  { ...shippedPack, name: `generate:${PACK}`, run: 'apack pack build --codegen', outputs: [GENERATED] },
+  // Apart from the build, so that a type check waits for no bundler. It writes from what the pack declares, never a component
+  {
+    ...shippedPack,
+    name: `generate:${PACK}`,
+    run: 'apack pack build --codegen',
+    reads: (file) => isOfPack(file) && !file.endsWith('.vue'),
+    outputs: [GENERATED],
+  },
   {
     ...shippedPack,
     name: `build:${PACK}`,

@@ -5,7 +5,7 @@ import * as path from 'node:path';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
 import { isUnder, readsFile, withNeeds } from '../../../scripts/lib/runner.ts';
-import { STEPS, stepsNamed, WORKSPACES } from '../../../scripts/lib/steps.ts';
+import { STEPS, stepsNamed, SUITES, WORKSPACES } from '../../../scripts/lib/steps.ts';
 import { repoFiles } from './_support/repo-files.ts';
 
 /** The steps that read `file` themselves, or that read what one of those builds */
@@ -32,7 +32,7 @@ it('runs what a feature is compiled into, and nothing of a package below it', ()
     expect.arrayContaining([
       'build:default-setup',
       'check:default-setup',
-      'test:unit:default-setup',
+      'test:unit:default-setup:frontend',
       'typecheck:default-setup',
       'test:e2e',
     ]),
@@ -46,10 +46,32 @@ it('runs what a feature is compiled into, and nothing of a package below it', ()
   expect(reached.filter((name) => /^test:.*:apack-cli$/.test(name))).toEqual(['test:shipped:apack-cli']);
 });
 
-it('checks the shipped pack and its types without waiting for its build', () => {
-  const needed = withNeeds(stepsNamed('typecheck:default-setup,check:default-setup'), STEPS).map(({ name }) => name);
+it('checks the shipped pack, its types and its specs without waiting for its build', () => {
+  const needed = withNeeds(stepsNamed('typecheck:default-setup,check:default-setup,test:unit:default-setup:*'), STEPS).map(
+    ({ name }) => name,
+  );
   expect(needed).toContain('generate:default-setup');
   expect(needed).not.toContain('build:default-setup');
+});
+
+/** The suites that read a file themselves */
+const suitesOver = (file: string) =>
+  SUITES.filter(({ step, half }) => half !== 'tree' && readsFile(step, file)).map(({ step }) => step.name);
+
+it('runs for a component of the pack only its specs that render', () => {
+  const ofPack = (file: string) => suitesOver(file).filter((name) => name.startsWith('test:unit:'));
+  expect(ofPack('packages/default-setup/src/features/pages/page.vue')).toEqual(['test:unit:default-setup:frontend']);
+  expect(ofPack('packages/default-setup/src/features/pages/feature.ts')).toEqual([
+    'test:unit:default-setup:backend',
+    'test:unit:default-setup:frontend',
+  ]);
+});
+
+it('runs for a spec the suite that it is in, and none of the others beside it', () => {
+  expect(suitesOver('packages/apack-cli/tests/build/pack-rules.spec.ts')).toEqual(['test:unit:apack-cli']);
+  expect(suitesOver('packages/apack-cli/tests/build/pack-build.integration.spec.ts')).toEqual(['test:integration:apack-cli']);
+  expect(suitesOver('packages/default-setup/tests/registries.spec.ts')).toEqual(['test:unit:default-setup:backend']);
+  expect(suitesOver('packages/default-setup/tests/extensions/app/setup.frontend.spec.ts')).toEqual(['test:unit:default-setup:frontend']);
 });
 
 it('reads of a workspace what its importers read, and nothing of what the app starts from disk', () => {
@@ -58,16 +80,18 @@ it('reads of a workspace what its importers read, and nothing of what the app st
   expect(readsFile(main, 'packages/apack-cli/src/index.ts')).toBe(false);
 });
 
-it('reads of a package the folder its entries are in, and nothing else that is built of it', () => {
-  const pack = STEPS.find(({ name }) => name === 'typecheck:default-setup')!;
-  expect(readsFile(pack, 'packages/apack-testing/dist/package/dist/harness.d.ts')).toBe(true);
-  expect(readsFile(pack, 'packages/apack-testing/dist/package/package.json')).toBe(false);
+it('reads for the pack the packages it names as they are published, and nothing of what those are made of', () => {
+  for (const step of stepsNamed('typecheck:default-setup,test:unit:default-setup:*')) {
+    expect(readsFile(step, 'packages/apack-testing/dist/package/dist/harness.js'), step.name).toBe(true);
+    for (const file of ['apack-testing/src/harness.ts', 'apack-host/src/bus/index.ts', 'apack-cli/dist/package/dist/index.js'])
+      expect(readsFile(step, `packages/${file}`), `${step.name}: ${file}`).toBe(false);
+  }
 });
 
 it('has a step for the types and for the specs of every workspace that has them', () => {
   for (const [dir, { scripts }] of WORKSPACES) {
     if (scripts?.typecheck) expect(stepsNamed(`typecheck:${dir}`)).toHaveLength(1);
-    if (fs.existsSync(path.join(REPO_ROOT, 'packages', dir, 'vitest.config.ts'))) expect(stepsNamed(`test:unit:${dir}`)).toHaveLength(1);
+    if (fs.existsSync(path.join(REPO_ROOT, 'packages', dir, 'vitest.config.ts'))) expect(stepsNamed(`test:unit:${dir}*`)).not.toEqual([]);
   }
 });
 
