@@ -2,8 +2,8 @@
 // content. Whoever asks is told how it went; everyone who follows the packs sees what it changed.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { contentEntity, contentKeySelection, describeContentKey, previewPackContent, removeContentEntity } from '@apackdev/sdk/content';
-import { transact } from '@apackdev/sdk/ears';
+import { contentEntity, contentKeySelection, describeContentKey, previewPackContent } from '@apackdev/sdk/content';
+import { transact, untypedWrite } from '@apackdev/sdk/ears';
 import { getAppVersion, resolveAppEnvironment } from '@apackdev/sdk/env';
 import type { CommandScope, PackManifest } from '@apackdev/sdk/framework';
 import { HOST_PACK_ID, PACK_ID_PATTERN } from '@apackdev/sdk/ids';
@@ -404,9 +404,7 @@ export function createPacksCommands(registry: PackRegistry, bus: PackBusTarget, 
         transact(() => {
           const { entityType } = appliedContent.get(packId).items[key] ?? {};
           const entity = contentEntity(entityType, key);
-          // Through the owner's own delete: a flow's nodes and wiring go with it, and an entity type whose
-          // pack registered a `remove` writer is removed the way that pack removes one
-          if (entity) removeContentEntity(entityType!, entity.id);
+          if (entity) untypedWrite(entity.id).destroy();
           appliedContent.resolveOffer(packId, key, { choice: 'deleted' });
         });
         bus.send({ type: 'PACK_CHANGED', packId });

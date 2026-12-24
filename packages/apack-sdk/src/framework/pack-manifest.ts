@@ -114,8 +114,6 @@ export interface PackManifest {
   readonly scripts?: readonly ScriptManifest[];
   readonly flows?: ReadonlyArray<Pick<FlowDefinition, 'id' | 'label' | 'description'>>;
   readonly content?: Readonly<Record<string, ContentManifest>>;
-  /** The entity types it writes from content in a way of its own */
-  readonly contentWriters?: readonly string[];
   /** What each migration changes, by version */
   readonly migrations?: { readonly pack?: Readonly<Record<string, string>>; readonly app?: Readonly<Record<string, string>> };
   /** It ships pages, which are in the folder its build puts them in */

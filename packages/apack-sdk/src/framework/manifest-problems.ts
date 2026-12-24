@@ -84,12 +84,9 @@ const takenNames = ({ id, features }: PackManifest): string[] => [
 // ── A name that names nothing ────────────────────────────────────────────────
 
 function unknownNames(manifest: PackManifest): string[] {
-  const { features, content, contentWriters } = manifest;
+  const { features, content } = manifest;
   const stored = Object.values(features).flatMap(({ entities }) => namesIn(entities));
   return [
-    ...(contentWriters ?? [])
-      .filter((type) => !stored.includes(type))
-      .map((type) => `contentWriters.${type} is for an entity the pack doesn't store`),
     ...Object.entries(content ?? {}).flatMap(([kind, { entities }]) =>
       entities.filter((type) => !stored.includes(type)).map((type) => `content.${kind} becomes ${type}, an entity the pack doesn't store`),
     ),

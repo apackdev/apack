@@ -2,7 +2,7 @@ import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { EARS } from '../types/entities.ts';
-import { findRelations, boundEars as ears, untypedCreate, untypedWrite, untypedQuery as query } from '../ears/index.ts';
+import { boundEars as ears, transact, untypedCreate, untypedWrite, untypedQuery as query } from '../ears/index.ts';
 import type { QueryBuilder } from '@elmdb/ears';
 import {
   _getMediaPath,
@@ -17,7 +17,6 @@ import { resolve, resolveRemoval, type LiveEntity } from './merge.ts';
 import { contentPackId } from '../utils/apply.ts';
 import { contentFile } from './content-index.ts';
 import { RECORD_KEYS, itemLabel, type CompiledContentFile, type ContentItem } from './item-types.ts';
-import { _contentWriterRegistry, type ContentWriteContext, type ContentMatch, type ContentWriter } from './writers.ts';
 import { errorMessage } from '../utils/shared.ts';
 import type { ContentEditPolicy } from './edit-policy.ts';
 
@@ -25,7 +24,7 @@ export interface FormatApplierOptions {
   key: string;
   /** The entity types the entry writes (the format's `entity`): what `wipe-and-replace` removes */
   entities: string[];
-  /** Fields matched to find an existing row (`parent` = the tree parent); entity types with a `find` hook ignore it */
+  /** Fields matched to find an existing row (`parent` = the tree parent) */
   identity?: string[];
   /** The relation from a parent row to each child row */
   relKind?: string;
@@ -37,7 +36,6 @@ export interface FormatApplierOptions {
 const DEFAULT_REL_KIND = 'contains';
 /** Which item a written entity came from, independent of fields a user can change (a renamed entity keeps it) */
 const CONTENT_KEY = 'contentKey' as EARS.AttrKind;
-const CONTENT_HASH = 'contentHash' as EARS.AttrKind;
 const MEDIA_LINK_RE = /!\[([^\]]*)\]\((media\/([^)]+))\)/g;
 
 function fieldsOf(record: ContentItem): Record<string, unknown> {
@@ -200,9 +198,9 @@ const recordApplied = (ctx: ApplyContext, key: string, item: AppliedItem): void 
  *   still visited.
  * - `wipe-and-replace` first removes every row of the entry's entity types, whoever created it (other
  *   packs' rows and the user's too), even when the file has no records of a type.
- * - A row another item's apply claimed (another pack's, or another entry's of this pack) isn't this
- *   record's, unless the entity's hooks set `container`: then it's reused as the record's parent, counted
- *   as skipped and left as that apply wrote it, in every mode but `wipe-and-replace`.
+ * - A row another item's apply claimed (another pack's, or another entry's of this pack) isn't this record's.
+ * - A record is written whole or not at all: one the database refuses leaves the row as it was, and the next
+ *   apply tries it again.
  */
 export function createFormatApplier(options: FormatApplierOptions): ContentApplier {
   const { key, entities, identity = [], relKind = DEFAULT_REL_KIND } = options;
@@ -223,7 +221,7 @@ export function createFormatApplier(options: FormatApplierOptions): ContentAppli
         : file.records.filter((record) => (ctx.include as ReadonlySet<string>).has(itemLabel(record, identity)));
 
       if (ctx.mode === 'wipe-and-replace') {
-        wipe(entities, file.records);
+        wipe(entities);
         ctx.log(`  ${key} wiped`);
       }
 
@@ -233,161 +231,73 @@ export function createFormatApplier(options: FormatApplierOptions): ContentAppli
       /**
        * The entity written from this item, however it's been renamed since; otherwise one without a content
        * key that matches by identity (a user's row with its name), so an apply never adds a copy beside it.
-       * A container another item wrote (another pack's, or another entry's) is reused as a parent
-       * (`reused`): its children are written under it and the row itself is left alone.
        */
-      const find = (
-        record: ContentItem,
-        contentKey: string,
-        context: ContentWriteContext,
-        hooks?: ContentWriter,
-      ): { match?: ContentMatch; reused?: boolean; deleted?: boolean } => {
+      const find = (record: ContentItem, contentKey: string, parentId?: EARS.EntityId): ContentEntity | undefined => {
         // Seeing a trashed row is how an apply knows the user removed one; `contentEntity` says why
         const keyed = contentEntity(record.entity, contentKey);
-        if (keyed) return { match: { id: keyed.id, contentHash: keyed.contentHash }, deleted: keyed.trashedAt !== undefined };
-        const match = findByIdentity(record, context, hooks);
-        if (!match) return {};
-        const owner = contentKeyOf(match.id);
-        if (owner === undefined) return { match };
-        // The keyed lookup missed, so the row is another record's: a container holds this record's children too
-        if (hooks?.container) return { match, reused: true };
+        if (keyed) return keyed;
+        const match = findByIdentity(record, parentId);
         // A row carrying another record's content key (or another pack's) isn't this record's, whatever its name
-        return {};
+        return match && contentKeyOf(match.id) === undefined ? match : undefined;
       };
 
-      const findByIdentity = (record: ContentItem, context: ContentWriteContext, hooks?: ContentWriter): ContentMatch | undefined => {
-        if (hooks?.find) return hooks.find(record, context);
+      const findByIdentity = (record: ContentItem, parentId?: EARS.EntityId): ContentEntity | undefined => {
         const fields = identity.filter((name) => name !== 'parent');
-        if (fields.length === 0)
-          throw new Error(`Content "${key}": entity "${record.entity}" has no find hook, so the entry needs "identity"`);
+        if (fields.length === 0) throw new Error(`Content "${key}" needs "identity": the fields that say which row an item is`);
         const [first, ...rest] = fields;
         const candidates = (
           query(record.entity as EARS.Entity)
             .where(first, record[first])
-            .pickAll() as Array<Record<string, unknown> & { id: EARS.EntityId }>
+            .pickAll() as Array<Record<string, unknown> & ContentEntity>
         ).filter((row) => rest.every((name) => row[name] === record[name]));
-        const match = identity.includes('parent')
-          ? candidates.find((row) => query.ids(row.id).in(relKind).ids()[0] === context.parentId)
-          : candidates[0];
-        return match && { id: match.id, contentHash: match.contentHash };
+        return identity.includes('parent') ? candidates.find((row) => query.ids(row.id).in(relKind).ids()[0] === parentId) : candidates[0];
       };
 
-      const create = (record: ContentItem, context: ContentWriteContext, hooks?: ContentWriter): EARS.EntityId => {
-        if (hooks?.create) return hooks.create(record, context);
-        const id = untypedCreate(record.entity as EARS.Entity, fieldsOf(record)).id();
-        if (context.parentId) untypedWrite(context.parentId).link(relKind, id);
-        return id;
-      };
-
-      /** Without a hook, fields the record no longer sets are dropped */
-      const update = (id: EARS.EntityId, record: ContentItem, context: ContentWriteContext, hooks?: ContentWriter) => {
-        if (hooks?.update) hooks.update(id, record, context);
-        else {
-          const builder = untypedWrite(id).setMany(fieldsOf(record));
-          for (const field of context.clearedFields) builder.delete(field);
-        }
-      };
-
-      /** Hooks' repository commands may not store contentHash; the merge needs it, the parts and the key */
-      const stamp = (id: EARS.EntityId, record: ContentItem, contentKey: string) => {
-        if (record.contentHash && ears().getAttr(id, CONTENT_HASH) !== record.contentHash)
-          untypedWrite(id).set(CONTENT_HASH, record.contentHash);
-        untypedWrite(id).set(CONTENT_KEY, contentKey);
-        // The one place the entity, the record and the fields just written are all in hand, so the one place
-        // a per-part record of them can be taken
+      /** What the next apply compares the entity with, once the record is written */
+      const recorded = (id: EARS.EntityId, record: ContentItem, contentKey: string) =>
         recordApplied(ctx, contentKey, {
           entityType: record.entity,
           contentHash: record.contentHash,
           parts: fieldParts(id, trackedFieldNames(record)),
         });
-      };
 
-      /**
-       * Updates an entity to the record, resetting the fields the last apply set that the record no longer
-       * sets. The update is not one unit (`transact`), so when it throws part way, the entity keeps its
-       * previous `contentHash` and its entry is re-taken over the fields that entry named: it isn't read as
-       * the user's edit, the next apply updates it again, and a field the record newly sets isn't recorded
-       * as ours while it holds a user's value.
-       *
-       * **An item with no entry is one we are adopting**, so there is no previous field list: nothing is
-       * cleared, and a failed update records nothing rather than recording an empty item — leaving it
-       * unrecorded is what makes the next apply adopt it again rather than read it as a deletion.
-       */
-      const updateTracked = (
-        existing: ContentMatch,
-        applied: AppliedItem | undefined,
-        record: ContentItem,
-        context: ContentWriteContext,
-        contentKey: string,
-        hooks?: ContentWriter,
-      ) => {
-        const recordFields = new Set(trackedFieldNames(record));
-        const wrote = Object.keys(applied?.parts ?? {});
-        const clearedFields = wrote.filter((field) => !recordFields.has(field));
+      const create = (record: ContentItem, parentId: EARS.EntityId | undefined, contentKey: string): EARS.EntityId => {
+        const entity = record.entity as EARS.Entity;
+        const id = (record.id as EARS.EntityId | undefined) ?? ears().newId(entity);
         try {
-          update(existing.id, restoreMedia(record, existing.id, mediaDir, ctx.log).record, { ...context, clearedFields }, hooks);
-        } catch (err) {
-          untypedWrite(existing.id).set(CONTENT_HASH, existing.contentHash);
-          if (applied) {
-            recordApplied(ctx, contentKey, {
-              entityType: record.entity,
-              ...(typeof existing.contentHash === 'string' && { contentHash: existing.contentHash }),
-              parts: fieldParts(existing.id, wrote),
-            });
-          }
-          throw err;
-        }
-        stamp(existing.id, record, contentKey);
-      };
-
-      /**
-       * Creates an entity for the record and stamps it. One left unstamped would be read as the user's
-       * forever, so when copying its media or stamping it throws, the entity is removed and the next apply
-       * creates it again.
-       */
-      const createTracked = (
-        record: ContentItem,
-        context: ContentWriteContext,
-        contentKey: string,
-        hooks?: ContentWriter,
-      ): EARS.EntityId => {
-        const id = create(record, context, hooks);
-        try {
-          const restored = restoreMedia(record, id, mediaDir, ctx.log);
-          if (restored.count > 0) update(id, restored.record, context, hooks);
-          stamp(id, record, contentKey);
-        } catch (err) {
-          if (hooks?.remove) hooks.remove(id);
-          else untypedWrite(id).destroy();
+          transact(() => {
+            untypedCreate(entity, { ...fieldsOf(restoreMedia(record, id, mediaDir, ctx.log)), id, contentKey });
+            if (parentId) untypedWrite(parentId).link(relKind, id);
+          });
+        } catch (error) {
           if (mediaDir) fs.rmSync(path.join(_getMediaPath(), id), { recursive: true, force: true });
-          /**
-           * The entity is gone, so the record must not name it: an entry with no entity is what a later apply
-           * reads as the user having deleted it.
-           *
-           * **Nothing reaches this with an entry recorded today**, because `stamp` is the last statement in
-           * the `try` above — media restore and the update before it both throw before anything is recorded,
-           * where this is a no-op. The edit that makes it fire is a statement added after `stamp`, or a
-           * `remove` hook that throws; mutate it by moving `stamp` one line earlier.
-           */
-          ctx.applied?.written.delete(contentKey);
-          throw err;
+          throw error;
         }
+        recorded(id, record, contentKey);
         return id;
       };
 
-      const remove = (id: EARS.EntityId, hooks?: ContentWriter) => {
-        if (hooks?.remove) hooks.remove(id);
-        else untypedWrite(id).destroy();
+      /**
+       * Fields the last apply set and the record no longer sets are dropped. With nothing recorded of the row, there is no
+       * telling them from fields the user set, so none are.
+       */
+      const update = (id: EARS.EntityId, record: ContentItem, applied: AppliedItem | undefined, contentKey: string) => {
+        const sets = new Set(trackedFieldNames(record));
+        transact(() => {
+          const row = untypedWrite(id).setMany({ ...fieldsOf(restoreMedia(record, id, mediaDir, ctx.log)), contentKey });
+          for (const field of Object.keys(applied?.parts ?? {})) if (!sets.has(field)) row.delete(field);
+        });
+        recorded(id, record, contentKey);
       };
 
       /**
        * **Every key this entry's content declares, derived from the content and not from the walk.**
        *
        * It has to be the content: the walk reaches an item and then decides, and several of those decisions
-       * stop it — the mode says to keep what is there, the user deleted the item, an entry failed to
-       * validate, a hook threw. A key the walk never reached is still a key the pack ships, and reading
-       * "not reached" as "no longer shipped" is how the removal pass below would delete the very subtree
-       * each of those branches exists to protect.
+       * stop it — the mode says to keep what is there, the user deleted the item, the database refused it.
+       * A key the walk never reached is still a key the pack ships, and reading "not reached" as "no longer
+       * shipped" is how the removal pass below would delete the very subtree each of those branches exists to
+       * protect.
        *
        * So this runs once, over every item in the file, before anything is written. A selection is not
        * excluded either: what a run was asked to write is a different question from what the pack declares.
@@ -401,18 +311,15 @@ export function createFormatApplier(options: FormatApplierOptions): ContentAppli
       };
 
       const visit = (items: ContentItem[], parentId: EARS.EntityId | undefined, parentKey: string) => {
-        items.forEach((record, index) => {
-          const context: ContentWriteContext = { parentId, index, clearedFields: [] };
-          const hooks = record.entity ? _contentWriterRegistry.get(record.entity) : undefined;
+        for (const record of items) {
           const label = itemLabel(record, identity);
           const contentKey = childContentKey(parentKey, record, identity);
           try {
-            const { match: existing, reused, deleted } = find(record, contentKey, context, hooks);
+            const existing = find(record, contentKey, parentId);
             const applied = ctx.applied?.before.get(contentKey);
             const live: LiveEntity | undefined = existing && {
               contentHash: existing.contentHash,
-              ...(deleted === true && { trashed: true }),
-              ...(reused === true && { foreignContainer: true }),
+              trashed: existing.trashedAt !== undefined,
             };
             const { resolution, parts, offer } = resolve({
               applied,
@@ -425,11 +332,11 @@ export function createFormatApplier(options: FormatApplierOptions): ContentAppli
             });
 
             if (resolution === 'create') {
-              const id = createTracked(record, context, contentKey, hooks);
+              const id = create(record, parentId, contentKey);
               counts.created++;
               ctx.log(`  ${key} created: ${label}`);
               if (record.children) visit(record.children, id, contentKey);
-              return;
+              continue;
             }
 
             /**
@@ -445,13 +352,13 @@ export function createFormatApplier(options: FormatApplierOptions): ContentAppli
             if (resolution === 'absent-by-deletion') {
               counts.skipped++;
               ctx.log(`  ${key} skipped (${existing ? 'deleted' : 'removed'}): ${label}`);
-              return;
+              continue;
             }
             // The mode says to leave whatever is there alone, which includes its subtree
             if (resolution === 'kept') {
               counts.skipped++;
               ctx.log(`  ${key} skipped (existing): ${label}`);
-              return;
+              continue;
             }
 
             if (resolution === 'fast-forward') {
@@ -462,8 +369,8 @@ export function createFormatApplier(options: FormatApplierOptions): ContentAppli
                * The fields the write sets are the record's, and `trashedAt` is not one of them, so nothing
                * else would clear it.
                */
-              if (deleted === true) untypedWrite(existing!.id).restore();
-              updateTracked(existing!, applied, record, context, contentKey, hooks);
+              if (existing!.trashedAt !== undefined) untypedWrite(existing!.id).restore();
+              update(existing!.id, record, applied, contentKey);
               counts.updated++;
               ctx.log(`  ${key} updated: ${label}`);
             } else {
@@ -479,10 +386,6 @@ export function createFormatApplier(options: FormatApplierOptions): ContentAppli
                 ctx.log(`  ${key} skipped (edited: ${(parts ?? []).join(', ')}): ${label}`);
               } else if (resolution === 'user-owned') {
                 ctx.log(`  ${key} skipped (untracked): ${label}`);
-              } else if (resolution === 'foreign-container') {
-                // A container another item wrote stays that item's: it isn't updated, stamped or re-keyed,
-                // and its children are written under it in every mode
-                ctx.log(`  ${key} skipped (another item's container): ${label}`);
               } else {
                 ctx.log(`  ${key} skipped: ${label}`);
               }
@@ -493,19 +396,8 @@ export function createFormatApplier(options: FormatApplierOptions): ContentAppli
             errors.push(`${record.entity ?? key} "${label}": ${message}`);
             counts.skipped++;
           }
-        });
+        }
       };
-
-      /**
-       * A container holding entities this entry did not write — another pack's documents filed under a shared
-       * folder, or the user's. Removing the folder would take their content with it, and it is not ours to
-       * remove.
-       */
-      const holdsOthers = (id: EARS.EntityId, prefix: string): boolean =>
-        findRelations({ source: id }).some((relation) => {
-          const childKey = contentKeyOf(relation.target as EARS.EntityId);
-          return childKey === undefined || !childKey.startsWith(prefix);
-        });
 
       /**
        * The items this entry wrote that its content no longer declares: removed while they are still ours,
@@ -520,26 +412,16 @@ export function createFormatApplier(options: FormatApplierOptions): ContentAppli
         const record = ctx.applied;
         if (!record) return;
         const prefix = `${rootKey}/`;
-        // A parent's key is a prefix of its children's, so sorted is parents first
-        const gone = [...record.before.keys()].filter((k) => k.startsWith(prefix) && !record.defined.has(k)).sort();
-        const verdicts = gone.map((itemKey) => {
-          const item = record.before.get(itemKey)!;
-          const entity = contentEntity(item.entityType, itemKey);
-          const hooks = item.entityType ? _contentWriterRegistry.get(item.entityType) : undefined;
-          const live: LiveEntity | undefined =
-            entity && entity.trashedAt === undefined
-              ? {
-                  contentHash: entity.contentHash,
-                  ...(hooks?.container === true && holdsOthers(entity.id, prefix) && { foreignContainer: true }),
-                }
-              : undefined;
+        const gone = [...record.before].filter(([itemKey]) => itemKey.startsWith(prefix) && !record.defined.has(itemKey));
+        const verdicts = gone.map(([itemKey, item]) => {
+          const found = contentEntity(item.entityType, itemKey);
+          // One the user has already thrown away is theirs to restore: destroying it would take the undo with it
+          const entity = found?.trashedAt === undefined ? found : undefined;
           return {
             itemKey,
-            item,
-            hooks,
+            entity,
             ...resolveRemoval({
-              applied: item,
-              ...(live !== undefined && { live }),
+              live: entity !== undefined,
               ...(options.onUserEdit !== undefined && { onUserEdit: options.onUserEdit }),
               drifted: () => (entity ? driftedFieldParts(item, entity.id) : []),
             }),
@@ -558,25 +440,13 @@ export function createFormatApplier(options: FormatApplierOptions): ContentAppli
             ctx.log(`  ${key} kept (dropped from the content, and edited): ${verdict.itemKey}`);
             continue;
           }
-          if (verdict.resolution === 'foreign-container') {
-            ctx.log(`  ${key} kept (dropped from the content, and holds another item's): ${verdict.itemKey}`);
-            continue;
-          }
           if (keptUnder(verdict.itemKey)) {
             ctx.log(`  ${key} kept (dropped from the content, and holds an item the user edited): ${verdict.itemKey}`);
             continue;
           }
-          try {
-            // Resolved again: removing a parent may already have removed this one
-            const entity = contentEntity(verdict.item.entityType, verdict.itemKey);
-            // An entity the user has already thrown away is theirs to restore, so only the entry goes:
-            // destroying the trashed copy would take the undo with it
-            if (entity && entity.trashedAt === undefined) remove(entity.id, verdict.hooks);
-            record.removed.add(verdict.itemKey);
-            ctx.log(`  ${key} removed (dropped from the content): ${verdict.itemKey}`);
-          } catch (err) {
-            errors.push(`${verdict.item.entityType ?? key} "${verdict.itemKey}": ${errorMessage(err)}`);
-          }
+          if (verdict.entity) untypedWrite(verdict.entity.id).destroy();
+          record.removed.add(verdict.itemKey);
+          ctx.log(`  ${key} removed (dropped from the content): ${verdict.itemKey}`);
         }
       };
 
@@ -589,32 +459,9 @@ export function createFormatApplier(options: FormatApplierOptions): ContentAppli
   };
 }
 
-/**
- * Removes every row of the entity types. Types the records nest deeper go first (children before
- * parents); a type the records don't hold goes after the others unless its hooks make it a container,
- * which goes last.
- */
-function wipe(entities: string[], records: ContentItem[]): void {
-  const depth = new Map<string, number>();
-  const measure = (items: ContentItem[], level: number) => {
-    for (const record of items) {
-      if (record.entity) depth.set(record.entity, Math.max(depth.get(record.entity) ?? -1, level));
-      if (record.children) measure(record.children, level + 1);
-    }
-  };
-  measure(records, 0);
-  const rank = (entity: string) => depth.get(entity) ?? (_contentWriterRegistry.get(entity)?.container ? -2 : -1);
-  const types = [...entities].sort((a, b) => rank(b) - rank(a));
-  for (const entity of types) {
-    const hooks = _contentWriterRegistry.get(entity);
-    // The trashed ones too: wiping is removing every entity of the types, whoever made it and wherever it is
-    for (const id of ears().query.withTrashed(entity).ids()) {
-      // Removing a parent may already have removed this row
-      if (!ears().query.withTrashed.ids(id).exists()) continue;
-      if (hooks?.remove) hooks.remove(id);
-      else untypedWrite(id).destroy();
-    }
-  }
+/** Removes every row of the entity types, the trashed ones too: whoever made it and wherever it is */
+function wipe(entities: string[]): void {
+  for (const entity of entities) for (const id of query.withTrashed(entity).ids()) untypedWrite(id).destroy();
 }
 
 /** `file` lies under `root`, both already resolved: a `..` step or another root puts it outside */
@@ -633,9 +480,8 @@ function restoreMedia(
   id: EARS.EntityId,
   mediaDir: string | undefined,
   log: (...args: unknown[]) => void,
-): { record: ContentItem; count: number } {
-  if (!mediaDir) return { record, count: 0 };
-  let count = 0;
+): ContentItem {
+  if (!mediaDir) return record;
   const rewrite = (value: unknown): unknown => {
     if (typeof value === 'string') {
       let text = value;
@@ -658,7 +504,6 @@ function restoreMedia(
         fs.copyFileSync(source, target);
         log(`    media copied: ${filename}`);
         text = text.split(`media/${filename}`).join(`media://${id}/${filename}`);
-        count++;
       }
       return text;
     }
@@ -666,8 +511,5 @@ function restoreMedia(
     if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, rewrite(v)]));
     return value;
   };
-  const rewritten = Object.fromEntries(
-    Object.entries(record).map(([field, value]) => [field, field === 'children' ? value : rewrite(value)]),
-  ) as ContentItem;
-  return { record: rewritten, count };
+  return Object.fromEntries(Object.entries(record).map(([field, value]) => [field, field === 'children' ? value : rewrite(value)]));
 }

@@ -1004,18 +1004,14 @@ describe('importing a pack’s content', () => {
  * **The three answers a user gives to one content item**, which are the only requests in the app that write
  * a pack's content over what the user has made of it, or remove it.
  *
- * The fixture has two entries: snippets, and prompts with a writer of their own, one that offers
- * and one that does not. Two entries rather than one because the thing most worth holding here is what a
- * request about *one* item does to everything else — the answer was "overwrites all of it", and nothing
- * could have said so with a single entry.
+ * The fixture has two entries rather than one because the thing most worth holding here is what a request
+ * about *one* item does to everything else, which nothing could say with a single entry.
  */
 describe('a user answering for one of a pack’s content items', () => {
   const CONTENT_PACK = 'content-pack';
   const SNIPPET_KEY = `${CONTENT_PACK}:pack-snippets/${encodeURIComponent(JSON.stringify(['PackSnippet', 'Echo']))}`;
   const PROMPT_KEY = `${CONTENT_PACK}:pack-prompts/${encodeURIComponent(JSON.stringify(['PackPrompt', 'Greet']))}`;
 
-  /** The prompt's writer records its removal instead of destroying, as a pack's own delete does */
-  const removed: string[] = [];
   const row = entity({ label: text(), description: text() });
   const offered = (path: `./${string}`, type: string) =>
     ({ path, onUserEdit: 'offer', format: { format: 'json', entity: type, identity: ['label'] } }) as const;
@@ -1023,14 +1019,6 @@ describe('a user answering for one of a pack’s content items', () => {
     id: CONTENT_PACK,
     features: { texts: { entities: { PackSnippet: row, PackPrompt: row } } },
     content: { 'pack-snippets': offered('./snippets', 'PackSnippet'), 'pack-prompts': offered('./prompts', 'PackPrompt') },
-    contentWriters: {
-      PackPrompt: {
-        remove(id) {
-          removed.push(id);
-          untypedWrite(id).set('deleted', true);
-        },
-      },
-    },
   });
 
   /** The pack's build, in the folder of the installed packs, which is where a restore looks */
@@ -1064,7 +1052,6 @@ describe('a user answering for one of a pack’s content items', () => {
   let dir: string;
   beforeEach(() => {
     resetTestData();
-    removed.length = 0;
     startTestRuntime({ entityTypes: ['PackSnippet', 'PackPrompt'] });
     dir = contentPack('v1');
     const { revision, integrity } = readPackBuild(dir);
@@ -1108,16 +1095,10 @@ describe('a user answering for one of a pack’s content items', () => {
     expect(packs.told).toEqual([]);
   });
 
-  /**
-   * **Deleting goes through the owner's own delete.** The entity types a pack writes are removed by whoever
-   * declared them: one with a `remove` writer the way that pack removes one. Destroying the entity here would
-   * skip that, which for a note is the user's undo.
-   */
-  it('removes a deleted item through its pack’s own writer', async () => {
-    const prompt = entityOf(PROMPT_KEY, 'PackPrompt')!;
+  it('removes an item the user no longer wants, and what is recorded of it', async () => {
     using packs = await runPacks();
     expect(await answer(packs, 'deleteContentItem', PROMPT_KEY)).toEqual({ ok: true, value: undefined });
-    expect(removed, 'the writer that owns the entity type').toEqual([prompt]);
+    expect(entityOf(PROMPT_KEY, 'PackPrompt')).toBeUndefined();
     expect(appliedContent.get(CONTENT_PACK).items[PROMPT_KEY], 'and nothing is left for a later apply to describe').toBeUndefined();
   });
 

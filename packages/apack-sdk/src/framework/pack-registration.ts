@@ -6,7 +6,6 @@
 import type { AnyState } from '@apackdev/state';
 import type { RankDeclaration, RelationRules, RowRules } from '@elmdb/ears';
 import type { BlockDefinition } from '../blocks/types.ts';
-import type { ContentWriter } from '../content/writers.ts';
 import type { FlowDefinition } from '../define/flow.ts';
 import type { ParamSchema } from '../define/script.ts';
 import type { StepDefinition } from '../define/step.ts';
@@ -98,8 +97,6 @@ export interface PackRegistration {
   scripts?: readonly ScriptManifest[];
   /** The flows it ships, each by its id in the pack */
   flows?: FlowDefinition[];
-  /** How the entities it stores are written from content, where writing their fields isn't enough */
-  contentWriters?: Record<string, ContentWriter>;
   /** What writes each kind of content it ships (`contentAppliers`) */
   appliers?: ContentApplier[];
 }

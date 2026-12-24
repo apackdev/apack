@@ -34,8 +34,8 @@ describe('internal-package-imports', () => {
     ['src/system.ts', "import { _getMediaPath } from '@apackdev/sdk/utils';\n", 'src/system.ts:1: _getMediaPath from @apackdev/sdk/utils'],
     [
       'src/probe.ts',
-      "const { _contentWriterRegistry } = await import('@apackdev/sdk/content');\n",
-      'src/probe.ts:1: _contentWriterRegistry from @apackdev/sdk/content',
+      "const { _parseContentIndex } = await import('@apackdev/sdk/content');\n",
+      'src/probe.ts:1: _parseContentIndex from @apackdev/sdk/content',
     ],
     [
       'src/panel.vue',

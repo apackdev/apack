@@ -11,7 +11,7 @@ const ours: AppliedItem = { entityType: 'Memo', contentHash: 'v1', parts: { body
 const verdict = (input: {
   applied?: AppliedItem;
   incoming?: string;
-  live?: { contentHash?: unknown; trashed?: boolean; foreignContainer?: boolean };
+  live?: { contentHash?: unknown; trashed?: boolean };
   mode?: ImportMode;
   onUserEdit?: 'theirs' | 'offer';
   force?: boolean;
@@ -31,7 +31,6 @@ describe('an item the content declares', () => {
     ['an entity carrying no hash of ours', { live: {} }, 'user-owned'],
     ['an entity carrying no hash of ours, with an entry', { applied: ours, live: {} }, 'user-owned'],
     ['an entity the user trashed', { applied: ours, live: { contentHash: 'v1', trashed: true } }, 'absent-by-deletion'],
-    ['another item’s container', { live: { contentHash: 'v1', foreignContainer: true } }, 'foreign-container'],
     [
       'keep-existing over anything that is there',
       { applied: ours, incoming: 'v2', live: { contentHash: 'v1' }, mode: 'keep-existing' },
@@ -50,7 +49,7 @@ describe('an item the content declares', () => {
     ],
     ['ours with no recorded parts: adopted once', { incoming: 'v2', live: { contentHash: 'v1' } }, 'fast-forward'],
     // `force` is the user asking for the pack's version of this one item, so it overrides every branch that
-    // exists to protect them — and none of the two that protect somebody else
+    // exists to protect them
     [
       'forced over the user’s edit',
       { applied: ours, incoming: 'v2', live: { contentHash: 'v1' }, drifted: ['body'], force: true },
@@ -63,11 +62,6 @@ describe('an item the content declares', () => {
       'fast-forward',
     ],
     ['forced over an entity the user trashed', { applied: ours, live: { contentHash: 'v1', trashed: true }, force: true }, 'fast-forward'],
-    [
-      'forced, but the entity is another item’s container',
-      { live: { contentHash: 'v1', foreignContainer: true }, force: true },
-      'foreign-container',
-    ],
     ['forced, with nothing there to overwrite', { applied: ours, incoming: 'v2', force: true }, 'create'],
   ];
 
@@ -134,8 +128,8 @@ describe('an item the content declares', () => {
 
 describe('an item the content no longer declares', () => {
   it('is removed while it is still ours, and kept once it is not', () => {
-    expect(resolveRemoval({ applied: ours, live: { contentHash: 'v1' }, drifted: () => [] })).toEqual({ resolution: 'remove' });
-    expect(resolveRemoval({ applied: ours, live: { contentHash: 'v1' }, drifted: () => ['body'] })).toEqual({
+    expect(resolveRemoval({ live: true, drifted: () => [] })).toEqual({ resolution: 'remove' });
+    expect(resolveRemoval({ live: true, drifted: () => ['body'] })).toEqual({
       resolution: 'removed-but-edited',
       parts: ['body'],
     });
@@ -143,14 +137,7 @@ describe('an item the content no longer declares', () => {
 
   /** An entity already gone needs nothing done, which is what lets its entry be dropped */
   it('is removed when there is no entity left to remove', () => {
-    expect(resolveRemoval({ applied: ours, drifted: () => ['body'] })).toEqual({ resolution: 'remove' });
-  });
-
-  /** A container holding entities we did not write is not ours to delete, whatever the content says */
-  it('is kept when it is a container holding another item’s entities', () => {
-    expect(resolveRemoval({ applied: ours, live: { contentHash: 'v1', foreignContainer: true }, drifted: () => [] })).toEqual({
-      resolution: 'foreign-container',
-    });
+    expect(resolveRemoval({ live: false, drifted: () => ['body'] })).toEqual({ resolution: 'remove' });
   });
 
   /**
@@ -159,7 +146,7 @@ describe('an item the content no longer declares', () => {
    * given something to decide.
    */
   it('offers the keep only where the entry offers', () => {
-    const edited = { applied: ours, live: { contentHash: 'v1' }, drifted: () => ['body'] };
+    const edited = { live: true, drifted: () => ['body'] };
     expect(resolveRemoval(edited).offer, 'theirs is the default').toBeUndefined();
     expect(resolveRemoval({ ...edited, onUserEdit: 'offer' }).offer).toBe(true);
     expect(resolveRemoval({ ...edited, onUserEdit: 'offer' }).resolution, 'and it is kept either way').toBe('removed-but-edited');
