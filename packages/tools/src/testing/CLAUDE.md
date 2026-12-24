@@ -90,8 +90,9 @@ sources.
 A surface or a system is named as the pack's own code names it: its own by id, any other as `<packId>/<featureId>`.
 `appPage` is Playwright's page and `electronApp` the app.
 
-- A spec that needs an app of its own calls `launchApp({ userDataDir, … })`; Playwright's `_electron` is refused
-  elsewhere, since what it launches isn't closed and watched as this is.
+- A spec that needs an app of its own calls `launchApp({ userDataDir, … })`, and deletes that folder with
+  `removeDataDir` once it has closed the app: a process of Electron's may write in it a moment longer. Playwright's
+  `_electron` is refused elsewhere, since what it launches isn't closed and watched as this is.
 - An app that has to find something as it first starts, such as a record of installed packs, comes from
   `createTest({ prepareDataDir(dir) { … } })`. The data dir is still the fixture's own.
 - Closing waits while the app works on it. When it stops working, the failure says where in the quit it stood.

@@ -139,6 +139,50 @@ describe('from the keyboard', () => {
     expect(chosen()).toEqual(names());
     await press('Escape');
     expect(props.selection).toEqual([]);
+    expect(await press('Escape'), 'with nothing selected it is not the tree’s').toBe(true);
+  });
+
+  it('takes a row in or out once, however long its keys are held', async () => {
+    await openTree({ multiple: true });
+    await press('Enter', { metaKey: true });
+    await press('Enter', { metaKey: true, repeat: true });
+    expect(chosen()).toEqual(['src']);
+  });
+
+  it('selects from what is selected still, whatever was taken out of it since', async () => {
+    const { props } = await openTree({ multiple: true });
+    await press('ArrowDown');
+    await press('End', { metaKey: true });
+    await press('Enter', { metaKey: true });
+    await press('Enter', { metaKey: true });
+    expect(chosen()).toEqual(['app.ts']);
+    await press('ArrowUp', { shiftKey: true });
+    expect(chosen(), 'from app.ts, and not from what was taken out last').toEqual(['app.ts', 'index.ts', 'docs']);
+
+    // With nothing selected it starts where the keys are
+    await press('Escape');
+    await press('ArrowUp', { shiftKey: true });
+    expect(chosen()).toEqual(['index.ts', 'docs']);
+
+    // What it started at can go
+    props.nodes = [node('src', [node('app.ts')]), node('readme.md')];
+    props.selection = ['docs'];
+    await nextTick();
+    await press('Home', { shiftKey: true });
+    expect(chosen()).toEqual(['src']);
+  });
+
+  it('keeps what is open already, as pressing it twice does', async () => {
+    const nodes = [node('app.ts', undefined, { isCurrent: true }), node('index.ts')];
+    const { events } = await openTree({ nodes });
+    await press(' ');
+    await press('ArrowDown');
+    await press(' ');
+    expect(events.mock.calls).toEqual([
+      ['open', 'app.ts'],
+      ['keep', 'app.ts'],
+      ['open', 'index.ts'],
+    ]);
   });
 
   it('asks for the menu of the row the keys are on, and takes the keys back when it closes', async () => {
@@ -231,8 +275,18 @@ describe('with the mouse', () => {
     await click(row('app.ts'), { metaKey: true });
     expect(chosen()).toEqual(['readme.md']);
     await click(row('index.ts'), { shiftKey: true });
-    expect(chosen()).toEqual(['app.ts', 'index.ts']);
+    expect(chosen(), 'from what is selected still').toEqual(['index.ts', 'docs', 'readme.md']);
     expect(events).not.toHaveBeenCalled();
+  });
+
+  it('lets go of several with a press beside them, and of one alone never', async () => {
+    const { props } = await openTree({ multiple: true, selection: ['app.ts', 'docs'] });
+    await click(tree());
+    expect(chosen()).toEqual([]);
+    Object.assign(props, { multiple: false, selection: ['docs'] });
+    await nextTick();
+    await click(tree());
+    expect(chosen()).toEqual(['docs']);
   });
 
   it('says what is open, whatever is chosen', async () => {
@@ -551,6 +605,18 @@ describe('drawing it again', () => {
     drawn.mockClear();
     await press('ArrowDown');
     expect(drawn.mock.calls.flat()).toEqual(['0', '1']);
+  });
+
+  it('draws only what is another, where the rest of the nodes are the ones it had', async () => {
+    const drawn = vi.fn();
+    const files = Array.from({ length: 50 }, (_, index) => node(`${index}`));
+    // `_` says of slots what it says of a template's: they are the same functions each time
+    const slots = { after: ({ node: { id } }: { node: TreeNode }) => [drawn(id)], _: 1 };
+    const { props } = await openTree({ nodes: [node('src', files)] }, slots as never);
+    drawn.mockClear();
+    props.nodes = [node('src', files.with(3, node('3', undefined, { isCurrent: true })))];
+    await nextTick();
+    expect(drawn.mock.calls.flat()).toEqual(['src', '3']);
   });
 
   it('draws what its owner puts in a row now, whatever it was when the row was drawn', async () => {

@@ -14,7 +14,7 @@
         :current="isChosen"
         :aria-keyshortcuts="moveShortcuts"
         :draggable="step !== undefined"
-        class="!rounded-[inherit] px-3 py-2"
+        class="!rounded-[inherit] scroll-m-6 px-3 py-2"
         @click="choose(id)"
         @keydown="onKey"
         @dragstart="lift"

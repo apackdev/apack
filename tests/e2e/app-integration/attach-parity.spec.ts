@@ -18,7 +18,15 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { createAppDriver, attachToApp, launchApp, waitForAppReady, type AttachedApp, type LaunchedApp } from '@apackdev/tools/testing';
+import {
+  createAppDriver,
+  attachToApp,
+  launchApp,
+  waitForAppReady,
+  removeDataDir,
+  type AttachedApp,
+  type LaunchedApp,
+} from '@apackdev/tools/testing';
 
 /**
  * The port Chromium picked, read here rather than imported.
@@ -72,7 +80,7 @@ test.describe('a connected page and a launched one', () => {
     test.setTimeout(0);
     await attached?.detach();
     await app?.close({ keepProfile: false });
-    fs.rmSync(dataDir, { recursive: true, force: true });
+    await removeDataDir(dataDir);
   });
 
   test('answer the same verb identically', async () => {

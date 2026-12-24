@@ -28,11 +28,11 @@ import { computed } from 'vue';
 import { ChevronDown } from 'lucide-vue-next';
 import Button from '@apackdev/ui/design/Button';
 import ContextMenu from '@apackdev/ui/design/ContextMenu';
+import { dotOf } from '@apackdev/ui/design/dot-of';
 import Menu, { type MenuItem } from '@apackdev/ui/design/Menu';
 import { useFeature, useSettings } from '#generated/fe.ts';
 import { useAgentName } from '#features/agents/agent-name.ts';
 import type { Where } from '#features/agents/be/agents.ts';
-import { dotOf } from '../components/dot-of.ts';
 
 /** Which agent the next message goes to, and whether it is to plan first. A right click says what new chats start with */
 const props = defineProps<{

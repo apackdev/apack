@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test, expect } from '@playwright/test';
-import { launchApp, waitForAppReady, type LaunchedApp } from '@apackdev/tools/testing';
+import { launchApp, waitForAppReady, removeDataDir, type LaunchedApp } from '@apackdev/tools/testing';
 import { readSettingsOverrides } from '@apackdev/host/database';
 import { installPackFromLocal } from '@apackdev/host/packs';
 import { resolveAppEnvironment } from '@apackdev/sdk/utils';
@@ -55,6 +55,6 @@ test('repairs invalid persisted settings in the app and starts packs only after 
       .toBeTruthy();
   } finally {
     await app?.close({ keepProfile: false });
-    fs.rmSync(userDataDir, { recursive: true, force: true });
+    await removeDataDir(userDataDir);
   }
 });

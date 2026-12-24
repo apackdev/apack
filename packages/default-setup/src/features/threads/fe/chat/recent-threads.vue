@@ -91,13 +91,13 @@ import { ChevronDown, ChevronUp, FolderOpen, GitBranchPlus, History, PanelLeft, 
 import { openSettings } from '@apackdev/sdk/fe';
 import Button from '@apackdev/ui/design/Button';
 import ContextMenu from '@apackdev/ui/design/ContextMenu';
+import { dotOf } from '@apackdev/ui/design/dot-of';
 import EmptyState from '@apackdev/ui/design/EmptyState';
 import IconButton from '@apackdev/ui/design/IconButton';
 import Menu, { type MenuItem } from '@apackdev/ui/design/Menu';
 import Popover from '@apackdev/ui/design/Popover';
 import RenameField from '@apackdev/ui/design/RenameField';
 import { useFeature, useAppSettings, useSettings, useState } from '#generated/fe.ts';
-import { dotOf } from '../components/dot-of.ts';
 import ThreadList from '../components/ThreadList.vue';
 import { nameOf, rename } from '../thread-actions.ts';
 import { threadMenu } from '../thread-menu.ts';
