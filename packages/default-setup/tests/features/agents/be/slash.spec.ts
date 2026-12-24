@@ -25,11 +25,11 @@ function type(thread: IdOf | undefined, line: string, over: Partial<SlashArgs> =
   return slash({ threadId: thread, name, text, ...over }, scope);
 }
 
-/** What is said of a command in the end, which is not that it is being done. A message that waits stays below it */
+/** What is said of a command in the end, and not that it is being done, as in `Asking Codex…`. A message that waits stays below it */
 const answerIn = (thread: IdOf) =>
   settles(() => {
     const { sender, text, blocks = [] } = messagesIn(thread).findLast(({ status }) => status !== 'queued')!;
-    if (sender === 'user' || text.endsWith('…')) throw new Error(`Nothing came of it yet: ${text}`);
+    if (sender === 'user' || /^\w+ing .*…$/.test(text)) throw new Error(`Nothing came of it yet: ${text}`);
     return { text, blocks };
   });
 
@@ -246,10 +246,11 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     expect(goal()).toMatchObject({ state: 'paused', turns: 1 });
     expect(one.turns()).toHaveLength(1);
 
-    // Its next turn is to wait as well: let go on, it takes one after another, and nobody gets to see that it has had two
+    // The turn it goes on with waits as well: let go on, it takes one after another, up to as many as a goal may have
     work.fakes.hold('go');
     type(one.thread, '/goal resume');
-    await settles(() => expect(goal()).toMatchObject({ state: 'active', turns: 2 }));
+    await settles(() => expect(one.turns()).toMatchObject([{ state: 'done' }, { state: 'running' }]));
+    expect(goal(), 'it has all its turns again').toMatchObject({ state: 'active', turns: 1 });
     one.stop();
     await one.quiet();
     await one.types('/goal reset');
