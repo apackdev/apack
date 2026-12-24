@@ -11,7 +11,7 @@ import { launchApp, waitForAppReady, type LaunchedApp } from '@apackdev/testing'
 import { LINKED_PAGES, linksOf, PAGE_FIELDS } from './linked-pages.ts';
 
 const root = path.resolve(import.meta.dirname, '../../..');
-const CLI = path.join(root, 'packages/apack-cli/bin/apack.mjs');
+const CLI = path.join(root, 'packages/tools/bin/apack.mjs');
 
 test('an app starts while a script writes rows, and both come through', async () => {
   const testInfo = test.info();

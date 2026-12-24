@@ -2,7 +2,7 @@
 // by that child and by everything its Bash tool runs — unless it is stripped.
 //
 // A terminal's shell is started by the broker, so its environment is made in the host: `brokerEnvironment`, whose spec
-// is `apack-host/tests/services/broker-environment.spec.ts`.
+// is `packages/host/tests/services/broker-environment.spec.ts`.
 import { describe, expect, it } from 'vitest';
 import { APP_PROCESS_ENV_VARS } from '@apackdev/sdk/env';
 import { agentChildEnvironment } from '#features/code/be/services/shell-environment.ts';

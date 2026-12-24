@@ -124,11 +124,11 @@ function resolveApackBin(app: AppLaunch, packDir: string): string {
   const bases = [path.join(packDir, 'package.json'), ...(app.kind === 'source' ? [path.join(app.root, 'package.json')] : [])];
   for (const base of bases) {
     try {
-      return path.join(path.dirname(createRequire(base).resolve('@apackdev/cli/package.json')), 'bin', 'apack.mjs');
+      return path.join(path.dirname(createRequire(base).resolve('@apackdev/tools/package.json')), 'bin', 'apack.mjs');
     } catch {}
   }
   throw new Error(
-    'Could not find the apack CLI to build the pack. Install it in the pack (npm i -D @apackdev/cli) or run the tests with `apack pack test`.',
+    'Could not find the apack CLI to build the pack. Install it in the pack (npm i -D @apackdev/tools) or run the tests with `apack pack test`.',
   );
 }
 

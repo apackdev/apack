@@ -285,8 +285,8 @@ export default /** @type import('electron-builder').Configuration */
   extraResources: [
     { from: path.join(buildRoot, 'build-manifest.json'), to: 'app/build-manifest.json' },
     ...speechResources,
-    // `apack` launcher for "Install 'apack' command in PATH"; runs packages/apack-cli/dist/package
-    ...(process.platform === 'darwin' ? [{ from: 'packages/apack-cli/bin/app-launcher.sh', to: 'cli/apack' }] : []),
+    // `apack` launcher for "Install 'apack' command in PATH"; runs packages/tools/dist/package
+    ...(process.platform === 'darwin' ? [{ from: 'packages/tools/bin/app-launcher.sh', to: 'cli/apack' }] : []),
   ],
 
   // Publishing: enable with PUBLISH_TO_GITHUB=true

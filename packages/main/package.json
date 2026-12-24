@@ -13,7 +13,7 @@
     }
   },
   "dependencies": {
-    "@apackdev/cli": "*",
+    "@apackdev/tools": "*",
     "@apackdev/host": "*",
     "@apackdev/sdk": "*",
     "@app/server": "*",

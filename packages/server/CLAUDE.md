@@ -34,7 +34,7 @@ transport, boot or composition belongs in `@apackdev/host`, which the same guard
 
 ## What a connection is served (`src/transport/`)
 
-How the parts of the app talk, end to end, is the comment at the top of `packages/apack-sdk/src/events/index.ts`. This is the server's part of it.
+How the parts of the app talk, end to end, is the comment at the top of `packages/sdk/src/events/index.ts`. This is the server's part of it.
 
 - **A connection is one link and nothing beside it.** `startHostTransport()` mints an id for each (`window:<windowId>:<generation>:<uuid>`, `tool:<uuid>`), and that id is the `client` the backend knows it by. It is passed beside what the connection says and never read from it, so no window can speak as another. A window that loads again is a new connection, and the one it had ends.
 - **`link-bus.ts` serves a window and a tool alike**, a tool once it has said the token of `api-runtime.json` (`@apackdev/host/transport/sign-in`):
@@ -61,9 +61,9 @@ Packs reach these modules only through the bound `HostRuntime` (`@apackdev/sdk/e
 | `stop()`, `stopNow()` | stop it: once its packs have ended, and at once, which is all that the end of a process has time for |
 
 - Whoever needs a part is given it: `server.ts` hands the transport the packs, the bus and the views, and a spec reads them off the `App`. No module of this package opens, binds or starts anything when it is imported, and none exports a variable that a start fills in.
-- The order of the start, and why each step is where it is, is [the pack runtime's Boot sequence](../apack-host/src/packs/runtime/CLAUDE.md#boot-sequence-in-the-apis-runtimeindexts). It refuses while a tool holds the data dir's database write lock (`assertNoDatabaseWriter`): `apack db` holds it while it changes the database (`tests/runtime/db-write-lock.spec.ts`). Outside Electron's runtime it refuses a checkout that would resolve workspace `@apackdev/*` packages to `dist` rather than source (`assertSourceResolution`). Stored settings the packs' declarations refuse start the host's own features alone, and no pack (`tests/runtime/settings-recovery.spec.ts`). A pack whose `onInit` throws or whose own migration fails is left out, the one the app ships too, and the rest start (`tests/runtime/stopped-pack.spec.ts`).
+- The order of the start, and why each step is where it is, is [the pack runtime's Boot sequence](../host/src/packs/runtime/CLAUDE.md#boot-sequence-in-the-apis-runtimeindexts). It refuses while a tool holds the data dir's database write lock (`assertNoDatabaseWriter`): `apack db` holds it while it changes the database (`tests/runtime/db-write-lock.spec.ts`). Outside Electron's runtime it refuses a checkout that would resolve workspace `@apackdev/*` packages to `dist` rather than source (`assertSourceResolution`). Stored settings the packs' declarations refuse start the host's own features alone, and no pack (`tests/runtime/settings-recovery.spec.ts`). A pack whose `onInit` throws or whose own migration fails is left out, the one the app ships too, and the rest start (`tests/runtime/stopped-pack.spec.ts`).
 - **Each part says how it stops where it starts** (`onStop`), so stopping goes through them in the reverse order, once each, and a start that fails half-way stops exactly what it had started and throws why. A part that fails to stop is logged and doesn't keep the others from stopping (`tests/runtime/app.spec.ts`).
-- **`stop()` waits for the packs before it closes what they run on**: for a system whose cleanup returned a promise and for an `onShutdown` that did ([what may be waited for](../apack-host/src/packs/runtime/CLAUDE.md#boot-sequence-in-the-apis-runtimeindexts)), and then for the terminal brokers it leaves. Each wait lasts while the process does any work, and ends after three seconds of none (`untilEnded`, `@apackdev/host/packs/runtime`): Electron main ends the process itself after five (`SHUTDOWN_TIMEOUT`).
+- **`stop()` waits for the packs before it closes what they run on**: for a system whose cleanup returned a promise and for an `onShutdown` that did ([what may be waited for](../host/src/packs/runtime/CLAUDE.md#boot-sequence-in-the-apis-runtimeindexts)), and then for the terminal brokers it leaves. Each wait lasts while the process does any work, and ends after three seconds of none (`untilEnded`, `@apackdev/host/packs/runtime`): Electron main ends the process itself after five (`SHUTDOWN_TIMEOUT`).
 - `bindHost` takes one running app per process, so a spec starts the app again by stopping it first. A stopped one stays bound until then: what still runs of it can report an error, which nobody hears, and finds the databases closed.
 - The app's version is the root `package.json`'s, and a packaged app's is in the `build-manifest.json` that main names in `APACK_APP_MANIFEST`.
 
@@ -92,7 +92,7 @@ Builds: `npm run dev` (root) runs `build:server:dev` → this package's `build:d
 Loggers and error reports are SDK code (`@apackdev/sdk/logger`): a bound `createLogger` redacts its entry and emits it as a log event on `rootEvents` (meta through a circular-safe copy, an `error` entry with a stack from `meta.error` or the call site); `reportError` without `step` emits a log event and a `SYSTEM_ERROR` to the `application` surface (redacted, with a user-safe message for `RepositoryError` NOT_FOUND). This file is the server's output of them:
 
 - `captureConsole()`, the first thing a start does and the last a stop undoes, turns `console.log/debug/info/warn/error` into log events (`log` maps to `info`): args are formatted with `util.formatWithOptions` (no colors) and redacted. It prints every log event on `rootEvents` once, with the console's own methods (`[source] message meta`; `info` through `console.log`), so nothing is printed twice (`log-capture.spec.ts`). It returns what undoes it.
-- The Developer page doesn't listen: it reads `app-events.log`, which `emitLog` writes, so it has the lines of the boot and of earlier runs too (`packages/apack-host/src/features/developer/be/log-files.ts`).
+- The Developer page doesn't listen: it reads `app-events.log`, which `emitLog` writes, so it has the lines of the boot and of earlier runs too (`packages/host/src/features/developer/be/log-files.ts`).
 
 ## Tests
 
@@ -108,7 +108,7 @@ Loggers and error reports are SDK code (`@apackdev/sdk/logger`): a bound `create
 ## Scripts (`package.json`)
 
 - `build`, `build:dev`, `start` (`with-source.mjs node dist/server.js`; needs the env vars from the root `CLAUDE.md`), `dev:serve` (`tsx --watch src/server.ts`), `dev:types` (`tsc --noEmit --watch`), `test`, `test:watch`.
-- No database scripts: `apack db` (`packages/apack-cli/src/commands/db`) reads and changes a data dir's database, and the root `db:*` scripts run it on the development data.
+- No database scripts: `apack db` (`packages/tools/src/commands/db`) reads and changes a data dir's database, and the root `db:*` scripts run it on the development data.
 
 ## Gotchas
 

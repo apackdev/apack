@@ -25,7 +25,7 @@ When a test worker starts, the fixture runs this sequence:
 
 2. **Pack setup** (only when `PACK_DIR` is set):
    - Read the manifest the build of the pack in `PACK_DIR` wrote (`dist/apack.json`) to get the pack ID and surface IDs
-   - Always rebuild the pack with `node <apack bin> build` (the bin is `APACK_CLI`, else the `@apackdev/cli` the pack resolves, else the checkout's)
+   - Always rebuild the pack with `node <apack bin> build` (the bin is `APACK_CLI`, else the `@apackdev/tools` the pack resolves, else the checkout's)
    - Install it into the worker's temp data dir with the pack installer (stage → verify → place), passing the launched app's version (the checkout's `package.json`, or the packaged app's, `<resources>/app/package.json`) so a pack whose `hostVersion` excludes it fails to install
 
 3. **Launch Electron** — for a checkout, resolves `electron` from the checkout's `node_modules` (so external packs don't need `electron` installed) and launches `_electron.launch({ executablePath, args: [<appRoot>], cwd: appRoot })`; a packaged app launches its executable with no args. The env is the runner's minus `ELECTRON_RUN_AS_NODE` (inherited from an app-bundled `apack`, it would start Electron as plain Node) and minus the `@apackdev/source` condition in `NODE_OPTIONS`, plus `PLAYWRIGHT_TEST=true` and `APACK_USER_DATA_DIR=<worker dir>` (`src/launch-env.ts`). `PLAYWRIGHT_TEST` selects the `test` environment, a packaged build included; the app runs headless (no window display or splash screen) and crashes on uncaught exceptions.
@@ -174,9 +174,9 @@ restore from that copy rather than by hand or with `git checkout`:
 
 ```bash
 SC=<your scratchpad>
-cp packages/apack-host/src/bus/bus.ts "$SC/bus.orig"
+cp packages/host/src/bus/bus.ts "$SC/bus.orig"
 # …instrument, build, run, read…
-cp "$SC/bus.orig" packages/apack-host/src/bus/bus.ts
+cp "$SC/bus.orig" packages/host/src/bus/bus.ts
 git status --porcelain   # confirm nothing of yours is left behind
 ```
 

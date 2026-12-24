@@ -113,7 +113,7 @@ describe('a Playwright config calls its helper', () => {
     ['pack/playwright.config.ts', 'definePackE2EConfig'],
     ['drive/playwright.config.ts', 'defineDriveConfig'],
   ])('is what the %s scaffold writes', (template, helper) => {
-    const source = read(path.join('packages', 'apack-cli', 'templates', template));
+    const source = read(path.join('packages', 'tools', 'templates', template));
 
     expect(callsHelper(source, helper), `the ${template} template assembles its own`).toBe(true);
     for (const key of OWNED_KEYS) {

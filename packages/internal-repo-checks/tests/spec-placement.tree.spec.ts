@@ -34,7 +34,7 @@ describe('a workspace with source', () => {
  * other directory with an underscore holds what specs share
  */
 const ABOUT_ANOTHER: Record<string, string> = {
-  'apack-cli/harness': "@apackdev/testing's harness as a pack's tests get it, which the CLI's commands start",
+  'tools/harness': "@apackdev/testing's harness as a pack's tests get it, which the CLI's commands start",
 };
 
 describe('a directory of specs', () => {

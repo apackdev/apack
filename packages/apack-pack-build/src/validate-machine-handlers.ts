@@ -11,7 +11,7 @@ const EVENTS_FILE_PATH = /(?:^|[\\/])(?:__generated__[\\/])?events(?:\.d)?(?:\.[
 const EARS_SPECIFIER =
   /^(?:@apackdev\/sdk\/ears|@elmdb\/ears(?:\.[cm]?[jt]s)?|#generated\/ears(?:\.[cm]?[jt]s)?|.*\/ears(?:\.[cm]?[jt]s)?)$/;
 const EARS_FILE_PATH =
-  /(?:(?:@elmdb|elmdb[\\/]packages)[\\/]ears[\\/]|(?:@apackdev[\\/]sdk|apack-sdk)[\\/](?:src|dist)[\\/]ears[\\/]|(?:^|[\\/])(?:__generated__[\\/])?ears(?:\.d)?(?:\.[cm]?[jt]s)?$)/;
+  /(?:(?:@elmdb|elmdb[\\/]packages)[\\/]ears[\\/]|(?:@apackdev|packages)[\\/]sdk[\\/](?:src|dist)[\\/]ears[\\/]|(?:^|[\\/])(?:__generated__[\\/])?ears(?:\.d)?(?:\.[cm]?[jt]s)?$)/;
 const EARS_RECEIVER_TYPES: ReadonlySet<string> = new Set(['Ears', 'EarsEngine', 'TypedEars']);
 /** Synchronous step-callback keys on `@apackdev/state` builder options (`calls`/`follows`/`loads`/`arms`/`starts`); explicitly excludes async `work`. */
 const BUILDER_STEP_CALLBACK_KEYS: ReadonlySet<string> = new Set(['args', 'done', 'progress', 'updated', 'failed', 'expired', 'given']);

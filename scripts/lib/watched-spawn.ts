@@ -11,14 +11,7 @@
 // `APACK_WATCHDOG=off` lifts both bounds, for a run someone has paused in a debugger.
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import {
-  _describeProcesses,
-  _listProcesses,
-  _treeOf,
-  pollWhileWorking,
-  processWork,
-  watchWork,
-} from '../../packages/apack-sdk/src/progress.ts';
+import { _describeProcesses, _listProcesses, _treeOf, pollWhileWorking, processWork, watchWork } from '../../packages/sdk/src/progress.ts';
 
 /** The CPU one command's process tree may spend: one hour, several times what the largest suite does */
 const CEILING_CPU_MS = 3_600_000;

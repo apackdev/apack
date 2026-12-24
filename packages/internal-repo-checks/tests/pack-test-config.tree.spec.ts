@@ -80,7 +80,7 @@ describe("a pack's vitest config calls definePackTestConfig", () => {
    * starts as a copy of it, so a template that assembled its own would put the drift back at the source.
    */
   it('is what apack pack init scaffolds', () => {
-    const template = read(path.join('packages', 'apack-cli', 'templates', 'pack', 'vitest.config.ts'));
+    const template = read(path.join('packages', 'tools', 'templates', 'pack', 'vitest.config.ts'));
     expect(
       calls(template),
       "the scaffolded config is where a pack author's copy comes from — and the "

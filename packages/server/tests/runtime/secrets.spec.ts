@@ -1,6 +1,6 @@
 // The user's API keys in the running server, over the app's own stores: what a pack sees of them, what resetting the
 // app's data does with them, and logs and error reports that redact them. What the app does when a window asks it to
-// change them is the host's (`apack-host/tests/features/secrets/commands.spec.ts`).
+// change them is the host's (`packages/host/tests/features/secrets/commands.spec.ts`).
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { secretsStore } from '@apackdev/host/secrets';

@@ -3,7 +3,7 @@
 Status: **superseded**, 2026-12-23. It describes a pack as its written manifest, `apack.json`, described one. A pack is
 what its `pack.ts` defines now, and a build writes the manifest from that: [the
 decision](../../references/adr/packs-written-in-typescript.md). What the app reads of a pack without running it is in
-[the host's guide](../../../packages/apack-host/CLAUDE.md).
+[the host's guide](../../../packages/host/CLAUDE.md).
 
 It was the reference of the code as revised on 2026-10-19. The [completed settings and pack contracts
 goal](../goals/goal-settings-and-pack-contracts.md#outcome-2026-10-19) records implementation and acceptance, and the

@@ -8,7 +8,7 @@ import { installPackFromLocal } from '@apackdev/host/packs';
 import { resolveAppEnvironment } from '@apackdev/sdk/env';
 import { type EARS } from '@elmdb/ears';
 import { untypedCreate } from '@apackdev/sdk/ears';
-import { writeData } from '../../../packages/apack-host/tests/database/fixtures.ts';
+import { writeData } from '../../../packages/host/tests/database/fixtures.ts';
 
 const root = path.resolve(import.meta.dirname, '../../..');
 

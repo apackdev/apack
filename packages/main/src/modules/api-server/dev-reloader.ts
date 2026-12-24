@@ -38,7 +38,7 @@ export function devReloadArmed(build: string, env: NodeJS.ProcessEnv): boolean {
  * Runs `work` after `delayMs` of quiet, and never drops a request that arrives while it is running.
  *
  * A busy flag that returned would lose that request, leaving the author looking at an app built from the
- * file before the one they saved with nothing reporting anything wrong. `@apackdev/cli` has this
+ * file before the one they saved with nothing reporting anything wrong. `@apackdev/tools` has this
  * (`build/watch.ts`'s `coalescingRunner`) and cannot be imported from: that package publishes no exports
  * map, being a bin.
  */

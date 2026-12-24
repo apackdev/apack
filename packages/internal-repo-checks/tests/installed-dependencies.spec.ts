@@ -161,8 +161,8 @@ describe('override switching cleanup and hoisting verification', () => {
     fs.mkdirSync(path.join(root, 'node_modules', '@elmdb', 'ears'), { recursive: true });
     fs.symlinkSync(path.join(root, 'local-elmdb'), path.join(root, 'node_modules', 'elmdb'), dirLinkType);
     // Workspace A has a scoped directory + unrelated package
-    fs.mkdirSync(path.join(root, 'packages', 'apack-host', 'node_modules', '@elmdb', 'ears'), { recursive: true });
-    fs.mkdirSync(path.join(root, 'packages', 'apack-host', 'node_modules', 'other-pkg'), { recursive: true });
+    fs.mkdirSync(path.join(root, 'packages', 'host', 'node_modules', '@elmdb', 'ears'), { recursive: true });
+    fs.mkdirSync(path.join(root, 'packages', 'host', 'node_modules', 'other-pkg'), { recursive: true });
     // Workspace B has a broken symlink for an unscoped package and a valid symlink for a scoped one
     fs.mkdirSync(path.join(root, 'packages', 'server', 'node_modules', '@elmdb'), { recursive: true });
     fs.symlinkSync(path.join(root, 'does-not-exist'), path.join(root, 'packages', 'server', 'node_modules', 'elmdb'), dirLinkType);
@@ -175,14 +175,14 @@ describe('override switching cleanup and hoisting verification', () => {
     const removed = pruneNestedOverrides(root, ['elmdb', '@elmdb/ears']).sort();
     expect(removed).toEqual([
       'node_modules/elmdb',
-      'packages/apack-host/node_modules/@elmdb/ears',
+      'packages/host/node_modules/@elmdb/ears',
       'packages/server/node_modules/@elmdb/ears',
       'packages/server/node_modules/elmdb',
     ]);
     // Empty @elmdb scope dirs are cleaned up too; unrelated and real root packages remain
-    expect(fs.existsSync(path.join(root, 'packages', 'apack-host', 'node_modules', '@elmdb'))).toBe(false);
+    expect(fs.existsSync(path.join(root, 'packages', 'host', 'node_modules', '@elmdb'))).toBe(false);
     expect(fs.existsSync(path.join(root, 'packages', 'server', 'node_modules', '@elmdb'))).toBe(false);
-    expect(fs.existsSync(path.join(root, 'packages', 'apack-host', 'node_modules', 'other-pkg'))).toBe(true);
+    expect(fs.existsSync(path.join(root, 'packages', 'host', 'node_modules', 'other-pkg'))).toBe(true);
     expect(fs.existsSync(path.join(root, 'node_modules', '@elmdb', 'ears'))).toBe(true);
   });
 
@@ -237,15 +237,15 @@ describe('override switching cleanup and hoisting verification', () => {
     // Real tarball directory left at root (while file: link landed nested) must fail
     fs.mkdirSync(path.join(root, 'node_modules', 'elmdb'), { recursive: true });
     fs.writeFileSync(path.join(root, 'node_modules', 'elmdb', 'package.json'), '{}');
-    fs.mkdirSync(path.join(root, 'packages', 'apack-host', 'node_modules'), { recursive: true });
-    fs.symlinkSync(targetElmdb, path.join(root, 'packages', 'apack-host', 'node_modules', 'elmdb'), dirLinkType);
+    fs.mkdirSync(path.join(root, 'packages', 'host', 'node_modules'), { recursive: true });
+    fs.symlinkSync(targetElmdb, path.join(root, 'packages', 'host', 'node_modules', 'elmdb'), dirLinkType);
     expect(verifyHoistedOverrides(root, specs)).toEqual([
       'elmdb: expected symlink to file:sibling-elmdb/crates/elmdb-node in root node_modules, found a real directory',
-      'elmdb: duplicate nested install at packages/apack-host/node_modules/elmdb',
+      'elmdb: duplicate nested install at packages/host/node_modules/elmdb',
     ]);
 
     // Symlink pointing at the wrong checkout must fail
-    fs.rmSync(path.join(root, 'packages', 'apack-host', 'node_modules', 'elmdb'), { recursive: true, force: true });
+    fs.rmSync(path.join(root, 'packages', 'host', 'node_modules', 'elmdb'), { recursive: true, force: true });
     fs.rmSync(path.join(root, 'node_modules', 'elmdb'), { recursive: true, force: true });
     fs.symlinkSync(wrongElmdb, path.join(root, 'node_modules', 'elmdb'), dirLinkType);
     expect(verifyHoistedOverrides(root, specs)).toEqual([expect.stringContaining('elmdb: root node_modules symlink resolves to ')]);
@@ -253,13 +253,13 @@ describe('override switching cleanup and hoisting verification', () => {
     // Root symlink + nested workspace symlink both resolving to the same target checkout pass (single copy)
     fs.rmSync(path.join(root, 'node_modules', 'elmdb'), { recursive: true, force: true });
     fs.symlinkSync(targetElmdb, path.join(root, 'node_modules', 'elmdb'), dirLinkType);
-    fs.symlinkSync(targetElmdb, path.join(root, 'packages', 'apack-host', 'node_modules', 'elmdb'), dirLinkType);
+    fs.symlinkSync(targetElmdb, path.join(root, 'packages', 'host', 'node_modules', 'elmdb'), dirLinkType);
     expect(verifyHoistedOverrides(root, specs)).toEqual([]);
 
     // A nested symlink pointing to a different target (or broken) still fails
-    fs.rmSync(path.join(root, 'packages', 'apack-host', 'node_modules', 'elmdb'), { recursive: true, force: true });
-    fs.symlinkSync(wrongElmdb, path.join(root, 'packages', 'apack-host', 'node_modules', 'elmdb'), dirLinkType);
-    expect(verifyHoistedOverrides(root, specs)).toEqual(['elmdb: duplicate nested install at packages/apack-host/node_modules/elmdb']);
+    fs.rmSync(path.join(root, 'packages', 'host', 'node_modules', 'elmdb'), { recursive: true, force: true });
+    fs.symlinkSync(wrongElmdb, path.join(root, 'packages', 'host', 'node_modules', 'elmdb'), dirLinkType);
+    expect(verifyHoistedOverrides(root, specs)).toEqual(['elmdb: duplicate nested install at packages/host/node_modules/elmdb']);
   });
 });
 

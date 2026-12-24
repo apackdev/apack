@@ -127,14 +127,14 @@ apack separates the desktop host from the features it runs:
 |---|---|
 | `packages/main`, `packages/preload` | Desktop lifecycle, windows, protocols and IPC |
 | `packages/server`, `packages/renderer` | Backend process/transport and frontend shell |
-| `packages/apack-host` | Pack discovery, installation and runtime; host services and settings |
+| `packages/host` | Pack discovery, installation and runtime; host services and settings |
 | `packages/default-setup` | Shipped features, extensions and content |
-| `packages/apack-sdk`, `packages/apack-ui` | Pack-facing APIs, types, components and editors |
+| `packages/sdk`, `packages/ui` | Pack-facing APIs, types, components and editors |
 | `packages/apack-pack-format`, `packages/apack-pack-build` | The formats of a built pack and its archive, and the code generation and content compilers over them |
-| `packages/apack-cli`, `packages/apack-testing` | The `apack` command, the pack bundlers and the test helpers |
+| `packages/tools`, `packages/apack-testing` | The `apack` command, the pack bundlers and the test helpers |
 | `packages/internal-*` | Checks of the repository's own tooling, and the Node and Chrome versions Electron bundles, which the builds target |
 
-[The pack runtime's guide](packages/apack-host/src/packs/runtime/CLAUDE.md) covers how a pack is installed and loaded.
+[The pack runtime's guide](packages/host/src/packs/runtime/CLAUDE.md) covers how a pack is installed and loaded.
 For the documentation map, start at [docs/README.md](docs/README.md). Contributors should also read
 [CLAUDE.md](CLAUDE.md) before changing code or running validation.
 

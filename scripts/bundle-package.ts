@@ -1,10 +1,10 @@
-// Builds a workspace package that runs as a bundle (@apackdev/cli, which the packaged app carries, and
+// Builds a workspace package that runs as a bundle (@apackdev/tools, which the packaged app carries, and
 // @apackdev/testing, which a pack's tests load) into <package>/dist/package. The shared-instance packages
 // (SHARED_INSTANCE_PACKAGES), what they take from another repository's release (EARS) and @apackdev/host are inlined,
 // the host and the SDK from source and EARS from its built `dist`, so the bundle can use host-only modules; every
 // other package stays external and becomes a dependency at the version the workspace uses.
 //
-//   tsx scripts/bundle-package.ts packages/apack-cli
+//   tsx scripts/bundle-package.ts packages/tools
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { builtinModules, createRequire } from 'node:module';
@@ -40,7 +40,7 @@ interface BundleConfig {
 }
 
 const CONFIGS: Record<string, BundleConfig> = {
-  '@apackdev/cli': {
+  '@apackdev/tools': {
     bundles: [{ entries: { cli: 'src/index.ts' } }],
     copy: ['bin/apack.mjs', 'templates'],
     manifest: { bin: { apack: 'bin/apack.mjs' } },
@@ -152,7 +152,7 @@ const FROM_RELEASES = [
 ];
 const inlinedPkgs = [...SHARED_INSTANCE_PACKAGES, ...FROM_RELEASES].map((name) => ({ name, manifest: workspaceManifest(name) }));
 const PRIVATE_INLINED = [
-  ['@apackdev/host', 'apack-host'],
+  ['@apackdev/host', 'host'],
   ['@apackdev/pack-format', 'apack-pack-format'],
   ['@apackdev/pack-build', 'apack-pack-build'],
 ] as const;

@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import type { Rule } from 'eslint';
 import postcss, { type Declaration } from 'postcss';
 import type { AST } from 'vue-eslint-parser';
-import { uiTailwindPreset } from '../../packages/apack-ui/src/tailwind-preset.ts';
+import { uiTailwindPreset } from '../../packages/ui/src/tailwind-preset.ts';
 
 const require = createRequire(import.meta.url);
 const resolveConfig = require('tailwindcss/resolveConfig.js') as (config: unknown) => unknown;
@@ -19,9 +19,9 @@ const { generateRules } = require('tailwindcss/lib/lib/generateRules.js') as {
   generateRules(names: Set<string>, context: unknown): [unknown, { toString(): string }][];
 };
 
-const TOKENS_FILE = 'packages/apack-ui/src/tokens.css';
+const TOKENS_FILE = 'packages/ui/src/tokens.css';
 /** What says which classes and which colours there are: the imported preset, and the tokens it is made of */
-export const THEME_FILES = ['packages/apack-ui/src/tailwind-preset.ts', TOKENS_FILE];
+export const THEME_FILES = ['packages/ui/src/tailwind-preset.ts', TOKENS_FILE];
 
 const readRepoFile = (file: string) => readFileSync(fileURLToPath(new URL(`../../${file}`, import.meta.url)), 'utf8');
 
@@ -214,12 +214,11 @@ export const themeClasses: Rule.RuleModule = {
     type: 'problem',
     docs: { description: "a class is one the app's theme makes, in a colour that follows the theme" },
     messages: {
-      unknown:
-        "`{{name}}` makes no CSS: neither the app's theme (packages/apack-ui/src/tailwind-preset.ts) nor a stylesheet has such a class.",
+      unknown: "`{{name}}` makes no CSS: neither the app's theme (packages/ui/src/tailwind-preset.ts) nor a stylesheet has such a class.",
       color:
-        '`{{name}}` has a colour of its own, right in one theme at most. Take the token of what it is for: `bg-raised`, `text-fg-muted`, `border-line` (packages/apack-ui/src/tokens.css).',
+        '`{{name}}` has a colour of its own, right in one theme at most. Take the token of what it is for: `bg-raised`, `text-fg-muted`, `border-line` (packages/ui/src/tokens.css).',
       scale:
-        "`{{name}}` is a size, a layer, a duration or a shadow of Tailwind's, where the app has a few of its own: `text-2xs` to `text-xl`, `z-panel` to `z-toast`, `duration-fast`, `shadow-popover` (packages/apack-ui/src/tailwind-preset.ts).",
+        "`{{name}}` is a size, a layer, a duration or a shadow of Tailwind's, where the app has a few of its own: `text-2xs` to `text-xl`, `z-panel` to `z-toast`, `duration-fast`, `shadow-popover` (packages/ui/src/tailwind-preset.ts).",
       dark: '`{{name}}` is for one theme, where a token follows the theme by itself.',
     },
     schema: [
@@ -276,7 +275,7 @@ export const themeColors: Rule.RuleModule = {
     docs: { description: 'a colour in a `<style>` or a `style` is a token' },
     messages: {
       color:
-        '`{{css}}` is right in one theme at most. Take a token: `rgb(var(--accent))`, `rgb(var(--fg) / 0.5)` (packages/apack-ui/src/tokens.css).',
+        '`{{css}}` is right in one theme at most. Take a token: `rgb(var(--accent))`, `rgb(var(--fg) / 0.5)` (packages/ui/src/tokens.css).',
     },
     schema: [],
   },

@@ -165,8 +165,8 @@ function dependencyRootFiles(): string[] {
  */
 const packageShips = (file: string): boolean => dependencyShipsUnder(patterns, path.join(path.dirname(file), 'package.json'));
 
-const TEMPLATES = 'packages/apack-cli/templates';
-const PACKED_TEMPLATES = 'packages/apack-cli/dist/package/templates';
+const TEMPLATES = 'packages/tools/templates';
+const PACKED_TEMPLATES = 'packages/tools/dist/package/templates';
 
 describe("the packaged app's file list", () => {
   /**
@@ -306,7 +306,7 @@ describe("the packaged app's file list", () => {
 
   describe('over the built trees', () => {
     it("ships every file of a package's compiled output", () => {
-      expect(population("@apackdev/sdk's dist", filesUnder('packages/apack-sdk/dist')).filter((file) => !ships(file))).toEqual([]);
+      expect(population("@apackdev/sdk's dist", filesUnder('packages/sdk/dist')).filter((file) => !ships(file))).toEqual([]);
     });
 
     /** The mapping the templates cases derive: what `bundle-package` copied is what they assumed it would */

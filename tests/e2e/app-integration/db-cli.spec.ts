@@ -6,7 +6,7 @@ import { promisify } from 'node:util';
 import * as path from 'node:path';
 import { test, expect } from '@apackdev/testing';
 
-const CLI = path.resolve(import.meta.dirname, '../../../packages/apack-cli/bin/apack.mjs');
+const CLI = path.resolve(import.meta.dirname, '../../../packages/tools/bin/apack.mjs');
 
 // No timeout of its own: the test's is the bound, and a CLI on a busy machine answers late rather than not at all
 async function apackDb(args: string[]) {

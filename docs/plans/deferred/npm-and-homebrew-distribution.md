@@ -67,7 +67,7 @@ Publish these packages through the restored package publisher:
 | `@apackdev/sdk` | `packages/apack-sdk/publish` | Pack API; depends on ears |
 | `@apackdev/ui` | `packages/apack-ui/publish` | Pack UI components |
 | `@apackdev/testing` | `packages/apack-testing/dist/package` | Pack test harness and fixtures |
-| `@apackdev/cli` | `packages/apack-cli/dist/package` | The `apack` executable |
+| `@apackdev/tools` | `packages/tools/dist/package` | The `apack` executable |
 
 Review the restored package workflow, publisher and Changesets configuration against the current
 toolchain.
@@ -125,7 +125,7 @@ Use the tap's `ACTIVATION.md` as the detailed checklist. After npm publication:
 6. Verify installation from the hosted tap and an upgrade/uninstall cycle. Add other platforms only
    after their checks pass.
 
-The activated formula must install a specific published `@apackdev/cli` version into Homebrew's private `libexec`,
+The activated formula must install a specific published `@apackdev/tools` version into Homebrew's private `libexec`,
 declares its Node runtime dependency, and exposes only `apack` on PATH. Keep CLI source and package
 building in this repository; the tap contains the formula and its validation.
 

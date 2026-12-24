@@ -1,5 +1,5 @@
 // What an editor offers where a pack names its data and its features. A type can take and refuse all the right things
-// and offer nothing (`packages/apack-sdk/TYPED-EARS.md`, Incidents), which no type check sees, so each position is asked
+// and offer nothing (`packages/sdk/TYPED-EARS.md`, Incidents), which no type check sees, so each position is asked
 // of the language service. The doors are those of the SDK's `mini`, which are as a build writes them.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -7,11 +7,11 @@ import { definePack, type PaletteEntry } from '@apackdev/sdk/define';
 import { describePack, frontendModulesOf } from '@apackdev/sdk/framework';
 import ts from 'typescript';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { notes } from '../../../apack-sdk/tests/generated/mini/src/features/notes/feature.ts';
+import { notes } from '../../../sdk/tests/generated/mini/src/features/notes/feature.ts';
 import { FRONTEND_ENTRY } from '@apackdev/pack-format';
 import { frontendModules } from '../../src/pack/frontend.ts';
 
-const SDK = path.join(import.meta.dirname, '../../../apack-sdk');
+const SDK = path.join(import.meta.dirname, '../../../sdk');
 const MINI = path.join(SDK, 'tests/generated/mini');
 
 /** `|name|` marks a position, and what is offered there goes by that name below */

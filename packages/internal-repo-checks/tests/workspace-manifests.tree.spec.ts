@@ -106,7 +106,7 @@ const MAY_NAME: Record<string, readonly string[]> = {
   '@apackdev/pack-build': ['@apackdev/sdk', '@apackdev/pack-format'],
   '@apackdev/host': ['@apackdev/sdk', '@apackdev/pack-format', '@apackdev/pack-build'],
   '@apackdev/testing': ['@apackdev/sdk', '@apackdev/pack-format', '@apackdev/pack-build', '@apackdev/host'],
-  '@apackdev/cli': [
+  '@apackdev/tools': [
     '@apackdev/sdk',
     '@apackdev/pack-format',
     '@apackdev/pack-build',
@@ -163,7 +163,7 @@ describe('a workspace', () => {
 describe("the workspaces' type checks", () => {
   // One that took another workspace's build would hold its code to whatever was last built, and pass
   it('read the source of what they import, but for a pack, which takes the packages as they are published', () => {
-    const packs = ['tests/packs/', 'packages/apack-cli/templates/', ...SUITES.filter(({ ofPack }) => ofPack).map(({ cwd }) => `${cwd}/`)];
+    const packs = ['tests/packs/', 'packages/tools/templates/', ...SUITES.filter(({ ofPack }) => ofPack).map(({ cwd }) => `${cwd}/`)];
     const configs = repoFiles((file) => /^tsconfig.*\.json$/.test(path.basename(file)) && !packs.some((pack) => file.startsWith(pack))).map(
       (file) => {
         const parsed = ts.getParsedCommandLineOfConfigFile(path.join(REPO_ROOT, file), undefined, {

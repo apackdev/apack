@@ -38,10 +38,10 @@ measurements and use uninstrumented app recordings for latency.
 
 ### Keep the execution log independent
 
-The [app bus](../../packages/apack-host/src/bus/app.ts) runs a state step inside an app unit. [The flows'
+The [app bus](../../packages/host/src/bus/app.ts) runs a state step inside an app unit. [The flows'
 system](../../packages/default-setup/src/features/flows/be/system.ts) starts runs in one, and a run writes its nodes
 through [its log](../../packages/default-setup/src/features/flows/run/history.ts). The [SDK
-contract](../../packages/apack-sdk/src/services/run-history.ts) requires immediate independent writes, including on a
+contract](../../packages/sdk/src/services/run-history.ts) requires immediate independent writes, including on a
 throwing app step. The specs that proved it went with the old flow engine on 2026-12-23
 (`git show 58deefcf50^:packages/default-setup/tests/features/brain/be/storage-history.spec.ts`), so bring both cases
 back first: service entry during a real run, and nested rollback. [V3 rejects a second database write on the same
@@ -76,9 +76,9 @@ restore must coordinate with this owner too.
 
 ### One app transaction boundary
 
-The [action proxy](../../packages/apack-sdk/src/services/index.ts) infers a query from a repository
+The [action proxy](../../packages/sdk/src/services/index.ts) infers a query from a repository
 suffix and an asynchronous operation from a function constructor. The
-[guard](../../packages/apack-sdk/src/ears/write-unit-guard.ts) changes engine methods.
+[guard](../../packages/sdk/src/ears/write-unit-guard.ts) changes engine methods.
 Replace those conventions with generated declarations for queries, commands and orchestration.
 Give each entry point only the operations it may use. Test a misleading name, an ordinary function
 returning a promise, thenables and a command invoked through a nested repository.
@@ -93,16 +93,16 @@ returning a promise, thenables and a command invoked through a nested repository
 The host owns schema changes, backup, replacement, cross-process notifications and the clock.
 On disposal stop admission, unregister listeners, cancel refresh work, settle or fail waiters,
 drain the history owner and close each handle once before its clock. Test partial startup and reopen.
-Port [open](../../packages/apack-host/src/database/open.ts) and refresh using explicit lifetime,
+Port [open](../../packages/host/src/database/open.ts) and refresh using explicit lifetime,
 `admin.getSchema()`, `openReport.restored`, `onFoundElsewhere` and its disposer. Report recovery
 and the affected store in UI, CLI and diagnostics. Retire assumptions about `isOpen`,
 `closeAtExit` or a legacy acknowledgement API.
 
 ## Schema and pack contracts
 
-Generate one pack-facing model from the [manifest](../../packages/apack-sdk/src/framework/pack-manifest.ts),
-[declarations](../../packages/apack-sdk/src/define/entity.ts) and
-[host schema](../../packages/apack-host/src/database/schema.ts). Port the [generator](../../packages/apack-pack-build/src/pack/doors.ts)
+Generate one pack-facing model from the [manifest](../../packages/sdk/src/framework/pack-manifest.ts),
+[declarations](../../packages/sdk/src/define/entity.ts) and
+[host schema](../../packages/host/src/database/schema.ts). Port the [generator](../../packages/apack-pack-build/src/pack/doors.ts)
 and its callers together. V3 returns `{ id, typeName, trashed, fields }` and has explicit create,
 patch, link and batch operations. Keep engine administration out of pack code. A permanent facade
 emulating the old fluent API would hide missing semantics. Fail generation on an unsupported
@@ -128,7 +128,7 @@ drops at the boundary.
    advance a watermark across epochs by sequence comparison alone. On replacement invalidate
    reads and cursors, surface failures and reopen or adopt only after coordinated recovery.
    Never replay user effects as part of a transaction retry.
-2. **One cursor owner per projection.** Replace the [checkpoint loop](../../packages/apack-sdk/src/runtime/projections.ts)
+2. **One cursor owner per projection.** Replace the [checkpoint loop](../../packages/sdk/src/runtime/projections.ts)
    with named cursors. Read the opaque token in the same unit that applies idempotent derived writes
    and advances it. Preserve the entire `changed.next` continuation, including within a commit.
    On conflict reread and recompute the bounded unit. A hook's local delta cannot establish feed
@@ -155,7 +155,7 @@ drops at the boundary.
    behind the scan key, edits and deletes ahead, competing workers, partial commits, version changes
    and crashes after each chunk. Compare with a fresh full rebuild at handoff. Race a write on each
    side of publication and prove the first incremental pass misses nothing.
-5. **Views keep their own error and recovery state.** The [view host](../../packages/apack-host/src/views/index.ts)
+5. **Views keep their own error and recovery state.** The [view host](../../packages/host/src/views/index.ts)
    currently continues on either outcome of `caughtUp()`. In v3, preserve attribution to the view,
    read sequence and available causes. Deliver domain failures as typed results where appropriate.
    Keep engine failures separate so snapshot expiry can retry and terminal failures reject the barrier.
@@ -200,9 +200,9 @@ Repeat with a retained commit across an epoch change and prove the guarded write
 
 ## Recovery and migration
 
-The current [host](../../packages/apack-host/src/backup/index.ts) can produce a history-only backup
+The current [host](../../packages/host/src/backup/index.ts) can produce a history-only backup
 that restore refuses. A file in place of the media directory can pass an existence check. The
-[CLI verifier](../../packages/apack-cli/src/commands/db/backup-verify.ts) and the host use different
+[CLI verifier](../../packages/tools/src/commands/db/backup-verify.ts) and the host use different
 rules. Close this gap on today's dependencies.
 
 - The app store is mandatory for a profile backup. History and media are explicit optional components.
@@ -221,10 +221,10 @@ rules. Close this gap on today's dependencies.
   drain. Require an explicit retry that checks again under the fence. Test refusal, successful retry and a restart
   racing that retry. Separately crash the owner and prove stale `active` rows alone cannot block restore once exclusive
   ownership is established.
-- **Replace only the recorded components.** [Host acceptance](../../packages/apack-host/src/services/app-data.ts)
+- **Replace only the recorded components.** [Host acceptance](../../packages/host/src/services/app-data.ts)
   currently calls `stopActive()` unconditionally. Limit it to imported history.
-  [`apack db import --force`](../../packages/apack-cli/src/commands/db/destructive.ts) must
-  still refuse a running app. Skip opening omitted history because a [writable open](../../packages/apack-host/src/database/open.ts)
+  [`apack db import --force`](../../packages/tools/src/commands/db/destructive.ts) must
+  still refuse a running app. Skip opening omitted history because a [writable open](../../packages/host/src/database/open.ts)
   can create it or move it aside. For both entry points test all combinations of history and
   media, success and failure immediately after history handling. Verify app rows, run trees
   and files after reopen. Omitted components must remain unchanged or absent through
@@ -240,14 +240,14 @@ rules. Close this gap on today's dependencies.
   through host acceptance, including migrations, required projections, application probes and
   durability. If CLI import defers acceptance to the next launch, report it as pending and
   require all writers to honor that record. Recover or roll back pending operations before
-  normal writable opens, [startup `stopActive()` and pruning](../../packages/apack-host/src/services/run-history.ts)
+  normal writable opens, [startup `stopActive()` and pruning](../../packages/host/src/services/run-history.ts)
   or admission. Check omitted components before testing ordinary startup cleanup separately.
   A failed or uncertain rollback must retain both copies and the failure reason. Inject
   termination after each replacement and during rollback, full disk, bad media, missing
   components, failed migrations and a second process.
 - Use the v3 [administration API](https://github.com/spankyed/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/packages/ears/src/engine.ts#L105-L144) for
   `backupAsync`, `replaceWith` and health checks. Close through the handle owner. Centralize directory handling in the
-  [layout owner](../../packages/apack-host/src/database/layout.ts). Remove `data.mdb` and `lock.mdb`
+  [layout owner](../../packages/host/src/database/layout.ts). Remove `data.mdb` and `lock.mdb`
   assumptions from server stats, CLI targeting, reset, tests and fixtures. Test a truly read-only
   mount after an unclean exit, checking journal replay with no filesystem changes. Permission bits
   alone do not exercise a read-only filesystem.

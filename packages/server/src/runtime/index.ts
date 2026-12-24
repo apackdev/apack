@@ -109,7 +109,7 @@ function reportBusError(error: unknown): void {
 
 /**
  * Starts the app in the data directory this process was given, in the order the pack runtime's guide explains
- * (`packages/apack-host/src/packs/runtime/CLAUDE.md`, Boot sequence). Stored settings the packs' declarations refuse
+ * (`packages/host/src/packs/runtime/CLAUDE.md`, Boot sequence). Stored settings the packs' declarations refuse
  * start the host's own features alone, for the user to repair them. A start that fails stops what it had started, and
  * throws why.
  */

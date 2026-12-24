@@ -40,13 +40,13 @@ it('runs what a feature is compiled into, and nothing of a package below it', ()
       'test:e2e',
     ]),
   );
-  for (const dir of ['apack-sdk', 'apack-host', 'apack-ui', 'apack-pack-build', 'main', 'renderer']) {
+  for (const dir of ['sdk', 'host', 'ui', 'apack-pack-build', 'main', 'renderer']) {
     expect(reached).not.toContain(`test:unit:${dir}`);
     expect(reached).not.toContain(`typecheck:${dir}`);
   }
   for (const own of ['typecheck:scripts', 'typecheck:tests', 'test:external-pack:contract']) expect(reached).not.toContain(own);
   // Of the CLI's specs, those over the shipped pack
-  expect(reached.filter((name) => /^test:.*:apack-cli$/.test(name))).toEqual(['test:shipped:apack-cli']);
+  expect(reached.filter((name) => /^test:.*:tools$/.test(name))).toEqual(['test:shipped:tools']);
 });
 
 it('checks the shipped pack, its types and its specs without waiting for its build', () => {
@@ -71,22 +71,22 @@ it('runs for a component of the pack only its specs that render', () => {
 });
 
 it('runs for a spec the suite that it is in, and none of the others beside it', () => {
-  expect(suitesOver('packages/apack-cli/tests/build/pack-rules.spec.ts')).toEqual(['test:unit:apack-cli']);
-  expect(suitesOver('packages/apack-cli/tests/build/pack-build.integration.spec.ts')).toEqual(['test:integration:apack-cli']);
+  expect(suitesOver('packages/tools/tests/build/pack-rules.spec.ts')).toEqual(['test:unit:tools']);
+  expect(suitesOver('packages/tools/tests/build/pack-build.integration.spec.ts')).toEqual(['test:integration:tools']);
   expect(suitesOver('packages/default-setup/tests/features/sourceControl/be/why-not.spec.ts')).toEqual(['test:unit:default-setup:backend']);
   expect(suitesOver('packages/default-setup/tests/extensions/app/setup.frontend.spec.ts')).toEqual(['test:unit:default-setup:frontend']);
 });
 
 it('reads of a workspace what its importers read, and nothing of what the app starts from disk', () => {
   const main = STEPS.find(({ name }) => name === 'typecheck:main')!;
-  expect(readsFile(main, 'packages/apack-host/src/bus/index.ts')).toBe(true);
-  expect(readsFile(main, 'packages/apack-cli/src/index.ts')).toBe(false);
+  expect(readsFile(main, 'packages/host/src/bus/index.ts')).toBe(true);
+  expect(readsFile(main, 'packages/tools/src/index.ts')).toBe(false);
 });
 
 it('reads for the pack the packages it names as they are published, and nothing of what those are made of', () => {
   for (const step of stepsNamed('typecheck:default-setup,test:unit:default-setup:*')) {
     expect(readsFile(step, 'packages/apack-testing/dist/package/dist/harness.js'), step.name).toBe(true);
-    for (const file of ['apack-testing/src/harness.ts', 'apack-host/src/bus/index.ts', 'apack-cli/dist/package/dist/index.js'])
+    for (const file of ['apack-testing/src/harness.ts', 'host/src/bus/index.ts', 'tools/dist/package/dist/index.js'])
       expect(readsFile(step, `packages/${file}`), `${step.name}: ${file}`).toBe(false);
   }
 });

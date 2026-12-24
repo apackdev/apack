@@ -4,7 +4,7 @@
 // It needs the command, its dev server and the app for real. The app's page is a file, whose policy says what it may load,
 // whose Vue can't put an edited component in the place of the one that is there, and which loads itself again only where
 // Electron's guard lets it. In which order the command does what it does is held with a stand-in for the app, by
-// `packages/apack-cli/tests/commands/dev-checkout.integration.spec.ts`.
+// `packages/tools/tests/commands/dev-checkout.integration.spec.ts`.
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import * as fs from 'node:fs';
@@ -16,7 +16,7 @@ import { packFixture } from '@apackdev/sdk/testing/pack-fixture';
 import { attachToApp, createAppDriver, waitForAppReady, type AttachedApp } from '@apackdev/testing';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
-const CLI = path.join(ROOT, 'packages/apack-cli/bin/apack.mjs');
+const CLI = path.join(ROOT, 'packages/tools/bin/apack.mjs');
 
 const PAGE = `<script setup lang="ts">
 import { word } from './word.ts';

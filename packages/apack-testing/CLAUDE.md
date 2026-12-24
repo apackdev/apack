@@ -108,7 +108,7 @@ ends when the worker's pipe closes, and nothing read from outside tells that one
 Windows has no process groups to read, so nothing is judged there, nor in a pool of threads, whose one process's
 descendants are every file's.
 
-The run's dir is named `<prefix><pid>-XXXXXX`; `isolatedDataDir` first removes dirs with its prefix whose process is gone, left by runs that crashed before their teardown. The per-worker split matters when spec files run in parallel: without it, a spec resetting the media store deletes another worker's files mid-test. The entry uses only Node built-ins (`src/vitest.ts`, `vitest-worker.ts`, `vitest-teardown.ts`), so it loads without the `@apackdev/source` condition; the guard inlines `@apackdev/sdk/progress`. The bundle ships them as separate entries, since vitest loads the worker, guard and teardown modules by path. The global setup also `provide`s the vitest project's root (`PROJECT_ROOT_KEY`), which the harness `inject`s to find the pack. A pack's config sets no `resolve.conditions`: a pack resolves the `@apackdev` packages' built `dist`, so there is nothing to select, and the pack rule `source-resolution` fails a config that declares the `@apackdev/source` condition. This is the config `apack pack init` scaffolds (`apack-cli/src/commands/init.ts`). default-setup's `vitest.config.ts` uses `isolatedDataDir` and is a pack config too: it also declares no condition, and `npm run typecheck:pack` and `npm run test:external-pack` run `packages:ensure` first so the `dist` it reads is current.
+The run's dir is named `<prefix><pid>-XXXXXX`; `isolatedDataDir` first removes dirs with its prefix whose process is gone, left by runs that crashed before their teardown. The per-worker split matters when spec files run in parallel: without it, a spec resetting the media store deletes another worker's files mid-test. The entry uses only Node built-ins (`src/vitest.ts`, `vitest-worker.ts`, `vitest-teardown.ts`), so it loads without the `@apackdev/source` condition; the guard inlines `@apackdev/sdk/progress`. The bundle ships them as separate entries, since vitest loads the worker, guard and teardown modules by path. The global setup also `provide`s the vitest project's root (`PROJECT_ROOT_KEY`), which the harness `inject`s to find the pack. A pack's config sets no `resolve.conditions`: a pack resolves the `@apackdev` packages' built `dist`, so there is nothing to select, and the pack rule `source-resolution` fails a config that declares the `@apackdev/source` condition. This is the config `apack pack init` scaffolds (`packages/tools/src/commands/init.ts`). default-setup's `vitest.config.ts` uses `isolatedDataDir` and is a pack config too: it also declares no condition, and `npm run typecheck:pack` and `npm run test:external-pack` run `packages:ensure` first so the `dist` it reads is current.
 
 ## Keeping a checkout's packages current
 
@@ -122,7 +122,7 @@ that are behind, and with `--check` only names them.
 - A root script that needs them runs the command, or is a run of the chain, which builds what its steps read.
 - `npm test` in a workspace whose specs read them has it as `pretest`, which is also how the steps know that they do.
 - `apack pack build`, `test`, `dev` and `drive` ask the checkout a pack is linked to, from any directory
-  (`ensureCheckoutPackages`, `apack-cli/src/build/checkout-packages.ts`). The watcher builds with the first of those, so an
+  (`ensureCheckoutPackages`, `packages/tools/src/build/checkout-packages.ts`). The watcher builds with the first of those, so an
   edit of a package's source reaches a pack the same way.
 
 **Once it has started, older ones are refused**, since it has loaded some of them and a build underneath it would leave
@@ -197,8 +197,8 @@ A pack's unit tests run its code without the app and without a build: `setupPack
 - **Proofs:**
   - `tests/packs/external-pack` unit-tests its memo content, its memos system, its `lifecycle.onInit`/`onShutdown` pair around a test's apps (`boot-hooks.spec.ts`), and the harness's isolation (mocks, waits and calls ended by stop, events for systems before a client connects), run by `test:external-pack`.
   - `default-setup/tests/harness-app-stop.spec.ts`: a flow on a schedule starts runs while its app runs and stops with it.
-  - `apack-cli/tests/harness/harness-setup.integration.spec.ts`: `vitest run --root <pack>` from elsewhere, tests that run concurrently rejected (a lone concurrent test isn't), a second `setupPackTests` in one process (vitest `isolate: false`) rejected naming why, `apack pack add feature` adding the setup to a pack without one.
-  - `apack-cli/tests/commands/init.integration.spec.ts`: `apack pack init` in a pack's folder writes the part of this setup the pack lacks, keeps a vitest config it has, and says what the setup needs of that one.
+  - `packages/tools/tests/harness/harness-setup.integration.spec.ts`: `vitest run --root <pack>` from elsewhere, tests that run concurrently rejected (a lone concurrent test isn't), a second `setupPackTests` in one process (vitest `isolate: false`) rejected naming why, `apack pack add feature` adding the setup to a pack without one.
+  - `packages/tools/tests/commands/init.integration.spec.ts`: `apack pack init` in a pack's folder writes the part of this setup the pack lacks, keeps a vitest config it has, and says what the setup needs of that one.
   - default-setup's own unit suite runs on the harness.
 
 **What a pack's suite pays for the harness, and where that cost is.** More than half of what the shipped pack's backend
@@ -214,7 +214,7 @@ of every eighth one on 2026-12-24:
 
 The suite is the longest step of the chain and has about 245 such files, so a tenth of a second in this setup is 25s of CPU
 there. So the harness loads no compiler: TypeScript alone would be 170ms of the first, and what it is for, holding a script
-to what it may name, a build does (`apack-cli/tests/harness/defined-pack.integration.spec.ts` holds the harness to that).
+to what it may name, a build does (`packages/tools/tests/harness/defined-pack.integration.spec.ts` holds the harness to that).
 Ruled out, each by measurement:
 
 - **`isolate: false`** is not available: the harness throws on a second `setupPackTests` in a process and the
@@ -303,7 +303,7 @@ The app is one you have: a packaged apack is enough, and no checkout, symlink or
 
 ## Which app the tests run in
 
-`apack pack test` (source: `packages/apack-cli/src/commands/test.ts`, `src/app/pack-host.ts`) resolves the app, in order:
+`apack pack test` (source: `packages/tools/src/commands/test.ts`, `src/app/pack-host.ts`) resolves the app, in order:
 
 1. `--host <path>` — an apack checkout (installed and built), or a packaged app (`/Applications/apack.app`)
 2. `APACK_HOST` — the same, from the environment
@@ -319,7 +319,7 @@ It then runs the Playwright CLI that the pack's `@apackdev/testing` resolves (ne
 - `APACK_HOST_ROOT` (checkout) or `APACK_HOST_EXECUTABLE` (packaged app, e.g. `apack Beta.app/Contents/MacOS/apack Beta`)
 - `PACK_DIR` — the pack directory
 - `APACK_CLI` — its own bin, which the fixture uses to build the pack
-- `NODE_OPTIONS` without `--conditions=@apackdev/source`: the runner, the fixture and the app it launches all load the `@apackdev` packages' built `dist`, as a pack does. `apack pack test` first runs the checkout's `packages:ensure` when the pack's packages are a checkout's (`apack-cli/src/build/checkout-packages.ts`), so that `dist` is the checkout's current sources; the Playwright and vitest entries check it again themselves for a run started directly.
+- `NODE_OPTIONS` without `--conditions=@apackdev/source`: the runner, the fixture and the app it launches all load the `@apackdev` packages' built `dist`, as a pack does. `apack pack test` first runs the checkout's `packages:ensure` when the pack's packages are a checkout's (`packages/tools/src/build/checkout-packages.ts`), so that `dist` is the checkout's current sources; the Playwright and vitest entries check it again themselves for a run started directly.
 
 Every non-Playwright arg is forwarded (`apack pack test -g "renders"`, `apack pack test smoke`).
 
@@ -342,7 +342,7 @@ The fixture honors the CLI's resolved `APACK_HOST_EXECUTABLE` or `APACK_HOST_ROO
    - Install it into the worker's data dir with `installPackFromLocal()` — the same stage → verify → place bundle path users get — passing `hostVersion`: the launched app's version (`src/app-version.ts`: the checkout's `package.json`, or the packaged app's, `<resources>/app/package.json`), so a pack whose manifest `hostVersion` excludes it fails to install
    - `--prebuilt` (`APACK_PACK_PREBUILT`) builds nothing and holds the `dist` there is to its receipt instead (`src/prebuilt-pack.ts`): it has to be a whole build of the pack's sources and packages as they are now, unaltered, and with `APACK_PACK_RELEASE` one made with `--release`. Anything else is refused before the app starts. `tests/prebuilt-pack.spec.ts` covers these.
    - It passes no `packFormat`. Whether the app can read a pack's build is the app's to decide, and it decides as it starts; the fixture reports that verdict (step 6) instead of forming its own. It has no way to form one: the app's `host.json` is written at its first boot, after this install, the CLI running the fixture needn't be the app's, and inferring the app's format from a pack it ships refuses good packs whenever that build is the older one. `packs/runtime/load-messages.spec.ts` pins that a refusal reaches the fixture as a line it matches
-   - Build uses `APACK_CLI` (set by `apack pack test`), else the `@apackdev/cli` the pack resolves, else the checkout's; it runs as `node <bin> pack build`
+   - Build uses `APACK_CLI` (set by `apack pack test`), else the `@apackdev/tools` the pack resolves, else the checkout's; it runs as `node <bin> pack build`
    - After the app connects, the fixture fails the test if the pack's installed-packs entry has a `lastError` (its data failed to write)
 
 2. **Launch Electron** — for a checkout, resolves `electron` from the checkout's `node_modules` and calls `_electron.launch({ executablePath, args: [appRoot], cwd: appRoot })`; for a packaged app, launches its executable with no args. Packs never need `electron` installed. The env (`src/launch-env.ts`) is the runner's without `ELECTRON_RUN_AS_NODE` (set when the app-bundled `apack` runs on the app's runtime; inherited, it would start Electron as plain Node) and without the `@apackdev/source` condition in `NODE_OPTIONS`, plus `PLAYWRIGHT_TEST=true`, which makes the app use the `test` environment (a packaged beta included), and `APACK_USER_DATA_DIR`.

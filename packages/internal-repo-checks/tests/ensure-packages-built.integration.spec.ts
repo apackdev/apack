@@ -65,7 +65,7 @@ function start(cwd: string, [script, ...args]: readonly [string, ...string[]], e
 
 const check = (env?: NodeJS.ProcessEnv) => run(REPO_ROOT, [CHECKOUT_MARKER, '--check'], env);
 
-const EDITED = 'packages/apack-host/src/bus/index.ts';
+const EDITED = 'packages/host/src/bus/index.ts';
 
 /** An environment in which git reads one line more in a file of the host once `edit` says so: no spec changes what is here */
 async function editable() {
@@ -100,8 +100,8 @@ it('says nothing where each is built from what is there, whatever app its caller
 it('names each that a change to what it is made of has left behind', async () => {
   const { code, said } = await check((await editable()).env);
   expect(said).toContain(`packages/apack-testing: ${EDITED} changed`);
-  expect(said).toContain(`packages/apack-cli: ${EDITED} changed`);
-  expect(said, 'neither is made of the host').not.toMatch(/packages\/apack-(sdk|ui):/);
+  expect(said).toContain(`packages/tools: ${EDITED} changed`);
+  expect(said, 'neither is made of the host').not.toMatch(/packages\/(sdk|ui):/);
   expect(said).toContain('npm run packages:ensure');
   expect(code).toBe(2);
 });
