@@ -91,10 +91,13 @@ async function write(page: Page, text: string) {
 }
 const emptyMessage = (page: Page) => composerIn(page).fill('');
 
+/** Words of a text that can be written in. A message in the chat is one that can't, and may hold the same words */
+const inText = (page: Page, words: string) => page.locator('.ProseMirror[contenteditable="true"]').getByText(words);
+
 /** Opens a note from the list beside it, which comes after what the surface itself says of it */
 async function openNote(page: Page, title: string, holds: string) {
   await page.getByText(title, { exact: true }).last().click(SOON);
-  await page.locator('.ProseMirror').getByText(holds).waitFor(SOON);
+  await inText(page, holds).waitFor(SOON);
 }
 const openText = (page: Page) => openNote(page, 'How a tide is worked out', 'harmonic constants');
 
@@ -311,6 +314,14 @@ export const SCENES: readonly Scene[] = [
   { at: 'default-setup/browser', name: 'page', open: openPage, opensMore: true },
   {
     at: 'default-setup/browser',
+    name: 'address',
+    async open(page, data) {
+      await openPage(page, data);
+      await page.getByRole('combobox', { name: 'Address' }).click(SOON);
+    },
+  },
+  {
+    at: 'default-setup/browser',
     name: 'find',
     async open(page, data) {
       await openPage(page, data);
@@ -348,7 +359,7 @@ export const SCENES: readonly Scene[] = [
     name: 'one, a word chosen',
     async open(page) {
       await openText(page);
-      await page.locator('.ProseMirror').getByText('harmonic constants').dblclick(SOON);
+      await inText(page, 'harmonic constants').dblclick(SOON);
       await page.getByRole('button', { name: 'Bold' }).waitFor(SOON);
     },
     opensMore: true,
@@ -358,7 +369,7 @@ export const SCENES: readonly Scene[] = [
     name: 'one, find',
     async open(page) {
       await openText(page);
-      await page.locator('.ProseMirror').getByText('harmonic constants').click(SOON);
+      await inText(page, 'harmonic constants').click(SOON);
       await page.keyboard.press('ControlOrMeta+f');
       await page.keyboard.type('station');
     },
