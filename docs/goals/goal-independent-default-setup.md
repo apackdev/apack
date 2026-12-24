@@ -77,7 +77,7 @@ Today the shipped catalog reads an authoring root with nested `dist/`; the ordin
 
 ### Phase 2. Prove a replacement survives an app upgrade
 
-Use the Phase 1 build with a differently named starter and with no starter. Move CLI path settings and their test action to the Code feature. Today the Providers page saves to a literal pack ID while the test action resolves a role. Give generic testing helpers an explicit feature target. Settings, which lists the installed packs, is host-owned and must remain reachable. [Settings writes](../../packages/renderer/src/views/settings/pages/Tools.vue) · [Test action dispatch](../../packages/apack-host/src/features/settings/fe/machine.ts) · [Testing helper](../../packages/apack-testing/src/engine/session.ts) · [Host surfaces](../../packages/apack-host/src/features/declaration.ts)
+Use the Phase 1 build with a differently named starter and with no starter. The paths of the programs a pack starts are its own settings since 2026-12-23, with what tests them: Git's are source control's, and those of Claude Code and Codex their agents'. No page of the app's own Settings names a pack. Of the testing helpers, `runFlow` finds the feature that runs flows by its role, and its refusal still names `default-setup/flows`. Settings, which lists the installed packs, is host-owned and must remain reachable. [Git's path](../../packages/default-setup/src/features/sourceControl/settings.ts) · [The agents' paths](../../packages/default-setup/src/features/agents/be/programs.ts) · [Testing helper](../../packages/apack-testing/src/app.ts) · [Host surfaces](../../packages/apack-host/src/features/declaration.ts)
 
 **Done when** two packaged app versions establish the following on disposable profiles:
 

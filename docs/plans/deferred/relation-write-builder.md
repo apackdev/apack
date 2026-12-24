@@ -72,18 +72,20 @@ it then refused. They differ on whether relations share the entity pipe or sit b
    the work). Keep a runtime refusal naming the relation operations for an entity member called on a relation.
 3. **Retire the separate operations.**
    - Remove `getRelation`, `updateRelation` and `removeRelation` from the engine, the SDK and the console.
-   - Migrate `flow-repository.ts`: its edge moves become `reconnect` / `setInfo`, and its removals become
-     `destroy()`.
+   - Migrate what uses them: the console's own list (`packages/default-setup/src/defs/database.ts`) and what a
+     model is told of it (`packages/apack-host/src/features/developer/be/write-code.ts`), where a removal becomes
+     `destroy()`. Nothing in the repo calls `updateRelation`.
 4. **Record it.**
    - Engine specs for the builder.
    - The vocabulary spec over both builders.
    - The ears and root `CLAUDE.md`, and the docs for pack authors.
 
 **The open decision: may a relation's ends move?** Neo4j and Gremlin don't allow it; moving an edge there is a
-delete and a create. The flow editor moves edges and keeps their ids, which the canvas is keyed by.
+delete and a create. Nothing in the repo moves one: what did was the flow editor's canvas, and a flow is a column of
+steps now, without edges.
 
-- **Keep it, as `reconnect`:** the canvas keeps its edge ids.
-- **Follow the precedent:** the flow repository unlinks and links on a drag, and the canvas copes with a changed id.
+- **Keep it, as `reconnect`:** whoever moves an end keeps the relation's id, and what it holds in `info`.
+- **Follow the precedent:** an end is moved by unlinking and linking, which gives another id.
 
 **Risks:**
 - **The typed contract.** The conditional returns sit in change-controlled files, and
