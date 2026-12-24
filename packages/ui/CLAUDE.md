@@ -1,50 +1,76 @@
 # @apackdev/ui
 
-The Vue components, editors and composables every screen is drawn with, the app's own and every pack's. A pack imports a module by its path (`@apackdev/ui/design/Button`) and runs on the app's copy of it, unless its `pack.ts` says `build: { bundleUi: true }`. Paths below start at `packages/ui`.
+The Vue components, editors and composables every screen is drawn with, the app's own and every pack's. A pack imports a
+module by its path (`@apackdev/ui/design/Button`) and runs on the app's copy of it, unless its `pack.ts` sets
+`build.bundleUi`. Paths below start at `packages/ui`.
 
 ## What is here
 
 | Where | What |
 |---|---|
-| `src/tokens.css`, `src/tailwind-preset.ts`, `src/theme.ts` | The colours of the dark and the light theme; the names of those colours, and of the text sizes, layers and durations, as Tailwind classes; the theme in effect, for what draws without classes |
-| `src/design/` | The controls. To press: `Button`, `IconButton`, `CopyButton`, `RowButton`, `Disclosure`. To fill in: `TextField`, `TextArea`, `NumberField`, `Select`, `Segmented`, `Switch`, `Checkbox`, `Slider`, `TagField`, `ShortcutField`, `DirectoryField`, `RenameField`, `SearchBox`, `FindBar`, `ColorPicker`, `EmojiPicker`. Over the page: `Dialog`, `Popover`, `Menu`, `ContextMenu`, `Picker`, `Tooltip`, `ImageLightbox`. Many things at once: `Tree`, `TabStrip`, `ReorderList`, `NamesToRemove`. A page: `Section`, `ActionRow`, `EmptyState`, `Banner` for what there is to know of it, `LoadState` for what is loaded (in its place until it is there or where it can't be, and a line over it once it can't be loaded again), and `PanelResizer` between two parts. To look at: `Badge`, `Kbd`, `Highlight`, `Spinner`, and `dotOf(color)` where a colour stands in an icon's place. Code: `CodeEditor`, `DiffEditor` |
+| `src/tokens.css`, `src/tailwind-preset.ts`, `src/theme.ts` | The colors of the dark and the light theme; the names of those colors, and of the text sizes, layers and durations, as Tailwind classes; the theme in effect, for what draws without classes |
+| `src/design/` | The controls. To press: `Button`, `IconButton`, `CopyButton`, `RowButton`, `Disclosure`. To fill in: `TextField`, `TextArea`, `NumberField`, `Select`, `Segmented`, `Switch`, `Checkbox`, `Slider`, `TagField`, `ShortcutField`, `DirectoryField`, `RenameField`, `SearchBox`, `FindBar`, `ColorPicker`, `EmojiPicker`. Over the page: `Dialog`, `Popover`, `Menu`, `ContextMenu`, `Picker`, `Tooltip`, `ImageLightbox`. Many things at once: `Tree`, `TabStrip`, `ReorderList` with its `ReorderHandle`, `NamesToRemove`, `ScrollToBottomFob`. A page: `Section`, `ActionRow`, `EmptyState`, `Banner` for what there is to know of it, `LoadState` for what is loaded (in its place until it is there or where it can't be, and a line over it once it can't be loaded again), and `PanelResizer` between two parts. To look at: `Badge`, `Kbd`, `Highlight`, `Spinner`, and `dotOf(color)` where a color stands in an icon's place. Code: `CodeEditor`, `DiffEditor` |
 | `src/monaco/` | What the two code editors run on. Monaco itself loads when the first editor opens |
 | `src/components/` | Larger pieces: a form drawn from a JSON schema (`SchemaForm`), bringing in and writing out what is kept (`TransferPanel`, and `TransferEnd` alone for how it ended), the rich text editor (`tiptap/`), a value shown whole (`DataRenderer`) |
 | `src/composables/` | What a mouse does, for the keyboard too: moving, dragging, tabs; saving after a pause; what a screen reader is told |
 | `src/tabs.ts` | The open tabs a `TabStrip` draws, as plain data for a machine to hold: their order and groups, which one comes up when another closes, what can be opened again, and how they are stored |
 | `src/format.ts` | Dates, durations, sizes and counts in words. A shortcut's are `@apackdev/sdk/utils/pure`'s |
 
-**To see them**, `gallery.html` of the window shows each in its variants, in both themes (`packages/renderer/src/views/gallery/`): on the server `npm run dev` starts, or in the built app, for a script run by `npm run dev:drive`: `await appPage.goto(new URL('gallery.html?theme=light', appPage.url()).href)`.
+**To see them**, `gallery.html` of the window shows each in its variants, in both themes
+(`packages/renderer/src/views/gallery/`): on the server `npm run dev` starts, or in the built app, for a script run by
+`npm run dev:drive`: `await appPage.goto(new URL('gallery.html?theme=light', appPage.url()).href)`.
 
-`TrackedContextMenuRoot` and `ToastNotification` are there for the screens that still use them. Anything new takes `ContextMenu` or `Menu`, `Disclosure` for a row that opens what is under it, and tells or asks the person with `notify`, `confirm` and `ask` of `@apackdev/sdk/fe`, which the window draws.
+`TrackedContextMenuRoot` and `ToastNotification` are there for the screens that still use them. Anything new takes
+`ContextMenu` or `Menu`, `Disclosure` for a row that opens what is under it, and tells or asks the person with `notify`,
+`confirm` and `ask` of `@apackdev/sdk/fe`, which the window draws.
 
 ## Adding a component
 
-1. Write `src/design/<Name>.vue` with typed props and emits, and `src/design/<Name>.ts` beside it, which makes it public:
+1. Write `src/design/<Name>.vue` with typed props and emits, and `src/design/<Name>.ts` beside it, which makes it
+   public:
 
    ```ts
    export { default } from './Name.vue';
    export * from './Name.vue';
    ```
 
-   Others import that module, since TypeScript can't resolve an export that is a `.vue` file. A component without one is this package's own, as is everything in a folder named `internal`.
-2. `npm run exports:update -w @apackdev/ui` writes the `exports` of `package.json` from `src/`. `npm run exports:check -w @apackdev/ui`, which `npm run typecheck` runs too, fails when they differ, and when somebody imports a component that has no such module.
-3. Test what a person can tell in `tests/design/`: the keys, the focus, what a screen reader is told, what is emitted. Not its classes.
-4. Show it in the gallery, in each of its variants, and look at it in both themes. `packages/renderer/tests/views/gallery.spec.ts` fails for one that is missing there.
+   Others import that module, since TypeScript can't resolve an export that is a `.vue` file. A component without one is
+   this package's own, as is everything in a folder named `internal`.
+2. `npm run exports:update -w @apackdev/ui` writes the `exports` of `package.json` from `src/`.
+   `npm run exports:check -w @apackdev/ui`, which `npm run typecheck` runs too, fails when they differ, and when
+   somebody imports a component that has no such module.
+3. Test what a person can tell in `tests/design/`: the keys, the focus, what a screen reader is told, what is emitted.
+   Not its classes.
+4. Show it in the gallery, in each of its variants, and look at it in both themes.
+   `packages/renderer/tests/views/gallery.spec.ts` fails for one that is missing there.
 
 The app compiles `src/`. Packs and their tests use `dist/`, which `npm run packages:ensure` brings up to date.
 
 ## Rules
 
-- **Tokens, never the palette.** `bg-raised`, `text-fg-muted`, `border-line`, `z-popover`, `duration-fast`: each follows the theme, where `bg-neutral-800` is right in one of the two. Lint refuses a class of any other colour, and one that makes no CSS at all (`scripts/lint/kit.ts`, at the root of the repository). `tests/tokens.spec.ts` holds every text colour to its contrast on what it is written on.
-- **One component for one job.** Look for it here first, and give the one there is what it lacks before writing a second. What is drawn by hand on a screen misses the keys, the focus and the names these have, so lint refuses a `<button>`, `<input>`, `<select>` or `<textarea>` outside `src/design/`.
-- **No compatibility copies.** A new name or a changed prop changes every user in the same commit: no alias, and no old component beside the new one.
-- **Every control has a name.** `label` is required where the control has no text of its own, and `hideLabel` is for one that is not to be seen.
+- **Tokens, never the palette.** `bg-raised`, `text-fg-muted`, `border-line`, `z-popover`, `duration-fast`: each follows
+  the theme, where `bg-neutral-800` is right in one of the two. Lint refuses a class of any other color, and one that
+  makes no CSS at all (`scripts/lint/kit.ts`, at the root of the repository). `tests/tokens.spec.ts` holds every text
+  color to its contrast on what it is written on.
+- **One component for one job.** Look for it here first, and give the one there is what it lacks before writing a
+  second. What is drawn by hand on a screen misses the keys, the focus and the names these have, so lint refuses a
+  `<button>`, `<input>`, `<select>` or `<textarea>` outside `src/design/`.
+- **No compatibility copies.** A new name or a changed prop changes every user in the same commit: no alias, and no old
+  component beside the new one.
+- **Every control has a name.** `label` is required where the control has no text of its own, and `hideLabel` is for one
+  that is not to be seen.
 - **Words.** A label is in sentence case and has no period at its end. The help under it is a sentence, and has one.
-- **A name that ends with `…` asks before it acts**: a question, a form or the system's file dialog comes first, and what has no `…` acts at once. The pictures of every screen go by it too (`drive/look.ts`, at the root of the repository), which press what has one.
-- **Importing a module does nothing**, since any screen may be the first to load it: no listener and no registration at the top of a file (`tests/import-side-effects.spec.ts`).
-- **It imports `@apackdev/sdk` and nothing else of the app's**, and the SDK never imports it. What there is one of in a window, and a pack needs with or without this package, is in `@apackdev/sdk/fe`: the shell, the settings, whether a menu is open.
-- **Classes are written whole** in the source, since the app's Tailwind, not this package's build, reads them there, and never two that set the same property. What no class says is plain CSS in `<style scoped>`.
-- `v-model` is the prop `modelValue` and the event `update:modelValue`. A relative import names the file with its extension.
+- **A name that ends with `…` asks before it acts**: a question, a form or the system's file dialog comes first, and
+  what has no `…` acts at once. The pictures of every screen go by it too (`drive/look.ts`, at the root of the
+  repository), which press what has one.
+- **Importing a module does nothing**, since any screen may be the first to load it: no listener and no registration at
+  the top of a file (`tests/import-side-effects.spec.ts`).
+- **It imports `@apackdev/sdk` and nothing else of the app's**, and the SDK never imports it. What there is one of in a
+  window, and a pack needs with or without this package, is in `@apackdev/sdk/fe`: the shell, the settings, whether a
+  menu is open.
+- **Classes are written whole** in the source, since the app's Tailwind, not this package's build, reads them there, and
+  never two that set the same property. What no class says is plain CSS in `<style scoped>`.
+- `v-model` is the prop `modelValue` and the event `update:modelValue`. A relative import names the file with its
+  extension.
 
 `npm run typecheck:ui` checks the types, and `npm run spec -- packages/ui/src/<file>` runs the specs a file reaches.

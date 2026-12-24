@@ -2,8 +2,8 @@ import type { SettingsRecovery, SettingsSnapshot, SettingsTarget } from '@apackd
 export type { SettingsTarget } from '@apackdev/sdk';
 
 /**
- * The verbs a drive session answers, over one already-open page. `packages/tools/src/testing/CLAUDE.md` says
- * why the engine exists at all.
+ * The verbs a session on an open app answers, over its page: what is behind `npm run dev:eval` and its neighbours, and
+ * `apack pack drive --eval`.
  *
  * **Nothing here touches Playwright's types.** The page arrives as `SessionPage` and the app's API as
  * `SessionApi`, so every verb is exercised in process against a fake — a session spec that had to launch

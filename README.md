@@ -22,8 +22,8 @@ interactive controls and results as plans, diffs, pages and other artifacts.
 
 The included tools cover coding, pages of your own (notes, documents and task lists) and web browsing.
 In a code project, you can edit and review code, use the terminal, and manage Git changes and pull requests.
-Everything is found and done from one search (⌘K), and what waits for you is in one list. You can extend these
-tools or add your own through packs.
+Everything is found and done from one search (⌘K, or Ctrl+K), and what waits for you is in one list. You can extend
+these tools or add your own through packs.
 
 Workspace data is stored locally, with backup and restore support.
 
@@ -98,7 +98,8 @@ cd .. && npm install
 cd packages/my-pack && npm run dev
 ```
 
-Three packs here show what one holds:
+[How packs are written](docs/authoring-packs.md) goes on from there: what a feature stores, its commands and its page,
+scripts, flows and tests. Three packs here show what one holds:
 
 - [bundled-ui-pack](tests/packs/bundled-ui-pack), the smallest: one feature with its page and its settings, and a flow
   with the script that it runs.
@@ -110,9 +111,9 @@ Three packs here show what one holds:
 
 apack separates the desktop host from the features it runs:
 
-- **State machines that reach each other by name.** Backend systems and frontend surfaces are
-  `@apackdev/state` state machines. Typed events, asks and live views connect the two sides over
-  `@apackdev/link`, which windows use through an Electron `MessagePort`: no TCP port is opened.
+- **Features that are reached by name.** A feature has commands, which do a thing and answer, and views, which a window
+  follows live. What goes on over time, as a terminal does, is a state machine (`@apackdev/state`). A window and the
+  backend talk over one typed link (`@apackdev/link`) through an Electron `MessagePort`: no TCP port is opened.
 - **Packs declared in code.** A build reads a pack's `pack.ts`, checks what it declares, and writes the typed
   functions by which its features ask and tell each other (`#generated/…`). The built pack says what it holds, so the
   app can list it without running it.
@@ -133,7 +134,7 @@ apack separates the desktop host from the features it runs:
 | `packages/tools` | The `apack` command; the code generation, content compilers and bundlers of a pack, and what it is tested with |
 | `packages/internal-*` | Checks of the repository's own tooling, and the Node and Chrome versions Electron bundles, which the builds target |
 
-[The pack runtime's guide](packages/host/src/packs/runtime/CLAUDE.md) covers how a pack is installed and loaded.
+[The host's guide](packages/host/CLAUDE.md#packs) says how a pack is installed and loaded.
 For the documentation map, start at [docs/README.md](docs/README.md). Contributors should also read
 [CLAUDE.md](CLAUDE.md) before changing code or running validation.
 

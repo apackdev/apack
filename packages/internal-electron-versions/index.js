@@ -1,3 +1,5 @@
+// What the installed Electron carries: its Node, which the main process is built for, and its Chrome, which the bridge is.
+// Asked of the program, so that a new Electron needs no version changed by hand.
 import { execFileSync } from 'node:child_process';
 import electron from 'electron';
 

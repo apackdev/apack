@@ -1,7 +1,7 @@
 # Documentation
 
-Start with the [README](../README.md) for using apack and authoring packs.
-For repository implementation and validation rules, read [CLAUDE.md](../CLAUDE.md).
+The [README](../README.md) says what apack is and how to run it, and [how packs are written](authoring-packs.md) how to
+add to it. [CLAUDE.md](../CLAUDE.md) has the rules for changing this repository, and what to run after a change.
 
 ## Where to look
 

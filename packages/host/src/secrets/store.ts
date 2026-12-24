@@ -131,7 +131,8 @@ export function createSecretsStore(options: SecretsStoreOptions): SecretsStore {
     } catch (error) {
       throw new Error(`The stored keys in ${options.filePath} can't be read: ${errorMessage(error)}`, { cause: error });
     }
-    if (file.format !== FORMAT) throw new Error(`Unknown stored keys format ${file.format} in ${options.filePath}`);
+    if (file.format !== FORMAT)
+      throw new Error(`The stored keys in ${options.filePath} are in format ${file.format}, which this version of apack can't read`);
     return file;
   };
 

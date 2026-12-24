@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deadLinks, missingScripts, repositoryOf, type Scripts } from '../../../scripts/check-links.ts';
+import { deadLinks, inventedSamples, missingScripts, repositoryOf, staleSamples, type Scripts } from '../../../scripts/check-links.ts';
 
 describe('what a document sends its reader to', () => {
   const FILES: Record<string, string> = {
@@ -51,8 +51,48 @@ describe('what a document sends its reader to', () => {
     ).toEqual([]);
   });
 
-  it('reports a command whose workspace has no such script', () => {
+  describe('a sample that names its file', () => {
+    const SOURCE = "import { a } from 'a';\n\nexport const one = {\n  a,\n  b: 2,\n};\n\nexport const two = 2;\n";
+    const stale = (sample: string): string[] => {
+      const files: Record<string, string> = { 'packs/one.ts': SOURCE, 'docs/page.md': `# Page\n\n${sample}\n` };
+      return staleSamples(
+        'docs/page.md',
+        repositoryOf(Object.keys(files), (file) => files[file]!),
+      );
+    };
+    const fence = (...lines: string[]) => ['```ts', ...lines, '```'].join('\n');
+
+    it('is as the file has it, but for what it says it leaves out', () => {
+      expect(stale(fence('// packs/one.ts', 'export const one = {', '  a,', '  b: 2,', '};'))).toEqual([]);
+      expect(stale(fence('// packs/one.ts', 'export const one = {', '  // …', '  b: 2,', '};', '// …', 'export const two = 2;'))).toEqual(
+        [],
+      );
+      expect(stale(fence('// packs/one.ts', '// …', 'export const two = 2;'))).toEqual([]);
+    });
+
+    it('is reported where the file says something else, leaves something out, or has it in another order', () => {
+      const at = 'docs/page.md:3: packs/one.ts: not there as it is shown, from';
+      expect(stale(fence('// packs/one.ts', 'export const two = 3;'))).toEqual([`${at} “export const two = 3;” on`]);
+      expect(stale(fence('// packs/one.ts', 'export const one = {', '  b: 2,', '};'))).toEqual([`${at} “b: 2,” on`]);
+      expect(stale(fence('// packs/one.ts', 'export const two = 2;', '// …', '  a,'))).toEqual([`${at} “a,” on`]);
+      // The end of a line isn't the line
+      expect(stale(fence('// packs/one.ts', 'const two = 2;'))).toEqual([`${at} “const two = 2;” on`]);
+    });
+
+    it('is reported when the file is gone, and one that names no file is an example', () => {
+      expect(stale(fence('// packs/gone.ts', 'a'))).toEqual(['docs/page.md:3: packs/gone.ts: no such file']);
+      expect(stale(fence('// Says something of one.ts', 'a'))).toEqual([]);
+    });
+  });
+
+  it('reports a sample that names no file, in the guide that invents none', () => {
+    const text = '```ts\n// packs/one.ts\na\n```\n\n```bash\nnpm test\n```\n\n```vue\n<p />\n```\n';
+    expect(inventedSamples('docs/guide.md', text)).toEqual(['docs/guide.md:10: a sample that names no file']);
+  });
+
+  it('reports a command for a script that isn’t there: in the workspace it names, or in any where it names none', () => {
     const scripts: Scripts = new Map([
+      ['apack', ['check']],
       ['@app/ui', ['test', 'build']],
       ['packages/ui', ['test', 'build']],
     ]);
@@ -60,6 +100,11 @@ describe('what a document sends its reader to', () => {
     expect(missingScripts('a.md', text, scripts)).toEqual([
       'a.md: npm run gone -w @app/ui: no such script',
       'a.md: npm test -w @app/gone: no such script',
+    ]);
+    const without = 'npm run check, npm run build, npm test, npm run gone, npm run build:gone, npm run typecheck:*, npm run <script>';
+    expect(missingScripts('a.md', without, scripts)).toEqual([
+      'a.md: npm run gone: no such script',
+      'a.md: npm run build:gone: no such script',
     ]);
   });
 });

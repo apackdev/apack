@@ -10,7 +10,7 @@
     "build": "apack pack build",
     "validate": "apack pack validate",
     "typecheck": "vue-tsc --noEmit",
-    "test:e2e": "apack pack test",
+    "test:app": "apack pack test",
     "test": "vitest run"
   }
 }

@@ -232,7 +232,7 @@ dev servers got a watch on each file they serve the same day.
 ## Open items
 
 1. **New files that nothing imports.**
-   - **Why it matters:** default-setup's content sources are picked up by folder (`content` in its `pack.ts`). A new prompt or action file is therefore a real case, not only a code file waiting for its import.
+   - **Why it matters:** default-setup's pages and help articles are picked up by folder (`documents` and `help` in its `pack.ts`). A new one is therefore a real case, not only a code file waiting for its import.
    - **What we have:** Node has no kqueue watch on a directory, so a new file arrives through FSEvents, which is subject to the same stalls, or with the next pass that anything else asks for.
 2. **Window-focus check.** Not built.
 3. **Linux and Windows.** The stall has not been observed there. `pack-build.yml` runs the watcher's specs and the pack dev
@@ -270,19 +270,12 @@ events. About four days.
 
 ## Constraints from the user (standing)
 
-- No attribution lines in commits or PRs. Never `git stash`. Never kill processes by pattern, only by a captured PID.
-- Never launch the app without an isolated `APACK_USER_DATA_DIR`.
-  - Never read or write `~/Library/Application Support/apack`, `~/Library/Logs/apack`, or what the app left in either
-    place under its earlier name.
-  - Never touch `main.jsonl`.
-- Don't edit version or release metadata. Don't merge unless asked. No draft PRs. Remote branch deletes need an explicit ask.
-- No mutation testing of process-control code on this machine.
+Those that hold for every session are in the root [CLAUDE.md](../../CLAUDE.md): "Parallel editing sessions" and "Rules that
+pay for themselves" above all. For this work there are also these:
+
+- Of the app the user works in, never touch `main.jsonl`, nor what it left under its earlier name in
+  `~/Library/Application Support` and `~/Library/Logs`.
 - Use Node 24.12 or later (`$HOME/.nvm/versions/node/v24.16.0/bin`); the shell defaults to 23.11.1.
-- New tests add no wall-clock deadline (lint's `apack/test-waits` and `apack/clock`). Use `settles()` from
-  `@apackdev/sdk/testing`.
-- No polling or timer-driven workarounds; prefer event-driven designs.
-  - The user wants options with real trade-offs, not an elaborate refactor by default.
-  - The user wants plain, succinct writing.
-- A case with real watches goes in `*.integration.spec.ts`, and one that only macOS shows says so (`it.runIf`). Strict
-  acceptance, which runs on macOS: `gh workflow run ci.yml --ref <branch> -f strict_chain=true`.
+- A test that waits uses `settles()` from `@apackdev/sdk/testing`. A case with real watches goes in
+  `*.integration.spec.ts`, and one that only macOS shows says so (`it.runIf`). Strict acceptance runs on macOS.
 - Prove timing work under load: `npm run stress -- --runs 1 --busy 10 <command>`, with the command unquoted.

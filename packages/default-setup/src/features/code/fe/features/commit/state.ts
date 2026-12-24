@@ -265,11 +265,17 @@ export const commitState = state<CommitShape, CommitEvent>()({
         }),
         resolveConflict: many('sourceControl', 'resolveConflict', {
           args: inFolder,
-          done: (outcome, { reload }) => (outcome.ok ? reload('status') : failedWith(outcome)),
+          done: (outcome, { reload }) => {
+            if (!outcome.ok) return failedWith(outcome);
+            reload('status');
+          },
         }),
         resolveAllConflicts: many('sourceControl', 'resolveAllConflicts', {
           args: inFolder,
-          done: (outcome, { reload }) => (outcome.ok ? reload('status') : failedWith(outcome)),
+          done: (outcome, { reload }) => {
+            if (!outcome.ok) return failedWith(outcome);
+            reload('status');
+          },
         }),
         readFolder: each('sourceControl', 'readUntracked', {
           whenPending: 'restart',

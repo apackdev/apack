@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { EARS } from '../types/entities.ts';
 import { boundEars as ears, transact, untypedCreate, untypedWrite, untypedQuery as query } from '../ears/index.ts';
-import type { QueryBuilder } from '@elmdb/ears';
+import { RESERVED_ATTRIBUTES, type QueryBuilder } from '@elmdb/ears';
 import {
   _getMediaPath,
   loadJSON,
@@ -38,9 +38,17 @@ const DEFAULT_REL_KIND = 'contains';
 const CONTENT_KEY = 'contentKey' as EARS.AttrKind;
 const MEDIA_LINK_RE = /!\[([^\]]*)\]\((media\/([^)]+))\)/g;
 
-function fieldsOf(record: ContentItem): Record<string, unknown> {
-  return Object.fromEntries(Object.entries(record).filter(([key]) => !RECORD_KEYS.has(key)));
-}
+/** Only a new row can be given these. From then on the engine keeps them itself */
+const GIVEN_ONCE: ReadonlySet<string> = new Set(RESERVED_ATTRIBUTES);
+
+const without = (record: ContentItem, names: ReadonlySet<string>): Record<string, unknown> =>
+  Object.fromEntries(Object.entries(record).filter(([name]) => !names.has(name)));
+
+/** What a record says of its row */
+const rowOf = (record: ContentItem) => without(record, RECORD_KEYS);
+
+/** The fields of a record that every apply writes */
+const fieldsOf = (record: ContentItem) => without(rowOf(record), GIVEN_ONCE);
 
 /** The fields the applier tracks for a record: every field it sets but its contentHash */
 function trackedFieldNames(record: ContentItem): string[] {
@@ -198,7 +206,8 @@ const recordApplied = (ctx: ApplyContext, key: string, item: AppliedItem): void 
  *   recorded that we wrote (edited), and updated when they all do or nothing is recorded. Children are still
  *   visited.
  * - `wipe-and-replace` first removes every row of the entry's entity types, whoever created it (other
- *   packs' rows and the user's too), even when the file has no records of a type.
+ *   packs' rows and the user's too), even when the file has no records of a type. An import does it once for a type
+ *   that several entries write.
  * - A row another item's apply claimed (another pack's, or another entry's of this pack) isn't this record's.
  * - A record is written whole or not at all: one the database refuses leaves the row as it was, and the next
  *   apply tries it again.
@@ -222,7 +231,8 @@ export function createFormatApplier(options: FormatApplierOptions): ContentAppli
         : file.records.filter((record) => (ctx.include as ReadonlySet<string>).has(itemLabel(record, identity)));
 
       if (ctx.mode === 'wipe-and-replace') {
-        wipe(entities);
+        wipe(entities.filter((entity) => !ctx.wiped?.has(entity)));
+        for (const entity of entities) ctx.wiped?.add(entity);
         ctx.log(`  ${key} wiped`);
       }
 
@@ -267,7 +277,7 @@ export function createFormatApplier(options: FormatApplierOptions): ContentAppli
         const id = (record.id as EARS.EntityId | undefined) ?? ears().newId(entity);
         try {
           transact(() => {
-            untypedCreate(entity, { ...fieldsOf(restoreMedia(record, id, mediaDir, ctx.log)), id, contentKey });
+            untypedCreate(entity, { ...rowOf(restoreMedia(record, id, mediaDir, ctx.log)), id, contentKey });
             if (parentId) untypedWrite(parentId).link(relKind, id);
           });
         } catch (error) {

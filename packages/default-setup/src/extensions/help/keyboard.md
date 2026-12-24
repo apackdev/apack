@@ -6,7 +6,7 @@ order: 4
 These keys act on the item that has the focus, which Tab and Shift+Tab move. Everything else that has keys of its own is under Settings → Shortcuts, where you can give each command other keys or none.
 
 **Finding and doing anything**
-- **Cmd or Ctrl+K** opens the search across everything: commands, views, and what you have in them. With **>** as the first character it lists commands alone, each with its keys.
+- **Cmd or Ctrl+K** opens **Search everything**, which finds commands, views, and what you have in them. With **>** as the first character it lists commands alone, each with its keys.
 - **Cmd or Ctrl+P** opens it on the files of the folder that is open, in Code. Before you type, those you opened last come first.
 - **Cmd or Ctrl+Shift+U** goes to what needs you next, such as an agent that asks something.
 
@@ -31,4 +31,4 @@ To put the selected files somewhere, open the menu of the place they go: it offe
 - **F2** renames the thread, the page, the flow, the script or the tab with the focus where it stands.
 - **Cmd or Ctrl+Down** opens a task as a page of its own.
 - **Cmd or Ctrl+Enter** opens the address in a tab of its own, in the browser's address bar.
-- **Escape** closes what is open in the chat, and pauses the agent when nothing is. In the message box the first press lets Tab leave the editor, and the second pauses the agent.
+- **Escape** closes what is open in the chat, and stops the agent when nothing is. In the message box the first press lets Tab leave the editor, and the second stops the agent.

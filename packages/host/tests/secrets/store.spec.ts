@@ -395,7 +395,7 @@ describe('secrets store', () => {
   it('rejects a file in a format it does not know', () => {
     const { store, filePath } = setup();
     fs.writeFileSync(filePath, JSON.stringify({ format: 99, secrets: [] }));
-    expect(() => store.list()).toThrow(`Unknown stored keys format 99 in ${filePath}`);
+    expect(() => store.list()).toThrow(`The stored keys in ${filePath} are in format 99, which this version of apack can't read`);
   });
 });
 
