@@ -4,13 +4,13 @@
       <Segmented v-if="parts.length > 1" v-model="shownId" label="Agent" hide-label :options="options" />
       <h3 v-else class="min-w-0 truncate text-lg font-semibold">{{ nameOf(shown.agent.id) }}</h3>
       <Button v-if="shown.session?.terminal" size="sm" :icon="SquareTerminal" @click="openInTerminal(shown.session)">
-        Open in a terminal
+        Open in terminal
       </Button>
     </header>
     <AgentSession :key="`${threadId}:${shown.agent.id}`" :thread-id="threadId" :agent="shown.agent" :session="shown.session" />
   </div>
-  <EmptyState v-else-if="problem" title="The session can't be shown" :text="problem" />
-  <EmptyState v-else-if="agents.data && sessions.data" title="No agent has worked here yet" />
+  <EmptyState v-else-if="problem" title="Couldn't load the session" :text="problem" />
+  <EmptyState v-else-if="agents.data && sessions.data" title="No session yet" />
   <div v-else class="flex justify-center py-10"><Spinner label="Loading the session" class="text-fg-muted" /></div>
 </template>
 
