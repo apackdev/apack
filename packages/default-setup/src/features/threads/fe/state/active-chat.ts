@@ -63,7 +63,7 @@ type ActiveChatShape = {
           data: {
             chatLimit: number;
             /** Why the messages could not be read */
-            failure: string | undefined;
+            failure?: string;
           };
         };
       };

@@ -767,10 +767,12 @@ describe('the search over the tree', () => {
   });
 
   it('says so when it can’t be done', async () => {
-    const { run } = await openWindow();
+    const { run, send } = await openWindow();
     await answered(run.add({ page: { title: 'Plans' } }));
     broken.set('search', 'The index is broken');
-    type(byRole('searchbox', 'Search pages') as HTMLInputElement, 'plans');
+    send({ type: 'PAGE.RUN', name: 'search-pages' });
+    await expect.poll(focused).toBe('Search pages');
+    type(document.activeElement as HTMLInputElement, 'plans');
     await expect.poll(alerts).toContain('Couldn’t search: The index is broken');
   });
 

@@ -1,6 +1,7 @@
 /**
  * Takes a picture of everything the app draws, in both themes and at two widths: each surface, each page of Settings, and
- * what opens over them. The app is filled with data first that looks like somebody's (`look/data.ts`).
+ * what opens over them. The app is filled with data first that looks like somebody's (`look/data.ts`). The kit comes last, as
+ * its own page shows it, part by part.
  *
  *     npm run dev:drive -- drive/look.ts
  *     LOOK_ONLY=settings,code-file LOOK_THEMES=light LOOK_WIDTHS=1400 npm run dev:drive -- drive/look.ts
@@ -70,21 +71,21 @@ drive('look at everything', async ({ app, appPage: page, electronApp }) => {
   const surfaces = surfaceIds.filter((id) => id !== 'host/settings').map((at): Place => ({ at, arrive: () => openSurface(app, page, at) }));
   const places = [...surfaces, ...(await settingsPages(app, page))];
 
+  const takeAs = async (theme: string, width: number, name: string) => {
+    await page.evaluate(settled);
+    const file = `${theme}-${width}/${fileOf(name)}`;
+    await app.screenshot(`look/${file}`);
+    pictures.push({ name, theme, width, file: `${file}.png` });
+    for (const text of await page.evaluate(faintTexts))
+      note(faint, `${theme} ${text.color} ${text.on} ${text.element}`, { ...text, theme }, name);
+    for (const scroll of await page.evaluate(slightScrolls)) note(slight, `${scroll.way} ${scroll.element}`, scroll, name);
+  };
+
   for (const [theme, width] of THEMES.flatMap((theme) => WIDTHS.map((width) => [theme, width] as const))) {
     await inTheme(app, page, theme);
     /** What was opened in this theme: it opens the same wherever it is met again, unless it is another surface's */
     const opened = new Set<string>();
-
-    const folder = `${theme}-${width}`;
-    const take = async (name: string) => {
-      await page.evaluate(settled);
-      const file = `${folder}/${fileOf(name)}`;
-      await app.screenshot(`look/${file}`);
-      pictures.push({ name, theme, width, file: `${file}.png` });
-      for (const text of await page.evaluate(faintTexts))
-        note(faint, `${theme} ${text.color} ${text.on} ${text.element}`, { ...text, theme }, name);
-      for (const scroll of await page.evaluate(slightScrolls)) note(slight, `${scroll.way} ${scroll.element}`, scroll, name);
-    };
+    const take = (name: string) => takeAs(theme, width, name);
 
     /**
      * Does what a person does for a picture, and leaves what it opened. What can't be done is said, with a picture of where it
@@ -99,7 +100,7 @@ drive('look at everything', async ({ app, appPage: page, electronApp }) => {
           return true;
         } catch (error) {
           failed.set(what, inShort(error));
-          await app.screenshot(`look/not-drawn/${folder}/${fileOf(what)}`);
+          await app.screenshot(`look/not-drawn/${theme}-${width}/${fileOf(what)}`);
           return false;
         }
       };
@@ -226,6 +227,18 @@ drive('look at everything', async ({ app, appPage: page, electronApp }) => {
       }
     }
   }
+
+  // It has no app behind it, and takes the place of the window's page, so nothing can come after it
+  if (isWanted('the kit'))
+    for (const theme of THEMES) {
+      await page.goto(new URL(`gallery.html?theme=${theme}`, page.url()).href);
+      for (const part of await page.locator('main > section').all()) {
+        const { height } = (await part.boundingBox())!;
+        await page.setViewportSize({ width: WIDTHS[0], height: Math.ceil(height) + 96 });
+        await part.evaluate((section) => section.scrollIntoView());
+        await takeAs(theme, WIDTHS[0], `the kit, ${await part.getByRole('heading').first().innerText()}`);
+      }
+    }
 
   data.remove();
   writeIndex(pictures);

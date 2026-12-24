@@ -93,7 +93,7 @@ describe('a question to the data', () => {
     mockInference("return query('Thread').of()");
     await expect(run('ask-data', { question: 'Any?', model: 'openai:gpt-5' })).rejects.toThrow(/of is not a function[^]*\.of\(\)/);
     await expect(run('ask-data', { question: 'Any?', model: 'my cousin' })).rejects.toThrow(
-      'No query was written: “my cousin” is no model',
+      "No query was written: “my cousin” isn't a model",
     );
   });
 });
