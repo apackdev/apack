@@ -2,7 +2,7 @@
   <media-player
     ref="playerRef"
     class="max-h-full w-full"
-    :title="fileName"
+    :title="lastNameOf(filePath)"
     :src="source"
     playsinline
     load="eager"
@@ -26,6 +26,7 @@ import 'vidstack/player/layouts/default';
 import 'vidstack/player/ui';
 import { computed, ref, onBeforeUnmount } from 'vue';
 import type { MediaPlayerElement } from 'vidstack/elements';
+import { lastNameOf } from '../utils/file-paths.ts';
 
 const props = defineProps<{ filePath: string }>();
 
@@ -52,8 +53,6 @@ const MIME_TYPES: Record<string, string> = {
   ogv: 'video/ogg',
   ogg: 'video/ogg',
 };
-
-const fileName = computed(() => props.filePath.split('/').pop() ?? '');
 
 const source = computed(() => ({
   src: `local-file://file?path=${encodeURIComponent(props.filePath)}`,

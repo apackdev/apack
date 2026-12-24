@@ -56,7 +56,7 @@ const field = (name: string) => {
 };
 
 const filePath = computed(() => field('file_path') || field('path'));
-const fileName = computed(() => filePath.value.slice(filePath.value.lastIndexOf('/') + 1));
+const fileName = computed(() => filePath.value.split(/[\\/]/).at(-1)!);
 const language = computed(() => getLanguageFromPath(fileName.value));
 
 /** As much of a written file as tells what it is */

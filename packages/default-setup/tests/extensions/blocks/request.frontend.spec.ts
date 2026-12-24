@@ -218,6 +218,15 @@ describe('a permission', () => {
     expect(root.textContent).toContain('Hello');
   });
 
+  it('names the file it would write by the last name in its path, on Windows too', async () => {
+    for (const file_path of ['/work/a.md', 'C:\\work\\a.md']) {
+      const { root } = await show({ ...COMMAND, tool: 'Write', about: file_path, input: { file_path, content: 'Hello' } });
+      const name = Array.from(root.querySelectorAll('.truncate'), (one) => one.textContent?.trim());
+      expect(name).toContain('a.md');
+      unmountAll();
+    }
+  });
+
   it('says what a choice changes for the turns that follow', async () => {
     await show(COMMAND);
     const note = byRole('button', 'Allow all edits').getAttribute('aria-describedby')!;
