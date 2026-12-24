@@ -47,10 +47,10 @@ it.each(['', '..', '../elsewhere', 'a/b', 'a\\b'])('refuses %j as what it belong
 });
 
 it('refuses what is not a picture a window may show, and one larger than 10 MB', async () => {
-  await expect(addPicture('Document-1', PICTURE.toString('base64'), 'image/svg+xml')).rejects.toThrow('Unsupported image type');
-  await expect(addPicture('Document-1', PICTURE.toString('base64'), 'constructor')).rejects.toThrow('Unsupported image type');
+  await expect(addPicture('Document-1', PICTURE.toString('base64'), 'image/svg+xml')).rejects.toThrow("isn't supported");
+  await expect(addPicture('Document-1', PICTURE.toString('base64'), 'constructor')).rejects.toThrow("isn't supported");
   const large = Buffer.alloc(10 * 1024 * 1024 + 1).toString('base64');
-  await expect(addPicture('Document-1', large, 'image/png')).rejects.toThrow('Image exceeds 10MB limit');
+  await expect(addPicture('Document-1', large, 'image/png')).rejects.toThrow("Images can't be larger than 10 MB");
   expect(kept()).toEqual([]);
 });
 

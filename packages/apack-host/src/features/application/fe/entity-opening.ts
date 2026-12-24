@@ -16,6 +16,10 @@ import type { ShellClient } from '../../../fe/client.ts';
 
 export const ENTITY_OPENING_ID = 'entity-opening';
 
+/** What a person is told while the window has no connection */
+export const NOT_CONNECTED = "apack isn't connected to its backend.";
+const NOT_AVAILABLE = 'The view that opens this item is no longer available.';
+
 /** Plain serializable identity for an accepted `SurfaceFrontendBinding` held outside machine `data`. */
 export interface SurfaceBindingIdentity {
   readonly token: string;
@@ -101,15 +105,16 @@ export interface EntityOpeningOptions {
 }
 
 function destinationDetail(selection: EntityDestinationSelection): string {
+  const labels = (destinations: readonly SurfaceCatalogEntry[]) => destinations.map(({ declaration }) => declaration.label).join(', ');
   switch (selection.status) {
     case 'disabled':
-      return `The destination is disabled: ${selection.destinations.map((entry) => entry.featureRef).join(', ')}.`;
+      return `The view that opens this item is turned off: ${labels(selection.destinations)}.`;
     case 'ambiguous':
-      return `Multiple destinations claim this entity: ${selection.destinations.map((entry) => entry.featureRef).join(', ')}.`;
+      return `More than one view opens this kind of item: ${labels(selection.destinations)}.`;
     case 'unclaimed':
-      return 'No enabled feature declares that it opens this entity type.';
+      return 'No view opens this kind of item.';
     default:
-      return 'Entity destinations are unavailable.';
+      return NOT_CONNECTED;
   }
 }
 
@@ -128,7 +133,7 @@ export function destinationProblem(
     || (binding?.registrationId !== undefined
       && options.catalog.running().find((pack) => pack.id === binding.packId)?.registrationId !== binding.registrationId)
   ) {
-    return 'The destination changed while this entity was opening. Open it again.';
+    return 'The pack that opens this item was reloaded. Try again.';
   }
 }
 
@@ -150,12 +155,12 @@ export function createEntityOpeningState(options: EntityOpeningOptions) {
         if (data.request) report({ type: 'ENTITY_OPEN_FINISHED', token: data.request.token });
         const request: EntityOpenRequest = { id: event.id, token: `${ENTITY_OPENING_ID}:${++requested}` };
         if (typeof request.id !== 'string' || !request.id.includes('-')) {
-          refuse(report, request, 'The entity ID is invalid.');
+          refuse(report, request, "This isn't a valid ID.");
           report({ type: 'ENTITY_OPEN_FINISHED', token: request.token });
           return { at: 'idle', data: { request: null } };
         }
         if (!options.isConnected()) {
-          refuse(report, request, 'The app is disconnected.');
+          refuse(report, request, NOT_CONNECTED);
           report({ type: 'ENTITY_OPEN_FINISHED', token: request.token });
           return { at: 'idle', data: { request: null } };
         }
@@ -191,7 +196,7 @@ export function createEntityOpeningState(options: EntityOpeningOptions) {
       },
       UNLOADED: (event, { data, report }) => {
         if (data.request?.target?.declaration.packId !== event.packId) return;
-        refuse(report, data.request, 'Its destination was unloaded.');
+        refuse(report, data.request, NOT_AVAILABLE);
         report({ type: 'ENTITY_OPEN_FINISHED', token: data.request.token });
         return { at: 'idle', data: { request: null } };
       },
@@ -212,7 +217,7 @@ export function createEntityOpeningState(options: EntityOpeningOptions) {
             const request = data.request;
             if (!request) return { at: 'idle', data: { request: null } };
             if (!options.isConnected()) {
-              refuse(report, request, 'The app is disconnected.');
+              refuse(report, request, NOT_CONNECTED);
               report({ type: 'ENTITY_OPEN_FINISHED', token: request.token });
               return { at: 'idle', data: { request: null } };
             }
@@ -242,7 +247,7 @@ export function createEntityOpeningState(options: EntityOpeningOptions) {
           if (!request) return { at: 'idle', data: { request: null } };
           const exists = await outside((signal) => client.entityExists(request.id, signal));
           if (!exists) {
-            refuse(report, request, 'This entity no longer exists or is in the trash.');
+            refuse(report, request, 'This item no longer exists or is in the trash.');
             report({ type: 'ENTITY_OPEN_FINISHED', token: request.token });
             return { at: 'idle', data: { request: null } };
           }
@@ -294,8 +299,7 @@ export function createEntityOpeningState(options: EntityOpeningOptions) {
             const surface = request.target!.declaration.featureRef;
             const problem =
               destinationProblem(options, request)
-              ?? (!getEligibleSurface(catalog, bindings(), surface) ? `The surface "${surface}" is no longer ready.` : undefined)
-              ?? (!options.hasSurface(surface) ? `The destination actor "${surface}" is no longer available.` : undefined);
+              ?? (!getEligibleSurface(catalog, bindings(), surface) || !options.hasSurface(surface) ? NOT_AVAILABLE : undefined);
             if (problem) refuse(report, request, problem);
             else report({ type: 'DELIVER_ENTITY', surface, event: { type: 'OPEN_ENTITY', id: request.id } });
             report({ type: 'ENTITY_OPEN_FINISHED', token: request.token });

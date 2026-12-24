@@ -95,7 +95,6 @@ function surfaceDeclaration(surface: SurfaceDefinition): SurfaceDeclaration {
     ...(surface.panel !== undefined && { panel: 'fixtures/panel.vue' }),
     ...(surface.chat !== undefined && { chat: 'fixtures/chat.vue' }),
     ...(surface.isPinned !== undefined && { isPinned: surface.isPinned }),
-    ...(surface.hotkeys !== undefined && { hotkeys: surface.hotkeys }),
     ...(surface.options !== undefined && { options: surface.options }),
     ...(surface.fallbackPanel !== undefined && {
       fallbackPanel: { label: surface.fallbackPanel.label, toggle: surface.fallbackPanel.toggle, isShown: 'fixtures/frontend.ts#isShown' },

@@ -2,7 +2,8 @@
   <!-- data-active-surface is the active surface as rendered. Vue writes it in the same flush that swaps the
      canvas below, so a test can wait for a navigation to be on screen rather than sleep after it. -->
   <div class="flex flex-col h-screen" :data-active-surface="shell.data.activeSurfaceId">
-    <div class="flex flex-grow overflow-hidden">
+    <!-- `min-h-0 flex-1`: sized by its content, it would have a long list laid out twice for each letter typed beside it -->
+    <div class="flex min-h-0 flex-1 overflow-hidden">
       <!-- Left Toolbar (hidden during onboarding) -->
       <Toolbar
         v-if="!isOnboarding"
@@ -38,13 +39,13 @@
           <!-- Only its header is drawn while the chat has the rest of the window, and an empty one while onboarding -->
           <CanvasArea
             :header-only="isCanvasShut"
-            :class="isShut ? 'min-h-0 flex-1' : 'flex-none'"
+            :class="isShut ? 'flex-1' : 'flex-none'"
             :style="{ height: isShut || isCanvasShut ? undefined : `${shell.data.panelSizes.canvasHeight}%` }"
             @crumb-click="(target: string, info?: unknown) => send({ type: 'TRAIL_CLICK', target, info })"
             @menu-action="handleMenuAction"
             :breadcrumbs="isOnboarding || isAwaited ? [] : trail.crumbs"
             :menu-items="isOnboarding || isAwaited ? [] : allMenuItems"
-            :label="`${canvasSurface.label} Canvas`"
+            :label="canvasSurface.label"
             :header-class="canvasSurface.options?.headerClass"
           >
             <SurfacePane v-if="!isAwaited" :surface="canvasSurface" area="canvas" :target="trail.target ?? ''" />
@@ -54,7 +55,7 @@
           <PanelResizer
             v-if="!isOnboarding"
             orientation="vertical"
-            label="Resize canvas"
+            label="Resize main area"
             :collapsed="chatMaximized || isShut"
             @resize="handleCanvasResize"
             @click="handleCanvasClick"
@@ -72,7 +73,7 @@
         <PanelResizer
           v-if="canShowPanel && !isOnboarding"
           orientation="horizontal"
-          label="Resize inspection panel"
+          label="Resize side panel"
           :collapsed="!isPanelOpen"
           @resize="handleInspectionResize"
           @click="handleInspectionClick"
@@ -82,7 +83,7 @@
         <InspectionPanel
           v-if="canShowPanel && shell.data.panelSizes.inspectionWidth > 0 && !isOnboarding"
           :style="{ width: `${shell.data.panelSizes.inspectionWidth}px` }"
-          :label="`${activeSurface.panel ? activeSurface.label : fallbackSurface?.label} Inspection`"
+          :label="`${activeSurface.panel ? activeSurface.label : fallbackSurface?.label} side panel`"
         >
           <SurfacePane v-if="activeSurface.panel" :surface="activeSurface" area="panel" />
           <SurfacePane v-else-if="fallbackShown && fallbackSurface" :surface="fallbackSurface" area="panel" />
@@ -181,7 +182,7 @@ const allMenuItems = computed<HeaderMenuItem[]>(() => {
       ? [{ label: 'Help', icon: CircleHelp, event: { type: 'APP_OPEN_SURFACE_HELP', surfaceId: currentSurfaceId.value } }]
       : []),
     {
-      label: 'Pop out',
+      label: 'Open in new window',
       icon: ExternalLink,
       event: { type: 'APP_POPOUT_SURFACE', surfaceId: currentSurfaceId.value },
       separator: surfaceItems.length > 0,
@@ -190,7 +191,7 @@ const allMenuItems = computed<HeaderMenuItem[]>(() => {
       ? [{ label: 'Settings', icon: SettingsIcon, event: { type: 'APP_OPEN_FEATURE_SETTINGS' } }]
       : []),
     {
-      label: 'Canvas',
+      label: 'Main area',
       icon: PanelTop,
       event: { type: 'APP_TOGGLE_CANVAS' },
       isActive: !chatMaximized.value,

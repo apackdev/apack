@@ -1,9 +1,12 @@
 // The console's code from a request in words. It is written by the agent that gives short answers, whichever pack has one
-// (the role `agents`), and told what this database holds and what the console's code may call.
+// (the role `agents`), or by a model the request names, and told what this database holds and what the console's code may call.
 import { getDesignated, hasDesignation } from '@apackdev/sdk/designations';
 import { boundEars } from '@apackdev/sdk/ears';
 import { untypedAsk } from '@apackdev/sdk/events';
 import type { CommandScope } from '@apackdev/sdk/framework';
+import { isModelId } from '@apackdev/sdk/models';
+import { services } from '@apackdev/sdk/services';
+import { errorMessage } from '@apackdev/sdk/utils/pure';
 import type { CodeRequest, DataCatalog } from '../data.ts';
 import { examplesOf } from '../starters.ts';
 import { readCatalog } from './data.ts';
@@ -12,15 +15,37 @@ type Kind = CodeRequest['kind'];
 
 /** Code for the console that does what `words` say, for a person to look at before they run it */
 export async function writeCode(
-  { kind, words }: { kind: Kind; words: string },
+  { kind, words, model }: { kind: Kind; words: string; model?: string },
   { refuse, signal }: Pick<CommandScope<'no-answer'>, 'refuse' | 'signal'>,
 ): Promise<string> {
-  if (!hasDesignation('agents')) throw refuse('no-answer', 'There is no agent to ask: the pack that has them is off.');
-  const answered = await untypedAsk(getDesignated('agents'), 'ask', { system: instructionsFor(kind), text: words }, { signal });
-  if (!answered.ok) throw refuse('no-answer', answered.failure.message);
-  const code = withoutFence(String(answered.value));
+  const asked = { system: instructionsFor(kind), text: words };
+  const answering = model ? askModel(model, asked, signal) : askAgent(asked, signal);
+  const code = withoutFence(
+    await answering.catch((error: unknown) => {
+      signal.throwIfAborted();
+      throw refuse('no-answer', errorMessage(error));
+    }),
+  );
   if (!code) throw refuse('no-answer', 'The answer had no code in it.');
   return `${code}\n`;
+}
+
+interface Asked {
+  system: string;
+  text: string;
+}
+
+async function askAgent(asked: Asked, signal: AbortSignal): Promise<string> {
+  if (!hasDesignation('agents')) throw new Error('There is no agent to ask: the pack that has them is off.');
+  const answered = await untypedAsk(getDesignated('agents'), 'ask', asked, { signal });
+  if (!answered.ok) throw new Error(answered.failure.message);
+  return String(answered.value);
+}
+
+async function askModel(model: string, { system, text }: Asked, signal: AbortSignal): Promise<string> {
+  if (!isModelId(model)) throw new Error(`“${model}” is no model: name one as provider:model`);
+  const answer = await services.inference.generateText({ model, instructions: system, prompt: text, abortSignal: signal });
+  return answer.text;
 }
 
 /** The code alone, for an answer that is a block of Markdown all the same */

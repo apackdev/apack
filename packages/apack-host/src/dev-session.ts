@@ -16,8 +16,8 @@
  * and leave a watcher and a dev server running with nothing to serve. The app needs no pid here; it is
  * reached through `debugPort`.
  *
- * **It lives here rather than in the CLI because two launchers publish one**: `npm run dev:open --` and the
- * renderer-HMR loop `npm run dev` runs, which spawns Electron from `packages/main/vite.config.js`. The
+ * **It lives here rather than in the CLI because two launchers publish one**: the CLI's (`apack pack dev`,
+ * `npm run dev:open`) and the loop `npm run dev` runs, which spawns Electron from `packages/main/vite.config.js`. The
  * `pack-dev-servers` marker is here for the same reason — a record about a running app's data dir, written
  * by whoever started it and read by whoever wants to reach it.
  */
@@ -59,18 +59,14 @@ export const sessionFile = (dataDir: string): string => path.join(dataDir, 'sess
 
 /**
  * The debug-port argument a launcher passes, or nothing — **the one gate between this design and an open
- * port on a user's app**, and it lives here because *two* launchers need it.
+ * port on a user's app**, and one function because *two* launchers pass it (`apack-cli/src/commands/dev.ts`,
+ * `packages/main/vite.config.js`).
  *
- * `--remote-debugging-port` is unauthenticated control of the renderer, and the renderer holds the app's API
- * token, so what decides it must be the build the app will resolve and nothing else. `0` means Chromium
- * picks a free one, which is the only safe way to ask: a fixed port collides with whatever holds it and with
- * a second app.
- *
- * **It is here rather than in `npm run dev:open --` because the `npm run dev` watcher had no gate at all.** That hook
- * pushed the flag unconditionally, behind a `NODE_ENV !== 'development'` check — which is the *build mode*
- * of the bundle, not the environment the spawned app resolves. A source run takes that from `APACK_ENV`, so
- * `APACK_ENV=beta npm run dev` opened a port on a **beta** app while the CLI's identical decision had six
- * cases guarding it. One function, both callers, and the asymmetry cannot come back.
+ * `--remote-debugging-port` is unauthenticated control of the window, and so of all that a window may ask the app.
+ * What decides it is the environment the spawned app resolves, which a source run takes from `APACK_ENV`, and never
+ * the bundle's `NODE_ENV`: `APACK_ENV=beta npm run dev` is a beta app built in development mode. `0` means Chromium
+ * picks a free one, which is the only safe way to ask: a fixed port collides with whatever holds it and with a second
+ * app.
  */
 export function debugPortArgsFor(env: AppEnv): string[] {
   return env === 'development' ? ['--remote-debugging-port=0'] : [];
@@ -117,12 +113,10 @@ const PORT_FILE_SLACK_MS = 2_000;
  * — the port on the first line, a browser-target path on the second — so the number is read rather than
  * agreed. It appears a moment after launch, so this waits for it.
  *
- * **`after` is what makes it this launch's**, and it is not optional for a reason that was found by
- * running it: Chromium does **not** remove the file when it exits, so a data dir that has ever had a
- * development app in it has a port on disk for a browser that is gone. Reading whatever is there published
- * a session naming a dead port, and `drive` then refused to attach to an app that was running perfectly
- * well — which looks like a bug in the attach rather than in the publish. A file not newer than `after` is
- * "not yet", exactly as an absent one is.
+ * **`after` is what makes it this launch's**, and it is not optional: Chromium does **not** remove the file when it
+ * exits, so a data dir that ever had a development app in it has a port on disk for a browser that is gone, and a
+ * session naming that one would have `drive` refuse an app that is running. A file not newer than `after` is "not
+ * yet", exactly as an absent one is.
  */
 export function readDevToolsPort(
   dataDir: string,

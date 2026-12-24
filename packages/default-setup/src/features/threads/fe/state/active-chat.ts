@@ -19,6 +19,12 @@ interface ActiveChatData {
   focusMessage: { threadId: string; messageId: string } | null;
   /** Where the pointer was as the quick prompts were opened */
   quickPromptCursor: { x: number; y: number } | null;
+  /** What stands beside the chat: every thread, or what was made in the one that is open */
+  beside: 'threads' | 'dashboard' | null;
+  /** Whether the threads used last are listed */
+  isRecentOpen: boolean;
+  /** Whether the keys are held that it listens by */
+  isDictating: boolean;
 }
 
 export type ActiveChatReport = { type: 'THREAD_DROP_TAB'; threadId: string } | { type: 'CHAT_OPEN_THREAD'; threadId: string };
@@ -34,6 +40,13 @@ export type ActiveChatEvent =
   | { type: 'FOCUSED_MESSAGE_SHOWN' }
   | { type: 'TOGGLE_QUICK_PROMPTS'; cursor: { x: number; y: number } }
   | { type: 'CLOSE_QUICK_PROMPTS' }
+  /** Shows the threads beside the chat, or takes away whichever of the two stands there */
+  | { type: 'TOGGLE_THREADS' }
+  | { type: 'SHOW_BESIDE'; beside: ActiveChatData['beside'] }
+  | { type: 'TOGGLE_RECENT_THREADS' }
+  | { type: 'SHOW_RECENT_THREADS'; isOpen: boolean }
+  | { type: 'DICTATE' }
+  | { type: 'DICTATION_ENDED' }
   | ({ type: 'MESSAGE_TEXT_APPENDED' } & StreamedText);
 
 type ActiveChatShape = {
@@ -77,7 +90,7 @@ function changeAndLookFor<Change extends object>(
 
 export const threadsActiveChatState = state<ActiveChatShape, ActiveChatEvent>()({
   initial: 'empty',
-  data: { ...NONE_OPEN, quickPromptCursor: null },
+  data: { ...NONE_OPEN, quickPromptCursor: null, beside: null, isRecentOpen: false, isDictating: false },
   states: {
     empty: {
       data: { newChat: {} },
@@ -174,5 +187,11 @@ export const threadsActiveChatState = state<ActiveChatShape, ActiveChatEvent>()(
     FOCUSED_MESSAGE_SHOWN: () => ({ data: { focusMessage: null } }),
     TOGGLE_QUICK_PROMPTS: ({ cursor }, { data }) => ({ data: { quickPromptCursor: data.quickPromptCursor ? null : cursor } }),
     CLOSE_QUICK_PROMPTS: () => ({ data: { quickPromptCursor: null } }),
+    TOGGLE_THREADS: (_event, { data }) => ({ data: { beside: data.beside ? null : 'threads' } }),
+    SHOW_BESIDE: ({ beside }) => ({ data: { beside } }),
+    TOGGLE_RECENT_THREADS: (_event, { data }) => ({ data: { isRecentOpen: !data.isRecentOpen } }),
+    SHOW_RECENT_THREADS: ({ isOpen }) => ({ data: { isRecentOpen: isOpen } }),
+    DICTATE: () => ({ data: { isDictating: true } }),
+    DICTATION_ENDED: () => ({ data: { isDictating: false } }),
   },
 });

@@ -1,20 +1,23 @@
-// Code from a request in words: what the agent that writes it is told, what of its answer is taken for the code, and what a
+// Code from a request in words: who writes it and what they are told, what of the answer is taken for the code, and what a
 // person is told when none comes of it
 import { READ_HELPER_NAMES, WRITE_HELPER_NAMES } from '@apackdev/sdk/database-console';
 import { createNativePackTestRegistry } from '@apackdev/host/testing';
 import { boundEars, untypedCreate, untypedWrite } from '@apackdev/sdk/ears';
 import { untypedAsk } from '@apackdev/sdk/events';
 import type { CommandScope } from '@apackdev/sdk/framework';
-import { resetTestData, startTestRuntime, takeSystemErrors } from '@apackdev/sdk/testing';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fakeInference, resetTestData, startTestRuntime, takeSystemErrors, type FakeInference } from '@apackdev/sdk/testing';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { createAppBus } from '../../../src/bus/index.ts';
 import { createDeveloper, hostRegistration } from '../../../src/features/index.ts';
 import { HOST } from '../../../src/refs.ts';
 import { PAGES } from './pages.ts';
 
 const registry = createNativePackTestRegistry();
+/** The app's services that a case stands in for */
+const standIns = new Map<string, unknown>();
 startTestRuntime({
   packs: registry,
+  serviceOverrides: standIns,
   ...PAGES,
   entityTypes: [...PAGES.entityTypes, 'Tag'],
   relationKinds: [...PAGES.relationKinds, 'mentions', 'replaces'],
@@ -32,8 +35,8 @@ const registerAgent = () =>
     features: { helper: { designation: 'agents', commands: { ask: { refuses: ['no-answer'], run: agent } } } },
   });
 
-const write = (kind: 'query' | 'transaction', words: string, options?: { signal: AbortSignal }) =>
-  untypedAsk(HOST.developer, 'writeCode', { kind, words }, options);
+const write = (kind: 'query' | 'transaction', words: string, options?: { signal?: AbortSignal; model?: string }) =>
+  untypedAsk(HOST.developer, 'writeCode', { kind, words, model: options?.model }, { signal: options?.signal });
 /** What the agent was told before what it was asked */
 const told = async (kind: 'query' | 'transaction') => {
   agent.mockReturnValueOnce('return 1');
@@ -60,6 +63,33 @@ it('is what the agent answered, without the Markdown it may put around it', asyn
     expect(await write('query', 'One'), answer).toEqual({ ok: true, value: 'return 1\n' });
   }
   expect(agent.mock.lastCall![0].text).toBe('One');
+});
+
+describe('a model that the request names', () => {
+  /** Has the models answer with a text, and answers what they were asked */
+  const answering = (text: string): FakeInference['calls'] => {
+    const inference = fakeInference(text);
+    standIns.set('inference', inference);
+    onTestFinished(() => void standIns.delete('inference'));
+    return inference.calls;
+  };
+
+  it('writes it in place of the agent, told the same', async () => {
+    const system = await told('query');
+    const asked = answering('```js\nreturn 2\n```');
+    expect(await write('query', 'Two', { model: 'openai:gpt-5' })).toEqual({ ok: true, value: 'return 2\n' });
+    expect(asked).toMatchObject([{ model: 'openai:gpt-5', instructions: system, messages: [{ role: 'user', text: 'Two' }] }]);
+    expect(agent).toHaveBeenCalledOnce();
+  });
+
+  it('has to be one', async () => {
+    const asked = answering('return 2');
+    expect(await write('query', 'Two', { model: 'my cousin' })).toMatchObject({
+      ok: false,
+      failure: { kind: 'no-answer', message: expect.stringContaining('“my cousin” is no model') },
+    });
+    expect(asked).toEqual([]);
+  });
 });
 
 describe('the agent is told', () => {

@@ -2,7 +2,7 @@
 // leaves the tree's content as it was (a drop aside, which takes out what its commit brought) and can be undone,
 // and one a remote branch already holds is done only once the window says to go on. The repositories are real
 // ones, driven through source control's commands as a window drives them.
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, onTestFinished } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -106,6 +106,29 @@ it("folds a commit into the one before it, keeping that one's message and the tr
   expect(await git(directory, 'rev-parse', 'HEAD^{tree}')).toBe(tree);
   await undo();
   expect(await head()).toBe(before);
+});
+
+it('rewrites in the app, whose program is Electron, and tells the hooks that git runs nothing of it', async () => {
+  const { commit, subjects } = await sourceControlOverFourCommits();
+  const elsewhere = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'code-rewrite-electron-')));
+  dirs.push(elsewhere);
+  // It runs a script only where it is told to be Node, as Electron's own does
+  const electron = path.join(elsewhere, 'Electron Helper');
+  const node = process.execPath;
+  const program = `#!/bin/sh\n[ "$ELECTRON_RUN_AS_NODE" = 1 ] || { echo 'This is a helper executable' >&2; exit 1; }\nexec '${node}' "$@"\n`;
+  fs.writeFileSync(electron, program, { mode: 0o755 });
+  process.execPath = electron;
+  onTestFinished(() => void (process.execPath = node));
+  const told = path.join(elsewhere, 'told');
+  const hook = `#!/bin/sh\necho "node=\${ELECTRON_RUN_AS_NODE:-no}" > '${told}'\n`;
+  fs.writeFileSync(path.join(directory, '.git', 'hooks', 'post-rewrite'), hook, { mode: 0o755 });
+  await answered(app!.ask('sourceControl', 'trustRepository', { directory, repository: path.join(directory, '.git') }, asWindow));
+
+  const call = app!.ask('sourceControl', 'rewriteCommit', { directory, hash: await commit('two'), action: 'drop' }, asWindow);
+  await answered(call);
+
+  expect(await subjects()).toEqual(['four', 'three', 'one']);
+  expect(fs.readFileSync(told, 'utf8')).toBe('node=no\n');
 });
 
 it('drops a commit, taking out only what it brought', async () => {

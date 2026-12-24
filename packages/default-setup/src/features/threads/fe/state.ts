@@ -1,4 +1,4 @@
-import type { Read } from '@apackdev/state';
+import type { EventScope, Read } from '@apackdev/state';
 import type { OpenEntity } from '@apackdev/sdk/events';
 import {
   canGoBack,
@@ -7,22 +7,19 @@ import {
   entityIs,
   goBack,
   goForward,
-  processHotkeys,
   pushNavHistory,
-  type HotkeyEvent,
-  type HotkeysMap,
   type NavHistory,
   type SurfaceLifecycleEvent,
   type TrailClickEvent,
 } from '@apackdev/sdk/fe';
-import { state } from '#generated/state.ts';
+import { state, type PackNet } from '#generated/state.ts';
 import type { ChatStart, ThreadsSettings } from '../be/types.ts';
 import type { ThreadRow } from '#features/threads/be/thread-list.ts';
 import type { OutgoingThreadsEvents } from '#features/threads/be/types.ts';
 import type { ThreadsContext, ThreadsInboxEvent } from './contract.ts';
-import { getInitialView, hotkeysOf, persistDashboardView, persistKanbanView, persistListView } from './state/shared.ts';
+import { getInitialView, persistDashboardView, persistKanbanView, persistListView } from './state/shared.ts';
 import { threadsCatalogState } from './state/catalog.ts';
-import { threadsActiveChatState, type ActiveChatReport } from './state/active-chat.ts';
+import { threadsActiveChatState, type ActiveChatEvent, type ActiveChatReport } from './state/active-chat.ts';
 import { keptTabs, threadsTabBarState, type ThreadsTabBarReport } from './state/tab-bar.ts';
 
 // Pointer position tracked while this surface runs.
@@ -33,7 +30,6 @@ let mouseY = 0;
 
 interface ThreadsRootData extends ThreadsContext {
   navHistory: NavHistory<string>;
-  hotkeys: HotkeysMap;
   /** Whether the chat and its tabs are drawn in this window, which they aren't in a popout */
   hasChat: boolean;
 }
@@ -68,16 +64,25 @@ type ThreadsRouteEvent =
       isUnasked?: boolean;
     };
 
+/** What the window's commands have the chat do (`palette` of the feature) */
+type ThreadsCommandEvent =
+  | { type: 'DICTATE' }
+  | { type: 'DICTATION_ENDED' }
+  | { type: 'TOGGLE_QUICK_PROMPTS' }
+  | { type: 'TOGGLE_THREADS' }
+  | { type: 'TOGGLE_RECENT_THREADS' }
+  | { type: 'CLOSE_ACTIVE_TAB' };
+
 type ThreadsEvents =
   | OutgoingThreadsEvents
   | ThreadsInboxEvent
   | ThreadsRouteEvent
+  | ThreadsCommandEvent
   | ActiveChatReport
   | ThreadsTabBarReport
   | OpenEntity
   | { type: 'FEATURE_SETTINGS_UPDATED'; settings: ThreadsSettings }
   | Extract<SurfaceLifecycleEvent, { type: 'SURFACE_STARTED' }>
-  | HotkeyEvent
   | TrailClickEvent;
 
 export type ThreadsShape = {
@@ -105,6 +110,11 @@ export type ThreadsShape = {
 };
 
 // ---- Helpers ----
+
+type ThreadsScope = EventScope<ThreadsShape, '', ThreadsEvents, PackNet>;
+
+/** Hands on what is the chat's to hear */
+const toChat = (event: ActiveChatEvent, { tell, child }: ThreadsScope): void => tell(child('activeChat'), event);
 
 const createStart = (parentThreadId?: string): ThreadsCreateStateData => ({
   parentThreadId: parentThreadId as ThreadRow['id'] | undefined,
@@ -140,7 +150,6 @@ const threadsState = state<ThreadsShape, ThreadsEvents>()({
   initial: 'list',
   data: {
     navHistory: createNavHistory('list'),
-    hotkeys: {},
     hasChat: true,
   },
   run: () => {
@@ -179,8 +188,6 @@ const threadsState = state<ThreadsShape, ThreadsEvents>()({
 
         const threadToLoad = wasUp ?? start.currentThreadId;
         if (threadToLoad) raise({ type: 'OPEN_THREAD_CHAT', threadId: threadToLoad, restore: true });
-
-        return { data: { hotkeys: hotkeysOf(start.settings) } };
       },
     }),
   }),
@@ -193,7 +200,6 @@ const threadsState = state<ThreadsShape, ThreadsEvents>()({
     },
     FEATURE_SETTINGS_UPDATED: (event, { tell, child }) => {
       tell(child('catalog'), { type: 'SETTINGS_UPDATED', settings: event.settings });
-      return { data: { hotkeys: hotkeysOf(event.settings) } };
     },
     OPEN_ENTITY: (event, { raise }) => {
       if (entityIs<'Thread'>({ event }, { entity: 'Thread' })) raise({ type: 'SELECT_THREAD', id: event.id });
@@ -255,28 +261,18 @@ const threadsState = state<ThreadsShape, ThreadsEvents>()({
       if (event.target === 'view') return;
       if (event.target === 'dashboard') return { at: 'dashboard', data: { navHistory: pushNavHistory(data.navHistory, 'dashboard') } };
     },
-    HOTKEY_PRESSED: (event, { data, tell, child }) => {
-      // Without the chat no tab is there to close, and the key that closes one is left to the popout, which closes by it
-      const actionType = processHotkeys(event, data.hasChat ? data.hotkeys : { ...data.hotkeys, closeTab: null }, {
-        quickPrompts: 'TOGGLE_QUICK_PROMPTS',
-        closeTab: 'CLOSE_ACTIVE_TAB',
-      });
-      if (actionType === 'TOGGLE_QUICK_PROMPTS') {
-        tell(child('activeChat'), { type: 'TOGGLE_QUICK_PROMPTS', cursor: { x: mouseX, y: mouseY } });
-      } else if (actionType === 'CLOSE_ACTIVE_TAB') {
-        tell(child('tabBar'), { type: 'CLOSE_ACTIVE_TAB' });
-      }
-    },
+    DICTATE: toChat,
+    DICTATION_ENDED: toChat,
+    TOGGLE_QUICK_PROMPTS: (event, scope) => toChat({ ...event, cursor: { x: mouseX, y: mouseY } }, scope),
+    TOGGLE_THREADS: toChat,
+    TOGGLE_RECENT_THREADS: toChat,
+    CLOSE_ACTIVE_TAB: (event, { tell, child }) => tell(child('tabBar'), event),
     // External broadcasts & inbox events fanned out to owning orthogonal children
     SELECT_ARTIFACT: (event, { tell, child }) => {
       tell(child('tabBar'), event);
     },
-    MESSAGE_TEXT_APPENDED: (ev, { tell, child }) => {
-      tell(child('activeChat'), ev);
-    },
-    OPEN_MESSAGE: (event, { tell, child }) => {
-      tell(child('activeChat'), event);
-    },
+    MESSAGE_TEXT_APPENDED: toChat,
+    OPEN_MESSAGE: toChat,
     // Child-to-root coordination reports
     THREAD_DROP_TAB: ({ threadId }, { tell, child }) => {
       tell(child('tabBar'), { type: 'DROP_TAB', threadId });

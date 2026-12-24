@@ -4,6 +4,7 @@ import { agentCommands } from './be/commands.ts';
 import { agentViews } from './be/views.ts';
 import { AgentSession, Turn } from './entities.ts';
 import { flowEvents } from './flow-events.ts';
+import { agents as agentsService } from './services.ts';
 import { settings } from './settings.ts';
 
 export const agents = defineFeature({
@@ -24,5 +25,6 @@ export const agents = defineFeature({
   commands: agentCommands,
   flowEvents,
   attention: agentAttention,
+  services: { agents: agentsService },
   designation: 'agents',
 });

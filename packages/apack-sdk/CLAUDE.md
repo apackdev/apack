@@ -263,7 +263,7 @@ Run these from `packages/apack-sdk`, or from the repo root with `-w @apackdev/sd
 
 ## Gotchas
 
-- `src/content/`, `src/build/` and the pack compiler must not know any pack's entity types. `packages/apack-pack-build/tests/no-pack-content-specifics.spec.ts` rejects the names of those default-setup has; an exception needs a reason in its `ALLOWED` table.
+- `src/content/`, `src/build/` and the pack compiler must not know any pack's entity types. `packages/internal-repo-checks/tests/no-pack-content-specifics.tree.spec.ts` rejects the names of those default-setup has; an exception needs a reason in its `ALLOWED` table.
 - Changing codegen output affects every pack. Tests covering it: `packages/apack-pack-build/tests/generate-entries/`, plus `packages/apack-cli/tests/build/` and default-setup's `tests/content/`. Regenerate default-setup with `npm run build:default-setup`.
 - The SDK depends on no schema library and no compiler: `zod`, `esbuild` and `typescript` are `@apackdev/pack-format`'s and `@apackdev/pack-build`'s (`tests/framework/no-format-or-compiler-deps.spec.ts`).
 - Written entities are found by `contentKey`, which starts with the pack id from `content.json`. Compiled content without `packId` fails to write until the pack is rebuilt.

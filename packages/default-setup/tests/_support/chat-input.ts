@@ -69,6 +69,7 @@ export async function openChatInput(given: Record<string, unknown> = {}, pages: 
     isWorking: false,
     canStop: false,
     quickPromptsAt: null,
+    isDictating: false,
     say: vi.fn(async () => true),
     ...given,
   });

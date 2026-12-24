@@ -1,5 +1,5 @@
-// Reactive breadcrumbs, context menu, and active route target for the displayed surface.
-// Derived directly from `@apackdev/state` `System` reads and subscriptions — no `TRAIL_UPDATE` double-commit loop.
+// Reactive breadcrumbs, context menu, and active route target for the displayed surface, read from its state whenever
+// that changes: no surface has to say that its trail is another.
 import { computed, onScopeDispose, shallowRef, watch, type ComputedRef } from 'vue';
 import type { Surface } from '@apackdev/sdk/fe';
 import { computeCrumbs, type UpdateData } from '@apackdev/host/fe';

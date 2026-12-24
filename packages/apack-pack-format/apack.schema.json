@@ -814,28 +814,6 @@
                 "type": "boolean",
                 "description": "Place this surface in the pinned toolbar group."
               },
-              "hotkeys": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "action": {
-                      "type": "string",
-                      "minLength": 1,
-                      "description": "Action name matched against the configured keyboard shortcut."
-                    },
-                    "global": {
-                      "type": "boolean",
-                      "description": "Allow this action while another surface is active; omission limits it to the active surface."
-                    }
-                  },
-                  "required": [
-                    "action"
-                  ],
-                  "additionalProperties": false
-                },
-                "description": "Keyboard actions exposed by this surface; actual shortcuts are configured in settings."
-              },
               "options": {
                 "type": "object",
                 "properties": {

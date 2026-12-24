@@ -45,6 +45,7 @@ export {
   type OutputSchema,
   type OutputSpec,
   type _ResolveModel,
+  type ToolSpec,
 } from './inference.ts';
 export type {
   TerminalService,

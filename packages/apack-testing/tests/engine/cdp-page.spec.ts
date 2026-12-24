@@ -85,11 +85,8 @@ describe("finding the window among a connection's targets", () => {
 });
 
 /**
- * The absent optional peer.
- *
- * **This is the only way these two cases can exist.** `playwright-core` resolves in this checkout, so the
- * install hint is unreachable from any test that does not hand `_chromium` a loader — which is why the
- * loader is a parameter. Written against a hint that had no firing case and so had never been run.
+ * The absent optional peer. `playwright-core` resolves in this checkout, so the install hint can't be reached by a test
+ * that doesn't hand `_chromium` a loader, which is why the loader is a parameter.
  */
 describe('a missing playwright-core', () => {
   it('is reported as the install to run, not as a module-not-found', async () => {
@@ -118,7 +115,7 @@ describe('a connect that fails', () => {
     expect(attachFailureMessage(9222, new Error('connect ECONNREFUSED 127.0.0.1:9222'))).toMatch(/^No app answered the debug port 9222/);
   });
 
-  // The failure that read as a miss: the app answered, and a page it was closing went away while Playwright set it up
+  // The app answered here: a page it was closing went away while Playwright set it up
   it('does not call a failure after the app answered a miss', () => {
     const said = attachFailureMessage(9222, new Error('browserContext._wrapApiCall: Target page, context or browser has been closed'));
     expect(said).not.toMatch(/No app answered/);

@@ -2,7 +2,6 @@ import type { AnyState } from '@apackdev/state';
 import type { FeatureRef } from '../ids/refs.ts';
 import type { Component } from 'vue';
 import type { SurfaceChrome } from './chrome.ts';
-import type { SurfaceHotkeyDefinition } from './hotkeys.ts';
 
 type RouteName = string;
 export type RouteComponents = Record<RouteName, Component>;
@@ -90,7 +89,6 @@ export interface Surface {
     toggle: { type: string };
   };
   chat?: Component;
-  hotkeys?: SurfaceHotkeyDefinition[];
   options?: {
     headerClass?: string;
   };

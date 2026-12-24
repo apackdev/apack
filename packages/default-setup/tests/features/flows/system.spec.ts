@@ -4,9 +4,10 @@ import { onLog } from '@apackdev/sdk/logger';
 import { settles } from '@apackdev/sdk/testing';
 import { registerPack, startApp, unregisterPack, type TestApp } from '@apackdev/testing/harness';
 import { beforeEach, describe, expect, it, onTestFinished } from 'vitest';
-import { lastEvent, lastRuns, run, runs } from '#features/flows/run/history.ts';
+import { eventToTry, lastRuns, run, runs } from '#features/flows/run/history.ts';
 import { flows } from '#features/flows/services.ts';
-import { create } from '#generated/ears.ts';
+import { pagesService } from '#features/pages/service.ts';
+import { create, query } from '#generated/ears.ts';
 import { ask } from '#generated/events.ts';
 import { settingsOf } from '#generated/settings.ts';
 import { answered } from '../../_support/asks.ts';
@@ -67,14 +68,37 @@ describe('something that happens', () => {
     expect(of(other)).toEqual([]);
   });
 
-  it('that starts flows which start each other ends, and the log says which they were', async () => {
-    const logged: string[] = [];
-    onTestFinished(onLog(({ source, message }) => void (source === 'flows' && logged.push(message))));
-    const ping = await on('Ping', [code('pong', "services.flows.emit('answered');")]);
-    const pong = await on('Pong', [code('ping', "services.flows.emit('rang');")], { event: 'answered' });
-    flows.emit('rang');
-    await settles(() => expect(logged).toEqual(['Flows started each other 100 times over, and "rang" starts no more: Ping, Pong']));
-    expect([of(ping).length, of(pong).length]).toEqual([50, 50]);
+  describe('by what a run of the same flow did', () => {
+    /** What the flows say in the log */
+    const logged = () => {
+      const lines: string[] = [];
+      onTestFinished(onLog(({ source, message }) => void (source === 'flows' && lines.push(message))));
+      return lines;
+    };
+
+    it('starts it no more, so a page is added to each that is created, and the log says so', async () => {
+      const lines = logged();
+      const add: FlowStep = {
+        id: 'add',
+        type: 'action',
+        action: 'default-setup/add-page',
+        params: { title: 'Notes on {{ $.event.title }}' },
+      };
+      const id = await on('Take notes', [add], { event: 'page.created' });
+      pagesService.add({ title: 'Plans' });
+      await settles(() => expect(of(id)).toEqual(['completed']));
+      expect(lines).toEqual([`"Take notes" doesn't start again on "page.created", which its own run led to`]);
+      expect(query('Document').orderBy('title').pickAll()).toMatchObject([{ title: 'Notes on Plans' }, { title: 'Plans' }]);
+    });
+
+    it('nor by an event that a script sent, though it went by way of another flow', async () => {
+      const lines = logged();
+      const ping = await on('Ping', [code('pong', "services.flows.emit('answered');")]);
+      const pong = await on('Pong', [code('ping', "services.flows.emit('rang');")], { event: 'answered' });
+      flows.emit('rang');
+      await settles(() => expect([...of(ping), ...of(pong)]).toEqual(['completed', 'completed']));
+      expect(lines).toEqual([`"Ping" doesn't start again on "rang", which its own run led to`]);
+    });
   });
 
   it('fails a run with why, which is kept with it', async () => {
@@ -213,13 +237,25 @@ describe('what a window sees of the runs', () => {
 
   it('is also what a trigger last started on, whole again where the history kept a part', async () => {
     const id = await on('Long', []);
-    expect(lastEvent({ flow: id, trigger: 'start' })).toBeNull();
+    const started = { flow: id, trigger: 'start', event: 'rang' };
+    expect(eventToTry(started)).toBeNull();
     flows.emit('rang', { short: 'yes', long: { text: 'word '.repeat(5000) } });
     await settles(() => expect(of(id)).toEqual(['completed']));
-    expect(lastEvent({ flow: id, trigger: 'start' })).toEqual({
-      short: 'yes',
-      long: { text: expect.stringMatching(/^word word .*\.\.\.$/) },
+    expect(eventToTry(started)).toEqual({
+      payload: { short: 'yes', long: { text: expect.stringMatching(/^word word .*\.\.\.$/) } },
+      isReal: true,
     });
-    expect(lastEvent({ flow: id, trigger: 'other' })).toBeNull();
+    expect(eventToTry({ ...started, trigger: 'other' })).toBeNull();
+    expect(eventToTry({ ...started, event: 'sang' })).toBeNull();
+  });
+
+  it('is an event about what the user worked on last, where the trigger has not started on one', () => {
+    const waits = { flow: 'Flow-new', trigger: 'start', event: 'thread.status.changed' };
+    expect(eventToTry(waits)).toEqual({ payload: { threadId: 'Thread id', status: 'Status' }, isReal: false });
+    const thread = (status: string, updatedAt: number) =>
+      create('Thread', { topic: 'Roof', instructions: '', status, timestamp: 1, updatedAt }).id();
+    const threadId = thread('Done', 2);
+    thread('Open', 1);
+    expect(eventToTry(waits)).toEqual({ payload: { threadId, status: 'Done' }, isReal: false });
   });
 });

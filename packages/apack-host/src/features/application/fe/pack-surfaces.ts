@@ -138,7 +138,7 @@ export const packSurfaceHandlers = ({
       if (failedPacks.length > 0) {
         const names = failedPacks.map((p) => p.packId).join(', ');
         const reason = (p: { packId: string; error: string }) =>
-          refusedIncumbents.includes(p.packId) ? `${p.error} Its previous frontend was unloaded.` : p.error;
+          refusedIncumbents.includes(p.packId) ? `${p.error}\nIts views aren't available until it loads.` : p.error;
         const details = failedPacks.map((p) => `${p.packId}: ${reason(p)}`).join('\n');
         tell(
           { peer: 'shellNotify' },

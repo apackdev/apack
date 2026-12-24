@@ -76,17 +76,8 @@ const UNBRIDGED_BY_POLICY = new Map<string, string>([
     'build-time only: where a build keeps what it does not publish, declared '
       + "once because the writer (apack pack build) and the reader (the repo's chain checks) cannot import each other",
   ],
-  // Test machinery: what a spec asserted over, confirmed to be there. It throws rather than asserting, so it
-  // needs no test framework — which is also why it must not reach a pack, whose code has no business
-  // refusing on the size of something it read.
-  // Test machinery, in a runtime package deliberately: these resolve from source, cost nothing to publish
-  // (host is private) and are reachable by every spec that builds a pack. @apackdev/testing would not do —
-  // it resolves dist, so a rebuild per edit, and the layer rule refuses it in @apackdev/sdk and /ears exactly
-  // as it refuses this. Move them to an @app/* package the day a spec in @apackdev/sdk, /ears, /ui or
-  // default-setup needs one: the layer rule polices @apackdev/* only, so that is the one home they can reach.
-  // What a running process published and whether it is still there: the app's own plumbing, which is why
-  // it moved out of @apackdev/sdk/env. A pack reaches a running API through the app, never by reading its
-  // port file.
+  // What a running process published and whether it is still there: the app's own plumbing. A pack reaches a
+  // running app through the app, never by reading what it left on disk.
   ['@apackdev/host/process-liveness', 'app plumbing: the locks, staging dirs and port file the app itself writes'],
   // The user's API keys with their values: only the API and host services use it, packs get services.secrets (no values)
   ['@apackdev/host/secrets', 'host store of API key values, never handed to packs'],

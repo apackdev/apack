@@ -166,7 +166,7 @@ Three suites, and a spec's file name says which it is in:
 |---|---|
 | `test` | `*.spec.ts`: what starts nothing |
 | `test:integration` | `*.integration.spec.ts`: a compiler, a whole build, a live watcher |
-| `test:shipped` | `*.shipped.spec.ts`: what reads the pack the app ships, so only these wait for its build and run again when it changes. `tests/shipped-pack-reads.spec.ts` holds that no other spec names it |
+| `test:shipped` | `*.shipped.spec.ts`: what reads the pack the app ships, so only these wait for its build and run again when it changes. `spec-placement.tree.spec.ts` of the repository's checks holds that no other spec names it |
 
 - `tests/build/pack-build.integration.spec.ts` holds the build as a whole: what is in `dist`, one build at a time, an edit
   during a build, a killed build. `watcher.spec.ts` and `watch.integration.spec.ts` hold the loop.

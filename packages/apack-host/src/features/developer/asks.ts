@@ -6,8 +6,8 @@ import type { LogPage, LogRequest } from './logs.ts';
 export type DeveloperAsks = {
   /** Runs the console's code. `code` when it is what failed, with its error as the words; `busy` while the data is replaced */
   runCode: { args: CodeRequest; answer: CodeAnswer; refuses: 'code' | 'too-long' | 'busy' };
-  /** Has an agent write code that does what `words` say. Nothing runs it */
-  writeCode: { args: { kind: CodeRequest['kind']; words: string }; answer: string; refuses: 'no-answer' };
+  /** Has the user's agent write code that does what `words` say, or `model` with their API key. Nothing runs it */
+  writeCode: { args: { kind: CodeRequest['kind']; words: string; model?: string }; answer: string; refuses: 'no-answer' };
   /** Keeps code under a name, instead of what that name held. Answers its id */
   saveQuery: { args: Omit<SavedQuery, 'id'>; answer: string };
   /** Deletes a row for good, with its links. Whether there was one */

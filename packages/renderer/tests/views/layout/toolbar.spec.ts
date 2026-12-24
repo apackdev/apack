@@ -128,14 +128,14 @@ it('leads to the settings of a surface that has some', async () => {
     await settle();
     return rows;
   };
-  expect(await offered('notes')).toEqual(['Pop out', 'Hide notes', 'notes settings']);
-  expect(await offered('code')).toEqual(['Pop out', 'Hide code']);
+  expect(await offered('notes')).toEqual(['Open in new window', 'Hide notes', 'notes settings']);
+  expect(await offered('code')).toEqual(['Open in new window', 'Hide code']);
 });
 
 it('leaves the settings where they are, which is the way back to everything hidden', async () => {
   await draw(surface('notes'), surface('settings', { id: HOST.settings, isPinned: true }));
   await rightClick(byRole('button', 'settings'));
-  expect([...document.querySelectorAll('[role="menuitem"]')].map((row) => row.textContent?.trim())).toEqual(['Pop out']);
+  expect([...document.querySelectorAll('[role="menuitem"]')].map((row) => row.textContent?.trim())).toEqual(['Open in new window']);
   await press('Escape');
   await settle();
   await rightClick(document.querySelector('nav')!);

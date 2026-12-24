@@ -6,6 +6,7 @@ import { registerPack, startApp, takeSystemErrors, unregisterPack } from '@apack
 import { afterEach, expect, it } from 'vitest';
 import { query, transact, write } from '#generated/ears.ts';
 import type { PageId } from '#features/pages/entities.ts';
+import { followPacks } from '#features/pages/pack-pages.ts';
 import { views } from '#features/pages/views.ts';
 import { folderOf } from '../../_support/folders.ts';
 import { answered, refused } from '../../_support/asks.ts';
@@ -71,6 +72,13 @@ it('come into data that never had them', async () => {
   send({ type: 'DATA_REPLACED' });
   // This pack's own too, which these specs leave out otherwise
   await expect.poll(drawn).toBe('Welcome to apack guide(start) tips');
+});
+
+it('stay as they are after a reading that was given up, for packs that changed again while it went on', async () => {
+  const { folder } = await installed();
+  fs.writeFileSync(path.join(folder, 'tips.md'), 'Read too late');
+  await followPacks(AbortSignal.abort());
+  expect(page('tips').content).toBe('Some');
 });
 
 it("stay as they are while the pack's folder can't be read, which is said, and those of others come", async () => {

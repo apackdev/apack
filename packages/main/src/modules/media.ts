@@ -41,9 +41,9 @@ export function installMedia(): void {
 export async function addPicture(entityId: string, base64: string, mimeType: string): Promise<string> {
   if (!isFolderName(entityId)) throw new Error('Invalid entityId');
   const extension = EXTENSIONS.get(mimeType);
-  if (!extension) throw new Error(`Unsupported image type: ${mimeType}`);
+  if (!extension) throw new Error(`This type of image isn't supported: ${mimeType}`);
   const bytes = Buffer.from(base64, 'base64');
-  if (bytes.length > MAX_BYTES) throw new Error('Image exceeds 10MB limit');
+  if (bytes.length > MAX_BYTES) throw new Error("Images can't be larger than 10 MB");
 
   const name = `${randomUUID()}.${extension}`;
   await fs.mkdir(folderOf(entityId), { recursive: true });

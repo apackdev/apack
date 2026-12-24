@@ -6,9 +6,9 @@ import { withoutSourceCondition } from '@apackdev/host/build/source-resolution';
  * dir that nothing creates, so there is none. Bash's is `bashConfigFile`.
  *
  * **A terminal case times the app, not the developer's dotfiles.** The app's shell wrapper sources the user's
- * `.zshenv` and `.zshrc` from `ZDOTDIR` (`shell-integration.ts` in default-setup), and a framework-laden one took
- * 2–7 s to start under load where an empty one takes a tenth of a second, inside a case's wait for the first
- * command to run. Git is kept from the machine's config the same way (`vitest-git-config.ts`).
+ * `.zshenv` and `.zshrc` from `ZDOTDIR` (`shell-integration.ts` in default-setup), and one that loads a framework takes
+ * seconds to start where an empty one takes a tenth of one, inside a case's wait for the first command to run. Git is
+ * kept from the machine's config the same way (`vitest-git-config.ts`).
  *
  * **Named, not done by moving `HOME`**, which would move git's config, the keychain and Electron's own paths with
  * it: zsh takes `ZDOTDIR`, and the app's bash wrapper takes `APACK_BASHRC` in place of `$HOME/.bashrc`.
@@ -57,8 +57,7 @@ export function appLaunchEnv(base: NodeJS.ProcessEnv, userDataDir: string): Reco
  *
  * **But Playwright emulates a viewport inside the real window rather than resizing it.** With the window
  * shown, the app renders into the top-left 1400x900 and the rest of the window stays empty, showing the
- * desktop through it — which is what `npm run dev:drive` looked like, and reads as a broken app rather than a
- * pinned one. So a run that shows its windows keeps the window's own size, and a run nobody watches keeps
- * the determinism.
+ * desktop through it, which reads as a broken app rather than a pinned one. So a run that shows its windows keeps
+ * the window's own size, and a run nobody watches keeps the determinism.
  */
 export const pinsViewport = (env: NodeJS.ProcessEnv): boolean => env.PLAYWRIGHT_VISIBLE !== '1';

@@ -7,7 +7,7 @@ import { senderSuffix } from '@apackdev/sdk/events';
 import { getEligibleSurface, selectDefaultSurfaceDeclaration, selectSurfaceDeclaration } from '../../../fe/surface-selection.ts';
 import type { HostNet } from '../../../state.ts';
 import type { ApplicationAsks } from '../asks.ts';
-import type { EntityOpeningOptions, EntityOpeningState } from './entity-opening.ts';
+import { NOT_CONNECTED, type EntityOpeningOptions, type EntityOpeningState } from './entity-opening.ts';
 import type { PackFrontendLoaderState } from './pack-frontends.ts';
 import type { SurfaceData } from './palette/commands.ts';
 import type { ShellContext, ShellEvent, ShellOptions, SurfaceRequest } from './types.ts';
@@ -64,6 +64,10 @@ export function packFrontendsPending(
   return !context.packFrontendsLoaded || context.packLoadRunning || context.packLoadQueued;
 }
 
+/** Why a view can't be opened, as a person is told */
+const TURNED_OFF = "The view's pack is turned off. You can turn it on in Settings → Installed packs.";
+const NOT_PROVIDED = 'No installed pack has this view.';
+
 export type ShellScope = ReturnType<typeof createShellScope>;
 
 export function createShellScope(options: ShellOptions, runtime: ShellRuntimeBridge) {
@@ -89,11 +93,11 @@ export function createShellScope(options: ShellOptions, runtime: ShellRuntimeBri
   /** Why no pack will bring the surface, or nothing while one may */
   const unavailable = (ref: string): string | undefined => {
     const declaration = selectSurfaceDeclaration(catalog, ref);
-    if (declaration?.origin === 'native') return declaration.enabled === true ? undefined : `The pack providing "${ref}" is disabled.`;
-    if (catalog.status() !== 'ready') return catalog.status() === 'loading' ? undefined : 'Surface declarations are unavailable.';
-    if (!declaration) return `No surface is declared at "${ref}".`;
-    if (declaration.origin === 'source') return `The pack providing "${ref}" is not installed.`;
-    if (declaration.enabled !== true) return `The pack providing "${ref}" is disabled.`;
+    if (declaration?.origin === 'native') return declaration.enabled === true ? undefined : TURNED_OFF;
+    if (catalog.status() !== 'ready') return catalog.status() === 'loading' ? undefined : NOT_CONNECTED;
+    if (!declaration) return NOT_PROVIDED;
+    if (declaration.origin === 'source') return "The view's pack isn't installed.";
+    if (declaration.enabled !== true) return TURNED_OFF;
   };
 
   /**
@@ -108,18 +112,18 @@ export function createShellScope(options: ShellOptions, runtime: ShellRuntimeBri
     why = unavailable(request.surface),
   ): void => {
     const { surface, select, entityToken } = request;
-    const notLoaded = `The surface "${surface}" could not be loaded.`;
+    const declaration = selectSurfaceDeclaration(catalog, surface)?.declaration;
+    const detail = why ?? (declaration ? "The view couldn't be loaded." : NOT_PROVIDED);
     const suffix = senderSuffix(request);
     if (entityToken) {
-      tell(child('entityOpening'), { type: 'REFUSED', token: entityToken, detail: why ?? notLoaded });
+      tell(child('entityOpening'), { type: 'REFUSED', token: entityToken, detail });
     } else {
-      const detail = why ?? (selectSurfaceDeclaration(catalog, surface) ? notLoaded : `No surface is declared at "${surface}".`);
       tell(
         { peer: 'shellNotify' },
         {
           type: 'ERROR',
-          title: `Couldn't ${select ? 'open' : 'reach'} ${surface}`,
-          detail: `${detail}${suffix && ` Sent${suffix}.`}`,
+          title: `Couldn't ${select ? 'open' : 'reach'} ${declaration?.label ?? surface}`,
+          detail: `${detail}${suffix && ` Requested${suffix}.`}`,
         },
       );
     }

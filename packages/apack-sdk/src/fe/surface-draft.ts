@@ -6,7 +6,7 @@ import { windowMemory } from './window-memory.ts';
 /**
  * A value a surface's component holds for the user until it is saved: typed text, a form's fields, a selection.
  *
- * **A remount does not lose it.** When the window reconnects to the API — the API restarted, the socket dropped —
+ * **A remount does not lose it.** When the window connects to the API again, as it does once the API has restarted,
  * the shell accepts every pack again, restarts each surface, and remounts the surface pane for the new generation.
  * A `ref` in the component goes with it; this one is kept by the surface's ref and the draft's `name`, so the
  * remounted component is handed the same ref, holding what was typed.

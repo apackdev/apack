@@ -24,7 +24,7 @@ const WINDOW = {
     },
     {
       id: 'next-attention',
-      title: 'Go to what needs you next',
+      title: 'Go to next item that needs you',
       shortcut: 'cmd+shift+u',
       everywhere: true,
       when: 'attention' satisfies keyof ShellContext,
@@ -32,7 +32,7 @@ const WINDOW = {
     },
     {
       id: 'previous-surface',
-      title: 'Previous surface',
+      title: 'Previous view',
       shortcut: 'cmd+alt+up',
       everywhere: true,
       repeats: true,
@@ -40,7 +40,7 @@ const WINDOW = {
     },
     {
       id: 'next-surface',
-      title: 'Next surface',
+      title: 'Next view',
       shortcut: 'cmd+alt+down',
       everywhere: true,
       repeats: true,
@@ -48,7 +48,7 @@ const WINDOW = {
     },
     {
       id: 'side-panel',
-      title: 'Show or hide the side panel',
+      title: 'Show or hide side panel',
       shortcut: 'cmd+b',
       everywhere: true,
       event: { type: 'TOGGLE_INSPECTION_PANEL' } satisfies ShellEvent,
@@ -118,6 +118,8 @@ function actionOf(choice: PaletteChoice): ChosenAction {
 export const paletteHandlers = ({ catalog, settings, pageKeys }: ShellScope) =>
   ({
     SHORTCUTS_CHANGED: () => ({ data: offered({ catalog, settings }) }),
+    PAUSE_SHORTCUTS: () => ({ data: { shortcutsPaused: true } }),
+    RESUME_SHORTCUTS: () => ({ data: { shortcutsPaused: false } }),
 
     CLOSE_PALETTE: (_event, { data }) => ({ data: { palette: { ...data.palette, isOpen: false } } }),
 

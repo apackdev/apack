@@ -44,8 +44,7 @@ describe('what a property is asked for with', () => {
     ['a number', { type: 'number', minimum: 60, 'x-unit': 'seconds' }, { kind: 'number', min: 60, unit: 'seconds', isSlider: false }],
     ['a whole number', { type: 'integer' }, { kind: 'number', step: 1 }],
     ['a number between two', { type: 'number', minimum: 0, maximum: 9, 'x-control': 'slider' }, { kind: 'number', isSlider: true }],
-    ['keys', { type: 'object', 'x-control': 'shortcut' }, { kind: 'shortcut', isText: false }],
-    ['keys in a text', { type: 'string', 'x-control': 'shortcut' }, { kind: 'shortcut', isText: true }],
+    ['keys', { type: 'string', 'x-control': 'shortcut' }, { kind: 'shortcut' }],
     [
       'names',
       { type: 'array', items: { type: 'string', examples: ['debug.*'] } },
@@ -180,7 +179,7 @@ describe('the parts of a form', () => {
     fetch: { type: 'boolean' },
     lastFolder: { type: 'string', readOnly: true },
     keys: object(
-      { open: { type: 'object', 'x-control': 'shortcut' }, close: { type: 'object', 'x-control': 'shortcut' } },
+      { open: { type: 'string', 'x-control': 'shortcut' }, close: { type: 'string', 'x-control': 'shortcut' } },
       { title: 'Shortcuts' },
     ),
     spare: { type: 'boolean' },
@@ -289,8 +288,7 @@ describe('a value in what a form holds', () => {
     ['values under names', { type: 'object', additionalProperties: { type: 'number' } }, { one: 1, two: 2 }],
     ['JSON', {}, { a: [1, null] }],
     ['a list', { type: 'array', items: { type: 'string' } }, ['a']],
-    ['keys', { type: 'object', 'x-control': 'shortcut' }, { modifiers: ['cmd'], key: 'p' }],
-    ['keys in a text', { type: 'string', 'x-control': 'shortcut' }, 'cmd+shift+p'],
+    ['keys', { type: 'string', 'x-control': 'shortcut' }, 'cmd+shift+p'],
   ])('comes back from its control as it went in: %s', (_what, schema, value) => {
     const field = fieldOf(schema);
     expect(valueFor(field, shownFor(field, value))).toEqual(value);

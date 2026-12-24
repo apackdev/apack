@@ -46,9 +46,8 @@ export function isDebugEnabled(source: string): boolean {
  * practice nothing reaches here twice — but that is a fact about a caller, where totality is a fact about the
  * function, and only one of the two survives somebody moving the call.
  *
- * The BigInt branch is what stops this throwing. `JSON.stringify` refuses one, and nothing caught that — so
- * `logger.info('a row', { count: 42n })` threw from inside the logger, on data this app's own database
- * returns.
+ * The BigInt branch is what stops this throwing: `JSON.stringify` refuses one, and
+ * `logger.info('a row', { count: 42n })` would throw from inside the logger.
  */
 function serializable(value: unknown): unknown {
   const seen = new WeakSet<object>();

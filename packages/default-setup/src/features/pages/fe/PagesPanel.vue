@@ -1,7 +1,5 @@
 <template>
-  <!-- The row it stands in makes it as tall as itself. With a height of its own in percent, every row of the tree would be
-     laid out again for each letter typed in the page beside it: 22 ms instead of 2 with 2,100 rows (23 December 2026) -->
-  <nav class="flex min-w-0 flex-col bg-base" aria-label="Pages">
+  <nav class="flex h-full min-w-0 flex-col bg-base" aria-label="Pages">
     <PageSearch ref="search" v-model="text" v-model:tag="tag" class="min-h-0 flex-1 p-2">
       <template #beside>
         <IconButton :icon="FilePlus2" label="New page" @click="pages.add({})" />

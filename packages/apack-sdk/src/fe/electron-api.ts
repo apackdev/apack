@@ -67,11 +67,7 @@ export interface _HostBridge {
     selectPath: (options?: { allowMultiple?: boolean; type: 'file' | 'directory' | 'both' }) => Promise<string | string[] | null>;
     readFile: (filePath: string) => Promise<string>;
     readFileBase64: (filePath: string) => Promise<string>;
-    /**
-     * The path of a dropped or picked `File`, which is the only way to get one: a browser hands a
-     * `File` with no path, and Electron's `webUtils` answers from the main world. Four of default-setup's
-     * drop targets read it, through `(window as any)` while it went undeclared.
-     */
+    /** The path of a dropped or picked `File`, which a browser doesn't give: the preload asks Electron's `webUtils` */
     getPathForFile: (file: File) => string;
   };
   shell: {
@@ -132,10 +128,7 @@ export interface _HostBridge {
     relaunch: () => Promise<void>;
     /** Opens the app's own log file in the system viewer. Host-only; the error page is its one caller */
     openLogFile: () => Promise<void>;
-    /**
-     * Reloads this window through the main process, which is the only way it can be done: the app
-     * blocks renderer-initiated navigation, so `location.reload()` returns having done nothing.
-     */
+    /** Reloads this window */
     reload: () => Promise<void>;
     onEvent: (callback: (event: _ApiStatusEvent) => void) => () => void;
   };

@@ -48,7 +48,7 @@ export function generateFrontendEntry(context: GenerationContext): string {
       );
     }
     for (const field of ['panel', 'chat'] as const) if (surface[field]) properties.push(`${field}: ${component(surface[field])}`);
-    for (const field of ['isPinned', 'hotkeys', 'options'] as const)
+    for (const field of ['isPinned', 'options'] as const)
       if (surface[field] !== undefined) properties.push(`${field}: ${dataLiteral(surface[field])}`);
     if (surface.fallbackPanel)
       properties.push(

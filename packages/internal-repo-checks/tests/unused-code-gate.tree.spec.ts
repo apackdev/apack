@@ -84,9 +84,8 @@ describe('every workspace is checked for unused code', () => {
 
   // Otherwise the flag above is dodged by having no config at all, which reads the same as passing
   it('leaves no package with TypeScript and no config to compile it', () => {
-    // Asked of the tree rather than read off a list. There was a `NO_TSCONFIG` here naming the two
-    // workspaces that need none, and `hasTypeScript` — thirty lines up, and already run as this case's
-    // second assertion — answers the same question exactly, so the list was a cached copy of its neighbour.
+    // Asked of the tree rather than read off a list of the workspaces that need none, which would be a copy of
+    // what `hasTypeScript` answers
     const unconfigured = packageDirs()
       .filter((workspace) => tsconfigsIn(workspace).length === 0)
       .filter(hasTypeScript);

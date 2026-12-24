@@ -8,6 +8,7 @@ import type { PackCatalogView } from '@apackdev/sdk/framework';
 import { settles } from '@apackdev/sdk/testing';
 import { byRole, fakePrompts, settle } from '@apackdev/sdk/testing/fe';
 import { startApp, startShell, type TestShell } from '@apackdev/testing/harness';
+import { threads } from '#features/threads/feature.ts';
 import threadsState from '#features/threads/fe/state.ts';
 import { query, transact, write } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
@@ -44,13 +45,14 @@ export async function openThreads(component: Component, props: Record<string, un
   const app = await startApp({ systems: ['threads'] });
   await app.connect();
   const prompts = fakePrompts(answers);
-  const shell = await startShell({ surfaces: { threads: { state: threadsState } }, prompts, catalog, isMain });
+  const { palette } = threads.definition.surface!;
+  const shell = await startShell({ surfaces: { threads: { state: threadsState, palette } }, prompts, catalog, isMain });
   const send = (event: Sent) => shell.sendToSurface('threads', event);
   await mount(component, props, (page) => provide(page, shell.stateSystem));
   await settle();
   return {
     prompts,
-    /** What the window is laid out by */
+    /** The window's own state, by which it is laid out */
     shell,
     /** Says something to the threads of this window, as a part of it that isn't drawn here does */
     send,

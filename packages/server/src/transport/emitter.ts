@@ -12,8 +12,8 @@ export const rootEvents = createRootEvents();
  *
  * Neither half needs a guard: `encodeJsonSafely` never throws, whatever the event holds, and `appendCappedLine` swallows
  * every write error. What it can't write in full is still a log line, with what is known to be plain text and what went
- * wrong: the frame the link sends for such a message would be nonsense in a file that something else parses. The encoder
- * reports a cut through this same logger, which ends there: that report's meta is an id and a reason.
+ * wrong, since the Developer page parses this file. The encoder reports a cut through this same logger, which ends
+ * there: that report's meta is an id and a reason.
  */
 rootEvents.onLog((event: LogEvent) => {
   const logDir = process.env.APACK_LOG_DIR;

@@ -42,9 +42,8 @@ describe('openLink', () => {
   });
 
   /**
-   * **S4**: the scheme was checked only on the external branch, so a `javascript:` or `file:` URL was refused
-   * by the system browser and handed straight to an in-app tab — which runs in the app window, where the API
-   * token is. Both branches are asserted per URL, because the defect was that they disagreed.
+   * Both branches are asserted for each URL: a rule that one of them applied alone would refuse `javascript:` in the
+   * system's browser and hand it to a tab of the app.
    */
   it('refuses a URL that is not an http(s) link, whichever branch would have taken it', () => {
     const refused = [

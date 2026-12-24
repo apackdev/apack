@@ -348,7 +348,7 @@ describe('a lost connection', () => {
     expect(data().acceptedPackRuntimes).toEqual({});
     expect(unloadPackFrontend.mock.calls).toEqual([['ext']]);
     expect(packClientReady).not.toHaveBeenCalled();
-    expect(toastError).toHaveBeenCalledWith("Couldn't load ext", 'candidate refused Its previous frontend was unloaded.');
+    expect(toastError).toHaveBeenCalledWith("Couldn't load ext", "candidate refused\nIts views aren't available until it loads.");
     loadPackFrontend.mockResolvedValueOnce([surface('ext/own')]);
     app.send({ type: 'LOAD_PACK_FRONTENDS' });
     await settle();

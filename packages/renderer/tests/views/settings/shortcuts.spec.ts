@@ -96,7 +96,7 @@ async function search(text: string) {
 
 it('lists every command with its keys, under the surface that hears it', () => {
   expect(listed()).toEqual(
-    expect.arrayContaining(['New card: ⌘N', 'Find a card: ⇧⌘F', 'Sort the cards: Not set', 'Stop the reply: ⌘J', 'Next surface: ⌥⌘↓']),
+    expect.arrayContaining(['New card: ⌘N', 'Find a card: ⇧⌘F', 'Sort the cards: Not set', 'Stop the reply: ⌘J', 'Next view: ⌥⌘↓']),
   );
   expect([...document.querySelectorAll('h3')].map((heading) => heading.textContent!.trim())).toEqual(['Window', 'Board', 'Chat']);
 });

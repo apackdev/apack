@@ -4,6 +4,7 @@ import { isStepCount, jsonSchema, Output, tool, type JSONSchema7 } from 'ai';
 import { z } from 'zod';
 import { fakeInference, startTestRuntime } from '../../src/testing/index.ts';
 import { boundHost } from '../../src/runtime/host-runtime.ts';
+import type { ToolSpec } from '../../src/services/index.ts';
 
 /** Minimal Standard Schema v1 + Standard JSON Schema v1 implementation (non-Zod) to pin library neutrality. */
 function standardObjectSchema<T>(
@@ -181,6 +182,31 @@ describe('fakeInference', () => {
       { role: 'assistant', text: JSON.stringify({ toolName: 'lookup', input: { word: 'milk' } }) },
       { role: 'tool', text: JSON.stringify({ type: 'text', value: 'milk means dairy' }) },
     ]);
+  });
+
+  it('runs a tool given as data, its schema a plain JSON Schema, for a call and for an agent', async () => {
+    const executed: unknown[] = [];
+    const tools = {
+      lookup: {
+        description: 'Look up a word',
+        inputSchema: { type: 'object', properties: { word: { type: 'string' } }, required: ['word'] },
+        execute: ({ word }) => {
+          executed.push(word);
+          return `${word} means dairy`;
+        },
+      },
+    } satisfies Record<string, ToolSpec>;
+    const asked = { model: 'openai:gpt-5', tools } as const;
+    const inference = fakeInference((call) =>
+      call.messages.some((m) => m.role === 'tool') ? 'Milk is dairy' : { toolCalls: [{ toolName: 'lookup', input: { word: 'milk' } }] },
+    );
+
+    expect((await inference.generateText({ ...asked, prompt: 'What is milk?', stopWhen: isStepCount(3) })).text).toBe('Milk is dairy');
+    const streamed = await inference.streamText({ ...asked, prompt: 'What is milk?', stopWhen: isStepCount(3) });
+    expect(await streamed.text).toBe('Milk is dairy');
+    const agent = await inference.createAgent(asked);
+    expect((await agent.generate({ prompt: 'What is milk?' })).text).toBe('Milk is dairy');
+    expect(executed).toEqual(['milk', 'milk', 'milk']);
   });
 
   it('streams its reply through streamText', async () => {

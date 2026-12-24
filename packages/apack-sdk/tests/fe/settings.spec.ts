@@ -100,14 +100,14 @@ it('changes app and feature preferences at the address the caller named', () => 
   const { value: save, stop } = inScope(() => useSettingsSave(settings));
 
   save.update({ kind: 'app' }, ['projects'], ['three']);
-  save.update({ kind: 'feature', featureRef: CODE }, ['hotkeys', 'saveFile'], null);
+  save.update({ kind: 'feature', featureRef: CODE }, ['terminal', 'shell'], null);
 
   expect(settings.updates).toEqual([
     { target: { kind: 'app' }, path: ['projects'], value: ['three'] },
-    { target: { kind: 'feature', featureRef: CODE }, path: ['hotkeys', 'saveFile'], value: null },
+    { target: { kind: 'feature', featureRef: CODE }, path: ['terminal', 'shell'], value: null },
   ]);
   expect(settings.get({ kind: 'app' })).toEqual({ projects: ['three'] });
-  expect(settings.get({ kind: 'feature', featureRef: CODE })).toEqual({ mdEditorDefault: true, hotkeys: { saveFile: null } });
+  expect(settings.get({ kind: 'feature', featureRef: CODE })).toEqual({ mdEditorDefault: true, terminal: { shell: null } });
   stop();
 });
 

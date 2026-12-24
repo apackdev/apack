@@ -33,9 +33,9 @@ const obedient = () =>
  * A child that never exits, recording shutdown messages and kills.
  *
  * **The force-kill is asserted as a decision, not as a dead process.** A real stubborn child dies anyway
- * under the test runner's own teardown, which made the first version of the case below pass with the
- * force-kill deleted — it was reading the runner's cleanup, not this code. What is actually being claimed
- * is "it asks politely via postMessage, then escalates", and the recorded actions are where that is observable.
+ * under the test runner's own teardown, so a case that looked for a dead one would pass with the force-kill
+ * deleted: it would read the runner's cleanup, not this code. What is claimed is "it asks politely via postMessage,
+ * then escalates", and the recorded actions are where that is observable.
  */
 function unresponsive(options: { pid?: number; failPostMessage?: boolean } = {}): {
   child: ManagedProcess;

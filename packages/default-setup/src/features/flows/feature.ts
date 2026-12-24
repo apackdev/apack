@@ -3,7 +3,7 @@ import { add, duplicate, exportTo, importFiles, remove, rename, save, setEnabled
 import { Flow } from './entities.ts';
 import { flowEvents } from './flow-events.ts';
 import { attention, search } from '#features/flows/offers.ts';
-import { lastEvent, lastRuns, run, runs } from '#features/flows/run/history.ts';
+import { eventToTry, lastRuns, run, runs } from '#features/flows/run/history.ts';
 import { flows as flowsService } from '#features/flows/services.ts';
 import { all, byId, catalog } from '#features/flows/views.ts';
 import { flowsSystem } from './be/system.ts';
@@ -15,7 +15,7 @@ export const flows = defineFeature({
   entities: { Flow },
   settings,
   flowEvents,
-  views: { all, byId, catalog, runs, run, lastRuns, lastEvent },
+  views: { all, byId, catalog, runs, run, lastRuns, eventToTry },
   commands: { add, save, rename, setEnabled, duplicate, remove, importFiles, exportTo },
   system: flowsSystem,
   attention,

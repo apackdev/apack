@@ -905,21 +905,6 @@ const SurfaceSchema = z
     panel: ComponentTargetSchema.describe('Context panel component shown alongside the canvas.').optional(),
     chat: ComponentTargetSchema.describe('Chat component supplied by this surface.').optional(),
     isPinned: z.boolean().describe('Place this surface in the pinned toolbar group.').optional(),
-    hotkeys: z
-      .array(
-        z
-          .object({
-            action: z.string().min(1).describe('Action name matched against the configured keyboard shortcut.'),
-            global: z
-              .boolean()
-              .describe('Allow this action while another surface is active; omission limits it to the active surface.')
-              .optional(),
-          })
-          .strict(),
-      )
-      .describe('Keyboard actions exposed by this surface; actual shortcuts are configured in settings.')
-      .readonly()
-      .optional(),
     options: z
       .object({ headerClass: z.string().describe('CSS classes applied to the canvas and popout header.').optional() })
       .strict()

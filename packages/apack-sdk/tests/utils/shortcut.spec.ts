@@ -141,6 +141,12 @@ describe('a key press', () => {
     expect(shortcutOf(press('+', 'NumpadAdd', { metaKey: true }), MAC)).toBe('cmd++');
   });
 
+  it('is Space by its place, whatever that types, and by the space it types where no place is told', () => {
+    expect(shortcutOf(press('\u00a0', 'Space', { altKey: true }), MAC)).toBe('alt+space');
+    // A program that types for a person may tell what it types alone
+    expect(shortcutOf(press(' ', '', { ctrlKey: true }), MAC)).toBe('ctrl+space');
+  });
+
   it('is no shortcut while it is a modifier alone, or text on its way', () => {
     expect(shortcutOf(press('Meta', 'MetaLeft', { metaKey: true }), MAC)).toBeUndefined();
     expect(shortcutOf(press('Shift', 'ShiftLeft', { shiftKey: true }), MAC)).toBeUndefined();

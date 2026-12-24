@@ -162,7 +162,7 @@ watch(
 
 const isLooking = computed(() => answers.value.some((answer) => answer.isLooking));
 const problems = computed(() =>
-  answers.value.flatMap(({ source, failed }) => (failed === undefined ? [] : [`${source.label} could not be searched: ${failed}`])),
+  answers.value.flatMap(({ source, failed }) => (failed === undefined ? [] : [`Couldn’t search ${source.label}: ${failed}`])),
 );
 const openedAt = Date.now();
 const weight = (key: string) => weightOf(props.uses, key, openedAt);
@@ -173,7 +173,7 @@ const groups = computed(() => {
 /** What the palette is narrowed to stands beside its field already */
 const isNamedAbove = ({ key }: PaletteGroup) => key === within.value?.ref;
 const count = computed(() => groups.value.reduce((sum, { rows }) => sum + rows.filter(({ choice }) => choice.kind !== 'more').length, 0));
-const nothing = computed(() => (text.value ? `Nothing matches “${text.value}”` : 'Type what to look for'));
+const nothing = computed(() => (text.value ? `Nothing matches “${text.value}”` : 'Type to search'));
 
 const selected = shallowRef(selectTop([]));
 watch(

@@ -425,16 +425,15 @@ describe('the notices written into the app', () => {
       ...extra,
     });
 
-  it('writes each text with the packages it covers', () => {
+  it('writes each text with the packages it covers, and that of a file adapted from elsewhere', () => {
     const setup = packaged();
-    const problems = write(setup, 'preview');
+    add(setup.licenses, { 'up-LICENSE': 'up license\r\nof two lines\r\n' });
+    const problems = write(setup, 'preview', {
+      adapted: [{ file: 'packages/a/src/ported.ts', upstream: 'up', license: 'MIT', files: ['up-LICENSE'] }],
+    });
     const text = fs.readFileSync(path.join(setup.app, 'THIRD-PARTY-NOTICES.txt'), 'utf8');
     expect(text).toContain('  ws 1.0.0, MIT, shipped\n\nws license');
-    // Each adapted file, with its texts, which the fixture's licenses directory holds as their own names
-    for (const { file, files } of ADAPTED) {
-      expect(text).toContain(`Adapted into apack's own code:\n  ${file}, from `);
-      expect(text).toContain(files.join('\n\n'));
-    }
+    expect(text).toContain("Adapted into apack's own code:\n  packages/a/src/ported.ts, from up, MIT\n\nup license\nof two lines\n");
     // Every override names a package this fixture does not carry
     expect(problems).toEqual(Object.keys(OVERRIDES).map((name) => expect.stringContaining(`OVERRIDES names ${name}`)));
   });

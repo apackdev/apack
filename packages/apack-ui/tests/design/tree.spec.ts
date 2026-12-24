@@ -116,6 +116,7 @@ describe('from the keyboard', () => {
     expect(await press('F5')).toBe(true);
     expect(await press('F2')).toBe(true);
     expect(await press('s', { metaKey: true })).toBe(true);
+    expect(await press(' ', { ctrlKey: true })).toBe(true);
   });
 
   it('chooses several with Shift, one more with Cmd, and all of them', async () => {

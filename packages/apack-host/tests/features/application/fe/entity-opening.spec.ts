@@ -64,10 +64,10 @@ it('distinguishes missing entities, disabled destinations and unclaimed types wi
   shell.declarations.set('notes/view', { ...shell.declaration, enabled: false });
   shell.app.send({ type: 'OPEN_ENTITY', id: 'Note-disabled' });
   await settle();
-  expect(shell.notify.error).toHaveBeenLastCalledWith("Couldn't open Note-disabled", expect.stringContaining('disabled'));
+  expect(shell.notify.error).toHaveBeenLastCalledWith("Couldn't open Note-disabled", expect.stringContaining('turned off'));
   shell.app.send({ type: 'OPEN_ENTITY', id: 'Prompt-unclaimed' });
   await settle();
-  expect(shell.notify.error).toHaveBeenLastCalledWith("Couldn't open Prompt-unclaimed", expect.stringContaining('No enabled feature'));
+  expect(shell.notify.error).toHaveBeenLastCalledWith("Couldn't open Prompt-unclaimed", 'No view opens this kind of item.');
   expect(shell.client.entityExists).toHaveBeenCalledTimes(1);
   expect(shell.received).not.toHaveBeenCalled();
 });
@@ -199,7 +199,7 @@ it('refuses delivery when the admitted destination actor is absent', async () =>
   expect(shell.received).not.toHaveBeenCalled();
   expect(shell.notify.error).toHaveBeenCalledExactlyOnceWith(
     "Couldn't open Note-one",
-    expect.stringContaining('destination actor "notes/view"'),
+    'The view that opens this item is no longer available.',
   );
   expect(shell.app.entityOpening()?.data.request).toBeNull();
 });

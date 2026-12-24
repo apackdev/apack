@@ -2,8 +2,8 @@
   <Setup v-if="shell.isOnboarding.value" class="h-full" />
   <div v-else ref="page" class="flex h-full min-h-0 overflow-hidden">
     <template v-if="beside === 'threads'">
-      <ThreadSidebar :style="{ width: `${sidebarWidth}px` }" @open="send" @close="beside = undefined" />
-      <PanelResizer label="Resize thread sidebar" orientation="horizontal" @resize="resizeSidebar" @click="beside = undefined" />
+      <ThreadSidebar :style="{ width: `${sidebarWidth}px` }" @open="send" @close="beside = null" />
+      <PanelResizer label="Resize thread sidebar" orientation="horizontal" @resize="resizeSidebar" @click="beside = null" />
     </template>
     <template v-else-if="beside === 'dashboard'">
       <div class="min-w-0 shrink-0 overflow-hidden border-r border-line" :style="{ width: `${dashboardWidth}%` }">
@@ -43,6 +43,7 @@
             :can-stop="isWorking || thread.turn?.state === 'waiting'"
             :folder="thread.cwd"
             :quick-prompts-at="chat?.data.quickPromptCursor ?? null"
+            :is-dictating="chat?.data.isDictating ?? false"
             :say="say"
             @stop="thread.id && actions.stop(thread.id)"
             @choose="choose"
@@ -61,8 +62,8 @@
         :has-tabs="hasTabs"
         @open-thread-chat="(threadId) => send({ type: 'OPEN_THREAD_CHAT', threadId })"
         @view-dashboard="viewDashboard"
-        @toggle-inline-dashboard="toggleDashboard"
-        @toggle-thread-sidebar="toggleThreads"
+        @toggle-inline-dashboard="beside = beside === 'dashboard' ? null : 'dashboard'"
+        @toggle-thread-sidebar="sendChat({ type: 'TOGGLE_THREADS' })"
         @toggle-inline-tabs="hasTabs = !hasTabs"
         @new-thread="startChat({})"
         @new-thread-in-project="(folder) => startChat({ folder })"
@@ -88,7 +89,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
+import { computed, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { within } from '@apackdev/state';
 import { isChatShut, useShell } from '@apackdev/sdk/fe';
 import Checkbox from '@apackdev/ui/design/Checkbox';
@@ -216,19 +217,23 @@ async function takeBack(message: ShownMessage) {
 
 // ─── What stands beside it ──────────────────────────────────────────
 const page = useTemplateRef('page');
-const beside = ref<'threads' | 'dashboard'>();
+const beside = computed({
+  get: () => chat.value?.data.beside ?? null,
+  set: (shown) => sendChat({ type: 'SHOW_BESIDE', beside: shown }),
+});
 const hasTabs = ref(false);
 
 /** The canvas has the window, and of this there is the bar alone */
 const isShut = computed(() => isChatShut(shell.panelSizes.value));
+watch(beside, (shown) => shown && shell.showChat());
 watch(isShut, () => {
-  if (isShut.value) beside.value = undefined;
+  if (isShut.value) beside.value = null;
 });
 // It shows what the thread that was open made
 watch(
   () => thread.value.id,
   () => {
-    if (beside.value === 'dashboard') beside.value = undefined;
+    if (beside.value === 'dashboard') beside.value = null;
   },
 );
 
@@ -237,25 +242,6 @@ function viewDashboard() {
   shell.restoreChat();
   openSurface('threads', { type: 'VIEW_DASHBOARD' });
 }
-function toggleDashboard() {
-  if (beside.value === 'dashboard') return void (beside.value = undefined);
-  shell.showChat();
-  beside.value = 'dashboard';
-}
-/** Shows the threads, or shuts whichever of the two stands there */
-function toggleThreads() {
-  if (beside.value) return void (beside.value = undefined);
-  shell.showChat();
-  beside.value = 'threads';
-}
-
-function onKeydown(event: KeyboardEvent) {
-  if (event.key !== 'e' || !(event.metaKey || event.ctrlKey) || event.shiftKey || event.altKey) return;
-  event.preventDefault();
-  toggleThreads();
-}
-onMounted(() => window.addEventListener('keydown', onKeydown));
-onUnmounted(() => window.removeEventListener('keydown', onKeydown));
 
 /** In pixels; of the dashboard in percent of the page */
 const sidebarWidth = ref(260);

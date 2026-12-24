@@ -76,7 +76,7 @@ export function text<D extends string | undefined = undefined>(
     placeholder?: string;
     /** What a setting of it must look like, as a regular expression: `^[A-Za-z0-9-]+$` */
     pattern?: string;
-    /** Offered in a list of them, beside what a person writes: `list(text({ suggestions: ['debug.*'] }))` */
+    /** Offered to choose from, beside what a person writes, for one text and in a list of them: `list(text({ suggestions: ['debug.*'] }))` */
     suggestions?: readonly string[];
     /** Edited with something other than a text field. A shortcut is recorded, and held as `cmd+shift+p` */
     control?: 'color' | 'directory' | 'shortcut';
@@ -143,9 +143,10 @@ export function choice<const K extends string, D extends NoInfer<K> | undefined 
   );
 }
 
-/** The id of another entity: `thread: id('Thread')`, or of one of several types: `id('Thread', 'Note')` */
+/** The id of another entity: `thread: id('Thread')`, or of one of several types: `id('Thread', 'Document')` */
 export function id<E extends string>(...of: readonly E[]): Field<IdOf<E>> {
-  return field<IdOf<E>, undefined>({ type: 'ref', to: of.toSorted() }, { type: 'string' }, {});
+  const types = of.toSorted();
+  return field<IdOf<E>, undefined>({ type: 'ref', to: types }, { 'type': 'string', 'x-entity': of.length > 0 ? types : undefined }, {});
 }
 
 /**
@@ -189,18 +190,13 @@ export function record<T, D extends Readonly<Record<string, NoInfer<T>>> | undef
  */
 export function object<F extends Fields, D extends NoInfer<Held<F>> | undefined = undefined>(
   fields: F,
-  options: FieldText & {
-    default?: D;
-    /** Recorded as a person presses it, for the fields of a shortcut: `{ key: text(), modifiers: list(text()), global: optional(bool()) }` */
-    control?: 'shortcut';
-  } = {},
+  options: FieldText & { default?: D } = {},
 ): Field<Held<F>, false, Has<D> extends true ? true : AllDefaulted<F>> {
   const fallback = options.default ?? (missingDefaults(fields).length === 0 ? defaultsOf(fields) : undefined);
-  const made = field<Held<F>, Held<F> | undefined>(
-    { type: 'any' },
-    { ...objectSchema(fields), 'x-control': options.control },
-    { ...options, default: fallback as Held<F> | undefined },
-  );
+  const made = field<Held<F>, Held<F> | undefined>({ type: 'any' }, objectSchema(fields), {
+    ...options,
+    default: fallback as Held<F> | undefined,
+  });
   return made as Field<Held<F>, false, Has<D> extends true ? true : AllDefaulted<F>>;
 }
 
