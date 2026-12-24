@@ -314,6 +314,25 @@ async function chooseFrom(from: Locator, what: string, button: 'left' | 'right' 
     .click(SOON);
 }
 
+/** Opens a terminal, and has it write its colors under the commits of the project */
+async function writeInTerminal(page: Page) {
+  const terminal = await openTerminal(page);
+  await page.keyboard.type(`git --no-pager log --oneline --graph --all --color; ${ALL_COLORS}\n`);
+  await terminal
+    .getByText('plain 7')
+    .last()
+    .waitFor({ ...SOON, state: 'attached' });
+  return terminal;
+}
+
+/** Pastes lines into what has the keys, without the clipboard, which is the person's whose machine this is */
+const paste = (page: Page, text: string) =>
+  page.evaluate((pasted) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text/plain', pasted);
+    document.activeElement!.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }));
+  }, text);
+
 /** Begins to rename the terminal that was opened last, and answers the field its name is typed in */
 async function renameTerminal(page: Page) {
   await chooseFrom(terminalRows(page).last(), 'Rename', 'right');
@@ -755,15 +774,80 @@ export const SCENES: readonly Scene[] = [
   {
     at: 'default-setup/code',
     name: 'terminal',
+    open: writeInTerminal,
+    leave: closeTerminals,
+  },
+  {
+    at: 'default-setup/code',
+    name: 'terminal, in a tab',
     async open(page) {
-      const terminal = await openTerminal(page);
-      await page.keyboard.type(`git --no-pager log --oneline --graph --all --color; ${ALL_COLORS}\n`);
-      await terminal
-        .getByText('plain 7')
-        .last()
-        .waitFor({ ...SOON, state: 'attached' });
+      await writeInTerminal(page);
+      await chooseFrom(terminalRows(page).last(), 'Open in tab', 'right');
+      await page.getByRole('main').locator('[data-apack-terminal][data-terminal-drawn]').waitFor(SOON);
     },
     leave: closeTerminals,
+  },
+  {
+    at: 'default-setup/code',
+    name: 'terminal, find',
+    async open(page) {
+      await writeInTerminal(page);
+      await page.keyboard.press('ControlOrMeta+f');
+      await page.keyboard.type('station');
+      await page
+        .getByRole('search', { name: 'Find in terminal' })
+        .getByText(/^\d+ of \d+$/)
+        .waitFor(SOON);
+    },
+    leave: closeTerminals,
+  },
+  {
+    at: 'default-setup/code',
+    name: 'terminal, lines to paste',
+    async open(page) {
+      const terminal = await openTerminal(page);
+      // The shell takes a paste as one text, and nobody is asked about it. What just reads would have it line by line
+      await page.keyboard.type('echo Reading; cat\n');
+      await terminal
+        .getByText('Reading', { exact: true })
+        .last()
+        .waitFor({ ...SOON, state: 'attached' });
+      await paste(page, 'npm test\nnpm run build -- --mode production\n');
+      await page.getByRole('alertdialog', { name: 'Paste this text?' }).waitFor(SOON);
+    },
+    async leave(page) {
+      await page.getByRole('alertdialog').getByRole('button', { name: 'Cancel' }).click(SOON);
+      await closeTerminals(page);
+    },
+  },
+  {
+    at: 'default-setup/code',
+    name: 'terminal, its shell ended',
+    async open(page) {
+      await writeInTerminal(page);
+      await page.keyboard.type('exit 3\n');
+      await terminalRows(page)
+        .getByRole('img', { name: /^The shell exited with code 3/ })
+        .waitFor(SOON);
+    },
+    leave: closeTerminals,
+  },
+  {
+    at: 'default-setup/code',
+    name: 'terminal, looked back through',
+    async open(page) {
+      await chooseFrom(await writeInTerminal(page), 'Rewind…', 'right');
+      await page.getByRole('slider', { name: 'Time in the recording' }).waitFor(SOON);
+    },
+    async leave(page) {
+      await press(page, 'Back to now');
+      await closeTerminals(page);
+    },
+  },
+  {
+    at: 'default-setup/code',
+    name: 'scripts to run',
+    open: (page) => press(page, 'Run script'),
   },
   { at: 'default-setup/code', name: 'terminals', open: openTerminals, opensMore: true, leave: closeTerminals },
   {
