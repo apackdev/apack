@@ -70,7 +70,7 @@ function createCliService(): CliServiceType {
   function resolveCwd(): string {
     const cwd = workingFolder();
     if (!cwd) {
-      throw new Error('No project directory configured. Open a directory in the Code panel first.');
+      throw new Error('No folder is open. Open a folder in Code first.');
     }
     return cwd;
   }

@@ -32,7 +32,7 @@ test("a surface setting changed in Settings reaches the feature's surface, once"
 test('a surface setting changed in Settings is what its canvas reads', async ({ app, appPage }) => {
   await app.waitForSurface('default-setup/code');
   await app.openSettings({ kind: 'feature', featureRef: 'default-setup/code' });
-  const terminals = appPage.getByLabel('Maximum terminals', { exact: true });
+  const terminals = appPage.getByLabel('Maximum number of terminals', { exact: true });
   const before = await terminals.inputValue();
   await terminals.fill('7');
   await terminals.press('Enter');

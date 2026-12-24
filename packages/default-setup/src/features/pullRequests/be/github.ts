@@ -108,7 +108,7 @@ export function createGitHubSignIn({
   now?: () => number;
 } = {}): GitHubSignIn {
   const configuredId = (): string => {
-    if (!clientId) throw new GitHubSignInError('unconfigured', 'This build of apack has no GitHub OAuth App to sign in with.');
+    if (!clientId) throw new GitHubSignInError('unconfigured', "This build of apack isn't set up to sign in to GitHub.");
     return clientId;
   };
 
@@ -122,14 +122,14 @@ export function createGitHubSignIn({
     try {
       response = await fetch(url, { ...init, signal: AbortSignal.any([signal, AbortSignal.timeout(REQUEST_MS)]) });
     } catch (error) {
-      if (signal.aborted) throw new GitHubSignInError('cancelled', 'Signing in to GitHub was cancelled.');
-      throw new GitHubSignInError('failed', `GitHub could not be reached: ${error instanceof Error ? error.message : String(error)}`);
+      if (signal.aborted) throw new GitHubSignInError('cancelled', 'Signing in to GitHub was canceled.');
+      throw new GitHubSignInError('failed', `Couldn't reach GitHub: ${error instanceof Error ? error.message : String(error)}`);
     }
     const text = await response.text();
     try {
       return { status: response.status, body: JSON.parse(text) as Record<string, unknown> };
     } catch {
-      throw new GitHubSignInError('failed', `GitHub answered ${response.status} with something that is not JSON.`);
+      throw new GitHubSignInError('failed', `GitHub sent an unexpected response (${response.status}).`);
     }
   };
 
@@ -153,7 +153,7 @@ export function createGitHubSignIn({
       if (typeof body.device_code !== 'string' || typeof body.user_code !== 'string' || typeof body.verification_uri !== 'string') {
         throw new GitHubSignInError(
           'failed',
-          `GitHub gave no code to sign in with (${status}${typeof body.error === 'string' ? `: ${body.error}` : ''}).`,
+          `GitHub didn't send a sign-in code (${status}${typeof body.error === 'string' ? `: ${body.error}` : ''}).`,
         );
       }
       return {
@@ -173,7 +173,7 @@ export function createGitHubSignIn({
         try {
           await wait(intervalMs, signal);
         } catch {
-          throw new GitHubSignInError('cancelled', 'Signing in to GitHub was cancelled.');
+          throw new GitHubSignInError('cancelled', 'Signing in to GitHub was canceled.');
         }
         const { body } = await post(
           '/login/oauth/access_token',
@@ -197,11 +197,11 @@ export function createGitHubSignIn({
           case 'expired_token':
             throw new GitHubSignInError('expired', 'The code expired before it was approved. Sign in again for a new one.');
           case 'access_denied':
-            throw new GitHubSignInError('denied', 'The sign-in was refused at GitHub.');
+            throw new GitHubSignInError('denied', 'The sign-in was denied on GitHub.');
           default:
             throw new GitHubSignInError(
               'failed',
-              `GitHub refused the sign-in: ${String(body.error_description ?? body.error ?? 'no reason given')}.`,
+              `GitHub rejected the sign-in: ${String(body.error_description ?? body.error ?? 'no reason given')}.`,
             );
         }
       }
@@ -216,7 +216,7 @@ export function createGitHubSignIn({
         signal,
       );
       if (status !== 200 || typeof body.login !== 'string')
-        throw new GitHubSignInError('failed', `GitHub did not say whose sign-in it is (${status}).`);
+        throw new GitHubSignInError('failed', `GitHub didn't say which account this is (${status}).`);
       return {
         login: body.login,
         ...(typeof body.name === 'string' && { name: body.name }),

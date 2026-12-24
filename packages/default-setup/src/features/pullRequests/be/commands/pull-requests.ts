@@ -57,7 +57,7 @@ export async function create(
   return onCheckout(directory, refuse, async (repository) => {
     const branch = await currentBranch(repository);
     if (branch === undefined) {
-      throw new Error('The checkout is on a detached HEAD, not a branch. Check out a branch to open a pull request from it.');
+      throw new Error('No branch is checked out. Check out a branch to create a pull request from it.');
     }
     const { github, remote } = await gitHubOf(repository);
     const { comments: _comments, ...pr } = await github.createPR({ ...proposed, head: await nameOnRemote(repository, branch, remote) });
@@ -138,13 +138,13 @@ export async function deleteBranch(
   await onGitHub(directory, refuse, async (github, repository, { remote }) => {
     const { branch, headInRemote } = await github.readHead(number);
     if (!headInRemote) {
-      throw new Error(`#${number} is from a branch of another repository, a fork, which is not this checkout's to delete.`);
+      throw new Error(`The branch of #${number} is in a fork, so it can't be deleted from here.`);
     }
     const others = (await github.openPRsFromBranch(branch)).filter((other) => other !== number);
     if (others.length > 0) {
       const named = others.map((other) => `#${other}`).join(', ');
       throw new Error(
-        `${branch} is kept: open pull request${others.length > 1 ? 's' : ''} ${named} ${others.length > 1 ? 'are' : 'is'} from it too.`,
+        `${branch} was kept because open pull request${others.length > 1 ? 's' : ''} ${named} also use${others.length > 1 ? '' : 's'} it.`,
       );
     }
     await github.deleteBranch(branch);

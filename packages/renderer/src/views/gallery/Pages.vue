@@ -98,7 +98,7 @@ const SCHEMA: JsonSchema = {
   properties: {
     isOn: { type: 'boolean', title: 'Restore the terminals', description: 'Those that were open when the app was closed.' },
     name: { type: 'string', title: 'Name', 'x-placeholder': 'Terminal' },
-    folder: { type: ['string', 'null'], title: 'Folder', 'x-control': 'directory', 'x-placeholder': 'The one opened last' },
+    folder: { type: ['string', 'null'], title: 'Folder', 'x-control': 'directory', 'x-placeholder': 'Last opened folder' },
     keys: { type: ['string', 'null'], title: 'Shortcut', 'x-control': 'shortcut' },
     cursor: { enum: ['block', 'bar'], title: 'Cursor', 'x-labels': { block: 'Block', bar: 'Bar' }, 'x-control': 'segmented' },
     color: { type: ['string', 'null'], title: 'Color', 'x-control': 'color' },
