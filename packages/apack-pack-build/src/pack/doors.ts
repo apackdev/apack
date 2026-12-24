@@ -36,11 +36,12 @@ export const ref = (feature: FeatureName): FeatureRef => resolveName(feature, pa
 }
 
 function earsDoor({ features }: PackListing): string {
-  const parts = (part: string) => features.map(({ id, entities }) => `${part}<${moduleOf(id, entities ? 'entities.ts' : 'feature.ts')}>`);
-  const all = (part: string) => (features.length > 0 ? ` extends\n    ${parts(part).join(',\n    ')}` : '');
-  const any = (part: string) => (features.length > 0 ? `\n  | ${parts(part).join('\n  | ')}` : ' never');
+  const modules = features.flatMap(({ id, stores }) => (stores ? [moduleOf(id, stores)] : []));
+  const parts = (part: string) => modules.map((module) => `${part}<${module}>`);
+  const all = (part: string) => (modules.length > 0 ? ` extends\n    ${parts(part).join(',\n    ')}` : '');
+  const any = (part: string) => (modules.length > 0 ? `\n  | ${parts(part).join('\n  | ')}` : ' never');
   return `import { packEars } from '@apackdev/sdk/ears';
-import type { EntitiesIn, PackEars, RanksIn, RelationsIn, RolesIn, SchemaOf } from '@apackdev/sdk/generated';
+import type { ${modules.length > 0 ? 'EntitiesIn, PackEars, RanksIn, RelationsIn, RolesIn, SchemaOf' : 'PackEars, SchemaOf'} } from '@apackdev/sdk/generated';
 
 interface Entities${all('EntitiesIn')} {}
 interface Relations${all('RelationsIn')} {}

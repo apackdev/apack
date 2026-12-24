@@ -66,7 +66,7 @@ const featureFile = (id: string, file = 'feature.ts') => `src/features/${id}/${f
 /** What the doors look for in a feature's modules and don't find, or find and the feature doesn't have */
 function nameProblems(root: string, { id, ...has }: FeatureListing, { definition }: AnyFeature): string[] {
   const { entities = {}, relations, roles, ranks, settings, flowEvents } = definition;
-  const storedIn = featureFile(id, has.entities ? 'entities.ts' : 'feature.ts');
+  const storedIn = featureFile(id, has.stores ?? 'feature.ts');
   const beside = { relations, roles, ranks };
   const unlisted = [...exportsOf(path.join(root, storedIn))].filter(([name, value]) => isEntity(value) && !Object.hasOwn(entities, name));
   return [
