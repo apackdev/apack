@@ -7,9 +7,8 @@
  *
  * A marker means a dev server is running, never that anything on disk is current, so nothing may read
  * it to skip a build or a sync. `apack pack dev` writes only to the development data dir, so a test run
- * reads its own and never sees one. (N4 in
- * `docs/archive/issues/postmortem-external-pack-calendar-extraction.md`: a run that skipped both and tested a
- * stale copy.)
+ * reads its own and never sees one. (What comes of skipping by a marker is in
+ * `docs/archive/issues/postmortem-external-pack-calendar-extraction.md`: a run that tests a stale copy.)
  */
 import * as fs from 'node:fs';
 import * as path from 'node:path';

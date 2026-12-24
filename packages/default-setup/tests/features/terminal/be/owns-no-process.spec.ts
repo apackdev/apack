@@ -1,5 +1,5 @@
-// The guards for what the broker owning the process makes impossible. Each one fails if that is undone. The letters in
-// the names are the findings of `docs/archive/goals/goal-terminal-ownership.md`.
+// The guards for what the broker owning the process makes impossible. Each one fails if that is undone. What went wrong
+// without each is in `docs/archive/goals/goal-terminal-ownership.md`.
 import { describe, expect, it } from 'vitest';
 import { resetTestData, startApp } from '@apackdev/tools/testing/harness';
 import { recordingBroker } from './_support/recording-broker.ts';
@@ -18,7 +18,7 @@ async function openATerminal(app: Awaited<ReturnType<typeof startApp>>) {
 }
 
 describe('what the broker owning the process removes', () => {
-  it('declares no pid on a Terminal row, so nothing persisted can be killed by one (F7)', async () => {
+  it('declares no pid on a Terminal row, so nothing persisted can be killed by one', async () => {
     const broker = recordingBroker({ pidBase: 4242 });
     const app = await startApp({ systems: ['terminal'] });
     await app.connect();
@@ -33,7 +33,7 @@ describe('what the broker owning the process removes', () => {
     await app.stop();
   });
 
-  it('hears a shell from the moment it opens it, so what it does first cannot be dropped (F8)', async () => {
+  it('hears a shell from the moment it opens it, so what it does first cannot be dropped', async () => {
     const broker = recordingBroker({ pidBase: 4242 });
     const app = await startApp({ systems: ['terminal'] });
     await app.connect();
@@ -103,7 +103,7 @@ describe('what the broker owning the process removes', () => {
     resetTestData();
   });
 
-  it('leaves no row behind when every terminal is killed (L2, L3)', async () => {
+  it('leaves no row behind when every terminal is closed', async () => {
     recordingBroker({ pidBase: 4242 });
     const app = await startApp({ systems: ['terminal'] });
     await app.connect();
@@ -116,8 +116,8 @@ describe('what the broker owning the process removes', () => {
     }
     await app.settle();
 
-    // L2: the next boot restores every row there is, so one that is left opens a terminal that nobody has open.
-    // L3: and nothing else removes one, so they would pile up, a row for every terminal that was ever opened
+    // The next boot restores every row there is, so one that is left opens a terminal that nobody has open. And nothing
+    // else removes one, so they would pile up, a row for every terminal that was ever opened
     expect(terminalQueries.all(), 'a closed terminal leaves no row').toEqual([]);
     await app.stop();
     resetTestData();
