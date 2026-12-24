@@ -87,6 +87,13 @@ const reloadWindow = () => window.electronAPI?.apiStatus.reload();
   z-index: 1001 !important;
 }
 
+/* Monaco's find bar is only moved out of sight when it closes, and its switches would still take the focus there. They go
+   when the bar has */
+.editor-frame :deep(.find-widget:not(.visible) .monaco-custom-toggle) {
+  visibility: hidden;
+  transition: visibility 200ms;
+}
+
 /* What of a diff is in sight is marked on the ruler beside it, three times as wide as a scrollbar: as strong as one, it
    would be a grey bar over the changes the ruler is there to show, all the way down where the whole diff is in sight */
 .editor-frame :deep(.diffOverview .diffViewport:not(:hover, :active)) {
