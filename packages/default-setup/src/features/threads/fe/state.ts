@@ -30,6 +30,10 @@ let mouseY = 0;
 
 interface ThreadsRootData extends ThreadsContext {
   navHistory: NavHistory<string>;
+  /** The thread whose tab is up, if any is */
+  openId: ThreadRow['id'] | undefined;
+  /** The one the dashboard shows as it was read last, for its breadcrumb: the thread before it until this one is read */
+  opened: ThreadRow | undefined;
   /** Whether the chat and its tabs are drawn in this window, which they aren't in a popout */
   hasChat: boolean;
 }
@@ -150,6 +154,8 @@ const threadsState = state<ThreadsShape, ThreadsEvents>()({
   initial: 'list',
   data: {
     navHistory: createNavHistory('list'),
+    openId: undefined,
+    opened: undefined,
     hasChat: true,
   },
   run: () => {
@@ -217,12 +223,13 @@ const threadsState = state<ThreadsShape, ThreadsEvents>()({
     OPEN_THREAD_CHAT: (event, { data, tell, child }) => {
       tell(child('tabBar'), { type: 'ENSURE_TAB', threadId: event.threadId });
       tell(child('activeChat'), { type: 'OPEN_CHAT', threadId: event.threadId });
+      const openId = event.threadId as ThreadRow['id'];
       // The chat a window opens with stands beside the page it was left on
-      if ('restore' in event && event.restore) return;
+      if ('restore' in event && event.restore) return { data: { openId } };
       if (data.hasChat && !('isUnasked' in event)) tell({ surface: 'host/application' }, { type: 'SHOW_CHAT' });
       return {
         at: 'dashboard',
-        data: { navHistory: pushNavHistory(data.navHistory, 'dashboard') },
+        data: { openId, navHistory: pushNavHistory(data.navHistory, 'dashboard') },
       };
     },
     SHOW_CREATE_FORM: (_event, { data }) => ({
@@ -283,10 +290,20 @@ const threadsState = state<ThreadsShape, ThreadsEvents>()({
     TAB_DROPPED: ({ threadId, next }, { tell, child }) => {
       // Switch activeChat in place without changing root page state (`list`/`kanban` stays where the user is).
       tell(child('activeChat'), next ? { type: 'OPEN_CHAT', threadId: next } : { type: 'CLOSE_CHAT', threadId });
+      return { data: { openId: next as ThreadRow['id'] | undefined } };
     },
   },
   states: {
-    dashboard: { run: () => persistDashboardView() },
+    dashboard: {
+      run: () => persistDashboardView(),
+      follows: (follow) => ({
+        opened: follow('threads', 'threads', {
+          from: ['openId'],
+          args: ({ openId }) => openId !== undefined && { filter: { ids: [openId] } },
+          updated: (update) => (update.ok ? { data: { opened: update.value.threads[0] } } : undefined),
+        }),
+      }),
+    },
     list: { run: () => persistListView() },
     kanban: { run: () => persistKanbanView() },
     create: { data: createStart() },

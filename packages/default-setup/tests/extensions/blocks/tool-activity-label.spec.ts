@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { labelOf } from '#extensions/blocks/display/tool-activity-label.ts';
+import { labelOf, type ToolsState } from '#extensions/blocks/display/tool-activity-label.ts';
 import type { ToolActivityEntry } from '#features/threads/be/types.ts';
 import type { ToolKind } from '#features/threads/entities.ts';
 
@@ -8,7 +8,7 @@ type Use = [kind: ToolKind | undefined, status?: ToolActivityEntry['status'], du
 const entriesOf = (uses: Use[]): ToolActivityEntry[] =>
   uses.map(([kind, status = 'ok', durationMs], index) => ({ id: `${index}`, tool: 'any', summary: '', kind, status, durationMs }));
 
-const cases: Array<[label: string, state: 'streaming' | 'done' | 'error', ...uses: Use[]]> = [
+const cases: Array<[label: string, state: ToolsState, ...uses: Use[]]> = [
   ['No activity', 'done'],
   ['Read 1 file', 'done', ['read']],
   ['Made 2 searches', 'done', ['search'], ['search']],
@@ -16,6 +16,18 @@ const cases: Array<[label: string, state: 'streaming' | 'done' | 'error', ...use
   ['Ran 3 tools', 'done', ['read'], ['run'], ['edit']],
   ['Ran 1 tool', 'done', [undefined]],
   ['Edited 2 files · 1 error', 'error', ['edit'], ['edit', 'error']],
+  ['Read 1 file · 1 tool stopped', 'done', ['read'], ['run', 'denied']],
+  ['Waiting to run 1 command', 'waiting', ['run', 'running']],
+  ['Read 1 file · waiting to run 1 command', 'waiting', ['read'], ['run', 'running']],
+  [
+    'Edited 1 file · 1 error · waiting to edit 2 files, run 1 command',
+    'waiting',
+    ['edit', 'error'],
+    ['edit', 'running'],
+    ['run', 'running'],
+    ['edit', 'running'],
+  ],
+  ['Waiting to run 3 tools', 'waiting', ['fetch', 'running'], ['run', 'running'], ['edit', 'running']],
   ['Working', 'streaming'],
   ['Fetching 2 pages', 'streaming', ['fetch'], ['fetch', 'running']],
   ['Working', 'streaming', ['read'], ['fetch', 'running']],

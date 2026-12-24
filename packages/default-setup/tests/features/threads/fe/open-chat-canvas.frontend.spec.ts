@@ -4,8 +4,10 @@ import { leaveNothing, openThreads, thread } from '../../../_support/threads-win
 import { settles } from '@apackdev/sdk/testing';
 import { afterEach, describe, expect, it } from 'vitest';
 import Canvas from '#features/threads/fe/canvas/agent/canvas.vue';
+import chrome from '#features/threads/fe/chrome.ts';
 import { addSession } from '#features/agents/be/repository.ts';
-import { chatCommands } from '#features/threads/be/repository/index.ts';
+import { chatCommands, threadCommands } from '#features/threads/be/repository/index.ts';
+import { transact } from '#generated/ears.ts';
 import { button } from '../../../_support/page.ts';
 
 afterEach(leaveNothing);
@@ -74,6 +76,24 @@ it('goes with the thread that is opened', async () => {
     ],
     'What Plan says',
   );
+});
+
+it('has the name of the thread whose tab is up in its breadcrumb, for as long as there is one', async () => {
+  const other = thread('Other');
+  thread('Release', { lastVisitedTimestamp: 100 });
+  const { send, shell } = await openThreads(Canvas);
+  const { breadcrumb } = chrome.states!.dashboard as { breadcrumb: (of: object) => { label: string } };
+  const says = (label: string) => settles(() => expect(breadcrumb(shell.readSurface('threads')).label).toBe(label));
+  send({ type: 'VIEW_DASHBOARD' });
+  await says('Release');
+  send({ type: 'OPEN_THREAD_CHAT', threadId: other });
+  await says('Other');
+  transact(() => threadCommands.update(other, { topic: 'Another' }));
+  await says('Another');
+  send({ type: 'CLOSE_ACTIVE_TAB' });
+  await says('Release');
+  send({ type: 'CLOSE_ACTIVE_TAB' });
+  await says('Dashboard');
 });
 
 describe('the session with its agent', () => {

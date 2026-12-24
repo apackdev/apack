@@ -169,7 +169,7 @@ export class AgentNotFound extends Error {
 
   constructor({ name, program: { install } }: AgentIdentity, program: string, cause: Error) {
     const where = `${name} was not found at "${program}"`;
-    super(`${where}. Install it with \`${install}\`, or set its path in Settings`, { cause });
+    super(`${where}. Install it with \`${install}\`, or set its path in Settings.`, { cause });
     this.where = where;
   }
 }

@@ -317,7 +317,7 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
   it('/instructions starts a thread with them, named after how they begin', async () => {
     const one = chat();
     const { text } = await one.types('/instructions Write the notes of **every** harbour, in three lines each');
-    const topic = 'Write the notes of **every** harbour, in';
+    const topic = 'Write the notes of **every** harbour…';
     const made = threadQueries.all().find(({ id }) => id !== one.thread)!;
     expect(made).toMatchObject({ topic, instructions: 'Write the notes of **every** harbour, in three lines each', status: 'Open' });
     expect(text).toBe(`Thread created: ${made.shortCode} — ${topic}`);

@@ -50,6 +50,25 @@ it('opens by itself when a tool fails, unless the person closed it', async () =>
   expect(other.textContent).not.toContain('3 passed');
 });
 
+it('says of a tool that is not over whether it runs or waits for the user', async () => {
+  const entries = [
+    { id: 'e1', tool: 'Read', kind: 'read', summary: 'notes.txt', status: 'ok' },
+    { id: 'e2', tool: 'Bash', kind: 'run', summary: 'npm test', status: 'running' },
+    { id: 'e3', tool: 'Bash', kind: 'run', summary: 'npm run lint', status: 'running' },
+  ];
+  const props = reactive({ entries, state: 'waiting' });
+  const root = await mount(ToolActivityBlock, props);
+  expect(root.textContent, 'the first is asked about first').toContain('npm test');
+  await toggle('Read 1 file · waiting to run 2 commands');
+  const how = () =>
+    Array.from(root.querySelectorAll('li'), (row) => row.querySelector('[role]')!).map((sign) => sign.ariaLabel ?? sign.textContent);
+  expect(how()).toEqual(['Done', 'Waiting', 'Waiting']);
+
+  props.state = 'streaming';
+  await nextTick();
+  expect(how()).toEqual(['Done', 'Running', 'Running']);
+});
+
 it('asks for what the tools were given only while it is open', async () => {
   await mount(ToolActivityBlock, { entries: ENTRIES, state: 'done', label: 'Tools', blockId: 'Block-1' });
   expect(asked.with()).toBeNull();
@@ -68,12 +87,21 @@ it('leads to the changes a turn made', async () => {
   expect(sendToSurface).toHaveBeenCalledExactlyOnceWith('threads', { type: 'SELECT_ARTIFACT', artifactId: 'Artifact-1' });
 });
 
+it.each([
+  ['Thinking', { state: 'streaming' }],
+  ['Thought for 500ms', { state: 'done', durationMs: 500 }],
+  ['Thought', { state: 'done' }],
+])('is called "%s" where what an agent thought is %j', async (title, props) => {
+  const root = await mount(ThinkingBlock, { content: 'Low water first', ...props });
+  expect(root.querySelector('button')!.ariaLabel).toBe(title);
+});
+
 it('keeps the end of a thought in view while it grows, until the person scrolls away', async () => {
   // Nothing has a height in jsdom, so what is scrolled has the ones given here
   let height = 1000;
   vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(() => height);
   vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(300);
-  const props = reactive({ content: 'First', label: 'Thinking', state: 'streaming' });
+  const props = reactive({ content: 'First', state: 'streaming' });
   const root = await mount(ThinkingBlock, props);
   const body = root.querySelector('p')!.parentElement!;
   const grow = async () => {
