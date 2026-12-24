@@ -181,10 +181,12 @@ export function createPacksCommands(registry: PackRegistry, bus: PackBusTarget, 
     registry.refreshCatalog();
     const { sources, problems } = registry.catalog.getSnapshot().appPackSources;
     const problem = problems.find(({ id }) => id === packId);
-    if (problem) throw new Error(`The app's version of "${packId}" can't be used: ${problem.message}`);
+    if (problem) throw new Error(`The version of "${packId}" that comes with apack can't be used: ${problem.message}`);
     const source = sources.find(({ id }) => id === packId);
-    if (!source) throw new Error(`The app has no version of "${packId}"`);
-    if (source.sourceRevision !== sourceRevision) throw new Error(`The app's version of "${packId}" has changed. Try again.`);
+    if (!source) throw new Error(`"${packId}" doesn't come with this version of apack`);
+    if (source.sourceRevision !== sourceRevision) {
+      throw new Error(`The version of "${packId}" that comes with apack has changed. Try again.`);
+    }
     return source.dir;
   };
 
@@ -207,20 +209,20 @@ export function createPacksCommands(registry: PackRegistry, bus: PackBusTarget, 
     );
 
   const toggle = async (packId: string): Promise<{ enabled: boolean }> => {
-    if (!isInstalled(packId)) throw new Error(`${packId} is not an installed pack`);
+    if (!isInstalled(packId)) throw new Error(`"${packId}" isn't installed`);
     const { packsDir } = resolveAppEnvironment();
     const interrupted = interruptedReplacementProblem(path.join(packsDir, packId));
     if (interrupted) throw new Error(interrupted);
     const enabled = !readPackRecord(packId).enabled;
-    const state = enabled ? 'enabled' : 'disabled';
+    const [now, before] = enabled ? ['on', 'off'] : ['off', 'on'];
     if (enabled) {
       registry.refreshCatalog(packsDir);
       const pack = registry.catalog.get(packId);
-      if (!pack) throw new Error(registry.loadProblem(packId) ?? `${packId} is not an installed pack`);
+      if (!pack) throw new Error(registry.loadProblem(packId) ?? `"${packId}" isn't installed`);
       registry.catalog.assertFits({ ...pack, enabled });
     }
     const saved = savePackEnabled(packId, enabled);
-    if (saved === 'failed') throw new Error(`Couldn't save that ${packId} is ${state}. The current state is unchanged.`);
+    if (saved === 'failed') throw new Error(`Couldn't save this choice, so "${packId}" is still turned ${before}`);
     if (enabled) {
       activatePack(registry, packId, bus);
     } else {
@@ -228,7 +230,7 @@ export function createPacksCommands(registry: PackRegistry, bus: PackBusTarget, 
       refresh();
       await teardownPack(registry, packId, bus);
     }
-    if (saved === 'NOT_DURABLE') throw new Error(`${packId} is now ${state}, but this choice may not survive a power loss.`);
+    if (saved === 'NOT_DURABLE') throw new Error(`"${packId}" is now turned ${now}, but this choice may not survive a power loss`);
     return { enabled };
   };
 
@@ -242,19 +244,21 @@ export function createPacksCommands(registry: PackRegistry, bus: PackBusTarget, 
         registry.refreshCatalog();
         const { sources, problems } = registry.catalog.getSnapshot().appPackSources;
         if (readPackRecord(id).updatesWith === 'app' || [...sources, ...problems].some((source) => source.id === id)) {
-          throw new Error(`"${id}" comes with the app. Choose “Replace with your own…” to install your own version.`);
+          throw new Error(
+            `"${id}" comes with apack. To use your own version, choose “Replace with your own…” in Settings → Installed packs.`,
+          );
         }
       }),
     ),
 
     replace: operation((args) =>
       installFrom(args, ({ id }) => {
-        if (id !== args.packId) throw new Error(`Replacement expected pack "${args.packId}", received "${id}"`);
+        if (id !== args.packId) throw new Error(`This is the pack "${id}", not "${args.packId}"`);
       }),
     ),
 
     restore: operation(async (args) => {
-      if (args.packId === HOST_PACK_ID || !PACK_ID_PATTERN.test(args.packId)) throw new Error('Select an installable app default');
+      if (args.packId === HOST_PACK_ID || !PACK_ID_PATTERN.test(args.packId)) throw new Error(`"${args.packId}" doesn't come with apack`);
       return await placeAppSource('was restored', restoreShippedPack, args, { enables: true });
     }),
 
@@ -262,8 +266,8 @@ export function createPacksCommands(registry: PackRegistry, bus: PackBusTarget, 
 
     update: operation(async ({ packId }) => {
       const entry = readPackRecord(packId);
-      if (entry.updatesWith === 'app') throw new Error('Use the selected app-source update for an app-managed pack');
-      if (!entry.installedFrom) throw new Error('Pack has no update source');
+      if (entry.updatesWith === 'app') throw new Error(`"${packId}" is updated with apack`);
+      if (!entry.installedFrom) throw new Error(`apack doesn't know where to get updates of "${packId}"`);
       const repository = entry.installedFrom.split('@')[0];
       // The release the update check found (it may be a beta prerelease), or the latest
       const target = entry.availableTag ? `${repository}@${entry.availableTag}` : repository;
@@ -274,12 +278,12 @@ export function createPacksCommands(registry: PackRegistry, bus: PackBusTarget, 
             ...options,
             recordRow(previous) {
               if (previous.updatesWith === 'app' || previous.installedFrom !== entry.installedFrom || previous.enabled !== entry.enabled) {
-                throw new Error(`The installation of ${packId} changed during the download. Check for updates again.`);
+                throw new Error(`"${packId}" changed while the update was downloading. Check for updates again.`);
               }
               return updatedPackRow(previous);
             },
             beforePlace(manifest) {
-              if (manifest.id !== packId) throw new Error(`${target} holds the pack "${manifest.id}", not "${packId}"`);
+              if (manifest.id !== packId) throw new Error(`${target} contains the pack "${manifest.id}", not "${packId}"`);
               options.beforePlace(manifest);
             },
           }),
@@ -288,9 +292,9 @@ export function createPacksCommands(registry: PackRegistry, bus: PackBusTarget, 
     }),
 
     uninstall: operation(async ({ packId }) => {
-      if (packId === HOST_PACK_ID) throw new Error(`"${packId}" is part of apack, so it can't be uninstalled`);
+      if (packId === HOST_PACK_ID) throw new Error(`"${packId}" is part of apack, so it can't be removed`);
       // The id names the directory the uninstall deletes, so only an installed pack's own is taken
-      if (!isInstalled(packId)) throw new Error(`"${packId}" is not an installed pack`);
+      if (!isInstalled(packId)) throw new Error(`"${packId}" isn't installed`);
       logger.info(`Uninstall requested: ${packId}`);
       await holding(packId, async () => {
         const { packsDir, installedPacksFile } = resolveAppEnvironment();
@@ -309,7 +313,7 @@ export function createPacksCommands(registry: PackRegistry, bus: PackBusTarget, 
     }),
 
     toggleEnabled: operation(async ({ packId }, { signal }) => {
-      if (packId === HOST_PACK_ID) throw new Error(`"${packId}" is part of apack`);
+      if (packId === HOST_PACK_ID) throw new Error(`"${packId}" is part of apack, so it can't be turned off`);
       while (toggles.has(packId)) {
         await toggles.get(packId);
         signal.throwIfAborted();

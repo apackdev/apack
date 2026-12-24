@@ -69,17 +69,17 @@ describe('an example', () => {
       resetTestData();
       fill();
       for (const [title, code] of examples(kind)) {
-        if (title !== 'Undo everything') await expect(run(kind, code), title).resolves.toBeDefined();
+        if (title !== 'Roll back a transaction') await expect(run(kind, code), title).resolves.toBeDefined();
       }
     }
   });
 
   it('answers what it says', async () => {
     const { main, start } = addPages();
-    await expect(runExample('query', 'What a row leads to')).resolves.toMatchObject([{ id: start, title: 'Start' }]);
-    await expect(runExample('query', 'What leads to a row')).resolves.toMatchObject([{ id: main, title: 'Main' }]);
-    await expect(runExample('query', 'Rows with something counted')).resolves.toMatchObject([{ id: main, links: 1 }]);
-    expect(((await runExample('query', 'Rows of each type')) as unknown[]).slice(0, 2)).toEqual([
+    await expect(runExample('query', 'Follow links from a row')).resolves.toMatchObject([{ id: start, title: 'Start' }]);
+    await expect(runExample('query', 'Follow links to a row')).resolves.toMatchObject([{ id: main, title: 'Main' }]);
+    await expect(runExample('query', 'Count the links of rows')).resolves.toMatchObject([{ id: main, links: 1 }]);
+    expect(((await runExample('query', 'Row count by type')) as unknown[]).slice(0, 2)).toEqual([
       { name: 'Document', count: 3 },
       { name: expect.any(String), count: 0 },
     ]);
@@ -95,11 +95,11 @@ describe('an example', () => {
 
   it('that writes leaves only what the last one deletes', async () => {
     const { id: own } = boundEars().create('Document', { title: 'Example', content: 'My own' }).row();
-    await expect(runExample('transaction', 'Add rows and link them')).resolves.toMatchObject({ links: [{ kind: 'has_page' }] });
-    await expect(runExample('transaction', 'A link that may not be')).resolves.toMatch(/cycle|has_page/);
+    await expect(runExample('transaction', 'Create and link rows')).resolves.toMatchObject({ links: [{ kind: 'has_page' }] });
+    await expect(runExample('transaction', "A link that isn't allowed")).resolves.toMatch(/cycle|has_page/);
     expect(pages()).toBe(1 + 4);
-    await expect(runExample('transaction', 'Change rows')).resolves.toMatchObject({ after: Array(4).fill({ content: 'Changed' }) });
-    await expect(runExample('transaction', 'Undo everything')).rejects.toThrow('Within the transaction there were 5');
+    await expect(runExample('transaction', 'Update rows')).resolves.toMatchObject({ after: Array(4).fill({ content: 'Changed' }) });
+    await expect(runExample('transaction', 'Roll back a transaction')).rejects.toThrow('Pages before the rollback: 5');
     expect(pages()).toBe(1 + 4);
     await expect(runExample('transaction', 'Delete rows')).resolves.toEqual({ deleted: 4 });
     expect(boundEars().query('Document').pick(['title', 'content'])).toEqual([{ id: own, title: 'Example', content: 'My own' }]);
@@ -109,6 +109,6 @@ describe('an example', () => {
     const { types, ...rest } = readCatalog();
     const without = { ...rest, types: types.filter(({ name }) => name !== 'Document') };
     const written = examplesOf('transaction', { ...without, roles: ['pinned'] });
-    expect(written.map(({ title }) => title)).toEqual(['Give a role to one row alone']);
+    expect(written.map(({ title }) => title)).toEqual(['Give a role to a single row']);
   });
 });

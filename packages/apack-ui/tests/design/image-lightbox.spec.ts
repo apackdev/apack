@@ -99,8 +99,8 @@ it('says so when there is nothing to copy or to save', async () => {
   await choose('Download image');
   await vi.waitFor(() => expect(prompts.notices).toHaveLength(2));
   expect(prompts.notices.map(({ title, text }) => `${title}: ${text}`)).toEqual([
-    "Couldn't copy: Its address answered 404",
-    "Couldn't download the image: Its address answered 404",
+    "Couldn't copy: The server answered with an error (404)",
+    "Couldn't download the image: The server answered with an error (404)",
   ]);
 });
 
@@ -108,7 +108,7 @@ it('opens a picture of the web in the browser, and no other', async () => {
   const openExternal = vi.fn();
   vi.stubGlobal('electronAPI', { shell: { openExternal } });
   const { changes } = await show('https://example.com/a.png');
-  await choose('Open in the browser');
+  await choose('Open in browser');
   expect(openExternal).toHaveBeenCalledExactlyOnceWith('https://example.com/a.png');
   expect(changes).toEqual([['modelValue', false]]);
   unmountAll();

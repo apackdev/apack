@@ -27,11 +27,11 @@ export type InstalledPackBuild = { id: string; dir: string } & ({ build: PackBui
 /** The build in the folder of an installed pack, which is named after it */
 export function readInstalledPackBuild(dir: string): PackBuild {
   const id = path.basename(dir);
-  if (!PACK_ID_PATTERN.test(id)) throw new Error(`Invalid installed pack directory "${id}"`);
+  if (!PACK_ID_PATTERN.test(id)) throw new Error(`The folder "${id}" isn't named like a pack`);
   const interrupted = interruptedReplacementProblem(dir);
   if (interrupted) throw new Error(interrupted);
   const build = readPackBuild(dir);
-  if (build.manifest.id !== id) throw new Error(`Installed directory "${id}" contains pack "${build.manifest.id}"`);
+  if (build.manifest.id !== id) throw new Error(`The folder "${id}" contains another pack, "${build.manifest.id}"`);
   return build;
 }
 

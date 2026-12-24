@@ -30,8 +30,8 @@ export interface DevHoldIo {
   removeMarker: (packId: string) => void;
   /** Removes the throwaway data dir, for a session that made one — only once the app has gone */
   removeProfile?: () => void;
-  /** Injected by a spec, which has no app to wait for */
-  awaitExit?: (app: ChildProcess) => Promise<void>;
+  /** Waits until the app has gone, with all that it started */
+  awaitExit: (app: ChildProcess) => Promise<void>;
 }
 
 export interface DevHold {
@@ -53,7 +53,6 @@ export interface DevHold {
 }
 
 export function createDevHold(io: DevHoldIo): DevHold {
-  const awaitExit = io.awaitExit ?? ((app) => exited(app));
   let app: ChildProcess | undefined;
   let marker: string | undefined;
   let closeWatcher: (() => void | Promise<void>) | undefined;
@@ -98,7 +97,7 @@ export function createDevHold(io: DevHoldIo): DevHold {
       (releasePromise ??= Promise.resolve().then(async () => {
         releaseNow();
         if (watcherClosed) await watcherClosed;
-        if (app) await awaitExit(app);
+        if (app) await io.awaitExit(app);
         io.removeProfile?.();
       })),
   };

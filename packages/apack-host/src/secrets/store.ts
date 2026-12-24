@@ -220,7 +220,7 @@ export function createSecretsStore(options: SecretsStoreOptions): SecretsStore {
       secret.value,
       aad(secret.id, secret.provider),
       new Error(
-        `The ${_secretProviderLabel(secret.provider)} key "${secret.label}" can't be read on this machine: enter it again in Settings → Providers`,
+        `The ${_secretProviderLabel(secret.provider)} key "${secret.label}" can't be read on this computer: enter it again in Settings → Providers`,
       ),
     );
 
@@ -280,7 +280,7 @@ export function createSecretsStore(options: SecretsStoreOptions): SecretsStore {
     replaceValue(id, value) {
       const file = read();
       const secret = file.secrets.find((candidate) => candidate.id === id);
-      if (!secret) throw new Error(`No stored key "${id}"`);
+      if (!secret) throw new Error('This key no longer exists');
       const encrypted = encrypt(file, id, secret.provider, value);
       file.secrets = file.secrets.map((candidate) =>
         candidate.id === id ? { ...candidate, value: encrypted, updatedAt: now() } : candidate,
@@ -302,7 +302,7 @@ export function createSecretsStore(options: SecretsStoreOptions): SecretsStore {
           file,
           held.value,
           ownedAad(owner, name),
-          new Error(`The secret "${name}" of pack "${owner}" can't be read on this machine`),
+          new Error(`The secret "${name}" of pack "${owner}" can't be read on this computer`),
         )
       );
     },

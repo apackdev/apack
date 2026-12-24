@@ -82,7 +82,7 @@ describe('installing over a pack that is already running', () => {
     const source = packSource('2.0.0', { definition: `onInit() { throw new Error('initialization refused'); },` });
     using packs = await runPacks();
     expect(await packs.ask('install', { packSlug: source, sourceKind: 'local' })).toMatchObject(
-      refused(/^Reinstall Pack was installed but .*initialization refused/),
+      refused(/^Reinstall Pack was installed, but .*initialization refused/),
     );
     expect(registry.getPackRegistration(PACK_ID)).toBeNull();
     expect(installedVersion()).toBe('2.0.0');
@@ -220,7 +220,7 @@ describe('the installation record at publication', () => {
       sync(fd);
     });
     syncBuiltinESMExports();
-    expect(await packs.ask(operation, args)).toMatchObject(refused('Cannot save installation decisions'));
+    expect(await packs.ask(operation, args)).toMatchObject(refused("Couldn't save the list of installed packs"));
     expect(recoverStagingDirs(packsDir)).toMatchObject({ restored: [], failed: [] });
     expect(installedVersion()).toBe('1.0.0');
     expect(readInstalledPacks()).toHaveLength(rows.length);
@@ -298,9 +298,7 @@ describe('a pack the app ships', () => {
       if (kind === 'invalid-source') fs.rmSync(path.join(dir, 'dist', PACK_LAYOUT.runtimeEntry));
       advertise();
       using packs = await runPacks();
-      expect(await packs.ask('install', { packSlug: packSource('2.0.0'), sourceKind: 'local' })).toMatchObject(
-        refused('comes with the app'),
-      );
+      expect(await packs.ask('install', { packSlug: packSource('2.0.0'), sourceKind: 'local' })).toMatchObject(refused('comes with apack'));
       expect(packs.told).toEqual([]);
       if (absent) expect(fs.existsSync(installedDir())).toBe(false);
       else expect(installedVersion()).toBe('1.0.0');
@@ -350,7 +348,9 @@ describe('a pack the app ships', () => {
       refused('has changed. Try again.'),
     );
     const packSlug = packSource('2.0.0', { id: 'other-pack' });
-    expect(await packs.ask('replace', { packId: PACK_ID, packSlug, sourceKind: 'local' })).toMatchObject(refused('received "other-pack"'));
+    expect(await packs.ask('replace', { packId: PACK_ID, packSlug, sourceKind: 'local' })).toMatchObject(
+      refused('This is the pack "other-pack"'),
+    );
     expect(runningPack()).toEqual(before);
     expect(readInstalledPacks()).toEqual(records);
     expect(registry.catalog.getSnapshot().appPackSources.sources[0].sourceRevision).toBe(sourceRevision);
@@ -390,7 +390,7 @@ describe('a pack the app ships', () => {
     const forked = await packs.readAgain();
     expect(forked?.updatesWith).toBe('user');
     expect(forked).not.toHaveProperty('appUpdate');
-    expect(await packs.ask('updateFromApp', { packId: PACK_ID, sourceRevision })).toMatchObject(refused('user-managed'));
+    expect(await packs.ask('updateFromApp', { packId: PACK_ID, sourceRevision })).toMatchObject(refused("isn't updated with apack"));
     expect(record()?.updatesWith).toBe('user');
   });
 
@@ -408,10 +408,10 @@ describe('a pack the app ships', () => {
     expect(listed?.appSourceProblem).toContain('not built');
     expect(listed).not.toHaveProperty('appUpdate');
     expect(listed).not.toHaveProperty('availableVersion');
-    expect(await packs.ask('update', { packId: PACK_ID })).toMatchObject(refused('app-source'));
+    expect(await packs.ask('update', { packId: PACK_ID })).toMatchObject(refused('is updated with apack'));
     expect(fetch).not.toHaveBeenCalled();
     const restored = await packs.ask('restore', { packId: PACK_ID, sourceRevision: '0'.repeat(64) });
-    expect(restored).toMatchObject(refused(`The app's version of "${PACK_ID}" can't be used: `));
+    expect(restored).toMatchObject(refused(`The version of "${PACK_ID}" that comes with apack can't be used: `));
     expect(restored).toMatchObject(refused('not built'));
     expect(installedVersion()).toBe('1.0.0');
   });
@@ -420,7 +420,7 @@ describe('a pack the app ships', () => {
     await ownDefault();
     using packs = await runPacks();
     const restored = await packs.ask('restore', { packId: PACK_ID, sourceRevision: '0'.repeat(64) });
-    expect(restored).toMatchObject(refused(`The app has no version of "${PACK_ID}"`));
+    expect(restored).toMatchObject(refused(`"${PACK_ID}" doesn't come with this version of apack`));
     expect(installedVersion()).toBe('1.0.0');
   });
 
@@ -499,7 +499,7 @@ describe('updating a pack from its releases', () => {
     const previous = runningPack();
     using packs = await runPacks();
 
-    expect(await packs.ask('update', { packId: PACK_ID })).toMatchObject(refused(`holds the pack "${releaseId}", not "${PACK_ID}"`));
+    expect(await packs.ask('update', { packId: PACK_ID })).toMatchObject(refused(`contains the pack "${releaseId}", not "${PACK_ID}"`));
 
     expect(runningPack()).toEqual(previous);
     expect(packs.told).toEqual([]);
@@ -594,7 +594,7 @@ describe('a decision that could not be saved', () => {
     });
     syncBuiltinESMExports();
 
-    expect(await packs.ask('toggleEnabled', { packId: PACK_ID })).toMatchObject(refused(`Couldn't save that ${PACK_ID} is disabled`));
+    expect(await packs.ask('toggleEnabled', { packId: PACK_ID })).toMatchObject(refused(`"${PACK_ID}" is still turned on`));
 
     expect(packs.ran()).not.toContain(false);
     expect(packs.listed()?.enabled).toBe(true);
@@ -697,7 +697,7 @@ describe('taking a pack off', () => {
   it.each(['..', '', 'a/../..', 'not-installed'])('is refused before anything stops or is deleted for %j', async (packId) => {
     await installPackFromLocal(packSource('1.0.0'));
     using packs = await runPacks();
-    expect(await packs.ask('uninstall', { packId })).toMatchObject(refused(`"${packId}" is not an installed pack`));
+    expect(await packs.ask('uninstall', { packId })).toMatchObject(refused(`"${packId}" isn't installed`));
     expect(packs.told).toEqual([]);
     expect(fs.existsSync(path.join(installedDir(), 'apack.json'))).toBe(true);
   });
@@ -740,9 +740,9 @@ describe('installing a pack whose content cannot be applied', () => {
     const source = packSource('1.0.0', { failsImport: true });
     using packs = await runPacks();
     const install = () => packs.ask('install', { packSlug: source, sourceKind: 'local' });
-    expect(await install()).toMatchObject(refused('Reinstall Pack was installed but its content failed to apply'));
+    expect(await install()).toMatchObject(refused("Reinstall Pack was installed, but its content couldn't be applied"));
     expect(record()?.lastError).toBeTruthy();
-    expect(await install()).toMatchObject(refused('Reinstall Pack was installed but its content failed to apply'));
+    expect(await install()).toMatchObject(refused("Reinstall Pack was installed, but its content couldn't be applied"));
     expect(record()?.lastError, 'the only sign that the data was never written').toBeTruthy();
   });
 
@@ -761,10 +761,10 @@ describe('installing a pack whose content cannot be applied', () => {
     });
     syncBuiltinESMExports();
     const install = () => packs.ask('install', { packSlug: source, sourceKind: 'local' });
-    expect(await install()).toMatchObject(refused('content failed to apply'));
+    expect(await install()).toMatchObject(refused("content couldn't be applied"));
     expect(failed).toBe(true);
     expect(record()?.lastError).toBeUndefined();
-    expect(await install()).toMatchObject(refused('content failed to apply'));
+    expect(await install()).toMatchObject(refused("content couldn't be applied"));
   });
 });
 
@@ -993,9 +993,11 @@ describe('importing a pack’s content', () => {
       value: { directory, packId: PACK_ID, content: { memos: [{ key: 'Intro' }] }, unavailable: [] },
     });
     expect(await packs.ask('previewContent', { directory: dataDir() })).toMatchObject(
-      refused("choose a pack's compiled content directory"),
+      refused("Choose the runtime/content folder of a pack's build."),
     );
-    expect(await packs.ask('importContent', { directory: dataDir() })).toMatchObject(refused("choose a pack's compiled content directory"));
+    expect(await packs.ask('importContent', { directory: dataDir() })).toMatchObject(
+      refused("Choose the runtime/content folder of a pack's build."),
+    );
     expect(packs.told).toEqual([]);
   });
 });

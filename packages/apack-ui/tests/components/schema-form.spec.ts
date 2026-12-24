@@ -128,8 +128,8 @@ describe('a form its owner holds', () => {
     const { check } = await draw({});
     expect(check()).toBe(false);
     await answered();
-    expect(text()).toContain('Write something here');
-    expect(text()).toContain('Write a number');
+    expect(text()).toContain('Enter a value');
+    expect(text()).toContain('Enter a number');
     expect(document.activeElement).toBe(field('Branch'));
   });
 
@@ -455,7 +455,7 @@ describe('a list of lines', () => {
     await type(cells('Add to Targets')[0], 'Pi');
     await click('button', 'Add to Targets');
     expect(changes).toEqual([]);
-    expect(text()).toContain('Write something here');
+    expect(text()).toContain('Enter a value');
     expect(document.activeElement).toBe(cells('Add to Targets')[1]);
   });
 
@@ -505,7 +505,7 @@ it('keeps values under the names they are given, each name once', async () => {
   await type(name, 'git');
   await type(value, '/opt/node');
   await click('button', 'Add to Paths');
-  expect(text()).toContain('This name is already there');
+  expect(text()).toContain('This name is already used');
   expect(changes).toEqual([]);
 
   await type(name, 'node');

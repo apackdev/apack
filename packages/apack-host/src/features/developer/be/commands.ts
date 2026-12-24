@@ -21,7 +21,7 @@ export function createDeveloperCommands(registry: Pick<PackRegistry, 'claimPackO
           // What it writes while a backup is read in or the app is emptied would go with the old data. Held no longer than
           // this: its code runs to the end before anything else does
           const claim = registry.claimPackOperation(HOST.developer);
-          if (!claim) throw refuse('busy', 'The data is being replaced. Try again once that is done.');
+          if (!claim) throw refuse('busy', "Your data is being replaced. Try again when that's done.");
           claim.release();
         }
         try {

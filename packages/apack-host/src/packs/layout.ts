@@ -352,7 +352,7 @@ function assertEntries(archive: string, entries: readonly ArchiveEntry[]): void 
   const refused = entries.flatMap(({ path: entryPath, refusedType }) =>
     refusedType ? [`${entryPath} (${refusedType})`] : leavesDestination(entryPath) ? [entryPath] : [],
   );
-  if (refused.length > 0) throw new Error(`Pack archive ${path.basename(archive)} holds what a pack can't: ${refused.join(', ')}`);
+  if (refused.length > 0) throw new Error(`${path.basename(archive)} contains files that a pack can't include: ${refused.join(', ')}`);
 }
 
 async function assertArchiveEntries(archive: string): Promise<void> {
@@ -412,7 +412,7 @@ export async function extractPackArchive(archive: string, destDir: string, expec
   fs.mkdirSync(destDir, { recursive: true });
   await tar.extract({ file: archive, cwd: destDir, strict: true });
   const dirs = fs.readdirSync(destDir, { withFileTypes: true }).filter((e) => e.isDirectory());
-  if (dirs.length !== 1) throw new Error(`Pack archive ${path.basename(archive)} must contain exactly one top-level directory`);
+  if (dirs.length !== 1) throw new Error(`${path.basename(archive)} must contain exactly one folder at its top level`);
   return path.join(destDir, dirs[0].name);
 }
 

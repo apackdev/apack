@@ -42,7 +42,7 @@ const registry = (problems: Record<string, string> = {}) => ({ loadProblem: (pac
 describe('activationProblem', () => {
   it('reports a pack whose runtime failed to load, which records no apply error', () => {
     writeRegistry({ id: 'broken' });
-    expect(activationProblem(registry(), 'broken', false)).toMatch(/failed to load/);
+    expect(activationProblem(registry(), 'broken', false)).toMatch(/isn't running/);
   });
 
   it('says why a pack failed to load when the registry recorded it', () => {

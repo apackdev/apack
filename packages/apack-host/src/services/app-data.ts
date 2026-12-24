@@ -44,7 +44,7 @@ export function createAppData({
   let being: 'backed up' | 'replaced' | undefined;
   /** One thing at a time with all of the data: a backup copies the media that a replacement takes away */
   async function alone<T>(as: 'backed up' | 'replaced', operation: () => Promise<T>): Promise<T> {
-    if (being) throw new AppDataBusyError(`App data is already being ${being}. Wait for it to finish.`);
+    if (being) throw new AppDataBusyError(`Your data is already being ${being}. Try again when that's done.`);
     being = as;
     try {
       return await operation();
@@ -57,7 +57,7 @@ export function createAppData({
   const exclusive = <T>(operation: () => Promise<T>): Promise<T> =>
     alone('replaced', async () => {
       using claim = registry.claimAllPackOperations();
-      if (!claim) throw new AppDataBusyError('A pack is being installed or changed. Try again once it finishes.');
+      if (!claim) throw new AppDataBusyError("A pack is being installed or changed. Try again when that's done.");
       // Yield out of any caller's synchronous `@apackdev/state` step (`host.transact`) before running
       // whole-store operations (`engine.admin.clear()`, `adoptReplacement()`, `importDatabase()`) that
       // require no open EARS unit.

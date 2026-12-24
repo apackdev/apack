@@ -11,7 +11,7 @@
     >
       <template #after>
         <span v-if="modelValue && of !== undefined" class="shrink-0 px-1 text-xs tabular-nums text-fg-muted" aria-live="polite">
-          {{ of === 0 ? 'Not found' : `${at} of ${of}` }}
+          {{ of === 0 ? 'No results' : `${at} of ${of}` }}
         </span>
       </template>
     </SearchBox>

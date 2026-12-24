@@ -27,7 +27,7 @@ async function open(content: string, selected?: string, kind: Parameters<typeof 
   editor.view.focus();
   if (selected) select(selected);
   else editor.commands.selectAll();
-  await vi.waitFor(() => byRole('toolbar', 'Text format'));
+  await vi.waitFor(() => byRole('toolbar', 'Text formatting'));
 }
 
 function select(words: string) {
@@ -38,7 +38,7 @@ function select(words: string) {
 }
 
 const buttons = () =>
-  Array.from(byRole('toolbar', 'Text format').querySelectorAll('button'), (button) => button.getAttribute('aria-label'));
+  Array.from(byRole('toolbar', 'Text formatting').querySelectorAll('button'), (button) => button.getAttribute('aria-label'));
 const isPressed = (name: string) => byRole('button', name).getAttribute('aria-pressed') === 'true';
 const isWriting = () => document.activeElement === editor.view.dom;
 const choose = async (role: string, name: string) => {
@@ -112,11 +112,11 @@ describe('a link', () => {
     await choose('button', 'Add link');
     await write('javascript:alert(1)');
     expect(editor.getHTML()).toBe(PLAIN);
-    expect(document.body.textContent).toContain("A link can't have this address");
+    expect(document.body.textContent).toContain("This address can't be used in a link");
     field()!.value = 'https://example.com';
     field()!.dispatchEvent(new Event('input', { bubbles: true }));
     await nextTick();
-    expect(document.body.textContent).not.toContain("A link can't have this address");
+    expect(document.body.textContent).not.toContain("This address can't be used in a link");
   });
 
   it.each([
@@ -144,7 +144,7 @@ describe('a link', () => {
       },
     );
     await open('<p>one two</p>', 'two');
-    const bar = byRole('toolbar', 'Text format');
+    const bar = byRole('toolbar', 'Text formatting');
     const height = vi.spyOn(bar, 'offsetHeight', 'get').mockReturnValue(38);
     grow();
     await vi.waitFor(() => expect(bar.style.top).toBe(`${400 - 8 - 38}px`));

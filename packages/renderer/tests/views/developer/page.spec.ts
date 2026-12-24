@@ -191,7 +191,7 @@ it('leads from what the code found to the row itself', async () => {
   await settle();
   page.root.querySelector('tbody td')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
   await settle();
-  byRole('button', 'Open the row').click();
+  byRole('button', 'Open row').click();
   await settle();
   expect(trail()).toEqual(['Developer', 'Note', 'Note-x-3']);
 });

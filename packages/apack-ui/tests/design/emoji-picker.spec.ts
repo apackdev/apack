@@ -64,7 +64,7 @@ it('puts what a word begins with before what only has the letters in it', async 
 it('says that there is no such icon', async () => {
   await open();
   await type('no such thing');
-  expect(document.querySelector('[role="dialog"]')!.textContent).toContain('No icon found');
+  expect(document.querySelector('[role="dialog"]')!.textContent).toContain('No icons found');
 });
 
 it('goes through the icons as they stand, over the short last row of a group, and back to the search', async () => {
@@ -88,12 +88,12 @@ it('goes through the icons as they stand, over the short last row of a group, an
 it('takes the icon away, where there is one', async () => {
   const changes = await open('📌');
   expect([...document.querySelectorAll('[data-icon][aria-current]')].map((icon) => icon.textContent!.trim())).toEqual(['📌']);
-  byRole('button', 'Remove the icon').focus();
+  byRole('button', 'Remove icon').focus();
   await press('Enter');
   await settle();
   expect(changes).toEqual([['modelValue', null]]);
   unmountAll();
 
   await open();
-  expect(() => byRole('button', 'Remove the icon')).toThrow();
+  expect(() => byRole('button', 'Remove icon')).toThrow();
 });

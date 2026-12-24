@@ -14,7 +14,7 @@ export const hostManifest: PackManifest = {
   features: {
     application: { description: 'Manage sidebar visibility and the last active surface.' },
     developer: {
-      description: "Look through the app's data and its logs.",
+      description: "Browse apack's data and logs.",
       surface: {
         label: 'Developer',
         icon: 'Database',
@@ -28,7 +28,7 @@ export const hostManifest: PackManifest = {
     packs: { description: 'Manage installed packs and their update choices.' },
     secrets: { description: 'Keep API keys for model providers.' },
     settings: {
-      description: 'Edit app, pack and feature preferences.',
+      description: 'Change settings for apack and its packs.',
       surface: { label: 'Settings', icon: 'Settings', isPinned: true, canvas: true, chrome: true },
     },
   },

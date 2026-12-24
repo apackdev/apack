@@ -129,7 +129,7 @@ describe('a new build of which the data can’t be brought up to date', () => {
 
   it('runs all the same, for its content', async () => {
     build({ files: { [CONTENT]: memo('No such row') } });
-    await expect(reload()).rejects.toThrow(`${ID} was reloaded but its content failed to apply`);
+    await expect(reload()).rejects.toThrow(`${ID} was reloaded, but its content couldn't be applied`);
     expect(packRecord(ID).lastError).toContain('Memo');
     expect(appliedContent.get(ID).failed).toBe(true);
     restarted();
@@ -137,7 +137,7 @@ describe('a new build of which the data can’t be brought up to date', () => {
 
   it('runs all the same, for what it does as it starts', async () => {
     build({ also: `onInit() { throw new Error('its drawer is stuck'); },` });
-    await expect(reload()).rejects.toThrow(`${ID} was reloaded but its data wasn't brought up to date: its drawer is stuck`);
+    await expect(reload()).rejects.toThrow(`${ID} was reloaded, but its data couldn't be updated: its drawer is stuck`);
     restarted();
   });
 });
@@ -151,7 +151,7 @@ describe('a new build that can’t run', () => {
         registry.registerPack(testPack({ id: 'other-pack', features: { notes: { services: { taken: {} } } } }));
         build({ services: '{ taken: {} }' });
       },
-      'Service "taken" claimed by both "other-pack/notes" and "memos-pack/memos"',
+      'Service "taken" is claimed by both "other-pack/notes" and "memos-pack/memos"',
     ],
     [
       'its content is another pack’s',

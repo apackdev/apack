@@ -105,7 +105,8 @@ function end(ended: TransferResult) {
   step.value = { at: 'idle' };
   result.value = ended;
   if (!isGone) return;
-  if ('failed' in ended) notify({ kind: 'error', title: `${props.label}: failed`, text: ended.failed });
+  if ('failed' in ended)
+    notify({ kind: 'error', title: `Couldn't ${props.label.charAt(0).toLowerCase()}${props.label.slice(1)}`, text: ended.failed });
   else notify({ kind: ended.problems?.length ? 'warning' : 'success', title: ended.done, text: ended.path });
 }
 </script>

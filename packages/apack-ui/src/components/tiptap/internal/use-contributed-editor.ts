@@ -159,8 +159,8 @@ export function useContributedEditor(options: (groups: TextEditorExtensionsBindi
       if (candidate) dispose(candidate);
       if (!mounted || revision !== attempt) return;
       problem.value = saved
-        ? 'This document needs an unavailable editor contribution. Restore a compatible pack to continue.'
-        : 'The editor could not be loaded.';
+        ? "This text needs a pack that's turned off, removed or no longer compatible. Restore the pack to continue editing."
+        : "Couldn't load the editor.";
       logger.error('Editor composition failed', { error, owners: next.map((group) => `${group.packId}/${group.groupId}`) });
       return;
     }

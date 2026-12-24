@@ -17,7 +17,7 @@ export default definePack({
   id: 'default-setup',
   name: 'Default Setup',
   description:
-    'The official apack starter pack. Provides core entity types, backend systems, services, frontend surfaces, artifacts, content data, message blocks, and default settings.',
+    'The features that come with apack: threads, agents, code, source control, pull requests, terminals, pages, a browser, flows and scripts.',
   hostVersion: '>=0.3.0',
   features: {
     threads,

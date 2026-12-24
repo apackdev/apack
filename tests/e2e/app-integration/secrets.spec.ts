@@ -26,7 +26,7 @@ test('adds, selects and stores API keys without the key strings reaching logs, f
   const openai = appPage.locator('[data-testid="secrets-provider-openai"]');
   await expect(openai).toBeVisible();
   // The test environment keeps the data key in a file: said plainly
-  await expect(appPage.locator('[data-testid="secrets-protection"]')).toContainText('file on this system');
+  await expect(appPage.locator('[data-testid="secrets-protection"]')).toContainText('file on this computer');
 
   // One key for each of two accounts, then the second one chosen
   for (const [name, key] of [

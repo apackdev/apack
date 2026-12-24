@@ -143,7 +143,7 @@ pack that doesn't run too, and the registry the code that does.
 - `getEventValidationMap()` has the events each system takes, by its ref: those its machine handles in any of its states, those
   that every system may be told, and what the app itself is told on `host/bus`. `receiveClientEvent` holds a client's tell to it.
 - `recordLoadProblem(packId, problem)`, `loadProblem(packId)` and `clearLoadProblem(packId)`: why an installed pack doesn't run
-  although it is on. Settings shows it under the pack: "It doesn't run: …".
+  although it is on. Settings shows it under the pack: "This pack isn’t running: …".
 - `claimPackOperation(key)` holds a pack, or what one is installed from, for one operation, and `claimAllPackOperations()` every
   pack, for replacing the app's data (`packs/operation-claims.ts`).
 

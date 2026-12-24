@@ -87,14 +87,16 @@ describe('a size', () => {
 
 describe('a duration', () => {
   it.each([
-    [0, '0ms'],
-    [850, '850ms'],
-    [1234, '1.2s'],
-    [9_980, '10s'],
-    [59_400, '59s'],
-    [59_900, '1m 0s'],
-    [65_000, '1m 5s'],
-    [2 * HOUR + 3 * MINUTE, '2h 3m'],
+    [0, '<0.1 s'],
+    [49, '<0.1 s'],
+    [50, '0.1 s'],
+    [665, '0.7 s'],
+    [1234, '1.2 s'],
+    [9_980, '10 s'],
+    [59_400, '59 s'],
+    [59_900, '1 min 0 s'],
+    [65_000, '1 min 5 s'],
+    [2 * HOUR + 3 * MINUTE, '2 h 3 min'],
   ])('writes %d ms as %s', (milliseconds, text) => {
     expect(formatDuration(milliseconds)).toBe(text);
   });

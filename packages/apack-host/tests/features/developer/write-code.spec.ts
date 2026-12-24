@@ -84,7 +84,7 @@ describe('a model that the request names', () => {
     const asked = answering('return 2');
     expect(await write('query', 'Two', { model: 'my cousin' })).toMatchObject({
       ok: false,
-      failure: { kind: 'no-answer', message: expect.stringContaining('“my cousin” is no model') },
+      failure: { kind: 'no-answer', message: expect.stringContaining("“my cousin” isn't a model") },
     });
     expect(asked).toEqual([]);
   });
@@ -151,13 +151,13 @@ describe('without code', () => {
     agent.mockReturnValueOnce('```\n```');
     expect(await write('query', 'One')).toMatchObject({
       ok: false,
-      failure: { kind: 'no-answer', message: expect.stringContaining('no code') },
+      failure: { kind: 'no-answer', message: expect.stringContaining("didn't contain any code") },
     });
 
     registry.unregisterPack('helpers');
     expect(await write('query', 'One')).toMatchObject({
       ok: false,
-      failure: { kind: 'no-answer', message: expect.stringContaining('no agent') },
+      failure: { kind: 'no-answer', message: expect.stringContaining('No agent is available') },
     });
     expect(takeSystemErrors()).toEqual([]);
   });

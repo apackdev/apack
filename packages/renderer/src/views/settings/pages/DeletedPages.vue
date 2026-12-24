@@ -1,7 +1,7 @@
 <template>
   <p v-if="count > 0" class="text-fg-muted">
-    {{ count === 1 ? 'One page it brings is' : `${formatCount(count, 'page')} it brings are` }} deleted.
-    <Button variant="link" tone="accent" :disabled="isBusy" @click="bringBack">Bring {{ count === 1 ? 'it' : 'them' }} back</Button>
+    {{ count === 1 ? 'One page from this pack was' : `${formatCount(count, 'page')} from this pack were` }} deleted.
+    <Button variant="link" tone="accent" :disabled="isBusy" @click="bringBack">Restore {{ count === 1 ? 'it' : 'them' }}</Button>
   </p>
 </template>
 
@@ -30,7 +30,7 @@ const count = computed(() => deleted.data?.[props.pack.id] ?? 0);
 const isBusy = ref(false);
 async function bringBack() {
   isBusy.value = true;
-  await props.attempt(`Couldn’t bring back the pages of ${props.pack.name}`, async () => {
+  await props.attempt(`Couldn’t restore the pages of ${props.pack.name}`, async () => {
     const outcome = await _askOver(windowTransport, pages, 'restoreShipped', { pack: props.pack.id });
     if (!outcome.ok) throw new Error(outcome.failure.message);
   });

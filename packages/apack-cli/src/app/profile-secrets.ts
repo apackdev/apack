@@ -18,7 +18,7 @@
  * vault rather than the OS keychain, so removing the directory still removes them; nothing is written to
  * the keychain, and nothing outside the profile is touched. What it costs is that the copy is protected by
  * file permissions alone (0600) rather than by the credential store — the same trade every profile already
- * makes, which the app states in Settings as "a key kept in a file on this system".
+ * makes, which the app states in Settings as an encryption key "stored in a file on this computer".
  *
  * **It copies the data key rather than re-encrypting.** The credential store never holds a secret itself —
  * it holds one data key, at `secrets:<keyId>`, and `secrets.json` holds every value encrypted under it. So

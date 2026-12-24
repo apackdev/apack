@@ -25,7 +25,7 @@ const formOf = (commands: readonly WindowCommand[]): ShortcutForm => ({
     properties: ofEach(commands, ({ title, surface, everywhere }) => ({
       title,
       // That what the window does itself works everywhere needs no saying
-      ...(everywhere && surface !== HOST.application && { description: 'On every surface' }),
+      ...(everywhere && surface !== HOST.application && { description: 'Works in every view' }),
       'type': ['string', 'null'],
       'x-control': 'shortcut',
     })),

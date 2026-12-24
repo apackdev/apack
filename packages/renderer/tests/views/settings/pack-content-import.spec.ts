@@ -63,7 +63,7 @@ it('brings in all there is unless the person says otherwise', async () => {
 
 it('brings in the kinds and the items that are chosen, the way that is', async () => {
   await click('checkbox', 'Boards');
-  await click('button', 'Memos, one by one');
+  await click('button', 'Show Memos');
   await click('checkbox', 'Milk');
   expect((byRole('checkbox', 'Memos') as HTMLInputElement).indeterminate).toBe(true);
   await click('radio', 'Keep');
