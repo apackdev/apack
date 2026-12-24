@@ -16,7 +16,7 @@ is was read from the code on 2026-12-23. None waits for another.
 | Packs whose types can be stripped (16) | what is generated for a `pack.ts` holds no namespace any more. The shipped pack's own classes still declare fields in their constructors' parameters |
 | `isolatedDeclarations` for the SDK and the host (17) | off |
 | One tool for the types an editor in the app is given (18) | `rollup` and `rollup-plugin-dts` are here for that alone (`dsl-defs.ts`); `rolldown-plugin-dts` might do it |
-| TypeScript 7 (19) | waits for its programmatic API, which the pack build and the import rules read types with, and for `vue-tsc` |
+| TypeScript 7 (19) | waits for `vue-tsc`, and for its programmatic API, by which a pack is built and held to its rules |
 | Node 24's preset for the renderer's configuration (20) | `packages/renderer/tsconfig.node.json` extends `@tsconfig/node22` |
 
 ## In the other repositories (22)

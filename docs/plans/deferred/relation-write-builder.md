@@ -16,7 +16,7 @@ A relation is not an entity (step 9), and it has its own operations, held by one
 | remove | `removeRelation(relId)`, refusing an id no relation has (`NO_SUCH_RELATION`) |
 | relation id type | `EARS.RelationId`, which `write` refuses at compile time (`WriteTarget`) |
 
-The engine, `@apackdev/sdk/ears` and the Database console all expose the four operations.
+The engine, `@apackdev/sdk/ears` and the console of Developer's Data page all have the four operations.
 
 So relations and entities are two families with the same shape: entities have `query` / `getRow` / `write`, and
 relations have `findRelations` / `getRelation` / `updateRelation` / `removeRelation`.
