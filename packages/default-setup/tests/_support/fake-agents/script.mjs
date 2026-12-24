@@ -17,6 +17,8 @@
 //   recall                           says every message its session holds, which a fork or a revert has cut
 //   look                             says what images the message came with
 //   rules                            says what instructions it was given beside its own
+//   mumble                           says and asks what nobody can read, as another version of it might, and goes on once
+//                                    what it asked is answered
 //   fail <words>                     ends the turn as one that failed
 //   die                              ends its process with the turn unfinished
 import * as fs from 'node:fs';
@@ -26,7 +28,7 @@ import { fileURLToPath } from 'node:url';
 /** The folder the fakes were installed in: their journal, and the files `release` leaves */
 export const HOME = path.dirname(fileURLToPath(import.meta.url));
 
-const VERBS = new Set('say think read run write make ask wonder confide plan wait recall look rules fail die'.split(' '));
+const VERBS = new Set('say think read run write make ask wonder confide plan wait recall look rules mumble fail die'.split(' '));
 
 /** Between two words of a reply: long enough for them to arrive apart, short enough for nobody to wait on */
 const WORD_MS = 5;

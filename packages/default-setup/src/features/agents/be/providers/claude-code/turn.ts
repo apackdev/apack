@@ -1,5 +1,6 @@
 // A turn of Claude Code: a process of its own, told one message, and read line by line until it is gone.
-import { describeEnd, startAgent, type AgentProcess } from '../../agent-process.ts';
+import { errorMessage } from '@apackdev/sdk/utils/pure';
+import { describeEnd, hearLines, startAgent, type AgentProcess } from '../../agent-process.ts';
 import { promptText } from '../../prompts.ts';
 import type { RunningTurn, TurnEnd, TurnImage, TurnInput, TurnSink } from '../../provider.ts';
 import { claude, claudeEnv } from './program.ts';
@@ -103,12 +104,11 @@ export async function converse(
 
   const respond = (requestId: string, response: PermissionResult) =>
     cli.write({ type: 'control_response', response: { subtype: 'success', request_id: requestId, response } });
+  const refuse = (requestId: string, error: string) =>
+    cli.write({ type: 'control_response', response: { subtype: 'error', request_id: requestId, error } });
 
-  const ask = ({ request_id: id, request: { subtype, tool_name: tool, input = {} } }: ControlRequestLine) => {
-    if (subtype !== 'can_use_tool' || !tool) {
-      cli.write({ type: 'control_response', response: { subtype: 'error', request_id: id, error: `apack does not answer ${subtype}` } });
-      return;
-    }
+  const askUser = ({ request_id: id, request: { subtype, tool_name: tool, input = {} } }: ControlRequestLine) => {
+    if (subtype !== 'can_use_tool' || !tool) return void refuse(id, `apack does not answer ${subtype}`);
     const { permissionMode } = settings();
     const request = isAllowed(tool, input, permissionMode, planning) ? undefined : requestFor(tool, input, permissionMode);
     if (!request) {
@@ -117,6 +117,15 @@ export async function converse(
     }
     asked.set(id, input);
     sink.request(id, request);
+  };
+  const ask = (line: ControlRequestLine) => {
+    try {
+      askUser(line);
+    } catch (error) {
+      // It waits until it is told something
+      refuse(line.request_id, `apack could not ask the user: ${errorMessage(error)}`);
+      throw error;
+    }
   };
 
   const takeTurn = async (): Promise<TurnEnd> => {
@@ -170,7 +179,7 @@ async function read(
   { ask, withdraw }: { ask: (line: ControlRequestLine) => void; withdraw: (requestId: string) => void },
 ): Promise<TurnEnd> {
   const tools = createToolReader(sink);
-  let result: ResultLine | undefined;
+  let result = undefined as ResultLine | undefined;
   /** What the session calls the user's message, and the last of the reply so far */
   let message = '';
   let reply = '';
@@ -209,7 +218,7 @@ async function read(
     sink.turn(`${message}/${reply}`);
   };
 
-  for await (const line of cli.lines as AsyncIterable<ClaudeLine>) {
+  await hearLines(claude, cli, (line: ClaudeLine) => {
     switch (line.type) {
       case 'system':
         if (line.subtype === 'init' && line.session_id) sink.session({ ref: line.session_id, cwd: line.cwd, model: line.model });
@@ -248,7 +257,7 @@ async function read(
         void cli.close();
         break;
     }
-  }
+  });
   await cli.close();
   if (!result) {
     const end = await cli.gone;

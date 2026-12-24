@@ -3,7 +3,7 @@
 import { getAppVersion } from '@apackdev/sdk/env';
 import { createLogger } from '@apackdev/sdk/logger';
 import { answerWhileWorking } from '@apackdev/sdk/progress';
-import { describeEnd, startAgent } from '../../agent-process.ts';
+import { describeEnd, hearLines, startAgent } from '../../agent-process.ts';
 import { codex } from './program.ts';
 import { UNANSWERED, type CodexMethods, type CodexNotification, type CodexRequest } from './protocol.ts';
 
@@ -106,6 +106,8 @@ async function begin(onGone: () => void): Promise<AppServer> {
     }
     const threadId = params?.threadId ?? '';
     const listener = listeners.get(threadId);
+    /** Has Codex go on without an answer, which its thread waits for until it is given one */
+    const leaveUnanswered = () => void server.write({ id, result: UNANSWERED[method as CodexRequest['method']] });
     if (typeof id !== 'number') {
       if (method === 'thread/closed') open.delete(threadId);
       listener?.heard({ method, params } as CodexNotification);
@@ -113,15 +115,20 @@ async function begin(onGone: () => void): Promise<AppServer> {
       logger.warn('the app does not answer something Codex asked', { method });
       server.write({ id, error: { code: METHOD_NOT_FOUND, message: `apack does not answer ${method}` } });
     } else if (listener) {
-      listener.asked({ method, id, params } as CodexRequest);
+      try {
+        listener.asked({ method, id, params } as CodexRequest);
+      } catch (error) {
+        leaveUnanswered();
+        throw error;
+      }
     } else {
       // Of a thread that has no turn of the app's: one an agent of Codex's own runs in, or whose turn has just ended
-      server.write({ id, result: UNANSWERED[method as CodexRequest['method']] });
+      leaveUnanswered();
     }
   };
 
   void (async () => {
-    for await (const line of server.lines) hear(line as ServerLine);
+    await hearLines(codex, server, hear);
     const reason = describeEnd(codex, await server.gone);
     onGone();
     for (const { reject } of waiting.values()) reject(new Error(reason));

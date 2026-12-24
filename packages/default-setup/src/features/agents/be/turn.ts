@@ -338,8 +338,8 @@ function takeTurn(id: IdOf, held: () => boolean, allowed: AllowedAlready | undef
     },
     run: () =>
       run().catch((error: unknown) => {
-        // No agent's doing, and still no reason to have the thread wait for ever
-        if (held()) transact(() => changeTurn(id, endedAs({ outcome: 'failed', error: errorMessage(error) })));
+        // No agent's doing, and still no reason to have the thread wait for ever, or to leave the user without a word
+        if (held()) settleTurn(turnById(id)!, { outcome: 'failed', error: errorMessage(error) });
         throw error;
       }),
   };
