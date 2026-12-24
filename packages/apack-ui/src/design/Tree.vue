@@ -62,7 +62,7 @@ const props = withDefaults(
     expanded?: readonly string[];
     /** The ids of what is selected; left out, the tree keeps them itself */
     selection?: readonly string[];
-    /** Lets several be selected: with Cmd or Ctrl one more, with Shift all up to it, with Cmd+A everything */
+    /** Lets several be selected: with Cmd or Ctrl one more, with Shift all up to it, with Cmd+A everything. Escape and a press beside the rows let go of them */
     multiple?: boolean;
     /** The id whose name is being edited, or `null`; left out, the tree keeps it itself */
     renaming?: string | null;
@@ -117,7 +117,7 @@ const emit = defineEmits<{
   'load': [node: TreeNode<T>];
   /** Pressed, or Enter or Space on it */
   'open': [node: TreeNode<T>];
-  /** Pressed twice: what the first press showed is to stay */
+  /** Pressed twice, or Enter or Space on what is open already (`isCurrent`): what the first press showed is to stay */
   'keep': [node: TreeNode<T>];
   'rename': [node: TreeNode<T>, name: string];
   /** Editing its name has ended, whether or not `rename` came first */
@@ -168,7 +168,7 @@ const ids = computed(() => rows.value.map((row) => row.node.id));
 // Where the keys are, which the selection usually is too
 const active = ref<string>();
 const activeIndex = computed(() => (active.value === undefined ? -1 : ids.value.indexOf(active.value)));
-/** Where a selection made with Shift starts: what was chosen last, or with nothing chosen where the keys were */
+/** Where a selection made with Shift starts */
 let anchor: string | undefined;
 
 // A row the keys are on can go: deleted, renamed to another id, in a branch that closes. They go on from where it was
@@ -198,9 +198,11 @@ function toggle(id: string) {
 }
 
 function selectUpTo(id: string, keysWereOn: string | undefined) {
-  anchor ??= keysWereOn ?? id;
+  // What was taken out since is not where it starts: that is what was chosen last, or with nothing chosen where the keys were
+  if (anchor === undefined || !selected.value.has(anchor)) anchor = selectedIds.value.at(-1) ?? keysWereOn;
+  if (anchor === undefined || !ids.value.includes(anchor)) anchor = id;
   const [from, to] = [ids.value.indexOf(anchor), ids.value.indexOf(id)].sort((a, b) => a - b);
-  select(ids.value.slice(Math.max(from, 0), to + 1));
+  select(ids.value.slice(from, to + 1));
 }
 
 function selectOnly(id: string) {
@@ -223,6 +225,7 @@ function rowOf(event: Event) {
 }
 
 function press(event: MouseEvent) {
+  if (event.target === tree.value && props.multiple && selectedIds.value.length > 0) return select([]);
   const row = rowOf(event);
   if (!row) return;
   const { node, isBranch, isOpen } = row;
@@ -295,10 +298,15 @@ function act(event: KeyboardEvent, at: number, row: (typeof rows.value)[number] 
     else if (row.node.children?.length) walkTo(row.node.children[0].id);
   } else if (key === 'ArrowLeft' && row.isOpen) setOpen(row.node, false);
   else if (key === 'ArrowLeft') walkTo(row.parent?.id);
-  else if (key === 'Enter' && isModified && props.multiple) toggle(row.node.id);
-  else if ((key === 'F2' || (key === 'Enter' && props.enterRenames)) && isAmong(props.renamable, row.node)) renamingId.value = row.node.id;
-  else if (key === 'Enter' || (key === ' ' && !isModified)) open(row.node, row.isBranch, row.isOpen);
-  else if (key === 'Delete' || key === 'Backspace') emit('remove', acted(row.node));
+  else if (key === 'Enter' && isModified && props.multiple) {
+    // Held down, it would take the row in and out
+    if (!event.repeat) toggle(row.node.id);
+  } else if ((key === 'F2' || (key === 'Enter' && props.enterRenames)) && isAmong(props.renamable, row.node))
+    renamingId.value = row.node.id;
+  else if (key === 'Enter' || (key === ' ' && !isModified)) {
+    open(row.node, row.isBranch, row.isOpen);
+    if (row.node.isCurrent) emit('keep', row.node);
+  } else if (key === 'Delete' || key === 'Backspace') emit('remove', acted(row.node));
   else if (key === 'ContextMenu' || (key === 'F10' && event.shiftKey)) return openMenu(at);
   else if (key.length === 1 && !isModified) goToTyped(key.toLowerCase());
   else return false;
