@@ -1,4 +1,4 @@
-# Migrations (`@apackdev/host/migrations`)
+# Migrations (`packages/host/src/migrations`)
 
 Versioned migrations represent deliberate future data changes. Normal settings writes and imports use
 the current contract: do not add aliases, fallback readers or invalid-value exemptions for older ones. Developer backup conversion, if needed, is a separately

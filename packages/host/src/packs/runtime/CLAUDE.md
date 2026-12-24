@@ -105,7 +105,7 @@ The `catalog` view of `host/packs` shows each window the packs that run (`runnin
 8. startPacks(registry, stopPack)  — start.ts; services.appData.reset() runs it too, after the shutdown hooks:
    onInit hooks                    — each pack's, a unit of its own; a pack whose onInit throws is
                                      stopped here (teardownPack), with why as its load problem, and the rest go on
-   runAppMigrations()              — every pack's migrations of the `app` line, against the app version (@apackdev/host/migrations); if one fails, nothing below runs
+   runAppMigrations()              — every pack's migrations of the `app` line, against the app version (packages/host/src/migrations); if one fails, nothing below runs
    runPackMigrations()             — those of the `pack` line, each against its pack's version; a pack of which one fails
                                      is stopped here in the same way
    applyPacks()                    — each pack's compiled content, unless it is what was last applied

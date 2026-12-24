@@ -1,7 +1,7 @@
 /**
  * The window's own migrations: what a window keeps in its storage, moved forward when the app it belongs to is
  * newer than the data. They run before the shell is created, since the shell reads those keys as it starts, and
- * they are the frontend counterpart of the app's migrations (`@apackdev/host/migrations`) — separate versioned
+ * they are the frontend counterpart of the app's migrations (`packages/host/src/migrations`) — separate versioned
  * files, listed here, run in version order, each idempotent because a window may run them again.
  *
  * The storage arrives as `WindowStorage` (a window passes its `localStorage`), so this decides what moves and the

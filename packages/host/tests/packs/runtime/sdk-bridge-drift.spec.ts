@@ -29,14 +29,6 @@ const UNBRIDGED_BY_POLICY = new Map<string, string>([
   // The app's settings store: one row with one writer, reached by packs through `services.settings`. A pack
   // loading the store would be a second writer, past the checks and the listeners the first one tells.
   ['@apackdev/host/settings', 'host-only — packs reach the settings through services.settings, which is the one writer'],
-  // The key vault: the OS credential store, or a file when there is none. A value reaches the backend only as an
-  // argument of what `host/secrets` is asked, which nothing logs, so a pack that could open the vault would
-  // read every key the user has stored. Published as a subpath so the api's spec can mock it by specifier
-  // rather than by a path into this package's src/ (`internal-repo-checks/tests/spec-placement.tree.spec.ts`).
-  ['@apackdev/host/secrets/vault', 'host-only — a pack that could open the vault would read every stored key'],
-  // A 0600 atomic write. A pack has Node's own file functions for the files it works on; this one writes the app's own
-  // private records — the API's token, the secrets store, the dev session — and a pack has no business in those.
-  ['@apackdev/host/private-file', "host-only — it writes the app's own private records, not a pack's files"],
   // The dev session file: what a launcher publishes so something can attach to the app it holds, including
   // the debug port. Only a launcher writes one and only a driver reads one, and a pack is neither; a pack
   // that could read it would have the port that controls the renderer.
@@ -87,8 +79,6 @@ const UNBRIDGED_BY_POLICY = new Map<string, string>([
     '@apackdev/host/views',
     'host-only — the API and the harness run views for windows; a feature has them (`views`) and a window follows them (`useFeature`)',
   ],
-  // The app's migrations runners: the API's boot and a reset of the app's data run them; packs declare migrations, never run them
-  ['@apackdev/host/migrations', 'the app migrations runners, run by the host'],
   // The app's own state (AppState): the host alone reads and writes it; packs learn of onboarding through services.onboarding
   ['@apackdev/host/app-state', "the app's state, read and written only by the host"],
   // The bus core: the API composes its bus from it, and the pack test harness runs it; packs don't require it
