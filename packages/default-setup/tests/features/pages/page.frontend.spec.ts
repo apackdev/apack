@@ -21,6 +21,7 @@ import {
   choose,
   click,
   drag,
+  dropFiles,
   names,
   openMenu,
   openWindow,
@@ -253,6 +254,18 @@ describe('the tree', () => {
     await expect.poll(() => titleField().value).toBe('Garden');
     expect(stored(query('Document').ids()[0])!.content).toBe('# To do\n\nPaint');
     await expect.poll(() => prompts.notices).toMatchObject([{ title: 'Only Markdown and text files become pages', text: '1 left out' }]);
+  });
+
+  it('makes pages of the files that are dropped in the tree, between two rows or in one of them', async () => {
+    const { run } = await openWindow();
+    for (const title of ['Home', 'Plans']) await answerOf(run.add({ page: { title } }));
+    await expect.poll(() => names()).toEqual(['Home', 'Plans']);
+    dropFiles([new File(['Milk'], 'Shopping.md'), new File([''], 'Taxes.txt')], rowOf('Plans'), 0.1);
+    await expect.poll(drawn).toBe('Home Shopping Taxes Plans');
+    await expect.poll(() => titleField().value, { message: 'the first of them is open' }).toBe('Shopping');
+    await expect.poll(() => names()).toEqual(['Home', 'Shopping', 'Taxes', 'Plans']);
+    dropFiles([new File([''], 'Garden.md')], rowOf('Home'), 0.5);
+    await expect.poll(drawn).toBe('Home(Garden) Shopping Taxes Plans');
   });
 });
 

@@ -82,6 +82,15 @@ export async function choose(from: HTMLElement, ...labels: string[]): Promise<vo
   }
 }
 
+/** Drops files from outside the app on a row, this far down it: 0 is its top, 1 its bottom */
+export function dropFiles(files: File[], onto: HTMLElement, part: number): void {
+  onto.getBoundingClientRect = () => new DOMRect(0, 0, 100, 20);
+  for (const type of ['dragover', 'drop']) {
+    const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientY: part * 20 });
+    onto.dispatchEvent(Object.assign(event, { dataTransfer: { types: ['Files'], files } }));
+  }
+}
+
 /** Drags a row, with all that is chosen beside it, and lets go in the middle of another */
 export function drag(from: HTMLElement, onto: HTMLElement): void {
   const dataTransfer = { types: [], files: [], setDragImage: () => {} };
