@@ -2,14 +2,14 @@
   <SettingsPage v-bind="$props">
     <SettingsForm :target="APP" :fields="['appearance', 'attention']" />
 
-    <Section title="Toolbar" help="Choose what’s in the toolbar."><ToolbarSurfaces /></Section>
+    <Section title="Toolbar" help="Choose what's in the toolbar."><ToolbarSurfaces /></Section>
 
     <Section title="Pack content"><PackContentImport /></Section>
 
     <Section title="On this device">
       <ActionRow
         label="App cache"
-        help="Window layouts, what was open, and your recent messages for the Up arrow key. Clearing it doesn’t delete your data."
+        help="Window layouts, what was open, and your recent messages for the Up arrow key. Clearing it doesn't delete your data."
       >
         <Button :icon="Trash2" @click="clearCache">Clear cache…</Button>
       </ActionRow>
@@ -45,7 +45,7 @@ async function clearCache() {
     localStorage.clear();
     notify({ kind: 'success', title: 'App cache cleared', text: 'Restart apack for this to take effect.' });
   } catch (error) {
-    notify({ kind: 'error', title: 'Couldn’t clear the app cache', text: errorMessage(error) });
+    notify({ kind: 'error', title: "Couldn't clear the app cache", text: errorMessage(error) });
   }
 }
 </script>

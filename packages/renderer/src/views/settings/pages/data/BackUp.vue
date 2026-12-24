@@ -1,7 +1,7 @@
 <template>
   <Section
     title="Back up"
-    help="Saves a copy of your content, settings, images and files in a new folder. API keys and installed packs aren’t included."
+    help="Saves a copy of your content, settings, images and files in a new folder. API keys and installed packs aren't included."
   >
     <form class="flex min-w-0 flex-col gap-4" @submit.prevent="emit('backUp')">
       <FolderField
@@ -14,7 +14,7 @@
         ref="nameField"
         v-model="name"
         label="Name"
-        hint="The name of the backup’s folder. Leave empty to use the date and time."
+        hint="The name of the backup's folder. Leave empty to use the date and time."
         :error="refusal?.field === 'name' ? refusal.message : undefined"
       />
       <Checkbox v-model="withRunHistory" label="Include flow run history" />

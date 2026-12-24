@@ -48,7 +48,7 @@ const click = async (role: string, name: string) => {
 const imported = () => askPacks.mock.calls.filter(([name]) => name === 'importContent').map(([, args]) => args);
 
 it('brings in all there is unless the person says otherwise', async () => {
-  expect(document.body.textContent).toContain('Can’t be imported: Timers');
+  expect(document.body.textContent).toContain("Can't be imported: Timers");
   await click('button', 'Import 3 items');
   expect(imported()).toEqual([
     {

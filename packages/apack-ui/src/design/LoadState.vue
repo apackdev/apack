@@ -1,13 +1,13 @@
 <template>
   <div v-if="!isThere" class="flex size-full flex-col items-center justify-center">
-    <EmptyState v-if="failed" role="alert" :icon="CircleAlert" :title="`Couldn’t load ${what}`" :text="failed.error">
+    <EmptyState v-if="failed" role="alert" :icon="CircleAlert" :title="`Couldn't load ${what}`" :text="failed.error">
       <Button v-if="canTryAgain" @click="tryAgain">Try again</Button>
       <slot />
     </EmptyState>
     <Spinner v-else size="lg" :label="`Loading ${what}`" class="late my-10 text-fg-subtle" />
   </div>
   <Banner v-else-if="failed" tone="danger" :inset="inset" :class="inset && 'mb-2'">
-    Couldn’t load {{ what }} again: {{ failed.error }}
+    Couldn't load {{ what }} again: {{ failed.error }}
     <template v-if="canTryAgain" #actions><Button size="sm" @click="tryAgain">Try again</Button></template>
   </Banner>
 </template>

@@ -44,7 +44,7 @@ const emit = defineEmits<{ close: [] }>();
 
 const description = computed(() =>
   props.replaces
-    ? `Your version must have the same ID, “${props.replaces.id}”. It replaces the installed files, and from then on you update the pack yourself. The pack’s data and settings are kept.`
+    ? `Your version must have the same ID, “${props.replaces.id}”. It replaces the installed files, and from then on you update the pack yourself. The pack's data and settings are kept.`
     : 'Packs have the same access to your files and accounts as you do. Only install packs from publishers you trust.',
 );
 
@@ -70,11 +70,11 @@ async function submit() {
   isWorking.value = true;
   const isDone = replaces
     ? await attempt(
-        `Couldn’t replace ${replaces.name}`,
+        `Couldn't replace ${replaces.name}`,
         () => changePack(replaces.id, 'Replacing', 'replace', { packId: replaces.id, ...from }),
         `${replaces.name} was replaced`,
       )
-    : await attempt(`Couldn’t install ${packSlug}`, () => changePack(packSlug, 'Installing', 'install', from), `${packSlug} was installed`);
+    : await attempt(`Couldn't install ${packSlug}`, () => changePack(packSlug, 'Installing', 'install', from), `${packSlug} was installed`);
   isWorking.value = false;
   if (isDone) emit('close');
 }

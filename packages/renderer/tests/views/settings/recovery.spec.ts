@@ -75,7 +75,7 @@ it('offers only to reset everything when what is stored is no settings at all', 
   await render({ ...invalid, problems: [{ path: [], message: 'Malformed document' }] });
   expect([...document.querySelectorAll('button')].map((button) => button.textContent?.trim())).toEqual(['Reset all settings…']);
   await click('button', 'Reset all settings…');
-  expect(prompts.confirmations[0].text).toContain('packs that aren’t available');
+  expect(prompts.confirmations[0].text).toContain("packs that aren't available");
   expect(io.recover.mock.calls).toEqual([[{ version: invalid.version, reset: 'all' }]]);
 });
 

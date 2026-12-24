@@ -162,7 +162,7 @@ watch(
 
 const isLooking = computed(() => answers.value.some((answer) => answer.isLooking));
 const problems = computed(() =>
-  answers.value.flatMap(({ source, failed }) => (failed === undefined ? [] : [`Couldn’t search ${source.label}: ${failed}`])),
+  answers.value.flatMap(({ source, failed }) => (failed === undefined ? [] : [`Couldn't search ${source.label}: ${failed}`])),
 );
 const openedAt = Date.now();
 const weight = (key: string) => weightOf(props.uses, key, openedAt);

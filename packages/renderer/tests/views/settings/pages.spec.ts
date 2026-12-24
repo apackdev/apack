@@ -97,7 +97,7 @@ it('says why there are no settings while the backend is away', async () => {
   settingsWindow.disconnect();
   await settle();
   const said = document.querySelector('[role=alert]')!;
-  expect(said.textContent).toMatch(/Couldn’t load the settings.*isn’t connected/);
+  expect(said.textContent).toMatch(/Couldn't load the settings.*isn't connected/);
   expect(said.querySelector('button')).toBeNull();
 });
 

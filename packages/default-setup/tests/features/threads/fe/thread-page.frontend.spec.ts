@@ -125,7 +125,7 @@ describe('the page of a thread', () => {
       throw new Error('The disk is full');
     });
     await writeIn(input('Name'), 'Release');
-    await settles(() => expect(alert()).toMatch(/Couldn’t save the thread.*The disk is full/));
+    await settles(() => expect(alert()).toMatch(/Couldn't save the thread.*The disk is full/));
     expect(input('Name').value).toBe('Release');
 
     vi.restoreAllMocks();

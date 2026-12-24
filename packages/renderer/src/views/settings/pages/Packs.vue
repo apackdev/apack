@@ -40,7 +40,7 @@
     </Section>
     <ul v-if="sourceProblems.length" class="flex flex-col gap-1 text-xs text-warning">
       <li v-for="{ id, message } in sourceProblems" :key="`${id} ${message}`" class="break-words">
-        The version of {{ id }} that comes with apack can’t be used: {{ message }}
+        The version of {{ id }} that comes with apack can't be used: {{ message }}
       </li>
     </ul>
 
@@ -88,7 +88,7 @@ const { problem, attempt } = useAttempts();
 
 const putBack = ({ id: packId, name, sourceRevision }: AppPackSourceSummary) =>
   attempt(
-    `Couldn’t install ${name}`,
+    `Couldn't install ${name}`,
     () => changePack(packId, 'Installing', 'restore', { packId, sourceRevision }),
     `${name} was installed`,
   );
@@ -98,7 +98,7 @@ const hasChecked = ref(false);
 async function checkForUpdates() {
   hasChecked.value = false;
   isChecking.value = true;
-  hasChecked.value = await attempt('Couldn’t check for updates', () => askPacks('checkForUpdates', {}));
+  hasChecked.value = await attempt("Couldn't check for updates", () => askPacks('checkForUpdates', {}));
   isChecking.value = false;
 }
 /** What the check found, as the list says it from then on */
@@ -106,6 +106,6 @@ const checked = computed(() => {
   if (!hasChecked.value) return '';
   const updates = packs.value.filter(({ appUpdate, availableVersion }) => appUpdate || availableVersion).length;
   if (updates > 0) return `${formatCount(updates, 'update')} available`;
-  return packs.value.some(({ updateCheckError }) => updateCheckError) ? 'Couldn’t check every pack' : 'All packs are up to date';
+  return packs.value.some(({ updateCheckError }) => updateCheckError) ? "Couldn't check every pack" : 'All packs are up to date';
 });
 </script>

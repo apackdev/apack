@@ -72,14 +72,14 @@ it('has the quote where nothing was said, and not while that is still to be read
 
   const onReadAgain = vi.fn();
   const failed = await conversation(undefined, [], { failure: 'The data is being replaced', onReadAgain });
-  expect(document.querySelector('[role=alert]')?.textContent).toMatch(/Couldn’t load the messages.*The data is being replaced/);
+  expect(document.querySelector('[role=alert]')?.textContent).toMatch(/Couldn't load the messages.*The data is being replaced/);
   expect(failed.text()).not.toContain('Say something');
   document.querySelector<HTMLButtonElement>('[role=alert] button')!.click();
   expect(onReadAgain).toHaveBeenCalledOnce();
   unmountAll();
 
   expect((await conversation(undefined, [ASKED], { failure: 'The data is being replaced' })).text()).toContain('Look at the tides');
-  expect(document.querySelector('[role=alert]')?.textContent).toContain('Couldn’t load the messages again: The data is being replaced');
+  expect(document.querySelector('[role=alert]')?.textContent).toContain("Couldn't load the messages again: The data is being replaced");
 });
 
 it('leaves out what a summary stands for', async () => {

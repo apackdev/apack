@@ -245,7 +245,7 @@ describe('a file', () => {
     expect(page()).toContain('Loading locked.ts');
     await h.latestAsk('readFile').refuse('Permission denied', { kind: 'file', code: 'PERMISSION_DENIED' });
     await settle();
-    expect(said()).toContain('Couldn’t load locked.ts');
+    expect(said()).toContain("Couldn't load locked.ts");
     expect(said()).toContain('Permission denied');
 
     button('Try again').click();

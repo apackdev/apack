@@ -8,7 +8,7 @@
       </template>
       <template v-else>
         <p class="text-sm text-fg-muted">
-          Some saved settings aren’t valid for this version of apack or its packs. Reset them to their defaults to continue.
+          Some saved settings aren't valid for this version of apack or its packs. Reset them to their defaults to continue.
         </p>
         <ul class="w-full divide-y divide-line rounded-lg border border-line text-sm">
           <li v-for="(problem, index) in recovery.problems" :key="index" class="break-words px-4 py-2 text-fg-muted">
@@ -27,7 +27,7 @@
             @update:model-value="(isChosen) => choose(nameOf(target), isChosen)"
           />
         </fieldset>
-        <p v-else class="text-sm text-fg-muted">The saved settings can’t be read, so all of them have to be reset.</p>
+        <p v-else class="text-sm text-fg-muted">The saved settings can't be read, so all of them have to be reset.</p>
         <div class="flex flex-wrap gap-2">
           <Button v-if="hasGroups" variant="solid" tone="danger" :disabled="!chosen.length || isBusy" @click="resetChosen">
             Reset selected settings…
@@ -93,13 +93,13 @@ const resetChosen = () =>
     groups.value.filter((target) => chosen.value.includes(nameOf(target))).map((target) => toRaw(target)),
     {
       title: 'Reset the selected settings?',
-      text: `These go back to their defaults: ${chosen.value.join(', ')}. All other settings are kept. This can’t be undone.`,
+      text: `These go back to their defaults: ${chosen.value.join(', ')}. All other settings are kept. This can't be undone.`,
     },
   );
 const resetAll = () =>
   reset('all', {
     title: 'Reset all settings?',
-    text: 'This includes settings of packs that aren’t available right now. This can’t be undone.',
+    text: "This includes settings of packs that aren't available right now. This can't be undone.",
   });
 
 async function restart() {

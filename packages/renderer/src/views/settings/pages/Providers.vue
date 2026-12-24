@@ -68,7 +68,7 @@ const PROTECTION: Record<SecretsProtection, (backend: string) => string> = {
   'os-keystore': (backend) => `Keys are encrypted. The encryption key is stored in ${backend}.`,
   'unprotected': () =>
     'Keys are encrypted, but the encryption key is stored in a file on this computer. Anyone who can read your files can use it.',
-  'unavailable': (backend) => `${backend} isn’t available on this computer, so keys can’t be stored securely.`,
+  'unavailable': (backend) => `${backend} isn't available on this computer, so keys can't be stored securely.`,
 };
 
 const { state } = useHostState('settings');
@@ -112,7 +112,7 @@ async function attempt(what: string, change: () => Promise<unknown>) {
   try {
     await change();
   } catch (error) {
-    notify({ kind: 'error', title: `Couldn’t ${what}`, text: errorMessage(error) });
+    notify({ kind: 'error', title: `Couldn't ${what}`, text: errorMessage(error) });
   }
 }
 
@@ -126,7 +126,7 @@ async function rename(key: SecretMetadata) {
 }
 
 async function remove(key: SecretMetadata) {
-  const sure = await confirm({ title: `Delete the key “${key.label}”?`, text: 'This can’t be undone.', action: 'Delete', danger: true });
+  const sure = await confirm({ title: `Delete the key “${key.label}”?`, text: "This can't be undone.", action: 'Delete', danger: true });
   if (sure) await attempt(`delete “${key.label}”`, () => changeSecrets('delete', { id: key.id }));
 }
 </script>

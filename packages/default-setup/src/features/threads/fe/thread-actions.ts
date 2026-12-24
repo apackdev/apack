@@ -36,7 +36,7 @@ export async function archive(threads: readonly Thread[], isAsked: boolean): Pro
   if (isKept('archive', threads)) return false;
   const question = {
     title: `Archive ${named(threads)}?`,
-    text: `${threads.length === 1 ? 'It’s' : 'They’re'} hidden from your lists until you unarchive ${threads.length === 1 ? 'it' : 'them'}.`,
+    text: `${threads.length === 1 ? "It's" : "They're"} hidden from your lists until you unarchive ${threads.length === 1 ? 'it' : 'them'}.`,
     action: 'Archive',
   };
   if (isAsked && !(await confirm(question))) return false;
@@ -49,7 +49,7 @@ export const bringBack = (threads: readonly Thread[]): Promise<boolean> =>
 /** Deletes them, once the person is sure */
 export async function remove(threads: readonly Thread[]): Promise<boolean> {
   if (isKept('delete', threads)) return false;
-  const text = `${threads.length === 1 ? 'Its' : 'Their'} messages and artifacts are deleted too. This can’t be undone.`;
+  const text = `${threads.length === 1 ? 'Its' : 'Their'} messages and artifacts are deleted too. This can't be undone.`;
   if (!(await confirm({ title: `Delete ${named(threads)}?`, text, action: 'Delete', danger: true }))) return false;
   return told('delete', threads, ask('threads', 'delete', { ids: idsOf(threads) }));
 }
@@ -84,7 +84,7 @@ const update = (what: string, threads: readonly Thread[], changes: Partial<Threa
   told(what, threads, ...threads.map(({ id }) => change(id, changes)));
 
 export function tellFailure(what: string, threads: readonly Thread[], { message }: { message: string }): void {
-  notify({ kind: 'error', title: `Couldn’t ${what} ${named(threads)}`, text: message });
+  notify({ kind: 'error', title: `Couldn't ${what} ${named(threads)}`, text: message });
 }
 
 /** Answers whether all of it was done, and says so where it wasn't */

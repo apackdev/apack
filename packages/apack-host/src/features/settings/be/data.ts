@@ -13,7 +13,7 @@ function folderAt(written: string): string | undefined {
   const folder = written.trim().replace(/^~(?=$|[/\\])/, () => os.homedir());
   return path.isAbsolute(folder) ? folder : undefined;
 }
-const NO_FOLDER = 'Enter the folder’s full path.';
+const NO_FOLDER = "Enter the folder's full path.";
 
 type Refuse = CommandScope['refuse'];
 

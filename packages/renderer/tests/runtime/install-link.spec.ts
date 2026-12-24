@@ -26,14 +26,14 @@ describe('what a link may ask for', () => {
   });
 
   it.each([
-    ['no pack', {}, 'doesn’t name a pack'],
-    ['a checksum that is none', { pack: 'acme/memos', sha256: 'abc' }, 'isn’t valid'],
+    ['no pack', {}, "doesn't name a pack"],
+    ['a checksum that is none', { pack: 'acme/memos', sha256: 'abc' }, "isn't valid"],
     ['a folder', { pack: '/packs/memos', sourceKind: 'local' }, '“local”'],
-    ['a folder that it calls a repository', { pack: '../memos/x' }, 'isn’t a GitHub repository'],
+    ['a folder that it calls a repository', { pack: '../memos/x' }, "isn't a GitHub repository"],
     ['plain http', { pack: 'http://example.com/memos.tgz', sha256: HASH }, 'must start with https'],
     ['another protocol', { pack: 'file:///packs/memos.tgz', sourceKind: 'url', sha256: HASH }, 'must start with https'],
-    ['an address without a checksum', { pack: 'https://example.com/memos.tgz' }, 'doesn’t include the pack’s checksum'],
-    ['a name that is no repository', { pack: 'memos' }, 'isn’t a GitHub repository'],
+    ['an address without a checksum', { pack: 'https://example.com/memos.tgz' }, "doesn't include the pack's checksum"],
+    ['a name that is no repository', { pack: 'memos' }, "isn't a GitHub repository"],
   ])('is not %s', (_what, params, problem) => {
     expect(readInstallLink(params as Record<string, string>)).toEqual({ problem: expect.stringContaining(problem) });
   });
@@ -108,8 +108,8 @@ describe('what a window does with one', () => {
     void installFromLink({ pack: 'memos' });
     await settle();
     expect(prompts.notices).toEqual([
-      { kind: 'error', title: 'Couldn’t install memos', text: 'no release has a build' },
-      { kind: 'error', title: 'Couldn’t install the pack from the link', text: '“memos” isn’t a GitHub repository (owner/repo).' },
+      { kind: 'error', title: "Couldn't install memos", text: 'no release has a build' },
+      { kind: 'error', title: "Couldn't install the pack from the link", text: "“memos” isn't a GitHub repository (owner/repo)." },
     ]);
     expect(prompts.confirmations).toHaveLength(1);
   });

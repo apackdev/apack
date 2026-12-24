@@ -130,13 +130,13 @@ describe('what is said of a pack', () => {
 
   it('has why it doesn’t run, without opening it', async () => {
     await show([pack({ loadProblem: 'its snapshot is format 2' })]);
-    expect(said()).toContain('This pack isn’t running: its snapshot is format 2');
+    expect(said()).toContain("This pack isn't running: its snapshot is format 2");
   });
 
   it('names one whose build can’t be read by what there is', async () => {
     await show([pack({ name: 'memo-pack', manifest: undefined, loadProblem: 'its build can’t be read' })]);
     await click('button', 'memo-pack');
-    expect(said('memo-pack')).toContain('Couldn’t be read');
+    expect(said('memo-pack')).toContain("Couldn't be read");
     expect(said('memo-pack')).not.toContain('undefined');
   });
 
@@ -157,7 +157,7 @@ it('keeps the list when it can’t be loaded again, and says so over it', async 
   await show([pack()]);
   settingsWindow.backend.show('host/packs list', { ok: false, error: 'the list is broken', commit: 0 });
   await arrived();
-  expect(alerts()).toEqual([expect.stringContaining('Couldn’t load the packs again: the list is broken')]);
+  expect(alerts()).toEqual([expect.stringContaining("Couldn't load the packs again: the list is broken")]);
   expect(said()).toContain('1.0.0');
 });
 
@@ -165,7 +165,7 @@ it('says that they are on their way, why they could not be loaded, or that there
   expect(document.body.textContent).toContain('Loading the packs');
   settingsWindow.backend.show('host/packs list', { ok: false, error: 'the list is broken', commit: 0 });
   await arrived();
-  expect(alerts()).toEqual([expect.stringMatching(/Couldn’t load the packs.*the list is broken/)]);
+  expect(alerts()).toEqual([expect.stringMatching(/Couldn't load the packs.*the list is broken/)]);
   await show([]);
   expect(alerts()).toEqual([]);
   expect(document.body.textContent).toContain('No packs installed');
@@ -191,17 +191,17 @@ describe('what a pack changed that the user had changed too', () => {
     await show([pack({ contentOffers: [update, removed], contentKept: [kept] })]);
     await click('button', 'Memos');
     expect(text(byRole('group', update.label))).toContain('You changed actionFn. Memos 1.0.0 comes with a different version');
-    expect(buttons(update.label)).toEqual(['Use the pack’s version', 'Keep mine']);
+    expect(buttons(update.label)).toEqual(["Use the pack's version", 'Keep mine']);
     expect(text(byRole('group', removed.label))).toContain('Memos no longer includes this item');
     expect(buttons(removed.label)).toEqual(['Keep mine', 'Delete']);
 
-    await click('button', 'Use the pack’s version', update.label);
+    await click('button', "Use the pack's version", update.label);
     await answer();
     await click('button', 'Keep mine', update.label);
     await answer();
     await click('button', 'Delete', removed.label);
     await answer();
-    await click('button', `Use the pack’s version of ${kept.label}`);
+    await click('button', `Use the pack's version of ${kept.label}`);
     const of = (key: string) => ({ packId: 'memo-pack', key });
     expect(asked()).toEqual([
       ['restoreContentItem', of('a')],
@@ -217,7 +217,7 @@ describe('what a pack changed that the user had changed too', () => {
     inside(update.label, 'Keep mine').focus();
     await click('button', 'Keep mine', update.label);
     await answer(refused('the item is being written'));
-    expect(alerts()).toEqual(['Couldn’t keep your version of Action “Echo”: the item is being written']);
+    expect(alerts()).toEqual(["Couldn't keep your version of Action “Echo”: the item is being written"]);
 
     inside(update.label, 'Keep mine').focus();
     await click('button', 'Keep mine', update.label);
@@ -245,8 +245,8 @@ it('has how many of its pages are deleted, and brings them back', async () => {
 
   await click('button', 'Restore them');
   expect(asked()).toEqual([['restoreShipped', { pack: 'memo-pack' }]]);
-  await answer(refused('they can’t be read'));
-  expect(alerts()).toEqual(['Couldn’t restore the pages of Memos: they can’t be read']);
+  await answer(refused("they can't be read"));
+  expect(alerts()).toEqual(["Couldn't restore the pages of Memos: they can't be read"]);
 
   await click('button', 'Restore them');
   await answer();
@@ -268,7 +268,7 @@ describe('turning a pack off and on', () => {
 
     await answer(refused('Timer is needed'));
     expect(isOn('Timer')).toBe(true);
-    expect(alerts()).toEqual(['Couldn’t turn Timer off: Timer is needed']);
+    expect(alerts()).toEqual(["Couldn't turn Timer off: Timer is needed"]);
     await show([pack({ enabled: false }), timer]);
     await answer(DONE, 0);
     expect(isOn()).toBe(false);
@@ -288,7 +288,7 @@ describe('moving a pack to another version', () => {
     await click('button', 'Update to 1.2.0');
     expect(asked()).toEqual([['update', { packId: 'memo-pack' }]]);
     await answer(refused('GitHub answered 403'));
-    expect(alerts()).toEqual(['Couldn’t update Memos: GitHub answered 403']);
+    expect(alerts()).toEqual(["Couldn't update Memos: GitHub answered 403"]);
     expect(byRole('button', 'Update to 1.2.0')).toBeDefined();
   });
 
@@ -345,12 +345,12 @@ it('lists what comes with the app and isn’t installed apart, to be put back or
   });
   const missing = byRole('heading', 'Not installed').closest('section')!;
   expect([...missing.querySelectorAll('[role="group"]')].map((row) => row.getAttribute('aria-label'))).toEqual(['Timer']);
-  expect(document.body.textContent).toContain('The version of other-pack that comes with apack can’t be used: two folders hold it');
+  expect(document.body.textContent).toContain("The version of other-pack that comes with apack can't be used: two folders hold it");
 
   await click('button', 'Install', 'Timer');
   expect(asked()).toEqual([['restore', { packId: 'timer-pack', sourceRevision: 'timer-pack now' }]]);
   await answer(refused('it changed'));
-  expect(alerts()).toEqual(['Couldn’t install Timer: it changed']);
+  expect(alerts()).toEqual(["Couldn't install Timer: it changed"]);
   await choose('Timer', 'Replace with your own…');
   expect(byRole('dialog', 'Replace Timer')).toBeDefined();
 });
@@ -410,7 +410,7 @@ describe('installing a pack', () => {
     expect(document.body.textContent).not.toContain('Installing acme/memos…');
     expect([...packChanges]).toEqual([]);
     expect(settingsWindow.prompts.notices).toEqual([
-      { kind: 'error', title: 'Couldn’t install acme/memos', text: 'no release has a build' },
+      { kind: 'error', title: "Couldn't install acme/memos", text: 'no release has a build' },
     ]);
   });
 });
@@ -426,10 +426,10 @@ it('says what a check for updates found', async () => {
   await show([pack(), timer]);
   expect(await check([pack(), timer])).toBe('All packs are up to date');
   expect(await check([pack({ availableVersion: '1.2.0' }), timer])).toBe('1 update available');
-  expect(await check([pack({ updateCheckError: 'GitHub answered 403' }), timer])).toBe('Couldn’t check every pack');
+  expect(await check([pack({ updateCheckError: 'GitHub answered 403' }), timer])).toBe("Couldn't check every pack");
   await click('button', 'Memos');
   expect(said()).toContain('GitHub answered 403');
   await click('button', 'Check for updates');
   await answer(refused('there is no connection'));
-  expect(alerts()).toEqual(['Couldn’t check for updates: there is no connection']);
+  expect(alerts()).toEqual(["Couldn't check for updates: there is no connection"]);
 });

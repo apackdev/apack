@@ -114,7 +114,7 @@ describe('the folder a person wrote', () => {
   });
 
   it.each(['', '   ', 'Backups', './Backups', '~someone/Backups'])('%j is none', async (written) => {
-    const refused = { ok: false, failure: { kind: 'folder', message: 'Enter the folder’s full path.' } };
+    const refused = { ok: false, failure: { kind: 'folder', message: "Enter the folder's full path." } };
     expect(await host.ask('settings', 'exportBackup', { folder: written })).toEqual(refused);
     expect(await host.ask('settings', 'importBackup', { folder: written })).toEqual(refused);
     expect(await backupIn(written)).toBeNull();

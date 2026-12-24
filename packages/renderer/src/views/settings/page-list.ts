@@ -77,7 +77,7 @@ const APP_PAGES: Record<Exclude<AppSettingsPage, 'packs'>, Omit<SettingsPageEntr
   },
   shortcuts: {
     title: 'Shortcuts',
-    description: 'Every command and its shortcut. A view’s own shortcuts work only while it’s open.',
+    description: "Every command and its shortcut. A view's own shortcuts work only while it's open.",
     icon: Keyboard,
     page: Shortcuts,
     words: 'keyboard hotkeys keybindings',
@@ -132,7 +132,7 @@ const appPages = Object.entries(APP_PAGES).map(([id, entry]) => ({ id, ...entry 
 const installedPacks: SettingsPageEntry = {
   id: 'packs' satisfies AppSettingsPage,
   title: 'Installed packs',
-  description: 'The packs that provide apack’s features, including those you add.',
+  description: "The packs that provide apack's features, including those you add.",
   icon: Blocks,
   page: Packs,
   words: 'install update replace remove restore turn off github features',

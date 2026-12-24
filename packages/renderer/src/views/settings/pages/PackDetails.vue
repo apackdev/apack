@@ -19,7 +19,7 @@
           }}
         </p>
         <div class="mt-2 flex flex-wrap items-center gap-1">
-          <Button v-if="offer.kind === 'update'" size="sm" :disabled="isDeciding" @click="take(offer)">Use the pack’s version</Button>
+          <Button v-if="offer.kind === 'update'" size="sm" :disabled="isDeciding" @click="take(offer)">Use the pack's version</Button>
           <Button size="sm" :disabled="isDeciding" @click="keep(offer)">Keep mine</Button>
           <Button v-if="offer.kind === 'removed'" size="sm" variant="ghost" tone="danger" :disabled="isDeciding" @click="discard(offer)">
             Delete
@@ -36,11 +36,11 @@
           <Button
             size="sm"
             variant="ghost"
-            :aria-label="`Use the pack’s version of ${kept.label}`"
+            :aria-label="`Use the pack's version of ${kept.label}`"
             :disabled="isDeciding"
             @click="take(kept)"
           >
-            Use the pack’s version
+            Use the pack's version
           </Button>
         </li>
       </ul>
@@ -107,10 +107,10 @@ const listed = (names: readonly string[]) => new Intl.ListFormat('en').format(na
 const isDeciding = ref(false);
 async function decide(what: string, { key, label }: Item, name: 'restoreContentItem' | 'dismissContentOffer' | 'deleteContentItem') {
   isDeciding.value = true;
-  await props.attempt(`Couldn’t ${what} ${label}`, () => askPacks(name, { packId: props.pack.id, key }));
+  await props.attempt(`Couldn't ${what} ${label}`, () => askPacks(name, { packId: props.pack.id, key }));
   isDeciding.value = false;
 }
-const take = (item: Item) => decide('use the pack’s version of', item, 'restoreContentItem');
+const take = (item: Item) => decide("use the pack's version of", item, 'restoreContentItem');
 const keep = (item: Item) => decide('keep your version of', item, 'dismissContentOffer');
 const discard = (item: Item) => decide('delete', item, 'deleteContentItem');
 
@@ -129,7 +129,7 @@ const facts = computed(() => {
   const { pack } = props;
   const all: { name: string; value?: string | false; isProblem?: boolean }[] = [
     { name: 'ID', value: pack.id },
-    { name: 'Manifest', value: !pack.manifest && 'Couldn’t be read', isProblem: true },
+    { name: 'Manifest', value: !pack.manifest && "Couldn't be read", isProblem: true },
     { name: 'Updates', value: pack.updatesWith === 'app' ? 'With apack' : pack.installedFrom ? `From ${pack.installedFrom}` : 'Manually' },
     { name: 'Update check', value: pack.updateCheckError, isProblem: true },
     { name: 'Built-in version', value: pack.appSourceProblem, isProblem: true },

@@ -74,7 +74,7 @@ describe('API keys', () => {
     const add = () => byRole('button', 'Add') as HTMLButtonElement;
     expect(add().disabled).toBe(true);
     await type('Name', 'openai');
-    changeSecrets.mockRejectedValueOnce(new Error('There’s already a key named "openai" for OpenAI'));
+    changeSecrets.mockRejectedValueOnce(new Error(`There's already a key named "openai" for OpenAI`));
     add().click();
     await settle();
     expect(byRole('dialog', 'Add a key for OpenAI').textContent).toContain('already a key named "openai"');
@@ -124,7 +124,7 @@ describe('API keys', () => {
     await show([key('Work', { selected: true }), key('Home')]);
     changeSecrets.mockRejectedValueOnce(new Error('The backend is gone'));
     await click('button', 'Use Home');
-    expect(prompts.notices).toMatchObject([{ kind: 'error', title: 'Couldn’t use “Home”', text: 'The backend is gone' }]);
+    expect(prompts.notices).toMatchObject([{ kind: 'error', title: "Couldn't use “Home”", text: 'The backend is gone' }]);
   });
 
   it('keeps custom keys apart, which nothing is chosen of', async () => {
@@ -139,7 +139,7 @@ describe('API keys', () => {
 
   it('stores keys without the system’s protection only when the person says so', async () => {
     await show([], { protection: 'unavailable', backend: 'Secret Service' });
-    expect(document.querySelector('[data-testid="secrets-protection"]')!.textContent).toContain('Secret Service isn’t available');
+    expect(document.querySelector('[data-testid="secrets-protection"]')!.textContent).toContain("Secret Service isn't available");
     await click('button', 'Store keys unprotected');
     expect(changeSecrets.mock.calls).toEqual([['allowUnprotected', {}]]);
   });
