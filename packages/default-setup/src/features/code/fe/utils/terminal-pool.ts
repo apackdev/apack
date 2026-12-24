@@ -23,6 +23,10 @@ import { TERMINAL_COLORS } from './terminal-colors.ts';
 /** A command the shell marked, as the view holds it: a host lists them without importing the view */
 export type { Command };
 
+/** The command whose output is the last there is to copy: one that still runs has printed only a part of its own */
+export const lastWithOutput = (commands: readonly Command[]): Command | undefined =>
+  commands.findLast(({ outcome, outputLine }) => outcome.kind !== 'running' && outputLine !== null);
+
 /**
  * **The feature's seam to what draws its terminals.** Every view the code surface has is here, and this is
  * the only module that imports `@apackdev/terminal-view` at all — the hosts that show a terminal hold a
@@ -300,7 +304,7 @@ export interface TerminalAttachment {
   find(sought: Sought | null): void;
   /** Marks the next place where it was found, which is older, or the one before */
   stepTo(to: 'next' | 'previous'): void;
-  /** Copies what the last finished command printed, answering whether there was one */
+  /** Copies what the last finished command printed (`lastWithOutput`), answering whether there was one */
   copyLastOutput(): Promise<boolean>;
   /** Copies what one command printed, answering whether there was any to copy */
   copyCommand(command: Command): Promise<boolean>;
@@ -744,7 +748,7 @@ class TerminalPool {
    */
   private async copyLastOutput(entry: PoolEntry): Promise<boolean> {
     const view = entry.view;
-    const last = view?.commands.filter((command) => command.outcome.kind !== 'running' && command.outputLine !== null).at(-1);
+    const last = view && lastWithOutput(view.commands);
     if (!view || !last || !view.selectOutput(last)) return false;
     return view.copy();
   }
