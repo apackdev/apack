@@ -79,7 +79,7 @@ describe('state snapshot plain-data purity', () => {
     expect(() => JSON.stringify(sourceControlSnap!.data)).not.toThrow();
   });
 
-  it('keeps refactored FE state machine snapshots free of Set, Map, functions, and class instances after populating data', () => {
+  it('keeps refactored FE state machine snapshots free of Set, Map, functions, and class instances after populating data', async () => {
     localStorage.clear();
     try {
       localStorage.setItem(
@@ -108,13 +108,14 @@ describe('state snapshot plain-data purity', () => {
       sys.send(codeHandle, { type: 'SURFACE_STARTED', ownsAppLayout: true });
 
       // By real events, so that what each holds by name or as a list has something in it
-      sys.send(explorerHandle, { type: 'explorer.EXPAND_DIRECTORY', path: '/tmp/dir' });
+      sys.send(explorerHandle, { type: 'explorer.SET_OPEN_FOLDERS', folders: ['/tmp/dir'] });
       sys.send(browserHandle, { type: 'SELECT', id: 'BrowserTab-1' });
       sys.send(browserHandle, { type: 'GO', url: 'https://example.com/docs', isTyped: true });
 
+      // The refusal of what the explorer reads comes on the next turn
+      await new Promise(setImmediate);
       const explorerSnap = sys.read(explorerHandle)!;
-      expect(explorerSnap.data.expandedDirs['/tmp/dir']).toBe(true);
-      expect(explorerSnap.data.loadingDirs['/tmp/dir']).toBe(true);
+      expect(explorerSnap.data).toMatchObject({ openFolders: ['/tmp/dir'], listings: { '/tmp/dir': { problem: 'unused' } } });
 
       const browserSnap = sys.read(browserHandle)!;
       expect(browserSnap.data.going?.url).toBe('https://example.com/docs');

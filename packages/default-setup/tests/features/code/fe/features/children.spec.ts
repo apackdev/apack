@@ -88,6 +88,16 @@ it('has the pull requests read again when the commits or the branches moved, and
   expect(checks()).toBe(before + 2);
 });
 
+it('has the explorer read its folders again when files came or went', async () => {
+  const h = await startedOnPullRequests();
+  sendTo('explorer', { type: 'explorer.SHOWN' });
+  const reads = () => h.asksOf('listFolder').length;
+  const before = reads();
+
+  h.send(changedIn('/work', { status: true }));
+  expect(reads()).toBe(before + 1);
+});
+
 it('takes no news of the repository of a folder it does not show', async () => {
   const h = await startedOnPullRequests();
   h.send({ type: 'SELECT_PANEL', panel: 'commit' });

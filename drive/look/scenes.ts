@@ -165,15 +165,27 @@ async function choosePicture(page: Page) {
   await page.getByRole('button', { name: 'View image' }).waitFor(SOON);
 }
 
+/** Opens a folder in Code's explorer, unless it is open: a press on one that is closes it */
+async function showInFolder(page: Page, folder: string, file: string) {
+  if (!(await page.getByRole('treeitem', { name: file }).isVisible())) await rowOf(page, folder).click(SOON);
+  await page.getByRole('treeitem', { name: file }).waitFor(SOON);
+}
+
+/** Selects files of the project in the explorer, without opening them */
+async function selectFiles(page: Page, folder: string, ...files: string[]) {
+  await press(page, 'Explorer');
+  await showInFolder(page, folder, files[0]!);
+  // Lets go of what is selected still
+  await page.getByRole('tree', { name: 'Files' }).focus(SOON);
+  await page.keyboard.press('Escape');
+  for (const file of files) await page.getByRole('treeitem', { name: file }).click({ ...SOON, modifiers: ['ControlOrMeta'] });
+}
+
 /** Opens a file of the project from Code's explorer, in a tab that stays, and waits for what it is drawn with */
 async function openFile(page: Page, folder: string, file: string, drawnWith = '.monaco-editor .view-line') {
   await press(page, 'Explorer');
-  const row = page.getByRole('treeitem', { name: file });
-  if (!(await row.isVisible())) {
-    await page.getByRole('treeitem', { name: folder }).first().click(SOON);
-    await page.keyboard.press('ArrowRight');
-  }
-  await row.dblclick(SOON);
+  await showInFolder(page, folder, file);
+  await page.getByRole('treeitem', { name: file }).dblclick(SOON);
   await tabOf(page, file).and(page.locator('[aria-selected="true"]')).waitFor(SOON);
   await page.locator(drawnWith).first().waitFor(SOON);
 }
@@ -453,6 +465,40 @@ export const SCENES: readonly Scene[] = [
     'source control': SOURCE_CONTROL,
     'pull request': 'Pull request',
   }).map(([name, panel]): Scene => ({ at: 'default-setup/code', name, open: (page) => press(page, panel), opensMore: true })),
+  {
+    at: 'default-setup/code',
+    name: 'explorer, several selected',
+    async open(page) {
+      await selectFiles(page, 'src', 'search.ts', 'stations.ts');
+      await page.getByRole('treeitem', { name: 'stations.ts' }).click({ ...SOON, button: 'right' });
+      await page.getByRole('menuitem', { name: 'Copy paths' }).waitFor(SOON);
+    },
+  },
+  {
+    at: 'default-setup/code',
+    name: 'explorer, a name is typed',
+    async open(page) {
+      await selectFiles(page, 'src', 'stations.ts');
+      await page.keyboard.press('F2');
+      await page.keyboard.type('tides');
+      await page.keyboard.press('Enter');
+      await page.getByRole('textbox', { name: 'Name of stations.ts' }).waitFor(SOON);
+    },
+  },
+  {
+    at: 'default-setup/code',
+    name: 'explorer, a file is to be deleted',
+    async open(page) {
+      await changeFile(page);
+      await selectFiles(page, 'src', 'tides.ts', 'stations.ts');
+      await page.keyboard.press('Delete');
+      await page.getByRole('alertdialog').waitFor(SOON);
+    },
+    async leave(page) {
+      await page.keyboard.press('Escape');
+      await closeTabs(page);
+    },
+  },
   {
     at: 'default-setup/code',
     name: 'search, something found',

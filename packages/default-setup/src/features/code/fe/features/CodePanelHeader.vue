@@ -4,18 +4,11 @@
     <div class="flex h-header items-center gap-1 border-b border-line pl-3 pr-2" :class="!isAnyMenuOpen && 'window-drag'">
       <component :is="icon" :size="16" class="mr-1 shrink-0 text-fg-muted" aria-hidden="true" />
       <h2 class="min-w-0 flex-1 truncate text-sm font-medium text-fg">{{ title }}</h2>
-      <BaseDirectoryMenu
-        v-if="code.data.baseDirectory"
-        :base-directory="code.data.baseDirectory"
-        @open-directory="chooseFolder"
-        @open-terminal="sendTerminal({ type: 'terminal.CREATE', cwd: code.data.baseDirectory })"
-        @open-project-directory="openFolder"
-        @refresh="sendExplorer({ type: 'explorer.REFRESH_TREE' })"
-      />
+      <FolderMenu v-if="code.data.baseDirectory" />
       <slot name="actions" />
     </div>
 
-    <nav class="flex items-center justify-end gap-1 border-b border-line px-2 py-1" aria-label="Panels of Code">
+    <nav class="flex items-center justify-end gap-1 border-b border-line px-2 py-1" aria-label="Code panels">
       <IconButton
         v-for="{ id, label, icon: symbol } in PANELS"
         :key="id"
@@ -43,18 +36,14 @@ import { isAnyMenuOpen } from '@apackdev/sdk/fe';
 import IconButton from '@apackdev/ui/design/IconButton';
 import { useState } from '#generated/fe.ts';
 import type { PanelType } from '../inbox.ts';
-import BaseDirectoryMenu from './explorer/components/BaseDirectoryMenu.vue';
-import { useOpenFolder } from './useOpenFolder.ts';
+import FolderMenu from './FolderMenu.vue';
 
 /** What stands over each of Code's panels: which it is, the folder it is over, its own buttons, and the way to the others */
 defineProps<{ icon: Component; title: string }>();
 defineSlots<{ /** What can be done with all that the panel holds */ actions?(): unknown }>();
 
 const { state: code, send, child } = useState('code');
-const { send: sendExplorer } = useState(() => child('explorer'));
-const { send: sendTerminal } = useState(() => child('terminal'));
 const { state: commit } = useState(() => child('commit'));
-const { chooseFolder, openFolder } = useOpenFolder();
 
 const PANELS: readonly { id: PanelType; label: string; icon: Component }[] = [
   { id: 'explorer', label: 'Explorer', icon: FolderOpen },

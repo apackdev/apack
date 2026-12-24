@@ -40,7 +40,7 @@ test('a change is looked at, staged, committed and carried to another branch, an
     [CODE, folder],
   );
   await page
-    .getByRole('navigation', { name: 'Panels of Code' })
+    .getByRole('navigation', { name: 'Code panels' })
     .getByRole('button', { name: /^Source control/ })
     .click();
 

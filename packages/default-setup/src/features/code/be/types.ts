@@ -6,7 +6,6 @@ export interface FileInfo {
   name: string;
   path: string;
   type: 'file' | 'directory';
-  extension?: string;
 }
 
 /** A file as an editor shows it */

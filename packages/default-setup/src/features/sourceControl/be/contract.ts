@@ -12,7 +12,10 @@ export type IncomingSourceControlEvents =
   | { type: 'CHECK'; byWindow: boolean }
   /** A write was made in the repository, which is announced once the writes that arrive together have */
   | { type: 'WRITTEN'; directory: string }
-  /** A window asked for the status, so somebody is looking: what was put off while nobody was is checked now */
+  /**
+   * A window asked for the status, or read the files of the folder, so somebody is looking: what was put off while nobody
+   * was is checked now
+   */
   | { type: 'STATUS_ASKED'; directory: string }
   /** What the remote has is worth knowing now: it is fetched, if the settings ask for that and a fetch is due */
   | { type: 'FETCH_IF_DUE'; directory: string }

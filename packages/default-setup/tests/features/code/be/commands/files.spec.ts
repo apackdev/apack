@@ -162,8 +162,9 @@ it('notes each file the user changes, wherever it was and is, for a turn of an a
   await answered(ask('moveFiles', { paths: [at('moved')], folder: at('into') }));
   await answered(ask('copyFiles', { paths: [at('copied')], folder: at('into') }));
   await answered(ask('deleteFile', { path: at('deleted') }));
+  await answered(ask('createFolder', { folder: directory, name: 'created' }));
 
-  expect(noted()).toEqual(['deleted', 'into/copied', 'into/moved', 'moved', 'named', 'renamed', 'written']);
+  expect(noted()).toEqual(['created', 'deleted', 'into/copied', 'into/moved', 'moved', 'named', 'renamed', 'written']);
 });
 
 it('refuses a path that does not say where it starts', async () => {
@@ -202,6 +203,19 @@ it('copies a file under a name that is free: its own, or that with a number', as
 
   expect(fs.readdirSync(at('into')).sort()).toEqual(['a.b (1).txt', 'a.b (2).txt', 'a.b.txt']);
   expect(fs.readFileSync(at('into', 'a.b (1).txt'), 'utf-8')).toBe('into/a.b (1).txt');
+});
+
+it('makes a folder under a name that is free, which it answers, and never takes one that is there for the new one', async () => {
+  const directory = temporaryDirectory();
+  fs.mkdirSync(path.join(directory, 'New folder'));
+  fs.writeFileSync(path.join(directory, 'New folder (2)'), 'a file');
+
+  const make = (folder: string) => ask('createFolder', { folder, name: 'New folder' });
+  expect(await answered(make(directory))).toBe(path.join(directory, 'New folder (3)'));
+  expect(await answered(make(path.join(directory, 'New folder')))).toBe(path.join(directory, 'New folder', 'New folder'));
+  expect(await refused(make(path.join(directory, 'gone')))).toMatchObject({ kind: 'file', code: 'NOT_FOUND' });
+  expect(await refused(make('gone'))).toMatchObject({ kind: 'file', code: 'INVALID_PATH', path: 'gone' });
+  expect(fs.readdirSync(directory).sort()).toEqual(['New folder', 'New folder (2)', 'New folder (3)']);
 });
 
 it('deletes a link to a folder, and leaves what is in the folder', async () => {
