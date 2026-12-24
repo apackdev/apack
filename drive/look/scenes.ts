@@ -301,13 +301,19 @@ export const SCENES: readonly Scene[] = [
     name: 'terminal',
     async open(page) {
       await press(page, 'New Terminal');
-      const terminal = page.locator('[data-apack-terminal][data-terminal-drawn]').last();
+      // Until it is there the one of the picture before is shown
+      const terminal = page.locator('[data-apack-terminal][data-terminal-drawn]:not([data-look-taken])').last();
       await terminal.locator('textarea').focus(SOON);
       await page.keyboard.type(`git --no-pager log --oneline --graph --all --color; ${ALL_COLORS}\n`);
       await terminal
         .getByText('plain 7')
         .last()
         .waitFor({ ...SOON, state: 'attached' });
+    },
+    // Folded, as it was: in a narrow window it leaves the lists over it no height
+    async leave(page) {
+      await page.locator('[data-apack-terminal]').evaluateAll((shown) => shown.forEach((one) => one.setAttribute('data-look-taken', '')));
+      await press(page, 'TERMINAL');
     },
   },
 
@@ -394,6 +400,16 @@ export const SCENES: readonly Scene[] = [
     },
   },
   { at: 'default-setup/pages', name: 'new', open: (page) => press(page, 'New page'), opensMore: true },
+  {
+    at: 'default-setup/pages',
+    name: 'menu of the space under them',
+    async open(page) {
+      const tree = page.getByRole('tree', { name: 'Pages' });
+      const { height } = (await tree.boundingBox(SOON))!;
+      await tree.click({ ...SOON, button: 'right', position: { x: 60, y: height - 8 } });
+      await page.getByRole('menuitem', { name: 'Page', exact: true }).waitFor(SOON);
+    },
+  },
 
   { at: 'host/developer', name: 'rows', open: (page) => openRow(page, /^Action/), opensMore: true },
   { at: 'host/developer', name: 'one row', open: openFirstRow },
