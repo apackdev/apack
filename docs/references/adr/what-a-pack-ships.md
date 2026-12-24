@@ -29,9 +29,9 @@ settings are, had been looked at and was closed then, because the engine ran row
   text of another works in neither.
 - **Only rows of a pack's own kinds are still applied**, where a pack ships them as files (`content` in `pack.ts`), and
   by the same rule: a row of which the person changed any field is theirs from then on, the whole of it. The pack's
-  newer version is offered to them where the pack asks for that (`onUserEdit: 'offer'`), and never written over theirs.
-  No pack that comes with the app ships any. Other rows a pack needs are written by its code, when it starts (`onInit`)
-  or by a migration.
+  newer version is offered to them where the pack asks for that (`onUserEdit: 'offer'`), and nothing is written over
+  theirs unless they ask for it. No pack that comes with the app ships any. Other rows a pack needs are written by its
+  code, when it starts (`onInit`) or by a migration.
 
 ## What it gives up
 
