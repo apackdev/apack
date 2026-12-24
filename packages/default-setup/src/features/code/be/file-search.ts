@@ -79,9 +79,9 @@ const globs = (patterns = '', not: '' | '!' = ''): string[] =>
 export class SearchError extends Error {}
 
 /**
- * Finds the lines of a folder's files that hold a text, handing over each file with its lines once it has been read.
- * `complete` says whether that was all of them: a search ends at `MAX_SEARCH_MATCHES`. It ends too when `signal` aborts,
- * and rejects with why once ripgrep has gone.
+ * Finds the lines of a folder's files that hold a text, handing over each file with its lines once it has been read, in
+ * the order of their paths. `complete` says whether that was all of them: a search ends at `MAX_SEARCH_MATCHES`. It ends
+ * too when `signal` aborts, and rejects with why once ripgrep has gone.
  */
 export async function searchFiles(
   search: FileSearch,
@@ -94,6 +94,10 @@ export async function searchFiles(
       '--json',
       // A file it may not read is passed over in silence, so what it does say of an error is about the search itself
       '--no-messages',
+      // In one order, which takes one thread for all: a file comes after every one that has come, and a search that ends
+      // before it has read all of them has found the same each time
+      '--sort',
+      'path',
       ...(search.useRegex ? [] : ['--fixed-strings']),
       ...(search.caseSensitive ? [] : ['--ignore-case']),
       ...(search.wholeWord ? ['--word-regexp'] : []),

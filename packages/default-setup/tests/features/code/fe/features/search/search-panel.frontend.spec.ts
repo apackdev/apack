@@ -77,6 +77,47 @@ it('marks each place in a line, and counts them all', async () => {
   expect(document.body.textContent).toContain('2 results in 1 files');
 });
 
+it('says that it searches from the first letter on, and that nothing was found only once nothing was', async () => {
+  const says = () => document.body.textContent;
+  await show();
+  box().value = 'needle';
+  box().dispatchEvent(new Event('input', { bubbles: true }));
+  await nextTick();
+  expect(searches(), 'what is typed next is waited for').toEqual([]);
+  expect(says()).toContain('Searching...');
+  expect(says()).not.toContain('No results found');
+
+  await vi.waitFor(() => expect(searches()).toEqual(['needle']));
+  await nextTick();
+  expect(says()).toContain('Searching...');
+  await h.latestAsk('searchFiles').answer({ complete: true });
+  await nextTick();
+  expect(says()).toContain('No results found');
+  expect(says()).not.toContain('Searching...');
+
+  // Asked for another way, the same words are searched for again
+  button('Match Case').click();
+  await vi.waitFor(() => expect(says()).toContain('Searching...'));
+  expect(searches()).toEqual(['needle']);
+  expect(says()).not.toContain('No results found');
+});
+
+it('leaves what was found where it is until the next search begins', async () => {
+  await show();
+  await type('needle');
+  await answer(inFile);
+
+  box().value = 'needles';
+  box().dispatchEvent(new Event('input', { bubbles: true }));
+  await nextTick();
+  expect(marked()).toEqual(['needle', 'needle']);
+
+  await vi.waitFor(() => expect(searches().at(-1)).toBe('needles'));
+  await nextTick();
+  expect(marked()).toEqual([]);
+  expect(document.body.textContent).toContain('Searching...');
+});
+
 it('is shown again with the text its results are of', async () => {
   await show();
   await type('needle');
