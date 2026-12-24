@@ -7,19 +7,21 @@
       Runs the script as it is here, unsaved changes included <Kbd v-if="shortcuts.run" :shortcut="shortcuts.run" />
     </p>
 
-    <p v-if="stopper" role="status" class="flex items-center gap-2 text-sm text-fg-muted">
-      <Spinner size="sm" /> <span class="min-w-0 truncate">{{ said ?? 'Running' }}</span>
-    </p>
-    <template v-else-if="ended">
-      <p class="text-xs text-fg-subtle">{{ ended.words }} after {{ formatDuration(ended.took) }}</p>
-      <Banner v-if="ended.problem" tone="danger" inset class="whitespace-pre-wrap">{{ ended.problem }}</Banner>
-      <ResultValue v-else-if="'value' in ended" :value="ended.value" />
-    </template>
+    <div v-if="stopper || ended" ref="outcome" class="flex scroll-mb-3 flex-col gap-3">
+      <p v-if="stopper" role="status" class="flex items-center gap-2 text-sm text-fg-muted">
+        <Spinner size="sm" /> <span class="min-w-0 truncate">{{ said ?? 'Running' }}</span>
+      </p>
+      <template v-else-if="ended">
+        <p class="text-xs text-fg-subtle">{{ ended.words }} after {{ formatDuration(ended.took) }}</p>
+        <Banner v-if="ended.problem" tone="danger" inset class="whitespace-pre-wrap">{{ ended.problem }}</Banner>
+        <ResultValue v-else-if="'value' in ended" :value="ended.value" />
+      </template>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onScopeDispose, ref, shallowRef, useTemplateRef } from 'vue';
+import { computed, onScopeDispose, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import SchemaForm, { startOf } from '@apackdev/ui/components/SchemaForm';
 import Banner from '@apackdev/ui/design/Banner';
 import Kbd from '@apackdev/ui/design/Kbd';
@@ -42,6 +44,10 @@ const stopper = shallowRef<AbortController>();
 /** The last thing it said of itself */
 const said = ref<string>();
 const ended = shallowRef<{ words: string; took: number; problem?: string; value?: unknown }>();
+
+// It stands below the form, where nobody would see it if the form is long
+const outcome = useTemplateRef('outcome');
+watch([stopper, ended], () => outcome.value?.scrollIntoView({ block: 'nearest' }), { flush: 'post' });
 
 async function start() {
   if (stopper.value || form.value?.check() === false) return;

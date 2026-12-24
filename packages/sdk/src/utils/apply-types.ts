@@ -120,6 +120,11 @@ export interface ApplyContext {
   compiledDir: string;
   include?: ContentSelection;
   mode?: ImportMode;
+  /**
+   * The entity types that this import has deleted all rows of so far (`wipe-and-replace`). Several entries of a pack may
+   * write one type, and the second mustn't delete what the first has just written.
+   */
+  wiped?: Set<string>;
   /** The applied content, for an apply; absent for an import, which reads none and records none */
   applied?: ApplyRecord;
   /**

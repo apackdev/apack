@@ -57,7 +57,9 @@ export type FileEvent =
 
 export const fileState = state<FileShape, FileEvent>()({
   data: { path: given, kind: undefined, size: 0, text: undefined, content: '', version: undefined, failure: undefined, goTo: undefined },
-  run: ({ call }) => call('read'),
+  run: ({ call }) => {
+    call('read');
+  },
   arms: ({ single }) => ({
     /** For as long as it is said that the text shown was replaced by the disk's */
     refreshed: single({ after: 3000, expired: () => {} }),
@@ -119,7 +121,9 @@ export const fileState = state<FileShape, FileEvent>()({
       call('read');
       return { data: { text: marked(data.text, textRead(data.text.disk), report) } };
     },
-    READ: (_event, { call }) => call('read'),
+    READ: (_event, { call }) => {
+      call('read');
+    },
     MOVED: ({ path }, { call }) => {
       call('read');
       return { data: { path } };

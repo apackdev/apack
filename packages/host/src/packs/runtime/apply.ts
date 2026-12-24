@@ -115,7 +115,7 @@ export function applyPacks(
      * An import that the user asks for (`importContent`) starts with an empty one, which is what makes asking for a
      * pack's data back ask for the entities to come back.
      */
-    const record = applyRecord(new Map(Object.entries(applied.items)));
+    let record = applyRecord(new Map(Object.entries(applied.items)));
     try {
       // `replace-on-collision` is what the appliers do by default — they branch only on `keep-existing` and
       // `wipe-and-replace` — so naming it changes nothing and says what this is
@@ -130,6 +130,8 @@ export function applyPacks(
       );
     } catch (err) {
       errors = [errorMessage(err)];
+      // All of it is undone. An item noted as written would read as one that the user deleted, and never be written again
+      record = applyRecord();
     }
     /**
      * **Recorded whether or not the run succeeded, because what it wrote is written either way.** A run that

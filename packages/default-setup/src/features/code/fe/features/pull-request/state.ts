@@ -1364,6 +1364,8 @@ export const pullRequestState = state<CodePullRequestShape, CodePullRequestEvent
       directory ? { at: 'open', data: { directory, ...openStart(data.isPanelShown) } } : { at: 'closed', data: { directory } },
     SYNC_PANEL_SHOWN: ({ isPanelShown }) => ({ data: { isPanelShown } }),
     'pr.SET_COMMENT_TAB': ({ tab }) => ({ data: { commentTab: tab } }),
-    'pr.NAVIGATE_TO_HELP': () => openSettings('help'),
+    'pr.NAVIGATE_TO_HELP': () => {
+      openSettings('help');
+    },
   },
 });

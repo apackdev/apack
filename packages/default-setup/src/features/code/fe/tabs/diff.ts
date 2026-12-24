@@ -58,7 +58,9 @@ const fileTextOf = ({ staged, isImage, isOtherEncoding, modifiedContent }: GitDi
 
 export const diffState = state<DiffShape, DiffEvent>()({
   data: { folder: given, path: given, isStaged: given, diff: undefined, text: undefined, applied: [], failure: undefined },
-  run: ({ call }) => call('read'),
+  run: ({ call }) => {
+    call('read');
+  },
   arms: ({ single }) => ({
     /** For as long as it is said that the text shown was replaced by the disk's */
     refreshed: single({ after: 3000, expired: () => {} }),
@@ -118,13 +120,19 @@ export const diffState = state<DiffShape, DiffEvent>()({
       call('read');
       return { data: { text: marked(data.text, textRead(data.text.disk), report) } };
     },
-    READ: (_event, { call }) => call('read'),
+    READ: (_event, { call }) => {
+      call('read');
+    },
     // One that could not be read may be readable by now, whatever it was that changed
     CHANGED: ({ changed }, { data, call }) => {
       if (data.failure !== undefined || isOf(changed, data.path)) call('read');
     },
-    APPLY_HUNK: ({ hunk }, { call }) => call('hunk', hunk),
-    RESOLVE: ({ strategy }, { call }) => call('resolve', strategy),
+    APPLY_HUNK: ({ hunk }, { call }) => {
+      call('hunk', hunk);
+    },
+    RESOLVE: ({ strategy }, { call }) => {
+      call('resolve', strategy);
+    },
   },
 });
 
@@ -150,7 +158,9 @@ export type PullRequestDiffEvent =
 
 export const pullRequestDiffState = state<PullRequestDiffShape, PullRequestDiffEvent>()({
   data: { of: given, diff: undefined, failure: undefined, isMissing: false },
-  run: ({ call }) => call('read', {}),
+  run: ({ call }) => {
+    call('read', {});
+  },
   calls: ({ single }) => ({
     read: single('pullRequests', 'readFileDiff', {
       whenPending: 'restart',
@@ -163,7 +173,11 @@ export const pullRequestDiffState = state<PullRequestDiffShape, PullRequestDiffE
     }),
   }),
   on: {
-    READ: (_event, { call }) => call('read', {}),
-    FETCH_MISSING: (_event, { call }) => call('read', { fetchMissing: true }),
+    READ: (_event, { call }) => {
+      call('read', {});
+    },
+    FETCH_MISSING: (_event, { call }) => {
+      call('read', { fetchMissing: true });
+    },
   },
 });

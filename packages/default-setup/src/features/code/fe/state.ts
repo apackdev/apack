@@ -45,7 +45,7 @@ import { explorerState, type CodeExplorerReport } from './features/explorer/stat
 import { githubState } from './features/github/state.ts';
 import { pullRequestState, type CodePullRequestReport } from './features/pull-request/state.ts';
 import { searchState } from './features/search/state.ts';
-import { terminalState, type CodeTerminalReport } from './features/terminal/state.ts';
+import { terminalState, type CodeTerminalEvent, type CodeTerminalReport } from './features/terminal/state.ts';
 import type { CodeInboxEvent, PanelType } from './inbox.ts';
 import { diffState, pullRequestDiffState, type DiffReport } from './tabs/diff.ts';
 import type { TextEvent } from './tabs/edited-text.ts';
@@ -228,6 +228,11 @@ function terminalInTab(data: Data, terminal: Read<TerminalInfo>, terminals: read
   return { data: { ...next, panelTerminal: { ...data.panelTerminal, id: panelTerminalOf(terminals, next.tabs, data.panelTerminal.id) } } };
 }
 
+/** Passes on what is the terminals' to hear */
+function toTerminal(event: CodeTerminalEvent, { tell, child }: CodeScope): void {
+  tell(child('terminal'), event);
+}
+
 /** Tells the state that holds a tab's text, where the tab is of one */
 function tellText({ tell, child }: CodeScope, tab: Read<CodeTab> | undefined, event: TextEvent): void {
   if (tab?.kind === 'file') tell(child('file', tab.id), event);
@@ -397,23 +402,27 @@ const codeState = state<CodeShape, CodeEvent>()({
     SURFACE_DEACTIVATED: (_event, scope) => panelShown(scope, undefined, false),
 
     // ── News and requests, each for the panel it is of ────────────────────────────────
-    'terminal.CREATE': (event, { tell, child }) => tell(child('terminal'), event),
-    'terminal.CREATED': (event, { tell, child }) => tell(child('terminal'), event),
-    'terminal.CLIPBOARD': (event, { tell, child }) => tell(child('terminal'), event),
-    'terminal.BELL': (event, { tell, child }) => tell(child('terminal'), event),
-    'terminal.NOTIFIED': (event, { tell, child }) => tell(child('terminal'), event),
-    'terminal.PROGRESS': (event, { tell, child }) => tell(child('terminal'), event),
-    'terminal.TITLED': (event, { tell, child }) => tell(child('terminal'), event),
-    'terminal.CLOSED': (event, { tell, child }) => tell(child('terminal'), event),
-    'terminal.CRASHED': (event, { tell, child }) => tell(child('terminal'), event),
-    'terminal.RESIZED': (event, { tell, child }) => tell(child('terminal'), event),
-    'terminal.RESTARTED': (event, { tell, child }) => tell(child('terminal'), event),
-    'terminal.RENAMED': (event, { tell, child }) => tell(child('terminal'), event),
-    'terminal.CWD_CHANGED': (event, { tell, child }) => tell(child('terminal'), event),
-    'terminal.KEPT': (event, { tell, child }) => tell(child('terminal'), event),
-    'terminal.STATUS': (event, { tell, child }) => tell(child('terminal'), event),
-    'github.ACCOUNT_CHANGED': (event, { tell, child }) => tell(child('github'), event),
-    'explorer.SET_BASE_DIRECTORY': (event, { tell, child }) => tell(child('explorer'), event),
+    'terminal.CREATE': toTerminal,
+    'terminal.CREATED': toTerminal,
+    'terminal.CLIPBOARD': toTerminal,
+    'terminal.BELL': toTerminal,
+    'terminal.NOTIFIED': toTerminal,
+    'terminal.PROGRESS': toTerminal,
+    'terminal.TITLED': toTerminal,
+    'terminal.CLOSED': toTerminal,
+    'terminal.CRASHED': toTerminal,
+    'terminal.RESIZED': toTerminal,
+    'terminal.RESTARTED': toTerminal,
+    'terminal.RENAMED': toTerminal,
+    'terminal.CWD_CHANGED': toTerminal,
+    'terminal.KEPT': toTerminal,
+    'terminal.STATUS': toTerminal,
+    'github.ACCOUNT_CHANGED': (event, { tell, child }) => {
+      tell(child('github'), event);
+    },
+    'explorer.SET_BASE_DIRECTORY': (event, { tell, child }) => {
+      tell(child('explorer'), event);
+    },
     'explorer.OPEN_FILE': ({ path }, { raise }) => {
       raise({ type: 'OPEN_FILE', path });
       raise({ type: 'SELECT_PANEL', panel: 'explorer' });
@@ -527,8 +536,12 @@ const codeState = state<CodeShape, CodeEvent>()({
       if (data.pullRequestDiffs.includes(tab.id)) tell(child('pullRequestDiff', tab.id), { type: 'READ' });
       return opened(data, tab);
     },
-    PR_OPEN_FILE: ({ path, checkoutOf }, { raise }) => raise({ type: 'OPEN_FILE', path, checkoutOf }),
-    PR_SELECT_PANEL: ({ panel }, { raise }) => raise({ type: 'SELECT_PANEL', panel }),
+    PR_OPEN_FILE: ({ path, checkoutOf }, { raise }) => {
+      raise({ type: 'OPEN_FILE', path, checkoutOf });
+    },
+    PR_SELECT_PANEL: ({ panel }, { raise }) => {
+      raise({ type: 'SELECT_PANEL', panel });
+    },
 
     // ── Tabs ──────────────────────────────────────────────────────────────────────────
     OPEN_FILE: ({ path, checkoutOf, at, editorMode }, { data, tell, child, call, raise }) => {
@@ -551,7 +564,9 @@ const codeState = state<CodeShape, CodeEvent>()({
       const keepsEditor = there?.isUnsaved === true && !editorMode;
       return opened(data, { ...tab, isRichText: keepsEditor ? there.isRichText : isRichText });
     },
-    GO_TO_FILE: (_event, { tell }) => tell({ surface: 'host/application' }, { type: 'OPEN_PALETTE', within: ref('code') }),
+    GO_TO_FILE: (_event, { tell }) => {
+      tell({ surface: 'host/application' }, { type: 'OPEN_PALETTE', within: ref('code') });
+    },
     SELECT_TAB: ({ id }, { data }) => ({ data: { tabs: showTab(data.tabs, id) } }),
     KEEP_TAB: ({ id }, { data }) => ({ data: { tabs: keepTab(data.tabs, id) } }),
     MOVE_TAB: ({ move }, { data }) => ({ data: { tabs: moveTabs(data.tabs, move) } }),
@@ -612,12 +627,16 @@ const codeState = state<CodeShape, CodeEvent>()({
       if (id === undefined) tell(child('terminal'), { type: 'terminal.CREATE', cwd: data.baseDirectory });
       return { data: { panelTerminal: { id, isExpanded: true } } };
     },
-    OPEN_TERMINAL_TAB: (_event, { data, tell, child }) =>
-      tell(child('terminal'), { type: 'terminal.CREATE', cwd: data.baseDirectory, target: 'tab' }),
+    OPEN_TERMINAL_TAB: (_event, { data, tell, child }) => {
+      tell(child('terminal'), { type: 'terminal.CREATE', cwd: data.baseDirectory, target: 'tab' });
+    },
     SHOW_TERMINAL: ({ terminalId }, scope) => {
       // Whoever goes to a terminal types there next
       terminalPool.focus(terminalId);
-      if (tabWith(scope.data.tabs, terminalId)) return scope.raise({ type: 'SELECT_TAB', id: terminalId });
+      if (tabWith(scope.data.tabs, terminalId)) {
+        scope.raise({ type: 'SELECT_TAB', id: terminalId });
+        return;
+      }
       showSidePanel(scope);
       return { data: { panelTerminal: { id: terminalId, isExpanded: true } } };
     },
