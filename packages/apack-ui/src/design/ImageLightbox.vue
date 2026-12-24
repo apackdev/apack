@@ -66,7 +66,7 @@ function openInBrowser() {
 const actions = computed(() => [
   { label: 'Download image', icon: Download, run: download },
   // One that is the app's own, or is written out in its address, has nowhere else to be opened
-  ...(webUrlProblem(props.imageSrc) ? [] : [{ label: 'Open in the browser', icon: ExternalLink, run: openInBrowser }]),
+  ...(webUrlProblem(props.imageSrc) ? [] : [{ label: 'Open in browser', icon: ExternalLink, run: openInBrowser }]),
 ]);
 
 useTrackedMenuOpen(() => props.modelValue);

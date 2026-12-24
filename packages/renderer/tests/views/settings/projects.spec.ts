@@ -77,7 +77,7 @@ it('saves a name with the next change to the list, and once', async () => {
   await rename(0, 'Website');
   expect(settings.updates).toEqual([]);
   directory = '/work/assets';
-  await click('Add directory…');
+  await click('Add folder…');
   unmountAll();
   expect(saved()).toEqual([[['Website', '/work/site', '/work/assets']]]);
 });
@@ -98,11 +98,11 @@ it('keeps what it is given as it was, and shows a project with no directory', as
   expect(stored).toEqual(project('Site'));
 });
 
-it.each(['Add project…', 'Add directory…'])('takes no directory twice: %s', async (button) => {
+it.each(['Add project…', 'Add folder…'])('takes no directory twice: %s', async (button) => {
   await show(project('Site', '/work/site', '/work/assets'));
   directory = '/work/assets';
   await click(button);
-  expect(prompts.notices).toMatchObject([{ kind: 'warning', title: 'This directory is already in Site' }]);
+  expect(prompts.notices).toMatchObject([{ kind: 'warning', title: 'This folder is already in Site' }]);
   expect(settings.updates).toEqual([]);
 });
 
@@ -110,7 +110,7 @@ it('takes a directory away, and never the only one', async () => {
   await show(project('Site', '/work/site', '/work/assets'));
   await click('Remove work/site');
   expect(saved()).toEqual([[['Site', '/work/assets']]]);
-  expect((byRole('button', 'A project keeps one directory') as HTMLButtonElement).disabled).toBe(true);
+  expect((byRole('button', 'A project needs at least one folder') as HTMLButtonElement).disabled).toBe(true);
 });
 
 it.each([true, false])('removes a project once the person agrees (%s), though the list was changed meanwhile', async (agreed) => {

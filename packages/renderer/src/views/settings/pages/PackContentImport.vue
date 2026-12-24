@@ -2,7 +2,7 @@
   <TransferPanel
     kind="import"
     label="Import pack content"
-    help="What a pack brings as data, from the folder runtime/content of its build."
+    help="Import a pack’s content from the runtime/content folder of its build."
     :look="look"
     :action="`Import ${formatCount(count, 'item')}`"
     :action-disabled="count === 0"
@@ -10,16 +10,17 @@
   >
     <template #choose="{ found }">
       <p v-if="found.unavailable.length" class="text-xs text-warning">
-        Can’t be imported: {{ found.unavailable.map(inWords).join(', ') }}. The pack “{{ found.packId }}” brings nothing that would.
+        Can’t be imported: {{ found.unavailable.map(inWords).join(', ') }}. The installed version of “{{ found.packId }}” doesn’t support
+        this content.
       </p>
-      <p v-if="Object.keys(found.content).length === 0" class="text-sm text-fg-muted">There is nothing to import in it.</p>
+      <p v-if="Object.keys(found.content).length === 0" class="text-sm text-fg-muted">There’s nothing to import in this folder.</p>
       <ul v-else class="divide-y divide-line rounded-md border border-line">
         <li v-for="(items, key) in found.content" :key="key">
           <div class="flex items-start gap-1 px-2 py-1.5">
             <IconButton
               size="sm"
               :icon="opened.includes(key) ? ChevronDown : ChevronRight"
-              :label="`${inWords(key)}, one by one`"
+              :label="`Show ${inWords(key)}`"
               :aria-expanded="opened.includes(key)"
               :disabled="items.length === 0"
               @click="opened = toggled(opened, key)"
@@ -39,7 +40,7 @@
           <ul v-if="opened.includes(key)" class="flex flex-col gap-1.5 pb-3 pl-8 pr-3">
             <li v-for="item in items" :key="item.key">
               <Checkbox
-                :label="item.childCount ? `${item.key} (${item.childCount} in it)` : item.key"
+                :label="item.childCount ? `${item.key} (${formatCount(item.childCount, 'item')})` : item.key"
                 :hint="item.description"
                 :model-value="chosen[key].includes(item.key)"
                 @update:model-value="chosen[key] = toggled(chosen[key], item.key)"
@@ -48,7 +49,7 @@
           </ul>
         </li>
       </ul>
-      <Segmented v-model="mode" label="What is there already" :options="MODES" :hint="MODES.find(({ value }) => value === mode)!.hint" />
+      <Segmented v-model="mode" label="Existing items" :options="MODES" :hint="MODES.find(({ value }) => value === mode)!.hint" />
     </template>
   </TransferPanel>
 </template>
@@ -66,9 +67,9 @@ import { formatCount } from '@apackdev/ui/format';
 import { askPacks } from '@/transport/packs';
 
 const MODES = [
-  { value: 'keep-existing', label: 'Keep', hint: 'What is there already stays as it is.' },
-  { value: 'replace-on-collision', label: 'Replace', hint: 'What is there already becomes what is imported.' },
-  { value: 'wipe-and-replace', label: 'Delete all first', hint: 'Everything of the chosen kinds is deleted before the import.' },
+  { value: 'keep-existing', label: 'Keep', hint: 'Items you already have stay as they are.' },
+  { value: 'replace-on-collision', label: 'Replace', hint: 'Items you already have are replaced by the imported ones.' },
+  { value: 'wipe-and-replace', label: 'Delete all first', hint: 'All existing items of the selected types are deleted before the import.' },
 ] as const;
 
 /** What is chosen of each kind of content, by its key */
@@ -97,7 +98,7 @@ async function bringIn({ path: directory, found }: { path: string; found: PackCo
     mode: mode.value,
   });
   return {
-    done: errors.length ? 'Imported, but for what is listed here' : 'Imported',
+    done: errors.length ? 'Imported, except for the items listed here' : 'Imported',
     // It says how each kind there is went, those that nothing was chosen of too
     details: Object.entries(result)
       .filter(([, { created, updated, skipped }]) => created + updated + skipped > 0)

@@ -109,7 +109,7 @@ watch(
 
 function nameOf({ row }: Line, index: number): string {
   const name = lines.value.cells.map((cell) => (cell.kind === 'text' ? row[cell.name] : '')).find(Boolean);
-  return typeof name === 'string' ? name : `Line ${index + 1}`;
+  return typeof name === 'string' ? name : `Item ${index + 1}`;
 }
 
 function set(next: Line[], kind: ChangeKind) {

@@ -27,7 +27,7 @@ export const CodeBlockCopy = CodeBlock.extend({
       const code = pre.appendChild(document.createElement('code'));
       if (node.attrs.language) code.className = `language-${node.attrs.language}`;
 
-      render(h(CopyButton, { text: () => code.textContent ?? '', label: 'Copy the code', side: 'left' }), copy);
+      render(h(CopyButton, { text: () => code.textContent ?? '', label: 'Copy code', side: 'left' }), copy);
 
       return {
         dom,

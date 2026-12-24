@@ -40,7 +40,9 @@ describe('a data dir the schema can’t be read of', () => {
       { id: 'a', entities: ['Shared'] },
       { id: 'b', entities: ['Shared'] },
     ]);
-    expect(() => schemaOf(colliding)).toThrow(/^Pack "b" in .*packs.b: Entity type "Shared" claimed by both "a\/stored" and "b\/stored"$/);
+    expect(() => schemaOf(colliding)).toThrow(
+      /^Pack "b" in .*packs.b: Entity type "Shared" is claimed by both "a\/stored" and "b\/stored"$/,
+    );
 
     const numbered = dataDirWithPacks();
     for (const [id, name] of [
@@ -50,7 +52,7 @@ describe('a data dir the schema can’t be read of', () => {
       const memo = entity({ title: text() }, { shortCode: 'MEM' });
       installed(numbered, testPack({ id, features: { stored: { entities: { [name]: memo } } } }).manifest);
     }
-    expect(() => schemaOf(numbered)).toThrow('Short code prefix "MEM" claimed by both "a/stored" and "b/stored"');
+    expect(() => schemaOf(numbered)).toThrow('Short code prefix "MEM" is claimed by both "a/stored" and "b/stored"');
   });
 });
 

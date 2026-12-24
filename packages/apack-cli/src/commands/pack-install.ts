@@ -64,7 +64,7 @@ export async function install(args: string[]): Promise<void> {
         const record = readInstalledPacks(installedPacksFile, { strict: true }).find((installed) => installed.id === id);
         if (shippedIds.has(id) || record?.updatesWith === 'app') {
           throw new Error(
-            `"${id}" comes with the app. Choose “Replace with your own…” under Settings → Installed packs to install your own version.`,
+            `"${id}" comes with apack. To use your own version, choose “Replace with your own…” in Settings → Installed packs.`,
           );
         }
       },

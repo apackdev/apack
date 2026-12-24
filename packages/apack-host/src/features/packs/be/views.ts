@@ -53,7 +53,7 @@ function installedPacksOf(registry: PackRegistry): InstalledPackSummary[] {
     return {
       ...common,
       ...(source && source.sourceRevision !== shippedRevision && { appUpdate: summaryOf(source) }),
-      ...(!source && { appSourceProblem: unusable.join('; ') || 'The app has no version of it' }),
+      ...(!source && { appSourceProblem: unusable.join('; ') || "This version of apack doesn't include it" }),
       ...problem,
     };
   };

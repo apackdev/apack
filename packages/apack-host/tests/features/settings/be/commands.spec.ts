@@ -56,7 +56,7 @@ it('refuses a change with every reason, stores nothing and shows nothing', async
   const stale = { runId, expected: { exists: true, value: 7 } };
   expect(await host.ask('settings', 'update', { target: panel, path: ['count'], value: 3, condition: stale })).toMatchObject({
     ok: false,
-    failure: { kind: 'refused', problems: [expect.stringContaining('changed since editing began')] },
+    failure: { kind: 'refused', problems: [expect.stringContaining('changed while you were editing it')] },
   });
   expect(store.getOverrides()).toEqual({});
   expect(followed.updates).toHaveLength(1);

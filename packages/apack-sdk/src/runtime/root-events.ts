@@ -58,7 +58,7 @@ export function createRootEvents(): RootEvents {
     ask(to, name, args, progress, done, how) {
       const bus = answering.at(-1);
       if (bus) return bus.ask(to, name, args, progress, done, how);
-      done({ ok: false, failure: { kind: 'unavailable', message: `No "${to}" system is running to answer "${name}"` } });
+      done({ ok: false, failure: { kind: 'unavailable', message: `"${to}" isn't running, so it can't answer "${name}"` } });
       return () => {};
     },
     onAsk(ask) {

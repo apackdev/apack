@@ -129,7 +129,7 @@ watch(editor, (value, _previous, onCleanup) => {
         contentProblem.value = undefined;
         if (mountedEditor === value) void notifyRendered();
       } catch (error) {
-        contentProblem.value = 'The conversation could not be displayed.';
+        contentProblem.value = "Couldn't show this conversation.";
         logger.error('Conversation content failed', { error });
       }
     },

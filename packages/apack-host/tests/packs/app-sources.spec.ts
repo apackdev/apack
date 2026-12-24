@@ -86,7 +86,7 @@ it('isn’t restored from when it is another than the one that was offered, and 
   source('memos', 'Memos again');
   await expect(
     restoreShippedPack('memo-pack', dir, packs, { installedPacksFile, expectedSourceRevision: offered.sourceRevision }),
-  ).rejects.toThrow('changed before restoration acceptance');
+  ).rejects.toThrow('that comes with apack has changed');
   expect(fs.readFileSync(installedPacksFile, 'utf8')).toBe(records);
   expect(readPackBuild(path.join(packs, 'memo-pack')).revision).toBe(revision);
 });

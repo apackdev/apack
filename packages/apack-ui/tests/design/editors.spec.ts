@@ -135,10 +135,10 @@ describe('while Monaco is not there', () => {
     vi.stubGlobal('electronAPI', { apiStatus: { reload } });
     load.monaco.mockRejectedValueOnce(new Error('no such file'));
     await mount(CodeEditor, { value: 'one' });
-    await vi.waitFor(() => expect(byRole('alert', 'The editor could not be loaded: no such fileReload the window')).toBeDefined());
+    await vi.waitFor(() => expect(byRole('alert', "Couldn't load the editor: no such fileReload window")).toBeDefined());
     expect(fake.editors).toEqual([]);
 
-    byRole('button', 'Reload the window').click();
+    byRole('button', 'Reload window').click();
     expect(reload).toHaveBeenCalledOnce();
   });
 
@@ -193,7 +193,7 @@ describe('Tab', () => {
 
   it('is explained where the text can be typed in', async () => {
     const { props, field } = await open(CodeEditor, { value: 'one', label: 'Function' });
-    expect(field.ariaLabel).toBe('Function. Press Escape, then Tab, to leave the text');
+    expect(field.ariaLabel).toBe('Function. Press Escape, then Tab to leave the editor');
     props.readonly = true;
     await nextTick();
     expect(field.ariaLabel).toBe('Function');

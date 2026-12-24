@@ -9,17 +9,18 @@ export const _secretProviderLabel = (provider: SecretProvider): string =>
 
 function find<T extends SecretMetadata>(secrets: readonly T[], id: string): T {
   const secret = secrets.find((candidate) => candidate.id === id);
-  if (!secret) throw new Error(`No stored key "${id}"`);
+  if (!secret) throw new Error('This key no longer exists');
   return secret;
 }
 
 function checkLabel(secrets: readonly SecretMetadata[], provider: SecretProvider, label: string, exceptId?: string): string {
   const trimmed = label.trim();
-  if (!trimmed) throw new Error('A key needs a label');
+  if (!trimmed) throw new Error('Enter a name for the key');
   const taken = secrets.some(
     (secret) => secret.id !== exceptId && secret.provider === provider && secret.label.toLowerCase() === trimmed.toLowerCase(),
   );
-  if (taken) throw new Error(`${_secretProviderLabel(provider)} already has a key labelled "${trimmed}"`);
+  if (taken)
+    throw new Error(`There's already a key named "${trimmed}"${provider === 'custom' ? '' : ` for ${_secretProviderLabel(provider)}`}`);
   return trimmed;
 }
 

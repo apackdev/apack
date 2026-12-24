@@ -94,7 +94,9 @@ describe('pack CLI: install', () => {
     const { install } = await import('../../src/commands/pack-install');
     const source = path.join(tmpDir, 'pack');
     fs.mkdirSync(source);
-    await expect(install([source])).rejects.toThrow(/^No pack in .*: it has neither a pack\.ts nor the apack\.json of a built one$/);
+    await expect(install([source])).rejects.toThrow(
+      /^There's no pack in .*: it has neither a pack\.ts nor the apack\.json of a built pack$/,
+    );
 
     fs.writeFileSync(path.join(source, 'pack.ts'), '');
     await expect(install([source])).rejects.toThrow(/is not built\. Run "apack pack build" first/);

@@ -404,7 +404,7 @@ export function createBus(options: BusOptions): BackendBus {
       dropped: () =>
         end({
           ok: false,
-          failure: { kind: 'unavailable', message: `No "${request.to}" system is running to answer "${request.name}"` },
+          failure: { kind: 'unavailable', message: `"${request.to}" isn't running, so it can't answer "${request.name}"` },
         }),
     });
     return () => {

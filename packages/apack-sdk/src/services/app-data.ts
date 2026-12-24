@@ -74,7 +74,7 @@ export class AppDataBusyError extends Error {
 /** A backup is to be made where there is something already: an earlier backup, which would be mixed with this one */
 export class BackupExistsError extends Error {
   constructor(path: string) {
-    super(`There is something at ${path} already. Give the backup another name.`);
+    super(`${path} already exists. Choose another name for the backup.`);
     this.name = 'BackupExistsError';
   }
 }

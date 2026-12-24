@@ -26,7 +26,7 @@ export async function writeCode(
       throw refuse('no-answer', errorMessage(error));
     }),
   );
-  if (!code) throw refuse('no-answer', 'The answer had no code in it.');
+  if (!code) throw refuse('no-answer', "The reply didn't contain any code. Try again, or describe it in more detail.");
   return `${code}\n`;
 }
 
@@ -36,14 +36,15 @@ interface Asked {
 }
 
 async function askAgent(asked: Asked, signal: AbortSignal): Promise<string> {
-  if (!hasDesignation('agents')) throw new Error('There is no agent to ask: the pack that has them is off.');
+  if (!hasDesignation('agents'))
+    throw new Error('No agent is available, because the pack that provides agents is turned off or not installed');
   const answered = await untypedAsk(getDesignated('agents'), 'ask', asked, { signal });
   if (!answered.ok) throw new Error(answered.failure.message);
   return String(answered.value);
 }
 
 async function askModel(model: string, { system, text }: Asked, signal: AbortSignal): Promise<string> {
-  if (!isModelId(model)) throw new Error(`“${model}” is no model: name one as provider:model`);
+  if (!isModelId(model)) throw new Error(`“${model}” isn't a model. Write it as provider:model.`);
   const answer = await services.inference.generateText({ model, instructions: system, prompt: text, abortSignal: signal });
   return answer.text;
 }

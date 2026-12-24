@@ -39,7 +39,7 @@ describe('a folder of the packs folder', () => {
 
   it('is of the pack it is named after', () => {
     install('other-pack', '1.0.0', 'local-pack');
-    expect(problems()).toEqual([['local-pack', 'Installed directory "local-pack" contains pack "other-pack"']]);
+    expect(problems()).toEqual([['local-pack', 'The folder "local-pack" contains another pack, "other-pack"']]);
     expect(discoverPacks(packsDir)).toEqual([]);
   });
 

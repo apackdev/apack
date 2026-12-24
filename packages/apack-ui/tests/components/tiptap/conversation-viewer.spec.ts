@@ -240,7 +240,7 @@ it('refuses duplicate identities without publishing a partial document, then rec
   const f = await fixture();
   f.messages.value.push({ id: 'a', text: 'duplicate' });
   await settle();
-  expect(f.root.querySelector('[role="status"]')?.textContent).toContain('could not be displayed');
+  expect(f.root.querySelector('[role="status"]')?.textContent).toContain("Couldn't show this conversation");
   expect(f.root.querySelectorAll('[data-message]')).toHaveLength(2);
   f.messages.value.pop();
   await settle();

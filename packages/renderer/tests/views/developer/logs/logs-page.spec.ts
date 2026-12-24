@@ -88,7 +88,7 @@ const choose = async (role: string, name: string) => {
   await settle();
 };
 async function look(text: string) {
-  const box = byRole('searchbox', 'Find lines') as HTMLInputElement;
+  const box = byRole('searchbox', 'Search the log') as HTMLInputElement;
   box.value = text;
   box.dispatchEvent(new Event('input', { bubbles: true }));
   await vi.waitFor(() => expect(asked().text ?? '').toBe(text.trim()));
@@ -150,7 +150,7 @@ describe('the lines shown', () => {
     held = Array.from({ length: 320 }, (_, at) => line(String(at)));
     const { root, lines, text } = await logs();
     expect(lines()).toHaveLength(300);
-    expect(text()).toContain('The newest 300 of 320 lines');
+    expect(text()).toContain('Showing the newest 300 of 320 lines');
     const scroll = async () => {
       root.querySelector('ol')!.parentElement!.dispatchEvent(new Event('scroll'));
       await settle();
@@ -167,14 +167,14 @@ describe('the lines shown', () => {
   it('say where the app was started', async () => {
     const { root } = await logs();
     const rows = [...root.querySelectorAll('ol > li')].map((row) => (row.hasAttribute('data-row') ? 'line' : row.textContent!.trim()));
-    expect(rows).toEqual(['line', 'line', 'apack was started again', 'line']);
+    expect(rows).toEqual(['line', 'line', 'apack restarted', 'line']);
   });
 
   it('are only those from now on once the page is cleared, until the earlier ones are asked for', async () => {
     const { messages, text } = await logs();
     await choose('button', 'Clear');
     expect(messages()).toEqual([]);
-    expect(text()).toContain('Nothing was logged since');
+    expect(text()).toContain('No new log lines');
     held = [line('4', { at: Date.now() + 1_000 }), ...held];
     feature.changed();
     await settle();
@@ -192,24 +192,24 @@ describe('without lines', () => {
     await look('nothing like it');
     await choose('radio', 'Warnings 0');
     expect(text()).toContain('Nothing matches “nothing like it”');
-    await choose('button', 'Show every line');
+    await choose('button', 'Show all lines');
     expect(messages()).toHaveLength(4);
-    expect((byRole('searchbox', 'Find lines') as HTMLInputElement).value).toBe('');
+    expect((byRole('searchbox', 'Search the log') as HTMLInputElement).value).toBe('');
     await choose('radio', 'Warnings 0');
-    expect(text()).toContain('There are none');
+    expect(text()).toContain('No matching lines');
   });
 
   it('says that all of them are left out', async () => {
     held = [line('1', { source: 'app-events' })];
     const { text, messages } = await logs();
-    expect(text()).toContain('All of it is left out');
-    await choose('button', 'Leave nothing out');
+    expect(text()).toContain('All lines are hidden');
+    await choose('button', 'Show all sources');
     expect(messages()).toEqual(['Line 1']);
   });
 
   it('says that nothing was logged, or why the log cannot be read', async () => {
     held = [];
-    expect((await logs()).text()).toContain('Nothing was logged yet');
+    expect((await logs()).text()).toContain('No log lines yet');
     unmountAll();
     problem = 'It has no folder for its logs';
     expect((await logs()).text()).toContain('It has no folder for its logs');
@@ -230,9 +230,9 @@ describe('a line', () => {
     lines()[0]!.querySelector('button')!.focus();
     await press('ArrowDown');
     await press('Enter');
-    expect(lines()[1]!.textContent).toContain('the rest of it is missing');
+    expect(lines()[1]!.textContent).toContain('The rest of this line is missing');
     await press('Enter');
-    expect(lines()[1]!.textContent).not.toContain('the rest of it is missing');
+    expect(lines()[1]!.textContent).not.toContain('The rest of this line is missing');
   });
 
   it('stays as it is when text in it was marked', async () => {
@@ -258,7 +258,7 @@ describe('a line', () => {
     held[1] = line('2', { data: { depth: 3 }, stack: 'at here' });
     const { lines } = await logs();
     await menuFor(lines()[1]!);
-    await choose('menuitem', 'Copy the line');
+    await choose('menuitem', 'Copy line');
     expect(copied).toEqual(['2026-12-23T12:00:00.000Z INFO [flows] Line 2\n{\n  "depth": 3\n}\nat here']);
     await menuFor(lines()[1]!);
     await choose('menuitem', 'Copy as JSON');
@@ -281,12 +281,12 @@ describe('a line', () => {
   it('has its source left out for good from its menu, or shown alone', async () => {
     const { lines, messages } = await logs();
     await menuFor(lines()[2]!);
-    await choose('menuitem', 'Leave out link');
+    await choose('menuitem', 'Hide link');
     expect(messages()).toEqual(['It broke here', 'Line 2']);
     unmountAll();
     await logs();
     expect(asked().hidden, 'the next time too').toEqual(['app-events', 'link']);
-    byRole('button', '2 left out');
+    byRole('button', '2 hidden');
     await menuFor(document.querySelector<HTMLElement>('[data-row]')!);
     byRole('menuitem', 'Show only flows').click();
     await vi.waitFor(() => expect(asked().text).toBe('source:"flows"'));
@@ -295,6 +295,6 @@ describe('a line', () => {
 
 it('leads to the file', async () => {
   await logs();
-  byRole('button', 'Show the file').click();
+  byRole('button', 'Show log file').click();
   expect(showItemInFolder).toHaveBeenCalledWith('/logs/app-events.log');
 });

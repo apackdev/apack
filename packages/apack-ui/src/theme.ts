@@ -32,7 +32,7 @@ export function currentTheme(): ThemeName {
 /** A token's colour in the current theme, as `#rrggbb`; with an opacity between 0 and 1, as `#rrggbbaa` */
 export function tokenColor(name: TokenName, opacity?: number): string {
   const channels = getComputedStyle(document.documentElement).getPropertyValue(`--${name}`).trim().split(/\s+/).map(Number);
-  if (channels.length !== 3 || channels.some(Number.isNaN)) throw new Error(`This window defines no colour --${name}`);
+  if (channels.length !== 3 || channels.some(Number.isNaN)) throw new Error(`This window defines no color --${name}`);
   const parts = opacity === undefined ? channels : [...channels, Math.round(opacity * 255)];
   return `#${parts.map((part) => part.toString(16).padStart(2, '0')).join('')}`;
 }

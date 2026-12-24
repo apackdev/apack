@@ -18,7 +18,7 @@ const row = (name: string, parent: unknown = null) => ({
 async function table(more: object = {}) {
   const heard: [event: string, ...what: unknown[]][] = [];
   const props = reactive<Record<string, unknown>>({
-    label: 'Rows of Thread',
+    label: 'Thread rows',
     fields: ['id', 'label', 'parent'],
     rows: [row('1'), row('2', 'Thread-1'), row('3')],
     sortable: true,
@@ -131,6 +131,6 @@ it('says what a value is: an empty text, none, a moment, and nothing where the r
   const cells = [cellOf('', 'label', isType), cellOf(null, 'label', isType), cellOf(at, 'createdAt', isType), null];
   const { rows } = await table({ fields: ['a', 'b', 'c', 'd'], rows: [{ cells }] });
   const texts = [...rows()[0]!.querySelectorAll('td')].map((cell) => cell.textContent!.trim());
-  expect(texts).toEqual(['empty text', 'null', formatDateTime(at), '']);
+  expect(texts).toEqual(['empty', 'null', formatDateTime(at), '']);
   expect(rows()[0]!.querySelector('time')!.dateTime).toBe('2026-01-02T03:04:00.000Z');
 });

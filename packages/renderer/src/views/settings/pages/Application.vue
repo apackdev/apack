@@ -2,12 +2,15 @@
   <SettingsPage v-bind="$props">
     <SettingsForm :target="APP" :fields="['appearance', 'attention']" />
 
-    <Section title="Toolbar" help="Which surfaces have a button in it."><ToolbarSurfaces /></Section>
+    <Section title="Toolbar" help="Choose what’s in the toolbar."><ToolbarSurfaces /></Section>
 
     <Section title="Pack content"><PackContentImport /></Section>
 
     <Section title="On this device">
-      <ActionRow label="App cache" help="What the windows remember of their layout and of what was open. Your data stays.">
+      <ActionRow
+        label="App cache"
+        help="Window layouts, what was open, and your recent messages for the Up arrow key. Clearing it doesn’t delete your data."
+      >
         <Button :icon="Trash2" @click="clearCache">Clear cache…</Button>
       </ActionRow>
     </Section>
@@ -33,14 +36,14 @@ const APP = { kind: 'app' } as const;
 async function clearCache() {
   const sure = await confirm({
     title: 'Clear the app cache?',
-    text: 'What the windows remember of their layout and of what was open is forgotten. Your data stays.',
+    text: 'apack forgets window layouts, what was open, and your recent messages for the Up arrow key. Your data is kept.',
     action: 'Clear',
     danger: true,
   });
   if (!sure) return;
   try {
     localStorage.clear();
-    notify({ kind: 'success', title: 'App cache cleared', text: 'Restart the app to start from fresh.' });
+    notify({ kind: 'success', title: 'App cache cleared', text: 'Restart apack for this to take effect.' });
   } catch (error) {
     notify({ kind: 'error', title: 'Couldn’t clear the app cache', text: errorMessage(error) });
   }

@@ -28,7 +28,7 @@ export function codeFor({ kind, name }: CatalogItem): string {
     case 'field':
       return `return query.all().has(${quoted(name)}).limit(20).pick([${quoted(name)}]);\n`;
     case 'relation':
-      return `// Rows linked to others by ${name}: how many each is linked to, and the first of them
+      return `// Rows with ${name} links: how many links each has, and the first rows they lead to
 const links = Map.groupBy(findRelations({ kind: ${quoted(name)} }), (link) => link.source);
 return [...links].slice(0, 20).map(([id, to]) => ({
   ...getRow(id),
@@ -43,20 +43,20 @@ return [...links].slice(0, 20).map(([id, to]) => ({
 export function firstCode(kind: CodeRequest['kind'], catalog: DataCatalog): string {
   const type = quoted(busiest(catalog));
   if (kind === 'query')
-    return `// The body of a function: what it returns is shown below
+    return `// What this code returns is shown below
 return query(${type}).reverse().limit(10).pickAll();
 
-// What a query is made of, in this order:
-//   what to find    has('label')  lacks('label')  where('label', 'Main')
-//   what it leads to    out('contains')  in('contains')  ofType('Message')
-//   which of them   orderBy('label', 'desc')  reverse()  distinct()  limit(20)
-//   what to answer  pickAll()  pick(['label'])  pickOne()  ids()  first()  count()  exists()  explain()
+// The parts of a query, in this order:
+//   filter          has('label')  lacks('label')  where('label', 'Main')
+//   follow links    out('contains')  in('contains')  ofType('Message')
+//   sort and limit  orderBy('label', 'desc')  reverse()  distinct()  limit(20)
+//   return          pickAll()  pick(['label'])  pickOne()  ids()  first()  count()  exists()  explain()
 `;
-  return `// As a query, and it can write. All of it is one change: when the code throws, nothing it wrote is kept
+  return `// Like a query, but it can also write. If the code throws an error, none of its changes are kept
 const id = query(${type}).reverse().first();
 return id && getRow(id);
 
-// What writes:
+// Ways to write:
 //   create(${type}, { … }).id()
 //   write(id).set('field', value)  .setMany({ … })  .delete('field')
 //   write(id).link('contains', other)  .unlink('contains', other)
@@ -70,25 +70,25 @@ function linkExamples({ relations }: DataCatalog): CodeExample[] {
   if (!linked) return [];
   const kind = quoted(linked.kind);
   const first = `const [link] = findRelations({ kind: ${kind} });
-if (!link) return 'No row is linked by ${linked.kind} yet';`;
+if (!link) return 'No row has a ${linked.kind} link yet';`;
   return [
     {
-      title: 'What a row leads to',
-      text: `The rows that the first row with a link of ${linked.kind} is linked to`,
+      title: 'Follow links from a row',
+      text: `The rows that the first row with a ${linked.kind} link leads to`,
       code: `${first}
 return query.ids(link.source).out(${kind}).pickAll();
 `,
     },
     {
-      title: 'What leads to a row',
-      text: `The rows that have a link of ${linked.kind} to the first one it leads to`,
+      title: 'Follow links to a row',
+      text: `The rows with a ${linked.kind} link to the same row`,
       code: `${first}
 return query.ids(link.target).in(${kind}).pickAll();
 `,
     },
     {
-      title: 'Rows with something counted',
-      text: `Rows with a link of ${linked.kind}, each with how many it has`,
+      title: 'Count the links of rows',
+      text: `Rows with ${linked.kind} links, and how many each has`,
       code: `const links = Map.groupBy(findRelations({ kind: ${kind} }), (link) => link.source);
 return [...links].slice(0, 20).map(([id, to]) => ({ ...getRow(id), links: to.length }));
 `,
@@ -105,19 +105,19 @@ export function examplesOf(kind: CodeRequest['kind'], catalog: DataCatalog): Cod
   if (kind === 'query')
     return [
       {
-        title: 'The newest rows',
-        text: `The last ten of ${type}, with all their fields`,
+        title: 'Newest rows',
+        text: `The 10 newest ${type} rows, with all their fields`,
         code: codeFor({ kind: 'type', name: type }).replace('limit(20)', 'limit(10)'),
       },
       {
-        title: 'Rows of each type',
-        text: 'How many there are, the most first',
+        title: 'Row count by type',
+        text: 'The types with the most rows first',
         code: `return catalog().types.toSorted((a, b) => b.count - a.count).map(({ name, count }) => ({ name, count }));\n`,
       },
       ...linkExamples(catalog),
       {
-        title: 'How a query finds its rows',
-        text: 'The index each step read, how many rows it looked at and how many it kept',
+        title: 'Explain a query',
+        text: 'The index each step used, and how many rows it scanned and kept',
         code: `return query(${quoted(type)}).orderBy('createdAt', 'desc').limit(20).explain();\n`,
       },
     ];
@@ -125,8 +125,8 @@ export function examplesOf(kind: CodeRequest['kind'], catalog: DataCatalog): Cod
 }
 
 const roleExample = (role: string): CodeExample => ({
-  title: 'Give a role to one row alone',
-  text: `Who has the role ${role} keeps it. Name another row here to move it`,
+  title: 'Give a role to a single row',
+  text: `The row with the role ${role} keeps it. Set next to another row to move the role there`,
   code: `const holders = query.all().withRole(${quoted(role)}).ids();
 const next = holders[0];
 if (!next) return 'No row has this role yet';
@@ -137,17 +137,17 @@ return { before: holders, now: query.all().withRole(${quoted(role)}).ids() };
 
 const PAGE_EXAMPLES: readonly CodeExample[] = [
   {
-    title: 'Add rows and link them',
-    text: 'A page with another under it',
+    title: 'Create and link rows',
+    text: 'A page with a subpage',
     code: `const outer = create('Document', { title: 'Console example' }).id();
-const inner = create('Document', { title: 'Console example', content: 'Under the other one' }).id();
+const inner = create('Document', { title: 'Console example', content: 'A subpage' }).id();
 write(outer).link('has_page', inner);
 return { outer: getRow(outer), inner: getRow(inner), links: findRelations({ source: outer }) };
 `,
   },
   {
-    title: 'Change rows',
-    text: 'What they were, and what they are now',
+    title: 'Update rows',
+    text: 'Returns the rows before and after the change',
     code: `const ids = query('Document').where('title', 'Console example').ids();
 const before = query.ids(ids).pick(['content']);
 for (const id of ids) write(id).set('content', 'Changed').delete('icon');
@@ -155,16 +155,16 @@ return { before, after: query.ids(ids).pick(['content', 'updatedAt']) };
 `,
   },
   {
-    title: 'Undo everything',
-    text: 'What a transaction wrote is gone when it throws',
+    title: 'Roll back a transaction',
+    text: 'If the code throws an error, none of its changes are kept',
     code: `create('Document', { title: 'Console example' });
 const held = query('Document').where('title', 'Console example').count();
-throw new Error('Within the transaction there were ' + held);
+throw new Error('Pages before the rollback: ' + held);
 `,
   },
   {
-    title: 'A link that may not be',
-    text: 'Pages are a tree, so one under the other and back is refused',
+    title: "A link that isn't allowed",
+    text: "Pages form a tree, so a page can't be under its own subpage",
     code: `const outer = create('Document', { title: 'Console example' }).id();
 const inner = create('Document', { title: 'Console example' }).id();
 write(outer).link('has_page', inner);
@@ -177,7 +177,7 @@ try {
   },
   {
     title: 'Delete rows',
-    text: 'Every page the other examples made, with its links',
+    text: 'Every page the other examples created, with its links',
     code: `const ids = query('Document').where('title', 'Console example').ids();
 for (const id of ids) write(id).destroy();
 return { deleted: ids.length };

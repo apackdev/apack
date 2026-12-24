@@ -1,6 +1,6 @@
 <template>
   <SettingsPage v-bind="$props">
-    <Section title="Model providers" help="Add a key for each of your accounts, and choose the one that is used." frame="lined">
+    <Section title="Model providers" help="Add a key for each account you have, and choose which one to use." frame="lined">
       <p v-if="status" class="flex items-start gap-2 px-4 py-3 text-xs text-fg-muted" data-testid="secrets-protection">
         <ShieldCheck v-if="status.protection === 'os-keystore'" :size="14" class="mt-px shrink-0 text-success" aria-hidden="true" />
         <ShieldAlert v-else :size="14" class="mt-px shrink-0 text-warning" aria-hidden="true" />
@@ -14,25 +14,21 @@
           <h4 class="text-sm font-medium text-fg">{{ provider.label }}</h4>
           <span class="truncate text-xs text-fg-subtle">{{ provider.models }}</span>
           <div class="ml-auto flex shrink-0 items-center gap-1">
-            <IconButton
-              :icon="ExternalLink"
-              :label="`Open where ${provider.label} gives out keys`"
-              @click="openLink(API_KEY_URLS[provider.id])"
-            />
+            <IconButton :icon="ExternalLink" :label="`Get a key from ${provider.label}`" @click="openLink(API_KEY_URLS[provider.id])" />
             <Button size="sm" :icon="Plus" :aria-label="`Add a key for ${provider.label}…`" @click="addKey(provider)">Add key…</Button>
           </div>
         </div>
         <KeyList :keys="keysFor(provider.id)" is-one-used @use="use" @rename="rename" @replace="replace" @delete="remove" />
         <p v-if="isNoneUsed(provider.id)" class="mt-1 text-xs text-warning">
-          No key is chosen. Calls to {{ provider.label }} fail until one is.
+          No key in use. Requests to {{ provider.label }} fail until you choose one.
         </p>
       </div>
     </Section>
 
-    <Section title="Custom keys" help="Keys for other services, by the name that what uses them asks for.">
+    <Section title="Custom keys" help="Keys for other services.">
       <template #actions><Button size="sm" :icon="Plus" @click="addKey({ id: 'custom' })">Add custom key…</Button></template>
       <KeyList v-if="keysFor('custom').length" :keys="keysFor('custom')" @rename="rename" @replace="replace" @delete="remove" />
-      <p v-else class="text-xs text-fg-subtle">None yet.</p>
+      <p v-else class="text-xs text-fg-subtle">No custom keys yet.</p>
     </Section>
 
     <KeyDialog v-if="asked" v-bind="asked" @close="asked = undefined" />
@@ -69,9 +65,10 @@ const MODELS: Record<ProviderName, string> = {
 const PROVIDERS = (Object.keys(providerLabels) as ProviderName[]).map((id) => ({ id, label: providerLabels[id], models: MODELS[id] }));
 
 const PROTECTION: Record<SecretsProtection, (backend: string) => string> = {
-  'os-keystore': (backend) => `Keys are encrypted, with their key held by ${backend}.`,
-  'unprotected': () => 'Keys are encrypted with a key kept in a file on this system, which anyone who can read your files can use.',
-  'unavailable': (backend) => `${backend} isn’t available on this system, so keys can’t be stored securely.`,
+  'os-keystore': (backend) => `Keys are encrypted. The encryption key is stored in ${backend}.`,
+  'unprotected': () =>
+    'Keys are encrypted, but the encryption key is stored in a file on this computer. Anyone who can read your files can use it.',
+  'unavailable': (backend) => `${backend} isn’t available on this computer, so keys can’t be stored securely.`,
 };
 
 const { state } = useHostState('settings');
@@ -97,7 +94,7 @@ function addKey({ id, label }: { id: SecretProvider; label?: string }) {
     action: 'Add',
     // The only one needs no other name than its provider's
     suggestedName: label && keysFor(id).length === 0 ? label : '',
-    nameHint: label ? 'Tells it from other keys of this provider, such as “Work”.' : 'What the key is for.',
+    nameHint: label ? `Tells this key apart from your other ${label} keys, for example “Work”.` : 'What the key is for.',
     store: ({ value, name }) => changeSecrets('add', { provider: id, label: name, value }),
   };
 }
@@ -129,7 +126,7 @@ async function rename(key: SecretMetadata) {
 }
 
 async function remove(key: SecretMetadata) {
-  const sure = await confirm({ title: `Delete the key “${key.label}”?`, action: 'Delete', danger: true });
+  const sure = await confirm({ title: `Delete the key “${key.label}”?`, text: 'This can’t be undone.', action: 'Delete', danger: true });
   if (sure) await attempt(`delete “${key.label}”`, () => changeSecrets('delete', { id: key.id }));
 }
 </script>

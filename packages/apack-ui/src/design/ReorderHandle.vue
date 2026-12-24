@@ -6,7 +6,7 @@
     class="inline-flex shrink-0 cursor-grab items-center justify-center rounded text-fg-subtle hover:text-fg"
     :aria-label="`Move ${name}`"
     :aria-keyshortcuts="shortcuts"
-    title="Drag to reorder, or press Alt with the up or down arrow"
+    :title="`Drag to reorder, or press ${formatShortcut('alt+up')} or ${formatShortcut('alt+down')}`"
     @click.stop
     @keydown="onMoveKey($event, 0)"
   >
@@ -16,6 +16,7 @@
 
 <script setup lang="ts">
 import { GripVertical } from 'lucide-vue-next';
+import { formatShortcut } from '@apackdev/sdk/utils/pure';
 import { useMoveKeys } from '../composables/useMoveKeys.ts';
 
 const props = withDefaults(

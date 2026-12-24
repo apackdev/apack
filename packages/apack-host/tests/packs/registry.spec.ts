@@ -108,7 +108,7 @@ describe('what a pack has under its names', () => {
   it('is not found of a pack that was refused, and the pack it met keeps all of its own', () => {
     registry.registerPack(everything('memo-pack', 'memo'));
     expect(() => registry.registerPack(everything('card-pack', 'card', { designation: 'memo' }))).toThrow(
-      'Designation "memo" claimed by both "memo-pack/memos" and "card-pack/memos"',
+      'Designation "memo" is claimed by both "memo-pack/memos" and "card-pack/memos"',
     );
     expect(found('card-pack', 'card')).toEqual(all(false));
     expect(found('memo-pack', 'memo')).toEqual(all(true));

@@ -8,9 +8,9 @@ export type Job = NonNullable<DataWork['doing']>;
 
 /** How each ended, in a line */
 export const WORDS: Record<Job, { done: string; failed: string }> = {
-  backup: { done: 'Backed up', failed: 'The backup failed' },
-  restore: { done: 'Restored', failed: 'The backup could not be restored' },
-  reset: { done: 'Everything is erased', failed: 'The app could not be reset' },
+  backup: { done: 'Backed up', failed: 'Couldn’t back up' },
+  restore: { done: 'Restored', failed: 'Couldn’t restore the backup' },
+  reset: { done: 'Everything was erased', failed: 'Couldn’t reset apack' },
 };
 
 /** How the last one ended, as the page shows it. `said` words what came of one that went through */
@@ -19,27 +19,27 @@ export function resultOf<Result>(end: DataEnd<Result> | undefined, said?: (resul
   return 'problem' in end ? { failed: end.problem } : said?.(end.result);
 }
 
-const HELD: Record<BackupDatabase, string[]> = { lmdb: ['what you made', 'your settings'], runHistory: ['the history of flow runs'] };
+const HELD: Record<BackupDatabase, string[]> = { lmdb: ['your content', 'your settings'], runHistory: ['your flow run history'] };
 
 const listed = (parts: readonly string[]) => new Intl.ListFormat('en').format(parts);
 const held = ({ databases, hasMedia }: BackupSummary) =>
-  listed([...databases.flatMap((name) => HELD[name]), ...(hasMedia ? ['your pictures and files'] : [])]);
+  listed([...databases.flatMap((name) => HELD[name]), ...(hasMedia ? ['your images and files'] : [])]);
 const sentence = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
 
 /** What there is to know of a backup before it is restored, each as a term and what is said of it */
 export function aboutBackup(backup: BackupSummary): [term: string, said: string][] {
   const { timestamp, appVersion, size } = backup;
   return [
-    ['Made', `${formatDateTime(timestamp)}${appVersion ? `, by version ${appVersion}` : ''}`],
-    ['Holds', sentence(held(backup))],
+    ['Created', `${formatDateTime(timestamp)}${appVersion ? `, with apack ${appVersion}` : ''}`],
+    ['Contents', sentence(held(backup))],
     ['Size', formatSize(size)],
   ];
 }
 
 /** What goes when a backup is restored, and what doesn't */
 export function whatRestoringLoses(backup: BackupSummary): string {
-  const stays = backup.databases.includes('runHistory') ? '' : ' The history of flow runs stays as it is, since the backup has none.';
-  return `This replaces ${held(backup)}. What is newer than the backup is lost, and flows that are running are stopped.${stays} This cannot be undone.`;
+  const stays = backup.databases.includes('runHistory') ? '' : ' Your flow run history is kept, because the backup doesn’t include any.';
+  return `This replaces ${held(backup)}. Anything newer than the backup is lost, and running flows are stopped.${stays} This can’t be undone.`;
 }
 
 /** What a person should know of what came back, a line each */
@@ -50,11 +50,11 @@ export function aboutRestored({ missingDatabases, unknownEntityTypes }: Restored
     return formatCount(count, 'entry', 'entries');
   };
   return [
-    ...missingDatabases.map((name) => `The backup has lost ${listed(HELD[name])}, so what you had of that stayed as it was.`),
+    ...missingDatabases.map((name) => `The backup is missing ${listed(HELD[name])}, so the current data was kept.`),
     ...Array.from(packs, ([pack, types]) =>
       pack
-        ? `The pack “${pack}” isn’t running here. What it keeps came back too (${countOf(types)}), and is there again once the pack is installed and turned on.`
-        : `${countOf(types)} came back of a pack that isn’t here (${types.map(({ type }) => type).join(', ')}). They are kept, and are there again once it is installed and turned on.`,
+        ? `The pack “${pack}” isn’t running. Its data was restored too (${countOf(types)}) and will be available once the pack is installed and turned on.`
+        : `The backup also contains ${countOf(types)} from a pack that isn’t installed (${types.map(({ type }) => type).join(', ')}). The data was restored too and will be available once that pack is installed and turned on.`,
     ),
   ];
 }

@@ -1,5 +1,5 @@
 <template>
-  <FloatingBar :editor="editor" label="Text format" :should-show="shouldShow" @leave="leave">
+  <FloatingBar :editor="editor" label="Text formatting" :should-show="shouldShow" @leave="leave">
     <div class="flex items-center gap-px p-px">
       <template v-if="schema.nodes.heading">
         <BubbleMenuNodeSelector :editor="editor" />

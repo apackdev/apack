@@ -104,7 +104,7 @@ it('has what is found looked at before it is brought in', async () => {
 it.each<[string, TransferResult, object]>([
   ['it is done', { done: '12 notes imported' }, { kind: 'success', title: '12 notes imported' }],
   ['some of it is', { done: '11 notes imported', problems: ['One wasn’t'] }, { kind: 'warning', title: '11 notes imported' }],
-  ['it failed', { failed: 'No notes in this folder' }, { kind: 'error', text: 'No notes in this folder' }],
+  ['it failed', { failed: 'No notes in this folder' }, { kind: 'error', title: "Couldn't import notes", text: 'No notes in this folder' }],
 ])('says how it went in a notice when nobody is on its page any more: %s', async (_what, result, notice) => {
   let finish!: (result: TransferResult) => void;
   await mount(TransferPanel, { kind: 'import', label: 'Import notes', run: () => new Promise((resolve) => (finish = resolve)) });

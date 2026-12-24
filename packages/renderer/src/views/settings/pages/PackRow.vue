@@ -20,16 +20,16 @@
       <Button v-else-if="newer" size="sm" class="shrink-0" @click="update">Update to {{ newer }}</Button>
       <Switch :label="pack.name" hide-label :model-value="turning ?? pack.enabled" :disabled="!!doing" @update:model-value="turn" />
       <Menu align="end" :items="actions" :disabled="!!doing">
-        <IconButton size="sm" :icon="Ellipsis" :label="`What to do with ${pack.name}`" />
+        <IconButton size="sm" :icon="Ellipsis" :label="`Actions for ${pack.name}`" />
       </Menu>
     </div>
 
     <div class="flex flex-col gap-1 pb-3 pl-9 pr-4 text-xs empty:hidden">
       <p v-if="problem" role="alert" class="break-words text-danger">{{ problem.title }}: {{ problem.text }}</p>
-      <p v-if="pack.loadProblem" class="break-words text-danger">It doesn’t run: {{ pack.loadProblem }}</p>
+      <p v-if="pack.loadProblem" class="break-words text-danger">This pack isn’t running: {{ pack.loadProblem }}</p>
       <p v-if="pack.contentOffers.length && !isOpen" class="text-warning">
-        It changed {{ formatCount(pack.contentOffers.length, 'item') }} that you had changed.
-        <Button variant="link" tone="accent" @click="isOpen = true">Decide what to keep</Button>
+        The pack changed {{ formatCount(pack.contentOffers.length, 'item') }} that you also changed.
+        <Button variant="link" tone="accent" @click="isOpen = true">Choose what to keep</Button>
       </p>
     </div>
 
@@ -80,7 +80,7 @@ function update() {
       appUpdate
         ? changePack(packId, 'Updating', 'updateFromApp', { packId, sourceRevision: appUpdate.sourceRevision })
         : changePack(packId, 'Updating', 'update', { packId }),
-    `${name} is updated`,
+    `${name} was updated`,
   );
 }
 
@@ -95,7 +95,7 @@ async function turn(isOn: boolean) {
 
 const actions = (): MenuItem[] => [
   { label: 'Replace with your own…', run: () => (isReplacing.value = true) },
-  ...(props.shipped ? [{ label: 'Restore the app’s version…', run: () => restore(props.shipped!) }] : []),
+  ...(props.shipped ? [{ label: 'Restore the built-in version…', run: () => restore(props.shipped!) }] : []),
   { separator: true },
   { label: 'Remove…', danger: true, run: remove },
 ];
@@ -104,15 +104,15 @@ const actions = (): MenuItem[] => [
 async function restore({ version, sourceRevision }: AppPackSourceSummary) {
   const { id: packId, name } = props.pack;
   const isSure = await confirm({
-    title: `Restore the app’s version of ${name}?`,
-    text: `Version ${version} takes the place of the installed files, and the pack is turned on. What it stored stays, its settings too.`,
+    title: `Restore the built-in version of ${name}?`,
+    text: `Version ${version} replaces the installed files, and the pack is turned on. The pack’s data and settings are kept.`,
     action: 'Restore',
   });
   if (!isSure) return;
   await attempt(
     `Couldn’t restore ${name}`,
     () => changePack(packId, 'Restoring', 'restore', { packId, sourceRevision }),
-    `${name} is restored`,
+    `${name} was restored`,
   );
 }
 
@@ -120,7 +120,7 @@ async function remove() {
   const { id: packId, name } = props.pack;
   const isSure = await confirm({
     title: `Remove ${name}?`,
-    text: 'Its files are deleted. What it stored stays, its settings too.',
+    text: 'The pack’s files are deleted. Its data and settings are kept.',
     action: 'Remove',
     danger: true,
   });

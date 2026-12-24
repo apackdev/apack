@@ -25,17 +25,17 @@ describe('secret rules', () => {
 
   it('keeps labels unique per provider, ignoring case and spaces, and allows the same label elsewhere', () => {
     const secrets = add([], 'a', 'openai', 'Work');
-    expect(() => add(secrets, 'b', 'openai', ' work ')).toThrow('OpenAI already has a key labelled "work"');
-    expect(() => add(secrets, 'b', 'openai', '  ')).toThrow('A key needs a label');
+    expect(() => add(secrets, 'b', 'openai', ' work ')).toThrow('There\'s already a key named "work" for OpenAI');
+    expect(() => add(secrets, 'b', 'openai', '  ')).toThrow('Enter a name for the key');
     expect(add(secrets, 'b', 'anthropic', 'Work')).toHaveLength(2);
-    expect(() => _secretRules.rename(add(secrets, 'b', 'openai', 'Personal'), 'b', 'WORK', 2)).toThrow('already has a key labelled');
+    expect(() => _secretRules.rename(add(secrets, 'b', 'openai', 'Personal'), 'b', 'WORK', 2)).toThrow('already a key named');
     expect(_secretRules.rename(secrets, 'a', 'Work', 2)[0].label).toBe('Work');
   });
 
   it('leaves a provider with no key selected when its selected key is removed', () => {
     const secrets = _secretRules.remove(add(add([], 'a', 'openai', 'Work'), 'b', 'openai', 'Personal'), 'a');
     expect(selected(secrets)).toEqual([]);
-    expect(() => _secretRules.remove(secrets, 'missing')).toThrow('No stored key "missing"');
+    expect(() => _secretRules.remove(secrets, 'missing')).toThrow('This key no longer exists');
   });
 
   it('names the fix when a provider has no key, or none selected', () => {
