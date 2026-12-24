@@ -7,7 +7,7 @@ export {
   type FormatApplierOptions,
 } from './format-applier.ts';
 export { itemLabel, RECORD_KEYS, type CompiledContentFile, type ContentItem } from './item-types.ts';
-export type { ContentIndex, ContentIndexEntry } from './index-types.ts';
+export { _parseContentIndex, CONTENT_INDEX_FILE, contentFile, type ContentIndex, type ContentIndexEntry } from './content-index.ts';
 export {
   _contentWriterRegistry,
   type ContentWriterRegistry,

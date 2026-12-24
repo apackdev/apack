@@ -2,11 +2,12 @@
 // the host services over the databases it opened
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { testPack } from '@apackdev/host/testing';
 import { boundEars } from '@apackdev/sdk/ears';
 import { getAppVersion } from '@apackdev/sdk/env';
 import { untypedTell } from '@apackdev/sdk/events';
 import { boundHost } from '@apackdev/sdk/runtime/internals';
-import { createActionEmitter, repository } from '@apackdev/sdk/services';
+import { createActionEmitter } from '@apackdev/sdk/services';
 import { state } from '@apackdev/state';
 import { afterAll, describe, expect, it } from 'vitest';
 import { startApp } from '../../src/runtime/index.ts';
@@ -28,8 +29,6 @@ describe('the bound app', () => {
     expect(boundHost().packs).toBe(packs);
     expect(boundHost().services).toBe(services);
     expect(boundEars()).toBe(engine);
-    // The repositories are the registered packs': none is registered here, so a read names the one asked for
-    expect(() => repository.boundQueries).toThrow('"boundQueries" is not registered');
   });
 
   it('has the host services over the opened store', async () => {
@@ -41,21 +40,9 @@ describe('the bound app', () => {
   });
 
   it("reads the registered packs' services and systems", () => {
-    packs.catalog.setNative([
-      ...packs.catalog.getSnapshot().native,
-      {
-        id: 'bound-pack',
-        eventContracts: { memos: { system: { incoming: ['PING'], outgoing: [] } } },
-        services: { memoService: 'fixtures/services.ts#memoService' },
-        features: { memos: { description: 'Feature declaration fixture.' } },
-      },
-    ]);
     const memoService = { ping: () => 'pong' };
-    packs.registerPack({
-      id: 'bound-pack',
-      features: { memos: { system: { machine: {} as never, receives: ['PING'] } } },
-      services: { memoService },
-    });
+    const system = state<{}, { type: 'PING' }>()({ on: { PING: () => {} } });
+    packs.registerPack(testPack({ id: 'bound-pack', features: { memos: { system, services: { memoService } } } }));
     const incoming: unknown[] = [];
     const stop = rootEvents.onSystemSend((event) => {
       incoming.push(event);
@@ -75,28 +62,12 @@ describe('the bound app', () => {
   });
 
   it('tells what needs the person from the systems of the bus it runs', async () => {
-    const receives = ['RING'];
-    packs.catalog.setNative([
-      ...packs.catalog.getSnapshot().native,
-      {
-        id: 'door-pack',
-        eventContracts: { bell: { system: { incoming: receives, outgoing: [] } } },
-        features: { bell: { description: 'Feature declaration fixture.' } },
-      },
-    ]);
-    const machine = state<{ data: { rings: number } }, { type: 'RING' }>()({
+    const system = state<{ data: { rings: number } }, { type: 'RING' }>()({
       data: { rings: 0 },
       on: { RING: (_event, { data }) => ({ data: { rings: data.rings + 1 } }) },
     });
-    packs.registerPack({
-      id: 'door-pack',
-      features: {
-        bell: {
-          system: { machine: machine as never, receives },
-          views: { attention: ({ data }: { data: { rings: number } }) => data.rings },
-        },
-      },
-    });
+    const attention = ({ data }: { data: { rings: number } }) => data.rings;
+    packs.registerPack(testPack({ id: 'door-pack', features: { bell: { system, attention: attention as never } } }));
     const systemIds = packs.getRegisteredPackSystemIds('door-pack');
     app.bus.send({ type: 'ACTIVATE_PACK', packId: 'door-pack', systemIds });
     const heard: unknown[] = [];

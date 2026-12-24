@@ -27,7 +27,7 @@ let listeners: { event: NodeJS.Signals; before: NodeJS.SignalsListener[] }[];
 beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-dev-owner-'));
   fs.mkdirSync(path.join(root, 'src'));
-  fs.writeFileSync(path.join(root, 'apack.json'), JSON.stringify({ id: 'test', hostVersion: '*', features: [] }));
+  fs.writeFileSync(path.join(root, 'pack.ts'), "export default definePack({ id: 'test', hostVersion: '*' });");
   const resources = path.join(root, 'apack Beta.app/Contents/Resources/app');
   fs.mkdirSync(resources, { recursive: true });
   fs.writeFileSync(path.join(resources, 'build-manifest.json'), JSON.stringify({ channel: 'beta' }));

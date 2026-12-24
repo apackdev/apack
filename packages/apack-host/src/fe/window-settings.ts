@@ -3,6 +3,7 @@
 import { _settingsJsonProblems } from '@apackdev/sdk/framework';
 import type { FeatureRef } from '@apackdev/sdk/ids';
 import type { SettingsPort } from '@apackdev/sdk/fe';
+import { isEqual } from '@apackdev/sdk/utils/pure';
 import {
   settingsTargetPath,
   type SettingsRecovery,
@@ -13,7 +14,7 @@ import {
 } from '@apackdev/sdk/types';
 import type { AskOutcome } from '../features/commands.ts';
 import type { SettingsChanges, SettingsView } from '../features/settings/asks.ts';
-import { getIn, isEqual } from '../features/settings/document.ts';
+import { getIn } from '../features/settings/document.ts';
 import { createFollowed, type FollowView } from './followed.ts';
 
 /** Asks the backend's settings for a change. Always answered: `disconnected` when the connection ends first */

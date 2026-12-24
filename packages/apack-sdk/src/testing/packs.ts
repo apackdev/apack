@@ -1,14 +1,15 @@
-import type { ProjectionDefinition } from '../framework/projections.ts';
 // The registered packs in unit tests that run without an app: a plain in-memory stand-in tests fill directly.
 // startTestRuntime binds it over the registry it's given (the harness's), so what a test puts here is found first.
-import type { PackRegistryView } from '../runtime/packs-view.ts';
-import type { FeatureRef } from '../ids/refs.ts';
-import type { ArtifactDefinition } from '../artifacts/types.ts';
 import type { BlockDefinition } from '../blocks/types.ts';
 import type { ContentWriter } from '../content/writers.ts';
-import type { ContentApplier } from '../utils/apply.ts';
+import { _appSettingsDefinition } from '../define/app-settings.ts';
+import type { CatalogPack } from '../framework/pack-catalog.ts';
 import type { HelpArticle } from '../framework/pack-help.ts';
 import type { SettingsCatalog } from '../framework/pack-settings.ts';
+import type { ProjectionDefinition } from '../framework/projections.ts';
+import type { FeatureRef } from '../ids/refs.ts';
+import type { PackRegistryView } from '../runtime/packs-view.ts';
+import type { ContentApplier } from '../utils/apply.ts';
 
 /** What tests register without an app, each lookup keyed as the SDK looks it up */
 export interface TestPacks {
@@ -20,16 +21,14 @@ export interface TestPacks {
   readonly systems: Set<string>;
   /** Refs of surfaces a test says are there, besides the registered packs' */
   readonly surfaces: Set<string>;
-  /** Artifact definitions by type */
-  readonly artifacts: Map<string, ArtifactDefinition>;
+  /** Packs a test says there are, each by its manifest (`describePack`), besides those of the registry */
+  readonly catalog: CatalogPack[];
   /** Block definitions by type */
   readonly blocks: Map<string, BlockDefinition>;
   /** Services by name, over the registered packs' */
   readonly services: Map<string, unknown>;
   /** Content writers by entity type */
   readonly contentWriters: Map<string, ContentWriter>;
-  /** Repositories by name, over the registered packs' */
-  readonly repositories: Map<string, unknown>;
   /** Appliers by pack id */
   readonly appliers: Map<string, ContentApplier[]>;
   readonly help: Map<string, HelpArticle[]>;
@@ -48,11 +47,9 @@ function createTestPacks(): TestPacks {
     designations: new Map<string, string>(),
     systems: new Set<string>(),
     surfaces: new Set<string>(),
-    artifacts: new Map<string, ArtifactDefinition>(),
     blocks: new Map<string, BlockDefinition>(),
     services: new Map<string, unknown>(),
     contentWriters: new Map<string, ContentWriter>(),
-    repositories: new Map<string, unknown>(),
     appliers: new Map<string, ContentApplier[]>(),
     help: new Map<string, HelpArticle[]>(),
     earsEntities: new Map<string, string>(),
@@ -60,11 +57,14 @@ function createTestPacks(): TestPacks {
     earsRoles: new Map<string, string>(),
   };
   const projections: TestPacks['projections'] = [];
+  const catalog: CatalogPack[] = [];
   return {
     ...lookups,
     projections,
+    catalog,
     clear: () => {
       projections.length = 0;
+      catalog.length = 0;
       Object.values(lookups).forEach((lookup) => lookup.clear());
     },
   };
@@ -73,13 +73,8 @@ function createTestPacks(): TestPacks {
 /** The in-memory stand-in for the registered packs that `startTestRuntime` binds */
 export const testPacks: TestPacks = createTestPacks();
 
-const noSettings: SettingsCatalog = {
-  revision: 0,
-  app: { schema: { type: 'object' }, defaults: {} },
-  packs: {},
-  features: {},
-  dependencies: {},
-};
+/** The app's own, which are there whatever pack is */
+const appSettings: SettingsCatalog = { revision: 0, app: _appSettingsDefinition, packs: {}, features: {} };
 
 /** Definitions of `registered` with the ones tests put in `own` in place of those of the same type, then the rest of `own` */
 function withOwn<T extends { type: string }>(registered: readonly T[] = [], own: Map<string, T>): T[] {
@@ -91,8 +86,7 @@ export function testPacksView(registered?: PackRegistryView): PackRegistryView {
   return {
     // A test names a role's id as it likes; it stands for a ref here
     designation: (role) => (testPacks.designations.get(role) as FeatureRef | undefined) ?? registered?.designation(role),
-    artifact: (type) => testPacks.artifacts.get(type) ?? registered?.artifact(type),
-    artifacts: () => withOwn(registered?.artifacts(), testPacks.artifacts),
+    catalogPacks: () => [...(registered?.catalogPacks() ?? []), ...testPacks.catalog],
     block: (type) => testPacks.blocks.get(type) ?? registered?.block(type),
     blocks: () => withOwn(registered?.blocks(), testPacks.blocks),
     scripts: () => registered?.scripts() ?? new Map(),
@@ -102,7 +96,6 @@ export function testPacksView(registered?: PackRegistryView): PackRegistryView {
     flowEvents: () => registered?.flowEvents() ?? new Map(),
     projections: () => [...(registered?.projections() ?? []), ...testPacks.projections],
     getRegisteredServices: () => ({ ...registered?.getRegisteredServices(), ...Object.fromEntries(testPacks.services) }),
-    repository: (name) => testPacks.repositories.get(name) ?? registered?.repository(name),
     // A test names a ref as it likes, as it does a role's
     systemIds: () => [...new Set([...(registered?.systemIds() ?? []), ...testPacks.systems])] as FeatureRef[],
     surfaceIds: () => [...new Set([...(registered?.surfaceIds() ?? []), ...testPacks.surfaces])] as FeatureRef[],
@@ -112,13 +105,10 @@ export function testPacksView(registered?: PackRegistryView): PackRegistryView {
       return registered.workerFile(packId, name);
     },
     appliers: (packId) => testPacks.appliers.get(packId) ?? registered?.appliers(packId) ?? [],
-    settingsCatalog: () => registered?.settingsCatalog() ?? noSettings,
+    settingsCatalog: () => registered?.settingsCatalog() ?? appSettings,
     onCatalogChanged: (listener) => registered?.onCatalogChanged(listener) ?? (() => {}),
     surfaceDefaults: () => registered?.surfaceDefaults() ?? {},
-    help: () => ({
-      articles: [...(registered?.help().articles ?? []), ...[...testPacks.help.values()].flat()],
-      problems: registered?.help().problems ?? [],
-    }),
+    help: () => ({ articles: [...(registered?.help().articles ?? []), ...[...testPacks.help.values()].flat()] }),
     earsNames: () => {
       const base = registered?.earsNames() ?? { entities: {}, relKinds: {}, roles: {} };
       return {

@@ -82,9 +82,23 @@ it('is valid, and builds what it was given', async () => {
   });
 });
 
-it('typechecks', async () => {
+it('typechecks, and is told of a wrong name in a page, where it is written', async () => {
   const { code, output } = await typecheckPack(pack);
   expect(code, output).toBe(0);
+
+  const page = 'src/features/notes/page.vue';
+  const written = read(page);
+  fs.writeFileSync(path.join(pack, page), written.replace('run.add({ title:', 'run.add({ titel:').replace('item.title', 'item.name'));
+  try {
+    const wrong = await typecheckPack(pack);
+    expect(wrong.code).not.toBe(0);
+    const lines = written.split('\n');
+    const lineOf = (text: string) => lines.findIndex((line) => line.includes(text)) + 1;
+    expect(wrong.output).toMatch(new RegExp(`notes/page\\.vue\\(${lineOf('run.add({')},\\d+\\).*'titel'`));
+    expect(wrong.output).toMatch(new RegExp(`notes/page\\.vue\\(${lineOf('{{ item.title }}')},\\d+\\).*'name'`));
+  } finally {
+    fs.writeFileSync(path.join(pack, page), written);
+  }
 });
 
 it('passes the unit tests it came with, and leaves the app suite to Playwright', async () => {
@@ -104,7 +118,7 @@ it('installs, and the app takes what it defines', async () => {
   startTestRuntime({ appVersion: '1.0.0' });
   await installPackFromLocal(pack, path.join(_appDirOf(userDataDir), 'packs'));
   const registry = createPackRegistry();
-  expect(loadAppPacks(registry).loaded.map(({ origin }) => origin.name)).toEqual(['Demo Pack']);
+  expect(loadAppPacks(registry).loaded.map(({ manifest }) => manifest.name)).toEqual(['Demo Pack']);
   expect([...registry.surfaceIds()].sort()).toEqual(['demo-pack/demoPack', 'demo-pack/notes']);
   expect(registry.getPackRegistration('demo-pack')!.features?.git?.system).toBeDefined();
   expect([...registry.steps().keys(), ...registry.scripts().keys(), ...registry.flows().keys()]).toEqual([

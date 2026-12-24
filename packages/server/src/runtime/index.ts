@@ -5,16 +5,9 @@ import path from 'node:path';
 import { ClockController } from '@apackdev/clock';
 import { createAppBus, type BackendBus } from '@apackdev/host/bus';
 import { assertNoDatabaseWriter, openDatabaseStore, openRunHistory, storedSettings, type RunsDatabase } from '@apackdev/host/database';
-import {
-  APPLICATION_SYSTEM_EVENTS,
-  createApplicationSystem,
-  createDeveloper,
-  createPacks,
-  hostDeclaration,
-  hostRegistration,
-} from '@apackdev/host/features';
+import { createApplicationSystem, createDeveloper, createPacks, hostPack } from '@apackdev/host/features';
 import { createPackRegistry, installShippedPacks, prepareHostDataDirs, type PackRegistry } from '@apackdev/host/packs';
-import { loadAppPacks, startPacks, teardownPack, untilEnded, type StopPack } from '@apackdev/host/packs/runtime';
+import { loadAppPacks, shutDownPacks, startPacks, teardownPack, untilEnded, type StopPack } from '@apackdev/host/packs/runtime';
 import { forwardSecretsChanges } from '@apackdev/host/secrets';
 import { createHostRuntime } from '@apackdev/host/services';
 import { compileSettingsCatalog, tellFeaturesTheirSettings } from '@apackdev/host/settings';
@@ -156,7 +149,6 @@ export async function startApp(): Promise<App> {
 
   // The registered packs, empty until the steps below register them, and the databases, held to what they declare
   const packs = createPackRegistry({
-    nativeDeclarations: [hostDeclaration],
     installedPacksDir: () => resolveAppEnvironment().packsDir,
     appPackSourcesDir: () => process.env.SHIPPED_PACKS_DIR,
   });
@@ -220,26 +212,18 @@ export async function startApp(): Promise<App> {
   const { views: packViews, commands } = createPacks(packs, bus);
   const developer = createDeveloper(packs);
   packs.registerPack(
-    hostRegistration(
+    hostPack(
       // A window still shows what is installed while the settings are repaired, and changes none of it
       recovering
         ? { developer, packs: { views: packViews } }
-        : {
-            application: { machine: createApplicationSystem(packs), receives: APPLICATION_SYSTEM_EVENTS },
-            developer,
-            packs: { views: packViews, commands },
-          },
+        : { application: createApplicationSystem(packs), developer, packs: { views: packViews, commands } },
     ),
   );
-  const loaded = recovering ? [] : loadAppPacks(packs).loaded;
+  if (!recovering) loadAppPacks(packs);
 
   console.log(`[app] apack v${version} startupId=${process.env.APACK_STARTUP_ID ?? 'unknown'}`);
 
-  // Each pack's onShutdown, by pack id: a reload runs that pack's alone
-  onStop('the packs', () => void packsEnding.push(packs.runShutdownHooks()), running);
-  for (const { registration, origin } of loaded) {
-    if (registration.lifecycle?.onShutdown) packs.registerShutdownHook(registration.lifecycle.onShutdown, origin.id);
-  }
+  onStop('the packs', () => void packsEnding.push(shutDownPacks(packs.getLifecycleHooks())), running);
   logger.info(bootReading());
 
   // Each pack's onInit, the migrations (the app's, then each pack's own), their content, then what they derive from rows

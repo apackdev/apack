@@ -6,7 +6,7 @@ import type { Ears } from '@elmdb/ears';
 import type { EARS } from '@apackdev/sdk';
 import { _afterUnitCommit } from '@apackdev/sdk/ears';
 import { _settingsJsonProblems, type SettingsCatalog } from '@apackdev/sdk/framework';
-import { deepMerge, isPlainObject } from '@apackdev/sdk/utils/pure';
+import { deepMerge, isEqual, isPlainObject } from '@apackdev/sdk/utils/pure';
 import {
   settingsTargetPath,
   type SettingsDocument,
@@ -18,7 +18,7 @@ import {
   type SettingsWriteCondition,
 } from '@apackdev/sdk/types';
 import type { SettingsChange } from '@apackdev/sdk/services';
-import { getIn, isEqual, removeIn, SettingsRefusedError, setIn } from '../document.ts';
+import { getIn, removeIn, SettingsRefusedError, setIn } from '../document.ts';
 import { assertSettingsTarget, settingsDefinition } from '../target.ts';
 import { compileSettingsCatalog } from '../validation.ts';
 export type { SettingsChange, SettingsDocument };

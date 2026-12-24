@@ -2,16 +2,15 @@ import { state, type Value } from '@apackdev/state';
 import { entityTypeOf, type SurfaceEvent } from '@apackdev/sdk/fe';
 import type { EARS } from '@apackdev/sdk';
 import type { OpenEntity } from '@apackdev/sdk/events';
-import { errorMessage } from '@apackdev/sdk/utils/pure';
-import { isEqual } from '../../settings/document.ts';
+import { errorMessage, isEqual } from '@apackdev/sdk/utils/pure';
 import {
-  selectEntityDestination,
+  findEntityDestination,
   getEligibleSurface,
-  type EntityDestinationSelection,
+  type DeclaredSurface,
+  type EntityDestination,
   type ShellSurfaceCatalog,
 } from '../../../fe/surface-selection.ts';
 import type { SurfaceFrontendBinding } from '../../../fe/pack-store.ts';
-import type { SurfaceCatalogEntry } from '../../../packs/catalog.ts';
 import type { ShellClient } from '../../../fe/client.ts';
 
 export const ENTITY_OPENING_ID = 'entity-opening';
@@ -20,13 +19,10 @@ export const ENTITY_OPENING_ID = 'entity-opening';
 export const NOT_CONNECTED = "apack isn't connected to its backend.";
 const NOT_AVAILABLE = 'The view that opens this item is no longer available.';
 
-/** Plain serializable identity for an accepted `SurfaceFrontendBinding` held outside machine `data`. */
+/** Which `SurfaceFrontendBinding` it was, as data that a machine can hold */
 export interface SurfaceBindingIdentity {
   readonly token: string;
-  readonly packId: string;
-  readonly declarationRevision?: string;
   readonly registrationId?: string;
-  readonly buildRevision?: string;
 }
 
 let nextBindingToken = 0;
@@ -39,31 +35,17 @@ function bindingIdentityOf(binding: SurfaceFrontendBinding | undefined): Surface
     token = `surface-binding:${++nextBindingToken}`;
     bindingTokens.set(binding, token);
   }
-  return {
-    token,
-    packId: binding.packId,
-    ...(binding.declarationRevision !== undefined && { declarationRevision: binding.declarationRevision }),
-    ...(binding.registrationId !== undefined && { registrationId: binding.registrationId }),
-    ...(binding.buildRevision !== undefined && { buildRevision: binding.buildRevision }),
-  };
+  return { token, ...(binding.registrationId !== undefined && { registrationId: binding.registrationId }) };
 }
 
-function matchesBindingIdentity(current: SurfaceFrontendBinding | undefined, captured: SurfaceBindingIdentity): boolean {
-  return (
-    current !== undefined
-    && bindingTokens.get(current) === captured.token
-    && current.packId === captured.packId
-    && current.declarationRevision === captured.declarationRevision
-    && current.registrationId === captured.registrationId
-    && current.buildRevision === captured.buildRevision
-  );
-}
+const isStill = (current: SurfaceFrontendBinding | undefined, { token }: SurfaceBindingIdentity): boolean =>
+  current !== undefined && bindingTokens.get(current) === token;
 
 export interface EntityOpenRequest {
   readonly id: EARS.EntityId;
   readonly token: string;
   readonly target?: {
-    readonly declaration: SurfaceCatalogEntry;
+    readonly declaration: DeclaredSurface;
     readonly binding?: SurfaceBindingIdentity;
   };
 }
@@ -104,13 +86,10 @@ export interface EntityOpeningOptions {
   hasSurface(surfaceRef: string): boolean;
 }
 
-function destinationDetail(selection: EntityDestinationSelection): string {
-  const labels = (destinations: readonly SurfaceCatalogEntry[]) => destinations.map(({ declaration }) => declaration.label).join(', ');
+function destinationDetail(selection: EntityDestination): string {
   switch (selection.status) {
     case 'disabled':
-      return `The view that opens this item is turned off: ${labels(selection.destinations)}.`;
-    case 'ambiguous':
-      return `More than one view opens this kind of item: ${labels(selection.destinations)}.`;
+      return `The view that opens this item is turned off: ${selection.destinations.map(({ declaration }) => declaration.label).join(', ')}.`;
     case 'unclaimed':
       return 'No view opens this kind of item.';
     default:
@@ -122,16 +101,16 @@ export function destinationProblem(
   options: Pick<EntityOpeningOptions, 'catalog' | 'bindings'>,
   request: EntityOpenRequest,
 ): string | undefined {
-  const selection = selectEntityDestination(options.catalog, entityTypeOf(request.id));
+  const selection = findEntityDestination(options.catalog, entityTypeOf(request.id));
   if (selection.status !== 'declared') return destinationDetail(selection);
   if (!request.target) return undefined;
   const { declaration, binding } = request.target;
   if (
     !isEqual(selection.destination, declaration)
-    || (binding && !matchesBindingIdentity(options.bindings().get(selection.destination.featureRef), binding))
+    || (binding && !isStill(options.bindings().get(selection.destination.featureRef), binding))
     // The pack runs anew, and this window hasn't loaded the frontend that goes with it yet
     || (binding?.registrationId !== undefined
-      && options.catalog.running().find((pack) => pack.id === binding.packId)?.registrationId !== binding.registrationId)
+      && options.catalog.running().find((pack) => pack.id === declaration.packId)?.registrationId !== binding.registrationId)
   ) {
     return 'The pack that opens this item was reloaded. Try again.';
   }
@@ -173,7 +152,7 @@ export function createEntityOpeningState(options: EntityOpeningOptions) {
           report({ type: 'ENTITY_OPEN_FINISHED', token: request.token });
           return { at: 'idle', data: { request: null } };
         }
-        const selection = selectEntityDestination(catalog, entityTypeOf(request.id));
+        const selection = findEntityDestination(catalog, entityTypeOf(request.id));
         if (selection.status !== 'declared') throw new Error('Entity destination was not resolved');
         const declaration = selection.destination;
         const binding = getEligibleSurface(catalog, bindings(), declaration.featureRef)
@@ -228,7 +207,7 @@ export function createEntityOpeningState(options: EntityOpeningOptions) {
               report({ type: 'ENTITY_OPEN_FINISHED', token: request.token });
               return { at: 'idle', data: { request: null } };
             }
-            const selection = selectEntityDestination(catalog, entityTypeOf(request.id));
+            const selection = findEntityDestination(catalog, entityTypeOf(request.id));
             if (selection.status !== 'declared') throw new Error('Entity destination was not resolved');
             const declaration = selection.destination;
             const binding = getEligibleSurface(catalog, bindings(), declaration.featureRef)

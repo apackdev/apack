@@ -18,18 +18,18 @@ const installUi = (manifest: object) =>
   write(path.join(pack, 'node_modules/@apackdev/ui'), { 'package.json': JSON.stringify({ name: '@apackdev/ui', ...manifest }) });
 
 it('stands through an edit to the pack and through an install that shares the same modules', () => {
-  const configured = packDevServerInputs(pack, undefined);
+  const configured = packDevServerInputs(pack, {});
   write(pack, { 'src/sibling.ts': 'export const sibling = 2;\n' });
   installUi({ description: 'The same kit, described again', exports: { './design/button': './dist/button.js' } });
-  expect(packDevServerInputs(pack, undefined)).toBe(configured);
+  expect(packDevServerInputs(pack, {})).toBe(configured);
 });
 
 it('changes with the modules the app shares, with a pack that bundles its own kit, and with its first frontend', () => {
-  const configured = [packDevServerInputs(pack, undefined)];
+  const configured = [packDevServerInputs(pack, {})];
   configured.push(packDevServerInputs(pack, { bundleUi: true }));
   installUi({ exports: { './design/button': './dist/button.js', './design/dialog': './dist/dialog.js' } });
-  configured.push(packDevServerInputs(pack, undefined));
-  write(pack, { 'src/__generated__/pack-entry-fe.ts': 'export {};\n' });
-  configured.push(packDevServerInputs(pack, undefined));
+  configured.push(packDevServerInputs(pack, {}));
+  write(pack, { 'src/__generated__/frontend.ts': 'export {};\n' });
+  configured.push(packDevServerInputs(pack, {}));
   expect(new Set(configured).size).toBe(configured.length);
 });

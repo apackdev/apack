@@ -3,15 +3,15 @@ import * as path from 'path';
 import { createLogger } from '@apackdev/sdk/logger';
 import { resolveAppEnvironment } from '@apackdev/sdk/env';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
-import { packSystemIds } from '../contributions.ts';
 import type { PackRegistry } from '../registry.ts';
 import { pendingPackMigrations } from '../../migrations/index.ts';
 import { installShippedPacks } from '../installer.ts';
 import { readPackRecord } from '../installed.ts';
 import { activationProblem } from './activation-outcome.ts';
 import { loadSingleExternalPack, registerExternalPacks } from './loader.ts';
-import { initializePack, replacePackRuntime, teardownPack, type PackBusTarget } from './lifecycle.ts';
+import { initializePack, replacePackRuntime, runningPack, teardownPack, type PackBusTarget } from './lifecycle.ts';
 import { beginPlacement } from './placement.ts';
+import { shutDownPacks } from './stop.ts';
 
 const logger = createLogger('pack-reload');
 
@@ -30,11 +30,7 @@ export async function reloadPackById(registry: PackRegistry, packId: string, bus
   const shippedDir = process.env.SHIPPED_PACKS_DIR;
   if (shippedDir) {
     const placement = beginPlacement(registry, bus);
-    for (const result of await installShippedPacks(shippedDir, packsDir, {
-      ...placement.options,
-      only: packId,
-      beforePlace: (manifest) => registry.catalog.assertPackSettings(manifest),
-    })) {
+    for (const result of await installShippedPacks(shippedDir, packsDir, { ...placement.options, only: packId })) {
       // The author's edit is the point of the reload, so a refresh that failed is the answer rather than a
       // note beside a reload of the previous build
       if (result.outcome === 'failed')
@@ -62,42 +58,28 @@ async function reloadInPlace(registry: PackRegistry, packId: string, packDir: st
   if (!fs.existsSync(packDir)) {
     throw new Error(`Pack directory not found: ${packDir}`);
   }
-  if (!fs.existsSync(path.join(packDir, 'apack.json'))) {
-    throw new Error(`No apack.json found in ${packDir}`);
-  }
 
-  // Candidate refusal leaves the incumbent's accepted resources untouched.
-  const previous = registry.getPackRegistration(packId);
-  const oldSystemIds = previous ? packSystemIds(previous) : [];
+  // What runs goes on running when the new build is refused
+  const replaced = runningPack(registry, packId);
   logger.info(`Reloading pack: ${packId}`);
   const loaded = loadSingleExternalPack(registry, packDir);
   if ('problem' in loaded) {
-    if (!previous) registry.recordLoadProblem(packId, loaded.problem);
+    if (!replaced) registry.recordLoadProblem(packId, loaded.problem);
     throw new Error(`Failed to load pack ${packId} after rebuild: ${loaded.problem}`);
   }
-  if (previous) {
-    try {
-      for (const problem of replacePackRuntime(registry, loaded, bus)) {
-        logger.error(`Pack ${packId} replaced, but old binding cleanup failed: ${problem}`);
-      }
-    } catch (error) {
-      logger.error(`Pack ${packId} replacement registration refused`, error as Error);
-      throw new Error(`Failed to register pack ${packId}: ${errorMessage(error)}`);
-    }
-  } else if (registerExternalPacks(registry, [loaded]).length === 0) {
+  if (replaced) replacePackRuntime(registry, loaded, replaced, bus);
+  else if (registerExternalPacks(registry, [loaded]).length === 0) {
     throw new Error(`Failed to register pack ${packId}: ${registry.loadProblem(packId) ?? 'see the app logs'}`);
   }
 
-  void registry.runShutdownHooksForKey(packId);
-  const onShutdown = loaded.registration.lifecycle?.onShutdown;
-  if (onShutdown) registry.registerShutdownHook(onShutdown, packId);
-  // By here the old registration is gone and its shutdown hooks have run, so whatever happens to the pack's data its
-  // systems are restarted, or the pack is stopped as a whole: a throw that escaped would leave the fresh registration
-  // live with nothing running.
+  void shutDownPacks([replaced?.lifecycle]);
+  // By here the old registration is gone and has shut down, so whatever happens to the pack's data its systems are
+  // restarted, or the pack is stopped as a whole: a throw that escaped would leave the fresh registration live with
+  // nothing running.
   let problem: string | undefined;
   try {
     registry.refreshCatalog(resolveAppEnvironment().packsDir);
-    initializePack(registry, loaded.registration);
+    initializePack(registry, loaded);
     problem = activationProblem(registry, packId, true);
   } catch (error) {
     // Its rows, as the last build left them, wait for a migration of this one, so its code can't run over them
@@ -109,8 +91,8 @@ async function reloadInPlace(registry: PackRegistry, packId: string, packDir: st
     logger.error(`Pack ${packId} reloaded, but ${problem}`);
   }
 
-  const newSystemIds = packSystemIds(loaded.registration);
-  bus.send({ type: 'RELOAD_PACK', packId, systemIds: [...new Set([...oldSystemIds, ...newSystemIds])] });
+  const newSystemIds = registry.getRegisteredPackSystemIds(packId);
+  bus.send({ type: 'RELOAD_PACK', packId, systemIds: [...new Set([...(replaced?.systemIds ?? []), ...newSystemIds])] });
   bus.send({ type: 'PACK_CHANGED', packId });
   logger.info(`Pack reloaded: ${packId} (${newSystemIds.length} systems)`);
   return problem;

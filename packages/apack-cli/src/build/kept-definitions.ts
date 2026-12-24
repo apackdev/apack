@@ -8,12 +8,12 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { hash } from 'node:crypto';
 import ts from 'typescript';
-import type { PackManifest } from '@apackdev/pack-format';
+import type { LanguageSource } from '@apackdev/pack-build';
+import { GENERATED_DIR } from '@apackdev/pack-format';
 import { packInputFiles } from '@apackdev/host/build/pack-inputs';
 import { changedPackBuildInputs, readPackBuildInputs, type PackBuildInputs } from '@apackdev/host/build/pack-receipt';
 import { PACK_WORK_DIR } from '@apackdev/host/build/pack-workdir';
 import { bundleDslDefs, type DslDefinitions } from './dsl-defs.ts';
-import { GENERATED_DIR } from './generated-files.ts';
 import { sdkVersion } from '../utils';
 
 export interface KeptDefinitions extends DslDefinitions {
@@ -28,7 +28,11 @@ export interface KeptDefinitions extends DslDefinitions {
 const CONFIGURATION = /^[^/]+$|\/(?:package|tsconfig[^/]*)\.json$/;
 
 /** What `bundleDslDefs` makes of these inputs, from an earlier development build when that made it of the same */
-export async function keptDslDefs(root: string, manifest: PackManifest, inputs: PackBuildInputs): Promise<KeptDefinitions> {
+export async function keptDslDefs(
+  root: string,
+  languages: Readonly<Record<string, LanguageSource>>,
+  inputs: PackBuildInputs,
+): Promise<KeptDefinitions> {
   const file = path.join(root, PACK_WORK_DIR, 'definitions.json');
   const names = Object.keys(inputs.files);
   const contentOf = (name: string) =>
@@ -38,11 +42,7 @@ export async function keptDslDefs(root: string, manifest: PackManifest, inputs: 
     const contents = [...names.filter((name) => CONFIGURATION.test(name)), ...read].map((name) => [name, contentOf(name)]);
     const generated = packInputFiles(path.join(root, GENERATED_DIR));
     const madeBy = [ts.version, sdkVersion()];
-    return hash(
-      'sha256',
-      JSON.stringify([manifest.extensions?.dsl, names, generated, contents, inputs.packages, madeBy, definitions]),
-      'hex',
-    );
+    return hash('sha256', JSON.stringify([languages, names, generated, contents, inputs.packages, madeBy, definitions]), 'hex');
   };
 
   try {
@@ -51,7 +51,7 @@ export async function keptDslDefs(root: string, manifest: PackManifest, inputs: 
   } catch {
     // None are kept, what is there isn't whole, or a file they were made from is gone
   }
-  const made = await bundleDslDefs(root, manifest);
+  const made = await bundleDslDefs(root, languages);
   // An edit made meanwhile may be in them or not, so of those it isn't known what they were made from
   if (made.read.length > 0 && changedPackBuildInputs(inputs, readPackBuildInputs(root)).length === 0) {
     const kept = { ...made, read: made.read.map((name) => path.relative(root, name).split(path.sep).join('/')) };

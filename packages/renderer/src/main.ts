@@ -1,4 +1,4 @@
-import { hostDeclaration, provideHostState, runWindowStorageMigrations, type ShellRuntime } from '@apackdev/host/fe';
+import { provideHostState, runWindowStorageMigrations, type ShellRuntime } from '@apackdev/host/fe';
 import { createApp } from 'vue';
 import App from './views/App.vue';
 import '@apackdev/ui/tokens.css';
@@ -42,7 +42,7 @@ runWindowStorageMigrations(localStorage, __APP_VERSION__);
 
 // The only frontend registered before the shell starts. Every *pack's* frontend — the one the app ships
 // among them — is loaded by the shell once the bus says which packs are running, through one path.
-fePacks.registerPackFE({ kind: 'native', declaration: hostDeclaration }, hostFrontend);
+fePacks.registerPackFE(hostFrontend);
 
 // The SDK's frontend code (lookups, navigation, sends, the secrets client) reaches this window's app from here on:
 // bound before the application actor is created, since creating it builds its surfaces' state, and before any
@@ -98,6 +98,3 @@ onRendererDispose(() => app.unmount());
 
 window.electronAPI?.rendererReady?.();
 loadMonacoWhenIdle();
-
-// External pack FE extensions load from the application actor, each time this window's bus
-// subscription is established: a failed query is retried on the next connection.

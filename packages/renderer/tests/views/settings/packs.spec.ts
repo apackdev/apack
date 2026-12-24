@@ -1,14 +1,12 @@
 // The settings a pack declares, on their page: by the form it brings, or from what it declares while it brings none
 import { afterEach, expect, it, vi } from 'vitest';
 import { defineComponent, h, onUnmounted } from 'vue';
-import { createNativeFrontendTestRegistry } from '@apackdev/host/fe/testing';
 import { openSettings } from '@apackdev/sdk/fe';
 import { byRole, fakePrompts, settle } from '@apackdev/sdk/testing/fe';
 import { fePacks } from '@/runtime/packs';
 import { arrived } from '../../transport/main-process.ts';
 import { openSettingsWindow, settingsOf, textSettings, type SettingsWindow } from './settings-window.ts';
 
-const frontends = createNativeFrontendTestRegistry([], fePacks);
 const declared = settingsOf(
   { packs: { first: { preferences: textSettings('First', 'name') }, second: { preferences: textSettings('Second', 'name') } } },
   { packs: { first: { preferences: { name: 'Ada' } }, second: { preferences: { name: 'Grace' } } } },
@@ -48,7 +46,7 @@ it('draws them from what is declared while the pack brings no form, or its front
   await settingsWindow.draw();
   await openPage('first');
   expect((byRole('textbox', 'name') as HTMLInputElement).value).toBe('Ada');
-  frontends.registerFixture({ id: 'first', settingsForms: { preferences: Form } });
+  fePacks.registerPackFE({ id: 'first', settingsForms: { preferences: Form } });
   await settle();
   expect(forms()).toEqual(['Form of Ada']);
   expect(document.querySelector('section input')).toBeNull();
@@ -108,10 +106,10 @@ it('draws a form anew when its pack is built again, and leaves it when another p
   await settingsWindow.draw();
   await openPage('first');
   const times = () => [drawn, gone].map(({ mock }) => mock.calls.length);
-  frontends.registerFixture({ id: 'second', settingsForms: { preferences: Form } });
+  fePacks.registerPackFE({ id: 'second', settingsForms: { preferences: Form } });
   await settle();
   expect(times()).toEqual([1, 0]);
-  frontends.replaceFixture(registration);
+  fePacks.registerPackFE(registration);
   await settle();
   expect(times()).toEqual([2, 1]);
 });

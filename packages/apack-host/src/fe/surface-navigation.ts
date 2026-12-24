@@ -8,7 +8,7 @@ export interface SurfaceNavigationItem {
   id: Surface['id'];
   label: string;
   /** What it is for, in its pack's words */
-  description?: string;
+  description: string;
   icon?: Surface['icon'];
   isPinned?: boolean;
   visible: boolean;
@@ -22,25 +22,21 @@ export function surfaceNavigationItems(
   bindings: ReadonlyMap<string, SurfaceFrontendBinding>,
   visibility: Readonly<Record<string, boolean>>,
 ): SurfaceNavigationItem[] {
-  const owners = catalog.surfaces().filter((owner) => owner.origin !== 'source');
-  const claims = new Map<string, number>();
-  for (const owner of owners) claims.set(owner.featureRef, (claims.get(owner.featureRef) ?? 0) + 1);
-  const items = owners.flatMap((owner) => {
-    if (owner.enabled !== true || claims.get(owner.featureRef) !== 1) return [];
-    const declaration = owner.declaration;
-    const accepted = getEligibleSurface(catalog, bindings, owner.featureRef);
-    return [
-      {
-        id: owner.featureRef,
-        label: declaration.label,
-        description: owner.description,
+  const items = catalog
+    .surfaces()
+    .filter(({ enabled }) => enabled)
+    .map(({ featureRef, declaration: { label, isPinned, defaultVisible }, description }): SurfaceNavigationItem => {
+      const accepted = getEligibleSurface(catalog, bindings, featureRef);
+      return {
+        id: featureRef,
+        label,
+        description,
         icon: accepted?.icon,
         loaded: accepted !== undefined,
-        isPinned: declaration.isPinned,
-        visible: visibility[owner.featureRef] ?? declaration.defaultVisible ?? true,
-      },
-    ];
-  });
+        isPinned,
+        visible: visibility[featureRef] ?? defaultVisible ?? true,
+      };
+    });
   const isHost = (item: SurfaceNavigationItem) => splitRef(item.id)?.packId === HOST_PACK_ID;
   const ordered = [...items.filter((item) => !isHost(item)), ...items.filter(isHost)];
   return [...ordered.filter((item) => !item.isPinned), ...ordered.filter((item) => item.isPinned)];

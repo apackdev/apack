@@ -7,12 +7,12 @@ import { fakeShell, surface } from './fakes.ts';
 
 const flows = surface('default-setup/flows');
 const threads = surface('default-setup/threads');
-let shell = fakeShell({ surfaces: [flows, threads] });
+let shell = fakeShell({ surfaces: [flows, threads], status: 'ready' });
 let fake = shell.client;
 let app: ShellRuntime;
 
 beforeEach(() => {
-  shell = fakeShell({ surfaces: [flows, threads] });
+  shell = fakeShell({ surfaces: [flows, threads], status: 'ready' });
   fake = shell.client;
   app = createShell(shell.options, { ownsLastActiveSurface: true }).start();
 });

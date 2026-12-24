@@ -1,7 +1,8 @@
 // A pack: its features, and what belongs to none of them.
 import type { ContentCompilerModule, ContentFieldSpec, ContentTreeSpec } from '../build/content-types.ts';
+import type { ContentEditPolicy } from '../content/edit-policy.ts';
 import type { ContentWriter } from '../content/writers.ts';
-import type { ContentEditPolicy, PackChecksDeclaration } from '../framework/declaration-types.ts';
+import type { PackChecks } from '../framework/pack-checks.ts';
 import type { AnyFeature, SettingFields, SettingsPart } from './feature.ts';
 import type { FlowDefinition } from './flow.ts';
 import type { ScriptDefinition } from './script.ts';
@@ -19,23 +20,32 @@ export interface SettingsGroup {
 
 /** How a folder or file of a pack's own becomes rows of an entity it stores */
 export type ContentFormat = {
-  /** The entity each item becomes, or several where the items say which */
-  readonly entity: string | readonly string[];
   /** The fields that say which row an item is, for an item whose own key finds none */
   readonly identity: readonly string[];
 } & (
   | {
-      /** A folder of Markdown files, or a JSON file of records */
-      readonly format: 'markdown-tree' | 'json';
+      /** A folder of Markdown files, each an item */
+      readonly format: 'markdown-tree';
+      /** The entity each becomes */
+      readonly entity: string;
+      /** What each field of the entity holds of a file */
       readonly fields?: Readonly<Record<string, ContentFieldSpec>>;
-      /** How folders nest, for a tree */
+      /** Folders are items too, each with those in it. Without this only the files at the top are read */
       readonly tree?: ContentTreeSpec;
-      /** A folder of files the items link to */
+      /** A folder inside it with the files that the items link to */
       readonly media?: string;
+    }
+  | {
+      /** A JSON file: a list of items as the entity stores them */
+      readonly format: 'json';
+      /** The entity each becomes, or several where the items say which (`entity`) */
+      readonly entity: string | readonly string[];
     }
   | {
       /** Reads it as only this pack can, and answers its items */
       readonly compile: ContentCompilerModule;
+      /** The entity each becomes, or several where the items say which (`entity`) */
+      readonly entity: string | readonly string[];
     }
 );
 
@@ -44,7 +54,7 @@ export interface ContentSource {
   readonly path: FilePath;
   /** What to do with an item the user changed: leave it theirs, or `offer` them the newer version */
   readonly onUserEdit?: ContentEditPolicy;
-  readonly format?: ContentFormat;
+  readonly format: ContentFormat;
 }
 
 /** A change to stored data that a new version needs */
@@ -65,6 +75,16 @@ export interface EditorLanguage {
   readonly globals?: Readonly<Record<string, string>>;
   /** Packages whose types are written into it */
   readonly inline?: readonly string[];
+}
+
+/** How the pack's bundles are made */
+export interface PackBuildSettings {
+  /** Packages the frontend bundle takes as they are, unread: a large one that is already a bundle */
+  readonly opaqueDeps?: readonly string[];
+  /** Ships its own copy of `@apackdev/ui` rather than using the app's */
+  readonly bundleUi?: boolean;
+  /** Code that runs in a thread or process of its own, by the name `workerPath` finds it by */
+  readonly workers?: Readonly<Record<string, FilePath>>;
 }
 
 /** What the pack adds to the app's text editor. Each module is taken by its default export */
@@ -93,8 +113,8 @@ export interface PackDefinition<F> {
   flows?: readonly FlowDefinition[];
   /** A folder of pages it ships: Markdown files with front matter. One that the user changes or deletes is theirs from then on */
   documents?: FilePath;
-  /** What it ships for the app to write: a path for what the SDK reads itself, or a `ContentSource` */
-  content?: Readonly<Record<string, FilePath | ContentSource>>;
+  /** What it ships for the app to write as rows of its own, by a name for each kind */
+  content?: Readonly<Record<string, ContentSource>>;
   /** How an entity of the pack's is written from content, where writing its fields isn't enough */
   contentWriters?: Readonly<Record<string, ContentWriter>>;
   /** Changes to stored data, by the version they come with: the pack's own, or the app's */
@@ -105,15 +125,9 @@ export interface PackDefinition<F> {
   textEditor?: Readonly<Record<string, TextEditorParts>>;
   /** Components the app shows in places of its own, by place: `welcome` */
   appExtensions?: Readonly<Record<string, FilePath>>;
-  build?: {
-    /** Packages the frontend bundle takes as they are, unread: a large one that is already a bundle */
-    readonly opaqueDeps?: readonly string[];
-    /** Ships its own copy of `@apackdev/ui` rather than using the app's */
-    readonly bundleUi?: boolean;
-    /** Code that runs in a thread or process of its own, by the name `workerPath` finds it by */
-    readonly workers?: Readonly<Record<string, FilePath>>;
-  };
-  checks?: PackChecksDeclaration;
+  build?: PackBuildSettings;
+  /** The rules about how code is written that the pack lets itself off */
+  checks?: PackChecks;
   /**
    * Runs each time the pack starts, before its migrations and content: when the app opens, when the pack is installed,
    * updated or turned on, and after a reset. It is one unit, so if it throws, nothing it wrote is kept. The pack doesn't run

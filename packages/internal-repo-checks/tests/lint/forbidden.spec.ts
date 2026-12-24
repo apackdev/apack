@@ -21,14 +21,12 @@ const CASES: Record<string, { found: string[]; fine: string[] }> = {
       "await page.evaluate(() => (window as AppWindow).__e2eSystems.send('notes', {}));",
       'protocol.registerSchemesAsPrivileged([]);',
       "import { _installProjections } from '@apackdev/sdk/runtime';",
-      'const threads = repository as unknown as { threads: Threads };',
     ],
     fine: [
       "import { openDatabase } from '@elmdb/ears/database';",
       "import { test } from '@playwright/test';",
       'const read = (_electron: boolean) => 1;',
       "await app.send('notes', {});",
-      'const threads = repository.threads;',
     ],
   },
   'shared-packages': {

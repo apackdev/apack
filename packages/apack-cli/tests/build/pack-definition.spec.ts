@@ -3,8 +3,9 @@ import * as fs from 'node:fs';
 import { createRequire } from 'node:module';
 import * as path from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import type { ContentCompilerModule } from '@apackdev/sdk/build';
-import { definedPackFixture } from '@apackdev/sdk/testing/pack-fixture';
+import type { ContentCompileContext } from '@apackdev/sdk/build';
+import type { ContentFormat } from '@apackdev/sdk/define';
+import { packFixture } from '@apackdev/sdk/testing/pack-fixture';
 import { packagesBuiltOrRefuse, REPO_ROOT } from '@apackdev/host/build/packages-built';
 import { PACK_WORK_DIR } from '@apackdev/host/build/pack-workdir';
 import { readPackDefinition } from '../../src/build/pack-definition.ts';
@@ -14,7 +15,7 @@ await packagesBuiltOrRefuse();
 
 let root: string;
 beforeEach(() => {
-  root = fs.realpathSync(definedPackFixture({ nodeModules: path.join(REPO_ROOT, 'node_modules') }));
+  root = fs.realpathSync(packFixture({ nodeModules: path.join(REPO_ROOT, 'node_modules') }));
 });
 afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
 
@@ -39,9 +40,9 @@ it('describes the pack its pack.ts defines, from the files it says it read, and 
   expect(manifest).toMatchObject({
     id: 'demo-pack',
     version: '1.0.0',
-    definition: { features: { memos: { description: 'Fixture memos' } } },
+    features: { memos: { description: 'Fixture memos' } },
   });
-  expect(Object.keys(generated)).toEqual(expect.arrayContaining(['src/__generated__/ears.ts', 'src/__generated__/pack-entry-fe.ts']));
+  expect(Object.keys(generated)).toEqual(expect.arrayContaining(['src/__generated__/ears.ts', 'src/__generated__/frontend.ts']));
   expect(read.map((file) => path.relative(root, file))).toEqual(expect.arrayContaining(['pack.ts', 'src/features/memos/feature.ts']));
   expect(fs.readdirSync(path.join(root, PACK_WORK_DIR))).toEqual([]);
 });
@@ -63,11 +64,12 @@ export const blocks = defineBlocks({ memo: { kind: 'input', fe: './Memo.vue' } }
 `,
     'src/blocks/Memo.vue': '<template>Memo</template>\n',
   });
-  const { manifest, warnings } = await readPackDefinition(root);
+  const { generated, help, warnings } = await readPackDefinition(root);
   expect(warnings).toEqual([]);
-  expect(manifest.features?.memos.surface).toMatchObject({ canvas: 'src/features/memos/page.vue' });
-  expect(manifest.extensions?.blocks?.memo).toMatchObject({ fe: 'src/blocks/Memo.vue' });
-  expect(manifest.extensions?.help).toEqual({ path: 'docs/help' });
+  const frontend = generated['src/__generated__/frontend.ts'];
+  expect(frontend).toContain("import('../features/memos/page.vue')");
+  expect(frontend).toContain("from '../blocks/Memo.vue'");
+  expect(help).toEqual([{ id: 'start', title: 'Start', body: '' }]);
 });
 
 it("runs with the packages the pack's own imports find, those a module asks for later included", async () => {
@@ -90,9 +92,8 @@ export const memos = defineFeature({
 `,
   });
   const { content } = await readPackDefinition(root);
-  const { compiler } = content.sources!.memos as { compiler: ContentCompilerModule };
-  const from = { key: 'memos', path: root, packDir: root, format: { entity: 'Memo', identity: ['title'] }, compileMarkdownTree: () => [] };
-  expect(await compiler(from)).toEqual([{ name: 'createInspector' }]);
+  const { compile } = content.sources.memos!.format as Extract<ContentFormat, { compile: unknown }>;
+  expect(await compile({} as ContentCompileContext)).toEqual([{ name: 'createInspector' }]);
 
   // The suite's runner has the process read this repository's source, and a pack is still built against what is published
   const required = Object.keys(createRequire(import.meta.url).cache).filter((file) => file.includes('/apack-sdk/'));
@@ -118,7 +119,7 @@ export const greet = defineAction({
 `,
   });
   const { manifest } = await readPackDefinition(root);
-  expect(manifest.definition?.scripts?.[0]?.code).toBe('log.info(params.name, { services });');
+  expect(manifest.scripts?.[0]?.code).toBe('log.info(params.name, { services });');
 });
 
 it('refuses a script that uses what its text will not have, by the names its author gave them', async () => {

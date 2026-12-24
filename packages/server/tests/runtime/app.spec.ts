@@ -2,6 +2,7 @@
 // the subject of the other specs here.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { testPack } from '@apackdev/host/testing';
 import { state } from '@apackdev/state';
 import { transact, untypedCreate, untypedQuery } from '@apackdev/sdk/ears';
 import { resolveAppEnvironment } from '@apackdev/sdk/env';
@@ -79,16 +80,8 @@ type Ending = () => void | Promise<void>;
 
 /** Adds a pack with a running system to `app`: what the system's cleanup does, and the pack's `onShutdown` */
 function runPack(app: App, cleanup: Ending, onShutdown: Ending = () => {}): void {
-  const receives = ['PING'];
-  const declaration = {
-    id: 'memo',
-    eventContracts: { memos: { system: { incoming: receives, outgoing: [] } } },
-    features: { memos: { description: 'Feature declaration fixture.' } },
-  };
-  app.packs.catalog.setNative([...app.packs.catalog.getSnapshot().native, declaration]);
-  const machine = state<{}, { type: 'PING' }>()({ setup: () => cleanup });
-  app.packs.registerPack({ id: 'memo', features: { memos: { system: { machine: machine as never, receives } } } });
-  app.packs.registerShutdownHook(onShutdown, 'memo');
+  const system = state<{}, { type: 'PING' }>()({ setup: () => cleanup });
+  app.packs.registerPack(testPack({ id: 'memo', features: { memos: { system } }, onShutdown }));
   app.bus.send({ type: 'ACTIVATE_PACK', packId: 'memo', systemIds: ['memo/memos'] });
   expect(app.bus.getSystem('memo/memos')).toBeDefined();
 }

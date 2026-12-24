@@ -1,14 +1,15 @@
-// Views: a feature's named live reads. A feature declares them with `defineViews` and names the export in
-// `apack.json` (`features.<id>.views`); a window subscribes to one with arguments (`useView`, `#generated/fe`),
-// and the host runs it on the engine and runs it again after every commit that could change its result
-// (`Ears.watch`), sending each changed result to that window alone.
+// Views: a feature's named live reads. A feature lists them by name (`defineFeature`, `views`); a window subscribes to one
+// with arguments (`useFeature`, `#generated/fe`), and the host runs it on the engine and runs it again after every commit
+// that could change its result (`Ears.watch`), sending each changed result to that window alone.
 //
-// A view is a **pure read of the engine**, and of what the registered packs ship, which every view is read again for.
-// What it reads elsewhere — the clock, settings, a module-level cache, a file — is not tracked, so its result would go
-// stale without a word. It reads through the pack's repositories and `query` like any backend code, and writes nothing.
+// A view is a **pure read of the engine**, and of what the registered packs ship, which every view is read again for. The
+// settings are among it: what the user chose is a row, so a view that reads a setting is run again when it changes.
+// What it reads elsewhere — the clock, a module-level cache, a file — is not tracked, so its result would go stale
+// without a word. It writes nothing. Arguments and results cross to the window as JSON, so both are plain data, and a
+// view that finds nothing answers `null`: JSON has no `undefined`.
 // `historyView` (`@apackdev/sdk/services`) makes one of the run history, which is a database of its own.
 //
-// Frontend-safe: nothing here imports but types, so the frontend's `useView` and the host's view registry share the wire
+// Frontend-safe: nothing here imports but types, so what follows a view in a window and what runs it in the host share the wire
 // types and the argument key without either reaching the other.
 import type { Ears } from '@elmdb/ears';
 
@@ -22,24 +23,6 @@ export interface WatchedElsewhere {
 
 /** A feature's views by name */
 export type ViewDefinitions = Readonly<Record<string, ViewRead>>;
-
-/**
- * A feature's views, typed as written: what `apack.json` `features.<id>.views` names, and what codegen types the
- * frontend's `useView` from.
- *
- * ```ts
- * export const promptViews = defineViews({
- *   page: ({ page }: { page: number }) => repository.promptQueries.connectedData(page),
- *   byId: ({ id }: { id: EARS.EntityId }) => repository.promptQueries.byId(id) ?? null,
- * });
- * ```
- *
- * Arguments and results cross the wire as JSON, so both are plain data. A view that finds nothing returns `null`
- * rather than `undefined`, which JSON has no way to carry.
- */
-export function defineViews<const Views extends ViewDefinitions>(views: Views): Views {
-  return views;
-}
 
 /** The arguments a view takes, or `undefined` for one that takes none */
 export type ViewArgs<Read> = Read extends () => unknown ? undefined : Read extends (args: infer Args) => unknown ? Args : never;
@@ -56,14 +39,14 @@ export type NetView<Read> = {
   result: ViewResult<Read>;
 };
 
-/** A feature's `defineViews` map normalized for `@apackdev/state`'s `Net['views'][Feature]`. */
+/** A feature's views normalized for `@apackdev/state`'s `Net['views'][Feature]`. */
 export type NetViews<V> = [V] extends [never] ? {} : { [K in keyof V & string]: NetView<V[K]> };
 
 /** What a window asks for: a feature's view, by the feature's ref and the view's name, with its arguments */
 export interface ViewRequest {
   /** The feature that declares the view, `<packId>/<featureId>` */
   ref: string;
-  /** The view's name, a key of the feature's `defineViews` */
+  /** The view's name, a key of the feature's `views` */
   view: string;
   /** Plain data; absent for a view that takes none */
   args?: unknown;

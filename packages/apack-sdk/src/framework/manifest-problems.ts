@@ -2,11 +2,13 @@
 // that names nothing, or one that two of its parts share. Whoever asks by such a name would get something else, or nothing,
 // and nobody would hear why. What the database won't take of a pack is the database's to say, when a build asks it.
 import { FEATURE_ID_PATTERN, PACK_ID_PATTERN } from '../ids/refs.ts';
-import type { PackManifest, SettingsManifest } from './pack-manifest.ts';
-import { _HOST_SERVICE_NAMES } from './service-consumption.ts';
+import { MIGRATION_TARGET_PATTERN } from './pack-registration.ts';
+import { _HOST_SERVICE_NAMES } from '../services/names.ts';
+import type { PackManifest } from './pack-manifest.ts';
+import type { SettingsDefinition } from './settings-definition.ts';
 
-/** What is wrong with a pack, each a sentence that names the places. Nothing when all is well */
-export function manifestProblems(manifest: PackManifest): string[] {
+/** @internal What is wrong with a pack, each a sentence that names the places. Nothing when all is well */
+export function _manifestProblems(manifest: PackManifest): string[] {
   return [...misnamed(manifest), ...takenNames(manifest), ...unknownNames(manifest), ...saidTwice(manifest)];
 }
 
@@ -22,6 +24,10 @@ const SHARED = {
   artifacts: 'artifact',
   blocks: 'block',
 } as const;
+const REFERENCES = [
+  ['types', 'type'],
+  ['categories', 'category'],
+] as const;
 
 // ── A name that can't be one ─────────────────────────────────────────────────
 
@@ -33,6 +39,7 @@ const KIND: NameRule = [/^[a-z][a-z0-9_-]*$/, 'in small letters, digits, dashes 
 /** What code writes after a dot */
 const IN_CODE: NameRule = [/^[A-Za-z_$][\w$]*$/, 'in letters and digits, a letter first'];
 const FEATURE: NameRule = [FEATURE_ID_PATTERN, 'in letters and digits, a small letter first'];
+const TARGET: NameRule = [MIGRATION_TARGET_PATTERN, 'after the version it comes with, as 1.2.0 is'];
 
 function misnamed(manifest: PackManifest): string[] {
   return [...namesWithRules(manifest)].flatMap(([what, name, [pattern, named]]) =>
@@ -40,7 +47,8 @@ function misnamed(manifest: PackManifest): string[] {
   );
 }
 
-function* namesWithRules({ id, features, scripts, flows, content }: PackManifest): Generator<[what: string, name: string, rule: NameRule]> {
+function* namesWithRules(manifest: PackManifest): Generator<[what: string, name: string, rule: NameRule]> {
+  const { id, features, settings, scripts, flows, content, migrations = {} } = manifest;
   yield ['pack', id, DASHED];
   for (const [featureId, feature] of Object.entries(features)) {
     yield ['feature', featureId, FEATURE];
@@ -49,16 +57,20 @@ function* namesWithRules({ id, features, scripts, flows, content }: PackManifest
     for (const part of ['artifacts', 'blocks'] as const) {
       for (const name of namesIn(feature[part])) yield [SHARED[part], name, KIND];
     }
+    for (const [part, kind] of REFERENCES) {
+      for (const name of namesIn(feature.references?.[part])) yield [`reference ${kind}`, name, KIND];
+    }
   }
+  for (const group of namesIn(settings)) yield ['settings group', group, FEATURE];
   for (const script of scripts ?? []) yield ['script', script.id, DASHED];
   for (const flow of flows ?? []) yield ['flow', flow.id, DASHED];
   for (const kind of namesIn(content)) yield ['kind of content', kind, DASHED];
+  for (const line of Object.values(migrations)) for (const target of namesIn(line)) yield ['migration', target, TARGET];
 }
 
 // ── A name every pack has already ────────────────────────────────────────────
 
-/** The app's own services. `repository` is where a pack may gather its rows' operations, which the user's scripts reach them by */
-const APP_SERVICES: readonly string[] = _HOST_SERVICE_NAMES.filter((name) => name !== 'repository');
+const APP_SERVICES: readonly string[] = _HOST_SERVICE_NAMES;
 
 const takenNames = ({ id, features }: PackManifest): string[] => [
   ...(id === 'host' ? ['The pack "host" is the app itself: pick another id'] : []),
@@ -71,17 +83,43 @@ const takenNames = ({ id, features }: PackManifest): string[] => [
 
 // ── A name that names nothing ────────────────────────────────────────────────
 
-function unknownNames({ features, contentWriters }: PackManifest): string[] {
+function unknownNames(manifest: PackManifest): string[] {
+  const { features, content, contentWriters } = manifest;
   const stored = Object.values(features).flatMap(({ entities }) => namesIn(entities));
   return [
     ...(contentWriters ?? [])
       .filter((type) => !stored.includes(type))
       .map((type) => `contentWriters.${type} is for an entity the pack doesn't store`),
+    ...Object.entries(content ?? {}).flatMap(([kind, { entities }]) =>
+      entities.filter((type) => !stored.includes(type)).map((type) => `content.${kind} becomes ${type}, an entity the pack doesn't store`),
+    ),
     ...Object.entries(features).flatMap(([id, { references: { types = {}, categories = {} } = {} }]) =>
       Object.entries(types)
         .filter(([, { category }]) => !Object.hasOwn(categories, category))
         .map(([type, { category }]) => `features.${id}.references.types.${type} is in the category "${category}", which isn't there`),
     ),
+    ...settingsShown(manifest)
+      .filter(({ isThere }) => !isThere)
+      .map(({ name, at }) => `${at} shows "${name}", which is no setting of it`),
+  ];
+}
+
+/** The settings that parts of the pages show, each with whose it is, where it is named and whether there is one */
+function settingsShown({ features, settings = {} }: PackManifest) {
+  const shownBy = (owner: string, at: string, { layout = [], schema }: SettingsDefinition) =>
+    layout.flatMap(({ fields = [] }, index) =>
+      fields.map((name) => ({
+        owner,
+        name,
+        at: `${at}[${index}]`,
+        isThere: Object.hasOwn(schema.properties ?? {}, name),
+      })),
+    );
+  return [
+    ...Object.entries(features).flatMap(([id, feature]) =>
+      feature.settings ? shownBy(id, `features.${id}.settingsLayout`, feature.settings) : [],
+    ),
+    ...Object.entries(settings).flatMap(([group, page]) => shownBy(group, `settings.${group}.layout`, page)),
   ];
 }
 
@@ -96,16 +134,14 @@ function saidTwice(manifest: PackManifest): string[] {
 }
 
 /** Everything that may be said only once, each with a place that says it */
-function* claims({ features, settings, scripts, flows, textEditor }: PackManifest): Generator<[said: string, place: string]> {
+function* claims(manifest: PackManifest): Generator<[said: string, place: string]> {
+  const { features, scripts, flows, textEditor } = manifest;
   for (const [id, feature] of Object.entries(features)) {
     const at = `features.${id}`;
     for (const part of Object.keys(SHARED) as Array<keyof typeof SHARED>) {
       for (const name of namesIn(feature[part])) yield [`The ${SHARED[part]} "${name}" is declared`, `${at}.${part}`];
     }
-    for (const [part, kind] of [
-      ['types', 'type'],
-      ['categories', 'category'],
-    ] as const) {
+    for (const [part, kind] of REFERENCES) {
       for (const name of namesIn(feature.references?.[part]))
         yield [`The reference ${kind} "${name}" is declared`, `${at}.references.${part}`];
     }
@@ -122,20 +158,13 @@ function* claims({ features, settings, scripts, flows, textEditor }: PackManifes
     for (const type of feature.surface?.opens ?? []) yield [`The surface that opens a ${type} is declared`, at];
     for (const [index, { id: entry, title }] of (feature.surface?.palette ?? []).entries())
       yield [`The palette entry "${entry}" of ${id} is declared`, `${at}.surface.palette[${index}] ("${title}")`];
-    yield* fieldsShown(id, `${at}.settingsLayout`, feature.settings);
   }
-  for (const [group, page] of Object.entries(settings ?? {})) yield* fieldsShown(group, `settings.${group}.layout`, page);
+  for (const { owner, name, at } of settingsShown(manifest)) yield [`The setting "${name}" of ${owner} is shown`, at];
   for (const [index, { id, label }] of (scripts ?? []).entries())
     yield [`The script "${id}" is declared`, `scripts[${index}] ("${label}")`];
   for (const [index, { id, label }] of (flows ?? []).entries()) yield [`The flow "${id}" is declared`, `flows[${index}] ("${label}")`];
   for (const [group, { extensions }] of Object.entries(textEditor ?? {})) {
     for (const name of extensions ?? []) yield [`The text editor's extension "${name}" is declared`, `textEditor.${group}.extensions`];
-  }
-}
-
-function* fieldsShown(owner: string, at: string, page: SettingsManifest | undefined): Generator<[string, string]> {
-  for (const [index, { fields = [] }] of (page?.layout ?? []).entries()) {
-    for (const field of fields) yield [`The setting "${field}" of ${owner} is shown`, `${at}[${index}]`];
   }
 }
 

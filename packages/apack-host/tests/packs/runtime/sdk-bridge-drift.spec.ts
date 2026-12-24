@@ -90,28 +90,29 @@ const UNBRIDGED_BY_POLICY = new Map<string, string>([
   ['@apackdev/host/process-liveness', 'app plumbing: the locks, staging dirs and port file the app itself writes'],
   // The user's API keys with their values: only the API and host services use it, packs get services.secrets (no values)
   ['@apackdev/host/secrets', 'host store of API key values, never handed to packs'],
-  // The app's HostRuntime, which the API binds; packs reach its services through services (appData, runHistory, inference, secrets)
+  // The app's HostRuntime, which the API binds; packs reach its services through services (runHistory, inference, secrets)
   ['@apackdev/host/services', 'host implementations of SDK services, bound by the API'],
   [
     '@apackdev/host/views',
-    'host-only — the API and the harness run views for windows; a pack declares them (defineViews) and a window reads them (useView)',
+    'host-only — the API and the harness run views for windows; a feature has them (`views`) and a window follows them (`useFeature`)',
   ],
-  // The app's migrations runners: the API's boot and appData.reset() run them; packs declare migrations, never run them
+  // The app's migrations runners: the API's boot and a reset of the app's data run them; packs declare migrations, never run them
   ['@apackdev/host/migrations', 'the app migrations runners, run by the host'],
-  // The app's own state (AppState): the host alone reads and writes it; packs learn of onboarding through services.appData
+  // The app's own state (AppState): the host alone reads and writes it; packs learn of onboarding through services.onboarding
   ['@apackdev/host/app-state', "the app's state, read and written only by the host"],
   // The bus core: the API composes its bus from it, and the pack test harness runs it; packs don't require it
   ['@apackdev/host/bus', 'host bus core, composed by the API and the test harness'],
   ['@apackdev/host/features', "the app's own features (the pack `host`), registered by the API and the harness"],
   ['@apackdev/host/testing', 'test fixture composition, never a pack runtime dependency'],
+  ['@apackdev/host/testing/builds', 'test fixture: the build of a pack, written without building one'],
   // The pack runtime itself: the app loads packs with it; pack code never requires it
   ['@apackdev/host/packs/runtime', 'the pack loader and lifecycle, run by the app'],
   // Pack discovery, registration, install and bundles: the app and the CLI use them; packs never require them
   ['@apackdev/host/packs', 'installed packs, installer and pack layout, used by the app and the CLI'],
   // The app's database opened outside the app: the API's composition and apack db use it; packs get the engine the app installs
   ['@apackdev/host/database', "the app's database opened by the host and apack db"],
-  // Backups: packs reach export and import through services.appData
-  ['@apackdev/host/backup', 'host backups, reached by packs through services.appData'],
+  // Backups: of the whole app, made and brought back in Settings alone
+  ['@apackdev/host/backup', "backups of the app's databases, made and brought back by its own settings"],
   // The apack pack dev server marker: the CLI writes it and Electron main's pack:// handler reads it; packs never require it
   ['@apackdev/host/packs/assets', 'verified asset byte delivery by Electron main, never a pack runtime API'],
   ['@apackdev/host/packs/dev-server', 'dev server marker for the CLI and the pack:// handler'],

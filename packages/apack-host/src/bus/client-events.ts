@@ -18,10 +18,10 @@ export class UnknownClientEventError extends Error {
 
 /**
  * Has the system a client's message names told its event, as told on `client`'s connection. Throws `UnknownClientEventError`
- * for one that no registered system accepts (`getEventValidationMap()`; a `*` entry accepts any type).
+ * for one that no registered system takes (`getEventValidationMap()`).
  */
 export function receiveClientEvent(
-  registry: Pick<PackRegistry, 'getEventValidationMap' | 'askKinds' | 'getPackRegistration'>,
+  registry: Pick<PackRegistry, 'getEventValidationMap' | 'answersAsk' | 'getPackRegistration'>,
   message: Message,
   client?: string,
 ): void {
@@ -30,7 +30,7 @@ export function receiveClientEvent(
   if (isAsked(registry, to, event.type)) throw new UnknownClientEventError(toldAnAsk(message));
   const accepted = registry.getEventValidationMap().get(to);
   if (!accepted) throw new UnknownClientEventError(`Unknown system: "${to}"${sender}`);
-  if (!accepted.has('*') && !accepted.has(event.type)) {
+  if (!accepted.has(event.type)) {
     throw new UnknownClientEventError(`Unknown event "${event.type}" for system "${to}"${sender}`);
   }
 

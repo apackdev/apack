@@ -33,7 +33,5 @@ export async function startPacks(registry: PackRegistry, stopPack: StopPack, eng
   // rows in the form that migration gives them
   for (const { packId, problem } of runPackMigrations(registry.packMigrationTargets('pack'))) await stopPack(packId, problem);
 
-  // One call for every pack, in dependency order, so every pack gets the same treatment: a failed apply is
-  // retried on the next boot, and a pack sees what the packs it depends on applied in this same run
   applyPacks(registry.packContentTargets());
 }

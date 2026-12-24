@@ -1,4 +1,4 @@
-import type { AppSettings } from './app-settings.ts';
+import type { AppSettings } from '../define/app-settings.ts';
 
 /** Object fields are addressable; arrays are replaced as a whole. */
 export type SettingsPath<T, Depth extends unknown[] = []> = Depth['length'] extends 6

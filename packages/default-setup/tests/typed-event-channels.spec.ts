@@ -4,27 +4,23 @@ import { openSettings } from '@apackdev/sdk/fe';
 import { describe, expectTypeOf, it } from 'vitest';
 import type { HostSurfaceEvents } from '@apackdev/sdk/events';
 import type { IdOf } from '@apackdev/sdk/define';
-import type { SurfaceInboxOf } from '@apackdev/sdk/events';
 import { ask, broadcast, tell } from '#generated/events.ts';
 import { openSurface } from '#generated/fe.ts';
 import type { PackNet } from '#generated/state.ts';
 import type { OutgoingThreadsEvents } from '#features/threads/be/types.ts';
 import type { Contract as ThreadsContract } from '#features/threads/fe/contract.ts';
 
-// The inbox the surface's contract declares
-type ThreadsAccepts = SurfaceInboxOf<ThreadsContract>;
-
 describe('what a surface is sent', () => {
   type SentTo<Surface extends keyof PackNet['surfaces']> = PackNet['surfaces'][Surface]['events'];
 
   it('maps each surface to exactly the events it receives', () => {
     // A surface receives its own feature's system's events, plus the inbox its `Contract` declares
-    expectTypeOf<SentTo<'threads'>>().toEqualTypeOf<OutgoingThreadsEvents | ThreadsAccepts>();
+    expectTypeOf<SentTo<'threads'>>().toEqualTypeOf<OutgoingThreadsEvents | ThreadsContract['inbox']>();
     expectTypeOf<SentTo<'host/application'>>().toEqualTypeOf<HostSurfaceEvents['host/application']>();
   });
 
   it('has no entry for a surface nothing sends to', () => {
-    // @ts-expect-error not a surface of this pack, its dependencies or the host
+    // @ts-expect-error neither a surface of this pack nor one of the host's
     expectTypeOf<SentTo<'unknown-surface'>>().toBeNever();
   });
 });
@@ -66,7 +62,7 @@ describe('tell', () => {
 
   it('rejects an unknown system, an unknown event type, a missing field, an ask and a union system or type', () => {
     expectTypeOf((systemId: 'threads' | 'terminal', isNotice: boolean) => {
-      // @ts-expect-error not a system of this pack or its dependencies
+      // @ts-expect-error not a system of this pack, nor of the app
       tell('unknown-system', { type: 'VIEW_THREAD', threadId: 'Thread-1' });
       // @ts-expect-error the flows don't receive what threads does, so a system can't send them one
       tell('flows', { type: 'VIEW_THREAD', threadId: 'Thread-1' });
@@ -98,7 +94,7 @@ describe('ask', () => {
 
   it('rejects an unknown feature, a name it does not answer and wrong arguments', () => {
     expectTypeOf(async () => {
-      // @ts-expect-error not a feature of this pack or its dependencies
+      // @ts-expect-error not a feature of this pack, nor of the app
       await ask('unknown-feature', 'add', { page: { title: 'New' } });
       // @ts-expect-error another feature answers this one
       await ask('pages', 'GET_CHAT_START');

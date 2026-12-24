@@ -113,7 +113,7 @@ function byName<T>(member: (name: string) => T): Readonly<Record<string, T>> {
 }
 
 function shortcutsOf(featureRef: FeatureRef): object {
-  const commands = _useSurfaceData(HOST_APPLICATION_REF, (shell: HostShellState) => shell.windowCommands);
+  const commands = _useSurfaceData(HOST_APPLICATION_REF, ({ windowCommands }: HostShellState) => windowCommands);
   return byName((id) => commands.value?.find(({ key }) => key === `${featureRef}/${id}`)?.shortcut);
 }
 

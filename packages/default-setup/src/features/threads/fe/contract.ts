@@ -2,7 +2,7 @@
 //
 // A leaf: it imports no machine and no other feature. `#generated/state` takes it from here, and the type of every machine
 // is worked out from that.
-import type { NavHistory, SurfaceInbox } from '@apackdev/sdk/fe';
+import type { NavHistory } from '@apackdev/sdk/fe';
 
 export interface ThreadsContext {
   navHistory: NavHistory<string>;
@@ -19,5 +19,5 @@ export type ThreadsInboxEvent =
 
 export type Contract = {
   state: ThreadsContext;
-  inbox: SurfaceInbox<{ pack: ThreadsInboxEvent }>;
+  inbox: ThreadsInboxEvent;
 };

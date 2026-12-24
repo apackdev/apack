@@ -79,6 +79,7 @@ it('shows the surface that is open from under a maximized chat, unless the chat 
     app.stop();
     shell = fakeShell({ surfaces: [surface] });
     app = createShell(shell.options).start();
+    shell.client.connect();
     app.send({ type: 'MAXIMIZE_CHAT' });
     app.send({ type: 'OPEN_SURFACE', surface: surface.id, events: [] });
     return isMaximized();

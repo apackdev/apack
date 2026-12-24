@@ -8,6 +8,7 @@ import * as path from 'node:path';
 import type { ChildProcess, SpawnOptions } from 'node:child_process';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { resolveAppEnvironment, type AppEnv } from '@apackdev/sdk/env';
+import type { PackManifest } from '@apackdev/sdk/framework';
 import { settles } from '@apackdev/sdk/testing/waiting';
 import { PACK_LAYOUT } from '@apackdev/host/packs';
 import { devServerMarkerPath } from '@apackdev/host/packs/dev-server';
@@ -34,13 +35,20 @@ vi.mock('../../src/build/watch.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../src/build/watch.ts')>()),
   runPackBuild: async (root: string, args: string[]) => {
     builds.push(args);
-    const [runtime, frontend] = ['src/backend.ts', 'src/view.vue'].map((file) => fs.readFileSync(path.join(root, file), 'utf8'));
-    sealDist(root, { options: args, runtime, frontend, events: { notes: { surface: { receives: [] } } } });
+    const [backend, frontend] = ['src/backend.ts', 'src/view.vue'].map((file) => fs.readFileSync(path.join(root, file), 'utf8'));
+    const built = { [PACK_LAYOUT.runtimeEntry]: backend!, [PACK_LAYOUT.feEntry]: frontend! };
+    sealDist(root, { manifest: MANIFEST, options: args, built });
   },
 }));
 import { dev } from '../../src/commands/dev';
 
 const PACK = 'packaged-pack';
+const MANIFEST: PackManifest = {
+  id: PACK,
+  name: 'Packaged',
+  version: '1.0.0',
+  features: { notes: { description: 'Notes.', surface: { label: 'Notes', icon: 'Notebook', page: true } } },
+};
 /** What each app that was started had installed of the pack: its backend and its frontend */
 const started: string[][] = [];
 let app: ChildProcess;
@@ -71,9 +79,9 @@ let root: string;
 beforeEach(() => {
   folder.path = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'apack-dev-packaged-')));
   root = path.join(folder.path, 'pack');
-  const notes = { description: 'Notes.', surface: { label: 'Notes', state: 'src/state.ts', canvas: 'src/view.vue' } };
   write(root, {
-    'apack.json': JSON.stringify({ id: PACK, name: 'Packaged', version: '1.0.0', hostVersion: '*', features: { notes } }),
+    'pack.ts': `export default definePack({ id: '${PACK}', hostVersion: '*' });\n`,
+    'package.json': '{ "type": "module" }',
     'src/backend.ts': 'backend 1',
     'src/view.vue': 'frontend 1',
   });

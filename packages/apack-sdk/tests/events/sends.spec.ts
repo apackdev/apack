@@ -5,15 +5,13 @@ import type { Port } from '@apackdev/state';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   createSends,
-  defineEvents,
+  packSends,
   senderSuffix,
   untypedAsk,
   untypedBroadcast,
   untypedSendToWindow,
   untypedTell,
   _sendToLocalSurface,
-  type SurfaceEvents,
-  type SystemEventMap,
 } from '../../src/events/index.ts';
 import { startFeTestRuntime, startTestRuntime, testRootEvents } from '../../src/testing/index.ts';
 
@@ -21,8 +19,13 @@ process.env.APACK_ENV ??= 'test';
 process.env.APACK_USER_DATA_DIR ??= os.tmpdir();
 startTestRuntime();
 
-type Surfaces = SurfaceEvents & { memos: { type: 'MEMO_ADDED' } };
-type Systems = SystemEventMap & { memos: { type: 'ADD_MEMO'; text: string }; 'default-setup/settings': { type: 'GET_SETTINGS' } };
+interface Net {
+  surfaces: { memos: { events: { type: 'MEMO_ADDED' } } };
+  systems: {
+    memos: { events: { type: 'ADD_MEMO'; text: string }; asks: {} };
+    'default-setup/settings': { events: { type: 'GET_SETTINGS' }; asks: {} };
+  };
+}
 
 /** What `send` put on the backend's bus, each message with the connection it is for */
 function sent(send: () => void): unknown[] {
@@ -51,7 +54,7 @@ describe('from the backend', () => {
   });
 
   it("names a pack's own features by id and every other by ref, and says which pack sent it", () => {
-    const events = defineEvents<Surfaces, Systems>('memo-pack');
+    const events = packSends<Net>('memo-pack');
     expect(
       sent(() => {
         events.tell('memos', { type: 'ADD_MEMO', text: 'x' });

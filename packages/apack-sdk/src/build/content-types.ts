@@ -1,5 +1,5 @@
-import type { ContentFormatConfig } from '../framework/declaration-types.ts';
 import type { ContentItem } from '../content/item-types.ts';
+import type { ContentFormat } from '../define/pack.ts';
 
 /** What the head of a file of default-setup's `src/content/actions` says. Goes with the last of those, and `PromptMeta` with them */
 export interface ActionMeta {
@@ -31,8 +31,24 @@ export interface ValidationResult {
 /** Where a field's value comes from in a markdown item */
 export type ContentFieldSource = 'body' | 'filename' | 'path' | `frontmatter.${string}`;
 
-export type ContentFieldSpec = NonNullable<ContentFormatConfig['fields']>[string];
-export type ContentTreeSpec = NonNullable<ContentFormatConfig['tree']>;
+/** What one field holds of a Markdown file or folder */
+export interface ContentFieldSpec {
+  readonly from: ContentFieldSource;
+  /** What it holds where the file doesn't say. `filename` stands for the file's own name */
+  readonly default?: unknown;
+  /** Whatever is there is taken as text: YAML reads an unquoted 2024 as a number */
+  readonly type?: 'string';
+}
+
+/** What the folders of a tree of Markdown files become */
+export interface ContentTreeSpec {
+  /** The file that speaks for the folder it is in (`index.md`) */
+  readonly branch?: string;
+  /** The entity a folder becomes, where that isn't the one a file does */
+  readonly branchEntity?: string;
+  /** The relation from a folder to each thing in it: `contains`, unless this names another */
+  readonly relKind?: string;
+}
 
 /** A markdown file or directory, as `compileMarkdownTree` reads it */
 export interface MarkdownItem {
@@ -61,14 +77,13 @@ export interface MarkdownTreeOptions {
   media?: string;
 }
 
-/** What a compiler module's default export receives */
+/** What a pack's own compiler of content (`ContentFormat`, `compile`) receives */
 export interface ContentCompileContext {
   key: string;
   /** Absolute path of the entry's `path` */
   path: string;
-  /** The pack writing the entry (a dependency's format still compiles the writing pack's sources) */
   packDir: string;
-  format: ContentFormatConfig;
+  format: ContentFormat;
   /** Walks a markdown directory and parses YAML frontmatter using the pack compiler's built-in walker. */
   compileMarkdownTree: (dir: string, options?: MarkdownTreeOptions) => MarkdownItem[];
 }

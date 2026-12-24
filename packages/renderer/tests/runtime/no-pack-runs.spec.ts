@@ -1,6 +1,6 @@
 // The window as the app composes it when no pack runs: each was turned off, or stopped as the app started. The app's own
 // surfaces are all it has, and it is in Settings, at the page that says of each pack why it doesn't run.
-import { hostDeclaration, HOST, type ShellConnection } from '@apackdev/host/fe';
+import { HOST, type ShellConnection } from '@apackdev/host/fe';
 import { expect, it, vi } from 'vitest';
 
 let connection: ShellConnection;
@@ -23,7 +23,7 @@ it.each([
   ['a new person', false],
   ['a person who has been shown around', true],
 ])('is in Settings, at the packs, for %s', async (_who, hasOnboarded) => {
-  if (!fePacks.getRegisteredSurfaces().length) fePacks.registerPackFE({ kind: 'native', declaration: hostDeclaration }, hostFrontend);
+  fePacks.registerPackFE(hostFrontend);
   const shell = createAppShell().start();
   connection.onConnected();
   connection.onMessage({ to: HOST.application, event: { type: 'CLIENT_CONNECTED', hasOnboarded, surfaceVisibility: {} } });

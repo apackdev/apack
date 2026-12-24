@@ -1,5 +1,4 @@
-// The compiler and what applies compiled content know no pack's entity types. A name that has to be there needs a reason in
-// ALLOWED, not a quiet exception.
+// The compiler and what applies compiled content know no pack's entity types
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { expect, it } from 'vitest';
@@ -7,7 +6,6 @@ import { population } from '@apackdev/sdk/testing';
 
 const PACKAGES = path.resolve(import.meta.dirname, '../..');
 const SCANNED = ['apack-sdk/src/build', 'apack-sdk/src/content', 'apack-pack-build/src'];
-const DECLARATION_SCHEMA = 'apack-pack-format/src/declaration-schema.ts';
 
 /** The entity types of the pack the app ships */
 const ENTITY_TYPES = population(
@@ -16,11 +14,6 @@ const ENTITY_TYPES = population(
     .filter((file) => path.basename(file) === 'entities.ts')
     .flatMap((file) => [...fs.readFileSync(file, 'utf-8').matchAll(/^export const (\w+) = entity\(/gm)].map(([, name]) => name)),
 );
-
-/** `file:line` substrings that name one of them for another reason */
-const ALLOWED: Record<string, string> = {
-  'apack-pack-build/src/generate/ears.ts:ShortCodeOf<': 'an example of what a dependent writes',
-};
 
 /**
  * **Refuses an empty walk.** Every case here filters this for offenders and asserts the result is empty,
@@ -42,20 +35,12 @@ function findPackContentSpecifics(root: string = PACKAGES): string[] {
   const found: string[] = [];
   // As code names one: `Message` is what esbuild calls a warning too
   const named = new RegExp(`(['"\`])(${ENTITY_TYPES.join('|')})\\1`);
-  for (const file of [...SCANNED.flatMap((dir) => sourceFiles(path.join(root, dir))), path.join(root, DECLARATION_SCHEMA)]) {
+  for (const file of SCANNED.flatMap((dir) => sourceFiles(path.join(root, dir)))) {
     const relative = path.relative(root, file).split(path.sep).join('/');
     fs.readFileSync(file, 'utf-8')
       .split('\n')
       .forEach((line, index) => {
-        if (!named.test(line)) return;
-        if (
-          Object.keys(ALLOWED).some((allowed) => {
-            const [allowedFile, text] = [allowed.slice(0, allowed.indexOf(':')), allowed.slice(allowed.indexOf(':') + 1)];
-            return allowedFile === relative && line.includes(text);
-          })
-        )
-          return;
-        found.push(`${relative}:${index + 1}: ${line.trim()}`);
+        if (named.test(line)) found.push(`${relative}:${index + 1}: ${line.trim()}`);
       });
   }
   return found;

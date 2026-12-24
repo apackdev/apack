@@ -42,9 +42,8 @@ import { _isFeHostBound, boundFeHost } from '../runtime/fe-host.ts';
 import { _rootEvents } from '../runtime/root-events.ts';
 import { getDesignated, hasDesignation } from '../designations/index.ts';
 import { afterCommit } from '../ears/index.ts';
-import { resolveName, splitRef } from '../ids/refs.ts';
-import { _askOver, type AskName, type AskOptions, type SystemAskMap, type UntypedAskOutcome } from './ask.ts';
-import type { SurfaceEvents, SystemEventMap, TypedEvents } from './event-maps.ts';
+import { splitRef } from '../ids/refs.ts';
+import { _askOver, type AskName, type AskOptions, type UntypedAskOutcome } from './ask.ts';
 
 export * from './ask.ts';
 export * from './event-maps.ts';
@@ -154,13 +153,6 @@ function backendEvents() {
   throw new Error(
     'No host is bound to send events through: call bindHost(runtime) (backend) or bindFeHost(runtime) (frontend) from @apackdev/sdk/runtime first',
   );
-}
-
-/** The sends `#generated/events` hands pack `packId`: a bare name is a feature of its own, any other is `<packId>/<featureId>` */
-export function defineEvents<P extends SurfaceEvents, S extends SystemEventMap, A extends SystemAskMap = {}>(
-  packId: string,
-): TypedEvents<P, S, A> {
-  return createSends({ resolve: (name) => resolveName(name, packId), by: packId }) as unknown as TypedEvents<P, S, A>;
 }
 
 const unbound = createSends();

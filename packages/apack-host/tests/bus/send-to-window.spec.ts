@@ -2,13 +2,14 @@
 // the event being handled came on (`currentClient()`), which a handler keeps when it sends after it has waited.
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { state } from '@apackdev/state';
-import { createNativePackTestRegistry } from '@apackdev/host/testing';
+import { testPack } from '@apackdev/host/testing';
 import { currentClient, untypedBroadcast, untypedSendToWindow } from '@apackdev/sdk/events';
 import { startTestRuntime, testRootEvents } from '@apackdev/sdk/testing';
 import { HOST_ENTITY_TYPES } from '../../src/app-state/index.ts';
 import { createAppBus, type BackendBus } from '../../src/bus/index.ts';
+import { createPackRegistry } from '../../src/packs/registry.ts';
 
-const registry = createNativePackTestRegistry();
+const registry = createPackRegistry();
 startTestRuntime({ entityTypes: HOST_ENTITY_TYPES, packs: registry });
 
 const MEMOS = 'memo-pack/memos';
@@ -34,10 +35,9 @@ let sent: unknown[];
 let stop: () => void;
 
 beforeEach(() => {
-  registry.registerPack({
-    id: 'memo-pack',
-    features: { memos: { system: { machine: memos, receives: ['SHOW_ME', 'SHOW_ME_LATER'] }, surface: { receives: ['SHOWN', 'SEEN'] } } },
-  });
+  registry.registerPack(
+    testPack({ id: 'memo-pack', features: { memos: { system: memos, surface: { label: 'Memos', icon: 'File', page: './page.vue' } } } }),
+  );
   bus = createAppBus(registry).start();
   testRootEvents.emitConnected();
   sent = [];

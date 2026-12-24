@@ -4,14 +4,13 @@
 // databases, bus and views
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import type { InstalledPackSummary } from '@apackdev/host/packs';
-import type { PackManifest } from '@apackdev/pack-format';
+import type { InstalledPackSummary } from '@apackdev/host/fe';
+import { runnablePack, writeBuild } from '@apackdev/host/testing/builds';
 import type { UntypedAskOutcome } from '@apackdev/sdk/events';
-import { state } from '@apackdev/state';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { startApp, type App } from '../../src/runtime/index.ts';
 import { useDataDir } from '../_support/data-dir.ts';
-import { installPack, writePack } from '../_support/installed-pack.ts';
+import { installPack } from '../_support/installed-pack.ts';
 
 const root = useDataDir('stopped-pack');
 const dataDir = path.join(root, 'data');
@@ -28,30 +27,25 @@ const failAt = (failing: Step, id: string) =>
   });
 const stepsOf = (id: string) => step.mock.calls.filter(([, packId]) => packId === id).map(([at]) => at);
 
-Object.assign(globalThis, { startedPacks: { machine: state<{}, { type: 'PING' }>()({}), step } });
+Object.assign(globalThis, { stepOfPack: step });
 
 /** A pack with one system, and something to do at each step of its start */
-const pack = (id: string): [PackManifest, string] => [
-  {
-    id,
-    name: id,
-    version: '1.0.0',
-    features: { list: { description: 'A list', system: { entry: 'system.ts' } } },
-    lifecycle: { onInit: 'hooks.ts#onInit' },
-    migrations: { pack: { '1.0.0': { description: 'Give each a title', up: 'migration.ts#up' } } },
-  },
-  `{
-    features: { list: { system: { machine: globalThis.startedPacks.machine, receives: [] } } },
-    lifecycle: { onInit: () => globalThis.startedPacks.step('onInit', '${id}') },
-    migrations: { pack: [{ target: '1.0.0', description: 'Give each a title', up: () => globalThis.startedPacks.step('migration', '${id}') }] },
+const pack = (id: string) => ({
+  definition: `{
+    id: '${id}',
+    name: '${id}',
+    features: { list: defineFeature({ description: 'A list', system: state()({}) }) },
+    onInit: () => globalThis.stepOfPack('onInit', '${id}'),
+    migrations: { pack: { '1.0.0': { description: 'Give each a title', up: () => globalThis.stepOfPack('migration', '${id}') } } },
   }`,
-];
-writePack(path.join(shippedDir, 'shipped'), ...pack('shipped'));
+});
+const shipped = runnablePack(pack('shipped'));
+writeBuild(path.join(shippedDir, 'shipped', 'dist'), shipped.manifest, { files: shipped.files });
 
 beforeEach(async () => {
   step.mockReset();
   fs.rmSync(dataDir, { recursive: true, force: true });
-  for (const id of ['memos', 'notes']) await installPack(...pack(id));
+  for (const id of ['memos', 'notes']) await installPack(pack(id));
 });
 
 const PACKS = ['memos', 'notes', 'shipped'];

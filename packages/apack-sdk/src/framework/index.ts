@@ -1,35 +1,68 @@
-export {
-  SYSTEM_EVENT_TYPES,
-  type HostLifecycleEvents,
-  type SystemContract,
-  type StateMatchesContract,
-  type SystemMatchesContract,
-} from './define-system.ts';
+// How a pack is known to the app: what it says of itself, and the code behind that.
+export { SYSTEM_EVENT_TYPES, type HostLifecycleEvents, type SystemContract, type StateMatchesContract } from './define-system.ts';
 export type { ArrayChanges, DiffResult } from '../utils/change-detection.ts';
-export { isState, packSystem } from './system-utils.ts';
+export { isState } from '../state-guard.ts';
+
+// A pack as data, before its code runs and while it is off
+export {
+  describePack,
+  frontendModulesOf,
+  hasFrontend,
+  iconsOf,
+  PackDefinitionError,
+  type FrontendModule,
+  type PackPackage,
+} from './describe.ts';
+export { _manifestProblems } from './manifest-problems.ts';
 export type {
-  PackRegistration,
-  PackFeature,
-  PackFeatureSystem,
-  PackFeatureSurface,
-  PackSystemLogic,
-  PackLifecycleHooks,
-  PackEARS,
-  PackMigration,
-  PackMigrations,
-} from './pack-registration.ts';
-export type { CommandAsk, CommandScope, FeatureCommand, FeatureCommands, Refusals } from './commands.ts';
-export { describePack, frontendModulesOf, iconsOf, PackDefinitionError, type FrontendModule, type PackPackage } from './describe.ts';
-export type { PackManifest as BuiltPackManifest, ScriptManifest, SettingsManifest } from './pack-manifest.ts';
-export { registrationOf } from './registration.ts';
+  ContentManifest,
+  EntityManifest,
+  FeatureManifest,
+  PackManifest,
+  ReferencesManifest,
+  ScriptManifest,
+  StepManifest,
+  SurfaceManifest,
+} from './pack-manifest.ts';
+export { _appSettingsDefinition } from '../define/app-settings.ts';
 export { _withDefinitionFiles } from '../define/source.ts';
 export { scriptText } from '../define/script-text.ts';
+export {
+  featuresPart,
+  oneOwnerEach,
+  onPackCatalogChanged,
+  ownerOf,
+  type CatalogPack,
+  type Declared,
+  type DslDefinitions,
+  type PackCatalogView,
+} from './pack-catalog.ts';
+export { ALLOWABLE_PACK_CHECKS, type AllowablePackCheck, type PackChecks } from './pack-checks.ts';
+export { CONTENT_EDIT_POLICIES, type ContentEditPolicy } from '../content/edit-policy.ts';
+export type { SettingsDefinition, SettingsSchema, SettingsProblem, SettingsValidator } from './settings-definition.ts';
+export { _settingsJsonProblems } from './settings-json.ts';
+export { getSettingsCatalog, type SettingsCatalog } from './pack-settings.ts';
+export { getPackHelp, type HelpDocument, type HelpArticle, type HelpCatalog, type HelpTarget } from './pack-help.ts';
+export type { PackContentPreview, PackContentPreviewItem } from './preview-types.ts';
+
+// The code of a pack that is on
+export { _packEARS, registrationOf } from './registration.ts';
+export {
+  MIGRATION_TARGET_PATTERN,
+  type MigrationLine,
+  type PackRegistration,
+  type PackFeature,
+  type PackSystemLogic,
+  type PackLifecycleHooks,
+  type PackEARS,
+  type PackMigration,
+  type PackMigrations,
+} from './pack-registration.ts';
+export type { CommandAsk, CommandScope, FeatureCommand, FeatureCommands, Refusals } from './commands.ts';
 export { getFlowEvents, getShippedDocuments, getShippedFlows, getShippedScripts, getShippedSteps } from './shipped.ts';
 export { systemAnswers, systemTakes } from './system-takes.ts';
-export type { ContentRuntime } from './content-runtime.ts';
-export { defineProjections, type ProjectionDefinition, type ProjectionDefinitions } from './projections.ts';
+export type { ProjectionDefinition, ProjectionDefinitions } from './projections.ts';
 export {
-  defineViews,
   viewKey,
   type NetView,
   type NetViews,
@@ -41,123 +74,6 @@ export {
   type ViewUpdate,
   type WatchedElsewhere,
 } from './views.ts';
-export { _surfaceTargets, _entityDestinationsProblem, type SurfaceDeclaration, type ComponentTarget } from './surface-declaration.ts';
-export { getPackHelp, type HelpDocument, type HelpArticle, type HelpProblem, type HelpCatalog, type HelpTarget } from './pack-help.ts';
-export { getSettingsCatalog, type SettingsCatalog } from './pack-settings.ts';
-export type { SettingsDefinition, SettingsSchema, SettingsProblem, SettingsValidator } from './settings-definition.ts';
-export { _packDeclarationProblem } from './declaration-binding.ts';
-export { declarationJson } from './declaration-data.ts';
-export { dslDefinitionsProblem } from './dsl-declarations.ts';
-export { _MODULE_REFERENCE_PATTERN, _MODULE_PATH_PATTERN, _parseModulePath, _parseModuleReference } from './module-reference.ts';
-export {
-  ALLOWABLE_PACK_CHECKS,
-  CONTENT_EDIT_POLICIES,
-  MIGRATION_LINES,
-  MIGRATION_TARGET_PATTERN,
-  PACK_PERMISSIONS,
-  SPECIALTY_CONTENT_KEYS,
-} from './declaration-types.ts';
-export type {
-  AllowablePackCheck,
-  ContentConfig,
-  ContentEditPolicy,
-  ContentFieldDeclaration,
-  ContentFormatConfig,
-  ContentSourceConfig,
-  ContentTreeDeclaration,
-  DslEntry,
-  MigrationLine,
-  PackBuildConfig,
-  PackChecksDeclaration,
-  PackDataConfig,
-  PackDependencySnapshot,
-  PackEntityEntry,
-  PackExtensionsDeclaration,
-  PackFeatureEntry,
-  PackLifecycleConfig,
-  PackManifest,
-  PackMigrationDeclaration,
-  PackMigrationsDeclaration,
-  PackPermission,
-  PackProvenance,
-  PackRankEntry,
-  PackRelationEntry,
-  PackSnapshot,
-  PackSurfaceEntry,
-  PackSystemEntry,
-  PackTypeManifest,
-  ProvenanceKind,
-} from './declaration-types.ts';
-export type { PackContentPreview, PackContentPreviewItem } from './preview-types.ts';
-export { _assertSettingsDefinitionStructure, _settingsJsonProblems, _settingsParts } from './settings-json.ts';
-export { onPackCatalogChanged, type NativePackDeclaration } from './pack-catalog.ts';
-export {
-  _eventContractsProblem,
-  _parseEventContracts,
-  _parseEventContractsShape,
-  type FeatureEventContract,
-  type PackEventContracts,
-} from './event-contracts.ts';
-
-export {
-  _referenceTargets,
-  type ReferenceDeclarations,
-  type ReferenceTypeDeclaration,
-  type ReferenceCategoryDeclaration,
-  type ReferenceSvgElement,
-} from './reference-declaration.ts';
-
-export type {
-  PackCatalogView,
-  FeatureEventCatalogEntry,
-  DslCatalogEntry,
-  DslDeclaration,
-  ReferenceCatalogEntry,
-  FrontendCatalogEntry,
-  ArtifactCatalogEntry,
-  BlockCatalogEntry,
-  ArtifactDeclaration,
-  BlockDeclaration,
-  DeclarationData,
-} from './catalog-view.ts';
 
 export { formatReferenceHref, parseReferenceHref, type ReferenceTarget } from './reference-link.ts';
-
-export {
-  _packEntities,
-  _packEntityTypes,
-  _packShortCodes,
-  _shortCodeTypes,
-  _SHORT_CODE_PATTERN,
-  _ENTITY_NAME_PATTERN,
-  _FIELD_NAME_PATTERN,
-  _WIRE_NAME_PATTERN,
-  SEARCH_STEM_LANGUAGES,
-  _packRelationTypes,
-  _packWeightedKinds,
-  _packRanks,
-  _packRelationRules,
-  _packRoles,
-  type PackDataDeclarations,
-  type PackEntityDeclaration,
-  type PackSearchDeclaration,
-  type PackEmbedDeclaration,
-  type SearchStemLanguage,
-  type PackRelationDeclaration,
-  type _PackEntityDeclaration,
-} from './data-declaration.ts';
-
-export { LIFECYCLE_HOOK_NAMES, type PackLifecycleDeclaration } from './lifecycle-declaration.ts';
-export type { FrontendDeclaration, TextEditorExtensionsDeclaration } from './frontend-declaration.ts';
-
-export {
-  _HOST_SERVICE_NAMES,
-  _BASELINE_HOST_SERVICE_NAMES,
-  _SERVICE_NAME_PATTERN,
-  _packServiceDeclarations,
-  _parseServiceReference,
-  _serviceProviderProblem,
-  type PackConsumption,
-  type _PackServiceDeclarations,
-  type _PackServiceDeclaration,
-} from './service-consumption.ts';
+export { _shortCodeTypes } from '../types/short-codes.ts';

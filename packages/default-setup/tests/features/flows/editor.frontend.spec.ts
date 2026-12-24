@@ -1,6 +1,6 @@
 // The editor of a flow as a person uses it, over the backend it has in the app
 import { choose, openPage, write } from '../../_support/flows-window.ts';
-import { object, optional, paramsSchema, text, type FlowDocument, type FlowStep } from '@apackdev/sdk/define';
+import { defineAction, defineFeature, definePack, object, optional, text, type FlowDocument, type FlowStep } from '@apackdev/sdk/define';
 import { settles } from '@apackdev/sdk/testing';
 import { byRole, press, settle, unmountAll } from '@apackdev/sdk/testing/fe';
 import { registerPack, unregisterPack } from '@apackdev/testing/harness';
@@ -20,23 +20,27 @@ const document = (label: string, ...steps: FlowStep[]): FlowDocument => ({
   triggers: [{ id: 'start', on: { event: 'door.rang' }, steps }],
 });
 
-beforeEach(() =>
-  registerPack({
-    id: 'my-pack',
-    flows: [{ id: 'answer', ...document('Answer the door', NOTE) }],
-    scripts: [
-      {
-        id: 'note',
-        kind: 'action',
-        label: 'Take a note',
-        category: 'Paper',
-        params: paramsSchema({ title: text(), body: optional(text()) }),
-        code: 'return { noted: params.title };',
-      },
-    ],
-    features: { door: { flowEvents: { 'door.rang': { ...object({ by: text() }).schema, title: 'Someone rang' } } } },
-  }),
-);
+const pack = definePack({
+  id: 'my-pack',
+  name: 'My pack',
+  features: {
+    door: defineFeature({
+      description: 'The door',
+      flowEvents: { 'door.rang': object({ by: text() }, { label: 'Someone rang' }) },
+    }),
+  },
+  flows: [{ id: 'answer', ...document('Answer the door', NOTE) }],
+  scripts: [
+    defineAction({
+      id: 'note',
+      label: 'Take a note',
+      category: 'Paper',
+      params: { title: text(), body: optional(text()) },
+      run: ({ params }) => ({ noted: params.title }),
+    }),
+  ],
+});
+beforeEach(() => registerPack(pack));
 afterEach(() => {
   unmountAll();
   unregisterPack('my-pack');

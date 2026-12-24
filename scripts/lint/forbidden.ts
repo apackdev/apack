@@ -29,8 +29,6 @@ export const reserved = forbids({
     "Electron keeps the last call alone, so a second takes every other scheme's privileges away: add to `PRIVILEGED_SCHEMES`",
   'ImportSpecifier[imported.name="_installProjections"]':
     '`createHostRuntime` installs the projections: a second consumer would move the cursor they share',
-  'TSAsExpression[expression.type="TSAsExpression"][expression.expression.name="repository"]':
-    "An entity's repository is its package's: import it from there, not through a cast of the registry",
 });
 
 /** Which packages a process loads once, for what bundles packs and what loads them */

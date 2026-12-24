@@ -29,16 +29,16 @@ function paramsType(params: ScriptParams): string {
 }
 
 /**
- * What a script of a DSL `type` may name: the globals that the pack the type is from declares for it (`extensions.dsl`),
+ * What a script of a DSL `type` may name: the globals that the pack the type is from declares for it (`dsl`),
  * and `params` if it takes any. It follows both.
  */
 export function useDslLibs(type: MaybeRefOrGetter<string>, params?: MaybeRefOrGetter<ScriptParams | undefined>): ComputedRef<ScriptLibs> {
   const declarations = useDslDeclarations();
   return computed(() => {
     const module = `@app/defs/${toValue(type)}`;
-    const declared = declarations.value.find((entry) => entry.type === toValue(type));
+    const declared = declarations.value.find((entry) => entry.type === toValue(type))?.declaration;
     const given = toValue(params);
-    const names = { ...declared?.declaration.globals, ...(given && { params: paramsType(given) }) };
+    const names = { ...declared?.globals, ...(given && { params: paramsType(given) }) };
     return {
       scope: [
         `import * as _dsl from '${module}';`,

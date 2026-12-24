@@ -10,10 +10,9 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { _declarationRevision, PACK_SNAPSHOT_FORMAT } from '@apackdev/pack-format';
 import { _appDirOf } from '@apackdev/sdk/env';
 import { resetTestData } from '@apackdev/sdk/testing';
-import { eventContractsFixture, sealBuild } from './build-fixture.ts';
+import { runnablePack, writeBuild } from '../../../src/testing/builds.ts';
 import { registry } from './test-host.ts';
 
 const failing = vi.hoisted(() => ({ apply: false }));
@@ -60,7 +59,7 @@ beforeEach(() => {
   bus.send.mockImplementation((event) => {
     if (typeof event.afterStop === 'function') event.afterStop();
   });
-  // What the pack's onInit writes: a row of the app's, since the fixture declares no entities of its own
+  // What the pack's onInit writes: a row of the app's, since these data have no rows of a pack's
   Object.assign(globalThis, {
     atomicPackInit: (packId: string) => {
       if (packId === PACK_ID) appState.update({ lastActiveSurface: INIT_MARK });
@@ -91,48 +90,21 @@ const packsDir = () => path.join(_appDirOf(tmpDir), 'packs');
  */
 function writeSource({ id = PACK_ID, version = '1.0.0' } = {}): string {
   const source = path.join(tmpDir, `source-${id}-${version}`);
-  const targets = ['1.0.0', '1.1.0'].filter((target) => target <= version);
-  const manifest = {
-    id,
-    name: 'Atomic Pack',
+  const migrations = ['1.0.0', '1.1.0']
+    .filter((target) => target <= version)
+    .map((target) => `'${target}': { description: 'memos', up: () => globalThis.atomicPackMigrate('${target}') }`);
+  const entity = id === PACK_ID ? 'Memo' : 'Note';
+  const { manifest, files } = runnablePack({
     version,
-    lifecycle: { onInit: 'hooks.ts#onInit' },
-    content: { sources: { memos: { applier: 'memos.ts' } } },
-    migrations: { pack: Object.fromEntries(targets.map((target) => [target, { description: 'memos', up: 'migration.ts#up' }])) },
-  };
-  fs.mkdirSync(source, { recursive: true });
-  fs.writeFileSync(path.join(source, 'apack.json'), JSON.stringify(manifest));
-  const write = (rel: string, content: string) => {
-    fs.mkdirSync(path.dirname(path.join(source, 'dist', rel)), { recursive: true });
-    fs.writeFileSync(path.join(source, 'dist', rel), content);
-  };
-  const declarationRevision = _declarationRevision(manifest as never);
-  const migrations = targets.map(
-    (target) => `{ target: '${target}', description: 'memos', up: () => globalThis.atomicPackMigrate('${target}') }`,
-  );
-  write(
-    'runtime/index.cjs',
-    `module.exports = { registration: { id: '${id}', features: {}, declarationRevision: '${declarationRevision}', `
-      + `lifecycle: { onInit() { globalThis.atomicPackInit('${id}'); } }, `
-      + "appliers: [{ key: 'memos', apply: () => ({ created: 1, updated: 0, skipped: 0 }) }], "
-      + `migrations: { pack: [${migrations.join(', ')}] } } };`,
-  );
+    definition: `{
+      id: '${id}', name: 'Atomic Pack', onInit() { globalThis.atomicPackInit('${id}'); },
+      features: { memos: defineFeature({ description: 'Memos', entities: { ${entity}: entity({ title: text() }) } }) },
+      content: { memos: { path: './src/content/memos', format: { format: 'json', entity: '${entity}', identity: ['title'] } } },
+      migrations: { pack: { ${migrations.join(', ')} } },
+    }`,
+  });
   // Another version's content is other content, so what is recorded of it says whether it was written
-  write('runtime/content/memos.content.json', JSON.stringify([version]));
-  write('runtime/content/content.json', JSON.stringify({ version: 1, packId: id, entries: [] }));
-  write(
-    'types/snapshot.json',
-    JSON.stringify({
-      declarationRevision,
-      format: PACK_SNAPSHOT_FORMAT,
-      manifest,
-      eventContracts: eventContractsFixture(manifest as never),
-      types: { entities: {}, relKinds: {}, roles: {} },
-      entityDestinations: {},
-      facades: {},
-    }),
-  );
-  sealBuild(source);
+  writeBuild(path.join(source, 'dist'), manifest, { files: { ...files, 'runtime/content/media/version.txt': version } });
   return source;
 }
 
@@ -232,7 +204,7 @@ describe('a prerelease of a pack', () => {
     await expect(reloadPackById(registry, PACK_ID, bus)).rejects.toThrow("its data wasn't brought up to date: apply failed after writing");
 
     expect(registry.getPackRegistration(PACK_ID)).not.toBeNull();
-    expect(bus.send.mock.calls.map(([event]) => event.type)).toEqual(['RELOAD_PACK', 'PACK_CHANGED']);
+    expect(bus.send.mock.calls.map(([event]) => event.type)).toEqual(['TEARDOWN_PACK', 'RELOAD_PACK', 'PACK_CHANGED']);
   });
 });
 

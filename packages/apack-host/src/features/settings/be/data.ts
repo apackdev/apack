@@ -2,7 +2,7 @@
 import os from 'node:os';
 import path from 'node:path';
 import type { CommandScope } from '@apackdev/sdk/framework';
-import { AppDataBusyError, BackupExistsError, services, UnknownBackupDatabasesError } from '@apackdev/sdk/services';
+import { _appData, AppDataBusyError, BackupExistsError, UnknownBackupDatabasesError } from '@apackdev/sdk/services';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { feedView, hostView } from '../../../views/index.ts';
 import type { CommandsFor } from '../../commands.ts';
@@ -56,14 +56,14 @@ export function createDataFeature() {
   const commands: CommandsFor<DataAsks> = {
     resetApp: {
       refuses: ['busy'],
-      run: (_args, { refuse }) => shown('reset', refuse, () => services.appData.reset()),
+      run: (_args, { refuse }) => shown('reset', refuse, () => _appData().reset()),
     },
     exportBackup: {
       refuses: ['busy', 'folder', 'name'],
       async run({ folder, name, withRunHistory }, { refuse }) {
         const target = folderAt(folder);
         if (!target) throw refuse('folder', NO_FOLDER);
-        return shown('backup', refuse, () => services.appData.exportBackup(target, { name: name?.trim(), withRunHistory }));
+        return shown('backup', refuse, () => _appData().exportBackup(target, { name: name?.trim(), withRunHistory }));
       },
     },
     importBackup: {
@@ -71,7 +71,7 @@ export function createDataFeature() {
       async run({ folder, skipUnknownDatabases }, { refuse }) {
         const source = folderAt(folder);
         if (!source) throw refuse('folder', NO_FOLDER);
-        return shown('restore', refuse, () => services.appData.importBackup(source, { skipUnknownDatabases }));
+        return shown('restore', refuse, () => _appData().importBackup(source, { skipUnknownDatabases }));
       },
     },
   };
@@ -89,7 +89,7 @@ export function createDataFeature() {
       /** Looks once, for each folder that is asked about: nothing tells of a change in it */
       backup: feedView<{ folder: string }>(({ folder }, { show, fail }) => {
         const source = folderAt(folder);
-        void (source ? services.appData.readBackupSummary(source) : Promise.resolve(null)).then(show, fail);
+        void (source ? _appData().readBackupSummary(source) : Promise.resolve(null)).then(show, fail);
         return () => {};
       }),
     },

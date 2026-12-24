@@ -12,6 +12,7 @@ import {
 } from '@elmdb/ears';
 import { _bindEars, _EARS_CALL_SITES } from '@apackdev/sdk/ears';
 import { openDatabase as openElmdb, type DatabaseOptions } from '@elmdb/ears/database';
+import { _guardBareWrites } from '@apackdev/sdk/runtime/internals';
 import { _RUN_HISTORY_SCHEMA } from '@apackdev/sdk/services';
 import { resolveAppEnvironment, type AppEnv } from '@apackdev/sdk/env';
 import type { _AppDataPaths } from '@apackdev/sdk/utils';
@@ -220,8 +221,8 @@ export interface OpenAppDatabaseOptions {
   /** Opens the files without writing to them: writes through the engine throw */
   readOnly?: boolean;
   /**
-   * Packs to read the names a tool reports from when the data dir publishes none of its own (`--schema-from`): a
-   * snapshot file, a pack directory, or a directory of pack directories (`readInstalledSchema`).
+   * Packs to read names from beside the installed ones (`--schema-from`), for rows whose pack is gone: a manifest, a
+   * pack's folder, or a folder of packs (`readInstalledSchema`).
    */
   schemaFrom?: string;
   /** Clock for timestamps, watch gaps, and call timings (defaults to the engine's system clock) */
@@ -244,8 +245,7 @@ export async function openAppDatabase({
   const paths = findAppDataPaths(userDataDir);
   const schema = readInstalledSchema(context, { schemaFrom });
   using unwind = new DisposableStack();
-  // The database is held to the schema the app last declared, which a tool doesn't change: the app declares what its
-  // packs' code says (their required fields among it), and no manifest carries all of that
+  // The database is held to the schema the app last declared, which a tool doesn't change: the app does as it starts
   const database = openDatabase({ path: paths.lmdb, readOnly });
   unwind.defer(() => database.close());
   if (!readOnly && database.schema === null) {
@@ -253,7 +253,11 @@ export async function openAppDatabase({
       `The database in ${userDataDir} holds no schema yet: start apack on it once, which declares its packs', then run this again.`,
     );
   }
-  const engine = createEarsEngine({ database, ...(clock && { clock }), callSites: _EARS_CALL_SITES });
+  // A row starts as one the app creates does, so the code of its pack finds in it what it relies on
+  const engine = _guardBareWrites(createEarsEngine({ database, ...(clock && { clock }), callSites: _EARS_CALL_SITES }), {
+    enforced: false,
+    rows: { rulesOf: schema.getRowRules, defaultsOf: schema.getRowDefaults },
+  });
   if (!readOnly) engine.admin.beforeCommit(refuseInvalidSettings(engine, context));
   // Bound so the SDK's engine operations (`@apackdev/sdk/ears`) read this database until `close()`, which
   // puts back whatever was bound before rather than leaving none. `apack db`, the one caller today, has no

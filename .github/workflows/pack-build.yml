@@ -61,7 +61,7 @@ jobs:
           packages/apack-cli/tests/build/checkout-packages.spec.ts
           packages/apack-cli/tests/build/codegen.spec.ts
           packages/apack-cli/tests/build/input-subscriptions.spec.ts
-          packages/apack-cli/tests/build/pack-modules.spec.ts
+          packages/apack-cli/tests/build/pack-definition.spec.ts
           packages/apack-cli/tests/build/watch-vanished-directory.spec.ts
           packages/apack-cli/tests/build/watcher.spec.ts
           packages/apack-cli/tests/commands/dev-cancellation.spec.ts

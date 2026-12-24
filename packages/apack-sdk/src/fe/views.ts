@@ -1,4 +1,4 @@
-// A view, live in a component: the frontend half of a feature's `views`.
+// A view, live in a component: the frontend half of a feature's views (`views` in its `feature.ts`).
 // The window subscribes over its client to the API (`FeClient.watchView`), which sends this window, and only this
 // window, the view's result and each changed result after it. The component reads the state this hands back; no
 // surface machine keeps a copy of the rows.
@@ -58,9 +58,7 @@ export function untypedUseView<Result = unknown>(
   ...args: [] | [args: MaybeRefOrGetter<unknown>, options?: UseViewOptions]
 ): ViewState<Result> {
   if (!getCurrentScope()) {
-    throw new Error(
-      `useView("${ref}", "${view}") runs in a component's setup or an effect scope: it follows the view until that scope is disposed`,
-    );
+    throw new Error(`The view "${view}" of ${ref} is followed in a component's setup or an effect scope, for as long as that scope lives`);
   }
   const state = shallowReactive<{ -readonly [K in keyof ViewState<Result>]: ViewState<Result>[K] }>({
     status: 'idle',
