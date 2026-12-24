@@ -21,7 +21,6 @@ import { fill } from './look/data.ts';
 import {
   faintTexts,
   findOpeners,
-  forgetOpeners,
   outOfSight,
   settled,
   slightScrolls,
@@ -73,7 +72,8 @@ drive('look at everything', async ({ app, appPage: page, electronApp }) => {
 
   for (const [theme, width] of THEMES.flatMap((theme) => WIDTHS.map((width) => [theme, width] as const))) {
     await inTheme(app, page, theme);
-    await page.evaluate(forgetOpeners);
+    /** What was opened in this theme: it opens the same wherever it is met again, unless it is another surface's */
+    const opened = new Set<string>();
 
     const folder = `${theme}-${width}`;
     const take = async (name: string) => {
@@ -135,19 +135,25 @@ drive('look at everything', async ({ app, appPage: page, electronApp }) => {
      * Everything the screen says it can open, once each, and what the rows of a menu ask before they act. `again` draws the
      * screen anew: what was opened before may have taken an opener away, as the bar over a chosen word goes with the choice
      */
-    const openEach = async (on: string, again: () => Promise<unknown>) => {
+    const openEach = async (at: string, on: string, again: () => Promise<unknown>) => {
       if (width !== WIDTHS[0]) return;
       const taken = new Set<string>();
       const named = new Map<string, number>();
-      let openers = await page.evaluate(findOpeners);
+      // The rows of a list have one menu, whatever each is called. What a name counts is no part of what it opens
+      const isNew = ({ isAround, by, kind, name }: Opener) => {
+        const known = [isAround ? '' : at, kind, by === 'press' ? name : ''].join().replace(/\d+/g, '#');
+        if (opened.has(known)) return false;
+        opened.add(known);
+        return true;
+      };
+      let openers = (await page.evaluate(findOpeners)).filter(isNew);
       const drawAgain = async () => {
         await again();
-        await page.evaluate(forgetOpeners);
         const drawn = await page.evaluate(findOpeners);
         openers = openers.map((one) => drawn.find(({ kind }) => kind === one.kind) ?? one);
       };
-      for (let at = 0; at < openers.length; at++) {
-        let opener = openers[at];
+      for (let index = 0; index < openers.length; index++) {
+        let opener = openers[index];
         // Without the time of day some rows begin with, a picture has the same name in every run
         const name = opener.name.replace(/\d+:\d\d(:\d\d)?( [AP]M)?/g, '').trim();
         const words = opener.by === 'press' ? name.slice(0, 40) : `menu of ${name.slice(0, 24)}`;
@@ -159,7 +165,7 @@ drive('look at everything', async ({ app, appPage: page, electronApp }) => {
         await attempt(picture, async () => {
           if (!(await page.locator(opener.selector).isVisible())) {
             await drawAgain();
-            opener = openers[at];
+            opener = openers[index];
           }
           if (!(await open(opener))) return;
           const shown = (await page.locator(OPEN).last().innerText()) || picture;
@@ -197,7 +203,7 @@ drive('look at everything', async ({ app, appPage: page, electronApp }) => {
         await attempt(name, async () => {
           await goThere();
           await take(name);
-          await openEach(name, goThere);
+          await openEach(at, name, goThere);
         });
       for (const scene of SCENES.filter((one) => one.at === at)) {
         const picture = at === 'everywhere' ? scene.name : `${name}, ${scene.name}`;
@@ -207,13 +213,13 @@ drive('look at everything', async ({ app, appPage: page, electronApp }) => {
           await scene.open(page, data);
           if (scene.isChat) await app.sendEvent({ type: 'MAXIMIZE_CHAT' });
         };
-        const leave = async () => scene.leave?.(page);
+        const leave = async () => scene.leave?.(page, data);
         await attempt(
           picture,
           async () => {
             await draw();
             await take(picture);
-            if (scene.opensMore) await openEach(picture, () => leave().then(draw));
+            if (scene.opensMore) await openEach(at, picture, () => leave().then(draw));
           },
           leave,
         );
