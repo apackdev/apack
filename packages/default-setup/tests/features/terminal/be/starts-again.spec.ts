@@ -227,10 +227,15 @@ describe('closing a terminal whose shell has already gone', () => {
     const { broker, app, info, emittedOf } = await aTerminal();
     broker.endShell('broker-1', 139);
     await app.nextEmit('code', 'terminal.CRASHED');
+    await answered(app.ask('terminal', 'RENAME', { terminalId: info.id, customTitle: 'Deploys' }, { client: WINDOW }));
 
     await app.send('terminal', { type: 'INPUT', terminalId: info.id, data: 'ls\n' }, { client: WINDOW });
 
-    expect(await reported(), 'there is no pty on the other end').toMatchObject({ source: 'terminal', operation: 'input' });
+    expect(await reported(), 'there is no pty on the other end').toMatchObject({
+      source: 'terminal',
+      operation: 'input',
+      message: `"Deploys" isn't running`,
+    });
     expect(emittedOf('terminal.CLOSED')).toEqual([]);
     await app.stop();
     resetTestData();
