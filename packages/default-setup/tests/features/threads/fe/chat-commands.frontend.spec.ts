@@ -191,6 +191,19 @@ describe('dictating', () => {
     }
   });
 
+  it('begins anew after the system ended it, for want of words or for another window', async () => {
+    const { asked, tell } = recogniser();
+    await openChat();
+    for (const ending of [{ event: 'error', code: 'recognition_error', message: 'No speech detected' }, { event: 'stopped' }] as const) {
+      (await settles(() => button('Voice input'))).click();
+      tell({ event: 'started' });
+      await settles(() => expect(isThere('[aria-label="Voice input"]')).toBe(false));
+      tell(ending);
+    }
+    (await settles(() => button('Voice input'))).click();
+    expect(asked).toEqual(['start', 'start', 'start']);
+  });
+
   it('ends after the minutes that the settings give it, with its keys still held', async () => {
     const { asked, tell } = recogniser();
     await openChat();
