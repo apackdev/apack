@@ -22,6 +22,9 @@ export const pagesService = {
           .where('shortCode', idOrCode.toUpperCase() as Document['shortCode'])
           .pickOne(),
 
+  /** The pages of this title, wherever they are */
+  findByTitle: (title: string): Document[] => query('Document').where('title', title).pickAll(),
+
   /** The page the titles lead to from the top: `findByPath(['Work', 'Plans'])` is `Plans` under `Work` */
   findByPath(titles: readonly string[]): Document | undefined {
     const tree = treeOf(views.tree());
