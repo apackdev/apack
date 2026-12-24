@@ -1,30 +1,15 @@
 // The Pages feature as the app runs it, for the specs of what it does.
 import type { Outcome } from '@apackdev/state';
-import { definePack, type FeatureAsks } from '@apackdev/sdk/define';
-import { describePack, registrationOf } from '@apackdev/sdk/framework';
-import { startTestRuntime } from '@apackdev/sdk/testing';
-import { registerPack, startApp } from '@apackdev/testing/harness';
-import { PACK } from '#features/pages/doors.ts';
-import type { PageId } from '#features/pages/entities.ts';
-import { pages } from '#features/pages/feature.ts';
+import type { FeatureAsks } from '@apackdev/sdk/define';
+import { getShippedDocuments } from '@apackdev/sdk/framework';
+import { startApp } from '@apackdev/testing/harness';
+import { upsert } from '#generated/ears.ts';
+import { packId } from '#generated/ref.ts';
+import { packPagesOf, type PageId } from '#features/pages/entities.ts';
+import type { pages } from '#features/pages/feature.ts';
+import { readPages } from '#features/pages/transfer.ts';
 import { treeOf, titleOf } from '#features/pages/tree.ts';
 import { views } from '#features/pages/views.ts';
-
-const pack = definePack({ id: PACK, name: 'Pages', features: { pages } });
-const { ears, ...registration } = registrationOf(pack, describePack(pack, { version: '1.0.0' }));
-startTestRuntime({
-  entityTypes: Object.values(ears!.entities),
-  relationKinds: Object.values(ears!.relKinds),
-  rowRules: ears!.rowRules,
-  rowDefaults: ears!.defaults,
-  relationRules: ears!.relationRules,
-});
-// The SDK declares a `Document` of its own, which no pack may beside it. This one's is in the test's database already, so
-// all the registry is told is that a projection may read it
-registerPack({
-  ...registration,
-  ears: { entities: {}, relKinds: {}, roles: {}, rowRules: { Document: { required: [], changeOrder: true } } },
-});
 
 type Asks = FeatureAsks<typeof pages>;
 type Answered = { readonly [Name in keyof Asks]: (args?: Asks[Name]['args']) => Promise<Outcome<Asks[Name]['answer'], Refused>> };
@@ -34,21 +19,30 @@ interface Refused {
   [detail: string]: unknown;
 }
 
-/** Starts the app with the feature in it. `run.move({ … })` asks a command as the window `from` does */
+/** Leaves out the pages this pack ships, as if the user had deleted them, so a test has those it makes and no others */
+async function leaveOutShipped() {
+  const folder = getShippedDocuments().get(packId);
+  if (!folder) return;
+  const { pages: shipped } = await readPages(folder, packId);
+  upsert('PackPages', { id: packPagesOf(packId), written: Object.fromEntries(shipped.map(({ id }) => [id, ''])) });
+}
+
+/** Starts the app with the feature in it, and no page. `run.move({ … })` asks a command as the window `from` does */
 export async function startPages(from: { client?: string } = { client: 'window' }) {
-  const app = await startApp({ systems: [`${PACK}/pages`] });
+  await leaveOutShipped();
+  const app = await startApp({ systems: ['pages'] });
   await app.connect();
   const run = new Proxy({} as Answered, {
     // An `await` of something that holds this looks for a `then`, which is no command
-    get: (_none, name: string) => (name === 'then' ? undefined : (args?: object) => app.ask(`${PACK}/pages`, name, args, from)),
+    get: (_none, name: string) => (name === 'then' ? undefined : (args?: object) => app.ask('pages', name, args, from)),
   });
   return {
     run,
     /** What a view answers, from its first answer on */
     watch: <Name extends keyof typeof views>(name: Name, args?: Parameters<(typeof views)[Name]>[0]) =>
-      app.watchView<ReturnType<(typeof views)[Name]>>(`${PACK}/pages`, name, args),
+      app.watchView<ReturnType<(typeof views)[Name]>>('pages', name, args),
     /** Sends the feature's system an event, as the app does */
-    send: (event: { type: string; [field: string]: unknown }) => app.send(`${PACK}/pages`, event),
+    send: (event: { type: string; [field: string]: unknown }) => app.send('pages', event),
     settle: () => app.settle(),
   };
 }

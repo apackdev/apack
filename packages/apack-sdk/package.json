@@ -38,11 +38,6 @@
       "types": "./dist/generated/index.d.ts",
       "default": "./dist/generated/index.js"
     },
-    "./commands": {
-      "@apackdev/source": "./src/commands/index.ts",
-      "types": "./dist/commands/index.d.ts",
-      "default": "./dist/commands/index.js"
-    },
     "./events": {
       "@apackdev/source": "./src/events/index.ts",
       "types": "./dist/events/index.d.ts",

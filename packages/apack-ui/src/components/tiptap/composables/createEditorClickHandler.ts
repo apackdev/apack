@@ -1,38 +1,16 @@
 import { openLink } from '@apackdev/sdk/fe';
 
-type ClickEmit = {
-  noteLinkClick: (noteId: string) => void;
-  imageClick: (src: string) => void;
-};
-
-export function createEditorClickHandler(emit: ClickEmit) {
+export function createEditorClickHandler(emit: { imageClick: (src: string) => void }) {
   return (_view: unknown, _pos: number, event: MouseEvent) => {
-    // Sub-document links open on regular click (no modifier needed)
-    const subDocumentEl = (event.target as HTMLElement).closest('.sub-document-link');
-    if (subDocumentEl) {
-      const noteId = subDocumentEl.getAttribute('data-note-id');
-      if (noteId) {
-        emit.noteLinkClick(noteId);
-        return true;
-      }
-    }
-    // document:// inline links also open on regular click (no modifier needed)
-    const anchor = (event.target as HTMLElement).closest('a');
-    const href = anchor?.getAttribute('href');
-    if (href?.startsWith('document://')) {
-      emit.noteLinkClick(href.slice('document://'.length));
+    // A click alone puts the cursor there: with Cmd or Ctrl it opens what is under it
+    if (!(event.ctrlKey || event.metaKey)) return false;
+    const target = event.target as HTMLElement;
+    const img = target.closest('img');
+    if (img?.src) {
+      emit.imageClick(img.src);
       return true;
     }
-    // Cmd+click on image → open lightbox
-    if (event.metaKey || event.ctrlKey) {
-      const img = (event.target as HTMLElement).closest('img');
-      if (img?.src) {
-        emit.imageClick(img.src);
-        return true;
-      }
-    }
-    // Other links require ctrl/cmd+click in editor mode
-    if (!(event.ctrlKey || event.metaKey)) return false;
+    const href = target.closest('a')?.getAttribute('href');
     if (!href) return false;
     const url = /^https?:\/\//.test(href) ? href : `https://${href}`;
     openLink(url);

@@ -18,7 +18,7 @@ it('distinguishes loading, disconnected, unclaimed, disabled, declared and ambig
   };
   const entries = [declaration];
   const catalog = { status: () => status, surfaces: () => entries, running: () => [], subscribe: vi.fn(() => () => {}) };
-  expect(selectEntityDestination(catalog, 'Collection')).toEqual({ status: 'unclaimed' });
+  expect(selectEntityDestination(catalog, 'Folder')).toEqual({ status: 'unclaimed' });
   expect(selectEntityDestination(catalog, 'Document')).toMatchObject({ status: 'disabled' });
   entries[0] = { ...declaration, enabled: true };
   expect(selectEntityDestination(catalog, 'Document')).toEqual({ status: 'declared', destination: entries[0] });
@@ -38,7 +38,7 @@ it('ties native destination claims to the accepted frontend even when its machin
     id: 'native',
     entityDestinations: { Document: 'view' },
     features: {
-      view: { description: 'Open entities', surface: { label: 'View', state: 'never.ts' } },
+      view: { description: 'Open entities', entities: { Document: {}, Folder: {} }, surface: { label: 'View', state: 'never.ts' } },
     },
   };
   const contributions = createContributionCatalog(appSettingsDefinition);
@@ -53,10 +53,10 @@ it('ties native destination claims to the accepted frontend even when its machin
   const registration = { id: 'native', features: { view: { surface: { label: 'View', state: state()({}) } } } };
   registry.registerPackFE({ kind: 'native', declaration }, registration);
   expect(getEligibleSurface(catalog, registry.surfaceBindings(), 'native/view')).toBeDefined();
-  contributions.setNative([{ ...declaration, entityDestinations: { Collection: 'view' } }]);
+  contributions.setNative([{ ...declaration, entityDestinations: { Folder: 'view' } }]);
   expect(getEligibleSurface(catalog, registry.surfaceBindings(), 'native/view')).toBeUndefined();
   expect(selectEntityDestination(catalog, 'Document')).toEqual({ status: 'unclaimed' });
-  expect(selectEntityDestination(catalog, 'Collection')).toMatchObject({ status: 'declared' });
-  registry.replacePackFE({ kind: 'native', declaration: { ...declaration, entityDestinations: { Collection: 'view' } } }, registration);
+  expect(selectEntityDestination(catalog, 'Folder')).toMatchObject({ status: 'declared' });
+  registry.replacePackFE({ kind: 'native', declaration: { ...declaration, entityDestinations: { Folder: 'view' } } }, registration);
   expect(getEligibleSurface(catalog, registry.surfaceBindings(), 'native/view')).toBeDefined();
 });

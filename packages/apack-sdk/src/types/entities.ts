@@ -1,26 +1,22 @@
 /*───────────────────────────────────────────────────────────────────────────
- * The SDK's EARS namespace: the engine's (@elmdb/ears) with the entity types
- * and relation kinds the SDK owns (sdk-entities.ts). Packs add theirs in their
- * generated EARS.
+ * The SDK's EARS namespace: the engine's (@elmdb/ears) types and attribute
+ * names. Entity types and relation kinds are the packs', in their generated
+ * EARS.
  *
  * CHANGE CONTROL: these types are a specified contract, and editor completions and error messages
  * depend on their exact form. Don't change them to make one call site compile; fix the call site.
  * Read packages/apack-sdk/TYPED-EARS.md (the contract and the pre-change checklist) first.
  *───────────────────────────────────────────────────────────────────────────*/
 import { EARS as Core } from '@elmdb/ears';
-import { SDK_ENTITIES, SDK_REL_KINDS } from './sdk-entities.ts';
 
 export const EARS = {
-  // The SDK's own entities; packs add theirs in their generated EARS
-  Entity: SDK_ENTITIES,
-  RelKind: SDK_REL_KINDS,
   AttrKindValues: Core.AttrKindValues,
   AttrKind: Core.AttrKind,
 } as const;
 
 export namespace EARS {
   // ─── Entity ────────────────────────────────────────────────────────────
-  export type Entity = (typeof EARS.Entity)[keyof typeof EARS.Entity] | (string & {});
+  export type Entity = Core.Entity;
   export type EntityId<E extends string = string> = Core.EntityId<E>;
   export type RelationId = Core.RelationId;
 

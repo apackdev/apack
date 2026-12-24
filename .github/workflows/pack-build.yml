@@ -53,6 +53,7 @@ jobs:
           --project '@apackdev/cli' --project '@apackdev/host' --project '@apackdev/ui'
           packages/apack-host/tests/build/pack-inputs.spec.ts
           packages/apack-host/tests/build/pack-receipt.spec.ts
+          packages/apack-host/tests/build/served-file-watches.spec.ts
           packages/apack-host/tests/replace-dir.spec.ts
           packages/apack-ui/tests/exports.spec.ts
           packages/apack-cli/tests/build/build-lock.spec.ts
@@ -73,5 +74,6 @@ jobs:
           packages/apack-cli/tests/build/fe-bundler-dev-server.integration.spec.ts
           packages/apack-cli/tests/build/pack-build.integration.spec.ts
           packages/apack-cli/tests/build/fe-bundler-host-registry.integration.spec.ts
+          packages/apack-cli/tests/build/input-subscriptions-live.integration.spec.ts
           packages/apack-cli/tests/build/watch.integration.spec.ts
           --maxWorkers=2

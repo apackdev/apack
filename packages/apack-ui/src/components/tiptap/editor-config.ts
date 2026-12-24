@@ -2,14 +2,13 @@ import type { TiptapMode, TiptapVariant } from './extensions.ts';
 
 export interface EditorConfig {
   editable: boolean;
-  fullExtensions: boolean; // Tables, TaskList, Details, SubDocLinks, Blockquote, ResizableImage
+  fullExtensions: boolean; // Tables, TaskList, Details, Blockquote, ResizableImage
   richFormatting: boolean; // Headings, strike, horizontalRule, trailingNode (false = disabled)
   markdownHtml: boolean; // Markdown HTML support
   markdownBreaks: boolean; // Single \n → <br> (for chat viewer where Claude uses single newlines)
   listShiftEnter: boolean; // Shift+Enter → new bullet
-  editorInteractions: boolean; // click/paste/drop handlers for sub-doc links, images
+  editorInteractions: boolean; // click/paste/drop handlers for links, images
   viewerImageClick: boolean; // image lightbox click in viewer
-  subDocumentTracking: boolean; // onTransaction for sub-doc link add/remove
   historyNavigation: boolean; // arrow key message history
   enterSubmit: boolean; // Enter submits, Shift+Enter splits
   blockMenu: boolean; // block menu + image bubble (also gated by showGutter prop)
@@ -30,7 +29,6 @@ const CONFIGS: Partial<Record<ConfigKey, EditorConfig>> = {
     listShiftEnter: false,
     editorInteractions: true,
     viewerImageClick: false,
-    subDocumentTracking: true,
     historyNavigation: false,
     enterSubmit: false,
     blockMenu: true,
@@ -47,7 +45,6 @@ const CONFIGS: Partial<Record<ConfigKey, EditorConfig>> = {
     listShiftEnter: true,
     editorInteractions: false,
     viewerImageClick: false,
-    subDocumentTracking: false,
     historyNavigation: true,
     enterSubmit: true,
     blockMenu: false,
@@ -64,7 +61,6 @@ const CONFIGS: Partial<Record<ConfigKey, EditorConfig>> = {
     listShiftEnter: false,
     editorInteractions: false,
     viewerImageClick: true,
-    subDocumentTracking: false,
     historyNavigation: false,
     enterSubmit: false,
     blockMenu: false,
@@ -81,7 +77,6 @@ const CONFIGS: Partial<Record<ConfigKey, EditorConfig>> = {
     listShiftEnter: false,
     editorInteractions: false,
     viewerImageClick: true,
-    subDocumentTracking: false,
     historyNavigation: false,
     enterSubmit: false,
     blockMenu: false,

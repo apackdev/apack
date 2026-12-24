@@ -73,7 +73,7 @@ describe('two questions spawning at once', () => {
   it('starts one app, and the loser attaches to it', async () => {
     // The winner holds the lock and has not published yet — the state in which a loser without the lock
     // would spawn a second app. What the loser does *instead* is the claim, so the waiter is injected
-    // rather than ordered by a sleep, which `spec-waits.tree.spec.ts` refuses
+    // rather than ordered by a sleep
     const lock = holdExclusiveLock({ file: path.join(dataDir, 'spawn.lock'), what: 'the other question', refuse: () => new Error('held') });
     const winner: DevSession = {
       host: { kind: 'source', root: process.cwd() },

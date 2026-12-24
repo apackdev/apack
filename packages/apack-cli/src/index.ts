@@ -17,9 +17,8 @@ const pkg = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '..', 'pac
  * be swallowed silently, which is worse than the crash this prevents. `process.exit` is right here and
  * almost nowhere else — stdout is already closed, so there is nothing left to flush.
  *
- * `scripts/lib/exit-on-epipe.ts` is the same five lines for the repo's own orchestrators. Not imported:
- * `check:specifiers` refuses a package reaching into `scripts/`, because a module there belongs to no
- * package and `npm run spec` could not route a change to it back to anything that covers it.
+ * `scripts/lib/exit-on-epipe.ts` is the same five lines for the repository's own programs, and is not imported: the command
+ * is built from this package and those it names.
  */
 function exitOnEpipe(): void {
   process.stdout.on('error', (err: NodeJS.ErrnoException) => {

@@ -17,7 +17,7 @@ import { COMMANDS, type Command } from '../../src/command-tree.ts';
 import { callCli, CLI, typecheckPack } from '../_support/pack-builds.ts';
 import { runCommand } from '../_support/run-command.ts';
 
-packagesBuiltOrRefuse('npm run packages:ensure');
+await packagesBuiltOrRefuse();
 
 /** Each run of `apack pack add` below, which between them name every entity it takes */
 const ADDED = [

@@ -8,6 +8,8 @@ import { services } from '@apackdev/sdk/services';
 
 const EVERY_SECOND = '* * * * * *';
 const runs = () => services.runHistory.findRuns();
+// oxlint-disable-next-line apack/test-waits -- that a schedule does not tick can only be waited for
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 it('starts no run once its app stopped, as the harness stops it after each test', async () => {
   const app = await startApp({ systems: ['flows'] });
@@ -24,7 +26,7 @@ it('starts no run once its app stopped, as the harness stops it after each test'
   await app.stop();
 
   const before = runs().length;
-  await new Promise((resolve) => setTimeout(resolve, 2_200));
+  await wait(2_200);
   expect(runs()).toHaveLength(before);
   expect(runs().filter(({ status }) => status === 'active')).toEqual([]);
 });

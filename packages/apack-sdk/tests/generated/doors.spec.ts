@@ -97,7 +97,6 @@ describe('data', () => {
       query('Note').ranked('linked');
       write(note).link('follows', note, { weight: 2 });
       write(note).link('mentions', memo);
-      write(note).link('contains', memo);
       write(note).grant('daily');
       update(memo, {});
     };

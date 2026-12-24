@@ -3,7 +3,6 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { z } from 'zod';
 import { ManifestSchema } from '../src/declaration-schema.ts';
-import { SDK_ENTITIES, SDK_REL_KINDS } from '@apackdev/sdk/types';
 
 // What an author writes, so the input side: a dictionary renders as its record grammar, not the decoding behind it
 const options: Parameters<typeof z.toJSONSchema>[1] = {
@@ -23,7 +22,6 @@ const options: Parameters<typeof z.toJSONSchema>[1] = {
 };
 const jsonSchema = z.toJSONSchema(ManifestSchema, options);
 
-// The schema's refinements aren't JSON Schema: state the SDK's reserved names here, so editors flag them too
 const properties = (jsonSchema as { properties: Record<string, Record<string, unknown>> }).properties;
 const consumes = properties.consumes.properties as { services: Record<string, unknown> };
 Object.assign(consumes.services, { uniqueItems: true });
@@ -46,13 +44,6 @@ const data = properties.data.properties as {
   relations: Record<string, unknown>;
   roles: Record<string, unknown>;
 };
-for (const entities of [data.entities, feature.properties.entities]) {
-  Object.assign(entities, { propertyNames: { ...(entities.propertyNames as object), not: { enum: Object.keys(SDK_ENTITIES) } } });
-}
-// A relation is a wire mapped to its rules: the SDK's wires are refused as keys
-Object.assign(data.relations, {
-  propertyNames: { ...(data.relations.propertyNames as object), not: { enum: Object.values(SDK_REL_KINDS) } },
-});
 Object.assign(data.roles, { uniqueItems: true });
 
 Object.assign(jsonSchema, {

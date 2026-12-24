@@ -1,5 +1,5 @@
 import { afterAll, expect, it, vi } from 'vitest';
-import { documentRepository } from '@apackdev/sdk/repositories';
+import { untypedCreate } from '@apackdev/sdk/ears';
 import { weightOf, type Uses } from '../../../src/features/application/uses.ts';
 import { registry } from '../../packs/runtime/test-host.ts';
 import { runHostFeatures } from '../host-features.ts';
@@ -8,8 +8,8 @@ const host = runHostFeatures(registry);
 afterAll(() => host[Symbol.dispose]());
 
 it.each([
-  ['an entity there is', () => documentRepository.create({ name: 'Here', content: [] }).id, true],
-  ['one that is gone', () => 'Document-does-not-exist', false],
+  ['an entity there is', () => untypedCreate('SavedQuery', { name: 'Here', kind: 'query', code: '' }).id(), true],
+  ['one that is gone', () => 'SavedQuery-does-not-exist', false],
   ['what names no entity', () => 'nonsense', false],
   ['what is no id at all', () => 7, false],
 ])('says whether an entity exists: %s', async (_name, id, exists) => {

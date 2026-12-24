@@ -1,15 +1,12 @@
-// The names and rules the app's database is held to: the SDK's, the host's and every registered pack's.
+// The names and rules the app's database is held to: the host's and every registered pack's.
 import type { RankDeclaration, RelationRules, RowRules } from '@elmdb/ears';
 import { _shortCodeTypes, type PackEARS, type PackRegistration } from '@apackdev/sdk/framework';
-import { SDK_ENTITIES, SDK_REL_KINDS, SDK_RELATION_RULES, SDK_ROW_RULES } from '@apackdev/sdk/types';
 import { HOST_ENTITY_TYPES } from '../app-state/index.ts';
 
-/** Entity types no pack may declare: the SDK's and the host's */
-const RESERVED_ENTITIES: readonly string[] = [...Object.values(SDK_ENTITIES), ...HOST_ENTITY_TYPES] as const;
 /** The app's own EARS names, as a manifest writes them, which no pack may use as a key or a value */
 export const appEARS = (): PackEARS => ({
-  entities: { ...SDK_ENTITIES, ...Object.fromEntries(HOST_ENTITY_TYPES.map((type) => [type, type])) },
-  relKinds: SDK_REL_KINDS,
+  entities: Object.fromEntries(HOST_ENTITY_TYPES.map((type) => [type, type])),
+  relKinds: {},
   roles: {},
 });
 
@@ -19,29 +16,22 @@ export const appEARS = (): PackEARS => ({
 export function createRegisteredEars(registered: () => Iterable<PackRegistration>, derived: <T>(build: () => T) => () => T) {
   const entityTypes = derived(
     (): ReadonlySet<string> =>
-      new Set<string>([...RESERVED_ENTITIES, ...[...registered()].flatMap((reg) => Object.values(reg.ears?.entities ?? {}))]),
+      new Set<string>([...HOST_ENTITY_TYPES, ...[...registered()].flatMap((reg) => Object.values(reg.ears?.entities ?? {}))]),
   );
   const relationKinds = derived(
-    (): ReadonlySet<string> =>
-      new Set<string>([...Object.values(SDK_REL_KINDS), ...[...registered()].flatMap((reg) => Object.values(reg.ears?.relKinds ?? {}))]),
+    (): ReadonlySet<string> => new Set<string>([...registered()].flatMap((reg) => Object.values(reg.ears?.relKinds ?? {}))),
   );
   const roles = derived(
     (): ReadonlySet<string> => new Set<string>([...registered()].flatMap((reg) => Object.values(reg.ears?.roles ?? {}))),
   );
   const rowRules = derived(
     (): ReadonlyMap<string, RowRules> =>
-      new Map<string, RowRules>([
-        ...Object.entries(SDK_ROW_RULES),
-        ...[...registered()].flatMap((reg) => Object.entries(reg.ears?.rowRules ?? {})),
-      ]),
+      new Map<string, RowRules>([...registered()].flatMap((reg) => Object.entries(reg.ears?.rowRules ?? {}))),
   );
   const rowDefaults = derived(() => new Map([...registered()].flatMap((reg) => Object.entries(reg.ears?.defaults ?? {}))));
   const relationRules = derived(
     (): ReadonlyMap<string, RelationRules> =>
-      new Map<string, RelationRules>([
-        ...Object.entries(SDK_RELATION_RULES),
-        ...[...registered()].flatMap((reg) => Object.entries(reg.ears?.relationRules ?? {})),
-      ]),
+      new Map<string, RelationRules>([...registered()].flatMap((reg) => Object.entries(reg.ears?.relationRules ?? {}))),
   );
   const rankIndexes = derived((): Readonly<Record<string, RankDeclaration>> =>
     Object.assign({}, ...[...registered()].map((reg) => reg.ears?.ranks ?? {})),

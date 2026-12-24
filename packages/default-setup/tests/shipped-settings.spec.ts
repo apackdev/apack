@@ -14,13 +14,13 @@ it.each<[FeatureName, string[], unknown]>([
   ['code', ['baseDirectory'], 1],
   ['code', ['cliPaths'], { shell: 1 }],
   ['code', ['terminalScripts'], [{ id: 'x', label: 'X' }]],
-  ['notes', ['tasklistPanelPosition'], 'center'],
+  ['pages', ['tasksAt'], 'center'],
   ['threads', ['recentThreadsSortOrder'], 'unknown'],
   ['threads', ['recentThreadsLimit'], -1],
   ['threads', ['recordingLimitMinutes'], 0],
   ['threads', ['recordingLimitMinutes'], 61],
   ['threads', ['chat', 'modes'], [{ id: 'x', name: 'X', description: 'Mode', extra: true }]],
-  ['library', ['tags'], [{ name: 'Tag', color: false }]],
+  ['pages', ['tags'], [{ name: 'Tag', color: false }]],
 ])('refuses %s %j = %j', (feature, path, value) => {
   expect(() => set(feature, path, value)).toThrow();
 });
@@ -28,7 +28,7 @@ it.each<[FeatureName, string[], unknown]>([
 it.each<[FeatureName, string[], unknown]>([
   ['code', ['baseDirectory'], null],
   ['code', ['baseDirectory'], '/tmp'],
-  ['library', ['tags'], [{ name: 'Tag' }]],
+  ['pages', ['tags'], [{ name: 'Tag' }]],
 ])('takes %s %j = %j', (feature, path, value) => {
   set(feature, path, value);
   expect(services.settings.get({ kind: 'feature', featureRef: ref(feature) })).toMatchObject({ [path[0]!]: value });

@@ -1,13 +1,2 @@
-// The repositories of the SDK's entities, whose types are in `@apackdev/sdk/types`.
+// How a pack's repository says why it can't, in words the window shows.
 export { RepositoryError, RepositoryErrorCode } from './repository-error.ts';
-export {
-  documentRepository,
-  collectionRepository,
-  collectionPath,
-  nextDisplayOrder,
-  displayOrderOf,
-  parentCollectionOf,
-  collectionOfDocument,
-  type DocumentInput,
-  type CollectionInput,
-} from './document-repository.ts';

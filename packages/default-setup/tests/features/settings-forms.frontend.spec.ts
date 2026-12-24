@@ -21,7 +21,7 @@ interface Declared {
 /** The shell the forms' shortcut fields read, with nothing open in it */
 const SHELL = {
   at: 'running.connected',
-  data: { surfaceIds: [], activeSurfaceId: '', surfaceVisibility: {}, commands: [], panelSizes: {} },
+  data: { surfaceIds: [], activeSurfaceId: '', surfaceVisibility: {}, panelSizes: {} },
 };
 
 const components = import.meta.glob<Component>('../../src/features/*/fe/settings.vue', { import: 'default', eager: true });

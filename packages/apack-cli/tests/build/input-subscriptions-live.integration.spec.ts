@@ -80,7 +80,8 @@ it.runIf(process.platform === 'darwin')('sees every save while watcher passes ho
 // kqueue arms a watch on the poll after it opens or fires; an async read resolves on that poll
 const pollOnce = (file: string) => fs.promises.stat(file);
 
-it.runIf(process.platform === 'darwin')('a file watch sees a save in place and a save that replaces the file', async () => {
+// By kqueue on macOS, by inotify on Linux. Windows needs no such watch and has none
+it.skipIf(process.platform === 'win32')('a file watch sees a save in place and a save that replaces the file', async () => {
   temporary = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'apack-file-watches-')));
   const file = path.join(temporary, 'source.ts');
   fs.writeFileSync(file, 'first');

@@ -16,9 +16,7 @@ import type { action, prompt } from '#features/brain/be/run.ts';
 import type { Contract as CodeSystem } from '#features/code/be/contract.ts';
 import type { cliService } from '#features/code/be/services/cli.ts';
 import type { codexService } from '#features/code/be/services/codex/index.ts';
-import type { Contract as LibrarySystem } from '#features/library/be/contract.ts';
-import type { libraryService } from '#features/library/be/services/library.ts';
-import type { Contract as NotesSystem } from '#features/notes/be/contract.ts';
+import type { pagesService } from '#features/pages/service.ts';
 import type { Contract as PullRequestsSystem } from '#features/pullRequests/be/contract.ts';
 import type { githubService } from '#features/pullRequests/be/github.ts';
 import type { Contract as SourceControlSystem } from '#features/sourceControl/be/contract.ts';
@@ -40,8 +38,6 @@ interface Systems {
   sourceControl: SourceControlSystem;
   pullRequests: PullRequestsSystem;
   terminal: TerminalSystem;
-  notes: NotesSystem;
-  library: LibrarySystem;
   brain: BrainSystem;
 }
 /**
@@ -71,8 +67,6 @@ interface Asked {
     | 'terminal.CREATE'
     | 'explorer.SET_BASE_DIRECTORY'
     | 'explorer.OPEN_FILE';
-  notes: 'NOTE.OPEN';
-  library: 'EDIT_DOCUMENT' | 'NAVIGATE_TO_FOLDER';
 }
 /** By the name a script calls a feature: `default-setup/<feature>`, and the host's as `host/<feature>` */
 type Taken = HostSystemEvents & { [Id in keyof Systems as `default-setup/${Id}`]: IncomingOnlyEventsOf<Systems[Id]> };
@@ -99,7 +93,7 @@ export type Services = Omit<AppServices, 'secrets'> & {
   cli: typeof cliService;
   codex: typeof codexService;
   github: typeof githubService;
-  library: typeof libraryService;
+  pages: typeof pagesService;
   action: typeof action;
   prompt: typeof prompt;
 };

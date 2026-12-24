@@ -127,61 +127,62 @@ describe('Type inference — typed EARS helpers', () => {
 
   it('names only declared relation kinds, in a link and in a read or walk over links', () => {
     // Type-level only: never called
-    const check = (noteId: IdOf<'Note'>, otherId: IdOf, fromData: string) => {
-      write(noteId).link('references', otherId).unlink('references', otherId);
-      query.ids(noteId).out('contains', 'Message');
-      expectTypeOf(query.ids(noteId).outEdges(['references', 'contains'])[0].kind).toEqualTypeOf<'references' | 'contains'>();
+    const check = (pageId: IdOf<'Document'>, otherId: IdOf, fromData: string) => {
+      write(pageId).link('relates_to', otherId).unlink('relates_to', otherId);
+      query.ids(pageId).out('contains', 'Message');
+      expectTypeOf(query.ids(pageId).outEdges(['relates_to', 'contains'])[0].kind).toEqualTypeOf<'relates_to' | 'contains'>();
       // @ts-expect-error not a declared relation kind
-      write(noteId).link('refrences', otherId);
+      write(pageId).link('relates_t', otherId);
       // @ts-expect-error in a walk too
-      query.ids(noteId).out('contians');
+      query.ids(pageId).out('contians');
       // @ts-expect-error and in a filter
-      query('Note').linkedTo('refrences', otherId);
+      query('Document').linkedTo('relates_t', otherId);
       // @ts-expect-error and in the graph walks
-      query.ids(noteId).both('contians');
+      query.ids(pageId).both('contians');
       // @ts-expect-error a path's kinds too
-      query.ids(noteId).pathTo(otherId, 'refrences');
+      query.ids(pageId).pathTo(otherId, 'relates_t');
       // @ts-expect-error and a count of edges
-      query.ids(noteId).degrees('refrences');
+      query.ids(pageId).degrees('relates_t');
       // @ts-expect-error a direction is out, in or both
-      query.ids(noteId).pathTo(otherId, 'references', { direction: 'up' });
+      query.ids(pageId).pathTo(otherId, 'relates_to', { direction: 'up' });
       // @ts-expect-error a rank's kinds too
-      query('Note').rank('refrences');
+      query('Document').rank('relates_t');
       // @ts-expect-error and the weak components'
-      query('Note').weakComponents('refrences');
+      query('Document').weakComponents('relates_t');
       // @ts-expect-error a rank's seeds are ids
-      query('Note').rank('references', { seeds: [42] });
+      query('Document').rank('relates_to', { seeds: [42] });
       // A seed may carry a weight, and a rank may leave weights out
-      query('Note').rank('references', { seeds: [noteId, { id: noteId, weight: 2 }], weights: false });
-      // @ts-expect-error a weight is a weighted kind's, and this pack declares none
-      write(noteId).link('references', otherId, { weight: 2 });
-      expectTypeOf<PackSchema['weightedKinds']>().toEqualTypeOf<never>();
+      query('Document').rank('relates_to', { seeds: [pageId, { id: pageId, weight: 2 }], weights: false });
+      write(pageId).link('has_page', otherId, { weight: 2 });
+      // @ts-expect-error a weight is a weighted kind's
+      write(pageId).link('relates_to', otherId, { weight: 2 });
+      expectTypeOf<PackSchema['weightedKinds']>().toEqualTypeOf<'has_page'>();
       // @ts-expect-error a rank index is one a pack declares, and this pack declares none
-      query('Note').ranked('noteRank');
+      query('Document').ranked('pageRank');
       expectTypeOf<PackSchema['rankIndexes']>().toEqualTypeOf<never>();
       expectTypeOf(
-        query('Note')
-          .rank('references', { seeds: [noteId] })
+        query('Document')
+          .rank('relates_to', { seeds: [pageId] })
           .ids(),
-      ).toEqualTypeOf<IdOf<'Note'>[]>();
-      expectTypeOf(query('Note').weakComponents('references')).toEqualTypeOf<IdOf<'Note'>[][]>();
+      ).toEqualTypeOf<IdOf<'Document'>[]>();
+      expectTypeOf(query('Document').weakComponents('relates_to')).toEqualTypeOf<IdOf<'Document'>[][]>();
       // @ts-expect-error and the strong components'
-      query('Note').strongComponents('refrences');
-      expectTypeOf(query('Note').strongComponents('references')).toEqualTypeOf<IdOf<'Note'>[][]>();
+      query('Document').strongComponents('relates_t');
+      expectTypeOf(query('Document').strongComponents('relates_to')).toEqualTypeOf<IdOf<'Document'>[][]>();
       // @ts-expect-error and the communities'
-      query('Note').communities('refrences');
-      expectTypeOf(query('Note').communities('references', { resolution: 0.5 })).toEqualTypeOf<IdOf<'Note'>[][]>();
+      query('Document').communities('relates_t');
+      expectTypeOf(query('Document').communities('relates_to', { resolution: 0.5 })).toEqualTypeOf<IdOf<'Document'>[][]>();
       // @ts-expect-error a topological order's kinds too
-      query('Note').topological('refrences');
-      expectTypeOf(query('Note').topological('references').ids()).toEqualTypeOf<IdOf<'Note'>[]>();
+      query('Document').topological('relates_t');
+      expectTypeOf(query('Document').topological('relates_to').ids()).toEqualTypeOf<IdOf<'Document'>[]>();
       // @ts-expect-error a similar's kinds too
-      query('Note').similar(noteId, 'refrences');
-      expectTypeOf(query('Note').similar(noteId, 'references').ids()).toEqualTypeOf<IdOf<'Note'>[]>();
-      expectTypeOf(query.ids(noteId).both('contains', 'Message').ids()).toEqualTypeOf<IdOf<'Message'>[]>();
-      expectTypeOf(query.ids(noteId).descendants('contains', 'Note', { depth: 2 }).ids()).toEqualTypeOf<IdOf<'Note'>[]>();
-      expectTypeOf(query.ids(noteId).degrees('references')).toEqualTypeOf<Map<IdOf<'Note'>, number>>();
+      query('Document').similar(pageId, 'relates_t');
+      expectTypeOf(query('Document').similar(pageId, 'relates_to').ids()).toEqualTypeOf<IdOf<'Document'>[]>();
+      expectTypeOf(query.ids(pageId).both('contains', 'Message').ids()).toEqualTypeOf<IdOf<'Message'>[]>();
+      expectTypeOf(query.ids(pageId).descendants('contains', 'Document', { depth: 2 }).ids()).toEqualTypeOf<IdOf<'Document'>[]>();
+      expectTypeOf(query.ids(pageId).degrees('relates_to')).toEqualTypeOf<Map<IdOf<'Document'>, number>>();
       // @ts-expect-error a kind that arrives as data may be none of them
-      write(noteId).link(fromData, otherId);
+      write(pageId).link(fromData, otherId);
     };
     expectTypeOf(check).toBeFunction();
   });
@@ -238,7 +239,7 @@ describe('Type inference — typed EARS helpers', () => {
 
   it('where takes an element of a declared list field', () => {
     // Type-level only
-    const check = () => query('Note').where('linkTargets', 'Note-x');
+    const check = () => query('Document').where('links', 'Document-x');
     expectTypeOf(check).toBeFunction();
   });
 });

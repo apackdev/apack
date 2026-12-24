@@ -89,18 +89,22 @@ test('a file is typed in, saved, and shown against what was committed', async ({
   await expect(text).toHaveText('hello');
 });
 
-test('a script is checked by what the pack declares for it, and a file only for what does not parse', async ({ app, appPage }) => {
-  await app.navigate('default-setup/actions');
-  await appPage.getByRole('button', { name: 'New Action' }).click();
-  await typeOver(appPage, /^Function/, 'const { threadId } = params;\nservices.logg');
+test('a script is checked by what it is given, and a file only for what does not parse', async ({ app, appPage }) => {
+  await app.navigate('default-setup/scripts');
+  await appPage.getByRole('button', { name: 'New', exact: true }).click();
+  await appPage.getByRole('menuitem', { name: 'Action' }).click();
+  await typeOver(appPage, /^Code of/, 'const { threadId } = params;\nservices.flows.noti');
   await appPage.keyboard.press('Control+Space');
   await appPage
     .locator('.suggest-widget')
-    .getByRole('option', { name: /^logger/ })
+    .getByRole('option', { name: /^notify/ })
     .click();
-  await appPage.keyboard.insertText(".info('Started', { threadId });\nreturn started;");
-  await expect(appPage.locator('.editor-frame .view-lines').first()).toContainText('services.logger.info');
-  await expect.poll(() => problems(appPage)).toEqual(["3: Cannot find name 'started'."]);
+  await appPage.keyboard.insertText("('Started', threadId);\nreturn started;");
+  await expect(appPage.locator('.editor-frame .view-lines').first()).toContainText('services.flows.notify');
+  // It takes nothing yet, and says so of what it was asked for
+  await expect
+    .poll(() => problems(appPage))
+    .toEqual(["1: Property 'threadId' does not exist on type '{}'.", "3: Cannot find name 'started'."]);
 
   // A file's folder says how it is checked and what it depends on, which the app doesn't know
   write('loose.ts', "import { gone } from './gone';\nexport const same = (value) => gone(value);\nconst broken = ;\n");

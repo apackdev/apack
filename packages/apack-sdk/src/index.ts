@@ -6,20 +6,7 @@ export { safeEvents } from './helpers/index.ts';
 export type { Simplify } from './helpers/index.ts';
 
 // Types
-export {
-  EARS,
-  type SdkEntityShapes,
-  type DocumentEntity,
-  type CollectionEntity,
-  type DocumentShortCode,
-  type ContentSection,
-  type ContentType,
-  type FieldContent,
-  type ListContent,
-  type MarkdownContent,
-  type TextContent,
-  type CodeContent,
-} from './types/index.ts';
+export { EARS } from './types/index.ts';
 
 // Designations
 export { getDesignated, hasDesignation } from './designations/index.ts';

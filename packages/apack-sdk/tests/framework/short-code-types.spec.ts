@@ -1,12 +1,15 @@
 // _shortCodeTypes: a short code's entity type, from the row rules holding each type's prefix
 import { expect, it } from 'vitest';
 import { _shortCodeTypes } from '../../src/framework/data-declaration.ts';
-import { SDK_ROW_RULES } from '../../src/types/sdk-entities.ts';
 
-const typeOf = _shortCodeTypes([...Object.entries(SDK_ROW_RULES), ['Thread', { shortCode: 'THR' }], ['Message', {}]]);
+const typeOf = _shortCodeTypes([
+  ['Thread', { shortCode: 'THR' }],
+  ['Note', { shortCode: 'NTE' }],
+  ['Message', {}],
+]);
 
-it("answers the type that numbers a code's prefix, the SDK's and a pack's alike", () => {
-  expect([typeOf('THR-41'), typeOf('DOC-1')]).toEqual(['Thread', 'Document']);
+it("answers the type that numbers a code's prefix", () => {
+  expect([typeOf('THR-41'), typeOf('NTE-1')]).toEqual(['Thread', 'Note']);
 });
 
 it("answers nothing for a code that isn't <prefix>-<n>, or whose prefix no type numbers with", () => {

@@ -4,7 +4,7 @@
 import type { cliService } from '#features/code/be/services/cli.ts';
 import type { codexService } from '#features/code/be/services/codex/index.ts';
 import type { flows } from '#features/flows/services.ts';
-import type { libraryService } from '#features/library/be/services/library.ts';
+import type { pagesService } from '#features/pages/service.ts';
 import type { githubService } from '#features/pullRequests/be/github.ts';
 import type { data, scripts } from '#features/scripts/services.ts';
 import type { artifactService } from '#features/threads/be/services/artifact.ts';
@@ -19,7 +19,7 @@ export interface PackServices {
   data: typeof data;
   flows: typeof flows;
   github: typeof githubService;
-  library: typeof libraryService;
+  pages: typeof pagesService;
   scripts: typeof scripts;
   threads: typeof threadsService;
 }

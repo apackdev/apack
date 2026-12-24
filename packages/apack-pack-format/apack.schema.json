@@ -103,13 +103,7 @@
           "type": "object",
           "propertyNames": {
             "type": "string",
-            "pattern": "^[A-Z][A-Za-z0-9]*$",
-            "not": {
-              "enum": [
-                "Document",
-                "Collection"
-              ]
-            }
+            "pattern": "^[A-Z][A-Za-z0-9]*$"
           },
           "additionalProperties": {
             "type": "object",
@@ -242,13 +236,7 @@
           "type": "object",
           "propertyNames": {
             "type": "string",
-            "pattern": "^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$",
-            "not": {
-              "enum": [
-                "contains",
-                "parent_of"
-              ]
-            }
+            "pattern": "^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$"
           },
           "additionalProperties": {
             "type": "object",
@@ -273,7 +261,7 @@
             "additionalProperties": false,
             "description": "One relation kind: the rules its edges are held to, each off unless declared ({} for a kind with none)."
           },
-          "description": "Pack-level relation wire names, each mapped to its declaration; generated EARS constants are their uppercase names. Do not redeclare SDK-owned wires."
+          "description": "Pack-level relation wire names, each mapped to its declaration; generated EARS constants are their uppercase names."
         },
         "roles": {
           "type": "array",
@@ -294,7 +282,7 @@
             "type": "object",
             "properties": {
               "types": {
-                "description": "The entity types whose live entities are the graph's nodes: this pack's, a dependency's or the SDK's. Their order is the order ties keep.",
+                "description": "The entity types whose live entities are the graph's nodes: this pack's or a dependency's. Their order is the order ties keep.",
                 "minItems": 1,
                 "type": "array",
                 "items": {
@@ -303,7 +291,7 @@
                 }
               },
               "relations": {
-                "description": "The relation kinds whose edges between two nodes are the graph's edges: this pack's, a dependency's or the SDK's.",
+                "description": "The relation kinds whose edges between two nodes are the graph's edges: this pack's or a dependency's.",
                 "minItems": 1,
                 "type": "array",
                 "items": {
@@ -367,13 +355,7 @@
             "type": "object",
             "propertyNames": {
               "type": "string",
-              "pattern": "^[A-Z][A-Za-z0-9]*$",
-              "not": {
-                "enum": [
-                  "Document",
-                  "Collection"
-                ]
-              }
+              "pattern": "^[A-Z][A-Za-z0-9]*$"
             },
             "additionalProperties": {
               "type": "object",
@@ -1168,46 +1150,6 @@
     "extensions": {
       "type": "object",
       "properties": {
-        "commands": {
-          "type": "object",
-          "properties": {
-            "list": {
-              "type": "object",
-              "propertyNames": {
-                "type": "string",
-                "pattern": "^[a-z][a-z0-9-]*$"
-              },
-              "additionalProperties": {
-                "type": "object",
-                "properties": {
-                  "placeholder": {
-                    "type": "string",
-                    "minLength": 1,
-                    "description": "What the chat shows after the command name, as a hint for what to type."
-                  }
-                },
-                "required": [
-                  "placeholder"
-                ],
-                "additionalProperties": false
-              },
-              "description": "The commands, keyed by the name typed after the \"/\"."
-            },
-            "onUserEdit": {
-              "type": "string",
-              "enum": [
-                "theirs",
-                "offer"
-              ],
-              "description": "What an apply does about an item the user has edited: \"theirs\" leaves it theirs for good (the default), \"offer\" records the newer version so they can take it. Neither overwrites their edit."
-            }
-          },
-          "required": [
-            "list"
-          ],
-          "additionalProperties": false,
-          "description": "Slash commands this pack seeds. Desugared into ordinary content, so a user owns and may delete what it writes."
-        },
         "settings": {
           "type": "object",
           "propertyNames": {
@@ -1563,7 +1505,7 @@
               }
             ]
           },
-          "description": "Content this pack writes into the database. Keys name the content; the specialty keys (documents, commands) take a path, other keys an entry object."
+          "description": "Content this pack writes into the database. Keys name the content, each an entry object."
         },
         "datasets": {
           "type": "object",

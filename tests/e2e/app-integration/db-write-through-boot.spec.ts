@@ -8,6 +8,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { test, expect } from '@playwright/test';
 import { launchApp, waitForAppReady, type LaunchedApp } from '@apackdev/testing';
+import { LINKED_PAGES, linksOf, PAGE_FIELDS } from './linked-pages.ts';
 
 const root = path.resolve(import.meta.dirname, '../../..');
 const CLI = path.join(root, 'packages/apack-cli/bin/apack.mjs');
@@ -32,35 +33,16 @@ test('an app starts while a script writes rows, and both come through', async ()
     await app!.close({ keepProfile: false });
     app = undefined;
 
-    // A note written with no app running gets its references when one next starts
+    // What a page written with no app running links to is known when one next starts
     const env = { ...process.env, APACK_ENV: 'test' };
-    const fields = "{ completed: false, displayOrder: 0, hideCompletedChildren: false, icon: '', lastSeen: 0, noteType: 'document' }";
-    const { stdout: created } = await promisify(execFile)(
-      process.execPath,
-      [
-        CLI,
-        'db',
-        'exec',
-        `
-      const target = create(EARS.Entity.Note, { ...${fields}, title: 'target', content: '' }).id();
-      return create(EARS.Entity.Note, { ...${fields}, title: 'source', content: '[t](apack-ref://note/' + target + ')' }).id();`,
-        '--data-dir',
-        userDataDir,
-        '-o',
-        'json',
-      ],
-      { env },
-    );
-    const source = JSON.parse(created.trim().split('\n').at(-1)!) as string;
-    const references = `return findRelations({ source: ${JSON.stringify(source)}, kind: 'references' }).length`;
-    const countReferences = async () =>
-      (await promisify(execFile)(process.execPath, [CLI, 'db', 'query', references, '--data-dir', userDataDir], { env })).stdout
-        .trim()
-        .split('\n')
-        .at(-1);
-    expect(await countReferences(), 'no pack code ran in the tool').toBe('0');
+    const apackDb = async (...args: string[]) =>
+      JSON.parse(
+        (await promisify(execFile)(process.execPath, [CLI, 'db', ...args, '--data-dir', userDataDir, '-o', 'json'], { env })).stdout,
+      );
+    const [target, source] = (await apackDb('exec', LINKED_PAGES)) as string[];
+    expect(await apackDb('query', linksOf(source)), 'no pack code ran in the tool').toEqual([]);
     await launch();
-    expect(await countReferences()).toBe('1');
+    expect(await apackDb('query', linksOf(source))).toEqual([target]);
     await app!.close({ keepProfile: false });
     app = undefined;
 
@@ -70,10 +52,7 @@ test('an app starts while a script writes rows, and both come through', async ()
       export default async ({ db, EARS, log }) => {
         let written = 0;
         while (!fs.existsSync(${JSON.stringify(stop)})) {
-          db.ears.create(EARS.Entity.Note, {
-            title: 'written through boot ' + written, completed: false, content: '', displayOrder: written,
-            hideCompletedChildren: false, icon: '', lastSeen: 0, noteType: 'document',
-          });
+          db.ears.create(EARS.Entity.Document, { ${PAGE_FIELDS}, title: 'written through boot ' + written });
           written++;
           if (written === 1) log('writing');
           await new Promise((resolve) => setTimeout(resolve, 5));
@@ -82,7 +61,7 @@ test('an app starts while a script writes rows, and both come through', async ()
       };`,
     );
     const tool = spawn(process.execPath, [CLI, 'db', 'script', script, '--allow-running-app', '--data-dir', userDataDir], {
-      env: { ...process.env, APACK_ENV: 'test' },
+      env,
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     let stdout = '';
@@ -108,19 +87,11 @@ test('an app starts while a script writes rows, and both come through', async ()
     expect(written, stderr).toBeGreaterThan(0);
 
     await expect(page.getByRole('heading', { name: 'Settings need attention' })).toHaveCount(0);
-    const { stdout: counted } = await promisify(execFile)(
-      process.execPath,
-      [
-        CLI,
-        'db',
-        'query',
-        "return query(EARS.Entity.Note).pickAll(['title']).filter((note) => String(note.title).startsWith('written through boot')).length",
-        '--data-dir',
-        userDataDir,
-      ],
-      { env: { ...process.env, APACK_ENV: 'test' } },
+    const counted = await apackDb(
+      'query',
+      "return query(EARS.Entity.Document).pick(['title']).filter((page) => page.title.startsWith('written through boot')).length",
     );
-    expect(Number(counted.trim().split('\n').at(-1)), 'every commit landed').toBe(written);
+    expect(counted, 'every commit landed').toBe(written);
   } finally {
     fs.writeFileSync(stop, '');
     await app?.close({ keepProfile: false });

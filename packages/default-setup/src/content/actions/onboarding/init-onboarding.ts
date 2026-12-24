@@ -66,18 +66,9 @@ export async function action(_params: Record<string, unknown>, services: Service
   // Open the thread first so the frontend is listening for artifact events
   services.chat.showThread(threadId);
 
-  // Create note artifact pointing to the welcome note (after thread is open)
-  const notes = services.repository.noteQueries.allDTOs();
-  const welcomeNote = notes.find((n) => n.title === 'welcome');
-
-  if (welcomeNote) {
-    services.artifact.create({
-      artifactType: 'note',
-      title: 'Welcome',
-      content: welcomeNote.id,
-      threadId,
-    });
-  }
+  // The page the pack ships to begin with, once the thread it is shown in is open
+  const welcome = services.pages.findByPath(['Welcome to apack']);
+  if (welcome) services.artifact.create({ artifactType: 'page', title: welcome.title, content: welcome.id, threadId });
 
   await services.logger.info('Onboarding initialized', { threadId });
 

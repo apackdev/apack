@@ -58,9 +58,10 @@ interface CheckedPack {
 
 export async function validatePack(root: string): Promise<PackReport> {
   const { manifest, diagnostics, skippedChecks } = isDefinedPack(root) ? await checkDefinition(root) : await checkDeclarations(root);
-  // Rules on the source say nothing about the checks above, so they run whatever those found
+  // Rules on the source say nothing about the checks above, so they run whatever those found. The tests are held to them as
+  // well, as `apack pack test` holds them before it runs any
   if (!skippedChecks.some(({ check }) => check === 'source-rules')) {
-    for (const [key, found] of packRuleProblems(root)) {
+    for (const [key, found] of packRuleProblems(root, ['src', 'tests'])) {
       const rule = PACK_RULES.find((candidate) => candidate.key === key)?.rule ?? '';
       for (const problem of found) {
         const message = `${problem}  (${key}: ${rule})`;

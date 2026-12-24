@@ -51,7 +51,6 @@ import {
 } from '@apackdev/sdk/framework';
 import { FEATURE_ID_PATTERN, HOST_PACK_ID, PACK_ID_PATTERN } from '@apackdev/sdk/ids';
 import { providerCapabilities, type EmbeddingModelId } from '@apackdev/sdk/models';
-import { SDK_ENTITIES, SDK_REL_KINDS, SDK_SHORT_CODES, _reservedEntries } from '@apackdev/sdk/types';
 import { hasOwn } from '@apackdev/sdk/utils/pure';
 import { RESERVED_ATTRIBUTES, RESERVED_ENTITY_TYPES } from '@elmdb/ears';
 import { z } from 'zod';
@@ -87,19 +86,6 @@ const PackConsumptionSchema = z
   )
   .readonly();
 
-/** Rejects a pack's entries that use a name or value the SDK owns, naming each */
-const notSdkOwned =
-  (owned: Record<string, string>) =>
-  (declared: Record<string, string>, ctx: z.RefinementCtx, path: PropertyKey[] = []) => {
-    const taken = _reservedEntries(declared, owned);
-    if (taken.length === 0) return;
-    ctx.addIssue({
-      code: 'custom',
-      path,
-      message: `${taken.join(', ')} ${taken.length === 1 ? 'is' : 'are'} defined by the SDK and available to every pack: remove ${taken.length === 1 ? 'it' : 'them'}`,
-    });
-  };
-
 /**
  * Names no pack may declare. Every entity dictionary is a declarationRecord, so an own __proto__ name survives
  * to be checked here. It runs whatever else the declaration got wrong (`ALONGSIDE_OTHER_ISSUES`), so an author
@@ -111,24 +97,11 @@ function checkDeclaredNames(parsed: unknown, ctx: z.RefinementCtx): void {
   try {
     for (const { name, owner } of _packEntities(declaration)) {
       const path = [...owner.split('.'), 'entities'];
-      notSdkOwned(SDK_ENTITIES)({ [name]: name }, ctx, path);
       if ((Object.values(RESERVED_ENTITY_TYPES) as string[]).includes(name)) {
         ctx.addIssue({
           code: 'custom',
           path,
           message: `"${name}" is the engine's own, which its ids are written with (${name}-…): name the entity type something else`,
-        });
-      }
-    }
-    // A prefix names one entity type across every pack: the SDK's are taken everywhere
-    const sdkPrefixes = new Map(Object.entries(SDK_SHORT_CODES).map(([entity, prefix]) => [prefix as string, entity]));
-    for (const { name, owner, shortCode } of _packEntities(declaration)) {
-      const sdkEntity = shortCode === undefined ? undefined : sdkPrefixes.get(shortCode);
-      if (sdkEntity) {
-        ctx.addIssue({
-          code: 'custom',
-          path: [...owner.split('.'), 'entities', name, 'shortCode'],
-          message: `"${shortCode}" is the SDK's ${sdkEntity} prefix, which every pack has: choose another`,
         });
       }
     }
@@ -324,14 +297,12 @@ const RelationsSchema = declarationRecord(
 )
   .superRefine((relations, ctx) => {
     try {
-      notSdkOwned(SDK_REL_KINDS)(_packRelationTypes({ data: { relations } }), ctx);
+      _packRelationTypes({ data: { relations } });
     } catch (error) {
       ctx.addIssue({ code: 'custom', message: error instanceof Error ? error.message : String(error) });
     }
   })
-  .describe(
-    'Pack-level relation wire names, each mapped to its declaration; generated EARS constants are their uppercase names. Do not redeclare SDK-owned wires.',
-  );
+  .describe('Pack-level relation wire names, each mapped to its declaration; generated EARS constants are their uppercase names.');
 const RolesSchema = z
   .array(z.string().regex(_WIRE_NAME_PATTERN, 'Must be a snake_case role name'))
   .superRefine((roles, ctx) => {
@@ -349,13 +320,13 @@ const RankDeclarationSchema = z
       .min(1)
       .readonly()
       .describe(
-        "The entity types whose live entities are the graph's nodes: this pack's, a dependency's or the SDK's. Their order is the order ties keep.",
+        "The entity types whose live entities are the graph's nodes: this pack's or a dependency's. Their order is the order ties keep.",
       ),
     relations: z
       .array(z.string().regex(_WIRE_NAME_PATTERN, 'Must be a snake_case relation wire name'))
       .min(1)
       .readonly()
-      .describe("The relation kinds whose edges between two nodes are the graph's edges: this pack's, a dependency's or the SDK's."),
+      .describe("The relation kinds whose edges between two nodes are the graph's edges: this pack's or a dependency's."),
     direction: z.enum(['out', 'in', 'both']).describe('Which way each edge is followed; out unless given.').optional(),
     weights: z.boolean().describe('Whether an edge of a kind declared weighted counts by its weight; it does unless false.').optional(),
     damping: z
@@ -634,9 +605,6 @@ export const DslEntrySchema = z
   })
   .strict();
 
-/** A slash command's name: what the user types after the `/` */
-const COMMAND_NAME = /^[a-z][a-z0-9-]*$/;
-
 const ContentFieldSpecSchema = z
   .object({
     from: z
@@ -760,7 +728,7 @@ const ContentSourcesSchema = declarationRecord(CONTENT_KEY_SCHEMA, z.union([z.st
         ctx.addIssue({
           code: 'custom',
           path: [key],
-          message: `Unknown content key "${key}": only ${SPECIALTY_CONTENT_KEYS.join(', ')} take a path; other sources are { "path", "format" } or { "applier" }`,
+          message: `Content "${key}" must be { "path", "format" } or { "applier" }`,
         });
       } else if ((entry.path === undefined) !== (entry.format === undefined) || (!entry.path && !entry.applier)) {
         ctx.addIssue({
@@ -1088,7 +1056,7 @@ export const ArtifactEntrySchema = z
 export const ContentConfigSchema = z
   .object({
     sources: ContentSourcesSchema.describe(
-      'Content this pack writes into the database. Keys name the content; the specialty keys (documents, commands) take a path, other keys an entry object.',
+      'Content this pack writes into the database. Keys name the content, each an entry object.',
     ).optional(),
     datasets: ContentDatasetsSchema.describe(
       'Compiled datasets the pack reads back itself, never written to the database. Each names a format declaring no entity.',
@@ -1280,45 +1248,8 @@ function extensionPoint<T extends z.ZodTypeAny>(entry: T, what: string, key: z.Z
  * (`content`). Every entry is a contribution the app registers and some other pack or the shell can
  * reach; a setting that only changes what `apack pack build` produces is `build`, not one of these.
  */
-/**
- * Slash commands declared in the manifest, as a shorthand for a content directory.
- *
- * **It seeds documents; it does not provide commands.** The build desugars this into ordinary content
- * under `DECLARED_COMMANDS_KEY`, so what a user gets is a document they own: they may edit a placeholder
- * or delete the document, and a deleted one is not written again. That is weaker than the declaration
- * this key replaced, which came and went with the pack, and it is the price of commands being content.
- *
- * **`list` is nested rather than the key itself** so that `onUserEdit` has somewhere to sit that is not
- * also a command name. A flat record with a reserved sibling parses (no command name can be spelled
- * `onUserEdit`), but its inferred type is a catchall that every consumer of `PackManifest` then carries.
- */
-const CommandsExtensionSchema = z
-  .object({
-    list: declarationRecord(
-      z.string().regex(COMMAND_NAME, 'A command name must be a lowercase letter, then lowercase letters, digits and hyphens'),
-      z
-        .object({
-          placeholder: z.string().min(1).describe('What the chat shows after the command name, as a hint for what to type.'),
-        })
-        .strict(),
-    ).describe('The commands, keyed by the name typed after the "/".'),
-    onUserEdit: ON_USER_EDIT.optional(),
-  })
-  .strict()
-  .superRefine((commands, ctx) => {
-    if (Object.keys(commands.list).length === 0) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['list'],
-        message: 'extensions.commands declares no command: give it at least one, or leave the key out',
-      });
-    }
-  })
-  .describe('Slash commands this pack seeds. Desugared into ordinary content, so a user owns and may delete what it writes.');
-
 const ExtensionsSchema = z
   .object({
-    commands: CommandsExtensionSchema.optional(),
     settings: declarationRecord(
       z.string().regex(FEATURE_ID_PATTERN, 'A settings group must start with a lowercase letter and contain only letters and digits'),
       SettingsDefinitionSchema,

@@ -69,10 +69,7 @@ const writeHelpers = {
   removeRelation,
 };
 
-/**
- * What query code sees besides `EARS`. Nothing here may write: a `query` flow step's safety rests on it (the step
- * refuses a generated query that names a write helper, which is undefined for a query).
- */
+/** What query code sees besides `EARS`. Nothing here may write: a query is run without asking whoever it is run for */
 export const READ_HELPER_NAMES: readonly string[] = Object.keys(readHelpers);
 
 /** The helpers only a transaction sees: a query naming one fails with "<name> is not defined" */
@@ -122,8 +119,8 @@ function accountedFor<T extends object>(what: string, names: T, hint?: string): 
 }
 
 /**
- * `EARS` for console code: the SDK's, with the entity types and relation kinds `names` declares. Console code
- * queries the whole database, so it names every installed pack's types, not only the pack running the console.
+ * `EARS` for console code: the engine's types, with the entity types, relation kinds and roles that `names` declares.
+ * Console code queries the whole database, so it names every installed pack's, not only those of the pack running it.
  *
  * `hint` is how a caller says what would supply the missing names — the CLI's `--schema-from`, for a data dir
  * whose rows outlived their pack. The app's console has no such answer and passes none, which is why this is
@@ -132,8 +129,8 @@ function accountedFor<T extends object>(what: string, names: T, hint?: string): 
 export function consoleEars(names: EarsNames, { hint }: { hint?: string } = {}): ConsoleScope['EARS'] {
   return {
     ...EARS_NAMES,
-    Entity: accountedFor('an entity type', { ...EARS_NAMES.Entity, ...names.entities }, hint),
-    RelKind: accountedFor('a relation kind', { ...EARS_NAMES.RelKind, ...names.relKinds }, hint),
+    Entity: accountedFor('an entity type', names.entities, hint),
+    RelKind: accountedFor('a relation kind', names.relKinds, hint),
     RoleKind: accountedFor('a role', names.roles, hint),
   };
 }

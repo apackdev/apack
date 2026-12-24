@@ -9,7 +9,7 @@
           <IconButton :icon="Trash2" :label="`Delete ${query.name}`" tone="danger" size="sm" @click="emit('delete', query)" />
         </div>
       </section>
-      <section aria-label="Examples">
+      <section v-if="examples.length > 0" aria-label="Examples">
         <h3 class="px-2 py-1 text-xs font-medium text-fg-subtle">Examples</h3>
         <RowButton v-for="example in examples" :key="example.title" @click="(emit('choose', example.code), close())">
           <span class="block text-fg">{{ example.title }}</span>

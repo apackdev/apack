@@ -131,6 +131,7 @@ try {
   fs.mkdirSync(dataDir);
   const { stdout } = await promisify(execFile)(executable, [probe, appDir, dataDir], {
     env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+    // oxlint-disable-next-line apack/clock -- a module that hangs while it loads is what this is to find, in the packaged app alone
     timeout: 60_000,
   });
   process.stdout.write(stdout);

@@ -1,13 +1,21 @@
 // The pages as the user's scripts have them.
+import type { ScriptServices } from '@apackdev/sdk/define';
 import { scriptServices } from '@apackdev/sdk/services';
 import { expect, it } from 'vitest';
 import type { PageId } from '#features/pages/entities.ts';
-import type { pagesService } from '#features/pages/service.ts';
+import { create } from '#generated/ears.ts';
+import { packId } from '#generated/ref.ts';
 import { drawn, startPages } from '../../_support/pages.ts';
+import { enforceWriterUnits } from '../../storage-work.ts';
+
+/** What a script is handed */
+const script = () => scriptServices({ from: packId, via: 'script:log' }) as unknown as ScriptServices;
 
 it('a script makes pages, finds them again, changes, moves and deletes them', async () => {
   await startPages();
-  const { pages } = scriptServices({ from: 'pages', via: 'script:log' }) as unknown as { pages: typeof pagesService };
+  // Each of them is a unit of its own, as a script is in none
+  using _units = enforceWriterUnits();
+  const { pages } = script();
   const work = pages.add({ title: 'Work', tags: ['work'] });
   const log = pages.add({ title: 'Log', content: 'One' }, { target: work, position: 'inside' });
   const other = pages.add({ title: 'Log' });
@@ -36,4 +44,20 @@ it('a script makes pages, finds them again, changes, moves and deletes them', as
   expect(drawn()).toBe('Work');
   expect(() => pages.change(log, { title: 'Gone' })).toThrow('This page was deleted');
   expect(() => pages.add({ title: 'Lost' }, { target: 'Document-gone' as PageId, position: 'inside' })).toThrow('is gone');
+});
+
+it('says a page to whoever can’t open it: its text and its tasks, or where a folder on disk is', async () => {
+  await startPages();
+  const { pages } = script();
+  const trip = pages.add({ title: 'Trip', content: 'Two days.\n' });
+  const pack = pages.add({ title: 'Pack', completed: false }, { target: trip });
+  pages.add({ title: 'Not a task' }, { target: trip });
+  pages.add({ title: 'Book', completed: true }, { target: trip });
+  pages.add({ title: '', completed: true }, { target: pack });
+  expect(pages.asText(trip)).toBe('--- Page: Trip ---\nTwo days.\n\n- [ ] Pack\n  - [x] Untitled\n- [x] Book\n---');
+  expect(pages.asText(pack)).toBe('--- Page: Pack ---\n- [x] Untitled\n---');
+  const folder = create('Document', { title: 'Linked', path: '/work/linked' }).id();
+  expect(pages.asText(folder)).toBe('[Folder: Linked → /work/linked]');
+  pages.trash([trip]);
+  expect(pages.asText(trip)).toBeUndefined();
 });

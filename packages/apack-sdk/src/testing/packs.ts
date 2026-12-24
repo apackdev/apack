@@ -9,8 +9,6 @@ import type { ContentWriter } from '../content/writers.ts';
 import type { ContentApplier } from '../utils/apply.ts';
 import type { HelpArticle } from '../framework/pack-help.ts';
 import type { SettingsCatalog } from '../framework/pack-settings.ts';
-import { SDK_ENTITIES, SDK_REL_KINDS, SDK_ROW_RULES } from '../types/sdk-entities.ts';
-import { _shortCodeTypes } from '../framework/data-declaration.ts';
 
 /** What tests register without an app, each lookup keyed as the SDK looks it up */
 export interface TestPacks {
@@ -90,8 +88,6 @@ function withOwn<T extends { type: string }>(registered: readonly T[] = [], own:
 
 /** The view `startTestRuntime` binds: `testPacks`, then the registry it was given */
 export function testPacksView(registered?: PackRegistryView): PackRegistryView {
-  // With no registry, the SDK's own prefixes are every one there is
-  const sdkShortCodeTypes = _shortCodeTypes(Object.entries(SDK_ROW_RULES));
   return {
     // A test names a role's id as it likes; it stands for a ref here
     designation: (role) => (testPacks.designations.get(role) as FeatureRef | undefined) ?? registered?.designation(role),
@@ -124,13 +120,13 @@ export function testPacksView(registered?: PackRegistryView): PackRegistryView {
       problems: registered?.help().problems ?? [],
     }),
     earsNames: () => {
-      const base = registered?.earsNames() ?? { entities: { ...SDK_ENTITIES }, relKinds: { ...SDK_REL_KINDS }, roles: {} };
+      const base = registered?.earsNames() ?? { entities: {}, relKinds: {}, roles: {} };
       return {
         entities: { ...base.entities, ...Object.fromEntries(testPacks.earsEntities) },
         relKinds: { ...base.relKinds, ...Object.fromEntries(testPacks.earsRelKinds) },
         roles: { ...base.roles, ...Object.fromEntries(testPacks.earsRoles) },
       };
     },
-    entityTypeOfShortCode: (code) => (registered ? registered.entityTypeOfShortCode(code) : sdkShortCodeTypes(code)),
+    entityTypeOfShortCode: (code) => registered?.entityTypeOfShortCode(code),
   };
 }

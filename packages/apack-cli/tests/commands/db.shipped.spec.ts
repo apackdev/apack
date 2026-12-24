@@ -77,7 +77,7 @@ async function write(userDataDir: string, change: () => void): Promise<void> {
   }
 }
 
-/** A data dir the app ran on: default-setup installed, its state, settings, and notes with a relation and a role */
+/** A data dir the app ran on: default-setup installed, its state, settings, and pages with a relation and a role */
 async function appDataDir(): Promise<string> {
   const dir = tempDir('apack-db-');
   // Install the actual verified build, as the app does; settings discovery reads its sealed declarations.
@@ -89,11 +89,11 @@ async function appDataDir(): Promise<string> {
     untypedCreate('Settings', { id: id('Settings-app') })
       .set('label', 'App')
       .set('data', { app: { personal: { name: 'Developer' } } });
-    const alpha = untypedCreate('Note', { id: id('Note-a') })
+    const alpha = untypedCreate('Document', { id: id('Document-a') })
       .set('title', 'Alpha')
       .grant('assistant_birth');
-    untypedCreate('Note', { id: id('Note-b') }).set('title', 'Beta, "quoted"');
-    alpha.link('parent_of', id('Note-b'));
+    untypedCreate('Document', { id: id('Document-b') }).set('title', 'Beta, "quoted"');
+    alpha.link('has_page', id('Document-b'));
   });
   // A run the app recorded, in the run history's own store: a session's root and the event it heard, as a run on
   // 2026-10-01 left them
@@ -197,7 +197,7 @@ describe('apack db query', () => {
     const dir = await appDataDir();
     const { out, err } = await ok([
       'query',
-      "return query(EARS.Entity.Note).pickAll(['title']).map((n) => n.title).sort()",
+      "return query(EARS.Entity.Document).pickAll(['title']).map((n) => n.title).sort()",
       '--data-dir',
       dir,
       '-o',
@@ -214,9 +214,9 @@ describe('apack db query', () => {
     const code = path.join(dir, 'query.js');
     fs.writeFileSync(
       code,
-      'return query(EARS.Entity.Note).pickAll().map(({ id, title }) => ({ id, title })).sort((a, b) => a.id.localeCompare(b.id))',
+      'return query(EARS.Entity.Document).pickAll().map(({ id, title }) => ({ id, title })).sort((a, b) => a.id.localeCompare(b.id))',
     );
-    const csv = path.join(dir, 'out', 'notes.csv');
+    const csv = path.join(dir, 'out', 'pages.csv');
     const { out, err } = await ok(['query', '--file', code, '--data-dir', dir, '--output', 'csv', '--out', csv]);
     expect(out).toBe('');
     expect(err).toContain(`Wrote ${csv}`);
@@ -225,9 +225,9 @@ describe('apack db query', () => {
 
   it("can't write, and changes nothing", async () => {
     const dir = await appDataDir();
-    const { error } = await run(['query', "write('Note-a').set('title', 'changed')", '--data-dir', dir]);
+    const { error } = await run(['query', "write('Document-a').set('title', 'changed')", '--data-dir', dir]);
     expect(error?.message).toBe('write is not defined');
-    const { out } = await ok(['query', "return getRow('Note-a')?.title", '--data-dir', dir]);
+    const { out } = await ok(['query', "return getRow('Document-a')?.title", '--data-dir', dir]);
     expect(out).toBe('Alpha');
   });
 
@@ -237,7 +237,7 @@ describe('apack db query', () => {
     const data = path.join(lmdb, 'data.mdb');
     fs.chmodSync(data, 0o444);
     try {
-      const { out } = await ok(['query', "return getRow('Note-a')?.title", '--data-dir', dir]);
+      const { out } = await ok(['query', "return getRow('Document-a')?.title", '--data-dir', dir]);
       expect(out).toBe('Alpha');
     } finally {
       fs.chmodSync(data, 0o644);
@@ -256,7 +256,7 @@ describe('apack db query', () => {
       } catch {
         writable = false;
       }
-      const result = await run(['query', "return getRow('Note-a')?.title", '--data-dir', dir]);
+      const result = await run(['query', "return getRow('Document-a')?.title", '--data-dir', dir]);
       if (writable) {
         // An elevated process may retain actual access despite the permission bits.
         expect(result.error).toBeUndefined();
@@ -275,7 +275,7 @@ describe('apack db query', () => {
   it('warns while an app runs on the data dir, and still reads', async () => {
     const dir = await appDataDir();
     holdLock(dir);
-    const { out, err } = await ok(['query', 'return getSchemaStats().entities.Note', '--data-dir', dir]);
+    const { out, err } = await ok(['query', 'return getSchemaStats().entities.Document', '--data-dir', dir]);
     expect(out).toBe('2');
     expect(err).toMatch(/Warning: apack is running on it/);
   });
@@ -307,7 +307,7 @@ describe('apack db query', () => {
           if (chunk.includes('held')) resolve();
         });
       });
-      const { out } = await ok(['query', "return getRow('Note-a')?.title", '--data-dir', dir]);
+      const { out } = await ok(['query', "return getRow('Document-a')?.title", '--data-dir', dir]);
       expect(out).toBe('Alpha');
     } finally {
       holder.stdin.end();
@@ -473,10 +473,10 @@ describe('naming the data dir', () => {
     try {
       expect(parseDbArgs(['--profile', 'production'], {}, 'usage').target.userDataDir).toBe(appDataDirFor('production'));
 
-      const { out, err } = await ok(['exec', "write('Note-a').set('title', 'Named')", '--data-dir', dir]);
+      const { out, err } = await ok(['exec', "write('Document-a').set('title', 'Named')", '--data-dir', dir]);
       expect(err).toContain(`Database: ${dir} (offline)`);
       expect(out).toBe('undefined');
-      expect((await ok(['query', "return getRow('Note-a')?.title", '--data-dir', dir])).out).toBe('Named');
+      expect((await ok(['query', "return getRow('Document-a')?.title", '--data-dir', dir])).out).toBe('Named');
     } finally {
       delete process.env.APACK_USER_DATA_DIR;
     }
@@ -529,13 +529,13 @@ describe('the lock a change holds', () => {
     const dir = await appDataDir();
     const held = holdDatabaseWriteLock(dir, 'apack db import');
     try {
-      const { error } = await run(['exec', "write('Note-a').set('title', 'Changed')", '--data-dir', dir]);
+      const { error } = await run(['exec', "write('Document-a').set('title', 'Changed')", '--data-dir', dir]);
       expect(error?.message).toContain(`apack db import (pid ${process.pid})`);
       expect(error?.message).toContain('try again');
     } finally {
       held.release();
     }
-    expect((await ok(['query', "return getRow('Note-a')?.title", '--data-dir', dir])).out).toBe('Alpha');
+    expect((await ok(['query', "return getRow('Document-a')?.title", '--data-dir', dir])).out).toBe('Alpha');
   });
 
   it('is not taken by a command that only reads', async () => {
@@ -596,14 +596,14 @@ describe('apack db exec', () => {
     const dir = await appDataDir();
     const { out } = await ok([
       'exec',
-      "write('Note-a').set('title', 'Changed'); return create(EARS.Entity.Note).set('title', 'New').id()",
+      "write('Document-a').set('title', 'Changed'); return create(EARS.Entity.Document).set('title', 'New').id()",
       '--data-dir',
       dir,
     ]);
-    expect(out).toMatch(/^Note-/);
+    expect(out).toMatch(/^Document-/);
     const titles = await ok([
       'query',
-      "return query(EARS.Entity.Note).pickAll(['title']).map((n) => n.title).sort()",
+      "return query(EARS.Entity.Document).pickAll(['title']).map((n) => n.title).sort()",
       '--data-dir',
       dir,
       '-o',
@@ -613,7 +613,7 @@ describe('apack db exec', () => {
   });
 
   describe('beside a running app', () => {
-    const titleIn = async (dir: string) => (await ok(['query', "return getRow('Note-a')?.title", '--data-dir', dir])).out;
+    const titleIn = async (dir: string) => (await ok(['query', "return getRow('Document-a')?.title", '--data-dir', dir])).out;
 
     /** An app on the data dir, as a tool finds one: what its API publishes */
     const runningApp = (dir: string) => {
@@ -689,12 +689,12 @@ describe('apack db exec', () => {
     it('refuses apack db exec while an app runs without a tool socket unless --allow-running-app is passed', async () => {
       const dir = await appDataDir();
       runningApp(dir);
-      const refused = await run(['exec', "write('Note-a').set('title', 'Direct')", '--data-dir', dir]);
+      const refused = await run(['exec', "write('Document-a').set('title', 'Direct')", '--data-dir', dir]);
       expect(refused.error?.message).toMatch(/exposes no local tool socket/);
       expect(refused.error?.message).toMatch(/--allow-running-app/);
       expect(await titleIn(dir)).toBe('Alpha');
 
-      const direct = await ok(['exec', "write('Note-a').set('title', 'Direct')", '--allow-running-app', '--data-dir', dir]);
+      const direct = await ok(['exec', "write('Document-a').set('title', 'Direct')", '--allow-running-app', '--data-dir', dir]);
       expect(direct.err).toMatch(/--allow-running-app/);
       expect(await titleIn(dir)).toBe('Direct');
     });
@@ -730,7 +730,7 @@ describe('apack db exec', () => {
       runningApp(open);
 
       const reads = path.join(open, 'reads.mjs');
-      fs.writeFileSync(reads, "export default ({ db }) => db.ears.getRow('Note-a')?.title;");
+      fs.writeFileSync(reads, "export default ({ db }) => db.ears.getRow('Document-a')?.title;");
       const refused = await run(['script', reads, '--data-dir', open]);
       expect(refused.error?.message).toMatch(/apack is running/);
       expect(refused.error?.message).toMatch(/--read-only/);
@@ -751,7 +751,7 @@ describe('apack db exec', () => {
           expect(error?.message).toContain(`uses ${reach} only with --admin`);
         }
         const check = path.join(dir, 'reads-direct.mjs');
-        fs.writeFileSync(check, "export default ({ db }) => db.ears.getRow('Note-a')?.title;");
+        fs.writeFileSync(check, "export default ({ db }) => db.ears.getRow('Document-a')?.title;");
         expect((await ok(['script', check, ...extra, '--data-dir', dir])).out).toBe('Alpha');
       }
 
@@ -776,7 +776,7 @@ describe('apack db exec', () => {
       const dir = await appDataDir();
       const elmdb = createRequire(createRequire(import.meta.url).resolve('@elmdb/ears/package.json')).resolve('elmdb');
       async function* lines() {
-        yield "write('Note-a').set('title', 'Before')\n";
+        yield "write('Document-a').set('title', 'Before')\n";
         await execFileWhileWorking(process.execPath, [
           '-e',
           [
@@ -787,7 +787,7 @@ describe('apack db exec', () => {
           ].join('\n'),
           _appDataPaths(dir).lmdb,
         ]);
-        yield "write('Note-a').set('title', 'After')\n";
+        yield "write('Document-a').set('title', 'After')\n";
         yield '.exit\n';
       }
       const err: string[] = [];
@@ -800,7 +800,7 @@ describe('apack db exec', () => {
       const dir = await appDataDir();
       const elmdb = createRequire(createRequire(import.meta.url).resolve('@elmdb/ears/package.json')).resolve('elmdb');
       async function* lines() {
-        yield "write('Note-a').set('title', 'Before')\n";
+        yield "write('Document-a').set('title', 'Before')\n";
         await execFileWhileWorking(process.execPath, [
           '-e',
           [
@@ -811,13 +811,13 @@ describe('apack db exec', () => {
           ].join('\n'),
           _appDataPaths(dir).lmdb,
         ]);
-        yield "create(EARS.Entity.Note, { title: 'After', content: '', completed: false, displayOrder: 0, hideCompletedChildren: false, icon: '', lastSeen: 0, noteType: 'document' })\n";
+        yield "create(EARS.Entity.Document, { title: 'After' })\n";
         yield '.exit\n';
       }
       const err: string[] = [];
       await dbRepl(['--write', '--data-dir', dir], { out: () => {}, err: (line) => err.push(line) }, Readable.from(lines()));
       expect(err.filter((line) => line.startsWith('Error:'))).toEqual([]);
-      expect((await ok(['query', "return query(EARS.Entity.Note).where('title', 'After').count()", '--data-dir', dir])).out).toBe('1');
+      expect((await ok(['query', "return query(EARS.Entity.Document).where('title', 'After').count()", '--data-dir', dir])).out).toBe('1');
     });
 
     it('still refuses to clear the settings under it, changing nothing', async () => {
@@ -831,9 +831,9 @@ describe('apack db exec', () => {
 
   it('keeps none of what the code wrote when it throws part way', async () => {
     const dir = await appDataDir();
-    const { error } = await run(['exec', "write('Note-a').set('title', 'Written'); throw new Error('boom')", '--data-dir', dir]);
+    const { error } = await run(['exec', "write('Document-a').set('title', 'Written'); throw new Error('boom')", '--data-dir', dir]);
     expect(error?.message).toMatch(/^Transaction failed: boom[\s\S]*Nothing it wrote was kept/);
-    const { out } = await ok(['query', "return getRow('Note-a')?.title", '--data-dir', dir]);
+    const { out } = await ok(['query', "return getRow('Document-a')?.title", '--data-dir', dir]);
     expect(out).toBe('Alpha');
   });
 });
@@ -843,7 +843,14 @@ describe('apack db repl', () => {
     const dir = await appDataDir();
     const out: string[] = [];
     const err: string[] = [];
-    const input = Readable.from(["return getRow('Note-a')?.title\n", "write('Note-a')\n", '\n', 'return 2\n', '.exit\n', 'return 3\n']);
+    const input = Readable.from([
+      "return getRow('Document-a')?.title\n",
+      "write('Document-a')\n",
+      '\n',
+      'return 2\n',
+      '.exit\n',
+      'return 3\n',
+    ]);
     await dbRepl(['--data-dir', dir], { out: (l) => out.push(l), err: (l) => err.push(l) }, input);
     expect(out).toEqual(['Alpha', '2']);
     expect(err).toContain('Error: write is not defined');
@@ -854,7 +861,7 @@ describe('apack db repl', () => {
     holdLock(dir);
     const out: string[] = [];
     const err: string[] = [];
-    const input = Readable.from(["return getRow('Note-a')?.title\n"]);
+    const input = Readable.from(["return getRow('Document-a')?.title\n"]);
     await dbRepl(['--data-dir', dir], { out: (l) => out.push(l), err: (l) => err.push(l) }, input);
     expect(out).toEqual(['Alpha']);
     expect(err.join('\n')).toMatch(/Warning: apack is running on it/);
@@ -863,8 +870,8 @@ describe('apack db repl', () => {
   it('saves the writes of a --write session', async () => {
     const dir = await appDataDir();
     const io = { out: () => {}, err: () => {} };
-    await dbRepl(['--data-dir', dir, '--write'], io, Readable.from(["write('Note-a').set('title', 'From the repl')\n"]));
-    const { out } = await ok(['query', "return getRow('Note-a')?.title", '--data-dir', dir]);
+    await dbRepl(['--data-dir', dir, '--write'], io, Readable.from(["write('Document-a').set('title', 'From the repl')\n"]));
+    const { out } = await ok(['query', "return getRow('Document-a')?.title", '--data-dir', dir]);
     expect(out).toBe('From the repl');
   });
 });
@@ -912,15 +919,15 @@ describe('apack db script', () => {
         "import * as os from 'node:os';",
         'export default async ({ db, EARS, args, log }: any) => {',
         '  log(`renaming on ${typeof os.hostname()}`);',
-        "  db.ears.write('Note-a').set('title', args[0]);",
-        '  return db.ears.query(EARS.Entity.Note).count();',
+        "  db.ears.write('Document-a').set('title', args[0]);",
+        '  return db.ears.query(EARS.Entity.Document).count();',
         '};',
       ].join('\n'),
     );
 
     const { out } = await ok(['script', file, '--data-dir', dir, '--', 'From a script']);
     expect(out.split('\n')).toEqual(['renaming on string', '2']);
-    expect((await ok(['query', "return getRow('Note-a')?.title", '--data-dir', dir])).out).toBe('From a script');
+    expect((await ok(['query', "return getRow('Document-a')?.title", '--data-dir', dir])).out).toBe('From a script');
   });
 
   it('runs a plain module too, and writes what it returns to a file', async () => {
@@ -928,7 +935,7 @@ describe('apack db script', () => {
     const file = writeScript(
       dir,
       'titles.mjs',
-      ['export default ({ db }) => db.ears.query("Note").ids().map((id) => ({ id, title: db.ears.getRow(id)?.title }));'].join('\n'),
+      ['export default ({ db }) => db.ears.query("Document").ids().map((id) => ({ id, title: db.ears.getRow(id)?.title }));'].join('\n'),
     );
     const out = path.join(dir, 'titles.json');
     await ok(['script', file, '--data-dir', dir, '-o', 'json', '--out', out]);
@@ -947,17 +954,17 @@ describe('apack db script', () => {
       'report.ts',
       [
         "import { titleOf } from './helper';",
-        'export default ({ db, args }: any) => ({ title: titleOf(db, args[0]), notes: db.ears.query("Note").count() });',
+        'export default ({ db, args }: any) => ({ title: titleOf(db, args[0]), pages: db.ears.query("Document").count() });',
       ].join('\n'),
     );
 
     // In this process vitest compiles the script; the CLI has to do it itself, so drive the binary
     const compiledDirs = () => fs.readdirSync(os.tmpdir()).filter((name) => name.startsWith('apack-db-script-'));
     const before = compiledDirs();
-    const run = await runCli([file, '--data-dir', dir, '-o', 'json', '--', 'Note-a']);
+    const run = await runCli([file, '--data-dir', dir, '-o', 'json', '--', 'Document-a']);
     expect(run.stderr).toContain(`Database: ${dir} (offline)`);
     expect(run.status, run.stderr).toBe(0);
-    expect(JSON.parse(run.stdout)).toEqual({ title: 'Alpha', notes: 2 });
+    expect(JSON.parse(run.stdout)).toEqual({ title: 'Alpha', pages: 2 });
     // Nothing is left behind: not beside the script, not in the temp dir it compiled to
     expect(fs.readdirSync(dir).filter((name) => name.endsWith('.mjs'))).toEqual([]);
     expect(compiledDirs()).toEqual(before);
@@ -978,7 +985,7 @@ describe('apack db script', () => {
       [
         "import { greet } from 'greet';",
         "import * as path from 'node:path';",
-        'export default ({ db }: any) => ({ greeting: greet(db.ears.getRow("Note-a")?.title), here: path.basename(import.meta.dirname) });',
+        'export default ({ db }: any) => ({ greeting: greet(db.ears.getRow("Document-a")?.title), here: path.basename(import.meta.dirname) });',
       ].join('\n'),
     );
     fs.chmodSync(scripts, 0o555);
@@ -1056,7 +1063,7 @@ describe('apack db script', () => {
         'export default async ({ db, log }) => {',
         "  log('first');",
         '  await new Promise((resolve) => setTimeout(resolve, 250));',
-        "  db.ears.write('Note-a').set('title', 'Written late');",
+        "  db.ears.write('Document-a').set('title', 'Written late');",
         "  log('second');",
         '  await new Promise((resolve) => setTimeout(resolve, 250));',
         "  return 'finished';",
@@ -1067,7 +1074,7 @@ describe('apack db script', () => {
     const run = await runCli([file, '--data-dir', dir]);
     expect(run.status, run.stderr).toBe(0);
     expect(run.stdout.trim().split('\n')).toEqual(['first', 'second', 'finished']);
-    expect((await ok(['query', "return getRow('Note-a')?.title", '--data-dir', dir])).out).toBe('Written late');
+    expect((await ok(['query', "return getRow('Document-a')?.title", '--data-dir', dir])).out).toBe('Written late');
   });
 
   it('waits for a script that asks the user something', async () => {
@@ -1079,10 +1086,10 @@ describe('apack db script', () => {
         "import * as readline from 'node:readline/promises';",
         'export default async ({ db, log }) => {',
         '  const lines = readline.createInterface({ input: process.stdin, output: process.stdout });',
-        "  const answer = await lines.question('Rename Note-a? (y/N) ');",
+        "  const answer = await lines.question('Rename Document-a? (y/N) ');",
         '  lines.close();',
         "  if (answer.trim().toLowerCase() !== 'y') return 'cancelled';",
-        "  db.ears.write('Note-a').set('title', 'Renamed');",
+        "  db.ears.write('Document-a').set('title', 'Renamed');",
         "  log('renamed');",
         "  return 'done';",
         '};',
@@ -1093,7 +1100,7 @@ describe('apack db script', () => {
     expect(run.status, run.stderr).toBe(0);
     expect(run.stdout).toContain('renamed');
     expect(run.stdout.trim().endsWith('done')).toBe(true);
-    expect((await ok(['query', "return getRow('Note-a')?.title", '--data-dir', dir])).out).toBe('Renamed');
+    expect((await ok(['query', "return getRow('Document-a')?.title", '--data-dir', dir])).out).toBe('Renamed');
   });
 
   it('fails, naming the script, when it throws or rejects, keeping what it printed first', async () => {
@@ -1139,10 +1146,10 @@ describe('apack db script', () => {
 
   it('writes by default, and only reads with --read-only, which works while an app runs', async () => {
     const dir = await appDataDir();
-    const write = writeScript(dir, 'write.ts', "export default ({ db }: any) => db.ears.write('Note-a').set('title', 'Changed');");
+    const write = writeScript(dir, 'write.ts', "export default ({ db }: any) => db.ears.write('Document-a').set('title', 'Changed');");
     publishApi(dir);
 
-    const read = writeScript(dir, 'read.ts', "export default ({ db }: any) => db.ears.getRow('Note-a')?.title;");
+    const read = writeScript(dir, 'read.ts', "export default ({ db }: any) => db.ears.getRow('Document-a')?.title;");
     const { out, err } = await ok(['script', read, '--data-dir', dir, '--read-only']);
     expect(out).toBe('Alpha');
     expect(err).toMatch(/Warning: apack is running on it/);
@@ -1155,44 +1162,44 @@ describe('apack db script', () => {
 describe('apack db inspect', () => {
   it("shows an entity's roles and relations, in the directions asked", async () => {
     const dir = await appDataDir();
-    const both = await ok(['inspect', 'Note-b', '--data-dir', dir, '--depth', '2']);
+    const both = await ok(['inspect', 'Document-b', '--data-dir', dir, '--depth', '2']);
     expect(both.out.split('\n')).toEqual([
-      '[Note] Note-b "Beta, "quoted""',
-      '  <- parent_of (1)',
-      '    [Note] Note-a "Alpha"',
+      '[Document] Document-b "Beta, "quoted""',
+      '  <- has_page (1)',
+      '    [Document] Document-a "Alpha"',
       '      roles: assistant_birth',
-      '      -> parent_of (1)',
-      '          [Note] Note-b',
+      '      -> has_page (1)',
+      '          [Document] Document-b',
     ]);
-    const deeper = await ok(['inspect', 'Note-b', '--data-dir', dir, '--depth', '3']);
-    expect(deeper.out.split('\n').at(-1)).toBe('        [Note] Note-b (shown above)');
-    const outgoing = await ok(['inspect', 'Note-b', '--data-dir', dir, '--outgoing']);
-    expect(outgoing.out).toBe('[Note] Note-b "Beta, "quoted""');
-    expect((await ok(['inspect', 'Note-x', '--data-dir', dir])).out).toBe('Not found: Note-x');
+    const deeper = await ok(['inspect', 'Document-b', '--data-dir', dir, '--depth', '3']);
+    expect(deeper.out.split('\n').at(-1)).toBe('        [Document] Document-b (shown above)');
+    const outgoing = await ok(['inspect', 'Document-b', '--data-dir', dir, '--outgoing']);
+    expect(outgoing.out).toBe('[Document] Document-b "Beta, "quoted""');
+    expect((await ok(['inspect', 'Document-x', '--data-dir', dir])).out).toBe('Not found: Document-x');
   });
 
   it('shows only incoming relations with --incoming, and only the first five of a crowded type', async () => {
     const dir = await appDataDir();
-    const incoming = await ok(['inspect', 'Note-a', '--data-dir', dir, '--incoming']);
-    // Note-a has one outgoing relation (parent_of Note-b) and no incoming one, so only its own line is left
-    expect(incoming.out).toBe('[Note] Note-a "Alpha"\n  roles: assistant_birth');
+    const incoming = await ok(['inspect', 'Document-a', '--data-dir', dir, '--incoming']);
+    // Document-a has one outgoing relation (has_page Document-b) and no incoming one, so only its own line is left
+    expect(incoming.out).toBe('[Document] Document-a "Alpha"\n  roles: assistant_birth');
 
     await write(dir, () => {
-      for (const n of [1, 2, 3, 4, 5, 6]) untypedCreate('Note', { id: id(`Note-many-${n}`) }).set('title', `Many ${n}`);
+      for (const n of [1, 2, 3, 4, 5, 6]) untypedCreate('Document', { id: id(`Document-many-${n}`) }).set('title', `Many ${n}`);
     });
-    const many = await ok(['inspect', '--type', 'Note', '--data-dir', dir]);
+    const many = await ok(['inspect', '--type', 'Document', '--data-dir', dir]);
     const lines = many.out.split('\n');
-    expect(lines[0]).toBe('8 Note entities, the first 5:');
-    expect(lines.filter((line) => line.startsWith('[Note] '))).toHaveLength(5);
+    expect(lines[0]).toBe('8 Document entities, the first 5:');
+    expect(lines.filter((line) => line.startsWith('[Document] '))).toHaveLength(5);
   });
 
   it('counts relations per entity type, or shows the first entities of one', async () => {
     const dir = await appDataDir();
     const stats = await ok(['inspect', '--data-dir', dir]);
-    expect(stats.out.split('\n')).toContainEqual(expect.stringMatching(/^Note\s+2\s+1\s+0\.5$/));
+    expect(stats.out.split('\n')).toContainEqual(expect.stringMatching(/^Document\s+2\s+1\s+0\.5$/));
     const byType = await ok(['inspect', '--type', 'Settings', '--data-dir', dir]);
     expect(byType.out.split('\n').slice(0, 2)).toEqual(['1 Settings entities', '[Settings] Settings-app "App"']);
-    expect((await run(['inspect', 'Note-a', '--type', 'Note', '--data-dir', dir])).error?.message).toMatch(/not both/);
+    expect((await run(['inspect', 'Document-a', '--type', 'Document', '--data-dir', dir])).error?.message).toMatch(/not both/);
     // A type no installed pack declares is a typo, not an empty result, as in export
     expect((await run(['inspect', '--type', 'Nope', '--data-dir', dir])).error?.message).toBe(
       'Not an entity type of the installed packs: Nope',
@@ -1206,12 +1213,12 @@ describe('apack db inspect', () => {
     fs.rmSync(paths.lmdb, { recursive: true });
     const database = openDatabase({ path: paths.lmdb });
     const { admin } = createEarsEngine({ database });
-    admin.bulkLoadAttr(id('Note-a'), 'title', 'Alpha');
-    admin.bulkLoadAttr(id('Note-b'), 'title', 'Beta');
-    admin.addRelation(id('Note-a'), 'parent_of', id('Note-b'));
+    admin.bulkLoadAttr(id('Document-a'), 'title', 'Alpha');
+    admin.bulkLoadAttr(id('Document-b'), 'title', 'Beta');
+    admin.addRelation(id('Document-a'), 'has_page', id('Document-b'));
     database.close();
     const stats = await ok(['inspect', '--data-dir', dir]);
-    expect(stats.out.split('\n')).toContainEqual(expect.stringMatching(/^Note\s+2\s+1\s+0\.5$/));
+    expect(stats.out.split('\n')).toContainEqual(expect.stringMatching(/^Document\s+2\s+1\s+0\.5$/));
   });
 });
 
@@ -1220,15 +1227,15 @@ describe('apack db export', () => {
     const dir = await appDataDir();
     const out = path.join(dir, 'export');
     await ok(['export', '--out', out, '--data-dir', dir]);
-    const notes = JSON.parse(fs.readFileSync(path.join(out, 'Note.json'), 'utf-8'));
-    expect(notes.map((n: { id: string }) => n.id).sort()).toEqual(['Note-a', 'Note-b']);
-    expect(notes.find((n: { id: string }) => n.id === 'Note-a')).toMatchObject({ title: 'Alpha', role: ['assistant_birth'] });
+    const pages = JSON.parse(fs.readFileSync(path.join(out, 'Document.json'), 'utf-8'));
+    expect(pages.map((n: { id: string }) => n.id).sort()).toEqual(['Document-a', 'Document-b']);
+    expect(pages.find((n: { id: string }) => n.id === 'Document-a')).toMatchObject({ title: 'Alpha', role: ['assistant_birth'] });
     expect(JSON.parse(fs.readFileSync(path.join(out, 'Relation.json'), 'utf-8'))).toEqual([
-      expect.objectContaining({ kind: 'parent_of', source: 'Note-a', target: 'Note-b' }),
+      expect.objectContaining({ kind: 'has_page', source: 'Document-a', target: 'Document-b' }),
     ]);
     expect(fs.existsSync(path.join(out, 'Flow.json'))).toBe(false);
     const summary = JSON.parse(fs.readFileSync(path.join(out, 'export.json'), 'utf-8'));
-    expect(summary).toMatchObject({ userDataDir: dir, format: 'json', counts: { Note: 2, Settings: 1, AppState: 1 }, relations: 1 });
+    expect(summary).toMatchObject({ userDataDir: dir, format: 'json', counts: { Document: 2, Settings: 1, AppState: 1 }, relations: 1 });
     expect(summary.counts).not.toHaveProperty('relations');
   });
 
@@ -1274,15 +1281,15 @@ describe('apack db clear-settings', () => {
     await ok(['clear-settings', '--force', '--data-dir', dir]);
 
     expect(JSON.parse((await rows()).out)).toEqual(before.filter((entity) => entity !== 'Settings-app'));
-    expect(JSON.parse((await ok(['query', 'return getRoles("Note-a")', '--data-dir', dir, '-o', 'json'])).out)).toEqual([
+    expect(JSON.parse((await ok(['query', 'return getRoles("Document-a")', '--data-dir', dir, '-o', 'json'])).out)).toEqual([
       'assistant_birth',
     ]);
     expect(
       JSON.parse(
-        (await ok(['query', 'return findRelations({ source: "Note-a" }).map((r) => r.target)', '--data-dir', dir, '-o', 'json'])).out,
+        (await ok(['query', 'return findRelations({ source: "Document-a" }).map((r) => r.target)', '--data-dir', dir, '-o', 'json'])).out,
       ),
-    ).toEqual(['Note-b']);
-    expect((await ok(['query', 'return getRow("Note-a")?.title', '--data-dir', dir])).out).toBe('Alpha');
+    ).toEqual(['Document-b']);
+    expect((await ok(['query', 'return getRow("Document-a")?.title', '--data-dir', dir])).out).toBe('Alpha');
   });
 
   it('refuses while an app runs on the data dir', async () => {
@@ -1342,15 +1349,15 @@ describe('apack db reset', () => {
     const dir = await appDataDir();
     const secretsFile = await withKey(dir);
     const { media } = _appDataPaths(dir);
-    fs.mkdirSync(path.join(media, 'Note-a'), { recursive: true });
-    fs.writeFileSync(path.join(media, 'Note-a', 'picture.png'), 'png');
+    fs.mkdirSync(path.join(media, 'Document-a'), { recursive: true });
+    fs.writeFileSync(path.join(media, 'Document-a', 'picture.png'), 'png');
     const dry = await ok(['reset', '--data-dir', dir]);
     expect(dry.out).toContain('Would delete the database');
-    expect(dry.out).toContain('  Note: 2');
+    expect(dry.out).toContain('  Document: 2');
     expect(dry.out).toMatch(/Would delete 1 stored API key\(s\)[\s\S]*Anthropic — Work/);
     expect(dry.out).toContain(`Would delete the run history (${_appDataPaths(dir).runHistory})`);
     expect(dry.out).toContain(`Would delete the pictures and files (${media})`);
-    expect(fs.existsSync(path.join(media, 'Note-a', 'picture.png'))).toBe(true);
+    expect(fs.existsSync(path.join(media, 'Document-a', 'picture.png'))).toBe(true);
     expect(dry.out).toContain('Dry run: nothing was changed');
     expect(JSON.parse(fs.readFileSync(secretsFile, 'utf-8')).secrets).toHaveLength(1);
 
@@ -1382,7 +1389,7 @@ describe('apack db reset', () => {
     const dir = await appDataDir();
     publishApi(dir);
     expect((await ok(['reset', '--force', '--data-dir', dir])).out).toContain('running apack starts over');
-    expect((await ok(['query', 'return query.withTrashed("Note").count()', '--data-dir', dir])).out).toBe('0');
+    expect((await ok(['query', 'return query.withTrashed("Document").count()', '--data-dir', dir])).out).toBe('0');
   });
 });
 
@@ -1390,8 +1397,8 @@ describe('apack db import', () => {
   const backupWith = async (title: string, options: { withRunHistory?: boolean } = {}) => {
     const source = await appDataDir();
     await write(source, () => {
-      untypedWrite(id('Note-a')).set('title', title);
-      untypedWrite(id('Note-b')).destroy();
+      untypedWrite(id('Document-a')).set('title', title);
+      untypedWrite(id('Document-b')).destroy();
     });
     return backupOf(source, { withMedia: true, ...options });
   };
@@ -1402,13 +1409,14 @@ describe('apack db import', () => {
     const dry = await ok(['import', backup, '--data-dir', dir]);
     expect(dry.out).toContain(`Backup: ${backup}`);
     expect(dry.out).toContain('  databases: lmdb, with media');
-    expect(dry.out).toMatch(/Would replace the current database, which holds:\n(.*\n)*  Note: 2/);
+    expect(dry.out).toMatch(/Would replace the current database, which holds:\n(.*\n)*  Document: 2/);
     expect(dry.out).toContain('Dry run: nothing was changed');
-    expect((await ok(['query', "return getRow('Note-a')?.title", '--data-dir', dir])).out).toBe('Alpha');
+    expect((await ok(['query', "return getRow('Document-a')?.title", '--data-dir', dir])).out).toBe('Alpha');
 
     await ok(['import', backup, '--force', '--data-dir', dir]);
     expect(
-      (await ok(['query', "return [getRow('Note-a')?.title, query.withTrashed('Note').count()]", '--data-dir', dir, '-o', 'json'])).out,
+      (await ok(['query', "return [getRow('Document-a')?.title, query.withTrashed('Document').count()]", '--data-dir', dir, '-o', 'json']))
+        .out,
     ).toBe(JSON.stringify(['From the backup', 1], null, 2));
     expect(fs.readFileSync(path.join(_appDataPaths(dir).media, 'image.png'), 'utf-8')).toBe('png');
   });
@@ -1435,7 +1443,7 @@ describe('apack db import', () => {
     const refused = await run(['import', backup, '--force', '--data-dir', dir]);
     expect(refused.error?.message).toMatch(/isn't a file this LMDB reads/);
     expect(refused.error?.message).toContain('(backup made by apack 0.3.14)');
-    expect((await ok(['query', "return getRow('Note-a')?.title", '--data-dir', dir])).out).toBe('Alpha');
+    expect((await ok(['query', "return getRow('Document-a')?.title", '--data-dir', dir])).out).toBe('Alpha');
   });
 
   // Every database the import would put in place, not only the main one: finding it afterwards would leave the
@@ -1453,7 +1461,7 @@ describe('apack db import', () => {
     expect(refused.error?.message).toMatch(/is a database, but not a run history/);
     // Nothing was put in place: the import says so for each database it replaces
     expect(refused.err).not.toContain('Imported ');
-    expect((await ok(['query', "return getRow('Note-a')?.title", '--data-dir', dir])).out).toBe('Alpha');
+    expect((await ok(['query', "return getRow('Document-a')?.title", '--data-dir', dir])).out).toBe('Alpha');
   });
 
   it('brings back the run history the backup holds', async () => {
@@ -1484,7 +1492,7 @@ describe('apack db import', () => {
     fs.writeFileSync(metadataFile, JSON.stringify({ ...metadata, storageFormats: { lmdb: 99 } }));
 
     await ok(['import', backup, '--force', '--data-dir', dir]);
-    expect((await ok(['query', "return getRow('Note-a')?.title", '--data-dir', dir])).out).toBe('From the backup');
+    expect((await ok(['query', "return getRow('Document-a')?.title", '--data-dir', dir])).out).toBe('From the backup');
   });
 
   it('restores a backup made before what wrote it was recorded', async () => {
@@ -1498,7 +1506,7 @@ describe('apack db import', () => {
     expect(listed.out).not.toContain('by apack');
     // The files' own stamp still answers for it
     await ok(['import', backup, '--force', '--data-dir', dir]);
-    expect((await ok(['query', "return getRow('Note-a')?.title", '--data-dir', dir])).out).toBe('From the old backup');
+    expect((await ok(['query', "return getRow('Document-a')?.title", '--data-dir', dir])).out).toBe('From the old backup');
   });
 
   it("keeps the backup's own progress lines off stdout, so only the command's output is there", async () => {
@@ -1522,7 +1530,7 @@ describe('apack db import', () => {
     fs.rmSync(path.join(missing, 'lmdb'), { recursive: true });
     expect((await run(['import', missing, '--force', '--data-dir', dir])).error?.message).toMatch(/lmdb folder is missing/);
 
-    expect((await ok(['query', "return getRow('Note-a')?.title", '--data-dir', dir])).out).toBe('Alpha');
+    expect((await ok(['query', "return getRow('Document-a')?.title", '--data-dir', dir])).out).toBe('Alpha');
   });
 
   it('says when the backup lists a store it holds nothing for, rather than dropping it quietly', async () => {
@@ -1536,7 +1544,7 @@ describe('apack db import', () => {
     expect(listed.out).toContain('lists runHistory but holds nothing for it, so what is here of it stays');
 
     await ok(['import', backup, '--force', '--data-dir', dir]);
-    expect((await ok(['query', "return getRow('Note-a')?.title", '--data-dir', dir])).out).toBe('From the backup');
+    expect((await ok(['query', "return getRow('Document-a')?.title", '--data-dir', dir])).out).toBe('From the backup');
     const history = runHistoryAt(_appDataPaths(dir).runHistory);
     expect(history.get('RunNode-1')).toMatchObject({ status: 'completed' });
     history.close();
@@ -1593,7 +1601,7 @@ describe('apack db import', () => {
       "The backup also holds searchIndex, which this apack doesn't have: it was made by a newer one, and importing it "
         + 'would replace your data with an incomplete copy. Run again with --skip-unknown to import it without those.',
     );
-    expect((await ok(['query', "return getRow('Note-a')?.title", '--data-dir', dir])).out).toBe('Alpha');
+    expect((await ok(['query', "return getRow('Document-a')?.title", '--data-dir', dir])).out).toBe('Alpha');
 
     // The dry run says what it would leave out
     expect((await ok(['import', backup, '--skip-unknown', '--data-dir', dir])).out).toContain(
@@ -1601,7 +1609,7 @@ describe('apack db import', () => {
     );
 
     await ok(['import', backup, '--force', '--skip-unknown', '--data-dir', dir]);
-    expect((await ok(['query', "return getRow('Note-a')?.title", '--data-dir', dir])).out).toBe('From the backup');
+    expect((await ok(['query', "return getRow('Document-a')?.title", '--data-dir', dir])).out).toBe('From the backup');
   });
 
   it('refuses while an app runs on the data dir', async () => {
@@ -1636,10 +1644,10 @@ describe('a data dir whose packs are gone', () => {
   it('answers a query that names an undeclared type with that type, not with everything', async () => {
     const { dir } = await withoutItsPack();
     const everything = await ok(['query', 'return query.all().ids().length', '--data-dir', dir]);
-    const notes = await ok(['query', 'return query(EARS.Entity.Note).ids().sort()', '--data-dir', dir, '-o', 'json']);
+    const pages = await ok(['query', 'return query(EARS.Entity.Document).ids().sort()', '--data-dir', dir, '-o', 'json']);
 
-    expect(JSON.parse(notes.out)).toEqual(['Note-a', 'Note-b']);
-    // The assertion only means something while the two differ: the bug answered a query for Notes with this
+    expect(JSON.parse(pages.out)).toEqual(['Document-a', 'Document-b']);
+    // The assertion only means something while the two differ: the bug answered a query for pages with this
     expect(Number(everything.out)).toBeGreaterThan(2);
   });
 
@@ -1647,7 +1655,7 @@ describe('a data dir whose packs are gone', () => {
     const { dir } = await withoutItsPack();
     const { err } = await ok(['query', 'return 1', '--data-dir', dir]);
 
-    expect(err).toContain('Note (2)');
+    expect(err).toContain('Document (2)');
     expect(err).toContain('no installed pack declares these entity types, which the data holds anyway');
     expect(err).toContain('name their pack with --schema-from before changing them');
   });
@@ -1665,7 +1673,14 @@ describe('a data dir whose packs are gone', () => {
 
   it('declares them again when --schema-from names the pack, and stops warning', async () => {
     const { dir, packDir } = await withoutItsPack();
-    const { out, err } = await ok(['query', 'return query(EARS.Entity.Note).ids().length', '--data-dir', dir, '--schema-from', packDir]);
+    const { out, err } = await ok([
+      'query',
+      'return query(EARS.Entity.Document).ids().length',
+      '--data-dir',
+      dir,
+      '--schema-from',
+      packDir,
+    ]);
 
     expect(out).toBe('2');
     expect(err).not.toContain('no installed pack declares');
@@ -1675,7 +1690,7 @@ describe('a data dir whose packs are gone', () => {
   // Declared wins, so a pack's name keeps the value it declared rather than the type it happens to be stored as
   it('lets a declared name keep its declared value', async () => {
     const { dir, packDir } = await withoutItsPack();
-    const { out } = await ok(['query', 'return EARS.Entity.Note', '--data-dir', dir, '--schema-from', packDir]);
-    expect(out).toBe('Note');
+    const { out } = await ok(['query', 'return EARS.Entity.Document', '--data-dir', dir, '--schema-from', packDir]);
+    expect(out).toBe('Document');
   });
 });

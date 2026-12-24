@@ -1,6 +1,4 @@
 // `services.repository` of the actions of `src/content/actions`. Goes with the last of them
-import { libraryCommands, libraryQueries } from '#features/library/be/repository/index.ts';
-import { noteCommands, noteQueries } from '#features/notes/be/repository/index.ts';
 import { terminalCommands, terminalQueries } from '#features/terminal/be/repository/index.ts';
 import { chatCommands, chatQueries, threadCommands, threadQueries } from '#features/threads/be/repository/index.ts';
 import { transact } from '#generated/ears.ts';
@@ -33,17 +31,5 @@ export const scriptRepositories = {
   },
   get terminalCommands() {
     return inUnits(terminalCommands);
-  },
-  get noteQueries() {
-    return noteQueries;
-  },
-  get noteCommands() {
-    return inUnits(noteCommands);
-  },
-  get libraryQueries() {
-    return libraryQueries;
-  },
-  get libraryCommands() {
-    return inUnits(libraryCommands);
   },
 };

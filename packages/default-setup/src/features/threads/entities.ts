@@ -207,8 +207,12 @@ export const Artifact = entity({
 export type Artifact = RowOf<typeof Artifact>;
 
 export const relations = {
+  /** A thread's messages, and from each of them back to its thread */
+  contains: relation(),
   has: relation(),
   relates_to: relation(),
+  /** A thread's own threads. They are a tree */
+  parent_of: relation({ acyclic: true }),
   forked_from: relation(),
   compacts: relation(),
   blocks: relation(),

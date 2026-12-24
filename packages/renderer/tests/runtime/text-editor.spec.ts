@@ -36,7 +36,6 @@ it('renders stored references with only the native host registered and refuses a
       blocks: () => [],
       dsl: () => [],
       events: () => [],
-      steps: () => [],
       subscribe: () => () => {},
     },
   });
@@ -85,37 +84,31 @@ async function openEditor(content = 'Draft') {
       blocks: () => [],
       dsl: () => [],
       events: () => [],
-      steps: () => [],
       subscribe: () => () => {},
     },
   });
   const root = document.createElement('div');
   document.body.appendChild(root);
   const updates = vi.fn();
-  const subDocuments = vi.fn();
   const props = reactive({
     mode: 'editor' as const,
     modelValue: content,
     entityId: 'first',
     'onUpdate:modelValue': updates,
-    'onSubDocumentLinkDeleted': subDocuments,
-    'onSubDocumentLinkRestored': subDocuments,
   });
   app = createApp({ render: () => h(TiptapEditor, { ...props, ref: 'input' }) });
   const mounted = app.mount(root);
   const exposed = () => mounted.$refs.input as InstanceType<typeof TiptapEditor>;
   await vi.waitFor(() => expect(exposed()?.editor).toBeDefined());
   await vi.waitFor(() => expect(exposed().editor?.isInitialized).toBe(true));
-  return { registry, root, props, updates, exposed, unsubscribed, subDocuments };
+  return { registry, root, props, updates, exposed, unsubscribed };
 }
 
 it('adopts changed extensions in an open editor without losing pending edits or selection', async () => {
-  const { registry, root, updates, exposed, subDocuments } = await openEditor();
+  const { registry, root, updates, exposed } = await openEditor();
   const first = exposed().editor!;
   first.commands.setTextSelection(3);
   first.commands.insertContent(' pending');
-  first.commands.insertContent({ type: 'subDocumentLink', attrs: { noteId: 'child-note', title: 'Child', icon: null } });
-  const subDocumentCount = subDocuments.mock.calls.length;
   first.view.focus();
   expect(first.isFocused).toBe(true);
   const document = first.getJSON();
@@ -154,7 +147,6 @@ it('adopts changed extensions in an open editor without losing pending edits or 
   expect(second.getJSON()).toEqual(document);
   expect(second.state.selection.toJSON()).toEqual(selection);
   await vi.waitFor(() => expect(window.document.activeElement).toBe(second.view.dom));
-  expect(subDocuments).toHaveBeenCalledTimes(subDocumentCount);
   expect(undoDepth(second.state)).toBe(0);
   expect(updates).toHaveBeenCalledTimes(updateCount);
   second.view.dom.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
@@ -172,7 +164,6 @@ it('adopts changed extensions in an open editor without losing pending edits or 
   expect(predicate).not.toHaveBeenCalled();
   expect(third.getJSON()).toEqual(document);
   expect(updates).toHaveBeenCalledTimes(updateCount);
-  expect(subDocuments).toHaveBeenCalledTimes(subDocumentCount);
 });
 
 it('retains unavailable document data, restores it on re-enable and accepts an explicit entity switch', async () => {
@@ -379,7 +370,6 @@ it('leaves Escape to the command popup instead of pausing the turn', async () =>
       blocks: () => [],
       dsl: () => [],
       events: () => [],
-      steps: () => [],
       subscribe: () => () => {},
     },
   });

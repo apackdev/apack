@@ -8,7 +8,6 @@ import type { CommandAsk, CommandScope } from '../framework/commands.ts';
 import type { HostLifecycleEvents } from '../framework/define-system.ts';
 import type { ProjectionDefinitions } from '../framework/projections.ts';
 import type { ReferenceSvgElement } from '../framework/reference-declaration.ts';
-import type { SdkEntityShapes } from '../types/sdk-entities.ts';
 import type { Entity, Relation } from './entity.ts';
 import type { Field, Held, Simplify } from './fields.ts';
 import type { IconName } from './icon.ts';
@@ -267,8 +266,8 @@ export function defineFeature<
   X extends Readonly<Record<string, unknown>> = {},
   Entry extends string = never,
 >(
-  // A settings page shows the feature's own settings, and a surface opens its own entities or the SDK's
-  definition: FeatureDefinition<E, S, V, C, M, X, Entry, keyof NoInfer<S> & string, (keyof NoInfer<E> | keyof SdkEntityShapes) & string>,
+  // A settings page shows the feature's own settings, and a surface opens its own entities
+  definition: FeatureDefinition<E, S, V, C, M, X, Entry, keyof NoInfer<S> & string, keyof NoInfer<E> & string>,
 ): Feature<E, S, V, C, M, X, Entry> {
   return { definition, file: definitionFile() };
 }

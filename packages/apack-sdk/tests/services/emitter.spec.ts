@@ -47,17 +47,17 @@ describe('services.emitter', () => {
     expect(
       sent(() => {
         createActionEmitter().broadcast('default-setup/threads', { type: 'SET_PHASE', phase: 'Edit' });
-        createActionEmitter().broadcast('host/application', { type: 'COMMANDS_UPDATED', commands: [] });
+        createActionEmitter().broadcast('host/application', { type: 'ONBOARDING_COMPLETE' });
       }),
     ).toEqual([
       { to: 'default-setup/threads', event: { type: 'SET_PHASE', phase: 'Edit' } },
-      { to: 'host/application', event: { type: 'COMMANDS_UPDATED', commands: [] } },
+      { to: 'host/application', event: { type: 'ONBOARDING_COMPLETE' } },
     ]);
   });
 
   // The host is a pack: its surfaces are named like any other's
   it("throws for a host surface's bare id, naming its ref", () => {
-    expect(() => createActionEmitter().broadcast('application', { type: 'COMMANDS_UPDATED', commands: [] })).toThrow(
+    expect(() => createActionEmitter().broadcast('application', { type: 'ONBOARDING_COMPLETE' })).toThrow(
       'No registered surface is named "application": actions name a surface "<packId>/<featureId>" — did you mean "host/application"?',
     );
   });

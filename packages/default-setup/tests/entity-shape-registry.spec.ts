@@ -2,7 +2,6 @@
 // row's type regresses to `any` or loses its declared field types.
 import { describe, expectTypeOf, it } from 'vitest';
 import type { BaseEntity, ShapeOf } from '@apackdev/sdk/ears';
-import type { SdkEntityShapes } from '@apackdev/sdk';
 import type { PackShapes } from '#generated/ears.ts';
 import type { Script } from '#features/scripts/entities.ts';
 import type { Message, Thread } from '#features/threads/entities.ts';
@@ -15,10 +14,8 @@ describe('PackShapes', () => {
     expectTypeOf<PackShapes['Script']>().toEqualTypeOf<Script>();
   });
 
-  it("includes the SDK's shapes, and no relation, which is no entity", () => {
-    expectTypeOf<PackShapes['Document']>().toEqualTypeOf<SdkEntityShapes['Document']>();
+  it('has no relation, which is no entity', () => {
     expectTypeOf<PackShapes>().not.toHaveProperty('Relation');
-    expectTypeOf<SdkEntityShapes>().not.toHaveProperty('Relation');
   });
 
   it('has no key for an undeclared entity', () => {

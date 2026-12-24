@@ -4,38 +4,39 @@ import { boundEars } from '@apackdev/sdk/ears';
 import { resetTestData, startTestRuntime } from '@apackdev/sdk/testing';
 import { shapeOf, type CodeRequest } from '../../../src/features/developer/data.ts';
 import { QueryTooLongError, runCode } from '../../../src/features/developer/be/console.ts';
+import { PAGES } from './pages.ts';
 
-startTestRuntime();
+startTestRuntime(PAGES);
 beforeEach(() => resetTestData());
 
 const query = (code: string, more: Partial<CodeRequest> = {}) => runCode({ kind: 'query', code, ...more });
 const transaction = (code: string) => runCode({ kind: 'transaction', code });
-const addFolder = (name: string) => boundEars().create('Collection', { name }).id();
+const addPage = (title: string) => boundEars().create('Document', { title }).id();
 
 describe('running code', () => {
   it('answers what a query returns, and how long it took', async () => {
-    addFolder('Main');
-    const { result, count, ms } = await query('return query(EARS.Entity.Collection).pick(["name"]).map((folder) => folder.name)');
+    addPage('Main');
+    const { result, count, ms } = await query("return query('Document').pick(['title']).map((page) => page.title)");
     expect({ result, count }).toEqual({ result: ['Main'], count: 1 });
     expect(ms).toBeGreaterThan(0);
   });
 
   it('lets a transaction write and a query only read', async () => {
-    const write = `return create(EARS.Entity.Collection, { name: 'New' }).id()`;
+    const write = "return create('Document', { title: 'New' }).id()";
     await expect(query(write)).rejects.toThrow('create is not defined');
     const { result } = await transaction(write);
-    expect(boundEars().query('Collection').ids()).toEqual([result]);
+    expect(boundEars().query('Document').ids()).toEqual([result]);
   });
 
   it('says that a query was put together and never asked, rather than showing an empty object', async () => {
-    await expect(query('return query(EARS.Entity.Collection).limit(3)')).rejects.toThrow('This query was not run.');
+    await expect(query("return query('Document').limit(3)")).rejects.toThrow('This query was not run.');
   });
 
   it('stops a query that would hold up the app for good', async () => {
     await expect(runCode({ kind: 'query', code: 'while (true) {}' }, 100)).rejects.toThrow(QueryTooLongError);
     // The engine still answers and takes writes
-    addFolder('After');
-    await expect(query('return query(EARS.Entity.Collection).count()')).resolves.toMatchObject({ result: 1 });
+    addPage('After');
+    await expect(query("return query('Document').count()")).resolves.toMatchObject({ result: 1 });
   });
 
   it('waits for a query that waits itself', async () => {
@@ -113,8 +114,8 @@ describe('how a result is shown', () => {
   });
 
   it('is how the database found the rows, for an explained query', async () => {
-    addFolder('Main');
-    const { result } = await query('return query(EARS.Entity.Collection).orderBy("name").explain()');
+    addPage('Main');
+    const { result } = await query("return query('Document').orderBy('title').explain()");
     expect(show(result)).toMatchObject({
       kind: 'explanation',
       found: 1,

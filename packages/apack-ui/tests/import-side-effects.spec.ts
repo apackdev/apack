@@ -10,9 +10,6 @@ import { population } from '@apackdev/sdk/testing/fe';
  * must not act when imported: no top-level statements that run code (listeners, registrations). Declarations, including
  * objects built from calls, are fine; `<script setup>` runs per component instance and isn't checked.
  */
-// Its subject is this package's own source, which is why it lives here now rather than in @apackdev/cli.
-// One level up, not a repo root: @apackdev/ui is a leaf package and importing @apackdev/host for a path
-// would be an upward dependency (`check:specifiers`, findUpwardImports).
 const UI_SRC = path.resolve(import.meta.dirname, '..', 'src');
 
 /**

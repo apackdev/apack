@@ -9,7 +9,6 @@ import { SCRIPT_NAMES, scriptText } from '../define/script-text.ts';
 import { outputSchema, paramsSchema, type ParamSchema, type ScriptDefinition } from '../define/script.ts';
 import type { StepDefinition } from '../define/step.ts';
 import type { FilePath } from '../define/source.ts';
-import { SDK_ROW_RULES } from '../types/sdk-entities.ts';
 import { inWords } from '../utils/shared.ts';
 import { manifestProblems } from './manifest-problems.ts';
 import { systemAnswers } from './system-takes.ts';
@@ -87,10 +86,7 @@ const asksOfTwo = ({ definition }: Pack): string[] =>
 function orderlessProjections({ definition }: Pack): string[] {
   const features = Object.entries(definition.features);
   const own = features.flatMap(([, { definition: feature }]) => Object.entries(feature.entities ?? {}));
-  const rules = new Map<string, RowRules>([
-    ...Object.entries(SDK_ROW_RULES),
-    ...own.map(([type, entity]) => [type, entity.rules] as const),
-  ]);
+  const rules = new Map<string, RowRules>(own.map(([type, entity]) => [type, entity.rules] as const));
   return features.flatMap(([id, { definition: feature }]) =>
     Object.entries(feature.projections ?? {}).flatMap(([name, { from }]) =>
       from

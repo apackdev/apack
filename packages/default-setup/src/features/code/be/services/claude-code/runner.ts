@@ -149,8 +149,8 @@ export function buildChildEnv(override?: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
 export async function execOnce(args: readonly string[], opts: ExecOnceOptions = {}): Promise<ExecOnceResult> {
   const cliPath = opts.cliPath ?? (await resolveForService('claude-code'));
   const timeoutMs = opts.timeoutMs ?? 30_000;
-  // The one clock here, and the caller's: a subcommand that asks a model waits on the network, which no reading
-  // of the child's CPU describes. Everything else about the child's life is `runProcess`'s
+  // The caller's clock, and the only one: the rest of its life is `runProcess`'s
+  // oxlint-disable-next-line apack/clock -- a model is asked over the network, and nothing of the process says whether it answers
   const deadline = AbortSignal.timeout(timeoutMs);
   const outcome = await runProcess(cliPath, args, {
     cwd: opts.cwd,

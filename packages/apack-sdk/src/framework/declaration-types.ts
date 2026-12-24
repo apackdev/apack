@@ -25,38 +25,8 @@ export interface PackChecksDeclaration {
   allow?: AllowablePackCheck[];
 }
 
-/**
- * Content keys compiled by the SDK's own compilers; they take a path, as a string or `{ path }`. Each writes
- * entities the SDK owns: `documents` a tree of Documents in Collections, and `commands` the same tree with
- * every Document a command list unless it says otherwise.
- */
-export const SPECIALTY_CONTENT_KEYS: readonly string[] = ['documents', 'commands'];
-
-/**
- * The content key the commands a manifest declares are compiled under.
- *
- * It is reserved rather than named by the pack, because the pack never writes the entry: declaring
- * `extensions.commands` is what creates it. A pack may not declare a source of this name — it would be
- * two entries wanting one compiled file — and it is not `commands`, which is the key a pack's own directory of
- * command documents compiles under, so a pack may declare both.
- */
-export const DECLARED_COMMANDS_KEY = 'declared-commands';
-
-/**
- * The content keys a manifest declares: its `content.sources`, plus the reserved one its
- * `extensions.commands` creates.
- *
- * **Every check that asks what a pack declared has to ask this**, because the shorthand declares an entry
- * the pack wrote no source for — the compiled index, the applier keys the runtime may carry, and the
- * installed layout each derived the answer separately, and a reserved key is invisible to all three
- * unless they share one.
- */
-export function declaredContentKeys(manifest: {
-  content?: { sources?: Record<string, unknown> };
-  extensions?: { commands?: unknown };
-}): string[] {
-  return [...Object.keys(manifest.content?.sources ?? {}), ...(manifest.extensions?.commands ? [DECLARED_COMMANDS_KEY] : [])];
-}
+/** Content keys compiled by the SDK's own compilers */
+export const SPECIALTY_CONTENT_KEYS: readonly string[] = [];
 
 /**
  * What an apply does about an item of this entry that the user has edited, and the line is whether editing
@@ -229,13 +199,7 @@ export interface PackBuildConfig {
   workers?: Record<string, string>;
 }
 
-export interface CommandsExtensionDeclaration {
-  list: Record<string, { placeholder: string }>;
-  onUserEdit?: ContentEditPolicy;
-}
-
 export interface PackExtensionsDeclaration extends FrontendDeclaration {
-  commands?: CommandsExtensionDeclaration;
   settings?: Record<string, SettingsDefinition>;
   help?: { path: string };
   artifacts?: Record<string, ArtifactDeclaration>;

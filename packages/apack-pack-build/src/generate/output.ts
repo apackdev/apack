@@ -58,7 +58,7 @@ const MODULE_EXTENSIONS = new Set([...SCRIPT_MODULE_EXTENSIONS, '.vue', '.json',
  * *has*, never the `.js` a build would emit for a `.ts` file. A pack is bundled rather than emitted as
  * individual modules, its tsconfig sets `allowImportingTsExtensions`, and every tool in its toolchain
  * resolves `.ts`: `tsc` and `vue-tsc` under `bundler` resolution, Vite, and esbuild. Its hand-written code
- * names `.ts` too, as the `@apackdev` packages' own source does (`check:specifiers`, `findJsSpecifiers`).
+ * names `.ts` too (the pack rule `own-modules`), as the `@apackdev` packages' own source does.
  */
 export function toImportPath(root: string, manifestPath: string): string {
   const normalized = manifestPath.split('\\').join('/');

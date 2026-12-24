@@ -6,20 +6,10 @@ import { describe, expect, it } from 'vitest';
 import { startApp, takeSystemErrors } from '@apackdev/testing/harness';
 
 describe('typed backend answer refusals', () => {
-  it('refuses invalid import payloads with kind "invalid" across notes, library and threads', async () => {
+  it('refuses what threads cannot read with kind "invalid"', async () => {
     const emptyDir = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-typed-refusals-'));
-    const app = await startApp({
-      systems: ['notes', 'library', 'threads'],
-    });
+    const app = await startApp({ systems: ['threads'] });
     try {
-      expect(await app.ask('notes', 'IMPORT_NOTES', { directory: emptyDir })).toMatchObject({
-        ok: false,
-        failure: { kind: 'invalid' },
-      });
-      expect(await app.ask('library', 'IMPORT_LIBRARY', { directory: emptyDir })).toMatchObject({
-        ok: false,
-        failure: { kind: 'invalid' },
-      });
       expect(await app.ask('threads', 'import', { directory: emptyDir })).toMatchObject({
         ok: false,
         failure: { kind: 'invalid' },

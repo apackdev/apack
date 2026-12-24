@@ -24,21 +24,21 @@ describe('Branded EntityId — phantom type parameter', () => {
   });
 
   it("a plain id is accepted where a tagged one is expected; another entity's id is not", () => {
-    const openNote = (id: IdOf<'Note'>) => id;
-    const plain = 'note-1' as IdOf;
-    openNote(plain);
-    // @ts-expect-error a Thread id where a Note id is expected
-    openNote('thread-1' as IdOf<'Thread'>);
+    const openPage = (id: IdOf<'Document'>) => id;
+    const plain = 'page-1' as IdOf;
+    openPage(plain);
+    // @ts-expect-error a Thread id where a Document id is expected
+    openPage('thread-1' as IdOf<'Thread'>);
     // @ts-expect-error a raw string isn't an id
-    openNote('note-1' as string);
+    openPage('page-1' as string);
   });
 
   it('tagged id collections accept plain ids in membership checks', () => {
-    const noteIds: IdOf<'Note'>[] = [];
-    const plain = 'note-1' as IdOf;
-    noteIds.includes(plain);
-    new Set(noteIds).has(plain);
-    new Map(noteIds.map((id) => [id, 1])).get(plain);
+    const pageIds: IdOf<'Document'>[] = [];
+    const plain = 'page-1' as IdOf;
+    pageIds.includes(plain);
+    new Set(pageIds).has(plain);
+    new Map(pageIds.map((id) => [id, 1])).get(plain);
   });
 });
 
@@ -93,12 +93,12 @@ describe('Branded EntityId — integration with QueryBuilder', () => {
   it('an id from a query types the next lookup without an explicit shape', () => {
     // Type-level only: never called, since the EARS runtime isn't initialized here
     const check = () => {
-      const first = query('Note').first();
-      if (first) expectTypeOf(query.ids(first).pickOne()).toEqualTypeOf<ShapeOf<PackShapes, 'Note'> | undefined>();
-      const row = query('Note').pickAll()[0];
-      if (row) expectTypeOf(row.id).toEqualTypeOf<IdOf<'Note'>>();
-      const picked = query('Note').pickOne(['title']);
-      if (picked) expectTypeOf(picked.id).toEqualTypeOf<IdOf<'Note'>>();
+      const first = query('Document').first();
+      if (first) expectTypeOf(query.ids(first).pickOne()).toEqualTypeOf<ShapeOf<PackShapes, 'Document'> | undefined>();
+      const row = query('Document').pickAll()[0];
+      if (row) expectTypeOf(row.id).toEqualTypeOf<IdOf<'Document'>>();
+      const picked = query('Document').pickOne(['title']);
+      if (picked) expectTypeOf(picked.id).toEqualTypeOf<IdOf<'Document'>>();
     };
     expectTypeOf(check).toBeFunction();
   });

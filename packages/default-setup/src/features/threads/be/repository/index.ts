@@ -668,8 +668,7 @@ function createBlocks(messageId: IdOf, blocks: readonly BlockConfig[]): StoredBl
 /**
  * Discards a message's blocks the way the message itself is being discarded.
  *
- * **EARS cascades nothing, so an owner's children are the owner's to discard** — the shape `flowRepository`'s
- * `deleteFlow` uses for its nodes and `collectionRepository` for a folder's children. Without this a deleted
+ * **EARS cascades nothing, so an owner's children are the owner's to discard.** Without this a deleted
  * message leaves rows no message reaches. `trash()` is the soft one reads skip, `destroy()` the hard one, and
  * which a block gets is whichever its message got.
  */

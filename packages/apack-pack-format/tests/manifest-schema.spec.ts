@@ -99,30 +99,20 @@ describe('parseManifest', () => {
     expect(FeatureEntrySchema.parse({ description: '  Write notes.  ' }).description).toBe('  Write notes.  ');
   });
 
-  it("rejects declaring the SDK's entities or relation kinds, by name or value, naming each", () => {
-    const pack = { id: 'test-pack', name: 'Test', version: '0.1.0' };
-    const errorsOf = (field: object) => messagesOf(parseManifest({ ...pack, ...field }));
-    expect(errorsOf({ data: { entities: { Document: {}, Memo: {} } } })).toEqual([
-      'apack.json "data.entities": "Document" is defined by the SDK and available to every pack: remove it',
-    ]);
-    expect(errorsOf({ data: { relations: { contains: {}, parent_of: {}, holds: {}, pinned: {} } } })).toEqual([
-      'apack.json "data.relations": "CONTAINS": "contains", "PARENT_OF": "parent_of" are defined by the SDK and available to every pack: remove them',
-    ]);
-    expect(errorsOf({ data: { relations: { holds: {} } } })).toEqual([]);
-    // A name only an object's prototype has isn't the SDK's: it is refused for its case alone
+  it('takes entities and relations by any name of the right case', () => {
+    const errorsOf = (field: object) => messagesOf(parseManifest({ id: 'test-pack', name: 'Test', version: '0.1.0', ...field }));
+    expect(errorsOf({ data: { entities: { Memo: {}, Document: {}, Settings: {} }, relations: { pinned: {}, contains: {} } } })).toEqual([]);
     expect(errorsOf({ data: { entities: { constructor: {}, toString: {} } } })).toEqual([
       'apack.json "data.entities.constructor": Must be a PascalCase entity wire name',
       'apack.json "data.entities.toString": Must be a PascalCase entity wire name',
     ]);
-    // Settings is not an SDK-reserved entity name
-    expect(errorsOf({ data: { entities: { Memo: {}, Note: {}, Settings: {} }, relations: { pinned: {} } } })).toEqual([]);
   });
 
   it("reports a reserved entity name beside the manifest's other errors, its dictionary's own included", () => {
     const errorsOf = (field: object) => messagesOf(parseManifest({ id: 'test-pack', name: 'Test', version: '0.1.0', ...field }));
-    expect(errorsOf({ data: { entities: { Document: {} } }, checks: { allow: ['nope'] } })).toEqual(
+    expect(errorsOf({ data: { entities: { Relation: {} } }, checks: { allow: ['nope'] } })).toEqual(
       expect.arrayContaining([
-        'apack.json "data.entities": "Document" is defined by the SDK and available to every pack: remove it',
+        expect.stringContaining('"Relation" is the engine\'s own'),
         expect.stringContaining('apack.json "checks.allow.0": Invalid option'),
       ]),
     );
@@ -154,11 +144,10 @@ describe('parseManifest', () => {
     // An entry is an object of known keys: neither a bare target nor a key it doesn't know
     expect(refused({ entities: { Memo: 'src/types.ts#Memo' } })).not.toBe('');
     expect(refused({ entities: { Memo: { shape: 'src/types.ts#Memo', prefix: 'MEM' } } })).not.toBe('');
-    // One entity per prefix, and the SDK's are taken
+    // One entity per prefix
     expect(refused({ entities: { Memo: { shortCode: 'MEM' }, Tag: { shortCode: 'MEM' } } })).toContain(
       'declared for both "Memo" and "Tag"',
     );
-    expect(refused({ entities: { Memo: { shortCode: 'DOC' } } })).toContain("the SDK's Document prefix");
   });
 
   it("refuses a text or vector index over the engine's fields, a model's size past elmdb's, and a field index named as one of them", () => {
@@ -341,12 +330,10 @@ describe('content.formats, content.sources and content.datasets', () => {
   const datasetErrors = (datasets: Record<string, unknown>, formats: Record<string, unknown> = { memos }) =>
     messagesOf(parseManifest({ ...pack, content: { formats, datasets } }));
 
-  it('accepts specialty paths, sources naming own or dependency formats, applier sources, and format sources with an applier', () => {
+  it('accepts sources naming own or dependency formats, applier sources, and format sources with an applier', () => {
     expect(
       errorsFor(
         {
-          documents: 'src/content/documents',
-          commands: { path: 'src/content/commands' },
           memos: { path: 'src/content/memos', format: 'memos' },
           tags: { path: 'src/content/tags.json', format: 'tags' },
           docs: { path: 'src/content/docs', format: 'docs' },
@@ -361,12 +348,6 @@ describe('content.formats, content.sources and content.datasets', () => {
         },
       ),
     ).toEqual([]);
-  });
-
-  it('rejects a path string for a key the SDK does not compile', () => {
-    expect(errorsFor({ library: 'src/content/library' })).toEqual([
-      expect.stringMatching(/"content\.sources\.library": Unknown content key "library"/),
-    ]);
   });
 
   it('rejects a source that is neither { path, format } (with or without an applier) nor { applier }', () => {
@@ -413,7 +394,7 @@ describe('content.formats, content.sources and content.datasets', () => {
 
   it("treats settings as a pack's own content key: a source, in any pack", () => {
     expect(errorsFor({ settings: 'src/content/default-settings.ts' })).toEqual([
-      expect.stringMatching(/"content\.sources\.settings": Unknown content key "settings": only documents, commands take a path/),
+      expect.stringMatching(/Content "settings" must be \{ "path", "format" \} or \{ "applier" \}/),
     ]);
     expect(errorsFor({ settings: { path: 'src/content/settings.json', format: 'memos', applier: 'src/content/settings.ts' } })).toEqual([]);
   });
@@ -424,30 +405,6 @@ describe('content.formats, content.sources and content.datasets', () => {
   it('refuses features[].earlySystem as the unknown key it now is, in any pack', () => {
     const features = { logs: { description: 'Inspect logs.', earlySystem: true, system: { entry: 'src/logs/system.ts' } } };
     expect(messagesOf(parseManifest({ ...pack, features }))).toEqual([expect.stringMatching(/features\.logs.*[Uu]nrecognized key/)]);
-  });
-
-  // The shorthand: names and placeholders in the manifest, desugared into ordinary content at build time.
-  // `list` is nested so `onUserEdit` has somewhere to sit that is not also a command name.
-  it('takes slash commands declared in the manifest, with an optional edit policy beside them', () => {
-    const commands = (value: unknown) => ({ ...pack, extensions: { commands: value } });
-
-    expect(messagesOf(parseManifest(commands({ list: { 'pr2md': { placeholder: 'PR number' } } })))).toEqual([]);
-    expect(messagesOf(parseManifest(commands({ onUserEdit: 'theirs', list: { 'pr2md': { placeholder: 'PR number' } } })))).toEqual([]);
-
-    expect(messagesOf(parseManifest(commands({ list: { 'PR2MD': { placeholder: 'x' } } })))).toEqual([
-      expect.stringMatching(/A command name must be a lowercase letter/),
-    ]);
-    expect(messagesOf(parseManifest(commands({ list: { 'pr2md': { placeholder: '' } } }))).length).toBeGreaterThan(0);
-    expect(messagesOf(parseManifest(commands({ list: { 'pr2md': { placeholder: 'x', extra: 1 } } }))).length).toBeGreaterThan(0);
-    expect(messagesOf(parseManifest(commands({ list: {} })))).toEqual([expect.stringMatching(/declares no command/)]);
-    expect(messagesOf(parseManifest(commands({ onUserEdit: 'theirs' }))).length).toBeGreaterThan(0);
-  });
-
-  // A pack used to name a function that served its slash commands. The app reads the stored documents
-  // itself now, so there is nothing to declare and the key is refused rather than quietly ignored.
-  it('refuses features[].getCommands as the unknown key it now is, in any pack', () => {
-    const features = { library: { description: 'Serves them.', getCommands: 'src/library/be/commands.ts#commands' } };
-    expect(messagesOf(parseManifest({ ...pack, features }))).toEqual([expect.stringMatching(/features\.library.*[Uu]nrecognized key/)]);
   });
 
   // Which surface opens first is an annotation on the surface, not a feature id at the root: an id there
@@ -470,12 +427,6 @@ describe('content.formats, content.sources and content.datasets', () => {
   it('has no root defaultSurface to name a feature that may not exist', () => {
     expect(messagesOf(parseManifest({ ...pack, defaultSurface: 'threads' }))).toEqual([
       expect.stringMatching(/Unrecognized key.*defaultSurface/),
-    ]);
-  });
-
-  it('rejects anything but a path on a specialty key', () => {
-    expect(errorsFor({ commands: { path: 'src/content/commands', format: 'memos' } })).toEqual([
-      expect.stringMatching(/"commands" is compiled by the SDK/),
     ]);
   });
 

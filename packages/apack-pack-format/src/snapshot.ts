@@ -1,5 +1,4 @@
 import { _entityDestinationsProblem, _eventContractsProblem, dslDefinitionsProblem } from '@apackdev/sdk/framework';
-import { SDK_ENTITIES } from '@apackdev/sdk/types';
 import { z } from 'zod';
 import { declarationRecord } from './declaration-record.ts';
 import { ManifestSchema, _EventContractsSchema } from './declaration-schema.ts';
@@ -120,7 +119,7 @@ function parseSnapshotData<T extends PackDependencySnapshot>(
   const destinationProblem = _entityDestinationsProblem(
     snapshot.entityDestinations,
     snapshot.manifest.features,
-    new Set([...Object.values(SDK_ENTITIES), ...Object.keys(snapshot.types.entities)]),
+    new Set(Object.keys(snapshot.types.entities)),
   );
   if (destinationProblem)
     return packValidation([

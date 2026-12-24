@@ -1,6 +1,6 @@
 # Content
 
-Content sources `apack pack build` compiles to JSON, as `content` in `pack.ts` describes them. `writers/` holds the content writer for Note; Documents and Collections are the SDK's, compiled and written by its `commands` key. Actions and prompts run in a sandboxed scope at runtime: no module system, their function bodies are extracted (with inlined helpers). Flows compile to Flow/Node graphs.
+Content sources `apack pack build` compiles to JSON, as `content` in `pack.ts` describes them, and the pages the pack ships. Actions and prompts run in a sandboxed scope at runtime: no module system, their function bodies are extracted (with inlined helpers). Flows compile to Flow/Node graphs.
 
 ## Actions
 
@@ -37,33 +37,22 @@ Onboarding, versions and content hashes belong to the host's `AppState`, not pre
 navigation visibility is declared in its surface (`defaultVisible`); user visibility choices
 also belong to `AppState`. A feature with only navigation visibility needs no settings definition.
 
-## Notes
+## Pages
 
-Markdown under `notes/` (the welcome note), compiled with the `notes` format (`markdown-tree`, entity `Note`) and written through `writers/notes.ts`. Frontmatter (YAML): `title` (default: the file name, dashes as spaces), `type` (`document` | `tasklist` | `task`), `icon`, `favorite`, `hideCompletedChildren`, `completed`. A directory is a parent note, its `index.md` giving the parent's frontmatter and content.
+`pages/` holds the pages the pack ships (`documents` in `pack.ts`): one Markdown file for each, with front matter as an exported page has it, `title`, `icon`, `tags`, `type` and the rest (`features/pages/codec.ts`). A folder holds what is under the page beside it that has its name. The build carries the folder along as it is, and the Pages feature writes them (`features/pages/pack-pages.ts`) at every start and whenever a pack changes. A page keeps its place and its id as long as its file keeps its name.
 
-## Documents
+It holds a hash of what it wrote for each page. A page that is still as it was written follows its file; one the user changed is theirs, and its menu puts it back; one the user deleted stays deleted until the pack's pages are brought back in Settings, on the pack's own page. A page whose file is gone goes too, unless the user changed it.
 
-This pack ships no documents but its commands. Documents are the SDK's: a pack's go under the SDK's `documents` key, which compiles a directory of markdown into Collections and Documents and writes them with nothing of this pack's (`packages/apack-pack-build/src/compilers/documents.ts`).
-
-## Content writers
-
-`writers/notes.ts` (`noteWriter`) is a `ContentWriter` from `@apackdev/sdk/content`, registered through `contentWriters` in `pack.ts`. An entity type's writers come from the pack that declares it, so Document's and Collection's are the SDK's (`sdkContentWriters`). Collection sets `container: true`, so a folder one pack wrote is written into by other packs, not copied; both document `find`s match a name within `parentId`. Every member is optional; without one the format applier does it directly:
-
-- `find(record, ctx)` — the existing row for a record (`{ id, contentHash }`), replacing the entry's `identity` match. The applier first looks up the row by its content key and only falls back to `find` for rows no apply has claimed
-- `create(record, ctx)` — creates the row, returns its id (call the feature's repository commands, so written entities match app-created ones)
-- `update(id, record, ctx)` — writes the record's fields, and resets `ctx.clearedFields` to what `create` gives a record that doesn't set them
-- `remove(id)` — deletes a row whose media copy or stamping failed after `create`
-
-`ContentWriteContext` is `{ parentId?, index, clearedFields }`: the parent entity for tree children, the record's position among its siblings, and on update the fields the last apply set that the record no longer does (empty for `find` and `create`, and empty for an item the apply has no record of). The writer stamps `contentHash` and `contentKey` itself after `create`/`update` and records a hash per field in the pack's applied content, so hooks needn't store any of it.
+A page of type `command` is a slash command: its title is what is typed, its text what is sent. Without a text it only names a command, which a flow carries out by its `user.command`.
 
 ## Re-applying
 
-Written entities keep their item's `contentHash` and `contentKey`, and the app records a hash per part of what each apply wrote in the pack's applied content. A later apply writes an item only when the hash changed and every part still holds what we wrote; it leaves an edited item alone and names the parts that differ, leaves an entity with no stored hash (the user's) alone, and adopts one we wrote but have no parts for. An update resets the fields the last apply set that the item no longer sets (the Note hooks reset them to a new note's values); fields no apply set, like a user's favorite, stay. Entities are found by `contentKey`: `<packId>:<entry key>/<item identity>`, with each tree child's identity appended to its parent's key, so a renamed entity is not written again. A flow's parts are its own fields, one per node and one for its wiring. Flow and node ids come from the flow's name, so a flow whose name another pack's flow has (or whose ids a user's flow has) is not written and the apply reports it. Content this pack stops shipping is removed, unless the user has edited it. `keep-existing` skips what exists, `wipe-and-replace` first removes every entity of the entry's types, the user's and other packs' included. `packages/apack-sdk/CLAUDE.md` ("Content engine") has the merge.
+Written entities keep their item's `contentHash` and `contentKey`, and the app records a hash per part of what each apply wrote in the pack's applied content. A later apply writes an item only when the hash changed and every part still holds what we wrote; it leaves an edited item alone and names the parts that differ, leaves an entity with no stored hash (the user's) alone, and adopts one we wrote but have no parts for. An update resets the fields the last apply set that the item no longer sets; fields no apply set stay. Entities are found by `contentKey`: `<packId>:<entry key>/<item identity>`, so a renamed entity is not written again. A flow's parts are its own fields, one per node and one for its wiring. Flow and node ids come from the flow's name, so a flow whose name another pack's flow has (or whose ids a user's flow has) is not written and the apply reports it. Content this pack stops shipping is removed, unless the user has edited it. `keep-existing` skips what exists, `wipe-and-replace` first removes every entity of the entry's types, the user's and other packs' included. `packages/apack-sdk/CLAUDE.md` ("Content engine") has the merge.
 
 ## Commands
 
-Slash commands (`/name` in chat) are content, in `commands/internal/` (`chat.md`, `claude-code.md`, `codex.md`, which the directory nests in an `internal` Library folder), compiled by the SDK's `commands` key, which defaults each one to `documentType: 'commands'` — so a file here need not declare it, a file that declares another type is what it says, and a document under a `documents` key declaring `type: commands` is served as one too. A `<!-- section:field -->` block of `**name**: placeholder` lines is the whole of one. One source, so there is nothing to merge; a name two documents define keeps the first. The app serves the list from whatever command documents are in the database, so a user can edit any of them from the Library, and it publishes the list to every window. To add one:
+What a message in the chat can begin with for this pack's flows to carry out is a list in code, `features/threads/fe/chat/commands.ts`. To add one:
 
 1. Create the action (its `category` only groups it in the Actions UI)
 2. Add an `on("user.command", ...)` branch in a flow (`command-listener-flow.ts` for standalone, the Claude Code and Codex flows for `cc-*`/`cdx-*`)
-3. Add `**name**: placeholder` to the matching file under `commands/internal/` — `chat.md` for the app's own, `claude-code.md` or `codex.md` for a CLI's
+3. Add its name to the list, with what is typed after it

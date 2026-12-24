@@ -107,7 +107,7 @@ describe('snapshot data reader', () => {
     expect(parseSnapshot(data).status).toBe('invalid');
   });
 
-  it('checks entity grammar and SDK ownership before decoding original record keys', () => {
+  it('checks entity grammar before decoding original record keys', () => {
     const data = snapshot();
     data.manifest.data = { entities: { Memo: {} } };
     data.declarationRevision = _declarationRevision(data.manifest);
@@ -117,11 +117,8 @@ describe('snapshot data reader', () => {
     expect(parseSnapshot(data).diagnostics.some((issue) => issue.message.includes('PascalCase entity wire name'))).toBe(true);
     data.manifest.data.entities = { Memo: { shape: 'src/types.ts#' } };
     expect(parseSnapshot(data).diagnostics.some((issue) => issue.message.includes('path#exportName'))).toBe(true);
-    data.manifest.data.entities = { Document: {} };
-    expect(parseSnapshot(data).diagnostics.some((issue) => issue.message.includes('defined by the SDK'))).toBe(true);
-    delete data.manifest.data;
-    data.manifest.data = { relations: { contains: {} } };
-    expect(parseSnapshot(data).diagnostics.some((issue) => issue.path.join('.') === 'manifest.data.relations')).toBe(true);
+    data.manifest.data = { relations: { Contains: {} } };
+    expect(parseSnapshot(data).diagnostics.some((issue) => issue.path.join('.').startsWith('manifest.data.relations'))).toBe(true);
   });
 
   it.each([
@@ -201,8 +198,8 @@ describe('compiled entity destinations', () => {
   it('accepts known entities only at an own declared surface feature', () => {
     const data = snapshot();
     data.manifest.features = { notes: { description: 'Opens notes', surface: { label: 'Notes', state: 'src/notes.ts' } } };
-    data.types.entities = { Note: 'Note' };
-    data.entityDestinations = { Note: 'notes', Document: 'notes' };
+    data.types.entities = { Note: 'Note', Page: 'Page' };
+    data.entityDestinations = { Note: 'notes', Page: 'notes' };
     data.eventContracts = { notes: { surface: { receives: [] } } };
     data.declarationRevision = _declarationRevision(data.manifest);
     expect(parseSnapshot(data).snapshot?.entityDestinations).toEqual(data.entityDestinations);

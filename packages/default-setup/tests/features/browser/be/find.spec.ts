@@ -46,7 +46,8 @@ it('has a page that never said its title by its address', async () => {
 });
 
 it('has nothing before something is typed: what was looked at last is nobody else’s to see', async () => {
-  const { titles } = await start();
+  const { run, titles } = await start();
+  await run('bookmark', { url: 'https://kept.example/', title: 'Kept', icon: '' });
   visited('https://quiet.example/page');
   expect(await titles('  ')).toEqual([]);
 });

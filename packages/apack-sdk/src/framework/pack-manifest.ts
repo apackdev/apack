@@ -87,7 +87,7 @@ export interface FeatureManifest {
 /** One kind of content the pack ships compiled, and what the app does with each item of it */
 export interface ContentManifest {
   readonly onUserEdit?: ContentEditPolicy;
-  /** The entities its items become and what says which row an item is, for all but the SDK's own kinds of content */
+  /** The entities its items become, and what says which row an item is */
   readonly entities?: readonly string[];
   readonly identity?: readonly string[];
   /** The relation that nests one item in another */

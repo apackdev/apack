@@ -9,7 +9,7 @@ import { bundleExternals } from '../_support/pack-builds';
 import { packagesBuiltOrRefuse, REPO_ROOT } from '@apackdev/host/build/packages-built';
 
 // A pack resolves the packages' built dist
-packagesBuiltOrRefuse('npm run packages:ensure');
+await packagesBuiltOrRefuse();
 
 const tmpDirs: string[] = [];
 
@@ -80,7 +80,7 @@ describe('bundlePackFE host binding guard', () => {
   it('bundles @apackdev/ui with build.bundleUi and still leaves the shared SDK modules it imports to the host', async () => {
     const { packDir, bundle } = makePack(
       `import { createEditorClickHandler } from '@apackdev/ui/components/tiptap/composables/createEditorClickHandler';\n`
-        + `export const handler = createEditorClickHandler({ noteLinkClick() {}, imageClick() {} });\n`,
+        + `export const handler = createEditorClickHandler({ imageClick() {} });\n`,
       { bundleUi: true },
     );
 

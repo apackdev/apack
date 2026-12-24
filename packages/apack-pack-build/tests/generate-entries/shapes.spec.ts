@@ -87,22 +87,13 @@ describe('generated entity shapes', () => {
     const ears = files['src/__generated__/ears.ts'];
     expect(ears).toContain("import type { ItemEntity as __shape_Memo } from '../features/memos/be/types.ts';");
     expect(ears).toContain("'Memo': __shape_Memo;");
-    expect(ears).toContain(
-      "export type PackShapes = Omit<SdkEntityShapes & OwnEntityShapes & __dep_base_pack_PackEntityShapes, 'Node'> & {",
-    );
+    expect(ears).toContain('export type PackShapes = OwnEntityShapes & __dep_base_pack_PackEntityShapes;');
   });
 
   it('fails when a declared shape type is not exported', async () => {
     write('src/types.ts', 'interface ItemEntity { text: string }\n');
     await expect(generate({ data: { entities: { Memo: { shape: 'src/types.ts#ItemEntity' } } } })).rejects.toThrow(
       'Entity shape "Memo": src/types.ts doesn\'t export a type named "ItemEntity"',
-    );
-  });
-
-  it("fails when a pack redeclares the SDK's Document shape", async () => {
-    write('src/types.ts', 'export interface MyDocument { x: string }\n');
-    await expect(generate({ data: { entities: { Document: { shape: 'src/types.ts#MyDocument' } } } })).rejects.toThrow(
-      'is defined by the SDK',
     );
   });
 
@@ -269,7 +260,7 @@ describe('service name collisions', () => {
   it('fails when two dependencies declare the same service name', async () => {
     await expect(
       generate(
-        { features: [system('brain')] },
+        { features: [system('runner')] },
         {
           'base-pack': dependency({ id: 'base-pack', features: [withService('a', 'db')] }),
           'other-pack': dependency({ id: 'other-pack', features: [withService('b', 'db')] }),
@@ -292,7 +283,7 @@ describe('service name collisions', () => {
   it("covers pack-level services, not only a feature's", async () => {
     await expect(
       generate(
-        { features: [system('brain')] },
+        { features: [system('runner')] },
         {
           'base-pack': dependency({ id: 'base-pack', services: { db: 'src/x.ts#svc' } }),
           'other-pack': dependency({ id: 'other-pack', features: [withService('b', 'db')] }),
@@ -304,7 +295,7 @@ describe('service name collisions', () => {
   it('accepts distinct names across dependencies', async () => {
     await expect(
       generate(
-        { features: [system('brain')] },
+        { features: [system('runner')] },
         {
           'base-pack': dependency({ id: 'base-pack', features: [withService('a', 'db')] }),
           'other-pack': dependency({ id: 'other-pack', features: [withService('b', 'cache')] }),

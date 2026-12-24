@@ -86,11 +86,6 @@
       "types": "./dist/components/tiptap/composables/useExtensionState.d.ts",
       "default": "./dist/components/tiptap/composables/useExtensionState.js"
     },
-    "./components/tiptap/composables/useSubDocumentTracking": {
-      "@apackdev/source": "./src/components/tiptap/composables/useSubDocumentTracking.ts",
-      "types": "./dist/components/tiptap/composables/useSubDocumentTracking.d.ts",
-      "default": "./dist/components/tiptap/composables/useSubDocumentTracking.js"
-    },
     "./components/tiptap/editor-config": {
       "@apackdev/source": "./src/components/tiptap/editor-config.ts",
       "types": "./dist/components/tiptap/editor-config.d.ts",
@@ -166,11 +161,6 @@
       "types": "./dist/components/tiptap/extensions/search.d.ts",
       "default": "./dist/components/tiptap/extensions/search.js"
     },
-    "./components/tiptap/extensions/sub-document-link": {
-      "@apackdev/source": "./src/components/tiptap/extensions/sub-document-link.ts",
-      "types": "./dist/components/tiptap/extensions/sub-document-link.d.ts",
-      "default": "./dist/components/tiptap/extensions/sub-document-link.js"
-    },
     "./components/tiptap/place-after": {
       "@apackdev/source": "./src/components/tiptap/place-after.ts",
       "types": "./dist/components/tiptap/place-after.d.ts",
@@ -230,11 +220,6 @@
       "@apackdev/source": "./src/design/ActionRow.ts",
       "types": "./dist/design/ActionRow.d.ts",
       "default": "./dist/design/ActionRow.js"
-    },
-    "./design/Autocomplete": {
-      "@apackdev/source": "./src/design/Autocomplete.ts",
-      "types": "./dist/design/Autocomplete.d.ts",
-      "default": "./dist/design/Autocomplete.js"
     },
     "./design/Badge": {
       "@apackdev/source": "./src/design/Badge.ts",
@@ -335,11 +320,6 @@
       "@apackdev/source": "./src/design/Menu.ts",
       "types": "./dist/design/Menu.d.ts",
       "default": "./dist/design/Menu.js"
-    },
-    "./design/NameSaveHeader": {
-      "@apackdev/source": "./src/design/NameSaveHeader.ts",
-      "types": "./dist/design/NameSaveHeader.d.ts",
-      "default": "./dist/design/NameSaveHeader.js"
     },
     "./design/NumberField": {
       "@apackdev/source": "./src/design/NumberField.ts",

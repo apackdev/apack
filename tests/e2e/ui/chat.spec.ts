@@ -7,6 +7,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import type { Page } from '@playwright/test';
 import { test as base, expect, type AppDriver } from '@apackdev/testing';
+import { PAGES } from '../pages-window.ts';
 import { installFakeAgents, type FakeAgents } from '../../../packages/default-setup/tests/_support/fake-agents/install.ts';
 
 const AGENTS = ['Claude Code', 'Codex'] as const;
@@ -133,6 +134,21 @@ for (const agent of AGENTS) {
       await chat.send('say Here again');
       await expect(chat.replies.getByText('Here again')).toBeVisible();
       await expect(chat.replies.getByText('Never said')).toHaveCount(0);
+    });
+
+    test('is told what a slash command of the user says', async ({ app, chat, appPage }) => {
+      const page = { title: `greet ${agent}`, type: 'command', content: 'say Good day to $ARGUMENTS' };
+      expect(await app.ask(PAGES, 'add', { page })).toMatchObject({ ok: true });
+      await chat.start(agent);
+      const field = chat.composer.locator('.ProseMirror');
+      await field.click();
+      await field.pressSequentially('/greet-');
+      const offered = appPage.getByRole('option', { name: `/${page.title.replaceAll(' ', '-')}`, exact: true });
+      await expect(offered).toBeVisible();
+      await offered.click();
+      await field.pressSequentially('everybody');
+      await field.press('Enter');
+      await expect(chat.replies.getByText('Good day to everybody')).toBeVisible();
     });
 
     test('answers a message sent while flows are paused', async ({ app, chat }) => {

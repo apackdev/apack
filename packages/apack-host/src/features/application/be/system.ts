@@ -3,8 +3,6 @@
 // application actor is its surface.
 import type { IncomingOnlyEventsOf } from '@apackdev/sdk/events';
 import type { HostLifecycleEvents, StateMatchesContract } from '@apackdev/sdk/framework';
-import { commandsFromDocuments } from '@apackdev/sdk/commands';
-import { documentRepository } from '@apackdev/sdk/repositories';
 import { splitRef } from '@apackdev/sdk/ids';
 import { appState } from '../../../app-state/index.ts';
 import type { PackRegistry } from '../../../packs/registry.ts';
@@ -19,50 +17,11 @@ export function surfaceVisibility(registry: Pick<PackRegistry, 'surfaceDefaults'
 type ApplicationEvent = IncomingOnlyEventsOf<Contract> | Extract<HostLifecycleEvents, { type: 'SEND_STATE' }>;
 
 /**
- * The host `application` system over the packs in `registry`. It records the user's choices, sends the
- * application surface the visibility again when a choice or a pack's defaults change, and watches stored command
- * documents for changes.
+ * The host `application` system over the packs in `registry`. It records the user's choices, and sends the application
+ * surface the visibility again when a choice or a pack's defaults change.
  */
 export function createApplicationSystem(registry: Pick<PackRegistry, 'surfaceDefaults'>) {
   return hostState<{}, ApplicationEvent, {}>()({
-    /**
-     * Follows the stored commands, and sends them on when they actually differ.
-     *
-     * The repository announces every document write without saying what changed, because what changed is the
-     * subscriber's to work out — and most document writes touch no command. So this compares the derived list,
-     * which is the one place that comparison is made: the serialized form is what "the same commands" means.
-     *
-     * This is why no pack has to announce anything. An editor writes a document through the repository and the
-     * app notices; a second editor would need no wiring at all.
-     */
-    setup: ({ raise }) => {
-      let last = JSON.stringify(commandsFromDocuments());
-      let comparing = false;
-      let disposed = false;
-      /**
-       * **Once per burst, not once per write.** Applying a pack's content writes every document in one
-       * synchronous run, and each write announces, so comparing on each would publish the list half-built as
-       * many times as there are documents. Deferring to a microtask coalesces a synchronous run into one
-       * comparison, and the flag keeps a burst from queueing one per write.
-       */
-      const compareSoon = () => {
-        if (comparing || disposed) return;
-        comparing = true;
-        queueMicrotask(() => {
-          comparing = false;
-          if (disposed) return;
-          const now = JSON.stringify(commandsFromDocuments());
-          if (now === last) return;
-          last = now;
-          raise({ type: 'COMMANDS_CHANGED' });
-        });
-      };
-      const unsubscribe = documentRepository.onDocumentsChanged(compareSoon);
-      return () => {
-        disposed = true;
-        unsubscribe();
-      };
-    },
     on: {
       SET_SURFACE_VISIBILITY: (event, { broadcast }) => {
         // A surface that isn't a ref names no surface, so nothing could ever read the choice back
@@ -74,18 +33,9 @@ export function createApplicationSystem(registry: Pick<PackRegistry, 'surfaceDef
         if (splitRef(event.surface) === undefined) return;
         appState.update({ lastActiveSurface: event.surface });
       },
-      // The watcher's own signal, or a pack's: reads the derived list from stored documents and publishes it.
-      // **From `commandsFromDocuments()`, not `getCommands()`**, although they are the same list: that helper
-      // prefers a bound frontend, whose answer is the shell's copy of what this send carries. Reading it here
-      // would make the publisher read its own output back — in the app the two hosts are different processes and
-      // it would be merely wrong, and in one process it answers empty, which is what a pack's tests run in.
-      COMMANDS_CHANGED: (_event, { broadcast }) => {
-        broadcast('application', { type: 'COMMANDS_UPDATED', commands: commandsFromDocuments() });
-      },
-      // A pack coming or going brings or takes its features' defaults, and the documents it applied with them
+      // A pack coming or going brings or takes its features' defaults
       SEND_STATE: (_event, { broadcast }) => {
         broadcast('application', { type: 'SURFACE_VISIBILITY_UPDATED', surfaceVisibility: surfaceVisibility(registry) });
-        broadcast('application', { type: 'COMMANDS_UPDATED', commands: commandsFromDocuments() });
       },
     },
   });

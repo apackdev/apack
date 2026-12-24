@@ -25,7 +25,7 @@ function source(id: string, enabled = true) {
       manifest,
       declarationRevision: _declarationRevision(manifest),
       format: PACK_SNAPSHOT_FORMAT,
-      types: { entities: {}, relKinds: {}, roles: {} },
+      types: { entities: { Document: 'Document' }, relKinds: {}, roles: {} },
       facades: {},
       eventContracts: eventContractsFixture(manifest),
       entityDestinations: { Document: 'view' },
@@ -35,12 +35,14 @@ function source(id: string, enabled = true) {
 
 it('projects compiled claims without source or activation, leaving source previews unbuilt', () => {
   const catalog = createContributionCatalog(appSettingsDefinition);
-  catalog.setNative([{ id: 'native', features: { view: feature }, entityDestinations: { Collection: 'view' } }]);
+  catalog.setNative([
+    { id: 'native', features: { view: { ...feature, entities: { Folder: {} } } }, entityDestinations: { Folder: 'view' } },
+  ]);
   catalog.replace([source('installed', false)]);
   const manifest = { ...source('source').snapshot.manifest, id: 'source' };
   catalog.setSources([{ dir: '/no-sources', manifest, declarationRevision: _declarationRevision(manifest) }]);
   expect(catalog.surfaces()).toMatchObject([
-    { featureRef: 'native/view', description: 'Open documents', opens: ['Collection'] },
+    { featureRef: 'native/view', description: 'Open documents', opens: ['Folder'] },
     { featureRef: 'installed/view', enabled: false, opens: ['Document'] },
     { featureRef: 'source/view', origin: 'source' },
   ]);
@@ -70,9 +72,11 @@ it('checks native destinations and conflicts before publishing composition chang
   const catalog = createContributionCatalog(appSettingsDefinition);
   catalog.replace([source('installed')]);
   const before = catalog.getSnapshot();
-  const invalid: Record<string, string>[] = [{ Document: 'view' }, { Missing: 'view' }, { Collection: 'constructor' }];
+  const invalid: Record<string, string>[] = [{ Document: 'view' }, { Missing: 'view' }, { Folder: 'constructor' }];
   for (const entityDestinations of invalid) {
-    expect(() => catalog.setNative([{ id: 'native', features: { view: feature }, entityDestinations }])).toThrow(/Entity destination/);
+    expect(() =>
+      catalog.setNative([{ id: 'native', features: { view: { ...feature, entities: { Folder: {} } } }, entityDestinations }]),
+    ).toThrow(/Entity destination/);
     expect(catalog.getSnapshot()).toBe(before);
   }
 });
@@ -150,7 +154,7 @@ function referencing(id: string, enabled = true) {
       manifest,
       declarationRevision: _declarationRevision(manifest),
       format: PACK_SNAPSHOT_FORMAT,
-      types: { entities: {}, relKinds: {}, roles: {} },
+      types: { entities: { Document: 'Document' }, relKinds: {}, roles: {} },
       facades: {},
       eventContracts: eventContractsFixture(manifest),
       entityDestinations: {},

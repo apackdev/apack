@@ -58,6 +58,7 @@ async function reloadWindow(page: Page): Promise<void> {
       return value === 'running.connected';
     },
     null,
+    // oxlint-disable-next-line apack/clock -- Playwright gives a wait nothing else
     { timeout: 60_000 },
   );
 }

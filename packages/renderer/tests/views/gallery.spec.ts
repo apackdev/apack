@@ -17,14 +17,7 @@ const complaints = vi.hoisted(() => {
 vi.mock('@apackdev/ui/monaco/load', () => ({ loadMonaco: () => new Promise(() => {}) }));
 
 /** Still drawn with by a screen that is about to be replaced, and to go with it */
-const LEAVING = [
-  'Autocomplete',
-  'CollapsibleSection',
-  'NameSaveHeader',
-  'ScrollToBottomFob',
-  'ToastNotification',
-  'TrackedContextMenuRoot',
-];
+const LEAVING = ['CollapsibleSection', 'ScrollToBottomFob', 'ToastNotification', 'TrackedContextMenuRoot'];
 
 it('shows every control there is, and none of them complains', async () => {
   await settle();

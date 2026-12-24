@@ -2,7 +2,7 @@ import { _declarationRevision } from '@apackdev/pack-format';
 // The generated modules' own surface.
 //
 // What the generated modules import and re-export: a diamond dependency resolved once, the EARS facade,
-// the SDK re-exports, appliers, flow helpers, the type barrel, and the snapshot format that carries them.
+// the SDK re-exports, appliers, the type barrel, and the snapshot format that carries them.
 //
 // `_support/pack.ts` holds the fixture.
 import * as fs from 'node:fs';
@@ -10,7 +10,6 @@ import * as path from 'node:path';
 import { transformSync } from 'esbuild';
 import { describe, expect, it } from 'vitest';
 import { PROVENANCE_KINDS, _buildProvenance } from '@apackdev/pack-format';
-import { SDK_ENTITIES, SDK_REL_KINDS } from '@apackdev/sdk/types';
 import type {
   PackFeatureEntry,
   PackManifest,
@@ -60,7 +59,7 @@ describe('a diamond dependency', () => {
   it("accepts one ancestor's entity arriving through both sides", async () => {
     await expect(
       generate(
-        { features: [system('brain')] },
+        { features: [system('runner')] },
         {
           'left-pack': surfacing('left-pack', 'deep-pack'),
           'right-pack': surfacing('right-pack', 'deep-pack'),
@@ -110,7 +109,7 @@ describe('a diamond dependency', () => {
 
     await expect(
       generate(
-        { features: [system('brain')] },
+        { features: [system('runner')] },
         {
           'left-pack': side('left-pack'),
           'right-pack': side('right-pack'),
@@ -122,7 +121,7 @@ describe('a diamond dependency', () => {
   it('still reports two different packs that each declare the same entity', async () => {
     await expect(
       generate(
-        { features: [system('brain')] },
+        { features: [system('runner')] },
         {
           'left-pack': surfacing('left-pack', 'left-pack'),
           'right-pack': surfacing('right-pack', 'right-pack'),
@@ -365,41 +364,19 @@ export interface MemoEntity {
     const ears = (await generate({ data: { entities: { Memo: { shape: 'src/memo.ts#MemoEntity' }, Tag: {} } } }))[
       'src/__generated__/ears.ts'
     ];
-    expect(ears).toContain(
-      `export type EntityName = ${['Memo', 'Tag', ...Object.values(SDK_ENTITIES)].map((name) => `'${name}'`).join(' | ')};`,
-    );
+    expect(ears).toContain("export type EntityName = 'Memo' | 'Tag';");
     expect(ears).toContain('defineEars<PackSchema>(boundEars)');
     expect(ears).toMatch(/export const \{\n  query, create, upsert, write, transact, newId, now, getAttr,\n\}/);
   });
 });
 
-describe("the SDK's entities and relation kinds", () => {
-  it('are in every pack, with no entities or dependencies declared', async () => {
+describe('the names a pack may use', () => {
+  it('are none when it has no data and no dependencies', async () => {
     const ears = (await generate({}))['src/__generated__/ears.ts'];
-    for (const entity of Object.values(SDK_ENTITIES)) expect(ears).toContain(`export const ${entity} = '${entity}';`);
-    for (const [name, kind] of Object.entries(SDK_REL_KINDS)) expect(ears).toContain(`export const ${name} = '${kind}';`);
-    expect(ears).toContain(
-      `export type EntityName = ${Object.values(SDK_ENTITIES)
-        .map((name) => `'${name}'`)
-        .join(' | ')};`,
-    );
-    expect(ears).toContain("import type { SdkEntityShapes } from '@apackdev/sdk';");
-    // Relation alone doesn't close the pack's Entity type
-    expect(ears).toContain('export type Entity = string;');
-  });
-
-  it("rejects a dependency whose types still declare the SDK's names, asking to rebuild it", async () => {
-    const base = {
-      ...dependency({}),
-      types: { entities: { Document: 'Document', Tag: 'Tag' }, relKinds: { HOLDS: 'contains' }, roles: {} },
-    };
-    await expect(generate({ dependencies: { 'base-pack': '*' } }, { 'base-pack': base })).rejects.toThrow(
-      'Type conflicts:\n  entity "Document" from "base-pack" is defined by the SDK: rebuild "base-pack" with the current apack CLI',
-    );
-    const relKindsOnly = { ...dependency({}), types: { entities: { Tag: 'Tag' }, relKinds: { HOLDS: 'contains' }, roles: {} } };
-    await expect(generate({ dependencies: { 'base-pack': '*' } }, { 'base-pack': relKindsOnly })).rejects.toThrow(
-      'relKind "HOLDS": "contains" from "base-pack" is defined by the SDK',
-    );
+    expect(ears).toContain('export const Entity = {};');
+    expect(ears).toContain('export type EntityName = never;');
+    expect(ears).toContain('export const RELATION_KINDS = [] as const;');
+    expect(ears).toContain('export const ROLES = [] as const;');
   });
 
   it('rejects a name or value two sources declare', async () => {
@@ -453,16 +430,21 @@ describe("the SDK's entities and relation kinds", () => {
       expect(none).toContain('export const RANK_INDEXES = [] as const;');
     });
 
-    it('may name what a dependency and the SDK declare', async () => {
-      const data = { ranks: { mixed: { types: ['Item', 'Document'], relations: ['tagged', 'parent_of'] } } };
+    it('may name what a dependency declares, beside its own', async () => {
+      const data = {
+        entities: { Note: {} },
+        relations: { cites: {} },
+        ranks: { mixed: { types: ['Item', 'Note'], relations: ['tagged', 'cites'] } },
+      };
       await expect(generate({ data, dependencies: { 'base-pack': '*' } }, { 'base-pack': base({}) })).resolves.toBeDefined();
     });
 
     it("refuses a type or a kind nothing declares, and a name a dependency's tree holds", async () => {
-      await expect(generate({ data: { ranks: { lost: { types: ['Nowhere'], relations: ['parent_of'] } } } })).rejects.toThrow(
+      const own = { entities: { Note: {} }, relations: { cites: {} } };
+      await expect(generate({ data: { ...own, ranks: { lost: { types: ['Nowhere'], relations: ['cites'] } } } })).rejects.toThrow(
         'data.ranks.lost names Nowhere',
       );
-      await expect(generate({ data: { ranks: { lost: { types: ['Document'], relations: ['nowhere'] } } } })).rejects.toThrow(
+      await expect(generate({ data: { ...own, ranks: { lost: { types: ['Note'], relations: ['nowhere'] } } } })).rejects.toThrow(
         'data.ranks.lost names nowhere',
       );
       const taken = { entities: { Note: {} }, relations: { cites: {} }, ranks: { coreRank: { types: ['Note'], relations: ['cites'] } } };
@@ -480,12 +462,11 @@ describe("the SDK's entities and relation kinds", () => {
     const names = ears.match(/export type EntityName = ([^;]*);/)![1];
     expect(names).toContain("'Memo'");
     expect(names).toContain("'Tag'");
-    expect(names).toContain("'Flow'");
     // A relation is no entity, so no name stands for one
     expect(names).not.toContain("'Relation'");
   });
 
-  it("registers only the pack's own entities and relation kinds, not its dependencies' or the SDK's", async () => {
+  it("registers only the pack's own entities and relation kinds, not its dependencies'", async () => {
     const base = { ...dependency({}), types: { entities: { Tag: 'Tag' }, relKinds: { TAGGED: 'tagged' }, roles: {} } };
     const entry = (
       await generate(
@@ -496,18 +477,10 @@ describe("the SDK's entities and relation kinds", () => {
     expect(entry).toContain('entities: {"Memo":"Memo"},');
     expect(entry).toContain('relKinds: {"PINNED":"pinned"},');
   });
-
-  it("rejects a pack's own declaration of the SDK's names", async () => {
-    await expect(generate({ data: { entities: { Document: {} } } })).rejects.toThrow(/entity "Document" is defined by the SDK/);
-    await expect(generate({ data: { entities: { Collection: {} } } })).rejects.toThrow(/entity "Collection" is defined by the SDK/);
-    await expect(generate({ data: { relations: { parent_of: {} } } })).rejects.toThrow(
-      /relKind "PARENT_OF": "parent_of" is defined by the SDK/,
-    );
-  });
 });
 
 describe('generated appliers', () => {
-  it('registers the generic applier with its format settings, and SDK appliers for specialty keys', async () => {
+  it('registers the generic applier with its format settings', async () => {
     write('src/content/compilers/help.ts', 'export default () => [];');
     const files = await generate({
       data: { entities: { Memo: {} } },
@@ -517,7 +490,6 @@ describe('generated appliers', () => {
           help: { compiler: 'src/content/compilers/help.ts' },
         },
         sources: {
-          documents: { path: 'src/content/documents' },
           memos: { path: 'src/content/memos', format: 'memos', onUserEdit: 'offer' },
         },
         datasets: { help: { path: 'src/content/help', format: 'help' } },
@@ -576,7 +548,7 @@ describe('generated appliers', () => {
     expect(appliers).not.toContain('createFormatApplier');
   });
 
-  it('accepts format entities from the SDK and dependencies, and rejects one nobody declares', async () => {
+  it('accepts the entities of dependencies, and rejects one nobody declares', async () => {
     const deps = { 'base-pack': { ...dependency({}), types: { entities: { Note: 'Note' }, relKinds: {}, roles: {} } } };
     await expect(
       generate(
@@ -585,7 +557,6 @@ describe('generated appliers', () => {
           content: {
             formats: {
               notes: { format: 'markdown-tree', entity: 'Note' },
-              papers: { format: 'json', entity: 'Document', identity: ['title'] },
             },
           },
         },
@@ -594,10 +565,13 @@ describe('generated appliers', () => {
     ).resolves.toBeDefined();
     // Unused formats are checked too: dependents may use them
     await expect(generate({ content: { formats: { notes: { format: 'json', entity: 'Memo' } } } })).rejects.toThrow(
-      `Content format "notes": entity "Memo" isn't declared by this pack, its dependencies or the SDK`,
+      `Content format "notes": entity "Memo" isn't declared by this pack or its dependencies`,
     );
     await expect(
-      generate({ content: { formats: { notes: { format: 'markdown-tree', entity: 'Document', tree: { branchEntity: 'Folder' } } } } }),
+      generate({
+        data: { entities: { Memo: {} } },
+        content: { formats: { notes: { format: 'markdown-tree', entity: 'Memo', tree: { branchEntity: 'Folder' } } } },
+      }),
     ).rejects.toThrow(`entity "Folder" isn't declared`);
   });
 
@@ -674,7 +648,6 @@ describe('the snapshot format', () => {
   const MANIFEST_EXTENSION_FIELDS: Record<keyof NonNullable<PackManifest['extensions']>, true> = {
     artifacts: true,
     blocks: true,
-    commands: true,
     dsl: true,
     appExtensions: true,
     textEditor: true,
@@ -844,7 +817,7 @@ describe('the snapshot format', () => {
           'permissions',
           'version',
         ],
-        extensions: ['appExtensions', 'artifacts', 'blocks', 'commands', 'dsl', 'help', 'services', 'settings', 'textEditor'],
+        extensions: ['appExtensions', 'artifacts', 'blocks', 'dsl', 'help', 'services', 'settings', 'textEditor'],
         feature: [
           'commands',
           'description',

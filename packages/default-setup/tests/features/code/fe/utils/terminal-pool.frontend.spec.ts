@@ -6,6 +6,7 @@
 // stand-in that records what a real view would have been asked.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startFeTestRuntime } from '@apackdev/sdk/testing';
+// oxlint-disable-next-line apack/reserved -- the one module that imports it is what this tests
 import type { Command } from '@apackdev/terminal-view';
 
 vi.mock('@apackdev/terminal-view', async () => (await import('../_support/terminal-view.ts')).viewModule());

@@ -15,9 +15,7 @@
     "test": "vitest run",
     "generate:entries": "apack pack build --codegen",
     "build": "apack pack build",
-    "build:dev": "apack pack build --dev",
-    "content-parity:check": "npm test -- tests/content",
-    "content-parity:update": "UPDATE_CONTENT_GOLDEN=1 npm test -- tests/content"
+    "build:dev": "apack pack build --dev"
   },
   "dependencies": {
     "@apackdev/git": "0.1.0",

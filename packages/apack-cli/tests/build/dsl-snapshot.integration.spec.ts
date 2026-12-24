@@ -8,7 +8,7 @@ import { PACK_LAYOUT, readInstalledContributionCatalog, readPackBuild } from '@a
 import { packagesBuiltOrRefuse, REPO_ROOT } from '@apackdev/host/build/packages-built';
 import { buildPack } from '../_support/pack-builds';
 
-packagesBuiltOrRefuse('npm run packages:ensure');
+await packagesBuiltOrRefuse();
 let root: string;
 afterEach(() => {
   if (root) fs.rmSync(root, { recursive: true, force: true });

@@ -1,4 +1,3 @@
-import { SDK_ENTITIES } from '@apackdev/sdk/types';
 import { _entityDestinationsProblem, _packEntityTypes } from '@apackdev/sdk/framework';
 import { resolveName } from '@apackdev/sdk/ids';
 import type { DeclaredPacks, SurfaceCatalogEntry } from './catalog-types.ts';
@@ -71,16 +70,11 @@ export function surfaceCatalogEntries(snapshot: DeclaredPacks): readonly Surface
 /** Refuse the whole candidate before publication; disabled claims remain discoverable. */
 export function assertCatalogClaims(snapshot: DeclaredPacks): void {
   const entities = new Set([
-    ...Object.values(SDK_ENTITIES),
     ...snapshot.packs.flatMap((pack) => Object.keys(pack.snapshot.types.entities)),
     ...snapshot.native.flatMap((pack) => Object.keys(_packEntityTypes(pack))),
   ]);
   for (const { snapshot: pack } of snapshot.packs) {
-    const problem = _entityDestinationsProblem(
-      pack.entityDestinations,
-      pack.manifest.features,
-      new Set([...Object.values(SDK_ENTITIES), ...Object.keys(pack.types.entities)]),
-    );
+    const problem = _entityDestinationsProblem(pack.entityDestinations, pack.manifest.features, new Set(Object.keys(pack.types.entities)));
     if (problem) throw new Error(`Pack "${pack.manifest.id}": ${problem}`);
   }
   for (const pack of snapshot.native) {

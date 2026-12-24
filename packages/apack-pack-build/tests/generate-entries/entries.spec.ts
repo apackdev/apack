@@ -207,12 +207,12 @@ describe('generated frontend entry', () => {
 describe('generated backend entry', () => {
   it("records which features have a surface, and takes the surface's name and icon from its module", async () => {
     const files = await generate({
-      features: [{ id: 'memos', surface: { label: 'Fixture', state: writeSurfaceState('src/memos/surface') } }, system('brain')],
+      features: [{ id: 'memos', surface: { label: 'Fixture', state: writeSurfaceState('src/memos/surface') } }, system('runner')],
     });
     const entry = files['src/__generated__/pack-entry.ts'];
     expect(entry).toContain("    'memos': {\n      surface: { receives: [] },\n      services: [],\n    }");
     expect(entry).toContain(
-      '    \'brain\': {\n      system: packSystem(__system_brain, { incoming: ["BRAIN_RUN"] }),\n      services: [],\n    }',
+      '    \'runner\': {\n      system: packSystem(__system_runner, { incoming: ["RUNNER_RUN"] }),\n      services: [],\n    }',
     );
   });
 

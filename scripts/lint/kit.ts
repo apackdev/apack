@@ -24,14 +24,9 @@ export const NOT_ON_THE_KIT: Readonly<Record<string, readonly string[]>> = {
     'packages/default-setup/src/features/threads/fe/chat/pause-svg.vue',
     'packages/default-setup/src/features/threads/fe/chat/square-svg.vue',
     'packages/default-setup/src/features/threads/fe/settings.vue',
+    'packages/apack-ui/src/design/CollapsibleSection.vue',
   ],
   'rework/code': ['packages/default-setup/src/features/code/**'],
-  'rework/pages': [
-    'packages/apack-ui/src/design/Autocomplete.vue',
-    'packages/apack-ui/src/design/CollapsibleSection.vue',
-    'packages/default-setup/src/features/library/**',
-    'packages/default-setup/src/features/notes/**',
-  ],
 };
 
 /** What there is for each element a browser has a control for */

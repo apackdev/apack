@@ -164,14 +164,14 @@ describe('a check that cannot be made', () => {
   });
 });
 
-it('holds the source to the pack rules whatever else it found, less those the pack allows', async () => {
-  write(root, { 'src/extensions/log.ts': "console.log('sample');\n" });
+it('holds the source and the tests to the pack rules whatever else it found, less those the pack allows', async () => {
+  write(root, { 'src/extensions/log.ts': "console.log('sample');\n", 'tests/log.spec.ts': "import { EARS } from '@elmdb/ears';\n" });
   const codes = async () => (await validatePack(root)).diagnostics.map(({ code }) => code);
-  expect(await codes()).toEqual(['rule.backend-console']);
+  expect(await codes()).toEqual(['rule.backend-console', 'rule.ears-imports']);
   declare({ checks: { allow: ['backend-console'] } });
-  expect(await codes()).toEqual([]);
+  expect(await codes()).toEqual(['rule.ears-imports']);
   declare({ lifecycle: { onInit: 'src/hooks#missing' } });
-  expect(await codes()).toEqual([expect.not.stringContaining('rule.'), 'rule.backend-console']);
+  expect(await codes()).toEqual([expect.not.stringContaining('rule.'), 'rule.backend-console', 'rule.ears-imports']);
 });
 
 it('says what an advisory is about and still calls the pack valid', async () => {

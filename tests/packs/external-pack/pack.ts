@@ -3,7 +3,7 @@ import { compileQuickMemos } from './src/content/compilers/quick-memos.ts';
 import { faults } from './src/features/faults/feature.ts';
 import { onInit, onShutdown } from './src/features/hooks.ts';
 import { memos } from './src/features/memos/feature.ts';
-import { notes } from './src/features/notes/feature.ts';
+import { pages } from './src/features/pages/feature.ts';
 import { stampFlow } from './src/flows/stamp.ts';
 import { addMemo } from './src/scripts/add-memo.ts';
 import { assistant } from './src/settings.ts';
@@ -12,7 +12,7 @@ export default definePack({
   id: 'e2e-fixture',
   name: 'E2E Fixture',
   hostVersion: '>=0.3.0',
-  features: { memos, notes, faults },
+  features: { memos, pages, faults },
   settings: {
     assistant: {
       title: 'Fixture Assistant',
@@ -39,8 +39,8 @@ export default definePack({
       path: './src/content/quick-memos.txt',
       format: { entity: 'Memo', identity: ['title'], compile: compileQuickMemos },
     },
-    commands: './src/content/commands',
   },
+  documents: './src/content/pages',
   help: './src/extensions/help',
   build: { workers: { wordCount: './src/features/memos/be/word-count.worker.ts' } },
   onInit,

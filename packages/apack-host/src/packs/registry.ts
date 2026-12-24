@@ -231,13 +231,13 @@ export interface PackRegistry extends PackRegistryView {
    * terms as the incoming map.
    */
   getSurfaceEventValidationMap(): Map<string, SurfaceEventTypes>;
-  /** The SDK's entity types, the host's and the registered packs' */
+  /** The host's entity types and the registered packs' */
   getRegisteredEntityTypes(): ReadonlySet<string>;
-  /** The SDK's relation kinds and the registered packs' */
+  /** The registered packs' relation kinds */
   getRegisteredRelationKinds(): ReadonlySet<string>;
-  /** The SDK's roles and the registered packs' */
+  /** The registered packs' roles */
   getRegisteredRoles(): ReadonlySet<string>;
-  /** What an entity type's created row is held to, by its shape: the SDK's and the registered packs' */
+  /** What an entity type's created row is held to, by its shape */
   getRowRules(type: string): RowRules | undefined;
   /** What a new row of this type starts with, in the fields whoever creates it doesn't give */
   getRowDefaults(type: string): Readonly<Record<string, unknown>> | undefined;

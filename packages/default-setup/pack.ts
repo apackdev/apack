@@ -1,13 +1,11 @@
 import { definePack } from '@apackdev/sdk/define';
-import { noteWriter } from './src/content/writers/notes.ts';
 import { agents } from './src/features/agents/feature.ts';
 import { brain } from './src/features/brain/feature.ts';
 import { browser } from './src/features/browser/feature.ts';
 import { code } from './src/features/code/feature.ts';
 import { flows } from './src/features/flows/feature.ts';
 import { onInit, onShutdown } from './src/features/hooks.ts';
-import { library } from './src/features/library/feature.ts';
-import { notes } from './src/features/notes/feature.ts';
+import { pages } from './src/features/pages/feature.ts';
 import { pullRequests } from './src/features/pullRequests/feature.ts';
 import { scripts } from './src/features/scripts/feature.ts';
 import { sourceControl } from './src/features/sourceControl/feature.ts';
@@ -29,37 +27,15 @@ export default definePack({
     sourceControl,
     pullRequests,
     terminal,
-    notes,
+    pages,
     browser,
-    library,
     flows,
     scripts,
     brain,
   },
   settings: { assistant: { title: 'Assistant', fields: assistant } },
   scripts: shippedScripts,
-  content: {
-    notes: {
-      path: './src/content/notes',
-      format: {
-        format: 'markdown-tree',
-        entity: 'Note',
-        identity: ['title', 'parent'],
-        tree: { branch: 'index.md', relKind: 'contains' },
-        fields: {
-          title: { from: 'frontmatter.title', default: 'filename', type: 'string' },
-          noteType: { from: 'frontmatter.type' },
-          icon: { from: 'frontmatter.icon', default: null, type: 'string' },
-          favorite: { from: 'frontmatter.favorite' },
-          hideCompletedChildren: { from: 'frontmatter.hideCompletedChildren' },
-          completed: { from: 'frontmatter.completed' },
-          content: { from: 'body' },
-        },
-      },
-    },
-    commands: { path: './src/content/commands', onUserEdit: 'offer' },
-  },
-  contentWriters: { Note: noteWriter },
+  documents: './src/content/pages',
   help: './src/extensions/help',
   dsl: {
     script: {

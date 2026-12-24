@@ -220,22 +220,19 @@ describe('getSchemaStats', () => {
 // Console code queries the whole database, so it names every installed pack's entity types, whichever pack runs the
 // console: the Developer page and `apack db` read the same names
 describe('the EARS console code sees', () => {
-  it("adds the packs' entity types and relation kinds to the SDK's, keeping the SDK's own", () => {
-    const ears = consoleEars({ entities: { Memo: 'Memo' }, relKinds: { mentions: 'mentions' }, roles: {} }) as {
-      Entity: Record<string, string>;
-      RelKind: Record<string, string>;
-    };
-
-    expect(ears.Entity).toMatchObject({ Memo: 'Memo', Document: 'Document' });
-    expect(ears.RelKind).toMatchObject({ mentions: 'mentions', CONTAINS: 'contains' });
+  it('names the entity types, relation kinds and roles that are declared', () => {
+    expect(consoleEars({ entities: { Memo: 'Memo' }, relKinds: { MENTIONS: 'mentions' }, roles: { DAILY: 'daily' } })).toMatchObject({
+      Entity: { Memo: 'Memo' },
+      RelKind: { MENTIONS: 'mentions' },
+      RoleKind: { DAILY: 'daily' },
+    });
   });
 
   it("names a registered pack's entity type, not only the pack whose console it is", async () => {
-    const ears = installedEars() as { Entity: Record<string, string> };
-    expect(ears.Entity.Document).toBe('Document');
-
-    // Another installed pack's type, as its registration declares it
     startTestRuntime({ entityTypes: ['Memo', 'Note'] });
+    expect(() => (installedEars() as { Entity: Record<string, string> }).Entity.Memo).toThrow(/not an entity type/);
+
+    // As the pack's registration declares it
     testPacks.earsEntities.set('Memo', 'Memo');
     untypedCreate('Memo', { id: 'Memo-1' as EARS.EntityId }).set('title', 'theirs');
     untypedCreate('Note', { id: 'Note-1' as EARS.EntityId }).set('title', 'ours');

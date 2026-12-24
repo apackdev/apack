@@ -94,7 +94,7 @@ startFeTestRuntime({
   stateSystem: {
     read: ({ ref }: { ref: string }) =>
       ref === 'host/application'
-        ? { at: 'running.connected', data: { surfaceIds: [], activeSurfaceId: '', surfaceVisibility: {}, commands: [], panelSizes: {} } }
+        ? { at: 'running.connected', data: { surfaceIds: [], activeSurfaceId: '', surfaceVisibility: {}, panelSizes: {} } }
         : sys?.read({ ref }),
     subscribe: () => () => {},
     send() {},

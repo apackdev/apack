@@ -33,32 +33,32 @@ describe('Typed QueryBuilder — query entry points', () => {
     type QB<E extends string> = PackQuery<E>;
     // Type-level only: never called
     const check = (
-      noteId: IdOf<'Note'>,
+      pageId: IdOf<'Document'>,
       plainId: IdOf,
-      noteIds: IdOf<'Note'>[],
+      pageIds: IdOf<'Document'>[],
       runtimeName: string,
       maybeName: string | undefined,
       anyEntity: EntityName,
     ) => {
-      expectTypeOf(query('Note')).toEqualTypeOf<QB<'Note'>>();
-      expectTypeOf(query.ids(noteId)).toEqualTypeOf<QB<'Note'>>();
-      expectTypeOf(query.ids(noteIds)).toEqualTypeOf<QB<'Note'>>();
+      expectTypeOf(query('Document')).toEqualTypeOf<QB<'Document'>>();
+      expectTypeOf(query.ids(pageId)).toEqualTypeOf<QB<'Document'>>();
+      expectTypeOf(query.ids(pageIds)).toEqualTypeOf<QB<'Document'>>();
       expectTypeOf(query.ids(plainId)).toEqualTypeOf<QB<string>>();
       expectTypeOf(query(runtimeName)).toEqualTypeOf<QB<string>>();
-      expectTypeOf(query(['Note', 'Flow'])).toEqualTypeOf<QB<string>>();
+      expectTypeOf(query(['Document', 'Flow'])).toEqualTypeOf<QB<string>>();
       expectTypeOf(query(anyEntity)).toEqualTypeOf<QB<EntityName>>();
       const byName = <E extends EntityName>(entityType: E) => query(entityType);
-      expectTypeOf(byName<'Note'>).returns.toEqualTypeOf<QB<'Note'>>();
+      expectTypeOf(byName<'Document'>).returns.toEqualTypeOf<QB<'Document'>>();
       const byId = <E extends string>(id: IdOf<E>) => query.ids(id);
-      expectTypeOf(byId<'Note'>).returns.toEqualTypeOf<QB<'Note'>>();
+      expectTypeOf(byId<'Document'>).returns.toEqualTypeOf<QB<'Document'>>();
       // @ts-expect-error not a declared entity name
-      query('Noet');
+      query('Documnet');
       // @ts-expect-error not a declared entity name, in a list
-      query(['Note', 'Noet']);
+      query(['Document', 'Documnet']);
       // @ts-expect-error an id is not an entity type: it starts from query.ids
-      query(noteId);
+      query(pageId);
       // @ts-expect-error an id literal is not an entity type either
-      query('Note-abc123');
+      query('Document-abc123');
       // @ts-expect-error a type that may be absent: query.all() is every entity, asked for by name
       query(maybeName);
     };

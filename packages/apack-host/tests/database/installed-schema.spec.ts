@@ -55,11 +55,6 @@ describe('packs declaring the same name', () => {
       ],
     });
     expect(() => readInstalledSchema(schemaContext(colliding))).toThrow('Two packs declare the entity type Shared: "a" and "b"');
-
-    const overApp = dataDirWithPacks({ external: [{ id: 'a', entities: { Document: 'Document' } }] });
-    expect(() => readInstalledSchema(schemaContext(overApp))).toThrow(
-      '"Document" is defined by the SDK and available to every pack: remove it',
-    );
   });
 });
 
@@ -94,18 +89,13 @@ describe("a pack's short code prefixes, read from its manifest", () => {
       data: { entities: { [entity]: { shortCode: prefix } } },
     }) as Parameters<typeof writeInstalledPackFixture>[1];
 
-  it("number a pack's entity type outside the app, as the app numbers it, beside the SDK's rules", () => {
+  it("number a pack's entity type outside the app, as the app numbers it", () => {
     const dir = dataDirWithPacks();
     writeInstalledPackFixture(path.dirname(manifestFile(dir, 'memos')), numbered('memos', 'Memo', 'MEM'));
     const schema = readInstalledSchema(schemaContext(dir));
     expect(schema.getRowRules?.('Memo')).toEqual({ required: [], shortCode: 'MEM' });
-    expect(schema.getRowRules?.('Document')).toMatchObject({ shortCode: 'DOC' });
     expect(schema.getRowRules?.('Unnumbered')).toBeUndefined();
-    expect([schema.entityTypeOfShortCode('MEM-4'), schema.entityTypeOfShortCode('DOC-4'), schema.entityTypeOfShortCode('XYZ-4')]).toEqual([
-      'Memo',
-      'Document',
-      undefined,
-    ]);
+    expect([schema.entityTypeOfShortCode('MEM-4'), schema.entityTypeOfShortCode('XYZ-4')]).toEqual(['Memo', undefined]);
   });
 
   it('are refused when two packs share one, as the app refuses to register them', () => {
@@ -115,12 +105,6 @@ describe("a pack's short code prefixes, read from its manifest", () => {
     expect(() => readInstalledSchema(schemaContext(dir))).toThrow(
       'The short code prefix MEM numbers both Memo of pack "a" and Member of pack "b"',
     );
-  });
-
-  it("are refused when a pack takes one of the SDK's, naming the SDK's type", () => {
-    const dir = dataDirWithPacks();
-    writeInstalledPackFixture(path.dirname(manifestFile(dir, 'a')), numbered('a', 'Paper', 'DOC'));
-    expect(() => readInstalledSchema(schemaContext(dir))).toThrow(/DOC.*the SDK's Document/);
   });
 });
 

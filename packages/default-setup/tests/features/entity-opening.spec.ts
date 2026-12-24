@@ -2,10 +2,7 @@ import { expect, it, vi } from 'vitest';
 import { system, type AnyState, type State } from '@apackdev/state';
 import { defectGuard } from '@apackdev/state/testing';
 import type { OpenEntity } from '@apackdev/sdk/events';
-import type { NoteSummary } from '#features/notes/be/types.ts';
-import notes from '#features/notes/fe/state.ts';
 import threads from '#features/threads/fe/state.ts';
-import { librarySystem as library } from '#features/library/fe/state.ts';
 
 vi.hoisted(() => {
   (globalThis as { addEventListener?: unknown }).addEventListener ??= () => {};
@@ -56,14 +53,9 @@ function startStateSurface(ref: string, def: AnyState): DestinationActor {
     },
   };
 }
-const destinations: Array<[string, () => DestinationActor]> = [
-  ['notes', () => startStateSurface('default-setup/notes', notes)],
-  ['threads', () => startStateSurface('default-setup/threads', threads)],
-  ['library', () => startStateSurface('default-setup/library', library)],
-];
 
-it.each(destinations)('%s ignores an entity it does not declare as a destination', (_, start) => {
-  const actor = start();
+it('leaves an entity alone that is none of its own', () => {
+  const actor = startStateSurface('default-setup/threads', threads);
   try {
     const before = actor.getSnapshot();
     tell.mockClear();
@@ -71,52 +63,6 @@ it.each(destinations)('%s ignores an entity it does not declare as a destination
     expect(actor.getSnapshot().value).toEqual(before.value);
     expect(actor.getSnapshot().context).toEqual(before.context);
     expect(tell).not.toHaveBeenCalled();
-  } finally {
-    actor.stop();
-  }
-});
-
-const note = (id: string, parentId: string | null = null): NoteSummary => ({
-  id,
-  parentId,
-  title: id,
-  icon: null,
-  noteType: 'document',
-  completed: false,
-  hideCompletedChildren: false,
-  displayOrder: 0,
-  savedDisplayOrder: null,
-  childCount: 0,
-  createdAt: 1,
-  favorite: false,
-});
-
-it('opens a nested note by canonical identity from welcome and another editor', () => {
-  const actor = startStateSurface('default-setup/notes', notes);
-  try {
-    actor.pushView('tree', [note('Note-parent'), note('Note-child', 'Note-parent')]);
-    actor.send({ type: 'OPEN_ENTITY', id: 'Note-child' });
-    expect(actor.getSnapshot().value).toBe('editor');
-    expect((actor.getSnapshot().context as { currentNote?: { id: string }; expandedNodeIds: string[] }).currentNote?.id).toBe('Note-child');
-    expect((actor.getSnapshot().context as { expandedNodeIds: string[] }).expandedNodeIds).toContain('Note-parent');
-    expect(tell).toHaveBeenLastCalledWith('default-setup/notes', { type: 'VIEW_NOTE', id: 'Note-child' });
-    actor.send({ type: 'OPEN_ENTITY', id: 'Note-parent' });
-    expect((actor.getSnapshot().context as { currentNote?: { id: string } }).currentNote?.id).toBe('Note-parent');
-  } finally {
-    actor.stop();
-  }
-});
-
-it('opens a note selected in the tree and one reached through a link', () => {
-  const actor = startStateSurface('default-setup/notes', notes);
-  try {
-    actor.pushView('tree', [note('Note-parent'), note('Note-child', 'Note-parent')]);
-    actor.send({ type: 'NOTE.SELECT', noteId: 'Note-child' } as never);
-    expect(actor.getSnapshot().value).toBe('editor');
-    expect((actor.getSnapshot().context as { currentNote?: { id: string } }).currentNote?.id).toBe('Note-child');
-    expect(tell).toHaveBeenLastCalledWith('default-setup/notes', { type: 'VIEW_NOTE', id: 'Note-child' });
-    actor.send({ type: 'NOTE.LINK_CLICKED', noteId: 'Note-parent' } as never);
-    expect((actor.getSnapshot().context as { currentNote?: { id: string } }).currentNote?.id).toBe('Note-parent');
   } finally {
     actor.stop();
   }
