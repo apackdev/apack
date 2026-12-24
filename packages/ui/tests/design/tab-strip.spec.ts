@@ -270,6 +270,28 @@ describe('groups', () => {
     ]);
   });
 
+  it('have a menu that opens on the name, from which the arrows and Tab go on to the rest', async () => {
+    const { calls } = await openStrip(grouped());
+    await menuOf(labelOf('Lib'));
+    const field = byRole('textbox', 'Group name');
+    expect(document.activeElement).toBe(field);
+    for (const [key, shiftKey, row] of [
+      ['ArrowDown', false, 'Color'],
+      ['ArrowDown', true, 'Color'],
+      ['Tab', false, 'Color'],
+      ['ArrowUp', false, 'Close group'],
+      ['ArrowUp', true, 'Close group'],
+      ['Tab', true, 'Close group'],
+    ] as const) {
+      field.focus();
+      await press(key, { shiftKey });
+      expect(document.activeElement).toBe(item(row));
+    }
+    await press('ArrowDown');
+    expect(document.activeElement).toBe(field);
+    expect(calls()).toEqual([]);
+  });
+
   it('are made from the menu of a tab, and named at once', async () => {
     const { calls } = await openStrip({ groups: [] });
     await menuOf(tabOf('b'));
