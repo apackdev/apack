@@ -76,7 +76,6 @@ const board = defineFeature({
     canvas: { list: './fe/list.vue', card: './fe/card.vue' },
     chrome: './fe/chrome.ts',
     palette,
-    fallbackPanel: { label: 'Inspect', toggle: { type: 'TOGGLE' }, isShown: './fe/is-shown.ts' },
   },
   designation: 'board',
 });
@@ -195,7 +194,6 @@ describe('describePack', () => {
             palette,
             canvas: ['list', 'card'],
             chrome: true,
-            fallbackPanel: { label: 'Inspect', toggle: { type: 'TOGGLE' } },
           },
         },
       },
@@ -415,7 +413,6 @@ describe('frontendModulesOf', () => {
       ['features.board.surface.canvas.list', './fe/list.vue'],
       ['features.board.surface.canvas.card', './fe/card.vue'],
       ['features.board.surface.chrome', './fe/chrome.ts'],
-      ['features.board.surface.fallbackPanel.isShown', './fe/is-shown.ts'],
       ['settings.shared.form', './shared.vue'],
     ]);
   });

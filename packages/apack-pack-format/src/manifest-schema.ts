@@ -119,7 +119,6 @@ const surface = z.strictObject({
   panel: yes,
   chat: yes,
   chrome: yes,
-  fallbackPanel: z.strictObject({ label: text, toggle: z.strictObject({ type: text }) }).optional(),
   opens: names.optional(),
 });
 

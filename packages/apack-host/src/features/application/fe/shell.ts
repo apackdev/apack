@@ -51,8 +51,6 @@ export interface ShellRuntime {
   read(): Value<ShellShape> | undefined;
   /** Resolves a registered surface object by ref from the frontend pack registry. */
   surface(ref: string): Surface | undefined;
-  /** Resolves the shell's ordered surfaces from the frontend pack registry. */
-  surfaces(): readonly Surface[];
   /** Reads a running surface's current `@apackdev/state` snapshot by ref. */
   readSurface<D = Record<string, unknown>>(ref: string): { readonly at?: string; readonly data: D } | undefined;
   /** Sends an event directly to a running surface by ref. */
@@ -351,14 +349,6 @@ export function createShell(options: ShellOptions, params: ShellParams = {}): Sh
     read: readShell,
 
     surface: resolveSurface,
-
-    surfaces(): readonly Surface[] {
-      const ids = readShell()?.data.surfaceIds ?? [];
-      return ids.flatMap((id) => {
-        const surface = resolveSurface(id);
-        return surface ? [surface] : [];
-      });
-    },
 
     readSurface<D = Record<string, unknown>>(ref: string) {
       if (stopped) return undefined;

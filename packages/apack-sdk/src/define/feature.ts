@@ -78,8 +78,6 @@ export interface MachineSurface<Opens extends string = string, Entry extends str
   chrome?: FilePath;
   /** The entity types it opens, from a link anywhere in the app: its machine hears `OPEN_ENTITY`, with the `id` */
   opens?: readonly Opens[];
-  /** Offers its `panel` beside surfaces that have none, while `isShown` answers true of its state */
-  fallbackPanel?: { readonly label: string; readonly toggle: { readonly type: string }; readonly isShown: FilePath };
 }
 
 /** Either kind, with no part of the other: what one ignores is a mistake at the line that says it */
