@@ -52,7 +52,6 @@ export type {
   CommandOutcome,
   ProgramStatusRecord,
 } from './terminal.ts';
-export { commandSucceeded } from './terminal.ts';
 export type { SettingsChange, SettingsService, SettingsAdmin } from './settings.ts';
 export type {
   OwnSecrets,
