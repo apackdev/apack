@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { PaletteEntry } from '@apackdev/sdk/define';
 import type { Shortcut } from '@apackdev/sdk/utils/pure';
 import {
+  applying,
   commandPressed,
   commandsOf,
   conflictsOf,
@@ -80,6 +81,16 @@ it('takes Ctrl for the accelerator off a Mac, where both are one key', () => {
   expect(commandPressed(all(), 'cmd+`', { open: 'core/code' })?.key).toBe('core/code/terminal');
   expect(conflictsOf(all(changes), terminal(all(changes))).map(({ key }) => key)).toEqual(['core/code/format']);
   expect(isInitialShortcut(terminal(all()), 'cmd+`')).toBe(true);
+});
+
+it('applies while its surface holds something in the field it asks after, or in the one inside that', () => {
+  const palette = [entry('save', undefined, { when: 'file' }), entry('close', undefined, { when: 'tabs.active' }), entry('open')];
+  const commands = commandsOf([{ ref: 'core/code', label: 'Code', palette }], {});
+  const applies = (data?: Readonly<Record<string, unknown>>) => applying(commands, () => data).map(({ id }) => id);
+  expect(applies({ file: 'a.ts', tabs: { active: 'tab-1' } })).toEqual(['save', 'close', 'open']);
+  expect(applies({ file: '', tabs: { active: undefined } })).toEqual(['open']);
+  expect(applies({ file: [], tabs: null })).toEqual(['open']);
+  expect(applies()).toEqual(['open']);
 });
 
 it("runs the surface's own command that has the focus, then the open one's, then one that works everywhere", () => {

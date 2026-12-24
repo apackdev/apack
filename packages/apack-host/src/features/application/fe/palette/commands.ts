@@ -43,11 +43,16 @@ export const isInitialShortcut = ({ initial }: WindowCommand, shortcut: Shortcut
 /** What a surface holds now, by field; nothing of one that isn't running */
 export type SurfaceData = (surface: string) => Readonly<Record<string, unknown>> | undefined;
 
-const isHeld = (value: unknown): boolean => (Array.isArray(value) ? value.length > 0 : Boolean(value));
+/** Whether there is something in a field, which may be one inside another: `tabs.active` */
+function isHeld(data: ReturnType<SurfaceData>, field: string): boolean {
+  let value: unknown = data;
+  for (const name of field.split('.')) value = (value as Readonly<Record<string, unknown>> | null | undefined)?.[name];
+  return Array.isArray(value) ? value.length > 0 : Boolean(value);
+}
 
 /** The commands that apply now, by what their surfaces hold (`when`) */
 export const applying = (commands: readonly WindowCommand[], dataOf: SurfaceData): WindowCommand[] =>
-  commands.filter(({ when, surface }) => when === undefined || isHeld(dataOf(surface)?.[when]));
+  commands.filter(({ when, surface }) => when === undefined || isHeld(dataOf(surface), when));
 
 /** Where a key was pressed: the surface whose part of the window has the focus, and the one that is open */
 export interface PressedAt {
