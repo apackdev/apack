@@ -15,10 +15,10 @@ export function answerWindowRequests(): void {
   onTell('window:close', (window) => window.close());
   onTell('zoom:changed', placeWindowButtons);
 
-  onAsk('dialog:select-directory', async (window) => (await choosePaths(window, 'Select Directory', ['openDirectory']))[0] ?? null);
+  onAsk('dialog:select-directory', async (window) => (await choosePaths(window, 'Choose a folder', ['openDirectory']))[0] ?? null);
   onAsk('dialog:select-path', async (window, { type, allowMultiple = false } = { type: 'file' }) => {
     const properties: PathProperties = [...PICKER[type], ...(allowMultiple ? (['multiSelections'] as const) : [])];
-    const paths = await choosePaths(window, type === 'directory' ? 'Select Directory' : 'Select File', properties);
+    const paths = await choosePaths(window, type === 'file' ? 'Choose a file' : 'Choose a folder', properties);
     if (paths.length === 0) return null;
     return allowMultiple ? paths : paths[0]!;
   });

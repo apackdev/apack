@@ -78,7 +78,7 @@ function render(area: string, packId = 'fixture') {
 it.each(['canvas', 'panel', 'chat', 'settings form'])('contains a throwing %s and preserves neighboring host controls', async (area) => {
   const f = render(area);
   await nextTick();
-  expect(f.el.querySelector('[role="alert"]')?.textContent).toContain(`fixture/view: ${area}`);
+  expect(f.el.querySelector('[role="alert"]')?.textContent).toContain('Something went wrong here');
   f.el.querySelector<HTMLButtonElement>('#settings')!.click();
   f.el.querySelector<HTMLButtonElement>('#other-pane')!.click();
   expect(f.healthy).toHaveBeenCalledTimes(2);
@@ -103,7 +103,7 @@ it('offers the window loaded again, for one whose files could not be loaded', as
   const f = render('canvas');
   await nextTick();
   const button = Array.from(f.el.querySelectorAll<HTMLButtonElement>('[role="alert"] button')).find(
-    (each) => each.textContent === 'Reload the window',
+    (each) => each.textContent === 'Reload window',
   );
   button!.click();
   expect(reload).toHaveBeenCalledOnce();

@@ -1,7 +1,13 @@
 <template>
   <Popover v-model:open="open" label="Quick prompts" align="center" :side="anchor ? 'bottom' : 'top'" :anchor="anchor" content-class="w-72">
     <template #trigger>
-      <IconButton :icon="Sparkle" label="Quick prompts" class="!hidden @md:!inline-flex" @pointerdown="rememberFocus" />
+      <IconButton
+        :icon="Sparkle"
+        label="Quick prompts"
+        :shortcut="shortcut"
+        class="!hidden @md:!inline-flex"
+        @pointerdown="rememberFocus"
+      />
     </template>
     <template #default="{ close }">
       <!-- What is pressed in it that takes no focus leaves the focus here, where the numbers are heard -->
@@ -69,7 +75,7 @@ import { ref, watch } from 'vue';
 import { Pencil, Plus, Sparkle, X } from 'lucide-vue-next';
 import { pasteIntoElement, useSavedSetting } from '@apackdev/sdk/fe';
 import type { SettingsWriteResult } from '@apackdev/sdk/types';
-import { randomId } from '@apackdev/sdk/utils/pure';
+import { randomId, type Shortcut } from '@apackdev/sdk/utils/pure';
 import { useDebouncedSave } from '@apackdev/ui/composables/useDebounce';
 import CopyButton from '@apackdev/ui/design/CopyButton';
 import IconButton from '@apackdev/ui/design/IconButton';
@@ -91,6 +97,8 @@ const props = defineProps<{
   anchor?: { getBoundingClientRect(): DOMRect };
   /** The chat's own text, which takes the prompt where no other text had the focus */
   chatText?: () => HTMLElement | null;
+  /** The keys that open it too */
+  shortcut?: Shortcut;
 }>();
 
 const open = defineModel<boolean>('open', { default: false });

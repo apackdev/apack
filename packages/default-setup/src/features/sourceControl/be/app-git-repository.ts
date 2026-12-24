@@ -61,13 +61,23 @@ function appGitHubSignIn(environment: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
 }
 
 /**
+ * `environment` with the engine's own editor run by Node. Git hands the list of a rebase to that editor, a script for the
+ * program this process is: in the app that is Electron, which runs a script only where it is told to be Node. The editor
+ * alone is told, since the same git starts the repository's hooks, and one of those may start an Electron app of its own.
+ */
+const withEditorOnNode = (environment: NodeJS.ProcessEnv): NodeJS.ProcessEnv =>
+  environment.GIT_SEQUENCE_EDITOR
+    ? { ...environment, GIT_SEQUENCE_EDITOR: `ELECTRON_RUN_AS_NODE=1 ${environment.GIT_SEQUENCE_EDITOR}` }
+    : environment;
+
+/**
  * What the engine runs with in this app. Git starts from the app's own environment with what the app set on its
  * own process taken out and the app's GitHub sign-in laid over it, and a git that stops working is ended rather
  * than left to a clock.
  */
 export const APP_TIES: RepositoryTies = {
   environment: () => appGitHubSignIn(agentChildEnvironment(process.env)),
-  run: (file, args, options) => execFileWhileWorking(file, args, options),
+  run: (file, args, options) => execFileWhileWorking(file, args, { ...options, env: withEditorOnNode(options.env) }),
   watchProcess: (pid, onStalled, idleMs) => watchWork({ work: processWork(pid), idleMs, onRefused: onStalled }),
   isTrusted,
   // Copies of a working tree, kept with the pack's own data: one store a repository, by its common git directory

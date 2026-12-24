@@ -314,6 +314,11 @@ it('a test run’s windows stay off the screen unless it asks for them, and so d
   expect(menu.shouldShowMenu()).toBe(true);
 });
 
+it('an app that a test starts as a person would keeps its windows off the screen too, where it is told to', async () => {
+  vi.stubEnv('PLAYWRIGHT_VISIBLE', '');
+  expect((await started()).shown).toBe(0);
+});
+
 it('the splash screen goes a moment after the main window is there', async () => {
   vi.useFakeTimers();
   api.resolve();
@@ -344,7 +349,7 @@ describe.each<[string, string, () => void]>([
     // Which macOS says of a launch too
     app.emit('activate');
     await starting;
-    expect(electron.asked).toEqual([expect.objectContaining({ detail: reason, buttons: ['Relaunch', 'Quit'] })]);
+    expect(electron.asked).toEqual([expect.objectContaining({ detail: reason, buttons: ['Restart', 'Quit'] })]);
     expect(app.relaunch).toHaveBeenCalledTimes(relaunches);
     expect(app.quit).toHaveBeenCalledOnce();
     expect(open()).toEqual([]);
@@ -357,7 +362,7 @@ describe.each<[string, string, () => void]>([
     fail();
     const starting = start();
     await vi.advanceTimersByTimeAsync(60_000);
-    expect(splashScreen.updateStatus).toHaveBeenCalledWith('The app could not start');
+    expect(splashScreen.updateStatus).toHaveBeenCalledWith("apack couldn't start");
     expect(splashScreen.close).not.toHaveBeenCalled();
     answered.resolve();
     await starting;
@@ -369,7 +374,7 @@ describe.each<[string, string, () => void]>([
     fail();
     await start();
     expect(electron.asked).toEqual([]);
-    expect(console.error).toHaveBeenCalledWith(expect.stringContaining('could not start'), expect.objectContaining({ message: reason }));
+    expect(console.error).toHaveBeenCalledWith(expect.stringContaining("couldn't start"), expect.objectContaining({ message: reason }));
     expect(app.relaunch).not.toHaveBeenCalled();
     expect(app.quit).toHaveBeenCalledOnce();
   });

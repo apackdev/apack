@@ -138,7 +138,7 @@ function surfaceRegistration(
   has: Has,
   icon: Icon,
 ): SurfaceDefinition {
-  const { label, isPinned, options, opens, hotkeys, fallbackPanel } = declared;
+  const { label, isPinned, options, opens, fallbackPanel } = declared;
   const shared = { label, icon: icon(declared.icon), ...(isPinned !== undefined && { isPinned }), ...(options && { options }) };
   if (declared.page) return { ...shared, ...pageSurface({ ref, label, page: has(modules.page, 'surface', 'page'), opens }) };
   const canvas = has(modules.canvas, 'surface', 'canvas') as Component | Record<string, Component>;
@@ -155,7 +155,6 @@ function surfaceRegistration(
     ...(fallbackPanel && {
       fallbackPanel: { ...fallbackPanel, isShown: has(modules.fallbackPanel?.isShown, 'surface', 'fallbackPanel', 'isShown') },
     }),
-    ...(hotkeys && { hotkeys: [...hotkeys] }),
   };
 }
 

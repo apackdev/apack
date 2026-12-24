@@ -1,0 +1,213 @@
+// What the chat does by keys, whatever in the window has the focus. The threads used last and the tabs, which have keys too,
+// are held beside the rest of what they do (`recent-threads`, `thread-tabs`), and that a key is heard in the middle of a
+// message in the app: tests/e2e/ui/chat-bar.spec.ts
+import { leaveNothing, openThreads, thread } from '../../../_support/threads-window.ts';
+import { settles } from '@apackdev/sdk/testing';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { nextTick } from 'vue';
+import Chat from '#features/threads/fe/chat/chat.vue';
+import ThreadTabs from '#features/threads/fe/components/ThreadTabs.vue';
+import { chatCommands } from '#features/threads/be/repository/index.ts';
+import { button, press } from '../../../_support/page.ts';
+
+afterEach(() => {
+  leaveNothing();
+  vi.unstubAllGlobals();
+});
+
+type Speech = NonNullable<Window['electronAPI']>['speechRecognition'];
+
+/** The chat, in a window with one thread */
+async function openChat() {
+  // What a browser has and jsdom does not
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  const id = thread('Release');
+  const { shell, send } = await openThreads(Chat);
+  await settles(() => button('Release: show its artifacts'));
+  return {
+    id,
+    send,
+    canvas: () => shell.read()!.data.panelSizes.canvasHeight,
+    async giveCanvas(size: number) {
+      shell.send({ type: 'RESIZE_PANEL', panel: 'canvas', size });
+      await nextTick();
+    },
+  };
+}
+
+const isThere = (selector: string) => document.querySelector(selector) !== null;
+/** What stands beside the chat */
+const beside = () => [
+  ...(isThere('section[aria-label="Threads"]') ? ['threads'] : []),
+  ...(isThere('nav[aria-label="Artifacts"]') ? ['artifacts'] : []),
+];
+const stands = (expected: string[]) => settles(() => expect(beside()).toEqual(expected));
+/** Shows what was made in the thread, as a right click on the button of the threads does */
+const showArtifacts = () =>
+  button('Threads beside the chat').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+
+describe('the threads beside the chat', () => {
+  it('are shown and taken away by the keys that their buttons name', async () => {
+    await openChat();
+    expect(beside()).toEqual([]);
+    expect(await press('e', { ctrlKey: true })).toBe(true);
+    await stands(['threads']);
+    for (const name of ['Threads beside the chat', 'Hide the sidebar'])
+      expect(button(name).getAttribute('aria-keyshortcuts'), name).toBe('Control+E');
+    await press('e', { ctrlKey: true });
+    await stands([]);
+  });
+
+  it('come once what was made in the thread was taken away, which the same keys do', async () => {
+    const { id } = await openChat();
+    chatCommands.createArtifact({ threadId: id, artifactType: 'text', title: 'Plan', content: 'Ship it' });
+    showArtifacts();
+    await stands(['artifacts']);
+    await press('e', { ctrlKey: true });
+    await stands([]);
+    await press('e', { ctrlKey: true });
+    await stands(['threads']);
+  });
+
+  it('are given room where the canvas left none, and go when it takes it again', async () => {
+    const { canvas, giveCanvas } = await openChat();
+    await giveCanvas(95);
+    await press('e', { ctrlKey: true });
+    await stands(['threads']);
+    expect(canvas()).toBe(50);
+    await giveCanvas(95);
+    await stands([]);
+    expect(canvas()).toBe(95);
+  });
+});
+
+it('shows what was made in a thread for as long as that thread is open', async () => {
+  const { id, send } = await openChat();
+  chatCommands.createArtifact({ threadId: id, artifactType: 'text', title: 'Plan', content: 'Ship it' });
+  showArtifacts();
+  await stands(['artifacts']);
+  send({ type: 'OPEN_THREAD_CHAT', threadId: thread('Other') });
+  await stands([]);
+});
+
+it('opens the quick prompts where the pointer is, and closes them by the same keys', async () => {
+  await openChat();
+  window.dispatchEvent(new MouseEvent('mousemove', { clientX: 120, clientY: 80 }));
+  const isOpen = () => isThere('[role="dialog"][aria-label="Quick prompts"]');
+  expect(await press('d', { ctrlKey: true })).toBe(true);
+  await settles(() => expect(isOpen()).toBe(true));
+  await press('d', { ctrlKey: true });
+  await settles(() => expect(isOpen()).toBe(false));
+  expect(button('Quick prompts').getAttribute('aria-keyshortcuts')).toBe('Control+D');
+});
+
+describe('dictating', () => {
+  /** The system's recogniser, which says what `tell` is given */
+  function recogniser() {
+    const asked: string[] = [];
+    let tell: Parameters<Speech['onEvent']>[0] = () => {};
+    const speechRecognition: Speech = {
+      isAvailable: async () => ({ available: true }),
+      start: async () => void asked.push('start'),
+      stop: async () => void asked.push('stop'),
+      onEvent: (listener) => {
+        tell = listener;
+        return () => {};
+      },
+    };
+    vi.stubGlobal('electronAPI', { speechRecognition });
+    return { asked, tell: (event: Parameters<typeof tell>[0]) => tell(event) };
+  }
+  const hold = () => press('r', { ctrlKey: true, code: 'KeyR' });
+  const letGo = async (key: { key: string; code: string; ctrlKey?: boolean } = { key: 'r', code: 'KeyR', ctrlKey: true }) => {
+    window.dispatchEvent(new KeyboardEvent('keyup', key));
+    await nextTick();
+  };
+  const written = () => document.querySelector('.ProseMirror')!.textContent;
+
+  it('goes on for as long as its keys are held, and writes what it heard into the message', async () => {
+    const { asked, tell } = recogniser();
+    await openChat();
+    await settles(() => button('Voice input'));
+    expect(button('Voice input').getAttribute('aria-keyshortcuts')).toBe('Control+R');
+    expect(await hold()).toBe(true);
+    await settles(() => expect(asked).toEqual(['start']));
+    tell({ event: 'started' });
+    await settles(() => button('Stop listening'));
+    await press('r', { ctrlKey: true, code: 'KeyR', repeat: true });
+    expect(asked).toEqual(['start']);
+
+    await letGo();
+    await settles(() => expect(asked).toEqual(['start', 'stop']));
+    tell({ event: 'final', text: 'Ship it' });
+    tell({ event: 'stopped' });
+    await settles(() => button('Voice input'));
+    expect(written()).toBe('Ship it. ');
+  });
+
+  it('ends too where the keys are let go of before it listens', async () => {
+    const { asked, tell } = recogniser();
+    await openChat();
+    await settles(() => button('Voice input'));
+    await hold();
+    await settles(() => expect(asked).toEqual(['start']));
+    await letGo();
+    await settles(() => expect(asked).toEqual(['start', 'stop']));
+
+    tell({ event: 'stopped' });
+    await hold();
+    await settles(() => expect(asked).toEqual(['start', 'stop', 'start']));
+  });
+
+  it('that its button began goes on as its keys are pressed, and ends with the button or whatever key is let go of', async () => {
+    const { asked, tell } = recogniser();
+    await openChat();
+    const listen = async () => {
+      (await settles(() => button('Voice input'))).click();
+      tell({ event: 'started' });
+      return settles(() => button('Stop listening'));
+    };
+    (await listen()).click();
+    expect(asked).toEqual(['start', 'stop']);
+
+    for (const key of [undefined, { key: 'a', code: 'KeyA' }]) {
+      tell({ event: 'stopped' });
+      asked.length = 0;
+      await listen();
+      if (!key) await hold();
+      expect(asked).toEqual(['start']);
+      await letGo(key);
+      expect(asked).toEqual(['start', 'stop']);
+    }
+  });
+
+  it('ends after the minutes that the settings give it, with its keys still held', async () => {
+    const { asked, tell } = recogniser();
+    await openChat();
+    await settles(() => button('Voice input'));
+    await hold();
+    await settles(() => expect(asked).toEqual(['start']));
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    try {
+      tell({ event: 'started' });
+      vi.advanceTimersByTime(3 * 60_000 - 1);
+      expect(asked).toEqual(['start']);
+      vi.advanceTimersByTime(1);
+      expect(asked).toEqual(['start', 'stop']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+it('leaves its keys alone in a popout, which draws no chat', async () => {
+  thread('Release');
+  await openThreads(ThreadTabs, {}, {}, false);
+  for (const key of ['e', 'd', 'r', ' ', 'w']) expect(await press(key, { ctrlKey: true }), key).toBe(false);
+});

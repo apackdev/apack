@@ -1,5 +1,5 @@
 // The window of the harness hears what the backend says in the order in which the app's windows do.
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import {
   APPLICATION_SYSTEM_EVENTS,
   createApplicationSystem,
@@ -12,6 +12,7 @@ import { HOST_ENTITY_TYPES } from '@apackdev/host/app-state';
 import { createSettingsStore } from '@apackdev/host/settings';
 import { createNativePackTestRegistry } from '@apackdev/host/testing';
 import { state } from '@apackdev/state';
+import type { PaletteEntry } from '@apackdev/sdk/define';
 import { boundEars, untypedCreate, untypedQuery } from '@apackdev/sdk/ears';
 import { untypedAsk, untypedBroadcast } from '@apackdev/sdk/events';
 import { untypedUseView } from '@apackdev/sdk/fe';
@@ -22,6 +23,7 @@ import { setAppPacks, startApp, stopRunningApps } from '../src/app.ts';
 import { startShell, stopRunningShells } from '../src/shell.ts';
 
 const MEMOS = 'memo-pack/memos';
+const NEW_MEMO: PaletteEntry = { id: 'new', title: 'New memo', shortcut: 'f6', event: { type: 'NEW' } };
 const texts = () =>
   untypedQuery('Memo')
     .pick(['text'])
@@ -64,6 +66,7 @@ setAppPacks(registry, 'memo-pack');
 let window: EffectScope | undefined;
 afterEach(async () => {
   window?.stop();
+  vi.unstubAllGlobals();
   stopRunningShells();
   await stopRunningApps();
   resetTestData();
@@ -123,4 +126,20 @@ it.each([
   await app.connect();
   await startShell('memo-pack', { surfaces: { memos: { state: surface as never } }, ...options }, registry, {});
   expect(started).toEqual([ownsAppLayout]);
+});
+
+it.each([
+  ['runs a command by its keys', 'gives what the feature declares', { palette: [NEW_MEMO] }, true, ['NEW']],
+  ['listens for no key', 'gives nothing of it', {}, false, []],
+])('%s where a test %s', async (_does, _gives, declared, isTaken, expected) => {
+  const page = new EventTarget();
+  vi.stubGlobal('window', page);
+  const heard: string[] = [];
+  const surface = state<{}, { type: 'NEW' }>()({ on: { NEW: ({ type }) => void heard.push(type) } });
+  await startShell('memo-pack', { surfaces: { memos: { state: surface as never, ...declared } } }, registry, {});
+
+  const press = new Event('keydown', { cancelable: true });
+  page.dispatchEvent(Object.assign(press, { key: 'F6', code: 'F6', metaKey: false, ctrlKey: false, altKey: false, shiftKey: false }));
+  expect(press.defaultPrevented).toBe(isTaken);
+  expect(heard).toEqual(expected);
 });

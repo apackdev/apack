@@ -34,6 +34,15 @@ describe("the renderer's global error handling", () => {
     expect(uncaught('startLineNumber 5 cannot be after endLineNumberExclusive 3')).toEqual([]);
   });
 
+  it("doesn't report a line that a diff asks for in a text that has just got shorter, but one that anybody else asks for", () => {
+    installGlobalErrorHandling();
+    const message = 'Illegal value for lineNumber';
+
+    expect(uncaught(`${message}\n\nError: ${message}\n    at TextModel.getLineMaxColumn (editor.main.js:248:144)`)).toEqual([]);
+    uncaught(message);
+    expect(write).toHaveBeenCalledWith(expect.objectContaining({ source: 'window.error', message, fatal: true }));
+  });
+
   it('ignores the work Monaco cancels as an editor goes, and no error that only says so', () => {
     installGlobalErrorHandling();
     const error = cancellation();

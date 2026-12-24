@@ -8,11 +8,17 @@ import { guardAppPages } from '../src/modules/page-guards.ts';
 
 type OpenHandler = (details: { url: string }) => { action: string };
 
-/** A page as Electron announces it, in the session it was made with */
+/** A page as Electron announces it, in the session it was made with, and at the address it was loaded from */
 class PageStub extends EventEmitter {
   openHandler?: OpenHandler;
-  constructor(readonly session: object) {
+  constructor(
+    readonly session: object,
+    private readonly url: string,
+  ) {
     super();
+  }
+  getURL(): string {
+    return this.url;
   }
   setWindowOpenHandler(handler: OpenHandler): void {
     this.openHandler = handler;
@@ -26,13 +32,13 @@ class PageStub extends EventEmitter {
 }
 
 /** A running app, guarded, whose page at `origin` a dev server serves when it has one */
-async function guarded(origin?: string): Promise<{ create(session: object): PageStub }> {
+async function guarded(origin?: string): Promise<{ create(session: object, url?: string): PageStub }> {
   const app = Object.assign(new EventEmitter(), { whenReady: () => Promise.resolve() });
   guardAppPages(app as unknown as App, origin);
   await app.whenReady();
   return {
-    create(session) {
-      const page = new PageStub(session);
+    create(session, url = origin ?? 'file:///app/index.html') {
+      const page = new PageStub(session, url);
       app.emit('web-contents-created', {}, page);
       return page;
     },
@@ -53,6 +59,14 @@ describe("a page of the app's own", () => {
       expect(page.goesTo(url)).toBe(false);
     },
   );
+
+  // An edit of a pack's page that `apack pack dev` serves reaches a built app's window this way
+  it('that is a file loads itself again, and no other file', async () => {
+    const page = (await guarded()).create(session.defaultSession, 'file:///app/index.html?popout=pack%2Fmemos#top');
+    expect(page.goesTo('file:///app/index.html?popout=pack%2Fmemos#top')).toBe(true);
+    expect(page.goesTo('file:///app/index.html')).toBe(false);
+    expect(page.goesTo('file:///app/other.html?popout=pack%2Fmemos#top')).toBe(false);
+  });
 
   it('loads again from the server it came from, and goes to no other', async () => {
     const page = (await guarded('http://127.0.0.1:5173')).create(session.defaultSession);

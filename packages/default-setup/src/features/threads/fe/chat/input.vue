@@ -79,12 +79,14 @@
             :insert-on-number-key="settings?.chat.quickPromptNumberKeyInserts ?? true"
             :anchor="promptsAnchor"
             :chat-text="() => field?.editor?.view.dom ?? null"
+            :shortcut="shortcuts['quick-prompts']"
           />
           <IconButton
             v-if="isSpeechSupported"
             :icon="isListening ? MicOff : Mic"
             :label="isListening ? 'Stop listening' : 'Voice input'"
             :tone="isListening ? 'danger' : 'neutral'"
+            :shortcut="shortcuts.dictate"
             class="!hidden @lg:!inline-flex"
             @click="toggleSpeech"
           />
@@ -109,7 +111,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue';
 import type { Editor } from '@tiptap/core';
 import { CornerDownLeft, EllipsisVertical, Hash, Mic, MicOff, Paperclip, Sparkle, Square } from 'lucide-vue-next';
-import { matchesHotkey, useSurfaceDraft } from '@apackdev/sdk/fe';
+import { useSurfaceDraft } from '@apackdev/sdk/fe';
 import { useExternalFileDrag } from '@apackdev/ui/composables/useExternalFileDrag';
 import { DOUBLE_ESC_MS } from '@apackdev/ui/components/tiptap/composables/createEditorKeyboard';
 import { commandIn } from '@apackdev/ui/components/tiptap/extensions/command-suggestion';
@@ -123,7 +125,6 @@ import type { Where } from '#features/agents/be/agents.ts';
 import { useFeature, useSettings } from '#generated/fe.ts';
 import { ref as featureRef } from '#generated/ref.ts';
 import type { ContextReference, MessageReferences, ShownMessage } from '../../be/types.ts';
-import { hotkeysOf } from '../state/shared.ts';
 import AgentPicker from './AgentPicker.vue';
 import { upload, useAttachments, type Attachments } from './composables/useAttachments.ts';
 import { useFreeEscape } from './composables/useFreeEscape.ts';
@@ -157,6 +158,8 @@ const props = defineProps<{
   folder?: string;
   /** Where the pointer was as the quick prompts were asked for by their keys */
   quickPromptsAt: { readonly x: number; readonly y: number } | null;
+  /** The keys to dictate by are held */
+  isDictating: boolean;
   /** Says what was written, and answers whether it was said */
   say: (written: Written) => Promise<boolean>;
 }>();
@@ -172,6 +175,7 @@ const emit = defineEmits<{
 
 const threadsSettings = useSettings('threads');
 const settings = computed(() => threadsSettings.value.value);
+const { shortcuts } = useFeature('threads');
 
 const card = useTemplateRef('card');
 const field = useTemplateRef('field');
@@ -312,24 +316,14 @@ const {
   maxDurationMs: () => settings.value && settings.value.recordingLimitMinutes * 60_000,
 });
 
-/** It listens for as long as the key is held */
-function onKeydown(event: KeyboardEvent) {
-  const { textToSpeech } = hotkeysOf(settings.value);
-  if (!textToSpeech || !matchesHotkey(event, textToSpeech)) return;
-  event.preventDefault();
-  startSpeech();
-}
-function onKeyup() {
-  if (isListening.value) stopSpeech();
-}
-onMounted(() => {
-  window.addEventListener('keydown', onKeydown);
-  window.addEventListener('keyup', onKeyup);
-});
-onUnmounted(() => {
-  window.removeEventListener('keydown', onKeydown);
-  window.removeEventListener('keyup', onKeyup);
-});
+// It listens for as long as its keys are held, and where its button was pressed until another key is
+watch(
+  () => props.isDictating,
+  (isHeld) => void (isHeld ? startSpeech() : stopSpeech()),
+);
+const onKeyup = () => isListening.value && void stopSpeech();
+onMounted(() => window.addEventListener('keyup', onKeyup));
+onUnmounted(() => window.removeEventListener('keyup', onKeyup));
 
 // ─── Escape, and going back ─────────────────────────────────────────
 const isGoingBack = ref(false);
@@ -358,9 +352,16 @@ useFreeEscape(() => {
 const tools = computed((): MenuItem[] => [
   { label: 'Add reference', icon: Hash, run: addReference },
   { label: 'Attach file', icon: Paperclip, run: () => void attachments.pickFiles() },
-  { label: 'Quick message', icon: Sparkle, run: () => (isPromptsOpen.value = true) },
+  { label: 'Quick prompts', icon: Sparkle, shortcut: shortcuts['quick-prompts'], run: () => (isPromptsOpen.value = true) },
   ...(isSpeechSupported.value
-    ? [{ label: isListening.value ? 'Stop listening' : 'Voice input', icon: isListening.value ? MicOff : Mic, run: toggleSpeech }]
+    ? [
+        {
+          label: isListening.value ? 'Stop listening' : 'Voice input',
+          icon: isListening.value ? MicOff : Mic,
+          shortcut: shortcuts.dictate,
+          run: toggleSpeech,
+        },
+      ]
     : []),
 ]);
 

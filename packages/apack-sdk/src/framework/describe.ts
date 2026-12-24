@@ -228,12 +228,11 @@ function describeSurface(surface: NonNullable<AnyFeature['definition']['surface'
   const shared = { label, icon, default: opensFirst, defaultVisible, isPinned, palette, options, opens };
   if (surface.page) return { ...shared, page: take(surface.page, [...at, 'page']) };
 
-  const { state, canvas, panel, chat, chrome, fallbackPanel, hotkeys } = surface;
+  const { state, canvas, panel, chat, chrome, fallbackPanel } = surface;
   // Every surface's machine starts with the window, and the chat is drawn then
   take(state, [...at, 'state'], 'atStart');
   return {
     ...shared,
-    hotkeys,
     canvas:
       typeof canvas === 'string'
         ? take(canvas, [...at, 'canvas'])

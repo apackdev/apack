@@ -70,7 +70,6 @@ export class ApiServer {
     onAsk('api:get-status', () => this.getStatus());
     onAsk('api:open-log-file', () => shell.showItemInFolder(logPaths().logPath));
 
-    // The app refuses every navigation a page starts, its own reload included (`page-guards.ts`)
     onAsk('app:reload', (window) => window.reload());
     onAsk('app:relaunch', () => {
       relaunchWithoutLink(app);
@@ -124,7 +123,7 @@ export class ApiServer {
   private launchApiServer(): void {
     const { apiPath, serverFile } = getApiPaths();
     if (!fs.existsSync(serverFile)) {
-      const error = `The API is not there: ${serverFile}`;
+      const error = `A file apack needs is missing: ${serverFile}`;
       logError(`[MAIN] ${error}`);
       tellWindows('api:status', { type: 'api:error', error });
       this.serverReadyReject?.(new Error(error));
@@ -186,7 +185,7 @@ export class ApiServer {
     } else if (stderr) {
       this.lastError = { message: stderr };
     } else if (!this.lastError) {
-      this.lastError = { message: `Backend process exited unexpectedly (code ${code})` };
+      this.lastError = { message: `apack's backend stopped unexpectedly (code ${code})` };
     }
     const willRestart = !this.isShuttingDown && this.restartAttempts < API_CONFIG.MAX_RESTART_ATTEMPTS;
     tellWindows('api:status', { type: 'api:stopped', error: this.lastError, restarting: willRestart });
@@ -304,6 +303,6 @@ export class ApiServer {
       if (!readings.has(pid)) readings.set(pid, processWork(pid));
       return readings.get(pid)!();
     };
-    return answerWhileWorking(this.serverReady, { work, what: 'The API server' });
+    return answerWhileWorking(this.serverReady, { work, what: "apack's backend" });
   }
 }

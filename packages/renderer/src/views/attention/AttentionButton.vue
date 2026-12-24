@@ -20,7 +20,7 @@
       <div class="flex h-10 shrink-0 items-center gap-2 border-b border-line px-4 text-sm">
         <h2 class="flex-1 font-medium">Needs you</h2>
         <template v-if="nextShortcut && items.length > 0">
-          <span class="text-fg-muted">Go to the next</span>
+          <span class="text-fg-muted">Go to next</span>
           <Kbd :shortcut="nextShortcut" />
         </template>
       </div>
@@ -28,7 +28,7 @@
       <EmptyState
         v-else-if="problems.length === 0"
         title="Nothing needs you"
-        text="What waits for you, has failed or is done is listed here."
+        text="Anything that’s waiting for you, failed or finished shows up here."
       />
       <ul v-if="problems.length > 0" class="shrink-0 border-line px-4 py-2 text-sm text-fg-muted" :class="{ 'border-t': items.length > 0 }">
         <li v-for="problem in problems" :key="problem" class="break-words">{{ problem }}</li>
@@ -66,7 +66,7 @@ const hasFailed = computed(() => props.problems.length > 0 || props.items.some((
 
 /** The count is the first thing it says, since that is what one looks at it for */
 const says = computed(() => {
-  const ended = props.items.length > 0 ? `nothing is waiting, ${props.items.length} to look at` : 'nothing';
+  const ended = props.items.length > 0 ? `${props.items.length} finished or failed` : 'nothing';
   const listed = waiting.value > 0 ? `${waiting.value} waiting` : ended;
   return `Needs you: ${[listed, ...(props.problems.length > 0 ? [formatCount(props.problems.length, 'problem')] : [])].join(', ')}`;
 });

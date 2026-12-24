@@ -96,7 +96,7 @@ describe('choosing files and folders', () => {
     const second = openWindow();
     expect(await second.ask('dialog:select-directory')).toBe('/work');
     expect(show.mock.calls[0]![0]).toBe(second.window);
-    expect(asked(show)).toEqual({ title: 'Select Directory', properties: ['openDirectory'], defaultPath: app.getPath('home') });
+    expect(asked(show)).toEqual({ title: 'Choose a folder', properties: ['openDirectory'], defaultPath: app.getPath('home') });
   });
 
   it('answers with one path, or with the list of them when several may be chosen', async () => {
@@ -111,9 +111,9 @@ describe('choosing files and folders', () => {
   });
 
   it.each([
-    ['file', ['openFile'], 'Select File'],
-    ['directory', ['openDirectory'], 'Select Directory'],
-    ['both', ['openFile', 'openDirectory'], 'Select File'],
+    ['file', ['openFile'], 'Choose a file'],
+    ['directory', ['openDirectory'], 'Choose a folder'],
+    ['both', ['openFile', 'openDirectory'], 'Choose a folder'],
   ] as const)('offers what was asked for: %s', async (type, properties, title) => {
     const show = choosing('/work');
     await openWindow().ask('dialog:select-path', { type });

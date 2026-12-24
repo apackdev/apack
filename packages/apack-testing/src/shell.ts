@@ -14,6 +14,7 @@ import {
   type ShellConnection,
 } from '@apackdev/host/fe';
 import { clientEnd } from '@apackdev/host/transport/client-end';
+import type { PaletteEntry } from '@apackdev/sdk/define';
 import { boundEars } from '@apackdev/sdk/ears';
 import { _askOver, type Message } from '@apackdev/sdk/events';
 import { resolveName, type FeatureRef } from '@apackdev/sdk/ids';
@@ -24,7 +25,11 @@ import { _isFeHostBound, type FePackRegistryView, type PackExtensionsView } from
 import { testViews } from './app.ts';
 
 /** One of the pack's surfaces, as a test registers it: its state machine or `@apackdev/state` `State`, and whatever else of its definition it needs */
-export type TestSurface = { state: SurfaceDefinition['state'] } & Partial<Omit<SurfaceDefinition, 'state'>>;
+export type TestSurface = {
+  state: SurfaceDefinition['state'];
+  /** The commands its feature declares (`surface.palette`). A test in jsdom runs one by its keys, as a person does */
+  palette?: readonly PaletteEntry[];
+} & Partial<Omit<SurfaceDefinition, 'state'>>;
 
 export interface StartShellOptions {
   /**
@@ -140,16 +145,19 @@ export async function startShell(
   const registration: PackFERegistration = {
     id: packId,
     features: Object.fromEntries(
-      ids.map((id) => [
+      Object.entries(options.surfaces).map(([id, { palette: _offered, ...surface }]) => [
         id,
         {
-          surface: { label: id, icon: {}, canvas: {}, ...options.surfaces[id] },
+          surface: { label: id, icon: {}, canvas: {}, ...surface },
           ...(options.designations?.[id] && { designation: options.designations[id] }),
           ...(id === defaultSurface && { default: true as const }),
         },
       ]),
     ),
   };
+  const offers = Object.entries(options.surfaces).flatMap(([id, { label = id, palette }]) =>
+    palette ? [{ ref: resolveName(id, packId), label, palette, isSearched: false, hasAttention: false }] : [],
+  );
   packs.registerPackFE(
     {
       kind: 'native',
@@ -238,7 +246,7 @@ export async function startShell(
         subscribe: () => () => {},
         // The test's surfaces are registered up front: there are no pack frontends to load
         running: () => [],
-        offers: () => [],
+        offers: () => offers,
         surfaces: () =>
           [...packs.surfaceBindings()].map(([featureRef, accepted]) => ({
             featureRef: featureRef as FeatureRef,
@@ -251,6 +259,8 @@ export async function startShell(
       },
       client,
       settings,
+      // The keys of a test that gives no commands are its page's alone
+      target: offers.length > 0 ? globalThis.window : undefined,
       packFrontends: { load: async () => null, unload: () => {} },
       storage: { loadPanelSizes: () => undefined, savePanelSizes: () => {} },
       notify: {

@@ -97,7 +97,7 @@ const PLACES: Readonly<Record<string, Key>> = {
  * alphabet has none of these letters: the key's place on the keyboard says what is on it then.
  */
 function keyOf({ key, code, shiftKey, altKey }: KeyPress): Key | undefined {
-  if (code === 'Space') return 'space';
+  if (code === 'Space' || key === ' ') return 'space';
   const typed = PRESSED.get(key) ?? key.toLowerCase();
   if (isKey(typed) && /^[a-z]/.test(typed)) return typed;
   // A French row of digits types others by itself
