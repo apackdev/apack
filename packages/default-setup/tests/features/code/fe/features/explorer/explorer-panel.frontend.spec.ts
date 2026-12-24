@@ -164,7 +164,7 @@ describe('the menu', () => {
     const inIt = ['New folder', 'Open terminal here', 'Search in folder'];
     const withIt = ['Rename', 'Move to', 'Copy path', 'Copy relative path', 'Show in folder'];
     const withItsProject = ['New project from folder', 'Add to project', 'Manage projects…'];
-    expect(await openMenu(rowOf('src'))).toEqual([...inIt, ...withIt, ...withItsProject, 'Delete']);
+    expect(await openMenu(rowOf('src'))).toEqual([...inIt, ...withIt, ...withItsProject, 'Delete…']);
 
     await choose(rowOf('src'), 'New folder');
     expect(h.latestAsk('createFolder').event.folder).toBe('/work/src');
@@ -177,7 +177,7 @@ describe('the menu', () => {
 
   it('of a file has where it is, and the other ways to open it', async () => {
     const h = await openExplorer({ files: FILES, settings: { mdEditorDefault: true } });
-    const always = ['Rename', 'Move to', 'Copy path', 'Copy relative path', 'Show in folder', 'Delete'];
+    const always = ['Rename', 'Move to', 'Copy path', 'Copy relative path', 'Show in folder', 'Delete…'];
     expect(await openMenu(rowOf('a.ts'))).toEqual(always);
     expect(await openMenu(rowOf('film.mp4'))).toEqual(['Open in video player', ...always]);
     await choose(rowOf('film.mp4'), 'Open in video player');
@@ -228,14 +228,14 @@ describe('the menu', () => {
     await pressRow('a.ts');
     await pressRow('film.mp4', { metaKey: true });
     expect(selected()).toEqual(['a.ts', 'film.mp4']);
-    expect(await openMenu(rowOf('film.mp4'))).toEqual(['Move to', 'Copy paths', 'Copy relative paths', 'Delete']);
+    expect(await openMenu(rowOf('film.mp4'))).toEqual(['Move to', 'Copy paths', 'Copy relative paths', 'Delete…']);
     expect(said()).toContain('2 selected');
 
     await choose(rowOf('a.ts'), 'Copy relative paths');
     expect(h.system.clipboard.writeText.mock.calls).toEqual([['a.ts\nfilm.mp4']]);
     await choose(rowOf('a.ts'), 'Move to', 'src');
     expect(h.latestAsk('moveFiles').event).toMatchObject({ paths: ['/work/a.ts', '/work/film.mp4'], folder: '/work/src' });
-    await choose(rowOf('a.ts'), 'Delete');
+    await choose(rowOf('a.ts'), 'Delete…');
     expect(h.asksOf('deleteFile').map(({ event }) => event.path)).toEqual(['/work/a.ts', '/work/film.mp4']);
   });
 
@@ -248,7 +248,7 @@ describe('the menu', () => {
 
     await choose(rowOf('b.ts'), 'Move to', 'lib');
     expect(h.latestAsk('moveFiles').event).toMatchObject({ paths: ['/work/src'], folder: '/work/lib' });
-    await choose(rowOf('b.ts'), 'Delete');
+    await choose(rowOf('b.ts'), 'Delete…');
     expect(h.prompts.confirmations.at(-1)?.title).toBe('Delete folder?');
     expect(h.asksOf('deleteFile').map(({ event }) => event.path)).toEqual(['/work/src']);
   });
