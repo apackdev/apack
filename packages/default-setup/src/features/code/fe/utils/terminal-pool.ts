@@ -628,6 +628,12 @@ class TerminalPool {
     return (this.asked += 1);
   }
 
+  /** Whether what somebody types goes to this terminal */
+  isTypedIn(terminalId: string): boolean {
+    const entry = this.entries.get(terminalId);
+    return entry !== undefined && hasKeys(entry);
+  }
+
   /**
    * Gives a terminal the keys, for a person who goes to it: at once where it is on the screen, else as it comes there. One whose
    * shell has gone may never be drawn, and is waited for only while another one starts in it

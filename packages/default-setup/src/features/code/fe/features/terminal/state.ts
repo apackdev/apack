@@ -41,11 +41,18 @@ export interface CodeTerminalData {
   rewind: TerminalRewindView | null;
 }
 
+/** Terminals to be closed */
+interface Closing {
+  ids: readonly string[];
+  /** The one of them that somebody typed in as they asked for it */
+  typedIn: string | null;
+}
+
 export type CodeTerminalReport =
   /** Every terminal there is, whenever one came, went or is no longer as it was */
   | { type: 'TERMINALS_CHANGED'; terminals: Terminals }
   /** These are being closed, to which the person has agreed where they are asked */
-  | { type: 'TERMINALS_CLOSING'; ids: readonly string[] }
+  | ({ type: 'TERMINALS_CLOSING' } & Closing)
   /** One this window asked for, and where it is to be shown: in a tab, and else below the panel */
   | { type: 'TERMINAL_CREATED_FOR_WINDOW'; terminalInfo: TerminalInfo; target: 'tab' | null };
 
@@ -83,12 +90,12 @@ export type CodeTerminalEvent =
 type CodeTerminalShape = {
   data: CodeTerminalData;
   reports: CodeTerminalReport;
-  internal: { type: 'SETTINGS_READ'; settings: TerminalSettings | undefined } | { type: 'CLOSE_AGREED'; ids: readonly string[] };
+  internal: { type: 'SETTINGS_READ'; settings: TerminalSettings | undefined } | ({ type: 'CLOSE_AGREED' } & Closing);
   starts: { signals: Each<typeof signalsState> };
   calls: {
     list: 'single';
     create: { readonly many: CreateCallInput };
-    confirmClose: { readonly single: { ids: readonly string[] } };
+    confirmClose: { readonly single: Closing };
     close: { readonly many: TerminalAsks['CLOSE']['args'] };
     restart: { readonly many: TerminalAsks['RESTART']['args'] };
     rename: { readonly many: TerminalAsks['RENAME']['args'] };
@@ -154,8 +161,8 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
     confirmClose: single({
       args: ({ ids }, { terminals }) => ids.map((id) => nameOfTerminal(terminals[id]!)),
       work: (names) => confirmClose(...names),
-      done: (outcome, { input: { ids }, raise }) => {
-        if (outcome.ok && outcome.value) raise({ type: 'CLOSE_AGREED', ids });
+      done: (outcome, { input, raise }) => {
+        if (outcome.ok && outcome.value) raise({ type: 'CLOSE_AGREED', ...input });
       },
     }),
     close: many('terminal', 'CLOSE', {
@@ -218,11 +225,11 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
       terminalPool.setViewSettings(viewSettingsOf(settings));
       return { data: { settings } };
     },
-    CLOSE_AGREED: ({ ids: agreed }, { data, call, report }) => {
+    CLOSE_AGREED: ({ ids: agreed, typedIn }, { data, call, report }) => {
       // One may have ended by itself before the answer
       const ids = agreed.filter((id) => id in data.terminals);
       for (const terminalId of ids) call('close', { terminalId });
-      report({ type: 'TERMINALS_CLOSING', ids });
+      report({ type: 'TERMINALS_CLOSING', ids, typedIn });
     },
   },
   on: {
@@ -248,8 +255,10 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
     'terminal.CLOSE': ({ ids: asked }, { data, call, raise }) => {
       const ids = asked.filter((id) => id in data.terminals);
       if (ids.length === 0) return;
-      if (asksBeforeClosing(data.settings)) call('confirmClose', { ids });
-      else raise({ type: 'CLOSE_AGREED', ids });
+      // The question takes the keys from it
+      const closing = { ids, typedIn: ids.find((id) => terminalPool.isTypedIn(id)) ?? null };
+      if (asksBeforeClosing(data.settings)) call('confirmClose', closing);
+      else raise({ type: 'CLOSE_AGREED', ...closing });
     },
     'terminal.RESTART': ({ terminalId }, { call }) => {
       if (terminalPool.isShown(terminalId)) terminalPool.focus(terminalId, { isStarting: true });

@@ -226,6 +226,11 @@ function terminalInTab(data: Data, terminal: Read<TerminalInfo>, terminals: Read
   return { data: { ...next, panelTerminal: { ...data.panelTerminal, id: panelTerminalOf(terminals, next.tabs, data.panelTerminal.id) } } };
 }
 
+/** Has whoever typed in a terminal that goes type on in what is drawn in its place, where that is one of these too */
+function typeOnIn(next: string | undefined, terminals: Read<Terminals> = {}): void {
+  if (next !== undefined && next in terminals) terminalPool.focus(next);
+}
+
 /** Passes on what is the terminals' to hear */
 function toTerminal(event: CodeTerminalEvent, { tell, child }: CodeScope): void {
   tell(child('terminal'), event);
@@ -493,7 +498,15 @@ const codeState = state<CodeShape, CodeEvent>()({
       const id = panelTerminalOf(terminals, tabs, data.panelTerminal.id);
       return { data: { ...withTabs(data, tabs), panelTerminal: { ...data.panelTerminal, id } } };
     },
-    TERMINALS_CLOSING: ({ ids }, { data }) => ({ data: withTabs(data, dropTabs(data.tabs, ids, 'seen')) }),
+    TERMINALS_CLOSING: ({ ids, typedIn }, { data, read, child }) => {
+      const tabs = dropTabs(data.tabs, ids, 'seen');
+      if (typedIn !== null) {
+        const all = Object.entries(read(child('terminal'))?.data.terminals ?? {});
+        const others = Object.fromEntries(all.filter(([id]) => !ids.includes(id)));
+        typeOnIn(tabWith(data.tabs, typedIn) ? tabs.active : panelTerminalOf(others, tabs, undefined), others);
+      }
+      return { data: withTabs(data, tabs) };
+    },
     TERMINAL_CREATED_FOR_WINDOW: ({ terminalInfo, target }, { data, read, child }) =>
       target === 'tab'
         ? terminalInTab(data, terminalInfo, read(child('terminal'))?.data.terminals)
@@ -566,7 +579,9 @@ const codeState = state<CodeShape, CodeEvent>()({
         tell(child('terminal'), { type: 'terminal.CLOSE', ids: [tab.id] });
         return;
       }
-      return { data: { ...withTabs(data, closeTabs(data.tabs, ids)), closing: null } };
+      const tabs = closeTabs(data.tabs, ids);
+      if (closing.some(({ id }) => terminalPool.isTypedIn(id))) typeOnIn(tabs.active, terminals?.terminals);
+      return { data: { ...withTabs(data, tabs), closing: null } };
     },
     REOPEN_TAB: (_event, { data }) => {
       const tabs = reopenTab(data.tabs);
