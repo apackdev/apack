@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 import type { Editor } from '@tiptap/vue-3';
 import { byRole, mount, press, settle, unmountAll } from '@apackdev/sdk/testing/fe';
+import { ariaShortcut } from '@apackdev/sdk/utils/pure';
 import TiptapBubbleMenu from '../../../src/components/tiptap/TiptapBubbleMenu.vue';
 import { closeTexts, openText } from '../../_support/text-editor.ts';
 
@@ -58,10 +59,13 @@ it('offers what the text can have, which is less in a message than in a page', a
     'Add link',
     'Text and background color',
   ]);
+  const code = () => byRole('button', 'Inline code').getAttribute('aria-keyshortcuts');
+  expect(code()).toBe(ariaShortcut('cmd+e'));
   unmountAll();
 
   await open('<p>one two</p>', undefined, MESSAGE);
   expect(buttons()).toEqual(['Bold', 'Italic', 'Underline', 'Inline code', 'Add link']);
+  expect(code(), 'its key is the window’s there').toBeNull();
 });
 
 it('puts a mark on what is selected and takes it off again', async () => {

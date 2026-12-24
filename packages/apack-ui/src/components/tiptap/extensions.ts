@@ -50,6 +50,9 @@ const CustomCode = Code.extend({
   },
 });
 
+/** Code in a message has no key: ⌘E is left to the window there, whose chat shows and hides the list of threads by it */
+const CodeInMessage = CustomCode.extend({ addKeyboardShortcuts: () => ({}) });
+
 /**
  * The starter kit, with its underline on ⌘U alone. It has it on the capital letter as well, for Caps Lock, and so takes ⇧⌘U
  * too, by which the window goes to what needs the person. With Caps Lock on, ⌘U is still found by the key it is on.
@@ -141,7 +144,7 @@ export function createExtensions({ mode, variant = 'full', placeholder, commands
       openOnClick: false,
       autolink: true,
     }),
-    CustomCode.configure({ HTMLAttributes: { spellcheck: 'false' } }),
+    (mode === 'input' ? CodeInMessage : CustomCode).configure({ HTMLAttributes: { spellcheck: 'false' } }),
     EmptyLinePreserver,
     ...injectedExtensions,
   ];

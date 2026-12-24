@@ -1,4 +1,4 @@
-import { bool, choice, list, nullable, number, object, optional, text } from '@apackdev/sdk/define';
+import { bool, choice, list, number, object, optional, text } from '@apackdev/sdk/define';
 
 export const settings = {
   chat: object(
@@ -32,32 +32,6 @@ export const settings = {
         help: 'A number key puts the prompt into the chat. While this is off, it copies the prompt.',
         default: true,
       }),
-      hotkeys: object(
-        {
-          textToSpeech: nullable(
-            object(
-              { key: text(), modifiers: list(text()), global: optional(bool()) },
-              { label: 'Speak', help: 'Held down while you say what is to be written.', control: 'shortcut' },
-            ),
-            { default: { key: 'r', modifiers: ['cmd'], global: true } },
-          ),
-          quickPrompts: nullable(
-            object(
-              { key: text(), modifiers: list(text()), global: optional(bool()) },
-              { label: 'Quick prompts', help: 'Open the quick prompts, or close them.', control: 'shortcut' },
-            ),
-            { default: { key: 'd', modifiers: ['cmd'], global: true } },
-          ),
-          closeTab: nullable(
-            object(
-              { key: text(), modifiers: list(text()), global: optional(bool()) },
-              { label: 'Close the tab', help: "Close the thread's tab that is open.", control: 'shortcut' },
-            ),
-            { default: { key: 'w', modifiers: ['cmd'] } },
-          ),
-        },
-        { label: 'Shortcuts' },
-      ),
     },
     { label: 'Chat' },
   ),

@@ -3,7 +3,7 @@
     <header class="flex h-header shrink-0 items-center gap-1 pl-3 pr-2">
       <h2 class="min-w-0 flex-1 truncate text-sm font-medium text-fg">{{ isArchive ? 'Archived threads' : 'Threads' }}</h2>
       <IconButton :icon="Archive" label="Archived threads" :pressed="isArchive" size="sm" @click="isArchive = !isArchive" />
-      <IconButton :icon="X" label="Hide the sidebar" shortcut="cmd+e" size="sm" @click="emit('close')" />
+      <IconButton :icon="X" label="Hide the sidebar" :shortcut="shortcuts['threads-list']" size="sm" @click="emit('close')" />
     </header>
     <ThreadSearch class="flex-1" @open="(event) => emit('open', event)">
       <ThreadList
@@ -38,7 +38,7 @@ import type { MenuItem } from '@apackdev/ui/design/Menu';
 import type { ThreadHit } from '#features/threads/be/find.ts';
 import type { ThreadRow } from '#features/threads/be/thread-list.ts';
 import { ref as featureRef } from '#generated/ref.ts';
-import { useState } from '#generated/fe.ts';
+import { useFeature, useState } from '#generated/fe.ts';
 import ThreadList, { type ThreadItem } from '../components/ThreadList.vue';
 import ThreadSearch from '../components/ThreadSearch.vue';
 import { useThreads } from '../composables/useThreads.ts';
@@ -47,6 +47,7 @@ import { groupDot, sidebarItems } from './sidebar-items.ts';
 /** Every thread, beside the chat */
 const emit = defineEmits<{ /** What was pressed is to be opened in the chat */ open: [event: ThreadHit['open']]; close: [] }>();
 
+const { shortcuts } = useFeature('threads');
 const { child } = useState('threads');
 const { state: tabBar, send: sendTabs } = useState(() => child('tabBar'));
 

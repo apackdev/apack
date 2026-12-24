@@ -199,6 +199,13 @@ it('tells main which keys a page leaves to the window: those that work now, and 
   expect(page.shortcuts).toEqual(ofWindow);
 });
 
+it('leaves to a page what an editor in it does by the same keys', () => {
+  const by = (shortcut: Shortcut): PaletteEntry => ({ id: shortcut, title: shortcut, shortcut, everywhere: true, event: { type: 'NEW' } });
+  shell.offer({ ref: 'mine/board', palette: [by('cmd+e'), by('cmd+g'), by('ctrl+space')] });
+  expect(page.shortcuts).toEqual(['cmd+k', 'cmd+alt+up', 'cmd+alt+down', 'cmd+g']);
+  expect(press('cmd+e'), 'over the rest of the window it is a command’s').toBe(true);
+});
+
 it('hears nothing once the shell is stopped', () => {
   app.stop();
   expect(press('cmd+n')).toBe(false);
