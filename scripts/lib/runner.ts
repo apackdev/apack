@@ -350,6 +350,7 @@ export class Runner {
       logs,
       onEnd,
     }: {
+      /** How many cores to keep busy. It is asked again each time a step has ended, not for each of those that wait */
       readonly cores: () => number;
       /** Runs every step, whether or not it has passed */
       readonly force?: boolean;
@@ -370,9 +371,10 @@ export class Runner {
 
     for (;;) {
       const stop = !keepGoing && [...done.keys()].some(hasFailed);
+      const all = cores();
       for (const step of stop ? [] : [...waiting].filter(isReady)) {
-        const free = cores() - [...running.values()].reduce((sum, each) => sum + each.width, 0);
-        const wanted = Math.min(step.cores ?? 1, cores());
+        const free = all - [...running.values()].reduce((sum, each) => sum + each.width, 0);
+        const wanted = Math.min(step.cores ?? 1, all);
         // One that wants more than there is still runs, once nothing else does
         if (running.size > 0 && free < wanted / 2) continue;
         const width = Math.max(1, Math.min(wanted, free));

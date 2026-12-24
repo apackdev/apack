@@ -20,9 +20,10 @@ parameterized prompts and connect them in the visual flow editor. Flows can call
 query and update your data, and respond to events or schedules. Conversations can present interactive
 controls and results as plans, diffs, documents and other artifacts.
 
-The included tools cover coding, notes, a document library and web browsing. In a code project, you
-can edit and review code, use the terminal, and manage Git changes and pull requests.
-You can extend these tools or add your own through packs.
+The included tools cover coding, pages of your own (notes, documents and task lists) and web browsing.
+In a code project, you can edit and review code, use the terminal, and manage Git changes and pull requests.
+Everything is found and done from one search (⌘K), and what waits for you is in one list. You can extend these
+tools or add your own through packs.
 
 Workspace data is stored locally, with backup and restore support.
 
@@ -38,8 +39,8 @@ itself; a pack of your own has a separate workflow, described below.
 
 Requirements:
 
-- Node.js **24 LTS, 24.12.0 or newer**: the pack compiler needs it, since the module hooks of an older Node reject the CommonJS load result its own hooks pass through. The root `package.json` (`engines`) declares the range.
-- **npm 11 or newer** and Git.
+- **Node.js 24 LTS, 24.12.0 or newer**, and **npm 11 or newer**: the root `package.json` declares both (`engines`).
+- Git.
 
 `npm ci` installs everything else. [CLAUDE.md](CLAUDE.md) has the repository's setup and validation
 guidance, and the [Windows VM guide](docs/references/guides/windows-development-vm.md) describes the
@@ -60,14 +61,13 @@ through the development workflow.
 |---|---|
 | `npm run dev` | Develop the app with builds and watchers |
 | `npm run dev:inspect` | Start development with Electron's Node debugger |
-| `npm run spec` | Run focused checks selected from uncommitted changes |
-| `npm run chain` | Run the repository validation chain, reusing valid cached steps |
-| `npm run build:default-setup` | Build the shipped pack and required package bundles |
-| `npm run build:runtime` | Build the renderer, server, main and preload workspaces, after `build:default-setup` |
+| `npm run spec` | While working: the specs your uncommitted changes affect |
+| `npm run check` | Before a commit: those specs, and the types, lint and format of what changed |
+| `npm run chain` | When done: every build and check in dependency order, each only when something it reads has changed |
+| `npm run build:app` | Build what the app is made of, as far as it has changed |
 
-Some compiler/native checks require an approved disposable environment. Follow the current
-[repository validation rules](CLAUDE.md) rather than starting all suites on your daily-use machine.
-The [pipeline reference](docs/archive/references/pipeline-commands.md) describes validation commands and flags.
+[What to run after a change](CLAUDE.md#what-to-run-after-a-change) says more, and `npm run chain -- --help` lists its
+options.
 
 ### Build a local preview
 
@@ -85,16 +85,25 @@ and usage. Production packaging and signing are separate from local preview buil
 
 ## Build a pack
 
-A pack is a project of its own, with a manifest, sources and tests. Its commands live under **`apack pack`**
-(`npx apack pack --help` lists them, and `npx apack pack init` scaffolds one); the root monorepo's `npm run dev`
-is for developing apack itself. The packages a pack builds on are not published, so packs are written in this
-repository.
+A pack is a project of its own, in TypeScript and Vue. Its `pack.ts` says what it is made of, and each of its features
+is a folder with a `feature.ts`: what it stores, what can be asked of it, the page a person uses it on, and its
+settings. Its commands live under **`apack pack`**, which `npx apack pack --help` lists; the root monorepo's
+`npm run dev` is for developing apack itself. The packages a pack builds on are not published, so for now a pack is
+written in this repository's `packages/`:
 
-Two packs here show what one holds:
+```sh
+npm run build:app                        # once: an app to run the pack in
+cd packages && npx apack pack init my-pack
+cd .. && npm install
+cd packages/my-pack && npm run dev
+```
 
+Three packs here show what one holds:
+
+- [bundled-ui-pack](tests/packs/bundled-ui-pack), the smallest: one feature with its page and its settings.
+- [external-pack](tests/packs/external-pack), one with a part of nearly every kind. The tests of both run them in the
+  real app (`npm run test:external-pack`).
 - [default-setup](packages/default-setup), the pack the app ships.
-- [external-pack](tests/packs/external-pack), a small one: a system, a surface, a step, content and a worker. Its
-  tests run it in the real app (`npm run test:external-pack`).
 
 ## Architecture
 
@@ -103,15 +112,15 @@ apack separates the desktop host from the features it runs:
 - **State machines that reach each other by name.** Backend systems and frontend surfaces are
   `@apackdev/state` state machines. Typed events, asks and live views connect the two sides over
   `@apackdev/link`, which windows use through an Electron `MessagePort`: no TCP port is opened.
-- **Declarative pack contracts.** Manifests describe contributions and dependencies; build tooling
-  checks module bindings and generates typed access to services and repositories. Built declarations
-  support discovery and inspection without executing a pack's modules.
+- **Packs declared in code.** A build reads a pack's `pack.ts`, checks what it declares, and writes the typed
+  functions by which its features ask and tell each other (`#generated/…`). The built pack says what it holds, so the
+  app can list it without running it.
 - **Shared data and services.** EARS provides the entity-attribute-relation graph, persisted by
-  [elmdb](https://github.com/spankyed/elmdb), an engine over LMDB. Host services supply common facilities such as inference and filesystem access; packs declare
-  the additional services they consume.
-- **Extensible presentation.** Vue powers the shell and pack views. Packs contribute frontend surfaces,
-  editors, message blocks and artifact viewers. Settings declarations define schemas and defaults,
-  while forms remain custom UI.
+  [elmdb](https://github.com/spankyed/elmdb), an engine over LMDB. What needs the app itself is a service of the host:
+  calling models, the user's API keys, terminals, the history of runs.
+- **Extensible presentation.** Vue powers the shell and pack views, over one UI kit and one theme. Packs contribute
+  frontend surfaces, editors, message blocks and artifact viewers. Settings are declared, with their words and what
+  they start as, and the app draws their pages.
 
 | Area | Responsibility |
 |---|---|
@@ -120,7 +129,7 @@ apack separates the desktop host from the features it runs:
 | `packages/apack-host` | Pack discovery, installation and runtime; host services and settings |
 | `packages/default-setup` | Shipped features, extensions and content |
 | `packages/apack-sdk`, `packages/apack-ui` | Pack-facing APIs, types, components and editors |
-| `packages/apack-pack-format`, `packages/apack-pack-build` | The pack manifest and archive formats, and the code generation and content compilers over them |
+| `packages/apack-pack-format`, `packages/apack-pack-build` | The formats of a built pack and its archive, and the code generation and content compilers over them |
 | `packages/apack-cli`, `packages/apack-testing` | The `apack` command, the pack bundlers and the test helpers |
 | `packages/internal-*` | Checks of the repository's own tooling, and the Node and Chrome versions Electron bundles, which the builds target |
 

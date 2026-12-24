@@ -195,6 +195,16 @@ it('keeps no more cores busy than there are', async () => {
   expect(most(), 'one that wants more cores than there are runs alone').toBe(1);
 });
 
+it('looks how many cores there are once for all the steps that wait, so many of them cost no more', async () => {
+  const root = await repository({ 'src/a.txt': 'good' });
+  const steps = Array.from({ length: 12 }, (_, number): Step => ({ ...check, name: `check-${number}` }));
+  const [passes, here] = [path.join(root, '.git/passes'), path.join(root, '.git/here')];
+  let looks = 0;
+  const cores = () => ++looks && 1;
+  await new Runner(steps, { root, passes, here }).run(steps, { cores, logs: path.join(here, 'logs'), onEnd: () => {} });
+  expect(looks, 'as it starts, and as each of them ends').toBe(steps.length + 1);
+});
+
 it('tells a command how many cores it got, by the option its step names', async () => {
   const root = await repository({ 'src/a.txt': 'good' });
   await run(root, [{ name: 'suite', run: 'echo', inputs: ['src'], cores: 8, coresOption: '--workers' }], { cores: 3 });
