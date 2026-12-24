@@ -21,8 +21,8 @@ let environment: MainAppEnvironment | null = null;
  *
  * Initialised on first use rather than by a call that has to come first. `logger.ts` imports this module
  * and asks for the environment while it configures electron-log, so the module graph is what puts this before
- * any log write — an ordering a comment asks for is an ordering the next import silently breaks. It once
- * did: electron-log fixed its directory at import and every run's logs went to the same place.
+ * any log write. An ordering that only a comment asks for is one the next import breaks without a word, and then
+ * a run with a data dir of its own would log into the platform's folder with every other.
  */
 function initialise(): MainAppEnvironment {
   const channel = app.isPackaged ? JSON.parse(readFileSync(path.join(app.getAppPath(), 'build-manifest.json'), 'utf8')).channel : '';

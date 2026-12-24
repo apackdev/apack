@@ -4,17 +4,16 @@ export const Terminal = entity({
   title: text(),
   customTitle: optional(text()),
   /**
-   * **No pid, and `session` is not one.** A row used to carry the process id its session had, and
-   * `restoreAll` reached for it on the next boot — checking whether that process was alive and killing it
-   * and its group, which is F7, and which could name a process the OS had since given to something else.
+   * **No pid, and `session` is not one.** After a restart a stored pid may name a process that the OS has
+   * since given to something else, and whoever ends a terminal by it ends that one.
    *
    * A broker session id is the opposite kind of name. The broker owns that namespace and never reissues an
    * id, so a stale one names nothing rather than something else: offering it costs one request refused with
-   * `NO_SUCH_SESSION`, where offering a stale pid cost a stranger's process its life. What is forbidden here
-   * is a persisted handle that can be *mistaken* for a live one, not a persisted name.
+   * `NO_SUCH_SESSION`. What is forbidden here is a persisted handle that can be *mistaken* for a live one, not
+   * a persisted name.
    *
-   * The live descriptor still carries a pid, because the renderer tells a new shell from the previous one by
-   * it; that is a diagnostic, not a handle.
+   * The live descriptor carries a pid, because the renderer tells a new shell from the previous one by it; that
+   * is a diagnostic, not a handle.
    */
   shell: text(),
   cwd: text(),

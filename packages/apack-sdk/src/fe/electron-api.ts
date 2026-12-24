@@ -67,11 +67,7 @@ export interface _HostBridge {
     selectPath: (options?: { allowMultiple?: boolean; type: 'file' | 'directory' | 'both' }) => Promise<string | string[] | null>;
     readFile: (filePath: string) => Promise<string>;
     readFileBase64: (filePath: string) => Promise<string>;
-    /**
-     * The path of a dropped or picked `File`, which is the only way to get one: a browser hands a
-     * `File` with no path, and Electron's `webUtils` answers from the main world. Four of default-setup's
-     * drop targets read it, through `(window as any)` while it went undeclared.
-     */
+    /** The path of a dropped or picked `File`, which a browser doesn't give: the preload asks Electron's `webUtils` */
     getPathForFile: (file: File) => string;
   };
   shell: {

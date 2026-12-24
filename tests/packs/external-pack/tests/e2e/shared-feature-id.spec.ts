@@ -1,7 +1,6 @@
 // A pack's surface runs under `<packId>/<featureId>`, so this pack's `pages` feature and
-// default-setup's are two surfaces with two addresses, not one shadowing the other. Before that, the
-// second pack to register a `pages` surface was dropped into the renderer console: it installed
-// "successfully" with no UI, and every send to `pages` reached whichever pack registered first.
+// default-setup's are two surfaces with two addresses. If one shadowed the other, the second pack would
+// install "successfully" with no UI, and every send to `pages` would reach whichever registered first.
 //
 // **So this fixture's feature is named after a real default-setup one deliberately, and must stay.**
 // Everywhere else a fictional feature takes a name no pack has (`memos`, `calendar`), because
