@@ -12,7 +12,7 @@ import type { CommandRecord } from '@apackdev/terminal-view';
 
 vi.mock('@apackdev/terminal-view', async () => (await import('../_support/terminal-view.ts')).viewModule());
 
-const { views, lastView, sources, connections, broker, settled, fakeStream } = await import('../_support/terminal-view.ts');
+const { views, lastView, sources, connections, broker, settled, fakeStream, WireError } = await import('../_support/terminal-view.ts');
 type FakeStream = ReturnType<typeof fakeStream>;
 const { terminalInfo } = await import('../_support/terminal-host.ts');
 const { terminalPool, loadDrawing, RESIZE_SETTLE_MS, viewSettingsOf } = await import('#features/code/fe/utils/terminal-pool.ts');
@@ -33,11 +33,6 @@ async function drawn(info: ReturnType<typeof terminalInfo>) {
   const shown = terminalPool.ensure(info);
   await settled();
   return shown;
-}
-/** What is said over a terminal where it is shown, by its kind */
-function noticeIn(place: HTMLElement): string | undefined {
-  const notice = place.querySelector<HTMLElement>('[data-terminal-notice]')!;
-  return notice.style.display === 'none' ? undefined : notice.dataset.terminalNotice;
 }
 /** A runtime whose connections a case holds the far end of, newest last */
 function streams(): FakeStream[] {
@@ -153,7 +148,7 @@ describe('a terminal in the pool', () => {
 });
 
 describe('a shell replaced under a terminal', () => {
-  it('is drawn by a new view of the new session, in the host the old one was in, and said to be new', async () => {
+  it('is drawn by a new view of the new session, in the host the old one was in', async () => {
     const info = terminal();
     await drawn(info);
     const shown = host();
@@ -167,8 +162,6 @@ describe('a shell replaced under a terminal', () => {
     expect(sources[0]!.disposed, 'the broker goes on sending what no view draws').toBe(true);
     expect(lastView().session).toBe(numberOf(ANOTHER));
     expect(shown.contains(lastView().element), 'the new shell is not drawn where the old one was').toBe(true);
-    const notice = shown.querySelector<HTMLElement>('[data-terminal-notice="restarted"]');
-    expect(notice?.textContent).toContain('pid 9001');
   });
 
   it('leaves its last screen until the broker has answered for the new one', async () => {
@@ -253,27 +246,9 @@ describe('a shell replaced under a terminal', () => {
     });
   });
 
-  it('that ended and was kept says so over the screen it left, and has no view once it is listed without a session', async () => {
-    const info = terminal();
-    await drawn(info);
-    const shown = host();
-    terminalPool.attach(info.id, shown);
-
-    terminalPool.noteExit(info.id, 139);
-    expect(shown.querySelector('[data-terminal-notice="ended"]')?.textContent).toContain('status 139');
-    expect(lastView().disposed, 'the screen a crashed shell left was taken away with it').toBe(false);
-
-    terminalPool.noteExit(info.id, null);
-    expect(shown.querySelector('[data-terminal-notice="ended"]')?.textContent).toContain('a signal');
-  });
-
-  it('that had already ended when the window first saw it is said to have', async () => {
-    const info = terminal({ session: undefined, active: false, exited: { code: 2 } });
-    await drawn(info);
-    const shown = host();
-    terminalPool.attach(info.id, shown);
-    expect(views, 'a view was made of a terminal with no session').toEqual([]);
-    expect(shown.querySelector('[data-terminal-notice="ended"]')?.textContent).toContain('status 2');
+  it('is drawn by nothing where its terminal had none any more as the window first saw it', async () => {
+    await drawn(terminal({ session: undefined, active: false, exited: { code: 2 } }));
+    expect(views).toEqual([]);
   });
 });
 
@@ -561,6 +536,50 @@ it('asks its host about a paste that could run something, and pastes none that t
   expect(onPaste).toHaveBeenCalledOnce();
 });
 
+describe('what happens to a terminal that the person is told of', () => {
+  const pressed = (key: string) => lastView().options.onKey!(new KeyboardEvent('keydown', { key }));
+
+  it('is another shell in the place of the one that was here, until a key is pressed in it', async () => {
+    const info = terminal();
+    const shown = await drawn(info);
+    expect(shown.news, 'its first shell was said to be another').toBeNull();
+
+    terminalPool.describe({ ...info, ...ANOTHER, pid: 4242 });
+    await settled();
+    expect(shown.news).toEqual({ kind: 'restarted', pid: 4242 });
+    expect(pressed('l'), 'the key was kept from the program').toBe(false);
+    expect(shown.news).toBeNull();
+  });
+
+  it.each([
+    ['more than fits in one message', new WireError('LimitExceeded'), 'too-large'],
+    ['a connection that has gone', new Error('connection closed before broker answered'), 'not-taken'],
+    ['an answer that is none', new WireError('InvalidTag'), 'not-taken'],
+  ])('is a paste that failed because of %s, from the menu and by the keys', async (_name, failure, why) => {
+    const info = terminal();
+    const shown = await drawn(info);
+    const attachment = terminalPool.attach(info.id, host())!;
+    lastView().pasteFailure = failure;
+    attachment.paste('one');
+    await settled();
+    expect(shown.news).toEqual({ kind: 'not-pasted', why });
+
+    attachment.dismissNews();
+    expect(shown.news).toBeNull();
+    lastView().options.onPasteError!(failure);
+    expect(shown.news).toEqual({ kind: 'not-pasted', why });
+  });
+
+  it('is a paste into one that nothing draws yet', async () => {
+    broker.holds = true;
+    const info = terminal();
+    const shown = await drawn(info);
+    terminalPool.attach(info.id, host())!.paste('one');
+    await settled();
+    expect(shown.news).toEqual({ kind: 'not-pasted', why: 'not-taken' });
+  });
+});
+
 describe('finding words in a terminal', () => {
   const error = { text: 'error', matchCase: false };
 
@@ -681,7 +700,7 @@ describe('what a program printed', () => {
     expect(opened).toEqual(['/work/app/sub/src/a.ts']);
   });
 
-  it('keeps the screen of a shell that ended, and is drawn as ended by a host that mounts it later', async () => {
+  it('keeps the screen of a shell that ended, and is not drawn once it is gone', async () => {
     const info = terminal();
     await drawn(info);
     const view = lastView();
@@ -699,9 +718,6 @@ describe('what a program printed', () => {
     const before = views.length;
     await drawn(other);
     expect(views.length, 'a view was made for a session the broker has forgotten').toBe(before);
-    const place = host();
-    terminalPool.attach(other.id, place);
-    expect(noticeIn(place)).toBe('ended');
   });
 
   it('is copied as the output of the last command that finished', async () => {
@@ -776,9 +792,8 @@ describe("the window's connection to the broker", () => {
     terminalPool.disposeAll();
     const opened = streams();
     const info = terminal();
-    await drawn(info);
-    const shown = host();
-    terminalPool.attach(info.id, shown);
+    const shown = await drawn(info);
+    terminalPool.attach(info.id, host());
 
     opened[0]!.answer();
     opened[0]!.drop();
@@ -788,47 +803,51 @@ describe("the window's connection to the broker", () => {
     await settled();
 
     expect(opened, 'a peer that answers and leaves was asked for a third time').toHaveLength(2);
-    expect(noticeIn(shown)).toBe('unreachable');
+    expect(shown.undrawn).toBe('disconnected');
 
     // A person showing it again is a reason to try
-    const again = host();
-    terminalPool.attach(info.id, again);
+    const again = terminalPool.attach(info.id, host())!;
     await settled();
     expect(opened).toHaveLength(3);
-    expect(noticeIn(again)).toBeUndefined();
+    expect(shown.undrawn).toBeNull();
+
+    // And so is one who asks for it
+    opened[2]!.drop();
+    await settled();
+    expect(shown.undrawn).toBe('disconnected');
+    again.reconnect();
+    await settled();
+    expect(opened).toHaveLength(4);
+    expect(shown.undrawn).toBeNull();
   });
 
   it('is not asked for again when it ends without ever having answered, and the terminal says it cannot be reached', async () => {
     terminalPool.disposeAll();
     const opened = streams();
-    const info = terminal();
-    await drawn(info);
-    const shown = host();
-    terminalPool.attach(info.id, shown);
+    const shown = await drawn(terminal());
 
     opened[0]!.drop();
     await settled();
 
     expect(opened, 'a broker that is not there was asked again').toHaveLength(1);
-    expect(noticeIn(shown)).toBe('unreachable');
+    expect(shown.undrawn).toBe('disconnected');
   });
 
   it('leaves a terminal whose shell has ended as it was when it ends, screen and all', async () => {
     terminalPool.disposeAll();
     const opened = streams();
     const info = terminal();
-    await drawn(info);
-    const shown = host();
-    terminalPool.attach(info.id, shown);
+    const shown = await drawn(info);
+    const place = host();
+    terminalPool.attach(info.id, place);
     const { session: _gone, ...rest } = info;
     terminalPool.describe({ ...rest, active: false, exited: { code: 1 } });
-    terminalPool.noteExit(info.id, 1);
 
     opened[0]!.drop();
     await settled();
 
-    expect(shown.contains(lastView().element) && !lastView().disposed, 'what its shell last said was taken off the screen').toBe(true);
-    expect(noticeIn(shown)).toBe('ended');
+    expect(place.contains(lastView().element) && !lastView().disposed, 'what its shell last said was taken off the screen').toBe(true);
+    expect(shown.undrawn, 'nothing is to be drawn of it, so nothing failed').toBeNull();
   });
 });
 

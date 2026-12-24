@@ -316,7 +316,6 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
       const terminals = data.terminals.map((one) => (one.id === terminalId ? { ...one, active: false, exited: { code } } : one));
       const described = terminals.find((t) => t.id === terminalId);
       if (described) terminalPool.describe(described);
-      terminalPool.noteExit(terminalId, code);
       return { data: { terminals } };
     },
     'terminal.RESTARTED': ({ data: restarted }, { data }) => {

@@ -1,5 +1,7 @@
 // What a terminal's programs say they are doing (OSC 7501): which of it the terminal is marked with, and in what words.
-import type { TerminalStatus } from '#features/terminal/be/types.ts';
+// And what became of a terminal that has no shell any more.
+import type { Read } from '@apackdev/state';
+import type { TerminalInfo, TerminalStatus } from '#features/terminal/be/types.ts';
 
 /** What matters most to somebody glancing at a terminal comes first */
 const BY_URGENCY: readonly TerminalStatus['state'][] = ['blocked', 'error', 'done', 'working', 'idle'];
@@ -52,4 +54,16 @@ export function statusTitle(record: TerminalStatus, now: number): string {
   const since = waited(record.sinceMs, now);
   const unconfirmed = record.confirmed === 'mismatched' ? ' — from a different program than the one running now' : '';
   return `${said}${progress}${since === 'now' ? '' : `, for ${since}`}${unconfirmed}`;
+}
+
+/** Why nothing new appears in a terminal, and what helps. Nothing while its shell runs */
+export function whatBecameOf({ exited, target }: Read<Pick<TerminalInfo, 'exited' | 'target'>>): string | undefined {
+  if (!exited) return undefined;
+  if (!exited.unreached) {
+    const ended = exited.code === null ? 'was stopped by a signal' : `exited with code ${exited.code}`;
+    return `The shell ${ended}. Restart the terminal to use it again.`;
+  }
+  return target
+    ? `Not connected to ${target.label}. Restart the terminal to connect.`
+    : "The shell couldn't be started. Restart the terminal to try again.";
 }

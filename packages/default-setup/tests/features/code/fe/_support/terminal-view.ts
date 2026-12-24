@@ -52,6 +52,8 @@ export interface FakeView {
   cleared: number;
   selectedAll: number;
   readonly pasted: string[];
+  /** What a paste fails with, where it does */
+  pasteFailure: Error | undefined;
   copies: number;
   /** What the view was asked to find, in order, and how many matches each search is said to have */
   readonly searches: string[];
@@ -132,6 +134,13 @@ export const lastView = (): FakeView => {
   return view;
 };
 
+/** What can't be written to a broker, such as more text than fits in one message */
+export class WireError extends Error {
+  constructor(readonly kind: string) {
+    super(kind);
+  }
+}
+
 /** What `vi.mock('@apackdev/terminal-view', …)` answers with */
 export function viewModule(): Record<string, unknown> {
   class TerminalClient {
@@ -180,6 +189,7 @@ export function viewModule(): Record<string, unknown> {
     cleared = 0;
     selectedAll = 0;
     readonly pasted: string[] = [];
+    pasteFailure: Error | undefined;
     copies = 0;
     readonly searches: string[] = [];
     readonly matchCases: boolean[] = [];
@@ -273,6 +283,7 @@ export function viewModule(): Record<string, unknown> {
       this.selectedAll += 1;
     }
     async paste(text: string): Promise<void> {
+      if (this.pasteFailure) throw this.pasteFailure;
       this.pasted.push(text);
     }
     async copy(): Promise<boolean> {
@@ -326,5 +337,5 @@ export function viewModule(): Record<string, unknown> {
     }
   }
 
-  return { TerminalClient, ImageCache, TerminalView, xtermPalette: (ansi: readonly number[]) => [...ansi] };
+  return { TerminalClient, ImageCache, TerminalView, WireError, xtermPalette: (ansi: readonly number[]) => [...ansi] };
 }

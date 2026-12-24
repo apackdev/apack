@@ -26,7 +26,8 @@ const emit = defineEmits<{ /** It has gone, and nothing has the keys */ closed: 
 const asked = shallowRef<{ text: string; answer: (isToBePasted: boolean) => void } | null>(null);
 
 const lines = computed(() => asked.value?.text.split(/\r\n|\r|\n/) ?? []);
-const lineCount = computed(() => lines.value.length);
+/** As somebody counts them: the end of the last one doesn't begin another */
+const lineCount = computed(() => lines.value.length - (lines.value.at(-1) === '' ? 1 : 0));
 
 // oxlint-disable-next-line no-control-regex
 const CONTROL_CHARACTERS = /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g;

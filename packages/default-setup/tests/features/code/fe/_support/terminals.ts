@@ -10,7 +10,7 @@ import { mount, unmountAll } from '../../../../_support/page.ts';
 import { startCode } from './code-surface.ts';
 import { offered } from './on-screen.ts';
 import { terminalInfo } from './terminal-host.ts';
-import { fakeStream, lastView, sources, views } from './terminal-view.ts';
+import { fakeStream, lastView, sources, views, type FakeStream } from './terminal-view.ts';
 
 vi.mock('@apackdev/terminal-view', async () => (await import('./terminal-view.ts')).viewModule());
 const { default: TerminalHost } = await import('#features/code/fe/features/terminal/TerminalHost.vue');
@@ -21,7 +21,14 @@ await loadDrawing();
 export async function showTerminal(more: Partial<TerminalInfo> = {}, given: { listsCommands?: boolean } = {}) {
   views.length = 0;
   sources.length = 0;
-  startFeTestRuntime({ terminalViews: fakeStream });
+  const streams: FakeStream[] = [];
+  startFeTestRuntime({
+    terminalViews: (target) => {
+      const stream = fakeStream(target);
+      streams.push(stream);
+      return stream;
+    },
+  });
   const h = await startCode();
   onTestFinished(() => {
     unmountAll();
@@ -55,6 +62,8 @@ export async function showTerminal(more: Partial<TerminalInfo> = {}, given: { li
     ...h,
     info,
     list,
+    /** The connections to a broker that it was drawn over, the newest last */
+    streams,
     /** Takes it off the page, as going to another tab does */
     hide: () => unmountAll(),
     show,
