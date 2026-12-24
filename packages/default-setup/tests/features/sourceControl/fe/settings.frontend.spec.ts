@@ -39,7 +39,7 @@ async function drawGit() {
 
 it('says which git is used, and looks again when it is asked to', async () => {
   const { root, looks, answer } = await drawGit();
-  expect(root.textContent).toContain('Looking for Git…');
+  expect(root.textContent).toContain('Checking for Git…');
   await answer(0, { ok: true, value: { program: '/usr/bin/git', version: '2.50.1' } });
   expect(root.textContent).toContain('Git 2.50.1');
   expect(root.textContent).toContain('/usr/bin/git');

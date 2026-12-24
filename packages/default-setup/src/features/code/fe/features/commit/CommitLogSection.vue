@@ -34,7 +34,7 @@
       <template #empty><p class="px-1.5 py-1 text-xs text-fg-muted">Nothing matches “{{ query.trim() }}”</p></template>
     </Tree>
     <Button v-if="history?.data.nextPage && !words" size="sm" variant="ghost" class="mt-1" @click="send({ type: 'READ_MORE' })"
-      >Load more</Button
+      >Show more</Button
     >
   </FoldedSection>
 

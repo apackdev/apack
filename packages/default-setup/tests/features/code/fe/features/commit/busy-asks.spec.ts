@@ -116,8 +116,8 @@ it("keeps a failed push's error, and what can be done about it, through a status
 
 it("clears the status read's own failure once a status is read", async () => {
   const h = startCommit();
-  await h.refresh().refuse('Not a git repository', { kind: 'git' });
-  expect(h.open().data.failure?.message).toBe('Not a git repository');
+  await h.refresh().refuse("This folder isn't a Git repository", { kind: 'git' });
+  expect(h.open().data.failure?.message).toBe("This folder isn't a Git repository");
   expect(h.open().data.isStatusAwaited, 'no longer shown as being read').toBe(false);
 
   await h.refresh().answer(statusOf());

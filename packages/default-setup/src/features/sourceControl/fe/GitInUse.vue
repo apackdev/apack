@@ -47,8 +47,8 @@ async function check() {
 watch(() => settings.gitPath, check, { immediate: true });
 
 const said = computed((): { label: string; help?: string; problem?: string } => {
-  if (failure.value) return { label: "Couldn't look for Git", problem: failure.value };
-  if (!found.value) return { label: 'Looking for Git…' };
+  if (failure.value) return { label: "Couldn't check for Git", problem: failure.value };
+  if (!found.value) return { label: 'Checking for Git…' };
   if ('problem' in found.value) return { label: "Git can't be used", problem: found.value.problem };
   const { program, version } = found.value;
   return { label: `Git ${version}`, help: program === 'git' ? 'The same one your terminal uses.' : program };

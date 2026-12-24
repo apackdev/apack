@@ -177,3 +177,16 @@ it('pushes or pulls with the button beside it, which says how much there is, or 
   await h.reread({ commitsAhead: 2, operation: { kind: 'merge', subject: 'side' } });
   expect(button('Finish or abort the operation in progress first.').disabled).toBe(true);
 });
+
+it('pulls with nothing known to bring, which is how the remote is asked for news', async () => {
+  const h = await openPanel();
+  expect(button('Pull').disabled).toBe(false);
+  await pressButton('Pull');
+  expect(h.asked()).toContain('pull');
+});
+
+it('says that a commit is checked out without a branch, and not that a branch is called HEAD', async () => {
+  await openPanel({ status: { branch: 'HEAD', hasUpstream: false } });
+  expect(button('Detached HEAD').getAttribute('aria-label')).toBeNull();
+  expect(button('No branch is checked out.').disabled, 'there is none to publish').toBe(true);
+});

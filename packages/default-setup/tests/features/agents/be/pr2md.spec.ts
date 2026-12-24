@@ -84,7 +84,7 @@ it('keeps the pull request of the branch with the thread, with all that was said
   expect(kept).toMatchObject([{ type: 'markdown', title: 'PR #7: Add the thing' }]);
   expect(kept[0].content).toBe(
     `# PR #7: Add the thing
-**Branch:** feature/thing → main | **Author:** @octocat | **Status:** OPEN
+**Branch:** feature/thing → main | **Author:** @octocat | **Status:** Open
 **URL:** https://github.com/octo/repo/pull/7
 
 ## Description
@@ -94,8 +94,8 @@ It adds the thing.
 ### @hubot — 2026-11-13
 Looks good
 
-## Review Threads (1)
-### tides.ts:3-4 (active)
+## Review comments (1)
+### tides.ts:3-4 (unresolved)
 
 \`\`\`diff
 @@ -1 +3,2 @@

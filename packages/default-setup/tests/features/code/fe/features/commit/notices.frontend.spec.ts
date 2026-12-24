@@ -14,7 +14,7 @@ it.each([
 ])('says that it may be behind where the checkout %s, and nothing of it otherwise', async (_what, status, words) => {
   const h = await openPanel({ status });
   expect(saidBy('watch-notice')).toContain(words);
-  expect(saidBy('watch-notice')).toContain('click Refresh');
+  expect(saidBy('watch-notice')).toContain('click “Refresh”');
 
   await h.reread({});
   expect(saidBy('watch-notice')).toBeUndefined();

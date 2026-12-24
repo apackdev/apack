@@ -12,7 +12,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const NONE = 'Pull request: none';
+const NONE = 'Choose a pull request…';
 
 /** Opens the list, and answers its first page */
 async function openList(prs = [prOf(9), prOf(8)], next: string | null = null) {

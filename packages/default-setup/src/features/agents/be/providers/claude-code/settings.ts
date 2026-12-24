@@ -29,7 +29,7 @@ export const claudeSettings: SettingsSchema = {
     worktree: {
       type: 'boolean',
       title: 'Worktree',
-      description: 'The agent works in its own git worktree and leaves the folder as it is.',
+      description: 'The agent works in its own Git worktree and leaves the folder as it is.',
       default: false,
     },
   },

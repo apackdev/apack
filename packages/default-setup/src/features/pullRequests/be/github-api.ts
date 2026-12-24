@@ -351,7 +351,7 @@ export function createGitHubApi({
     const reset = Number(response.headers.get('x-ratelimit-reset'));
     const resetsAt = retryAfter > 0 ? Date.now() + retryAfter * 1000 : reset > 0 ? reset * 1000 : undefined;
     const when =
-      resetsAt === undefined ? 'later' : `at ${new Date(resetsAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+      resetsAt === undefined ? 'later' : `at ${new Date(resetsAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
     return new GitHubApiError('rate-limited', `You've reached GitHub's rate limit. Try again ${when}.`, {
       ...(resetsAt !== undefined && { resetsAt }),
     });

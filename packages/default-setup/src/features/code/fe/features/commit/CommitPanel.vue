@@ -18,7 +18,7 @@
       v-if="commit?.data.failure?.code === 'not-a-repository'"
       :icon="GitBranch"
       title="No Git repository"
-      text="Open a folder with a Git repository to use source control"
+      text="Open a folder with a Git repository to use source control."
     />
     <NoDirectoryState v-else-if="!code.data.baseDirectory" />
     <!-- What there is is shown at its height, and the changes in what is left. Where that is too little for them, all of it scrolls -->

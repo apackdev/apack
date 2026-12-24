@@ -7,7 +7,7 @@
           size="sm"
           :icon="GitBranch"
           :loading="isMoving"
-          :aria-label="`Branch: ${branch || 'none'}`"
+          :aria-label="branch ? `Branch: ${branch}` : undefined"
           class="min-w-0 flex-1 !shrink !justify-start"
         >
           <span class="min-w-0 flex-1 truncate text-left">{{ said }}</span>
@@ -57,18 +57,18 @@ import { useState } from '#generated/fe.ts';
 import BranchPicker from './BranchPicker.vue';
 import { confirmWrite } from './confirmations.ts';
 import { foretell } from './remotes.ts';
-import { useCommit } from './useCommit.ts';
+import { DETACHED, useCommit } from './useCommit.ts';
 
 /** The branch that is checked out, the way to another, and what there is to push or to pull */
-const { status, whyNot, toSync, progressOf, whenAnswered, part } = useCommit();
+const { status, isDetached, whyNot, toSync, progressOf, whenAnswered, part } = useCommit();
 const { state: remotes, send } = useState(() => part('remotes'));
 
-const branch = computed(() => status.value?.branch);
+const branch = computed(() => (isDetached.value ? undefined : status.value?.branch));
 
 const isMoving = computed(() => remotes.value?.pending.checkout || remotes.value?.pending.createBranch);
 const said = computed(() => {
   if (remotes.value?.pending.checkout) return `Checking out${progressOf('checkout')}`;
-  return branch.value || 'Choose a branch';
+  return isDetached.value ? DETACHED : branch.value || 'Choose a branch…';
 });
 
 const isPicking = ref(false);
@@ -116,8 +116,9 @@ const syncLabel = computed(() => {
   const why = type === 'PUSH' ? whyNot.value.push : whyNot.value.pull;
   if (why) return why;
   if (type === 'PUSH') return `Push (${formatCount(commits ?? 0, 'commit')})`;
+  if (!commits) return 'Pull';
   const foretold = foretell(status.value?.pullPreview);
-  const pull = `Pull (${formatCount(commits ?? 0, 'commit')} behind)`;
+  const pull = `Pull (${formatCount(commits, 'commit')} behind)`;
   return foretold ? `${pull}: ${foretold}` : pull;
 });
 </script>
