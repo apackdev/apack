@@ -143,7 +143,8 @@ what its function returns, in one write unit. Pages is the worked example of tho
   error in a pack, and nothing runs where a name arrived as data.
 - **A spec that drives an asking machine gives its window a port** which keeps what the machine asks until the case
   answers it (`tests/features/code/fe/_support/asks.ts`); one driving a whole system through `startApp` asks with
-  `app.ask`, which resolves to the ask's `Outcome`.
+  `app.ask`, which resolves to the ask's `Outcome`. `answered(app.ask(…))` is its answer and `refused(app.ask(…))` why it
+  was refused (`tests/_support/asks.ts`), each failing the case on the other.
 - **A flow answers by the window's connection.** A flow run is started by an event, so an action has no ask to answer.
   The system that starts the flow is asked by a window, so it puts that window's `currentClient()` in the brain event's
   payload, the flow maps it into the action's params, and the action answers that window alone with

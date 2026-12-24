@@ -10,7 +10,7 @@ import { all, byId } from '#features/flows/views.ts';
 import { flows } from '#features/flows/services.ts';
 import { ask } from '#generated/events.ts';
 import { settingsOf } from '#generated/settings.ts';
-import { answerOf } from '../../_support/answered.ts';
+import { answered } from '../../_support/asks.ts';
 
 const ANSWER = 'my-pack/answer';
 const code = (id: string, text: string): FlowStep => ({ id, type: 'action', code: text });
@@ -40,7 +40,7 @@ const row = (label: string) =>
     if (!found) throw new Error(`No row says ${label}: ${page()}`);
     return found;
   });
-const add = (...made: Parameters<typeof document>) => answerOf(ask('flows', 'add', { document: document(...made) }));
+const add = (...made: Parameters<typeof document>) => answered(ask('flows', 'add', { document: document(...made) }));
 
 describe('the list of flows', () => {
   it('says what starts each and how it last went, and turns it on', async () => {
@@ -84,7 +84,7 @@ describe('the list of flows', () => {
   it('deletes and resets what is selected with the key for it, once the person says so', async () => {
     const { prompts } = await openPage('flows', { confirm: true });
     const mine = await add('Mine');
-    await answerOf(ask('flows', 'rename', { id: ANSWER, label: 'Answer it' }));
+    await answered(ask('flows', 'rename', { id: ANSWER, label: 'Answer it' }));
     await row('Mine');
     await row('Answer it');
     byRole('tree', 'Flows').focus();
@@ -119,7 +119,7 @@ describe('the list of flows', () => {
 
 describe('what the flows did', () => {
   const runNow = (flow: FlowDocument & { id: string }) =>
-    answerOf(ask('flows', 'runNow', { flow, trigger: 'start', payload: { by: 'Ana' } }));
+    answered(ask('flows', 'runNow', { flow, trigger: 'start', payload: { by: 'Ana' } }));
   const runRow = (label: string) =>
     settles(() => {
       const found = [...window.document.querySelectorAll('li')].find((item) => item.textContent!.includes(label));
@@ -174,7 +174,7 @@ describe('what the flows did', () => {
     const { app } = await openPage('flows');
     const attention = app.watchView('flows', 'attention');
     const id = await add('Broken', code('read', 'return params.event.by.name;'));
-    await answerOf(ask('flows', 'setEnabled', { id, enabled: true }));
+    await answered(ask('flows', 'setEnabled', { id, enabled: true }));
     await settles(() => {
       flows.emit('door.rang', {});
       expect(attention.updates.at(-1)).toMatchObject({ value: [{ title: 'Broken' }] });

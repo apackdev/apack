@@ -15,7 +15,8 @@ import useReferences from '#features/pages/fe/references.ts';
 import Transfers from '#features/pages/fe/Transfers.vue';
 import { palette } from '#features/pages/offers.ts';
 import { filesIn, folderOf } from '../../_support/folders.ts';
-import { answerOf, drawn } from '../../_support/pages.ts';
+import { answered } from '../../_support/asks.ts';
+import { drawn } from '../../_support/pages.ts';
 import {
   buttonOf,
   canvas,
@@ -91,8 +92,8 @@ describe('a page', () => {
 
   it('takes the keys in its text when it is gone to, and is stored when it is left at once', async () => {
     const { run } = await openWindow();
-    const plans = await answerOf(run.add({ page: { title: 'Plans' } }));
-    await answerOf(run.add({ page: { title: 'Shopping' } }));
+    const plans = await answered(run.add({ page: { title: 'Plans' } }));
+    await answered(run.add({ page: { title: 'Shopping' } }));
     await expect.poll(() => names()).toEqual(['Plans', 'Shopping']);
 
     click(rowOf('Plans'));
@@ -107,7 +108,7 @@ describe('a page', () => {
 
   it('leaves the keys where the person began to type while it was read', async () => {
     const { run, send } = await openWindow();
-    const plans = await answerOf(run.add({ page: { title: 'Plans' } }));
+    const plans = await answered(run.add({ page: { title: 'Plans' } }));
     send({ type: 'OPEN_ENTITY', id: plans });
     await nextTick();
     expect(document.querySelector('[aria-label="Text of the page"]'), 'it is still read').toBeNull();
@@ -119,7 +120,7 @@ describe('a page', () => {
 
   it('is made in another by the button on its row, which is no part of what the row is called', async () => {
     const { run } = await openWindow();
-    await answerOf(run.add({ page: { title: 'Plans' } }));
+    await answered(run.add({ page: { title: 'Plans' } }));
     await expect.poll(() => names()).toEqual(['Plans']);
     const button = byRole('button', 'New page in Plans');
     expect(button.getAttribute('aria-hidden')).toBe('true');
@@ -131,7 +132,7 @@ describe('a page', () => {
 
   it('has a title of one line, whatever is pasted into it', async () => {
     const { run, send } = await openWindow();
-    const plans = await answerOf(run.add({ page: { title: 'Plans' } }));
+    const plans = await answered(run.add({ page: { title: 'Plans' } }));
     send({ type: 'OPEN_ENTITY', id: plans });
     await expect.poll(focused).toBe('Text of the page');
     type(titleField(), 'Plans\n  for the year');
@@ -141,9 +142,9 @@ describe('a page', () => {
 
   it('is found in the tree wherever it was opened from, with what is above it in the header', async () => {
     const { crumbs, run, send } = await openWindow();
-    const home = await answerOf(run.add({ page: { title: 'Home', icon: '🏡' } }));
-    const plans = await answerOf(run.add({ page: { title: 'Plans' }, target: home, position: 'inside' }));
-    const now = await answerOf(run.add({ page: { title: 'Now' }, target: plans, position: 'inside' }));
+    const home = await answered(run.add({ page: { title: 'Home', icon: '🏡' } }));
+    const plans = await answered(run.add({ page: { title: 'Plans' }, target: home, position: 'inside' }));
+    const now = await answered(run.add({ page: { title: 'Now' }, target: plans, position: 'inside' }));
     await expect.poll(() => names()).toEqual(['🏡Home']);
 
     send({ type: 'OPEN_ENTITY', id: now });
@@ -158,7 +159,7 @@ describe('a page', () => {
       vi.useRealTimers();
     });
     const { run, send } = await openWindow();
-    send({ type: 'OPEN_ENTITY', id: await answerOf(run.add({ page: { title: 'Plans' } })) });
+    send({ type: 'OPEN_ENTITY', id: await answered(run.add({ page: { title: 'Plans' } })) });
     await expect.poll(shown).toContain('Changed just now');
     vi.advanceTimersByTime(5 * 60_000);
     await expect.poll(shown).toContain('Changed 5m ago');
@@ -166,16 +167,16 @@ describe('a page', () => {
 
   it('lists the pages in it, and those that link to it', async () => {
     const { run, send } = await openWindow();
-    const plans = await answerOf(run.add({ page: { title: 'Plans' } }));
-    await answerOf(run.add({ page: { title: 'Now' }, target: plans, position: 'inside' }));
-    await answerOf(run.add({ page: { title: 'Diary', content: `See [Plans](apack-ref://page/${plans})` } }));
+    const plans = await answered(run.add({ page: { title: 'Plans' } }));
+    await answered(run.add({ page: { title: 'Now' }, target: plans, position: 'inside' }));
+    await answered(run.add({ page: { title: 'Diary', content: `See [Plans](apack-ref://page/${plans})` } }));
     send({ type: 'OPEN_ENTITY', id: plans });
     await expect.poll(shown).toMatch(/Pages in this one Now.*Linked from Diary/);
   });
 
   it('is given a tag, and becomes a list of tasks from its menu', async () => {
     const { run, send } = await openWindow();
-    const plans = await answerOf(run.add({ page: { title: 'Plans' } }));
+    const plans = await answered(run.add({ page: { title: 'Plans' } }));
     send({ type: 'OPEN_ENTITY', id: plans });
     await expect.poll(focused).toBe('Text of the page');
     click(byRole('button', 'Add a tag'));
@@ -194,12 +195,12 @@ describe('a page', () => {
 
   it('keeps what two windows typed in the same line until the person chose', async () => {
     const { run, send } = await openWindow();
-    const plans = await answerOf(run.add({ page: { title: 'Plans', content: 'Paint it red' } }));
+    const plans = await answered(run.add({ page: { title: 'Plans', content: 'Paint it red' } }));
     send({ type: 'OPEN_ENTITY', id: plans });
     await expect.poll(focused).toBe('Text of the page');
     const { editor } = textField();
     editor!.commands.setContent('Paint it green');
-    await answerOf(run.save({ id: plans, field: 'content', text: 'Paint it blue', base: 'Paint it red' }));
+    await answered(run.save({ id: plans, field: 'content', text: 'Paint it blue', base: 'Paint it red' }));
 
     await expect.poll(shown).toContain('The same lines were changed in another window.');
     expect([stored(plans)!.content, editor!.getText()]).toEqual(['Paint it blue', 'Paint it green']);
@@ -214,8 +215,8 @@ describe('a page', () => {
 describe('the tree', () => {
   it('moves the page the keys are on, and gives it another name where it stands', async () => {
     const { run } = await openWindow();
-    await answerOf(run.add({ page: { title: 'Plans' } }));
-    await answerOf(run.add({ page: { title: 'Shopping' } }));
+    await answered(run.add({ page: { title: 'Plans' } }));
+    await answered(run.add({ page: { title: 'Shopping' } }));
     await expect.poll(() => names()).toEqual(['Plans', 'Shopping']);
     byRole('tree', 'Pages').focus();
     click(rowOf('Shopping'));
@@ -237,7 +238,7 @@ describe('the tree', () => {
 
   it('does to all that is chosen what the menu of one is asked for, and takes it along when one is dragged', async () => {
     const { prompts, run } = await openWindow();
-    for (const title of ['Home', 'Plans', 'Shopping', 'Taxes']) await answerOf(run.add({ page: { title } }));
+    for (const title of ['Home', 'Plans', 'Shopping', 'Taxes']) await answered(run.add({ page: { title } }));
     await expect.poll(() => names()).toEqual(['Home', 'Plans', 'Shopping', 'Taxes']);
     await chooseAlso('Plans');
     await chooseAlso('Taxes');
@@ -274,7 +275,7 @@ describe('the tree', () => {
 
   it('makes pages of the files that are dropped in the tree, between two rows or in one of them', async () => {
     const { run } = await openWindow();
-    for (const title of ['Home', 'Plans']) await answerOf(run.add({ page: { title } }));
+    for (const title of ['Home', 'Plans']) await answered(run.add({ page: { title } }));
     await expect.poll(() => names()).toEqual(['Home', 'Plans']);
     dropFiles([new File(['Milk'], 'Shopping.md'), new File([''], 'Taxes.txt')], rowOf('Plans'), 0.1);
     await expect.poll(drawn).toBe('Home Shopping Taxes Plans');
@@ -288,9 +289,9 @@ describe('the tree', () => {
 describe('a page that is deleted', () => {
   it('goes to the trash with those under it, and is back where it was when that is undone', async () => {
     const { prompts, run, send } = await openWindow();
-    const plans = await answerOf(run.add({ page: { title: 'Plans' } }));
-    await answerOf(run.add({ page: { title: 'Now' }, target: plans, position: 'inside' }));
-    await answerOf(run.add({ page: { title: 'Shopping' } }));
+    const plans = await answered(run.add({ page: { title: 'Plans' } }));
+    await answered(run.add({ page: { title: 'Now' }, target: plans, position: 'inside' }));
+    await answered(run.add({ page: { title: 'Shopping' } }));
     send({ type: 'OPEN_ENTITY', id: plans });
     await expect.poll(focused).toBe('Text of the page');
 
@@ -309,11 +310,11 @@ describe('a page that is deleted', () => {
   it('is gone for good once the person said so, who is asked about it by its name', async () => {
     let isSure = false;
     const { prompts, run, send } = await openWindow({ confirm: () => isSure });
-    const plans = await answerOf(run.add({ page: { title: 'Plans' } }));
-    await answerOf(run.add({ page: { title: 'Now' }, target: plans, position: 'inside' }));
-    const untitled = await answerOf(run.add({}));
-    await answerOf(run.trash({ ids: [plans] }));
-    await answerOf(run.trash({ ids: [untitled] }));
+    const plans = await answered(run.add({ page: { title: 'Plans' } }));
+    await answered(run.add({ page: { title: 'Now' }, target: plans, position: 'inside' }));
+    const untitled = await answered(run.add({}));
+    await answered(run.trash({ ids: [plans] }));
+    await answered(run.trash({ ids: [untitled] }));
 
     send({ type: 'PAGE.GO', name: 'trash', params: {} });
     await expect.poll(shown).toMatch(/Untitled.*Plans and 1 page under it/);
@@ -333,7 +334,7 @@ describe('a page that is deleted', () => {
 
   it('is said to be in the trash, where that can be undone, for no longer than it is there', async () => {
     const { prompts, run, send } = await openWindow({ confirm: true });
-    for (const title of ['Home', 'Plans', 'Shopping']) await answerOf(run.add({ page: { title } }));
+    for (const title of ['Home', 'Plans', 'Shopping']) await answered(run.add({ page: { title } }));
     for (const title of ['Home', 'Plans', 'Shopping']) {
       await expect.poll(() => names()).toContain(title);
       await choose(rowOf(title), 'Delete');
@@ -376,10 +377,10 @@ describe('a list of tasks', () => {
   async function openList() {
     const window = await openWindow();
     const { run, send } = window;
-    const list = await answerOf(run.add({ page: { title: 'Today', type: 'tasklist' } }));
+    const list = await answered(run.add({ page: { title: 'Today', type: 'tasklist' } }));
     const inList = { target: list, position: 'inside' } as const;
-    const ship = await answerOf(run.add({ page: { title: 'Ship', completed: false }, ...inList }));
-    await answerOf(run.add({ page: { title: 'Rest', completed: false }, ...inList }));
+    const ship = await answered(run.add({ page: { title: 'Ship', completed: false }, ...inList }));
+    await answered(run.add({ page: { title: 'Rest', completed: false }, ...inList }));
     send({ type: 'OPEN_ENTITY', id: list });
     await expect.poll(() => names('Tasks of Today')).toEqual(['Ship', 'Rest']);
     return { ...window, list, ship };
@@ -433,7 +434,7 @@ describe('a folder on disk', () => {
       'notes',
     );
     const window = await openWindow(answers);
-    const id = await answerOf(window.run.linkFolder({ directory }));
+    const id = await answered(window.run.linkFolder({ directory }));
     window.send({ type: 'OPEN_ENTITY', id });
     await expect.poll(() => names(FILES)).toEqual(listed);
     return { ...window, directory, id };
@@ -550,7 +551,7 @@ describe('a folder on disk', () => {
     fs.renameSync(directory, `${directory}-moved`);
     click(byRole('button', 'Read again'));
     await expect.poll(shown).toContain("This folder can't be read");
-    await answerOf(run.relinkFolder({ id, directory: `${directory}-moved` }));
+    await answered(run.relinkFolder({ id, directory: `${directory}-moved` }));
     await expect.poll(() => names('Files of notes-moved')).toEqual(['plan.md']);
   });
 });
@@ -558,7 +559,7 @@ describe('a folder on disk', () => {
 describe('a text elsewhere', () => {
   it('can refer to a page, which it finds by its name and its code', async () => {
     const { run } = await openWindow();
-    const id = await answerOf(run.add({ page: { title: 'Plans' } }));
+    const id = await answered(run.add({ page: { title: 'Plans' } }));
     const scope = effectScope();
     const items = scope.run(useReferences)!;
     await expect.poll(() => items.value).toEqual([{ id, shortCode: stored(id)!.shortCode, label: 'Plans', type: 'page' }]);
@@ -586,7 +587,7 @@ describe('a folder that is asked for', () => {
   it('is said in a notice what became of when the page is left before', async () => {
     const into = folderOf();
     const { prompts, run, send } = await openWindow();
-    await answerOf(run.add({ page: { title: 'Plans', content: 'one' } }));
+    await answered(run.add({ page: { title: 'Plans', content: 'one' } }));
     send({ type: 'PAGE.RUN', name: 'export' });
     await giveFolder(into, 'Export');
     unmountAll();
@@ -597,9 +598,9 @@ describe('a folder that is asked for', () => {
   it('gets a page and all under it as files, in a folder of their own', async () => {
     const into = folderOf();
     const { run } = await openWindow();
-    const plans = await answerOf(run.add({ page: { title: 'Plans', content: 'one' } }));
-    await answerOf(run.add({ page: { title: 'Now', content: 'two' }, target: plans, position: 'inside' }));
-    await answerOf(run.add({ page: { title: 'Shopping' } }));
+    const plans = await answered(run.add({ page: { title: 'Plans', content: 'one' } }));
+    await answered(run.add({ page: { title: 'Now', content: 'two' }, target: plans, position: 'inside' }));
+    await answered(run.add({ page: { title: 'Shopping' } }));
     await expect.poll(() => names()).toEqual(['Plans', 'Shopping']);
     await choose(rowOf('Plans'), 'Export…');
     await giveFolder(into, 'Export');
@@ -614,7 +615,7 @@ describe('a folder that is asked for', () => {
     let chosen = into;
     vi.stubGlobal('electronAPI', { fileUtils: { selectPath: async () => chosen }, shell: {} });
     const { run } = await openWindow();
-    await answerOf(run.add({ page: { title: 'Plans', content: 'one' } }));
+    await answered(run.add({ page: { title: 'Plans', content: 'one' } }));
     const settings = await mount(Transfers);
     click(byRole('button', 'Export every page…'));
     await expect.poll(() => settings.textContent).toContain('1 page written');
@@ -645,9 +646,9 @@ describe('the tags', () => {
 
   it('show the pages that have one, and are changed on all of them in a list of their own', async () => {
     const { prompts, run } = await openWindow({ confirm: true });
-    const plans = await answerOf(run.add({ page: { title: 'Plans', tags: ['garden', 'home'] } }));
-    const shopping = await answerOf(run.add({ page: { title: 'Shopping', tags: ['shop'] } }));
-    await answerOf(run.add({ page: { title: 'Taxes' } }));
+    const plans = await answered(run.add({ page: { title: 'Plans', tags: ['garden', 'home'] } }));
+    const shopping = await answered(run.add({ page: { title: 'Shopping', tags: ['shop'] } }));
+    await answered(run.add({ page: { title: 'Taxes' } }));
     await expect.poll(() => names()).toEqual(['Plans', 'Shopping', 'Taxes']);
 
     const listed = () => document.querySelector('nav')!.textContent;
@@ -684,9 +685,9 @@ describe('the tags', () => {
 describe('the search over the tree', () => {
   it('shows where the words are, and opens what the keys chose', async () => {
     const { run, send } = await openWindow();
-    await answerOf(run.add({ page: { title: 'Garden plans', content: 'Plant the **tomatoes** early' } }));
-    await answerOf(run.add({ page: { title: 'Shopping', content: 'milk, tomatoes' } }));
-    await answerOf(run.add({ page: { title: 'Taxes' } }));
+    await answered(run.add({ page: { title: 'Garden plans', content: 'Plant the **tomatoes** early' } }));
+    await answered(run.add({ page: { title: 'Shopping', content: 'milk, tomatoes' } }));
+    await answered(run.add({ page: { title: 'Taxes' } }));
     send({ type: 'PAGE.RUN', name: 'search-pages' });
     await expect.poll(focused).toBe('Search pages');
     type(document.activeElement as HTMLInputElement, 'tomato');
@@ -702,7 +703,7 @@ describe('the search over the tree', () => {
 
   it('is what finds something at the start, as the text that is open is once there is one', async () => {
     const { run, send } = await openWindow();
-    const plans = await answerOf(run.add({ page: { title: 'Plans', content: 'Paint' } }));
+    const plans = await answered(run.add({ page: { title: 'Plans', content: 'Paint' } }));
     await expect.poll(() => names()).toEqual(['Plans']);
     send({ type: 'PAGE.RUN', name: 'find' });
     await expect.poll(focused).toBe('Search pages');
@@ -726,7 +727,7 @@ describe('the search over the tree', () => {
 describe('what the palette lists of the page', () => {
   it('is done by it, all of it, while a page is open', async () => {
     const { run, send, waiting } = await openWindow();
-    const plans = await answerOf(run.add({ page: { title: 'Plans' } }));
+    const plans = await answered(run.add({ page: { title: 'Plans' } }));
     for (const { event, title } of palette) {
       send({ type: 'OPEN_ENTITY', id: plans });
       send(event);

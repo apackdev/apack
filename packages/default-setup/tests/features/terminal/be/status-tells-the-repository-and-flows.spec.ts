@@ -8,7 +8,7 @@ import { takeSystemErrors } from '@apackdev/testing/harness';
 import { services } from '@apackdev/sdk/services';
 import { settles } from '@apackdev/sdk/testing';
 import { aTerminal, record, running, sentToSystems, stopsAfterEach } from './_support/statuses.ts';
-import { answered } from '../../../_support/answered.ts';
+import { answered } from '../../../_support/asks.ts';
 
 stopsAfterEach();
 
@@ -77,8 +77,8 @@ describe('what follows from a change', () => {
     await running.app!.settle();
     expect(services.runHistory.findRuns()).toEqual([]);
 
-    const listens = answered<string>(
-      await running.app!.ask('flows', 'add', {
+    const listens = await answered<string>(
+      running.app!.ask('flows', 'add', {
         document: { label: 'Listens', triggers: [{ id: 'on', on: { event: 'terminal.status' }, steps: [] }] },
       }),
     );
