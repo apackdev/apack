@@ -119,6 +119,23 @@ describe('texts and changes', () => {
     expect(editor.line).toBe(1);
   });
 
+  it('has the editor on the page again before a line is gone to, which its size puts in the middle', async () => {
+    await h.open(NOTES, 'notes');
+    await draw();
+    const editor = await textEditor();
+    const isHidden = () => editor.field.closest('[style*="display: none"]') !== null;
+    const wasHidden: boolean[] = [];
+    vi.spyOn(editor, 'layout').mockImplementation(() => void wasHidden.push(isHidden()));
+
+    h.click(CODE, { at: { line: 48, column: 3 } });
+    await settle();
+    expect(isHidden(), 'while the file is read').toBe(true);
+    await h.landed(CODE, 'code');
+    await settle();
+    expect(wasHidden).toEqual([false]);
+    expect(editor.line).toBe(48);
+  });
+
   it('types into the change that is not staged, and only reads the one that is', async () => {
     const unstaged = await openChange('src/index.ts', false);
     await draw();
