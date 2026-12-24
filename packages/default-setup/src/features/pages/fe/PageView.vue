@@ -2,7 +2,7 @@
   <div class="flex h-full min-h-0" :class="pages.settings.tasksAt === 'right' && 'flex-row-reverse'">
     <TaskList v-if="list" :key="list.id" :list="list" :current="page?.id" />
     <div class="h-full min-w-0 flex-1">
-      <EmptyState v-if="shown.error" title="This page can't be shown" :text="shown.error" :icon="FileX" />
+      <LoadState v-if="page === undefined || shown.error !== undefined" :of="shown" what="the page" />
       <EmptyState
         v-else-if="page === null"
         title="This page was deleted"
@@ -11,8 +11,8 @@
       >
         <Button @click="pages.place.home()">All pages</Button>
       </EmptyState>
-      <DiskFolder v-else-if="page?.path !== undefined && page.trashedAt === undefined" :key="page.id" :page="page" />
-      <PageEditor v-else-if="page" :key="page.id" :page="page" :is-beside-tasks="list !== undefined" />
+      <DiskFolder v-else-if="page.path !== undefined && page.trashedAt === undefined" :key="page.id" :page="page" />
+      <PageEditor v-else :key="page.id" :page="page" :is-beside-tasks="list !== undefined" />
     </div>
   </div>
 </template>
@@ -22,6 +22,7 @@ import { computed, watch } from 'vue';
 import { FileX } from 'lucide-vue-next';
 import Button from '@apackdev/ui/design/Button';
 import EmptyState from '@apackdev/ui/design/EmptyState';
+import LoadState from '@apackdev/ui/design/LoadState';
 import type { PageId } from '../entities.ts';
 import { taskListOf } from '../tree.ts';
 import DiskFolder from './DiskFolder.vue';

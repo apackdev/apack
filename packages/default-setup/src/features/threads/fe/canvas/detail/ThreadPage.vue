@@ -30,6 +30,7 @@
       </div>
     </dl>
   </ThreadEditor>
+  <LoadState v-else-if="thread.data === undefined" :of="thread" what="the thread" />
 </template>
 
 <script setup lang="ts">
@@ -41,6 +42,7 @@ import { useDebounce } from '@apackdev/ui/composables/useDebounce';
 import Button from '@apackdev/ui/design/Button';
 import CopyButton from '@apackdev/ui/design/CopyButton';
 import IconButton from '@apackdev/ui/design/IconButton';
+import LoadState from '@apackdev/ui/design/LoadState';
 import Menu, { type MenuItem } from '@apackdev/ui/design/Menu';
 import { formatDateTime } from '@apackdev/ui/format';
 import type { ThreadLink } from '#features/threads/be/types.ts';

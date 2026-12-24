@@ -19,6 +19,7 @@
     </header>
     <PausedBar />
     <FlowList
+      v-if="all.data"
       v-show="section === 'flows'"
       :flows="all.data"
       :query="query"
@@ -26,6 +27,7 @@
       @added="emit('added', $event)"
       @clear="query = ''"
     />
+    <LoadState v-else-if="section === 'flows'" class="flex-1" :of="all" what="the flows" />
     <slot v-if="section === 'runs'" />
   </div>
 </template>
@@ -35,6 +37,7 @@ import { ref } from 'vue';
 import { usePageCommands } from '@apackdev/sdk/fe';
 import Button from '@apackdev/ui/design/Button';
 import IconButton from '@apackdev/ui/design/IconButton';
+import LoadState from '@apackdev/ui/design/LoadState';
 import Menu, { type MenuItem } from '@apackdev/ui/design/Menu';
 import SearchBox from '@apackdev/ui/design/SearchBox';
 import Segmented from '@apackdev/ui/design/Segmented';

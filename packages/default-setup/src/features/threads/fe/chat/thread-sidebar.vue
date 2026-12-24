@@ -22,6 +22,7 @@
             :title="isArchive ? 'No archived threads' : 'No threads yet'"
             :icon="isArchive ? Archive : MessageCircle"
           />
+          <LoadState v-else :of="view" what="the threads" />
         </template>
       </ThreadList>
     </ThreadSearch>
@@ -34,6 +35,7 @@ import { Archive, FolderMinus, FolderPlus, MessageCircle, Plus, X } from 'lucide
 import { ask, useSurfaceDraft } from '@apackdev/sdk/fe';
 import EmptyState from '@apackdev/ui/design/EmptyState';
 import IconButton from '@apackdev/ui/design/IconButton';
+import LoadState from '@apackdev/ui/design/LoadState';
 import type { MenuItem } from '@apackdev/ui/design/Menu';
 import type { ThreadHit } from '#features/threads/be/find.ts';
 import type { ThreadRow } from '#features/threads/be/thread-list.ts';
@@ -52,7 +54,7 @@ const { child } = useState('threads');
 const { state: tabBar, send: sendTabs } = useState(() => child('tabBar'));
 
 const isArchive = ref(false);
-const { threads, total, hasMore, more } = useThreads(
+const { view, threads, total, hasMore, more } = useThreads(
   () => ({ filter: { archived: isArchive.value }, order: 'used', pinnedFirst: !isArchive.value }),
   100,
 );

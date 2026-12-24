@@ -11,7 +11,7 @@
 
     <div class="@container min-h-0 flex-1 overflow-y-auto p-2">
       <Tree
-        v-if="scripts"
+        v-if="all.data"
         v-model:selection="selection"
         v-model:renaming="renaming"
         :expanded="expanded"
@@ -53,6 +53,7 @@
           </EmptyState>
         </template>
       </Tree>
+      <LoadState v-else :of="all" what="the scripts" />
     </div>
   </div>
 </template>
@@ -60,12 +61,13 @@
 <script setup lang="ts">
 import { computed, h, ref, type FunctionalComponent } from 'vue';
 import { Copy, Download, Ellipsis, Palette, Pencil, Plus, SquareFunction, Upload } from 'lucide-vue-next';
-import { notify, usePageCommands } from '@apackdev/sdk/fe';
+import { notify, usePageCommands, type ViewState } from '@apackdev/sdk/fe';
 import type { TagNumber } from '@apackdev/ui/design/Badge';
 import Button from '@apackdev/ui/design/Button';
 import EmptyState from '@apackdev/ui/design/EmptyState';
 import Highlight from '@apackdev/ui/design/Highlight';
 import IconButton from '@apackdev/ui/design/IconButton';
+import LoadState from '@apackdev/ui/design/LoadState';
 import Menu, { type MenuItem } from '@apackdev/ui/design/Menu';
 import SearchBox from '@apackdev/ui/design/SearchBox';
 import Segmented from '@apackdev/ui/design/Segmented';
@@ -80,9 +82,10 @@ import { useFeature, useSettings } from '#generated/fe.ts';
 import CategoryDot from './CategoryDot.vue';
 import { FIRST_LINES, KIND_ICONS } from './kinds.ts';
 
-const props = defineProps<{ scripts: readonly ScriptSummary[] | undefined }>();
+const props = defineProps<{ all: ViewState<readonly ScriptSummary[]> }>();
 const emit = defineEmits<{ open: [id: string]; added: [id: string] }>();
 
+const scripts = computed(() => props.all.data ?? []);
 const { run, settings } = useFeature('scripts');
 const colors = useSettings('scripts');
 
@@ -102,7 +105,7 @@ interface Row {
 }
 
 const shown = computed(() =>
-  (props.scripts ?? []).filter(
+  scripts.value.filter(
     (script) =>
       (kind.value === 'all' || script.kind === kind.value)
       && hasWords(query.value, script.label, script.description, script.category, script.id),
@@ -142,8 +145,7 @@ function meantBy(node: TreeNode<Row>): ScriptSummary[] {
 }
 
 /** Whether all that is in a category came built in, and so keeps its name: another reaches only what the user has made or changed */
-const isBuiltIn = (category: string) =>
-  (props.scripts ?? []).every((script) => script.category !== category || script.origin === 'shipped');
+const isBuiltIn = (category: string) => scripts.value.every((script) => script.category !== category || script.origin === 'shipped');
 
 // ── What can be done with them ───────────────────────────────────────────────
 
@@ -162,7 +164,7 @@ usePageCommands({
   'new-action': () => void add('action'),
   'new-prompt': () => void add('prompt'),
   'import': importSome,
-  'export': () => exportThese(props.scripts ?? []),
+  'export': () => exportThese(scripts.value),
 });
 
 function menuOf(node: TreeNode<Row> | undefined): MenuItem[] {

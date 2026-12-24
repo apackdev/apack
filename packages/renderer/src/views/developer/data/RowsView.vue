@@ -27,9 +27,9 @@
         />
       </div>
 
-      <EmptyState v-if="rows.error" class="flex-1" title="The rows can't be shown" :text="rows.error" />
+      <LoadState v-if="rows.data === undefined || rows.error !== undefined" class="flex-1" :of="rows" what="the rows" />
       <DataTable
-        v-else-if="rows.data && rows.data.rows.length > 0"
+        v-else-if="rows.data?.rows.length"
         class="min-h-0 flex-1"
         :label="`Rows of ${place.type}`"
         :fields="rows.data.fields"
@@ -53,8 +53,7 @@
       <div class="shrink-0 border-l border-line" :style="{ width: `${width}px` }">
         <RowDetails
           :id="place.id"
-          :row="row.data"
-          :error="row.error"
+          :view="row"
           :is-type="isType"
           @follow="emit('go', { id: $event })"
           @copy-json="copyJson(place.id)"
@@ -74,6 +73,7 @@ import { useFeature } from '@apackdev/sdk/fe';
 import { useDebounce } from '@apackdev/ui/composables/useDebounce';
 import Checkbox from '@apackdev/ui/design/Checkbox';
 import EmptyState from '@apackdev/ui/design/EmptyState';
+import LoadState from '@apackdev/ui/design/LoadState';
 import SearchBox from '@apackdev/ui/design/SearchBox';
 import { formatCount } from '@apackdev/ui/format';
 import PanelResizer from '@apackdev/ui/layout/panel-resizer';

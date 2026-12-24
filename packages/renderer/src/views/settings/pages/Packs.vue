@@ -7,8 +7,7 @@
     </template>
 
     <p v-if="problem" role="alert" class="break-words text-xs text-danger">{{ problem.title }}: {{ problem.text }}</p>
-    <p v-if="list.error" role="alert" class="break-words text-sm text-danger">The packs can’t be shown: {{ list.error }}</p>
-    <p v-else-if="!list.data" role="status" class="text-sm text-fg-muted">Loading packs…</p>
+    <LoadState v-if="!list.data" :of="list" what="the packs" />
 
     <Section v-if="packs.length || coming.length" frame="lined">
       <p v-for="[pack, doing] in coming" :key="pack" role="status" class="flex items-center gap-2 px-4 py-3 text-sm text-fg-muted">
@@ -51,6 +50,7 @@ import { HOST, type AppPackSourceSummary, type PackListView } from '@apackdev/ho
 import { untypedUseView } from '@apackdev/sdk/fe';
 import Button from '@apackdev/ui/design/Button';
 import EmptyState from '@apackdev/ui/design/EmptyState';
+import LoadState from '@apackdev/ui/design/LoadState';
 import IconButton from '@apackdev/ui/design/IconButton';
 import Menu from '@apackdev/ui/design/Menu';
 import Section from '@apackdev/ui/design/Section';

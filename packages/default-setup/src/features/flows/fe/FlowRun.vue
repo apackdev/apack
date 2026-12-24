@@ -41,6 +41,7 @@
       </div>
     </div>
   </section>
+  <LoadState v-else :of="tree" what="the run" />
 </template>
 
 <script setup lang="ts">
@@ -49,6 +50,7 @@ import { usePlace } from '@apackdev/sdk/fe';
 import type { RunTree } from '@apackdev/sdk/services';
 import Button from '@apackdev/ui/design/Button';
 import EmptyState from '@apackdev/ui/design/EmptyState';
+import LoadState from '@apackdev/ui/design/LoadState';
 import Tree, { type TreeNode } from '@apackdev/ui/design/Tree';
 import { formatDateTime, formatDuration } from '@apackdev/ui/format';
 import { History, Square } from 'lucide-vue-next';

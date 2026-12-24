@@ -97,6 +97,7 @@
     </div>
     <RunNow ref="runner" :flow="id" @run="runNow" />
   </section>
+  <LoadState v-else :of="[stored, catalog]" what="the flow" />
 </template>
 
 <script setup lang="ts">
@@ -106,6 +107,7 @@ import { isEqual } from '@apackdev/sdk/utils/pure';
 import Button from '@apackdev/ui/design/Button';
 import EmptyState from '@apackdev/ui/design/EmptyState';
 import IconButton from '@apackdev/ui/design/IconButton';
+import LoadState from '@apackdev/ui/design/LoadState';
 import Menu, { type MenuItem } from '@apackdev/ui/design/Menu';
 import Switch from '@apackdev/ui/design/Switch';
 import TextField from '@apackdev/ui/design/TextField';

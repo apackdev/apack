@@ -33,10 +33,7 @@
       <IconButton :icon="FolderOpen" label="Show the file" size="sm" :disabled="!page.data" @click="showFile" />
     </div>
 
-    <EmptyState v-if="page.error" class="flex-1" title="The log can't be read" :text="page.error" />
-    <div v-else-if="!page.data" class="flex flex-1 items-center justify-center text-fg-subtle"
-      ><Spinner size="lg" label="Reading the log"
-    /></div>
+    <LoadState v-if="!page.data || page.error !== undefined" class="flex-1" :of="page" what="the log" />
     <EmptyState
       v-else-if="page.data.total === 0"
       class="flex-1"
@@ -94,11 +91,11 @@ import Button from '@apackdev/ui/design/Button';
 import ContextMenu from '@apackdev/ui/design/ContextMenu';
 import EmptyState from '@apackdev/ui/design/EmptyState';
 import IconButton from '@apackdev/ui/design/IconButton';
+import LoadState from '@apackdev/ui/design/LoadState';
 import type { MenuItem } from '@apackdev/ui/design/Menu';
 import Popover from '@apackdev/ui/design/Popover';
 import SearchBox from '@apackdev/ui/design/SearchBox';
 import Segmented from '@apackdev/ui/design/Segmented';
-import Spinner from '@apackdev/ui/design/Spinner';
 import TagField from '@apackdev/ui/design/TagField';
 import { formatCount } from '@apackdev/ui/format';
 import { copyText } from '../copy-text.ts';

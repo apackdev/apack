@@ -26,6 +26,7 @@
         >
           <template #empty>
             <EmptyState v-if="list.data" title="No threads yet" text="The ones you used last will be here." :icon="History" />
+            <LoadState v-else :of="list" what="the threads" />
           </template>
         </ThreadList>
       </template>
@@ -92,6 +93,7 @@ import Button from '@apackdev/ui/design/Button';
 import ContextMenu from '@apackdev/ui/design/ContextMenu';
 import EmptyState from '@apackdev/ui/design/EmptyState';
 import IconButton from '@apackdev/ui/design/IconButton';
+import LoadState from '@apackdev/ui/design/LoadState';
 import Menu, { type MenuItem } from '@apackdev/ui/design/Menu';
 import Popover from '@apackdev/ui/design/Popover';
 import RenameField from '@apackdev/ui/design/RenameField';

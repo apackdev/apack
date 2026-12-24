@@ -57,28 +57,29 @@
         </div>
       </div>
     </div>
-    <EmptyState v-else-if="error" title="The row can't be shown" :text="error" />
     <EmptyState v-else-if="row === null" title="There is no such row" text="It was deleted, or its pack is gone." />
+    <LoadState v-else class="min-h-0 flex-1" :of="view" what="the row" />
   </section>
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue';
 import { ArrowLeft, ArrowRight, Braces, Copy, Trash2, X } from 'lucide-vue-next';
 import { cellOf, type DataRow } from '@apackdev/host/fe';
+import type { ViewState } from '@apackdev/sdk/fe';
 import DataRenderer from '@apackdev/ui/components/DataRenderer';
 import Badge from '@apackdev/ui/design/Badge';
 import EmptyState from '@apackdev/ui/design/EmptyState';
 import IconButton from '@apackdev/ui/design/IconButton';
+import LoadState from '@apackdev/ui/design/LoadState';
 import RowButton from '@apackdev/ui/design/RowButton';
 import { formatCount } from '@apackdev/ui/format';
 import CellText from './CellText.vue';
 
-defineProps<{
+const { view } = defineProps<{
   id: string;
-  /** Nothing while it is read, and `null` when there is none */
-  row: DataRow | null | undefined;
-  /** Why it can't be read */
-  error?: string;
+  /** Its view, which has `null` where there is no such row */
+  view: ViewState<DataRow | null>;
   isType: (name: string) => boolean;
 }>();
 
@@ -90,6 +91,8 @@ const emit = defineEmits<{
   'delete': [];
   'close': [];
 }>();
+
+const row = computed(() => view.data);
 
 /** Whether a table's cell can say all of it. A text on one line can, unless a cell would cut it */
 const isPlain = (value: unknown) =>

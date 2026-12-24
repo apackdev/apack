@@ -27,13 +27,16 @@
         @update:selection="(ids) => emit('update:selection', ids)"
         @drag="(_event, given) => emit('update:dragged', given)"
         @more="more"
-      />
+      >
+        <template v-if="total === undefined" #empty><LoadState :of="view" what="the threads" /></template>
+      </ThreadList>
     </div>
   </section>
 </template>
 
 <script setup lang="ts">
 import { computed, ref, useTemplateRef } from 'vue';
+import LoadState from '@apackdev/ui/design/LoadState';
 import type { ThreadFilter, ThreadRow } from '#features/threads/be/thread-list.ts';
 import type { ThreadStatusOption } from '../../../be/types.ts';
 import { dotOf } from '../../components/dot-of.ts';
@@ -52,7 +55,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ 'chat': [threadId: string]; 'update:selection': [ids: string[]]; 'update:dragged': [threads: ThreadRow[]] }>();
 
-const { threads, total, hasMore, more } = useThreads(() => ({ filter: props.filter, order: 'created', pinnedFirst: true }), 20);
+const { view, threads, total, hasMore, more } = useThreads(() => ({ filter: props.filter, order: 'created', pinnedFirst: true }), 20);
 
 const isOver = ref(false);
 

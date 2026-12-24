@@ -19,8 +19,7 @@
         <EmptyState v-else class="h-full" :icon="Table2" title="Choose a type to see its rows" />
       </div>
     </template>
-    <EmptyState v-else-if="catalog.error" class="flex-1" title="The database can't be read" :text="catalog.error" />
-    <div v-else class="flex flex-1 items-center justify-center text-fg-subtle"><Spinner size="lg" label="Reading the database" /></div>
+    <LoadState v-else class="flex-1" :of="catalog" what="the database" />
   </div>
 </template>
 
@@ -30,7 +29,7 @@ import { Table2 } from 'lucide-vue-next';
 import { codeFor, HOST, type CatalogItem, type DeveloperFeature } from '@apackdev/host/fe';
 import { confirm, useFeature, usePlace } from '@apackdev/sdk/fe';
 import EmptyState from '@apackdev/ui/design/EmptyState';
-import Spinner from '@apackdev/ui/design/Spinner';
+import LoadState from '@apackdev/ui/design/LoadState';
 import PanelResizer from '@apackdev/ui/layout/panel-resizer';
 import { usePanelSize } from '../panel-size.ts';
 import type { DeveloperPlaces, RowsPlace } from '../places.ts';

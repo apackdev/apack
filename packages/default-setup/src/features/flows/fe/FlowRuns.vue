@@ -10,6 +10,7 @@
       <RunRows ref="rows" :runs="runs.data" :catalog="catalog.data" @open="emit('open', $event)" />
       <Button v-if="runs.data.length === limit" size="sm" variant="ghost" class="mt-1" @click="limit += PAGE">Show more</Button>
     </template>
+    <LoadState v-else :of="[runs, catalog]" what="the runs" />
   </div>
 </template>
 
@@ -17,6 +18,7 @@
 import { ref, useTemplateRef, watch } from 'vue';
 import Button from '@apackdev/ui/design/Button';
 import EmptyState from '@apackdev/ui/design/EmptyState';
+import LoadState from '@apackdev/ui/design/LoadState';
 import { History } from 'lucide-vue-next';
 import { useFeature } from '#generated/fe.ts';
 import RunRows from './RunRows.vue';

@@ -153,13 +153,14 @@ describe('what is said of a pack', () => {
   });
 });
 
-it('says that there are none, that they are on their way, or why they can’t be shown', async () => {
-  expect(document.body.textContent).toContain('Loading packs…');
-  await show([]);
-  expect(document.body.textContent).toContain('No packs are installed');
+it('says that they are on their way, why they could not be loaded, or that there are none', async () => {
+  expect(document.body.textContent).toContain('Loading the packs');
   settingsWindow.backend.show('host/packs list', { ok: false, error: 'the list is broken', commit: 0 });
   await arrived();
-  expect(alerts()).toEqual(['The packs can’t be shown: the list is broken']);
+  expect(alerts()).toEqual([expect.stringMatching(/Couldn’t load the packs.*the list is broken/)]);
+  await show([]);
+  expect(alerts()).toEqual([]);
+  expect(document.body.textContent).toContain('No packs are installed');
 });
 
 // A decision is about what the user made themselves: one whose newer version is waiting can be taken, and one the pack

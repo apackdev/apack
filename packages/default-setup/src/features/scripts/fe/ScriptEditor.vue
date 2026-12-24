@@ -87,6 +87,7 @@
       </div>
     </div>
   </section>
+  <LoadState v-else :of="script" what="the script" />
 </template>
 
 <script setup lang="ts">
@@ -97,6 +98,7 @@ import Button from '@apackdev/ui/design/Button';
 import CodeEditor from '@apackdev/ui/design/CodeEditor';
 import EmptyState from '@apackdev/ui/design/EmptyState';
 import IconButton from '@apackdev/ui/design/IconButton';
+import LoadState from '@apackdev/ui/design/LoadState';
 import Menu, { type MenuItem } from '@apackdev/ui/design/Menu';
 import Segmented from '@apackdev/ui/design/Segmented';
 import TextField from '@apackdev/ui/design/TextField';
