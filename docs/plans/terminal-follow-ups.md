@@ -43,9 +43,9 @@ before handing off if you disagree; the agent is told not to.
 
 **Pile 3: not for this hand-off. These need you.**
 
-- **Nothing consumes command outcomes yet.** That first consumer (a flow or an agent that acts on
-  "the build passed") is a product decision. When it is built it must use `commandSucceeded`
-  (`@apackdev/sdk/services`) and treat `unknown` and `claimed` as *not* a success.
+- **Nothing acts on a command's outcome yet**: a window shows it, and that is all. The first to act on it (a flow or an
+  agent that goes on once "the build passed") is a product decision. It has to take an outcome of `exited` with 0 for a
+  success and nothing else, a `claimed` 0 least of all ([the rules](../references/vouched-shell-marks.md#the-rules)).
 - **The keyed shell hooks have never run in the app on Windows.** The PowerShell one has run there against the real broker,
   [typed at in a session of it](../archive/references/evidence/terminal-view.md#windows-over-ssh-to-the-development-vm),
   which found one defect, fixed since. Needs the Azure Windows VM.
