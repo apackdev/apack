@@ -1,7 +1,7 @@
 // `apack pack add feature`: a feature with a page, which stores something, shows it and can be asked to add to it. With
 // `--system-only`, one that is a machine in the backend and nothing else.
 import { FEATURE_ID_PATTERN } from '@apackdev/sdk/ids';
-import { PACK_FILE } from '@apackdev/pack-format';
+import { PACK_FILE } from '@apackdev/host/pack-format';
 import { regenerateAfterScaffold } from '../../build/codegen.ts';
 import { ensureUnitTestSetup } from '../init';
 import { isFreeName, writeFeature } from './feature-files.ts';

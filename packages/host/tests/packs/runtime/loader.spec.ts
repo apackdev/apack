@@ -4,7 +4,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { testPack, type TestPack } from '@apackdev/host/testing';
-import { PACK_SNAPSHOT_FORMAT } from '@apackdev/pack-format';
+import { PACK_SNAPSHOT_FORMAT } from '../../../src/pack-format/index.ts';
 import { _appDirOf } from '@apackdev/sdk/env';
 import { onLog } from '@apackdev/sdk/logger';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';

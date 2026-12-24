@@ -1,7 +1,7 @@
 // The typed doors of `src/__generated__/`: what a pack's own code goes through by name. They repeat no field, command or
 // event. Each is a binding over the types of the pack's own modules (`@apackdev/sdk/generated`), so the listing of the
 // folders is all it takes to write them, and they are right as an author types, before anything is built again.
-import { GENERATED_DIR } from '@apackdev/pack-format';
+import { GENERATED_DIR } from '@apackdev/host/pack-format';
 import type { FeatureListing, PackListing } from './listing.ts';
 
 /** How every generated module starts, which is how the build knows the files it may remove */

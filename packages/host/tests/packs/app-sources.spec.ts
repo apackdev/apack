@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { testPack } from '@apackdev/host/testing';
-import { PACK_FILE } from '@apackdev/pack-format';
+import { PACK_FILE } from '../../src/pack-format/index.ts';
 import { startTestRuntime } from '@apackdev/sdk/testing';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { readAppPackSources } from '../../src/packs/app-sources.ts';

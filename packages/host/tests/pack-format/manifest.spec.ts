@@ -2,8 +2,8 @@ import { defineAction, defineFeature, defineFlow, definePack, defineStep, entity
 import { describePack, type PackManifest } from '@apackdev/sdk/framework';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import type { z } from 'zod';
-import { parseManifest } from '../src/index.ts';
-import type { ManifestSchema } from '../src/manifest-schema.ts';
+import { parseManifest } from '../../src/pack-format/index.ts';
+import type { ManifestSchema } from '../../src/pack-format/manifest-schema.ts';
 
 const manifest: PackManifest = describePack(
   definePack({

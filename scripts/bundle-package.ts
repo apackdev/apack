@@ -153,7 +153,6 @@ const FROM_RELEASES = [
 const inlinedPkgs = [...SHARED_INSTANCE_PACKAGES, ...FROM_RELEASES].map((name) => ({ name, manifest: workspaceManifest(name) }));
 const PRIVATE_INLINED = [
   ['@apackdev/host', 'host'],
-  ['@apackdev/pack-format', 'apack-pack-format'],
   ['@apackdev/pack-build', 'apack-pack-build'],
 ] as const;
 const privateInlinedPkgs = PRIVATE_INLINED.map(([, dir]) =>

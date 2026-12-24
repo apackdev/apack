@@ -10,7 +10,7 @@ import * as path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { getCallSites } from 'node:util';
 import { describePackSource, listPack, typedDoors, type DescribedPack, type SourcePlace } from '@apackdev/pack-build';
-import { PACK_FILE } from '@apackdev/pack-format';
+import { PACK_FILE } from '@apackdev/host/pack-format';
 import { PACK_WORK_DIR } from '@apackdev/host/build/pack-workdir';
 import { SOURCE_CONDITION } from '@apackdev/host/build/source-resolution';
 import { PACK_LAYOUT, settingsDefinitionProblems } from '@apackdev/host/packs';

@@ -1,7 +1,7 @@
 // The packs that come with the app: what a pack is installed from at first, restored from and updated from.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { PACK_FILE } from '@apackdev/pack-format';
+import { PACK_FILE } from '../pack-format/index.ts';
 import type { PackManifest } from '@apackdev/sdk/framework';
 import { PACK_ID_PATTERN } from '@apackdev/sdk/ids';
 import { errorMessage } from '@apackdev/sdk/utils/pure';

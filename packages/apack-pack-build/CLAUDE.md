@@ -17,7 +17,7 @@ both carry it in their bundles; the app never loads it.
 
 ## Rules
 
-- It depends on `@apackdev/sdk` and `@apackdev/pack-format`, never on `@apackdev/host`. What only the app can say of a pack
+- It depends on `@apackdev/sdk` and `@apackdev/host/pack-format`, and on nothing else of the host. What only the app can say of a pack
   (whether its settings hold against their schema) is said where both are at hand, in the CLI.
 - The compilers stay here: `typescript`, `yaml` and `mdast` are no dependency of the SDK or of the pack format.
 - It knows no pack's own content by name (`packages/internal-repo-checks/tests/no-pack-content-specifics.tree.spec.ts`).

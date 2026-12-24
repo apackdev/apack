@@ -180,7 +180,7 @@ name anything into another's. The app itself is the pack `host`: `hostPack(...)`
   target.
 - `verifyPack` throws on a format major other than `PACK_LAYOUT_VERSION`, a missing file, a checksum mismatch, or an unexpected extra file.
 - `readPackBuild(dir)` is all that is read of a build, and runs none of it: the manifest, checked by the one schema of a built manifest
-  (`parseManifest`, `@apackdev/pack-format`) and with each settings page's defaults put to their schema; the snapshot, which has the help
+  (`parseManifest`, `@apackdev/host/pack-format`) and with each settings page's defaults put to their schema; the snapshot, which has the help
   and the script editors' types; which content was compiled; and the build's `revision`. A build without a file that its manifest speaks
   of is refused.
 - A build in another snapshot format than this apack reads is not looked into. `packBuildProblem(dir, appFormat)` says why an app that

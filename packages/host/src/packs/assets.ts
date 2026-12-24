@@ -1,7 +1,7 @@
 import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { PACK_LAYOUT, PACK_LAYOUT_VERSION, type PackIntegrity } from '@apackdev/pack-format';
+import { PACK_LAYOUT, PACK_LAYOUT_VERSION, type PackIntegrity } from '../pack-format/index.ts';
 import { isSystemFile } from '../build/pack-inputs.ts';
 
 function sha256(content: string | Buffer): string {

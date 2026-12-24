@@ -2,7 +2,7 @@
 import * as fs from 'node:fs';
 import Module from 'node:module';
 import * as path from 'node:path';
-import { isHostCompatible } from '@apackdev/pack-format';
+import { isHostCompatible } from '../../pack-format/index.ts';
 import type { Pack } from '@apackdev/sdk/define';
 import { getAppVersion, resolveAppEnvironment } from '@apackdev/sdk/env';
 import type { PackRegistration } from '@apackdev/sdk/framework';

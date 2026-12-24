@@ -4,7 +4,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import ts from 'typescript';
 import { readPackText } from '@apackdev/pack-build';
-import { PACK_FILE } from '@apackdev/pack-format';
+import { PACK_FILE } from '@apackdev/host/pack-format';
 import { ALLOWABLE_PACK_CHECKS } from '@apackdev/sdk/framework';
 import { ownModuleFindings } from '@apackdev/host/build/own-module-specifiers';
 import { readSubpathImports } from '@apackdev/host/build/subpath-imports';
@@ -109,12 +109,10 @@ const RULE_LIST = [
   {
     key: 'host-imports',
     rule:
-      "A pack doesn't import private apack host or tooling packages (@apackdev/host, @apackdev/pack-format, "
-      + '@apackdev/pack-build), which are not installed for a pack; use @apackdev/sdk',
+      "A pack doesn't import private apack host or tooling packages (@apackdev/host, @apackdev/pack-build), "
+      + 'which are not installed for a pack; use @apackdev/sdk',
     check(view, place) {
-      const pattern = place.packRelative.startsWith('src/')
-        ? /^@apackdev\/(?:host|pack-format|pack-build)(\/|$)/
-        : /^@apackdev\/host(\/|$)/;
+      const pattern = place.packRelative.startsWith('src/') ? /^@apackdev\/(?:host|pack-build)(\/|$)/ : /^@apackdev\/host(\/|$)/;
       return view.specifiers
         .filter(({ text }) => pattern.test(text))
         .map(({ text, line, start, end }) => ({ line, what: text, start, end }));

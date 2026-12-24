@@ -11,7 +11,7 @@ import {
   type PackValidation,
   type SkippedPackCheck,
 } from '@apackdev/pack-build';
-import { GENERATED_DIR, PACK_FILE } from '@apackdev/pack-format';
+import { GENERATED_DIR, PACK_FILE } from '@apackdev/host/pack-format';
 import { readPackBuild } from '@apackdev/host/packs';
 import { readPackReceipt, staleBuildReason } from '@apackdev/host/build/pack-receipt';
 import type { ContentIndex } from '@apackdev/sdk/content';

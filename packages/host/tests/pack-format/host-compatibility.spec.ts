@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { isHostCompatible } from '../src/index.ts';
+import { isHostCompatible } from '../../src/pack-format/index.ts';
 
 it.each<[string | undefined, string, boolean]>([
   [undefined, '0.4.0', true],

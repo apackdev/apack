@@ -14,6 +14,7 @@ const refused = (filename: string, code: string, messageId: string) => ({ filena
 
 const SDK = 'packages/sdk/src/case.ts';
 const HOST = 'packages/host/src/case.ts';
+const FORMATS = 'packages/host/src/pack-format/case.ts';
 const FEATURE = 'packages/host/src/features/settings/fe/case.ts';
 
 tester.run('imports', apack.rules!.imports as never, {
@@ -28,8 +29,11 @@ tester.run('imports', apack.rules!.imports as never, {
     at('packages/host/src/fe/case.ts', "export { settings } from '../features/settings/fe/machine.ts';"),
     at('packages/renderer/src/case.ts', "import { Button } from '@apackdev/ui/design/Button'; import '@apackdev/ui/tokens.css';"),
     at('packages/main/tests/case.spec.ts', "const server = import.meta.resolve('@app/server/dist/server.js');"),
+    at(FORMATS, "import { splitRef } from '@apackdev/sdk/ids'; import { manifest } from './manifest.ts';"),
   ],
   invalid: [
+    refused(FORMATS, "import { createBus } from '../bus/index.ts';", 'apart'),
+    refused(FORMATS, "import { createBus } from '@apackdev/host/bus';", 'apart'),
     refused(SDK, "import { createBus } from '@apackdev/host/bus';", 'name'),
     refused(SDK, "import type { Bus } from '@apackdev/host/bus';", 'name'),
     refused(SDK, "type Bus = import('@apackdev/host/bus').Bus;", 'name'),

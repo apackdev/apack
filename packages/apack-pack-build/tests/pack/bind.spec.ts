@@ -1,13 +1,12 @@
 // A pack that its `pack.ts` defines, taken by the app: what its build wrote down of it, and the code it holds.
-import { describeImportedPack } from '@apackdev/pack-build';
+import { describeImportedPack } from '../../../apack-pack-build/src/index.ts';
 import { defineFeature, definePack, entity, relation, text, type AnyFeature } from '@apackdev/sdk/define';
 import { state } from '@apackdev/state';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { bindPack } from '../../src/packs/bind.ts';
-import { createPackRegistry } from '../../src/packs/registry.ts';
+import { bindPack, createPackRegistry } from '@apackdev/host/packs';
 
 let root: string;
 beforeEach(() => {

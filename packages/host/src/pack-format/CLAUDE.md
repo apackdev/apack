@@ -1,4 +1,4 @@
-# `@apackdev/pack-format`
+# `@apackdev/host/pack-format`
 
 What a pack is once it is built, and what an app may believe of one before any of its code runs.
 
@@ -11,7 +11,7 @@ What a pack is once it is built, and what an app may believe of one before any o
 
 Two rules:
 
-- **The schema is the SDK's `PackManifest`, part for part.** `tests/manifest.spec.ts` holds the two types to each other, so a
+- **The schema is the SDK's `PackManifest`, part for part.** `packages/host/tests/pack-format/manifest.spec.ts` holds the two types to each other, so a
   part added to the one doesn't compile until it is in the other.
-- **It runs where there is no Node.** `tests/workers-safe.spec.ts` bundles it for a platform without Node's modules and
+- **It runs where there is no Node.** `packages/host/tests/pack-format/workers-safe.spec.ts` bundles it for a platform without Node's modules and
   calls it there. It compiles no schema to a function either (`ajv`), which such a platform refuses.

@@ -8,7 +8,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
-import { PACK_LAYOUT } from '@apackdev/pack-format';
+import { PACK_LAYOUT } from '@apackdev/host/pack-format';
 import type { AppDelivery } from '../../src/app/app-api.ts';
 import { backendRevision, readWatchedInputs, startPackBuildWatcher, type WatchOptions } from '../../src/build/watch.ts';
 import { SEALED, sealedPack, sealDist } from '../_support/sealed-pack.ts';

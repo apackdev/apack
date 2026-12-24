@@ -8,7 +8,7 @@
     "build": "tsup",
     "typecheck": "tsc -p . --noEmit && tsc -p tsconfig.test.json",
     "build:dev": "tsup --env.NODE_ENV development",
-    "build:dev:watch": "tsup --env.NODE_ENV development --watch src --watch ../host/src --watch ../apack-pack-format/src --watch ../sdk/src",
+    "build:dev:watch": "tsup --env.NODE_ENV development --watch src --watch ../host/src --watch ../sdk/src",
     "dev:types": "tsc -p . --noEmit --watch --preserveWatchOutput",
     "dev:serve": "node ../../scripts/with-source.mjs tsx --watch src/server.ts",
     "start": "node ../../scripts/with-source.mjs node dist/server.js",
@@ -43,7 +43,6 @@
   "devDependencies": {
     "@apackdev/host": "*",
     "@apackdev/orderings": "0.1.0",
-    "@apackdev/pack-format": "*",
     "@apackdev/sdk": "*",
     "@types/node": "^24.12.0",
     "esbuild": "^0.25.0",

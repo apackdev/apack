@@ -1,6 +1,6 @@
 # @apackdev/sdk
 
-What a pack is written with and what its code runs on, the same for a pack the app ships and for any other: the authoring API (`src/define/`), what a pack is to the app (`src/framework/`), the frontend's half (`src/fe/`), the content engine the host runs (`src/content/`), and the lookups of what the registered packs have, which read the registry the app binds (the SDK holds none of its own). `@apackdev/pack-format` reads what a build is, `@apackdev/pack-build` compiles one, and what only the app uses is `@apackdev/host`'s.
+What a pack is written with and what its code runs on, the same for a pack the app ships and for any other: the authoring API (`src/define/`), what a pack is to the app (`src/framework/`), the frontend's half (`src/fe/`), the content engine the host runs (`src/content/`), and the lookups of what the registered packs have, which read the registry the app binds (the SDK holds none of its own). `@apackdev/host/pack-format` reads what a build is, `@apackdev/pack-build` compiles one, and what only the app uses is `@apackdev/host`'s.
 
 The root `CLAUDE.md` covers the subpath split (`/repositories`, `/fe`, `/utils` vs `/utils/pure`), the `@apackdev/source` condition and `.ts` relative specifiers. This file goes one level deeper. The typed EARS contract is in `TYPED-EARS.md`; read it before touching `src/types/entities.ts`, `src/types/sdk-entities.ts`, `@elmdb/ears`'s own types, or the data door in `packages/apack-pack-build/src/pack/doors.ts`.
 
@@ -65,7 +65,7 @@ Each directory is one `package.json` export (`./<dir>` → `src/<dir>/index.ts`)
 Building a pack is not the SDK's. `apack pack build` (`packages/tools/src/build/build-pack.ts`) bundles `pack.ts` with the
 backend modules it imports, runs that bundle in Node, and has `describePack` write the manifest from what it exports. How sources
 are read, doors written and content compiled is [pack-build's guide](../apack-pack-build/CLAUDE.md), and what a built pack may
-hold [pack-format's](../apack-pack-format/CLAUDE.md). What holds here because of it:
+hold [pack-format's](../host/src/pack-format/CLAUDE.md). What holds here because of it:
 
 - **Evaluating a definition loads no frontend and starts nothing.** A page, a machine surface's views and its state are named by
   path, and the build checks that each is there.
@@ -167,7 +167,7 @@ Run these from `packages/sdk`, or from the repo root with `-w @apackdev/sdk`.
 
 - `src/content/` and the pack compiler must not know any pack's entity types. `packages/internal-repo-checks/tests/no-pack-content-specifics.tree.spec.ts` rejects the names of those default-setup has.
 - A change to what `define…` takes or to what a door binds reaches every pack. What holds it: `tests/define/`, `tests/generated/`, `packages/apack-pack-build/tests/pack/`, and `packages/tools/tests/build/`, which builds packs whole.
-- The SDK depends on no schema library and no compiler: `zod`, `esbuild` and `typescript` are `@apackdev/pack-format`'s and `@apackdev/pack-build`'s (`tests/framework/no-format-or-compiler-deps.spec.ts`).
+- The SDK depends on no schema library and no compiler: `zod`, `esbuild` and `typescript` are `@apackdev/host/pack-format`'s and `@apackdev/pack-build`'s (`tests/framework/no-format-or-compiler-deps.spec.ts`).
 - Written entities are found by `contentKey`, which starts with the pack id from `content.json`. Compiled content without `packId` isn't written until the pack is built again.
 - `compileContent` clears its output directory's content files and `media/` before compiling, even if compiling then fails.
 - `@apackdev/sdk/ears`'s operations (`untypedQuery`, `untypedCreate`, `untypedWrite`, the `defineEars` facades over `boundEars`, and the content engine over them) throw when no engine is bound; tooling binds its own (`_bindEars`).

@@ -7,6 +7,8 @@ import { expect, it } from 'vitest';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
 import { population } from '@apackdev/sdk/testing';
 import eslintConfig from '../../../../eslint.config.ts';
+import { isUnder } from '../../../../scripts/lib/runner.ts';
+import { APART } from '../../../../scripts/lint/imports.ts';
 import { repoFiles } from '../_support/repo-files.ts';
 
 interface Scope {
@@ -34,4 +36,9 @@ it.each([
     .flatMap(each)
     .filter((pattern) => !files.some((file) => path.matchesGlob(file, pattern)));
   expect(gone).toEqual([]);
+});
+
+it('the folders that stand on their own are there', () => {
+  const files = repoFiles();
+  expect(Object.keys(APART).filter((folder) => !files.some((file) => isUnder(file, folder)))).toEqual([]);
 });

@@ -1,5 +1,5 @@
 // `apack pack add flow`: a flow the pack ships, listed in `pack.ts`.
-import { PACK_FILE } from '@apackdev/pack-format';
+import { PACK_FILE } from '@apackdev/host/pack-format';
 import { renderTemplate } from '../../templates.ts';
 import { openDefinition } from './definition.ts';
 import { hasFlag, logCreated, toCamelCase, toLabel, validateName, writeNew } from './write';

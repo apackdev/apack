@@ -8,7 +8,7 @@ import { describePack, frontendModulesOf } from '@apackdev/sdk/framework';
 import ts from 'typescript';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { notes } from '../../../sdk/tests/generated/mini/src/features/notes/feature.ts';
-import { FRONTEND_ENTRY } from '@apackdev/pack-format';
+import { FRONTEND_ENTRY } from '@apackdev/host/pack-format';
 import { frontendModules } from '../../src/pack/frontend.ts';
 
 const SDK = path.join(import.meta.dirname, '../../../sdk');

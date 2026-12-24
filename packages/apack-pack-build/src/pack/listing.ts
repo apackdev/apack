@@ -2,7 +2,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import ts from 'typescript';
-import { PACK_FILE } from '@apackdev/pack-format';
+import { PACK_FILE } from '@apackdev/host/pack-format';
 import { FEATURE_ID_PATTERN } from '@apackdev/sdk/ids';
 
 /** A feature's folder, and which of the modules that a door reads it has */

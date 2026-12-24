@@ -1,7 +1,7 @@
 // A pack with the build of its sources beside them, for the specs about what a finished build is used for: watching,
 // delivering, reporting on it. Those need a build that is accepted, and none of the time one takes.
 import * as path from 'node:path';
-import { PACK_FILE } from '@apackdev/pack-format';
+import { PACK_FILE } from '@apackdev/host/pack-format';
 import { packBuildInputsHash, readPackBuildInputs, writePackReceipt } from '@apackdev/host/build/pack-receipt';
 import { readPackBuild } from '@apackdev/host/packs';
 import { writeBuild } from '@apackdev/host/testing/builds';

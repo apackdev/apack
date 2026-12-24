@@ -3,7 +3,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { hash } from 'node:crypto';
-import { GENERATED_DIR } from '@apackdev/pack-format';
+import { GENERATED_DIR } from '@apackdev/host/pack-format';
 import { changedPackBuildInputs, readPackBuildInputs, type PackBuildInputs } from '@apackdev/host/build/pack-receipt';
 import { PACK_WORK_DIR } from '@apackdev/host/build/pack-workdir';
 

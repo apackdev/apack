@@ -127,10 +127,10 @@ apack separates the desktop host from the features it runs:
 |---|---|
 | `packages/main`, `packages/preload` | Desktop lifecycle, windows, protocols and IPC |
 | `packages/server`, `packages/renderer` | Backend process/transport and frontend shell |
-| `packages/host` | Pack discovery, installation and runtime; host services and settings |
+| `packages/host` | Pack discovery, installation and runtime; the formats of a pack and of its archive; host services and settings |
 | `packages/default-setup` | Shipped features, extensions and content |
 | `packages/sdk`, `packages/ui` | Pack-facing APIs, types, components and editors |
-| `packages/apack-pack-format`, `packages/apack-pack-build` | The formats of a built pack and its archive, and the code generation and content compilers over them |
+| `packages/apack-pack-build` | The code generation and content compilers over the formats of a pack |
 | `packages/tools`, `packages/apack-testing` | The `apack` command, the pack bundlers and the test helpers |
 | `packages/internal-*` | Checks of the repository's own tooling, and the Node and Chrome versions Electron bundles, which the builds target |
 

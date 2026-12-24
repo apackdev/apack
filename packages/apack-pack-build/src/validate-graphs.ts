@@ -2,7 +2,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import ts from 'typescript';
 import { analyseGraphs, composeGraphs, type GraphFinding, type StateGraph } from '@apackdev/state/graph';
-import { GENERATED_DIR } from '@apackdev/pack-format';
+import { GENERATED_DIR } from '@apackdev/host/pack-format';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { packValidation, type PackDiagnostic, type PackValidation } from './diagnostics.ts';
 import { checkMachineHandlerDiscipline } from './validate-machine-handlers.ts';

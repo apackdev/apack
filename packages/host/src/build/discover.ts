@@ -1,6 +1,6 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { FRONTEND_ENTRY, PACK_FILE } from '@apackdev/pack-format';
+import { FRONTEND_ENTRY, PACK_FILE } from '../pack-format/index.ts';
 
 /** A pack directory on this machine whose frontend a dev server can serve from source */
 export interface DevPackFrontend {

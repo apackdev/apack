@@ -31,7 +31,7 @@ import {
   type PackIntegrity,
   type PackSnapshot,
   type SnapshotFormatMismatch,
-} from '@apackdev/pack-format';
+} from '../pack-format/index.ts';
 import type { PackRegistry } from './registry.ts';
 import type { LoadedPackEntry } from './layout-types.ts';
 import {
@@ -46,7 +46,7 @@ import {
 import { settingsDefinitionProblems } from '../features/settings/compile.ts';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 
-export { PACK_LAYOUT, PACK_LAYOUT_VERSION, type PackIntegrity } from '@apackdev/pack-format';
+export { PACK_LAYOUT, PACK_LAYOUT_VERSION, type PackIntegrity } from '../pack-format/index.ts';
 export type { LoadedPackEntry } from './layout-types.ts';
 export { readPackIntegrity, packBuildRevision, verifyPack, sha256File, packFileHashes } from './assets.ts';
 

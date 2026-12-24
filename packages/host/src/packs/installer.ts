@@ -10,12 +10,12 @@ import { isDeepStrictEqual } from 'node:util';
 import { DOWNLOAD_TIMEOUT_MS, fetchReleaseAsset, githubFetch, type GitHubReleaseAsset } from './github.ts';
 import { resolveAppEnvironment } from '@apackdev/sdk/env';
 import { PACK_ID_PATTERN } from '@apackdev/sdk/ids';
-import { isHostCompatible, PACK_FILE } from '@apackdev/pack-format';
+import { isHostCompatible, PACK_FILE } from '../pack-format/index.ts';
 import type { PackManifest } from '@apackdev/sdk/framework';
 import { createLogger } from '@apackdev/sdk/logger';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 
-export { isHostCompatible } from '@apackdev/pack-format';
+export { isHostCompatible } from '../pack-format/index.ts';
 import {
   PACK_LAYOUT,
   assertChecksum,

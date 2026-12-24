@@ -13,7 +13,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@apackdev/pack-format": "*",
+    "@apackdev/host": "*",
     "@apackdev/sdk": "*",
     "@apackdev/state": "0.1.0",
     "@elmdb/ears": "0.1.0",
