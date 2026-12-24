@@ -48,10 +48,10 @@ The app compiles `src/`. Packs and their tests use `dist/`, which `npm run packa
 
 ## Rules
 
-- **Tokens, never the palette.** `bg-raised`, `text-fg-muted`, `border-line`, `z-popover`, `duration-fast`: each follows
-  the theme, where `bg-neutral-800` is right in one of the two. Lint refuses a class of any other color, and one that
-  makes no CSS at all (`scripts/lint/kit.ts`, at the root of the repository). `tests/tokens.spec.ts` holds every text
-  color to its contrast on what it is written on.
+- **Tokens, never a color.** `bg-raised`, `text-fg-muted`, `border-line`, `z-popover`, `duration-fast`: each follows the
+  theme. The names stand in the place of Tailwind's own, so `bg-neutral-800`, `text-2xl` and `z-50` make no CSS. Lint
+  refuses them, and a color that is written out (`scripts/lint/kit.ts`, at the root of the repository).
+  `tests/tokens.spec.ts` holds every text color to its contrast on what it is written on.
 - **One component for one job.** Look for it here first, and give the one there is what it lacks before writing a
   second. What is drawn by hand on a screen misses the keys, the focus and the names these have, so lint refuses a
   `<button>`, `<input>`, `<select>` or `<textarea>` outside `src/design/`.

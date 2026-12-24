@@ -17,7 +17,6 @@ describe('a class', () => {
     ['a shadow with a colour written out', 'shadow-[0_1px_2px_rgb(0_0_0/0.4)]', 'color'],
     ['a variable that is no token', 'text-[rgb(var(--acent))]', 'color'],
     ['a misspelled token', 'bg-acent', 'unknown'],
-    ['a shade between two grays', 'ring-neutral-750/20', 'color'],
     ['one that stands for nothing', 'panel-header', 'unknown'],
     ["Tailwind's own text size", 'text-2xl', 'scale'],
     ["Tailwind's own layer", 'z-50', 'scale'],
