@@ -43,6 +43,12 @@ it('loads again those of several that failed, and no other', async () => {
   expect([runs, flows, scripts].map(({ refresh }) => refresh.mock.calls.length)).toEqual([0, 1, 1]);
 });
 
+it('has nothing to press where it loads again by itself', async () => {
+  const root = await mount(LoadState, { of: { error: 'The backend is disconnected' }, what: 'the settings' });
+  expect(said(root, 'alert')).toContain('The backend is disconnected');
+  expect(root.querySelector('button')).toBeNull();
+});
+
 it('offers what else can be done where it failed', async () => {
   const slots = { default: () => 'Open as code' };
   expect((await mount(LoadState, { of: loading('It is a folder'), what: 'the file' }, slots)).textContent).toContain('Open as code');

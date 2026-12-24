@@ -21,7 +21,7 @@
       />
     </div>
 
-    <p v-if="help.loading" role="status" class="text-sm text-fg-muted">Loading help…</p>
+    <LoadState v-if="help.loading" what="the articles" />
     <article v-else-if="article" class="min-w-0">
       <p class="text-xs text-fg-subtle">{{ article.packName }}</p>
       <h3 class="mb-4 text-lg font-semibold text-fg" data-testid="help-article-title">{{ article.title }}</h3>
@@ -72,6 +72,7 @@ import Button from '@apackdev/ui/design/Button';
 import EmptyState from '@apackdev/ui/design/EmptyState';
 import Highlight from '@apackdev/ui/design/Highlight';
 import IconButton from '@apackdev/ui/design/IconButton';
+import LoadState from '@apackdev/ui/design/LoadState';
 import RowButton from '@apackdev/ui/design/RowButton';
 import SearchBox from '@apackdev/ui/design/SearchBox';
 import Section from '@apackdev/ui/design/Section';

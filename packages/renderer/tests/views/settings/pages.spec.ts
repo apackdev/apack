@@ -85,10 +85,20 @@ it('opens the first page while the pack of the one that is asked for is not ther
 it('has the guides to read while there are no settings, and says so of the rest', async () => {
   settingsWindow = await openSettingsWindow();
   await settingsWindow.draw();
-  expect(document.body.textContent).toContain('Loading settings…');
+  expect(document.body.textContent).toContain('Loading the settings');
   openHelp();
   await settle();
   expect(byRole('searchbox', 'Search help')).toBeDefined();
+});
+
+it('says why there are no settings while the backend is away', async () => {
+  settingsWindow = await openSettingsWindow();
+  await settingsWindow.draw();
+  settingsWindow.disconnect();
+  await settle();
+  const said = document.querySelector('[role=alert]')!;
+  expect(said.textContent).toMatch(/Couldn’t load the settings.*isn’t connected/);
+  expect(said.querySelector('button')).toBeNull();
 });
 
 it('goes from page to page with the arrows, also from what stands beside one', async () => {
