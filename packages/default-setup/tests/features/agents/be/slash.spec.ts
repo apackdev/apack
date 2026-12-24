@@ -99,6 +99,18 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     expect((await one.types('/add-dir nowhere')).text).toBe(`⚠️ /add-dir: There's no folder \`${path.join(work.folder, 'nowhere')}\``);
   });
 
+  it('takes a folder, a model and a setting as they were typed, and prose as the Markdown the chat writes', async () => {
+    const one = chat();
+    const folder = path.join(work.folder, '_drafts [old]');
+    fs.mkdirSync(folder);
+    expect((await one.types('/add-dir \\_drafts \\[old\\]')).text).toContain(`\`${folder}\``);
+    expect((await one.types('/model fake\\[1m\\]')).text).toBe('The model is `fake[1m]` from the next turn on.');
+    expect((await one.types('/config set some.key {"deep": \\[1, "a &lt; b"\\]}')).text).toBe('`some.key` is now `{"deep":[1,"a < b"]}`.');
+    await one.types('/instructions 1\\. Read \\_this');
+    const made = threadQueries.all().find(({ id }) => id !== one.thread);
+    expect(made).toMatchObject({ topic: '1. Read _this', instructions: '1\\. Read \\_this' });
+  });
+
   it('leaves one it does not know to the flows', async () => {
     const one = chat();
     const told = await toldToFlows(async () => type(one.thread, '/greet the harbour'));

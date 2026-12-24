@@ -47,6 +47,8 @@ export interface SlashCommand {
   description: string;
   /** What may follow its name */
   usage?: string;
+  /** What follows its name is prose, which it gets as the Markdown the chat writes. Any other gets what was typed, sign by sign */
+  takesMarkdown?: true;
   /** Does it. One whose work can be seen says nothing of it */
   run(text: string, place: CommandPlace): CommandAnswer | void | Promise<CommandAnswer | void>;
 }
@@ -148,6 +150,7 @@ const everyAgents: Readonly<Record<string, SlashCommand>> = {
   'compact': {
     description: 'Shorten the conversation to a summary, to free up context',
     usage: '[what to keep]',
+    takesMarkdown: true,
     run(words, { thread, session }) {
       if (sessionById(session)!.ref === undefined) return "There's nothing to compact yet.";
       assertFree(thread);
@@ -200,6 +203,7 @@ const everyAgents: Readonly<Record<string, SlashCommand>> = {
   'goal': {
     description: "Give the agent a goal to work on turn after turn, until it says it's done",
     usage: '<goal> | show | pause | resume | clear',
+    takesMarkdown: true,
     run: sayGoal,
   },
 
@@ -288,6 +292,7 @@ const everyAgents: Readonly<Record<string, SlashCommand>> = {
   'instructions': {
     description: 'Create a thread with instructions for later',
     usage: '<instructions>',
+    takesMarkdown: true,
     run(instructions) {
       if (!instructions) throw new NotItsUsage();
       const topic = topicFrom(instructions);
