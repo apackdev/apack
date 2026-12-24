@@ -2,7 +2,7 @@
 // one goes through it, and what the system tells of it while they are in another app.
 import type { AttentionItem, AttentionReason } from '@apackdev/sdk/define';
 import type { _AttentionNotice } from '@apackdev/sdk/fe';
-import type { AppSettings } from '@apackdev/sdk/types';
+import type { AppSettings } from '@apackdev/sdk';
 import { opening } from './palette/handlers.ts';
 import type { ShellHandlers } from './shell-scope.ts';
 import type { AttentionListed, ShellCatalog, ShellContext, ShellOptions } from './types.ts';

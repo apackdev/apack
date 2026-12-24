@@ -4,7 +4,7 @@ import { forNet } from '@apackdev/state';
 import { vueBinding } from '@apackdev/state/vue';
 import type { Surface, SurfaceChrome, SurfaceLifecycleEvent } from '@apackdev/sdk/fe';
 import type { ViewUpdate } from '@apackdev/sdk/framework';
-import { resolveName, type FeatureRef } from '@apackdev/sdk/ids';
+import { resolveName, type FeatureRef } from '@apackdev/sdk/define';
 import { computeCrumbs, createShell, HOST, provideHostState, useHostState, type ShellRuntime } from '../../../../src/fe/index.ts';
 import { fakeShell, settle, surface as emptySurface } from './fakes.ts';
 

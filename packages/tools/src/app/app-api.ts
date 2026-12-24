@@ -1,5 +1,5 @@
 import * as path from 'node:path';
-import { resolveAppEnvironment, type AppEnv } from '@apackdev/sdk/env';
+import { resolveAppEnvironment, type AppEnv } from '@apackdev/sdk/utils';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { connectToolClient, ToolAskError, type ToolClient } from '@apackdev/host/transport/tool-client';
 import { inspectApiRuntimeFile, runtimeFilePath } from '@apackdev/host/transport/tool-socket';

@@ -29,7 +29,7 @@ tester.run('imports', apack.rules!.imports as never, {
     at('packages/host/src/fe/case.ts', "export { settings } from '../features/settings/fe/machine.ts';"),
     at('packages/renderer/src/case.ts', "import { Button } from '@apackdev/ui/design/Button'; import '@apackdev/ui/tokens.css';"),
     at('packages/main/tests/case.spec.ts', "const server = import.meta.resolve('@app/server/dist/server.js');"),
-    at(FORMATS, "import { splitRef } from '@apackdev/sdk/ids'; import { manifest } from './manifest.ts';"),
+    at(FORMATS, "import { splitRef } from '@apackdev/sdk/define'; import { manifest } from './manifest.ts';"),
     // A folder beside it that it may
     at('packages/tools/src/testing/case.ts', "import { packageBuild } from '../pack-build/index.ts';"),
   ],

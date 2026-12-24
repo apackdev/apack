@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import * as fsp from 'node:fs/promises';
 import path from 'node:path';
-import { createLogger } from '@apackdev/sdk/logger';
+import { createLogger } from '@apackdev/sdk/events';
 import { createEarsEngine, type Ears, type EarsDatabase, type EarsEngine } from '@elmdb/ears';
 import { DATABASE_FORMAT, openDatabase } from '@elmdb/ears/database';
 import type { PackManifest } from '@apackdev/sdk/framework';

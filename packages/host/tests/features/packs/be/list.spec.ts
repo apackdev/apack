@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import * as path from 'node:path';
 import { PACK_SNAPSHOT_FORMAT } from '../../../../src/pack-format/index.ts';
-import { resolveAppEnvironment } from '@apackdev/sdk/env';
+import { resolveAppEnvironment } from '@apackdev/sdk/utils';
 import { describe, expect, it, vi } from 'vitest';
 import { savePackEnabled } from '../../../../src/packs/installed.ts';
 import { installPackFromLocal } from '../../../../src/packs/installer.ts';

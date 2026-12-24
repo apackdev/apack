@@ -1,7 +1,7 @@
 // The settings as one window holds them: what its forms and packs read, and the changes they make
 import { afterEach, expect, it, vi } from 'vitest';
-import type { FeatureRef } from '@apackdev/sdk/ids';
-import type { SettingsRecovery, SettingsSnapshot } from '@apackdev/sdk/types';
+import type { FeatureRef } from '@apackdev/sdk/define';
+import type { SettingsRecovery, SettingsSnapshot } from '@apackdev/sdk';
 import { createWindowSettings, type AskSettings } from '../../src/fe/window-settings.ts';
 import { _appSettingsDefinition } from '@apackdev/sdk/framework';
 import { settingsCatalogOf } from '../../src/packs/catalog.ts';

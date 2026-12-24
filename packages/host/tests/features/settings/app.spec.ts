@@ -83,7 +83,7 @@ it('refuses newly missing required fields in feature arrays too', () => {
   try {
     const settings = createSettingsStore({ ears: boundEars, catalog: () => registry.settingsCatalog() });
     expect(() =>
-      settings.set({ kind: 'feature', featureRef: 'array-settings/entries' as import('@apackdev/sdk/ids').FeatureRef }, ['items'], [{}]),
+      settings.set({ kind: 'feature', featureRef: 'array-settings/entries' as import('@apackdev/sdk/define').FeatureRef }, ['items'], [{}]),
     ).toThrow('name');
     expect(settings.getOverrides()).toEqual({});
   } finally {

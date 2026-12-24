@@ -3,9 +3,9 @@
 // (`pack-catalog.ts`), which is also where every name is made sure to be one pack's.
 import type { PackFERegistration, Surface, TextEditorExtensionsBinding } from '@apackdev/sdk/fe';
 import type { FePackRegistryView } from '@apackdev/sdk/runtime';
-import { resolveName } from '@apackdev/sdk/ids';
-import { createLogger } from '@apackdev/sdk/logger';
-import { settingsTargetPath, type SettingsTarget } from '@apackdev/sdk/types';
+import { resolveName } from '@apackdev/sdk/define';
+import { createLogger } from '@apackdev/sdk/events';
+import { settingsTargetPath, type SettingsTarget } from '@apackdev/sdk';
 
 type PackComponent = NonNullable<PackFERegistration['settingsForms']>[string];
 

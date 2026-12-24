@@ -2,9 +2,9 @@
 // editors from: what each pack says of itself, and which of them run.
 import { describeContentKey } from '@apackdev/sdk/content';
 import { boundEars } from '@apackdev/sdk/ears';
-import { resolveAppEnvironment } from '@apackdev/sdk/env';
+import { resolveAppEnvironment } from '@apackdev/sdk/utils';
 import type { PackManifest } from '@apackdev/sdk/framework';
-import { reportError } from '@apackdev/sdk/logger';
+import { reportError } from '@apackdev/sdk/events';
 import { appliedContent } from '../../../app-state/index.ts';
 import type { AppPackSource } from '../../../packs/app-sources.ts';
 import { devServerUrl } from '../../../packs/dev-server.ts';

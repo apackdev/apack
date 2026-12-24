@@ -1,6 +1,6 @@
 // A value of the host's that a window is built from, held for as long as the window lives: what the packs declare, the
 // settings. Followed again on each connection.
-import { createLogger } from '@apackdev/sdk/logger';
+import { createLogger } from '@apackdev/sdk/events';
 
 /** Follows a view until the stop it returns is called: each value it has, or why it can have no more */
 export type FollowView<T> = (next: (value: T) => void, over: (why: string) => void) => () => void;

@@ -27,8 +27,7 @@
  */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { appDataDirFor, resolveAppEnvironment, type AppEnv } from '@apackdev/sdk/env';
-import { _appDataPaths } from '@apackdev/sdk/utils';
+import { appDataDirFor, resolveAppEnvironment, type AppEnv, _appDataPaths } from '@apackdev/sdk/utils';
 import { dataKeyAccount, dataKeyFile, fileKeyVault, osKeyVault, type KeyVault } from '@apackdev/host/secrets';
 import type { OpenedProfile } from './profiles.ts';
 

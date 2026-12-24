@@ -2,7 +2,7 @@
 // so among the packs that are switched on a name is one pack's. What a pack claims is in its manifest: one whose names are
 // taken is refused before any of its code runs, and before it takes the place of a build that works.
 import type { CatalogPack, FeatureManifest, PackManifest } from '@apackdev/sdk/framework';
-import { resolveName } from '@apackdev/sdk/ids';
+import { resolveName } from '@apackdev/sdk/define';
 import { HOST_ENTITY_TYPES } from '../app-state/index.ts';
 
 type Claim = readonly [name: string, by: string];

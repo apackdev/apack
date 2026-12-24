@@ -27,7 +27,7 @@ const moduleOf = (id: string, file: string) => `typeof import('../features/${id}
 const lines = <T>(items: readonly T[], line: (item: T) => string) => items.map((item) => `${line(item)}\n`).join('');
 
 function refDoor({ id: packId, features }: PackListing): string {
-  return `import { resolveName, type FeatureRef } from '@apackdev/sdk/ids';
+  return `import { resolveName, type FeatureRef } from '@apackdev/sdk/define';
 
 export const packId = '${packId}';
 /** The pack's features, by id */
@@ -90,7 +90,7 @@ function stateDoor({ features }: PackListing): string {
     );
   return `import { forNet } from '@apackdev/state';
 import type { BackendNetOf, NetOf } from '@apackdev/sdk/generated';
-import { resolveName } from '@apackdev/sdk/ids';
+import { resolveName } from '@apackdev/sdk/define';
 import { packId, type PackFeatures } from './ref.ts';
 
 interface SystemContracts {

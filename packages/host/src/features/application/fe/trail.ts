@@ -1,7 +1,7 @@
 // The breadcrumbs and context menu of the surface open: derived purely from its `@apackdev/state` snapshot and
 // `chrome` table (consumed reactively by the renderer's `useSurfaceTrail` composable).
 import type { BreadcrumbItem, ContextMenuItem, SurfaceChrome } from '@apackdev/sdk/fe';
-import { splitRef } from '@apackdev/sdk/ids';
+import { splitRef } from '@apackdev/sdk/define';
 import { computeTrail } from './chrome.ts';
 
 const capitalizeFirstLetter = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);

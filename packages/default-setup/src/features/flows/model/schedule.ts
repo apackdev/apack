@@ -1,6 +1,6 @@
 // When a scheduled flow runs: a cron expression, which a person sees and sets as what it means.
 import { Cron } from 'croner';
-import { validateCronExpression } from '@apackdev/sdk/cron';
+import { validateCronExpression } from '@apackdev/sdk/utils/pure';
 
 /** What a person picks. `custom` is an expression that none of the others say */
 export type Schedule =

@@ -6,10 +6,9 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { untypedCreate, _bindEars } from '@apackdev/sdk/ears';
-import { _appDataPaths } from '@apackdev/sdk/utils';
+import { _appDataPaths, _appDirOf } from '@apackdev/sdk/utils';
 import { openDatabaseStore } from '../../src/database/open.ts';
 import { readInstalledSchema, type DatabaseSchema } from '../../src/database/schema.ts';
-import { _appDirOf } from '@apackdev/sdk/env';
 import type { PackManifest } from '@apackdev/sdk/framework';
 
 export const tempDirs: string[] = [];

@@ -38,8 +38,15 @@ import { submitFor } from './known-shells.ts';
 import { cwdAsReported } from './osc-cwd.ts';
 import { statusMoves } from './statuses.ts';
 import type { TerminalCellSize, TerminalEvent, TerminalRewind, TerminalSession, TerminalSessionSummary } from '@apackdev/sdk/services';
-import { createLogger, reportError } from '@apackdev/sdk/logger';
-import { currentClient, onConnectionEnded, type ContractAsks, type IncomingOnlyEventsOf, type NormalizeAsks } from '@apackdev/sdk/events';
+import {
+  createLogger,
+  reportError,
+  currentClient,
+  onConnectionEnded,
+  type ContractAsks,
+  type IncomingOnlyEventsOf,
+  type NormalizeAsks,
+} from '@apackdev/sdk/events';
 
 const logger = createLogger('terminal');
 

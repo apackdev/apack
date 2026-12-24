@@ -18,7 +18,7 @@ import {
 import { clientEnd } from '@apackdev/host/transport/client-end';
 import { boundEars } from '@apackdev/sdk/ears';
 import { _askOver, type Message } from '@apackdev/sdk/events';
-import { resolveName } from '@apackdev/sdk/ids';
+import { resolveName } from '@apackdev/sdk/define';
 import type { HostShellEvent, HostShellState, ShellPrompts, SurfaceDefinition, SurfaceEvent } from '@apackdev/sdk/fe';
 import type { PackCatalogView, PackManifest, ViewUpdate } from '@apackdev/sdk/framework';
 import { fakePrompts, startFeTestRuntime, testRootEvents } from '@apackdev/sdk/testing';

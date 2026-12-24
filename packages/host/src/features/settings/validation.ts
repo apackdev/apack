@@ -1,13 +1,7 @@
 import type { SettingsCatalog, SettingsDefinition } from '@apackdev/sdk/framework';
 import { deepMerge, hasOwn, isEqual, isPlainObject } from '@apackdev/sdk/utils/pure';
-import {
-  settingsTargetPath,
-  type AppSettings,
-  type SettingsDocument,
-  type SettingsTarget,
-  type SettingsProblem,
-} from '@apackdev/sdk/types';
-import type { FeatureRef } from '@apackdev/sdk/ids';
+import { settingsTargetPath, type AppSettings, type SettingsDocument, type SettingsTarget, type SettingsProblem } from '@apackdev/sdk';
+import type { FeatureRef } from '@apackdev/sdk/define';
 import { getIn, settingsProblems, SettingsRefusedError } from './document.ts';
 import { compileSettingsDefinition } from './compile.ts';
 

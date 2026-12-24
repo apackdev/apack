@@ -11,8 +11,8 @@ import { registry, TEST_APP_VERSION } from '../packs/runtime/test-host.ts';
 
 /** The app version the runner reads; the test host's unless a test sets one */
 const version = vi.hoisted(() => ({ current: undefined as string | undefined }));
-vi.mock('@apackdev/sdk/env', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@apackdev/sdk/env')>();
+vi.mock('@apackdev/sdk/utils', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@apackdev/sdk/utils')>();
   return { ...actual, getAppVersion: () => version.current ?? actual.getAppVersion() };
 });
 

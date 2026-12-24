@@ -8,7 +8,7 @@ import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { SCRIPT_NAMES } from '@apackdev/sdk/define';
 import { packFixture } from '@apackdev/sdk/testing/pack-fixture';
 import { startTestRuntime } from '@apackdev/sdk/testing';
-import { _appDirOf } from '@apackdev/sdk/env';
+import { _appDirOf } from '@apackdev/sdk/utils';
 import { packagesBuiltOrRefuse, REPO_ROOT } from '@apackdev/host/build/packages-built';
 import { createFePackRegistry, createPackFrontends } from '@apackdev/host/fe';
 import { createPackRegistry, getLoadedPackEntries, installPackFromLocal, readPackBuild } from '@apackdev/host/packs';

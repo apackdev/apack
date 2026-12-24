@@ -1,1 +1,1 @@
-export type { ArtifactDefinition, ArtifactItem } from './types.ts';
+export type { ArtifactItem } from './types.ts';

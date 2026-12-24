@@ -12,7 +12,7 @@
  * enough to have the pack's code, early enough to precede its components. Nothing wants that yet:
  * `docs/plans/deferred/pack-window-storage-migrations.md`.
  */
-import { compareVersions } from '@apackdev/sdk/utils/compare-versions';
+import { compareVersions } from '@apackdev/sdk/utils/pure';
 
 /** What a window keeps its own data in: `localStorage`'s shape, so a window passes it as it is */
 export interface WindowStorage {

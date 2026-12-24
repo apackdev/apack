@@ -1,5 +1,5 @@
 // The shell's surfaces: their order, moving between them, and surface history.
-import { HOST_PACK_ID, splitRef } from '@apackdev/sdk/ids';
+import { HOST_PACK_ID, splitRef } from '@apackdev/sdk/define';
 import { surfaceNavigationItems } from '../../../fe/surface-navigation.ts';
 import type { ShellContext, ShellOptions } from './types.ts';
 

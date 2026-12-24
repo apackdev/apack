@@ -2,7 +2,7 @@
 import { state } from '@apackdev/state';
 import { expect, it } from 'vitest';
 import { startShell } from '@apackdev/tools/testing/harness';
-import { getDesignated, hasDesignation } from '@apackdev/sdk/designations';
+import { getDesignated, hasDesignation } from '@apackdev/sdk';
 import { getShippedFlows, getShippedScripts } from '@apackdev/sdk/framework';
 
 it("keeps the backend's roles, scripts and flows while a shell is running", async () => {

@@ -5,7 +5,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { testPack } from '@apackdev/host/testing';
-import { _appDirOf, resolveAppEnvironment } from '@apackdev/sdk/env';
+import { _appDirOf, resolveAppEnvironment } from '@apackdev/sdk/utils';
 import { resetTestData } from '@apackdev/sdk/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { appliedContent, appState } from '../../../src/app-state/index.ts';

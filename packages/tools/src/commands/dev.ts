@@ -40,10 +40,10 @@ import { endAppHolding, profileFor, parseProfileFlags, removeProfile, untilDataD
 import { verifySessionHost } from '../app/drive-attach';
 import { copySecretsInto } from '../app/profile-secrets.ts';
 import { createDevHold, exited } from '../app/dev-hold.ts';
-import { resolveAppEnvironment } from '@apackdev/sdk/env';
+import { resolveAppEnvironment } from '@apackdev/sdk/utils';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { pollWhileWorking, processWork } from '@apackdev/sdk/progress';
-import type { AppEnv } from '@apackdev/sdk/env';
+import type { AppEnv } from '@apackdev/sdk/utils';
 import { readApiRuntimeFile, runtimeFilePath } from '@apackdev/host/transport/tool-socket';
 import { withoutSourceCondition } from '@apackdev/host/build/source-resolution';
 import { installPackFromLocal, readHostCompatibility } from '@apackdev/host/packs';

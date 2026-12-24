@@ -1,6 +1,6 @@
 // The app's own features, as the pack `host`: every host module names them from here. Pack code writes them as
-// `'host/<feature>'`, which its generated types check. Frontend-safe: imports only `@apackdev/sdk/ids`.
-import { HOST_PACK_ID, resolveName } from '@apackdev/sdk/ids';
+// `'host/<feature>'`, which its generated types check. Frontend-safe: imports only `@apackdev/sdk/define`.
+import { HOST_PACK_ID, resolveName } from '@apackdev/sdk/define';
 
 export const HOST = {
   /** The bus itself, which is told facts about the app: not a feature, but spelled as one */

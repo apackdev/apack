@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { _appDirOf } from '@apackdev/sdk/env';
+import { _appDirOf } from '@apackdev/sdk/utils';
 import './test-host.ts';
 import { runnablePack, writeBuild } from '../../../src/testing/builds.ts';
 import { createPackRegistry } from '../../../src/packs/registry.ts';

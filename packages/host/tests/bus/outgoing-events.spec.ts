@@ -5,7 +5,7 @@ import { testPack } from '@apackdev/host/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { state } from '@apackdev/state';
 import { startTestRuntime, takeSystemErrors, testRootEvents } from '@apackdev/sdk/testing';
-import { onLog } from '@apackdev/sdk/logger';
+import { onLog } from '@apackdev/sdk/events';
 import type { Message } from '@apackdev/sdk/events';
 import { createAppBus, type BackendBus } from '../../src/bus/index.ts';
 import { HOST_ENTITY_TYPES } from '../../src/app-state/index.ts';

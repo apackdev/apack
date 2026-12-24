@@ -7,7 +7,7 @@ import type { TerminalInfo, TerminalSettings, TerminalStatus } from './types.ts'
 import { transact } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { terminalCommands } from './repository/index.ts';
-import { createLogger } from '@apackdev/sdk/logger';
+import { createLogger } from '@apackdev/sdk/events';
 import { services } from '@apackdev/sdk/services';
 import type {
   ProgramStatusRecord,
@@ -19,8 +19,8 @@ import type {
   TerminalSession,
   TerminalSessionSummary,
 } from '@apackdev/sdk/services';
-import { resolveAppEnvironment } from '@apackdev/sdk/env';
-import type { AppSettings } from '@apackdev/sdk/types';
+import { resolveAppEnvironment } from '@apackdev/sdk/utils';
+import type { AppSettings } from '@apackdev/sdk';
 import { TERMINAL_PALETTES, terminalColors } from './colors.ts';
 import { directoryToStart, shellToStart } from './known-shells.ts';
 import { toldStatuses } from './statuses.ts';

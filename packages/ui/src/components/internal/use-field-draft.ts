@@ -1,6 +1,6 @@
 import { computed, onScopeDispose, shallowRef, watch } from 'vue';
 import { useSavedSetting } from '@apackdev/sdk/fe';
-import type { SettingsWriteResult } from '@apackdev/sdk/types';
+import type { SettingsWriteResult } from '@apackdev/sdk';
 import { isEqual } from '@apackdev/sdk/utils/pure';
 import { useDebouncedSave } from '../../composables/useDebounce.ts';
 import { problemsWith, shownFor, valueFor, type FieldProblem, type SchemaField } from './schema-fields.ts';

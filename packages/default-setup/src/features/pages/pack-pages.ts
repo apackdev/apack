@@ -1,7 +1,7 @@
 // Keeps the pages a pack ships in step with the pack, until the user makes them theirs, and gives them back as shipped.
 import type { CommandScope } from '@apackdev/sdk/define';
 import { getShippedDocuments } from '@apackdev/sdk/framework';
-import { createLogger, reportError } from '@apackdev/sdk/logger';
+import { createLogger, reportError } from '@apackdev/sdk/events';
 import { create, query, transact, update, upsert } from '#generated/ears.ts';
 import { packPagesOf, type PageId } from './entities.ts';
 import type { FiledPage } from './codec.ts';

@@ -1,5 +1,5 @@
-import type { SettingsRecovery, SettingsSnapshot, SettingsTarget } from '@apackdev/sdk/types';
-export type { SettingsTarget } from '@apackdev/sdk/types';
+import type { SettingsRecovery, SettingsSnapshot, SettingsTarget } from '@apackdev/sdk';
+export type { SettingsTarget } from '@apackdev/sdk';
 
 /**
  * The verbs a drive session answers, over one already-open page. `packages/tools/src/testing/CLAUDE.md` says

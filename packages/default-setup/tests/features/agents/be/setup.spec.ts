@@ -3,7 +3,7 @@ import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import { describe, expect, it, onTestFinished } from 'vitest';
-import type { AppSettings } from '@apackdev/sdk/types';
+import type { AppSettings } from '@apackdev/sdk';
 import { services } from '@apackdev/sdk/services';
 import { startApp } from '@apackdev/tools/testing/harness';
 import type { AgentProvider } from '#features/agents/be/provider.ts';

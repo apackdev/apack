@@ -4,7 +4,7 @@
 // this is the package's export surface. A feature's modules are otherwise its own, exactly as a pack's are, and the lint rule
 // `apack/imports` refuses one that imports another's frontend.
 import { vueBinding } from '@apackdev/state/vue';
-import { HOST_PACK_ID, resolveName } from '@apackdev/sdk/ids';
+import { HOST_PACK_ID, resolveName } from '@apackdev/sdk/define';
 import type { ShellState } from '../features/application/fe/machine.ts';
 import type settingsMachineRef from '../features/settings/fe/machine.ts';
 

@@ -2,9 +2,9 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import { errorMessage, toDisplayName } from '@apackdev/sdk/utils/pure';
-import type { MarkdownItem, MarkdownTreeOptions } from '@apackdev/sdk/build';
+import type { MarkdownItem, MarkdownTreeOptions } from '@apackdev/sdk/content';
 
-export type { MarkdownItem, MarkdownTreeOptions } from '@apackdev/sdk/build';
+export type { MarkdownItem, MarkdownTreeOptions } from '@apackdev/sdk/content';
 
 const FRONTMATTER_RE = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)(?:\r?\n)?/;
 

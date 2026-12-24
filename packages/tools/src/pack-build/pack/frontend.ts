@@ -32,7 +32,7 @@ function windowDoor({ features }: PackManifest, modules: readonly NamedModule[])
   return `import { forNet } from '@apackdev/state';
 import { packWindow } from '@apackdev/sdk/fe';
 import type { MachinesIn, OpenedWith, PackWindow } from '@apackdev/sdk/generated';
-import { resolveName } from '@apackdev/sdk/ids';
+import { resolveName } from '@apackdev/sdk/define';
 import { packId, type PackFeatures } from './ref.ts';
 import type { FeatureSettings, SettingsGroups } from './settings.ts';
 import type { PackNet } from './state.ts';

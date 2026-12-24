@@ -470,7 +470,7 @@ Screenshot output location depends on context:
 | `E2E_SCREENSHOT_DIR` | Where `app.screenshot()` writes, ahead of the `PACK_DIR` and cwd fallbacks. Set by `npm run dev:drive --` to `.apack/drive/screenshots/`, and stripped by `apack pack test` for the same reason. |
 | `E2E_REPORT_DIR` | Where `app.report()` writes, ahead of the same two fallbacks (`.apack/drive/results/`). Set by this repo's `drive` scripts and stripped by `apack pack test`, for the reason the two above are: the run decides where its output lands, not the shell that started it. |
 | `PLAYWRIGHT_TEST` | Set automatically to `'true'` by the fixture. The app resolves the `test` environment (`apack-test` name, lock and data dir), crashes on uncaught errors, and runs headless (suppresses window display and splash screen). |
-| `APACK_USER_DATA_DIR` | Optional. Overrides the app's data dir (e.g. an isolated temp dir); read through `@apackdev/sdk/env`. |
+| `APACK_USER_DATA_DIR` | Optional. Overrides the app's data dir (e.g. an isolated temp dir); read through `@apackdev/sdk/utils`. |
 | `DEBUG_E2E` | Set to `1` to pipe Electron stdout/stderr to the test terminal. |
 
 ## Running tests
@@ -493,7 +493,7 @@ PACK_DIR=/path/to/my-pack npm run test:e2e -- tests/e2e/scratch
 
 - **Electron binary resolution**: for a checkout the fixture uses `createRequire(appRoot + '/package.json')` to resolve `electron` from its `node_modules`; a packaged app is its own executable. Packs don't need `electron` installed.
 - **App root validation**: `validateAppRoot()` checks for `packages/entry-point.mjs`, `node_modules/electron`, `packages/main/dist`, and `packages/renderer/dist` before attempting to launch. Missing files produce a clear error listing exactly what's needed, rather than an opaque Electron crash.
-- **Data dir alignment**: The fixture installs into `resolveAppEnvironment({ env: 'test', userDataDir: userDataDir }).packsDir` for the worker's temp dir and passes that dir as `APACK_USER_DATA_DIR`. The Electron app launched with `PLAYWRIGHT_TEST=true` infers the `test` environment in `packages/main/src/app-environment.ts`, which sets the app name and `userData` from the same resolver (`@apackdev/sdk/env`) and passes `APACK_ENV` / `APACK_USER_DATA_DIR` to the API process, so both sides always agree.
+- **Data dir alignment**: The fixture installs into `resolveAppEnvironment({ env: 'test', userDataDir: userDataDir }).packsDir` for the worker's temp dir and passes that dir as `APACK_USER_DATA_DIR`. The Electron app launched with `PLAYWRIGHT_TEST=true` infers the `test` environment in `packages/main/src/app-environment.ts`, which sets the app name and `userData` from the same resolver (`@apackdev/sdk/utils`) and passes `APACK_ENV` / `APACK_USER_DATA_DIR` to the API process, so both sides always agree.
 - **Pinned viewport**: the fixture sets the main window viewport to 1400×900. The window's default size depends on whether main was built in dev or production mode, so without this, layout and `toHaveScreenshot` baselines differ between `npm run dev` builds and `npm run build:runtime`/CI.
 - **What the pack is** is read once per process, from the manifest its build wrote (`dist/apack.json`): its id, and the ref of each feature with a `surface`.
 - **Dev server marker**: `apack pack dev` writes `pack-dev-servers/<packId>.json` in the dev app's data dir, containing `{ port, pid }` for the dev app's HMR. The E2E fixture ignores it: tests always run a fresh build in an isolated data dir.

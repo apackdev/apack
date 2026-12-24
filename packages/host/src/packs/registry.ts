@@ -16,7 +16,7 @@ import {
   type PackRegistration,
   type PackSystemLogic,
 } from '@apackdev/sdk/framework';
-import { HOST_PACK_ID, resolveName, type FeatureRef } from '@apackdev/sdk/ids';
+import { HOST_PACK_ID, resolveName, type FeatureRef } from '@apackdev/sdk/define';
 import type { PackRegistryView } from '@apackdev/sdk/runtime';
 import type { AppMigrationTarget, PackMigrationTarget } from '../migrations/index.ts';
 import { readAppPackSources } from './app-sources.ts';

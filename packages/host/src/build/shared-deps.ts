@@ -18,7 +18,7 @@ import { SOURCE_CONDITION } from './source-resolution.ts';
  */
 export const SHARED_INSTANCE_PACKAGES = ['@apackdev/sdk', '@apackdev/state'] as const;
 
-/** The shared-instance package a specifier belongs to (`@apackdev/sdk/repositories` → `@apackdev/sdk`), if any */
+/** The shared-instance package a specifier belongs to (`@apackdev/sdk/services` → `@apackdev/sdk`), if any */
 export function sharedInstancePackage(specifier: string): string | undefined {
   return SHARED_INSTANCE_PACKAGES.find((pkg) => specifier === pkg || specifier.startsWith(`${pkg}/`));
 }
@@ -206,12 +206,9 @@ export interface SdkFeModule {
 }
 
 export const SDK_FE_MODULES: Record<string, SdkFeModule> = {
+  '@apackdev/sdk': { globalKey: 'sdk' },
   '@apackdev/sdk/fe': { globalKey: 'sdkFe' },
-  '@apackdev/sdk/fe/references': { globalKey: 'sdkFeReferences' },
   '@apackdev/sdk/runtime': { globalKey: 'sdkRuntime' },
-  '@apackdev/sdk/artifacts': { globalKey: 'sdkArtifacts' },
-  '@apackdev/sdk/blocks': { globalKey: 'sdkBlocks' },
-  '@apackdev/sdk/designations': { globalKey: 'sdkDesignations' },
   '@apackdev/sdk/events': { globalKey: 'sdkEvents' },
 };
 

@@ -19,7 +19,7 @@ const POSIX_INTERRUPTS = INTERRUPTS.filter((signal) => signal !== 'SIGBREAK' && 
 const FORCED_INTERRUPTS: readonly NodeJS.Signals[] =
   process.platform === 'win32' ? ['SIGINT', 'SIGTERM', 'SIGQUIT', 'SIGKILL'] : ['SIGKILL'];
 import { removeTempDirs, tempDir } from './fixtures.ts';
-import { _appDirOf } from '@apackdev/sdk/env';
+import { _appDirOf } from '@apackdev/sdk/utils';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 
 const locks: Array<{ release(): void }> = [];

@@ -1,5 +1,5 @@
 // The app's log files, as the Logs page asks for them and as it is shown them.
-import type { LogLevel } from '@apackdev/sdk/logger';
+import type { LogLevel } from '@apackdev/sdk/events';
 
 /**
  * Each log by name: a file of one JSON object to a line, and beside it the one it replaced when it was full

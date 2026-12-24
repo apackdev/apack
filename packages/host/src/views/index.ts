@@ -27,7 +27,7 @@ import {
   type ViewUpdate,
   type WatchedElsewhere,
 } from '@apackdev/sdk/framework';
-import { splitRef } from '@apackdev/sdk/ids';
+import { splitRef } from '@apackdev/sdk/define';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 
 /**

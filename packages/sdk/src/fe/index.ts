@@ -90,3 +90,19 @@ export {
   type DslDeclaration,
   type FrontendBinding,
 } from './pack-parts.ts';
+
+// What a reference in a text looks like, and what it leads to
+export {
+  getReferenceTypeDeclaration,
+  getReferenceCategoryDeclarations,
+  getReferenceTypeBinding,
+  getReferenceCategoryBinding,
+  onReferenceBindingsChanged,
+  onReferenceDeclarationsChanged,
+  formatReferenceHref,
+  parseReferenceHref,
+  type ReferenceTarget,
+  type ReferenceTypeConfig,
+  type ReferenceItem,
+  type ReferenceBindings,
+} from './reference-types.ts';

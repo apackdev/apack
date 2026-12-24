@@ -227,7 +227,7 @@ const RULE_LIST = [
   },
   {
     key: 'backend-console',
-    rule: 'Pack backend code logs with createLogger from @apackdev/sdk/logger',
+    rule: 'Pack backend code logs with createLogger from @apackdev/sdk/events',
     check(view, place) {
       if (!BACKEND_PATH.test(place.inRoot) || FRONTEND_OR_TEST_PATH.test(place.inRoot)) return [];
       return view.visit((node) => {

@@ -5,8 +5,7 @@ import { AppDataBusyError, type AppDataService, type RunHistory, type SettingsAd
 import type { EarsDatabase, EarsEngine } from '@elmdb/ears';
 import { databaseBackupStore, exportDatabase, readBackupSummary, importDatabase, type BackupStores } from '../backup/index.ts';
 import { secretsStore } from '../secrets/index.ts';
-import { _getMediaPath } from '@apackdev/sdk/utils';
-import { getAppVersion } from '@apackdev/sdk/env';
+import { _getMediaPath, getAppVersion } from '@apackdev/sdk/utils';
 import type { PackRegistry } from '../packs/registry.ts';
 import { startPacks, type StopPack } from '../packs/runtime/start.ts';
 import { shutDownPacks, untilEnded } from '../packs/runtime/stop.ts';

@@ -78,11 +78,11 @@ let hostModulesKept = false;
  *
  * **Pack code requires a bridged module long after the load that produced it.** esbuild defers a module's
  * body into an `__init` the bundle calls on first use, so a module that a pack imports where it is needed runs its
- * `require('@apackdev/sdk/logger')` then: any time, under any stack. A
+ * `require('@apackdev/sdk/events')` then: any time, under any stack. A
  * scoped patch is gone by then, and priming the cache cannot cover it: Node resolves before it looks in the
  * cache, and an installed pack has no `node_modules` for a bare specifier to resolve through. In a checkout
  * the workspace one sits above the pack and answers, which is why this is invisible until a pack is
- * installed, and then what needed it fails with `Cannot find module '@apackdev/sdk/logger'`.
+ * installed, and then what needed it fails with `Cannot find module '@apackdev/sdk/events'`.
  *
  * **Resolution only, and it never throws.** `withModuleBridge`'s refusals are load-time diagnostics — they
  * tell a pack author to rebuild, at the moment the pack's runtime is being required — so they stay scoped to

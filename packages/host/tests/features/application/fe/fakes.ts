@@ -3,7 +3,7 @@
 // reported to the user
 import { vi } from 'vitest';
 import { state } from '@apackdev/state';
-import type { FeatureRef } from '@apackdev/sdk/ids';
+import type { FeatureRef } from '@apackdev/sdk/define';
 import type { FeatureOffers } from '../../../../src/packs/offers.ts';
 import type { DeclaredSurface } from '../../../../src/fe/surface-selection.ts';
 import type { SurfaceFrontendBinding } from '../../../../src/fe/pack-store.ts';

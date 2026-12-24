@@ -1,6 +1,6 @@
 // The app's migrations runners: the host runs them at boot, and again in an app reset
 // (services.appData.reset()). Migrations live with their packs; versions are recorded in AppState.
-import { getAppVersion, resolveAppEnvironment } from '@apackdev/sdk/env';
+import { getAppVersion, resolveAppEnvironment } from '@apackdev/sdk/utils';
 import { boundEars } from '@apackdev/sdk/ears';
 import { compareVersions, errorMessage } from '@apackdev/sdk/utils/pure';
 import type { PackMigration } from '@apackdev/sdk/framework';

@@ -46,11 +46,11 @@ export const repoFiles = forbids({
 /** Which environment the app runs in, and where its data is */
 export const environment = forbids({
   'MemberExpression[object.object.name="process"][object.property.name="env"][property.name="APACK_ENV"]':
-    '`resolveAppEnvironment` (`@apackdev/sdk/env`) says which environment the app runs in',
+    '`resolveAppEnvironment` (`@apackdev/sdk/utils`) says which environment the app runs in',
   ':matches(Literal[value=/Application\\sSupport/], TemplateElement[value.raw=/Application\\sSupport/])':
-    '`resolveAppEnvironment` (`@apackdev/sdk/env`) says where the app keeps its data',
+    '`resolveAppEnvironment` (`@apackdev/sdk/utils`) says where the app keeps its data',
   'BinaryExpression[operator=/^[!=]==?$/]:has(MemberExpression[property.name="NODE_ENV"]):has(Literal[value="production"])':
-    '`NODE_ENV` says how the code was built, not which app this is: `resolveAppEnvironment` (`@apackdev/sdk/env`) does',
+    '`NODE_ENV` says how the code was built, not which app this is: `resolveAppEnvironment` (`@apackdev/sdk/utils`) does',
 });
 
 /** On macOS the watches of a process share one stream, and opening or closing one loses what that had not delivered yet */

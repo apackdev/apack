@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { createLogger } from '@apackdev/sdk/logger';
+import { createLogger } from '@apackdev/sdk/events';
 // One host writer composes declarations beneath explicit choices for every preference owner.
 import type { Ears } from '@elmdb/ears';
 import type { EARS } from '@apackdev/sdk';
@@ -16,7 +16,7 @@ import {
   type SettingsRecovery,
   type SettingsRecoveryRequest,
   type SettingsWriteCondition,
-} from '@apackdev/sdk/types';
+} from '@apackdev/sdk';
 import type { SettingsChange } from '@apackdev/sdk/services';
 import { getIn, removeIn, SettingsRefusedError, setIn } from '../document.ts';
 import { assertSettingsTarget, settingsDefinition } from '../target.ts';

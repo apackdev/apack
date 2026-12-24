@@ -7,7 +7,7 @@ import type { EARS } from '@elmdb/ears';
 import { testPack } from '@apackdev/host/testing';
 import { contentFile, CONTENT_INDEX_FILE, createFormatApplier } from '@apackdev/sdk/content';
 import { transact, untypedCreate, untypedQuery, untypedWrite } from '@apackdev/sdk/ears';
-import { resolveAppEnvironment } from '@apackdev/sdk/env';
+import { resolveAppEnvironment } from '@apackdev/sdk/utils';
 import { entity, text } from '@apackdev/sdk/define';
 import { resetTestData, startTestRuntime, takeSystemErrors, testPacks } from '@apackdev/sdk/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

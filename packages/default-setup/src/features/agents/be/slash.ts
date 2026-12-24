@@ -4,7 +4,7 @@
 // The flows hear of each of them. One that no agent has is a flow's to carry out.
 import { afterCommit } from '@apackdev/sdk/ears';
 import type { CommandScope } from '@apackdev/sdk/framework';
-import { reportError } from '@apackdev/sdk/logger';
+import { reportError } from '@apackdev/sdk/events';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { query, transact } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';

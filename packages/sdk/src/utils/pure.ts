@@ -11,3 +11,27 @@ export { mergeText, keepSpelling } from './merge-text.ts';
 export * from './shortcut.ts';
 export { truncateResult, isTruncated, type TruncatedResult } from './truncate-result.ts';
 export { redactSecrets, redactSecretText, REDACTED } from './redact.ts';
+
+// Models and the companies behind them, by name
+export {
+  type ProviderName,
+  type ModelId,
+  type ModelKind,
+  providerCapabilities,
+  PROVIDER_BASE_URLS,
+  type ModelIdOf,
+  type EmbeddingModelId,
+  type ImageModelId,
+  type SpeechModelId,
+  type TranscriptionModelId,
+  type RerankingModelId,
+  providerLabels,
+  type ModelCatalogEntry,
+  availableModels,
+  parseModelId,
+  isModelId,
+} from '../services/models.ts';
+// Times that come again
+export { validateCronExpression } from './cron.ts';
+// What was said, as one text
+export { buildTranscript, type TranscriptMessage, type BuildTranscriptOptions } from '../actions/index.ts';

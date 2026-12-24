@@ -11,8 +11,8 @@ import {
   type PackManifest,
   type SettingsCatalog,
 } from '@apackdev/sdk/framework';
-import { resolveName } from '@apackdev/sdk/ids';
-import { createLogger } from '@apackdev/sdk/logger';
+import { resolveName } from '@apackdev/sdk/define';
+import { createLogger } from '@apackdev/sdk/events';
 import type { AppPackSources } from './app-sources.ts';
 import { claimProblems } from './claims.ts';
 import { readInstalledPackBuilds, type InstalledPackBuild } from './discovery.ts';

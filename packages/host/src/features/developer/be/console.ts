@@ -1,7 +1,7 @@
 // The console's code, run where the data is: in the app's own process, with what every installed pack declares.
 import { performance } from 'node:perf_hooks';
 import { runInNewContext } from 'node:vm';
-import { installedEars, runQueryCode, runTransactionCode } from '@apackdev/sdk/database-console';
+import { installedEars, runQueryCode, runTransactionCode } from '@apackdev/sdk/services';
 import type { CodeAnswer, CodeRequest } from '../data.ts';
 
 /** How long a query may take, in ms. The process does nothing else until it is done */

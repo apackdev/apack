@@ -13,7 +13,7 @@
  */
 import * as fs from 'node:fs';
 import type { Page } from '@playwright/test';
-import { _appDirOf } from '@apackdev/sdk/env';
+import { _appDirOf } from '@apackdev/sdk/utils';
 import { createSession, type EngineSession, type SessionPage } from './session.ts';
 import { createAppDriver, waitForAppReady } from '../index.ts';
 import { connectApiClient } from './api-client.ts';

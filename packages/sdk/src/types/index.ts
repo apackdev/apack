@@ -4,7 +4,6 @@ export type { AppProject, AppSettings } from '../define/app-settings.ts';
 export { settingsTargetPath } from './settings.ts';
 export type {
   SettingUpdate,
-  ReadonlySettingsHandle,
   SettingsHandle,
   SettingsTarget,
   SettingsDocument,

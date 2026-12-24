@@ -4,11 +4,17 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { contentEntity, contentKeySelection, describeContentKey, previewPackContent } from '@apackdev/sdk/content';
 import { transact, untypedWrite } from '@apackdev/sdk/ears';
-import { getAppVersion, resolveAppEnvironment } from '@apackdev/sdk/env';
+import {
+  getAppVersion,
+  resolveAppEnvironment,
+  applyRecord,
+  importCompiledContent,
+  registeredContentKeys,
+  type ContentSelection,
+} from '@apackdev/sdk/utils';
 import type { CommandScope, PackManifest } from '@apackdev/sdk/framework';
-import { HOST_PACK_ID, PACK_ID_PATTERN } from '@apackdev/sdk/ids';
-import { createLogger } from '@apackdev/sdk/logger';
-import { applyRecord, importCompiledContent, registeredContentKeys, type ContentSelection } from '@apackdev/sdk/utils';
+import { HOST_PACK_ID, PACK_ID_PATTERN } from '@apackdev/sdk/define';
+import { createLogger } from '@apackdev/sdk/events';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { appliedContent } from '../../../app-state/index.ts';
 import { discoverPackDirectories, installedPacks } from '../../../packs/discovery.ts';

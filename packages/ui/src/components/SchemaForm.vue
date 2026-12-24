@@ -54,7 +54,7 @@ const PAUSE_MS = 500;
 
 <script setup lang="ts">
 import { computed, nextTick, shallowRef, useTemplateRef, watch } from 'vue';
-import type { SettingsWriteResult } from '@apackdev/sdk/types';
+import type { SettingsWriteResult } from '@apackdev/sdk';
 import Highlight from '../design/Highlight.vue';
 import Section from '../design/Section.vue';
 import { valueAt, withValue, type FieldPath, type FormRow } from './internal/schema-fields.ts';

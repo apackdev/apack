@@ -1,7 +1,7 @@
 // Tells each feature's system its settings when they change, whatever changed them: a setting, the settings replaced
 // or reset, a pack whose defaults came or went. A feature's surface is told by its window, which follows the settings.
 import { untypedTell } from '@apackdev/sdk/events';
-import { splitRef } from '@apackdev/sdk/ids';
+import { splitRef } from '@apackdev/sdk/define';
 import { _settingsAdmin } from '@apackdev/sdk/services';
 import { detectAllArrayChanges } from '@apackdev/sdk/utils/pure';
 

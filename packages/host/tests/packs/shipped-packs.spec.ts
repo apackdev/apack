@@ -20,7 +20,7 @@ import { registry } from './runtime/test-host.ts';
 import { loadAppPacks } from '../../src/packs/runtime/loader.ts';
 import { reloadPackById } from '../../src/packs/runtime/reload.ts';
 import { readAppPackSources } from '../../src/packs/app-sources.ts';
-import { resolveAppEnvironment } from '@apackdev/sdk/env';
+import { resolveAppEnvironment } from '@apackdev/sdk/utils';
 import { testPack, type TestPack } from '@apackdev/host/testing';
 import { PACK_FILE } from '../../src/pack-format/index.ts';
 import { reseal, runnablePack, writeBuild } from '../../src/testing/builds.ts';

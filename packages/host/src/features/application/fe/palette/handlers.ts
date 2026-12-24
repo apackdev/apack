@@ -2,8 +2,8 @@
 // or its keys are pressed.
 import type { SearchHit } from '@apackdev/sdk/define';
 import type { AppSettingsPage } from '@apackdev/sdk/fe';
-import { resolveName, splitRef } from '@apackdev/sdk/ids';
-import type { AppSettings } from '@apackdev/sdk/types';
+import { resolveName, splitRef } from '@apackdev/sdk/define';
+import type { AppSettings } from '@apackdev/sdk';
 import { HOST } from '../../../../refs.ts';
 import type { ShellHandlers, ShellScope } from '../shell-scope.ts';
 import type { ChosenAction, PaletteState, ShellContext, ShellEvent, ShellOptions } from '../types.ts';

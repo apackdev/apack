@@ -1,7 +1,7 @@
 // A test app: the pack's registered systems under the app's bus core, with a client the test drives.
 import type { Clock, Port, StepLog, System } from '@apackdev/state';
 import { createBus, findCommand, type BackendBus } from '@apackdev/host/bus';
-import { resolveName, resolveRegistered, type FeatureRef } from '@apackdev/sdk/ids';
+import { resolveName, resolveRegistered, type FeatureRef } from '@apackdev/sdk/define';
 import type { PackLifecycleHooks, PackRegistration, PackSystemLogic, ViewRequest, ViewUpdate } from '@apackdev/sdk/framework';
 import { createViewHost } from '@apackdev/host/views';
 import { boundEars } from '@apackdev/sdk/ears';
@@ -9,7 +9,7 @@ import { _askOver, type AskName, type Message, type UntypedAskOutcome } from '@a
 import { testRootEvents, testRunHistory } from '@apackdev/sdk/testing';
 import type { FlowDefinition } from '@apackdev/sdk/define';
 import type { RunNodeId, RunTree } from '@apackdev/sdk/services';
-import { getDesignated, hasDesignation } from '@apackdev/sdk/designations';
+import { getDesignated, hasDesignation } from '@apackdev/sdk';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { processWork, watchWork, type Watch } from '@apackdev/sdk/progress';
 import { tellFeaturesTheirSettings } from '@apackdev/host/settings';

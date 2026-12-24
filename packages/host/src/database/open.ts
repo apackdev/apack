@@ -14,13 +14,13 @@ import { _bindEars, _EARS_CALL_SITES } from '@apackdev/sdk/ears';
 import { openDatabase as openElmdb, type DatabaseOptions } from '@elmdb/ears/database';
 import { _guardBareWrites } from '@apackdev/sdk/runtime/internals';
 import { _RUN_HISTORY_SCHEMA } from '@apackdev/sdk/services';
-import { resolveAppEnvironment, type AppEnv } from '@apackdev/sdk/env';
+import { resolveAppEnvironment, type AppEnv } from '@apackdev/sdk/utils';
 import type { _AppDataPaths } from '@apackdev/sdk/utils';
 import { findAppDataPaths } from './layout.ts';
 import { refuseInvalidSettings } from './settings-rule.ts';
 import { engineSchemaOf, readInstalledSchema, type DatabaseSchema, type InstalledSchema } from './schema.ts';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
-import { createLogger } from '@apackdev/sdk/logger';
+import { createLogger } from '@apackdev/sdk/events';
 import * as fs from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 

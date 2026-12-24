@@ -1,15 +1,15 @@
-import { openEntity } from '@apackdev/sdk/fe';
+import {
+  openEntity,
+  formatReferenceHref,
+  parseReferenceHref,
+  getReferenceTypeDeclaration,
+  onReferenceDeclarationsChanged,
+} from '@apackdev/sdk/fe';
 import { primaryModifierIsMeta } from '@apackdev/sdk/utils/pure';
 import type { EARS } from '@apackdev/sdk';
 import { Node, mergeAttributes } from '@tiptap/core';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import type { MarkdownSerializerState } from 'prosemirror-markdown';
-import {
-  formatReferenceHref,
-  parseReferenceHref,
-  getReferenceTypeDeclaration,
-  onReferenceDeclarationsChanged,
-} from '@apackdev/sdk/fe/references';
 
 function createIconSvg(type: string): SVGSVGElement {
   const ns = 'http://www.w3.org/2000/svg';

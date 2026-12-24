@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { h, nextTick, shallowRef } from 'vue';
 import { byRole, mountHeld, press, unmountAll } from '@apackdev/sdk/testing/fe';
-import type { SettingsWriteResult } from '@apackdev/sdk/types';
+import type { SettingsWriteResult } from '@apackdev/sdk';
 import SchemaForm, { foundInForm } from '../../src/components/SchemaForm.vue';
 
 beforeEach(() => {

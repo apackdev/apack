@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { PACK_FILE } from '../pack-format/index.ts';
 import type { PackManifest } from '@apackdev/sdk/framework';
-import { PACK_ID_PATTERN } from '@apackdev/sdk/ids';
+import { PACK_ID_PATTERN } from '@apackdev/sdk/define';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { packManifestFile, readBuiltPackSource } from './layout.ts';
 

@@ -7,7 +7,7 @@ import {
   onReferenceBindingsChanged,
   onReferenceDeclarationsChanged,
   type ReferenceItem,
-} from '@apackdev/sdk/fe/references';
+} from '@apackdev/sdk/fe';
 
 export type { ReferenceItem };
 

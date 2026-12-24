@@ -14,10 +14,9 @@ import {
   type ViewHost,
 } from '@apackdev/state';
 import { hostClock, isState, type Surface, type SurfaceEvent } from '@apackdev/sdk/fe';
-import { senderSuffix } from '@apackdev/sdk/events';
-import type { AppSettings } from '@apackdev/sdk/types';
+import { senderSuffix, reportError } from '@apackdev/sdk/events';
+import type { AppSettings } from '@apackdev/sdk';
 import { isEqual } from '@apackdev/sdk/utils/pure';
-import { reportError } from '@apackdev/sdk/logger';
 import { _isFeHostBound } from '@apackdev/sdk/runtime';
 import { findDefaultSurface, getEligibleSurface } from '../../../fe/surface-selection.ts';
 import { HOST } from '../../../refs.ts';

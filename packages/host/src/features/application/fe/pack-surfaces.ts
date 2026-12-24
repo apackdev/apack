@@ -1,7 +1,7 @@
 // The surfaces packs bring: running the frontend loader as the connection comes and goes, taking a pack's surfaces in,
 // replacing and removing them, and settling the requests that waited for one.
 import type { AppSettingsPage } from '@apackdev/sdk/fe';
-import { splitRef } from '@apackdev/sdk/ids';
+import { splitRef } from '@apackdev/sdk/define';
 import { HOST } from '../../../refs.ts';
 import { attentionLeft } from './attention.ts';
 import { offered } from './palette/handlers.ts';

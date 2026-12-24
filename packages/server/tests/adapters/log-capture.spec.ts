@@ -1,6 +1,6 @@
-// The API prints each log event once, whether it comes from @apackdev/sdk/logger, an error report or a console call,
+// The API prints each log event once, whether it comes from @apackdev/sdk/events, an error report or a console call,
 // and every one of them reaches the log event stream
-import { createLogger, reportError } from '@apackdev/sdk/logger';
+import { createLogger, reportError } from '@apackdev/sdk/events';
 import { expect, it, vi } from 'vitest';
 import { startApp } from '../../src/runtime/index.ts';
 import { rootEvents } from '../../src/transport/emitter.ts';

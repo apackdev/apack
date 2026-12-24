@@ -6,7 +6,7 @@ import * as path from 'node:path';
 import { spawn } from 'node:child_process';
 import { connect } from 'node:net';
 import { parseArgs } from 'node:util';
-import { resolveAppEnvironment, appDataDirFor, type AppChannel } from '@apackdev/sdk/env';
+import { resolveAppEnvironment, appDataDirFor, type AppChannel } from '@apackdev/sdk/utils';
 import { findRunningApp } from '@apackdev/host/database';
 import { inspectApiRuntimeFile, runtimeFilePath } from '@apackdev/host/transport/tool-socket';
 import { errorMessage } from '@apackdev/sdk/utils/pure';

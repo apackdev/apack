@@ -30,7 +30,7 @@
 import { computed, shallowRef } from 'vue';
 import { CircleHelp, ExternalLink, RotateCcw } from 'lucide-vue-next';
 import { confirm, notify, untypedOpenSurface, untypedUseSettings, useShell } from '@apackdev/sdk/fe';
-import type { SettingUpdate, SettingsTarget } from '@apackdev/sdk/types';
+import type { SettingUpdate, SettingsTarget } from '@apackdev/sdk';
 import IconButton from '@apackdev/ui/design/IconButton';
 import { fePacks } from '@/runtime/packs';
 import ContributionBoundary from '@/views/layout/ContributionBoundary.vue';

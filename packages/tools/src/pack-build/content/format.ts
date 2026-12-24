@@ -2,7 +2,7 @@
 import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import type { ContentFieldSpec } from '@apackdev/sdk/build';
+import type { ContentFieldSpec } from '@apackdev/sdk/content';
 import { itemLabel, RECORD_KEYS, type ContentItem } from '@apackdev/sdk/content';
 import type { ContentFormat } from '@apackdev/sdk/define';
 import type { Compiled } from '../content-compiler.ts';

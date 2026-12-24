@@ -1,7 +1,7 @@
 // The app's root events (`RootEvents`): what the SDK binds as `HostRuntime.transport`, and what the link bus sends windows.
 import { appendCappedLine } from '@apackdev/host/logs';
 import { createRootEvents } from '@apackdev/sdk/runtime';
-import type { LogEvent } from '@apackdev/sdk/logger';
+import type { LogEvent } from '@apackdev/sdk/events';
 import { encodeJsonSafely } from './encoder.ts';
 
 export const rootEvents = createRootEvents();

@@ -1,6 +1,6 @@
 // Code from a request in words: who writes it and what they are told, what of the answer is taken for the code, and what a
 // person is told when none comes of it
-import { READ_HELPER_NAMES, WRITE_HELPER_NAMES } from '@apackdev/sdk/database-console';
+import { READ_HELPER_NAMES, WRITE_HELPER_NAMES } from '@apackdev/sdk/services';
 import { testPack } from '@apackdev/host/testing';
 import { boundEars, untypedCreate, untypedWrite } from '@apackdev/sdk/ears';
 import { untypedAsk } from '@apackdev/sdk/events';

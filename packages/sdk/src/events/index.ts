@@ -196,3 +196,17 @@ export function onConnected(callback: () => void): () => void {
 export function onConnectionEnded(callback: (client: string) => void): () => void {
   return _rootEvents().onConnectionEnded(callback);
 }
+
+// Log lines and errors, which go over the bus as well
+export {
+  createLogger,
+  setDebugEnabled,
+  onLog,
+  type Logger,
+  type LoggerOptions,
+  type LogLevel,
+  type LogEvent,
+  reportError,
+  type ReportErrorInput,
+  type SystemErrorEvent,
+} from '../logger/index.ts';

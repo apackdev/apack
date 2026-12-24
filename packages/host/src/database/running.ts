@@ -3,7 +3,7 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { _appDirOf, type AppEnvironment } from '@apackdev/sdk/env';
+import { _appDirOf, type AppEnvironment } from '@apackdev/sdk/utils';
 import { lockIsHeld, sameWriter, type WriterRecord } from '../process-liveness.ts';
 import { readApiRuntimeFile } from '../transport/tool-socket.ts';
 

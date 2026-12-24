@@ -18,7 +18,7 @@ import * as path from 'node:path';
 import { randomBytes, hash } from 'node:crypto';
 import { existsSync, linkSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { resolveAppEnvironment, withoutAppProcessEnv } from '@apackdev/sdk/env';
+import { resolveAppEnvironment, withoutAppProcessEnv } from '@apackdev/sdk/utils';
 import type {
   TerminalColor,
   TerminalColors,

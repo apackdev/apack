@@ -1,7 +1,7 @@
 // What is done to threads: by a window, and by the app's own code (`ask('threads', 'pin', { … })`).
 import type { IdOf } from '@apackdev/sdk/define';
 import type { CommandScope } from '@apackdev/sdk/framework';
-import { RepositoryError } from '@apackdev/sdk/repositories';
+import { RepositoryError } from '@apackdev/sdk/services';
 import { removeThreadRows } from '#features/agents/be/repository.ts';
 import { endTurn } from '#features/agents/be/turn.ts';
 import { query } from '#generated/ears.ts';

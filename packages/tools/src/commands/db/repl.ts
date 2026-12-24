@@ -1,7 +1,7 @@
 // apack db repl: console code line by line, on the data dir's database
 import type { AppDatabase } from '@apackdev/host/database';
 import * as readline from 'node:readline/promises';
-import { runQueryCode, runTransactionCode } from '@apackdev/sdk/database-console';
+import { runQueryCode, runTransactionCode } from '@apackdev/sdk/services';
 import {
   ALLOW_RUNNING_APP_OPTION,
   ALLOW_RUNNING_APP_USAGE,

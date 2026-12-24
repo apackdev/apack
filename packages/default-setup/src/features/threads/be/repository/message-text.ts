@@ -1,6 +1,6 @@
 // A message's own text while it is still being said: what was appended to it since is in rows below it, as a block's is
 // (`blocks.ts`), and becomes part of the text once the message has been said.
-import { RepositoryError, RepositoryErrorCode } from '@apackdev/sdk/repositories';
+import { RepositoryError, RepositoryErrorCode } from '@apackdev/sdk/services';
 import type { IdOf } from '@apackdev/sdk/define';
 import { create, query, write } from '#generated/ears.ts';
 import { SEGMENTS_BEFORE_FOLD } from './blocks.ts';

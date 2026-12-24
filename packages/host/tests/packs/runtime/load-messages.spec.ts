@@ -5,7 +5,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { testPack } from '@apackdev/host/testing';
-import { onLog } from '@apackdev/sdk/logger';
+import { onLog } from '@apackdev/sdk/events';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { PACK_LAYOUT } from '../../../src/packs/layout.ts';
 import { PACK_LOAD_MESSAGES, packRegistered } from '../../../src/packs/load-messages.ts';

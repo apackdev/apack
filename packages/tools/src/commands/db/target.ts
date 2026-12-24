@@ -1,7 +1,7 @@
 // What every `apack db` command shares: the data dir it targets, and opening its database offline
 import * as path from 'node:path';
 import { parseArgs, type ParseArgsConfig } from 'node:util';
-import { resolveAppEnvironment, APP_ENVS, _appDirOf, type AppEnvironment, type AppEnv } from '@apackdev/sdk/env';
+import { resolveAppEnvironment, APP_ENVS, _appDirOf, type AppEnvironment, type AppEnv } from '@apackdev/sdk/utils';
 import {
   assertNoDatabaseWriter,
   findRunningApp,
@@ -13,7 +13,7 @@ import {
 import { installedPackCatalog, packRecords } from '@apackdev/host/packs';
 import { connectToolClient, type ToolClient } from '@apackdev/host/transport/tool-client';
 import { inspectApiRuntimeFile } from '@apackdev/host/transport/tool-socket';
-import { consoleEars, type ConsoleScope } from '@apackdev/sdk/database-console';
+import { consoleEars, type ConsoleScope } from '@apackdev/sdk/services';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { cliDirs } from '../../app/pack-host';
 import { resolveStoredProfile } from '../../app/profiles';

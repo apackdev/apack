@@ -25,9 +25,9 @@ function serviceOf(source: string): Record<string, () => unknown> {
 }
 
 it.each([
-  ["require('@apackdev/sdk/cron').validateCronExpression('61 * * * *')", expect.any(String)],
-  ["require('@apackdev/sdk/utils/compare-versions').compareVersions('1.1.0', '1.0.0')", 1],
-  ["typeof require('@apackdev/sdk/logger').createLogger", 'function'],
+  ["require('@apackdev/sdk/utils/pure').validateCronExpression('61 * * * *')", expect.any(String)],
+  ["require('@apackdev/sdk/utils/pure').compareVersions('1.1.0', '1.0.0')", 1],
+  ["typeof require('@apackdev/sdk/events').createLogger", 'function'],
 ])('has %s from the app, long after it was loaded', (call, answer) => {
   expect(serviceOf(`answer: () => ${call}`).answer()).toEqual(answer);
 });

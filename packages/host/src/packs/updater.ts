@@ -1,8 +1,8 @@
-import { createLogger } from '@apackdev/sdk/logger';
+import { createLogger } from '@apackdev/sdk/events';
 import { recordUpdateCheck, type PackRecord } from './installed.ts';
 import { installedPacks } from './discovery.ts';
 import * as semver from 'semver';
-import { resolveAppEnvironment } from '@apackdev/sdk/env';
+import { resolveAppEnvironment } from '@apackdev/sdk/utils';
 import { isHostCompatible } from './installer.ts';
 import { fetchReleaseAsset, githubFetch, type GitHubReleaseAsset } from './github.ts';
 import { errorMessage } from '@apackdev/sdk/utils/pure';

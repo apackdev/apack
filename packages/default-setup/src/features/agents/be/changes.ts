@@ -1,7 +1,7 @@
 // What a turn changed, read from two copies of its folder's repository: one as the turn started, and one, of the files
 // that differ from it, as the turn left them. What the user had not committed is in both, and what is done after is in
 // neither. The git engine keeps them outside the repository, so taking a turn back touches nothing of git's.
-import { createLogger } from '@apackdev/sdk/logger';
+import { createLogger } from '@apackdev/sdk/events';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { cliService } from '#features/code/be/services/cli.ts';
 import type { AgentTurnChanges, DiffArtifactContent } from '#features/threads/be/types.ts';

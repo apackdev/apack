@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import { PACK_FILE } from '@apackdev/host/pack-format';
 import { cliDirs } from './app/pack-host';
 import { resolveStoredProfile } from './app/profiles';
-import { APP_ENVS, parseAppEnv, resolveAppEnvironment, type AppEnv, type AppChannel } from '@apackdev/sdk/env';
+import { APP_ENVS, parseAppEnv, resolveAppEnvironment, type AppEnv, type AppChannel } from '@apackdev/sdk/utils';
 
 /** Data commands may default to the bundled CLI's channel; installed-app commands select production explicitly. */
 export const defaultDataEnv = (): AppEnv => parseAppEnv(process.env.APACK_CLI_CHANNEL) ?? 'production';

@@ -13,8 +13,8 @@ vi.mock('@apackdev/host/packs', async (importOriginal) => ({
 
 let userDataDir: string;
 let appDir: string;
-vi.mock('@apackdev/sdk/env', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@apackdev/sdk/env')>()),
+vi.mock('@apackdev/sdk/utils', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@apackdev/sdk/utils')>()),
   resolveAppEnvironment: () => ({
     env: 'development',
     userDataDir,

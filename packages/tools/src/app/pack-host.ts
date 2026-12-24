@@ -6,7 +6,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import envPaths from 'env-paths';
 import semver from 'semver';
-import { parseAppEnv, type AppChannel } from '@apackdev/sdk/env';
+import { parseAppEnv, type AppChannel } from '@apackdev/sdk/utils';
 import { checkoutFor } from '../build/checkout-packages';
 
 /** An app to launch a pack in: a built monorepo checkout, or a packaged app build. */

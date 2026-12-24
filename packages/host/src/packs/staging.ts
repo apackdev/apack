@@ -18,7 +18,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
-import { PACK_ID_PATTERN } from '@apackdev/sdk/ids';
+import { PACK_ID_PATTERN } from '@apackdev/sdk/define';
 import { PACK_SNAPSHOT_FORMAT } from '../pack-format/index.ts';
 import { isPackRecord, readInstalledPacks, writeInstalledPacks, type PackRecord } from './installed.ts';
 import { recordHostCompatibility } from './host-info.ts';

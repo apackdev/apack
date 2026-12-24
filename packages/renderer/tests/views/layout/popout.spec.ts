@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { resolveName } from '@apackdev/sdk/ids';
+import { resolveName } from '@apackdev/sdk/define';
 import { startFeTestRuntime } from '@apackdev/sdk/testing/fe';
 import { windowPrompts } from '@/runtime/prompts';
 import { popOut } from '@/views/layout/popout';

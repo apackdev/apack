@@ -4,7 +4,7 @@
 import type { Def, EventScope, Read } from '@apackdev/state';
 import type { Surface } from '@apackdev/sdk/fe';
 import { senderSuffix } from '@apackdev/sdk/events';
-import { HOST_PACK_ID } from '@apackdev/sdk/ids';
+import { HOST_PACK_ID } from '@apackdev/sdk/define';
 import { findDefaultSurface, findSurface, getEligibleSurface } from '../../../fe/surface-selection.ts';
 import type { HostNet } from '../../../state.ts';
 import type { ApplicationAsks } from '../asks.ts';

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { within } from '@apackdev/state';
-import { resolveName, type FeatureRef } from '@apackdev/sdk/ids';
+import { resolveName, type FeatureRef } from '@apackdev/sdk/define';
 import { createShell } from '../../../../src/fe/index.ts';
 import { fakeShell, surface } from './fakes.ts';
 

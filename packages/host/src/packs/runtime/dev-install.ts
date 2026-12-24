@@ -1,4 +1,4 @@
-import { resolveAppEnvironment } from '@apackdev/sdk/env';
+import { resolveAppEnvironment } from '@apackdev/sdk/utils';
 import type { PackRegistry } from '../registry.ts';
 import { installPackFromLocal } from '../installer.ts';
 import { PackBusyError } from '../operation-claims.ts';

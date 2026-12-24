@@ -1,5 +1,5 @@
 import { PACK_SNAPSHOT_FORMAT } from '../../pack-format/index.ts';
-import { getAppVersion, resolveAppEnvironment } from '@apackdev/sdk/env';
+import { getAppVersion, resolveAppEnvironment } from '@apackdev/sdk/utils';
 import { readPackRecord } from '../installed.ts';
 import type { InstallOptions } from '../installer.ts';
 import type { PackRegistry } from '../registry.ts';

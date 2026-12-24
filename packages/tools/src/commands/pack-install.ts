@@ -2,7 +2,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { readSettingsOverrides } from '@apackdev/host/database';
 import { installPack, installPackFromLocal, readAppPackSources, readHostCompatibility, readInstalledPacks } from '@apackdev/host/packs';
-import { HOST_PACK_ID } from '@apackdev/sdk/ids';
+import { HOST_PACK_ID } from '@apackdev/sdk/define';
 import { hostPackagesDir, parseHostFlags } from '../app/pack-host';
 import { withPackMutation } from '../app/pack-mutation';
 import { parseStorageProfile, profileLabel, targetDataContext, TARGET_ENV_USAGE } from '../utils';

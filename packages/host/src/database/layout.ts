@@ -1,4 +1,4 @@
-// Where a data dir keeps the app's stores: inside `appDir`, the one directory the app owns (@apackdev/sdk/env), for a
+// Where a data dir keeps the app's stores: inside `appDir`, the one directory the app owns (@apackdev/sdk/utils), for a
 // packaged app and a run from source alike.
 import * as fs from 'node:fs';
 import { _appDataPaths, type _AppDataPaths } from '@apackdev/sdk/utils';

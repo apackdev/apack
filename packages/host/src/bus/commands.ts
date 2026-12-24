@@ -6,8 +6,8 @@
 import { types } from 'node:util';
 import type { PortOutcome, Transact } from '@apackdev/state';
 import type { CommandScope, FeatureCommand } from '@apackdev/sdk/framework';
-import { splitRef } from '@apackdev/sdk/ids';
-import { reportError } from '@apackdev/sdk/logger';
+import { splitRef } from '@apackdev/sdk/define';
+import { reportError } from '@apackdev/sdk/events';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import type { PackRegistry } from '../packs/registry.ts';
 

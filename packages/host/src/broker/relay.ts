@@ -15,7 +15,7 @@ import { spawn } from 'node:child_process';
 import { hash } from 'node:crypto';
 import { rmSync } from 'node:fs';
 import * as net from 'node:net';
-import { createLogger } from '@apackdev/sdk/logger';
+import { createLogger } from '@apackdev/sdk/events';
 
 const logger = createLogger('terminal-relay');
 

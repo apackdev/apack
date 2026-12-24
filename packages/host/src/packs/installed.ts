@@ -13,10 +13,10 @@
  */
 
 import * as fs from 'fs';
-import { createLogger } from '@apackdev/sdk/logger';
+import { createLogger } from '@apackdev/sdk/events';
 import { publishFile } from '../durable-file.ts';
-import { resolveAppEnvironment } from '@apackdev/sdk/env';
-import { PACK_ID_PATTERN } from '@apackdev/sdk/ids';
+import { resolveAppEnvironment } from '@apackdev/sdk/utils';
+import { PACK_ID_PATTERN } from '@apackdev/sdk/define';
 
 const logger = createLogger('installed-packs');
 

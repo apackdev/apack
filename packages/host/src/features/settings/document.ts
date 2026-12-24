@@ -1,5 +1,5 @@
 // Fixed settings addresses and pure document operations; declarations validate effective values.
-import { splitRef, PACK_ID_PATTERN, FEATURE_ID_PATTERN } from '@apackdev/sdk/ids';
+import { splitRef, PACK_ID_PATTERN, FEATURE_ID_PATTERN } from '@apackdev/sdk/define';
 import { _settingsJsonProblems } from '@apackdev/sdk/framework';
 import { hasOwn, isPlainObject } from '@apackdev/sdk/utils/pure';
 

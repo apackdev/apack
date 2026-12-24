@@ -24,11 +24,6 @@
       "default": "./dist/index.js"
     },
     "./package.json": "./package.json",
-    "./designations": {
-      "@apackdev/source": "./src/designations/index.ts",
-      "types": "./dist/designations/index.d.ts",
-      "default": "./dist/designations/index.js"
-    },
     "./define": {
       "@apackdev/source": "./src/define/index.ts",
       "types": "./dist/define/index.d.ts",
@@ -44,80 +39,25 @@
       "types": "./dist/events/index.d.ts",
       "default": "./dist/events/index.js"
     },
-    "./env": {
-      "@apackdev/source": "./src/env/index.ts",
-      "types": "./dist/env/index.d.ts",
-      "default": "./dist/env/index.js"
-    },
     "./framework": {
       "@apackdev/source": "./src/framework/index.ts",
       "types": "./dist/framework/index.d.ts",
       "default": "./dist/framework/index.js"
-    },
-    "./types": {
-      "@apackdev/source": "./src/types/index.ts",
-      "types": "./dist/types/index.d.ts",
-      "default": "./dist/types/index.js"
-    },
-    "./ids": {
-      "@apackdev/source": "./src/ids/index.ts",
-      "types": "./dist/ids/index.d.ts",
-      "default": "./dist/ids/index.js"
     },
     "./ears": {
       "@apackdev/source": "./src/ears/index.ts",
       "types": "./dist/ears/index.d.ts",
       "default": "./dist/ears/index.js"
     },
-    "./database-console": {
-      "@apackdev/source": "./src/database-console/index.ts",
-      "types": "./dist/database-console/index.d.ts",
-      "default": "./dist/database-console/index.js"
-    },
-    "./repositories": {
-      "@apackdev/source": "./src/repositories/index.ts",
-      "types": "./dist/repositories/index.d.ts",
-      "default": "./dist/repositories/index.js"
-    },
     "./fe": {
       "@apackdev/source": "./src/fe/index.ts",
       "types": "./dist/fe/index.d.ts",
       "default": "./dist/fe/index.js"
     },
-    "./fe/references": {
-      "@apackdev/source": "./src/fe/reference-types.ts",
-      "types": "./dist/fe/reference-types.d.ts",
-      "default": "./dist/fe/reference-types.js"
-    },
-    "./actions": {
-      "@apackdev/source": "./src/actions/index.ts",
-      "types": "./dist/actions/index.d.ts",
-      "default": "./dist/actions/index.js"
-    },
-    "./artifacts": {
-      "@apackdev/source": "./src/artifacts/index.ts",
-      "types": "./dist/artifacts/index.d.ts",
-      "default": "./dist/artifacts/index.js"
-    },
-    "./blocks": {
-      "@apackdev/source": "./src/blocks/index.ts",
-      "types": "./dist/blocks/index.d.ts",
-      "default": "./dist/blocks/index.js"
-    },
-    "./build": {
-      "@apackdev/source": "./src/build/index.ts",
-      "types": "./dist/build/index.d.ts",
-      "default": "./dist/build/index.js"
-    },
     "./runtime": {
       "@apackdev/source": "./src/runtime/index.ts",
       "types": "./dist/runtime/index.d.ts",
       "default": "./dist/runtime/index.js"
-    },
-    "./logger": {
-      "@apackdev/source": "./src/logger/index.ts",
-      "types": "./dist/logger/index.d.ts",
-      "default": "./dist/logger/index.js"
     },
     "./progress": {
       "@apackdev/source": "./src/progress.ts",
@@ -134,25 +74,10 @@
       "types": "./dist/utils/pure.d.ts",
       "default": "./dist/utils/pure.js"
     },
-    "./utils/compare-versions": {
-      "@apackdev/source": "./src/utils/compare-versions.ts",
-      "types": "./dist/utils/compare-versions.d.ts",
-      "default": "./dist/utils/compare-versions.js"
-    },
     "./services": {
       "@apackdev/source": "./src/services/index.ts",
       "types": "./dist/services/index.d.ts",
       "default": "./dist/services/index.js"
-    },
-    "./models": {
-      "@apackdev/source": "./src/services/models.ts",
-      "types": "./dist/services/models.d.ts",
-      "default": "./dist/services/models.js"
-    },
-    "./cron": {
-      "@apackdev/source": "./src/utils/cron.ts",
-      "types": "./dist/utils/cron.d.ts",
-      "default": "./dist/utils/cron.js"
     },
     "./content": {
       "@apackdev/source": "./src/content/index.ts",

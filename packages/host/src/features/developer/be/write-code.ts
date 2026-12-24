@@ -1,12 +1,11 @@
 // The console's code from a request in words. It is written by the agent that gives short answers, whichever pack has one
 // (the role `agents`), or by a model the request names, and told what this database holds and what the console's code may call.
-import { getDesignated, hasDesignation } from '@apackdev/sdk/designations';
+import { getDesignated, hasDesignation } from '@apackdev/sdk';
 import { boundEars } from '@apackdev/sdk/ears';
 import { untypedAsk } from '@apackdev/sdk/events';
 import type { CommandScope } from '@apackdev/sdk/framework';
-import { isModelId } from '@apackdev/sdk/models';
+import { isModelId, errorMessage } from '@apackdev/sdk/utils/pure';
 import { services } from '@apackdev/sdk/services';
-import { errorMessage } from '@apackdev/sdk/utils/pure';
 import type { CodeRequest, DataCatalog } from '../data.ts';
 import { examplesOf } from '../starters.ts';
 import { readCatalog } from './data.ts';

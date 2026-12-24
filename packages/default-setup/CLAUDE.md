@@ -389,14 +389,14 @@ The doors in `src/__generated__/`:
   those in a feature's `flow-events.ts`; backend code sends to surfaces with `broadcast`, which reaches every window,
   and frontend code with `sendToSurface`, which reaches this window's actor. Don't import these from
   `@apackdev/sdk/events`; a surface that takes events from anywhere but its own system declares them in its `Contract`'s
-  `inbox` (`fe/contract.ts`). Subscriptions (`onConnected`, `onConnectionEnded`) come from `@apackdev/sdk/events`,
-  `onLog` from `@apackdev/sdk/logger`. What a feature is asked, its command of that name answers, and else its system's
+  `inbox` (`fe/contract.ts`). Subscriptions (`onConnected`, `onConnectionEnded`, `onLog`) come from
+  `@apackdev/sdk/events`. What a feature is asked, its command of that name answers, and else its system's
   `answers` handler; `ask(feature, name, args)`, from the same module, asks a feature of this pack and resolves to its
   `Outcome`, and `@apackdev/state` machines declare asks under `calls` or `loads`
 - `settings.ts`, `state.ts` and `fe.ts` — see the package structure above
 
 Logging and scripts:
-- Log with `createLogger(source)` from `@apackdev/sdk/logger`. One made with `{ debug: true }` writes its debug messages
+- Log with `createLogger(source)` from `@apackdev/sdk/events`. One made with `{ debug: true }` writes its debug messages
   while they are on for its source (`setDebugEnabled`), as source control's of its git commands. An error for the user
   to see goes through `reportError`. Backend code has no `console.*` (the pack rule `backend-console`)
 - A script runs through `runScript` (`features/scripts/run/run.ts`), for a flow's step, the page of Scripts and

@@ -3,14 +3,13 @@ import { testPack } from '@apackdev/host/testing';
 import { choice, number, text } from '@apackdev/sdk/define';
 import { boundEars, untypedQuery, untypedUpsert, untypedWrite } from '@apackdev/sdk/ears';
 import { resetTestData } from '@apackdev/sdk/testing';
-import type { EARS } from '@apackdev/sdk';
-import type { SettingsTarget } from '@apackdev/sdk/types';
+import type { EARS, SettingsTarget } from '@apackdev/sdk';
 import { registry } from '../../packs/runtime/test-host.ts';
 import { SettingsRefusedError } from '../../../src/features/settings/document.ts';
 import { createSettingsStore, SETTINGS_ENTITY } from '../../../src/features/settings/be/store.ts';
 
 const SETTINGS_ID = `${SETTINGS_ENTITY}-app` as EARS.EntityId;
-const THREADS = 'default-setup/threads' as import('@apackdev/sdk/ids').FeatureRef;
+const THREADS = 'default-setup/threads' as import('@apackdev/sdk/define').FeatureRef;
 const feature: SettingsTarget = { kind: 'feature', featureRef: THREADS };
 const assistant: SettingsTarget = { kind: 'pack', packId: 'default-setup', groupId: 'assistant' };
 const app: SettingsTarget = { kind: 'app' };

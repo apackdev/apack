@@ -4,7 +4,7 @@
 // page is made by reading both whole: the counts are then of everything there is, and a filter finds what is there. After
 // that only what was added is read. When the file is replaced it starts over, which also drops what is gone from the disk.
 import { open, type FileHandle } from 'node:fs/promises';
-import type { LogLevel } from '@apackdev/sdk/logger';
+import type { LogLevel } from '@apackdev/sdk/events';
 import { olderLog } from '../../../logs.ts';
 import { parseFilter, passesFilter } from '../filter.ts';
 import { LOG_FIELDS, LOG_LEVELS, type LogLine, type LogPage, type LogRequest } from '../logs.ts';

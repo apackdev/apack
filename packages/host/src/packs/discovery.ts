@@ -2,10 +2,10 @@
 // too, with why.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { resolveAppEnvironment } from '@apackdev/sdk/env';
+import { resolveAppEnvironment } from '@apackdev/sdk/utils';
 import type { PackManifest } from '@apackdev/sdk/framework';
-import { PACK_ID_PATTERN } from '@apackdev/sdk/ids';
-import { createLogger } from '@apackdev/sdk/logger';
+import { PACK_ID_PATTERN } from '@apackdev/sdk/define';
+import { createLogger } from '@apackdev/sdk/events';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { packRecord, packRecords, type PackRecord } from './installed.ts';
 import { readPackBuild, type PackBuild } from './layout.ts';

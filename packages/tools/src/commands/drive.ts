@@ -17,7 +17,7 @@ import {
 } from '../app/profiles';
 import { askAttached, attachableApp, spawnOrAttach, type AttachableApp } from '../app/drive-attach.ts';
 import type { DevSession } from '@apackdev/host/dev-session';
-import { appDataDirFor, resolveAppEnvironment } from '@apackdev/sdk/env';
+import { appDataDirFor, resolveAppEnvironment } from '@apackdev/sdk/utils';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { fixtureEnv } from './test';
 import { hostEnvironment } from './dev';

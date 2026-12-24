@@ -1,7 +1,7 @@
 // What the packs that run have for the whole window: commands for the palette, a search, and what waits for the person.
 import type { PaletteEntry } from '@apackdev/sdk/define';
 import type { CatalogPack } from '@apackdev/sdk/framework';
-import { resolveName, type FeatureRef } from '@apackdev/sdk/ids';
+import { resolveName, type FeatureRef } from '@apackdev/sdk/define';
 
 export interface FeatureOffers {
   readonly ref: FeatureRef;

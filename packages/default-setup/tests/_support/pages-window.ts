@@ -1,7 +1,7 @@
 // The page of Pages in a window, over the feature as the app runs it, used as a person uses it.
 import type { TiptapEditorHTMLElement } from '@tiptap/core';
 import { pageSurface } from '@apackdev/sdk/fe';
-import { resolveName } from '@apackdev/sdk/ids';
+import { resolveName } from '@apackdev/sdk/define';
 import { fakePrompts } from '@apackdev/sdk/testing';
 import { byRole, mount, press, settle } from '@apackdev/sdk/testing/fe';
 import { startShell } from '@apackdev/tools/testing/harness';

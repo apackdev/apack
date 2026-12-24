@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it } from 'vitest';
 import { effectScope, type EffectScope } from 'vue';
 import { useAppSettings } from '@apackdev/sdk/fe';
 import { startFeTestRuntime } from '@apackdev/sdk/testing/fe';
-import type { SettingsSnapshot } from '@apackdev/sdk/types';
+import type { SettingsSnapshot } from '@apackdev/sdk';
 import { settingsPort, useHasSettings, useSettingsRecovery, useWindowSettingsSnapshot, windowSettings } from '@/runtime/settings';
 import { arrived, mainProcess } from '../transport/main-process.ts';
 

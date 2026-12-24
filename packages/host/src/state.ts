@@ -6,7 +6,7 @@ import { forNet } from '@apackdev/state';
 import type { HostSurfaceEvents, HostSystemEvents } from '@apackdev/sdk/events';
 import type { SurfaceEvent } from '@apackdev/sdk/fe';
 import type { DslDefinitions, HelpCatalog } from '@apackdev/sdk/framework';
-import { HOST_PACK_ID, resolveName } from '@apackdev/sdk/ids';
+import { HOST_PACK_ID, resolveName } from '@apackdev/sdk/define';
 import type { SecretsSnapshot } from '@apackdev/sdk/services';
 import type { ShellFailure } from './fe/client.ts';
 import type { ApplicationAsks } from './features/application/asks.ts';

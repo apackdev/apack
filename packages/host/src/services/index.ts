@@ -11,7 +11,7 @@ import type { StopPack } from '../packs/runtime/start.ts';
 import { createAppData } from './app-data.ts';
 import { createOnboarding } from './onboarding.ts';
 import { HOST } from '../refs.ts';
-import { createLogger } from '@apackdev/sdk/logger';
+import { createLogger } from '@apackdev/sdk/events';
 import { createTerminalService, holdTerminalSessions, terminalViewEndpoint } from './terminal.ts';
 
 /** The app's own process holds every terminal session open; see the function's own note for why it is here */

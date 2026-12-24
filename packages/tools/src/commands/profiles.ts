@@ -19,7 +19,7 @@
  * is the one thing that is safe to do to an environment nothing may remove.
  */
 import * as fs from 'node:fs';
-import { _appDirOf, APP_ENVS, appDataDirFor, type AppEnv } from '@apackdev/sdk/env';
+import { _appDirOf, APP_ENVS, appDataDirFor, type AppEnv } from '@apackdev/sdk/utils';
 import { readHostCompatibility } from '@apackdev/host/packs';
 import { readSession } from '@apackdev/host/dev-session';
 import { findRunningApp } from '@apackdev/host/database';

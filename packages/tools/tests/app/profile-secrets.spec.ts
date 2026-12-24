@@ -15,8 +15,8 @@ let srcDir: string;
 
 // The source is the environment's own data dir, which `appDataDirFor` resolves and which must not follow
 // APACK_USER_DATA_DIR. Pointing it at a temp dir is the only way to test without touching real keys.
-vi.mock('@apackdev/sdk/env', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@apackdev/sdk/env')>()),
+vi.mock('@apackdev/sdk/utils', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@apackdev/sdk/utils')>()),
   appDataDirFor: () => srcDir,
 }));
 

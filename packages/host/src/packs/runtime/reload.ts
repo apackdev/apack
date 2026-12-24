@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { createLogger } from '@apackdev/sdk/logger';
-import { resolveAppEnvironment } from '@apackdev/sdk/env';
+import { createLogger } from '@apackdev/sdk/events';
+import { resolveAppEnvironment } from '@apackdev/sdk/utils';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import type { PackRegistry } from '../registry.ts';
 import { pendingPackMigrations } from '../../migrations/index.ts';

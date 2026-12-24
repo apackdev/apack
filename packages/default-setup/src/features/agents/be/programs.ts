@@ -1,6 +1,6 @@
 // Where each agent's program is: the path the user set for it, or where its installers put it.
 import * as fs from 'node:fs';
-import { resolveAppEnvironment } from '@apackdev/sdk/env';
+import { resolveAppEnvironment } from '@apackdev/sdk/utils';
 import { settingsOf } from '#generated/settings.ts';
 import { findProgram } from '#features/code/be/utils/find-program.ts';
 import type { AgentProvider } from './provider.ts';

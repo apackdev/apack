@@ -5,7 +5,7 @@ import { test, expect } from '@playwright/test';
 import { launchApp, waitForAppReady, type LaunchedApp } from '@apackdev/tools/testing';
 import { readSettingsOverrides } from '@apackdev/host/database';
 import { installPackFromLocal } from '@apackdev/host/packs';
-import { resolveAppEnvironment } from '@apackdev/sdk/env';
+import { resolveAppEnvironment } from '@apackdev/sdk/utils';
 import { type EARS } from '@elmdb/ears';
 import { untypedCreate } from '@apackdev/sdk/ears';
 import { writeData } from '../../../packages/host/tests/database/fixtures.ts';

@@ -72,3 +72,15 @@ export type { CommandScope } from '../framework/commands.ts';
  * ```
  */
 export interface ScriptServices extends Omit<HostServices, 'logger'> {}
+
+// What a pack and a feature are called, and what names one from elsewhere
+export {
+  FEATURE_ID_PATTERN,
+  HOST_PACK_ID,
+  PACK_ID_PATTERN,
+  resolveName,
+  resolveRegistered,
+  splitRef,
+  type FeatureRef,
+  type RefLookup,
+} from '../ids/index.ts';

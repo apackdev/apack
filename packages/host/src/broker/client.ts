@@ -12,7 +12,7 @@ import { createInterface } from 'node:readline';
 import * as net from 'node:net';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { createLogger } from '@apackdev/sdk/logger';
+import { createLogger } from '@apackdev/sdk/events';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { holdExclusiveLockWaiting, type ExclusiveLock } from '../exclusive-lock.ts';
 // The protocol's types, generated from the broker's Rust and shipped by its package — not a copy of them.

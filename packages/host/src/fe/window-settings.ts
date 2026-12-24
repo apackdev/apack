@@ -1,7 +1,7 @@
 // The settings as this window holds them, and the changes made here: what every settings form, every pack's
 // `useSettings` and the shell read. The store that keeps them is the backend's.
 import { _settingsJsonProblems } from '@apackdev/sdk/framework';
-import type { FeatureRef } from '@apackdev/sdk/ids';
+import type { FeatureRef } from '@apackdev/sdk/define';
 import type { SettingsPort } from '@apackdev/sdk/fe';
 import { isEqual } from '@apackdev/sdk/utils/pure';
 import {
@@ -11,7 +11,7 @@ import {
   type SettingsSnapshot,
   type SettingsWriteCondition,
   type SettingsWriteResult,
-} from '@apackdev/sdk/types';
+} from '@apackdev/sdk';
 import type { AskOutcome } from '../features/commands.ts';
 import type { SettingsChanges, SettingsView } from '../features/settings/asks.ts';
 import { getIn } from '../features/settings/document.ts';

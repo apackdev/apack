@@ -6,8 +6,7 @@ import { Markdown } from 'tiptap-markdown';
 import { ReferenceNode } from '../../../../src/components/tiptap/extensions/reference-node.ts';
 
 import { startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing/fe';
-import type { FrontendBinding } from '@apackdev/sdk/fe';
-import type { ReferenceTypeConfig } from '@apackdev/sdk/fe/references';
+import type { FrontendBinding, ReferenceTypeConfig } from '@apackdev/sdk/fe';
 import type { CatalogPack } from '@apackdev/sdk/framework';
 
 const send = vi.fn();

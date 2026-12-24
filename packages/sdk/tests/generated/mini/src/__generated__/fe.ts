@@ -2,7 +2,7 @@
 import { forNet } from '@apackdev/state';
 import { packWindow } from '../../../../../src/fe/index.ts';
 import type { MachinesIn, OpenedWith, PackWindow } from '../../../../../src/generated/index.ts';
-import { resolveName } from '../../../../../src/ids/index.ts';
+import { resolveName } from '../../../../../src/define/index.ts';
 import { packId, type PackFeatures } from './ref.ts';
 import type { FeatureSettings, SettingsGroups } from './settings.ts';
 import type { PackNet } from './state.ts';

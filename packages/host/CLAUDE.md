@@ -67,7 +67,7 @@ window has it ahead of the answer to the ask that made it.
 
 ## Data dirs
 
-All paths come from `resolveAppEnvironment()` (`@apackdev/sdk/env`). The context gives `userDataDir`, `packsDir` (`packs/`), `installedPacksFile` (`installed-packs.json`) and `appName`. The database, media and secrets file paths come from `@apackdev/sdk/utils` `paths.ts` (`ears-db`, `run-history`, `media`, `secrets.json`). No path is resolved at import time: each is resolved on the call that needs it, because the environment isn't known until then. Files this package writes under `userDataDir`:
+All paths come from `resolveAppEnvironment()` (`@apackdev/sdk/utils`). The context gives `userDataDir`, `packsDir` (`packs/`), `installedPacksFile` (`installed-packs.json`) and `appName`. The database, media and secrets file paths come from the same entry's `paths.ts` (`ears-db`, `run-history`, `media`, `secrets.json`). No path is resolved at import time: each is resolved on the call that needs it, because the environment isn't known until then. Files this package writes under `userDataDir`:
 
 - `host.json` holds `{ version, packFormat }` (`packs/host-info.ts`): the app's version and the pack snapshot format it reads (`PACK_SNAPSHOT_FORMAT`). `recordHostCompatibility` writes it at boot (`prepareHostDataDirs`), using a temp file and a rename. `readHostCompatibility` lets `apack pack install` and `apack pack dev` check a pack's `hostVersion` and build format without the app running; a field it lacks reads as unknown.
 - `installed-packs.json` (`packs/installed.ts`) holds install state, `enabled`, `installedFrom`, update-check results and `lastError`. It is kept outside the database because the installer and the CLI's pack commands read and write it without opening the database.
@@ -377,7 +377,7 @@ halves know of rows, lines, what a person types to find some, and code to start 
 - **The database is followed, not fetched** (`be/data.ts`): `catalog`, `rows` and `row` are views, so they run again after
   every commit that changes what they read. None walks more than it shows, and a filter looks through the first 5,000 rows
   and says so (`searched`).
-- **The console's code runs here** (`be/console.ts`, over `@apackdev/sdk/database-console`), and `apack db query`/`exec` of a
+- **The console's code runs here** (`be/console.ts`, over `@apackdev/sdk/services`), and `apack db query`/`exec` of a
   running app ask for the same `runCode`. A query is stopped after ten seconds, because the process does nothing else
   meanwhile. A transaction has no limit: stopped inside a write, it would leave the engine believing that its unit is still open.
 - **A log is read from its files** (`be/log-files.ts`), so what earlier starts of the app logged is there: the file and the

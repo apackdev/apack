@@ -1,7 +1,7 @@
 // Taking a turn back: the files an agent's turn changed go back to how they were as it started, from the copy taken
 // then. What it changed or deleted is put back, what it made is removed, and no other file is touched. How that went is
 // said in the turn's diff, which every window shows.
-import { createLogger } from '@apackdev/sdk/logger';
+import { createLogger } from '@apackdev/sdk/events';
 import type { CommandScope } from '@apackdev/sdk/framework';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { getAttr, transact } from '#generated/ears.ts';

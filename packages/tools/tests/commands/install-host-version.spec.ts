@@ -7,7 +7,7 @@ import { install } from '../../src/commands/pack-install';
 import { uninstall } from '../../src/commands/pack-uninstall';
 import { publishRunningApp, findDatabaseWriter } from '@apackdev/host/database';
 import { PACK_SNAPSHOT_FORMAT } from '@apackdev/host/pack-format';
-import { _appDirOf } from '@apackdev/sdk/env';
+import { _appDirOf } from '@apackdev/sdk/utils';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { SEALED, sealedPack } from '../_support/sealed-pack.ts';
 
@@ -77,7 +77,7 @@ describe('apack pack install', () => {
   });
 });
 
-// Tooling runs host code with no app bound: @apackdev/host/packs logs through @apackdev/sdk/logger, which writes to the console
+// Tooling runs host code with no app bound: @apackdev/host/packs logs through @apackdev/sdk/events, which writes to the console
 describe('the apack bin', () => {
   it('installs a pack, printing what @apackdev/host/packs logs', async () => {
     const cli = path.resolve(__dirname, '..', '..', 'bin', 'apack.mjs');

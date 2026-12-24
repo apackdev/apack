@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { checkForUpdates, findLatestRelease } from '../../src/packs/updater.ts';
 import { readInstalledPacks, writeInstalledPacks } from '../../src/packs/installed.ts';
 import { testPack } from '@apackdev/host/testing';
-import { _appDirOf } from '@apackdev/sdk/env';
+import { _appDirOf } from '@apackdev/sdk/utils';
 import { startTestRuntime } from '@apackdev/sdk/testing';
 import { writeBuild } from '../../src/testing/builds.ts';
 

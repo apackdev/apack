@@ -1,7 +1,7 @@
 // A line of a log file, as what was logged. The server's lines say it outright. The main process writes down what was
 // given to its `console`, and what a window reports is an object among that.
 import { stripVTControlCharacters } from 'node:util';
-import type { LogLevel } from '@apackdev/sdk/logger';
+import type { LogLevel } from '@apackdev/sdk/events';
 import { LOG_LEVELS, type LogLine } from '../logs.ts';
 
 export type LogEntry = Omit<LogLine, 'id' | 'size'>;

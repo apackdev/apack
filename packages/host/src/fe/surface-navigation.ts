@@ -1,5 +1,5 @@
 import type { Surface } from '@apackdev/sdk/fe';
-import { HOST_PACK_ID, splitRef } from '@apackdev/sdk/ids';
+import { HOST_PACK_ID, splitRef } from '@apackdev/sdk/define';
 import { getEligibleSurface, type ShellSurfaceCatalog } from './surface-selection.ts';
 import type { SurfaceFrontendBinding } from './pack-store.ts';
 

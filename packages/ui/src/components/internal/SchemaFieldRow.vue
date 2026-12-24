@@ -43,7 +43,7 @@
 <script setup lang="ts">
 import { computed, nextTick, useId, useTemplateRef } from 'vue';
 import { RotateCcw } from 'lucide-vue-next';
-import type { SettingsWriteResult } from '@apackdev/sdk/types';
+import type { SettingsWriteResult } from '@apackdev/sdk';
 import { isEqual } from '@apackdev/sdk/utils/pure';
 import Highlight from '../../design/Highlight.vue';
 import IconButton from '../../design/IconButton.vue';

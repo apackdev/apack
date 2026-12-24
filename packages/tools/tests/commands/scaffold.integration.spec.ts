@@ -7,7 +7,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { parse as parseYaml } from 'yaml';
-import { _appDirOf } from '@apackdev/sdk/env';
+import { _appDirOf } from '@apackdev/sdk/utils';
 import { startTestRuntime } from '@apackdev/sdk/testing';
 import { packagesBuiltOrRefuse, REPO_ROOT } from '@apackdev/host/build/packages-built';
 import { createPackRegistry, extractPackArchive, installPackFromLocal, PACK_LAYOUT, verifyPack } from '@apackdev/host/packs';

@@ -2,7 +2,7 @@
 // settings name for it. What is asked about its files is a command (`commands.ts`), which names each by its whole path.
 import type { ContractAsks, IncomingOnlyEventsOf, NormalizeAsks } from '@apackdev/sdk/events';
 import type { HostLifecycleEvents } from '@apackdev/sdk/framework';
-import type { AppSettings } from '@apackdev/sdk/types';
+import type { AppSettings } from '@apackdev/sdk';
 import { services } from '@apackdev/sdk/services';
 import { settingsOf } from '#generated/settings.ts';
 import { state } from '#generated/state.ts';

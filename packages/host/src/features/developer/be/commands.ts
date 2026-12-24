@@ -1,6 +1,6 @@
 // What the Developer page's feature does when it is asked to.
 import { boundEars } from '@apackdev/sdk/ears';
-import type { EARS } from '@apackdev/sdk/types';
+import type { EARS } from '@apackdev/sdk';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import type { PackRegistry } from '../../../packs/registry.ts';
 import { HOST } from '../../../refs.ts';

@@ -1,4 +1,4 @@
-import type { AppEnvironment } from '@apackdev/sdk/env';
+import type { AppEnvironment } from '@apackdev/sdk/utils';
 import { findRunningApp, holdDatabaseWriteLock } from '@apackdev/host/database';
 
 /** Hold the app's storage lock across pack placement and its installation record update. */

@@ -8,7 +8,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
-import { READ_HELPER_NAMES, WRITE_HELPER_NAMES } from '@apackdev/sdk/database-console';
+import { READ_HELPER_NAMES, WRITE_HELPER_NAMES } from '@apackdev/sdk/services';
 import { population } from '@apackdev/sdk/testing';
 
 const PACKAGES = path.resolve(__dirname, '..', '..');

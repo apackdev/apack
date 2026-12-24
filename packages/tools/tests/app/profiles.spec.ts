@@ -14,7 +14,7 @@ import {
   renameProfile,
 } from '../../src/app/profiles';
 import type { CliDirs } from '../../src/app/pack-host';
-import { APP_ENVS, resolveAppEnvironment } from '@apackdev/sdk/env';
+import { APP_ENVS, resolveAppEnvironment } from '@apackdev/sdk/utils';
 import { askTarget } from '../../src/commands/drive';
 
 let tmp: string;

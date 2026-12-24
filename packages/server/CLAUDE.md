@@ -45,7 +45,7 @@ How the parts of the app talk, end to end, is the comment at the top of `package
 - **The order is checked in every order that things can arrive in** (`tests/transport/order.spec.ts`, over `@apackdev/orderings`): what one window asks and tells is handled as it was sent, and a window that follows a view is shown a write before it hears its answer or anything told because of it.
 - `encoder.ts` is JSON that carries `BigInt`s and circular structures. `safeJsonCodec` throws on a value it cannot encode, which refuses that one frame; `encodeJsonSafely` never throws ([value serialisation](../../docs/references/value-serialisation.md)).
 
-Packs reach these modules only through the bound `HostRuntime` (`@apackdev/sdk/events` and `@apackdev/sdk/logger` send, log and report errors over `transport.rootEvents`), not by import.
+Packs reach these modules only through the bound `HostRuntime` (`@apackdev/sdk/events` sends, logs and reports errors over `transport.rootEvents`), not by import.
 
 ## The app (`runtime/index.ts`)
 
@@ -89,7 +89,7 @@ Builds: `npm run dev` (root) runs `build:server:dev` → this package's `build:d
 
 ## Logging and redaction (`src/adapters/logging.ts`)
 
-Loggers and error reports are SDK code (`@apackdev/sdk/logger`): a bound `createLogger` redacts its entry and emits it as a log event on `rootEvents` (meta through a circular-safe copy, an `error` entry with a stack from `meta.error` or the call site); `reportError` without `step` emits a log event and a `SYSTEM_ERROR` to the `application` surface (redacted, with a user-safe message for `RepositoryError` NOT_FOUND). This file is the server's output of them:
+Loggers and error reports are SDK code (`@apackdev/sdk/events`): a bound `createLogger` redacts its entry and emits it as a log event on `rootEvents` (meta through a circular-safe copy, an `error` entry with a stack from `meta.error` or the call site); `reportError` without `step` emits a log event and a `SYSTEM_ERROR` to the `application` surface (redacted, with a user-safe message for `RepositoryError` NOT_FOUND). This file is the server's output of them:
 
 - `captureConsole()`, the first thing a start does and the last a stop undoes, turns `console.log/debug/info/warn/error` into log events (`log` maps to `info`): args are formatted with `util.formatWithOptions` (no colors) and redacted. It prints every log event on `rootEvents` once, with the console's own methods (`[source] message meta`; `info` through `console.log`), so nothing is printed twice (`log-capture.spec.ts`). It returns what undoes it.
 - The Developer page doesn't listen: it reads `app-events.log`, which `emitLog` writes, so it has the lines of the boot and of earlier runs too (`packages/host/src/features/developer/be/log-files.ts`).

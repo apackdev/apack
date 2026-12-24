@@ -1,6 +1,6 @@
 // apack db query | exec: code as the app's Developer page runs it, run on the data dir's database
 import * as fs from 'node:fs';
-import { runQueryCode, runTransactionCode } from '@apackdev/sdk/database-console';
+import { runQueryCode, runTransactionCode } from '@apackdev/sdk/services';
 import {
   ALLOW_RUNNING_APP_OPTION,
   ALLOW_RUNNING_APP_USAGE,

@@ -1,9 +1,8 @@
 // What a client tells the backend's systems: checked against the registered packs, logged by type and target, and put on the
 // root events, where the bus hears it.
 import { _rootEvents } from '@apackdev/sdk/runtime';
-import { createLogger } from '@apackdev/sdk/logger';
+import { createLogger, senderSuffix, type Message } from '@apackdev/sdk/events';
 import type { PackRegistry } from '../packs/registry.ts';
-import { senderSuffix, type Message } from '@apackdev/sdk/events';
 import { isAsked, toldAnAsk } from './routing.ts';
 
 const logger = createLogger('app-events');

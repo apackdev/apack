@@ -1,6 +1,6 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import type { AppEnvironment } from '@apackdev/sdk/env';
+import type { AppEnvironment } from '@apackdev/sdk/utils';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { PACK_LAYOUT, readInstalledPacks, readManifestFile } from '@apackdev/host/packs';
 

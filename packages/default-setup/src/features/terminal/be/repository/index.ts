@@ -2,7 +2,7 @@ import { create, write, query } from '#generated/ears.ts';
 
 import type { IdOf } from '@apackdev/sdk/define';
 
-import { createLogger } from '@apackdev/sdk/logger';
+import { createLogger } from '@apackdev/sdk/events';
 import type { Terminal } from '../../entities.ts';
 
 const logger = createLogger('code');

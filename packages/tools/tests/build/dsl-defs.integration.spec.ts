@@ -51,7 +51,7 @@ describe('bundleDslDefs', () => {
     write('src/local.ts', 'export interface Row { id: string }\n');
     write(
       'src/defs/console.ts',
-      ["export type { Row } from '../local.ts';", "export type { ArtifactItem } from '@apackdev/sdk/artifacts';"].join('\n'),
+      ["export type { Row } from '../local.ts';", "export type { ArtifactItem } from '@apackdev/sdk';"].join('\n'),
     );
 
     const { definitions, read } = await bundled();

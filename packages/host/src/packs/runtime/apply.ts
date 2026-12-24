@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as crypto from 'crypto';
-import { createLogger } from '@apackdev/sdk/logger';
+import { createLogger } from '@apackdev/sdk/events';
 import { boundEars } from '@apackdev/sdk/ears';
 import { PACK_LAYOUT, packContentFiles } from '../layout.ts';
 import { recordApplyOutcomes } from '../installed.ts';

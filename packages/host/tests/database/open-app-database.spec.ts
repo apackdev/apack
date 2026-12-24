@@ -8,13 +8,12 @@ import { entity, text } from '@apackdev/sdk/define';
 import { openDatabase } from '@elmdb/ears/database';
 import { _createTestEngine } from '@apackdev/sdk/testing';
 import { _bindEars, boundEars, untypedQuery } from '@apackdev/sdk/ears';
-import { _appDataPaths } from '@apackdev/sdk/utils';
+import { _appDataPaths, _appDirOf } from '@apackdev/sdk/utils';
 import { openAppDatabase } from '../../src/database/open.ts';
 import { findAppDataPaths } from '../../src/database/layout.ts';
 import { readInstalledSchema } from '../../src/database/schema.ts';
 import { testPack } from '@apackdev/host/testing';
 import { dataDirWithPacks, installed, packStoring, removeTempDirs, schemaContext, tempDir, untypedCreate, writeData } from './fixtures.ts';
-import { _appDirOf } from '@apackdev/sdk/env';
 
 /** Writes a manifest to a file of its own, as `--schema-from` may name one */
 function writeManifest(file: string, manifest: object): string {

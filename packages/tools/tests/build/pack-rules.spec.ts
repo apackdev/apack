@@ -50,7 +50,7 @@ describe('internal-package-imports', () => {
     const dir = pack({
       'src/system.ts': [
         "import { importCompiledContent, ensureDirectoryExists } from '@apackdev/sdk/utils';",
-        "import { buildTranscript as _buildTranscript } from '@apackdev/sdk/actions';",
+        "import { buildTranscript as _buildTranscript } from '@apackdev/sdk/utils/pure';",
         "import { _fmt } from './_helpers/format.ts';",
         '',
       ].join('\n'),

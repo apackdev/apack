@@ -152,3 +152,17 @@ export function scriptServices(sender: ActionSender): Readonly<Record<string, un
     ...packs.getRegisteredServices(),
   };
 }
+
+// Code run against the app's database, as its console runs it
+export {
+  engineCalls,
+  READ_HELPER_NAMES,
+  WRITE_HELPER_NAMES,
+  type ConsoleScope,
+  consoleEars,
+  installedEars,
+  runQueryCode,
+  runTransactionCode,
+} from '../database-console/index.ts';
+// Why a repository refuses
+export { RepositoryError, RepositoryErrorCode } from '../repositories/index.ts';

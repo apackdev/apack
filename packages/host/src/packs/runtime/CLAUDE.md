@@ -2,13 +2,13 @@
 
 What has the installed packs run: loading their code with the SDK bridged to it, starting and stopping them, reloading one that was rebuilt, and applying their content. Every function takes the registry it works on (`PackRegistry`, `../registry.ts`). The app's start calls it, and the host's feature `packs` (`features/packs/be/`), which is what anyone asks for all of this. Which packs there are, what they say of themselves, their installation and their layout are one level up, in `@apackdev/host/packs` ([the host's guide](../../../CLAUDE.md), Packs). That barrel, which the CLI imports, never imports this folder, and neither does `@apackdev/host/bus` (`tests/boundaries.spec.ts`).
 
-What only the server has, this reaches through the SDK's bound runtime: logging through `createLogger` (`@apackdev/sdk/logger`) and the app version through `getAppVersion()` (`@apackdev/sdk/env`). Unbound (the CLI), loggers write to the console. Modules here import each other and the rest of host by relative `.ts` path.
+What only the server has, this reaches through the SDK's bound runtime: logging through `createLogger` (`@apackdev/sdk/events`) and the app version through `getAppVersion()` (`@apackdev/sdk/utils`). Unbound (the CLI), loggers write to the console. Modules here import each other and the rest of host by relative `.ts` path.
 
 ## Architecture
 
 ### Install locations
 
-All paths come from `resolveAppEnvironment()` (`@apackdev/sdk/env`), under `userDataDir`:
+All paths come from `resolveAppEnvironment()` (`@apackdev/sdk/utils`), under `userDataDir`:
 
 | Path | Contents |
 |------|----------|

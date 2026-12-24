@@ -2,7 +2,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { ContentCompileContext } from '@apackdev/sdk/build';
+import type { ContentCompileContext } from '@apackdev/sdk/content';
 import { CONTENT_INDEX_FILE } from '@apackdev/sdk/content';
 import type { ContentFormat } from '@apackdev/sdk/define';
 import { compileContent, type ContentToCompile } from '../../src/pack-build/content-compiler.ts';

@@ -10,7 +10,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { _appDirOf } from '@apackdev/sdk/env';
+import { _appDirOf } from '@apackdev/sdk/utils';
 import { resetTestData } from '@apackdev/sdk/testing';
 import { runnablePack, writeBuild } from '../../../src/testing/builds.ts';
 import { registry } from './test-host.ts';

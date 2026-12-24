@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createApp, defineComponent, h, nextTick, readonly, shallowRef, type App } from 'vue';
-import type { SettingsSnapshot, SettingsWriteResult } from '@apackdev/sdk/types';
+import type { SettingsSnapshot, SettingsWriteResult } from '@apackdev/sdk';
 import type { JsonDefaults } from '@/views/settings/schema';
 
 const { replaceAll, monaco } = vi.hoisted(() => ({

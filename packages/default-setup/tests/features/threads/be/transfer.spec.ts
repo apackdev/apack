@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { beforeEach, expect, it, onTestFinished } from 'vitest';
-import { resolveAppEnvironment } from '@apackdev/sdk/env';
+import { resolveAppEnvironment } from '@apackdev/sdk/utils';
 import type { IdOf } from '@apackdev/sdk/define';
 import { transact, write } from '#generated/ears.ts';
 import { startApp } from '@apackdev/tools/testing/harness';

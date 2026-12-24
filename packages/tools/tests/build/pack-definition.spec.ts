@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import { createRequire } from 'node:module';
 import * as path from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import type { ContentCompileContext } from '@apackdev/sdk/build';
+import type { ContentCompileContext } from '@apackdev/sdk/content';
 import type { ContentFormat } from '@apackdev/sdk/define';
 import { packFixture } from '@apackdev/sdk/testing/pack-fixture';
 import { packagesBuiltOrRefuse, REPO_ROOT } from '@apackdev/host/build/packages-built';

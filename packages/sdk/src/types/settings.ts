@@ -33,7 +33,7 @@ type SettingsValue<T, P extends readonly string[]> = P extends readonly [infer K
   : never;
 
 /** The store validates every write; reset removes overrides so current defaults apply. */
-export interface ReadonlySettingsHandle<T> {
+interface ReadonlySettingsHandle<T> {
   get(): T;
   /** Observes this target's effective value; returns the unsubscribe function. */
   onChange(listener: (value: T) => void): () => void;

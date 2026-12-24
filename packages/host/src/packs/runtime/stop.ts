@@ -1,6 +1,6 @@
 // The packs' end, which the app's stop and an app reset (services.appData.reset()) wait for before the data goes
 import type { PackLifecycleHooks } from '@apackdev/sdk/framework';
-import { createLogger } from '@apackdev/sdk/logger';
+import { createLogger } from '@apackdev/sdk/events';
 import { answerWhileWorking, processWork } from '@apackdev/sdk/progress';
 
 const logger = createLogger('host-runtime');

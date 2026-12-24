@@ -1,12 +1,6 @@
 // What a window asks the app's settings to do, and what it follows of them. A leaf both halves of the feature read.
 import type { BackupSummary, RestoredBackup } from '@apackdev/sdk/services';
-import type {
-  SettingsRecovery,
-  SettingsRecoveryRequest,
-  SettingsSnapshot,
-  SettingsTarget,
-  SettingsWriteCondition,
-} from '@apackdev/sdk/types';
+import type { SettingsRecovery, SettingsRecoveryRequest, SettingsSnapshot, SettingsTarget, SettingsWriteCondition } from '@apackdev/sdk';
 import type { HostFeature } from '../commands.ts';
 
 /** `follow('host/settings', 'snapshot')`: the settings as they apply, or, while the stored ones are invalid, what is wrong with them */

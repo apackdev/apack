@@ -19,9 +19,8 @@ import {
   type System,
   type Transact,
 } from '@apackdev/state';
-import { _serveClient, type Message } from '@apackdev/sdk/events';
+import { _serveClient, type Message, reportError } from '@apackdev/sdk/events';
 import { isState, type PackSystemLogic } from '@apackdev/sdk/framework';
-import { reportError } from '@apackdev/sdk/logger';
 import { _registerEnforcedWriteUnitReader } from '@apackdev/sdk/ears';
 import type { PackRegistry } from '../packs/registry.ts';
 import { HOST } from '../refs.ts';

@@ -1,5 +1,5 @@
 import type { SettingsPort } from '@apackdev/sdk/fe';
-import type { AppSettings } from '@apackdev/sdk/types';
+import type { AppSettings } from '@apackdev/sdk';
 
 type Appearance = AppSettings['appearance'];
 

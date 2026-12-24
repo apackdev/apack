@@ -35,8 +35,8 @@ vi.mock('@elmdb/ears/database', async (importOriginal) => {
   };
 });
 
-vi.mock('@apackdev/sdk/logger', async (importOriginal) => {
-  const real = await importOriginal<typeof import('@apackdev/sdk/logger')>();
+vi.mock('@apackdev/sdk/events', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@apackdev/sdk/events')>();
   return {
     ...real,
     createLogger: (source?: string, options?: Parameters<typeof real.createLogger>[1]) =>

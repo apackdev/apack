@@ -1,8 +1,8 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { createLogger } from '@apackdev/sdk/logger';
+import { createLogger } from '@apackdev/sdk/events';
 import { boundEars } from '@apackdev/sdk/ears';
-import { resolveAppEnvironment } from '@apackdev/sdk/env';
+import { resolveAppEnvironment } from '@apackdev/sdk/utils';
 import type { PackLifecycleHooks } from '@apackdev/sdk/framework';
 import type { BackendBus } from '../../bus/bus.ts';
 import type { LoadedPack, PackRegistry } from '../registry.ts';

@@ -5,7 +5,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { secretsStore } from '@apackdev/host/secrets';
 import type { Message } from '@apackdev/sdk/events';
-import { createLogger, reportError } from '@apackdev/sdk/logger';
+import { createLogger, reportError } from '@apackdev/sdk/events';
 import { _getSecretsFilePath } from '@apackdev/sdk/utils';
 import type { EARS } from '@elmdb/ears';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';

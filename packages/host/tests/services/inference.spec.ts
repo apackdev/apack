@@ -16,7 +16,7 @@ import {
   PROVIDER_BASE_URLS,
   type ModelKind,
   type ProviderName,
-} from '@apackdev/sdk/models';
+} from '@apackdev/sdk/utils/pure';
 import { _createInferenceService, type InferenceService } from '@apackdev/sdk/services';
 
 // The app's store, on a temporary file with keys in memory

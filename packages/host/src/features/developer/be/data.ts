@@ -1,7 +1,7 @@
 // What the Data page reads of the database. Each is a view: it runs again after a commit that changes what it read, so none
 // walks more than it shows, and a filter stops at a bound it names.
 import { boundEars } from '@apackdev/sdk/ears';
-import type { EARS } from '@apackdev/sdk/types';
+import type { EARS } from '@apackdev/sdk';
 import { cellOf, type DataCatalog, type DataRow, type DataRows, type LinkedRow, type RowsRequest } from '../data.ts';
 import { parseFilter, passesFilter, type TextFilter } from '../filter.ts';
 

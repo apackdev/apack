@@ -3,7 +3,7 @@
 // user-private local tool socket. A tool with a wrong token, or one that speaks something else, is refused without
 // taking the API down.
 import * as net from 'node:net';
-import { resolveAppEnvironment } from '@apackdev/sdk/env';
+import { resolveAppEnvironment } from '@apackdev/sdk/utils';
 import { connectToolClient } from '@apackdev/host/transport/tool-client';
 import { readApiRuntimeFile } from '@apackdev/host/transport/tool-socket';
 import { test, expect } from '@apackdev/tools/testing';

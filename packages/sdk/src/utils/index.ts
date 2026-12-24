@@ -38,3 +38,20 @@ export type {
   ApplyRecord,
   ContentApplier,
 } from './apply.ts';
+
+// Which app this is, and where its data lives
+export {
+  APP_ENVS,
+  type AppEnv,
+  type AppChannel,
+  type AppEnvironment,
+  parseAppEnv,
+  appDataDirFor,
+  _appDirOf,
+  resolveAppEnvironment,
+  _inferElectronAppEnv,
+  getAppVersion,
+  APP_PROCESS_ENV_VARS,
+  type AppProcessEnv,
+  withoutAppProcessEnv,
+} from '../env/index.ts';

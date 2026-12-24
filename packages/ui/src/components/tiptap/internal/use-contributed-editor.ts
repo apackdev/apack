@@ -3,7 +3,7 @@ import type { JSONContent } from '@tiptap/core';
 import { Selection } from '@tiptap/pm/state';
 import { nextTick, onBeforeUnmount, onMounted, shallowRef } from 'vue';
 import { textEditorExtensionsRegistry, type TextEditorExtensionsBinding } from '@apackdev/sdk/fe';
-import { createLogger } from '@apackdev/sdk/logger';
+import { createLogger } from '@apackdev/sdk/events';
 
 interface SavedDocument {
   document: JSONContent;

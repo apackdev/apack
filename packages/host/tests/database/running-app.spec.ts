@@ -6,7 +6,7 @@ import * as path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { appLockFile, findRunningApp, publishRunningApp } from '../../src/database/running.ts';
 import { removeTempDirs, tempDir } from './fixtures.ts';
-import { _appDirOf } from '@apackdev/sdk/env';
+import { _appDirOf } from '@apackdev/sdk/utils';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 
 afterEach(removeTempDirs);

@@ -2,7 +2,7 @@
 // window is connected; the code of its surfaces comes after it, and goes with the build it is from.
 import type { CatalogPack, SurfaceManifest } from '@apackdev/sdk/framework';
 import type { Surface } from '@apackdev/sdk/fe';
-import { HOST_PACK_ID, resolveName, type FeatureRef } from '@apackdev/sdk/ids';
+import { HOST_PACK_ID, resolveName, type FeatureRef } from '@apackdev/sdk/define';
 import type { LoadedPackEntry } from '../packs/layout-types.ts';
 import type { SurfaceFrontendBinding } from './pack-store.ts';
 

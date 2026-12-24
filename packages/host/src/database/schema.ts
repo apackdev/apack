@@ -2,9 +2,9 @@
 // tool opening the data dir's database needs to read and write it as the app does
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import type { AppEnvironment } from '@apackdev/sdk/env';
+import type { AppEnvironment } from '@apackdev/sdk/utils';
 import { _packEARS, type PackManifest } from '@apackdev/sdk/framework';
-import { _withSdkIndexes } from '@apackdev/sdk/types';
+import { _withSdkIndexes } from '@apackdev/sdk';
 import type { EngineSchema, RankDeclaration, RelationRules, RowRules } from '@elmdb/ears';
 import { installedPackCatalog } from '../packs/catalog.ts';
 import { claimProblems } from '../packs/claims.ts';

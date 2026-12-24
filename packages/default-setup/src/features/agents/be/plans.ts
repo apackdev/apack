@@ -1,5 +1,5 @@
 // A plan an agent made, kept as an artifact of its thread: a draft until the user has answered it.
-import { createLogger } from '@apackdev/sdk/logger';
+import { createLogger } from '@apackdev/sdk/events';
 import { untypedWrite } from '@apackdev/sdk/ears';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { transact } from '#generated/ears.ts';

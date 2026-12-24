@@ -86,7 +86,7 @@ export default { ...base, test: { ...base.test, isolate: false, fileParallelism:
     const root = testedPack(`
 import { expect, it } from 'vitest';
 import { takeSystemErrors } from '@apackdev/tools/testing/harness';
-import { reportError } from '@apackdev/sdk/logger';
+import { reportError } from '@apackdev/sdk/events';
 const lose = () => reportError({ error: new Error('lost memo'), source: 'memos' });
 it('leaves it', lose);
 it('takes it', () => {

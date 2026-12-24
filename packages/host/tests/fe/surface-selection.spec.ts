@@ -2,7 +2,7 @@
 import { state } from '@apackdev/state';
 import { testPack } from '@apackdev/host/testing';
 import type { CatalogPack } from '@apackdev/sdk/framework';
-import type { FeatureRef } from '@apackdev/sdk/ids';
+import type { FeatureRef } from '@apackdev/sdk/define';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   declaredSurfaces,

@@ -4,10 +4,9 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { testPack } from '@apackdev/host/testing';
-import { blockRegistry } from '@apackdev/sdk/blocks';
+import { blockRegistry, getDesignated, hasDesignation } from '@apackdev/sdk';
 import { CONTENT_INDEX_FILE } from '@apackdev/sdk/content';
 import { choice, defineAction, defineFlow, defineStep, entity, object, relation, text, type AnyFeature } from '@apackdev/sdk/define';
-import { getDesignated, hasDesignation } from '@apackdev/sdk/designations';
 import {
   getFlowEvents,
   getSettingsCatalog,

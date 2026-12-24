@@ -1,7 +1,7 @@
 // What is said in a thread. A message is a row the thread links to, and the order of those links is the order it is said in;
 // a message that waits for its turn stands last. What it says is put together of that row and those below it (`blocks.ts`,
 // `message-text.ts`), so a message is read here and never picked from its row, whose text may lack its end.
-import { RepositoryError, RepositoryErrorCode } from '@apackdev/sdk/repositories';
+import { RepositoryError, RepositoryErrorCode } from '@apackdev/sdk/services';
 import type { IdOf } from '@apackdev/sdk/define';
 import { create, query, write } from '#generated/ears.ts';
 import type { Message } from '../../entities.ts';

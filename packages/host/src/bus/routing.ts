@@ -3,9 +3,8 @@
 // What nothing takes is reported, each distinct one once. It keeps no line and starts nothing: the bus says which
 // systems run and when a message is handled.
 import type { Port } from '@apackdev/state';
-import { _serveClient, senderSuffix, SURFACE_EVENT_TYPES, type Message } from '@apackdev/sdk/events';
+import { _serveClient, senderSuffix, SURFACE_EVENT_TYPES, type Message, reportError } from '@apackdev/sdk/events';
 import { SYSTEM_EVENT_TYPES } from '@apackdev/sdk/framework';
-import { reportError } from '@apackdev/sdk/logger';
 import { isPlainObject } from '@apackdev/sdk/utils/pure';
 import type { PackRegistry } from '../packs/registry.ts';
 import { HOST } from '../refs.ts';

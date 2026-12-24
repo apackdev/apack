@@ -1,7 +1,6 @@
 // Changes the user's API keys when a window asks for it.
 import type { CommandScope } from '@apackdev/sdk/framework';
-import { providerLabels } from '@apackdev/sdk/models';
-import { errorMessage } from '@apackdev/sdk/utils/pure';
+import { providerLabels, errorMessage } from '@apackdev/sdk/utils/pure';
 import { secretsStore } from '../../../secrets/index.ts';
 import type { CommandsFor } from '../../commands.ts';
 import type { SecretsAsks } from '../asks.ts';

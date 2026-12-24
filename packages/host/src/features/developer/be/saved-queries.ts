@@ -1,6 +1,6 @@
 // The queries and transactions the user kept from the console, a row each.
 import { boundEars } from '@apackdev/sdk/ears';
-import type { EARS } from '@apackdev/sdk/types';
+import type { EARS } from '@apackdev/sdk';
 import type { SavedQuery } from '../data.ts';
 
 export const SAVED_QUERY_ENTITY = 'SavedQuery';

@@ -4,7 +4,7 @@ import { testPack } from '@apackdev/host/testing';
 import { describe, expect, it } from 'vitest';
 import { state } from '@apackdev/state';
 import { testRootEvents } from '@apackdev/sdk/testing';
-import type { LogEvent } from '@apackdev/sdk/logger';
+import type { LogEvent } from '@apackdev/sdk/events';
 import '../packs/runtime/test-host.ts';
 import { receiveClientEvent, UnknownClientEventError } from '../../src/bus/client-events.ts';
 import { hostPack } from '../../src/features/registration.ts';

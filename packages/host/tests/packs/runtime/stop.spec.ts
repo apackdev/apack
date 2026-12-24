@@ -1,6 +1,6 @@
 // The packs' end: each is told at once, those that answer with a promise are waited for, and one that fails holds up no other
 import './test-host.ts';
-import { onLog } from '@apackdev/sdk/logger';
+import { onLog } from '@apackdev/sdk/events';
 import { expect, it, onTestFinished } from 'vitest';
 import { shutDownPacks } from '../../../src/packs/runtime/stop.ts';
 

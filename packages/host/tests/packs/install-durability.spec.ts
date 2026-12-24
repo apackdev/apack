@@ -177,7 +177,7 @@ const { testPack } = await import('@apackdev/host/testing');
 const { writeBuild } = await import('../../src/testing/builds.ts');
 const { installPackFromLocal, uninstallPack } = await import('../../src/packs/installer.ts');
 const { readInstalledPacks, savePackEnabled } = await import('../../src/packs/installed.ts');
-const { _appDirOf, resolveAppEnvironment } = await import('@apackdev/sdk/env');
+const { _appDirOf, resolveAppEnvironment } = await import('@apackdev/sdk/utils');
 
 let root: string;
 const env = { APACK_ENV: process.env.APACK_ENV, APACK_USER_DATA_DIR: process.env.APACK_USER_DATA_DIR };

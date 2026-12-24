@@ -1,5 +1,5 @@
 import type { PackManifest } from '@apackdev/sdk/framework';
-import { HOST_PACK_ID } from '@apackdev/sdk/ids';
+import { HOST_PACK_ID } from '@apackdev/sdk/define';
 
 /**
  * What the app says of its own features, as a pack's build says it of a pack's. It is data, which the backend registers

@@ -1,7 +1,7 @@
 // A message's blocks. Each is a row, and what grows in one while an agent works is rows below it: the next characters of its
 // text, and the uses of a tool. So a write costs what is written, however long the block has got. Once it has stopped growing
 // it is one row again.
-import { RepositoryError, RepositoryErrorCode } from '@apackdev/sdk/repositories';
+import { RepositoryError, RepositoryErrorCode } from '@apackdev/sdk/services';
 import type { IdOf } from '@apackdev/sdk/define';
 import { create, query, write } from '#generated/ears.ts';
 import type { BlockConfig, StoredBlock, ToolActivityEntry } from '../types.ts';

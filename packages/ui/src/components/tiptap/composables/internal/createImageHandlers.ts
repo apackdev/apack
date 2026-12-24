@@ -1,6 +1,6 @@
 import type { Editor } from '@tiptap/vue-3';
 import type { EditorView } from '@tiptap/pm/view';
-import { createLogger } from '@apackdev/sdk/logger';
+import { createLogger } from '@apackdev/sdk/events';
 import { addUploadPlaceholder, removeUploadPlaceholder } from '../../extensions/internal/image-upload-placeholder.ts';
 
 const logger = createLogger('tiptap-image-upload');

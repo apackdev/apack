@@ -2,7 +2,7 @@ import type { ContentItem } from '../content/item-types.ts';
 import type { ContentFormat } from '../define/pack.ts';
 
 /** Where a field's value comes from in a markdown item */
-export type ContentFieldSource = 'body' | 'filename' | 'path' | `frontmatter.${string}`;
+type ContentFieldSource = 'body' | 'filename' | 'path' | `frontmatter.${string}`;
 
 /** What one field holds of a Markdown file or folder */
 export interface ContentFieldSpec {

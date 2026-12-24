@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { state } from '@apackdev/state';
 import { testPack } from '@apackdev/host/testing';
-import { resolveName } from '@apackdev/sdk/ids';
+import { resolveName } from '@apackdev/sdk/define';
 import type { CatalogPack } from '@apackdev/sdk/framework';
 import { createFePackRegistry } from '../../../../src/fe/pack-store.ts';
 import { declaredSurfaces } from '../../../../src/fe/surface-selection.ts';

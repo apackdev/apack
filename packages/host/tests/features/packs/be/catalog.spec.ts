@@ -1,7 +1,7 @@
 // What a window is built from, and what it is sent for its editors alone.
 import * as path from 'node:path';
 import { testPack } from '@apackdev/host/testing';
-import { resolveAppEnvironment } from '@apackdev/sdk/env';
+import { resolveAppEnvironment } from '@apackdev/sdk/utils';
 import { expect, it } from 'vitest';
 import type { PackCatalogUpdate } from '../../../../src/features/packs/asks.ts';
 import { createPacks } from '../../../../src/features/packs/be/index.ts';

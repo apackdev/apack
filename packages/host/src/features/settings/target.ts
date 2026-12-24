@@ -1,7 +1,7 @@
 // Whose settings a target names: the app's, a pack group's or a feature's.
 import type { SettingsCatalog, SettingsDefinition } from '@apackdev/sdk/framework';
-import type { SettingsTarget } from '@apackdev/sdk/types';
-import { splitRef, PACK_ID_PATTERN, FEATURE_ID_PATTERN } from '@apackdev/sdk/ids';
+import type { SettingsTarget } from '@apackdev/sdk';
+import { splitRef, PACK_ID_PATTERN, FEATURE_ID_PATTERN } from '@apackdev/sdk/define';
 import { hasOwn, isPlainObject } from '@apackdev/sdk/utils/pure';
 import { SettingsRefusedError } from './document.ts';
 

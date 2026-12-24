@@ -10,7 +10,7 @@ import { Node, type Editor } from '@tiptap/core';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import type { MarkdownSerializerState } from 'prosemirror-markdown';
 import { EditorContent, NodeViewWrapper, VueNodeViewRenderer, nodeViewProps } from '@tiptap/vue-3';
-import { createLogger } from '@apackdev/sdk/logger';
+import { createLogger } from '@apackdev/sdk/events';
 import { createExtensions, conversationMessageNodeName } from './extensions.ts';
 import { createViewerClickHandler } from './composables/internal/createEditorClickHandler.ts';
 import { useContributedEditor } from './internal/use-contributed-editor.ts';

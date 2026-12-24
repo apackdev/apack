@@ -2,7 +2,7 @@
 // button does what its command does. For a spec in jsdom, which imports this before anything of the backend's.
 import '../setup.ts';
 import { pageSurface } from '@apackdev/sdk/fe';
-import { resolveName } from '@apackdev/sdk/ids';
+import { resolveName } from '@apackdev/sdk/define';
 import { byRole, fakePrompts, mount, settle } from '@apackdev/sdk/testing/fe';
 import { startApp, startShell } from '@apackdev/tools/testing/harness';
 import { vi } from 'vitest';

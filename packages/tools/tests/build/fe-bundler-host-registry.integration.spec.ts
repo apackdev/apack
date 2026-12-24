@@ -45,8 +45,8 @@ const outputExternals = async (packDir: string) => (await Promise.all(outputs(pa
 describe('bundlePackFE host binding guard', () => {
   it('fails when pack FE code inlines an SDK module that needs the host binding', async () => {
     const { bundle } = makePack(
-      // onLog needs the bound app (createLogger alone doesn't: unbound, it writes to the console)
-      `import { onLog } from '@apackdev/sdk/logger';\nexport const subscribe = onLog;\n`,
+      // Each of the services is the bound app's
+      `import { services } from '@apackdev/sdk/services';\nexport const run = () => services.inference;\n`,
     );
 
     const failure = await bundle().then(
@@ -54,7 +54,7 @@ describe('bundlePackFE host binding guard', () => {
       (error: Error) => error.message,
     );
     expect(failure).toContain('No host is bound');
-    expect(failure).toContain('Import chain: src/entry.ts → @apackdev/sdk/logger');
+    expect(failure).toContain('Import chain: src/entry.ts → @apackdev/sdk/services');
   });
 
   it("uses the host's @apackdev/ui instead of bundling it", async () => {

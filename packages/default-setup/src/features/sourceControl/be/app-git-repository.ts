@@ -5,7 +5,7 @@
 import * as path from 'path';
 import { createHash } from 'node:crypto';
 import { realpath } from 'node:fs/promises';
-import { createLogger, setDebugEnabled } from '@apackdev/sdk/logger';
+import { createLogger, setDebugEnabled } from '@apackdev/sdk/events';
 import { execFileWhileWorking, processWork, watchWork } from '@apackdev/sdk/progress';
 import { GitError, GitRepository, GitWatcherService, type GitErrorCode, type GitProgress, type RepositoryTies } from '@apackdev/git';
 import { packDataDir } from '@apackdev/sdk/utils';

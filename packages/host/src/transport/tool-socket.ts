@@ -11,7 +11,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { writePrivateRuntimeFile } from '../private-file.ts';
 import { recordIsStale } from '../process-liveness.ts';
-import type { AppEnv } from '@apackdev/sdk/env';
+import type { AppEnv } from '@apackdev/sdk/utils';
 
 const API_RUNTIME_FILE_NAME = 'api-runtime.json';
 
