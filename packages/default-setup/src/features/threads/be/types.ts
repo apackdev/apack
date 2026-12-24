@@ -302,7 +302,7 @@ export interface StreamedText {
 
 /** What the threads system sends every window. What it stores they read by its views */
 export type OutgoingThreadsEvents =
-  /** Opens a thread in the chat: one a flow opened or started, or one another window asked for */
+  /** Shows a thread in the chat that nobody asked for in a window: one that a flow opened or started */
   { type: 'SHOW_THREAD'; threadId: IdOf } | ({ type: 'MESSAGE_TEXT_APPENDED' } & StreamedText);
 
 export interface ThreadsContext {}

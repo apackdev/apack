@@ -146,7 +146,7 @@ describe('a slash command', () => {
     });
   });
 
-  it('shows the thread it goes on in to the window it was typed in alone', async () => {
+  it('opens the thread it goes on in, in the window it was typed in alone', async () => {
     const app = await openApp();
     const one = chatWith(work, claude.provider);
     one.say('say hello');
@@ -156,7 +156,9 @@ describe('a slash command', () => {
     await app.asked('slash', { threadId: one.thread, name: 'fork', text: '' });
     await settles(() => expect(one.shown().at(-1)).toMatch(/^assistant: Goes on in/));
     stopListening();
-    expect(sent.filter(({ event }) => event.type === 'SHOW_THREAD')).toMatchObject([{ client: window.client }]);
+    expect(sent.filter(({ event }) => ['OPEN_THREAD_CHAT', 'SHOW_THREAD'].includes(event.type))).toMatchObject([
+      { client: window.client, event: { type: 'OPEN_THREAD_CHAT' } },
+    ]);
   });
 });
 

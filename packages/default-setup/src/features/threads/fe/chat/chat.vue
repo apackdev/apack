@@ -157,6 +157,20 @@ function choose(choice: Pick<Where, 'agent' | 'plan'>) {
   if (thread.value.id) void actions.choose(thread.value.id, choice);
 }
 
+// A thread the user opens is written in at once. One that is shown to them leaves the keys where they are, in another text maybe
+watch(
+  () => thread.value.id,
+  async () => {
+    const by = chat.value?.data.openedBy;
+    if (by === 'closing') {
+      // A tab that is closed by a key gives them to the one beside it, once it is gone. Closed by the pointer, nothing has them
+      await new Promise(requestAnimationFrame);
+      if (document.activeElement !== document.body) return;
+    } else if (by !== 'user') return;
+    composer.value?.focus();
+  },
+);
+
 // ─── What the user says ─────────────────────────────────────────────
 const saying = useSaying(
   () => thread.value.id,

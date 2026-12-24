@@ -170,12 +170,12 @@ it('has looked at a thread as it is opened, and again as it is left for another,
     expect(ctx.told()).toEqual([{ type: 'VIEW_THREAD', threadId: 'Thread-t1' }]);
     ctx.send({ type: 'OPEN_THREAD_CHAT', threadId: 'Thread-t2' });
     expect(ctx.told()).toEqual([{ type: 'VIEW_THREAD', threadId: 'Thread-t2', left: 'Thread-t1' }]);
-    ctx.sendChat({ type: 'OPEN_CHAT', threadId: 'Thread-t2' });
+    ctx.sendChat({ type: 'OPEN_CHAT', threadId: 'Thread-t2', by: 'user' });
     expect(ctx.told(), 'it was open').toEqual([{ type: 'VIEW_THREAD', threadId: 'Thread-t2' }]);
     ctx.sendChat({ type: 'START_CHAT' });
     ctx.sendChat({ type: 'START_CHAT' });
     expect(ctx.told(), 'none was open the second time').toEqual([{ type: 'VIEW_THREAD', threadId: 'Thread-t2' }]);
-    ctx.sendChat({ type: 'OPEN_CHAT', threadId: 'Thread-t1' });
+    ctx.sendChat({ type: 'OPEN_CHAT', threadId: 'Thread-t1', by: 'user' });
     ctx.told();
     ctx.sendChat({ type: 'CLOSE_CHAT', threadId: 'Thread-t2' });
     expect(ctx.told(), 'another one is open').toEqual([]);
