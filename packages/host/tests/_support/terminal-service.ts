@@ -7,17 +7,21 @@ import { ClockController } from '@apackdev/clock';
 import { afterAll, afterEach } from 'vitest';
 import type { TerminalEvent, TerminalListeners } from '@apackdev/sdk/services';
 import { settles } from '@apackdev/sdk/testing/waiting';
-import { createTerminalService, findBrokerBinary, type TerminalServiceOptions } from '../../src/services/terminal.ts';
+import { createTerminalService, findBrokerBinary, socketPath, type TerminalServiceOptions } from '../../src/services/terminal.ts';
 
 /** Whether there is a broker to run, and a shell to run on it. Windows has a broker, and none of the programs used here */
 export const RUNS_SHELLS = findBrokerBinary() !== undefined && process.platform !== 'win32';
 
-/** A data folder of the calling file's own, which the broker's address and key come from */
+/** A data folder of the calling file's own, which the broker's address and key come from, and which goes with the file */
 export function ownDataFolder(): string {
   const folder = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'terminal-')));
   process.env.APACK_ENV = 'test';
   process.env.APACK_USER_DATA_DIR = folder;
-  afterAll(() => fs.rmSync(folder, { recursive: true, force: true }));
+  afterAll(() => {
+    // On Windows a broker's address is a pipe, and in no folder
+    if (process.platform !== 'win32') fs.rmSync(path.dirname(socketPath()), { recursive: true, force: true });
+    fs.rmSync(folder, { recursive: true, force: true });
+  });
   return folder;
 }
 
