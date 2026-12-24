@@ -91,7 +91,9 @@ const checksIfSeen = (check: Check, byWindow: boolean, now: Now): Step =>
 const settings = () => settingsOf('sourceControl').get();
 
 /** Off unless the setting asks for it, whatever the build: a status runs for most file events */
-const logCommandsAsSet = () => setDebugEnabled(GIT_COMMAND_LOG, settings().logGitCommands);
+function logCommandsAsSet(): void {
+  setDebugEnabled(GIT_COMMAND_LOG, settings().logGitCommands);
+}
 
 const fetchAsSet = (repository: AppGitRepository) =>
   repository.setFetchConfig(settings().autoFetchRemote, settings().autoFetchIntervalSeconds);
@@ -136,7 +138,7 @@ export const sourceControlSystem: SystemOf<Contract, SourceControlShape> = state
         // Writes that arrive together are checked as one, once they have
         written: single({
           after: 150,
-          expired: (now) => checks({ afterWrite: true, everything: true, mayWriteIndex: false }, now),
+          expired: ({ data, snapshot }) => checks({ afterWrite: true, everything: true, mayWriteIndex: false }, { data, snapshot }),
         }),
       }),
       calls: ({ single, many }) => ({
@@ -160,7 +162,7 @@ export const sourceControlSystem: SystemOf<Contract, SourceControlShape> = state
             // What a fetch brought is one thing to check for. That fetching has stopped, or started again, is another
             return hasFetched || repository.isAutoFetchSuspended !== wasSuspended;
           },
-          done: (outcome, now) => (outcome.ok && outcome.value ? checksIfSeen(HINT, false, now) : undefined),
+          done: (outcome, { data, snapshot }) => (outcome.ok && outcome.value ? checksIfSeen(HINT, false, { data, snapshot }) : undefined),
         }),
         // Fetched or not, the windows are shown the repository as after a write here, one of theirs having asked for it
         fetch: single({
@@ -176,18 +178,18 @@ export const sourceControlSystem: SystemOf<Contract, SourceControlShape> = state
       on: {
         FOLDER_SHOWN: ({ directory }, { data }) => (directory === data.directory ? undefined : shows(directory)),
         CHECK: ({ byWindow }, { data: { directory }, call, raise }) => {
-          if (!isCurrent(directory)) return raise({ type: 'OUTDATED' });
-          call('checkWatches', { directory, byWindow });
+          if (isCurrent(directory)) call('checkWatches', { directory, byWindow });
+          else raise({ type: 'OUTDATED' });
         },
         WRITTEN: ({ directory }, { data, arm }) => {
           if (directory === data.directory) arm('written');
         },
-        STATUS_ASKED: ({ directory }, now) => {
-          if (directory !== now.data.directory) return;
+        STATUS_ASKED: ({ directory }, { data, snapshot }) => {
+          if (directory !== data.directory) return;
           if (!isCurrent(directory)) return shows(directory);
-          const { owed } = now.data;
+          const { owed } = data;
           // What was put off is checked now, for the windows that did not ask as well as the one that did
-          return owed ? checks({ ...owed }, now, { unasked: false, owed: null }) : { data: { unasked: false } };
+          return owed ? checks({ ...owed }, { data, snapshot }, { unasked: false, owed: null }) : { data: { unasked: false } };
         },
         FETCH_IF_DUE: ({ directory }, { data, call }) => {
           if (directory === data.directory) call('fetchIfDue', directory);
@@ -198,7 +200,10 @@ export const sourceControlSystem: SystemOf<Contract, SourceControlShape> = state
         FEATURE_SETTINGS_UPDATED: (_event, { data, snapshot, call, raise }) => {
           logCommandsAsSet();
           const repository = repositoryOf(data.directory);
-          if (!repository || !isCurrent(data.directory)) return raise({ type: 'OUTDATED' });
+          if (!repository || !isCurrent(data.directory)) {
+            raise({ type: 'OUTDATED' });
+            return;
+          }
           const wasSuspended = repository.isAutoFetchSuspended;
           fetchAsSet(repository);
           if (!wasSuspended || repository.isAutoFetchSuspended) return;
@@ -209,7 +214,7 @@ export const sourceControlSystem: SystemOf<Contract, SourceControlShape> = state
         },
       },
       internal: {
-        NOTED: (_event, now) => checksIfSeen(HINT, false, now),
+        NOTED: (_event, { data, snapshot }) => checksIfSeen(HINT, false, { data, snapshot }),
         FETCH_DUE: (_event, { data, call }) => {
           call('fetchIfDue', data.directory);
         },
