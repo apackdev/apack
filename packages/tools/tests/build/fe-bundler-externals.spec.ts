@@ -75,15 +75,21 @@ it('leaves bare only specifiers the host publishes a module for', async () => {
 });
 
 // build.bundleUi is the opt-out, and it opts out of @apackdev/ui alone: a pack carrying its own UI kit still has
-// to share ProseMirror and tiptap's Vue menus, which is where "two ProseMirror instances" actually comes from.
+// to share ProseMirror and tiptap's Vue menus, which is where "two ProseMirror instances" actually comes from, and
+// reka-ui, two of which fight for the focus once a dialog of the window's stands over one of the pack's.
 it('inlines @apackdev/ui with build.bundleUi, and still shares what @apackdev/ui depends on', async () => {
   const externals = await buildFE(
-    ["export { useDebounce } from '@apackdev/ui/composables/useDebounce';", "export { EditorState } from '@tiptap/pm/state';"].join('\n'),
+    [
+      "export { useDebounce } from '@apackdev/ui/composables/useDebounce';",
+      "export { default as Dialog } from '@apackdev/ui/design/Dialog';",
+      "export { EditorState } from '@tiptap/pm/state';",
+    ].join('\n'),
     { bundleUi: true },
   );
 
-  expect(externals).not.toContain('@apackdev/ui/composables/useDebounce');
+  expect(externals.filter((specifier) => specifier.startsWith('@apackdev/ui'))).toEqual([]);
   expect(externals).toContain('@tiptap/pm/state');
+  expect(externals).toContain('reka-ui');
 });
 
 // Monaco is four megabytes that a window loads once an editor opens. A frontend that imports it loads it with the window.
