@@ -64,14 +64,14 @@ describe('what a property is asked for with', () => {
     const schema = {
       type: 'string',
       'enum': ['osc8', 'all-links', 'off'],
-      'x-labels': { osc8: 'Declared links only' },
+      'x-labels': { osc8: 'Links set by programs' },
       'x-control': 'segmented',
     };
     expect(fieldOf(schema)).toMatchObject({
       kind: 'choice',
       isSegmented: true,
       choices: [
-        { value: 'osc8', label: 'Declared links only' },
+        { value: 'osc8', label: 'Links set by programs' },
         { value: 'all-links', label: 'All links' },
         { value: 'off', label: 'Off' },
       ],

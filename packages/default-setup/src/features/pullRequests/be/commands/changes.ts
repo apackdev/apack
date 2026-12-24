@@ -40,7 +40,7 @@ export async function readFileDiff(
         // A side that is missing reads as empty, which is right for a file one branch does not have and wrong
         // for a branch that is not there: that is an error, said as one
         if (!(await repository.commitsExist(original, head))) {
-          throw new Error(`Failed to get file diff between branches: ${baseBranch} or ${headBranch ?? 'HEAD'} is not a commit here`);
+          throw new Error(`Couldn't compare the branches: ${baseBranch} or ${headBranch ?? 'HEAD'} isn't in this repository`);
         }
         const [originalContent, modifiedContent] = await Promise.all([sideAt(original), sideAt(head)]);
         return { path, staged: false, originalContent, modifiedContent, isImage };
@@ -49,7 +49,7 @@ export async function readFileDiff(
     });
   } catch (error) {
     if ((error as { code?: string } | null)?.code !== 'content-missing') throw refusedBy(refuse, error);
-    throw refuse('content-missing', `${path} needs content this clone was not given`, where);
+    throw refuse('content-missing', `This clone doesn't have the version of ${path} that is needed here`, where);
   }
 }
 
