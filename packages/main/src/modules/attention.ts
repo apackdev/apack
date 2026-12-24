@@ -1,10 +1,9 @@
 // What needs the person, told outside the app's windows: a notification for each while they are in another app, and how
 // many wait on the app's own icon. Every window lists the same things, so what they list is taken together.
-import { app, BrowserWindow, Notification } from 'electron';
+import { app, BrowserWindow, type Notification } from 'electron';
 import type { WindowTells } from '@app/preload/ipc';
-import { windowsAppear } from '../app-window.ts';
 import { onTell, tellWindow } from '../ipc.ts';
-import { MAX_NOTIFICATION_BODY, MAX_NOTIFICATION_TITLE, notify } from './notify-access.ts';
+import { canNotify, MAX_NOTIFICATION_BODY, MAX_NOTIFICATION_TITLE, notify } from './notify-access.ts';
 
 type Listed = Parameters<WindowTells['attention:set']>;
 
@@ -35,7 +34,7 @@ export function tellOfAttention(openMainWindow: () => Promise<BrowserWindow>): v
       notification.close();
       shown.delete(key);
     }
-    const isAway = BrowserWindow.getFocusedWindow() === null && windowsAppear() && Notification.isSupported();
+    const isAway = BrowserWindow.getFocusedWindow() === null && canNotify();
     for (const { key, title, body } of notices.values()) {
       if (known.has(key)) continue;
       known.add(key);

@@ -3,6 +3,7 @@
 // which is the case this exists for. The title and body come from a program, so they are untrusted whatever asked, and
 // their length is the one rule decided here.
 import { Notification } from 'electron';
+import { windowsAppear } from '../app-window.ts';
 
 /** The longest title a notification may carry. Longer text is refused rather than cut, since a cut title is another title. */
 export const MAX_NOTIFICATION_TITLE = 200;
@@ -27,6 +28,9 @@ export function notificationProblem(title: unknown, body: unknown, tag?: unknown
   return undefined;
 }
 
+/** Whether one can be shown: a run whose windows stay off the person's screen puts no notification there either */
+export const canNotify = (): boolean => windowsAppear() && Notification.isSupported();
+
 /** Hands the system a notification to show. It may refuse, as where its settings have the app's turned off: the log says so */
 export function notify(title: string, body: string): Notification {
   const notification = new Notification({ title, body });
@@ -38,7 +42,7 @@ export function notify(title: string, body: string): Notification {
 /** Shows a system notification with `title` and `body`, answering whether it was one to show */
 export function showNotification(title: unknown, body: unknown): boolean {
   if (notificationProblem(title, body) !== undefined) return false;
-  if (!Notification.isSupported()) return false;
+  if (!canNotify()) return false;
   notify(title as string, body as string);
   return true;
 }

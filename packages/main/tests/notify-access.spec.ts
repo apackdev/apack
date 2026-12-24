@@ -58,10 +58,14 @@ describe('what a bell may show as a system notification', () => {
     warned.mockRestore();
   });
 
-  it('shows nothing where the system cannot show a notification', () => {
+  it('shows nothing where the system cannot show a notification, or in a run whose windows stay hidden', () => {
     notifications.supported = false;
     expect(showNotification('Terminal', 'Rang the bell')).toBe(false);
+    notifications.supported = true;
+    vi.stubEnv('PLAYWRIGHT_TEST', 'true');
+    expect(showNotification('Terminal', 'Rang the bell')).toBe(false);
     expect(notifications.shown).toEqual([]);
+    vi.unstubAllEnvs();
   });
 
   it('refuses a tag that is not text, or longer than the title may be', () => {
