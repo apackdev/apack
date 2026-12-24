@@ -99,9 +99,10 @@ and written anew, written over. The window was told of all ten but the last. On 
 - **A folder's watch has no such end.** inotify reports whatever happens to an entry of a watched folder, by its name. So on
   Linux both dev servers now watch the folder of every file they served, by the same plugin. The files that the window and the
   shipped pack load are in about 240 folders.
-- **A file that is gone for a moment:** a look between the deletion and the new file finds nothing. On Linux the folder's
-  watch reports the new file. On macOS nothing does while file events stall, so the window is told that the file is gone, asks
-  for it again, and that has it looked at. Before, the plugin lost such a file there.
+- **A file that is gone:** chokidar doesn't tell of a deletion either once it has lost the file (seen the same day at
+  `73625e1d9b`), so the plugin tells the window at once, on both systems. A save that deletes a file and writes it anew is
+  told as two if the plugin looks in between. On macOS nothing reports the new file then while file events stall: the window,
+  told that the old one is gone, asks for it again, and that has it looked at.
 
 **The pack's watcher lost a file that a save replaced, with a Node before 24.22.** Linux has no watch over a tree, so Node makes
 one: until 24.22 out of a watch on every file and folder. It opens none on the file that replaces another, and says nothing

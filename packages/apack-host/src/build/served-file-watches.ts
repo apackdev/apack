@@ -12,8 +12,8 @@
  *   right after the old was deleted may well get the same.
  * - Of two saves within 50 ms it tells of the first alone, on every system.
  *
- * So Vite's own watcher stays as it is, and is what notices new files, deleted ones and folders. Beside it, **a watch's
- * event only asks for a look, and what the file is says whether it was saved**. A save that both of them report reaches the
+ * So Vite's own watcher stays as it is, and is what notices new files and folders. Beside it, **a watch's event only asks
+ * for a look, and what the file is says whether it was saved, or is gone**. A save that both of them report reaches the
  * window once.
  */
 import * as fs from 'node:fs';
@@ -39,8 +39,8 @@ interface DevServer {
 
 /** What has a file looked at whenever something happens to it */
 interface Watches {
-  /** Sees to that from now on. False when it can't: the file is gone, and nothing would say that it is back */
-  hold(file: string): boolean;
+  /** Sees to that from now on, on macOS for as long as the file is there */
+  hold(file: string): void;
   /** Whether that is seen to, as far as is known without looking */
   holds(file: string): boolean;
   close(): void;
@@ -69,20 +69,19 @@ const createFileWatches: CreateWatches = (look, refused) => {
     hold(file) {
       const held = open.get(file);
       const ino = identityOf(file)?.ino;
-      if (held && held.ino === ino) return true;
+      if (held && held.ino === ino) return;
       held?.watch.close();
       open.delete(file);
-      if (ino === undefined) return false;
+      if (ino === undefined) return;
       try {
         const watch = fs.watch(file, { persistent: false }, () => lookOncePolled(file));
         watch.on('error', refused);
         open.set(file, { watch, ino });
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== 'ENOENT') refused(error);
-        return false;
+        return;
       }
       lookOncePolled(file);
-      return true;
     },
     holds: (file) => open.has(file),
     close() {
@@ -103,15 +102,16 @@ function watchServedFiles(server: DevServer, createWatches: CreateWatches) {
   function look(file: string): void {
     if (!told.has(file)) return;
     // Before the file is read, so a save is either in what is read or has an event of its own
-    const isWatched = watches.hold(file);
+    watches.hold(file);
     if (refused) return;
     const now = identityOf(file);
     const last = told.get(file);
     if (now) {
       if (!isSame(now, last)) server.watcher.emit('change', file);
-    } else if (last && !isWatched) {
-      // Nothing will say that it is back, as it is a moment later when a save deleted it to write it anew. Told that it is
-      // gone, the window asks for it again, and that has it looked at
+    } else if (last) {
+      // Vite's own watcher says nothing of it when it has lost the file. A save that deletes a file and writes it anew is
+      // told as two if this look falls in between. On macOS nothing says then that the file is back: the window, told that
+      // it is gone, asks for it again, and that has it looked at
       told.set(file, undefined);
       server.watcher.emit('unlink', file);
     }
