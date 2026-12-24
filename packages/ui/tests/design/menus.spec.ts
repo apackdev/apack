@@ -446,13 +446,15 @@ describe('a dialog', () => {
   const textOf = (attribute: string) => document.getElementById(dialog().getAttribute(attribute)!)?.textContent?.trim();
 
   async function openDialog(given: Record<string, unknown> = {}, slots: Record<string, () => unknown> = {}) {
-    const opener = document.body.appendChild(document.createElement('button'));
+    const list = document.body.appendChild(document.createElement('ul'));
+    list.tabIndex = 0;
+    const opener = list.appendChild(document.createElement('li')).appendChild(document.createElement('button'));
     opener.focus();
     const submitted = vi.fn();
     const held = await mountHeld(Dialog, { open: false, title: 'Rename note', onSubmit: submitted, ...given }, ['open'], slots);
     held.props.open = true;
     await settle();
-    return { ...held, opener, submitted };
+    return { ...held, list, opener, submitted };
   }
 
   it('is named and described, and gives the focus back to what opened it', async () => {
@@ -464,6 +466,27 @@ describe('a dialog', () => {
     await settle();
     expect(changes).toEqual([['open', false]]);
     expect(focused()).toBe(opener);
+  });
+
+  it('gives the focus to the list of what opened it, once that is gone', async () => {
+    const { list, opener } = await openDialog();
+    opener.parentElement!.remove();
+    await press('Escape');
+    await settle();
+    expect(focused()).toBe(list);
+  });
+
+  it('leaves the focus where whoever opened it puts it', async () => {
+    const field = document.body.appendChild(document.createElement('input'));
+    await openDialog({
+      onCloseAutoFocus: (event: Event) => {
+        event.preventDefault();
+        field.focus();
+      },
+    });
+    await press('Escape');
+    await settle();
+    expect(focused()).toBe(field);
   });
 
   it('is described by nothing when there is no description', async () => {

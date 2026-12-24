@@ -97,6 +97,11 @@
       "types": "./dist/composables/announce.d.ts",
       "default": "./dist/composables/announce.js"
     },
+    "./composables/keepFocus": {
+      "@apackdev/source": "./src/composables/keepFocus.ts",
+      "types": "./dist/composables/keepFocus.d.ts",
+      "default": "./dist/composables/keepFocus.js"
+    },
     "./composables/scrollToEnd": {
       "@apackdev/source": "./src/composables/scrollToEnd.ts",
       "types": "./dist/composables/scrollToEnd.d.ts",
