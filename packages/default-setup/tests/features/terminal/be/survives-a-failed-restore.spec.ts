@@ -1,13 +1,9 @@
-// A restore that fails must not take the terminal system with it, which is L1.
+// A restore that fails must not take the terminal system with it. What it restores is a convenience, so the failure is
+// reported and the system goes on to answer `CREATE` and `LIST`.
 //
-// Restoring is best-effort — what it restores is a convenience, and the previous run's processes are gone
-// either way — so a restore failure must be reported while the terminal system transitions to `ready`
-// and goes on serving `terminal.CREATE` and `terminal.LIST`.
-//
-// **What this case covers is the failure that can happen**, an open that fails, which `restoreAll` already
-// survives per terminal. The `onError` branch that was added beside it has no firing case, and the source
-// says which edit would give it one: everything `restoreAll` does per terminal is inside a `try`, and what
-// is left outside is a settings read and a query.
+// **What this case covers is the failure that can happen**, an open that fails, which `restoreAllTerminals` survives
+// terminal by terminal. The `failed` of the state it runs in has no firing case: all it does for a terminal is inside a
+// `try`, and what is left outside is a settings read and a query.
 import { describe, expect, it } from 'vitest';
 import { resetTestData, startApp, takeSystemErrors } from '@apackdev/testing/harness';
 import { recordingBroker } from './_support/recording-broker.ts';

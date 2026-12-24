@@ -34,12 +34,11 @@ export function receiveClientEvent(
     throw new UnknownClientEventError(`Unknown event "${event.type}" for system "${to}"${sender}`);
   }
 
-  // The type, the target and who sent it — never the payload. `terminal.TERMINAL_INPUT` carries a keystroke,
-  // so a payload here is every password typed at a `sudo` or `ssh` prompt written to `main.log` and
-  // `main.jsonl`, which outlive the session and get attached to bug reports. A payload worth reading is worth
-  // reading at the handler, where what it holds is known; a per-type allow-list at this seam is the deny-list
-  // that rotted into this. Not even behind the debug gate: debug is what gets turned on when a terminal
-  // misbehaves, which is exactly when keystrokes would be captured.
+  // The type, the target and who sent it — never the payload. What is typed in a terminal comes through here a
+  // keystroke at a time (its `INPUT`), so a payload here is every password typed at a `sudo` or `ssh` prompt
+  // written to log files, which outlive the session and get attached to bug reports. A payload worth reading is
+  // worth reading at the handler, where what it holds is known. Not even behind the debug gate: debug is what
+  // gets turned on when a terminal misbehaves, which is exactly when keystrokes would be captured.
   logger.info(`→ Incoming: "${event.type}"`, { to, ...(by && { by }) });
   _rootEvents().emitSystemSend(message, client);
 }

@@ -63,8 +63,8 @@ describe('redactSecrets', () => {
    * A BigInt is passed through as one, and that is the boundary rather than an oversight.
    *
    * This pass redacts; it is not the pass that makes a value JSON can hold. Whoever stringifies afterwards owns
-   * that, and each of them does: the logger's meta pass writes the digits, and the app's log appender and
-   * socket encode through `jsonSafeEncoder`. Pinned so that nobody reading a downstream `JSON.stringify`
+   * that, and each of them does: the logger's meta pass writes the digits, and the server's log file and link
+   * encode through its `transport/encoder.ts`. Pinned so that nobody reading a downstream `JSON.stringify`
    * failure moves the fix in here, where it would silently change a number's type for every caller.
    */
   it('leaves a BigInt as a BigInt, redaction not being a JSON pass', () => {

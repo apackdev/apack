@@ -1,7 +1,5 @@
-// The scaffold's templates are files under `templates/`, and this is the check that the set of files and the
-// set of `renderTemplate` calls are the same set. It replaces `findUnlistedPackTemplates`, which existed only
-// because the templates were string literals and a hand-kept list said which files held them
-// (`docs/goals/goal-one-rule-set.md`).
+// The scaffold's templates are files under `templates/`, and this is the check that the set of files and the set of
+// `renderTemplate` calls are the same set.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';

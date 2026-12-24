@@ -171,17 +171,15 @@ export function packagedBrokerBinary(): string | undefined {
 /**
  * The environment the broker is started with, and so the one every shell it spawns inherits.
  *
- * **This is where the app's identity stops**, and it is here rather than in the pack because the spawn is
- * here: the pack had a strip of its own, written for its own `spawn`, and it was left with no caller the
- * moment the broker took the spawn over — so for the length of that change a user's shell inherited all ten
- * variables again. Hygiene lives where the spawn is.
+ * **This is where the app's identity stops**, and it is here because the spawn is: a strip of the pack's would have
+ * no caller, and a user's shell would inherit all that the app sets on itself.
  */
 export function brokerEnvironment(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
   return {
     ...withoutAppProcessEnv(env),
-    // **`TERM` is declared, not inherited** (X13). A terminal tells its programs what it is, and nothing
-    // else here does: `portable-pty` sets no `TERM`, so the shell took whatever this process happened to
-    // have — which is the shell the app was *launched* from in development, and nothing at all in a
+    // **`TERM` is declared, not inherited.** A terminal tells its programs what it is, and nothing
+    // else here does: `portable-pty` sets no `TERM`, so the shell would take whatever this process happens to
+    // have, which is that of the shell the app was *launched* from in development, and nothing at all in a
     // packaged app opened from the Dock. A shell with no `TERM` gives `less`, `vim` and `top` their dumb
     // fallbacks, and nothing about that failure names the app. The broker's interpreter answers to this name,
     // so this is what it is.

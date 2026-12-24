@@ -1,11 +1,9 @@
 /**
  * Byte-bounded diagnostic retention for a long-lived child.
  *
- * **A streaming agent child runs for as long as a conversation does, and everything it writes to stderr was
- * kept.** It is collected for one purpose — a post-mortem when the child exits badly — and the useful part
- * of that is the end. A CLI in a retry loop, or one whose own tools are noisy, writes to stderr for the
- * whole life of the turn, so an array of every chunk is a leak with the lifetime of the conversation and no
- * ceiling but the machine's memory.
+ * What a child writes to stderr is collected for one purpose, a post-mortem when it exits badly, and the useful
+ * part of that is the end. A CLI in a retry loop, or one whose own tools are noisy, writes for the whole life of the
+ * child, so an array of every chunk would have no ceiling but the machine's memory.
  *
  * So the tail is kept and the rest is counted. What the text says, it says honestly: a reader is told how
  * many bytes went missing rather than handed a quietly truncated log.

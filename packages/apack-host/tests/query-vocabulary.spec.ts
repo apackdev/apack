@@ -1,9 +1,9 @@
 // `query` names one thing: the engine's read operation, `ears.query(...)`, and the names built from it. A reader
 // of an LMDB partition is `read`, a data dir's engine is `db.ears`, and a lookup that finds entities is `find…`
 // (EARS' guide, `docs/architecture/ears.md` in elmdb, the naming rule). This holds that over every name the three
-// packages export (EARS through its built declarations, the SDK and the host through their source),
-// and every member of an exported type, since a member is where the other meanings lived — and over the names the
-// console injects, which are the library's own rather than a shorter second set.
+// packages export (EARS through its built declarations, the SDK and the host through their source), and every member
+// of an exported type, since a member is where another meaning would come in, and over the names the console injects,
+// which are the library's own rather than a shorter second set.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import ts from 'typescript';
@@ -12,7 +12,7 @@ import { READ_HELPER_NAMES, WRITE_HELPER_NAMES } from '@apackdev/sdk/database-co
 import { population } from '@apackdev/sdk/testing';
 
 const PACKAGES = path.resolve(__dirname, '..', '..');
-/** Each package's directory, relative to `packages/`: EARS is installed, linked from the elmdb checkout */
+/** Each package's directory, relative to `packages/`: EARS is installed from elmdb's release */
 const OWNERS = { '@elmdb/ears': '../node_modules/@elmdb/ears', '@apackdev/sdk': 'apack-sdk', '@apackdev/host': 'apack-host' };
 
 /** The names that are the operation, each with why */
