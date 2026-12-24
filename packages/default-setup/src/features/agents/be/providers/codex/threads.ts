@@ -1,6 +1,7 @@
 // Codex's sessions, which it calls threads: the app server keeps them, and is asked for everything about them.
 import { createLogger } from '@apackdev/sdk/logger';
 import type { SessionAt, SessionInput, SessionLeft, SessionSummary, SessionTranscript, TurnSink } from '../../provider.ts';
+import { nameFrom } from '../../session-name.ts';
 import type { SessionCut } from '../../types.ts';
 import { connect, type AppServer, type OpenThread } from './app-server.ts';
 import type { CodexThread, ThreadOpened, ThreadOptions } from './protocol.ts';
@@ -12,7 +13,6 @@ const logger = createLogger('codex');
 const SOURCES = ['cli', 'vscode', 'appServer'];
 /** The most the app server lists at once */
 const PAGE = 100;
-const TITLE_LENGTH = 80;
 
 export interface RunningThread extends Pick<OpenThread, 'model' | 'effort'> {
   id: string;
@@ -162,9 +162,8 @@ function noneWhereGone(error: unknown): undefined {
 }
 
 function summaryOf({ id, name, preview, cwd, updatedAt }: CodexThread): SessionSummary {
-  const text = (name || preview || '').replace(/\s+/g, ' ').trim();
-  const title = text.length > TITLE_LENGTH ? `${text.slice(0, TITLE_LENGTH - 1).trimEnd()}…` : text;
-  return { ref: id, title: title || `Session ${id.slice(0, 8)}`, cwd, ...(updatedAt && { updatedAt: updatedAt * 1000 }) };
+  const title = name || nameFrom(preview ?? '') || `Session ${id.slice(0, 8)}`;
+  return { ref: id, title, cwd, ...(updatedAt && { updatedAt: updatedAt * 1000 }) };
 }
 
 const textsOf = (parts: Array<{ text?: string }>) => parts.flatMap(({ text }) => (text ? [text] : []));

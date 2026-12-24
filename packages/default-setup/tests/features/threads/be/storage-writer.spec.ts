@@ -35,12 +35,12 @@ it.each([10, 50, 100])('keeps %i tools in order through a question and a late re
   const id = messageId();
 
   const measure = (phase: string, run: () => void, budget: Budget) => checkWork(`tools.${phase}-${size}`, measureStorage(run).work, budget);
-  const check = (state: 'streaming' | 'done', output: string) => {
+  const check = (state: 'streaming' | 'waiting' | 'done', output: string) => {
     const blocks = blocksOf(id);
     expect(blocks).toMatchObject([{ type: 'tool-activity', props: { state } }]);
     expect(blocks[0]!.props).not.toHaveProperty('entryDetails');
     const { entries, blockId } = blocks[0]!.props;
-    const left = state === 'streaming' ? 'running' : 'ok';
+    const left = state === 'done' ? 'ok' : 'running';
     expect(entries).toMatchObject(tools.map((tool, i) => ({ ...tool, status: i > 0 ? left : 'ok' })));
     expect(chatQueries.entryDetails(blockId as IdOf)).toEqual(
       Object.fromEntries(tools.map((tool, i) => [tool.id, { input: input(tool.summary), ...(i === 0 && { output }) }])),
@@ -51,6 +51,8 @@ it.each([10, 50, 100])('keeps %i tools in order through a question and a late re
   check('streaming', 'first');
   measure('pause', () => reply.pause(), { readCalls: 7, readOps: 8, units: 2, writeOps: 3 });
   measure('late result', () => result('again'), { readCalls: 4, readOps: 5, units: 2, writeOps: 2 });
+  check('waiting', 'again');
+  measure('answer', () => reply.goOn(), { readCalls: 1, readOps: 2, units: 1, writeOps: 1 });
   check('streaming', 'again');
   measure('end', () => reply.end({ outcome: 'done' }), {
     readCalls: 4 * size + 11,

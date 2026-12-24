@@ -66,7 +66,7 @@ describe('an agent run once', () => {
       await writeFile(file, '', { mode: 0o600 });
       settingsOf('agents').set({ path: ['agents', 'node'], value: { program: file } });
       await expect(runAgent(node, [])).rejects.toThrow(
-        `Node was not found at "${file}". Install it with \`brew install node\`, or set its path in Settings`,
+        `Node was not found at "${file}". Install it with \`brew install node\`, or set its path in Settings.`,
       );
     } finally {
       await rm(folder, { recursive: true });

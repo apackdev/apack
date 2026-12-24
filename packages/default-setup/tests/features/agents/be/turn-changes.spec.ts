@@ -3,6 +3,7 @@
 import { join } from 'node:path';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { settles } from '@apackdev/sdk/testing';
+import { takeSystemErrors } from '@apackdev/testing/harness';
 import { claudeCode } from '#features/agents/be/providers/claude-code/index.ts';
 import { changeSession } from '#features/agents/be/repository.ts';
 import { takeBack } from '#features/agents/be/take-back.ts';
@@ -10,7 +11,7 @@ import { cliService } from '#features/code/be/services/cli.ts';
 import type { Message } from '#features/threads/entities.ts';
 import { transact } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
-import { threadQueries } from '#features/threads/be/repository/index.ts';
+import { chatCommands, threadQueries } from '#features/threads/be/repository/index.ts';
 import { agentsAtWork } from './_support/agents-at-work.ts';
 import { AGENTS, chatWith, permit, scope } from './_support/chats.ts';
 import { diffsOf, folderAt, linesOf, repositoryFolder } from './_support/repository-folder.ts';
@@ -83,6 +84,18 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     one.say('write a.txt changed');
     await one.quiet();
     expect(diffsOf(one.thread)[0].content).toMatchObject({ files: [], turn: { changes: [{ path: 'a.txt' }] } });
+  });
+
+  it("has the turn fail where it can't be kept, with why below what the agent said", async () => {
+    const { one } = await inRepository(free);
+    const keeps = vi.spyOn(chatCommands, 'createArtifact').mockImplementationOnce(() => {
+      throw new Error('the disk is full');
+    });
+    onTestFinished(() => keeps.mockRestore());
+    one.say('write a.txt changed then say done');
+    expect(await one.quiet()).toMatchObject({ state: 'failed', error: 'the disk is full' });
+    expect(one.shown().at(-1)).toBe('assistant: [ok] done\n\n⚠️ the disk is full');
+    expect(takeSystemErrors()).toMatchObject([{ source: 'agents', message: 'the disk is full' }]);
   });
 
   it.each([

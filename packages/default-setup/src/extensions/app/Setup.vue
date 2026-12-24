@@ -20,7 +20,7 @@
             size="sm"
             :loading="checks[agent.id] === 'checking'"
             :aria-label="`Look for ${agent.name} again`"
-            @click="check(agent.id)"
+            @click="lookAgain(agent.id)"
           >
             Look again
           </Button>
@@ -116,14 +116,26 @@ const answering = computed(() => wanted.value ?? there.value[0]?.id);
 const isLooking = ref(true);
 const folders = ref<FoundFolder[]>([]);
 const chosen = ref<string[]>([]);
-onMounted(async () => {
+let looks = 0;
+async function findFolders() {
+  const look = ++looks;
+  isLooking.value = true;
   const outcome = await run.findFolders();
+  // One that began later knows more
+  if (look !== looks) return;
   isLooking.value = false;
   if (!outcome.ok) return notify({ kind: 'error', title: 'Your folders could not be looked for', text: outcome.failure.message });
-  // One the user added meanwhile stays
-  const added = folders.value.map(({ path }) => path);
-  folders.value.push(...outcome.value.filter(({ path }) => !added.includes(path)));
-});
+  // One the user added stays
+  const added = folders.value.filter(({ path }) => !outcome.value.some((folder) => folder.path === path));
+  folders.value = [...added, ...outcome.value];
+}
+onMounted(findFolders);
+
+/** An agent that is there by now tells of folders and sessions that nothing was known of */
+async function lookAgain(agent: string) {
+  await check(agent);
+  await findFolders();
+}
 
 const nameOfFolder = (path: string) => path.split(/[\\/]/).filter(Boolean).at(-1) ?? path;
 

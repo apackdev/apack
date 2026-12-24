@@ -2,14 +2,12 @@
 import type { IdOf } from '@apackdev/sdk/define';
 import { threadQueries } from '#features/threads/be/repository/index.ts';
 import type { ToolActivityEntry } from '#features/threads/be/types.ts';
+import { shortened } from '#features/threads/one-line.ts';
 import { askOnce } from './one-off.ts';
 import { promptText } from './prompts.ts';
 
 /** The most of it an agent is given, in characters: the end of it, for a thread that is longer */
 const MOST = 400_000;
-
-/** How long a name may be */
-const TITLE_LENGTH = 60;
 
 /** Sums a thread up for the user. Nothing where nothing was said in it */
 export async function recapOf(thread: IdOf, signal: AbortSignal): Promise<string | undefined> {
@@ -27,7 +25,7 @@ export async function titleOf(thread: IdOf, signal: AbortSignal): Promise<string
     'Generate a short, descriptive title (3-6 words, no quotes) for this conversation. Respond with ONLY the title text, nothing else.';
   const answer = await askOnce({ system, text: said.slice(-MOST), signal });
   const [title] = answer.replace(/^["'`]+|["'`]+$/g, '').split('\n');
-  return title.length > TITLE_LENGTH ? `${title.slice(0, TITLE_LENGTH - 1)}…` : title;
+  return shortened(title, 60);
 }
 
 /** What the user and the agents said, and with `tools` what those did, but for what was taken back or summed up since */

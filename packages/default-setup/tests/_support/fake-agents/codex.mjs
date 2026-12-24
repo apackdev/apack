@@ -416,6 +416,11 @@ function serve() {
         case 'rules':
           await write('agentMessage', `My rules: ${thread.developerInstructions ?? 'none'}`);
           break;
+        case 'mumble':
+          emit(null);
+          say('item/started');
+          await ask('item/tool/requestUserInput');
+          break;
         case 'fail':
           throw new TurnFailed(words);
         case 'die':
