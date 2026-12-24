@@ -32,8 +32,9 @@ const NOTHING_READ: readonly (GitFailure['code'] | undefined)[] = [
 export const isNothingRead = (failure: Read<Refusal> | null): boolean => failure?.code !== undefined && NOTHING_READ.includes(failure.code);
 
 /** Says why git did not do what a part asked of it */
-export const failed = ({ failure }: { failure: Refusal }, { report }: { report(event: PartReport): void }): void =>
+export function failed({ failure }: { failure: Refusal }, { report }: { report(event: PartReport): void }): void {
   report({ type: 'GIT_FAILED', failure });
+}
 
 /** Says how far along git is, as it last said */
 export function progressed(updates: readonly Read<GitProgressDuring>[], { report }: { report(event: PartReport): void }): void {

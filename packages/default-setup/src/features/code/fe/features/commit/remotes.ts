@@ -135,7 +135,10 @@ export const remotesState = state<RemotesShape, RemotesEvent>()({
     createBranch: single('sourceControl', 'createBranch', {
       whenPending: 'restart',
       args: inFolder,
-      done: (outcome, { report, reload }) => (outcome.ok ? reload('branches') : failed(outcome, { report })),
+      done: (outcome, { report, reload }) => {
+        if (outcome.ok) reload('branches');
+        else failed(outcome, { report });
+      },
     }),
     renameBranch: many('sourceControl', 'renameBranch', {
       args: inFolder,
@@ -198,7 +201,9 @@ export const remotesState = state<RemotesShape, RemotesEvent>()({
     }),
   }),
   on: {
-    READ: (_event, { reload }) => reload('branches'),
+    READ: (_event, { reload }) => {
+      reload('branches');
+    },
     PREVIEW_MERGE: ({ target }) => ({ data: { mergePreview: { target, preview: null } } }),
     PUSH: ({ commits }, { call }) => {
       call('push', { commits });
