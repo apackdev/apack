@@ -128,8 +128,8 @@ that are behind, and with `--check` only names them.
 **Once it has started, older ones are refused**, since it has loaded some of them and a build underneath it would leave
 halves of two in memory. `packagesBuiltOrRefuse` (`@apackdev/host/build/packages-built`) asks for a bare `npx vitest` (the
 global setup of `isolatedDataDir()`), a bare `npx playwright test` (the `electronApp` fixture) and a spec that reads the
-built packages. A vitest that watches goes on: an edit that leaves them behind fails its spec files (`setupPackTests`)
-until they are built.
+built packages. A vitest that watches goes on: while they are behind, from its start or after an edit, each spec file
+fails (`setupPackTests`).
 
 Whoever has built them says so to all it starts (`APACK_PACKAGES_PREBUILT=1`), as the chain and `npm run spec` do, and
 nothing there asks again. A pack whose packages are installed has no checkout above them, and nothing to ask.
