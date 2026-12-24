@@ -3,6 +3,8 @@ import type { Locator, Page } from '@playwright/test';
 
 export const PAGES = 'default-setup/pages';
 
+/** The part of the window that Pages has, over the chat */
+export const canvasOf = (page: Page): Locator => page.getByRole('region', { name: 'Pages Canvas', exact: true });
 /** What stands beside the page that is open: the tree, a button for a new page and the trash */
 export const panelOf = (page: Page): Locator => page.getByRole('navigation', { name: 'Pages', exact: true });
 export const treeOf = (page: Page): Locator => page.getByRole('tree', { name: 'Pages' });

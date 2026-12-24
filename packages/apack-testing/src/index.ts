@@ -674,9 +674,9 @@ type ShellCondition = { kind: 'surface'; ref: string } | { kind: 'state'; path: 
  * Waits for the app shell to reach a condition by **subscribing** to its actor.
  *
  * A sampled wait fails in two ways a subscription cannot: it can pass over a state the app held between
- * two samples, and its interval is a second deadline nobody declared — `expect.poll`'s 5s default gave up
- * 28.4s into a pack-restore test while the app was working correctly. Here the actor says when it changed,
- * the condition is read on that transition, and the `timeout` only names what never arrived.
+ * two samples, and it has a second deadline nobody declared, `expect.poll`'s default of 5 s, which gives up on
+ * an app that is working correctly. Here the actor says when it changed, the condition is read on that
+ * transition, and the `timeout` only names what never arrived.
  *
  * **The actor's own arrival is still sampled, and cannot be otherwise today.** `window.applicationState`
  * is a plain assignment in `renderer/src/main.ts`, so there is no event to subscribe to; this polls for the
@@ -689,7 +689,7 @@ async function awaitShell(page: Page, condition: ShellCondition, timeout: number
     ([what, ms]) =>
       new Promise<void>((resolve, reject) => {
         const actor = (window as AppWindow).applicationState!;
-        /** The dot-path match `waitForState` has always used: a nested value, or a leaf equal to the segment. */
+        /** The dot-path match of `waitForState`: a nested value, or a leaf equal to the segment. */
         const atPath = (value: unknown, path: string): boolean => {
           if (typeof value === 'string') return value === path || value.startsWith(`${path}.`);
           if (typeof value !== 'object' || value === null) return value === path;

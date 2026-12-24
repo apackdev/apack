@@ -1,6 +1,5 @@
-// The guards for what the broker's ownership dissolved. Each one fails if the construction that removed a
-// finding is undone, which is what makes `dissolved` mean anything rather than being a claim about structure
-// (the terminal ownership goal's D6 and its acceptance table).
+// The guards for what the broker owning the process makes impossible. Each one fails if that is undone. The letters in
+// the names are the findings of `docs/archive/goals/goal-terminal-ownership.md`.
 import { describe, expect, it } from 'vitest';
 import { resetTestData, startApp } from '@apackdev/testing/harness';
 import { recordingBroker } from './_support/recording-broker.ts';
@@ -27,8 +26,8 @@ describe('what the broker owning the process removes', () => {
 
     const row = terminalQueries.byId(id as never);
     expect(row, 'the terminal was written').toBeDefined();
-    // Not "the field is undefined": the attribute must not be *on the row at all*, which is what a later
-    // `restoreAll` reaching for one would need. `restoreAll` used to kill it and its process group
+    // Not "the field is undefined": the attribute must not be *on the row at all*. A pid that is stored may name
+    // another process after a restart, so whoever reached for one there would end a stranger's
     expect(Object.keys(row as object)).not.toContain('pid');
     expect(broker.opened).toHaveLength(1);
     await app.stop();
@@ -144,10 +143,8 @@ describe('what the broker owning the process removes', () => {
     }
     await app.settle();
 
-    // L2: a run that quit used to leave its rows open, so the next boot restored terminals that were never
-    // open. L3: and the rows themselves never went anywhere — a closed one was annotated, not removed, so a
-    // row accumulated for every terminal the user had ever opened. `restoreAll` opens what the query
-    // answers, which is the whole of what a row is for
+    // L2: the next boot restores every row there is, so one that is left opens a terminal that nobody has open.
+    // L3: and nothing else removes one, so they would pile up, a row for every terminal that was ever opened
     expect(terminalQueries.all(), 'a closed terminal leaves no row').toEqual([]);
     await app.stop();
     resetTestData();

@@ -182,7 +182,7 @@ export function isRowId(text: string, isType: (name: string) => boolean): boolea
 }
 
 /** Whether a number is a moment in ms: a field called after one, and a value from 2001 up to 2286 */
-const isMoment = (value: number, field: string) => /(At|^timestamp|^date|Time)$/.test(field) && value >= 1e12 && value < 1e13;
+const isMoment = (value: number, field: string) => /(^at|At|[Tt]imestamp|[Dd]ate|Time)$/.test(field) && value >= 1e12 && value < 1e13;
 
 /** `value` as JSON, up to about `length` characters: what isn't shown isn't written either, however much it is */
 function startOfJson(value: unknown, length: number): string {

@@ -12,7 +12,7 @@ import { create, transact, write } from '#generated/ears.ts';
 import { ask } from '#generated/events.ts';
 import { packId } from '#generated/ref.ts';
 import { flows as shipped } from '../../../src/flows/index.ts';
-import { answerOf } from '../../_support/answered.ts';
+import { answered } from '../../_support/asks.ts';
 import { agentsAtWork, toldTo } from '../agents/be/_support/agents-at-work.ts';
 
 const work = agentsAtWork();
@@ -32,7 +32,7 @@ const idOf = (name: string) => `${packId}/${name}`;
 async function runsOn(name: string, happens: () => void): Promise<void> {
   const flow = idOf(name);
   const before = runs({ flow, limit: 50 }).length;
-  if (!byId({ id: flow })!.enabled) await answerOf(ask('flows', 'setEnabled', { id: flow, enabled: true }));
+  if (!byId({ id: flow })!.enabled) await answered(ask('flows', 'setEnabled', { id: flow, enabled: true }));
   await settles(() => {
     happens();
     expect(runs({ flow, limit: 50 }).length).toBeGreaterThan(before);
@@ -80,7 +80,7 @@ describe('one that sums up the open threads', () => {
     });
   const runIt = async () => {
     const { id, label, triggers } = byId({ id: idOf('open-threads') })!;
-    await answerOf(ask('flows', 'runNow', { flow: { id, label, triggers }, trigger: 'morning', payload: {} }));
+    await answered(ask('flows', 'runNow', { flow: { id, label, triggers }, trigger: 'morning', payload: {} }));
     await settles(() => expect(runs({ flow: id, limit: 1 })[0]).toMatchObject({ status: 'completed' }));
   };
 

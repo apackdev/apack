@@ -1,3 +1,4 @@
+import { AsyncResource } from 'node:async_hooks';
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 import type { FlowTrigger } from '@apackdev/sdk/define';
@@ -371,23 +372,63 @@ it('a run can be stopped while flows are paused', async () => {
   expect(run.lines()).toEqual(['A stopped']);
 });
 
-describe('flows that start each other', () => {
-  it('end, and the app is told which they are', async () => {
-    const run = engineOf([flow('Ping', [trigger(steps('pong'))]), flow('Pong', [trigger(steps('ping'), { on: { event: 'answered' } })])], {
-      pong: async () => {
+describe('an event that a run itself made happen', () => {
+  const LET_GO = `"Ping" doesn't start again on "rang", which its own run led to`;
+
+  it('doesn’t start the same steps again, and the app is told so', async () => {
+    const run = engineOf([flow('Ping', [trigger(steps('ring'))])], {
+      ring: async () => {
         await Promise.resolve();
-        run.engine.emit({ name: 'answered', payload: 'pong' });
+        run.ring('by itself');
       },
-      ping: () => run.ring('ping'),
     });
-    run.ring('first');
+    run.ring('one');
     await rest();
-    expect(run.started()).toHaveLength(100);
-    expect(run.warnings).toEqual(['Flows started each other 100 times over, and "rang" starts no more: Ping, Pong']);
-    // Nothing of that is left for the next one
-    run.ring('second');
+    expect(run.started()).toEqual(['one completed']);
+    expect(run.warnings).toEqual([LET_GO]);
+    run.ring('two');
     await rest();
-    expect(run.started()).toHaveLength(200);
+    expect(run.started()).toEqual(['one completed', 'two completed']);
+  });
+
+  it('starts any others, of the same flow too, by which the first aren’t started again either', async () => {
+    const answers = { on: { event: 'answered' } };
+    const flows = [
+      flow('Ping', [trigger(steps('answer')), trigger(steps('ring'), { id: 'more', ...answers })]),
+      flow('Pong', [trigger(steps('ring'), answers)]),
+    ];
+    const run = engineOf(flows, {
+      answer: () => run.engine.emit({ name: 'answered', payload: 'answer' }),
+      ring: () => run.ring('ring'),
+    });
+    run.ring('one');
+    await rest();
+    expect(run.started()).toEqual(['one completed', 'answer completed', 'answer completed']);
+    expect(run.warnings).toEqual([LET_GO, LET_GO]);
+  });
+
+  it('after it was over is taken for a new one, until that has come ten times in a row', async () => {
+    const run = engineOf([flow('Ping', [trigger(steps('leave'))])], {
+      // Nobody waits for it
+      leave: () => void rest().then(() => run.ring('late')),
+    });
+    run.ring('one');
+    for (let turn = 0; turn < 30; turn++) await rest();
+    expect(run.started()).toEqual(['one completed', ...Array<string>(9).fill('late completed')]);
+    expect(run.warnings).toEqual([LET_GO]);
+  });
+
+  it('was not, where a program tells it that a run was the first to need', async () => {
+    let program: AsyncResource | undefined;
+    const run = engineOf([flow('Ping', [trigger(steps('ask'))])], { ask: () => void (program ??= new AsyncResource('program')) });
+    run.ring('one');
+    await rest();
+    for (let turn = 0; turn < 20; turn++) {
+      program!.runInAsyncScope(() => run.ring('by the user'));
+      await rest();
+    }
+    expect(run.started()).toHaveLength(21);
+    expect(run.warnings).toEqual([]);
   });
 });
 

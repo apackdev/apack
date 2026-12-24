@@ -173,7 +173,7 @@ const groups = computed(() => {
 /** What the palette is narrowed to stands beside its field already */
 const isNamedAbove = ({ key }: PaletteGroup) => key === within.value?.ref;
 const count = computed(() => groups.value.reduce((sum, { rows }) => sum + rows.filter(({ choice }) => choice.kind !== 'more').length, 0));
-const nothing = computed(() => (text.value ? `No results for “${text.value}”` : 'Type to search'));
+const nothing = computed(() => (text.value ? `Nothing matches “${text.value}”` : 'Type to search'));
 
 const selected = shallowRef(selectTop([]));
 watch(

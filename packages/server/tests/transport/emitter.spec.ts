@@ -1,13 +1,11 @@
 // A log line must never cost the caller, or the event.
 //
-// `appendAppEventLog` runs inside `emitLog`, *before* its own `emit`, so a throw there took three things at
-// once: the line, the event reaching the console printer, and the caller that logged it. A
-// BigInt was enough to do it — `reportError`'s step path hands this `redactSecrets` output, which passes one
-// through untouched, and a bare `JSON.stringify` refuses it.
+// The listener that writes the line (`onLog` in `emitter.ts`) hears an event before any other, so a throw there would
+// take three things at once: the line, the event for whoever hears it next (the console), and the call that logged it.
+// A BigInt is enough to do it: `redactSecrets` passes one through untouched, and a bare `JSON.stringify` refuses it.
 //
-// What these cases cover is the serialising, which is the half that was broken. The other half, a write that
-// fails, is `appendCappedLine`'s and is covered where it lives — a case here could not fail, which a mutation
-// showed: with the appender's own swallow in place, nothing this file does can make the write throw.
+// What these cases cover is the serialising. The other half, a write that fails, is `appendCappedLine`'s and is covered
+// where it lives: it swallows the error, so no case here could fail.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -38,7 +36,7 @@ function written(): string[] {
   return text === '' ? [] : text.split('\n');
 }
 
-/** Emits `event` and returns what the listeners heard, which is the half a throw used to cost */
+/** Emits `event` and returns what the listeners heard, which a throw in the one that writes would keep from them */
 function emitted(event: LogEvent): LogEvent[] {
   const heard: LogEvent[] = [];
   const stop = rootEvents.onLog((seen) => heard.push(seen));
@@ -72,11 +70,8 @@ describe('a log event holding a value JSON has no form for', () => {
 
 describe('a log event that cannot be serialised at all', () => {
   /**
-   * The placeholder has to still be a log line.
-   *
-   * The socket's last resort is a JSON-RPC frame, which is right for a client waiting on a call and nonsense in
-   * a file something else parses — it replaced the timestamp, the level and the message with
-   * `{"jsonrpc":"2.0",…}`. The shape belongs to the caller for that reason.
+   * The placeholder has to still be a log line, with the time, the level and the message, since the Developer page
+   * parses the file. So its shape is the caller's to give (`encodeJsonSafely`'s `describeFailure`).
    */
   it('keeps what is plain text and names what went wrong', () => {
     const meta: Record<string, unknown> = {};

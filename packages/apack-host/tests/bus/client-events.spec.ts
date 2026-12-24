@@ -54,12 +54,12 @@ describe('receiveClientEvent', () => {
   });
 
   /**
-   * The guard for the finding: `terminal.TERMINAL_INPUT` carries a keystroke, and this seam logged whole event
-   * payloads into `main.log` and `main.jsonl` — so a password typed at a `sudo` prompt was written to disk.
+   * What is typed in a terminal comes through here a keystroke at a time, so with a payload in the log a password
+   * typed at a `sudo` prompt would be written to disk.
    *
    * It searches the serialized record rather than one field, because the defect is "a payload reached a log",
-   * not "that expression reached a log": re-adding it anywhere, under any key or through a future summarizer,
-   * puts the sentinel back and fails this.
+   * not "that expression reached a log": one added anywhere, under any key or through a summarizer, puts the
+   * sentinel there and fails this.
    */
   it('lets no part of a payload reach a log, by any field', () => {
     const sentinel = 'pa55word-sentinel';

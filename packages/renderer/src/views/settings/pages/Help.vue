@@ -41,7 +41,7 @@
     <EmptyState
       v-else-if="found.length === 0"
       :icon="SearchX"
-      :title="help.query ? 'No article has these words' : 'There are no articles here'"
+      :title="help.query.trim() ? `Nothing matches “${help.query.trim()}”` : 'There are no articles here'"
     />
     <template v-else>
       <Section v-for="[packName, articles] in byPack" :key="packName" :title="packName" frame="none">

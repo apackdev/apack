@@ -13,7 +13,7 @@ export const terminalQueries = {
   },
 
   /**
-   * The terminals there are — which is every row, because **a closed one leaves none** (L3). A query leaves
+   * The terminals there are — which is every row, because **a closed one leaves none**. A query leaves
    * out the trash, and `markClosed` puts a row there, so there is no `active` attribute to filter on and no
    * second record of whether a terminal exists.
    */
@@ -75,12 +75,9 @@ export const terminalCommands = {
   },
 
   /**
-   * The terminal is gone, so its row goes to the trash — **the one way a Terminal row ends** (L3).
-   *
-   * It used to set `active: false` and a `closedAt` nothing ever read, leaving a row behind for every
-   * terminal the user had ever opened; beside it sat an unreached `delete` that did the trashing. Nothing
-   * reads a closed terminal: `restoreAll` opens what the query answers, and that is the whole of what a row
-   * is for. So there is one path, and it removes the record rather than annotating it.
+   * The terminal is gone, so its row goes to the trash: **the one way a Terminal row ends**. Nothing reads a
+   * closed terminal, so there is nothing to keep of it: `restoreAllTerminals` opens what the query answers, and
+   * that is the whole of what a row is for.
    */
   markClosed: (id: IdOf): void => {
     // **Already gone is the desired state, not an error.** A kill closes the row and the exit that follows

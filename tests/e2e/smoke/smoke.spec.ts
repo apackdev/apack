@@ -46,9 +46,8 @@ test('runs in an isolated per-worker test data dir', async ({ electronApp, appPa
  * `npm run dev` loop publish one because they mean their app to be driven, and nothing treats the absence of
  * one as "try anyway".
  *
- * That was an argument until this case. The port being asserted *present* is what stops the absence below
- * from being read off an empty or wrong directory — and is the same half of the claim, since it is what
- * there would be to infer from.
+ * The port is asserted *present*, which stops the absence below from being read off an empty or wrong directory,
+ * and is what there would be to infer from.
  */
 test('publishes no session, though a test app has a debug port open', async ({ electronApp, appPage: _ready }) => {
   const userData = await electronApp.evaluate(({ app }) => app.getPath('userData'));

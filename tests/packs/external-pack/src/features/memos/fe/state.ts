@@ -7,7 +7,7 @@ import type { OutgoingMemosEvents } from '../be/types.ts';
 export const id = 'memos' as const;
 
 type UIEvents = { type: 'MEMOS.ADD'; text: string };
-/** What another feature may send this surface, which `fe/surface.ts` declares as its inbox */
+/** What another feature may send this surface, which `fe/contract.ts` declares as its inbox */
 export type { MemosInbox } from './contract.ts';
 export type MemosEvents = OpenEntity | UIEvents | MemosInbox | OutgoingMemosEvents;
 

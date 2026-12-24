@@ -231,8 +231,8 @@ export class ApiServer {
    * Forgives earlier crashes once the launch just made has stayed up for `SUCCESS_CHECK_DELAY`.
    *
    * **One per launch, and a launch's own.** Whether "the process is running" is asked when the timer fires, and by
-   * then the process may be a later launch: an API that dies a couple of seconds after each start was running, as
-   * its successor, at every earlier launch's moment, so each crash was forgiven and the restarts never ran out.
+   * then the process may be a later launch: with an API that dies a couple of seconds after each start, its successor
+   * would be running at every earlier launch's moment, so each crash would be forgiven and the restarts never run out.
    * A launch that exits cancels its own (`handleProcessExit`), and one replaced without exiting through there (a
    * reload) is cancelled by the launch that replaces it.
    */

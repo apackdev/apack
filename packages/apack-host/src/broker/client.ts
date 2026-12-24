@@ -328,9 +328,7 @@ export interface BrokerSessionListeners {
  * byte still arrives. There is nothing for a caller to do about one; what it is for is being visible when a
  * terminal feels slow, which is why it is logged and not swallowed.
  *
- * **One report means the channel genuinely filled.** It did not at first: the broker timed the mutex it holds
- * to reach its credit rather than the condvar it waits on, so every flush reported itself throttled and this
- * line went into the log for each one. Driving `less` is what showed it.
+ * **One report means the channel genuinely filled**: the broker times only what it waits with no credit.
  */
 const logger = createLogger('broker');
 
@@ -722,8 +720,8 @@ async function start(options: StartableBroker): Promise<void> {
 
   // **The handle is kept, so a broker that dies leaves a cause and not only a consequence.** `unref` stops
   // it holding this process open; it does not stop this process hearing about it. Without this the sole
-  // trace of a crash was a socket closing, which says what happened to the connection and nothing about
-  // why — and the stderr collected above had no reader once the ready line had arrived.
+  // trace of a crash would be a socket closing, which says what happened to the connection and nothing about
+  // why, and the stderr collected above would have no reader once the ready line has arrived.
   // Its last words in the message rather than beside it, as `ready` already words a failure to start
   process_.once('exit', (code, signal) => {
     const said = stderr.join('').trim();
@@ -1208,8 +1206,8 @@ function frames(socket: net.Socket, listeners: Map<string, BrokerSessionListener
       const error = new BrokerError(event.code, event.message, event.session ?? undefined);
       // **Matched, as an answer is.** A refusal naming a session is the answer to a call about that session,
       // and `write`, `resize` and `kill` wait for nothing — so a refusal of one of those has no caller, and
-      // reporting it is all there is to do. Shifting the queue instead rejected whoever happened to be at
-      // its head, which is a call about another session being told it failed.
+      // reporting it is all there is to do. Shifting the queue instead would reject whoever is at its head: a
+      // call about another session, told that it failed.
       // A refusal naming no session is the connection's — a handshake, a spawn — so it belongs to a call
       // that named none either. Taking the head instead would reject whoever is there: with a `facts` in
       // flight and a `spawn` refused, the facts' caller would be told the spawn's failure and the `open` it
