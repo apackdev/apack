@@ -35,7 +35,12 @@ export interface PageSurfaceOptions {
 }
 
 /** What the shell runs and draws for a surface that is only a page */
-export function pageSurface({ ref, label, page, opens = [] }: PageSurfaceOptions): Pick<SurfaceDefinition, 'state' | 'chrome' | 'canvas'> {
+export function pageSurface({
+  ref,
+  label,
+  page,
+  opens = [],
+}: PageSurfaceOptions): Pick<SurfaceDefinition, 'state' | 'chrome'> & { canvas: Component } {
   const name = `page:${ref}`;
   const isPlaceOf = (one: PlaceData, other: PlaceData) => one.name === other.name && isEqual(one.params, other.params);
 

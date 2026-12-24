@@ -56,7 +56,7 @@ function start(ownsAppLayout = true): void {
 }
 function draw(): HTMLElement {
   const element = document.createElement('div');
-  app = createApp(surface.canvas as never);
+  app = createApp(surface.canvas);
   app.mount(element);
   return element;
 }

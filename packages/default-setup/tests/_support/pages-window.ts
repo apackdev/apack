@@ -6,7 +6,6 @@ import { fakePrompts } from '@apackdev/sdk/testing';
 import { byRole, mount, press, settle } from '@apackdev/sdk/testing/fe';
 import { startShell } from '@apackdev/tools/testing/harness';
 import { expect } from 'vitest';
-import type { Component } from 'vue';
 import page from '#features/pages/page.vue';
 import { startPages } from './pages.ts';
 
@@ -21,7 +20,7 @@ export async function openWindow(answers?: Parameters<typeof fakePrompts>[0]) {
   const prompts = fakePrompts(answers);
   const surface = pageSurface({ ref: resolveName('pages', 'default-setup'), label: 'Pages', page, opens: ['Document'] });
   const shell = await startShell({ surfaces: { pages: surface }, prompts });
-  await mount(surface.canvas as Component);
+  await mount(surface.canvas);
   await expect.poll(shown, { message: 'the pages are read' }).not.toBe('');
   return {
     ...app,
