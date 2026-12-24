@@ -49,7 +49,6 @@ beforeAll(async () => {
   // every file in it outside `server.fs.allow`, which reads as "does the file exist?"
   packDir = fs.realpathSync.native(
     packFixture({
-      nodeModules: path.join(REPO_ROOT, 'node_modules'),
       files: {
         'src/entry.ts': `export { ${EXPORTED} } from '${SHARED}';
 export { linked } from '../../${path.basename(path.dirname(linked))}/linked.ts';
@@ -58,8 +57,8 @@ export const later = () => import('./later.ts');
 `,
         // No class of the app's own, whose stylesheet has only those
         'src/page.vue': '<template><p class="mt-[13px]">A page</p></template>\n<style>p { color: red }</style>\n',
-        // As a page is, loaded once it is opened
-        'src/later.ts': "export { Cron } from 'croner';\n",
+        // As a page is, loaded once it is opened. The icons come with the SDK, since this pack has none
+        'src/later.ts': "export { Cron } from 'croner';\nexport { NotebookPen } from 'lucide-vue-next';\n",
         // Read by Tailwind alone, since nothing imports it
         'src/unused.ts': "export const unused = 'mb-[13px]';\n",
         // What a build writes, there from an earlier one
@@ -68,6 +67,10 @@ export const later = () => import('./later.ts');
       },
     }),
   );
+  fs.mkdirSync(path.join(packDir, 'node_modules'));
+  for (const name of ['@apackdev', 'croner']) {
+    fs.symlinkSync(path.join(REPO_ROOT, 'node_modules', name), path.join(packDir, 'node_modules', name), 'dir');
+  }
   entry = path.join(packDir, 'src', 'entry.ts');
   for (const file of [entry, linked]) sources.set(file, fs.readFileSync(file, 'utf8'));
 
@@ -126,7 +129,8 @@ it('answers a window that asks as it starts, and has found what a page takes fro
   const starting = await startServer({ plugins: [late], cacheDir: path.join(packDir, '.vite') });
   try {
     expect((await fetch(`${starting.origin}/src/entry.ts`)).status).toBe(200);
-    expect(starting.server.environments.client.depsOptimizer!.metadata.depInfoList.map(({ id }) => id)).toContain('croner');
+    const found = starting.server.environments.client.depsOptimizer!.metadata.depInfoList.map(({ id }) => id);
+    expect(found).toEqual(expect.arrayContaining(['croner', 'lucide-vue-next']));
   } finally {
     await starting.server.close();
   }

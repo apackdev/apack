@@ -57,6 +57,12 @@ export const PACK_TSCONFIG = {
  */
 export const PLAYWRIGHT_VERSION = '1.55.1';
 
+/**
+ * What a pack's files import beside the apack packages, the generated ones included, in the ranges the SDK has. npm puts
+ * these beside the SDK by itself, and pnpm doesn't
+ */
+export const IMPORTED_PACKAGES = { '@apackdev/state': '0.1.0', 'lucide-vue-next': '^0.503.0', 'vue': '^3.5.18' };
+
 /** The files vitest loads its config from, in the order it looks for them */
 export const VITEST_CONFIG_FILES = ['vitest.config', 'vite.config'].flatMap((name) =>
   ['ts', 'mts', 'cts', 'js', 'mjs', 'cjs'].map((ext) => `${name}.${ext}`),
@@ -115,6 +121,7 @@ const packageJson = (name: string) => ({
     '@apackdev/sdk': sdkRange(),
     // What pages are made of. The app has its own copy, and a build takes that one
     '@apackdev/ui': sdkRange(),
+    ...IMPORTED_PACKAGES,
   },
   devDependencies: {
     // Pinned per project: a global, Homebrew or app-bundled `apack` hands off to this one

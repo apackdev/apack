@@ -125,6 +125,25 @@ describe('bundlePackFE host binding guard', () => {
     },
   );
 
+  // An author writes an icon's name in a feature, and codegen the import. The set is among the pack's packages where npm put it
+  // beside them, and not where they are links or pnpm's
+  it('bundles an icon for a pack that has no icon set, and the one of its own set for a pack that has', async () => {
+    const icon = "import { NotebookPen } from 'lucide-vue-next';\nexport default { icons: { NotebookPen } };\n";
+    const without = makePack(icon);
+    await without.bundle();
+    expect(await outputExternals(without.packDir)).toEqual(['vue']);
+    expect(outputText(without.packDir)).toContain('notebook-pen');
+
+    const having = makePack(icon);
+    const set = path.join(having.packDir, 'node_modules', 'lucide-vue-next');
+    fs.mkdirSync(set);
+    fs.writeFileSync(path.join(set, 'package.json'), JSON.stringify({ name: 'lucide-vue-next', type: 'module', exports: './icons.js' }));
+    fs.writeFileSync(path.join(set, 'icons.js'), "export const NotebookPen = 'drawn by the pack';\n");
+    await having.bundle();
+    expect(outputText(having.packDir)).toContain('drawn by the pack');
+    expect(outputText(having.packDir)).not.toContain('notebook-pen');
+  });
+
   it('compiles no @apackdev/ui SFC when a pack bundles @apackdev/ui', async () => {
     const { packDir, bundle } = makePack(
       "import TiptapEditor from '@apackdev/ui/components/tiptap/TiptapEditor';\nexport default TiptapEditor;\n",
