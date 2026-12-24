@@ -2,6 +2,7 @@
 // moved on disk, and closed with text nobody saved. The surface's children are the real ones, so what a case answers is
 // what the code system is asked.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { FileContent } from '#features/code/be/types.ts';
 import type { OpenFile } from '#features/code/fe/contract.ts';
 import { startMachine } from './_support/asks.ts';
 
@@ -38,23 +39,34 @@ const tab = (path: string) => {
 const explorer = (event: { type: string; [field: string]: unknown }) => h.sys.send(h.childHandle('explorer') as never, event as never);
 const type = (path: string, content: string) => h.send({ type: 'UPDATE_TAB_CONTENT', path, content });
 const click = (path: string, more: object = {}) => explorer({ type: 'explorer.OPEN_FILE', path, ...more });
-const readOf = (path: string) => {
+const latestOf = (name: string, path: string) => {
   const asked = h
-    .asksOf('explorer.READ_FILE')
+    .asksOf(name)
     .filter(({ event }) => event.path === path)
     .at(-1);
-  if (!asked) throw new Error(`${path} was not read`);
+  if (!asked) throw new Error(`${name} was not asked of ${path}`);
   return asked;
 };
-const landed = (path: string, content: string) => readOf(path).answer({ path, content, encoding: 'utf-8', size: content.length });
+const readOf = (path: string) => latestOf('readFile', path);
+let versions = 0;
+const newVersion = () => `version ${++versions}`;
+const fileOf = (path: string, content: string): FileContent => ({
+  path,
+  kind: 'text',
+  content,
+  size: content.length,
+  version: newVersion(),
+});
+const landed = (path: string, content: string) => readOf(path).answer(fileOf(path, content));
+/** The open files that are waited for, which is until another version of them is on disk */
+const watched = () => h.asksOf('waitForChange').flatMap(({ stopped, ended, event }) => (stopped || ended ? [] : [event.path]));
 /** Opens a file as a click in the tree does, and has it stay */
 async function open(path: string, content = 'on disk\n') {
   click(path);
   await landed(path, content);
   h.send({ type: 'PROMOTE_PREVIEW_TAB', path });
 }
-const changedOnDisk = (path: string) =>
-  h.send({ type: 'explorer.FILE_CHANGED_EXTERNALLY', data: { path, changeType: 'change', modifiedAt: new Date(0) } });
+const changedOnDisk = (path: string) => latestOf('waitForChange', path).answer(newVersion());
 const showAction = () =>
   h.send({
     type: 'CODE_ACTIONS_SHOW_TAB',
@@ -76,8 +88,8 @@ it('counts the first thing typed into a file as a change, however it is edited, 
     expect(tab(path)).toMatchObject({ content: '# One typed', originalContent: '# One\n', modified: true });
 
     h.send({ type: 'SAVE_TAB', path });
-    await h.latestAsk('explorer.WRITE_FILE').answer({ path });
-    changedOnDisk(path);
+    await h.latestAsk('writeFile').answer(path);
+    await changedOnDisk(path);
     await landed(path, '# One typed');
     type(path, '# One typed again');
     expect(tab(path)).toMatchObject({ content: '# One typed again', originalContent: '# One typed', modified: true });
@@ -89,40 +101,54 @@ describe('saving a tab that does not hold the text of a file', () => {
   const save = () => h.send({ type: 'SAVE_ACTIVE_FILE' });
 
   it.each([
-    { of: 'an image', file: { path: '/work/logo.png', content: IMAGE, encoding: 'base64', size: 1 } },
-    {
-      of: 'an image of a rarer kind',
-      file: { path: '/work/scan.bmp', content: 'data:image/bmp;base64,AA==', encoding: 'base64', size: 1 },
-    },
-    { of: 'a video', file: { path: '/work/film.mp4', content: '', encoding: 'utf-8', size: 1, isVideo: true } },
-    { of: 'another binary file', file: { path: '/work/program', content: '', encoding: 'utf-8', size: 1, isBinary: true } },
-    { of: 'a binary file named as Markdown', file: { path: '/work/odd.md', content: '', encoding: 'utf-8', size: 1, isBinary: true } },
-  ])('writes nothing over $of, and takes no typing into it', async ({ file }) => {
-    click(file.path, { editorMode: 'richText' });
-    await readOf(file.path).answer(file);
-    expect(data().activeFilePath).toBe(file.path);
+    { of: 'an image', path: '/work/logo.png', kind: 'image', content: IMAGE },
+    { of: 'an image of a rarer kind', path: '/work/scan.bmp', kind: 'image', content: 'data:image/bmp;base64,AA==' },
+    { of: 'a video', path: '/work/film.mp4', kind: 'video', content: '' },
+    { of: 'another binary file', path: '/work/program', kind: 'binary', content: '' },
+    { of: 'a binary file named as Markdown', path: '/work/odd.md', kind: 'binary', content: '' },
+    { of: 'a file that is not UTF-8', path: '/work/old.md', kind: 'other-encoding', content: 'caf\uFFFD' },
+  ] as const)('writes nothing over $of, and takes no typing into it', async ({ path, kind, content }) => {
+    click(path, { editorMode: 'richText' });
+    await readOf(path).answer({ ...fileOf(path, content), kind });
+    expect(data().activeFilePath).toBe(path);
 
     save();
 
-    expect(h.asksOf('explorer.WRITE_FILE')).toEqual([]);
-    expect(tab(file.path)).toMatchObject({ isRichText: false });
+    expect(h.asksOf('writeFile')).toEqual([]);
+    expect(tab(path)).toMatchObject({ isRichText: false });
+  });
+
+  it('writes nothing over a file that is not UTF-8 any more, nor lets it be typed into as rich text', async () => {
+    await open('/work/a.md', '# One\n');
+    h.send({ type: 'FEATURE_SETTINGS_UPDATED', settings: { mdEditorDefault: true } } as never);
+    click('/work/a.md');
+    await landed('/work/a.md', '# One\n');
+    expect(tab('/work/a.md')).toMatchObject({ isRichText: true });
+
+    await changedOnDisk('/work/a.md');
+    await readOf('/work/a.md').answer({ ...fileOf('/work/a.md', 'caf\uFFFD'), kind: 'other-encoding' });
+    save();
+
+    expect(tab('/work/a.md')).toMatchObject({ content: 'caf\uFFFD', isOtherEncoding: true, isRichText: false });
+    expect(h.asksOf('writeFile')).toEqual([]);
   });
 
   it('writes nothing over a file that was text and has been given the name of an image', async () => {
     await open('/work/logo.txt', 'text\n');
     explorer({ type: 'explorer.RENAME_FILE', oldPath: '/work/logo.txt', newPath: '/work/logo.png' });
-    await h.latestAsk('explorer.RENAME_FILE').answer({ oldPath: '/work/logo.txt', newPath: '/work/logo.png' });
-    await readOf('/work/logo.png').answer({ path: '/work/logo.png', content: IMAGE, encoding: 'base64', size: 1 });
+    await h.latestAsk('renameFile').answer(undefined);
+    await readOf('/work/logo.png').answer({ ...fileOf('/work/logo.png', IMAGE), kind: 'image' });
     expect(data().activeFilePath).toBe('/work/logo.png');
 
     save();
 
-    expect(h.asksOf('explorer.WRITE_FILE')).toEqual([]);
+    expect(h.asksOf('writeFile')).toEqual([]);
   });
 
   it.each([
     { of: 'an image', diff: { path: 'logo.png', modifiedContent: IMAGE, isImage: true } },
     { of: 'another binary file', diff: { path: 'program', modifiedContent: 'a\0\uFFFD' } },
+    { of: 'a file that is not UTF-8', diff: { path: 'old.txt', modifiedContent: 'caf\uFFFD', isOtherEncoding: true } },
   ])('writes nothing over $of from the change of it that is not staged, which is only read', ({ diff }) => {
     h.send({ type: 'OPEN_DIFF_TAB', diff: { staged: false, originalContent: '', ...diff } });
     const path = `diff:${diff.path}:unstaged`;
@@ -130,8 +156,20 @@ describe('saving a tab that does not hold the text of a file', () => {
 
     save();
 
-    expect(h.asksOf('explorer.WRITE_FILE')).toEqual([]);
+    expect(h.asksOf('writeFile')).toEqual([]);
     expect(isEditableDiff(tab(path))).toBe(false);
+  });
+
+  it('writes what was typed into the change of a file that is not UTF-8 since, which is asked about as any change on disk', () => {
+    const diff = { path: 'a.ts', staged: false, originalContent: '', modifiedContent: 'one\n' };
+    h.send({ type: 'OPEN_DIFF_TAB', diff });
+    type('diff:a.ts:unstaged', 'one\ntwo\n');
+    h.send({ type: 'REFRESH_DIFF_TAB', diff: { ...diff, modifiedContent: 'caf\uFFFD', isOtherEncoding: true } });
+    expect(tab('diff:a.ts:unstaged')).toMatchObject({ content: 'one\ntwo\n', pendingSaveConflict: true });
+
+    save();
+
+    expect(h.asksOf('writeFile').map(({ event }) => event)).toMatchObject([{ path: 'a.ts', content: 'one\ntwo\n' }]);
   });
 
   it('makes no file of a terminal, nor of one that was deleted', async () => {
@@ -142,19 +180,19 @@ describe('saving a tab that does not hold the text of a file', () => {
     expect(data().activeFilePath).toBe('deleted:a.ts');
     save();
 
-    expect(h.asksOf('explorer.WRITE_FILE')).toEqual([]);
+    expect(h.asksOf('writeFile')).toEqual([]);
   });
 
   it('writes what was typed over a file that is text no longer, which is asked about as any other change on disk', async () => {
     await open('/work/a.ts', 'one\n');
     type('/work/a.ts', 'one\ntwo\n');
-    changedOnDisk('/work/a.ts');
-    await readOf('/work/a.ts').answer({ path: '/work/a.ts', content: '', encoding: 'utf-8', size: 1, isBinary: true });
+    await changedOnDisk('/work/a.ts');
+    await readOf('/work/a.ts').answer({ ...fileOf('/work/a.ts', ''), kind: 'binary' });
     expect(tab('/work/a.ts')).toMatchObject({ content: 'one\ntwo\n', pendingSaveConflict: true });
 
     save();
 
-    expect(h.asksOf('explorer.WRITE_FILE').map(({ event }) => event)).toMatchObject([{ path: '/work/a.ts', content: 'one\ntwo\n' }]);
+    expect(h.asksOf('writeFile').map(({ event }) => event)).toMatchObject([{ path: '/work/a.ts', content: 'one\ntwo\n' }]);
   });
 });
 
@@ -206,7 +244,7 @@ describe('opening a file that is open already', () => {
   it('takes the version on disk when that is what was asked for', async () => {
     await open('/work/a.ts', 'one\n');
     type('/work/a.ts', 'typed, not saved\n');
-    changedOnDisk('/work/a.ts');
+    await changedOnDisk('/work/a.ts');
     await landed('/work/a.ts', 'two\n');
     expect(tab('/work/a.ts').pendingSaveConflict).toBe(true);
 
@@ -230,16 +268,16 @@ describe('two files opened one after the other', () => {
     expect(paths().sort(), 'the first is open all the same').toEqual(['/work/quick.ts', '/work/slow.ts']);
   });
 
-  it('does not have the slow one take the preview tab, nor be watched for a tab it has not got', async () => {
-    click('/work/slow.ts');
-    click('/work/quick.ts');
-    await landed('/work/quick.ts', 'quick\n');
+  it('does not have the slow one take the preview tab, nor be waited for without a tab', async () => {
+    click(`${FOLDER}/slow.ts`);
+    click(`${FOLDER}/quick.ts`);
+    await landed(`${FOLDER}/quick.ts`, 'quick\n');
 
-    await landed('/work/slow.ts', 'slow\n');
+    await landed(`${FOLDER}/slow.ts`, 'slow\n');
 
-    expect(paths()).toEqual(['/work/quick.ts']);
-    expect(h.tellsOf('explorer.CLOSE_FILE').map(({ event }) => event.path)).toEqual(['/work/slow.ts']);
-    expect((h.child('explorer') as any).data.revealPath).toBe('/work/quick.ts');
+    expect(paths()).toEqual([`${FOLDER}/quick.ts`]);
+    expect(watched()).toEqual([`${FOLDER}/quick.ts`]);
+    expect((h.child('explorer') as any).data.revealPath).toBe(`${FOLDER}/quick.ts`);
   });
 
   it('goes to the first when it is the last that could not be read', async () => {
@@ -255,20 +293,20 @@ describe('two files opened one after the other', () => {
 
 describe('a file that changed on disk', () => {
   it('is read again where its tab is, leaving the one in front in front', async () => {
-    await open('/work/a.ts', 'one\n');
-    await open('/work/b.ts');
+    await open(`${FOLDER}/a.ts`, 'one\n');
+    await open(`${FOLDER}/b.ts`);
 
-    changedOnDisk('/work/a.ts');
-    await landed('/work/a.ts', 'two\n');
+    await changedOnDisk(`${FOLDER}/a.ts`);
+    await landed(`${FOLDER}/a.ts`, 'two\n');
 
-    expect(tab('/work/a.ts')).toMatchObject({ content: 'two\n', modified: false, externallyModified: false });
-    expect(data().activeFilePath).toBe('/work/b.ts');
-    expect((h.child('explorer') as any).data.revealPath).toBe('/work/b.ts');
+    expect(tab(`${FOLDER}/a.ts`)).toMatchObject({ content: 'two\n', modified: false, externallyModified: false });
+    expect(data().activeFilePath).toBe(`${FOLDER}/b.ts`);
+    expect((h.child('explorer') as any).data.revealPath).toBe(`${FOLDER}/b.ts`);
   });
 
   it('opens nothing when its tab was closed while it was read', async () => {
     await open('/work/a.ts', 'one\n');
-    changedOnDisk('/work/a.ts');
+    await changedOnDisk('/work/a.ts');
     h.send({ type: 'CLOSE_TAB', path: '/work/a.ts' });
 
     await landed('/work/a.ts', 'two\n');
@@ -280,7 +318,7 @@ describe('a file that changed on disk', () => {
     await open('/work/a.ts', 'one\n');
     type('/work/a.ts', 'typed, not saved\n');
 
-    changedOnDisk('/work/a.ts');
+    await changedOnDisk('/work/a.ts');
     await landed('/work/a.ts', 'two\n');
 
     expect(tab('/work/a.ts')).toMatchObject({
@@ -295,10 +333,10 @@ describe('a file that changed on disk', () => {
     await open('/work/a.ts', 'one\n');
     type('/work/a.ts', 'saved\n');
     h.send({ type: 'SAVE_ACTIVE_FILE' });
-    await h.latestAsk('explorer.WRITE_FILE').answer({ path: '/work/a.ts' });
+    await h.latestAsk('writeFile').answer('/work/a.ts');
     type('/work/a.ts', 'saved\nand more\n');
 
-    changedOnDisk('/work/a.ts');
+    await changedOnDisk('/work/a.ts');
     await landed('/work/a.ts', 'saved\n');
 
     expect(tab('/work/a.ts')).toMatchObject({ content: 'saved\nand more\n', modified: true });
@@ -313,7 +351,7 @@ describe('typing while a save is on its way', () => {
     h.send({ type: 'SAVE_ACTIVE_FILE' });
     type('/work/a.ts', 'two\nthree\n');
 
-    await h.latestAsk('explorer.WRITE_FILE').answer({ path: '/work/a.ts' });
+    await h.latestAsk('writeFile').answer('/work/a.ts');
 
     expect(tab('/work/a.ts')).toMatchObject({ content: 'two\nthree\n', originalContent: 'two\n', modified: true });
   });
@@ -323,14 +361,14 @@ describe('typing while a save is on its way', () => {
     type('action:Action-1', 'two');
     h.send({ type: 'SAVE_ACTIVE_FILE' });
     type('action:Action-1', 'three');
-    await h.latestAsk('codeActions.SAVE_ACTION').answer({ id: 'Action-1', label: 'Greet' });
+    await h.latestAsk('saveAction').answer({ id: 'Action-1', label: 'Greet' });
     expect(tab('action:Action-1')).toMatchObject({ content: 'three', modified: true });
 
     showPrompt();
     type('prompt:Prompt-1', 'two');
     h.send({ type: 'SAVE_ACTIVE_FILE' });
     type('prompt:Prompt-1', 'three');
-    await h.latestAsk('codePrompts.SAVE_PROMPT').answer({ id: 'Prompt-1', label: 'Ask' });
+    await h.latestAsk('savePrompt').answer({ id: 'Prompt-1', label: 'Ask' });
     expect(tab('prompt:Prompt-1')).toMatchObject({ content: 'three', modified: true });
   });
 
@@ -339,7 +377,7 @@ describe('typing while a save is on its way', () => {
     type('/work/a.ts', 'two\n');
     h.send({ type: 'SAVE_ACTIVE_FILE' });
 
-    await h.latestAsk('explorer.WRITE_FILE').refuse('File not found', { kind: 'file', code: 'NOT_FOUND', path: '/work/a.ts' });
+    await h.latestAsk('writeFile').refuse('File not found', { kind: 'file', code: 'NOT_FOUND', path: '/work/a.ts' });
 
     expect(tab('/work/a.ts')).toMatchObject({ content: 'two\n', modified: true });
     expect(data().error).toContain('File not found');
@@ -380,8 +418,8 @@ describe('closing an edited tab', () => {
 
     expect(data().pendingEditedClose).toBeNull();
     expect(paths()).toEqual([]);
-    expect(h.asksOf('explorer.WRITE_FILE')).toEqual([]);
-    expect(h.tellsOf('explorer.CLOSE_FILE').map(({ event }) => event.path)).toEqual(['/work/a.ts']);
+    expect(h.asksOf('writeFile')).toEqual([]);
+    expect(watched()).toEqual([]);
   });
 
   it('closes once what was typed is saved, and not before', async () => {
@@ -389,10 +427,10 @@ describe('closing an edited tab', () => {
     h.send({ type: 'CLOSE_TAB', path: '/work/a.ts' });
 
     h.send({ type: 'SAVE_CLOSE_EDITED' });
-    expect(h.latestAsk('explorer.WRITE_FILE').event).toMatchObject({ path: '/work/a.ts', content: 'typed, not saved\n' });
+    expect(h.latestAsk('writeFile').event).toMatchObject({ path: '/work/a.ts', content: 'typed, not saved\n' });
     expect(paths()).toEqual(['/work/a.ts']);
 
-    await h.latestAsk('explorer.WRITE_FILE').answer({ path: '/work/a.ts' });
+    await h.latestAsk('writeFile').answer('/work/a.ts');
     expect(paths()).toEqual([]);
     expect(data().pendingEditedClose).toBeNull();
   });
@@ -402,7 +440,7 @@ describe('closing an edited tab', () => {
     h.send({ type: 'CLOSE_TAB', path: '/work/a.ts' });
     h.send({ type: 'SAVE_CLOSE_EDITED' });
 
-    await h.latestAsk('explorer.WRITE_FILE').refuse('Permission denied', { kind: 'file', code: 'PERMISSION_DENIED', path: '/work/a.ts' });
+    await h.latestAsk('writeFile').refuse('Permission denied', { kind: 'file', code: 'PERMISSION_DENIED', path: '/work/a.ts' });
 
     expect(tab('/work/a.ts').content).toBe('typed, not saved\n');
     expect(data().pendingEditedClose).toMatchObject({
@@ -419,7 +457,7 @@ describe('closing an edited tab', () => {
     expect(data().pendingEditedClose).toMatchObject({ edited: ['action:Action-1'] });
 
     h.send({ type: 'SAVE_CLOSE_EDITED' });
-    await h.latestAsk('codeActions.SAVE_ACTION').answer({ id: 'Action-1', label: 'Greet' });
+    await h.latestAsk('saveAction').answer({ id: 'Action-1', label: 'Greet' });
 
     expect(paths()).toEqual([]);
   });
@@ -436,11 +474,11 @@ describe('closing an edited tab', () => {
     expect(paths()).toHaveLength(4);
 
     h.send({ type: 'SAVE_CLOSE_EDITED' });
-    const writes = h.asksOf('explorer.WRITE_FILE');
+    const writes = h.asksOf('writeFile');
     expect(writes.map(({ event }) => event.path)).toEqual(['/work/a.ts', '/work/b.ts']);
-    await writes[0]!.answer({ path: '/work/a.ts' });
+    await writes[0]!.answer('/work/a.ts');
     expect(paths()).toHaveLength(4);
-    await writes[1]!.answer({ path: '/work/b.ts' });
+    await writes[1]!.answer('/work/b.ts');
 
     expect(paths()).toEqual(['/work/other.ts']);
     expect(data().tabGroups).toEqual([]);
@@ -459,7 +497,7 @@ describe('closing an edited tab', () => {
 describe('an open file whose place on disk changed', () => {
   const saved = () => {
     h.send({ type: 'SAVE_ACTIVE_FILE' });
-    return h.latestAsk('explorer.WRITE_FILE').event.path;
+    return h.latestAsk('writeFile').event.path;
   };
 
   it('is saved where it was moved to', async () => {
@@ -467,9 +505,7 @@ describe('an open file whose place on disk changed', () => {
     type('/work/a.ts', 'typed, not saved\n');
 
     explorer({ type: 'explorer.MOVE_ITEMS', sourcePaths: ['/work/a.ts'], targetDir: '/work/into' });
-    await h
-      .latestAsk('explorer.MOVE_FILES')
-      .answer({ sourcePaths: ['/work/a.ts'], targetDir: '/work/into', movedPaths: ['/work/into/a.ts'] });
+    await h.latestAsk('moveFiles').answer([{ from: '/work/a.ts', to: '/work/into/a.ts' }]);
 
     expect(paths()).toEqual(['/work/into/a.ts']);
     expect(tab('/work/into/a.ts').content).toBe('typed, not saved\n');
@@ -482,28 +518,23 @@ describe('an open file whose place on disk changed', () => {
     await open('/work/older/b.ts');
 
     explorer({ type: 'explorer.RENAME_FILE', oldPath: '/work/old', newPath: '/work/new' });
-    await h.latestAsk('explorer.RENAME_FILE').answer({ oldPath: '/work/old', newPath: '/work/new' });
+    await h.latestAsk('renameFile').answer(undefined);
     expect(paths(), 'and a folder whose name only begins the same is another folder').toEqual(['/work/new/deep/a.ts', '/work/older/b.ts']);
 
     explorer({ type: 'explorer.MOVE_ITEMS', sourcePaths: ['/work/new'], targetDir: '/work/into' });
-    await h
-      .latestAsk('explorer.MOVE_FILES')
-      .answer({ sourcePaths: ['/work/new'], targetDir: '/work/into', movedPaths: ['/work/into/new'] });
+    await h.latestAsk('moveFiles').answer([{ from: '/work/new', to: '/work/into/new' }]);
     expect(paths()).toEqual(['/work/into/new/deep/a.ts', '/work/older/b.ts']);
   });
 
-  it('is watched for changes where it is now, and no longer where it was', async () => {
+  it('is waited for where it is now, and no longer where it was', async () => {
     await open('/work/a.ts', 'one\n');
-    h.reset();
 
     explorer({ type: 'explorer.RENAME_FILE', oldPath: '/work/a.ts', newPath: '/work/b.ts' });
-    await h.latestAsk('explorer.RENAME_FILE').answer({ oldPath: '/work/a.ts', newPath: '/work/b.ts' });
+    await h.latestAsk('renameFile').answer(undefined);
+    await landed('/work/b.ts', 'one\n');
 
-    expect(h.tellsOf('explorer.CLOSE_FILE').map(({ event }) => event.path)).toEqual(['/work/a.ts']);
-    expect(
-      h.asksOf('explorer.READ_FILE').map(({ event }) => event.path),
-      'reading a file is what has it watched',
-    ).toEqual(['/work/b.ts']);
+    expect(watched()).toEqual(['/work/b.ts']);
+    expect(paths()).toEqual(['/work/b.ts']);
   });
 
   it('is closed with the folder it was in when that is deleted', async () => {
@@ -511,10 +542,10 @@ describe('an open file whose place on disk changed', () => {
     await open('/work/older/b.ts');
 
     explorer({ type: 'explorer.DELETE_FILE', path: '/work/old' });
-    await h.latestAsk('explorer.DELETE_FILE').answer({ path: '/work/old' });
+    await h.latestAsk('deleteFile').answer(undefined);
 
     expect(paths()).toEqual(['/work/older/b.ts']);
-    expect(h.tellsOf('explorer.CLOSE_FILE').map(({ event }) => event.path)).toEqual(['/work/old/deep/a.ts']);
+    expect(watched()).toEqual(['/work/older/b.ts']);
   });
 });
 
@@ -534,16 +565,16 @@ describe('a file git names, with a folder inside its checkout open', () => {
 
     h.send({ type: 'SAVE_ACTIVE_FILE' });
 
-    expect(h.latestAsk('explorer.WRITE_FILE').event).toMatchObject({ path: 'packages/app/a.ts', content: 'two\n', checkoutOf: FOLDER });
+    expect(h.latestAsk('writeFile').event).toMatchObject({ path: 'packages/app/a.ts', content: 'two\n', checkoutOf: FOLDER });
     type(DIFF, 'two\nthree\n');
-    await h.latestAsk('explorer.WRITE_FILE').answer({ path: '/work/packages/app/a.ts' });
+    await h.latestAsk('writeFile').answer('/work/packages/app/a.ts');
     expect(tab(DIFF)).toMatchObject({ content: 'two\nthree\n', originalContent: 'two\n', modified: true });
   });
 
   it('is opened as git names it, from the commit panel and from a pull request', async () => {
     h.send({ type: 'OPEN_FILE_TAB', file: { path: 'packages/app/a.ts', status: 'modified', staged: false } });
     expect(readOf('packages/app/a.ts').event).toMatchObject({ checkoutOf: FOLDER });
-    await readOf('packages/app/a.ts').answer({ path: '/work/packages/app/a.ts', content: 'one\n', encoding: 'utf-8', size: 4 });
+    await readOf('packages/app/a.ts').answer(fileOf('/work/packages/app/a.ts', 'one\n'));
     expect(paths()).toEqual(['/work/packages/app/a.ts']);
 
     h.reset();
@@ -569,7 +600,7 @@ describe('a file git names, with a folder inside its checkout open', () => {
     h.send({ type: 'LOAD_EXTERNAL_CHANGES' });
 
     expect(tab(DIFF)).toMatchObject({ content: 'two\n', originalContent: 'two\n', modified: false, pendingSaveConflict: false });
-    expect(h.asksOf('explorer.READ_FILE')).toEqual([]);
+    expect(h.asksOf('readFile')).toEqual([]);
   });
 
   it("leaves what was typed into a diff of another folder's file as it is", () => {

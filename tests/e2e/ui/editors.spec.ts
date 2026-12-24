@@ -132,15 +132,20 @@ const remember = (page: Page) =>
 test('an editor that is given a height shows its text in it', async ({ appPage }) => {
   const app = appPage.url();
   await appPage.goto(new URL('gallery.html', app).href);
-  const editors = appPage.locator('#editors .editor-frame');
-  await expect(editors).toHaveCount(3);
-  for (const editor of await editors.all()) {
-    await editor.scrollIntoViewIfNeeded();
-    // A diff holds two editors, the last with the text as it is now
-    await expect(editor.locator('.monaco-editor').last().locator('.view-line').nth(1)).toBeInViewport({ ratio: 1 });
+  try {
+    const editors = appPage.locator('#editors .editor-frame');
+    await expect(editors).toHaveCount(3);
+    for (const editor of await editors.all()) {
+      await editor.scrollIntoViewIfNeeded();
+      // A diff holds two editors, the last with the text as it is now. A line that doesn't wrap is a million pixels wide, so
+      // what has to be seen is the words in it
+      await expect(editor.locator('.monaco-editor').last().locator('.view-line > span').nth(1)).toBeInViewport({ ratio: 1 });
+    }
+  } finally {
+    // The cases after this one go on in this window, whatever was found here
+    await appPage.goto(app);
+    await waitForAppReady(appPage);
   }
-  await appPage.goto(app);
-  await waitForAppReady(appPage);
 });
 
 test('an editor that was closed is let go of', async ({ app, appPage }) => {
@@ -176,8 +181,7 @@ test('an editor that was closed is let go of', async ({ app, appPage }) => {
     return appPage.evaluate(() => ((window as any).seenEditors as WeakRef<Element>[]).filter((frame) => frame.deref()).length);
   };
   expect(await appPage.evaluate(() => (window as any).seenEditors.length)).toBeGreaterThanOrEqual(3 * rounds);
-  // Monaco's menus keep the element they were last shown in, one for the window
-  await expect.poll(held).toBeLessThanOrEqual(1);
+  await expect.poll(held).toBe(0);
 });
 
 test('an editor that can not be loaded says so, and comes with the window loaded again', async ({ app, appPage }) => {

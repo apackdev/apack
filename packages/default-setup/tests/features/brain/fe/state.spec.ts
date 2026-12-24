@@ -1,6 +1,5 @@
-// When the Brain surface asks for a run's tree. The system answers the window that asks, so the surface asks wherever
-// it needs one, and always in a delivery: on its start, when a run starts again, and on an event's pulse — the last
-// asked for straight away, since an ask from a timer carries no sender and could not be answered.
+// When the Brain surface asks for a run's tree, which answers the window that asks: once it has started, when a run starts
+// again, and as soon as an event pulses.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { system, type Clock, type EventsOf, type Outcome } from '@apackdev/state';
 import { defectGuard, waitFor } from '@apackdev/state/testing';
@@ -70,7 +69,7 @@ function startBrainSurface() {
 it('asks for the root run when the shell starts it, and nothing from its own entry', () => {
   const ctx = startBrainSurface();
   try {
-    expect(ctx.asks(), 'no delivery names an ask from the entry').toEqual([]);
+    expect(ctx.asks()).toEqual([]);
     ctx.send({ type: 'SURFACE_STARTED', ownsAppLayout: true });
     expect(ctx.asks()).toEqual([{}]);
   } finally {

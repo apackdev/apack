@@ -451,7 +451,18 @@ const SettingsDefinitionShape = {
             fields: z.array(z.string()).min(1).readonly().describe('The settings of this part, by name, in this order.'),
           })
           .strict(),
-        z.object({ title: PartTitle, component: ModulePathSchema.describe('Source path of the component that draws this part.') }).strict(),
+        z
+          .object({
+            title: PartTitle,
+            component: ModulePathSchema.describe('Source path of the component that draws this part.'),
+            fields: z
+              .array(z.string())
+              .min(1)
+              .readonly()
+              .describe('The settings that the component draws, by name, by which a search finds this part.')
+              .optional(),
+          })
+          .strict(),
       ]),
     )
     .readonly()
@@ -739,11 +750,6 @@ export const StepEntrySchema = z
 export const DslEntrySchema = z
   .object({
     entry: ModulePathSchema.describe('Path to the DSL type definition module.'),
-    targets: z.array(z.enum(['monaco'])).describe('Editor targets for intellisense integration.'),
-    prefix: z
-      .string()
-      .describe('Editor model path prefix selecting this DSL. Omit or use an empty value to require explicit selection.')
-      .optional(),
     globals: declarationRecord(z.string(), z.string()).describe('Global type mappings injected into the DSL scope.').optional(),
     inline: z
       .array(z.string())
@@ -1495,7 +1501,9 @@ const ExtensionsSchema = z
     services: ServicesSchema.describe(
       'Pack-level services, belonging to no one feature. Keys are service names on `services`, values are "path#exportName" of the service object (an object literal or a class instance, not a factory) in a source file. A feature\'s own are its `services`.',
     ).optional(),
-    dsl: declarationRecord(z.string(), DslEntrySchema).describe('DSL type definitions for Monaco editor intellisense.').optional(),
+    dsl: declarationRecord(z.string(), DslEntrySchema)
+      .describe('What the scripts a person writes in the app may name: one module for each kind of script.')
+      .optional(),
     ...FrontendConfigSchema.shape,
   })
   .strict()
@@ -1517,9 +1525,11 @@ const MIGRATION_TARGET_SCHEMA = z
  * keyed `0.3.0`-`0.4.0`, because they are apack's releases, and a user's own build installed at that
  * id would have its versions compared against the app's.
  *
- * - `app` — the data moves when apack moves. A prerelease counts as its release, and a development
- *   build runs every pending one on each boot (`@apackdev/host`'s runners).
+ * - `app` — the data moves when apack moves. A development build runs every pending one on each boot
+ *   (`@apackdev/host`'s runners).
  * - `pack` — the data moves when this pack moves, against `version` in this manifest.
+ *
+ * A prerelease counts as its release on both: at `1.1.0-beta.1`, what targets `1.1.0` runs.
  *
  * **A map rather than a field on each entry**, because a field needs a default and whichever default it took
  * would be the next thing silently deciding for an author. The key stays the target, so one line cannot

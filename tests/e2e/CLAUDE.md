@@ -54,7 +54,6 @@ The fixtures, and the scope each is made at:
 | `electronApp`  | worker | The launched Electron app (shared across tests in a worker) |
 | `appPage`      | test   | The main renderer Page (waits for `running.connected`, bypasses onboarding) |
 | `app`          | test   | `AppDriver` — high-level API below |
-| `connection`   | test   | `AppConnection` — the spec's own client to the API, apart from the window (`packages/apack-testing/src/connection.ts`) |
 
 ### AppDriver methods
 
@@ -68,19 +67,15 @@ app.getContext()                 // Returns { activeSurfaceId, surfaceIds }
 app.sendEvent(event)             // Send any event to applicationState
 app.waitForState(check, ms?)     // Wait for dot-separated state path (e.g. 'running.connected')
 app.waitForSurface(surfaceId, ms?) // Wait for a surface to appear in the surface list (default 30s)
-app.send(system, event)          // Send a backend system an event as this window does; rejects with the API's refusal
-app.ask(system, event)           // Send, and resolve with the system's answer: ASK_ANSWERED or ASK_FAILED (matched by call)
+app.send(system, event)          // Tell a backend system an event as this window does; rejects with the app's refusal
+app.ask(feature, name, args)     // Ask a feature's command or its system, and resolve to the Outcome
+app.reloadPack(packId)           // Have the app load a pack's rebuilt files, as `apack pack dev` does
 ```
 
 A spec reaches a system through `app.send` and `app.ask` and nothing else; the repo check `e2e-door` refuses one
-that calls the renderer's door they use. Both go over the window's own connection, so a handler that answers the
-window it was asked from answers this one. `send` names no return address, so a system's answer to it goes nowhere:
-use `ask` when the spec needs the answer, rather than watching a surface for a side effect of it.
-
-A spec about what the API grants a *client* — settings access issued to one pack's runtime, and refused once that
-runtime has gone — asks it as the `connection` fixture instead: a client of its own, so what it is granted is its
-own and not the window's. It waits for a broadcast with `connection.next(match)`, armed before the send whose
-outcome it awaits. Never write a client of the API's protocol in a spec; extend `connection` with the verb it lacks.
+that calls the renderer's door they use. Both go over the window's own connection, so the backend takes them for this
+window's. Nothing answers what is told: use `ask` when the spec needs the answer, rather than watching a surface for a
+side effect of it.
 
 ### Direct page access
 
@@ -205,8 +200,8 @@ The fixture is an app driver: `app.navigate(surfaceId)`, `app.sendEvent(...)`, `
 `drive/` (see above) that navigates to the screen, does the thing and waits is usually a faster reproducer
 than the real test you are chasing, and nothing collects it.
 
-For what the API offers a local tool and the window never calls, use the `connection` fixture:
-`tests/e2e/app-integration/dev-reload.spec.ts` reloads a pack through `connection.reloadPack(id)`.
+What a tool asks the app for, a spec asks through the driver too: `tests/e2e/app-integration/dev-reload.spec.ts`
+reloads a pack with `app.reloadPack(id)`.
 
 ## Testing external packs
 

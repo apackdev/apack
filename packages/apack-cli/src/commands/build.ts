@@ -7,6 +7,7 @@ export async function buildCommand(args: string[]): Promise<void> {
   const asked = (flag: string) => args.includes(flag);
   const [mode, ...others] = ['--codegen', '--dev', '--release', '--watch'].filter(asked);
   if (others.length > 0) throw new Error(`${mode} can't be combined with ${others.join(', ')}`);
+  if (asked('--frontend') && mode !== '--dev') throw new Error('--frontend goes with --dev: any other build has the frontend');
   if (mode === '--watch') {
     const { watchPackBuild } = await import('../build/watch.ts');
     // `npm run dev` forks this and boots the app on the build it writes, so it waits to be told of the first one. A
@@ -28,7 +29,7 @@ export async function buildCommand(args: string[]): Promise<void> {
   // as they do, the Vue compiler among them. A pack's output is the same whatever started its build.
   process.env.NODE_ENV = 'production';
   const { buildPack } = await import('../build/build-pack.ts');
-  await buildPack(root, { dev: mode === '--dev', release: mode === '--release', force });
+  await buildPack(root, { dev: mode === '--dev', frontend: asked('--frontend'), release: mode === '--release', force });
   // It ran modules of the pack, and one may have left something open that would keep this process
   process.exit();
 }

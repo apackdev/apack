@@ -19,9 +19,9 @@ describe('the actions views', () => {
     expect(await first.next()).toMatchObject({ ok: true, value: { label: 'a' } });
     expect(await second.next()).toMatchObject({ ok: true, value: { label: 'b' } });
 
-    await app.send('actions', { type: 'UPDATE_ACTION', actionId: b.id, label: 'b, renamed' });
+    await app.ask('actions', 'UPDATE_ACTION', { actionId: b.id, label: 'b, renamed' });
     expect(await second.next()).toMatchObject({ ok: true, value: { label: 'b, renamed' } });
-    await app.send('actions', { type: 'DELETE_ACTION', actionId: b.id });
+    await app.ask('actions', 'DELETE_ACTION', { actionId: b.id });
     expect(await second.next(), 'the deleted action is gone from the window that had it open').toMatchObject({ ok: true, value: null });
 
     await app.settle();
@@ -55,7 +55,7 @@ describe('the actions views', () => {
     const list = app.watchView<{ actions: ActionEntity[]; totalCount: number }>('actions', 'list', { limit: null, categories: [] });
     expect(await list.next()).toMatchObject({ ok: true, value: { actions: [], totalCount: 0 } });
 
-    await app.send('actions', { type: 'IMPORT_ACTIONS', actions: ['x', 'y', 'z'].map((label) => ({ label, actionFn: 'return "hi"' })) });
+    await app.ask('actions', 'IMPORT_ACTIONS', { actions: ['x', 'y', 'z'].map((label) => ({ label, actionFn: 'return "hi"' })) });
     const imported = await list.next();
     expect(imported.ok && { shown: labels(imported.value.actions), total: imported.value.totalCount }).toEqual({
       shown: ['x', 'y', 'z'],

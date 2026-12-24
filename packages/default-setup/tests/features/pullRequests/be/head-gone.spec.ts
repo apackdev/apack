@@ -47,17 +47,17 @@ it("reads a closed pull request's changes after its branch is deleted, and says 
   await app.connect();
   const branches = { directory: checkout, baseBranch: 'main', headBranch: 'feature' };
 
-  expect(await app.ask('pullRequests', { type: 'readBranchDiff', ...branches, prNumber: 1 }, asWindow)).toMatchObject({
+  expect(await app.ask('pullRequests', 'readBranchDiff', { ...branches, prNumber: 1 }, asWindow)).toMatchObject({
     ok: true,
     value: [{ path: 'b.txt' }],
   });
 
-  expect(await app.ask('pullRequests', { type: 'readFileDiff', path: 'b.txt', ...branches, prNumber: 1 }, asWindow)).toMatchObject({
+  expect(await app.ask('pullRequests', 'readFileDiff', { path: 'b.txt', ...branches, prNumber: 1 }, asWindow)).toMatchObject({
     ok: true,
     value: { path: 'b.txt', originalContent: '', modifiedContent: 'two\n' },
   });
 
-  expect(await app.ask('pullRequests', { type: 'readBranchDiff', ...branches }, asWindow)).toMatchObject({
+  expect(await app.ask('pullRequests', 'readBranchDiff', branches, asWindow)).toMatchObject({
     ok: false,
     failure: { message: 'feature is no longer on the remote, so its changes cannot be compared.' },
   });

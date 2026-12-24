@@ -12,10 +12,8 @@ interface TakingState {
 /** The asks a system answers in any of its states */
 export const systemAnswers = (machine: AnyState): string[] => named(machine, ({ answers }) => answers);
 
-/** The events and asks a system takes from others in any of its states, and those the app sends every system */
-export const systemTakes = (machine: AnyState): string[] => [
-  ...new Set([...SYSTEM_EVENT_TYPES, ...named(machine, ({ on }) => on), ...systemAnswers(machine)]),
-];
+/** The events a system takes from others in any of its states, and those the app sends every system */
+export const systemTakes = (machine: AnyState): string[] => [...new Set([...SYSTEM_EVENT_TYPES, ...named(machine, ({ on }) => on)])];
 
 function named(machine: AnyState, part: (state: TakingState) => object | undefined): string[] {
   const names = new Set<string>();

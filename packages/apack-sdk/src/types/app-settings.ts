@@ -4,19 +4,25 @@ export interface AppSettings {
    * Whether the app is dark or light. System follows what this computer is set to.
    */
   appearance: "system" | "dark" | "light";
-  hotkeys: ApplicationHotkeys;
+  /**
+   * The keys of the commands that have others than they start with, by the name of each: cmd+shift+k, or null for none.
+   */
+  shortcuts: {
+    [k: string]: string | null;
+  };
+  attention: AppAttention;
   personal: AppPersonalInfo;
   projects: AppProject[];
 }
-export interface ApplicationHotkeys {
-  switchSurfaceUp?: KeyboardShortcut;
-  switchSurfaceDown?: KeyboardShortcut;
-  toggleInspectionPanel?: KeyboardShortcut;
-}
-export interface KeyboardShortcut {
-  key: string;
-  modifiers: string[];
-  global?: boolean;
+export interface AppAttention {
+  /**
+   * While you are in another app, one for each thing. Click it to go there.
+   */
+  notifications: boolean;
+  /**
+   * How many things wait for you. macOS shows it only if the app may send notifications; Windows never does.
+   */
+  dockBadge: boolean;
 }
 export interface AppPersonalInfo {
   /**

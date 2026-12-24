@@ -8,7 +8,7 @@ import { defineViews, type PackRegistration, type ViewUpdate, type WatchedElsewh
 import { _createTestEngine } from '@apackdev/sdk/testing';
 import { createBus, type BackendBus } from '../../src/bus/index.ts';
 import { createNativePackTestRegistry } from '../../src/testing/pack-registry.ts';
-import { createViewHost, feedView, type ViewHost } from '../../src/views/index.ts';
+import { createViewHost, feedView, hostView, type ViewHost } from '../../src/views/index.ts';
 
 let engine: EarsEngine;
 let packs: ReturnType<typeof createNativePackTestRegistry>;
@@ -216,6 +216,47 @@ describe('views', () => {
     expect(missing.last()).toMatchObject({ ok: false, error: expect.stringContaining('its views are') });
     missing.stop();
     list.stop();
+  });
+
+  it('shows what the host keeps outside the database within the call that changed it', async () => {
+    let kept: string[] | undefined = ['a'];
+    const listeners = new Set<() => void>();
+    const keep = (next: string[] | undefined) => {
+      kept = next;
+      for (const changed of listeners) changed();
+    };
+    const read = () => {
+      if (!kept) throw new Error('nothing is kept');
+      return kept;
+    };
+    const onChange = (listener: () => void) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    };
+    packs.registerPack({ id: 'notes', features: { notes: { views: defineViews({ kept: hostView(read, onChange) }) } } });
+
+    const first = subscribe('kept');
+    expect(first.heard).toEqual([]);
+    await first.caughtUp();
+    keep(['a', 'b']);
+    expect(first.heard).toMatchObject([
+      { ok: true, value: ['a'] },
+      { ok: true, value: ['a', 'b'] },
+    ]);
+    keep(['a', 'b']);
+    expect(first.heard).toHaveLength(2);
+    keep(undefined);
+    expect(first.last()).toMatchObject({ ok: false, error: 'nothing is kept' });
+
+    // A change made before whoever has just begun to follow was shown anything is the first thing it is shown
+    first.stop();
+    const next = subscribe('kept');
+    keep(['c']);
+    expect(next.heard).toMatchObject([{ ok: true, value: ['c'] }]);
+    await settled();
+    expect(next.heard).toHaveLength(1);
+    next.stop();
+    expect([listeners.size, first.heard.length]).toEqual([0, 3]);
   });
 
   it('starts a feed once for each request, and lets it say what it shows until nobody follows it', async () => {

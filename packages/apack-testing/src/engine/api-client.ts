@@ -4,26 +4,22 @@
 // **No reconnection, deliberately.** A session is one run against one app launch, and its connection ends only when the
 // app closes or its API restarts. A new one would have missed what happened between, and nothing would say so: every
 // verb asked after the end says that it has ended instead.
-import { _askOver } from '@apackdev/sdk/events';
 import type { ViewUpdate } from '@apackdev/sdk/framework';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
+import { tellAndWait } from '@apackdev/host/transport/client-end';
 import { connectToolClient, type ToolAddress } from '@apackdev/host/transport/tool-client';
-import { BUS_LINK_TARGET, BUS_SEND_ASK, encodeBusSendPayload } from '@apackdev/host/transport/link-protocol';
 import type { SessionApi } from './session.ts';
 
 export async function connectApiClient(address: ToolAddress): Promise<SessionApi & { close(): Promise<void> }> {
-  const { ask, port, close } = await connectToolClient(address).catch((error: unknown) => {
+  const app = await connectToolClient(address).catch((error: unknown) => {
     throw new Error(`Couldn't reach the app: ${errorMessage(error)}`, { cause: error });
   });
   return {
-    ask,
-    send: async (to, event) => {
-      const sent = await _askOver(port, BUS_LINK_TARGET, BUS_SEND_ASK, encodeBusSendPayload({ to, event }));
-      if (!sent.ok) throw new Error(sent.failure.message);
-    },
+    ask: app.ask,
+    send: (to, event) => tellAndWait(app, to, event),
     read: <Value>(feature: string, view: string) => {
       const { promise, resolve, reject } = Promise.withResolvers<Value>();
-      const following = port.follow(
+      const following = app.port.follow(
         feature,
         view,
         {},
@@ -36,6 +32,6 @@ export async function connectApiClient(address: ToolAddress): Promise<SessionApi
       );
       return promise.finally(() => following.stop());
     },
-    close,
+    close: app.close,
   };
 }

@@ -22,13 +22,12 @@ beforeEach(async () => {
   h = started();
   h.send({ type: 'SURFACE_STARTED', ownsAppLayout: true });
   await h.latestAsk('GET_CODE_START').answer({ baseDirectory: '/work' });
-  await h.latestAsk('explorer.LIST_FILES').answer({
-    path: '/work',
-    files: [
+  await h
+    .latestAsk('listFolder')
+    .answer([
       { name: 'src', path: '/work/src', type: 'directory' },
       ...['a.ts', 'b.ts', 'c.ts'].map((name) => ({ name, path: `/work/${name}`, type: 'file' })),
-    ],
-  });
+    ]);
   await mount(ExplorerPanel, {}, (app) => provide(app, h.sys));
   tree().focus();
 });
@@ -45,7 +44,7 @@ it('says which item the arrows are on, and opens a file with Space', async () =>
   await press('ArrowDown');
   expect(current()).toBe('a.ts');
   await press(' ');
-  expect(h.asksOf('explorer.READ_FILE').map((ask) => ask.event.path)).toEqual(['/work/a.ts']);
+  expect(h.asksOf('readFile').map((ask) => ask.event.path)).toEqual(['/work/a.ts']);
 });
 
 it('clears the selection on Escape, and leaves Escape to the rest of the window when nothing is selected', async () => {
@@ -60,7 +59,7 @@ it('unfolds and folds a folder with Space', async () => {
     document.getElementById(tree().getAttribute('aria-activedescendant')!)?.closest('[aria-expanded]')?.getAttribute('aria-expanded');
   await press('ArrowDown');
   await press(' ');
-  await h.latestAsk('explorer.LIST_FILES').answer({ path: '/work/src', files: [] });
+  await h.latestAsk('listFolder').answer([]);
   await vi.waitFor(() => expect(unfolded()).toBe('true'));
   await press(' ');
   expect(unfolded()).toBe('false');
@@ -89,7 +88,7 @@ it('selects several with Shift and with Cmd, and moves them into a folder from i
   )!;
   move.focus();
   await press('Enter');
-  expect(h.latestAsk('explorer.MOVE_FILES').event).toMatchObject({ sourcePaths: ['/work/a.ts', '/work/b.ts'], targetDir: '/work/src' });
+  expect(h.latestAsk('moveFiles').event).toMatchObject({ paths: ['/work/a.ts', '/work/b.ts'], folder: '/work/src' });
 });
 
 it('takes an item in or out once, however long Cmd and Enter are held', async () => {
@@ -139,7 +138,7 @@ describe('deleting', () => {
   async function open(paths: string[], edited: string[]) {
     for (const path of paths) {
       h.sys.send(h.childHandle('explorer') as never, { type: 'explorer.OPEN_FILE', path } as never);
-      await h.latestAsk('explorer.READ_FILE').answer({ path, content: 'saved', encoding: 'utf-8', size: 5 });
+      await h.latestAsk('readFile').answer({ path, kind: 'text', content: 'saved', size: 5, version: '1' });
       h.send({ type: 'PROMOTE_PREVIEW_TAB', path });
     }
     for (const path of edited) h.send({ type: 'UPDATE_TAB_CONTENT', path, content: 'typed' });

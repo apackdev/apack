@@ -3,7 +3,7 @@
 import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { ClockController } from '@apackdev/clock';
-import { createAppBus, createParticipantClaims, type BackendBus } from '@apackdev/host/bus';
+import { createAppBus, type BackendBus } from '@apackdev/host/bus';
 import { assertNoDatabaseWriter, openDatabaseStore, openRunHistory, storedSettings, type RunsDatabase } from '@apackdev/host/database';
 import {
   APPLICATION_SYSTEM_EVENTS,
@@ -14,7 +14,7 @@ import {
   hostRegistration,
 } from '@apackdev/host/features';
 import { createPackRegistry, installShippedPacks, prepareHostDataDirs, type PackRegistry } from '@apackdev/host/packs';
-import { loadAppPacks, startPacks, untilEnded } from '@apackdev/host/packs/runtime';
+import { loadAppPacks, startPacks, teardownPack, untilEnded, type StopPack } from '@apackdev/host/packs/runtime';
 import { forwardSecretsChanges } from '@apackdev/host/secrets';
 import { createHostRuntime } from '@apackdev/host/services';
 import { compileSettingsCatalog, tellFeaturesTheirSettings } from '@apackdev/host/settings';
@@ -57,13 +57,6 @@ export interface App extends AsyncDisposable {
   /** Stops it without waiting for anything, which is all that the end of a process has time for */
   stopNow(): void;
 }
-
-/**
- * Names claimed by a connection rather than registered by a pack: `host/drive`, which an agent driving the app
- * takes so a system can be told to answer *it*. An instance, created here with the rest of this process's
- * resources, written by `bus.claim` and read by the bus when it addresses an outgoing message.
- */
-export const appClaims = createParticipantClaims();
 
 /** The app's version: a packaged app's is in the build manifest main names, and from source it is the checkout's */
 function readAppVersion(): string {
@@ -178,6 +171,9 @@ export async function startApp(): Promise<App> {
   const runHistory = openRunHistory(_getRunHistoryPath(), { clock: clock.clock });
   onStop('the run history', () => runHistory.database.close());
 
+  // How a pack ends that can't go on over the data as they are, at this start or once they were reset or replaced
+  const stopPack: StopPack = (packId, problem) => teardownPack(packs, packId, bus, problem);
+
   // The host's services over them, bound as the app the SDK reaches: its loggers, its sends, `services` and the engine
   const runtime = createHostRuntime({
     database,
@@ -187,12 +183,13 @@ export async function startApp(): Promise<App> {
     transport: { rootEvents },
     appVersion: version,
     packs,
+    stopPack,
     countCalls: development,
   });
   onStop('the bound app', bindHost(runtime));
 
   // What the packs' systems and commands run on, which runs nothing until it is started below, and the views
-  const bus = createAppBus(packs, { claims: appClaims, clock: clock.clock });
+  const bus = createAppBus(packs, { clock: clock.clock });
   bus.onError(reportBusError);
   const views = createViewHost({ ears: () => engine, packs, systems: bus });
   onStop('the views', () => views.close());
@@ -247,7 +244,7 @@ export async function startApp(): Promise<App> {
 
   // Each pack's onInit, the migrations (the app's, then each pack's own), their content, then what they derive from rows
   if (!recovering) {
-    startPacks(packs);
+    await startPacks(packs, stopPack);
     await runtime.catchUpProjections();
   }
 

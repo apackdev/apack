@@ -30,8 +30,9 @@ export const navigationHandlers = ({ packs, catalog, storage, currentSurface }: 
       tell({ peer: 'shellDeliver' }, { type: 'DELIVER', ref: data.activeSurfaceId, event: { type: 'SURFACE_DEACTIVATED' } });
       tell({ peer: 'shellDeliver' }, { type: 'DELIVER', ref: surface.id, event: { type: 'SURFACE_ACTIVATED' } });
       Object.assign(patch, historyAfter(data, ref, historyIndex));
-      if (data.ownsLastActiveSurface) tell('application', { type: 'SET_LAST_ACTIVE_SURFACE', surface: surface.id });
     }
+    // Also when it was open: until a pack brings the surface to open with, the one that is drawn is nobody's choice
+    if (data.ownsLastActiveSurface) tell('application', { type: 'SET_LAST_ACTIVE_SURFACE', surface: surface.id });
     return patch;
   };
 

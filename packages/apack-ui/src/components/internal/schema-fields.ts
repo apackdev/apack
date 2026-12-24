@@ -10,10 +10,10 @@ export type JsonSchema = Readonly<Record<string, unknown>>;
 /** Where a value is in what a form holds: the names of the objects around it, and its own */
 export type FieldPath = readonly string[];
 
-/** A form in parts, in this order: some of its fields by name, or a component its owner draws */
+/** A form in parts, in this order: some of its fields by name, or a component its owner draws, with the fields that are in it */
 export type FormLayout = readonly (
   | { readonly title?: string; readonly fields: readonly string[] }
-  | { readonly title?: string; readonly component: string }
+  | { readonly title?: string; readonly component: string; readonly fields?: readonly string[] }
 )[];
 
 export interface Choice {
@@ -70,7 +70,8 @@ export type SchemaField = ControlField | LinesField;
 /** A line of a form: a field, or the name of an object whose fields follow, one level further in */
 export type FormRow = { path: FieldPath; depth: number } & ({ field: SchemaField } | { heading: string; help?: string });
 
-export type FormPart = { title?: string; help?: string } & ({ rows: FormRow[] } | { component: string });
+/** The rows of a part with a component are the component's to draw: a search finds the part by them */
+export type FormPart = { title?: string; help?: string; rows: FormRow[]; component?: string };
 
 /** What is wrong in a field, in words, and in a list of lines which cell of which line it is about */
 export interface FieldProblem {
@@ -163,7 +164,8 @@ function readRows(settled: Settled, root: JsonSchema, start: unknown, at: FieldP
 
 function readField(name: string, settled: Settled, holder: Holder): SchemaField {
   const { schema, takesNull } = settled;
-  const start = valueAt(holder.start, [name]) ?? schema.default;
+  const given = valueAt(holder.start, [name]);
+  const start = given === undefined ? schema.default : given;
   const isRequired = holder.required.includes(name);
   const described: Described = {
     name,
@@ -279,7 +281,11 @@ export function readForm(schema: JsonSchema, layout: FormLayout = [], defaults?:
     for (const name of names) taken.add(name);
     return names.flatMap((name) => rows.filter(({ path }) => path[0] === name));
   };
-  const parts: FormPart[] = layout.map((part) => ('component' in part ? part : partOf(take(part.fields), part.title)));
+  const parts = layout.map((part): FormPart =>
+    'component' in part
+      ? { title: part.title, component: part.component, rows: take(part.fields ?? []) }
+      : partOf(take(part.fields), part.title),
+  );
   // Each object the layout leaves out is a part of its own, and the fields between two are one
   const left = rows.filter(({ path }) => !taken.has(path[0]));
   let loose: FormRow[] = [];
@@ -292,7 +298,7 @@ export function readForm(schema: JsonSchema, layout: FormLayout = [], defaults?:
     loose.push(row);
   }
   parts.push(partOf(loose));
-  return parts.filter((part) => 'component' in part || part.rows.length > 0);
+  return parts.filter(({ component, rows }) => component !== undefined || rows.length > 0);
 }
 
 function partOf(rows: FormRow[], title?: string): FormPart {
@@ -310,7 +316,6 @@ export function searchForm(parts: readonly FormPart[], query: string): FormPart[
   };
   return parts.flatMap((part): FormPart[] => {
     if (isFound(part.title, part.help)) return [part];
-    if ('component' in part) return [];
     const found = part.rows.filter(
       (row) => 'field' in row && isFound(part.title, row.field.label, row.field.help, ...choicesOf(row.field)),
     );

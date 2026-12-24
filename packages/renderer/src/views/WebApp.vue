@@ -7,9 +7,13 @@
       <Toolbar
         v-if="!isOnboarding"
         :surfaces="surfaces"
-        :active-surface="activeSurface"
-        :search-shortcut="searchShortcut"
+        :active-surface="isAwaited ? undefined : activeSurface"
+        :attention="shell.data.attention"
+        :attention-problems="Object.values(shell.data.attentionProblems)"
+        :search-shortcut="shortcutOf(PALETTE_COMMAND)"
+        :next-shortcut="shortcutOf(NEXT_ATTENTION_COMMAND)"
         @search="send({ type: 'OPEN_PALETTE' })"
+        @open-attention="(key: string) => send({ type: 'OPEN_ATTENTION', key })"
         @select-surface="(id: string) => send({ type: 'SELECT_SURFACE', surface: id })"
         @open-surface="(id: string) => send({ type: 'OPEN_SURFACE', surface: id, events: [] })"
         @set-visible="(surface: string, visible: boolean) => send({ type: 'SET_SURFACE_VISIBILITY', surface, visible })"
@@ -39,12 +43,12 @@
             :style="
               isOnboarding || chatMaximized ? { flex: '0 0 auto', height: 'auto' } : { height: `${shell.data.panelSizes.canvasHeight}%` }
             "
-            :breadcrumbs="isOnboarding ? [] : trail.crumbs"
-            :menu-items="isOnboarding ? [] : allMenuItems"
+            :breadcrumbs="isOnboarding || isAwaited ? [] : trail.crumbs"
+            :menu-items="isOnboarding || isAwaited ? [] : allMenuItems"
             :label="`${canvasSurface.label} Canvas`"
             :header-class="canvasSurface.options?.headerClass"
           >
-            <SurfacePane :surface="canvasSurface" area="canvas" :target="trail.target ?? ''" />
+            <SurfacePane v-if="!isAwaited" :surface="canvasSurface" area="canvas" :target="trail.target ?? ''" />
           </CanvasArea>
 
           <!-- Vertical Resizer (hidden during onboarding) -->
@@ -107,13 +111,15 @@ import Toolbar from '@/views/layout/Toolbar.vue';
 import { popOut } from '@/views/layout/popout';
 import { useSurfaceNavigation } from '@/views/layout/surface-navigation';
 import CanvasArea from '@/views/layout/CanvasArea.vue';
+import type { HeaderMenuItem } from '@/views/layout/SurfaceHeader.vue';
 import InspectionPanel from '@/views/layout/InspectionPanel.vue';
 import PanelResizer from '@apackdev/ui/layout/panel-resizer';
 import { applicationState } from '@/main';
-import { notifySurfaceActor, PALETTE_COMMAND, useHostState } from '@apackdev/host/fe';
+import { NEXT_ATTENTION_COMMAND, PALETTE_COMMAND, SIDE_PANEL_COMMAND, useHostState } from '@apackdev/host/fe';
 import { openSettings } from '@apackdev/sdk/fe';
 import { useHasSettings } from '@/runtime/settings';
 import SurfacePane from '@/views/layout/SurfacePane.vue';
+import { useSurfaceAwaited } from '@/views/layout/useSurfaceAwaited';
 import { useSurfaceTrail } from '@/views/layout/useSurfaceTrail';
 import { useContextualHelp } from '@/views/settings/contextual-help';
 const { hasHelp, openFeatureHelp } = useContextualHelp();
@@ -123,10 +129,11 @@ const send = applicationState.send;
 
 const { state: shell } = useHostState('application');
 const surfaces = useSurfaceNavigation();
-const searchShortcut = computed(() => shell.value.data.windowCommands.find(({ key }) => key === PALETTE_COMMAND)?.shortcut);
+const shortcutOf = (command: string) => shell.value.data.windowCommands.find(({ key }) => key === command)?.shortcut;
 const hasSettings = useHasSettings();
 const chatMaximized = computed(() => shell.value.data.panelSizes.chatMaximized ?? false);
 const isOnboarding = computed(() => within(shell.value, 'onboarding'));
+const isAwaited = useSurfaceAwaited();
 
 const activeSurface = computed(() => {
   void shell.value.data.surfaceGenerations[shell.value.data.activeSurfaceId];
@@ -174,10 +181,10 @@ const currentSurfaceId = computed(() => canvasSurface.value.id);
 const canShowPanel = computed(() => fallbackShown.value || !!activeSurface.value.panel);
 const isPanelOpen = computed(() => shell.value.data.panelSizes.inspectionWidth > 0);
 
-const allMenuItems = computed<ContextMenuItem[]>(() => {
+const allMenuItems = computed<HeaderMenuItem[]>(() => {
   const surfaceItems = trail.value.menuItems;
 
-  const defaultItems: ContextMenuItem[] = [
+  const defaultItems: HeaderMenuItem[] = [
     ...(hasHelp(currentSurfaceId.value)
       ? [{ label: 'Help', icon: CircleHelp, event: { type: 'APP_OPEN_SURFACE_HELP', surfaceId: currentSurfaceId.value } }]
       : []),
@@ -201,6 +208,7 @@ const allMenuItems = computed<ContextMenuItem[]>(() => {
           {
             label: 'Side panel',
             icon: PanelRight,
+            shortcut: shortcutOf(SIDE_PANEL_COMMAND),
             event: { type: 'APP_TOGGLE_INSPECTION_PANEL' },
             isActive: isPanelOpen.value,
           },
@@ -260,12 +268,7 @@ const handleMenuAction = (event: ContextMenuItem['event']) => {
     return;
   }
 
-  const surfaceId = canvasSurface.value.id;
-  // Through the funnel, so the surface is named while it handles this and a send it makes can be answered.
-  // A menu click is nobody's question, so it carries no asker.
-  if (applicationState.readSurface(surfaceId)) {
-    notifySurfaceActor({ send: (ev) => applicationState.sendToSurface(surfaceId, ev) }, surfaceId, event);
-  }
+  applicationState.sendToSurface(canvasSurface.value.id, event);
 };
 
 const MIN_CHAT_HEIGHT = 180; // px — enough for chat input to remain visible

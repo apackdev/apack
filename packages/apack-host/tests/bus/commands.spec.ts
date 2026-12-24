@@ -2,14 +2,14 @@
 // returned, what it refused, or that it broke. Nobody hears an answer they did not ask for, and work nobody waits for
 // any more is told to stop.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { state } from '@apackdev/state';
+import { state, type PortOutcome } from '@apackdev/state';
 import { transact, untypedCreate, untypedQuery } from '@apackdev/sdk/ears';
-import { currentClient, untypedAsk, untypedTell, type Message } from '@apackdev/sdk/events';
+import { currentClient, untypedAsk, untypedTell } from '@apackdev/sdk/events';
 import type { CommandScope, FeatureCommands } from '@apackdev/sdk/framework';
 import { resetTestData, startTestRuntime, takeSystemErrors, testCalls, testRootEvents } from '@apackdev/sdk/testing';
 import { createNativePackTestRegistry } from '@apackdev/host/testing';
 import { HOST_ENTITY_TYPES } from '../../src/app-state/index.ts';
-import { createAppBus, receiveClientEvent, UnknownClientEventError, type BackendBus } from '../../src/bus/index.ts';
+import { createAppBus, type BackendBus } from '../../src/bus/index.ts';
 
 const registry = createNativePackTestRegistry();
 startTestRuntime({ entityTypes: [...HOST_ENTITY_TYPES, 'Memo'], packs: registry });
@@ -27,6 +27,8 @@ let fail: (error: unknown) => void;
 let scope: CommandScope;
 /** What happened, in order */
 let order: string[];
+/** Has the desk take a step by itself, as a system does when a wait of its is over */
+let stepByItself: () => void;
 
 const waiting = () =>
   new Promise<string>((resolve, reject) => {
@@ -108,6 +110,7 @@ const memoCommands = {
   },
   saveBeforeWaiting: { run: async ({ text }: { text: string }) => untypedCreate('Memo', { text }).id() },
   whoAsked: { run: (_args: object, { client }: CommandScope) => ({ given: client ?? null, handling: currentClient() ?? null }) },
+  given: { run: (args: object) => args },
   note: {
     run: () => {
       order.push('command');
@@ -116,8 +119,19 @@ const memoCommands = {
 } satisfies FeatureCommands;
 
 type DeskAsks = { OPEN: { args: {}; answer: string } };
-const desk = state<{ data: { opened: number } }, { type: 'KNOCK' }, DeskAsks>()({
-  data: { opened: 0 },
+const desk = state<{ internal: { type: 'WOKEN' } }, { type: 'KNOCK' }, DeskAsks>()({
+  setup: ({ raise }) => {
+    stepByItself = () => raise({ type: 'WOKEN' });
+  },
+  internal: {
+    // Asks, writes, and then breaks, which undoes what the step wrote
+    WOKEN: () => {
+      void untypedAsk(MEMOS, 'jot', { text: 'asked' }).then(() => order.push('command'));
+      untypedCreate('Memo', { text: 'written' });
+      order.push('step');
+      throw new Error('the step broke');
+    },
+  },
   answers: { OPEN: () => 'opened by the system' },
   on: {
     KNOCK: () => {
@@ -132,7 +146,7 @@ function registerMemos(): void {
     features: {
       memos: { commands: memoCommands },
       desk: {
-        system: { machine: desk, receives: ['KNOCK', 'OPEN'], asks: { OPEN: [] } },
+        system: { machine: desk, receives: ['KNOCK'], asks: { OPEN: [] } },
         commands: {
           tidy: { run: () => 'tidied by the command' },
           knock: {
@@ -150,26 +164,19 @@ function registerMemos(): void {
 }
 
 let bus: BackendBus;
-let sent: Message[];
-let stopListening: () => void;
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 beforeEach(async () => {
   order = [];
-  sent = [];
   resetTestData();
   registerMemos();
   bus = createAppBus(registry).start();
   testRootEvents.emitConnected();
   await settle();
   takeSystemErrors();
-  stopListening = testRootEvents.onOutgoing((message) => {
-    sent.push(message);
-  });
 });
 
 afterEach(() => {
-  stopListening();
   bus.stop();
   if (registry.getPackRegistration(PACK)) registry.unregisterPack(PACK);
   takeSystemErrors();
@@ -177,17 +184,17 @@ afterEach(() => {
 
 describe('a command', () => {
   it('answers with what it returns', async () => {
-    expect(await untypedAsk(MEMOS, { type: 'add', text: 'milk' })).toEqual({ ok: true, value: { added: 'milk' } });
+    expect(await untypedAsk(MEMOS, 'add', { text: 'milk' })).toEqual({ ok: true, value: { added: 'milk' } });
   });
 
   it('answers with what it resolves to', async () => {
-    const answer = untypedAsk(MEMOS, { type: 'wait' });
+    const answer = untypedAsk(MEMOS, 'wait');
     release('later');
     expect(await answer).toEqual({ ok: true, value: 'later' });
   });
 
   it('refuses with a kind to act on, a message to show and the detail beside them, and reports nothing', async () => {
-    expect(await untypedAsk(MEMOS, { type: 'rename', to: 'shopping' })).toEqual({
+    expect(await untypedAsk(MEMOS, 'rename', { to: 'shopping' })).toEqual({
       ok: false,
       failure: { kind: 'name-taken', message: '"shopping" is taken', heldBy: 'memo-1' },
     });
@@ -195,11 +202,11 @@ describe('a command', () => {
   });
 
   it('that breaks is answered as failed and reported to whoever wrote it, naming the command', async () => {
-    expect(await untypedAsk(MEMOS, { type: 'crash' })).toEqual({
+    expect(await untypedAsk(MEMOS, 'crash')).toEqual({
       ok: false,
       failure: { kind: 'failed', message: 'the disk gave out' },
     });
-    const later = untypedAsk(MEMOS, { type: 'wait' });
+    const later = untypedAsk(MEMOS, 'wait');
     fail(new Error('the network gave out'));
     expect(await later).toEqual({ ok: false, failure: { kind: 'failed', message: 'the network gave out' } });
     expect(takeSystemErrors()).toEqual([
@@ -210,14 +217,14 @@ describe('a command', () => {
 
   it('tells whoever asked how it is getting on, before it answers', async () => {
     const heard: unknown[] = [];
-    const answer = await untypedAsk(MEMOS, { type: 'count' }, { heard: (update) => heard.push(update) });
+    const answer = await untypedAsk(MEMOS, 'count', {}, { heard: (update) => heard.push(update) });
     expect([...heard, answer]).toEqual([1, 2, { ok: true, value: 3 }]);
   });
 
   it('is told to stop when whoever asked stops waiting, and what it does after that is heard by nobody', async () => {
     const asking = new AbortController();
     const heard: unknown[] = [];
-    const answer = untypedAsk(MEMOS, { type: 'wait' }, { signal: asking.signal, heard: (update) => heard.push(update) });
+    const answer = untypedAsk(MEMOS, 'wait', {}, { signal: asking.signal, heard: (update) => heard.push(update) });
     expect(scope.signal.aborted).toBe(false);
     asking.abort();
     await expect(answer).rejects.toBe(asking.signal.reason);
@@ -230,7 +237,7 @@ describe('a command', () => {
 
   it('that stops when it is told to has not failed', async () => {
     const asking = new AbortController();
-    const answer = untypedAsk(MEMOS, { type: 'stoppable' }, { signal: asking.signal });
+    const answer = untypedAsk(MEMOS, 'stoppable', {}, { signal: asking.signal });
     asking.abort();
     await expect(answer).rejects.toBe(asking.signal.reason);
     await settle();
@@ -239,45 +246,59 @@ describe('a command', () => {
   });
 
   it('is asked beside what the feature’s own system answers', async () => {
-    expect(await untypedAsk(DESK, { type: 'tidy' })).toEqual({ ok: true, value: 'tidied by the command' });
-    expect(await untypedAsk(DESK, { type: 'OPEN' })).toEqual({ ok: true, value: 'opened by the system' });
+    expect(await untypedAsk(DESK, 'tidy')).toEqual({ ok: true, value: 'tidied by the command' });
+    expect(await untypedAsk(DESK, 'OPEN')).toEqual({ ok: true, value: 'opened by the system' });
   });
 
   it('nobody declares is unavailable, on a feature with a system and on one without', async () => {
     const unavailable = { ok: false, failure: { kind: 'unavailable', message: expect.any(String) } };
-    expect(await untypedAsk(MEMOS, { type: 'toString' })).toEqual(unavailable);
-    expect(await untypedAsk(DESK, { type: 'nothing' })).toEqual(unavailable);
+    expect(await untypedAsk(MEMOS, 'toString')).toEqual(unavailable);
+    expect(await untypedAsk(DESK, 'nothing')).toEqual(unavailable);
   });
 
   it('is taken in the order it was asked among everything else sent', async () => {
     untypedTell(DESK, { type: 'KNOCK' });
-    await untypedAsk(MEMOS, { type: 'note' });
+    await untypedAsk(MEMOS, 'note');
     untypedTell(DESK, { type: 'KNOCK' });
     expect(order).toEqual(['system', 'command', 'system']);
   });
 
   it('runs outside every step, so what it sends is handled after it returns', async () => {
-    await untypedAsk(DESK, { type: 'knock' });
+    await untypedAsk(DESK, 'knock');
     expect(order).toEqual(['command', 'system']);
+  });
+
+  it('asked from a step a system takes by itself runs once that is over, and keeps what it wrote when the step is undone', async () => {
+    stepByItself();
+    await settle();
+    expect(order).toEqual(['step', 'command']);
+    expect(await untypedAsk(MEMOS, 'list')).toEqual({ ok: true, value: ['asked'] });
+  });
+
+  it('is given an object, whatever it was asked with', async () => {
+    const given: unknown[] = [];
+    for (const args of [{ text: 'milk' }, undefined, 'milk', [1]])
+      bus.ask({ to: MEMOS, name: 'given', args, onProgress: () => {}, onDone: (outcome) => given.push(outcome.ok && outcome.value) });
+    expect(given).toEqual([{ text: 'milk' }, {}, {}, {}]);
   });
 });
 
 describe('what a command writes', () => {
-  const memos = async () => (await untypedAsk(MEMOS, { type: 'list' })) as { value: string[] };
+  const memos = async () => (await untypedAsk(MEMOS, 'list')) as { value: string[] };
 
   it('is one unit in a plain function, kept when it returns and gone when it refuses', async () => {
-    expect(await untypedAsk(MEMOS, { type: 'jot', text: 'milk' })).toEqual({ ok: true, value: expect.stringContaining('Memo-') });
-    expect(await untypedAsk(MEMOS, { type: 'jotTwo', texts: ['eggs', 'flour'], room: false })).toMatchObject({
+    expect(await untypedAsk(MEMOS, 'jot', { text: 'milk' })).toEqual({ ok: true, value: expect.stringContaining('Memo-') });
+    expect(await untypedAsk(MEMOS, 'jotTwo', { texts: ['eggs', 'flour'], room: false })).toMatchObject({
       ok: false,
       failure: { kind: 'full' },
     });
     expect((await memos()).value).toEqual(['milk']);
-    await untypedAsk(MEMOS, { type: 'jotTwo', texts: ['eggs', 'flour'], room: true });
+    await untypedAsk(MEMOS, 'jotTwo', { texts: ['eggs', 'flour'], room: true });
     expect((await memos()).value.toSorted()).toEqual(['eggs', 'flour', 'milk']);
   });
 
   it('before a plain function returns a promise is that unit, whatever comes of the promise', async () => {
-    const answer = untypedAsk(MEMOS, { type: 'jotAndWait', text: 'milk' });
+    const answer = untypedAsk(MEMOS, 'jotAndWait', { text: 'milk' });
     expect((await memos()).value).toEqual(['milk']);
     fail(new Error('the shop closed'));
     expect(await answer).toMatchObject({ ok: false, failure: { kind: 'failed' } });
@@ -285,9 +306,9 @@ describe('what a command writes', () => {
   });
 
   it('needs a unit of its own in an async function', async () => {
-    expect(await untypedAsk(MEMOS, { type: 'save', text: 'milk' })).toEqual({ ok: true, value: expect.stringContaining('Memo-') });
-    for (const type of ['saveOutsideAUnit', 'saveBeforeWaiting'])
-      expect(await untypedAsk(MEMOS, { type, text: 'eggs' })).toMatchObject({
+    expect(await untypedAsk(MEMOS, 'save', { text: 'milk' })).toEqual({ ok: true, value: expect.stringContaining('Memo-') });
+    for (const name of ['saveOutsideAUnit', 'saveBeforeWaiting'])
+      expect(await untypedAsk(MEMOS, name, { text: 'eggs' })).toMatchObject({
         ok: false,
         failure: { kind: 'failed', message: expect.stringContaining('WROTE_OUTSIDE_A_STEP') },
       });
@@ -299,68 +320,54 @@ describe('what a command writes', () => {
     calls.start();
     await memos();
     expect(calls.report().totals).toMatchObject({ read: { calls: 1 }, unit: { calls: 0 }, write: { calls: 0 } });
-    await untypedAsk(MEMOS, { type: 'jotTwo', texts: ['eggs', 'flour'], room: true });
+    await untypedAsk(MEMOS, 'jotTwo', { texts: ['eggs', 'flour'], room: true });
     expect(calls.stop().totals).toMatchObject({ unit: { calls: 1 }, write: { calls: 0 } });
   });
 });
 
-describe('a command a window asks', () => {
-  const ask = (client: string, call: string, event: Message['event']) =>
-    receiveClientEvent(registry, { to: MEMOS, event, sender: DESK, client, call });
+describe('a command asked on a connection', () => {
+  /** Asks as the server does for a window: with its connection, which leaves what it asked when it ends */
+  function asked(client: string, name: string) {
+    const answers: PortOutcome[] = [];
+    const leave = bus.ask({ to: MEMOS, name, args: {}, client, onProgress: () => {}, onDone: (outcome) => answers.push(outcome) });
+    return { answers, leave };
+  }
 
-  it('knows the connection that asked, and answers that one alone', async () => {
-    ask('window:1', 'call-1', { type: 'whoAsked' });
-    ask('window:2', 'call-2', { type: 'rename', to: 'shopping' });
-    await settle();
-    expect(sent).toEqual([
-      expect.objectContaining({
-        client: 'window:1',
-        answering: 'call-1',
-        event: expect.objectContaining({ answer: { given: 'window:1', handling: 'window:1' } }),
-      }),
-      expect.objectContaining({
-        client: 'window:2',
-        answering: 'call-2',
-        event: expect.objectContaining({ failure: expect.objectContaining({ kind: 'name-taken' }) }),
-      }),
-    ]);
-    expect(await untypedAsk(MEMOS, { type: 'whoAsked' })).toEqual({ ok: true, value: { given: null, handling: null } });
+  it('knows which that is, and that it is none when the backend asks', async () => {
+    expect(asked('window:1', 'whoAsked').answers).toEqual([{ ok: true, value: { given: 'window:1', handling: 'window:1' } }]);
+    expect(await untypedAsk(MEMOS, 'whoAsked')).toEqual({ ok: true, value: { given: null, handling: null } });
   });
 
-  it('is told to stop when that window goes, and only that window’s is', async () => {
-    ask('window:1', 'call-1', { type: 'wait' });
+  it('is told to stop when that connection leaves it, and no other is', async () => {
+    const one = asked('window:1', 'wait');
     const [first, answerFirst] = [scope, release];
-    ask('window:2', 'call-2', { type: 'wait' });
+    const two = asked('window:2', 'wait');
     const [second, answerSecond] = [scope, release];
-    testRootEvents.emitConnectionEnded('window:1');
+    one.leave();
     expect([first.signal.aborted, second.signal.aborted]).toEqual([true, false]);
     answerFirst('nobody hears this');
     answerSecond('heard');
     await settle();
-    expect(sent).toEqual([expect.objectContaining({ client: 'window:2', event: expect.objectContaining({ answer: 'heard' }) })]);
-  });
-
-  it('must be one the feature declares', () => {
-    expect(() => ask('window:1', 'call-1', { type: 'forget' })).toThrow(UnknownClientEventError);
+    expect([one.answers, two.answers]).toEqual([[], [{ ok: true, value: 'heard' }]]);
   });
 });
 
 describe('a pack’s commands', () => {
   it('stop with the code they are: whoever asked is told so, and the next ask runs what is registered now', async () => {
-    const before = untypedAsk(MEMOS, { type: 'wait' });
+    const before = untypedAsk(MEMOS, 'wait');
     const [stopped, answerStopped] = [scope, release];
     registry.unregisterPack(PACK);
     registry.registerPack({ id: PACK, features: { memos: { commands: { wait: { run: () => 'the new code' } } } } });
     expect(await before).toEqual({ ok: false, failure: { kind: 'abandoned', message: expect.any(String) } });
     expect(stopped.signal.aborted).toBe(true);
     answerStopped('too late');
-    expect(await untypedAsk(MEMOS, { type: 'wait' })).toEqual({ ok: true, value: 'the new code' });
+    expect(await untypedAsk(MEMOS, 'wait')).toEqual({ ok: true, value: 'the new code' });
     registry.unregisterPack(PACK);
-    expect(await untypedAsk(MEMOS, { type: 'wait' })).toMatchObject({ ok: false, failure: { kind: 'unavailable' } });
+    expect(await untypedAsk(MEMOS, 'wait')).toMatchObject({ ok: false, failure: { kind: 'unavailable' } });
   });
 
   it('go on when another pack changes', async () => {
-    const answer = untypedAsk(MEMOS, { type: 'wait' });
+    const answer = untypedAsk(MEMOS, 'wait');
     registry.registerPack({ id: 'other-pack', features: {} });
     registry.unregisterPack('other-pack');
     expect(scope.signal.aborted).toBe(false);
@@ -369,7 +376,7 @@ describe('a pack’s commands', () => {
   });
 
   it('stop with the bus', async () => {
-    const answer = untypedAsk(MEMOS, { type: 'wait' });
+    const answer = untypedAsk(MEMOS, 'wait');
     bus.stop();
     expect(await answer).toMatchObject({ ok: false, failure: { kind: 'abandoned' } });
     expect(scope.signal.aborted).toBe(true);

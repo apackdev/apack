@@ -23,11 +23,12 @@ export interface OpenFile {
   /** For a diff, the folder it was opened over: `gitFile`'s path is from the top of the checkout that folder is in */
   checkoutOf?: string;
   externallyModified?: boolean;
-  externalModificationTime?: Date;
   pendingSaveConflict?: boolean;
   isImage?: boolean;
   isVideo?: boolean;
   isBinary?: boolean;
+  /** The file is text, but not UTF-8, so what is shown of it is only read: saving it would change the file's bytes */
+  isOtherEncoding?: boolean;
   isRichText?: boolean;
   isPrDiff?: boolean;
   /** The deleted file this tab stands for: there's nothing to show in it */
@@ -46,10 +47,6 @@ export interface QuickOpenResult {
   path: string;
   relativePath: string;
   name: string;
-  type: 'file' | 'directory';
-  extension?: string;
-  score?: number;
-  matchRanges?: Array<[number, number]>; // For highlighting matches
 }
 
 export interface ActionTab {
@@ -61,7 +58,6 @@ export interface ActionTab {
   // Include OpenFile properties to satisfy type constraints
   isDiff?: boolean;
   externallyModified?: boolean;
-  externalModificationTime?: Date;
   pendingSaveConflict?: boolean;
   isPinned?: boolean;
   groupId?: string;
@@ -77,7 +73,6 @@ export interface PromptTab {
   // Include OpenFile properties to satisfy type constraints
   isDiff?: boolean;
   externallyModified?: boolean;
-  externalModificationTime?: Date;
   pendingSaveConflict?: boolean;
   isPinned?: boolean;
   groupId?: string;

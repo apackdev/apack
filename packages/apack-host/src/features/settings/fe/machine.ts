@@ -1,4 +1,5 @@
 import type { Value } from '@apackdev/state';
+import { untypedAsk } from '@apackdev/sdk/events';
 import type { SurfaceChrome, TrailClickEvent } from '@apackdev/sdk/fe';
 import { createLogger } from '@apackdev/sdk/logger';
 import type { SecretMetadata, SecretsStatus } from '@apackdev/sdk/services';
@@ -26,10 +27,15 @@ export type SettingsEvents =
   | { type: 'SEARCH'; query: string }
   | { type: 'CLI.TEST'; provider: string }
   | TrailClickEvent
-  | HelpEvent
-  | { type: 'CLI_TEST_RESULT'; provider: string; success: boolean; error?: string; resolvedPath?: string };
+  | HelpEvent;
 
-type SettingsShape = { data: SettingsContext };
+type SettingsShape = {
+  data: SettingsContext;
+  calls: {
+    /** By provider */
+    testCli: { readonly each: string };
+  };
+};
 
 export const settingsChrome: SurfaceChrome<Value<SettingsShape>> = {
   default: { label: 'Settings', target: 'idle' },
@@ -59,6 +65,27 @@ const settingsState = hostState<SettingsShape, SettingsEvents>()({
       },
     }),
   }),
+  calls: ({ each }) => ({
+    testCli: each({
+      whenPending: 'restart',
+      args: (_key, provider) => provider,
+      // The code feature resolves CLIs: `resolve-cli` and the stored paths are its own
+      work: (provider, { signal }) => untypedAsk({ role: 'code' }, 'TEST_CLI_PROVIDER', { provider }, { signal }),
+      done: (worked, { input: provider, data }) => {
+        const outcome = worked.ok ? worked.value : worked;
+        return {
+          data: {
+            cliTestResults: {
+              ...data.cliTestResults,
+              [provider]: outcome.ok
+                ? { status: 'success' as const, resolvedPath: (outcome.value as { resolvedPath: string }).resolvedPath }
+                : { status: 'error' as const, error: outcome.failure.message },
+            },
+          },
+        };
+      },
+    }),
+  }),
   on: {
     TRAIL_CLICK: () => {},
     'HELP.OPEN': (event, { data }) => ({ data: { help: reduceHelp(data.help, event), page: 'help', query: '' } }),
@@ -67,33 +94,10 @@ const settingsState = hostState<SettingsShape, SettingsEvents>()({
     'HELP.SEARCH': (event, { data }) => ({ data: { help: reduceHelp(data.help, event) } }),
     'PAGE.OPEN': (event) => ({ data: { page: event.page, query: '' } }),
     'SEARCH': (event) => ({ data: { query: event.query } }),
-    'CLI.TEST': (event, { data, tell }) => {
-      // The code feature resolves CLIs: `resolve-cli` and the stored paths are its own
-      tell(
-        { peer: 'role:code' },
-        {
-          type: 'TEST_CLI_PROVIDER',
-          provider: event.provider,
-        },
-      );
-      return {
-        data: {
-          cliTestResults: { ...data.cliTestResults, [event.provider]: { status: 'testing' as const } },
-        },
-      };
+    'CLI.TEST': ({ provider }, { data, call }) => {
+      call('testCli', provider, provider);
+      return { data: { cliTestResults: { ...data.cliTestResults, [provider]: { status: 'testing' as const } } } };
     },
-    CLI_TEST_RESULT: (event, { data }) => ({
-      data: {
-        cliTestResults: {
-          ...data.cliTestResults,
-          [event.provider]: {
-            status: event.success ? ('success' as const) : ('error' as const),
-            resolvedPath: event.resolvedPath,
-            error: event.error,
-          },
-        },
-      },
-    }),
   },
 });
 

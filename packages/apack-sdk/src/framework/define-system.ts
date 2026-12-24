@@ -1,25 +1,9 @@
 import type { AnyEvent, Matches } from '@apackdev/state';
-import {
-  ASK_ANSWER_TYPES,
-  ASK_CANCELLED,
-  type AskAnswered,
-  type AskDeclaration,
-  type AskFailed,
-  type AskProgressed,
-  type AskEventsOf,
-  type ContractAsks,
-  type IncomingOnlyEventsOf,
-  type NormalizeAsks,
-} from '../events/index.ts';
+import type { AskDeclaration, ContractAsks, IncomingOnlyEventsOf, NormalizeAsks } from '../events/index.ts';
 import type { ArrayChanges } from '../utils/change-detection.ts';
 import { eventTypes } from '../events/event-types.ts';
 
-/**
- * The host-pushed lifecycle events a backend system may opt into handling.
- *
- * Unlike `SystemEvents`, this excludes the ask wire plumbing (`AskAnswered`, `AskFailed`, `AskProgressed`,
- * `ASK_CANCELLED`), which `@apackdev/state` handles via `answers`, `loads`, and `calls`.
- */
+/** What the app tells every system: no contract declares these, and a system handles the ones it has a use for */
 export type HostLifecycleEvents =
   /**
    * Publish what you hold now — the one event that asks for data, and the only one most systems handle.
@@ -59,32 +43,14 @@ export type HostLifecycleEvents =
    */
   | { type: 'DATA_CHANGED_ELSEWHERE' };
 
-/** The events every system accepts: the app sends them, so no system declares them */
-export type SystemEvents =
-  | HostLifecycleEvents
-  /**
-   * How the answers to this system's own asks of another system travel. The ask that was made takes them (`ask`), and
-   * no system handles one directly: every system may ask, so every system receives them
-   */
-  | AskAnswered
-  | AskFailed
-  | AskProgressed
-  /** An asker stopping an ask of this system's. The bus takes it, and the ask's handler's `signal` aborts */
-  | { type: typeof ASK_CANCELLED };
-
-/**
- * The event types every system accepts, as a value: a send of one to a feature that runs no system is nobody's, and
- * dropped without a warning.
- */
-export const SYSTEM_EVENT_TYPES = eventTypes<SystemEvents>()(
+/** Their types, as a value: one for a feature that runs no system is nobody's, and dropped without a report */
+export const SYSTEM_EVENT_TYPES = eventTypes<HostLifecycleEvents>()(
   'SEND_STATE',
   'CLIENT_CONNECTED',
   'PACK_CHANGED',
   'FEATURE_SETTINGS_UPDATED',
   'DATA_REPLACED',
   'DATA_CHANGED_ELSEWHERE',
-  ...ASK_ANSWER_TYPES,
-  ASK_CANCELLED,
 );
 
 /**
@@ -105,17 +71,12 @@ export const SYSTEM_EVENT_TYPES = eventTypes<SystemEvents>()(
 export interface SystemContract {
   context?: unknown;
   incoming?: { type: string };
-  /**
-   * The asks it answers, by name: each an event an asker sends (`{ type: name, ...ask }`), answered exactly once
-   * with `answer` or with a failure of one of the kinds `refuses` declares (`AskDeclaration`).
-   */
+  /** The asks it answers, by name */
   asks?: Record<string, AskDeclaration>;
   internal?: { type: string };
   outgoing: { type: string };
 }
 
-/** The events a contract says the system receives from outside itself — what a sender may write */
-export type ContractIncoming<C> = (C extends { incoming: infer Events } ? Events : never) | AskEventsOf<C>;
 /** The events a contract says the system's own children send it; nobody else's to send */
 export type ContractInternal<C> = C extends { internal: infer Events } ? Events : never;
 /** The events a contract says the system sends to surfaces */
@@ -129,7 +90,7 @@ export type ContractContext<C> = C extends { context: infer Context } ? Context 
  *
  * `State<S, E, A, G>` carries its type parameters covariantly on a phantom field, so every check below is
  * bidirectional and tuple-wrapped (so `never` cannot collapse a distributive conditional):
- * - Events: the state must accept every tell-only event in `C['incoming']`, and every event it accepts beyond
+ * - Events: the state must accept every event in `C['incoming']`, and every event it accepts beyond
  *   `C['incoming']` must be an opt-in `HostLifecycleEvents` member, a private child-report event declared in
  *   `C['internal']`, or a report declared by one of its started children (`Shape['starts']` → child
  *   `Shape['reports']`). Private self-sent events belong in `Shape['internal']`, never in `E`.

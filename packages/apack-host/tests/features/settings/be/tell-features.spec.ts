@@ -42,7 +42,7 @@ beforeEach(() => {
   told = [];
   stops = [
     tellFeaturesTheirSettings(),
-    testRootEvents.onIncoming(({ to, event }) => {
+    testRootEvents.onSystemSend(({ to, event }) => {
       expect(event.type).toBe('FEATURE_SETTINGS_UPDATED');
       told.push({ to, settings: event.settings, changes: event.changes });
     }),
@@ -74,6 +74,13 @@ it('tells the features of a pack that arrives, and those whose defaults its pack
   told.length = 0;
   catalog.setNative([pack('demo', ['panel', 'summary']), pack('late', ['panel'], [read, write])]);
   expect(told).toMatchObject([{ to: 'late/panel', settings: { modes: [read, write] }, changes: { modes: { added: [write] } } }]);
+});
+
+it('tells the features of a pack that leaves nothing, nor the ones that stay', () => {
+  catalog.setNative([pack('demo', ['panel', 'summary']), pack('late', ['panel'])]);
+  told.length = 0;
+  catalog.setNative([pack('demo', ['panel', 'summary'])]);
+  expect(told).toEqual([]);
 });
 
 it('tells every feature once the data was replaced, without what changed, and nothing meanwhile', async () => {

@@ -193,6 +193,16 @@ export interface _HostBridge {
     /** Gives the keyboard to the page one was last pressed over again, as soon as that is on the screen */
     giveBack: () => void;
   };
+  /** What needs the person, told outside the app's windows. Host-only. */
+  attention: {
+    /**
+     * What this window lists now. A person who is in another app has a notification for each, until no window lists it any
+     * more, and the app's icon says how many are `waiting`
+     */
+    set: (notices: readonly _AttentionNotice[], waiting: number) => void;
+    /** Hears of the one whose notification was clicked: in the main window, which is in front by then */
+    onOpen: (callback: (key: string) => void) => () => void;
+  };
   protocolAction: {
     onAction: (callback: (data: { action: string; params: Record<string, string> }) => void) => () => void;
   };
@@ -217,12 +227,24 @@ export interface _HostBridge {
 }
 
 /**
+ * What the system tells a person of one thing that needs them. Its texts are plain, and a program's word as often as not
+ *
+ * @internal
+ */
+export interface _AttentionNotice {
+  /** Its own among everything that ever needs them: they are told of it once */
+  key: string;
+  title: string;
+  body: string;
+}
+
+/**
  * The bridge as pack code sees it, which is what `window.electronAPI` is declared as.
  *
- * Host-only members (`backendPort`, `pageKeys` and `apiStatus.openLogFile`) are omitted so pack authors are not pointed
- * at the host's own transport, keys and logs.
+ * Host-only members (`backendPort`, `pageKeys`, `attention` and `apiStatus.openLogFile`) are omitted so pack authors are
+ * not pointed at the host's own transport, keys, list and logs.
  */
-type PackFacingBridge = Omit<_HostBridge, 'backendPort' | 'pageKeys'> & {
+type PackFacingBridge = Omit<_HostBridge, 'backendPort' | 'pageKeys' | 'attention'> & {
   apiStatus: Omit<_HostBridge['apiStatus'], 'openLogFile'>;
 };
 

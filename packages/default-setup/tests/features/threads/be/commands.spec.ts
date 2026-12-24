@@ -21,7 +21,7 @@ const window = { client: 'c-main' };
 async function openApp() {
   const app = await startApp({ systems: ['threads'] });
   await app.connect();
-  return { ...app, asked: (type: string, args: object) => app.ask('threads', { type, ...args }, window) };
+  return { ...app, asked: (type: string, args: object) => app.ask('threads', type, args, window) };
 }
 
 const thread = (topic: string) => threadCommands.create({ topic, instructions: '' }).id as IdOf;

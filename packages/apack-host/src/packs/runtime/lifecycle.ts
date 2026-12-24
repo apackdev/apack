@@ -4,6 +4,7 @@ import { createLogger } from '@apackdev/sdk/logger';
 import { boundEars } from '@apackdev/sdk/ears';
 import { resolveAppEnvironment } from '@apackdev/sdk/env';
 import { packSystemIds } from '../contributions.ts';
+import type { BackendBus } from '../../bus/bus.ts';
 import type { PackRegistry } from '../registry.ts';
 import { loadSingleExternalPack, clearPackRequireCache, registerExternalPacks, type LoadedPack } from './loader.ts';
 import { runPackMigrations } from '../../migrations/index.ts';
@@ -12,25 +13,28 @@ import { errorMessage } from '@apackdev/sdk/utils/pure';
 
 const logger = createLogger('pack-lifecycle');
 
-/** The subset of the backend bus that pack lifecycle operations need: sending pack control events. */
-export interface PackBusTarget {
-  send(event: { type: string; [key: string]: unknown }): void;
-}
+/** The part of the bus that hears of changes to packs */
+export type PackBusTarget = Pick<BackendBus, 'send'>;
 
 /**
  * Resolve when the bus has requested stop, drained earlier messages and run the retirement callback.
  * The pinned runtime can still be awaiting an asynchronous exit handler then. A caller that wants to reuse
  * an exclusive resource must wait separately for its owner to confirm release.
+ *
+ * `problem` is why the pack can't go on, when that is what stops it: it is the pack's load problem from then on.
  */
-export function teardownPack(registry: PackRegistry, packId: string, busActor: PackBusTarget): Promise<void> {
+export function teardownPack(registry: PackRegistry, packId: string, busActor: PackBusTarget, problem?: string): Promise<void> {
   const systemIds = registry.getRegisteredPackSystemIds(packId);
 
-  logger.info(`Tearing down pack: ${packId}`);
+  if (problem === undefined) logger.info(`Tearing down pack: ${packId}`);
+  else logger.error(`Pack ${packId} can't go on: ${problem}`);
 
   const finish = () => {
     void registry.runShutdownHooksForKey(packId);
-    // Whatever stopped it loading is no longer the pack's state: it is disabled, gone, or about to be activated again
-    registry.clearLoadProblem(packId);
+    // Before it is unregistered, which is when whoever shows the packs reads them again. What stopped it loading before is
+    // no longer its state: it is disabled, gone, or about to be activated again
+    if (problem === undefined) registry.clearLoadProblem(packId);
+    else registry.recordLoadProblem(packId, problem);
 
     // Asked, not caught: unregisterPack also throws when a contribution couldn't be taken back out, and
     // reporting that as a pack nobody had registered is the wrong story. The pack is unregistered either
@@ -155,7 +159,8 @@ export function initializePack(registry: PackRegistry, registration: LoadedPack[
   const { lifecycle } = registration;
   boundEars().transact(() => {
     if (lifecycle?.onInit) boundEars().transact(() => lifecycle.onInit!());
-    runPackMigrations(registry.packMigrationTargets('pack', [packId]));
+    const [failed] = runPackMigrations(registry.packMigrationTargets('pack', [packId]));
+    if (failed) throw new Error(failed.problem);
     applyPacks(registry.packContentTargets([packId]));
   });
 }

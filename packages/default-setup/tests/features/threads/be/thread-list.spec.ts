@@ -68,11 +68,13 @@ describe('a list of threads', () => {
     thread('Made last', { made: 9 });
     thread('Visited last', { made: 1, visited: 30, said: 2 });
     thread('Written to last', { made: 2, visited: 3, said: 20 });
+    // It came in today, with a conversation of long ago
+    thread('Imported', { made: 40, said: 5 });
 
-    expect(names({ order: 'created' })).toEqual(['Made last', 'Written to last', 'Visited last']);
-    expect(names({ order: 'visited' })).toEqual(['Visited last', 'Made last', 'Written to last']);
-    expect(names({ order: 'message' })).toEqual(['Written to last', 'Made last', 'Visited last']);
-    expect(names({ order: 'used' })).toEqual(['Visited last', 'Written to last', 'Made last']);
+    expect(names({ order: 'created' })).toEqual(['Imported', 'Made last', 'Written to last', 'Visited last']);
+    expect(names({ order: 'visited' })).toEqual(['Imported', 'Visited last', 'Made last', 'Written to last']);
+    expect(names({ order: 'message' })).toEqual(['Written to last', 'Made last', 'Imported', 'Visited last']);
+    expect(names({ order: 'used' })).toEqual(['Visited last', 'Written to last', 'Made last', 'Imported']);
     expect(names({}), 'what was used last, where no order is asked for').toEqual(names({ order: 'used' }));
   });
 

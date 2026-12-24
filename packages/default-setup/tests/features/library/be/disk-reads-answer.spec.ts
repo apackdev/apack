@@ -30,7 +30,7 @@ it('answers the window that asked for a file that is no longer on disk', async (
   const app = await startApp({ systems: ['library'] });
   await app.connect();
   const { folderId } = symlinkedFolder();
-  expect(await app.ask('library', { type: 'GET_DOCUMENT', id: `symlink:${folderId}/deleted.md` }, WINDOW)).toMatchObject({
+  expect(await app.ask('library', 'GET_DOCUMENT', { id: `symlink:${folderId}/deleted.md` }, WINDOW)).toMatchObject({
     ok: false,
     failure: { kind: 'not-found', message: expect.stringContaining('deleted.md') },
   });
@@ -44,7 +44,7 @@ it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
     await app.connect();
     const { dir, folderId } = symlinkedFolder();
     fs.chmodSync(dir, 0o000);
-    expect(await app.ask('library', { type: 'GET_FOLDER_CONTENTS', folderId }, WINDOW)).toMatchObject({
+    expect(await app.ask('library', 'GET_FOLDER_CONTENTS', { folderId }, WINDOW)).toMatchObject({
       ok: false,
       failure: { kind: 'no-access', message: expect.stringContaining('EACCES') },
     });

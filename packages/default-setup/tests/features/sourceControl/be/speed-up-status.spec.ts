@@ -45,7 +45,7 @@ it("turns on the untracked cache, and the file monitor where git has one, in the
   await app.send('sourceControl', { type: 'FOLDER_SHOWN', directory });
   await app.settle();
 
-  const call = app.ask('sourceControl', { type: 'speedUpStatus', directory }, asWindow);
+  const call = app.ask('sourceControl', 'speedUpStatus', { directory }, asWindow);
   const turnedOn = (await answered(call)) as { fileMonitor: boolean; untrackedCache: boolean };
 
   expect(turnedOn.untrackedCache).toBe(true);

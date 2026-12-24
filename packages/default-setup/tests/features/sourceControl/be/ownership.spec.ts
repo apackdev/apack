@@ -51,7 +51,7 @@ async function sourceControlOverARepositoryAnotherUserOwns() {
   await app.settle();
   return { global };
 }
-const askForStatus = () => app!.ask('sourceControl', { type: 'readStatus', directory }, asWindow);
+const askForStatus = () => app!.ask('sourceControl', 'readStatus', { directory }, asWindow);
 
 it('tells the window git will not read the repository for who owns it, naming it as git does', async () => {
   await sourceControlOverARepositoryAnotherUserOwns();
@@ -67,7 +67,7 @@ it("reads the repository once the window trusts it, having written only the user
   const { global } = await sourceControlOverARepositoryAnotherUserOwns();
   await refused(askForStatus());
 
-  const trusted = app!.ask('sourceControl', { type: 'trustOwnership', directory }, asWindow);
+  const trusted = app!.ask('sourceControl', 'trustOwnership', { directory }, asWindow);
   await answered(trusted);
 
   const status = (await answered(askForStatus())) as { files: { path: string }[] };
@@ -80,7 +80,7 @@ it('writes nothing for a repository git already reads', async () => {
   const { global } = await sourceControlOverARepositoryAnotherUserOwns();
   delete process.env.GIT_TEST_ASSUME_DIFFERENT_OWNER;
 
-  const trusted = app!.ask('sourceControl', { type: 'trustOwnership', directory }, asWindow);
+  const trusted = app!.ask('sourceControl', 'trustOwnership', { directory }, asWindow);
 
   expect(await refused(trusted)).toMatchObject({ message: 'Git already reads this repository' });
   expect(fs.readFileSync(global, 'utf8')).toBe('');

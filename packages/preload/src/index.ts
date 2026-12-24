@@ -110,6 +110,10 @@ const electronAPI = {
     onPressed: hears('browser:shortcut'),
     giveBack: tells('browser:give-back-keys'),
   },
+  attention: {
+    set: tells('attention:set'),
+    onOpen: hears('attention:open'),
+  },
   protocolAction: {
     onAction: hears('protocol-action'),
   },

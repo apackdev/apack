@@ -1,4 +1,5 @@
 import { defineFeature } from '@apackdev/sdk/define';
+import { agentAttention } from './be/attention.ts';
 import { agentCommands } from './be/commands.ts';
 import { agentViews } from './be/views.ts';
 import { AgentSession, Turn } from './entities.ts';
@@ -11,5 +12,6 @@ export const agents = defineFeature({
   settingsLayout: [{ fields: ['agents', 'defaultAgent', 'plansFirst', 'oneOffAgent'] }, { title: 'Usage', component: './fe/usage.vue' }],
   views: agentViews,
   commands: agentCommands,
+  attention: agentAttention,
   designation: 'agents',
 });

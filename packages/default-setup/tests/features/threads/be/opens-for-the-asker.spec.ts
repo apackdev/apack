@@ -16,20 +16,15 @@ const THREADS = 'default-setup/threads';
 /** The connection a window's ask arrives on */
 const MAIN = 'c-main';
 
-/**
- * Every message the bus carried to a surface, with the connection it was addressed to.
- *
- * `app.emitted()` hands back the events alone, and the whole subject here is `Message.client` — a broadcast
- * and an answer are the same event and differ only in where they went.
- */
+/** Every event the windows are told of the threads surface, with the connection it is for (`app.emitted()` has the events alone) */
 let sent: Array<{ type: string; client?: string }>;
 let stop: () => void;
 
 beforeEach(() => {
   sent = [];
   stop?.();
-  stop = testRootEvents.onOutgoing((message) => {
-    if (message.to === THREADS) sent.push({ type: message.event.type, client: message.client });
+  stop = testRootEvents.onOutgoing(({ to, event }, client) => {
+    if (to === THREADS) sent.push({ type: event.type, client });
   });
 });
 
@@ -40,7 +35,7 @@ describe('opening a thread', () => {
     const app = await startApp({ systems: ['threads'] });
     await app.connect();
 
-    expect(await app.ask('threads', { type: 'USER_MSG', text: 'Start something' }, { client: MAIN })).toMatchObject({
+    expect(await app.ask('threads', 'USER_MSG', { text: 'Start something' }, { client: MAIN })).toMatchObject({
       ok: true,
       value: { started: true, threadId: expect.any(String) },
     });
@@ -54,7 +49,7 @@ describe('opening a thread', () => {
     await app.connect();
     const { id } = threadCommands.create({ topic: 'Under way', instructions: '' });
 
-    expect(await app.ask('threads', { type: 'USER_MSG', text: 'More', threadId: id }, { client: MAIN })).toMatchObject({
+    expect(await app.ask('threads', 'USER_MSG', { text: 'More', threadId: id }, { client: MAIN })).toMatchObject({
       ok: true,
       value: { started: false, threadId: id },
     });
@@ -63,11 +58,11 @@ describe('opening a thread', () => {
     expect(clientsFor('SHOW_THREAD')).toEqual([]);
   });
 
-  it('shows every window the thread a message nobody asked about started', async () => {
+  it('shows every window the thread that a message from no window started', async () => {
     const app = await startApp({ systems: ['threads'] });
     await app.connect();
 
-    await app.send('threads', { type: 'USER_MSG', text: 'Sent by a flow' });
+    await app.ask('threads', 'USER_MSG', { text: 'Sent by a flow' });
     await app.nextEmit('threads', 'SHOW_THREAD');
     await app.settle();
 
@@ -97,7 +92,7 @@ describe('opening a thread', () => {
     const topics = (update: { ok: boolean; value?: unknown }) => (update.value as ThreadList).threads.map((t) => t.topic);
     expect(topics(await recent.next())[0]).toBe('Newer');
 
-    expect(await app.ask('threads', { type: 'OPEN_THREAD_CHAT', threadId: older }, { client: MAIN })).toEqual({
+    expect(await app.ask('threads', 'OPEN_THREAD_CHAT', { threadId: older }, { client: MAIN })).toEqual({
       ok: true,
       value: undefined,
     });

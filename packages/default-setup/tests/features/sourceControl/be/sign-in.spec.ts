@@ -58,13 +58,13 @@ async function sourceControlOverARemoteWantingASignIn() {
 /** The app signed in to GitHub, as its sign-in leaves it: the pack's own secret */
 const signedIn = () => ownSecrets.set('github', JSON.stringify({ token: 'gho_token', scopes: ['repo'], account: { login: 'octocat' } }));
 
-const ask = (event: { type: string; host?: string; during?: 'push' | 'pull' }) =>
-  app!.ask('sourceControl', { directory, ...event }, { client: 'c-main' });
+const ask = (name: string, args?: { host?: string; during?: 'push' | 'pull' }) =>
+  app!.ask('sourceControl', name, { directory, ...args }, { client: 'c-main' });
 
 it('tells the window that pushed why the push failed, that it can be run again, and what sign-in is missing', async () => {
   await sourceControlOverARemoteWantingASignIn();
 
-  const call = ask({ type: 'push' });
+  const call = ask('push');
 
   expect(await refused(call)).toEqual({
     kind: 'git',
@@ -80,7 +80,7 @@ describe('taking the offer to sign in to GitHub', () => {
     await sourceControlOverARemoteWantingASignIn();
     signedIn();
 
-    const call = ask({ type: 'setUpSignIn', host: 'github.com', during: 'push' });
+    const call = ask('setUpSignIn', { host: 'github.com', during: 'push' });
 
     expect(await answered(call)).toBeUndefined();
   });
@@ -88,7 +88,7 @@ describe('taking the offer to sign in to GitHub', () => {
   it('leaves the offer standing while the app is not signed in, with the pull it was for', async () => {
     await sourceControlOverARemoteWantingASignIn();
 
-    const call = ask({ type: 'setUpSignIn', host: 'github.com', during: 'pull' });
+    const call = ask('setUpSignIn', { host: 'github.com', during: 'pull' });
 
     expect(await refused(call)).toEqual({
       kind: 'git',
@@ -103,9 +103,9 @@ describe('taking the offer to sign in to GitHub', () => {
     await sourceControlOverARemoteWantingASignIn();
     signedIn();
 
-    const option = ask({ type: 'setUpSignIn', host: '--help' });
+    const option = ask('setUpSignIn', { host: '--help' });
     expect(await refused(option)).toMatchObject({ message: 'Not a host name: "--help"' });
-    const elsewhere = ask({ type: 'setUpSignIn', host: 'gitlab.com' });
+    const elsewhere = ask('setUpSignIn', { host: 'gitlab.com' });
     expect(await refused(elsewhere)).toEqual({ kind: 'git', message: 'The app signs git in to GitHub, not to gitlab.com.' });
   });
 });
@@ -129,7 +129,8 @@ it('tells the window that pushed how far along the push is', async () => {
   const progress: unknown[] = [];
   const call = app.ask(
     'sourceControl',
-    { type: 'push', directory },
+    'push',
+    { directory },
     {
       client: 'c-main',
       heard: (update) => {

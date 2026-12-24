@@ -7,7 +7,6 @@
 import { dial, join, type Failure, type Link, type Port } from '@apackdev/link';
 import type { ShellFailure } from '@apackdev/host/fe';
 import { clientEnd } from '@apackdev/host/transport/client-end';
-import { decodeBusEnvelope } from '@apackdev/host/transport/link-protocol';
 import type { Message } from '@apackdev/sdk/events';
 import type { _ApiStatusEvent, _BackendPortTransport, _HostBridge } from '@apackdev/sdk/fe';
 
@@ -75,9 +74,9 @@ export function createWindowTransport(
     });
     const backend = join(
       link,
-      clientEnd((to, payload) => {
-        const message = decodeBusEnvelope(to, payload);
-        if (message) for (const subscriber of subscribers) subscriber.onMessage(message);
+      clientEnd((to, event, how) => {
+        const message: Message = { to, event: event as Message['event'], ...(how?.cause && { by: how.cause }) };
+        for (const subscriber of subscribers) subscriber.onMessage(message);
       }),
       { thrown },
     );

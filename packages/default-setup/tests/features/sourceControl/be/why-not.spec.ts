@@ -28,7 +28,7 @@ async function statusOf(directory: string) {
   await app.connect();
   await app.send('sourceControl', { type: 'FOLDER_SHOWN', directory });
   await app.settle();
-  const asked = app.ask('sourceControl', { type: 'readStatus', directory }, asWindow);
+  const asked = app.ask('sourceControl', 'readStatus', { directory }, asWindow);
   return (await answered(asked)) as { hasIdentity?: boolean };
 }
 

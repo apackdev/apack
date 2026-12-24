@@ -15,6 +15,7 @@ const packFrontends = createPackFrontends(packFrontendIO, fePacks);
 
 /** The app shell over this window's I/O; started by main.ts under `HOST.application` */
 export function createAppShell(params?: ShellParams, onDefect?: (defect: Defect) => void): ShellRuntime {
+  const bridge = window.electronAPI as _HostBridge | undefined;
   return createShell(
     {
       packs: fePacks,
@@ -25,7 +26,8 @@ export function createAppShell(params?: ShellParams, onDefect?: (defect: Defect)
       storage: windowStorage,
       notify: windowNotify,
       target: window,
-      pageKeys: (window.electronAPI as _HostBridge | undefined)?.pageKeys,
+      pageKeys: bridge?.pageKeys,
+      attention: bridge?.attention,
       ...(onDefect ? { onDefect } : {}),
     },
     params,

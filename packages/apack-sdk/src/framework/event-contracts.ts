@@ -4,8 +4,8 @@ import { _settingsJsonProblems } from './settings-json.ts';
 /** Compiled endpoint metadata; shared SDK lifecycle events are implicit in the protocol. */
 export interface FeatureEventContract {
   /**
-   * Declared system inputs and outputs; private child events are excluded. `asks` names each declared ask with the
-   * failure kinds its contract gives it, so the bus can tell an ask from an event and answer one nothing took.
+   * The events it is told and sends, without those of its own children, and the asks it answers, each with the kinds
+   * its contract says it may be refused as.
    */
   system?: { incoming: readonly string[]; outgoing: readonly string[]; asks?: Readonly<Record<string, readonly string[]>> };
   /** Own-system outputs and declared inbox audiences, excluding shared SDK lifecycle events. */
@@ -77,8 +77,6 @@ export function _parseEventContractsShape(data: unknown): PackEventContracts {
         const askEntries: Array<[string, string[]]> = [];
         for (const [askName, rawFailures] of Object.entries(rawAsks)) {
           if (askName.length === 0) throw new Error(`Event contract "${featureId}.system.asks" contains an empty ask name`);
-          if (!incoming.includes(askName))
-            throw new Error(`Event contract "${featureId}.system": Every ask must be among the incoming events`);
           askEntries.push([askName, parseEventNames(rawFailures, `Event contract "${featureId}.system.asks.${askName}"`)]);
         }
         asks = Object.fromEntries(askEntries);

@@ -139,7 +139,7 @@ describe('what the main process tells', () => {
   it('is for nobody once the window has gone', () => {
     const { window, told, close } = openAppWindow();
     close();
-    expect(() => tellWindow(window as never, 'browser:key', 'l')).not.toThrow();
+    expect(() => tellWindow(window as never, 'browser:key', '0')).not.toThrow();
     expect(told).toEqual([]);
   });
 });

@@ -3,28 +3,22 @@ import type { ArtifactFrontendBinding, BlockFrontendBinding } from '../fe/viewer
 import type { PackCatalogView } from '../framework/catalog-view.ts';
 // The frontend's port: what the SDK's frontend code reaches in the renderer, bound once per window
 import type { ReferenceTypeConfig, ReferenceBindings, ReferenceBinding } from '../fe/reference-types.ts';
-import type { Message } from '../events/index.ts';
 import type { ViewRequest, ViewUpdate } from '../framework/views.ts';
 import type { FeClock } from '../fe/clock.ts';
 import type { TerminalViewStream } from '../fe/terminal-views.ts';
 import type { SettingsPort } from '../fe/settings.ts';
 import type { ShellPrompts } from '../fe/prompts.ts';
 import type { Component } from 'vue';
-import type { System } from '@apackdev/state';
+import type { Port, System } from '@apackdev/state';
 import type { Surface } from '../fe/surface.ts';
 import type { TextEditorExtensionsBinding } from '../fe/text-editor-extensions.ts';
 import type { PackExtensionsView } from './packs-view.ts';
 
 /**
- * The window's client to the API, as SDK code uses it: sending to backend systems and subscribing to views. The
- * host's shell extends it with what only the host reads (the bus subscription), in `@apackdev/host/fe`.
+ * The window's way to the backend, as SDK code uses it: it tells a feature and asks it, as `@apackdev/state`'s `Port`
+ * does, and follows its views. The host's shell extends it with what only the host reads, in `@apackdev/host/fe`.
  */
-export interface FeClient {
-  /**
-   * Delivers a message to a backend system. `refused` is called when the API does not take it — no system of that
-   * name runs, or it declares no such event — which an ask needs, since nothing would ever answer it
-   */
-  send(message: Message, refused?: () => void): void;
+export interface FeClient extends Pick<Port, 'tell' | 'ask'> {
   /**
    * Subscribes this window to a view: `observer` hears its result, and each changed result after it, until the
    * returned function is called, after which it hears nothing. A dropped connection subscribes again once it is

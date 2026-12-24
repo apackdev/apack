@@ -91,6 +91,9 @@ export function listenPageKeys(pageKeys: ShellOptions['pageKeys'], { data, surfa
   });
 }
 
+/** What makes a text bold, italic and underlined in a page that has an editor */
+const TEXT_LOOKS: readonly Shortcut[] = ['cmd+b', 'cmd+i', 'cmd+u'];
+
 /**
  * What a page of the in-app browser leaves to the window: the shortcuts that work now in the surface that is open. It keeps
  * those a text is written with, since nobody knows whether one has the focus in it, and one that goes on for as long as its
@@ -100,6 +103,8 @@ export const pageShortcuts = (
   { windowCommands, activeSurfaceId }: Pick<Read<ShellContext>, 'windowCommands' | 'activeSurfaceId'>,
   surfaceData: SurfaceData,
 ) =>
-  applying(windowCommands, surfaceData).flatMap(({ shortcut, surface, everywhere, released }): Shortcut[] =>
-    shortcut && !released && (everywhere || surface === activeSurfaceId) && !editsText(shortcut) ? [asPressed(shortcut)] : [],
-  );
+  applying(windowCommands, surfaceData).flatMap(({ shortcut, surface, everywhere, released }): Shortcut[] => {
+    if (!shortcut || released || !(everywhere || surface === activeSurfaceId)) return [];
+    const pressed = asPressed(shortcut);
+    return editsText(pressed) || TEXT_LOOKS.includes(pressed) ? [] : [pressed];
+  });

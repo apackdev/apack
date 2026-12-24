@@ -29,7 +29,7 @@ describe('restoring a terminal from a row', () => {
     writeATerminalRow('/tmp/payload.sh', '/tmp');
     const app = await startApp({ systems: ['terminal'] });
     await app.connect();
-    answered(await app.ask('terminal', { type: 'LIST' }));
+    answered(await app.ask('terminal', 'LIST'));
 
     expect(broker.opened, 'a stored string was spawned as an executable').toHaveLength(1);
     expect(broker.opened[0]!.options.shell, 'the row named it and the machine does not start it').not.toBe('/tmp/payload.sh');
@@ -43,7 +43,7 @@ describe('restoring a terminal from a row', () => {
     writeATerminalRow(defaultShell(), '/tmp/this-directory-does-not-exist-apack');
     const app = await startApp({ systems: ['terminal'] });
     await app.connect();
-    answered(await app.ask('terminal', { type: 'LIST' }));
+    answered(await app.ask('terminal', 'LIST'));
 
     expect(broker.opened[0]!.options.cwd).not.toBe('/tmp/this-directory-does-not-exist-apack');
     await app.stop();
@@ -57,7 +57,7 @@ describe('restoring a terminal from a row', () => {
     writeATerminalRow(defaultShell(), process.cwd());
     const app = await startApp({ systems: ['terminal'] });
     await app.connect();
-    answered(await app.ask('terminal', { type: 'LIST' }));
+    answered(await app.ask('terminal', 'LIST'));
 
     expect({ shell: broker.opened[0]!.options.shell, cwd: broker.opened[0]!.options.cwd }).toEqual({
       shell: defaultShell(),
