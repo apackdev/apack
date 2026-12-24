@@ -564,12 +564,7 @@ describe('the menu of a terminal', () => {
   it.each([
     ['not where the person says no', { confirm: false }, 'Close terminal…', { closed: [], asked: ASKED }],
     ['once the person agreed', { confirm: true }, 'Close terminal…', { closed: ['term-1'], asked: ASKED }],
-    [
-      'at once where the settings say so',
-      { settings: { confirmClose: false } },
-      'Close terminal',
-      { closed: ['term-1'], asked: [] },
-    ],
+    ['at once where the settings say so', { settings: { confirmClose: false } }, 'Close terminal', { closed: ['term-1'], asked: [] }],
   ])('closes it, %s', async (_when, given, label, expected) => {
     const h = await showTerminal({}, given);
     await h.menu();
