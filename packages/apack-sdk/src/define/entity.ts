@@ -1,9 +1,29 @@
 // Entities: the rows a pack stores, said once. From one declaration come the row's TypeScript type, what the database
 // holds a write to, and what a new row starts with.
 import type { BaseEntity, RelationRules, RowRules, SearchDeclaration } from '@elmdb/ears';
-import type { SearchStemLanguage } from '../framework/data-declaration.ts';
 import type { EmbeddingModelId } from '../services/models.ts';
 import type { DefaultedKeys, Field, Fields, Held, May, Must, OptionalKeys, Simplify } from './fields.ts';
+
+/** A language the database knows the stems of, by its ISO 639-1 code */
+type StemLanguage =
+  | 'ar'
+  | 'da'
+  | 'de'
+  | 'el'
+  | 'en'
+  | 'es'
+  | 'fi'
+  | 'fr'
+  | 'hu'
+  | 'it'
+  | 'nl'
+  | 'no'
+  | 'pt'
+  | 'ro'
+  | 'ru'
+  | 'sv'
+  | 'ta'
+  | 'tr';
 
 /** How an entity's rows are found, and numbered. `K` is the names of its fields */
 export interface EntityOptions<K extends string = string, P extends string | undefined = string | undefined> {
@@ -12,7 +32,7 @@ export interface EntityOptions<K extends string = string, P extends string | und
   /** What `query(type).search(text)` reads, most relevant first: fields that count alike, or each with its weight */
   search?: readonly K[] | Readonly<Partial<Record<K, number>>>;
   /** The language `search` also finds a word's other forms in: with `en`, "running" finds "runs" */
-  stem?: SearchStemLanguage;
+  stem?: StemLanguage;
   /** What `containing(text)` and `matching(pattern)` read, letter by letter: ids, paths, messages, code */
   substrings?: readonly K[];
   /** What `near`, `like` and `hybrid` rank rows by: the meaning of these fields' text */

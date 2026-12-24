@@ -3,44 +3,51 @@
 // a view's code changing is.
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { EarsEngine } from '@elmdb/ears';
+import { testPack, type TestPack } from '@apackdev/host/testing';
+import { defineFlow } from '@apackdev/sdk/define';
 import { state } from '@apackdev/state';
-import { defineViews, type PackRegistration, type ViewUpdate, type WatchedElsewhere } from '@apackdev/sdk/framework';
+import type { ViewUpdate, WatchedElsewhere } from '@apackdev/sdk/framework';
 import { _createTestEngine } from '@apackdev/sdk/testing';
 import { createBus, type BackendBus } from '../../src/bus/index.ts';
-import { createNativePackTestRegistry } from '../../src/testing/pack-registry.ts';
+import { createPackRegistry } from '../../src/packs/registry.ts';
 import { createViewHost, feedView, hostView, type ViewHost } from '../../src/views/index.ts';
 
 let engine: EarsEngine;
-let packs: ReturnType<typeof createNativePackTestRegistry>;
+let packs: ReturnType<typeof createPackRegistry>;
 let views: ViewHost;
 
 beforeEach(() => {
   engine = _createTestEngine({ entityTypes: ['Note'] });
-  packs = createNativePackTestRegistry();
+  packs = createPackRegistry();
   views = createViewHost({ ears: () => engine, packs });
   return () => views.close();
 });
 
+/** A pack as the user has one installed, whose build can be replaced by another */
+const installed = (pack: TestPack) => ({ ...testPack(pack), dir: `packs/${pack.id}`, build: { revision: 'a build', files: {} } });
+
 /** The notes pack, its views reading titles through the engine as a pack's repository would */
-const notesPack = (prefix = ''): PackRegistration => ({
-  id: 'notes',
-  features: {
-    notes: {
-      views: defineViews({
-        titles: () =>
-          engine
-            .query('Note')
-            .ids()
-            .map((id) => `${prefix}${String(engine.getAttr(id, 'title'))}`),
-        byId: ({ id }: { id: string }) => engine.getAttr(id as never, 'title') ?? null,
-        found: ({ id }: { id: string }) => engine.getAttr(id as never, 'title'),
-        broken: () => {
-          throw new Error('the view threw');
+const notesPack = (prefix = '', more: TestPack['features'] = {}) =>
+  installed({
+    id: 'notes',
+    features: {
+      notes: {
+        views: {
+          titles: () =>
+            engine
+              .query('Note')
+              .ids()
+              .map((id) => `${prefix}${String(engine.getAttr(id, 'title'))}`),
+          byId: ({ id }: { id: string }) => engine.getAttr(id as never, 'title') ?? null,
+          found: ({ id }: { id: string }) => engine.getAttr(id as never, 'title'),
+          broken: () => {
+            throw new Error('the view threw');
+          },
         },
-      }),
+      },
+      ...more,
     },
-  },
-});
+  });
 
 /** A window's subscription: what it heard, and how to leave */
 function subscribe(view: string, args?: unknown) {
@@ -144,16 +151,13 @@ describe('views', () => {
   });
 
   it('reads every view again when any pack changes, since one may list what they all ship, and delivers what differs', async () => {
-    packs.registerPack({
-      ...notesPack(),
-      features: { ...notesPack().features, shelf: { views: defineViews({ shipped: () => [...packs.flows().keys()] }) } },
-    });
+    packs.registerPack(notesPack('', { shelf: { views: { shipped: () => [...packs.flows().keys()] } } }));
     const titles = subscribe('titles');
     const shipped: ViewUpdate[] = [];
     views.watch({ ref: 'notes/shelf', view: 'shipped' }, (update) => shipped.push(update));
     await settled();
 
-    packs.registerPack({ id: 'more', flows: [{ id: 'greet', label: 'Greet', triggers: [] }] });
+    packs.registerPack(testPack({ id: 'more', flows: [defineFlow({ id: 'greet', label: 'Greet', triggers: [] })] }));
     await settled();
     expect(shipped.map((update) => update.ok && update.value)).toEqual([[], ['more/greet']]);
     expect(titles.heard, 'a view that reads the same as before says nothing').toHaveLength(1);
@@ -166,10 +170,12 @@ describe('views', () => {
         .query('Run')
         .pickAll()
         .map((run) => (run as { label?: string }).label);
-    packs.registerPack({
-      id: 'notes',
-      features: { notes: { views: { labels: Object.assign(labels, { watch: runs.watch } satisfies WatchedElsewhere) } } },
-    });
+    packs.registerPack(
+      testPack({
+        id: 'notes',
+        features: { notes: { views: { labels: Object.assign(labels, { watch: runs.watch } satisfies WatchedElsewhere) } } },
+      }),
+    );
     const list = subscribe('labels');
     await list.caughtUp(true);
     expect(list.last()).toMatchObject({ ok: true, value: [] });
@@ -246,7 +252,7 @@ describe('views', () => {
       listeners.add(listener);
       return () => listeners.delete(listener);
     };
-    packs.registerPack({ id: 'notes', features: { notes: { views: defineViews({ kept: hostView(read, onChange) }) } } });
+    packs.registerPack(testPack({ id: 'notes', features: { notes: { views: { kept: hostView(read, onChange) } } } }));
 
     const first = subscribe('kept');
     expect(first.heard).toEqual([]);
@@ -280,22 +286,23 @@ describe('views', () => {
       isOver: boolean;
     }
     const started: Feed[] = [];
-    const counters = (): PackRegistration => ({
-      id: 'notes',
-      features: {
-        notes: {
-          views: defineViews({
-            counter: feedView<{ from: number }>(({ from }, { show, fail }) => {
-              const feed: Feed = { from, show, fail, isOver: false };
-              started.push(feed);
-              return () => {
-                feed.isOver = true;
-              };
-            }),
-          }),
+    const counters = () =>
+      installed({
+        id: 'notes',
+        features: {
+          notes: {
+            views: {
+              counter: feedView<{ from: number }>(({ from }, { show, fail }) => {
+                const feed: Feed = { from, show, fail, isOver: false };
+                started.push(feed);
+                return () => {
+                  feed.isOver = true;
+                };
+              }),
+            },
+          },
         },
-      },
-    });
+      });
     packs.registerPack(counters());
     const [one, beside, other] = [subscribe('counter', { from: 1 }), subscribe('counter', { from: 1 }), subscribe('counter', { from: 5 })];
     expect(started.map(({ from }) => from)).toEqual([1, 5]);
@@ -355,16 +362,17 @@ describe('what needs the person', () => {
       .map((id) => String(engine.getAttr(id, 'title')));
     return data.ringing === null ? [] : [{ who: data.ringing, isKnown: names.includes(data.ringing) }];
   };
-  const doorPack: PackRegistration = {
+  const doorPack = testPack({
     id: 'door',
     features: {
       bell: {
-        system: { machine: machine as never, receives: ['RING', 'ANSWER'] },
-        views: { attention, args: (args: unknown) => args ?? 'none' },
+        system: machine,
+        attention: attention as never,
+        views: { args: (args: unknown) => args ?? 'none' },
       },
-      post: { views: { attention: (system: object) => [{ system }] } },
+      post: { attention: ((system: object) => [{ system }]) as never },
     },
-  };
+  });
   const follow = (ref: string, view = 'attention', args?: unknown) => {
     const heard: ViewUpdate[] = [];
     views.watch({ ref, view, ...(args === undefined ? {} : { args }) }, (update) => heard.push(update));

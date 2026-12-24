@@ -1,11 +1,10 @@
 // Where a page is: which of its places is open, and what it is open with. The shell keeps it rather than the component,
 // so the app's back and forward, a link from elsewhere and a restart all lead to a place.
-import { inject, onMounted, watch, type InjectionKey } from 'vue';
+import { inject, onMounted, onScopeDispose, shallowRef, watch, type InjectionKey } from 'vue';
 import type { FeatureRef } from '../ids/refs.ts';
 import { boundFeHost } from '../runtime/fe-host.ts';
 import type { NavHistory } from './nav-history.ts';
 import { plainData } from './plain-data.ts';
-import { _useSurfaceData } from './surface-data.ts';
 
 /** The page a component is in, by its surface's ref */
 export const PAGE: InjectionKey<FeatureRef> = Symbol('page');
@@ -83,7 +82,7 @@ export interface Place<P> {
 export function usePlace<P extends PlacesOf<P>>(): Place<P> {
   const page = pageHere('usePlace');
   const { stateSystem } = boundFeHost();
-  const history = _useSurfaceData(page, (data: PageData) => data.history, { retainOnStop: true });
+  const history = usePageData(page, ({ history }) => history);
   const here = (): VisitedPlace | undefined => history.value && currentPlace(history.value);
   const send = (event: PageEvent | { type: 'NAVIGATE_BACK' | 'NAVIGATE_FORWARD' }) => stateSystem.send({ ref: page }, event);
   return {
@@ -120,7 +119,7 @@ export function usePlace<P extends PlacesOf<P>>(): Place<P> {
  */
 export function usePageCommands(commands: Readonly<Record<string, () => void>>): void {
   const page = pageHere('usePageCommands');
-  const command = _useSurfaceData(page, (data: PageData) => data.command);
+  const command = usePageData(page, ({ command }) => command);
   const take = (asked: PageData['command']) => {
     const run = asked && commands[asked.name];
     if (!run) return;
@@ -139,3 +138,19 @@ function pageHere(composable: string): FeatureRef {
 }
 
 export const currentPlace = ({ stack, index }: NavHistory<VisitedPlace>): VisitedPlace => stack[index]!;
+
+/** Something the surface of a page holds, for as long as the component is there */
+function usePageData<T>(page: FeatureRef, read: (data: PageData) => T) {
+  const { stateSystem } = boundFeHost();
+  const held = () => (stateSystem.read({ ref: page }) as { data: PageData } | undefined)?.data;
+  const first = held();
+  const value = shallowRef(first && read(first));
+  onScopeDispose(
+    stateSystem.subscribe((changed) => {
+      const data = changed.includes(page) ? held() : undefined;
+      // A surface that is started again leaves the component what it showed until then
+      if (data) value.value = read(data);
+    }),
+  );
+  return value;
+}

@@ -53,15 +53,9 @@ const stubShellState = state<
   },
 });
 
-/** A pack's frontend loading, as the loader does it: the declared slot, and the component bound to it */
+/** A pack's frontend loading, as the loader does it */
 function registerWelcomePack(): void {
-  fePacks.registerPackFE(
-    {
-      kind: 'native',
-      declaration: { id: 'welcome-pack', appExtensions: { welcome: 'src/Welcome.vue' } },
-    },
-    { id: 'welcome-pack', appExtensions: { welcome: Welcome } },
-  );
+  fePacks.registerPackFE({ id: 'welcome-pack', appExtensions: { welcome: Welcome } });
 }
 
 let app: VueApp | undefined;
@@ -84,7 +78,7 @@ afterEach(() => {
   app = undefined;
   stateSys?.stop();
   stateSys = undefined;
-  if (fePacks.getAppExtension('welcome')) fePacks.unregisterPackFE('welcome-pack');
+  fePacks.unregisterPackFE('welcome-pack');
   recovery.current = undefined;
 });
 

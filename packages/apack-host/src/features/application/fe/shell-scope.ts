@@ -4,7 +4,8 @@
 import type { Def, EventScope, Read } from '@apackdev/state';
 import type { Surface } from '@apackdev/sdk/fe';
 import { senderSuffix } from '@apackdev/sdk/events';
-import { getEligibleSurface, selectDefaultSurfaceDeclaration, selectSurfaceDeclaration } from '../../../fe/surface-selection.ts';
+import { HOST_PACK_ID } from '@apackdev/sdk/ids';
+import { findDefaultSurface, findSurface, getEligibleSurface } from '../../../fe/surface-selection.ts';
 import type { HostNet } from '../../../state.ts';
 import type { ApplicationAsks } from '../asks.ts';
 import { NOT_CONNECTED, type EntityOpeningOptions, type EntityOpeningState } from './entity-opening.ts';
@@ -86,18 +87,17 @@ export function createShellScope(options: ShellOptions, runtime: ShellRuntimeBri
   };
 
   const defaultSurfaceId = (accepted: AcceptedSurfaces): string | null => {
-    const declaration = selectDefaultSurfaceDeclaration(catalog);
+    const declaration = findDefaultSurface(catalog);
     return (declaration && currentSurface(accepted, declaration.featureRef)?.id) ?? null;
   };
 
   /** Why no pack will bring the surface, or nothing while one may */
   const unavailable = (ref: string): string | undefined => {
-    const declaration = selectSurfaceDeclaration(catalog, ref);
-    if (declaration?.origin === 'native') return declaration.enabled === true ? undefined : TURNED_OFF;
-    if (catalog.status() !== 'ready') return catalog.status() === 'loading' ? undefined : NOT_CONNECTED;
-    if (!declaration) return NOT_PROVIDED;
-    if (declaration.origin === 'source') return "The view's pack isn't installed.";
-    if (declaration.enabled !== true) return TURNED_OFF;
+    const declared = findSurface(catalog, ref);
+    if (declared?.packId === HOST_PACK_ID || catalog.status() === 'loading') return undefined;
+    if (catalog.status() !== 'ready') return NOT_CONNECTED;
+    if (!declared) return NOT_PROVIDED;
+    if (!declared.enabled) return TURNED_OFF;
   };
 
   /**
@@ -112,7 +112,7 @@ export function createShellScope(options: ShellOptions, runtime: ShellRuntimeBri
     why = unavailable(request.surface),
   ): void => {
     const { surface, select, entityToken } = request;
-    const declaration = selectSurfaceDeclaration(catalog, surface)?.declaration;
+    const declaration = findSurface(catalog, surface)?.declaration;
     const detail = why ?? (declaration ? "The view couldn't be loaded." : NOT_PROVIDED);
     const suffix = senderSuffix(request);
     if (entityToken) {
@@ -142,7 +142,7 @@ export function createShellScope(options: ShellOptions, runtime: ShellRuntimeBri
    * nobody gets past one that isn't there. While frontends load it may still come
    */
   const mayWelcome = (context: Parameters<typeof packFrontendsPending>[0] & Pick<ShellContext, 'ownsLastActiveSurface'>): boolean =>
-    context.ownsLastActiveSurface && (packFrontendsPending(context) || packs.getAppExtension('welcome') !== undefined);
+    context.ownsLastActiveSurface && (packFrontendsPending(context) || packs.appExtension('welcome') !== undefined);
 
   return { ...options, runtime, entityOpening, currentSurface, defaultSurfaceId, unavailable, refuse, mayWelcome };
 }

@@ -5,6 +5,7 @@ import type { InjectionKey, Component } from 'vue';
 import type { AnyExtension, Editor } from '@tiptap/vue-3';
 import type { EditorState } from '@tiptap/pm/state';
 import { boundFeHost } from '../runtime/fe-host.ts';
+import type { FrontendBinding } from './pack-parts.ts';
 
 export interface BlockItem {
   label: string;
@@ -18,11 +19,9 @@ export interface TextEditorExtensions {
   readonly isSuggestionActive?: (state: EditorState) => boolean;
 }
 
-/** One accepted editor group; declarations and unavailable groups belong to the catalog. */
-export interface TextEditorExtensionsBinding {
-  readonly packId: string;
+/** What one pack adds to one kind of text editor, by the name the pack gives it */
+export interface TextEditorExtensionsBinding extends FrontendBinding<TextEditorExtensions> {
   readonly groupId: string;
-  readonly binding: TextEditorExtensions;
 }
 
 export const EXTRA_BLOCK_ITEMS_KEY: InjectionKey<BlockItem[]> = Symbol('extraBlockItems');

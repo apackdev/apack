@@ -6,6 +6,7 @@ import * as path from 'node:path';
 import { packFixture } from '@apackdev/sdk/testing/pack-fixture';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
 import { PACK_TSCONFIG } from '../../src/commands/init';
+import { runCommand } from './run-command.ts';
 
 /** The CLI, run from this checkout's source */
 export const CLI = path.join(REPO_ROOT, 'packages', 'apack-cli', 'bin', 'apack.mjs');
@@ -54,7 +55,7 @@ function startEsbuild(): void {
   if (isEsbuildStarted) return;
   isEsbuildStarted = true;
   const { resolve } = createRequire(import.meta.url);
-  for (const user of [import.meta.filename, resolve('vite'), resolve('tsx/esm/api')]) {
+  for (const user of [import.meta.filename, resolve('vite')]) {
     (createRequire(user)('esbuild') as typeof import('esbuild')).transformSync('');
   }
 }
@@ -109,41 +110,11 @@ export async function callCli(dir: string, command: keyof typeof COMMANDS, args:
   }
 }
 
-/**
- * Typechecks a pack in this process, answering `{ code, output }`: the program `tsc --noEmit` would make of its
- * `tsconfig.json`, without a process and a load of the lib files per call.
- */
-export async function typecheckPack(dir: string, tsconfigName = 'tsconfig.json'): Promise<{ code: number; output: string }> {
-  const ts = await import('typescript');
-  const configPath = path.join(dir, tsconfigName);
-  const host = {
-    ...ts.sys,
-    onUnRecoverableConfigFileDiagnostic: (d: import('typescript').Diagnostic) => {
-      throw new Error(ts.flattenDiagnosticMessageText(d.messageText, ' '));
-    },
-  };
-  const config = ts.getParsedCommandLineOfConfigFile(configPath, {}, host);
-  if (!config) return { code: 1, output: `could not read ${configPath}` };
-  const program = ts.createProgram({ rootNames: config.fileNames, options: { ...config.options, noEmit: true } });
-  const diagnostics = [
-    ...config.errors,
-    ...program.getSyntacticDiagnostics(),
-    ...program.getSemanticDiagnostics(),
-    ...program.getGlobalDiagnostics(),
-  ];
-  const output = diagnostics
-    .map((d) => {
-      const where =
-        d.file && d.start !== undefined
-          ? `${path.relative(dir, d.file.fileName)}(${d.file.getLineAndCharacterOfPosition(d.start).line + 1})`
-          : '';
-      return `${where}: error TS${d.code}: ${ts.flattenDiagnosticMessageText(d.messageText, ' ')}`;
-    })
-    .join('\n');
-  await new Promise<void>((resolve) => {
-    setImmediate(resolve);
-  });
-  return { code: diagnostics.length > 0 ? 1 : 0, output };
+/** Type-checks a pack with the command that its own `npm run typecheck` is */
+export function typecheckPack(dir: string): Promise<{ code: number; output: string }> {
+  const { scripts } = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')) as { scripts: { typecheck: string } };
+  const [command = '', ...args] = scripts.typecheck.split(' ');
+  return runCommand(path.join(REPO_ROOT, 'node_modules', '.bin', command), args, dir);
 }
 
 /** Writes a tree of files under `dir`, creating directories as needed */

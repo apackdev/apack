@@ -39,15 +39,6 @@ export interface AppState {
    */
   packVersions: Record<string, string>;
   /**
-   * For each pack whose last apply of its content failed, the state of the packs it depends on at that
-   * moment. A pack that applied cleanly has no entry.
-   *
-   * It is what makes a failed apply retryable without re-importing it on every boot: the pack's own
-   * revision (`AppliedContent.revision`) says whether its data changed, and this says whether anything it
-   * depends on has applied since — the other thing that could change the outcome.
-   */
-  failedAgainst: Record<string, string>;
-  /**
    * The surfaces whose sidebar tab the user showed or hid, by ref. A surface not here shows as its feature declares
    * (its surface's `defaultVisible`), so a pack's default reaches everyone who never touched its tab.
    */
@@ -62,7 +53,6 @@ const FIELDS = [
   'hasOnboarded',
   'version',
   'packVersions',
-  'failedAgainst',
   'surfaceVisibility',
   'lastActiveSurface',
   'uses',
@@ -77,11 +67,6 @@ type UnreadField = Exclude<keyof AppState, (typeof FIELDS)[number]>;
 const _everyFieldIsRead: [UnreadField] extends [never] ? true : UnreadField = true;
 void _everyFieldIsRead;
 
-/** The fields holding one entry per pack, from the shape rather than a list of their names */
-type PerPackField = { [K in keyof AppState]-?: AppState[K] extends Record<string, PerPackValue> ? K : never }[keyof AppState];
-/** What one pack's entry may be */
-type PerPackValue = string;
-
 type StoredAppState = Partial<AppState>;
 
 /** App state on a specific engine; the default instance follows the installed app engine. */
@@ -90,7 +75,7 @@ export function createAppState(ears: Pick<Ears, 'query' | 'upsert'>) {
     return (ears.query.ids(APP_STATE_ID).pickOne([...FIELDS]) as StoredAppState | undefined) ?? undefined;
   }
 
-  const state = {
+  return {
     /** Whether the row exists: data from before AppState, or no data at all, has none */
     exists: (): boolean => stored() !== undefined,
 
@@ -101,7 +86,6 @@ export function createAppState(ears: Pick<Ears, 'query' | 'upsert'>) {
         hasOnboarded: row.hasOnboarded ?? false,
         ...(row.version !== undefined && { version: row.version }),
         packVersions: row.packVersions ?? {},
-        failedAgainst: row.failedAgainst ?? {},
         surfaceVisibility: row.surfaceVisibility ?? {},
         ...(row.lastActiveSurface != null && { lastActiveSurface: row.lastActiveSurface }),
         uses: row.uses ?? {},
@@ -113,16 +97,7 @@ export function createAppState(ears: Pick<Ears, 'query' | 'upsert'>) {
       // A field given as undefined is left alone, as setMany leaves one
       ears.upsert(APP_STATE_ENTITY, { id: APP_STATE_ID, ...changes });
     },
-
-    /** Records one pack's entry in a per-pack field, or with `undefined` removes it, leaving the others' alone */
-    updatePackEntry: (field: PerPackField, packId: string, value: PerPackValue | undefined): void => {
-      const entries = { ...state.get()[field] };
-      if (value === undefined) delete entries[packId];
-      else entries[packId] = value;
-      state.update({ [field]: entries });
-    },
   };
-  return state;
 }
 
 export const appState = createAppState({ query: untypedQuery, upsert: untypedUpsert });

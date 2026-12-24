@@ -1,31 +1,12 @@
-// What the packs declare and which of them run, as this window holds it, with the lookups its surfaces, readers and
-// shell make over the declarations. The frontends a window has loaded are `pack-store.ts`'s.
-import type { NativePackDeclaration, PackCatalogView } from '@apackdev/sdk/framework';
-import type { DeclaredPacksView } from '../features/packs/asks.ts';
-import { artifactCatalogEntries } from '../packs/catalog-artifacts.ts';
-import { blockCatalogEntries } from '../packs/catalog-blocks.ts';
-import { dslCatalogEntries } from '../packs/catalog-dsl.ts';
-import { eventCatalogEntries } from '../packs/catalog-events.ts';
-import { frontendCatalogEntries } from '../packs/catalog-frontend.ts';
-import { offerCatalogEntries } from '../packs/catalog-offers.ts';
-import { referenceCatalogEntries } from '../packs/catalog-references.ts';
-import { nativeSurfaceCatalogEntries, surfaceCatalogEntries } from '../packs/catalog-surfaces.ts';
-import type { DeclaredPacks, DslDefinitions } from '../packs/catalog-types.ts';
+// Which packs there are, what each says of itself and which of them run, as this window holds it. The frontends it has loaded
+// are `pack-store.ts`'s.
+import type { DslDefinitions, PackCatalogView, PackManifest } from '@apackdev/sdk/framework';
+import type { PackCatalogUpdate } from '../features/packs/asks.ts';
 import { captureData } from '../packs/captured-data.ts';
 import type { LoadedPackEntry } from '../packs/layout-types.ts';
+import { featureOffers } from '../packs/offers.ts';
 import { createFollowed, type FollowView } from './followed.ts';
-import { nativeFrontendDeclarationProblem } from './frontend-admission.ts';
-
-const project = (packs: DeclaredPacksView) => ({
-  packs,
-  surfaces: surfaceCatalogEntries(packs),
-  offers: offerCatalogEntries(packs, packs.running),
-  references: referenceCatalogEntries(packs),
-  frontend: frontendCatalogEntries(packs),
-  artifacts: artifactCatalogEntries(packs),
-  blocks: blockCatalogEntries(packs),
-  events: eventCatalogEntries(packs),
-});
+import { declaredSurfaces } from './surface-selection.ts';
 
 /** Follows a view, and freezes what it is told, so that nothing a component is handed of it is made reactive or changed */
 const captured =
@@ -33,21 +14,24 @@ const captured =
   (next, over) =>
     follow((value) => next(captureData(value)), over);
 
-/**
- * The packs as the packs feature's views tell them. `native` is what this window has whether or not it is connected: the
- * host's own
- */
+const read = (update: PackCatalogUpdate) => ({
+  update,
+  surfaces: declaredSurfaces(update.packs),
+  offers: featureOffers(update.packs, update.running),
+});
+
+/** The packs as the packs feature's views tell them, and until they have told, the app's own alone */
 export function createWindowPackCatalog(
-  follow: { catalog: FollowView<DeclaredPacksView>; dslDefinitions: FollowView<DslDefinitions> },
-  native: readonly NativePackDeclaration[] = [],
+  follow: { catalog: FollowView<PackCatalogUpdate>; dslDefinitions: FollowView<DslDefinitions> },
+  own: PackManifest,
 ) {
-  for (const declaration of native) {
-    const problem = nativeFrontendDeclarationProblem(declaration);
-    if (problem) throw new Error(`Invalid native declarations: ${problem}`);
-  }
-  const own: DeclaredPacks = { native: captureData(native), packs: [], problems: [], sourcePacks: [] };
-  const local = { surfaces: nativeSurfaceCatalogEntries(own.native), events: eventCatalogEntries(own) };
   const packs = createFollowed('pack-catalog', captured(follow.catalog));
+  let current = read(captureData({ packs: [{ manifest: own, enabled: true }], running: [] }));
+  const known = () => {
+    const update = packs.value();
+    if (update && update !== current.update) current = read(update);
+    return current;
+  };
 
   // Megabytes of text, which only an editor of scripts reads: followed from when the first one asks, for as long as the
   // window lives. What became of it is in the log, and an editor that goes without it completes less
@@ -58,44 +42,28 @@ export function createWindowPackCatalog(
     if (isConnected && areDefinitionsAsked) definitions.connect().catch(() => {});
   };
 
-  let projected: ReturnType<typeof project> | undefined;
-  const projection = () => {
-    const declared = packs.value();
-    if (declared && projected?.packs !== declared) projected = project(declared);
-    return projected;
-  };
-
-  const { status } = packs;
-  const subscribe = (listener: () => void) => {
-    const onDefinitions = () => {
-      if (definitions.status() === 'ready') listener();
-    };
-    const stops = [packs.subscribe(listener), definitions.subscribe(onDefinitions)];
-    return () => stops.forEach((stop) => stop());
-  };
-  const catalog: PackCatalogView = {
-    status,
-    subscribe,
-    references: () => projection()?.references ?? [],
-    frontend: () => projection()?.frontend ?? [],
-    artifacts: () => projection()?.artifacts ?? [],
-    blocks: () => projection()?.blocks ?? [],
-    dsl() {
+  return {
+    status: packs.status,
+    subscribe(listener: () => void): () => void {
+      const onDefinitions = () => {
+        if (definitions.status() === 'ready') listener();
+      };
+      const stops = [packs.subscribe(listener), definitions.subscribe(onDefinitions)];
+      return () => stops.forEach((stop) => stop());
+    },
+    packs: () => known().update.packs,
+    dslDefinitions(): DslDefinitions {
       if (!areDefinitionsAsked) {
         areDefinitionsAsked = true;
         followDefinitions();
       }
-      const declared = packs.value();
-      return declared ? dslCatalogEntries(declared, definitions.value() ?? {}) : [];
+      return definitions.value() ?? {};
     },
-    events: () => projection()?.events ?? local.events,
-  };
-
-  return {
-    catalog,
-    status,
-    subscribe,
-    /** Resolves once the window has what the packs declare */
+    surfaces: () => known().surfaces,
+    offers: () => known().offers,
+    /** The packs the backend runs, the ones the app ships first */
+    running: (): readonly LoadedPackEntry[] => known().update.running,
+    /** Resolves once the window has what the packs say */
     connect(): Promise<void> {
       isConnected = true;
       const connected = packs.connect();
@@ -107,10 +75,5 @@ export function createWindowPackCatalog(
       definitions.disconnect();
       packs.disconnect();
     },
-    surfaces: () => projection()?.surfaces ?? local.surfaces,
-    offers: () => projection()?.offers ?? [],
-    declared: (): DeclaredPacks | undefined => packs.value(),
-    /** The packs the backend runs, the ones the app ships first */
-    running: (): readonly LoadedPackEntry[] => packs.value()?.running ?? [],
-  };
+  } satisfies PackCatalogView & Record<string, unknown>;
 }

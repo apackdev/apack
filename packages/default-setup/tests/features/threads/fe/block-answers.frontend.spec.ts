@@ -3,8 +3,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { nextTick, reactive } from 'vue';
 import { system } from '@apackdev/state';
-import type { BlockFrontendBinding } from '@apackdev/sdk/fe';
-import type { BlockCatalogEntry } from '@apackdev/sdk/framework';
+import type { CatalogPack } from '@apackdev/sdk/framework';
 import { startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
 import InteractionContainer from '#features/threads/fe/chat/interactions/InteractionContainer.vue';
 import threadsState from '#features/threads/fe/state.ts';
@@ -35,36 +34,29 @@ const components = {
 };
 let window: ReturnType<typeof system>;
 
+const packId = 'default-setup';
+const pack: CatalogPack = {
+  enabled: true,
+  manifest: {
+    id: packId,
+    name: 'Default setup',
+    version: '1.0.0',
+    features: {
+      threads: {
+        description: 'Threads',
+        blocks: Object.fromEntries(Object.keys(components).map((type) => [type, { kind: 'input', fe: true }])),
+      },
+    },
+  },
+};
+
 beforeEach(() => {
-  const entries = Object.entries(components).map(([type, component]) => {
-    const declaration = { kind: 'input' as const, fe: `src/${type}.vue` };
-    return { type, component, declaration };
-  });
-  const declared = entries.map(({ type, declaration }): BlockCatalogEntry => ({
-    packId: 'default-setup',
-    origin: 'native',
-    enabled: true,
-    type,
-    declaration,
-  }));
-  const bound = new Map(
-    entries.map(({ type, component, declaration }): [string, BlockFrontendBinding] => [
-      type,
-      { packId: 'default-setup', declaration, binding: { type, fe: { component } } },
-    ]),
+  const bound = Object.entries(components).map(
+    ([type, component]) => [type, { packId, binding: { type, kind: 'input', fe: { component } } }] as const,
   );
   startFeTestRuntime({
-    catalog: {
-      status: () => 'ready',
-      references: () => [],
-      frontend: () => [],
-      artifacts: () => [],
-      blocks: () => declared,
-      events: () => [],
-      dsl: () => [],
-      subscribe: () => () => {},
-    },
-    packs: { blockBindings: () => bound, onChanged: () => () => {} } as never,
+    catalog: { status: () => 'ready', packs: () => [pack], dslDefinitions: () => ({}), subscribe: () => () => {} },
+    packs: { blockBindings: () => new Map(bound), onChanged: () => () => {} } as never,
   });
   window = system({ side: 'window' });
   window.start('default-setup/threads', threadsState);

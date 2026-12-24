@@ -48,7 +48,6 @@ beforeAll(async () => {
   // every file in it outside `server.fs.allow`, which reads as "does the file exist?"
   packDir = fs.realpathSync.native(
     packFixture({
-      manifest: { id: 'dev-pack', name: 'Dev' },
       nodeModules: path.join(REPO_ROOT, 'node_modules'),
       files: {
         'src/entry.ts': `export { ${EXPORTED} } from '${SHARED}';\nexport { linked } from '../../${path.basename(path.dirname(linked))}/linked.ts';\n`,
@@ -72,7 +71,7 @@ beforeAll(async () => {
   // **Listening on a real port, not middlewareMode**, because one of the two answers below is a response
   // body: what the `pack://` handler proxies is an HTTP request, and a middleware is the only hook that runs
   // after `vite:import-analysis`.
-  const config = await packDevServerConfig(packDir, entry, undefined);
+  const config = await packDevServerConfig(packDir, entry, {});
   server = await vite.createServer({ ...config, logLevel: 'silent', server: { ...config.server, port: 0, strictPort: false } });
   await server.listen();
   const address = server.httpServer!.address();
@@ -118,7 +117,7 @@ it('serves the pack entry with the specifier still bare', async () => {
 it('watches nothing a build writes', async () => {
   const folders = () => Object.keys(server.watcher.getWatched()).map((folder) => path.relative(packDir, folder));
   // The deepest folder there is, so the ones beside it have been looked at too
-  await settles(() => expect(folders()).toContain(path.join('src', 'features', 'memos', 'be')));
+  await settles(() => expect(folders()).toContain(path.join('src', 'features', 'memos')));
   expect(folders().filter((folder) => /^(dist|\.apack)\b/.test(folder))).toEqual([]);
 });
 

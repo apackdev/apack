@@ -54,7 +54,7 @@ export async function dbBackup(args: string[], io: DbIo): Promise<void> {
           appVersion: readHostCompatibility(target.userDataDir).version,
           packs: installedPacksOf(target)
             .getSnapshot()
-            .packs.map(({ snapshot }) => snapshot.manifest),
+            .packs.map(({ manifest }) => manifest),
           log: { info: (message) => io.err(message), warn: (message) => io.err(message) },
         },
       );

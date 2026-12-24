@@ -1,10 +1,11 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { FRONTEND_ENTRY, PACK_FILE } from '@apackdev/pack-format';
 
 /** A pack directory on this machine whose frontend a dev server can serve from source */
 export interface DevPackFrontend {
   id: string;
-  /** Its `src/__generated__/pack-entry-fe.ts`, which codegen writes and the pack's own typecheck reads */
+  /** Its `FRONTEND_ENTRY`, which codegen writes and the pack's own typecheck reads */
   feEntry: string;
 }
 
@@ -41,29 +42,17 @@ export function discoverDevPackFrontends(
     const reject = (why: string) => {
       if (named.includes(dir)) warn(`[dev-pack-frontends] APACK_DEV_PACK_DIRS names ${dir}, which ${why}`);
     };
-    const isDefined = fs.existsSync(path.join(dir, 'pack.ts'));
-    if (!isDefined && !fs.existsSync(path.join(dir, 'apack.json'))) {
-      reject('has no pack.ts');
+    if (!fs.existsSync(path.join(dir, PACK_FILE))) {
+      reject(`has no ${PACK_FILE}`);
       continue;
     }
-    const feEntry = path.join(dir, 'src', '__generated__', 'pack-entry-fe.ts');
-    if (!fs.existsSync(feEntry)) {
-      reject(`has no ${path.relative(dir, feEntry)} — run apack pack build --codegen in it`);
+    const feEntry = path.join(dir, FRONTEND_ENTRY);
+    const id = fs.existsSync(feEntry) ? idInEntry(feEntry) : undefined;
+    if (!id) {
+      reject(`has no frontend, or none generated yet: run apack pack build --codegen in it`);
       continue;
     }
-    let id: unknown;
-    try {
-      id = isDefined ? idInEntry(feEntry) : (JSON.parse(fs.readFileSync(path.join(dir, 'apack.json'), 'utf-8')) as { id?: unknown }).id;
-    } catch {
-      reject('has an apack.json this cannot read');
-      continue;
-    }
-    if (typeof id !== 'string' || !id) {
-      reject('has no id');
-      continue;
-    }
-    if (found.some((pack) => pack.id === id)) continue;
-    found.push({ id, feEntry });
+    if (!found.some((pack) => pack.id === id)) found.push({ id, feEntry });
   }
   return found;
 }

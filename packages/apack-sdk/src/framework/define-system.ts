@@ -38,8 +38,7 @@ export type HostLifecycleEvents =
    * way, though most are as they were. Unlike `DATA_REPLACED` it doesn't mean work held over rows has lost them.
    *
    * Handling it is optional, as there: the bus also asks every system for its startup data. Declare it only for what
-   * re-reading cannot fix. Rows derived from others are for a projection (`defineProjections`), which is caught up before
-   * this arrives.
+   * re-reading cannot fix. Rows derived from others are for a projection, which is caught up before this arrives.
    */
   | { type: 'DATA_CHANGED_ELSEWHERE' };
 
@@ -54,8 +53,8 @@ export const SYSTEM_EVENT_TYPES = eventTypes<HostLifecycleEvents>()(
 );
 
 /**
- * What a system's contract declares. A feature exports one as `Contract` from its `be/contract.ts`, and `apack.json`
- * names it at `features[].system.contract`:
+ * What a feature's system takes and sends, as types. A feature exports it as `Contract` from its `be/contract.ts`, where the
+ * pack's `#generated` modules find it, and its machine is held to it by `SystemOf` (`@apackdev/sdk/define`):
  *
  * ```ts
  * export type Contract = {
@@ -85,8 +84,7 @@ export type ContractOutgoing<C> = C extends { outgoing: infer Events } ? Events 
 export type ContractContext<C> = C extends { context: infer Context } ? Context : {};
 
 /**
- * Whether a `@apackdev/state` backend system matches the contract `apack.json` names for its feature: `true`,
- * or a sentence saying how they differ.
+ * Whether a backend system matches its feature's contract: `true`, or a sentence saying how they differ.
  *
  * `State<S, E, A, G>` carries its type parameters covariantly on a phantom field, so every check below is
  * bidirectional and tuple-wrapped (so `never` cannot collapse a distributive conditional):
@@ -104,9 +102,3 @@ export type StateMatchesContract<T, C extends SystemContract> = Matches<
     allow: HostLifecycleEvents | Extract<ContractInternal<C>, AnyEvent>;
   }
 >;
-
-/**
- * Whether a feature's backend system matches the contract `apack.json` names for its feature: `true`,
- * or a sentence saying how they differ.
- */
-export type SystemMatchesContract<Entry, C extends SystemContract> = StateMatchesContract<Entry, C>;

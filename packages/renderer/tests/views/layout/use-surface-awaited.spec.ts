@@ -1,6 +1,6 @@
 // Which of a window's first moments draw no surface, asked of the shell as the app composes it: a page that nobody opened
 // must not flash by, and one that somebody did must not wait for the packs.
-import { hostDeclaration, HOST, provideHostState, type ShellConnection } from '@apackdev/host/fe';
+import { HOST, provideHostState, type ShellConnection } from '@apackdev/host/fe';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createApp, h, type App } from 'vue';
 
@@ -24,7 +24,7 @@ const { useSurfaceAwaited } = await import('@/views/layout/useSurfaceAwaited');
 let app: App;
 let shell: ReturnType<ReturnType<typeof createAppShell>['start']>;
 beforeEach(() => {
-  if (!fePacks.getRegisteredSurfaces().length) fePacks.registerPackFE({ kind: 'native', declaration: hostDeclaration }, hostFrontend);
+  fePacks.registerPackFE(hostFrontend);
   shell = createAppShell().start();
   app = createApp({
     setup() {

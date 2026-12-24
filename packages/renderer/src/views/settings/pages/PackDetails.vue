@@ -14,7 +14,7 @@
           You changed {{ offer.parts.length ? listed(offer.parts) : 'it' }}.
           {{
             offer.kind === 'update'
-              ? `${pack.name}${pack.version ? ` ${pack.version}` : ''} has another version, which replaces all of it, your changes too.`
+              ? `${pack.name} ${pack.manifest?.version ?? ''} has another version, which replaces all of it, your changes too.`
               : `${pack.name} no longer brings it.`
           }}
         </p>
@@ -58,10 +58,10 @@
     <Disclosure heading label="What it brings" class="-ml-1.5">
       <template #about><span class="truncate">{{ summary }}</span></template>
       <div class="mt-1 flex flex-col gap-3 pl-1.5">
-        <ul v-if="pack.features.length" class="flex flex-col gap-2">
-          <li v-for="feature in pack.features" :key="feature.id">
+        <ul v-if="features.length" class="flex flex-col gap-2">
+          <li v-for="[featureId, feature] in features" :key="featureId">
             <p class="flex items-center gap-2 text-sm text-fg">
-              {{ feature.surface?.label ?? feature.id }}
+              {{ feature.surface?.label ?? featureId }}
               <Badge v-if="feature.designation">{{ feature.designation }}</Badge>
             </p>
             <p class="max-w-prose text-fg-muted">{{ feature.description }}</p>
@@ -82,6 +82,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue';
 import type { InstalledPackSummary } from '@apackdev/host/fe';
+import type { FeatureManifest } from '@apackdev/sdk/framework';
 import { hasDesignation } from '@apackdev/sdk/fe';
 import { inWords } from '@apackdev/sdk/utils/pure';
 import Badge from '@apackdev/ui/design/Badge';
@@ -99,7 +100,6 @@ const props = defineProps<{
   attempt: ReturnType<typeof useAttempts>['attempt'];
 }>();
 type Item = { key: string; label: string };
-type Feature = InstalledPackSummary['features'][number];
 
 const id = useId();
 const listed = (names: readonly string[]) => new Intl.ListFormat('en').format(names);
@@ -129,41 +129,39 @@ const facts = computed(() => {
   const { pack } = props;
   const all: { name: string; value?: string | false; isProblem?: boolean }[] = [
     { name: 'Id', value: pack.id },
-    { name: 'Declarations', value: !pack.version && 'They can’t be read', isProblem: true },
+    { name: 'Declarations', value: !pack.manifest && 'They can’t be read', isProblem: true },
     { name: 'Updates', value: pack.updatesWith === 'app' ? 'With the app' : pack.installedFrom ? `From ${pack.installedFrom}` : 'By you' },
     { name: 'Last check', value: pack.updateCheckError, isProblem: true },
     { name: 'In the app', value: pack.appSourceProblem, isProblem: true },
-    { name: 'Needs', value: pack.hostVersion && `apack ${pack.hostVersion}` },
-    { name: 'May use', value: listed(pack.permissions), isProblem: true },
+    { name: 'Needs', value: pack.manifest?.hostVersion && `apack ${pack.manifest.hostVersion}` },
     { name: 'Installed', value: pack.installedAt && formatDate(pack.installedAt) },
     { name: 'Folder', value: pack.dir },
   ];
   return all.filter(({ value }) => value);
 });
 
-/** What of a pack is no feature's: its services beside those of its features, and all of them where it names no features */
+const features = computed(() => Object.entries(props.pack.manifest?.features ?? {}));
+
+/** The types the pack's features declare, which rows, flows and threads are made of */
 const contents = computed(() => {
-  const { features, services, systems, lifecycleHooks, entities, relKinds, roles, steps, artifacts, blocks } = props.pack;
-  const ofFeatures = new Set(features.flatMap((feature) => feature.services));
+  const all = features.value.map(([, feature]) => feature);
+  const named = (part: 'entities' | 'steps' | 'artifacts' | 'blocks') => all.flatMap((feature) => Object.keys(feature[part] ?? {}));
   return [
-    { kind: 'system', names: features.length ? [] : systems },
-    { kind: 'service', names: services.filter((service) => !ofFeatures.has(service)) },
-    { kind: 'boot hook', names: lifecycleHooks },
-    { kind: 'entity type', names: Object.keys(entities) },
-    { kind: 'relation kind', names: Object.values(relKinds) },
-    { kind: 'role', names: Object.values(roles) },
-    { kind: 'step', names: steps },
-    { kind: 'artifact', names: artifacts },
-    { kind: 'block', names: blocks },
+    { kind: 'entity type', names: named('entities') },
+    { kind: 'relation kind', names: all.flatMap(({ relations = {} }) => Object.keys(relations)) },
+    { kind: 'role', names: all.flatMap(({ roles = [] }) => roles) },
+    { kind: 'step', names: named('steps') },
+    { kind: 'artifact', names: named('artifacts') },
+    { kind: 'block', names: named('blocks') },
   ].filter(({ names }) => names.length > 0);
 });
 
 const summary = computed(() => {
-  const { features, migrationCount } = props.pack;
+  const { app = {}, pack = {} } = props.pack.manifest?.migrations ?? {};
   const counts = [
-    { kind: 'feature', count: features.length },
+    { kind: 'feature', count: features.value.length },
     ...contents.value.map(({ kind, names }) => ({ kind, count: names.length })),
-    { kind: 'migration', count: migrationCount },
+    { kind: 'migration', count: Object.keys(app).length + Object.keys(pack).length },
   ];
   return counts
     .filter(({ count }) => count > 0)
@@ -171,12 +169,12 @@ const summary = computed(() => {
     .join(', ');
 });
 
-const partsOf = ({ hasSystem, surface, references, services }: Feature) =>
+const partsOf = ({ system, surface, references, services }: FeatureManifest) =>
   [
-    hasSystem && 'system',
+    system && 'system',
     surface && 'surface',
-    references && Object.keys(references.types).length > 0 && `references: ${Object.keys(references.types).join(', ')}`,
-    services.length > 0 && `services: ${services.join(', ')}`,
+    references && `references: ${Object.keys(references.types).join(', ')}`,
+    services && `services: ${services.join(', ')}`,
   ]
     .filter(Boolean)
     .join(' · ');

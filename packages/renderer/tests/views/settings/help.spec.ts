@@ -38,11 +38,7 @@ const articles = [
 let settingsWindow: SettingsWindow;
 beforeEach(async () => {
   settingsWindow = await openSettingsWindow();
-  settingsWindow.backend.show('host/help catalog', {
-    ok: true,
-    value: { articles, problems: [{ packId: 'third', message: 'Its guides are damaged' }] },
-    commit: 0,
-  });
+  settingsWindow.backend.show('host/help catalog', { ok: true, value: { articles }, commit: 0 });
   openHelp();
   await settingsWindow.draw();
   await settle();
@@ -57,9 +53,8 @@ const click = async (role: string, name: string) => {
   await settle();
 };
 
-it('has each pack’s guides under its name, and says what is wrong with one’s', () => {
+it('has each pack’s guides under its name', () => {
   expect(offered()).toEqual(['First Pack', 'How do I sign in?', 'Where are past runs?', 'Second Pack', 'Which keys are there?']);
-  expect(document.querySelector('[role="alert"]')!.textContent).toContain('third: Its guides are damaged');
 });
 
 it('finds a guide by a word in it, and has it found again on the way back', async () => {

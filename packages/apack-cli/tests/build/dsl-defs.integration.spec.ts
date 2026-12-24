@@ -4,7 +4,6 @@ import * as path from 'node:path';
 import ts from 'typescript';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { bundleDslDefs, withoutRenameSuffixes } from '../../src/build/dsl-defs';
-import type { PackManifest } from '@apackdev/pack-format';
 
 /**
  * The DSL editors load the declarations `apack pack build` writes, with no node_modules behind them: a
@@ -44,17 +43,8 @@ function write(rel: string, content: string): void {
   fs.writeFileSync(path.join(dir, rel), content);
 }
 
-function manifest(entry: Record<string, unknown>): PackManifest {
-  return {
-    id: 'defs-pack',
-    name: 'Defs Pack',
-    version: '1.0.0',
-    extensions: { dsl: { console: { entry: 'src/defs/console.ts', ...entry } } },
-  } as PackManifest;
-}
-
-const consoleDefs = async (entry: Record<string, unknown> = {}): Promise<string> =>
-  (await bundleDslDefs(dir, manifest(entry))).definitions.console!;
+const bundled = (inline?: string[]) => bundleDslDefs(dir, { console: { entry: 'src/defs/console.ts', inline } });
+const consoleDefs = async (inline?: string[]): Promise<string> => (await bundled(inline)).definitions.console!;
 
 describe('bundleDslDefs', () => {
   it("inlines the pack's own modules and the SDK, wraps them as the editor's module, and says what it read", async () => {
@@ -64,7 +54,7 @@ describe('bundleDslDefs', () => {
       ["export type { Row } from '../local.ts';", "export type { ArtifactItem } from '@apackdev/sdk/artifacts';"].join('\n'),
     );
 
-    const { definitions, read } = await bundleDslDefs(dir, manifest({}));
+    const { definitions, read } = await bundled();
     expect(Object.keys(definitions)).toEqual(['console']);
     const defs = definitions.console!;
     expect(defs).toMatch(/^declare module "@app\/defs\/console" \{/);
@@ -88,7 +78,7 @@ describe('bundleDslDefs', () => {
     write('tests/globals.d.ts', 'interface InTests { id: string }\n');
     write('src/defs/console.ts', "export { row } from '../rows/row.ts';\n");
 
-    const { definitions, read } = await bundleDslDefs(dir, manifest({}));
+    const { definitions, read } = await bundled();
     expect(definitions.console).toMatch(/version: "one"/);
     const own = read.map((file) => path.relative(dir, file).split(path.sep).join('/')).filter((file) => /^[^.]/.test(file));
     expect(own.filter((file) => !file.startsWith('node_modules/')).sort()).toEqual([
@@ -159,7 +149,7 @@ describe('bundleDslDefs', () => {
 
     expect(await consoleDefs()).toMatch(/from 'nested-dep'/);
 
-    const inlined = await consoleDefs({ inline: ['nested-dep'] });
+    const inlined = await consoleDefs(['nested-dep']);
     expect(inlined).toMatch(/interface Nested \{/);
     expect(inlined).not.toMatch(/from 'nested-dep'/);
   });
@@ -184,8 +174,8 @@ describe('bundleDslDefs', () => {
 
   it.each(['./gone.ts', '#own/gone', '@apackdev/sdk/gone'])('fails on an import of %s, naming the entry and the module', async (gone) => {
     write('src/defs/console.ts', `export type { Missing } from '${gone}';\n`);
-    await expect(bundleDslDefs(dir, manifest({}))).rejects.toThrow(/^console: /);
-    await expect(bundleDslDefs(dir, manifest({}))).rejects.toThrow(gone);
+    await expect(bundled()).rejects.toThrow(/^console: /);
+    await expect(bundled()).rejects.toThrow(gone);
   });
 });
 

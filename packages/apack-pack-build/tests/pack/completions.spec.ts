@@ -8,7 +8,8 @@ import { describePack, frontendModulesOf } from '@apackdev/sdk/framework';
 import ts from 'typescript';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { notes } from '../../../apack-sdk/tests/generated/mini/src/features/notes/feature.ts';
-import { FRONTEND_ENTRY, frontendModules } from '../../src/pack/frontend.ts';
+import { FRONTEND_ENTRY } from '@apackdev/pack-format';
+import { frontendModules } from '../../src/pack/frontend.ts';
 
 const SDK = path.join(import.meta.dirname, '../../../apack-sdk');
 const MINI = path.join(SDK, 'tests/generated/mini');

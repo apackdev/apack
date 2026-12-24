@@ -1,6 +1,6 @@
 # @apackdev/ui
 
-The Vue components, editors and composables every screen is drawn with, the app's own and every pack's. A pack imports a module by its path (`@apackdev/ui/design/Button`) and runs on the app's copy of it, unless its manifest sets `build.bundleUi`. Paths below start at `packages/apack-ui`.
+The Vue components, editors and composables every screen is drawn with, the app's own and every pack's. A pack imports a module by its path (`@apackdev/ui/design/Button`) and runs on the app's copy of it, unless its `pack.ts` says `build: { bundleUi: true }`. Paths below start at `packages/apack-ui`.
 
 ## What is here
 

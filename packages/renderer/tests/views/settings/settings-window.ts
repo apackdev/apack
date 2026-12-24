@@ -2,11 +2,9 @@
 // show and answer. The shell around it opens surfaces and remembers what else it was asked.
 import { defineComponent, getCurrentInstance, h } from 'vue';
 import { system, type System } from '@apackdev/state';
-import { HOST, hostDeclaration, provideHostState, type WindowCommand } from '@apackdev/host/fe';
-import { createNativeFrontendTestRegistry } from '@apackdev/host/fe/testing';
-import { appSettingsDefinition } from '@apackdev/host/settings';
+import { HOST, hostManifest, provideHostState, settingsMachine, type PackCatalogUpdate, type WindowCommand } from '@apackdev/host/fe';
 import type { PackFERegistration, SurfaceEvent } from '@apackdev/sdk/fe';
-import type { SettingsCatalog, SettingsDefinition } from '@apackdev/sdk/framework';
+import { _appSettingsDefinition as app, type PackManifest, type SettingsCatalog, type SettingsDefinition } from '@apackdev/sdk/framework';
 import type { SettingsSnapshot } from '@apackdev/sdk/types';
 import { fakePrompts, mount, startFeTestRuntime, stopFeTestRuntime, unmountAll } from '@apackdev/sdk/testing/fe';
 import { windowCatalog } from '@/runtime/catalog';
@@ -15,7 +13,6 @@ import { settingsPort, windowSettings } from '@/runtime/settings';
 import { windowTransport } from '@/transport';
 import { feClient } from '@/transport/client';
 import Settings from '@/views/settings/canvas.vue';
-import { settingsSurface } from '@/views/settings/surface';
 import { arrived, mainProcess } from '../../transport/main-process.ts';
 
 // A window has one main process for as long as it lives
@@ -33,8 +30,8 @@ export function settingsOf(
     runId: 'this run',
     revision: 0,
     status: 'ready',
-    catalog: { revision: 0, app: appSettingsDefinition, packs, features, dependencies: {} },
-    values: { packs: {}, features: {}, ...values, app: { ...(appSettingsDefinition.defaults as unknown as Values['app']), ...values.app } },
+    catalog: { revision: 0, app, packs, features },
+    values: { packs: {}, features: {}, ...values, app: { ...(app.defaults as unknown as Values['app']), ...values.app } },
   };
 }
 
@@ -47,7 +44,7 @@ export const textSettings = (title: string, ...names: string[]): SettingsDefinit
 
 export interface SettingsWindow {
   backend: ReturnType<typeof main.connect>;
-  /** Shows the window these settings from now on, and the packs that declare them */
+  /** Shows the window these settings from now on, and that the packs that declare them are installed */
   showSettings(snapshot: SettingsSnapshot): Promise<void>;
   /** What the shell was asked beside opening a surface */
   askedOfShell: SurfaceEvent[];
@@ -70,11 +67,10 @@ export async function openSettingsWindow({
   /** What the window can be asked for by its keys */
   commands?: readonly WindowCommand[];
 } = {}): Promise<SettingsWindow> {
-  const frontends = createNativeFrontendTestRegistry([], fePacks);
-  for (const pack of packs) frontends.registerFixture(pack);
+  for (const pack of packs) fePacks.registerPackFE(pack);
   const surfaces = system({ side: 'window' });
   surfaces.attach(windowTransport);
-  surfaces.start(HOST.settings, settingsSurface.state as never);
+  surfaces.start(HOST.settings, settingsMachine as never);
 
   const askedOfShell: SurfaceEvent[] = [];
   const shell = {
@@ -104,13 +100,18 @@ export async function openSettingsWindow({
   await arrived();
   const showSettings = async (snapshot: SettingsSnapshot) => {
     const { packs, features } = snapshot.catalog;
-    const declaring = new Set([...Object.keys(packs), ...Object.keys(features).map((ref) => ref.split('/')[0])]);
-    const native = [hostDeclaration, ...[...declaring].map((id) => ({ id }))];
-    backend.show(`${HOST.packs} catalog`, {
-      ok: true,
-      value: { native, packs: [], problems: [], sourcePacks: [], running: [] },
-      commit: 0,
-    });
+    const declaring = new Set([...Object.keys(packs), ...Object.keys(features).map((ref) => ref.split('/')[0]!)]);
+    const featuresOf = (id: string) =>
+      Object.entries(features).flatMap(([ref, { title }]) => {
+        const [packId, featureId] = ref.split('/') as [string, string];
+        return packId === id ? [[featureId, { description: `What ${title} is for` }]] : [];
+      });
+    const manifests = [
+      hostManifest,
+      ...[...declaring].map((id): PackManifest => ({ id, name: id, version: '1.0.0', features: Object.fromEntries(featuresOf(id)) })),
+    ];
+    const value: PackCatalogUpdate = { packs: manifests.map((manifest) => ({ manifest, enabled: true })), running: [] };
+    backend.show(`${HOST.packs} catalog`, { ok: true, value, commit: 0 });
     backend.show(`${HOST.settings} snapshot`, { ok: true, value: { snapshot }, commit: 0 });
     await arrived();
   };

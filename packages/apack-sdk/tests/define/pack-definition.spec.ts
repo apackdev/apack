@@ -93,6 +93,7 @@ const notify = defineAction({
   },
 });
 const summary = definePrompt({ id: 'summary', label: 'Summary', run: () => 'Summarise this' });
+const moved = { description: 'Moves the rows', up: () => {} };
 const greet = defineFlow({ id: 'greet', label: 'Greet', triggers: [{ id: 'start', on: { event: 'app.started' }, steps: [] }] });
 const pack = definePack({
   id: 'mine',
@@ -103,7 +104,6 @@ const pack = definePack({
   flows: [greet],
   documents: './pages',
   content: {
-    actions: './content/actions',
     pages: {
       path: './content/pages',
       onUserEdit: 'offer',
@@ -229,7 +229,7 @@ describe('describePack', () => {
       ],
       flows: [{ id: 'greet', label: 'Greet' }],
       documents: true,
-      content: { actions: {}, pages: { onUserEdit: 'offer', entities: ['Note'], identity: ['title'], relKind: 'contains' } },
+      content: { pages: { onUserEdit: 'offer', entities: ['Note'], identity: ['title'], relKind: 'contains' } },
       migrations: { pack: { '1.2.0': 'Titles the untitled' } },
     });
   });
@@ -277,15 +277,22 @@ describe('describePack', () => {
       features: {
         'chat-logs': defineFeature({
           description: 'x',
+          entities: { Note },
           services: { 'send mail': () => {} },
           steps: { 'Stamp it': stamp },
           artifacts: { 'a/b': { icon: 'File' }, cost_update: { icon: 'File' } },
           blocks: { '2nd': {} },
+          references: {
+            types: { 'daily note': { category: 'My notes', icon: 'File', svgElements: [] } },
+            categories: { 'My notes': { label: 'Notes', icon: 'File', useItems: './items.ts' } },
+          },
         }),
       },
+      settings: { 'the-look': { title: 'Look', fields: { dark: bool({ default: true }) } } },
       scripts: [{ ...summary, id: 'Sum_up' }],
       flows: [{ ...greet, id: 'say/hello' }],
-      content: { 'Old notes': './notes' },
+      content: { 'Old notes': { path: './notes', format: { format: 'json', entity: 'Note', identity: ['title'] } } },
+      migrations: { pack: { '1.2.0': moved, '1.2.3.4': moved }, app: { '-1.0.0': moved } },
     });
     expect(problemsOf(named)).toEqual([
       'The pack "My pack" has to be named in small letters, digits and dashes, a letter first',
@@ -294,9 +301,14 @@ describe('describePack', () => {
       'The step "Stamp it" has to be named in small letters, digits and dashes, a letter first',
       'The artifact "a/b" has to be named in small letters, digits, dashes and underscores, a letter first',
       'The block "2nd" has to be named in small letters, digits, dashes and underscores, a letter first',
+      'The reference type "daily note" has to be named in small letters, digits, dashes and underscores, a letter first',
+      'The reference category "My notes" has to be named in small letters, digits, dashes and underscores, a letter first',
+      'The settings group "the-look" has to be named in letters and digits, a small letter first',
       'The script "Sum_up" has to be named in small letters, digits and dashes, a letter first',
       'The flow "say/hello" has to be named in small letters, digits and dashes, a letter first',
       'The kind of content "Old notes" has to be named in small letters, digits and dashes, a letter first',
+      'The migration "1.2.3.4" has to be named after the version it comes with, as 1.2.0 is',
+      'The migration "-1.0.0" has to be named after the version it comes with, as 1.2.0 is',
     ]);
   });
 
@@ -309,21 +321,34 @@ describe('describePack', () => {
   });
 
   it('refuses a part that speaks of another one which is not there, or can not be used as it says', () => {
-    const References = { Note: { category: 'papers', icon: 'File', svgElements: [] } } as const;
+    const types = { note: { category: 'papers', icon: 'File', svgElements: [] } } as const;
     const Kept = entity({ title: text() }, { changeOrder: true });
     const index = { from: ['Note', 'Kept', 'Prompt'], apply: () => {} };
     const loose = defineFeature({
       description: 'x',
       entities: { Note, Kept },
-      references: { types: References, categories: { notes: { label: 'Notes', icon: 'File', useItems: './items.ts' } } },
+      references: { types, categories: { notes: { label: 'Notes', icon: 'File', useItems: './items.ts' } } },
       projections: { index },
     });
-    const pack = definePack({ id: 'mine', name: 'Mine', features: { loose }, contentWriters: { Note: {}, Nota: {} } });
+    const pack = definePack({
+      id: 'mine',
+      name: 'Mine',
+      features: { loose },
+      settings: {
+        shared: { title: 'Shared', fields: { size: text({ default: 'M' }) }, layout: [{ title: 'Looks', fields: ['size', 'sise'] }] },
+      },
+      content: {
+        papers: { path: './papers', format: { format: 'json', entity: ['Note', 'Nota'], identity: ['title'] } },
+      },
+      contentWriters: { Note: {}, Nota: {} },
+    });
     expect(problemsOf(pack)).toEqual([
       "contentWriters.Nota is for an entity the pack doesn't store",
-      'features.loose.references.types.Note is in the category "papers", which isn\'t there',
+      "content.papers becomes Nota, an entity the pack doesn't store",
+      'features.loose.references.types.note is in the category "papers", which isn\'t there',
+      'settings.shared.layout[0] shows "sise", which is no setting of it',
       "features.loose.projections.index is made from Note, whose changes aren't kept in order: give it `changeOrder: true`",
-      "features.loose.projections.index is made from Prompt, whose changes aren't kept in order: give it `changeOrder: true`",
+      "features.loose.projections.index is made from Prompt, an entity the pack doesn't store",
     ]);
   });
 
@@ -367,10 +392,10 @@ describe('describePack', () => {
       'The surface that opens first is declared twice: features.notes, features.twin',
       'The surface that opens a Note is declared twice: features.notes, features.twin',
       'The palette entry "new" of twin is declared twice: features.twin.surface.palette[0] ("New note"), features.twin.surface.palette[1] ("New list")',
-      'The setting "greeting" of twin is shown twice: features.twin.settingsLayout[0], features.twin.settingsLayout[1]',
       'The designation "board" is declared twice: features.board, features.other',
       'The ask "search" of both is answered twice: features.both.search, features.both.commands',
       'The view "attention" of both is declared twice: features.both.attention, features.both.views',
+      'The setting "greeting" of twin is shown twice: features.twin.settingsLayout[0], features.twin.settingsLayout[1]',
       'The text editor\'s extension "mention" is declared twice: textEditor.first.extensions, textEditor.second.extensions',
       'The ask "rename" of other is answered twice: features.other.commands, features.other.system',
       'The ask "search" of other is answered twice: features.other.search, features.other.system',
@@ -454,13 +479,12 @@ describe('registrationOf', () => {
       id: 'mine',
       ears: {
         entities: { Note: 'Note' },
-        relKinds: { holds: 'holds' },
-        roles: { daily: 'daily' },
+        relKinds: { HOLDS: 'holds' },
+        roles: { DAILY: 'daily' },
         rowRules: { Note: { required: ['title'], shortCode: 'NTE' } },
         relationRules: { holds: { acyclic: true } },
         defaults: { Note: { title: 'Untitled' } },
       },
-      artifacts: [{ type: 'page' }, { type: 'plain' }],
       blocks: [
         { type: 'ask', kind: 'input' },
         { type: 'aside', kind: 'display' },
@@ -469,11 +493,9 @@ describe('registrationOf', () => {
       migrations: { pack: [{ target: '1.2.0', description: 'Titles the untitled' }], app: [] },
     });
     expect(registration.ears?.rowRules?.Note, 'a rule of the database is no place for what a row starts as').not.toHaveProperty('defaults');
-    expect(registration.features?.board).toMatchObject({ designation: 'board', system: { machine } });
-    expect(registration.features?.board?.system?.asks, 'which of what it takes is asked for an answer').toEqual({ count: [] });
+    expect(registration.features?.board).toMatchObject({ designation: 'board' });
+    expect(registration.features?.board?.system).toBe(machine);
     expect(registration.lifecycle?.onInit).toBe(onInit);
-    const { title, schema, defaults } = manifest.settings!.shared!;
-    expect(registration.settings, "how its page looks is the window's to read").toEqual({ shared: { title, schema, defaults } });
   });
 
   it('hands over the functions an author wrote as they are: a command that is `async` is run as one', () => {

@@ -1,12 +1,11 @@
 // A pack that its `pack.ts` defines, taken by the app: what its build wrote down of it, and the code it holds.
 import { describeImportedPack } from '@apackdev/pack-build';
-import { _declarationRevision } from '@apackdev/pack-format';
 import { defineFeature, definePack, entity, relation, text, type AnyFeature } from '@apackdev/sdk/define';
 import { state } from '@apackdev/state';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { afterEach, beforeEach, expect, it, onTestFinished } from 'vitest';
+import { afterEach, beforeEach, expect, it } from 'vitest';
 import { bindPack } from '../../src/packs/bind.ts';
 import { createPackRegistry } from '../../src/packs/registry.ts';
 
@@ -35,38 +34,24 @@ const notes = defineFeature({
   surface: { label: 'Notes', icon: 'Notebook', page: './page.vue' },
 });
 const board = defineFeature({ description: 'A board', system: machine });
+const json = { format: 'json', entity: 'Note', identity: ['title'] } as const;
 const definition = {
   id: 'mine',
   name: 'Mine',
-  content: {
-    documents: './src/content/pages',
-    notes: { path: './src/content/notes', format: { format: 'json', entity: 'Note', identity: ['title'] } },
-  },
+  content: { notes: { path: './src/content/notes.json', format: json }, examples: { path: './src/content/examples.json', format: json } },
 } as const;
 const pack = definePack({ ...definition, features: { notes, board } });
 
-/** The app with the pack in it, and what its build said of it */
+/** The app with the pack in it */
 function load() {
-  const { manifest, entityDestinations: _, eventContracts } = describeImportedPack(root, pack);
-  const declarationRevision = _declarationRevision(manifest);
+  const { manifest } = describeImportedPack(root, pack);
   const registry = createPackRegistry();
-  registry.catalog.setSources([{ manifest, dir: root, declarationRevision, eventContracts }]);
-  const registration = bindPack(manifest.definition!, pack, declarationRevision);
-  registry.registerPack(registration, {
-    id: 'mine',
-    name: 'Mine',
-    version: '1.2.0',
-    dir: root,
-    manifest,
-    declarationRevision,
-    eventContracts,
-  });
-  onTestFinished(() => registry.unregisterPack('mine'));
-  return { registry, manifest };
+  registry.registerPack({ manifest, registration: bindPack(manifest, pack), dir: root });
+  return registry;
 }
 
 it('runs what the pack defines, under the names its manifest gives', () => {
-  const { registry } = load();
+  const registry = load();
   expect(registry.systemIds()).toContain('mine/board');
   expect(registry.surfaceIds()).toContain('mine/notes');
   expect(registry.getRegisteredEntityTypes()).toContain('Note');
@@ -78,15 +63,13 @@ it('runs what the pack defines, under the names its manifest gives', () => {
 });
 
 it('writes its content with what the manifest says of each part', () => {
-  const { registry } = load();
-  expect(registry.getPackRegistration('mine')?.appliers?.map(({ key }) => key)).toEqual(['documents', 'notes']);
+  const registry = load();
+  expect(registry.getPackRegistration('mine')?.appliers?.map(({ key }) => key)).toEqual(['notes', 'examples']);
 });
 
 it('refuses code that is another build’s, before any of it runs', () => {
   const { manifest } = describeImportedPack(root, pack);
   const { views: _, ...without } = notes.definition;
   const older: AnyFeature = { ...notes, definition: without };
-  expect(() => bindPack(manifest.definition!, definePack({ ...definition, features: { notes: older, board } }), 'x')).toThrow(
-    /notes.*views/,
-  );
+  expect(() => bindPack(manifest, definePack({ ...definition, features: { notes: older, board } }))).toThrow(/notes.*views/);
 });

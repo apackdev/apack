@@ -13,7 +13,7 @@ bin/app-launcher.sh    `apack` inside the packaged app: the bundle, on Electron 
 src/index.ts           the process: errors to stderr, exit code 1
 src/command-tree.ts    every command, its help and what it takes; a command's module loads when it runs
 src/command-args.ts    the refusal of an argument a command doesn't take
-src/utils.ts           the pack a command is in and its manifest, the data dir it means, versions
+src/utils.ts           the pack a command is in, the data dir it means, versions
 src/commands/          one module per command; add/ per `apack pack add` entity, db/ per `apack db` command
 src/build/             the build, the development loop, and the rules a pack is held to
 src/app/               the app a command runs against, its data dirs, and what a session holds
@@ -33,15 +33,15 @@ is one process, which does this in order, printing what each stage took:
 |---|---|
 | | Takes the pack's build lock (`build-lock.ts`). A second build says whom it waits for; `export` takes the lock too |
 | `inputs` | Hashes what the build is made from: the pack's own files, npm's record of the install, and the packages a checkout links (`@apackdev/host/build/pack-receipt`). `tests/`, `drive/` and `CLAUDE.md` files are none of it |
-| `codegen` | Writes `src/__generated__/` (`codegen.ts` over `generatePackFiles`), or leaves it when it is what the sources ask for. Of a pack with a `pack.ts` only the typed doors, which its own modules import |
+| `codegen` | Writes the typed doors of `src/__generated__/`, which the pack's own modules import, or leaves them when they are what the sources ask for. What they need is read in the pack's files, not run (`listPack`, `@apackdev/pack-build`) |
 | | Ends here when `dist` is already this build: its receipt names these inputs, and no output changed |
 | `rules` | The pack's source rules (`pack-rules.ts`) |
-| `backend` | esbuild: `runtime/index.cjs`, and each of `build.workers` whole (`be-bundler.ts`). A `pack.ts` is known from here on: its bundle is run, in this process, and what it exports is the pack (`pack-definition.ts`), which the rest of `src/__generated__/` and every later stage are made from |
-| `snapshot` | What is known of the pack without running it: its manifest, entity types, event contracts, help |
-| `content` | Runs the pack's flows, steps and content compilers (`pack-modules.ts`) and writes their JSON |
+| `backend` | esbuild: `runtime/index.cjs`, and each of `build.workers` whole (`be-bundler.ts`). That bundle is then run, in this process, and what it exports is the pack (`pack-definition.ts`): the manifest, the frontend entry of `src/__generated__/` and every later stage are made from it. When it fails, nothing after it runs |
+| `content` | Compiles the pack's content, each source by the format `pack.ts` gives it, and writes the JSON |
+| `documents` | Copies the pages the pack ships, as they are, into `runtime/documents` |
 | `definitions` | The types a code editor in the app completes against (`dsl-defs.ts`) |
 | `frontend` | Vite and Tailwind: `runtime/fe.js`, its chunks and `runtime/fe.css` (`fe-bundler.ts`) |
-| `seal` | Writes the snapshot, the integrity record and the receipt, and renames the result over `dist` |
+| `seal` | Writes the manifest, the snapshot, the integrity record and the receipt, and renames the result over `dist` |
 
 - **Nothing is written into `dist` before the end.** The stages write into `.apack/build`, and `replaceDir` puts it in
   place. A build that failed, was killed or crashed leaves the `dist` there was, and the next one clears what it left.
@@ -72,8 +72,8 @@ and choose by it as they load.
 
 The bundlers leave what the host shares for the host to resolve: `HOST_EXTERNALS` in the backend, and in the frontend
 `packExternalsPlugin`, whose bare imports the app's import map answers. So a pack and the app run one Vue, one SDK and
-one UI kit, unless `build.bundleUi` puts the kit in the pack. An import of the private host package, or of what only
-the app may load, fails the build.
+one UI kit, unless `build.bundleUi` puts the kit in the pack. An import of the private host package, of what only the app
+may load, or, in the backend, of a component or a package that only a window has fails the build.
 
 ## The development loop
 
@@ -115,7 +115,7 @@ the stored keys into a new profile's own vault (`profile-secrets.ts`).
 | `doctor` | `commands/doctor.ts` | The installed app: its bundle, its data dir, whether it runs (`--json`), or its log (`--logs`, `--follow`) |
 | `pack init` | `commands/init.ts` | A new pack; without a name, in a pack's folder, the test setups that pack lacks. `pack add feature` gives a pack without unit tests that half of it |
 | `pack add` | `commands/add/` | `add/write.ts` names and writes files, `add/definition.ts` writes into `pack.ts` and a feature's `feature.ts` and leaves the rest of them as it is. Regenerates `src/__generated__/` after |
-| `pack validate` | `commands/validate.ts` | What the pack declares, every check that needs no build, and whether `dist` is current; `--contents` lists the events of each feature and the compiled items in it. A `pack.ts` is run for it, as a build runs one, and the pack's typed doors are written; of any other pack nothing is run or written. Exit 1 for an error, 2 when a check could not run |
+| `pack validate` | `commands/validate.ts` | What the pack says of itself, every check that needs no build, and whether `dist` is current; `--contents` lists what each feature has and the items of a current build. The pack is run for it, as a build runs one, and its typed doors are written. Exit 1 for an error, 2 when a check could not run |
 | `pack test` | `commands/test.ts` | The pack's Playwright suite in an app, or with `--contract` its vitest without one |
 | `pack export` | `commands/archive.ts` | An installable archive of a complete, current build, and its checksum |
 | `pack install` | `commands/pack-install.ts` | From a folder, an archive, a URL or a GitHub release. Refuses a pack the app ships: the app replaces those, under Settings → Installed packs |
@@ -133,7 +133,7 @@ through `scripts/app-dev.mjs`, so a pack's session and the app's own have one im
 `pack-rules.ts` holds the source rules as a table, over one parse of each file (`pack-sources.ts`): a build applies them,
 `pack validate` reports them, over the source and the tests, and `pack test` applies them to `tests/`. The pack the app ships
 is held to them by `check:default-setup`, a step of `npm run chain`. A pack may leave one of the switchable ones out through
-`checks.allow` in its manifest. `pack-features.ts` has the two rules on how features reach each other. What a state machine may do is checked with types,
+`checks.allow` in its `pack.ts`. `pack-features.ts` has the rule on how features reach each other. What a state machine may do is checked with types,
 by `@apackdev/pack-build`.
 
 A pack names its own modules through `#` imports in its `package.json`, each naming a file that is there, so esbuild,
@@ -155,7 +155,7 @@ not.
 
 In the packaged app the bundle has no `node_modules` of its own beside it, so it finds each package it needs at the top of
 the app's. electron-builder puts there the version that most of what it ships asks for. Where that could be another than the
-CLI's, the root `package.json` names the CLI's in its `dependencies`: `esbuild`, of which Vite and tsx bring a newer one.
+CLI's, the root `package.json` names the CLI's in its `dependencies`: `esbuild`, of which Vite brings a newer one.
 Packaging fails on a version the bundle wasn't built with (`build/prod/verify-node-modules.mjs`).
 
 ## Tests

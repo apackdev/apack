@@ -5,46 +5,40 @@ import { ref } from 'vue';
 import { Editor } from '@tiptap/vue-3';
 import StarterKit from '@tiptap/starter-kit';
 import { ReferenceNode } from '@apackdev/ui/components/tiptap/extensions/reference-node';
-import { resolveName } from '@apackdev/sdk/ids';
-import type { ReferenceCatalogEntry } from '@apackdev/sdk/framework';
+import type { CatalogPack } from '@apackdev/sdk/framework';
 import type { ReferenceItem } from '@apackdev/sdk/fe/references';
 import { byRole, mount, press, settle, startFeTestRuntime, stopFeTestRuntime, unmountAll } from '@apackdev/sdk/testing/fe';
 import { isSuggestionActive } from '../../../src/extensions/tiptap/active-suggestions.ts';
 import { ReferenceSuggestion } from '../../../src/extensions/tiptap/reference-suggestion.ts';
 import ReferenceSuggestionPopup from '../../../src/extensions/tiptap/ReferenceSuggestionPopup.vue';
 
-const featureRef = resolveName('garden', 'reference-test');
 const NOTES: ReferenceItem[] = [
   { id: 'Note-1', label: 'Bread', shortCode: 'NOT-1', type: 'note' },
   { id: 'Note-2', label: 'Wine', shortCode: 'NOT-2', type: 'note' },
 ];
 const icon = () => null;
-const declaration: ReferenceCatalogEntry['declaration'] = {
+const packId = 'reference-test';
+const references = {
   types: {
     note: { category: 'notes', icon: 'File', svgElements: [] },
     talk: { category: 'talks', icon: 'File', svgElements: [] },
   },
-  categories: {
-    notes: { label: 'Notes', icon: 'File', useItems: '' },
-    talks: { label: 'Open threads', icon: 'File', useItems: '' },
-  },
+  categories: { notes: { label: 'Notes', icon: 'File' }, talks: { label: 'Open threads', icon: 'File' } },
+};
+const pack: CatalogPack = {
+  enabled: true,
+  manifest: { id: packId, name: 'Garden', version: '1.0.0', features: { garden: { description: 'A garden', references } } },
 };
 
 let editor: Editor;
 beforeEach(async () => {
   const useItems = { notes: () => ref(NOTES), talks: () => ref<ReferenceItem[]>([]) };
-  const categories = Object.entries(useItems).map(
-    ([id, use]) => [id, { featureRef, binding: { label: id, icon, useItems: use } }] as const,
-  );
-  const types = Object.entries(declaration.types).map(
-    ([id, { category }]) => [id, { featureRef, binding: { category, icon, svgElements: [] } }] as const,
+  const categories = Object.entries(useItems).map(([id, use]) => [id, { packId, binding: { label: id, icon, useItems: use } }] as const);
+  const types = Object.entries(references.types).map(
+    ([id, { category }]) => [id, { packId, binding: { category, icon, svgElements: [] } }] as const,
   );
   startFeTestRuntime({
-    catalog: {
-      status: () => 'ready',
-      references: () => [{ packId: 'reference-test', featureRef, origin: 'native', enabled: true, declaration }],
-      subscribe: () => () => {},
-    } as never,
+    catalog: { status: () => 'ready', packs: () => [pack], dslDefinitions: () => ({}), subscribe: () => () => {} },
     packs: {
       referenceTypes: () => new Map(types),
       referenceCategories: () => new Map(categories),

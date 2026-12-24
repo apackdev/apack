@@ -69,8 +69,6 @@
     "check:words": "node scripts/check-words.ts",
     "check:repro": "node scripts/repro.ts",
     "exports:check": "npm run exports:check -w @apackdev/ui",
-    "schema:check": "npm run schema:check -w @apackdev/pack-format",
-    "schema:update": "npm run schema:update -w @apackdev/pack-format",
     "test": "node scripts/chain.ts --all --only \"test:*,check:tree\"",
     "test:e2e": "npm run build:app && node scripts/with-source.mjs playwright test",
     "test:unit": "node scripts/chain.ts --only \"test:unit:*\"",

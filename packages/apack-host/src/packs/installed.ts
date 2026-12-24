@@ -109,9 +109,16 @@ export function readPackRecord(id: string): PackRecord {
   return readInstalledPacks(undefined, { strict: true }).find((row) => row.id === id) ?? { id, enabled: true };
 }
 
-/** What the app has recorded, by pack id, for the packs it has recorded anything about. */
-export function packRecords(): Map<string, PackRecord> {
-  return new Map(readInstalledPacks().map((e) => [e.id, e]));
+/**
+ * What the app has recorded, by pack id, for the packs it has recorded anything about.
+ *
+ * An unreadable record means no decisions can be read, and the app carries on with every pack enabled:
+ * `readInstalledPacks` has logged why. A tool reading a data dir the app isn't running on makes the opposite choice
+ * (`database/schema.ts`): it refuses, because answering differently from the app would have it read the database by a
+ * schema the app can't start with.
+ */
+export function packRecords(installedPacksPath = getInstalledPacksPath(), options?: { strict?: boolean }): Map<string, PackRecord> {
+  return new Map(readInstalledPacks(installedPacksPath, options).map((e) => [e.id, e]));
 }
 
 /**
@@ -123,22 +130,6 @@ export function packRecords(): Map<string, PackRecord> {
  */
 export function packRecord(id: string, records = packRecords()): PackRecord {
   return records.get(id) ?? { id, enabled: true };
-}
-
-/**
- * The packs the app has recorded as disabled.
- *
- * An unreadable record means no decisions can be read, and the app carries on with every pack enabled —
- * `readInstalledPacks` has already logged why. A tool reading a data dir the app isn't running on makes
- * the opposite choice (`database/schema.ts`): it refuses, because answering differently from the app
- * would have it read the database by a schema the app can't start with.
- */
-export function disabledPackIds(installedPacksPath = getInstalledPacksPath()): ReadonlySet<string> {
-  return new Set(
-    readInstalledPacks(installedPacksPath)
-      .filter((e) => !e.enabled)
-      .map((e) => e.id),
-  );
 }
 
 /**

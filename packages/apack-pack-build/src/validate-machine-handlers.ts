@@ -2,7 +2,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import ts from 'typescript';
 import type { StateGraph } from '@apackdev/state/graph';
-import type { PackDiagnostic } from '@apackdev/pack-format';
+import type { PackDiagnostic } from './diagnostics.ts';
 
 const DIALOG_GLOBALS: ReadonlySet<string> = new Set(['confirm', 'alert', 'prompt']);
 const WINDOW_GLOBALS: ReadonlySet<string> = new Set(['window', 'globalThis', 'self']);
@@ -438,7 +438,8 @@ interface HandlerViolation {
   readonly file: string;
   readonly line: number;
   readonly column: number;
-  readonly manifestPath: readonly string[];
+  /** Where the pack's definition has the machine it is in */
+  readonly path: readonly string[];
   readonly message: string;
 }
 
@@ -647,7 +648,7 @@ function isEarsTransactCall(callee: ts.Expression, checker: ts.TypeChecker): boo
 
 function scanHandlerNode(
   root: ts.Node,
-  ownerManifestPath: readonly string[],
+  ownerPath: readonly string[],
   checker: ts.TypeChecker,
   realPackRoot: string,
   canonicalOf: (filePath: string) => string,
@@ -662,7 +663,7 @@ function scanHandlerNode(
       file,
       line: pos.line + 1,
       column: pos.character + 1,
-      manifestPath: ownerManifestPath,
+      path: ownerPath,
       message,
     });
   };
@@ -778,7 +779,7 @@ function pruneContainedRoots(roots: Map<ts.Node, readonly string[]>): Array<[ts.
   for (const list of byFile.values()) {
     list.sort((a, b) => a[0].pos - b[0].pos || b[0].end - a[0].end);
     const active: ts.Node[] = [];
-    for (const [node, manifestPath] of list) {
+    for (const [node, at] of list) {
       while (active.length > 0 && active[active.length - 1]!.end <= node.pos) {
         active.pop();
       }
@@ -787,7 +788,7 @@ function pruneContainedRoots(roots: Map<ts.Node, readonly string[]>): Array<[ts.
         continue;
       }
       active.push(node);
-      kept.push([node, manifestPath]);
+      kept.push([node, at]);
     }
   }
   return kept;
@@ -795,22 +796,21 @@ function pruneContainedRoots(roots: Map<ts.Node, readonly string[]>): Array<[ts.
 
 export interface MachineHandlerCheckInput {
   readonly realPackRoot: string;
-  readonly packId: string | undefined;
   readonly files: readonly string[];
   readonly options: ts.CompilerOptions;
   readonly host: ts.CompilerHost;
   readonly byFile: ReadonlyMap<string, readonly StateGraph[]>;
-  readonly manifestPathByGraph: ReadonlyMap<StateGraph, readonly string[]>;
+  readonly pathByGraph: ReadonlyMap<StateGraph, readonly string[]>;
   readonly pathForFinding: (finding: { readonly file: string; readonly line: number; readonly column: number }) => readonly string[];
 }
 
 /**
- * What a `@apackdev/state` machine's handlers may not do, checked with types over the machines `apack.json`
- * declares: handler tables and handler functions are followed across module boundaries, into helper files that
+ * What a `@apackdev/state` machine's handlers may not do, checked with types over a pack's
+ * machines: handler tables and handler functions are followed across module boundaries, into helper files that
  * don't import `state` too, and every graph's resolved event list is read for `UPDATE_STATE`.
  */
 export function checkMachineHandlerDiscipline(input: MachineHandlerCheckInput): PackDiagnostic[] {
-  const { realPackRoot, packId, files, options, host, byFile, manifestPathByGraph, pathForFinding } = input;
+  const { realPackRoot, files, options, host, byFile, pathByGraph, pathForFinding } = input;
   const canonicalOf = createCanonicalizer();
   const diagnostics: PackDiagnostic[] = [];
   const seenDiag = new Set<string>();
@@ -819,7 +819,7 @@ export function checkMachineHandlerDiscipline(input: MachineHandlerCheckInput): 
     file: string,
     line: number,
     column: number,
-    manifestPath: readonly string[],
+    at: readonly string[],
     message: string,
     graphTitle?: string,
   ): void => {
@@ -830,14 +830,7 @@ export function checkMachineHandlerDiscipline(input: MachineHandlerCheckInput): 
     if (seenDiag.has(key)) return;
     seenDiag.add(key);
     const prefix = graphTitle ? `[${graphTitle}] ` : '';
-    diagnostics.push({
-      code: 'state-graph.defect',
-      severity: 'error',
-      packId,
-      path: manifestPath,
-      source: location,
-      message: `${prefix}${location}: ${message}`,
-    });
+    diagnostics.push({ code: 'state-graph.defect', severity: 'error', path: at, message: `${prefix}${location}: ${message}` });
   };
 
   // 1. Check resolved StateGraph.events for UPDATE_STATE (catches spread/generated event unions too).
@@ -847,12 +840,12 @@ export function checkMachineHandlerDiscipline(input: MachineHandlerCheckInput): 
         const locFile = graph.location?.file ?? file;
         const locLine = graph.location?.line ?? 1;
         const locCol = graph.location?.column ?? 1;
-        const manifestPath = manifestPathByGraph.get(graph) ?? pathForFinding({ file: locFile, line: locLine, column: locCol });
+        const at = pathByGraph.get(graph) ?? pathForFinding({ file: locFile, line: locLine, column: locCol });
         pushDiagnostic(
           locFile,
           locLine,
           locCol,
-          manifestPath,
+          at,
           'Machine declares an UPDATE_STATE partial-context backdoor event: model explicit domain events instead.',
           graph.title,
         );
@@ -897,7 +890,7 @@ export function checkMachineHandlerDiscipline(input: MachineHandlerCheckInput): 
   }
 
   for (const v of violations) {
-    const resolvedPath = v.manifestPath.length > 0 ? v.manifestPath : pathForFinding(v);
+    const resolvedPath = v.path.length > 0 ? v.path : pathForFinding(v);
     pushDiagnostic(v.file, v.line, v.column, resolvedPath, v.message);
   }
 

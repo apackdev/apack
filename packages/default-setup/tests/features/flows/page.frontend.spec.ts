@@ -1,6 +1,6 @@
 // The Flows page as a person uses it, over the backend it has in the app
 import { choose, openPage, write } from '../../_support/flows-window.ts';
-import { object, type FlowDocument, type FlowStep } from '@apackdev/sdk/define';
+import { defineFeature, definePack, object, type FlowDocument, type FlowStep } from '@apackdev/sdk/define';
 import { settles } from '@apackdev/sdk/testing';
 import { byRole, press, settle, unmountAll } from '@apackdev/sdk/testing/fe';
 import { registerPack, unregisterPack } from '@apackdev/testing/harness';
@@ -19,12 +19,11 @@ const document = (label: string, ...steps: FlowStep[]): FlowDocument => ({
   triggers: [{ id: 'start', on: { event: 'door.rang' }, steps }],
 });
 
+const door = defineFeature({ description: 'The door', flowEvents: { 'door.rang': object({}, { label: 'Someone rang' }) } });
 beforeEach(() =>
-  registerPack({
-    id: 'my-pack',
-    flows: [{ id: 'answer', ...document('Answer the door') }],
-    features: { door: { flowEvents: { 'door.rang': { ...object({}).schema, title: 'Someone rang' } } } },
-  }),
+  registerPack(
+    definePack({ id: 'my-pack', name: 'My pack', features: { door }, flows: [{ id: 'answer', ...document('Answer the door') }] }),
+  ),
 );
 afterEach(() => {
   vi.restoreAllMocks();

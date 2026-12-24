@@ -16,10 +16,9 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { afterEach, expect, it } from 'vitest';
-import type { PackManifest } from '@apackdev/pack-format';
 import { packFixture } from '@apackdev/sdk/testing/pack-fixture';
 import { sharedFeModules } from '@apackdev/host/build/shared-deps';
-import { bundlePackFE } from '../../src/build/fe-bundler';
+import { bundlePackFE, type BundleFEOptions } from '../../src/build/fe-bundler';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
 import { bundleExternals } from '../_support/pack-builds';
 
@@ -36,11 +35,8 @@ const ENTRY = [
   "export { b64Encode } from '@elmdb/ears';", // NOT shared: the renderer keeps no EARS data
 ].join('\n');
 
-async function buildFE(entrySource = ENTRY, build?: PackManifest['build']): Promise<string[]> {
-  const packDir = packFixture({
-    manifest: { id: 'externals-pack', name: 'Externals', build },
-    nodeModules: path.join(REPO_ROOT, 'node_modules'),
-  });
+async function buildFE(entrySource = ENTRY, build: BundleFEOptions['build'] = {}): Promise<string[]> {
+  const packDir = packFixture({ nodeModules: path.join(REPO_ROOT, 'node_modules') });
   tmpDirs.push(packDir);
   const entry = path.join(packDir, 'src', 'entry.ts');
   fs.writeFileSync(entry, `${entrySource}\n`);

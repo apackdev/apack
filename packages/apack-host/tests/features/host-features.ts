@@ -4,15 +4,15 @@ import { transact, boundEars } from '@apackdev/sdk/ears';
 import type { UntypedAskOutcome } from '@apackdev/sdk/events';
 import type { ViewUpdate } from '@apackdev/sdk/framework';
 import { createCommandRunner, findCommand } from '../../src/bus/commands.ts';
-import { hostRegistration } from '../../src/features/index.ts';
+import { hostPack } from '../../src/features/index.ts';
 import type { PackRegistry } from '../../src/packs/registry.ts';
 import { HOST } from '../../src/refs.ts';
 import { createViewHost } from '../../src/views/index.ts';
 
 type HostFeature = 'application' | 'developer' | 'help' | 'packs' | 'secrets' | 'settings';
 
-export function runHostFeatures(registry: PackRegistry, runs?: Parameters<typeof hostRegistration>[0]) {
-  registry.registerPack(hostRegistration(runs));
+export function runHostFeatures(registry: PackRegistry, runs?: Parameters<typeof hostPack>[0]) {
+  registry.registerPack(hostPack(runs));
   const commands = createCommandRunner(registry, transact);
   const stopCommands = commands.open();
   const views = createViewHost({ ears: boundEars, packs: registry });

@@ -3,7 +3,6 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { uiTailwindPreset } from '@apackdev/ui/tailwind-preset';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { PackManifest } from '@apackdev/pack-format';
 import { bundlePackFE, type BundleFEOptions } from '../../src/build/fe-bundler';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..');
@@ -20,18 +19,16 @@ afterEach(() => {
 });
 
 interface PackFiles {
-  build?: PackManifest['build'];
   tailwindConfig?: string;
   entry?: string;
   /** Link the repo's node_modules, so @apackdev/ui and vue resolve (default: yes) */
   linkNodeModules?: boolean;
 }
 
-function makePack({ build, tailwindConfig, entry, linkNodeModules = true }: PackFiles): string {
+function makePack({ tailwindConfig, entry, linkNodeModules = true }: PackFiles): string {
   const packDir = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-tw-'));
   tmpDirs.push(packDir);
   fs.writeFileSync(path.join(packDir, 'package.json'), JSON.stringify({ name: 'tw-pack', type: 'module' }));
-  fs.writeFileSync(path.join(packDir, 'apack.json'), JSON.stringify({ id: 'tw-pack', name: 'TW Pack', version: '1.0.0', build }));
   if (linkNodeModules) fs.symlinkSync(path.join(REPO_ROOT, 'node_modules'), path.join(packDir, 'node_modules'), 'dir');
   if (tailwindConfig !== undefined) fs.writeFileSync(path.join(packDir, 'tailwind.config.ts'), tailwindConfig);
   fs.mkdirSync(path.join(packDir, 'src'));
@@ -39,14 +36,15 @@ function makePack({ build, tailwindConfig, entry, linkNodeModules = true }: Pack
   return packDir;
 }
 
-const bundleOptions = (packDir: string): BundleFEOptions => ({
+const BUNDLES_UI = { bundleUi: true } as const;
+const bundleOptions = (packDir: string, build: BundleFEOptions['build'] = {}): BundleFEOptions => ({
   packDir,
   outputDir: path.join(packDir, 'dist'),
   entryPoint: path.join(packDir, 'src', 'entry.ts'),
-  build: JSON.parse(fs.readFileSync(path.join(packDir, 'apack.json'), 'utf-8')).build,
+  build,
 });
 
-const build = (packDir: string) => bundlePackFE(bundleOptions(packDir));
+const build = (packDir: string, options: BundleFEOptions['build'] = {}) => bundlePackFE(bundleOptions(packDir, options));
 
 /** What a build that must fail says */
 const failed = (building: Promise<unknown>): Promise<string> =>
@@ -114,11 +112,8 @@ describe('pack FE Tailwind setup', () => {
   });
 
   it('fails the build when a pack that bundles @apackdev/ui has a tailwind.config that throws', async () => {
-    const packDir = makePack({
-      build: { bundleUi: true },
-      tailwindConfig: "throw new Error('bad tailwind config');\n",
-    });
-    const failure = await failed(build(packDir));
+    const packDir = makePack({ tailwindConfig: "throw new Error('bad tailwind config');\n" });
+    const failure = await failed(build(packDir, BUNDLES_UI));
     expect(failure).toContain('tailwind.config.ts');
     expect(failure).toContain('bad tailwind config');
   });
@@ -130,15 +125,15 @@ describe('pack FE Tailwind setup', () => {
   });
 
   it("fails the build when a bundleUi pack can't resolve @apackdev/ui", async () => {
-    const packDir = makePack({ build: { bundleUi: true }, linkNodeModules: false });
-    const failure = await failed(build(packDir));
+    const packDir = makePack({ linkNodeModules: false });
+    const failure = await failed(build(packDir, BUNDLES_UI));
     expect(failure).toContain('@apackdev/ui');
     expect(failure).toContain('build.bundleUi');
   });
 
   /** A bundleUi pack whose @apackdev/ui resolves to a copy with these built files; none is a checkout before packages:build */
   function packWithUi(dist: Record<string, string> = {}): string {
-    const packDir = makePack({ build: { bundleUi: true }, linkNodeModules: false });
+    const packDir = makePack({ linkNodeModules: false });
     const modules = path.join(packDir, 'node_modules', '@apackdev');
     fs.mkdirSync(path.join(modules, 'ui'), { recursive: true });
     for (const entry of fs.readdirSync(path.join(REPO_ROOT, 'node_modules'))) {
@@ -167,7 +162,7 @@ describe('pack FE Tailwind setup', () => {
       'design/Button.js': "export default { class: 'bg-solid' };\n",
       'tailwind-preset.js': "export const uiTailwindPreset = { theme: { extend: { colors: { solid: 'rgb(var(--solid))' } } } };\n",
     });
-    await build(packDir);
+    await build(packDir, BUNDLES_UI);
     expect(emittedCss(packDir)).toContain('.bg-solid');
   });
 
@@ -176,7 +171,7 @@ describe('pack FE Tailwind setup', () => {
     // nothing, which would ship every @apackdev/ui component unstyled with no error at all.
     const packDir = packWithUi();
 
-    const failure = await failed(build(packDir));
+    const failure = await failed(build(packDir, BUNDLES_UI));
     expect(failure).toContain('@apackdev/ui has no built modules');
     expect(failure).toContain('packages:ensure');
   });
@@ -186,7 +181,7 @@ describe('pack FE Tailwind setup', () => {
     // way, so "the directory exists and is not empty" is not the question worth asking
     const packDir = packWithUi({ 'design/Button.d.ts': 'export declare const x: number;\n' });
 
-    const failure = await failed(build(packDir));
+    const failure = await failed(build(packDir, BUNDLES_UI));
     expect(failure).toContain('@apackdev/ui has no built modules');
   });
 
@@ -213,14 +208,14 @@ describe('pack FE Tailwind setup', () => {
 });
 
 describe('pack FE Tailwind setup when Tailwind cannot be loaded', () => {
-  async function buildWithoutTailwind(packDir: string) {
+  async function buildWithoutTailwind(packDir: string, options: BundleFEOptions['build'] = {}) {
     vi.resetModules();
     vi.doMock('tailwindcss', () => {
       throw new Error('Cannot find module tailwindcss');
     });
     try {
       const { bundlePackFE: bundle } = await import('../../src/build/fe-bundler');
-      return await bundle(bundleOptions(packDir));
+      return await bundle(bundleOptions(packDir, options));
     } finally {
       vi.doUnmock('tailwindcss');
       vi.resetModules();
@@ -235,8 +230,8 @@ describe('pack FE Tailwind setup when Tailwind cannot be loaded', () => {
   });
 
   it('fails the build for a pack that bundles @apackdev/ui', async () => {
-    const packDir = makePack({ build: { bundleUi: true } });
-    const failure = await failed(buildWithoutTailwind(packDir));
+    const packDir = makePack({});
+    const failure = await failed(buildWithoutTailwind(packDir, BUNDLES_UI));
     expect(failure).toContain("Tailwind CSS couldn't be loaded");
     expect(failure).toContain('build.bundleUi');
   });

@@ -5,7 +5,6 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { PackManifest } from '@apackdev/pack-format';
 import { readPackBuildInputs } from '@apackdev/host/build/pack-receipt';
 import { packFixture } from '@apackdev/sdk/testing/pack-fixture';
 import { bundleDslDefs, type DslDefinitions } from '../../src/build/dsl-defs.ts';
@@ -30,6 +29,8 @@ beforeEach(() => {
     at: path.join(parent, 'pack'),
     files: {
       'src/rows.ts': 'the rows',
+      'src/__generated__/events.ts': 'the events',
+      'src/sibling.ts': 'another module',
       'src/Page.vue': 'the page',
       'src/tsconfig.json': '{}',
       'yarn.lock': 'the packages',
@@ -44,8 +45,7 @@ afterEach(() => {
 });
 
 const write = (file: string, text: string, dir = root) => fs.writeFileSync(path.join(dir, file), text);
-const manifest = (entry = 'src/rows.ts') => ({ extensions: { dsl: { rows: { entry } } } }) as unknown as PackManifest;
-const defs = (dir = root, declared = manifest()) => keptDslDefs(dir, declared, readPackBuildInputs(dir));
+const defs = (dir = root, entry = 'src/rows.ts') => keptDslDefs(dir, { rows: { entry } }, readPackBuildInputs(dir));
 const timesMade = () => vi.mocked(bundleDslDefs).mock.calls.length;
 
 it.each([
@@ -80,7 +80,7 @@ it.each([
 
 it('are made anew for other entries', async () => {
   await defs();
-  await defs(root, manifest('src/other.ts'));
+  await defs(root, 'src/other.ts');
   expect(timesMade()).toBe(2);
 });
 

@@ -1,11 +1,13 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { state } from '@apackdev/state';
+import { testPack } from '@apackdev/host/testing';
 import { resolveName } from '@apackdev/sdk/ids';
-import type { NativePackDeclaration } from '@apackdev/sdk/framework';
-import type { LoadedPackEntry } from '../../../../src/fe/index.ts';
+import type { CatalogPack } from '@apackdev/sdk/framework';
 import { createFePackRegistry } from '../../../../src/fe/pack-store.ts';
+import { declaredSurfaces } from '../../../../src/fe/surface-selection.ts';
 import { createShell, type ShellRuntime } from '../../../../src/features/application/fe/shell.ts';
-import type { SurfaceCatalogEntry } from '../../../../src/packs/catalog.ts';
+import { hostManifest } from '../../../../src/features/manifest.ts';
+import type { LoadedPackEntry } from '../../../../src/packs/layout-types.ts';
 import { fakeShell } from './fakes.ts';
 
 let app: ShellRuntime | undefined;
@@ -14,40 +16,19 @@ afterEach(() => {
   app = undefined;
 });
 
-const emptyState = () => state<{}, never>()({});
+const drawn = (label: string) => ({ surface: { label, state: state<{}, never>()({}), canvas: {} } });
 
+/** The shell over the packs as a window knows them, of which each says what it has before its code is there */
 function fixture() {
-  const packs = createFePackRegistry();
-  const native: NativePackDeclaration = {
-    id: 'host',
-    features: {
-      settings: { description: 'Host settings.', surface: { label: 'Settings', state: 'native/state.ts', canvas: 'native/settings.vue' } },
-    },
-  };
-  packs.registerPackFE(
-    { kind: 'native', declaration: native },
-    {
-      id: 'host',
-      features: {
-        settings: { surface: { label: 'Settings', state: emptyState(), canvas: {} } },
-      },
-    },
-  );
-  const shell = fakeShell({ surfaces: packs.getRegisteredSurfaces() });
-  const entries: SurfaceCatalogEntry[] = [
-    {
-      featureRef: resolveName('settings', 'host'),
-      packId: 'host',
-      origin: 'native',
-      enabled: true,
-      declaration: native.features!.settings!.surface!,
-    },
-  ];
+  const frontends = createFePackRegistry();
+  frontends.registerPackFE({ id: 'host', features: { settings: drawn('Settings') } });
+  const shell = fakeShell({ surfaces: frontends.surfaces() });
+  const packs: CatalogPack[] = [{ manifest: hostManifest, enabled: true }];
   const listeners = new Set<() => void>();
   const running: LoadedPackEntry[] = [];
   const catalog = {
     status: vi.fn<() => 'loading' | 'ready' | 'disconnected'>(() => 'ready'),
-    surfaces: () => entries,
+    surfaces: () => declaredSurfaces(packs),
     offers: () => [],
     running: () => running,
     subscribe(listener: () => void) {
@@ -57,59 +38,33 @@ function fixture() {
       };
     },
   };
-  app = createShell({ ...shell.options, packs, catalog }, {}).start();
+  app = createShell({ ...shell.options, packs: frontends, catalog }, {}).start();
   const publish = () => {
     for (const listener of listeners) listener();
   };
+  /** A pack with one surface, at `<id>/view` */
   const candidate = (id: string, isDefault = false, enabled = true) => {
-    const declaration = { label: id, state: 'src/state.ts', canvas: 'src/view.vue', ...(isDefault && { default: true as const }) };
-    const manifest = { id, name: id, version: '1.0.0', features: { view: { description: 'External view.', surface: declaration } } };
-    const pack = {
-      id,
-      name: id,
-      version: '1.0.0',
-      manifest,
-      declarationRevision: `declaration-${id}`,
-      registrationId: `runtime-${id}`,
-      buildRevision: 'a'.repeat(64),
-    };
-    const entry: SurfaceCatalogEntry = {
-      featureRef: resolveName('view', id),
-      packId: id,
-      declaration,
-      origin: 'installed',
-      enabled,
-      declarationRevision: pack.declarationRevision,
-      buildRevision: pack.buildRevision,
-    };
-    const registration = {
-      id,
-      declarationRevision: pack.declarationRevision,
-      features: {
-        view: {
-          surface: { label: id, state: emptyState(), canvas: {} },
-          ...(isDefault && { default: true as const }),
-        },
-      },
-    };
+    const surface = { label: id, icon: 'File', page: './page.vue', ...(isDefault && ({ default: true } as const)) } as const;
+    const { manifest } = testPack({ id, features: { view: { surface } } });
+    const pack = { id, manifest, registrationId: `runtime-${id}`, buildRevision: 'one' };
+    const register = (registrationId = pack.registrationId) =>
+      frontends.registerPackFE({ id, features: { view: drawn(id) } }, { build: pack.buildRevision, registrationId });
     return {
-      entry,
       pack,
-      registration,
+      register,
       /** The pack is installed: declared, and running unless it is disabled */
       declare() {
-        entries.push(entry);
-        if (enabled) running.push(pack as LoadedPackEntry);
+        packs.push({ manifest, enabled, build: pack.buildRevision });
+        if (enabled) running.push(pack);
         publish();
       },
       accept() {
-        const surfaces = packs.registerPackFE({ kind: 'loaded', pack }, registration);
-        app!.send({ type: 'PACK_FRONTEND_LOADED', packId: id, registrationId: pack.registrationId, surfaceIds: surfaces.map((s) => s.id) });
-        return surfaces;
+        const surfaceIds = register().map((surface) => surface.id);
+        app!.send({ type: 'PACK_FRONTEND_LOADED', packId: id, registrationId: pack.registrationId, surfaceIds });
       },
     };
   };
-  return { packs, shell, entries, catalog, listeners, candidate, publish };
+  return { shell, catalog, listeners, candidate, publish };
 }
 
 it('chooses the declared default independently of frontend delivery order, retaining host settings while it loads', () => {
@@ -196,7 +151,7 @@ it('does not route new requests to an actor while its replacement binding awaits
     if (record.to === 'external/view') delivered.push(record.event);
   });
   try {
-    f.packs.replacePackFE({ kind: 'loaded', pack: { ...next.pack, registrationId: 'replacement' } }, next.registration);
+    next.register('replacement');
     app!.send({ type: 'SELECT_SURFACE', surface: 'external/view' });
     expect(app!.read()!.data.activeSurfaceId).toBe('host/settings');
     app!.send({ type: 'SEND_TO_SURFACE', surface: 'external/view', events: [{ type: 'DO_WORK' }] });
@@ -228,7 +183,7 @@ it('starts every newly loaded surface actor before notifying shell subscribers',
   const f = fixture();
   const next = f.candidate('external');
   next.declare();
-  f.shell.packFrontends.load.mockImplementation(async () => f.packs.registerPackFE({ kind: 'loaded', pack: next.pack }, next.registration));
+  f.shell.packFrontends.load.mockImplementation(async () => next.register());
 
   const missingOnNotify: string[] = [];
   const stop = app!.system.subscribe((changed) => {

@@ -121,9 +121,9 @@ describe("the checkout a pack's @apackdev packages come from", () => {
 describe("a checkout's packages are brought up to date before what loads them", () => {
   it('by apack pack build, before it reads the pack', async () => {
     const { dir, ensuredWith } = packOfItsOwnCheckout();
-    fs.writeFileSync(path.join(dir, 'apack.json'), '{}');
+    fs.writeFileSync(path.join(dir, 'pack.ts'), '');
     vi.spyOn(process, 'cwd').mockReturnValue(dir);
-    await expect(buildCommand(['--codegen'])).rejects.toThrow('apack.json is invalid');
+    await expect(buildCommand(['--codegen'])).rejects.toThrow('pack.ts has to say');
     expect(ensuredWith()).toBeDefined();
   });
 

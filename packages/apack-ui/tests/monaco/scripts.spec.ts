@@ -1,34 +1,36 @@
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { effectScope, ref, type ComputedRef, type EffectScope } from 'vue';
-import type { DslCatalogEntry } from '@apackdev/sdk/framework';
+import type { CatalogPack } from '@apackdev/sdk/framework';
 import { startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing/fe';
 import { scriptModulePath, scriptScopePath } from '../../src/monaco/script-paths.ts';
 import { setScriptLibs, useDslLibs, type ScriptLibs, type ScriptParams } from '../../src/monaco/scripts.ts';
 import { fakeMonaco } from '../_support/monaco.ts';
 
-const memo: DslCatalogEntry = {
-  type: 'memo',
-  packId: 'author',
-  origin: 'installed',
+/** A pack whose scripts of the language `memo` may use these names */
+const packWith = (globals: Record<string, string>): CatalogPack => ({
   enabled: true,
-  declaration: { entry: 'types.ts', globals: { item: '_dsl.Item' } },
-  definitions: 'declare module "@app/defs/memo" { export interface Item { before: string } }',
-};
+  manifest: { id: 'author', name: 'Author', version: '1.0.0', features: {}, dsl: { memo: { globals } } },
+});
+const TYPES = 'declare module "@app/defs/memo" { export interface Item { before: string } }';
 
-let declared: DslCatalogEntry[];
+let packs: CatalogPack[];
+let types: Record<string, string>;
 let publish: () => void;
 let scope: EffectScope;
 beforeEach(() => {
-  declared = [memo];
+  packs = [packWith({ item: '_dsl.Item' })];
+  types = { memo: TYPES };
   scope = effectScope();
   startFeTestRuntime({
     catalog: {
-      dsl: () => declared,
-      subscribe(listener: () => void) {
+      status: () => 'ready',
+      packs: () => packs,
+      dslDefinitions: () => ({ author: types }),
+      subscribe(listener) {
         publish = listener;
         return () => {};
       },
-    } as never,
+    },
   });
 });
 afterEach(() => {
@@ -41,10 +43,10 @@ it('declares the names of a DSL type and the parameters a script is given, and f
   const libs = scope.run<ComputedRef<ScriptLibs>>(() => useDslLibs('memo', params))!;
   expect(libs.value.scope).toContain('const item: _dsl.Item;');
   expect(libs.value.scope).toContain('const params: { "title": string; "a list": any[]; "run": _dsl.Item };');
-  expect(libs.value.modules).toEqual({ '@app/defs/memo': memo.definitions });
+  expect(libs.value.modules).toEqual({ '@app/defs/memo': TYPES });
 
   params.value = { count: { type: 'number' } };
-  declared = [{ ...memo, declaration: { ...memo.declaration, globals: { later: '_dsl.Item' } } }];
+  packs = [packWith({ later: '_dsl.Item' })];
   publish();
   expect(libs.value.scope).toContain('const later: _dsl.Item;');
   expect(libs.value.scope).toContain('const params: { "count": number };');
@@ -53,16 +55,16 @@ it('declares the names of a DSL type and the parameters a script is given, and f
 });
 
 it('has the types of the names as soon as the window was sent them', () => {
-  declared = [{ ...memo, definitions: undefined }];
+  types = {};
   const libs = scope.run(() => useDslLibs('memo'))!;
   expect(libs.value).toEqual({ scope: expect.stringContaining('const item: _dsl.Item;'), modules: {} });
-  declared = [memo];
+  types = { memo: TYPES };
   publish();
-  expect(libs.value.modules).toEqual({ '@app/defs/memo': memo.definitions });
+  expect(libs.value.modules).toEqual({ '@app/defs/memo': TYPES });
 });
 
 it('declares no name that nothing declares', () => {
-  declared = [];
+  packs = [];
   expect(scope.run(() => useDslLibs('memo'))!.value).toEqual({ scope: expect.not.stringContaining('const '), modules: {} });
 });
 

@@ -1,23 +1,66 @@
 // What the packs feature is asked to do, and what a window follows of it. A leaf that the window's code reads too.
 import type { PackContentPreview } from '@apackdev/sdk/content';
-import type { ImportResult } from '@apackdev/sdk/utils';
-import type { DeclaredPacks } from '../../packs/catalog-types.ts';
+import type { CatalogPack, PackManifest } from '@apackdev/sdk/framework';
+import type { ContentOffer, ImportResult } from '@apackdev/sdk/utils';
 import type { LoadedPackEntry } from '../../packs/layout-types.ts';
-import type { AppPackSourceSummary, InstalledPackSummary } from '../../packs/registry.ts';
+
+/** A pack's version as the app ships it */
+export interface AppPackSourceSummary {
+  id: string;
+  name: string;
+  version: string;
+  /** Which build it is, for asking to have exactly that one installed */
+  sourceRevision: string;
+}
+
+/** An item of a pack's content that the user changed, and that the pack has changed or dropped since */
+export interface PackContentOffer extends ContentOffer {
+  /** Its content key, which is what deciding about it names */
+  key: string;
+  label: string;
+}
+
+/** An installed pack: what it says of itself, what the app has recorded of it, and what is wrong with it */
+export interface InstalledPackSummary {
+  id: string;
+  /** Its id, for one whose build can't be read */
+  name: string;
+  /** None where its build can't be read */
+  manifest?: PackManifest;
+  dir: string;
+  enabled: boolean;
+  /** Whether a start of the app brings it to the version the app ships */
+  updatesWith: 'app' | 'user';
+  installedAt?: string;
+  installedFrom?: string;
+  availableVersion?: string;
+  updateCheckError?: string;
+  /** The app's version, for a pack that updates with the app and has another */
+  appUpdate?: AppPackSourceSummary;
+  /** Why the app's own version of it can't be used, for a pack that updates with the app */
+  appSourceProblem?: string;
+  /** Why it doesn't run, although it is on */
+  loadProblem?: string;
+  /** What the user has to decide about its content */
+  contentOffers: PackContentOffer[];
+  /** What they decided to keep as they changed it */
+  contentKept: Array<Pick<PackContentOffer, 'key' | 'label'>>;
+}
 
 /** `follow('host/packs', 'list')`: the packs as the page of Settings about them shows them */
 export interface PackListView {
   packs: InstalledPackSummary[];
-  /** What the app itself ships, which a pack can be restored or updated from */
+  /** The packs that come with the app, which one that is installed can be restored or updated from */
   appPackSources: AppPackSourceSummary[];
   appPackSourceProblems: { id: string; message: string }[];
 }
 
 /**
- * `follow('host/packs', 'catalog')`: what the packs declare, and which of them run. What a window is built from, so it
- * leaves out the definitions that only an editor reads: `follow('host/packs', 'dslDefinitions')` has those
+ * `follow('host/packs', 'catalog')`: the packs there are, and which of them run. What a window is built from, so it leaves
+ * out what only a page or an editor reads: `follow('host/help', 'catalog')`, `follow('host/packs', 'dslDefinitions')`
  */
-export interface DeclaredPacksView extends DeclaredPacks {
+export interface PackCatalogUpdate {
+  packs: readonly CatalogPack[];
   running: LoadedPackEntry[];
 }
 

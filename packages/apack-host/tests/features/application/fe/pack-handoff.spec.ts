@@ -1,23 +1,20 @@
-import type { FeatureRef } from '@apackdev/sdk/ids';
-import { createNativeFrontendTestRegistry } from '@apackdev/host/fe/testing';
+import { testPack } from '@apackdev/host/testing';
+import { state } from '@apackdev/state';
 import { expect, it, vi } from 'vitest';
-import type { PackFERegistration } from '@apackdev/sdk/fe';
-import { createPackFrontends, createShell } from '../../../../src/fe/index.ts';
+import { createFePackRegistry, createPackFrontends, createShell } from '../../../../src/fe/index.ts';
+import { declaredSurfaces } from '../../../../src/fe/surface-selection.ts';
 import { fakeShell, surface, settle } from './fakes.ts';
 
 it.each(['a reconnect', 'the pack runs anew'] as const)('starts the surfaces of a cached module again after %s', async (cause) => {
-  const packs = createNativeFrontendTestRegistry();
-  const { id: _hostId, ...hostSurface } = surface('host/notes');
-  hostSurface.icon = {};
-  packs.registerFixture({ id: 'host', features: { notes: { surface: hostSurface } } });
-  const { id: _surfaceId, ...definition } = surface('ext/own');
-  definition.icon = { render: vi.fn() };
-  const registration: PackFERegistration = {
+  const { manifest } = testPack({
     id: 'ext',
-    declarationRevision: 'current',
-    features: { own: { surface: definition } },
-  };
-  const imported = vi.fn(async () => ({ default: registration }));
+    features: { own: { surface: { label: 'Own', icon: 'Zap', state: './state.ts', canvas: './canvas.vue' } } },
+  });
+  const module = { default: { id: 'ext', icons: { Zap: {} }, features: { own: { surface: { state: state()({}), canvas: {} } } } } };
+  const imported = vi.fn(async (_url: string) => module);
+  const packs = createFePackRegistry();
+  const { id: _hostId, ...hostSurface } = surface('host/notes');
+  packs.registerPackFE({ id: 'host', features: { notes: { surface: hostSurface } } });
   const frontends = createPackFrontends(
     {
       importModule: imported,
@@ -25,38 +22,10 @@ it.each(['a reconnect', 'the pack runs anew'] as const)('starts the surfaces of 
     },
     packs,
   );
-  const shell = fakeShell({ surfaces: packs.getRegisteredSurfaces() });
-  const entry = {
-    registrationId: 'first',
-    id: 'ext',
-    feEntry: 'runtime/fe.js',
-    buildRevision: 'a'.repeat(64),
-    declarationRevision: 'current',
-    manifest: {
-      id: 'ext',
-      name: 'Example',
-      version: '1.0.0',
-      features: {
-        own: {
-          description: 'Feature declaration fixture.',
-          surface: { label: 'ext/own', state: 'src/state.ts', icon: 'Zap', canvas: 'src/canvas.vue' },
-        },
-      },
-    },
-  };
-  shell.declarations.set('host/notes', {
-    ...shell.declarations.get('host/notes')!,
-    declaration: packs.surfaceBindings().get('host/notes')!.declaration,
-  });
-  shell.declarations.set('ext/own', {
-    featureRef: 'ext/own' as FeatureRef,
-    packId: 'ext',
-    origin: 'installed',
-    enabled: true,
-    declarationRevision: entry.declarationRevision,
-    buildRevision: entry.buildRevision,
-    declaration: entry.manifest.features.own.surface,
-  });
+  const shell = fakeShell({ surfaces: packs.surfaces() });
+  const entry = { id: 'ext', registrationId: 'first', manifest, feEntry: 'runtime/fe.js', buildRevision: 'one' };
+  const [own] = declaredSurfaces([{ manifest, enabled: true, build: 'one' }]);
+  shell.declarations.set(own.featureRef, own);
   shell.run(entry);
   const app = createShell({ ...shell.options, packs, packFrontends: frontends }, { ownsLastActiveSurface: false }).start();
   try {

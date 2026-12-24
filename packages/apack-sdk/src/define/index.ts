@@ -46,6 +46,7 @@ export type {
   ContentFormat,
   ContentSource,
   EditorLanguage,
+  PackBuildSettings,
   Migration,
   Pack,
   PackDefinition,

@@ -11,14 +11,14 @@ import {
   type RestoredBackup,
 } from '@apackdev/sdk/services';
 import { startTestRuntime, takeSystemErrors } from '@apackdev/sdk/testing';
-import { createNativePackTestRegistry } from '@apackdev/host/testing';
+import { createPackRegistry } from '../../../../src/packs/registry.ts';
 import { runHostFeatures } from '../../host-features.ts';
 
 const FOLDER = path.resolve('/backups');
 const SUMMARY: BackupSummary = { timestamp: 1, databases: ['lmdb'], size: 10, hasMedia: false };
 const RESTORED: RestoredBackup = { databases: ['lmdb'], missingDatabases: [], unknownEntityTypes: [] };
 
-const registry = createNativePackTestRegistry();
+const registry = createPackRegistry();
 /** What the app does with its data in the running case, and what it was asked for */
 let does: AppDataService;
 let asked: unknown[][];

@@ -27,6 +27,7 @@ vi.mock('@apackdev/ui/design/CodeEditor', () => ({
 import SettingsJson from '@/views/settings/pages/SettingsJson.vue';
 
 const group = {
+  title: 'Assistant',
   schema: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'], additionalProperties: false },
   defaults: { name: '' },
 };
@@ -40,13 +41,18 @@ beforeEach(() => {
     status: 'ready',
     catalog: {
       revision: 0,
-      app: { schema: { type: 'object' }, defaults: {} },
+      app: { title: 'App', schema: { type: 'object' }, defaults: {} },
       packs: { fixture: { assistant: group } },
       features: {},
-      dependencies: {},
     },
     values: {
-      app: { appearance: 'dark', attention: { notifications: true, dockBadge: true }, shortcuts: {}, personal: {}, projects: [] },
+      app: {
+        appearance: 'dark',
+        attention: { notifications: true, dockBadge: true },
+        shortcuts: {},
+        personal: { address: {} },
+        projects: [],
+      },
       packs: { fixture: { assistant: { name: '' } }, absent: { assistant: { name: 'Keep' } } },
       features: {},
     },
@@ -155,8 +161,7 @@ it('keeps a dirty draft on catalog changes, marks it from the new schemas and re
   };
   await nextTick();
   expect(el.querySelector('textarea')!.value).toBe(text);
-  expect(options.schemas).not.toEqual([]);
-  expect(options.schemas?.every((resource) => resource.uri.includes('/1/'))).toBe(true);
+  expect(JSON.stringify(options.schemas)).toContain('"enum":[""]');
   app?.unmount();
   app = undefined;
   expect(options.schemas).toEqual([]);

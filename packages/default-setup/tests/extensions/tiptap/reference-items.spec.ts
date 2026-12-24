@@ -1,9 +1,9 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { effectScope, onScopeDispose, ref } from 'vue';
 import { startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
-import { resolveName } from '@apackdev/sdk/ids';
-import type { ReferenceCatalogEntry } from '@apackdev/sdk/framework';
-import type { ReferenceBinding, ReferenceBindings, ReferenceTypeConfig } from '@apackdev/sdk/fe/references';
+import type { FrontendBinding } from '@apackdev/sdk/fe';
+import type { ReferenceBindings, ReferenceTypeConfig } from '@apackdev/sdk/fe/references';
+import type { CatalogPack } from '@apackdev/sdk/framework';
 import { useReferenceItems } from '../../../src/extensions/tiptap/useReferenceItems.ts';
 
 const scopes: ReturnType<typeof effectScope>[] = [];
@@ -11,46 +11,49 @@ afterEach(() => {
   for (const scope of scopes.splice(0)) scope.stop();
   stopFeTestRuntime();
 });
-function fixture() {
-  const featureRef = resolveName('notes', 'external');
-  const entry: ReferenceCatalogEntry = {
-    packId: 'external',
-    featureRef,
-    origin: 'native',
-    enabled: true,
-    declaration: {
-      types: { memo: { category: 'memos', icon: 'NotebookText', svgElements: [] } },
-      categories: { memos: { label: 'Memos', icon: 'NotebookText', useItems: 'src/ref.ts#useItems' } },
+/** A pack whose memos can be referred to, listed under `category` */
+const packWith = (category = 'memos'): CatalogPack => ({
+  enabled: true,
+  manifest: {
+    id: 'external',
+    name: 'External',
+    version: '1.0.0',
+    features: {
+      notes: {
+        description: 'Memos',
+        references: {
+          types: { memo: { category, icon: 'NotebookText', svgElements: [] } },
+          categories: { memos: { label: 'Memos', icon: 'NotebookText' } },
+        },
+      },
     },
-  };
+  },
+});
+const typeBinding: FrontendBinding<ReferenceTypeConfig> = {
+  packId: 'external',
+  binding: { category: 'memos', icon: {}, svgElements: [] },
+};
+function fixture() {
   const raw = ref([{ id: 'Memo-one', label: 'First Memo', shortCode: 'M-1', type: 'memo' }]);
   const disposed = vi.fn();
   const useItems = vi.fn(() => {
     onScopeDispose(disposed);
     return raw;
   });
-  const categoryBinding: ReferenceBinding<ReferenceBindings['categories'][string]> = {
-    featureRef,
+  const categoryBinding: FrontendBinding<ReferenceBindings['categories'][string]> = {
+    packId: 'external',
     binding: { label: 'Memos', icon: {}, useItems },
   };
-  const typeBinding: ReferenceBinding<ReferenceTypeConfig> = { featureRef, binding: { category: 'memos', icon: {}, svgElements: [] } };
   const categories = new Map([['memos', categoryBinding]]);
   const types = new Map([['memo', typeBinding]]);
   const declarations = new Set<() => void>();
   const accepted = new Set<() => void>();
-  const state = { entries: [entry], ready: true };
+  const state = { packs: [packWith()], ready: true };
   startFeTestRuntime({
-    stateSystem: {} as never,
-    settings: {} as never,
-    client: {} as never,
     catalog: {
-      frontend: () => [],
-      artifacts: () => [],
-      blocks: () => [],
-      events: () => [],
-      dsl: () => [],
       status: () => (state.ready ? 'ready' : 'disconnected'),
-      references: () => state.entries,
+      packs: () => state.packs,
+      dslDefinitions: () => ({}),
       subscribe(listener) {
         declarations.add(listener);
         return () => {
@@ -105,7 +108,7 @@ function fixture() {
 
 it('discovers external categories without starting providers and owns only the active selection', () => {
   const f = fixture();
-  expect(f.reader.categories.value).toMatchObject([{ id: 'memos', featureRef: 'external/notes' }]);
+  expect(f.reader.categories.value).toMatchObject([{ type: 'memos', packId: 'external', declaration: { label: 'Memos' } }]);
   expect(f.useItems).not.toHaveBeenCalled();
   f.open();
   expect(f.useItems).toHaveBeenCalledOnce();
@@ -148,8 +151,8 @@ it.each(['disconnect', 'disable', 'remove'] as const)('stops provider execution 
   const f = fixture();
   f.open();
   if (change === 'disconnect') f.state.ready = false;
-  if (change === 'disable') f.state.entries = f.state.entries.map((entry) => ({ ...entry, enabled: false }));
-  if (change === 'remove') f.state.entries = [];
+  if (change === 'disable') f.state.packs = [{ ...packWith(), enabled: false }];
+  if (change === 'remove') f.state.packs = [];
   f.publish();
   expect(f.disposed).toHaveBeenCalledOnce();
   expect(f.reader.items.value).toEqual([]);
@@ -165,7 +168,7 @@ it('drops unknown, inactive and wrong-category items and caps the filtered resul
   f.publish();
   expect(f.reader.items.value).toEqual([]);
   expect(f.useItems).toHaveBeenCalledOnce();
-  f.types.set('memo', { featureRef: resolveName('notes', 'external'), binding: { category: 'memos', icon: {}, svgElements: [] } });
+  f.types.set('memo', typeBinding);
   f.raw.value = Array.from({ length: 40 }, (_, index) => ({
     id: `Memo-${index}`,
     label: `Memo ${index}`,
@@ -174,10 +177,7 @@ it('drops unknown, inactive and wrong-category items and caps the filtered resul
   }));
   f.publish();
   expect(f.reader.items.value).toHaveLength(25);
-  f.state.entries = f.state.entries.map((entry) => ({
-    ...entry,
-    declaration: { ...entry.declaration, types: { memo: { ...entry.declaration.types.memo, category: 'other' } } },
-  }));
+  f.state.packs = [packWith('other')];
   f.publish();
   expect(f.reader.items.value).toEqual([]);
 });

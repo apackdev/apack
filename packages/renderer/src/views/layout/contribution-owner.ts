@@ -1,24 +1,14 @@
-import { hostDeclaration } from '@apackdev/host/fe';
 import { fePacks } from '@/runtime/packs';
 import { windowCatalog } from '@/runtime/catalog';
 
-/** A pane cannot retry a retired frontend or a binding whose installed declarations changed. */
+/**
+ * What a pack's frontend was registered as, while that is the build of it that is installed. A pane draws nothing of a pack
+ * that was turned off, removed or replaced since, and can't try again what failed in it.
+ */
 export function currentFrontendIdentity(packId: string) {
   const identity = fePacks.frontendIdentity(packId);
-  if (!identity) return undefined;
-  const declared = windowCatalog.declared();
-  if (packId === hostDeclaration.id || declared?.native.some((pack) => pack.id === packId)) {
-    return identity.declarationRevision === undefined && identity.registrationId === undefined && identity.buildRevision === undefined
-      ? identity
-      : undefined;
-  }
-  const owner = declared?.packs.find((pack) => pack.snapshot.manifest.id === packId);
-  return windowCatalog.status() === 'ready'
-    && owner?.enabled
-    && identity.registrationId
-    && identity.declarationRevision === owner.snapshot.declarationRevision
-    && identity.buildRevision
-    && identity.buildRevision === owner.buildRevision
-    ? identity
-    : undefined;
+  const owner = windowCatalog.packs().find(({ manifest }) => manifest.id === packId);
+  if (!identity || !owner?.enabled || owner.build !== identity.build) return undefined;
+  // What comes with the window is drawn without a connection too, which has no build of its own
+  return owner.build === undefined || windowCatalog.status() === 'ready' ? identity : undefined;
 }

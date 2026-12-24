@@ -4,7 +4,6 @@ import type { PackSettings } from '../generated/index.ts';
 import { resolveName } from '../ids/refs.ts';
 import { boundHost } from '../runtime/host-runtime.ts';
 import type { SettingsHandle, SettingsTarget } from '../types/settings.ts';
-import type { AppDataService } from './app-data.ts';
 import type { InferenceService } from './inference.ts';
 import type { OnboardingService } from './onboarding.ts';
 import type { RunHistory } from './run-history.ts';
@@ -23,8 +22,6 @@ export interface AppServices {
   readonly secrets: UserSecrets;
   /** Flow runs: each run's tree of nodes, recorded while it runs and kept after it ends */
   readonly runHistory: RunHistory;
-  /** Reset, back up and restore the app's stored data */
-  readonly appData: AppDataService;
   /** Whether the user has been through the app's first steps */
   readonly onboarding: OnboardingService;
 }
@@ -60,9 +57,6 @@ export const services: AppServices = {
   get runHistory() {
     return bound().runHistory;
   },
-  get appData() {
-    return bound().appData;
-  },
   get onboarding() {
     return bound().onboarding;
   },
@@ -76,7 +70,7 @@ export const services: AppServices = {
  */
 export function _packSettings<Features, Groups>(packId: string): PackSettings<Features, Groups> {
   const handle = <T>(target: SettingsTarget): SettingsHandle<T> => _settingsHandle(target, settings);
-  const secrets = () => bound().secrets.forPack(packId).own;
+  const secrets = () => bound().secrets.forPack(packId);
   return {
     settingsOf: (feature) => handle({ kind: 'feature', featureRef: resolveName(feature, packId) }),
     packSettingsOf: (groupId) => handle({ kind: 'pack', packId, groupId }),
