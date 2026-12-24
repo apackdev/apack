@@ -68,7 +68,7 @@ const asked = () =>
 it('asks for the turn of the diff it shows', async () => {
   await view(TURN);
 
-  await click('Take back this turn');
+  await click('Undo changes');
 
   expect(asked()).toEqual([undefined]);
 });
@@ -77,7 +77,7 @@ it('says why it was not asked for', async () => {
   ask.mockResolvedValue({ ok: false, failure: { kind: 'gone', message: 'It is not kept any more' } });
   await view(TURN);
 
-  await click('Take back this turn');
+  await click('Undo changes');
   await settle();
 
   expect(prompts.notices).toMatchObject([{ kind: 'error', text: 'It is not kept any more' }]);
@@ -85,14 +85,14 @@ it('says why it was not asked for', async () => {
 
 it('names the files changed since, and takes them back too only when told to', async () => {
   const viewer = await view(TURN);
-  await click('Take back this turn');
+  await click('Undo changes');
 
   await viewer.show({ ...TURN, taken: { outcome: 'asked', since: ['a.txt'], during: [] } });
 
   expect(question()).toContain('a.txt');
   expect(question()).not.toContain('b.txt');
-  expect(offers('Take back this turn')).toBe(false);
-  await click('Take back anyway');
+  expect(offers('Undo changes')).toBe(false);
+  await click('Undo anyway');
   expect(asked().at(-1)).toEqual(['a.txt']);
 });
 
@@ -105,29 +105,29 @@ it("names the files that may be the user's own from during the turn apart from t
   await viewer.show({ ...TURN, taken: { outcome: 'asked', since: ['a.txt'], during: ['b.txt'] } });
   expect(question()).toMatch(/after this turn.*a\.txt.*during this turn.*b\.txt/s);
 
-  await click('Take back anyway');
+  await click('Undo anyway');
   expect(asked()).toEqual([['a.txt', 'b.txt']]);
 });
 
 it('takes nothing back when the user keeps their changes, and can be asked again', async () => {
   await view({ ...TURN, taken: { outcome: 'asked', since: ['a.txt'], during: [] } });
 
-  await click('Keep them');
+  await click('Cancel');
 
   expect(question()).toBeUndefined();
   expect(asked()).toEqual([]);
-  await click('Take back this turn');
+  await click('Undo changes');
   expect(asked()).toEqual([undefined]);
 });
 
 it('says why a turn could not be taken back, and offers nothing for one that was', async () => {
   const viewer = await view({ ...TURN, taken: { outcome: 'failed', why: 'the copy is gone' } });
-  expect(viewer.text()).toContain('Could not be taken back: the copy is gone');
+  expect(viewer.text()).toContain("Couldn't undo these changes: the copy is gone");
 
   await viewer.show({ ...TURN, taken: { outcome: 'done' } });
 
-  expect(viewer.text()).toContain('Taken back');
-  expect(offers('Take back this turn')).toBe(false);
+  expect(viewer.text()).toContain('Undone');
+  expect(offers('Undo changes')).toBe(false);
 });
 
 it('shows the changes of the file that is chosen, and stays with it when the diff comes again', async () => {

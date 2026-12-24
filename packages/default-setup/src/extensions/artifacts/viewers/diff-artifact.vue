@@ -1,5 +1,5 @@
 <template>
-  <EmptyState v-if="files.length === 0 && !content.turn" :icon="FileDiff" title="No changes" text="This diff holds no files." />
+  <EmptyState v-if="files.length === 0 && !content.turn" :icon="FileDiff" title="No changes" text="There are no files in this diff." />
   <div v-else class="flex h-full min-h-0 overflow-hidden rounded-lg border border-line bg-surface">
     <div class="flex w-60 shrink-0 flex-col border-r border-line bg-base">
       <p class="flex h-8 shrink-0 items-center border-b border-line px-3 text-xs text-fg-subtle">{{ content.summary || 'No changes' }}</p>
@@ -24,37 +24,30 @@
       </div>
       <!-- An agent's turn: every file it changed, whatever wrote it, and the offer to take the turn back whole -->
       <div v-if="content.turn" class="max-h-[60%] shrink-0 space-y-2 overflow-y-auto border-t border-line p-3 text-xs">
-        <p class="text-fg-subtle">
-          This turn {{ content.turn.changes.length === 1 ? 'changed one file' : `changed ${content.turn.changes.length} files` }}
-        </p>
+        <p class="text-fg-subtle"> This turn changed {{ formatCount(content.turn.changes.length, 'file') }} </p>
         <ul class="space-y-1">
           <li v-for="{ path, change } in content.turn.changes" :key="path" class="flex items-center gap-1.5 text-fg-muted">
             <ChangeIcon :change="change" />
             <Tooltip :text="path" side="right" repeats><span class="truncate">{{ nameOf(path) }}</span></Tooltip>
           </li>
         </ul>
-        <p v-if="taken?.outcome === 'done'" class="text-fg-subtle">Taken back: the files are as they were before this turn.</p>
+        <p v-if="taken?.outcome === 'done'" class="text-fg-subtle">Undone. The files are as they were before this turn.</p>
         <!-- Some of its files may hold the user's own work: taking the turn back loses that, so it is asked about by name -->
-        <div
-          v-else-if="asked.length > 0"
-          role="group"
-          aria-label="What taking it back would lose"
-          class="space-y-2 rounded-md bg-warning/10 p-2"
-        >
+        <div v-else-if="asked.length > 0" role="group" aria-label="Changes you would lose" class="space-y-2 rounded-md bg-warning/10 p-2">
           <div v-for="{ why, paths } in asked" :key="why" class="space-y-1">
             <p class="text-warning">{{ why }}</p>
             <p v-for="path in paths" :key="path" class="break-words text-fg">{{ path }}</p>
           </div>
           <div class="flex flex-wrap gap-1.5">
             <Button size="sm" variant="solid" tone="danger" :loading="isTaking" @click="takeBack(asked.flatMap(({ paths }) => paths))">
-              Take back anyway
+              Undo anyway
             </Button>
-            <Button size="sm" @click="keptChanges = true">Keep them</Button>
+            <Button size="sm" @click="keptChanges = true">Cancel</Button>
           </div>
         </div>
         <template v-else-if="content.turn.changes.length > 0">
-          <p v-if="taken?.outcome === 'failed'" class="text-danger">Could not be taken back: {{ taken.why }}</p>
-          <Button size="sm" :icon="Undo2" :loading="isTaking" @click="takeBack()">Take back this turn</Button>
+          <p v-if="taken?.outcome === 'failed'" class="text-danger">Couldn't undo these changes: {{ taken.why }}</p>
+          <Button size="sm" :icon="Undo2" :loading="isTaking" @click="takeBack()">Undo changes</Button>
         </template>
       </div>
     </div>
@@ -92,6 +85,7 @@ import DiffEditor from '@apackdev/ui/design/DiffEditor';
 import EmptyState from '@apackdev/ui/design/EmptyState';
 import Tooltip from '@apackdev/ui/design/Tooltip';
 import Tree, { type TreeNode } from '@apackdev/ui/design/Tree';
+import { formatCount } from '@apackdev/ui/format';
 import { getLanguageFromPath } from '@apackdev/ui/monaco/languages';
 import ChangeIcon from './change-icon.vue';
 import { patchVersions } from './patch-versions.ts';
@@ -133,11 +127,11 @@ const asked = computed(() => {
   const { since, during } = taken.value;
   return [
     {
-      why: `${since.length === 1 ? 'This file was' : 'These files were'} changed after this turn. Taking it back loses those changes:`,
+      why: `${since.length === 1 ? 'This file was' : 'These files were'} changed after this turn. Undoing will discard those changes too:`,
       paths: since,
     },
     {
-      why: `You, or a command the agent ran, changed ${during.length === 1 ? 'this file' : 'these files'} during this turn. Taking it back loses those changes:`,
+      why: `You, or a command the agent ran, changed ${during.length === 1 ? 'this file' : 'these files'} during this turn. Undoing will discard those changes too:`,
       paths: during,
     },
   ].filter(({ paths }) => paths.length > 0);
@@ -149,7 +143,7 @@ async function takeBack(overwrite?: string[]) {
   keptChanges.value = false;
   const asking = await ask('agents', 'takeBack', { artifactId: props.artifact.id as IdOf, overwrite });
   isTaking.value = false;
-  if (!asking.ok) notify({ kind: 'error', title: 'The turn was not taken back', text: asking.failure.message });
+  if (!asking.ok) notify({ kind: 'error', title: "Couldn't undo these changes", text: asking.failure.message });
 }
 
 const versions = computed(() => patchVersions(selectedFile.value?.patch ?? ''));
