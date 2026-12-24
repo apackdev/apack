@@ -45,6 +45,9 @@ function headers(accept: string): Record<string, string> {
   };
 }
 
+/** Writes the time of day as the kit's `formatTime` does, which this side can't import */
+const clock = new Intl.DateTimeFormat(undefined, { timeStyle: 'short' });
+
 /** Fetches a GitHub URL, throwing GitHubRequestError with the cause when it doesn't succeed. */
 export async function githubFetch(url: string, accept = 'application/vnd.github+json', timeoutMs = BUDGET_MS): Promise<Response> {
   let response: Response;
@@ -55,28 +58,34 @@ export async function githubFetch(url: string, accept = 'application/vnd.github+
   }
   if (response.ok) return response;
 
-  const tokenHint = githubToken() ? '' : '; set GITHUB_TOKEN'; // no token yet, so name the documented one
+  // With no token yet, what is said names the documented variable
+  const hasToken = githubToken() !== undefined;
   if ((response.status === 403 || response.status === 429) && response.headers.get('x-ratelimit-remaining') === '0') {
     const reset = Number(response.headers.get('x-ratelimit-reset'));
-    const when = Number.isFinite(reset) && reset > 0 ? ` until ${new Date(reset * 1000).toISOString()}` : '';
-    throw new GitHubRequestError(`GitHub's API rate limit is used up${when}${tokenHint} to raise it`, 'rate-limited', response.status);
+    const when = Number.isFinite(reset) && reset > 0 ? ` until ${clock.format(new Date(reset * 1000))}` : '';
+    const usedUp = `GitHub's API rate limit is used up${when}`;
+    throw new GitHubRequestError(hasToken ? usedUp : `${usedUp}. To raise it, set GITHUB_TOKEN.`, 'rate-limited', response.status);
   }
   // A secondary rate limit: too many requests too quickly, with quota to spare
   if (response.status === 403 || response.status === 429) {
     const retryAfter = Number(response.headers.get('retry-after'));
-    const when = Number.isFinite(retryAfter) && retryAfter > 0 ? ` Retry in ${retryAfter}s.` : ' Retry in a minute.';
+    const when = Number.isFinite(retryAfter) && retryAfter > 0 ? ` Try again in ${retryAfter} s.` : ' Try again in a minute.';
     throw new GitHubRequestError(`GitHub is rate limiting these requests.${when}`, 'rate-limited', response.status);
   }
   if (response.status === 401) {
     throw new GitHubRequestError(
-      tokenVar() ? `GitHub rejected the ${tokenVar()} (401)` : 'GitHub needs credentials for this request (401); set GITHUB_TOKEN',
+      tokenVar()
+        ? `GitHub rejected the ${tokenVar()} (401)`
+        : 'GitHub needs a token for this request (401). To give one, set GITHUB_TOKEN.',
       'unauthorized',
       401,
     );
   }
   if (response.status === 404) {
     throw new GitHubRequestError(
-      `${url} was not found: it doesn't exist or it's private${tokenHint ? `${tokenHint} with access to it` : ''}`,
+      hasToken
+        ? `${url} wasn't found, or your token has no access to it`
+        : `${url} wasn't found. If it's private, set GITHUB_TOKEN to a token that has access to it.`,
       'not-found',
       404,
     );

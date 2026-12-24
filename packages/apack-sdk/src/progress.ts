@@ -261,7 +261,7 @@ export async function answerWhileWorking<T>(
 ): Promise<T> {
   let watch: Watch | undefined;
   const refused = new Promise<never>((_resolve, reject) => {
-    watch = watchWork({ ...options, onRefused: (why) => reject(new Error(`${what} did not answer, and ${why}`)) });
+    watch = watchWork({ ...options, onRefused: (why) => reject(new Error(`${what} didn't answer, and ${why}`)) });
   });
   try {
     return await Promise.race([answer, refused]);

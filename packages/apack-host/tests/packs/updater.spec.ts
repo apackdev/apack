@@ -78,7 +78,7 @@ describe('findLatestRelease', () => {
       'fetch',
       vi.fn(async () => new Response('Not Found', { status: 404 })),
     );
-    await expect(findLatestRelease('acme/pack')).rejects.toThrow(/not found[\s\S]*set GITHUB_TOKEN/);
+    await expect(findLatestRelease('acme/pack')).rejects.toThrow(/wasn't found[\s\S]*set GITHUB_TOKEN/);
     // Too many requests too quickly, with quota to spare
     vi.stubGlobal(
       'fetch',
@@ -89,7 +89,7 @@ describe('findLatestRelease', () => {
       'fetch',
       vi.fn(async () => new Response('nope', { status: 401 })),
     );
-    await expect(findLatestRelease('acme/pack')).rejects.toThrow(/needs credentials[\s\S]*set GITHUB_TOKEN/);
+    await expect(findLatestRelease('acme/pack')).rejects.toThrow(/needs a token[\s\S]*set GITHUB_TOKEN/);
   });
 
   it('authenticates with GITHUB_TOKEN and reads private release assets through the API', async () => {
@@ -166,7 +166,7 @@ describe('findLatestRelease', () => {
     it('offers a release that does not say what it needs, and says why it is not sure', async () => {
       mockIntegrity({});
       const unread = await findLatestRelease('acme/pack', { hostVersion: '0.4.2' });
-      expect(unread).toMatchObject({ version: '1.9.1', hostVersionUnverified: expect.stringContaining('v1.9.1 was not found') });
+      expect(unread).toMatchObject({ version: '1.9.1', hostVersionUnverified: expect.stringContaining("v1.9.1 wasn't found") });
       mockReleases([{ tag_name: 'v2.0.0' }]);
       const unsaid = await findLatestRelease('acme/pack', { hostVersion: '0.4.2' });
       expect(unsaid).toMatchObject({ version: '2.0.0', hostVersionUnverified: expect.stringContaining('no .integrity.json') });

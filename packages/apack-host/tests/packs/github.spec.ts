@@ -75,14 +75,14 @@ describe('githubFetch', () => {
       const err = await fail(respond(403, { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': String(reset) }));
       expect(err.reason).toBe('rate-limited');
       expect(err.message).toContain('rate limit');
-      expect(err.message).toContain(new Date(reset * 1000).toISOString());
+      expect(err.message).toContain(new Date(reset * 1000).toLocaleTimeString(undefined, { timeStyle: 'short' }));
     });
 
     // A 403 with quota to spare is GitHub's secondary limit: retryable, and not the same advice
     it('reports a secondary rate limit as rate-limited, not a generic failure', async () => {
       const err = await fail(respond(403, { 'retry-after': '30' }));
       expect(err.reason).toBe('rate-limited');
-      expect(err.message).toContain('30s');
+      expect(err.message).toContain('Try again in 30 s.');
     });
 
     it('treats 429 the same way', async () => {

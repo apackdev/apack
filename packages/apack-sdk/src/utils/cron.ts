@@ -23,11 +23,12 @@ const FIELD_RANGES: { min: number; max: number; names?: Record<string, number> }
   { min: 0, max: 7, names: DOW_NAMES }, // day of week (0 and 7 both = Sunday)
 ];
 
-const FIELD_LABELS = ['second', 'minute', 'hour', 'day-of-month', 'month', 'day-of-week'];
+const FIELD_LABELS = ['second', 'minute', 'hour', 'day of the month', 'month', 'day of the week'];
 
+/** Why an expression isn't valid, in a sentence for the user, or null when it is */
 export function validateCronExpression(expr: string): string | null {
   const raw = expr.trim().split(/\s+/);
-  if (raw.length < 5 || raw.length > 6) return 'Must be a 5 or 6 field cron expression (second minute hour day month weekday)';
+  if (raw.length < 5 || raw.length > 6) return 'A cron expression has five or six parts';
 
   const fields = raw.length === 5 ? ['0', ...raw] : raw;
 
@@ -40,36 +41,36 @@ export function validateCronExpression(expr: string): string | null {
 
     const elements = field.split(',');
     for (const el of elements) {
-      if (el === '') return `Empty value in ${label} field`;
+      if (el === '') return `The ${label} has an empty value`;
 
       const slashParts = el.split('/');
-      if (slashParts.length > 2) return `Invalid syntax "${el}" in ${label} field`;
+      if (slashParts.length > 2) return `"${el}" isn't valid for the ${label}`;
 
       const rangePart = slashParts[0];
       const stepPart = slashParts[1];
 
       if (stepPart !== undefined) {
         const step = Number(stepPart);
-        if (!Number.isInteger(step) || step < 1) return `Invalid step "${stepPart}" in ${label} field`;
-        if (step > max - min + 1) return `Step ${step} exceeds range in ${label} field`;
+        if (!Number.isInteger(step) || step < 1) return `"${stepPart}" isn't a valid step for the ${label}`;
+        if (step > max - min + 1) return `The step ${step} is too large for the ${label}`;
       }
 
       if (rangePart === '*') continue;
 
       const dashParts = rangePart.split('-');
-      if (dashParts.length > 2) return `Invalid range "${rangePart}" in ${label} field`;
+      if (dashParts.length > 2) return `"${rangePart}" isn't a valid range for the ${label}`;
 
       for (const part of dashParts) {
         const resolved = names?.[part.toLowerCase()];
         const num = resolved !== undefined ? resolved : Number(part);
-        if (!Number.isInteger(num)) return `Invalid value "${part}" in ${label} field`;
-        if (num < min || num > max) return `Value ${num} out of range (${min}-${max}) in ${label} field`;
+        if (!Number.isInteger(num)) return `"${part}" isn't valid for the ${label}`;
+        if (num < min || num > max) return `The ${label} must be from ${min} to ${max}, not ${num}`;
       }
 
       if (dashParts.length === 2) {
         const lo = names?.[dashParts[0].toLowerCase()] ?? Number(dashParts[0]);
         const hi = names?.[dashParts[1].toLowerCase()] ?? Number(dashParts[1]);
-        if (lo > hi) return `Range ${lo}-${hi} is invalid in ${label} field (start > end)`;
+        if (lo > hi) return `The range "${rangePart}" for the ${label} ends before it starts`;
       }
     }
   }

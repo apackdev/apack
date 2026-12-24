@@ -12,7 +12,7 @@ export const hostManifest: PackManifest = {
   version: '0.0.0',
   textEditor: { references: { extensions: ['reference'] } },
   features: {
-    application: { description: 'Manage sidebar visibility and the last active surface.' },
+    application: { description: 'Choose which views are in the toolbar, and return to the one you used last.' },
     developer: {
       description: "Browse apack's data and logs.",
       surface: {
