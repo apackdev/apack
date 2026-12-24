@@ -359,10 +359,8 @@ export function createSession({ page, api, takeErrors, readLog }: SessionDeps): 
     /**
      * A surface's published state, which is what a view is actually showing.
      *
-     * Over `evaluateExpression` rather than a port method of its own: the shell already holds every
-     * running surface's actor, so this is a read of the page and not a new capability. Before it existed
-     * the same expression was written out by hand at every call site, which is four chances to get the
-     * ref or the optional chain wrong.
+     * Over `evaluateExpression` rather than a port method of its own: the shell already holds every running surface, so
+     * this is a read of the page and not a new capability.
      */
     surface: (ref, at) =>
       attempt('surface', () =>
@@ -405,13 +403,9 @@ export function createSession({ page, api, takeErrors, readLog }: SessionDeps): 
     viewport: () => attempt('viewport', () => page.evaluateExpression('({ width: window.innerWidth, height: window.innerHeight })')),
 
     /**
-     * Answers with the size that was taken, not the size that was asked for.
-     *
-     * It echoed its argument at first, on the reasoning that measuring after a real window moved would
-     * sometimes read the size before it. That race could not be reproduced — 12 set-then-read cycles, none
-     * stale — and the echo is wrong in a case that does occur: the main window has a 900x600 minimum, so
-     * `/set-viewport {400,300}` answered `{400,300}` while the window sat at `{900,600}`. The port asks
-     * whoever applied the size what it became, which costs no extra round trip either way.
+     * Answers with the size that was taken, not the size that was asked for: the main window is never smaller than
+     * its minimum, so `/set-viewport {400,300}` leaves it at 900x600. The port asks whoever applied the size what it
+     * became, which costs no extra round trip.
      */
     setViewport: (width, height) => attempt('setViewport', () => page.setViewport(width, height)),
 

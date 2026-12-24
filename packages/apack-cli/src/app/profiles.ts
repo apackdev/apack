@@ -30,8 +30,7 @@ const profilesRoot = (dirs: CliDirs) => path.join(dirs.data, 'profiles');
  * A name is a single path segment and is checked as one. It reaches `path.join` and, for an ephemeral
  * profile, `fs.rm`, so `../../../apack-dev` would resolve to the real development data dir and delete it.
  *
- * The rule itself is `_pathSegmentProblem`: a pack's data directory name needs the same one, and the copy
- * that governed it was missing the filesystem's reserved names.
+ * The rule itself is `_pathSegmentProblem`, which a pack's data directory name is held to as well.
  *
  * Built-in profile names are reserved. Creating a custom profile with the same name would make
  * storage lookup ambiguous; APP_ENVS defines those names once.
@@ -56,12 +55,9 @@ export const profileNameProblem = (name: string): string | undefined => {
  * `profileNameProblem` has the worked example — and nothing removes a directory this did not return.
  *
  * **The edit that makes it fire is a weakening of the name rule**, which is what to mutate to watch it:
- * drop the `_pathSegmentProblem` call, and `../../apack` arrives here. That is also how the check was
- * found to be unable to fire *at all*: it compared `path.resolve(root, name)` with
- * `path.join(root, name)`, and both normalise `..` the same way, so the two sides agreed on every input —
- * `../../apack` resolved to the real production data dir and was returned. Two expressions that cannot
- * disagree are what redundancy looks like rather than what protection looks like. `path.dirname` is the
- * claim the comment was always making: one level under the root, and nowhere else.
+ * drop the `_pathSegmentProblem` call, and `../../apack` arrives here. What it asks is `path.dirname`: one level
+ * under the root, and nowhere else. Comparing `path.resolve(root, name)` with `path.join(root, name)` would ask
+ * nothing, since both normalise `..` the same way and agree on every name.
  */
 export function profileDir(dirs: CliDirs, name: string): string {
   const problem = profileNameProblem(name);

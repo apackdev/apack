@@ -48,6 +48,24 @@ it('shows the side panel for a surface that has something in it, as wide as it w
   expect(width()).toBe(500);
 });
 
+it('opens a chat that is shut to half of the window, and leaves one that has room', () => {
+  const canvas = () => context().panelSizes.canvasHeight;
+  const give = (size: number) => app.send({ type: 'RESIZE_PANEL', panel: 'canvas', size });
+  give(80);
+  app.send({ type: 'SHOW_CHAT' });
+  expect(canvas()).toBe(80);
+
+  give(95);
+  app.send({ type: 'SHOW_CHAT' });
+  expect(canvas()).toBe(50);
+
+  // One that had all of the window leaves both of them room, whatever it was opened from
+  give(95);
+  app.send({ type: 'MAXIMIZE_CHAT' });
+  app.send({ type: 'RESTORE_CHAT' });
+  expect(canvas()).toBe(50);
+});
+
 it('stays where it is when the surface last open is not one it has', () => {
   connect({ lastActiveSurface: 'memo-pack/memos' });
 

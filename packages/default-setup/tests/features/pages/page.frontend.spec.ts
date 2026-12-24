@@ -692,6 +692,15 @@ describe('the tags', () => {
     click(document.querySelector('[role="group"][aria-label="Color of later"] button')!);
     await expect.poll(() => settingsOf('pages').get().tags.at(-1)).toEqual({ name: 'later', color: expect.stringMatching(/^#/) });
   });
+
+  it('are said to be on no page once the one that had the tag looked for is in the trash', async () => {
+    const { run } = await openWindow();
+    const plans = await answered(run.add({ page: { title: 'Plans', tags: ['garden'] } }));
+    click(await settles(() => byRole('button', 'Tags')));
+    click(await settles(() => buttonOf('garden')));
+    await answered(run.trash({ ids: [plans] }));
+    await expect.poll(() => document.querySelector('nav')!.textContent).toContain('No page is tagged “garden”');
+  });
 });
 
 describe('the search over the tree', () => {

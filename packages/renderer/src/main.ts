@@ -44,7 +44,7 @@ runWindowStorageMigrations(localStorage, __APP_VERSION__);
 // among them — is loaded by the shell once the bus says which packs are running, through one path.
 fePacks.registerPackFE({ kind: 'native', declaration: hostDeclaration }, hostFrontend);
 
-// The SDK's frontend code (lookups, navigation, sends, the secrets client) reaches this window's app from here on:
+// The SDK's frontend code (lookups, navigation, sends) reaches this window's app from here on:
 // bound before the application actor is created, since creating it builds its surfaces' state, and before any
 // external pack frontend loads
 // Read by the binding above before it is assigned below, so `const` would not compile: a const needs its

@@ -52,6 +52,7 @@ export async function openThreads(component: Component, props: Record<string, un
   await settle();
   return {
     prompts,
+    /** The window's own state, by which it is laid out */
     shell,
     /** Says something to the threads of this window, as a part of it that isn't drawn here does */
     send,

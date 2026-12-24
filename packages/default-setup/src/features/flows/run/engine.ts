@@ -14,7 +14,7 @@ export interface FlowEngine {
    * turned off is let go, and its run goes on; the runs of one that is gone end
    */
   setFlows(flows: readonly KnownFlow[]): void;
-  /** Something happened: starts every flow that waits for it, or only `flow` */
+  /** Something happened: starts every flow that waits for it, or only `flow`, but nothing whose own run made it happen */
   emit(event: FlowEvent, flow?: string): void;
   /** Runs a flow as if something had happened, on or off, and answers the id of the run */
   runNow(flow: RunnableFlow, trigger: FlowTrigger, payload: unknown): string;
@@ -52,13 +52,24 @@ interface KnownFlow extends RunnableFlow {
 /** How many events one trigger has waiting, or going on at once. A flow slower than what starts it would fill the memory */
 const MOST = 100;
 
-/** How many runs may lead to each other by the events they send: two flows that start each other would never end */
-const LONGEST_CHAIN = 100;
+/**
+ * How many runs of the same trigger may follow from each other. What a run does while it goes on starts none: a flow that
+ * adds a page whenever one is created adds one, and two flows that start each other run once each. What comes of a run that
+ * is over can't be judged like that. It may be a call that nobody waited for, which would go round for ever, or the word of
+ * a program that the run was the first to need, such as an agent's server, which works for the user from then on
+ */
+const MOST_IN_A_ROW = 10;
 
-/** The flows whose runs led to the one that is going on, and it last, for as long as the code of its steps runs */
-const chainOf = new AsyncLocalStorage<readonly string[]>();
+/** What the code of a run's steps belongs to, for as long as any of it runs */
+interface Lineage {
+  /** The triggers whose runs led to this one, by their keys, and its own last */
+  readonly chain: readonly string[];
+  isOver: boolean;
+}
 
-/** An event, and the runs that led to it */
+const inLineage = new AsyncLocalStorage<Lineage>();
+
+/** An event, and the triggers whose runs led to it */
 interface Fired {
   event: FlowEvent;
   chain: readonly string[];
@@ -108,7 +119,8 @@ export function createFlowEngine({ tools, clock = realClock, warn = () => {}, fa
   /** Starts a run. `ended` answers why it failed, if it did */
   function start(flow: RunnableFlow, trigger: FlowTrigger, { event, chain }: Fired): { id: string; ended: Promise<string | undefined> } {
     const stop = new AbortController();
-    const { id, ended } = apart(() => chainOf.run([...chain, flow.label], () => startRun(flow, trigger, event, runTools, stop.signal)));
+    const lineage: Lineage = { chain: [...chain, keyOf(flow.id, trigger.id)], isOver: false };
+    const { id, ended } = apart(() => inLineage.run(lineage, () => startRun(flow, trigger, event, runTools, stop.signal)));
     const settled = ended
       .then(
         () => undefined,
@@ -118,7 +130,10 @@ export function createFlowEngine({ tools, clock = realClock, warn = () => {}, fa
           return errorMessage(error);
         },
       )
-      .finally(() => runs.delete(id));
+      .finally(() => {
+        lineage.isOver = true;
+        runs.delete(id);
+      });
     runs.set(id, { flowId: flow.id, stop, ended: settled });
     return { id, ended: settled };
   }
@@ -183,16 +198,20 @@ export function createFlowEngine({ tools, clock = realClock, warn = () => {}, fa
     },
     emit(event, only) {
       if (isClosed) return;
-      const chain = chainOf.getStore() ?? [];
-      if (chain.length >= LONGEST_CHAIN) {
-        const inChain = [...new Set(chain)].join(', ');
-        warn(`Flows started each other ${LONGEST_CHAIN} times over, and "${event.name}" starts no more: ${inChain}`, { event: event.name });
-        return;
-      }
+      const { chain, isOver } = inLineage.getStore() ?? { chain: [], isOver: false };
+      const most = isOver ? MOST_IN_A_ROW : 1;
       for (const flow of flows.values()) {
         if (!flow.enabled || (only !== undefined && flow.id !== only)) continue;
         for (const trigger of flow.triggers) {
-          if ('event' in trigger.on && trigger.on.event === event.name) fire(flow, trigger, { event, chain });
+          if (!('event' in trigger.on) || trigger.on.event !== event.name) continue;
+          const key = keyOf(flow.id, trigger.id);
+          if (chain.filter((own) => own === key).length < most) fire(flow, trigger, { event, chain });
+          else {
+            warn(`"${flow.label}" doesn't start again on "${event.name}", which its own run led to`, {
+              flowId: flow.id,
+              event: event.name,
+            });
+          }
         }
       }
     },

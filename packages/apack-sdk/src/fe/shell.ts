@@ -22,6 +22,9 @@ export interface ShellPanelSizes {
   chatMaximized?: boolean;
 }
 
+/** Whether the chat is shut: from this share of the main area on, the canvas leaves it nothing but its own bar */
+export const isChatShut = ({ canvasHeight, chatMaximized }: ShellPanelSizes): boolean => !chatMaximized && canvasHeight >= 93;
+
 /** The shell's state frontend code may read */
 export interface HostShellState {
   /** Every registered surface ref, in the order the tabs show them */
@@ -49,8 +52,8 @@ export type HostShellEvent =
    * surface the user has open doesn't change: a send is not a navigation. `by` is who sent it, as in a `Message`.
    */
   | { type: 'SEND_TO_SURFACE'; surface: string; events: SurfaceEvent[]; by?: string }
-  | { type: 'RESIZE_PANEL'; panel: 'canvas' | 'inspection'; size: number }
   | { type: 'RESTORE_CHAT' }
+  | { type: 'SHOW_CHAT' }
   | { type: 'SET_SURFACE_VISIBILITY'; surface: string; visible: boolean }
   | { type: 'CLOSE_DEV_LETTER' }
   | { type: 'PAUSE_SHORTCUTS' }
@@ -68,8 +71,8 @@ export interface Shell extends ShellPrompts {
   isOnboarding: Readonly<Ref<boolean>>;
   /** Shows the canvas again when the chat is maximized */
   restoreChat(): void;
-  /** Sets the canvas's share of the main area's height, in percent (kept within 20–95) */
-  resizeCanvas(size: number): void;
+  /** Gives the chat its room again when it is shut */
+  showChat(): void;
   /** Shows or hides the tab of the surface at `ref`, in every window */
   setSurfaceVisible(ref: string, visible: boolean): void;
   /** Has the window's shortcuts do nothing while one is being recorded, and work again after */
@@ -161,7 +164,7 @@ export function useShell(): Shell {
     panelSizes: shallowReadonly(refs.panelSizes),
     isOnboarding: shallowReadonly(refs.isOnboarding),
     restoreChat: () => send({ type: 'RESTORE_CHAT' }),
-    resizeCanvas: (size) => send({ type: 'RESIZE_PANEL', panel: 'canvas', size }),
+    showChat: () => send({ type: 'SHOW_CHAT' }),
     setSurfaceVisible: (ref, visible) => send({ type: 'SET_SURFACE_VISIBILITY', surface: ref, visible }),
     pauseShortcuts: () => send({ type: 'PAUSE_SHORTCUTS' }),
     resumeShortcuts: () => send({ type: 'RESUME_SHORTCUTS' }),

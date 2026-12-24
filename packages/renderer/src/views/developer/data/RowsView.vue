@@ -135,7 +135,11 @@ const nothing = computed(() => {
   const { type, filter: asked, isInTrash } = props.place;
   if (rows.data === undefined || (rows.data && rows.data.total > 0)) return undefined;
   if (rows.data === null) return { title: `No type named ${type}`, text: 'The pack that declares it may be turned off or removed.' };
-  if (asked) return { title: 'No matching rows', text: 'Every word has to be somewhere in the row. To search one field, type field:word.' };
+  if (asked)
+    return {
+      title: `Nothing matches “${asked.trim()}”`,
+      text: 'Every word has to be somewhere in the row. To search one field, type field:word.',
+    };
   return { title: isInTrash ? 'No rows in the trash' : 'No rows yet' };
 });
 

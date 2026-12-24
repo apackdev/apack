@@ -16,7 +16,7 @@ import { getAppEnvironment } from '../app-environment.ts';
  * Why `url` isn't a link to open in the user's browser, or undefined when it is.
  *
  * The scheme and credential rules are shared with the in-app tab (`webUrlProblem`), because the same
- * untrusted text reaches both doors and a rule written twice is a rule one door loses (S4). What is this
+ * untrusted text reaches both doors and a rule written twice is a rule one door loses. What is this
  * door's alone is the help host, which addresses an article inside the app and not a site.
  */
 export function externalUrlProblem(url: string): string | undefined {

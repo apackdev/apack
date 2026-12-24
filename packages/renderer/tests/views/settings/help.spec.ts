@@ -74,6 +74,15 @@ it('finds a guide by a word in it, and has it found again on the way back', asyn
   expect(offered()).toEqual(['First Pack', 'How do I sign in?']);
 });
 
+it('says what it found nothing of', async () => {
+  const search = byRole('searchbox', 'Search help') as HTMLInputElement;
+  search.value = 'zeppelin';
+  search.dispatchEvent(new Event('input', { bubbles: true }));
+  await settle();
+  expect(offered()).toEqual([]);
+  expect(reader().textContent).toContain('Nothing matches “zeppelin”');
+});
+
 it('has the guides of one feature when they are asked for', async () => {
   openHelp({ packId: 'second', featureId: 'notes' });
   await settle();

@@ -104,10 +104,9 @@ describe('the help text', () => {
 /**
  * What a scaffolder says about a config it kept.
  *
- * Both files are write-if-absent, which is right — one holds a pack's own verbs and the other is a call
- * to a helper that owns every setting — but it means one written before the helper existed is never
- * updated and nothing notices. That was the finding: "never regenerated and nothing owns it". Reporting
- * is what makes the delegation reachable for a pack that already has a config.
+ * Both files are written only where they are absent, since one holds a pack's own verbs and the other is a call to a
+ * helper that owns every setting. So a config that doesn't call the helper stays as it is, and the report is what tells
+ * its author.
  */
 describe('a config that has stopped delegating', () => {
   const writeConfig = (name: string, body: string) => {

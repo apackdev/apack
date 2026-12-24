@@ -93,10 +93,9 @@ describe('ephemeral profiles', () => {
 });
 
 /**
- * What may be removed is a profile, and the guard is phrased that way rather than as "inside the
- * root" — a containment rule admits a container for every level it does not enumerate, and this one
- * admitted two in turn: the root, which holds every profile, and `.ephemeral`, which holds every
- * throwaway one. Neither had a caller; each was one future caller away from deleting everything.
+ * What may be removed is a profile, and the guard is phrased that way rather than as "inside the root": a
+ * containment rule admits a container for every level it does not enumerate, and there are two, the root, which
+ * holds every profile, and `.ephemeral`, which holds every throwaway one.
  */
 describe('what removing accepts', () => {
   it('takes a named profile and an ephemeral one, which is what every caller passes', () => {
@@ -258,16 +257,16 @@ describe('the flags', () => {
     expect(() => parseProfileFlags(['--profile'])).toThrow(/needs a name/);
   });
 
-  // The default has to stay the shared dev dir: `dev` with no flag must behave exactly as it did
+  // With no flag `dev` uses the shared development data, so there is no profile to resolve
   it('resolve nothing for the shared default', () => {
     expect(profileFor({ kind: 'shared' }, dirs)).toBeUndefined();
   });
 
   /**
-   * `--fresh --rm` removes what `--fresh` keeps, which is the one behavioural claim in this rename. The
-   * two land in different places on disk and that is what decides it: `.ephemeral/` is where a run's own
-   * teardown looks, and `ephemeral` on the result is what tells it to. A `--fresh` that minted into
-   * `.ephemeral` would be removed by the run that made it, having promised a name to come back to.
+   * `--fresh --rm` removes what `--fresh` keeps. The two land in different places on disk and that is what
+   * decides it: `.ephemeral/` is where a run's own teardown looks, and `ephemeral` on the result is what tells
+   * it to. A `--fresh` that minted into `.ephemeral` would be removed by the run that made it, having promised a
+   * name to come back to.
    */
   it('mint a kept profile and a removed one in different places', () => {
     const kept = profileFor({ kind: 'fresh', rm: false }, dirs)!;
@@ -287,13 +286,12 @@ describe('the flags', () => {
 });
 
 /**
- * The app outlives the `apack pack dev` that started it, so the run's pid is not enough to call a directory
- * abandoned. Found by killing a run, reclaiming what looked like its leak, and watching the app that was
- * still going rebuild the directory underneath — the removal had only corrupted what was in it.
+ * The app can outlive the `apack pack dev` that started it, so the run's pid is not enough to call a directory
+ * abandoned: an app whose directory is removed goes on running and writes it back, corrupted.
  */
 describe('a profile an app still has open', () => {
-  // Where the API actually publishes it, asked of the same resolver the app uses — a literal path here is a
-  // second guess, and the one time it disagreed with the app this assertion still passed
+  // Where the API publishes it, asked of the resolver that the app uses: a literal path here is a second guess, and
+  // these cases would pass with one that disagrees with the app
   const publishApi = (dir: string, pid: number) => {
     const { appDir } = resolveAppEnvironment({ env: 'development', userDataDir: dir });
     fs.mkdirSync(appDir, { recursive: true });
@@ -320,11 +318,8 @@ describe('a profile an app still has open', () => {
 /**
  * **The dir a question waits on is the dir the spawn it starts opens.**
  *
- * This is the case the defect it was written for had no home for. `drive`'s one-shot path answered "which
- * data dir" in two places — one resolving a *place*, one building the *flags* for the spawned `dev` — and
- * they disagreed about `--fresh`: the first said the development dir, the second passed `--fresh`, and
- * `dev` minted a dir of its own. So the question either attached to whatever was on the development dir,
- * ignoring the flag, or waited two minutes for a session at a path nothing would write.
+ * `askTarget` answers both: the dir to ask, and the flags for the `dev` it starts. If they disagreed, the question
+ * would attach to whatever is on another dir, or wait for a session at a path nothing writes.
  *
  * It is a round trip rather than two assertions, which is what makes it hold: `spawnArgs` go back through
  * the parser the spawned `dev` uses, through the `profileFor` it calls, to the dir it would resolve. Any
@@ -395,8 +390,8 @@ describe('--rm on a name', () => {
   /**
    * **The dir existing is not the same question as the profile existing**, and `--rm` turns on the answer.
    * `drive`'s spawn opens its log inside the data dir before `dev` starts, so by the time `dev` opens the
-   * profile the directory is there — and an existing-dir test refused `--rm` for a dir the run was in the
-   * middle of creating. Found by running it, after the specs passed.
+   * profile the directory is there, and a test for the directory would refuse `--rm` for one the run is in the
+   * middle of creating.
    */
   it('is honoured for a dir a caller made but never recorded', () => {
     fs.mkdirSync(profileDir(dirs, 'probe'), { recursive: true });

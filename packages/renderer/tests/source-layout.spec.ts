@@ -5,8 +5,7 @@
 // looked for in the same place in the other.
 //
 // A folder named for a layer rather than a job — core, shared, lib, utils, common, helpers — takes whatever nobody
-// placed, which is how `core/` came to hold the client, the binding, the toast, the types and the layout components
-// at once. This says a new file belongs to one of the five jobs, so where it goes is a question with an answer.
+// placed. This says a new file belongs to one of the five jobs, so where it goes is a question with an answer.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';

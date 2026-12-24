@@ -83,12 +83,7 @@ describe('on the bound bus', () => {
     expect(printed).toHaveBeenCalledTimes(1);
   });
 
-  /**
-   * The case that used to throw from inside the logger.
-   *
-   * `JSON.stringify` refuses a BigInt and the meta pass had no branch for one, so logging a query row threw —
-   * on data this app's own database returns, which is the reason the socket has an encoder for them at all.
-   */
+  /** `JSON.stringify` refuses a BigInt, and what is logged may hold one, so the log's copy of it writes its digits */
   it('logs a BigInt as its digits rather than throwing', () => {
     vi.spyOn(console, 'info').mockImplementation(() => {});
 

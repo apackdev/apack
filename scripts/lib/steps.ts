@@ -23,6 +23,7 @@ interface Manifest {
   readonly dependencies?: Readonly<Record<string, string>>;
   readonly devDependencies?: Readonly<Record<string, string>>;
   readonly peerDependencies?: Readonly<Record<string, string>>;
+  readonly optionalDependencies?: Readonly<Record<string, string>>;
 }
 
 /** The directories in `dir` that hold a package, by name */
@@ -44,13 +45,15 @@ const MANIFESTS = [...WORKSPACES.keys()].map((dir) => `packages/${dir}/package.j
 const PACK = 'default-setup';
 
 /** What Electron's main process starts from its place on disk, and imports nothing of */
-export const STARTED_FROM_DISK = ['@app/server', '@app/renderer', '@apackdev/cli'];
+const STARTED_FROM_DISK = ['@app/server', '@app/renderer', '@apackdev/cli'];
 
 /** The packages a workspace's manifest names, but for what it only starts. As it is published, less what only its specs import */
-export const namesOf = ({ name, dependencies, devDependencies, peerDependencies }: Manifest, published = false): string[] =>
-  Object.keys({ ...dependencies, ...peerDependencies, ...(published ? {} : devDependencies) }).filter(
+export function namesOf(manifest: Manifest, published = false): string[] {
+  const { name, dependencies, devDependencies, peerDependencies, optionalDependencies } = manifest;
+  return Object.keys({ ...dependencies, ...peerDependencies, ...optionalDependencies, ...(published ? {} : devDependencies) }).filter(
     (dependency) => name !== '@app/main' || !STARTED_FROM_DISK.includes(dependency),
   );
+}
 
 /** The workspaces `dir` imports, and what they import in turn. The pack imports builds, which have that in them */
 function importedBy(dir: string, published = false, seen = new Set([dir])): string[] {

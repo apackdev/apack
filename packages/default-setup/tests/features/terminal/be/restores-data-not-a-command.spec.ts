@@ -1,13 +1,9 @@
-// A restored terminal's shell and directory are data, not instructions — which is S3.
+// A restored terminal's shell and directory are data, not instructions.
 //
-// `restoreTerminals` defaults to true, so the restore path runs at every boot, and it spawned the `shell`
-// the row held with the `cwd` the row held. A Terminal row is writable: a transaction on the Developer page
-// writes one, `apack db exec` writes one, and restoring a backup replaces the whole store
-// with no row-level validation. "Import a backup someone sent you" is enough to make a stored string the
-// executable your terminal starts at the next launch.
-//
-// The ordering the review names is why this case can exist at all: the check it goes through had to stop
-// being inert first (F13), because an allow-list whose remedy is the value it just refused changes nothing.
+// `restoreTerminals` defaults to true, so the restore path runs at every boot, and a Terminal row is writable: a
+// transaction on the Developer page writes one, `apack db exec` writes one, and restoring a backup replaces the whole
+// store with no row-level validation. So "import a backup someone sent you" would be enough to make a stored string the
+// executable your terminal starts at the next launch, if the row's `shell` were started as it stands.
 import { describe, expect, it } from 'vitest';
 import { resetTestData, startApp } from '@apackdev/testing/harness';
 import { recordingBroker } from './_support/recording-broker.ts';

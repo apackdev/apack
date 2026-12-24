@@ -13,10 +13,8 @@ import { settles } from '@apackdev/sdk/testing/waiting';
 import { holdBrokerSessions, startBroker, type Broker } from '../../src/broker/client.ts';
 import { findBrokerBinary } from '../../src/services/terminal.ts';
 
-// **Asked for the same way the app asks**, which is what makes this run where the app would: the
-// `apack-terminal` package's binary, wherever it was staged. It named a path into the checkout's
-// `target/debug` before, which exists on no CI runner, so every case here was skipped on every CI run — a
-// suite that reported nothing because it had looked at nothing.
+// **Asked for the same way the app asks**, which is what makes this run where the app would: the binary of the
+// platform package that `npm ci` installed, or the build that `APACK_TERMINAL_BINARY` names.
 //
 // Empty rather than absent so the cases below need no assertion: the describe they are in does not run.
 const BINARY = findBrokerBinary() ?? '';

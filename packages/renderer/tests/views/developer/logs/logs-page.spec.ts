@@ -191,10 +191,12 @@ describe('without lines', () => {
     held = [line('4', { at: Date.now() + 1_000 }), ...held];
     await look('nothing like it');
     await choose('radio', 'Warnings 0');
-    expect(text()).toContain('No matching lines');
+    expect(text()).toContain('Nothing matches “nothing like it”');
     await choose('button', 'Show all lines');
     expect(messages()).toHaveLength(4);
     expect((byRole('searchbox', 'Search the log') as HTMLInputElement).value).toBe('');
+    await choose('radio', 'Warnings 0');
+    expect(text()).toContain('No matching lines');
   });
 
   it('says that all of them are left out', async () => {

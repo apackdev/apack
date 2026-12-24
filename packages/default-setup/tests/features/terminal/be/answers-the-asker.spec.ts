@@ -12,13 +12,11 @@ import type { TerminalInfo } from '#features/terminal/be/types.ts';
 import { services } from '@apackdev/sdk/services';
 
 /**
- * **The host's terminal service is what gets mocked, and that is the only thing that works here.**
- *
- * This file used to `vi.mock('#features/terminal/be/sessions.ts')`, which never applied: `tests/setup.ts`
- * is a setup file and imports `pack.ts`, so the pack's modules are in the graph before a test file's
- * mock registers. The mock was inert and this spec spawned a real pty on every run, passing either way.
- * `mockService` overlays the host service the pack reaches through `services`, which is a seam a test can
- * actually take.
+ * **The host's terminal service is what gets mocked, and that is the only thing that works here.** `tests/setup.ts`
+ * is a setup file and imports `pack.ts`, so the pack's modules are in the graph before a test file's `vi.mock`
+ * registers: one of `#features/terminal/be/sessions.ts` would do nothing, and this spec would start a real shell on
+ * every run and pass either way. `mockService` overlays the host service the pack reaches through `services`, which is
+ * a seam a test can take.
  */
 let broker: ReturnType<typeof recordingBroker>;
 
@@ -38,7 +36,7 @@ describe('creating a terminal', () => {
     const opened = await answered<TerminalInfo>(app.ask('terminal', 'CREATE', { title: 'one' }, { client: WINDOW }));
     await app.settle();
 
-    // The mock is live, which the inert `vi.mock` it replaced never was: a real session would have spawned
+    // The mock is live: with a real session this list would be empty
     expect(
       broker.opened.map(({ options }) => options),
       'the pack asked the host for a session',

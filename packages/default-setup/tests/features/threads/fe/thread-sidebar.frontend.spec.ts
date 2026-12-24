@@ -134,7 +134,7 @@ describe('the search beside the chat', () => {
     expect(onOpen).toHaveBeenLastCalledWith({ type: 'OPEN_MESSAGE', threadId: notes, messageId: said });
 
     await writeIn(box(), 'deployed nowhere');
-    await settles(() => expect(document.body.textContent).toContain('Nothing matches'));
+    await settles(() => expect(document.body.textContent).toContain('Nothing matches “deployed nowhere”'));
     button('Clear search').click();
     await lists(['Today']);
   });

@@ -43,7 +43,7 @@
       :title="after === undefined ? 'No log lines yet' : 'No new log lines'"
       text="New lines appear here as they are logged."
     />
-    <EmptyState v-else-if="lines.length === 0" class="flex-1" :title="isLookingFor ? 'No matching lines' : 'All lines are hidden'">
+    <EmptyState v-else-if="lines.length === 0" class="flex-1" :title="nothing">
       <Button v-if="isLookingFor" @click="showEvery">Show all lines</Button>
       <Button v-else @click="hidden = []">Show all sources</Button>
     </EmptyState>
@@ -175,6 +175,11 @@ const levels = computed(() => {
 });
 
 const isLookingFor = computed(() => lookedFor.value.trim() !== '' || level.value !== 'all' || after.value !== undefined);
+/** Why there is no line, where there are some that aren't shown */
+const nothing = computed(() => {
+  if (lookedFor.value.trim()) return `Nothing matches “${lookedFor.value.trim()}”`;
+  return isLookingFor.value ? 'No matching lines' : 'All lines are hidden';
+});
 function showEvery() {
   text.value = lookedFor.value = '';
   level.value = 'all';

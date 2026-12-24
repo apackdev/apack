@@ -173,7 +173,7 @@ describe('which rows are shown', () => {
     expect(text()).toContain('No rows yet');
     props.place = { type: 'Thread', filter: 'hello' };
     await settle();
-    expect(text()).toContain('No matching rows');
+    expect(text()).toContain('Nothing matches “hello”');
     props.place = { type: 'Thread', isInTrash: true };
     await settle();
     expect(text()).toContain('No rows in the trash');

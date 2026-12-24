@@ -14,7 +14,7 @@
   <EmptyState
     v-else
     :icon="SearchX"
-    :title="`No commands match “${query.trim()}”`"
+    :title="`Nothing matches “${query.trim()}”`"
     :text="`Try fewer words, or search by keys, such as ${formatShortcut('cmd+k')}.`"
   />
 </template>

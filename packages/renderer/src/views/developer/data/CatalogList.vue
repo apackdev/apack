@@ -19,7 +19,7 @@
             {{ formatCount(countOf(node)!) }}
           </span>
         </template>
-        <template #empty><p class="px-2 py-4 text-center text-sm text-fg-subtle">No matches</p></template>
+        <template #empty><p class="px-2 py-4 text-center text-sm text-fg-subtle">Nothing matches “{{ query.trim() }}”</p></template>
       </Tree>
     </div>
   </div>
