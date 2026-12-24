@@ -4,7 +4,7 @@ import '../setup.ts';
 import { pageSurface } from '@apackdev/sdk/fe';
 import { resolveName } from '@apackdev/sdk/ids';
 import { byRole, fakePrompts, mount, settle } from '@apackdev/sdk/testing/fe';
-import { startApp, startShell } from '@apackdev/testing/harness';
+import { startApp, startShell } from '@apackdev/tools/testing/harness';
 import { vi } from 'vitest';
 import { shallowRef, type Component } from 'vue';
 

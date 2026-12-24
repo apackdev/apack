@@ -104,10 +104,9 @@ const MAY_NAME: Record<string, readonly string[]> = {
   '@apackdev/ui': ['@apackdev/sdk'],
   '@apackdev/pack-build': ['@apackdev/sdk', '@apackdev/host'],
   '@apackdev/host': ['@apackdev/sdk'],
-  '@apackdev/testing': ['@apackdev/sdk', '@apackdev/pack-build', '@apackdev/host'],
-  '@apackdev/tools': ['@apackdev/sdk', '@apackdev/pack-build', '@apackdev/host', '@apackdev/testing', '@apackdev/ui'],
+  '@apackdev/tools': ['@apackdev/sdk', '@apackdev/pack-build', '@apackdev/host', '@apackdev/ui'],
   // The published packages, as any pack
-  '@app/default-setup': ['@apackdev/sdk', '@apackdev/ui', '@apackdev/testing'],
+  '@app/default-setup': ['@apackdev/sdk', '@apackdev/ui', '@apackdev/tools'],
   '@app/server': ['@apackdev/sdk', '@apackdev/host'],
   '@app/renderer': ['@apackdev/sdk', '@apackdev/ui', '@apackdev/host'],
   '@app/preload': ['@apackdev/sdk', '@app/internal-electron-versions'],

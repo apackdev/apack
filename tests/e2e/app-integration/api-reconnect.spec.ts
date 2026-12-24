@@ -1,7 +1,7 @@
 // The window keeps working across an API crash: main restarts the API, and the window's client establishes its bus
 // subscription again, on the same port or on the one main reports the restarted API moved to.
 import type { ElectronApplication, Page } from '@playwright/test';
-import { test, expect } from '@apackdev/testing';
+import { test, expect } from '@apackdev/tools/testing';
 
 const API_SERVICE_NAME = 'apack API Server';
 

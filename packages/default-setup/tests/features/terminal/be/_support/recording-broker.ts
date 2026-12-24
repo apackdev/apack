@@ -7,7 +7,7 @@
 //
 // A case records what it cares about by reading the slice it wants off the returned object; nothing is per-spec
 // except which slice it reads.
-import { mockService } from '@apackdev/testing/harness';
+import { mockService } from '@apackdev/tools/testing/harness';
 import type {
   ProgramStatusRecord,
   TerminalCellSize,

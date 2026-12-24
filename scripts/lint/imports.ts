@@ -23,6 +23,8 @@ export const APART: Readonly<Record<string, readonly string[]>> = {
   // The formats load where Node does not: in a browser and in a worker
   'packages/host/src/pack-format': ['@apackdev/sdk'],
   'packages/apack-pack-build/src': ['@apackdev/sdk', '@apackdev/host/pack-format'],
+  // It binds a runtime to test in, so it reaches the host, and nothing of the command beside it
+  'packages/tools/src/testing': ['@apackdev/sdk', '@apackdev/host', '@apackdev/pack-build'],
 };
 
 /** The specifier of an import of any form, one of a type included */

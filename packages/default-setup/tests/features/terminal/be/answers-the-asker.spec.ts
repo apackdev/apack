@@ -4,7 +4,7 @@
 //
 // The host's terminal service is mocked, so no process is spawned and nothing here is about pty.
 import { describe, expect, it } from 'vitest';
-import { startApp } from '@apackdev/testing/harness';
+import { startApp } from '@apackdev/tools/testing/harness';
 import { recordingBroker } from './_support/recording-broker.ts';
 import { answered } from '../../../_support/asks.ts';
 import { TERMINAL_PALETTES, terminalColors } from '#features/terminal/be/colors.ts';

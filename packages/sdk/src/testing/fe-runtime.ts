@@ -24,12 +24,12 @@ const noFrontends: FePackRegistryView = {
 
 /**
  * The shell a test gets when it passes none. The shell is the host's, which the SDK doesn't carry, so reaching this
- * one says where the real one is: `startShell()` from `@apackdev/testing/harness` binds it
+ * one says where the real one is: `startShell()` from `@apackdev/tools/testing/harness` binds it
  */
 const noStateSystem = new Proxy({} as System, {
   get: (_target, member) => {
     throw new Error(
-      `This test has no frontend state system (it reached for its ${String(member)}): start one with startShell() from @apackdev/testing/harness or pass stateSystem to startFeTestRuntime`,
+      `This test has no frontend state system (it reached for its ${String(member)}): start one with startShell() from @apackdev/tools/testing/harness or pass stateSystem to startFeTestRuntime`,
     );
   },
 });

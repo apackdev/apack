@@ -99,7 +99,6 @@ it('says nothing where each is built from what is there, whatever app its caller
 
 it('names each that a change to what it is made of has left behind', async () => {
   const { code, said } = await check((await editable()).env);
-  expect(said).toContain(`packages/apack-testing: ${EDITED} changed`);
   expect(said).toContain(`packages/tools: ${EDITED} changed`);
   expect(said, 'neither is made of the host').not.toMatch(/packages\/(sdk|ui):/);
   expect(said).toContain('npm run packages:ensure');
@@ -116,14 +115,14 @@ it("keeps a pack's own vitest from testing with a harness that is behind, for as
   write('package.json', JSON.stringify({ name: 'pack', version: '1.0.0', type: 'module' }));
   write(
     'vitest.config.ts',
-    `import { definePackTestConfig } from '@apackdev/testing/vitest';
+    `import { definePackTestConfig } from '@apackdev/tools/testing/vitest';
 export default definePackTestConfig();
 `,
   );
   write(
     'tests/setup.ts',
     `import { definePack } from '@apackdev/sdk/define';
-import { setupPackTests } from '@apackdev/testing/harness';
+import { setupPackTests } from '@apackdev/tools/testing/harness';
 await setupPackTests({ packDir: '.', pack: definePack({ id: 'watched', name: 'Watched', features: {} }) });
 `,
   );

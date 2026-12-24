@@ -8,7 +8,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
-import { resetTestData, startApp } from '@apackdev/testing/harness';
+import { resetTestData, startApp } from '@apackdev/tools/testing/harness';
 import { ownSecrets } from '#generated/settings.ts';
 import { answered, refused } from '../../../_support/asks.ts';
 

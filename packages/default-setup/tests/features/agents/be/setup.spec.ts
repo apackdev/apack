@@ -5,7 +5,7 @@ import * as path from 'node:path';
 import { describe, expect, it, onTestFinished } from 'vitest';
 import type { AppSettings } from '@apackdev/sdk/types';
 import { services } from '@apackdev/sdk/services';
-import { startApp } from '@apackdev/testing/harness';
+import { startApp } from '@apackdev/tools/testing/harness';
 import type { AgentProvider } from '#features/agents/be/provider.ts';
 import { findSession } from '#features/agents/be/repository.ts';
 import type { CheckedAgent, FoundFolder, SetUp, SetUpArgs } from '#features/agents/be/setup.ts';

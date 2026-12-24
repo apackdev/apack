@@ -17,7 +17,7 @@ asserts nothing is exactly right. A throwaway script goes here rather than under
 
 ```ts
 // drive/pages.ts
-import { drive } from '@apackdev/testing';
+import { drive } from '@apackdev/tools/testing';
 
 drive('open Pages and look at it', async ({ app, appPage }) => {
   await app.navigate('default-setup/pages');
@@ -115,5 +115,5 @@ A pack author gets the same thing from `apack pack drive`, which also takes `--p
 app's data between sessions. In a pack everything here but this file and `playwright.config.ts` is
 gitignored.
 
-`playwright.config.ts` is a call to `@apackdev/testing/playwright`'s `defineDriveConfig`, so a setting lives
+`playwright.config.ts` is a call to `@apackdev/tools/testing/playwright`'s `defineDriveConfig`, so a setting lives
 in the package rather than going stale in a copy here.

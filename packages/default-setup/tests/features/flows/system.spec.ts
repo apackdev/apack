@@ -2,7 +2,7 @@
 import { definePack, type AttentionItem, type FlowDocument, type FlowStep, type FlowTrigger } from '@apackdev/sdk/define';
 import { onLog } from '@apackdev/sdk/logger';
 import { settles } from '@apackdev/sdk/testing';
-import { registerPack, startApp, unregisterPack, type TestApp } from '@apackdev/testing/harness';
+import { registerPack, startApp, unregisterPack, type TestApp } from '@apackdev/tools/testing/harness';
 import { beforeEach, describe, expect, it, onTestFinished } from 'vitest';
 import { eventToTry, lastRuns, run, runs } from '#features/flows/run/history.ts';
 import { flows } from '#features/flows/services.ts';

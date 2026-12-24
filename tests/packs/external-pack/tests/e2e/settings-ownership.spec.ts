@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { test, expect } from '@apackdev/testing';
+import { test, expect } from '@apackdev/tools/testing';
 import { acceptedRuntime, frontendAccepted, togglePack } from './_support/pack-frontend.ts';
 import { openSettingsJson } from './_support/settings-json.ts';
 

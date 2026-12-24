@@ -1,6 +1,6 @@
 // Waiting in a test for something to have happened, with no guess at how long that takes. A deadline on the clock fails
 // a healthy test on a busy machine, and what ends a wait for something that never happens is the progress guard around
-// the test (`@apackdev/testing`'s `vitest-progress-guard.ts`), once nothing happens at all.
+// the test (`@apackdev/tools/testing`'s `vitest-progress-guard.ts`), once nothing happens at all.
 //
 // Published through `@apackdev/sdk/testing`. The entry of its own, which names source alone, is for this repository's
 // specs, which take this without the rest.

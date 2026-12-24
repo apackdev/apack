@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { startApp } from '@apackdev/testing/harness';
+import { startApp } from '@apackdev/tools/testing/harness';
 
 it('says that it is ready', async () => {
   const app = await startApp();

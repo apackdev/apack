@@ -8,7 +8,7 @@
 //
 // **Which window the attach path picks is not asserted here**, and cannot usefully be: `pages()[0]` is the
 // right one in this app today, so this spec passes with the predicate replaced by "take the first" —
-// measured, by doing that. The choice among targets is held by `apack-testing`'s `cdp-page.spec.ts`
+// measured, by doing that. The choice among targets is held by `@apackdev/tools/testing`'s `cdp-page.spec.ts`
 // against a fake that presents several on purpose.
 //
 // **It launches its own app rather than using the fixture, and must.** A fixture-launched app resolves the `test`
@@ -18,7 +18,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { createAppDriver, attachToApp, launchApp, waitForAppReady, type AttachedApp, type LaunchedApp } from '@apackdev/testing';
+import { createAppDriver, attachToApp, launchApp, waitForAppReady, type AttachedApp, type LaunchedApp } from '@apackdev/tools/testing';
 
 /**
  * The port Chromium picked, read here rather than imported.

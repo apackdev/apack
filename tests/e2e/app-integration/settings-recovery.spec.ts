@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test, expect } from '@playwright/test';
-import { launchApp, waitForAppReady, type LaunchedApp } from '@apackdev/testing';
+import { launchApp, waitForAppReady, type LaunchedApp } from '@apackdev/tools/testing';
 import { readSettingsOverrides } from '@apackdev/host/database';
 import { installPackFromLocal } from '@apackdev/host/packs';
 import { resolveAppEnvironment } from '@apackdev/sdk/env';

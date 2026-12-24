@@ -1,4 +1,4 @@
-// The progress guard (`@apackdev/testing`'s `vitest-progress-guard.ts`) over a real vitest run: what it fails and
+// The progress guard (`@apackdev/tools/testing`'s `vitest-progress-guard.ts`) over a real vitest run: what it fails and
 // what it leaves alone, read from vitest's own JSON report. The configuration of every suite here (`hostSuite`) turns
 // vitest's clock off and loads it, so this is the whole of what bounds a test.
 //

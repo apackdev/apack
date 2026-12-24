@@ -104,20 +104,20 @@ export function takeSystemErrors(): SystemErrorEvent[] {
 }
 
 const unmockedInference = () =>
-  Promise.reject(new Error('No models in unit tests: mock inference with mockInference(reply) from @apackdev/testing/harness'));
+  Promise.reject(new Error('No models in unit tests: mock inference with mockInference(reply) from @apackdev/tools/testing/harness'));
 
 const UNMOCKED_TERMINAL =
-  "No terminal sessions in unit tests: they are the broker's processes. Mock it with mockService('terminal', { ... }) from @apackdev/testing/harness";
+  "No terminal sessions in unit tests: they are the broker's processes. Mock it with mockService('terminal', { ... }) from @apackdev/tools/testing/harness";
 const unmockedTerminal = () => Promise.reject(new Error(UNMOCKED_TERMINAL));
 
 /**
- * The app's settings need the host's store, which the SDK doesn't have: `@apackdev/testing/harness` supplies the real
+ * The app's settings need the host's store, which the SDK doesn't have: `@apackdev/tools/testing/harness` supplies the real
  * one (it inlines @apackdev/host), so a test running on the SDK's runtime alone says so rather than reading a fake
  * document that behaves almost like the app's.
  */
 const unmockedSettings = () => {
   throw new Error(
-    "The app's settings aren't available on the SDK's test runtime: run the test on @apackdev/testing/harness, which "
+    "The app's settings aren't available on the SDK's test runtime: run the test on @apackdev/tools/testing/harness, which "
       + "binds the host's settings store; the harness exposes getTestSettings() for test setup",
   );
 };

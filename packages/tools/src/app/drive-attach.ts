@@ -1,18 +1,17 @@
 /**
  * Answering a question from the app something else is holding: read its session, attach, ask, let go.
  *
- * **`@apackdev/testing` is resolved at runtime, never imported.** It is a devDependency of this package, so a
- * static import would make `bundle-package.ts` refuse the bundle outright, and a real dependency would put
- * the whole Playwright harness in every install of someone who only runs `apack pack build`. The CLI already
- * reaches it this way for the Playwright binary (`resolvePlaywrightCli`), from the pack's own
- * `node_modules` — so a pack drives with the harness it tests with, rather than one this CLI carried.
+ * **The harness is looked up at run time, never imported.** It loads Playwright, which only a pack that tests or
+ * drives the app installs, so a static import would fail every command of one that is only built. And it is the
+ * pack's own that is found, as its Playwright is (`resolvePlaywrightCli`): a pack drives with the harness it tests
+ * with, rather than one this CLI carries.
  */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
-import type { AttachedSession, AttachedSessionOptions } from '@apackdev/testing';
+import type { AttachedSession, AttachedSessionOptions } from '../testing/index.ts';
 import { readSession, touchSession, waitForSession, STARTED_BY_ENV, type DevSession } from '@apackdev/host/dev-session';
 import { processWork } from '@apackdev/sdk/progress';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
@@ -20,13 +19,13 @@ import { holdExclusiveLock, readLock, type ExclusiveLock } from '@apackdev/host/
 import { dataDirInUse } from './profiles';
 import { sourceTarget } from './pack-host';
 
-/** Just the part of `@apackdev/testing` this needs, so a wrong resolve fails on the name rather than later. */
+/** Just the part of the harness this needs, so a wrong resolve fails on the name rather than later. */
 interface TestingModule {
   attachedSession: (options: AttachedSessionOptions) => Promise<AttachedSession>;
 }
 
 /**
- * The pack's own `@apackdev/testing`, as a module.
+ * The pack's own harness, as a module.
  *
  * The install hint rather than a module-not-found from inside a bundle: a pack may have dropped its tests and the
  * harness with them, and the fix is one command.
@@ -35,14 +34,14 @@ async function testingModule(from: string): Promise<TestingModule> {
   const require = createRequire(path.join(from, 'package.json'));
   let entry: string;
   try {
-    entry = require.resolve('@apackdev/testing');
+    entry = require.resolve('@apackdev/tools/testing');
   } catch {
-    throw new Error('@apackdev/testing is not installed here. Run: npm i -D @apackdev/testing @playwright/test');
+    throw new Error('@apackdev/tools is not installed here. Run: npm i -D @apackdev/tools @playwright/test');
   }
   const loaded = (await import(pathToFileURL(entry).href)) as Partial<TestingModule>;
   if (typeof loaded.attachedSession !== 'function') {
     throw new Error(
-      `The @apackdev/testing at ${entry} has no \`attachedSession\`, so it is older than this CLI. Update it: npm i -D @apackdev/testing@latest`,
+      `The @apackdev/tools/testing at ${entry} has no \`attachedSession\`, so it is older than this CLI. Update it: npm i -D @apackdev/tools@latest`,
     );
   }
   return loaded as TestingModule;

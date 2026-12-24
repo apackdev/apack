@@ -1,4 +1,4 @@
-import { expect, type AppDriver } from '@apackdev/testing';
+import { expect, type AppDriver } from '@apackdev/tools/testing';
 import type { Page } from '@playwright/test';
 
 interface Position {

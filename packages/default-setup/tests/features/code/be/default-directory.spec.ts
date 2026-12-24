@@ -6,7 +6,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { GitWatcherService } from '@apackdev/git';
-import { getTestSettings, startApp } from '@apackdev/testing/harness';
+import { getTestSettings, startApp } from '@apackdev/tools/testing/harness';
 import { repositoryOf } from '#features/sourceControl/be/repositories.ts';
 
 const dirs: string[] = [];

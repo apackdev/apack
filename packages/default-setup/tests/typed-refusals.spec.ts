@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { startApp, takeSystemErrors } from '@apackdev/testing/harness';
+import { startApp, takeSystemErrors } from '@apackdev/tools/testing/harness';
 
 describe('typed backend answer refusals', () => {
   it('refuses what threads cannot read with kind "invalid"', async () => {

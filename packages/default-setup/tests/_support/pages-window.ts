@@ -4,7 +4,7 @@ import { pageSurface } from '@apackdev/sdk/fe';
 import { resolveName } from '@apackdev/sdk/ids';
 import { fakePrompts } from '@apackdev/sdk/testing';
 import { byRole, mount, press, settle } from '@apackdev/sdk/testing/fe';
-import { startShell } from '@apackdev/testing/harness';
+import { startShell } from '@apackdev/tools/testing/harness';
 import { expect } from 'vitest';
 import type { Component } from 'vue';
 import page from '#features/pages/page.vue';

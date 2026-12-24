@@ -8,7 +8,7 @@
 // and that a shell with no hook to carry one is given none — where the host would otherwise wait for
 // marks that never come.
 import { afterEach, describe, expect, it } from 'vitest';
-import { resetTestData, startApp } from '@apackdev/testing/harness';
+import { resetTestData, startApp } from '@apackdev/tools/testing/harness';
 import { recordingBroker } from './_support/recording-broker.ts';
 import { answered } from '../../../_support/asks.ts';
 import { settingsOf } from '#generated/settings.ts';

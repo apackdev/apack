@@ -4,7 +4,7 @@
 // The real watcher over the real inputs of the built-in pack, which has to be built, with a stand-in for the build, so
 // no compiler runs. Each round edits one package file, which starts a pass, and edits another at a random moment within
 // it. Worth running on a Mac under load, which is where file events are slow. Exit 1 when an edit was lost, 3 when
-// stalled rounds leave the answer partial. It writes two untracked files under apack-testing/src and removes them.
+// stalled rounds leave the answer partial. It writes two untracked files under packages/tools/src/testing and removes them.
 //
 // `--files-only` runs the watcher with no directory watches, so every edit it picks up came through the file watches
 // on known inputs, and any it misses is lost. Each round also reports how long each FSEvents route took to see the
@@ -36,7 +36,7 @@ if (filesOnly && process.platform !== 'darwin')
   throw new Error('--files-only needs macOS: only there does the watcher watch the files themselves');
 
 const pack = path.join(REPO_ROOT, 'packages/default-setup');
-const directory = path.join(REPO_ROOT, 'packages/apack-testing/src');
+const directory = path.join(REPO_ROOT, 'packages/tools/src/testing');
 const probe = path.join(directory, '__soak-probe.ts');
 const driver = path.join(directory, '__soak-driver.ts');
 for (const file of [probe, driver]) {

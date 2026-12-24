@@ -5,7 +5,7 @@ landed without it: a test's app is still bound in module state (`bindHost`, `sta
 value that is opened and let go as one (`startApp` in [`packages/server/src/runtime/index.ts`](../../packages/server/src/runtime/index.ts)),
 and it binds the packs' code to itself through that same module state. The step before that, letting suites that are pure already
 share their modules, was taken (#648) and taken back (`d03898ef1f`). A process for each file cost
-7% more CPU in the SDK's suite and 16% in the testing package's, and a file put on the wrong list failed by the order it ran in.
+7% more CPU in the SDK's suite and 16% in the harness's, and a file put on the wrong list failed by the order it ran in.
 So what there is to save is in the suites that need the harness, and the readings below are from before the move: take them
 again first.
 
@@ -94,7 +94,7 @@ evaluation cost per file, and $T$ the test assertion work.
 
 ## Order
 
-1. **The harness.** Make `@apackdev/testing` and `@apackdev/sdk/testing` hold an app as a value a `using` lets go, so that a
+1. **The harness.** Make `@apackdev/tools/testing` and `@apackdev/sdk/testing` hold an app as a value a `using` lets go, so that a
    feature's spec can share its modules with another's as it is.
 2. **The suites.** Move the runtime's and the features' specs into a Vitest project with `isolate: false`, and leave those that
    change the process itself (`process.env`, a global prototype, a native handle) in one with `isolate: true`.

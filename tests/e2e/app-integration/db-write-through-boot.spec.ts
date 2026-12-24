@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { test, expect } from '@playwright/test';
-import { launchApp, waitForAppReady, type LaunchedApp } from '@apackdev/testing';
+import { launchApp, waitForAppReady, type LaunchedApp } from '@apackdev/tools/testing';
 import { LINKED_PAGES, linksOf, PAGE_FIELDS } from './linked-pages.ts';
 
 const root = path.resolve(import.meta.dirname, '../../..');

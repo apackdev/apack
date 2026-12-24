@@ -1,4 +1,4 @@
-import { test, expect } from '@apackdev/testing';
+import { test, expect } from '@apackdev/tools/testing';
 import { openSettingsJson } from './_support/settings-json.ts';
 
 test('pack pane and form failures leave other panes and host settings usable', async ({ appPage, app }) => {

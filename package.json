@@ -57,7 +57,7 @@
     "typecheck:pack-build": "npm run typecheck -w @apackdev/pack-build",
     "typecheck:host": "npm run typecheck -w @apackdev/host",
     "typecheck:ui": "npm run typecheck -w @apackdev/ui",
-    "typecheck:tools": "npm run typecheck -w @apackdev/tools -w @apackdev/testing",
+    "typecheck:tools": "npm run typecheck -w @apackdev/tools",
     "typecheck:scripts": "tsc -p scripts && tsc -p tests && tsc -p packages/internal-repo-checks",
     "lint:type-aware": "oxlint --type-aware -c .oxlintrc.type-aware.json packages/main/src/modules/api-server/port-broker.ts packages/main/src/modules/api-server/process-manager.ts packages/preload/src/backend-port.ts packages/server/src/boot packages/host/src/database packages/main/tests/port-broker.spec.ts packages/preload/tests/backend-port.spec.ts packages/server/tests/boot/lifecycle.spec.ts",
     "lint:check": "oxlint . && eslint . --cache --cache-strategy content --cache-location node_modules/.cache/eslint/ && npm run lint:type-aware",

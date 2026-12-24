@@ -5,7 +5,7 @@ import { vi } from 'vitest';
 import type { Component } from 'vue';
 import { settles } from '@apackdev/sdk/testing';
 import { byRole, fakePrompts, settle } from '@apackdev/sdk/testing/fe';
-import { startApp, startShell, type TestShell } from '@apackdev/testing/harness';
+import { startApp, startShell, type TestShell } from '@apackdev/tools/testing/harness';
 import threadsState from '#features/threads/fe/state.ts';
 import { query, transact, write } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';

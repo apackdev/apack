@@ -22,9 +22,9 @@ export const reserved = forbids({
   [importOf('@apackdev/terminal-view')]:
     'A terminal is drawn through the attachment that `terminal-pool.ts` gives, so what draws it is behind one module',
   ':matches(ImportSpecifier[imported.name="_electron"], MemberExpression[property.name="_electron"])':
-    'The fixture starts the app under test: a spec that needs one of its own asks `launchApp` (`@apackdev/testing`)',
+    'The fixture starts the app under test: a spec that needs one of its own asks `launchApp` (`@apackdev/tools/testing`)',
   'MemberExpression[property.name="__e2eSystems"]':
-    "A spec reaches the systems with `app.send` and `app.ask` (`@apackdev/testing`), which are this door's one caller",
+    "A spec reaches the systems with `app.send` and `app.ask` (`@apackdev/tools/testing`), which are this door's one caller",
   'MemberExpression[property.name="registerSchemesAsPrivileged"]':
     "Electron keeps the last call alone, so a second takes every other scheme's privileges away: add to `PRIVILEGED_SCHEMES`",
   'ImportSpecifier[imported.name="_installProjections"]':

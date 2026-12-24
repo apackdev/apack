@@ -2,7 +2,7 @@
 // opened, and what was sent to windows and to systems.
 import { afterEach } from 'vitest';
 import type { StepLog } from '@apackdev/state';
-import { resetTestData, startApp, type TestApp } from '@apackdev/testing/harness';
+import { resetTestData, startApp, type TestApp } from '@apackdev/tools/testing/harness';
 import type { ProgramStatusRecord } from '@apackdev/sdk/services';
 import { testRootEvents } from '@apackdev/sdk/testing';
 import type { TerminalStatus } from '#features/terminal/be/types.ts';

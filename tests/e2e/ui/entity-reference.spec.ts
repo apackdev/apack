@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { formatReferenceHref } from '@apackdev/sdk/framework';
-import { test, expect } from '@apackdev/testing';
+import { test, expect } from '@apackdev/tools/testing';
 import { PAGES, textOf, titleOf } from '../pages-window.ts';
 
 test('a reference in a stored thread message opens its page in another feature', async ({ app, appPage }) => {

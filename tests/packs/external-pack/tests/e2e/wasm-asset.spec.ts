@@ -1,4 +1,4 @@
-import { test, expect } from '@apackdev/testing';
+import { test, expect } from '@apackdev/tools/testing';
 
 /**
  * A pack's WebAssembly module loads from its installed build, over `pack://`, inside the app.

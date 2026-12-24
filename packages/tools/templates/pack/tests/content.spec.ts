@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { importContent } from '@apackdev/testing/harness';
+import { importContent } from '@apackdev/tools/testing/harness';
 import { query } from '#generated/ears.ts';
 
 it('adds the examples it ships', async () => {

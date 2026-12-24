@@ -85,8 +85,8 @@ it('reads of a workspace what its importers read, and nothing of what the app st
 
 it('reads for the pack the packages it names as they are published, and nothing of what those are made of', () => {
   for (const step of stepsNamed('typecheck:default-setup,test:unit:default-setup:*')) {
-    expect(readsFile(step, 'packages/apack-testing/dist/package/dist/harness.js'), step.name).toBe(true);
-    for (const file of ['apack-testing/src/harness.ts', 'host/src/bus/index.ts', 'tools/dist/package/dist/index.js'])
+    expect(readsFile(step, 'packages/tools/dist/package/dist/testing/harness.js'), step.name).toBe(true);
+    for (const file of ['tools/src/testing/harness.ts', 'host/src/bus/index.ts', 'tools/dist/package/dist/index.js'])
       expect(readsFile(step, `packages/${file}`), `${step.name}: ${file}`).toBe(false);
   }
 });

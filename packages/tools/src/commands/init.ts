@@ -51,7 +51,7 @@ export const PACK_TSCONFIG = {
 };
 
 /**
- * The Playwright version @apackdev/testing is tested with, exactly, and the repo's own: a range takes whatever was
+ * The Playwright version @apackdev/tools/testing is tested with, exactly, and the repo's own: a range takes whatever was
  * published last, which can be a release whose other half isn't on the registry yet, and is a version nothing here has
  * run against
  */
@@ -81,7 +81,7 @@ interface TestSetup {
 /** Vitest on the pack's own runtime */
 const unitTestSetup = (): TestSetup => ({
   files: { 'vitest.config.ts': renderTemplate('pack/vitest.config.ts'), 'tests/setup.ts': renderTemplate('pack/tests/setup.ts') },
-  packages: { '@apackdev/testing': sdkRange(), 'vitest': '^4.1.12' },
+  packages: { '@apackdev/tools': sdkRange(), 'vitest': '^4.1.12' },
 });
 
 /** Playwright in the app, with the unit tests' setup */
@@ -124,12 +124,11 @@ const packageJson = (name: string) => ({
     ...IMPORTED_PACKAGES,
   },
   devDependencies: {
-    // Pinned per project: a global, Homebrew or app-bundled `apack` hands off to this one
-    '@apackdev/tools': `^${cliVersion()}`,
     // The scaffold's tsconfig uses Node types
     '@types/node': '^24.12.0',
     'typescript': '^5.8.3',
     'vue-tsc': '^3.0.4',
+    // With @apackdev/tools, pinned per project: a global, Homebrew or app-bundled `apack` hands off to this one
     ...wholeTestSetup().packages,
   },
 });
@@ -201,7 +200,9 @@ function addTestSetup(root: string, setup: TestSetup): boolean {
   writeFiles(root, Object.fromEntries(lacking));
   for (const [file] of lacking) console.log(`Wrote ${file}`);
   if (vitestConfig && lacking.some(([file]) => file === 'tests/setup.ts')) {
-    console.log(`  ${vitestConfig} is the pack's own: what definePackTestConfig (@apackdev/testing/vitest) sets has to be in it, and`);
+    console.log(
+      `  ${vitestConfig} is the pack's own: what definePackTestConfig (@apackdev/tools/testing/vitest) sets has to be in it, and`,
+    );
     console.log(`  ./tests/setup.ts among its setupFiles.`);
   }
 

@@ -6,7 +6,7 @@ import { beforeEach, expect, it, onTestFinished } from 'vitest';
 import { resolveAppEnvironment } from '@apackdev/sdk/env';
 import type { IdOf } from '@apackdev/sdk/define';
 import { transact, write } from '#generated/ears.ts';
-import { startApp } from '@apackdev/testing/harness';
+import { startApp } from '@apackdev/tools/testing/harness';
 import { listArtifacts, readArtifact } from '#features/threads/be/artifacts.ts';
 import { exportThreads } from '#features/threads/be/export-threads.ts';
 import { importThreads } from '#features/threads/be/import-threads.ts';

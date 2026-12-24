@@ -1,5 +1,5 @@
-// Builds a workspace package that runs as a bundle (@apackdev/tools, which the packaged app carries, and
-// @apackdev/testing, which a pack's tests load) into <package>/dist/package. The shared-instance packages
+// Builds the workspace package that runs as a bundle (@apackdev/tools: the command, which the packaged app carries, and
+// the harness, which a pack's tests load) into <package>/dist/package. The shared-instance packages
 // (SHARED_INSTANCE_PACKAGES), what they take from another repository's release (EARS) and @apackdev/host are inlined,
 // the host and the SDK from source and EARS from its built `dist`, so the bundle can use host-only modules; every
 // other package stays external and becomes a dependency at the version the workspace uses.
@@ -41,35 +41,34 @@ interface BundleConfig {
 
 const CONFIGS: Record<string, BundleConfig> = {
   '@apackdev/tools': {
-    bundles: [{ entries: { cli: 'src/index.ts' } }],
-    copy: ['bin/apack.mjs', 'templates'],
-    manifest: { bin: { apack: 'bin/apack.mjs' } },
-  },
-  '@apackdev/testing': {
     bundles: [
+      { entries: { cli: 'src/index.ts' } },
       {
-        // Each vitest-* is loaded by path, from dist/vitest.js's isolatedDataDir()
+        into: 'testing',
+        // Each vitest-* is loaded by path, from dist/testing/vitest.js's isolatedDataDir()
         entries: {
-          index: 'src/index.ts',
-          playwright: 'src/playwright.ts',
-          vitest: 'src/vitest.ts',
-          'vitest-worker': 'src/vitest-worker.ts',
-          'vitest-exit-with-parent': 'src/vitest-exit-with-parent.ts',
-          'vitest-progress-guard': 'src/vitest-progress-guard.ts',
-          'vitest-git-config': 'src/vitest-git-config.ts',
-          'vitest-fresh-listeners': 'src/vitest-fresh-listeners.ts',
-          'vitest-teardown': 'src/vitest-teardown.ts',
+          index: 'src/testing/index.ts',
+          playwright: 'src/testing/playwright.ts',
+          vitest: 'src/testing/vitest.ts',
+          'vitest-worker': 'src/testing/vitest-worker.ts',
+          'vitest-exit-with-parent': 'src/testing/vitest-exit-with-parent.ts',
+          'vitest-progress-guard': 'src/testing/vitest-progress-guard.ts',
+          'vitest-git-config': 'src/testing/vitest-git-config.ts',
+          'vitest-fresh-listeners': 'src/testing/vitest-fresh-listeners.ts',
+          'vitest-teardown': 'src/testing/vitest-teardown.ts',
         },
-        sharedExternalEntries: { harness: 'src/harness.ts' },
+        sharedExternalEntries: { harness: 'src/testing/harness.ts' },
         declarations: true,
       },
     ],
+    copy: ['bin/apack.mjs', 'templates'],
     manifest: {
+      bin: { apack: 'bin/apack.mjs' },
       exports: {
-        '.': { types: './dist/index.d.ts', default: './dist/index.js' },
-        './playwright': { types: './dist/playwright.d.ts', default: './dist/playwright.js' },
-        './vitest': { types: './dist/vitest.d.ts', default: './dist/vitest.js' },
-        './harness': { types: './dist/harness.d.ts', default: './dist/harness.js' },
+        './testing': { types: './dist/testing/index.d.ts', default: './dist/testing/index.js' },
+        './testing/playwright': { types: './dist/testing/playwright.d.ts', default: './dist/testing/playwright.js' },
+        './testing/vitest': { types: './dist/testing/vitest.d.ts', default: './dist/testing/vitest.js' },
+        './testing/harness': { types: './dist/testing/harness.d.ts', default: './dist/testing/harness.js' },
       },
     },
   },
@@ -319,6 +318,8 @@ async function main(): Promise<void> {
     type: 'module',
     engines: pkg.engines,
     ...config.manifest,
+    // Its own manifest is how a pack's install of it is found, by the command that hands off to it and by a test run
+    exports: { './package.json': './package.json', ...config.manifest.exports },
     dependencies: Object.fromEntries(Object.entries(dependencies).sort(([a], [b]) => a.localeCompare(b))),
     peerDependencies: Object.keys(peerDependencies).length > 0 ? peerDependencies : undefined,
     peerDependenciesMeta: pkg.peerDependenciesMeta,

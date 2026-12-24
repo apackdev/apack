@@ -1,7 +1,7 @@
 // Exercises the external-pack path end to end: compiled CJS system, bundled FE with
 // host-shared SDK proxies, pack Tailwind, prefixed bus IDs, and the test packs dir.
 // Run via `npm run test:external-pack` from the repo root.
-import { test, expect, waitForAppReady, type AppDriver } from '@apackdev/testing';
+import { test, expect, waitForAppReady, type AppDriver } from '@apackdev/tools/testing';
 import { acceptedRuntime, frontendAccepted, frontendUnloaded, togglePack } from './_support/pack-frontend.ts';
 import { openSettingsJson } from './_support/settings-json.ts';
 

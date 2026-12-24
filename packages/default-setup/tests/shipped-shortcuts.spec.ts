@@ -6,7 +6,7 @@ import type { HostShellState } from '@apackdev/sdk/fe';
 import { state } from '@apackdev/state';
 import { population } from '@apackdev/sdk/testing';
 import { asPressed } from '@apackdev/sdk/utils/pure';
-import { startShell } from '@apackdev/testing/harness';
+import { startShell } from '@apackdev/tools/testing/harness';
 import pack from '../pack.ts';
 
 type Command = HostShellState['windowCommands'][number];

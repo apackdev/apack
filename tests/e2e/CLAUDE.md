@@ -11,17 +11,17 @@ Run the affected spec with `npm run test:e2e -- ui/<spec>` or
 - Tests use isolated profiles and run alongside developer apps. Do not close those apps.
 - Investigate failed assertions before changing them; retain logs and failure artifacts.
 - Tests in a worker share data. Use unique values and clean up created records.
-- Import the fixture directly from `@apackdev/testing`, without a local re-export.
+- Import the fixture directly from `@apackdev/tools/testing`, without a local re-export.
 
 ## How the fixture works
 
-The test infrastructure lives in `@apackdev/testing` (source: `packages/apack-testing/src/index.ts`), and every spec imports it directly — the same line a pack author writes, and what `apack pack init` scaffolds.
+The test infrastructure lives in `@apackdev/tools/testing` (source: `packages/tools/src/testing/index.ts`), and every spec imports it directly — the same line a pack author writes, and what `apack pack init` scaffolds.
 
 ### Startup lifecycle
 
 When a test worker starts, the fixture runs this sequence:
 
-1. **Resolve the app** — `resolveTestHost()` (when `createTest()` runs, at import) honors the CLI's resolved `APACK_HOST_EXECUTABLE` / `APACK_HOST_ROOT`; explicit fixture options must agree. Standalone fixtures may select `appExecutable` or `appRoot`, then fall back to the checkout enclosing `@apackdev/testing`. Executables must exist; source checkouts must have `packages/entry-point.mjs`, `node_modules/electron`, and main/renderer `dist` outputs.
+1. **Resolve the app** — `resolveTestHost()` (when `createTest()` runs, at import) honors the CLI's resolved `APACK_HOST_EXECUTABLE` / `APACK_HOST_ROOT`; explicit fixture options must agree. Standalone fixtures may select `appExecutable` or `appRoot`, then fall back to the checkout enclosing `@apackdev/tools/testing`. Executables must exist; source checkouts must have `packages/entry-point.mjs`, `node_modules/electron`, and main/renderer `dist` outputs.
 
 2. **Pack setup** (only when `PACK_DIR` is set):
    - Read the manifest the build of the pack in `PACK_DIR` wrote (`dist/apack.json`) to get the pack ID and surface IDs
@@ -93,10 +93,10 @@ app opens on), `default-setup/pages`, `host/settings`. A bare id is a pack's own
 
 ## Writing tests
 
-Import from `@apackdev/testing`, not from `@playwright/test`:
+Import from `@apackdev/tools/testing`, not from `@playwright/test`:
 
 ```ts
-import { test, expect } from '@apackdev/testing';
+import { test, expect } from '@apackdev/tools/testing';
 
 test('verify my change', async ({ app, appPage }) => {
   await app.navigate('default-setup/code');
@@ -111,7 +111,7 @@ config, and outside every test glob:
 
 ```ts
 // drive/pages.ts
-import { drive } from '@apackdev/testing';
+import { drive } from '@apackdev/tools/testing';
 
 drive('check something', async ({ app, appPage }) => {
   await app.navigate('default-setup/pages');
@@ -199,7 +199,7 @@ There are two ways to test external packs:
 
 ### 1. From the pack's own repo (preferred for pack developers)
 
-Pack developers can write and run E2E tests without the apack repo. The fixture is `@apackdev/testing`. See `packages/apack-testing/CLAUDE.md` for the full guide.
+Pack developers can write and run E2E tests without the apack repo. The fixture is `@apackdev/tools/testing`. See `packages/tools/src/testing/CLAUDE.md` for the full guide.
 
 ```bash
 cd /path/to/my-pack

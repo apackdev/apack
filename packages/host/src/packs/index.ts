@@ -17,7 +17,7 @@ export { packRecords, readInstalledPacks, type PackRecord } from './installed.ts
  * The log lines a test harness reads to tell what became of a pack.
  *
  * A pack's backend leaves no other trace a test can see: one with no frontend shows no surface. So the log is the
- * signal, and these are the sentences it is made of, for the code that writes them and `@apackdev/testing` both, so that
+ * signal, and these are the sentences it is made of, for the code that writes them and `@apackdev/tools/testing` both, so that
  * rewording one is a change to the other and not a suite that fails somewhere else saying something untrue.
  */
 export { PACK_LOAD_MESSAGES } from './load-messages.ts';

@@ -1,4 +1,4 @@
-// What the loader logs of a pack is what `@apackdev/testing` reads to tell whether it came up: a pack without a frontend
+// What the loader logs of a pack is what `@apackdev/tools/testing` reads to tell whether it came up: a pack without a frontend
 // leaves no other sign. The sentences are in one module, and this holds the loader to them.
 import './test-host.ts';
 import * as fs from 'node:fs';

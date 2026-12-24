@@ -11,7 +11,7 @@
 // the id is a name rather than a handle: a stale one is offered to the broker and refused, which is how a
 // session that survived is told from one that did not.
 import { describe, expect, it } from 'vitest';
-import { resetTestData, startApp } from '@apackdev/testing/harness';
+import { resetTestData, startApp } from '@apackdev/tools/testing/harness';
 import { recordingBroker } from './_support/recording-broker.ts';
 import { answered } from '../../../_support/asks.ts';
 import { terminalCommands, terminalQueries } from '#features/terminal/be/repository/index.ts';

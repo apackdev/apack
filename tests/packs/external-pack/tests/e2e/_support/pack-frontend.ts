@@ -1,4 +1,4 @@
-import { expect, type AppDriver } from '@apackdev/testing';
+import { expect, type AppDriver } from '@apackdev/tools/testing';
 import type { Page } from '@playwright/test';
 
 /** Turns a pack off, or on again, as its switch in Settings does */

@@ -57,7 +57,7 @@ export function createPackFrontends(io: PackFrontendIO, packs: FePackRegistry): 
 
   async function importFrontend(url: string, load: () => FrontendModule): Promise<PackFrontend> {
     const module = await load().catch((error: unknown) => {
-      // The URL names the pack, and the harness fails a pack that is under test on this line (`@apackdev/testing`)
+      // The URL names the pack, and the harness fails a pack that is under test on this line (`@apackdev/tools/testing`)
       console.error(`[pack-loader] Failed to load FE entry ${url}:`, error);
       throw error;
     });

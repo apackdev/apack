@@ -81,11 +81,16 @@ export function findPackBuildPackages(root: string): PackBuildPackages {
   return { install: nearestInstallRecord(root), linked: linkedPackages(root) };
 }
 
+/** What a linked package holds that no build reads: the harness, in @apackdev/tools */
+const TEST_KIT = path.join('dist', 'package', 'dist', 'testing');
+
 /** What a build can read of a linked package: its manifest and its `dist`, or nothing when it isn't built */
 export function linkedPackageFiles(directory: string): string[] {
   const dist = path.join(directory, 'dist');
   if (!fs.existsSync(dist)) return [];
-  const built = fs.readdirSync(dist, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile());
+  const testKit = path.join(directory, TEST_KIT);
+  const isRead = ({ parentPath }: fs.Dirent) => parentPath !== testKit && !parentPath.startsWith(testKit + path.sep);
+  const built = fs.readdirSync(dist, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile() && isRead(entry));
   return [path.join(directory, 'package.json'), ...built.map((entry) => path.join(entry.parentPath, entry.name)).sort()];
 }
 
@@ -119,8 +124,6 @@ function nearestInstallRecord(root: string): string | undefined {
 
 /** The scopes whose packages a checkout links: this repository's workspaces, and the ones `npm run deps:local` points at */
 const LINKED_SCOPES = ['@apackdev', '@elmdb'];
-/** Linked beside the others and never read by a build: the test kit */
-const NOT_BUILT_WITH: ReadonlySet<string> = new Set(['@apackdev/testing']);
 
 /** The packages `root` resolves to a directory outside every `node_modules`, by name, with that directory */
 function linkedPackages(root: string): Map<string, string> {
@@ -137,11 +140,7 @@ function linkedPackages(root: string): Map<string, string> {
       }
     }
   }
-  return new Map(
-    [...found]
-      .filter((pair): pair is [string, string] => pair[1] !== undefined && !NOT_BUILT_WITH.has(pair[0]))
-      .sort(([a], [b]) => (a < b ? -1 : 1)),
-  );
+  return new Map([...found].filter((pair): pair is [string, string] => pair[1] !== undefined).sort(([a], [b]) => (a < b ? -1 : 1)));
 }
 
 export function writePackReceipt(dist: string, receipt: PackReceipt): void {

@@ -2,7 +2,7 @@
 // strings end up in no log, no stored file and nowhere on the page.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { test, expect } from '@apackdev/testing';
+import { test, expect } from '@apackdev/tools/testing';
 
 const RUN = Date.now().toString(36);
 const WORK_KEY = `sk-proj-E2EWORK${RUN}abcdefghijklmnop`;

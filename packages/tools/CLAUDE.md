@@ -16,6 +16,7 @@ src/command-args.ts    the refusal of an argument a command doesn't take
 src/utils.ts           the pack a command is in, the data dir it means, versions
 src/commands/          one module per command; add/ per `apack pack add` entity, db/ per `apack db` command
 src/build/             the build, the development loop, and the rules a pack is held to
+src/testing/           what a pack is tested with, which is a bundle of its own (its own guide)
 src/app/               the app a command runs against, its data dirs, and what a session holds
 templates/             the files `init` and `add` write, as ordinary pack code (`src/templates.ts`)
 ```
@@ -178,7 +179,7 @@ Three suites, and a spec's file name says which it is in:
   `run-command.ts` bounds a command by its progress rather than the clock. A spec starts processes asynchronously.
 - **A spec that runs the real watcher sets `APACK_USER_DATA_DIR` to a folder of its own**, or it finds the development
   data of whoever runs it and reloads their app.
-- A spec's path mirrors the source it covers. `tests/harness/` covers `@apackdev/testing`'s harness from a scaffolded pack.
+- A spec's path mirrors the source it covers.
 
 `npm run test:external-pack` drives the whole toolchain over the packs in `tests/packs`, and `npm run test:linux -- <command>`
 runs any of this on Linux.

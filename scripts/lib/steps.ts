@@ -87,7 +87,7 @@ const BY_PATH: Record<string, readonly string[]> = {
     'playwright.config.ts',
     'packages/tools/src',
     'packages/tools/tsconfig.json',
-    'packages/apack-testing/dist',
+    'packages/tools/dist',
     // The theme that says which classes there are, for the lint rules in `scripts/lint`
     'packages/ui/src/tailwind-preset.ts',
     'packages/ui/tsconfig.json',
@@ -113,8 +113,8 @@ function exportedBy(dir: string, toPack: boolean): string[] {
   // A path that a colon follows is the name of an export, and not where it is
   const named = [...JSON.stringify(exports ?? main ?? '').matchAll(/"\.\/([^"]+)"(?!:)/g)].map(([, file]) => file!);
   const compiledAs = ['package.json', 'tsconfig.json'].filter((name) => fs.existsSync(path.join(REPO_ROOT, 'packages', dir, name)));
-  if (named.some((file) => file.startsWith('dist/package/'))) named.push('dist/package/package.json');
   const files = [...compiledAs, ...named.filter((file) => !file.includes('/'))];
+  if (named.some((file) => file.startsWith('dist/package/'))) files.push('dist/package/package.json');
   const folders = Map.groupBy(
     named.filter((file) => file.includes('/')),
     (file) => file.split('/')[0]!,
@@ -180,8 +180,8 @@ const SUITE_SETUP = [
   'scripts/with-source.mjs',
   'scripts/lib/host-suite.ts',
   'packages/host/src/build/node-options.js',
-  'packages/apack-testing/src',
-  'packages/apack-testing/tsconfig.json',
+  'packages/tools/src/testing',
+  'packages/tools/tsconfig.json',
   'packages/sdk/src/progress.ts',
   'packages/sdk/tsconfig.json',
 ];

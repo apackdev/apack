@@ -1,7 +1,7 @@
 // The guards for what the broker owning the process makes impossible. Each one fails if that is undone. The letters in
 // the names are the findings of `docs/archive/goals/goal-terminal-ownership.md`.
 import { describe, expect, it } from 'vitest';
-import { resetTestData, startApp } from '@apackdev/testing/harness';
+import { resetTestData, startApp } from '@apackdev/tools/testing/harness';
 import { recordingBroker } from './_support/recording-broker.ts';
 import { settingsOf } from '#generated/settings.ts';
 import { terminalQueries } from '#features/terminal/be/repository/index.ts';

@@ -1,5 +1,5 @@
 // The runtime a pack's unit tests run against: the EARS engine on a database in a temporary directory, without the app.
-// @apackdev/testing's harness drives it; it lives in the SDK so tests share the pack's SDK instance, whose engine and
+// @apackdev/tools/testing's harness drives it; it lives in the SDK so tests share the pack's SDK instance, whose engine and
 // lookups the pack's code reads, instead of a copy.
 import {
   createEarsEngine,

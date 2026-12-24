@@ -131,7 +131,7 @@ apack separates the desktop host from the features it runs:
 | `packages/default-setup` | Shipped features, extensions and content |
 | `packages/sdk`, `packages/ui` | Pack-facing APIs, types, components and editors |
 | `packages/apack-pack-build` | The code generation and content compilers over the formats of a pack |
-| `packages/tools`, `packages/apack-testing` | The `apack` command, the pack bundlers and the test helpers |
+| `packages/tools` | The `apack` command, the pack bundlers and what a pack is tested with |
 | `packages/internal-*` | Checks of the repository's own tooling, and the Node and Chrome versions Electron bundles, which the builds target |
 
 [The pack runtime's guide](packages/host/src/packs/runtime/CLAUDE.md) covers how a pack is installed and loaded.

@@ -1,7 +1,7 @@
 // Pages out to a folder and in again, with their pictures.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { testMediaPath } from '@apackdev/testing/harness';
+import { testMediaPath } from '@apackdev/tools/testing/harness';
 import { describe, expect, it } from 'vitest';
 import type { FiledPage } from '#features/pages/codec.ts';
 import type { PageId } from '#features/pages/entities.ts';

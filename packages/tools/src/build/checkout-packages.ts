@@ -17,7 +17,7 @@ import { errorMessage } from '@apackdev/sdk/utils/pure';
  * pack's @elmdb/ears is its SDK's, whose `dist` comes built in elmdb's release, or from the local checkout
  * `npm run deps:local` points it at, which has to be built there: not this.
  */
-const CHECKOUT_PACKAGES = ['@apackdev/sdk', '@apackdev/ui', '@apackdev/testing', '@apackdev/tools'];
+const CHECKOUT_PACKAGES = ['@apackdev/sdk', '@apackdev/ui', '@apackdev/tools'];
 
 /** The apack checkout a pack's @apackdev packages come from, or undefined when they are all installed */
 export function checkoutFor(packDir: string): string | undefined {

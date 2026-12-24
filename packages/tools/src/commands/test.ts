@@ -27,8 +27,8 @@ build has source maps and is the faster one to debug.
 output, generated types and the harness. Nothing to download, nothing to build but the pack.`;
 
 /**
- * Env the @apackdev/testing fixture reads to launch the app and install the pack. The runner gets
- * the @apackdev/source condition only when @apackdev/testing is a checkout's source.
+ * Env the @apackdev/tools/testing fixture reads to launch the app and install the pack. The runner gets
+ * the @apackdev/source condition only when @apackdev/tools/testing is a checkout's source.
  */
 export function fixtureEnv(
   app: PackHost,

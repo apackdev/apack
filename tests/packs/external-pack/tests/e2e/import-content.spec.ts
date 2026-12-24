@@ -1,7 +1,7 @@
 // What this pack brings as data (`content`), imported again on purpose, as Settings does it: its built content, seen first by
 // its content.json, brought in without one of its kinds, then once more keeping what is there.
 import * as path from 'node:path';
-import { test, expect } from '@apackdev/testing';
+import { test, expect } from '@apackdev/tools/testing';
 
 const directory = path.resolve(import.meta.dirname, '../../dist/runtime/content');
 

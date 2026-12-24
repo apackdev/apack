@@ -18,7 +18,7 @@ import { fixtureEnv } from '../../src/commands/test';
  * the fixture's own module graph, walked from its entry, and the `process.env` reads in those files, taken
  * from the AST so that a variable named in a comment — and this tree comments heavily — is not one.
  */
-const FIXTURE_ENTRY = path.join(REPO_ROOT, 'packages', 'apack-testing', 'src', 'index.ts');
+const FIXTURE_ENTRY = path.join(REPO_ROOT, 'packages', 'tools', 'src', 'testing', 'index.ts');
 
 /** The fixture and everything it is built from, followed rather than listed. */
 function fixtureSources(entry: string, seen = new Set<string>()): string[] {

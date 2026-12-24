@@ -90,7 +90,7 @@ can use it the same way — the app's windows are shown so you can watch.
 
 \`\`\`ts
 // drive/look.ts
-import { drive } from '@apackdev/testing';
+import { drive } from '@apackdev/tools/testing';
 
 drive('open it and look at it', async ({ app, appPage }) => {
   await app.navigate('${surface}');
@@ -179,7 +179,7 @@ export function takeOneShotFlags(argv: string[]): { ask?: AskName; argument?: st
 export interface DriveScaffold {
   /** Files written, as paths relative to the pack */
   created: string[];
-  /** Configs kept that do not call their helper, so their settings no longer follow @apackdev/testing */
+  /** Configs kept that do not call their helper, so their settings no longer follow @apackdev/tools/testing */
   keptStale: string[];
 }
 
@@ -243,8 +243,8 @@ export function scaffold(root: string, scope: 'app' | 'pack' = 'app'): DriveScaf
 function reportStaleConfigs(stale: string[]): void {
   for (const file of stale) {
     const helper = CONFIG_HELPERS[path.basename(file)]![0]!;
-    console.error(`${file} does not call ${helper}(), so its settings no longer follow @apackdev/testing. Replace its body with:`);
-    console.error(`  import { ${helper} } from '@apackdev/testing/playwright';`);
+    console.error(`${file} does not call ${helper}(), so its settings no longer follow @apackdev/tools/testing. Replace its body with:`);
+    console.error(`  import { ${helper} } from '@apackdev/tools/testing/playwright';`);
     console.error(`  export default ${helper}();\n`);
   }
 }
@@ -453,7 +453,7 @@ export async function drive(args: string[], scope: 'app' | 'pack' = 'app') {
   if (driveScripts(root).length === 0) {
     console.error(`No driving scripts yet. Write one in ${DRIVE_DIR}/ and run this again:\n`);
     console.error(`  // ${DRIVE_DIR}/look.ts`);
-    console.error("  import { drive } from '@apackdev/testing';\n");
+    console.error("  import { drive } from '@apackdev/tools/testing';\n");
     console.error("  drive('look at it', async ({ app, appPage }) => {");
     console.error("    await app.screenshot('look');");
     console.error('  });');

@@ -1,6 +1,6 @@
 // The worked example in the app, and a pack that bundles its own @apackdev/ui (`build.bundleUi`): its editor shares the
 // host's ProseMirror and tiptap core. Run via `npm run test:external-pack` from the repo root.
-import { test, expect } from '@apackdev/testing';
+import { test, expect } from '@apackdev/tools/testing';
 
 test('keeps what is written in its bundled editor', async ({ appPage, app }) => {
   const errors: string[] = [];

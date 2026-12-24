@@ -6,7 +6,7 @@ import * as net from 'node:net';
 import { resolveAppEnvironment } from '@apackdev/sdk/env';
 import { connectToolClient } from '@apackdev/host/transport/tool-client';
 import { readApiRuntimeFile } from '@apackdev/host/transport/tool-socket';
-import { test, expect } from '@apackdev/testing';
+import { test, expect } from '@apackdev/tools/testing';
 
 /** Sends the local tool socket a line that is no frame, and waits for it to close */
 function sendSomethingElse(socketPath: string): Promise<void> {

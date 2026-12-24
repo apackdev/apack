@@ -2,7 +2,7 @@
 // that it was visited. What starts a thread is the agents' (`features/agents/be/commands.spec.ts`).
 import { expect, it, onTestFinished } from 'vitest';
 import { testRootEvents } from '@apackdev/sdk/testing';
-import { startApp } from '@apackdev/testing/harness';
+import { startApp } from '@apackdev/tools/testing/harness';
 import { threadCommands } from '#features/threads/be/repository/index.ts';
 import { chatService } from '#features/threads/be/services/chat.ts';
 import type { ThreadList } from '#features/threads/be/thread-list.ts';

@@ -1,5 +1,5 @@
 // What a build reads that can change, which is what says whether a pack's `dist` is still its sources' output, and what a
-// build must not have used. Whether a `dist` is current is `apack-testing/tests/prebuilt-pack.spec.ts`.
+// build must not have used. Whether a `dist` is current is `packages/tools/tests/testing/prebuilt-pack.spec.ts`.
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -20,7 +20,7 @@ function write(root: string, files: Record<string, string>): void {
 
 /**
  * A pack in a folder where packages are installed, as npm records them, beside a checkout it links two of its packages
- * from: the SDK, which is built, and the test kit
+ * from, both built: the SDK and the tools
  */
 function linkedPack(): { root: string; pack: string; sdk: string } {
   const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'apack-receipt-')));
@@ -33,11 +33,12 @@ function linkedPack(): { root: string; pack: string; sdk: string } {
     'checkout/sdk/package.json': '{"name":"@apackdev/sdk"}',
     'checkout/sdk/src/index.ts': 'source',
     'checkout/sdk/dist/index.js': 'built',
-    'checkout/testing/package.json': '{"name":"@apackdev/testing"}',
-    'checkout/testing/dist/index.js': 'built',
+    'checkout/tools/package.json': '{"name":"@apackdev/tools"}',
+    'checkout/tools/dist/package/dist/cli.js': 'built',
+    'checkout/tools/dist/package/dist/testing/index.js': 'built',
   });
   fs.mkdirSync(path.join(root, 'work/node_modules/@apackdev'));
-  for (const name of ['sdk', 'testing']) {
+  for (const name of ['sdk', 'tools']) {
     fs.symlinkSync(path.join(root, 'checkout', name), path.join(root, 'work/node_modules/@apackdev', name), 'dir');
   }
   return { root, pack: path.join(root, 'work/pack'), sdk: path.join(root, 'checkout/sdk') };
@@ -62,9 +63,10 @@ describe('what a pack is built from', () => {
     expect(changed('work/node_modules/.package-lock.json', '{"packages":{"installed":{}}}')).toEqual(['the installed packages']);
     expect(changed('checkout/sdk/dist/index.js', 'built again')).toEqual(['the installed packages']);
     expect(changed('checkout/sdk/package.json', '{"name":"@apackdev/sdk","exports":{}}')).toEqual(['the installed packages']);
-    // A build reads a linked package's output rather than its source, and nothing of the test kit
+    expect(changed('checkout/tools/dist/package/dist/cli.js', 'built again')).toEqual(['the installed packages']);
+    // A build reads a linked package's output rather than its source, and nothing of what a pack is tested with
     expect(changed('checkout/sdk/src/index.ts', 'edited')).toEqual([]);
-    expect(changed('checkout/testing/dist/index.js', 'built again')).toEqual([]);
+    expect(changed('checkout/tools/dist/package/dist/testing/index.js', 'built again')).toEqual([]);
   });
 
   it('can be read of a pack with no packages installed', () => {

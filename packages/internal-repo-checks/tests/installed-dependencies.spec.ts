@@ -63,14 +63,14 @@ describe('one copy of what the app loads once', () => {
         {},
         {
           'node_modules/@elmdb/ears': linked('../elmdb/packages/ears'),
-          'node_modules/@apackdev/testing/node_modules/@elmdb/ears': entry('0.0.1'),
+          'node_modules/@apackdev/tools/node_modules/@elmdb/ears': entry('0.0.1'),
           'node_modules/elmdb': linked('../elmdb/crates/elmdb-node'),
         },
       ),
     );
     expect(refusals).toEqual([
       expect.stringContaining(
-        '@elmdb/ears is installed 2 times (node_modules/@elmdb/ears, node_modules/@apackdev/testing/node_modules/@elmdb/ears)',
+        '@elmdb/ears is installed 2 times (node_modules/@elmdb/ears, node_modules/@apackdev/tools/node_modules/@elmdb/ears)',
       ),
     ]);
     expect(refusals[0]).toContain('npm dedupe');

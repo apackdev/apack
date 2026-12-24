@@ -2,7 +2,7 @@
   "name": "@apackdev/tools",
   "version": "0.1.0",
   "private": true,
-  "description": "The apack command line: scaffolds, builds, tests and installs packs, and looks after an installed app",
+  "description": "The apack command line: scaffolds, builds, tests and installs packs, and looks after an installed app. With it comes what a pack's tests run on",
   "type": "module",
   "bin": {
     "apack": "bin/apack.mjs"
@@ -25,8 +25,48 @@
     "pretest:shipped": "node ../../scripts/ensure-packages-built.ts",
     "test:shipped": "vitest run --config vitest.shipped.config.ts"
   },
+  "exports": {
+    "./package.json": "./package.json",
+    "./testing": {
+      "types": "./dist/package/dist/testing/index.d.ts",
+      "default": "./dist/package/dist/testing/index.js"
+    },
+    "./testing/playwright": {
+      "types": "./dist/package/dist/testing/playwright.d.ts",
+      "default": "./dist/package/dist/testing/playwright.js"
+    },
+    "./testing/vitest": {
+      "types": "./dist/package/dist/testing/vitest.d.ts",
+      "default": "./dist/package/dist/testing/vitest.js"
+    },
+    "./testing/harness": {
+      "types": "./dist/package/dist/testing/harness.d.ts",
+      "default": "./dist/package/dist/testing/harness.js"
+    }
+  },
+  "peerDependencies": {
+    "@playwright/test": ">=1.40.0",
+    "playwright": ">=1.40.0",
+    "playwright-core": ">=1.40.0",
+    "vitest": ">=3.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@playwright/test": {
+      "optional": true
+    },
+    "playwright": {
+      "optional": true
+    },
+    "playwright-core": {
+      "optional": true
+    },
+    "vitest": {
+      "optional": true
+    }
+  },
   "dependencies": {
     "@apackdev/host": "*",
+    "@apackdev/link": "0.1.0",
     "@apackdev/pack-build": "*",
     "@apackdev/sdk": "*",
     "@octokit/rest": "^21.1.1",
@@ -41,10 +81,10 @@
     "tailwindcss": "^3.3.2",
     "typescript": "^5.8.3",
     "vite": "^7.3.8",
-    "vue": "^3.5.18"
+    "vue": "^3.5.18",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@apackdev/testing": "*",
     "@apackdev/ui": "*",
     "@elmdb/ears": "0.1.0",
     "@types/semver": "^7.8.0",

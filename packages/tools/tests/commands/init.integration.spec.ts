@@ -58,7 +58,7 @@ it('gives a pack the part of the test setup it lacks, once', async () => {
     at: path.join(parent, 'untested'),
     files: {
       'playwright.config.ts': '// the pack has its own\n',
-      'package.json': JSON.stringify({ name: 'untested', dependencies: { '@apackdev/testing': '^9.9.9' }, devDependencies: { own: '1' } }),
+      'package.json': JSON.stringify({ name: 'untested', dependencies: { '@apackdev/tools': '^9.9.9' }, devDependencies: { own: '1' } }),
     },
   });
   const definition = read(pack, 'pack.ts');
@@ -69,7 +69,7 @@ it('gives a pack the part of the test setup it lacks, once', async () => {
   expect(read(pack, 'playwright.config.ts')).toBe('// the pack has its own\n');
   expect(output).not.toContain('Wrote playwright.config.ts');
   const { dependencies, devDependencies } = JSON.parse(read(pack, 'package.json'));
-  expect(dependencies).toEqual({ '@apackdev/testing': '^9.9.9' });
+  expect(dependencies).toEqual({ '@apackdev/tools': '^9.9.9' });
   expect(Object.keys(devDependencies).sort()).toEqual(['@playwright/test', 'own', 'playwright-core', 'vitest']);
   expect(output).toMatch(/Added .*vitest.* to devDependencies\. Run: npm install/);
   expect(read(pack, 'pack.ts')).toBe(definition);

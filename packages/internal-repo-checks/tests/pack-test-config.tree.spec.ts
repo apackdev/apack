@@ -53,7 +53,7 @@ describe("a pack's vitest config calls definePackTestConfig", () => {
     const copies = packConfigs().filter((config) => !calls(read(config)));
     expect(
       copies,
-      `these restate what ${HELPER} (@apackdev/testing/vitest) holds. Call it instead: what a pack ` + 'needs on top is an option',
+      `these restate what ${HELPER} (@apackdev/tools/testing/vitest) holds. Call it instead: what a pack ` + 'needs on top is an option',
     ).toEqual([]);
   });
 

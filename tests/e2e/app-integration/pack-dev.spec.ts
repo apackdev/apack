@@ -13,7 +13,7 @@ import * as path from 'node:path';
 import { expect, test } from '@playwright/test';
 import { answerWhileWorking, pollWhileWorking, processWork } from '@apackdev/sdk/progress';
 import { packFixture } from '@apackdev/sdk/testing/pack-fixture';
-import { attachToApp, createAppDriver, waitForAppReady, type AttachedApp } from '@apackdev/testing';
+import { attachToApp, createAppDriver, waitForAppReady, type AttachedApp } from '@apackdev/tools/testing';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
 const CLI = path.join(ROOT, 'packages/tools/bin/apack.mjs');

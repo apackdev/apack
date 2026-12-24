@@ -1,5 +1,5 @@
 /**
- * Whether the packages a pack resolves (`@apackdev/sdk`, `/ui`, `/testing`, `/tools`) are built from the source beside
+ * Whether the packages a pack resolves (`@apackdev/sdk`, `/ui`, `/tools`) are built from the source beside
  * them. The repository's runner knows, since each is one of its steps (`scripts/lib/steps.ts`), and
  * `scripts/ensure-packages-built.ts` is the command over it: `npm run packages:ensure`, which builds the ones that are
  * behind, and `--check`, which only names them. This is how a process that has loaded those builds asks.

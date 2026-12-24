@@ -104,7 +104,7 @@ function toCall(model: ModelId, options: CallOptions, stream: boolean): FakeText
 /**
  * A `services.inference` whose language model answers every call with `reply` (or what `reply` returns for the
  * call), and whose other models answer with `replies`. Tests mock `services.inference` with it through
- * `mockInference` (@apackdev/testing/harness).
+ * `mockInference` (@apackdev/tools/testing/harness).
  */
 export function fakeInference(
   reply: FakeInferenceReply | ((call: FakeTextCall) => FakeInferenceReply),

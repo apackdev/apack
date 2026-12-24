@@ -1,4 +1,4 @@
-import { expect, test } from '@apackdev/testing';
+import { expect, test } from '@apackdev/tools/testing';
 
 test('the app starts with this pack installed', async ({ app }) => {
   expect(await app.getState()).toBe('running.connected');

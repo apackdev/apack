@@ -3,8 +3,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { Page } from 'playwright-core';
-import { createAppDriver } from '@apackdev/testing';
-import { defineDriveConfig, definePackE2EConfig } from '@apackdev/testing/playwright';
+import { createAppDriver } from '../../src/testing/index.ts';
+import { defineDriveConfig, definePackE2EConfig } from '../../src/testing/playwright.ts';
 import { packInputHashes } from '@apackdev/host/build/pack-inputs';
 
 const roots: string[] = [];

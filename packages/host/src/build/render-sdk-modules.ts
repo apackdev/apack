@@ -6,7 +6,7 @@ import { SHARED_INSTANCE_PACKAGES, sharedInstanceExports, sharedInstanceSpecifie
 
 /** Shared-instance exports the app doesn't bridge: pack runtime code never requires them */
 export const APP_UNBRIDGED: Readonly<Record<string, string>> = {
-  // A pack's unit tests (through @apackdev/testing) load it, never a pack's runtime in the app
+  // A pack's unit tests (through @apackdev/tools/testing) load it, never a pack's runtime in the app
   '@apackdev/sdk/testing': 'unit-test runtime only',
   '@apackdev/sdk/testing/fe': 'frontend unit-test runtime only',
   // A pack directory on disk, for the specs whose subject is pack tooling. Source-only: the entry has no

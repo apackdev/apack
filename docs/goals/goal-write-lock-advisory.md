@@ -374,5 +374,5 @@ build — that last one would remove the only objection that isn't about size.
   takeable because the kernel says so, not because a pid is gone.
 - The lock must work between a **Node** process (`apack db`) and an **Electron** process (the app's API
   boot). Same file, two runtimes: this is the case to test first in the spike.
-- `@apackdev/testing`'s harness and the CLI bundle both inline host; a native dependency must not break
+- `@apackdev/tools/testing`'s harness and the CLI bundle both inline host; a native dependency must not break
   either build (`npm run packages:build`).

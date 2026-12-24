@@ -3,7 +3,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { definePack } from '@apackdev/sdk/define';
-import { registerPack, startApp, takeSystemErrors, unregisterPack } from '@apackdev/testing/harness';
+import { registerPack, startApp, takeSystemErrors, unregisterPack } from '@apackdev/tools/testing/harness';
 import { afterEach, expect, it } from 'vitest';
 import { query, transact, write } from '#generated/ears.ts';
 import type { PageId } from '#features/pages/entities.ts';

@@ -2,7 +2,7 @@
 // beside this one add a step, so a fault in how one is registered shows here first.
 import { describe, expect, it } from 'vitest';
 import type { ScriptServices } from '@apackdev/sdk/define';
-import { startApp } from '@apackdev/testing/harness';
+import { startApp } from '@apackdev/tools/testing/harness';
 import { getFlowEvents, getShippedFlows, getShippedScripts, getShippedSteps } from '@apackdev/sdk/framework';
 import { blockRegistry } from '@apackdev/sdk/blocks';
 import { createLogger } from '@apackdev/sdk/logger';
