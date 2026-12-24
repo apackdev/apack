@@ -88,9 +88,9 @@ jobs:
           # At most five, which is how many macOS jobs a free account runs at once: a sixth waits for one of these
           # to finish and pays its own setup on top. The last has every step the others leave, so a new one runs too
           - { name: integration, steps: 'test:integration:*' }
-          - { name: shipped-pack, steps: 'test:unit:default-setup' }
+          - { name: shipped-pack, steps: 'test:unit:default-setup:*' }
           - { name: app, steps: 'test:e2e,test:external-pack:app' }
-          - { name: rest, steps: '!test:integration:*,!test:unit:default-setup,!test:e2e,!test:external-pack:app' }
+          - { name: rest, steps: '!test:integration:*,!test:unit:default-setup:*,!test:e2e,!test:external-pack:app' }
     name: ${{ matrix.name }}
     # A bound on a hung runner, not a speed check
     timeout-minutes: 60

@@ -4,7 +4,7 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { afterAll, expect, it } from 'vitest';
+import { afterAll, expect, it, onTestFinished, vi } from 'vitest';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vitest-git-config-'));
@@ -48,4 +48,17 @@ it('reads all three once the levels are given back', async () => {
     'apack.system',
     'apack.xdg',
   ]);
+});
+
+it('is told who commits by nobody who started the run', async () => {
+  onTestFinished(() => void vi.unstubAllEnvs());
+  for (const who of ['AUTHOR', 'COMMITTER']) for (const what of ['NAME', 'EMAIL']) vi.stubEnv(`GIT_${who}_${what}`, 'planted');
+  vi.stubEnv('EMAIL', 'planted');
+  // Told by neither, git would otherwise make a name up of the machine's
+  const whoCommits = () => execFileWhileWorking('git', ['-c', 'user.useConfigOnly=true', 'var', 'GIT_AUTHOR_IDENT'], { cwd: dir });
+  expect((await whoCommits()).stdout).toMatch(/^planted <planted>/);
+
+  vi.resetModules();
+  await import('../src/vitest-git-config.ts');
+  await expect(whoCommits()).rejects.toThrow('user.useConfigOnly');
 });

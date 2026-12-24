@@ -37,7 +37,7 @@ function projectNames(config: string): readonly string[] {
   const suites = SUITES.filter((suite) => suite.half === half && !suite.ofPack);
   return population(
     `the projects of ${config}`,
-    suites.map(({ workspace }) => workspace),
+    suites.map(({ project }) => project),
   );
 }
 
