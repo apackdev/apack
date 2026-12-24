@@ -3,7 +3,7 @@
   <span class="ml-auto flex shrink-0 items-center gap-2">
     <ThreadTags v-if="!isTall" :tags="thread.tags" :known="settings?.tags" class="hidden max-w-72 @2xl:flex" />
     <time
-      class="hidden w-14 text-right text-xs tabular-nums text-fg-subtle @sm:block"
+      class="hidden min-w-14 whitespace-nowrap text-right text-xs tabular-nums text-fg-subtle @sm:block"
       :datetime="new Date(thread.usedAt).toISOString()"
       :title="`Last used: ${formatDateTime(thread.usedAt)}`"
       >{{ lastUsed }}</time
