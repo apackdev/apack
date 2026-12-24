@@ -24,11 +24,11 @@ import { Archive, Columns3, Filter, List, PanelLeft, Plus } from 'lucide-vue-nex
 import { useDebouncedSave } from '@apackdev/ui/composables/useDebounce';
 import Badge from '@apackdev/ui/design/Badge';
 import Button from '@apackdev/ui/design/Button';
+import { dotOf } from '@apackdev/ui/design/dot-of';
 import Menu, { type MenuItem } from '@apackdev/ui/design/Menu';
 import SearchBox from '@apackdev/ui/design/SearchBox';
 import Segmented from '@apackdev/ui/design/Segmented';
 import { useFeature, useSettings, useState } from '#generated/fe.ts';
-import { dotOf } from '../../components/dot-of.ts';
 import { useListFilter } from '../../composables/useListFilter.ts';
 
 /** Over the list, the board and the dashboard: which of the three it is, and what the first two leave out */

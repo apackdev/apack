@@ -12,11 +12,10 @@
     :aria-current="row.node.isCurrent || undefined"
     class="group/row relative flex cursor-default select-none items-center gap-1.5 rounded pr-1.5 text-sm"
     :class="[
-      isSelected ? 'bg-selected text-fg' : 'text-fg-muted hover:bg-hover hover:text-fg',
+      isSelected ? 'bg-selected text-fg' : [row.node.isFaint ? 'text-fg-subtle' : 'text-fg-muted', 'hover:bg-hover hover:text-fg'],
       isActive
         && 'group-focus-visible/tree:outline group-focus-visible/tree:outline-1 group-focus-visible/tree:-outline-offset-1 group-focus-visible/tree:outline-accent',
       drop === 'inside' && 'bg-accent/15 ring-1 ring-inset ring-accent',
-      row.node.isFaint && 'opacity-60',
       isDragged && 'opacity-50',
     ]"
     :style="{ height: `${height}px`, paddingLeft: `${inset}px` }"

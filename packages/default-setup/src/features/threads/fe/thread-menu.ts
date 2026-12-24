@@ -1,5 +1,6 @@
 // The menu of a thread, or of all that are selected, wherever they are shown. What applies to them is said here alone. A
 // place adds what only it can do.
+import { dotOf } from '@apackdev/ui/design/dot-of';
 import type { MenuItem } from '@apackdev/ui/design/Menu';
 import {
   Archive,
@@ -17,7 +18,6 @@ import {
 } from 'lucide-vue-next';
 import type { ThreadRow } from '#features/threads/be/thread-list.ts';
 import type { ThreadsSettings } from '../be/types.ts';
-import { dotOf } from './components/dot-of.ts';
 import {
   archive,
   bringBack,
