@@ -22,7 +22,7 @@ export function changePage(pageId: PageId, changes: ChangesOf<typeof Document>):
 
 /**
  * Says that the user changed a page. The flows hear of it once the page was left alone for a while (`system.ts`), since a
- * text is saved as it is typed. What a script changes they aren't told of: a flow that writes to the page it started on
- * would start itself for ever
+ * text is saved as it is typed. What a script changes they aren't told of: the run that did it is over by then, and a flow
+ * that writes to the page it started on would start itself again
  */
 export const userChanged = (id: PageId): void => afterCommit(() => tell('pages', { type: 'USER_CHANGED', id }));

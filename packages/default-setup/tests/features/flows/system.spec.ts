@@ -6,7 +6,8 @@ import { registerPack, startApp, unregisterPack, type TestApp } from '@apackdev/
 import { beforeEach, describe, expect, it, onTestFinished } from 'vitest';
 import { eventToTry, lastRuns, run, runs } from '#features/flows/run/history.ts';
 import { flows } from '#features/flows/services.ts';
-import { create } from '#generated/ears.ts';
+import { pagesService } from '#features/pages/service.ts';
+import { create, query } from '#generated/ears.ts';
 import { ask } from '#generated/events.ts';
 import { settingsOf } from '#generated/settings.ts';
 import { answered } from '../../_support/asks.ts';
@@ -67,14 +68,37 @@ describe('something that happens', () => {
     expect(of(other)).toEqual([]);
   });
 
-  it('that starts flows which start each other ends, and the log says which they were', async () => {
-    const logged: string[] = [];
-    onTestFinished(onLog(({ source, message }) => void (source === 'flows' && logged.push(message))));
-    const ping = await on('Ping', [code('pong', "services.flows.emit('answered');")]);
-    const pong = await on('Pong', [code('ping', "services.flows.emit('rang');")], { event: 'answered' });
-    flows.emit('rang');
-    await settles(() => expect(logged).toEqual(['Flows started each other 100 times over, and "rang" starts no more: Ping, Pong']));
-    expect([of(ping).length, of(pong).length]).toEqual([50, 50]);
+  describe('by what a run of the same flow did', () => {
+    /** What the flows say in the log */
+    const logged = () => {
+      const lines: string[] = [];
+      onTestFinished(onLog(({ source, message }) => void (source === 'flows' && lines.push(message))));
+      return lines;
+    };
+
+    it('starts it no more, so a page is added to each that is created, and the log says so', async () => {
+      const lines = logged();
+      const add: FlowStep = {
+        id: 'add',
+        type: 'action',
+        action: 'default-setup/add-page',
+        params: { title: 'Notes on {{ $.event.title }}' },
+      };
+      const id = await on('Take notes', [add], { event: 'page.created' });
+      pagesService.add({ title: 'Plans' });
+      await settles(() => expect(of(id)).toEqual(['completed']));
+      expect(lines).toEqual([`"Take notes" doesn't start again on "page.created", which its own run led to`]);
+      expect(query('Document').orderBy('title').pickAll()).toMatchObject([{ title: 'Notes on Plans' }, { title: 'Plans' }]);
+    });
+
+    it('nor by an event that a script sent, though it went by way of another flow', async () => {
+      const lines = logged();
+      const ping = await on('Ping', [code('pong', "services.flows.emit('answered');")]);
+      const pong = await on('Pong', [code('ping', "services.flows.emit('rang');")], { event: 'answered' });
+      flows.emit('rang');
+      await settles(() => expect([...of(ping), ...of(pong)]).toEqual(['completed', 'completed']));
+      expect(lines).toEqual([`"Ping" doesn't start again on "rang", which its own run led to`]);
+    });
   });
 
   it('fails a run with why, which is kept with it', async () => {
