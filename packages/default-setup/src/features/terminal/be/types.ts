@@ -65,7 +65,7 @@ export interface TerminalInfo {
   statuses?: readonly TerminalStatus[];
   /**
    * What ends a typed line for this shell. A window that runs a command has to end it the way the shell it runs in
-   * expects, which only the backend knows: typed into a Windows console, `\n` is echoed and never runs.
+   * expects, which only the backend knows: `cmd` on Windows runs none that ends in what the Enter key sends.
    */
   submit: string;
 }
