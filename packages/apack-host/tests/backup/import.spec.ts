@@ -173,7 +173,7 @@ it('preserves the recovery error and a durable copy when import and restoring bo
     failure = error;
   }
   expect(failure).toBeInstanceOf(AggregateError);
-  const rollback = (failure as AggregateError).message.split('retained at ')[1];
+  const rollback = (failure as AggregateError).message.split('saved in ')[1];
   retained.push(path.dirname(rollback));
   expect(path.dirname(path.dirname(rollback))).toBe(path.dirname(f.database.path));
   expect(notesAt(path.join(rollback, 'lmdb'))).toEqual(['Note-current']);

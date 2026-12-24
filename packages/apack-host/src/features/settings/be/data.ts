@@ -13,7 +13,7 @@ function folderAt(written: string): string | undefined {
   const folder = written.trim().replace(/^~(?=$|[/\\])/, () => os.homedir());
   return path.isAbsolute(folder) ? folder : undefined;
 }
-const NO_FOLDER = 'Give the whole path of the folder.';
+const NO_FOLDER = 'Enter the folder’s full path.';
 
 type Refuse = CommandScope['refuse'];
 
@@ -38,7 +38,7 @@ export function createDataFeature() {
   };
 
   async function shown<Result>(job: NonNullable<DataWork['doing']>, refuse: Refuse, run: () => Promise<Result>): Promise<Result> {
-    if (work.doing) throw refuse('busy', 'Something else is being done with the app’s data. Wait for it to finish.');
+    if (work.doing) throw refuse('busy', 'Another backup, restore or reset is in progress. Wait for it to finish.');
     show({ ...work, doing: job, [job]: undefined });
     const end = (how?: { result: Result } | { problem: string }) =>
       show({ ...work, doing: undefined, [job]: how && { at: Date.now(), ...how } });

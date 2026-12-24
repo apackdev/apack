@@ -90,7 +90,7 @@ it('preserves both failures and the durable recovery path if the restored data i
   expect(failure).toBeInstanceOf(AggregateError);
   const aggregate = failure as AggregateError;
   expect(aggregate.errors.map((error) => error.message)).toEqual(['candidate hydration', 'incumbent hydration']);
-  const recovery = aggregate.message.split('retained at ')[1];
+  const recovery = aggregate.message.split('saved in ')[1];
   expect(path.dirname(path.dirname(recovery))).toBe(root);
   expect(fs.readFileSync(path.join(recovery, 'lmdb/data.mdb'), 'utf8')).toBe('incumbent');
 });
