@@ -12,12 +12,12 @@ const folder = ownDataFolder();
 
 describe("when a session's holder is told of it", () => {
   /** A broker of the case's own with one session, which answers what attaches to that with `attach` */
-  const startBroker = async (attach: Answer, sessions: SessionSummary[]): Promise<void> => {
+  const startBroker = async (attach: Answer, sessions: () => SessionSummary[]): Promise<void> => {
     const broker = await scriptedBroker(
       socketPath(),
       proven(brokerKey(), (msg) => {
         if (msg.kind === 'spawn') return { kind: 'spawned', session: 1, pid: 42 };
-        if (msg.kind === 'listSessions') return { kind: 'sessionsList', sessions };
+        if (msg.kind === 'listSessions') return { kind: 'sessionsList', sessions: sessions() };
         return msg.kind === 'attach' ? attach(msg) : undefined;
       }),
     );
@@ -27,10 +27,10 @@ describe("when a session's holder is told of it", () => {
   const opened = async (
     attach: Answer,
     {
-      sessions = [],
+      sessions = () => [],
       options,
       ...given
-    }: Partial<TerminalServiceOptions> & { sessions?: SessionSummary[]; options?: Partial<TerminalSessionOptions> } = {},
+    }: Partial<TerminalServiceOptions> & { sessions?: () => SessionSummary[]; options?: Partial<TerminalSessionOptions> } = {},
   ): Promise<{ held: ReturnType<typeof holder>; session: TerminalSession }> => {
     await startBroker(attach, sessions);
     const held = holder();
@@ -103,7 +103,7 @@ describe("when a session's holder is told of it", () => {
         { kind: 'title', title: 'late' },
       ],
       {
-        sessions: [LISTED],
+        sessions: () => [LISTED],
       },
     );
     await held.isTitled('late');
@@ -121,7 +121,7 @@ describe("when a session's holder is told of it", () => {
     ['that it has none', ''],
   ])('is first of all, for one that a recording was brought back in: %s, and not what the shell before was doing', async (_, title) => {
     const { held, session } = await opened(() => ({ ...ATTACHED, statuses: [done('of the one before', 4), done('of its own', 6)] }), {
-      sessions: [{ ...LISTED, title }],
+      sessions: () => [{ ...LISTED, title }],
       options: { record: folder, restore: true },
     });
     expect(session.restored).toBe(true);
@@ -133,6 +133,39 @@ describe("when a session's holder is told of it", () => {
     ]);
   });
 
+  /** A broker attaches nobody while it replays a recording, and goes on listing what its sessions are called */
+  it('is with the name its shell gave itself while the recording was still being replayed', async () => {
+    let isReplayed = false;
+    const { held } = await opened(
+      async () => {
+        await new Promise((resolve) => setImmediate(resolve));
+        isReplayed = true;
+        return ATTACHED;
+      },
+      {
+        sessions: () => [isReplayed ? LISTED : { ...LISTED, title: '', cwd: null }],
+        options: { record: folder, restore: true },
+      },
+    );
+    await held.hears((event) => event.kind === 'title', 'Its name');
+    expect(held.events).toEqual([
+      { kind: 'title', title: 'early' },
+      { kind: 'cwdChanged', cwd: '/somewhere' },
+    ]);
+  });
+
+  it('is never, of what programs did in one that was brought back and is over before it is listed', async () => {
+    const { held } = await opened(
+      () => [
+        { ...ATTACHED, statuses: [done('of the one before, or its own', 4)] },
+        { kind: 'exited', exitCode: 1, signal: null, survivors: [] },
+      ],
+      { options: { record: folder, restore: true } },
+    );
+    await held.hasEnded();
+    expect(held.events).toEqual([]);
+  });
+
   /** Told again, each start of the app's server would be news of what was over long ago */
   it('is never, for what whoever takes it up is given with it', async () => {
     const statuses = [done('of the one before', 4), done('of its own', 6)];
@@ -141,7 +174,7 @@ describe("when a session's holder is told of it", () => {
         { ...ATTACHED, statuses },
         { kind: 'title', title: 'late' },
       ],
-      [LISTED],
+      () => [LISTED],
     );
     const held = holder();
     const taken = await service().adopt('1-5', held.listeners);

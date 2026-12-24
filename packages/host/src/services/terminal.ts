@@ -298,17 +298,17 @@ interface Attachment {
 }
 
 /**
- * Attaches to a session. The list is asked for right behind it and answered after it, so what a program said while nobody
- * could hear it yet is in the list, and what it says from then on comes on the stream.
+ * Attaches to a session. What a program said while nobody could hear it yet is in the list, and what it says from then on
+ * comes on the stream: so the list is asked for once the attachment is there. Asked for together they may be answered the
+ * other way round, since a broker holds back an attachment while it replays a recording, and not the list.
+ *
+ * `began` stands in for the moment the session began where it is over by then, and so on no list.
  */
-async function attachTo(client: TerminalClient, number: number): Promise<Attachment> {
-  const [source, sessions] = await Promise.all([
-    unlessGone(client.attachSession(number, { flags: SubFlags.EVENTS })),
-    client.listSessions(),
-  ]);
-  const summary = sessions.find(({ id }) => id === number);
+async function attachTo(client: TerminalClient, number: number, began: number): Promise<Attachment> {
+  const source = await unlessGone(client.attachSession(number, { flags: SubFlags.EVENTS }));
+  const summary = (await client.listSessions()).find(({ id }) => id === number);
   // A session that a recording was brought back in has the last words of the shell before it too, from before it began
-  const statuses = source?.initialStatuses.filter(({ sinceMs }) => sinceMs >= (summary?.createdMs ?? 0)) ?? [];
+  const statuses = source?.initialStatuses.filter(({ sinceMs }) => sinceMs >= (summary?.createdMs ?? began)) ?? [];
   return { number, source, summary, statuses };
 }
 
@@ -584,7 +584,8 @@ function brokerSessions(
     async open(options: TerminalSessionOptions, listeners: TerminalListeners): Promise<TerminalSession> {
       const { client } = await running();
       const { session: number, ...spawned } = await spawnSession(client, options, target === null);
-      const attached = await attachTo(client, number);
+      // Of a session that a recording was brought back in, and that is over already, nothing tells whose words it has
+      const attached = await attachTo(client, number, spawned.restored ? Infinity : 0);
       // The id of one that is over already names nothing any more
       const id = sessionId({ id: number, createdMs: attached.summary?.createdMs ?? 0 });
       return expose(client, attached, { ...spawned, id, target, kept: false, statuses: [] }, listeners, clock, () => leaving);
@@ -593,7 +594,7 @@ function brokerSessions(
       const { client } = await running();
       const found = (await client.listSessions()).find((session) => isRunning(session) && sessionId(session) === id);
       if (!found) return null;
-      const attached = await attachTo(client, found.id);
+      const attached = await attachTo(client, found.id, found.createdMs);
       if (!attached.source) return null;
       const { statuses } = attached;
       const known = { id, pid: found.pid, target, recorded: null, restored: false, kept: found.kept, statuses };
