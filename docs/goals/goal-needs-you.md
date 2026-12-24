@@ -1,16 +1,16 @@
 # Goal: one list of what needs the person
 
-**Status: in work, 2026-12-23, by a shorter way than D1 and D2.** A feature offers what needs the person as its live view
-`attention` (`defineFeature`), so nothing is raised, settled or replaced by hand, and no service holds a list. The
-window's half is built: the list in the toolbar and in the palette, the key for the next one, the notification, the badge
-and the two settings. So are the feeders: the terminals and the agents offer what they wait for. Phase 5 is driven for the
-terminals. An agent's request waits for the chat to run on the `agents` feature ([the handoff](#current-handoff)).
-The plan below is as it was written on 2026-11-16, but for its handoff and [where the result
-differs](#where-the-result-differs). [The terminal program status
-goal](../archive/goals/goal-terminal-program-status.md), whose Phases 1 to 3 this one waited for, is done.
-Owners: a new host service (`packages/apack-sdk`, `packages/apack-host`), the shell
-(`packages/apack-host/src/features/application`, `packages/renderer/src/views/layout`), Electron main and
-preload, and two feeders in `packages/default-setup` (the Code feature and the Threads feature).
+**Status: in work, 2026-12-23, by a shorter way than D1 and D2.** A feature offers what needs the person as its live
+view `attention` (`defineFeature`), so nothing is raised, settled or replaced by hand, and no service holds a list. The
+window's half is built: the list in the toolbar and in the palette, the key for the next one, the notification, the
+badge and the two settings. So are the feeders: the terminals and the agents offer what they wait for. Phase 5 is driven
+for the terminals. An agent's request can be driven now, for the chat runs on the `agents` feature since the same day
+([the handoff](#current-handoff)). The plan below is as it was written on 2026-11-16, but for its handoff and [where the
+result differs](#where-the-result-differs). [The terminal program status
+goal](../archive/goals/goal-terminal-program-status.md), whose Phases 1 to 3 this one waited for, is done. Owners: a new
+host service (`packages/apack-sdk`, `packages/apack-host`), the shell (`packages/apack-host/src/features/application`,
+`packages/renderer/src/views/layout`), Electron main and preload, and two feeders in `packages/default-setup` (the Code
+feature and the Threads feature).
 
 Written so that an implementer who did not write it can finish it. Seams were read at monorepo
 `c7d4ec6ce5`; re-read each before editing.

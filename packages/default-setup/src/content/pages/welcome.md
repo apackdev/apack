@@ -23,9 +23,9 @@ apack is an AI-development environment and work platform. It features persistent
 
 ## 🧭 How It Works
 
-The interface has four areas:
+The window has these parts:
 
-- **Toolbar** (left) — switch between surfaces: Threads, Code, Pages, Flows, and more
+- **Toolbar** (left) — switch between surfaces: Threads, Code, Settings, and more. Right-click it to choose which have a button there: Pages and the browser have none at first
 - **Canvas** (top) — the main content area, changes based on the active surface
 - **Chat** (bottom) — where you send messages and respond to permission requests
 - **Inspection panel** (right, toggleable) — contextual details for the active surface
@@ -36,7 +36,7 @@ The interface has four areas:
 ## 🚀 Getting Started
 
 1. **Send your first message** — click `+ New thread` at the bottom of the chat, type a request, and hit Send
-2. **Choose a folder** — the chat asks which one the agent works in, once per thread
+2. **Choose a folder** — the agent works in the folder you last opened in Code, and the chat asks for one if there is none. The arrow beside `+ New thread` starts a thread in another project
 3. **Handle permissions** — when an agent wants to edit files, you'll see an approve/deny prompt inline
 4. **Review artifacts** — diffs and plans appear in the thread dashboard, beside the session's settings and usage
 5. **Import past sessions** — use `/import` to bring in the sessions you had with the agent in a terminal

@@ -38,14 +38,16 @@ measurements and use uninstrumented app recordings for latency.
 
 ### Keep the execution log independent
 
-The [app bus](../../packages/apack-host/src/bus/app.ts) runs a state step inside an app unit.
-[Brain](../../packages/default-setup/src/features/brain/be/system.ts) starts and finishes nodes through
-[its repository](../../packages/default-setup/src/features/brain/be/repository/index.ts).
-The [SDK contract](../../packages/apack-sdk/src/services/run-history.ts) requires immediate independent
-writes, including on a throwing app step. The baseline proves service entry during a real run and checks
-nested rollback separately. [V3 rejects a second database write on the same thread](https://github.com/spankyed/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/crates/elmdb/src/db/txn.rs#L63-L80)
-even while the first unit is lazy. A second handle, a savepoint or a batch cannot solve this.
-An after-commit queue would lose the evidence of failures. An app outbox has the same rollback problem.
+The [app bus](../../packages/apack-host/src/bus/app.ts) runs a state step inside an app unit. [The flows'
+system](../../packages/default-setup/src/features/flows/be/system.ts) starts runs in one, and a run writes its nodes
+through [its log](../../packages/default-setup/src/features/flows/run/history.ts). The [SDK
+contract](../../packages/apack-sdk/src/services/run-history.ts) requires immediate independent writes, including on a
+throwing app step. The specs that proved it went with the old flow engine on 2026-12-23
+(`git show 58deefcf50^:packages/default-setup/tests/features/brain/be/storage-history.spec.ts`), so bring both cases
+back first: service entry during a real run, and nested rollback. [V3 rejects a second database write on the same
+thread](https://github.com/spankyed/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/crates/elmdb/src/db/txn.rs#L63-L80)
+even while the first unit is lazy. A second handle, a savepoint or a batch cannot solve this. An after-commit queue
+would lose the evidence of failures. An app outbox has the same rollback problem.
 
 **First integration experiment.** Give history an independent owner on a dedicated thread with its
 own writable handle. Preserve the synchronous service contract. Bound the queue and individual
@@ -110,7 +112,7 @@ declaration with the pack, entity and field named.
 | --- | --- |
 | IDs, short codes, defaults and timestamps | Preserve external IDs, creation order where observed, null versus absent, required fields, custom timestamps, uniqueness and allocator high-water marks. Create after import to catch reuse. Exercise archived types, disabled/re-enabled packs, collision diagnostics, schema re-declaration and deferred index builds. Queries must stay correct during builds. |
 | Roles and page references | Preserve exact membership, including multiple targets. [The links of a page](../../packages/default-setup/src/features/pages/links.ts) include unresolved IDs and trashed pages. Use indexed membership records for inverse lookup where array equality cannot express membership. Specify trash, restore, rename and unlink order before attempting to patch or link trashed records. Run [convergence cases](../../packages/default-setup/tests/features/pages/links.spec.ts). |
-| Parallel edges | [Flow transitions](../../packages/apack-sdk/src/types/sdk-entities.ts) distinguish handle pairs on the same nodes. [Edge reports](https://github.com/spankyed/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/crates/elmdb/src/protocol/reports.rs#L232) and [endpoint unlink](https://github.com/spankyed/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/crates/elmdb-engine/src/commit/ops.rs#L513) do not supply the old edge-ID contract. Prefer an explicit transition record with stable identity, endpoints and handles. Round-trip two parallel edges through [edit](../../packages/apack-sdk/src/repositories/flow-repository.ts), remove one, export and import. Preserve parent acyclicity, weights and ordering. |
+| Parallel edges | Nothing in the app has two edges of one kind between the same rows since a flow is [one row](../../packages/default-setup/src/features/flows/entities.ts) with its steps in a field. [Edge reports](https://github.com/spankyed/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/crates/elmdb/src/protocol/reports.rs#L232) and [endpoint unlink](https://github.com/spankyed/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/crates/elmdb-engine/src/commit/ops.rs#L513) do not supply the old edge-ID contract. Decide whether a pack may have them. If not, a second edge is refused by the name of its relation. If so, it needs a record of its own with a stable identity. Preserve parent acyclicity, weights and ordering. |
 | Batch reconstruction | `getEdges` takes a single source. A deduplicated list of targets loses parent association, repeats, position and metadata. For owned rows use indexed parent and position fields as the authority. For shared relations prove a batch returning both endpoints, role, order and metadata or request that primitive upstream. Reject a per-parent query loop. Test two parents sharing one child and high fan-out. |
 
 Build and run the default pack and an external fixture through compilation, generated declarations,
@@ -212,14 +214,12 @@ rules. Close this gap on today's dependencies.
 - Copy into a fresh sibling, finish the files, write the actual inventory, re-open and validate it,
   then publish exclusively. Restore the exact inspected copy. State the consistency boundary of a
   live backup. Require quiescence across app, history and media to promise a common point in time.
-- **Make a busy refusal actionable.** The [default Brain](../../packages/default-setup/src/content/flows/root-flow.ts)
-  normally stays active through `keepAlive()`. Under a cross-process profile fence, block new
-  runs and check live ownership. Refuse before mutation if busy or ownership is uncertain.
-  Release the fence and leave work running. Show the active runs and offer a separate
-  [Kill Brain](../../packages/default-setup/src/features/brain/fe/settings.vue) action. Wait for
-  the Brain to stop and pending calls to drain. Require an explicit retry that checks again
-  under the fence. Test refusal, successful retry and a restart racing that retry. Separately
-  crash the owner and prove stale `active` rows alone cannot block restore once exclusive
+- **Make a busy refusal actionable.** A run is active only while its steps are taken, and nothing keeps one so. Under a
+  cross-process profile fence, block new runs and check live ownership. Refuse before mutation if busy or ownership is
+  uncertain. Release the fence and leave work running. Show the active runs with the Stop that [the list of
+  runs](../../packages/default-setup/src/features/flows/fe/RunRows.vue) has. Wait for them to end and pending calls to
+  drain. Require an explicit retry that checks again under the fence. Test refusal, successful retry and a restart
+  racing that retry. Separately crash the owner and prove stale `active` rows alone cannot block restore once exclusive
   ownership is established.
 - **Replace only the recorded components.** [Host acceptance](../../packages/apack-host/src/services/app-data.ts)
   currently calls `stopActive()` unconditionally. Limit it to imported history.
@@ -252,29 +252,27 @@ rules. Close this gap on today's dependencies.
   mount after an unclean exit, checking journal replay with no filesystem changes. Permission bits
   alone do not exercise a read-only filesystem.
 
-For a retained developer profile, follow [offline conversion](https://github.com/spankyed/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/docs/v3/api-decisions.md#moving-data-to-v3).
-Stop writers. Preserve the original, a backup and its matching reader. Export logical data with the
-old reader, including both stores, undeclared or disabled pack data, trash, relations, embeddings,
-settings, counters and allocator state. Inventory media. Import into a new directory through the
-v3 APIs. A v3 dump has its own format. Check indexes and compare IDs, counts, content, ordered
-transcripts, queue order, notes, transitions and run trees. Prove restore of a fresh backup. Switch
-all readers and writers together. Before admitting writes, rollback means reopening the preserved
-copy. After new writes, reconcile them first. No dual reader or in-place conversion ships.
+For a retained developer profile, follow [offline
+conversion](https://github.com/spankyed/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/docs/v3/api-decisions.md#moving-data-to-v3).
+Stop writers. Preserve the original, a backup and its matching reader. Export logical data with the old reader,
+including both stores, undeclared or disabled pack data, trash, relations, embeddings, settings, counters and allocator
+state. Inventory media. Import into a new directory through the v3 APIs. A v3 dump has its own format. Check indexes and
+compare IDs, counts, content, ordered transcripts, queue order, pages, flows and run trees. Prove restore of a fresh
+backup. Switch all readers and writers together. Before admitting writes, rollback means reopening the preserved copy.
+After new writes, reconcile them first. No dual reader or in-place conversion ships.
 
 ## Which work should shrink
 
 - **Ownership.** Give one thread command responsibility for owned message text, blocks,
   block text and tool entries. Use it for dismiss, undo and thread removal, with explicit trash,
   restore and destroy behavior. Check that siblings survive and no children are orphaned.
-- **Tool writes.** Index each block and external tool ID pair uniquely. Allocate a position from
-  the block's sequence in the insert transaction. In the [writer](../../packages/default-setup/src/content/actions/claude-code/_helpers/tool-activity-writer.ts)
-  map each ID to its slot and row. Validate cached ownership after retries, rollback and reload.
-  Patch in place. Require bounded lookups and zero scans of earlier entries on append, duplicate
-  delivery and patch. Make a [permission pause](../../packages/default-setup/src/content/actions/claude-code/_helpers/stream-consumer.ts)
-  distinct from completion. Stop showing activity but retain rows and the map through resume. Fold
-  once at completion. If a terminal block must reopen, reconstruct it once in one bulk transaction.
-  Check concurrent writers, order, denied and error states, retained input and latest output on
-  hover, large details absent from message reads and idempotent finalization.
+- **Tool writes.** The [writer of a reply](../../packages/default-setup/src/features/agents/be/reply.ts) knows each
+  tool's row, patches it in place, keeps the rows while the person is asked something, and folds them once at the end.
+  What is left is the append, which reads every earlier entry of its block (`writeToolEntry`, [the threads'
+  repository](../../packages/default-setup/src/features/threads/be/repository/index.ts)). Index each block and external
+  tool ID pair uniquely, and allocate a position from the block's sequence in the insert transaction. Require bounded
+  lookups and zero scans of earlier entries on append and on duplicate delivery. Check order, denied and error states,
+  retained input and latest output on hover, and large details absent from message reads.
 - **Text folding.** Reuse the segments already read by [the append command](../../packages/default-setup/src/features/threads/be/repository/index.ts)
   and measure bulk cleanup before changing the threshold. Keep the single-append watch case.
   Measure appends 31, 32 and 33, finalization and the whole turn. Budget the worst update separately
@@ -297,15 +295,15 @@ copy. After new writes, reconcile them first. No dual reader or in-place convers
   and large details. Record runs, changed deliveries, rows, serialization, renderer work and
   uninstrumented latency separately. Check subscriptions return to baseline. Defer incremental
   top-K until large measured watch reruns justify it.
-- **Indexes follow callers.** Keep headers, full transcripts, fork reads and preview fields
-  distinct. Benchmark membership only, then narrow covering fields, then eager hydration. Validate
-  key/include overlap, optional fields and the [900-byte limit](https://github.com/spankyed/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/docs/v3/clustering-and-covering.md).
-  Exercise long text and overflow. Keep `storeExtId` on eligible value/order indexes by default.
-  Audit content keys, labels/categories, names, pinned, queued, block type, note title and membership,
-  folder and document keys with actual ID callers. Keep text, trigram and vector postings compact.
-  Test filtered IDs, live and trashed counts and deep pagination with native counters. Compare
-  insert, patch, reordering, delete, rebuild, database size and retained memory before adding an
-  index. Revisit title filtering, repeated catalog reads and history pagination with equivalent
+- **Indexes follow callers.** Keep headers, full transcripts, fork reads and preview fields distinct. Benchmark
+  membership only, then narrow covering fields, then eager hydration. Validate key/include overlap, optional fields and
+  the [900-byte
+  limit](https://github.com/spankyed/elmdb/blob/9ea0d8874c0bb576ce441e9a516e458491112cb4/docs/v3/clustering-and-covering.md).
+  Exercise long text and overflow. Keep `storeExtId` on eligible value/order indexes by default. Audit content keys,
+  labels/categories, names, pinned, queued, block type, page title and membership, folder and document keys with actual
+  ID callers. Keep text, trigram and vector postings compact. Test filtered IDs, live and trashed counts and deep
+  pagination with native counters. Compare insert, patch, reordering, delete, rebuild, database size and retained memory
+  before adding an index. Revisit title filtering, repeated catalog reads and history pagination with equivalent
   measurements. Reject an optimization that moves unbounded work to writes or changes an answer.
 
 ## Execution order
@@ -318,8 +316,8 @@ contracts are available. Do not land local dependency overrides or a partially c
 | --- | --- | --- |
 | 0 · apack tooling, this PR | Current-pin semantic fixtures, work reports and this plan | A harmless chain preserves counts. Reject full tool rows, eager batch or folded details, per-message aggregate lookups, wrong block ownership, missing or stale chat headers, writes outside transactions, wrong or missing timestamps, a fourfold page limit and reversed transcripts. Compare two clean runs and check the normal suites. Record upstream native results separately. |
 | 1 · host and CLI, current pins | Shared inventory, safer publication, then interruptible restore and recovery | Start with history-only backups and wrong-kind media as failing tests. Prove round trips, omitted component isolation, rejection of stale work and fault recovery. |
-| 2 · default pack, current pins | Owned deletion, queue correctness, indexed tool writes, pause and resume, text folding in focused changes | Reproduce the cancellation failure first. Pass generated ordering and lifecycle cases. Compare work reports and enforce the improved bounds. |
-| 3 · apack and elmdb, feasibility | Two-store Brain experiment, read and watch boundaries, parallel edges, membership, batch reads and bounded rebuilds | Prove each with a real consumer. Unresolved cases block the port and need minimal upstream reproducers. Measure the history owner against the current service before committing to it. |
+| 2 · default pack, current pins | Owned deletion, queue correctness, indexed tool writes, text folding in focused changes | Reproduce the cancellation failure first. Pass generated ordering and lifecycle cases. Compare work reports and enforce the improved bounds. |
+| 3 · apack and elmdb, feasibility | Two-store experiment with the run history, read and watch boundaries, membership, batch reads and bounded rebuilds | Prove each with a real consumer. Unresolved cases block the port and need minimal upstream reproducers. Measure the history owner against the current service before committing to it. |
 | 4 · SDK, pack build and host | Integrated v3 schema, generated surface, transactions, views, projections and lifecycle | Prove stages 1–3. Run pack, external fixture and pinned State contracts and verify the offline converter on a disposable profile. Review redesigned State separately. |
 | 5 · release and app | One switch to matching published artifacts after [elmdb #299](https://github.com/spankyed/elmdb/pull/299) or its successor lands on `main` | Pin the tested release SHA with `npm run deps:pin -- elmdb <sha>`. Check manifest, lock and native bindings on supported platforms. Re-run stages 1–4, fresh and converted profiles, restart, reset, backup, restore, CLI and packaged app on the exact pins. |
 | 6 · default pack and performance | Page and rendering improvements, each optional index evaluated independently | Same answers, no lost updates, comparable before/after work reports, native counts and separate application recordings. Publish the write and storage tradeoffs alongside read gains. |

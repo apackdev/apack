@@ -55,8 +55,8 @@ Where the two meet:
 - **What a branch was made from is read where it was written down, and guessed otherwise** (`getPRBaseBranch`):
   `branch.<name>.apack-base`, which is written when a branch is made here, then VS Code's `vscode-merge-base`, then git's own
   record of the branch's first move, and last the nearest branch by commits.
-- **Every git command can be logged with how long it took**: the Code setting `logGitCommands`, the log source
-  `git-commands`. It is off until asked for, since a status runs for most file events.
+- **Every git command can be logged with how long it took**: the setting `logGitCommands` of source control, the log
+  source `git-commands`. It is off until asked for, since a status runs for most file events.
 
 ## The door
 
@@ -71,8 +71,8 @@ from 2.35.0 to the newest, which is what its CI runs.
 ## Which git, and when it cannot be used
 
 **The app decides where git is; the engine decides whether it can be used.** The app hands the engine a path
-(`RepositoryTies.git`), found by `resolveGitPath` (`features/code/be/utils/resolve-cli.ts`): the path set in Settings →
-Providers, then where git is usually installed (Git for Windows' locations; Homebrew's, then `/usr/bin/git` on
+(`RepositoryTies.git`), found by `gitPath` (`features/sourceControl/be/git-program.ts`): the path set in Settings →
+Source control, then where git is usually installed (Git for Windows' locations; Homebrew's, then `/usr/bin/git` on
 macOS), then `git` from the PATH. Nothing is run to find it.
 
 Before a repository's first command the engine asks that git once ([`src/git-check.ts`](https://github.com/spankyed/apack-git/blob/master/src/git-check.ts)). A command is refused
@@ -234,11 +234,11 @@ Commands run against the repository's own git directory, so what the tree, `info
 excludes ignore is left out as it is by the user's git, with an index of the store's and objects written into the
 store. `changedSince` and `restoreCheckpoint` compare and put back.
 
-**An agent's turn is a checkpoint.** The action that starts a turn (`Claude Code Chat`, `Codex Chat`) takes one, and
-the stream consumer that ends it reads what changed since, and takes a second checkpoint of those files: every file
-the turn changed, whatever wrote it, and however it ended. The turn's diff artifact lists them, shows the text between
-the two checkpoints (`diffBetween`), and offers to take the turn back whole (`user.turn.takeBack`, the `Take Back Turn`
-action), which puts the files as they were when it started.
+**An agent's turn is a checkpoint.** The agents take one of the folder as a turn starts, and as it ends read what
+changed since, and take a second checkpoint of those files (`features/agents/be/changes.ts`): every file the turn
+changed, whatever wrote it, and however it ended. The turn's diff artifact lists them, shows the text between the two
+checkpoints (`diffBetween`), and offers to take the turn back whole (the command `takeBack` of `agents`), which puts the
+files as they were when it started. It asks first about a file that may hold the user's own work.
 
 A file over `KEPT_FILE_LIMIT` (10 MB) is left out, named, and never put back or removed. Checkpoints are kept for
 14 days, and the oldest are dropped first while a store is over 1 GB. A discard keeps what it removes as a

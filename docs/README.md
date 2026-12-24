@@ -72,6 +72,9 @@ the code, an open plan or a document of elmdb's points to are here. The rest is 
   [moving the calendar into a pack of its own](archive/issues/postmortem-external-pack-calendar-extraction.md),
   [what a pack's release needs](archive/plans/external-pack-release-readiness.md),
   [the compiler's input snapshot](archive/references/evidence/build-input-snapshot-proof.md).
+- **Flows and the chat's agents:** [how the flow canvas placed its nodes](archive/references/track-layout.md),
+  [a created row and its type's defaults](archive/plans/create-step-defaults.md),
+  [a session of Claude Code's that was gone](archive/issues/revert-session-expired.md).
 - **State machines, and how the app's processes talk:** [from XState to `@apackdev/state`](archive/plans/apack-state.md),
   [what was hardened before it landed](archive/goals/goal-state-cutover-hardening.md),
   [what a window reaches its backend over](archive/plans/what-a-window-reaches-its-backend-over.md).
