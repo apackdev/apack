@@ -114,7 +114,8 @@ const MAY_NAME: Record<string, readonly string[]> = {
     '@apackdev/testing',
     '@apackdev/ui',
   ],
-  '@app/default-setup': ['@apackdev/sdk', '@apackdev/ui', '@apackdev/pack-format', '@apackdev/pack-build', '@apackdev/testing'],
+  // The published packages, as any pack
+  '@app/default-setup': ['@apackdev/sdk', '@apackdev/ui', '@apackdev/testing'],
   '@app/server': ['@apackdev/sdk', '@apackdev/pack-format', '@apackdev/host'],
   '@app/renderer': ['@apackdev/sdk', '@apackdev/ui', '@apackdev/host'],
   '@app/preload': ['@apackdev/sdk', '@app/internal-electron-versions'],
