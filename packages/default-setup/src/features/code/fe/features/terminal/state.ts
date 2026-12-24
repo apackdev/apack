@@ -323,7 +323,10 @@ export const terminalState = state<CodeTerminalShape, CodeTerminalEvent>()({
       const terminals = data.terminals.map((one) => (one.id === restarted.id ? restarted : one));
       const described = terminals.find((t) => t.id === restarted.id);
       if (described) terminalPool.describe(described);
-      return { data: { terminals } };
+      // What the program before it said has gone with that program. The name may be the new one's already: a shell takes back
+      // the one it finds as it starts, and a session that was taken up again tells its own before this
+      const { title } = data.activity[restarted.id] ?? {};
+      return { data: { terminals, activity: { ...data.activity, [restarted.id]: title === undefined ? {} : { title } } } };
     },
     'terminal.RENAMED': ({ data: { terminalId, customTitle } }, { data, report }) => {
       const terminals = data.terminals.map((t) => (t.id === terminalId ? { ...t, customTitle } : t));
