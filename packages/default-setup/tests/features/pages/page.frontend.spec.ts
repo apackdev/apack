@@ -643,6 +643,18 @@ describe('a folder that is asked for', () => {
 describe('the tags', () => {
   const tagsOf = (id: PageId) => stored(id)!.tags;
 
+  it('are gone to from the menu over the pages, which the space beside them has too', async () => {
+    await openWindow();
+    const offered = await openMenu(byRole('button', 'More'));
+    await press('Escape');
+    await settle();
+    expect(await openMenu(byRole('tree', 'Pages'))).toEqual(offered);
+    await press('Escape');
+    await settle();
+    await choose(byRole('tree', 'Pages'), 'Tags…');
+    expect(byRole('dialog', 'Tags').contains(byRole('textbox', 'New tag'))).toBe(true);
+  });
+
   it('show the pages that have one, and are changed on all of them in a list of their own', async () => {
     const { prompts, run } = await openWindow({ confirm: true });
     const plans = await answerOf(run.add({ page: { title: 'Plans', tags: ['garden', 'home'] } }));
