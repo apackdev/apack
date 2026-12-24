@@ -191,9 +191,11 @@ describe('a page', () => {
 
     await expect.poll(shown).toContain('The same lines were changed in another window.');
     expect([stored(plans)!.content, editor!.getText()]).toEqual(['Paint it blue', 'Paint it green']);
+    expect(shown(), 'no save is on its way while it waits for the person').toContain('Not saved');
     click(byRole('button', 'Keep mine'));
     await expect.poll(() => stored(plans)!.content).toBe('Paint it green');
     await expect.poll(shown).not.toContain('The same lines');
+    await expect.poll(shown).toContain('Saved');
   });
 });
 
@@ -397,6 +399,10 @@ describe('a list of tasks', () => {
     click(byRole('checkbox', 'Ship is done'));
     await expect.poll(() => names('Tasks of Today')).toEqual(['Rest', 'Ship']);
     expect([stored(ship)!.completed, shown()]).toEqual([true, expect.stringContaining('1/2')]);
+    click(rowOf('Today').querySelector('[data-tree-chevron]')!);
+    await expect.poll(() => names()).toEqual(['Today', '  Rest', '  Ship']);
+    const icon = (name: string) => rowOf(name).querySelector('svg')!.innerHTML;
+    expect(icon('Ship'), 'its icon in the tree says that it is done').not.toBe(icon('Rest'));
     click(buttonOf('Hide 1 done', canvas()));
     await expect.poll(() => names('Tasks of Today')).toEqual(['Rest']);
   });
