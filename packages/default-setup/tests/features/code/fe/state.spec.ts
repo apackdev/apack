@@ -19,6 +19,7 @@ vi.mock('#features/code/fe/utils/terminal-pool.ts', async (importOriginal) => ({
     setCopyOnSelect: vi.fn(),
     setViewSettings: vi.fn(),
     isShown: vi.fn(() => false),
+    isTypedIn: vi.fn(() => false),
     askForKeys: vi.fn(() => 1),
     focus: vi.fn(),
   },

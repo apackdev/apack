@@ -19,9 +19,9 @@ const { loadDrawing } = await import('#features/code/fe/utils/terminal-pool.ts')
 await loadDrawing();
 
 /** Settings of the terminals, and what the person says to a question */
-interface Given {
+export interface Given {
   settings?: Partial<TerminalSettings>;
-  confirm?: boolean;
+  confirm?: boolean | (() => Promise<boolean>);
 }
 
 /** Draws what shows terminals over the states of a Code that has these, for the test that calls it */

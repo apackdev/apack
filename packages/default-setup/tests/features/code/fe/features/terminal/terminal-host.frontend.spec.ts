@@ -8,10 +8,11 @@ import { sessionNumber } from '@apackdev/sdk/fe';
 import { byRole, settle } from '@apackdev/sdk/testing/fe';
 import { formatTime } from '@apackdev/ui/format';
 import { terminalPool } from '#features/code/fe/utils/terminal-pool.ts';
+import type { TerminalInfo } from '#features/terminal/be/types.ts';
 import { button, focused, press } from '../../../../../_support/page.ts';
 import { choose, pressButton, writeIn } from '../../_support/on-screen.ts';
 import { terminalInfo } from '../../_support/terminal-host.ts';
-import { showTerminal } from '../../_support/terminals.ts';
+import { showTerminal, type Given } from '../../_support/terminals.ts';
 import { lastView } from '../../_support/terminal-view.ts';
 
 afterEach(() => vi.useRealTimers());
@@ -168,6 +169,77 @@ describe('a terminal that somebody opens', () => {
     await settle();
     expect(lastView().session).toBe(sessionNumber(NEXT.session!));
     expect(hasKeys()).toBe(false);
+  });
+});
+
+describe('the keys of a terminal that is closed', () => {
+  const OTHERS = [terminalInfo('term-2'), terminalInfo('term-3')];
+  const isTypedIn = () => [first, ...OTHERS].map(({ id }) => terminalPool.isTypedIn(id));
+  let first: TerminalInfo;
+
+  /** Three terminals, of which the first is drawn and typed in: in the panel, or each in a tab */
+  async function typing({ inTabs = false, confirm = true, settings }: { inTabs?: boolean } & Given = {}) {
+    const h = await showTerminal({}, { confirm, settings });
+    first = h.info;
+    await h.list(first, ...OTHERS);
+    if (inTabs) for (const { id } of [...OTHERS, first]) h.send({ type: 'OPEN_TERMINAL_IN_TAB', terminalId: id });
+    await settle();
+    terminalPool.focus(first.id);
+    expect(isTypedIn()).toEqual([true, false, false]);
+    return {
+      ...h,
+      close: async (...ids: string[]) => {
+        h.tell('terminal', { type: 'terminal.CLOSE', ids });
+        await settle();
+        for (const terminalId of ids) h.tell('terminal', { type: 'terminal.CLOSED', data: { terminalId } });
+        await settle();
+      },
+    };
+  }
+
+  it('go to the one that is drawn in its place', async () => {
+    const { close } = await typing();
+    await close(first.id);
+    expect(isTypedIn()).toEqual([false, true, false]);
+    await close(OTHERS[0]!.id, OTHERS[1]!.id);
+    expect(isTypedIn(), 'none is left').toEqual([false, false, false]);
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('go to the one of the tab that is in front then', async () => {
+    const { close } = await typing({ inTabs: true });
+    await close(first.id);
+    expect(isTypedIn()).toEqual([false, false, true]);
+  });
+
+  it('go there too where the terminal only leaves its tab, and runs on', async () => {
+    const { send } = await typing({ inTabs: true, settings: { closeOnTabClose: false } });
+    send({ type: 'CLOSE_ACTIVE_TAB' });
+    await settle();
+    expect(isTypedIn()).toEqual([false, false, true]);
+  });
+
+  it('go there too where the question took them', async () => {
+    const said = Promise.withResolvers<boolean>();
+    const { close } = await typing({
+      confirm: () => {
+        (document.activeElement as HTMLElement).blur();
+        return said.promise;
+      },
+    });
+    said.resolve(true);
+    await close(first.id);
+    expect(isTypedIn()).toEqual([false, true, false]);
+  });
+
+  it('stay with whoever was elsewhere as it closed', async () => {
+    const { close } = await typing();
+    const field = page().appendChild(document.createElement('input'));
+    field.focus();
+    await close(first.id);
+    expect(lastView().session, 'the next is drawn').toBe(sessionNumber(OTHERS[0]!.session!));
+    expect(document.activeElement).toBe(field);
+    field.remove();
   });
 });
 
