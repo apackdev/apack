@@ -53,10 +53,10 @@ packages from the registry.
 3. Verify control of the `@apackdev` npm organization and publishing rights for each of the packages.
 4. Obtain an explicit decision to publish. This plan records deferred work, not authorization to publish
    later automatically.
-5. Publish `elmdb` and `@elmdb/ears` first, from elmdb's repository. `@apackdev/sdk` depends on EARS as `0.1.0`,
-   which the root's `overrides` take from a tarball on elmdb's GitHub release, and no registry holds either: a
-   published `@elmdb/ears` would name a dependency no consumer can install. Once both are on the registry, the
-   overrides for them go and the version alone resolves.
+5. Publish what `@apackdev/sdk` asks for first, each from its own repository: `elmdb` and `@elmdb/ears`, and
+   apack-state's `@apackdev/state`. The SDK names them as `0.1.0`, which the root's `overrides` take from a tarball on a
+   GitHub release, and no registry holds any of them, so nobody could install a published SDK. Once they are on the
+   registry, their overrides go and the version alone resolves.
 
 ## 1. Prepare and verify npm publication
 
@@ -128,13 +128,12 @@ The activated formula must install a specific published `@apackdev/tools` versio
 declares its Node runtime dependency, and exposes only `apack` on PATH. Keep CLI source and package
 building in this repository; the tap contains the formula and its validation.
 
-Before activating the formula, check Homebrew's current Node packaging guidance. Pin the release
-archive and SHA-256, and use a reproducible dependency installation procedure. Pinning only the top-level
-CLI version is insufficient when its transitive dependency ranges can resolve differently later.
-Determine how the formula records the dependency lock and handles native dependencies such as `lmdb`
-and `esbuild` on the platforms we support. Prefer an upstream `npm-shrinkwrap.json` shipped in the CLI
-tarball; otherwise design and verify a checksummed dependency-lock resource. Review any lifecycle
-scripts required by native dependencies before enabling them, and declare required build tools.
+Before activating the formula, check Homebrew's current Node packaging guidance. Pin the release archive and SHA-256,
+and use a reproducible dependency installation procedure. Pinning only the top-level CLI version is insufficient when
+its transitive dependency ranges can resolve differently later. Determine how the formula records the dependency lock
+and handles native dependencies such as `elmdb` and `esbuild` on the platforms we support. Prefer an upstream
+`npm-shrinkwrap.json` shipped in the CLI tarball; otherwise design and verify a checksummed dependency-lock resource.
+Review any lifecycle scripts required by native dependencies before enabling them, and declare required build tools.
 
 The template currently tests version/help output and scaffolding with the correct dependency names.
 Add a functional check that exercises native-backed behavior before declaring Node/runtime compatibility.

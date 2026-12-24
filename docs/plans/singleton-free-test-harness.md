@@ -36,17 +36,14 @@ lookup per-execution with Node's `AsyncLocalStorage` bound to the `using` handle
 
 ## Today and after (code)
 
-**Today** (an app bound in module state, reset by hand before each test, forces `isolate: true`):
+**Today** (an app bound in module state, reset before each test, forces `isolate: true`). A pack's `tests/setup.ts` has
+the harness bind and reset it, and stop what a test started. The specs of the SDK and the host do so themselves
+(`resetTestData()`), where forgetting one reset leaks across tests:
 
 ```ts
-let app: TestApp;
-beforeEach(async () => {
-  resetTestData(); // forgetting one reset leaks across tests
-  app = await startApp({ systems: ['memos'] });
-});
-afterEach(() => app.stop());
-
 it('saves a memo', async () => {
+  const app = await startApp({ systems: ['memos'] });
+
   await app.send('memos', { type: 'SAVE', text: 'hi' });
   await app.settle();
   // asserts against the one engine and the one bus the module holds
@@ -56,7 +53,7 @@ it('saves a memo', async () => {
 **After** (pure modules + `using`-scoped value, safe under `isolate: false` and `--shuffle`):
 
 ```ts
-// Zero top-level side effects. Zero afterEach boilerplate.
+// Zero top-level side effects. Nothing is bound before the test, and nothing reset after it.
 it('saves a memo', async () => {
   using app = createTestApp({ systems: ['memos'] });
 
@@ -86,8 +83,8 @@ evaluation cost per file, and $T$ the test assertion work.
 | Level | Today (an app bound in module state) | After (`using` + `isolate: false`) |
 |---|---|---|
 | **Modules** | Stateful singletons (`boundHost`, `testPacks`, `testRootEvents`) | Pure immutable definitions (functions, schemas, state specs) |
-| **Test harness** | Global `startTestRuntime()` / `unbindHost()` + resets by hand | Value-scoped `using app = createTestApp(...)` (with `AsyncLocalStorage` where ambient lookup is needed) |
-| **Test authoring** | `beforeEach`/`afterEach` that reset and stop | Zero teardown boilerplate; deterministic disposal on thrown assertions; `it.concurrent`-capable |
+| **Test harness** | Global `startTestRuntime()` / `unbindHost()` + resets, the harness's or by hand | Value-scoped `using app = createTestApp(...)` (with `AsyncLocalStorage` where ambient lookup is needed) |
+| **Test authoring** | A `setup.ts` for each suite, and in the SDK and the host hooks that reset | Zero teardown boilerplate; deterministic disposal on thrown assertions; `it.concurrent`-capable |
 | **Vitest worker** | `isolate: true` — rebuilds module graph 866 times ($O(F \cdot M)$) | `isolate: false` — loads module graph once per worker ($O(W \cdot M)$), verified with `--shuffle` |
 | **Suite performance** | ~155–220s wall (~841s CPU spent in import/setup alone) | Import/setup drops an order of magnitude; unit suite approaches pure assertion time; single-spec runs feel near-instant |
 | **Cost per file** | An outlier is mostly a file whose imports are slow | Flatter; fewer slow-tail outliers |

@@ -1,8 +1,5 @@
-// The environment the fixture hands the app under test: what it must strip from the runner's own.
-//
-// It lived in @apackdev/tools's pack-host spec, which tests the CLI's `apack pack test` target resolution and
-// imported this from here to cover the two together. `appLaunchEnv` is this package's, and a pure function,
-// so it is checked here and the CLI's spec keeps only what is the CLI's.
+// The environment the fixture hands the app under test: what it must strip from the runner's own. How `apack pack test`
+// finds that app is held by `tests/app/pack-host.spec.ts`.
 import { describe, expect, it } from 'vitest';
 import * as path from 'node:path';
 import { appLaunchEnv, pinsViewport } from '../../src/testing/launch-env.ts';
