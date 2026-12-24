@@ -8,7 +8,7 @@
     </Button>
     <span class="flex-1" />
     <span v-if="unsaved" class="text-fg-subtle">Save the file to stage its changes one at a time</span>
-    <Button v-else size="sm" data-testid="apply-hunk" :disabled="busy" @click="emit('apply', hunk)">
+    <Button v-else size="sm" :disabled="busy" @click="emit('apply', hunk)">
       {{ staged ? 'Unstage this change' : 'Stage this change' }}
     </Button>
   </div>

@@ -120,7 +120,7 @@ export const aTerminal = (id: string, more: SaidOfTerminal = {}): TerminalInfo =
   title: 'zsh',
   shell: '/bin/zsh',
   cwd: '/repo',
-  submit: '\n',
+  submit: '\r',
   active: true,
   statuses: [],
   ...more,

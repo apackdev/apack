@@ -24,7 +24,7 @@ afterEach(() => {
   stopFeTestRuntime();
 });
 
-const aTerminal = (id: string) => ({ id, title: id, cwd: '/tmp', submit: '\n' }) as never;
+const aTerminal = (id: string) => ({ id, title: id, cwd: '/tmp', submit: '\r' }) as never;
 const terminals = (h: ReturnType<typeof startTerminal>) => Object.keys(h.read().data.terminals);
 
 it('asks for the list again on the news, and opens nothing', async () => {
@@ -53,7 +53,7 @@ it('opens the terminal for the window that asked', async () => {
   ]);
   // The command this window typed is run in the terminal this window asked for, and nowhere else
   expect(h.tellsOf('INPUT')).toEqual([
-    { to: 'default-setup/terminal', event: expect.objectContaining({ type: 'INPUT', terminalId: 't-1', data: 'echo hi\n' }) },
+    { to: 'default-setup/terminal', event: expect.objectContaining({ type: 'INPUT', terminalId: 't-1', data: 'echo hi\r' }) },
   ]);
 });
 
@@ -93,11 +93,11 @@ it('opens two terminals asked for together the way each was asked for', async ()
   // Each command in the terminal its own ask created
   expect(h.tellsOf('INPUT')).toContainEqual({
     to: 'default-setup/terminal',
-    event: expect.objectContaining({ terminalId: 't-build', data: 'build\n' }),
+    event: expect.objectContaining({ terminalId: 't-build', data: 'build\r' }),
   });
   expect(h.tellsOf('INPUT')).toContainEqual({
     to: 'default-setup/terminal',
-    event: expect.objectContaining({ terminalId: 't-test', data: 'test\n' }),
+    event: expect.objectContaining({ terminalId: 't-test', data: 'test\r' }),
   });
   // And the targets likewise: the tab was the second ask's, the panel the first's
   expect(h.reportsOf('TERMINAL_CREATED_FOR_WINDOW')).toEqual([

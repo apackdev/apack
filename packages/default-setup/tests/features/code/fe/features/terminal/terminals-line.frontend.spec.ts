@@ -67,7 +67,7 @@ it('stops what runs in the terminal that is shown, where there is one with a she
 });
 
 it('runs a script in the terminal that is shown, which ends a line as its shell does and takes no keys', async () => {
-  const h = await show([{ id: 'a', submit: '\r' }]);
+  const h = await show([{ id: 'a', submit: '\r\n' }]);
   expect(isOpen()).toBe(false);
   for (const time of ['first', 'second']) {
     await pressButton('Run script');
@@ -75,8 +75,8 @@ it('runs a script in the terminal that is shown, which ends a line as its shell 
     expect(isOpen(), `the ${time} time`).toBe(true);
   }
   expect(h.typed()).toEqual([
-    ['a', 'npm run dev\r'],
-    ['a', 'npm run dev\r'],
+    ['a', 'npm run dev\r\n'],
+    ['a', 'npm run dev\r\n'],
   ]);
   expect(terminalPool.focus).not.toHaveBeenCalled();
 });
@@ -87,14 +87,14 @@ it('runs a script in a terminal of its own where there is none, or where that is
   await pressButton('Dev npm run dev');
   expect(h.latestAsk('CREATE').event).toMatchObject({ title: 'Dev' });
   await h.answer('CREATE', aTerminal('a'));
-  expect(h.typed()).toEqual([['a', 'npm run dev\n']]);
+  expect(h.typed()).toEqual([['a', 'npm run dev\r']]);
 
   await pressButton('Run script');
   await pressButton('Run Dev in a new terminal');
   await h.answer('CREATE', aTerminal('b'));
   expect(h.typed()).toEqual([
-    ['a', 'npm run dev\n'],
-    ['b', 'npm run dev\n'],
+    ['a', 'npm run dev\r'],
+    ['b', 'npm run dev\r'],
   ]);
 });
 
