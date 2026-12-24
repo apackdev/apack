@@ -90,10 +90,10 @@ catalog. Re-measure and redesign activation on that boundary; the archived contr
 
 ## Risks
 
-**A pack that was running is now sometimes not**, and anything that assumed "every registered pack's system
-is up" becomes wrong. The bus drops a message to a feature running no actor without a warning today
-(`FEATURE_SETTINGS_UPDATED`'s doc) — that silence becomes load-bearing and should probably become a queue or
-a trigger instead.
+**A pack that was running is now sometimes not**, and anything that assumed "every registered pack's system is up"
+becomes wrong. An event for a system that isn't running is dropped today, with a warning on the console, or without one
+where it is told to every feature (`SYSTEM_EVENT_TYPES`), and an ask is answered `unavailable`
+([`routing.ts`](../../../packages/host/src/bus/routing.ts)). Each would have to wait for the pack instead, or start it.
 
 **Cold-start latency moves rather than disappearing.** The first use of a feature pays what boot used to.
 For a local app that is usually the right trade; measure it rather than assume.

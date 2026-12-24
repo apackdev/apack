@@ -227,7 +227,7 @@ loss of exclusion, and it is why Decision 6 is not optional.
 
 Two risks closed rather than mitigated:
 
-- **The asar question is moot.** `electron-builder.mjs:163` sets `asar: false`, so there is no archive to
+- **The asar question is moot.** `electron-builder.mjs` sets `asar: false`, so there is no archive to
   unpack from.
 - **The synchronous-API worry is moot.** `tryLock(fd)` and `unlock(fd)` are sync, so `holdDatabaseWriteLock`
   keeps its signature and its callers don't become async.

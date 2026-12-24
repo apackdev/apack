@@ -13,14 +13,14 @@ Release versions in `package.json` and `package-lock.json` stay unchanged.
 That version is `0.4.0-preview.1`. To distinguish a later build, pass `--version 0.4.0-preview.2`.
 Preview migrations use the target release (`0.4.0`), just as beta migrations do; future migrations stay pending.
 
-Preview's identity is `dev.apack.preview`, its URL scheme is `apack-preview`, and its persistent data directory
-is `apack-preview` (on macOS, `~/Library/Application Support/apack-preview`). It can run alongside production
-and beta. Import a backup through Settings to test the upgrade using a separate copy of your data. A test can
-override `APACK_USER_DATA_DIR` to keep all its data temporary.
+Preview's identity is `dev.apack.preview`, its URL scheme is `apack-preview`, and its persistent data directory is
+`apack-preview` (on macOS, `~/Library/Application Support/apack-preview`). It can run alongside production and beta.
+Import a backup under Settings → Your data to test the upgrade using a separate copy of your data. A test can override
+`APACK_USER_DATA_DIR` to keep all its data temporary.
 
-Open the bundle directly or use `apack open --channel preview` after Launch Services has registered it.
-If you install its command from Settings, it is called `apack-preview`. Its data commands default to preview data,
-and a flag that names another target overrides that. The command of a checkout defaults to production.
+Open the bundle directly or use `apack open --channel preview` after Launch Services has registered it. Its menu can
+install its command, on macOS, which is then called `apack-preview`. The command's data commands default to preview
+data, and a flag that names another target overrides that. The command of a checkout defaults to production.
 
 Each packaging run gets a fresh staging directory under `.temp/app-builds`. The four app bundlers write
 there, leaving development's workspace `dist` directories alone. A single `build-manifest.json` records

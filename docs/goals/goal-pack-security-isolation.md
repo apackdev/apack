@@ -70,8 +70,9 @@ authority audit. Re-audit the implementation before choosing a mechanism.
 | Tokens | The one there is signs a local tool in to the private socket of a development or test app. It is in `api-runtime.json` in the data dir, which any pack's backend can read. |
 | Bus addressing | [Client transport](../../packages/server/src/transport/link-bus.ts) binds the connection identity. It does not prove that the caller owns a named pack/surface. `resolveName` resolves names; event membership checks describe supported messages. Neither is authorization. |
 
-Owned compiler/input snapshots and sealed builds address coherence and provenance. They do not confine
-compiler code, install hooks or runtime Node access. Keep that distinction in the build/install audit.
+The hashes of a [build's inputs](../references/adr/plain-pack-build.md) and of a pack's files say what was built from
+what, and whether it is still that. They do not confine compiler code, install hooks or runtime Node access. Keep that
+distinction in the build/install audit.
 
 ### Frontend requirements absorbed from the older goal
 
