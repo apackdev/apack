@@ -21,10 +21,10 @@ The writer of a reply is `packages/default-setup/src/features/agents/be/reply.ts
 
 ## What is left: the fold
 
-Once a text has 32 pieces (`TEXT_SEGMENTS_BEFORE_COMPACTION`, `features/threads/be/repository/index.ts`), they are
-folded into the message's own field. That writes the text so far again, whole, and has its words indexed again. A reply
-that is written for three minutes folds 22 times, and so writes about eleven times its length by folds alone. That is
-reckoned, not measured.
+Once a text has 32 pieces (`SEGMENTS_BEFORE_FOLD`, `features/threads/be/repository/blocks.ts`), they are folded into the
+message's own field. That writes the text so far again, whole, and has its words indexed again. A reply that is written
+for three minutes folds 22 times, and so writes about eleven times its length by folds alone. That is reckoned, not
+measured.
 
 Measure a long reply first, by what is written and by the CPU it takes. If it is worth changing, there are two ways: a
 larger threshold, which leaves more of the end unfound by a search, or a fold at the end alone, with the text index

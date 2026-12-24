@@ -209,7 +209,9 @@ dev servers got a watch on each file they serve the same day.
     - **Asked about one path, git says less than a whole status does in four ways**, each seen on that git. A staged rename comes back as an addition. A file added without its content, beside a deleted one, comes back as a deletion where the whole status pairs them as a rename. A path inside a submodule or a nested repository comes back as nothing, where the whole status has one entry at its directory. A name spelled in another case comes back as nothing where git ignores case, unless the path is marked `icase`. The first two read the whole status; the last two ask differently.
     - The engine's `tests/noted-paths.spec.ts` holds each of these to what a whole status says. Nine edits that each remove one rule were tried on a copy of `git.ts`, and each failed at least one case.
   - What no event reported is found by reading again when a window gains focus, a terminal command finishes or an agent's turn ends (`CHECK_FOR_EXTERNAL_CHANGES`).
-  - `services/open-file-watcher.ts` beside it watches each file open in an editor with chokidar's per-file `fs.watch` mode (`useFsEvents: false, usePolling: false`), so kqueue.
+- **`packages/default-setup/src/features/code/be/open-files.ts`:** watches each file that is open in an editor by
+  itself, with chokidar's `useFsEvents: false`, so kqueue. An event asks for a look there too: the file's inode, time
+  and size say whether it is another version.
 - **Soak:** `packages/apack-cli/scripts/soak-watch.ts`, `soak-bystander.mjs`, `soak-rounds.ts`, with `tests/build/soak-rounds.spec.ts`.
 - **Tests**, in `packages/apack-cli/tests/build/`:
   - `watcher.spec.ts`: the watcher's rules, one event at a time. `watch.integration.spec.ts`: the real process and real watches.
@@ -276,7 +278,8 @@ events. About four days.
 - Don't edit version or release metadata. Don't merge unless asked. No draft PRs. Remote branch deletes need an explicit ask.
 - No mutation testing of process-control code on this machine.
 - Use Node 24.12 or later (`$HOME/.nvm/versions/node/v24.16.0/bin`); the shell defaults to 23.11.1.
-- New tests add no wall-clock deadline (`spec-waits.spec.ts`). Use `settles()` from `@apackdev/sdk/testing`.
+- New tests add no wall-clock deadline (lint's `apack/test-waits` and `apack/clock`). Use `settles()` from
+  `@apackdev/sdk/testing`.
 - No polling or timer-driven workarounds; prefer event-driven designs.
   - The user wants options with real trade-offs, not an elaborate refactor by default.
   - The user wants plain, succinct writing.

@@ -95,9 +95,9 @@ async function startGroup(page: Page, tab: string, name: string) {
     .waitFor({ ...SOON, state: 'detached' });
 }
 
-/** Closes every tab there is, and drops what was typed into it */
+/** Closes every tab the surface has, and drops what was typed into it. The chat may have tabs as well */
 async function closeTabs(page: Page) {
-  const tab = page.locator('[role="tab"][data-tab]').first();
+  const tab = page.locator('[role="tab"][data-tab]:not(section[aria-label="Chat"] *)').first();
   while (await tab.isVisible()) {
     const id = await tab.getAttribute('data-tab');
     const isUnsaved = (await tab.getAttribute('aria-label'))?.includes('not saved');
@@ -119,10 +119,18 @@ async function openChat(page: Page, topic: string, said = topic) {
 }
 const openConversation = (page: Page) => openChat(page, CONVERSATION, 'finds nothing');
 
-/** Shows something over the chat or beside it, or puts it away again */
-async function toggleInChat(page: Page, what: 'Show tabs above the chat' | 'Show artifacts beside the chat') {
+/** Shows something over the chat or beside it, or puts it away. Whichever it is already it stays, as after a scene that didn't come */
+async function showInChat(page: Page, what: 'Show tabs above the chat' | 'Show artifacts beside the chat', isShown: boolean) {
   await page.getByRole('button', { name: /, open artifacts$/ }).click({ ...SOON, button: 'right' });
-  await page.getByRole('menuitemcheckbox', { name: what }).click(SOON);
+  const row = page.getByRole('menuitemcheckbox', { name: what });
+  if ((await row.getAttribute('aria-checked', SOON)) === String(isShown)) await page.keyboard.press('Escape');
+  else await row.click(SOON);
+}
+
+/** Shows all threads beside the chat, or puts them away */
+async function showThreads(page: Page, isShown: boolean) {
+  const button = page.getByRole('button', { name: 'Thread sidebar' });
+  if ((await button.getAttribute('aria-pressed', SOON)) !== String(isShown)) await button.click(SOON);
 }
 
 /** Writes in the message that comes next */
@@ -361,11 +369,11 @@ export const SCENES: readonly Scene[] = [
     name: 'conversation, its artifacts beside it',
     async open(page) {
       await openConversation(page);
-      await toggleInChat(page, 'Show artifacts beside the chat');
+      await showInChat(page, 'Show artifacts beside the chat', true);
     },
     isChat: true,
     opensMore: true,
-    leave: (page) => toggleInChat(page, 'Show artifacts beside the chat'),
+    leave: (page) => showInChat(page, 'Show artifacts beside the chat', false),
   },
   {
     at: 'default-setup/threads',
@@ -382,7 +390,7 @@ export const SCENES: readonly Scene[] = [
     name: 'conversation, all threads beside it',
     async open(page) {
       await openConversation(page);
-      await press(page, 'Thread sidebar');
+      await showThreads(page, true);
       // Its headings are shut at first, and stay as they were left
       for (const name of ['Today', 'Pinned']) {
         await page.getByRole('treeitem', { name }).first().waitFor(SOON);
@@ -392,18 +400,18 @@ export const SCENES: readonly Scene[] = [
     },
     isChat: true,
     opensMore: true,
-    leave: (page) => press(page, 'Thread sidebar'),
+    leave: (page) => showThreads(page, false),
   },
   {
     at: 'default-setup/threads',
     name: 'conversation, tabs over it',
     async open(page) {
       await openConversation(page);
-      await toggleInChat(page, 'Show tabs above the chat');
+      await showInChat(page, 'Show tabs above the chat', true);
     },
     isChat: true,
     opensMore: true,
-    leave: (page) => toggleInChat(page, 'Show tabs above the chat'),
+    leave: (page) => showInChat(page, 'Show tabs above the chat', false),
   },
   {
     at: 'default-setup/threads',

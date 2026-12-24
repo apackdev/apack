@@ -366,7 +366,7 @@ function threads() {
           {
             blocks: [
               block('thinking', {
-                label: 'Thought for 6s',
+                durationMs: 6200,
                 state: 'done',
                 defaultOpen: false,
                 content: 'The names have accents and the search is by their exact letters.',
@@ -374,9 +374,33 @@ function threads() {
               block('tool-activity', {
                 state: 'done',
                 entries: [
-                  { id: 'e1', tool: 'Read', summary: 'src/search.ts', status: 'ok', durationMs: 31, outputSummary: '11 lines' },
-                  { id: 'e2', tool: 'Grep', summary: 'search( in src', status: 'ok', durationMs: 220, outputSummary: '2 files' },
-                  { id: 'e3', tool: 'Bash', summary: 'npm test', status: 'error', durationMs: 4200, outputSummary: '1 failed' },
+                  {
+                    id: 'e1',
+                    tool: 'Read',
+                    kind: 'read',
+                    summary: 'src/search.ts',
+                    status: 'ok',
+                    durationMs: 31,
+                    outputSummary: '11 lines',
+                  },
+                  {
+                    id: 'e2',
+                    tool: 'Grep',
+                    kind: 'search',
+                    summary: 'search( in src',
+                    status: 'ok',
+                    durationMs: 220,
+                    outputSummary: '2 files',
+                  },
+                  {
+                    id: 'e3',
+                    tool: 'Bash',
+                    kind: 'run',
+                    summary: 'npm test',
+                    status: 'error',
+                    durationMs: 4200,
+                    outputSummary: '1 failed',
+                  },
                 ],
               }),
             ],
