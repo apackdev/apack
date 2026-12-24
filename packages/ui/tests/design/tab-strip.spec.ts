@@ -274,14 +274,21 @@ describe('groups', () => {
     const { calls } = await openStrip(grouped());
     await menuOf(labelOf('Lib'));
     const field = byRole('textbox', 'Group name');
-    for (const key of ['ArrowDown', 'Tab']) {
-      expect(document.activeElement).toBe(field);
-      await press(key);
-      expect(document.activeElement).toBe(item('Color'));
-      await press('ArrowUp');
+    expect(document.activeElement).toBe(field);
+    for (const [key, shiftKey, row] of [
+      ['ArrowDown', false, 'Color'],
+      ['ArrowDown', true, 'Color'],
+      ['Tab', false, 'Color'],
+      ['ArrowUp', false, 'Close group'],
+      ['ArrowUp', true, 'Close group'],
+      ['Tab', true, 'Close group'],
+    ] as const) {
+      field.focus();
+      await press(key, { shiftKey });
+      expect(document.activeElement).toBe(item(row));
     }
-    await press('ArrowUp');
-    expect(document.activeElement).toBe(item('Close group'));
+    await press('ArrowDown');
+    expect(document.activeElement).toBe(field);
     expect(calls()).toEqual([]);
   });
 

@@ -92,7 +92,7 @@ function leaveField(event: KeyboardEvent) {
   if (event.isComposing || !['ArrowDown', 'ArrowUp', 'Tab'].includes(event.key)) return;
   event.preventDefault();
   event.stopPropagation();
-  const step = event.key === 'ArrowUp' || event.shiftKey ? -1 : 1;
+  const step = event.key === 'ArrowUp' || (event.key === 'Tab' && event.shiftKey) ? -1 : 1;
   const row = event.currentTarget as HTMLElement;
   const rows = Array.from(row.closest('[role="menu"]')?.querySelectorAll<HTMLElement>(ROWS) ?? []);
   rows.at((rows.indexOf(row) + step) % rows.length)?.focus();
