@@ -71,12 +71,6 @@ interface TerminalRuntime {
 let nextTerminalRuntimeId = 0;
 const terminalRuntimes = new Map<string, TerminalRuntime>();
 
-/** Returns the live broker session handle for a running terminal system instance, if live. */
-export function terminalSessionOf(runtimeId: string, sessionId: string | undefined): TerminalSession | undefined {
-  if (!runtimeId || !sessionId) return undefined;
-  return terminalRuntimes.get(runtimeId)?.sessions.get(sessionId);
-}
-
 /**
  * Dispatches an internal event on `runtime` and resolves with the result produced inside the `@apackdev/state`
  * step transaction (whether the caller is inside the sync prologue of an ask/call or after an `await`).

@@ -37,7 +37,7 @@ function driveCommands(scope: DriveScope) {
     : { drive: 'apack pack drive', open: 'apack pack dev' };
 }
 
-function driveHelp(scope: DriveScope): string {
+export function driveHelp(scope: DriveScope): string {
   const command = driveCommands(scope);
   const context =
     scope === 'app'
@@ -73,9 +73,6 @@ ${scope === 'pack' ? '  --host <path>       The app for scripts or live --spawn:
   --help, -h          Show this help
 `.trim();
 }
-
-/** Repository help, also checked against the command's behavior. */
-export const DRIVE_USAGE = driveHelp('app');
 
 const CONFIG = (): string => renderTemplate('drive/playwright.config.ts');
 

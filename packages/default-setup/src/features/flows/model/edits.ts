@@ -91,23 +91,17 @@ export function duplicateStep(document: FlowDocument, id: string): Made | undefi
 
 // ── Branches ─────────────────────────────────────────────────────────────────
 
-export const addBranch = (document: FlowDocument, id: string, branch: FlowBranch): FlowDocument =>
-  changeBranches(document, id, (branches) => [...branches, branch]);
-
 export const patchBranch = (document: FlowDocument, id: string, at: number, changes: Partial<FlowBranch>): FlowDocument =>
-  changeBranches(document, id, (branches) =>
-    branches.map((branch, index) => (index === at ? (said({ ...branch, ...changes }) as unknown as FlowBranch) : branch)),
+  changeStep(document, id, (step) =>
+    step.type === 'branch'
+      ? {
+          ...step,
+          branches: step.branches.map((branch, index) =>
+            index === at ? (said({ ...branch, ...changes }) as unknown as FlowBranch) : branch,
+          ),
+        }
+      : step,
   );
-
-export const removeBranch = (document: FlowDocument, id: string, at: number): FlowDocument =>
-  changeBranches(document, id, (branches) => branches.filter((_, index) => index !== at));
-
-/** Has a branch tried earlier or later: the first that holds is the one taken */
-export const moveBranch = (document: FlowDocument, id: string, from: number, to: number): FlowDocument =>
-  changeBranches(document, id, (branches) => moved(branches, from, to));
-
-const changeBranches = (document: FlowDocument, id: string, change: (branches: FlowBranch[]) => FlowBranch[]): FlowDocument =>
-  changeStep(document, id, (step) => (step.type === 'branch' ? { ...step, branches: change(step.branches) } : step));
 
 // ── Triggers ─────────────────────────────────────────────────────────────────
 

@@ -4,7 +4,6 @@ import { boundFeHost } from '../runtime/fe-host.ts';
 import { plainData } from './plain-data.ts';
 import type { AppSettings, SettingUpdate, SettingsTarget, SettingsWriteCondition, SettingsWriteResult } from '../types/index.ts';
 export type { SettingsTarget, SettingUpdate } from '../types/index.ts';
-import type { FeatureRef } from '../ids/index.ts';
 
 /** Whether the last change reached the store, and why it didn't */
 export interface SettingsSaveStatus {
@@ -55,14 +54,6 @@ function following<T>(read: () => T): Readonly<Ref<T>> {
 /** App preferences are host-owned and always have one known target. */
 export function useAppSettings(): Readonly<Ref<AppSettings | undefined>> {
   return following(() => port().get<AppSettings>({ kind: 'app' }));
-}
-
-export function useFeatureSettings<T = unknown>(feature: FeatureRef): Readonly<Ref<T | undefined>> {
-  return following(() => port().get<T>({ kind: 'feature', featureRef: feature }));
-}
-
-export function usePackSettings<T = unknown>(packId: string, groupId: string): Readonly<Ref<T | undefined>> {
-  return following(() => port().get<T>({ kind: 'pack', packId, groupId }));
 }
 
 /**

@@ -8,5 +8,3 @@ export function jsonOf(value: unknown): object | undefined {
     return undefined;
   }
 }
-
-export const isJsonLike = (value: unknown): boolean => jsonOf(value) !== undefined;

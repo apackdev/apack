@@ -7,7 +7,7 @@ import { redactSecretText } from '../utils/redact.ts';
 import { errorMessage } from '../utils/shared.ts';
 
 /** How loudly a system error is shown: an error page, a toast, or neither */
-export type SystemErrorSeverity = 'diagnostic' | 'error' | 'fatal';
+type SystemErrorSeverity = 'diagnostic' | 'error' | 'fatal';
 
 export interface ReportErrorInput {
   error: unknown;

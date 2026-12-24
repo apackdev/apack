@@ -2,21 +2,16 @@
 // current state value.
 import type {
   BreadcrumbItem,
+  BreadcrumbSpec,
   ComputedTrail,
   ContextMenuItem,
+  MenuSpec,
   SurfaceChrome,
   SurfaceStateChrome,
   SurfaceStateValue,
 } from '@apackdev/sdk/fe';
 
 export type { BreadcrumbItem, ComputedTrail, SurfaceChrome, SurfaceStateChrome, SurfaceStateValue };
-
-type BreadcrumbSpec<V extends SurfaceStateValue> =
-  | BreadcrumbItem
-  | readonly BreadcrumbItem[]
-  | ((state: V) => BreadcrumbItem | readonly BreadcrumbItem[] | undefined);
-
-type MenuSpec<V extends SurfaceStateValue> = readonly ContextMenuItem[] | ((state: V) => readonly ContextMenuItem[]);
 
 function isReadonlyArray<T>(value: T | readonly T[]): value is readonly T[] {
   return Array.isArray(value);
