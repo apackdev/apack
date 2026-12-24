@@ -18,7 +18,7 @@ import { resolveName, type FeatureRef } from '@apackdev/sdk/define';
 import { settingsTargetPath, type SettingsTarget } from '@apackdev/sdk';
 import { useWindowPacks } from '@/runtime/catalog';
 import { useWindowSettingsSnapshot } from '@/runtime/settings';
-import type { DrawnSettings } from './forms';
+import type { DrawnSettings } from './forms.ts';
 import Application from './pages/Application.vue';
 import YourData from './pages/data/YourData.vue';
 import Help from './pages/Help.vue';
@@ -28,7 +28,7 @@ import Personal from './pages/Personal.vue';
 import Projects from './pages/Projects.vue';
 import Providers from './pages/Providers.vue';
 import SettingsJson from './pages/SettingsJson.vue';
-import { useShortcutForm } from './pages/shortcuts/shortcut-form';
+import { useShortcutForm } from './pages/shortcuts/shortcut-form.ts';
 import ShortcutForm from './pages/shortcuts/ShortcutForm.vue';
 import Shortcuts from './pages/shortcuts/Shortcuts.vue';
 

@@ -3,7 +3,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { _appDataPaths } from '@apackdev/sdk/utils';
-import type { OpenedProfile } from '../../src/app/profiles';
+import type { OpenedProfile } from '../../src/app/profiles.ts';
 
 /**
  * `--with-secrets` copies the environment's stored keys into a new profile. The property under test is the

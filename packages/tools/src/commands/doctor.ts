@@ -10,9 +10,9 @@ import { resolveAppEnvironment, appDataDirFor, type AppChannel } from '@apackdev
 import { findRunningApp } from '@apackdev/host/database';
 import { inspectApiRuntimeFile, runtimeFilePath } from '@apackdev/host/transport/tool-socket';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
-import { parseAppChannel } from '../utils';
-import { PRODUCT_NAMES } from '../app/channels';
-import { validateAppBundle } from '../app/installed-app';
+import { parseAppChannel } from '../utils.ts';
+import { PRODUCT_NAMES } from '../app/channels.ts';
+import { validateAppBundle } from '../app/installed-app.ts';
 
 const USAGE = 'Usage: apack doctor [--channel production|beta|preview] [--json | --logs [--follow] [--lines <count>]]';
 

@@ -3,7 +3,7 @@ import * as path from 'node:path';
 import { parseArgs } from 'node:util';
 import { readBackup } from '@apackdev/host/backup';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
-import type { DbIo } from './target';
+import type { DbIo } from './target.ts';
 
 export const VERIFY_USAGE = 'Usage: apack db backup verify <dir> [--json]';
 

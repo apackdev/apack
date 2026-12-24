@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 const { launch } = vi.hoisted(() => ({ launch: vi.fn() }));
 vi.mock('node:child_process', () => ({ execFileSync: launch }));
-import { open } from '../../src/commands/open';
+import { open } from '../../src/commands/open.ts';
 afterEach(() => {
   vi.clearAllMocks();
   vi.unstubAllEnvs();

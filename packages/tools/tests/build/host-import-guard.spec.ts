@@ -2,8 +2,8 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { packFixture } from '@apackdev/sdk/testing/pack-fixture';
-import { bundlePackRuntime } from '../../src/build/be-bundler';
-import { bundlePackFE } from '../../src/build/fe-bundler';
+import { bundlePackRuntime } from '../../src/build/be-bundler.ts';
+import { bundlePackFE } from '../../src/build/fe-bundler.ts';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
 
 /** Pack code that imports the app's private @apackdev/host fails `apack pack build`, not the app at load */

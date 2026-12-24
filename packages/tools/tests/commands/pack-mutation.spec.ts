@@ -4,7 +4,7 @@ import * as path from 'node:path';
 import { expect, it, vi } from 'vitest';
 import { resolveAppEnvironment } from '@apackdev/sdk/utils';
 import { findDatabaseWriter, publishRunningApp } from '@apackdev/host/database';
-import { withPackMutation } from '../../src/app/pack-mutation';
+import { withPackMutation } from '../../src/app/pack-mutation.ts';
 
 it('serializes pack changes with database writes and refuses a running app', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-pack-mutation-'));

@@ -1,5 +1,5 @@
 // Scaffolds a slash command of the chat, which is a page the pack ships
-import { hasFlag, parseFlag, validateName } from './write';
+import { hasFlag, parseFlag, validateName } from './write.ts';
 import { writePageFile } from './page-file.ts';
 
 const HELP = `

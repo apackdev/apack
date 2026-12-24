@@ -20,7 +20,7 @@ import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { holdPackBuildLock } from '../build/build-lock.ts';
 import { readPackDefinition } from '../build/pack-definition.ts';
 import { packRuleProblems, PACK_RULES } from '../build/pack-rules.ts';
-import { findPackRoot } from '../utils';
+import { findPackRoot } from '../utils.ts';
 
 /** The pack's `dist`: whether it is a build of the sources as they are, and what is in it */
 export type PackBuildStatus = { status: 'none' } | { status: 'stale'; problem: string } | CurrentBuild;

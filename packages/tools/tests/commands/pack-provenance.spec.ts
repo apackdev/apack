@@ -2,7 +2,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { gitProvenance } from '../../src/commands/archive';
+import { gitProvenance } from '../../src/commands/archive.ts';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 
 let tmp: string | undefined;

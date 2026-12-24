@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 let root: string;
 vi.mock('../../src/app/pack-host', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../src/app/pack-host')>()),
+  ...(await importOriginal<typeof import('../../src/app/pack-host.ts')>()),
   cliDirs: () => ({ cache: path.join(root, 'cache'), data: path.join(root, 'data') }),
   resolveRepositoryHost: () => ({ kind: 'source', root }),
 }));
@@ -14,10 +14,10 @@ vi.mock('../../src/app/profile-secrets.ts', () => ({
     throw new Error('secret copy failed');
   },
 }));
-import { holdSession } from '../../src/commands/dev';
-import { drive } from '../../src/commands/drive';
+import { holdSession } from '../../src/commands/dev.ts';
+import { drive } from '../../src/commands/drive.ts';
 import { publishSession } from '@apackdev/host/dev-session';
-import { listProfiles } from '../../src/app/profiles';
+import { listProfiles } from '../../src/app/profiles.ts';
 
 const signals = ['SIGINT', 'SIGTERM'] as const;
 let exitListeners: NodeJS.ExitListener[];

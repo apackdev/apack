@@ -16,9 +16,9 @@ import { readSession, touchSession, waitForSession, STARTED_BY_ENV, type DevSess
 import { processWork } from '@apackdev/sdk/progress';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { holdExclusiveLock, readLock, type ExclusiveLock } from '@apackdev/host/exclusive-lock';
-import { dataDirInUse } from './profiles';
-import { sourceTarget } from './pack-host';
-import { cliBin } from '../utils';
+import { dataDirInUse } from './profiles.ts';
+import { sourceTarget } from './pack-host.ts';
+import { cliBin } from '../utils.ts';
 
 /** Just the part of the harness this needs, so a wrong resolve fails on the name rather than later. */
 interface TestingModule {

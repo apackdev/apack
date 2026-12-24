@@ -3,7 +3,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { uiTailwindPreset } from '@apackdev/ui/tailwind-preset';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { bundlePackFE, type BundleFEOptions } from '../../src/build/fe-bundler';
+import { bundlePackFE, type BundleFEOptions } from '../../src/build/fe-bundler.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..');
 
@@ -243,7 +243,7 @@ describe('pack FE Tailwind setup when Tailwind cannot be loaded', () => {
       throw new Error('Cannot find module tailwindcss');
     });
     try {
-      const { bundlePackFE: bundle } = await import('../../src/build/fe-bundler');
+      const { bundlePackFE: bundle } = await import('../../src/build/fe-bundler.ts');
       return await bundle(bundleOptions(packDir, options));
     } finally {
       vi.doUnmock('tailwindcss');

@@ -1,5 +1,5 @@
-import { packInventory } from '../app/installed-packs';
-import { parseStorageProfile, targetDataContext, profileLabel } from '../utils';
+import { packInventory } from '../app/installed-packs.ts';
+import { parseStorageProfile, targetDataContext, profileLabel } from '../utils.ts';
 
 export async function list(args: string[]) {
   const { env, profile, args: rest } = parseStorageProfile(args);

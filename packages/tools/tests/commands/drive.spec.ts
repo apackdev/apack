@@ -3,7 +3,16 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { appDataDirFor } from '@apackdev/sdk/utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { answerLine, askTarget, drive, driveTarget, driveHelp, driveScripts, scaffold, takeOneShotFlags } from '../../src/commands/drive';
+import {
+  answerLine,
+  askTarget,
+  drive,
+  driveTarget,
+  driveHelp,
+  driveScripts,
+  scaffold,
+  takeOneShotFlags,
+} from '../../src/commands/drive.ts';
 
 let root: string;
 

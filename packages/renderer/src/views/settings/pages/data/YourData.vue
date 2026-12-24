@@ -45,8 +45,8 @@ import SettingsPage, { type PageHeading } from '@/views/settings/SettingsPage.vu
 import { restartApp } from '@/views/settings/restart';
 import BackUp, { type Refusal } from './BackUp.vue';
 import RestoreBackup from './RestoreBackup.vue';
-import { useFolder } from './folder';
-import { aboutRestored, resultOf, whatRestoringLoses, WORDS, type Job } from './words';
+import { useFolder } from './folder.ts';
+import { aboutRestored, resultOf, whatRestoringLoses, WORDS, type Job } from './words.ts';
 
 /** What is done with all of the app's data at once. The app does one thing at a time, and keeps what goes on and how it ended */
 defineProps<PageHeading>();

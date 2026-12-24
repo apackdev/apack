@@ -6,7 +6,7 @@ import { MIGRATION_TARGET_PATTERN, type MigrationLine } from '@apackdev/sdk/fram
 import { regenerateAfterScaffold } from '../../build/codegen.ts';
 import { renderTemplate } from '../../templates.ts';
 import { openDefinition } from './definition.ts';
-import { hasFlag, logCreated, parseFlag, writeNew } from './write';
+import { hasFlag, logCreated, parseFlag, writeNew } from './write.ts';
 
 const HELP = `
 Usage: apack pack add migration [version] [options]

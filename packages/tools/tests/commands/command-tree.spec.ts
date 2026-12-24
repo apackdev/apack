@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { COMMANDS, runCommand } from '../../src/command-tree';
+import { COMMANDS, runCommand } from '../../src/command-tree.ts';
 
 afterEach(() => {
   vi.restoreAllMocks();

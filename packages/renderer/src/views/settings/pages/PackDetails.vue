@@ -42,7 +42,7 @@ import { inWords } from '@apackdev/sdk/utils/pure';
 import Badge from '@apackdev/ui/design/Badge';
 import Disclosure from '@apackdev/ui/design/Disclosure';
 import { formatCount, formatDate } from '@apackdev/ui/format';
-import type { useAttempts } from './attempts';
+import type { useAttempts } from './attempts.ts';
 import DeletedPages from './DeletedPages.vue';
 
 /** Everything about an installed pack: its pages that were deleted, where it is from, and what it brings */

@@ -3,7 +3,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import ts from 'typescript';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { bundleDslDefs, withoutRenameSuffixes } from '../../src/build/dsl-defs';
+import { bundleDslDefs, withoutRenameSuffixes } from '../../src/build/dsl-defs.ts';
 
 /**
  * The DSL editors load the declarations `apack pack build` writes, with no node_modules behind them: a

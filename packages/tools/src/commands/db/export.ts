@@ -2,8 +2,8 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { RESERVED_ENTITY_TYPES, type EARS } from '@elmdb/ears';
-import { openTarget, parseDbArgs, TARGET_USAGE, withDatabase, type DbIo } from './target';
-import { toCSV, toJSON } from './output';
+import { openTarget, parseDbArgs, TARGET_USAGE, withDatabase, type DbIo } from './target.ts';
+import { toCSV, toJSON } from './output.ts';
 
 const OPTIONS = {
   type: { type: 'string', short: 't', multiple: true },

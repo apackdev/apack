@@ -1,5 +1,5 @@
 // Scaffolds a page the pack ships
-import { hasFlag, parseFlag, toLabel, validateName } from './write';
+import { hasFlag, parseFlag, toLabel, validateName } from './write.ts';
 import { writePageFile } from './page-file.ts';
 
 const HELP = `

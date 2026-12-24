@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import * as path from 'node:path';
 import { packFixture } from '@apackdev/sdk/testing/pack-fixture';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
-import { PACK_TSCONFIG } from '../../src/commands/init';
+import { PACK_TSCONFIG } from '../../src/commands/init.ts';
 import { runCommand } from './run-command.ts';
 
 /** The CLI, run from this checkout's source */
@@ -17,7 +17,7 @@ const buildPackIn = async (args: string[]): Promise<void> => {
   const { NODE_ENV } = process.env;
   process.env.NODE_ENV = 'production';
   try {
-    const { buildPack: build } = await import('../../src/build/build-pack');
+    const { buildPack: build } = await import('../../src/build/build-pack.ts');
     await build(process.cwd(), {
       dev: asked('--dev'),
       frontend: asked('--frontend'),
@@ -30,7 +30,7 @@ const buildPackIn = async (args: string[]): Promise<void> => {
 };
 
 const codegenIn = async (): Promise<void> => {
-  await (await import('../../src/build/codegen')).runCodegen(process.cwd());
+  await (await import('../../src/build/codegen.ts')).runCodegen(process.cwd());
 };
 
 /**
@@ -38,11 +38,11 @@ const codegenIn = async (): Promise<void> => {
  * checkout's own packages, which the run of the suite has made.
  */
 const COMMANDS = {
-  init: async () => (await import('../../src/commands/init')).init,
-  add: async () => (await import('../../src/commands/add')).add,
+  init: async () => (await import('../../src/commands/init.ts')).init,
+  add: async () => (await import('../../src/commands/add.ts')).add,
   build: async () => buildPackIn,
   codegen: async () => codegenIn,
-  export: async () => (await import('../../src/commands/archive')).exportPack,
+  export: async () => (await import('../../src/commands/archive.ts')).exportPack,
 } satisfies Record<string, () => Promise<(args: string[]) => unknown>>;
 
 let isEsbuildStarted = false;

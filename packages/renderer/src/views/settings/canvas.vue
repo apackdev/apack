@@ -28,7 +28,7 @@ import { computed } from 'vue';
 import { useHostState } from '@apackdev/host/fe';
 import { useSettingsStatus } from '@apackdev/sdk/fe';
 import LoadState from '@apackdev/ui/design/LoadState';
-import { useSettingsPages } from './page-list';
+import { useSettingsPages } from './page-list.ts';
 import SettingsNav from './SettingsNav.vue';
 import SettingsSearch from './SettingsSearch.vue';
 

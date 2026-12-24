@@ -1,4 +1,4 @@
-import { findPackRoot } from '../utils';
+import { findPackRoot } from '../utils.ts';
 import { refuseUndeclaredArgs, type CommandArgs } from '../command-args.ts';
 
 /** Each entity's scaffold, and what it takes beside the name of the thing being added */
@@ -6,18 +6,18 @@ const ENTITIES: Record<string, CommandArgs & { load: () => Promise<(args: string
   'feature': {
     flags: ['--system-only'],
     values: ['--description', '--label', '--icon', '--designation'],
-    load: async () => (await import('./add/feature')).addFeature,
+    load: async () => (await import('./add/feature.ts')).addFeature,
   },
-  'step': { values: ['--feature'], load: async () => (await import('./add/step')).addStep },
-  'artifact': { values: ['--icon', '--feature'], load: async () => (await import('./add/artifact')).addArtifact },
-  'block': { flags: ['--input'], values: ['--feature'], load: async () => (await import('./add/block')).addBlock },
-  'action': { values: ['--category'], load: async () => (await import('./add/script')).addAction },
-  'prompt': { values: ['--category'], load: async () => (await import('./add/script')).addPrompt },
-  'flow': { load: async () => (await import('./add/flow')).addFlow },
-  'command': { values: ['--description', '--content', '--folder'], load: async () => (await import('./add/command')).addCommand },
-  'document': { values: ['--content', '--folder', '--tag'], load: async () => (await import('./add/document')).addDocument },
-  'service': { values: ['--feature'], load: async () => (await import('./add/service')).addService },
-  'migration': { flags: ['--app'], values: ['--version'], load: async () => (await import('./add/migration')).addMigration },
+  'step': { values: ['--feature'], load: async () => (await import('./add/step.ts')).addStep },
+  'artifact': { values: ['--icon', '--feature'], load: async () => (await import('./add/artifact.ts')).addArtifact },
+  'block': { flags: ['--input'], values: ['--feature'], load: async () => (await import('./add/block.ts')).addBlock },
+  'action': { values: ['--category'], load: async () => (await import('./add/script.ts')).addAction },
+  'prompt': { values: ['--category'], load: async () => (await import('./add/script.ts')).addPrompt },
+  'flow': { load: async () => (await import('./add/flow.ts')).addFlow },
+  'command': { values: ['--description', '--content', '--folder'], load: async () => (await import('./add/command.ts')).addCommand },
+  'document': { values: ['--content', '--folder', '--tag'], load: async () => (await import('./add/document.ts')).addDocument },
+  'service': { values: ['--feature'], load: async () => (await import('./add/service.ts')).addService },
+  'migration': { flags: ['--app'], values: ['--version'], load: async () => (await import('./add/migration.ts')).addMigration },
 };
 
 const USAGE = `

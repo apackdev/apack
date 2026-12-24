@@ -15,7 +15,7 @@ vi.mock('@apackdev/host/dev-session', async (importOriginal) => ({
     startedBy: 'drive',
   }),
 }));
-import { spawnDevApp } from '../../src/app/drive-attach';
+import { spawnDevApp } from '../../src/app/drive-attach.ts';
 
 let dataDir: string;
 beforeEach(() => {

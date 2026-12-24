@@ -46,7 +46,7 @@ import Checkbox from '@apackdev/ui/design/Checkbox';
 import Section from '@apackdev/ui/design/Section';
 import TextField from '@apackdev/ui/design/TextField';
 import FolderField from './FolderField.vue';
-import { resultOf, WORDS, type Job } from './words';
+import { resultOf, WORDS, type Job } from './words.ts';
 
 const props = defineProps<{
   doing: Job | undefined;

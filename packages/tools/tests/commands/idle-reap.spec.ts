@@ -6,7 +6,7 @@
 // arithmetic is asserted as the claim it makes — that a session asked a question wakes this once per
 // question and an idle one wakes it once.
 import { describe, expect, it } from 'vitest';
-import { IDLE_REAP_MS, idleVerdict, reapsWhenIdle } from '../../src/commands/dev';
+import { IDLE_REAP_MS, idleVerdict, reapsWhenIdle } from '../../src/commands/dev.ts';
 
 const drive = { startedBy: 'drive' } as const;
 const person = { startedBy: 'dev' } as const;

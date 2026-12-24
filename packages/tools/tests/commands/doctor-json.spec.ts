@@ -2,7 +2,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { expect, it, vi } from 'vitest';
-import { inspectApp } from '../../src/commands/doctor';
+import { inspectApp } from '../../src/commands/doctor.ts';
 
 it('prints one structured report even when installation health fails', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-doctor-json-'));

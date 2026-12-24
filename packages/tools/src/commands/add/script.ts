@@ -3,7 +3,7 @@ import { PACK_FILE } from '@apackdev/host/pack-format';
 import { listPack } from '../../pack-build/index.ts';
 import { renderTemplate } from '../../templates.ts';
 import { openDefinition } from './definition.ts';
-import { hasFlag, logCreated, parseFlag, toCamelCase, toLabel, validateName, writeNew } from './write';
+import { hasFlag, logCreated, parseFlag, toCamelCase, toLabel, validateName, writeNew } from './write.ts';
 
 const helpOf = (kind: string, what: string, example: string) =>
   `

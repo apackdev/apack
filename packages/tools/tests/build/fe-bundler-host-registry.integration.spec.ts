@@ -3,8 +3,8 @@ import * as path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { packFixture } from '@apackdev/sdk/testing/pack-fixture';
 import { population } from '@apackdev/sdk/testing';
-import { bundlePackFE, type BundleFEOptions } from '../../src/build/fe-bundler';
-import { bundleExternals } from '../_support/pack-builds';
+import { bundlePackFE, type BundleFEOptions } from '../../src/build/fe-bundler.ts';
+import { bundleExternals } from '../_support/pack-builds.ts';
 import { packagesBuiltOrRefuse, REPO_ROOT } from '@apackdev/host/build/packages-built';
 
 // A pack resolves the packages' built dist

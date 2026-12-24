@@ -4,8 +4,8 @@ import { _appDataPaths } from '@apackdev/sdk/utils';
 import type { EARS } from '@elmdb/ears';
 import { _createRunHistory, type FlowRunNode, type RunNodeId } from '@apackdev/sdk/services';
 import { findRunningApp, openRunHistory } from '@apackdev/host/database';
-import { toJSON } from './output';
-import { parseDbArgs, TARGET_USAGE, type DbIo } from './target';
+import { toJSON } from './output.ts';
+import { parseDbArgs, TARGET_USAGE, type DbIo } from './target.ts';
 
 const OPTIONS = {
   run: { type: 'string' },

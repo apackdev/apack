@@ -39,8 +39,8 @@ import { useDebounce } from '@apackdev/ui/composables/useDebounce';
 import Button from '@apackdev/ui/design/Button';
 import Section from '@apackdev/ui/design/Section';
 import FolderField from './FolderField.vue';
-import { useFolder } from './folder';
-import { aboutBackup, aboutRestored, resultOf, WORDS, type Job } from './words';
+import { useFolder } from './folder.ts';
+import { aboutBackup, aboutRestored, resultOf, WORDS, type Job } from './words.ts';
 
 const props = defineProps<{
   doing: Job | undefined;

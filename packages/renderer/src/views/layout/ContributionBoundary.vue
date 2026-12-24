@@ -19,7 +19,7 @@ import { isRecoverableMonacoError } from '@apackdev/ui/monaco/errors';
 import { fePacks } from '@/runtime/packs';
 import { windowCatalog } from '@/runtime/catalog';
 import { reportRendererError } from '@/boot/errors';
-import { currentFrontendIdentity } from './contribution-owner';
+import { currentFrontendIdentity } from './contribution-owner.ts';
 
 const props = defineProps<{
   packId: string;

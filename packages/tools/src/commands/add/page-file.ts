@@ -3,7 +3,7 @@
 import * as path from 'node:path';
 import { PACK_FILE } from '@apackdev/host/pack-format';
 import { documentsFolder } from './definition.ts';
-import { logCreated, validateName, writeNew } from './write';
+import { logCreated, validateName, writeNew } from './write.ts';
 
 interface PageFile {
   /** The page it goes under, by the name of its file */

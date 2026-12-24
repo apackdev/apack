@@ -48,13 +48,13 @@ vi.mock('../../src/build/fe-bundler.ts', () => ({
   packDevServerConfig: () => pending(),
 }));
 vi.mock('../../src/app/pack-host', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../src/app/pack-host')>()),
+  ...(await importOriginal<typeof import('../../src/app/pack-host.ts')>()),
   cliDirs: () => ({ data: path.join(state.root, 'data') }),
   resolvePackHost: () => ({ kind: 'source', root: state.root }),
   setHostHandoff: () => {},
 }));
 vi.mock('../../src/app/profiles', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../src/app/profiles')>()),
+  ...(await importOriginal<typeof import('../../src/app/profiles.ts')>()),
   profileFor: () => {
     const dir = path.join(state.root, 'profile');
     fs.mkdirSync(dir);
@@ -73,7 +73,7 @@ vi.mock('@apackdev/host/dev-session', async (importOriginal) => ({
 vi.mock('../../src/app/drive-attach', () => ({ verifySessionHost: () => {} }));
 vi.mock('../../src/app/app-api.ts', () => ({ installPackInApp: async () => state.install }));
 
-import { dev } from '../../src/commands/dev';
+import { dev } from '../../src/commands/dev.ts';
 
 let terminate: () => void;
 beforeEach(() => {

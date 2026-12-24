@@ -4,7 +4,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { packFixture } from '@apackdev/sdk/testing/pack-fixture';
-import { bundlePackFE, type BundleFEOptions } from '../../src/build/fe-bundler';
+import { bundlePackFE, type BundleFEOptions } from '../../src/build/fe-bundler.ts';
 
 const UNUSED = 'UNUSED_EXPORT_MARKER';
 const USED = 'USED_EXPORT_MARKER';

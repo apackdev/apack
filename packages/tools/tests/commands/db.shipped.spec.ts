@@ -22,11 +22,11 @@ import { DATABASE_FORMAT, openDatabase } from '@elmdb/ears/database';
 import { createSecretsStore, memoryKeyVault } from '@apackdev/host/secrets';
 import { _appDataPaths, _appDirOf, appDataDirFor, resolveAppEnvironment } from '@apackdev/sdk/utils';
 import type { FeatureManifest } from '@apackdev/sdk/framework';
-import { db } from '../../src/commands/db';
-import { parseDbArgs } from '../../src/commands/db/target';
-import { dbRepl } from '../../src/commands/db/repl';
-import { mintProfile, openProfile } from '../../src/app/profiles';
-import type { CliDirs } from '../../src/app/pack-host';
+import { db } from '../../src/commands/db/index.ts';
+import { parseDbArgs } from '../../src/commands/db/target.ts';
+import { dbRepl } from '../../src/commands/db/repl.ts';
+import { mintProfile, openProfile } from '../../src/app/profiles.ts';
+import type { CliDirs } from '../../src/app/pack-host.ts';
 import { writeBuild } from '@apackdev/host/testing/builds';
 import { serveToolApp } from '@apackdev/host/testing/tool-app';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
@@ -37,7 +37,7 @@ import { settles } from '@apackdev/sdk/testing/waiting';
 // author happens to have.
 let cliTree: CliDirs;
 vi.mock('../../src/app/pack-host', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../src/app/pack-host')>()),
+  ...(await importOriginal<typeof import('../../src/app/pack-host.ts')>()),
   cliDirs: () => cliTree,
 }));
 

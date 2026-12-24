@@ -47,7 +47,7 @@ import Spinner from '@apackdev/ui/design/Spinner';
 import Switch from '@apackdev/ui/design/Switch';
 import { changePack, packChanges } from '@/runtime/pack-changes';
 import { askPacks } from '@/transport/packs';
-import { useAttempts } from './attempts';
+import { useAttempts } from './attempts.ts';
 import PackDetails from './PackDetails.vue';
 import PackSourceDialog from './PackSourceDialog.vue';
 

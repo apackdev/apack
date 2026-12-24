@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 let root: string;
 vi.mock('../../src/app/pack-host', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../src/app/pack-host')>()),
+  ...(await importOriginal<typeof import('../../src/app/pack-host.ts')>()),
   cliDirs: () => ({ data: path.join(root, 'data') }),
   resolvePackHost: () => ({ kind: 'packaged', executable: path.join(root, 'apack Beta.app/Contents/MacOS/apack Beta'), version: '0.4.0' }),
 }));
@@ -19,7 +19,7 @@ vi.mock('node:child_process', async (importOriginal) => ({
   ...(await importOriginal<typeof import('node:child_process')>()),
   spawn,
 }));
-import { dev } from '../../src/commands/dev';
+import { dev } from '../../src/commands/dev.ts';
 
 const signals = ['SIGINT', 'SIGTERM'] as const;
 let exitListeners: NodeJS.ExitListener[];

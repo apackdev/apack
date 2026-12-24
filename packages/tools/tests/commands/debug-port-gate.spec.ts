@@ -5,7 +5,7 @@
 // it needs a case that *fires*: `development` is the only answer that gets a port, and the three that must
 // not are what this asserts.
 import { describe, expect, it } from 'vitest';
-import { debugPortArgs } from '../../src/commands/dev';
+import { debugPortArgs } from '../../src/commands/dev.ts';
 
 describe('the debug port', () => {
   it('is given to a development app', () => {

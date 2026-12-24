@@ -41,7 +41,7 @@ afterEach(() => {
 describe('pack CLI: init', () => {
   // Nothing is left behind: a folder of that name would refuse the next try
   it.each(['Invalid_Name', 'demo-', 'demo--pack'])('rejects the pack name %s without creating its folder', async (name) => {
-    const { init } = await import('../../src/commands/init');
+    const { init } = await import('../../src/commands/init.ts');
 
     const origCwd = process.cwd();
     process.chdir(tmpDir);
@@ -54,7 +54,7 @@ describe('pack CLI: init', () => {
   });
 
   it('rejects if directory already exists', async () => {
-    const { init } = await import('../../src/commands/init');
+    const { init } = await import('../../src/commands/init.ts');
 
     fs.mkdirSync(path.join(tmpDir, 'exists'));
 
@@ -70,14 +70,14 @@ describe('pack CLI: init', () => {
 
 describe('pack CLI: install', () => {
   it('install with no args returns without throwing (prints help)', async () => {
-    const { install } = await import('../../src/commands/pack-install');
+    const { install } = await import('../../src/commands/pack-install.ts');
     await expect(install([])).resolves.toBeUndefined();
   });
 
   // A bare name resolves through a registry that doesn't exist, so offering one is offering an error
   it('lists only the sources it can install from', async () => {
     const log = vi.spyOn(console, 'log').mockImplementation(() => {});
-    const { install } = await import('../../src/commands/pack-install');
+    const { install } = await import('../../src/commands/pack-install.ts');
     await install(['--help']);
     const help = log.mock.calls.flat().join('\n');
     log.mockRestore();
@@ -91,7 +91,7 @@ describe('pack CLI: install', () => {
   });
 
   it('refuses a build whose manifest is none, a pack that is not built, and a folder with neither', async () => {
-    const { install } = await import('../../src/commands/pack-install');
+    const { install } = await import('../../src/commands/pack-install.ts');
     const source = path.join(tmpDir, 'pack');
     fs.mkdirSync(source);
     await expect(install([source])).rejects.toThrow(
@@ -154,8 +154,8 @@ describe('pack CLI: install', () => {
 });
 
 it('pack installation refuses removed or misspelled target flags before changing data', async () => {
-  const { install } = await import('../../src/commands/pack-install');
-  const { uninstall } = await import('../../src/commands/pack-uninstall');
+  const { install } = await import('../../src/commands/pack-install.ts');
+  const { uninstall } = await import('../../src/commands/pack-uninstall.ts');
   for (const flag of ['--dev', '-b', '--channel', '--typo']) {
     await expect(install(['demo', flag])).rejects.toThrow(/Usage|not a pack host selector/);
     await expect(uninstall(['demo', flag])).rejects.toThrow('Usage');

@@ -14,7 +14,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PACK_BUILD_STAGING_DIR } from '@apackdev/host/build/pack-workdir';
-import { PackBuildLockHeld, holdPackBuildLock, packBuildLock } from '../../src/build/build-lock';
+import { PackBuildLockHeld, holdPackBuildLock, packBuildLock } from '../../src/build/build-lock.ts';
 
 let root: string;
 let holder: ChildProcess | undefined;

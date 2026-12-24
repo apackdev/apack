@@ -1,10 +1,10 @@
-import { dbBackupVerify, verifyBackup, VERIFY_USAGE } from './backup-verify';
+import { dbBackupVerify, verifyBackup, VERIFY_USAGE } from './backup-verify.ts';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { findRunningApp, holdDatabaseWriteLock, openRunHistory } from '@apackdev/host/database';
 import { databaseBackupStore, exportDatabase } from '@apackdev/host/backup';
 import { readHostCompatibility } from '@apackdev/host/packs';
-import { installedPacksOf, openTarget, parseDbArgs, TARGET_USAGE, withDatabase, type DbIo } from './target';
+import { installedPacksOf, openTarget, parseDbArgs, TARGET_USAGE, withDatabase, type DbIo } from './target.ts';
 
 export const BACKUP_USAGE = [
   'Usage: apack db backup --out <dir> [options]',

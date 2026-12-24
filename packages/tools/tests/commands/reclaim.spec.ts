@@ -5,7 +5,7 @@
 // it back; the question is only *whose* app it may take, and the answer has to be "one a tool started for
 // itself" and nothing else. Both halves, because reclaiming unconditionally is the failure.
 import { describe, expect, it } from 'vitest';
-import { mayReclaim } from '../../src/commands/dev';
+import { mayReclaim } from '../../src/commands/dev.ts';
 import type { DevSession } from '@apackdev/host/dev-session';
 
 const session = (startedBy: DevSession['startedBy']): DevSession => ({

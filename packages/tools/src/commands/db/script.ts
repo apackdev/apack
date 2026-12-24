@@ -17,8 +17,8 @@ import {
   withDatabase,
   withoutAdmin,
   type DbIo,
-} from './target';
-import { flushOutput, outputFormat, writeResult } from './output';
+} from './target.ts';
+import { flushOutput, outputFormat, writeResult } from './output.ts';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 
 const OPTIONS = {

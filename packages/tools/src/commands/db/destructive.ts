@@ -8,7 +8,7 @@ import { databaseBackupStore, importDatabase, readBackup, type BackupLog } from 
 import { findRunningApp, openRunHistory, resetRunHistoryInPlace, type AppDatabase } from '@apackdev/host/database';
 import { createSecretsStore } from '@apackdev/host/secrets';
 import { providerLabels } from '@apackdev/sdk/utils/pure';
-import { installedPacksOf, openTarget, parseDbArgs, TARGET_USAGE, withDatabase, type DbIo } from './target';
+import { installedPacksOf, openTarget, parseDbArgs, TARGET_USAGE, withDatabase, type DbIo } from './target.ts';
 
 const FORCE = { force: { type: 'boolean', default: false } } as const;
 const RESET_OPTIONS = { ...FORCE, 'keep-keys': { type: 'boolean', default: false } } as const;

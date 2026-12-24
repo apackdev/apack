@@ -22,7 +22,7 @@ vi.mock('node:child_process', async (importOriginal) => ({
   spawn,
 }));
 vi.mock('../../src/app/pack-host', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../src/app/pack-host')>()),
+  ...(await importOriginal<typeof import('../../src/app/pack-host.ts')>()),
   cliDirs: () => ({ data: path.join(folder.path, 'data') }),
   resolvePackHost: () => ({
     kind: 'packaged',
@@ -40,7 +40,7 @@ vi.mock('../../src/build/watch.ts', async (importOriginal) => ({
     sealDist(root, { manifest: MANIFEST, options: args, built });
   },
 }));
-import { dev } from '../../src/commands/dev';
+import { dev } from '../../src/commands/dev.ts';
 
 const PACK = 'packaged-pack';
 const MANIFEST: PackManifest = {

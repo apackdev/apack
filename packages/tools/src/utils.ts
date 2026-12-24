@@ -2,8 +2,8 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { createRequire } from 'node:module';
 import { PACK_FILE } from '@apackdev/host/pack-format';
-import { cliDirs } from './app/pack-host';
-import { resolveStoredProfile } from './app/profiles';
+import { cliDirs } from './app/pack-host.ts';
+import { resolveStoredProfile } from './app/profiles.ts';
 import { APP_ENVS, parseAppEnv, resolveAppEnvironment, type AppEnv, type AppChannel } from '@apackdev/sdk/utils';
 
 /** Data commands may default to the bundled CLI's channel; installed-app commands select production explicitly. */

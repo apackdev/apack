@@ -2,9 +2,9 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { spawn, type ChildProcess } from 'node:child_process';
-import { packHostVersion } from '../app/host-version';
-import { findPackRoot } from '../utils';
-import { cliDirs, parseHostFlags, resolvePackHost, resolveRepositoryHost, type CliDirs } from '../app/pack-host';
+import { packHostVersion } from '../app/host-version.ts';
+import { findPackRoot } from '../utils.ts';
+import { cliDirs, parseHostFlags, resolvePackHost, resolveRepositoryHost, type CliDirs } from '../app/pack-host.ts';
 import {
   freshProfileName,
   resolveProfileDir,
@@ -14,15 +14,15 @@ import {
   removeProfile,
   PROFILE_USAGE,
   type ProfileMode,
-} from '../app/profiles';
+} from '../app/profiles.ts';
 import { askAttached, attachableApp, spawnOrAttach, type AttachableApp } from '../app/drive-attach.ts';
 import type { DevSession } from '@apackdev/host/dev-session';
 import { appDataDirFor, resolveAppEnvironment } from '@apackdev/sdk/utils';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
-import { fixtureEnv } from './test';
-import { hostEnvironment } from './dev';
+import { fixtureEnv } from './test.ts';
+import { hostEnvironment } from './dev.ts';
 import { copySecretsInto } from '../app/profile-secrets.ts';
-import { resolvePlaywrightCli } from '../app/playwright';
+import { resolvePlaywrightCli } from '../app/playwright.ts';
 import { renderTemplate } from '../templates.ts';
 import { configCallsHelper } from '../build/config-text.ts';
 import { ensureCheckoutPackages } from '../build/checkout-packages.ts';

@@ -1,8 +1,8 @@
 import * as path from 'node:path';
-import { withPackMutation } from '../app/pack-mutation';
+import { withPackMutation } from '../app/pack-mutation.ts';
 import { PACK_ID_PATTERN } from '@apackdev/sdk/define';
 import { PACK_LAYOUT, readInstalledPacks, readManifestFile, uninstallPack } from '@apackdev/host/packs';
-import { parseStorageProfile, targetDataContext, profileLabel } from '../utils';
+import { parseStorageProfile, targetDataContext, profileLabel } from '../utils.ts';
 
 /** What an installed pack calls itself, unless its files are broken, which is a reason to uninstall it */
 function nameOf(dir: string): string | undefined {

@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { appDataDirFor } from '@apackdev/sdk/utils';
-import { parseStorageProfile, parseAppChannel, profileLabel, targetDataContext } from '../src/utils';
+import { parseStorageProfile, parseAppChannel, profileLabel, targetDataContext } from '../src/utils.ts';
 afterEach(() => vi.unstubAllEnvs());
 it('uses the bundled channel only for the default data target', () => {
   vi.stubEnv('APACK_CLI_CHANNEL', 'preview');

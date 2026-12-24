@@ -1,6 +1,6 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { findPackRoot } from '../utils';
+import { findPackRoot } from '../utils.ts';
 
 const CLEAN_DIRS = ['dist', '.apack', 'src/__generated__'];
 

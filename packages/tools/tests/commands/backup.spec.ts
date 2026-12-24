@@ -8,7 +8,7 @@ import { databaseBackupStore, readBackup, importDatabase } from '@apackdev/host/
 import { resolveAppEnvironment, _appDataPaths } from '@apackdev/sdk/utils';
 import { findDatabaseWriter, publishRunningApp, openDatabaseStore, readInstalledSchema } from '@apackdev/host/database';
 import { runHistoryAt } from '../_support/run-history.ts';
-import { db } from '../../src/commands/db';
+import { db } from '../../src/commands/db/index.ts';
 
 /** The database at `dir` and an engine over it, declaring the notes these cases write and look for */
 function notesAt(dir: string, { readOnly = false } = {}) {

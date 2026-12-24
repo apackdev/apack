@@ -6,7 +6,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { build, type Rollup } from 'vite';
-import { loadedOnDemand } from '../scripts/start-graph';
+import { loadedOnDemand } from '../scripts/start-graph.ts';
 
 let root: string;
 beforeEach(() => {

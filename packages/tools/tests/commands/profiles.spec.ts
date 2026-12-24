@@ -10,11 +10,11 @@ import * as path from 'node:path';
 import { spawn } from 'node:child_process';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { _appDirOf, type AppEnv } from '@apackdev/sdk/utils';
-import { create, environmentRows, list, pidHolding, remove, stop, trim } from '../../src/commands/profiles';
-import { chromiumHolding, chromiumLockHeld, dataDirInUse, listProfiles, openProfile, REGENERABLE_DIRS } from '../../src/app/profiles';
+import { create, environmentRows, list, pidHolding, remove, stop, trim } from '../../src/commands/profiles.ts';
+import { chromiumHolding, chromiumLockHeld, dataDirInUse, listProfiles, openProfile, REGENERABLE_DIRS } from '../../src/app/profiles.ts';
 import { publishSession } from '@apackdev/host/dev-session';
 import { appLockFile } from '@apackdev/host/database';
-import type { CliDirs } from '../../src/app/pack-host';
+import type { CliDirs } from '../../src/app/pack-host.ts';
 
 let tmp: string;
 let dirs: CliDirs;

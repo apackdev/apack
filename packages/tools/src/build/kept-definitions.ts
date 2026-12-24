@@ -14,7 +14,7 @@ import { packInputFiles } from '@apackdev/host/build/pack-inputs';
 import { changedPackBuildInputs, readPackBuildInputs, type PackBuildInputs } from '@apackdev/host/build/pack-receipt';
 import { PACK_WORK_DIR } from '@apackdev/host/build/pack-workdir';
 import { bundleDslDefs, type DslDefinitions } from './dsl-defs.ts';
-import { sdkVersion } from '../utils';
+import { sdkVersion } from '../utils.ts';
 
 export interface KeptDefinitions extends DslDefinitions {
   /** Whether an earlier build made them */

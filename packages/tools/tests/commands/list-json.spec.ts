@@ -3,7 +3,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { expect, it, vi } from 'vitest';
 import { resolveAppEnvironment } from '@apackdev/sdk/utils';
-import { list } from '../../src/commands/list';
+import { list } from '../../src/commands/list.ts';
 
 it('prints one structured inventory for the selected data directory', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'apack-list-json-'));

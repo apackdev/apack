@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { builtPagePolicy, servedPagePolicy } from '../content-security-policy';
+import { builtPagePolicy, servedPagePolicy } from '../content-security-policy.ts';
 
 const IMPORT_MAP = '{ "imports": { "vue": "./assets/vue.js" } }';
 

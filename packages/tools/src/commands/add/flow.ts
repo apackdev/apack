@@ -2,7 +2,7 @@
 import { PACK_FILE } from '@apackdev/host/pack-format';
 import { renderTemplate } from '../../templates.ts';
 import { openDefinition } from './definition.ts';
-import { hasFlag, logCreated, toCamelCase, toLabel, validateName, writeNew } from './write';
+import { hasFlag, logCreated, toCamelCase, toLabel, validateName, writeNew } from './write.ts';
 
 const HELP = `
 Usage: apack pack add flow <name>

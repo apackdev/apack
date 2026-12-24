@@ -3,7 +3,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { buildPackArchive, type PackResult } from '../../src/commands/archive';
+import { buildPackArchive, type PackResult } from '../../src/commands/archive.ts';
 import { extractPackArchive, verifyPack } from '@apackdev/host/packs';
 
 let output: string;

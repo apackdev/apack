@@ -5,7 +5,7 @@ import { replaceDir, stagingDirName } from '@apackdev/host/replace-dir';
 import { execFileSync } from 'node:child_process';
 import { execFileWhileWorking, pollWhileWorking, processWork } from '@apackdev/sdk/progress';
 import semver from 'semver';
-import { PRODUCT_NAMES, type PublishedAppChannel } from './channels';
+import { PRODUCT_NAMES, type PublishedAppChannel } from './channels.ts';
 import type { AppChannel } from '@apackdev/sdk/utils';
 import { downloadVerified, listAppReleases, type Download, type Release } from './app-releases.ts';
 import { holdExclusiveLock } from '@apackdev/host/exclusive-lock';

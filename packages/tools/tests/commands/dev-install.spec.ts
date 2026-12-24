@@ -38,7 +38,7 @@ describe('apack pack dev', () => {
   it('installs with the version and pack format of the dev app that last used the data dir, so both are checked', async () => {
     const { recordHostCompatibility } = await import('@apackdev/host/packs');
     recordHostCompatibility(userDataDir, { version: '0.9.1', packFormat: 3 });
-    const { installToApp } = await import('../../src/commands/dev');
+    const { installToApp } = await import('../../src/commands/dev.ts');
 
     await installToApp('/pack');
 
@@ -52,7 +52,7 @@ describe('apack pack dev', () => {
 
   it('reads the version at each install, as the dev app may start in between', async () => {
     const { recordHostCompatibility } = await import('@apackdev/host/packs');
-    const { installToApp } = await import('../../src/commands/dev');
+    const { installToApp } = await import('../../src/commands/dev.ts');
     await installToApp('/pack');
     recordHostCompatibility(userDataDir, { version: '1.0.0', packFormat: 1 });
     await installToApp('/pack');
@@ -143,7 +143,7 @@ describe('what an app takes from a build', () => {
   }
 
   it('is what its backend loads, and in a packaged app, which no dev server serves, the frontend too', async () => {
-    const { backendRevision, packRevision } = await import('../../src/build/watch');
+    const { backendRevision, packRevision } = await import('../../src/build/watch.ts');
     const root = path.join(userDataDir, 'pack');
     const build = {
       'apack.json': 'm1',
@@ -169,7 +169,7 @@ describe('what an app takes from a build', () => {
 
 describe('the environment apack pack dev targets', () => {
   it('reads the bundle channel even when a beta tag carries a production app', async () => {
-    const { hostEnvironment, developmentHostEnv } = await import('../../src/commands/dev');
+    const { hostEnvironment, developmentHostEnv } = await import('../../src/commands/dev.ts');
     expect(hostEnvironment({ kind: 'source', root: '/repo' })).toBe('development');
     const resources = path.join(userDataDir, 'apack.app', 'Contents', 'Resources', 'app');
     fs.mkdirSync(resources, { recursive: true });

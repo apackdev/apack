@@ -1,6 +1,6 @@
 // apack db inspect: an entity's relations, followed a few levels, or relation counts per entity type
 import type { Ears, EARS } from '@elmdb/ears';
-import { openTarget, parseDbArgs, TARGET_USAGE, withDatabase, type DbIo } from './target';
+import { openTarget, parseDbArgs, TARGET_USAGE, withDatabase, type DbIo } from './target.ts';
 
 const OPTIONS = {
   type: { type: 'string', short: 't' },

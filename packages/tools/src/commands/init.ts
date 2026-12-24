@@ -7,9 +7,9 @@ import { spawnSync } from 'node:child_process';
 import { PACK_FILE } from '@apackdev/host/pack-format';
 import { renderTemplate } from '../templates.ts';
 import { checkoutFor } from '../build/checkout-packages.ts';
-import { cliVersion, findPackRootOrNone, sdkVersion } from '../utils';
+import { cliVersion, findPackRootOrNone, sdkVersion } from '../utils.ts';
 import { entityOf, isFreeName, writeFeature } from './add/feature-files.ts';
-import { toCamelCase, toLabel, validateName } from './add/write';
+import { toCamelCase, toLabel, validateName } from './add/write.ts';
 
 const HELP = `
 Usage: apack pack init [name]

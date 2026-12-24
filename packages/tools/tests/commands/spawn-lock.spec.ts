@@ -16,7 +16,7 @@ import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { holdExclusiveLock } from '@apackdev/host/exclusive-lock';
 import { publishSession, readSession, type DevSession } from '@apackdev/host/dev-session';
-import { spawnOrAttach } from '../../src/app/drive-attach';
+import { spawnOrAttach } from '../../src/app/drive-attach.ts';
 
 let dataDir: string;
 let spawns: number;

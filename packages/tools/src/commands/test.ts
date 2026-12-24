@@ -3,11 +3,11 @@ import { refusePackRuleViolations } from '../build/pack-rules.ts';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { hostLabel, parseHostFlags, resolvePackHost, setHostHandoff, type PackHost } from '../app/pack-host';
-import { resolvePlaywrightCli } from '../app/playwright';
+import { hostLabel, parseHostFlags, resolvePackHost, setHostHandoff, type PackHost } from '../app/pack-host.ts';
+import { resolvePlaywrightCli } from '../app/playwright.ts';
 import { withoutSourceCondition } from '@apackdev/host/build/source-resolution';
-import { packHostVersion } from '../app/host-version';
-import { cliBin, findPackRoot, resolveVitestCli } from '../utils';
+import { packHostVersion } from '../app/host-version.ts';
+import { cliBin, findPackRoot, resolveVitestCli } from '../utils.ts';
 import { VITEST_CONFIG_FILES } from './init.ts';
 
 export const TEST_USAGE = `Usage: apack pack test [--host <path>] [--release] [--prebuilt] [playwright args...]

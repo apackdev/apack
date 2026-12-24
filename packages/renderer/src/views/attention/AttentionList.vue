@@ -25,7 +25,7 @@ import { describeAttention, type WindowAttention } from '@apackdev/host/fe';
 import { useNow } from '@apackdev/ui/composables/useNow';
 import RowButton from '@apackdev/ui/design/RowButton';
 import { formatRelativeTime } from '@apackdev/ui/format';
-import { REASONS } from './reasons';
+import { REASONS } from './reasons.ts';
 
 defineProps<{ items: readonly WindowAttention[] }>();
 

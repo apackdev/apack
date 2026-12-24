@@ -11,8 +11,8 @@ import {
   TARGET_USAGE,
   withDatabase,
   type DbIo,
-} from './target';
-import { outputFormat, writeResult } from './output';
+} from './target.ts';
+import { outputFormat, writeResult } from './output.ts';
 
 const BASE_OPTIONS = {
   file: { type: 'string', short: 'f' },

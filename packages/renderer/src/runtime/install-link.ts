@@ -4,7 +4,7 @@
 import type { PacksAsks } from '@apackdev/host/fe';
 import { confirm, notify, openSettings } from '@apackdev/sdk/fe';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
-import { changePack } from './pack-changes';
+import { changePack } from './pack-changes.ts';
 
 type InstallRequest = PacksAsks['install']['args'] & { sourceKind: 'github' | 'url' };
 

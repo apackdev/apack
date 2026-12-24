@@ -7,7 +7,7 @@ import {
   type _SerialisationInput,
 } from '@apackdev/sdk/testing/serialisation-matrix';
 import { describe, expect, it } from 'vitest';
-import { formatResult, outputFormat, toCSV, toJSON, toPretty } from '../../src/commands/db/output';
+import { formatResult, outputFormat, toCSV, toJSON, toPretty } from '../../src/commands/db/output.ts';
 
 describe('json', () => {
   it('writes what JSON has no form for as text', () => {

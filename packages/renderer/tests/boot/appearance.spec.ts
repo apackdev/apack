@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { fakeSettings } from '@apackdev/sdk/testing';
-import { startAppearance } from '../../src/boot/appearance';
+import { startAppearance } from '../../src/boot/appearance.ts';
 
 /** The theme a window is drawn in: what it starts with, and what it follows */
 let machinePrefersLight = false;

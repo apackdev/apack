@@ -15,9 +15,9 @@ import { connectToolClient, type ToolClient } from '@apackdev/host/transport/too
 import { inspectApiRuntimeFile } from '@apackdev/host/transport/tool-socket';
 import { consoleEars, type ConsoleScope } from '@apackdev/sdk/services';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
-import { cliDirs } from '../../app/pack-host';
-import { resolveStoredProfile } from '../../app/profiles';
-import { defaultDataEnv } from '../../utils';
+import { cliDirs } from '../../app/pack-host.ts';
+import { resolveStoredProfile } from '../../app/profiles.ts';
+import { defaultDataEnv } from '../../utils.ts';
 
 /** Where a command's lines go: results on stdout, what it targets and warnings on stderr */
 export interface DbIo {

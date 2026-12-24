@@ -6,7 +6,7 @@ import { Worker } from 'node:worker_threads';
 import { afterEach, describe, expect, it } from 'vitest';
 import { packFixture } from '@apackdev/sdk/testing/pack-fixture';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
-import { bundlePackWorkers } from '../../src/build/be-bundler';
+import { bundlePackWorkers } from '../../src/build/be-bundler.ts';
 
 const tmpDirs: string[] = [];
 afterEach(() => {

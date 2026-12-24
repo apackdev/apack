@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { parseAppChannel } from '../utils';
-import { PRODUCT_NAMES } from '../app/channels';
+import { parseAppChannel } from '../utils.ts';
+import { PRODUCT_NAMES } from '../app/channels.ts';
 
 const HELP = `
 Usage: apack open [--channel production|beta|preview]

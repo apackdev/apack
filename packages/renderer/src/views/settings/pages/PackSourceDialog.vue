@@ -33,7 +33,7 @@ import Dialog from '@apackdev/ui/design/Dialog';
 import IconButton from '@apackdev/ui/design/IconButton';
 import TextField from '@apackdev/ui/design/TextField';
 import { changePack } from '@/runtime/pack-changes';
-import { useAttempts } from './attempts';
+import { useAttempts } from './attempts.ts';
 
 /** Asks where a pack is, and installs it from there. Closed before that is done, it goes on */
 const props = defineProps<{

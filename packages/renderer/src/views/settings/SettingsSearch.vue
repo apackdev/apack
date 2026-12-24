@@ -28,8 +28,8 @@ import EmptyState from '@apackdev/ui/design/EmptyState';
 import Highlight from '@apackdev/ui/design/Highlight';
 import { formatCount } from '@apackdev/ui/format';
 import { useWindowSettingsSnapshot } from '@/runtime/settings';
-import type { SettingsPageEntry } from './page-list';
-import { foundPages } from './search';
+import type { SettingsPageEntry } from './page-list.ts';
+import { foundPages } from './search.ts';
 import SettingsForm from './SettingsForm.vue';
 
 /** What is found in all of the settings: those that are, to be changed right here, each under the page it is on */

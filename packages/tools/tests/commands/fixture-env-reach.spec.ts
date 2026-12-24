@@ -4,7 +4,7 @@ import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import ts from 'typescript';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
-import { fixtureEnv } from '../../src/commands/test';
+import { fixtureEnv } from '../../src/commands/test.ts';
 
 /**
  * What the shell may still decide about a pinned run.

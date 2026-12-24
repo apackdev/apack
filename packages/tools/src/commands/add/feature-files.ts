@@ -4,7 +4,7 @@ import { Script } from 'node:vm';
 import { PACK_FILE } from '@apackdev/host/pack-format';
 import { renderTemplate } from '../../templates.ts';
 import { openDefinition, quoted } from './definition.ts';
-import { toLabel, writeNew } from './write';
+import { toLabel, writeNew } from './write.ts';
 
 export interface NewFeature {
   readonly id: string;

@@ -4,7 +4,7 @@
 import { regenerateAfterScaffold } from '../../build/codegen.ts';
 import { renderTemplate } from '../../templates.ts';
 import { openFeature } from './definition.ts';
-import { hasFlag, logCreated, parseFlag, toLabel, validateName, writeNew } from './write';
+import { hasFlag, logCreated, parseFlag, toLabel, validateName, writeNew } from './write.ts';
 
 const HELP = `
 Usage: apack pack add block <type> [options]

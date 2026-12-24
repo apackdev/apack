@@ -11,7 +11,7 @@ import { lockIsHeld } from '@apackdev/host/process-liveness';
 import { readApiRuntimeFile } from '@apackdev/host/transport/tool-socket';
 import { pollWhileWorking, processWork } from '@apackdev/sdk/progress';
 import { _pathSegmentProblem, randomId } from '@apackdev/sdk/utils/pure';
-import type { CliDirs } from './pack-host';
+import type { CliDirs } from './pack-host.ts';
 
 /** What a profile records about itself, in `.apack-profile.json` at its root. */
 interface ProfileRecord {

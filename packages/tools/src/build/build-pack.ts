@@ -34,7 +34,7 @@ import { keptDslDefs, type KeptDefinitions } from './kept-definitions.ts';
 import { bundleDefinedPack, writeTypedDoors } from './pack-definition.ts';
 import { refusePackRuleViolations } from './pack-rules.ts';
 import { timedStages } from './stages.ts';
-import { sdkVersion } from '../utils';
+import { sdkVersion } from '../utils.ts';
 
 export interface PackBuildOptions {
   /** For the development loop: no pack rules, and no frontend bundle for a pack the app's dev server compiles from source */

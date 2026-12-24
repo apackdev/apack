@@ -8,7 +8,7 @@
 import { describe, expect, it } from 'vitest';
 import { HOST_RESOLVED_BINARIES, sharedInstanceExternals } from '@apackdev/host/build/shared-deps';
 import { getBridgedSdkSpecifiers, getHostProvidedPackages } from '@apackdev/host/packs/runtime';
-import { HOST_EXTERNALS } from '../../src/build/be-bundler';
+import { HOST_EXTERNALS } from '../../src/build/be-bundler.ts';
 
 /** What `bundlePackSource` passes esbuild as `external` */
 const externals = [...HOST_EXTERNALS, ...HOST_RESOLVED_BINARIES];

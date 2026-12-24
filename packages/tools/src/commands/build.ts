@@ -1,6 +1,6 @@
 // `apack pack build`: which build its flags ask for.
 import { ensureCheckoutPackages } from '../build/checkout-packages.ts';
-import { findPackRoot } from '../utils';
+import { findPackRoot } from '../utils.ts';
 
 export async function buildCommand(args: string[]): Promise<void> {
   const root = findPackRoot(process.cwd());

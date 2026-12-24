@@ -4,8 +4,8 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { createRequire } from 'node:module';
 import type { ViteDevServer } from 'vite';
 import { readPackText } from '../pack-build/index.ts';
-import { packHostVersion } from '../app/host-version';
-import { findPackRoot } from '../utils';
+import { packHostVersion } from '../app/host-version.ts';
+import { findPackRoot } from '../utils.ts';
 import {
   debugPortArgsFor,
   lastAttachedAt,
@@ -35,9 +35,9 @@ import {
   hostLabel,
   setHostHandoff,
   type PackHost,
-} from '../app/pack-host';
-import { endAppHolding, profileFor, parseProfileFlags, removeProfile, untilDataDirFree, PROFILE_USAGE } from '../app/profiles';
-import { verifySessionHost } from '../app/drive-attach';
+} from '../app/pack-host.ts';
+import { endAppHolding, profileFor, parseProfileFlags, removeProfile, untilDataDirFree, PROFILE_USAGE } from '../app/profiles.ts';
+import { verifySessionHost } from '../app/drive-attach.ts';
 import { copySecretsInto } from '../app/profile-secrets.ts';
 import { createDevHold, exited } from '../app/dev-hold.ts';
 import { resolveAppEnvironment } from '@apackdev/sdk/utils';

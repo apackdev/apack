@@ -21,7 +21,7 @@ import { findPackBuildPackages, linkedPackageFiles } from '@apackdev/host/build/
 import { PACK_LAYOUT, readPackIntegrity } from '@apackdev/host/packs';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { reloadPack, type AppDelivery, type AppPlace } from '../app/app-api.ts';
-import { cliBin } from '../utils';
+import { cliBin } from '../utils.ts';
 import { clearBuildLockOf } from './build-lock.ts';
 import { withBuildSignals } from './build-signals.ts';
 import { checkoutFor, checkoutWorkspaces } from './checkout-packages.ts';

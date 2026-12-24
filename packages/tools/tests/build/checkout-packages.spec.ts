@@ -4,9 +4,9 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { checkoutFor, checkoutWorkspaces, ensureCheckoutPackages } from '../../src/build/checkout-packages';
-import { buildCommand } from '../../src/commands/build';
-import { contractTest } from '../../src/commands/test';
+import { checkoutFor, checkoutWorkspaces, ensureCheckoutPackages } from '../../src/build/checkout-packages.ts';
+import { buildCommand } from '../../src/commands/build.ts';
+import { contractTest } from '../../src/commands/test.ts';
 import { CHECKOUT_MARKER, PACKAGES_PREBUILT_ENV, REPO_ROOT } from '@apackdev/host/build/packages-built';
 
 const tmpDirs: string[] = [];

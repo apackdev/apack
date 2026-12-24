@@ -2,7 +2,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import type { Config } from 'tailwindcss';
 // By its path: Tailwind loads this file with a loader of its own, which would take the package's build by its name
-import { uiTailwindPreset } from '../ui/src/tailwind-preset';
+import { uiTailwindPreset } from '../ui/src/tailwind-preset.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const packagesDir = path.join(__dirname, '..');

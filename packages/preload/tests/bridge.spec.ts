@@ -7,7 +7,7 @@
 // undone. Which channel carries what is `src/ipc.ts`, held by the compiler on both sides.
 import { describe, expect, it, vi } from 'vitest';
 import type { _ApiStatusEvent, TerminalViewStream } from '@apackdev/sdk/fe';
-import type { contextBridge as Bridge, ipcRenderer as Renderer } from '../tests/electron-stub';
+import type { contextBridge as Bridge, ipcRenderer as Renderer } from '../tests/electron-stub.ts';
 
 /**
  * The bridge runs its side effect on import and reads `process.argv` as it does, so each case loads it
@@ -24,7 +24,7 @@ async function load(argv: string[] = []): Promise<{
 }> {
   process.argv = ['electron', 'app', ...argv];
   vi.resetModules();
-  const { contextBridge, ipcRenderer } = await import('../tests/electron-stub');
+  const { contextBridge, ipcRenderer } = await import('../tests/electron-stub.ts');
   await import('../src/index.ts');
   return {
     api: contextBridge.exposed.get('electronAPI') as Record<string, any>,

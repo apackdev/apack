@@ -1,8 +1,8 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { parseFlag } from './add/write';
-import { findPackRoot, sdkVersion } from '../utils';
+import { parseFlag } from './add/write.ts';
+import { findPackRoot, sdkVersion } from '../utils.ts';
 import { createPackArchive, readPackIntegrity, stagePack, type PackArchive, type PackIntegrity } from '@apackdev/host/packs';
 import { assertPackBuildCurrent } from '@apackdev/host/build/pack-receipt';
 import { holdPackBuildLock } from '../build/build-lock.ts';

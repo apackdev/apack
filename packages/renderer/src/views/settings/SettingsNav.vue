@@ -41,7 +41,7 @@ import { useShell } from '@apackdev/sdk/fe';
 import IconButton from '@apackdev/ui/design/IconButton';
 import RowButton from '@apackdev/ui/design/RowButton';
 import SearchBox from '@apackdev/ui/design/SearchBox';
-import type { SettingsPageGroup } from './page-list';
+import type { SettingsPageGroup } from './page-list.ts';
 
 /** The pages of Settings, over which a search looks through all of them */
 const props = defineProps<{ groups: readonly SettingsPageGroup[]; selected?: string; query: string }>();

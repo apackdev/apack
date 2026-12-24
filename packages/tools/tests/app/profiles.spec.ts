@@ -12,10 +12,10 @@ import {
   parseProfileFlags,
   removeProfile,
   renameProfile,
-} from '../../src/app/profiles';
-import type { CliDirs } from '../../src/app/pack-host';
+} from '../../src/app/profiles.ts';
+import type { CliDirs } from '../../src/app/pack-host.ts';
 import { APP_ENVS, resolveAppEnvironment } from '@apackdev/sdk/utils';
-import { askTarget } from '../../src/commands/drive';
+import { askTarget } from '../../src/commands/drive.ts';
 
 let tmp: string;
 let dirs: CliDirs;

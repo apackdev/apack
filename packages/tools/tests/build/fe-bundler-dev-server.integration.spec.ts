@@ -21,7 +21,7 @@ import { createLogger, type HotPayload, type InlineConfig, type Plugin, type Vit
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { packFixture } from '@apackdev/sdk/testing/pack-fixture';
 import { settles } from '@apackdev/sdk/testing/waiting';
-import { createPackDevServer, packDevServerConfig } from '../../src/build/fe-bundler';
+import { createPackDevServer, packDevServerConfig } from '../../src/build/fe-bundler.ts';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
 import { PACK_LAYOUT } from '@apackdev/host/packs';
 import { DEV_SERVER_HOST } from '@apackdev/host/packs/dev-server';

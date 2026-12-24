@@ -65,7 +65,7 @@ import { formatCount } from '@apackdev/ui/format';
 import { changePack, packChanges } from '@/runtime/pack-changes';
 import { askPacks } from '@/transport/packs';
 import SettingsPage, { type PageHeading } from '@/views/settings/SettingsPage.vue';
-import { useAttempts } from './attempts';
+import { useAttempts } from './attempts.ts';
 import PackRow from './PackRow.vue';
 import PackSourceDialog from './PackSourceDialog.vue';
 

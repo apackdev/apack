@@ -7,9 +7,9 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { resolveAppEnvironment } from '@apackdev/sdk/utils';
 import { settles } from '@apackdev/sdk/testing/waiting';
 import { runtimeFilePath, writeApiRuntimeFile } from '@apackdev/host/transport/tool-socket';
-import { doctorOptions, inspectApp } from '../../src/commands/doctor';
-import { dev, holdSession } from '../../src/commands/dev';
-import { driveTarget } from '../../src/commands/drive';
+import { doctorOptions, inspectApp } from '../../src/commands/doctor.ts';
+import { dev, holdSession } from '../../src/commands/dev.ts';
+import { driveTarget } from '../../src/commands/drive.ts';
 import { CLI, write } from '../_support/pack-builds.ts';
 import { runCommand } from '../_support/run-command.ts';
 

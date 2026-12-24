@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { installedVersion, pickAppRelease } from '../../src/app/installed-app';
+import { installedVersion, pickAppRelease } from '../../src/app/installed-app.ts';
 
 const asset = (name: string) => ({ name, browser_download_url: `https://example.test/${encodeURIComponent(name)}` });
 const zipName = (product: string, version: string) => `${product}-${version}-mac-arm64.zip`;

@@ -12,7 +12,7 @@ import { getDesignated, untypedUseView } from '@apackdev/sdk/fe';
 import Button from '@apackdev/ui/design/Button';
 import { formatCount } from '@apackdev/ui/format';
 import { windowTransport } from '@/transport';
-import type { useAttempts } from './attempts';
+import type { useAttempts } from './attempts.ts';
 
 /**
  * The pages a pack brings that the user deleted, which come back from here. Whoever draws it sees to it that a feature has the

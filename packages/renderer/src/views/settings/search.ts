@@ -5,8 +5,8 @@ import type { SearchArgs, SearchHit } from '@apackdev/sdk/define';
 import type { SettingsCatalog } from '@apackdev/sdk/framework';
 import { foundInForm } from '@apackdev/ui/components/SchemaForm';
 import { windowSettings } from '@/runtime/settings';
-import { declarationOf } from './forms';
-import { useSettingsPages, type SettingsPageEntry } from './page-list';
+import { declarationOf } from './forms.ts';
+import { useSettingsPages, type SettingsPageEntry } from './page-list.ts';
 
 /** A page that is found, by its own words or by settings that are drawn on it */
 export interface FoundPage {

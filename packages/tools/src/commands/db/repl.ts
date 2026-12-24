@@ -12,11 +12,11 @@ import {
   TARGET_USAGE,
   withDatabase,
   type DbIo,
-} from './target';
+} from './target.ts';
 
 /** What elmdb's refusal says when another process changed the schema after this handle opened */
 const SCHEMA_CHANGED_MESSAGE = 'Another process changed the database schema';
-import { toPretty } from './output';
+import { toPretty } from './output.ts';
 
 const OPTIONS = {
   write: { type: 'boolean', default: false },

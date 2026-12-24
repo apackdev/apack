@@ -28,7 +28,7 @@ import type { AppSettings } from '@apackdev/sdk';
 import { formatShortcut, type Shortcut } from '@apackdev/sdk/utils/pure';
 import SchemaForm from '@apackdev/ui/components/SchemaForm';
 import EmptyState from '@apackdev/ui/design/EmptyState';
-import { useShortcutForm } from './shortcut-form';
+import { useShortcutForm } from './shortcut-form.ts';
 
 /** The keys of every command, or of those that a search finds. Each is saved as it is changed */
 const props = defineProps<{ query: string }>();

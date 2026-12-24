@@ -1,14 +1,14 @@
 // apack db: the app's database, opened offline (@apackdev/host/database)
-import { CLEAR_SETTINGS_USAGE, dbClearSettings, dbImport, dbReset, IMPORT_USAGE, RESET_USAGE } from './destructive';
-import { dbExec, dbQuery, EXEC_USAGE, QUERY_USAGE } from './code';
-import { VERIFY_USAGE } from './backup-verify';
-import { dbBackup, BACKUP_USAGE } from './backup';
-import { dbExport, EXPORT_USAGE } from './export';
-import { dbInspect, INSPECT_USAGE } from './inspect';
-import { dbRepl, REPL_USAGE } from './repl';
-import { dbRuns, RUNS_USAGE } from './runs';
-import { dbScript, SCRIPT_USAGE } from './script';
-import { processIo, TARGET_USAGE, type DbIo } from './target';
+import { CLEAR_SETTINGS_USAGE, dbClearSettings, dbImport, dbReset, IMPORT_USAGE, RESET_USAGE } from './destructive.ts';
+import { dbExec, dbQuery, EXEC_USAGE, QUERY_USAGE } from './code.ts';
+import { VERIFY_USAGE } from './backup-verify.ts';
+import { dbBackup, BACKUP_USAGE } from './backup.ts';
+import { dbExport, EXPORT_USAGE } from './export.ts';
+import { dbInspect, INSPECT_USAGE } from './inspect.ts';
+import { dbRepl, REPL_USAGE } from './repl.ts';
+import { dbRuns, RUNS_USAGE } from './runs.ts';
+import { dbScript, SCRIPT_USAGE } from './script.ts';
+import { processIo, TARGET_USAGE, type DbIo } from './target.ts';
 
 const COMMANDS: Record<string, { run: (args: string[], io: DbIo) => Promise<void>; usage: string }> = {
   query: { run: dbQuery, usage: QUERY_USAGE },

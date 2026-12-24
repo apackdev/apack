@@ -18,9 +18,9 @@ import * as path from 'node:path';
 import { afterEach, expect, it } from 'vitest';
 import { packFixture } from '@apackdev/sdk/testing/pack-fixture';
 import { sharedFeModules } from '@apackdev/host/build/shared-deps';
-import { bundlePackFE, type BundleFEOptions } from '../../src/build/fe-bundler';
+import { bundlePackFE, type BundleFEOptions } from '../../src/build/fe-bundler.ts';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
-import { bundleExternals } from '../_support/pack-builds';
+import { bundleExternals } from '../_support/pack-builds.ts';
 
 const tmpDirs: string[] = [];
 afterEach(() => {

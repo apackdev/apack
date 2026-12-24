@@ -3,9 +3,9 @@
 import { FEATURE_ID_PATTERN } from '@apackdev/sdk/define';
 import { PACK_FILE } from '@apackdev/host/pack-format';
 import { regenerateAfterScaffold } from '../../build/codegen.ts';
-import { ensureUnitTestSetup } from '../init';
+import { ensureUnitTestSetup } from '../init.ts';
 import { isFreeName, writeFeature } from './feature-files.ts';
-import { hasFlag, logCreated, parseFlag } from './write';
+import { hasFlag, logCreated, parseFlag } from './write.ts';
 
 const HELP = `
 Usage: apack pack add feature <name> --description <purpose> [options]

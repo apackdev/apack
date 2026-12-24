@@ -24,7 +24,7 @@ import { readHostCompatibility } from '@apackdev/host/packs';
 import { readSession } from '@apackdev/host/dev-session';
 import { findRunningApp } from '@apackdev/host/database';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
-import { cliDirs, type CliDirs } from '../app/pack-host';
+import { cliDirs, type CliDirs } from '../app/pack-host.ts';
 import { refuseUndeclaredArgs } from '../command-args.ts';
 import {
   REGENERABLE_DIRS,
@@ -42,7 +42,7 @@ import {
   size,
   trimDataDir,
   type ListedProfile,
-} from '../app/profiles';
+} from '../app/profiles.ts';
 
 const HELP = `
 Usage: apack profiles [--sizes] [--all] [--json]
