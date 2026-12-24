@@ -95,7 +95,10 @@ beforeEach(() => {
   shell.client.connect();
   heard = [];
 });
-afterEach(() => app.stop());
+afterEach(() => {
+  app.stop();
+  vi.unstubAllGlobals();
+});
 
 it('runs a command of the open surface once for each press, and says the press was used', () => {
   expect([press('cmd+n'), press('cmd+n', { repeat: true })]).toEqual([true, true]);
@@ -195,7 +198,9 @@ it('tells main which keys a page leaves to the window: those that work now, and 
   expect(page.shortcuts).toEqual(ofWindow);
 });
 
-it('leaves to a page what an editor in it does by the same keys', () => {
+// `cmd` and `ctrl` are one key off a Mac
+it.each(['MacIntel', 'Linux x86_64'])('leaves to a page what an editor in it does by the same keys, on %s', (platform) => {
+  vi.stubGlobal('navigator', { platform });
   const by = (shortcut: Shortcut): PaletteEntry => ({ id: shortcut, title: shortcut, shortcut, everywhere: true, event: { type: 'NEW' } });
   shell.offer({ ref: 'mine/board', palette: [by('cmd+e'), by('cmd+g'), by('ctrl+space')] });
   expect(page.shortcuts).toEqual(['cmd+k', 'cmd+alt+up', 'cmd+alt+down', 'cmd+g']);

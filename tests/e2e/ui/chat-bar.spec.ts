@@ -54,6 +54,22 @@ test('hears the keys of the chat in the middle of a message, and from another su
   await expect(message).toHaveText('Ship it');
 });
 
+test('opens the quick prompts at the pointer by their keys', async ({ app, appPage }) => {
+  await app.navigate(PAGES);
+  const { width, height } = await appPage.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+  const [x, y] = [Math.round(width / 2), Math.round(height / 4)];
+  await appPage.mouse.move(x, y);
+  await appPage.keyboard.press('ControlOrMeta+d');
+  const prompts = appPage.getByRole('dialog');
+  const place = async () => {
+    const box = (await prompts.boundingBox())!;
+    return [Math.round(box.x + box.width / 2), Math.round(box.y)];
+  };
+  await expect.poll(place, 'they stand just under the pointer, their middle at it').toEqual([x, y + 6]);
+  await appPage.keyboard.press('ControlOrMeta+d');
+  await expect(prompts).toBeHidden();
+});
+
 test('is what is left of a chat that is shut, whole at the foot of the window', async ({ app, appPage }) => {
   await app.navigate('default-setup/threads');
   const chat = chatIn(appPage);
