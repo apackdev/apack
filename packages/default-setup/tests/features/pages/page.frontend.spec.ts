@@ -66,7 +66,7 @@ async function giveFolder(directory: string, action: string): Promise<HTMLInputE
   click(byRole('button', action));
   return field;
 }
-/** A page that is gone to has the keys two frames after it is drawn: in the first it tells its editor, which takes them in the next */
+/** A page that is gone to has the keys a frame after it is drawn */
 async function twoFrames(): Promise<void> {
   for (let frame = 0; frame < 2; frame += 1) await new Promise(requestAnimationFrame);
 }

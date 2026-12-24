@@ -23,7 +23,7 @@
 </template>
 
 <script setup lang="ts">
-import { watch } from 'vue';
+import { nextTick, watch } from 'vue';
 import { EditorContent, type Editor } from '@tiptap/vue-3';
 import { createDocument } from '@tiptap/core';
 import type { Node } from '@tiptap/pm/model';
@@ -268,9 +268,10 @@ const { editor, groups, generation, problem, resetDocument } = useContributedEdi
     ...imageHandlers,
   },
   onCreate: ({ editor: e }) => {
-    // The first change is where the editor adds its own last line, which nobody typed
+    // The first change is where the editor adds its own last line, which nobody typed. The cursor stays: it may have been put
+    // somewhere already, as in a file that is opened at a line
     isOurs = true;
-    selectStart(e);
+    e.view.dispatch(e.state.tr);
     isOurs = false;
   },
   onUpdate: () => {
@@ -328,5 +329,20 @@ watch(
   },
 );
 
-defineExpose({ editor });
+/**
+ * Puts the keys into the text: at its start, at its end, or where its cursor is. It waits for what is being drawn, as a text
+ * that was just made is, and not for the next frame, as Tiptap's own command does: what the user opened in that frame, such
+ * as the palette, would lose them to the text and close.
+ */
+async function focus(at?: 'start' | 'end', { scrollIntoView = true }: { scrollIntoView?: boolean } = {}): Promise<void> {
+  await nextTick();
+  if (!editor.value) return;
+  const { view } = editor.value;
+  view.focus();
+  const { tr, doc } = view.state;
+  if (at) tr.setSelection(at === 'start' ? Selection.atStart(doc) : Selection.atEnd(doc));
+  view.dispatch(scrollIntoView ? tr.scrollIntoView() : tr);
+}
+
+defineExpose({ editor, focus });
 </script>

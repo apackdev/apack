@@ -18,6 +18,7 @@ beforeEach(() => {
 afterEach(() => {
   unmountAll();
   stopFeTestRuntime();
+  vi.unstubAllGlobals();
 });
 
 async function textIn(root: HTMLElement): Promise<HTMLElement> {
@@ -47,6 +48,34 @@ it('is no text field where the text is only shown', async () => {
   );
   expect(conversation.textContent).toBe('Hi');
   expect(conversation.getAttribute('role')).toBe('none');
+});
+
+it('takes the keys before the next frame, at its start, at its end or where its cursor is', async () => {
+  vi.stubGlobal('requestAnimationFrame', () => 0);
+  const component = ref<InstanceType<typeof TiptapEditor>>();
+  const text = await textOf({ ref: component, mode: 'editor', modelValue: 'Hello' });
+  const cursor = () => component.value!.editor!.state.selection.from;
+  for (const [at, place] of [
+    ['end', 6],
+    [undefined, 6],
+    ['start', 1],
+  ] as const) {
+    text.blur();
+    await component.value!.focus(at);
+    expect([document.activeElement === text, cursor()], at).toEqual([true, place]);
+  }
+});
+
+it('leaves the cursor where it was put before the text was ready', async () => {
+  const component = ref<InstanceType<typeof TiptapEditor>>();
+  await textOf({ ref: component, mode: 'editor', modelValue: 'Hello' });
+  const { editor } = component.value!;
+  const ready = new Promise((resolve) => {
+    editor!.on('create', resolve);
+  });
+  editor!.commands.setTextSelection(3);
+  await ready;
+  expect(editor!.state.selection.from).toBe(3);
 });
 
 it('keeps Tab for the text, and lets it leave right after Escape', async () => {

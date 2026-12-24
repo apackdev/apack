@@ -14,6 +14,8 @@ export function fillInBrowser(): void {
     setPointerCapture() {},
     releasePointerCapture() {},
   };
+  // A text editor asks where its cursor is
+  Object.assign(Range.prototype, { getClientRects: () => [], getBoundingClientRect: () => new DOMRect() });
   for (const [name, method] of Object.entries(missing)) {
     if (!(name in Element.prototype)) Object.assign(Element.prototype, { [name]: method });
   }

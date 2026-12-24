@@ -196,7 +196,7 @@ const titleField = useTemplateRef<InstanceType<typeof TextArea>>('titleField');
 const editor = useTemplateRef<InstanceType<typeof TiptapEditor>>('editor');
 useKeptScroll(() => id, useTemplateRef<HTMLElement>('scroller'));
 
-const focusText = () => editor.value?.editor?.commands.focus('start', { scrollIntoView: false });
+const focusText = () => editor.value?.focus('start', { scrollIntoView: false });
 function focusTitle() {
   titleField.value?.focus();
   titleField.value?.select(title.text.length);

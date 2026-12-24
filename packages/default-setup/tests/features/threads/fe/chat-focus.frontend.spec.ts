@@ -40,7 +40,7 @@ function writeNote() {
 
 const newThread = () => [...document.querySelectorAll('button')].find((one) => /^New\s+thread$/.test(one.textContent!.trim()))!;
 const takesKeys = () => settles(() => expect(focused()).toBe(MESSAGE));
-/** The thread that is up. The message has the keys two frames later, where it takes them */
+/** The thread that is up. The message has the keys within a frame, where it takes them */
 async function isUp(topic: string) {
   await settles(() => button(`${topic}, open artifacts`));
   for (let frame = 0; frame < 3; frame += 1) await new Promise(requestAnimationFrame);
