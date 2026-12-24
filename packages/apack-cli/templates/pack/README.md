@@ -9,13 +9,13 @@ An [apack](https://github.com/spankyed/apack) pack.
 | `pack.ts` | What the pack is made of: its features, what they ship for the user, its settings |
 | `src/features/<name>/feature.ts` | One feature: what it stores, what its page shows, what it can be asked |
 | `src/features/<name>/page.vue` | That feature's page |
-| `src/content/` | What the user gets with the pack as data of their own: documents, chat commands |
+| `src/content/` | What the user gets with the pack as data of their own: rows of its features, pages, slash commands |
 | `src/scripts/`, `src/flows/` | The actions, prompts and flows it brings, which the user can change |
 | `src/__generated__/` | Written by the build from the files above, so that every name is checked where it is used. Not committed |
 
 `apack pack add feature <name>` adds a feature (with `--system-only`, one that is a machine in the backend and has no
-page). `apack pack add --help` lists what else there is: steps, artifacts, blocks, actions, prompts, flows, documents,
-chat commands, services, migrations.
+page). `apack pack add --help` lists what else there is: steps, artifacts, blocks, actions, prompts, flows, pages, slash
+commands, services, migrations.
 
 ## Commands
 

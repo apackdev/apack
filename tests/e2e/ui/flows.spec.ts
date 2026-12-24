@@ -10,6 +10,9 @@ const flowOf = (page: Page, name: string) => page.getByRole('tree', { name: 'Flo
 const card = (page: Page, name: string) => page.locator('button[aria-keyshortcuts]').filter({ hasText: name });
 /** Which run the cards show, and how it went */
 const ran = (page: Page) => page.getByRole('status').filter({ hasText: 'Open run' });
+/** What opens the menu of the flow or the script that is open. The window's header has one of that name too */
+const moreActions = (page: Page, name: string) =>
+  page.getByRole('region', { name, exact: true }).getByRole('button', { name: 'More actions' });
 
 /** Chooses a command by its name, as somebody does who sees no button for it. It is listed with whose it is */
 async function command(page: Page, name: string, of?: string) {
@@ -102,7 +105,7 @@ test('a flow is made with the keyboard alone, and says at its step why it can’
   // Nobody gave the app a key for this model
   await expect(ran(appPage)).toContainText('Failed');
 
-  await appPage.getByRole('button', { name: 'More actions' }).click();
+  await moreActions(appPage, 'Greet who writes').click();
   await appPage.getByRole('menuitem', { name: 'Delete…' }).click();
   await appPage.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
   await expect(flowOf(appPage, 'Tell me when an agent fails')).toBeVisible();
@@ -131,7 +134,7 @@ test('a shipped action is changed, seen beside what ships, and put back', async 
   await expect(diff).toContainText('params.text');
   await expect(diff).toContainText('toUpperCase');
 
-  await appPage.getByRole('button', { name: 'More actions' }).click();
+  await moreActions(appPage, 'Notify').click();
   await appPage.getByRole('menuitem', { name: 'Reset…' }).click();
   await appPage.getByRole('alertdialog').getByRole('button', { name: 'Reset' }).click();
   await expect(origin('Built-in')).toBeVisible();
