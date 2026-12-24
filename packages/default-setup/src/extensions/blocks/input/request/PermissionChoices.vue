@@ -3,8 +3,8 @@
     :block-id="blockId"
     draft="instead"
     :opener="no && 'Say what to do instead…'"
-    label="What should it do instead?"
-    :action="`${no?.label} and say this`"
+    label="What should the agent do instead?"
+    :action="`${no?.label} and send`"
     :sending="sending !== undefined"
     @say="(text) => $emit('answer', { kind: 'permission', choice: no!.id }, { text, agent: asker?.id })"
   >
@@ -24,7 +24,7 @@
         <SettingsNote
           v-if="choice.settings"
           :id="`${id}-${choice.id}`"
-          :lead="`“${choice.label}”: from now on,`"
+          :lead="`“${choice.label}” also changes`"
           :settings="choice.settings"
           :schema="asker?.settings"
         />

@@ -18,7 +18,7 @@
         :language="language"
         :label="`Changes to ${fileName}`"
       />
-      <CodeEditor v-else readonly :value="written" :language="language" :label="`Text of ${fileName}`" />
+      <CodeEditor v-else readonly :value="written" :language="language" :label="`Contents of ${fileName}`" />
     </div>
 
     <pre

@@ -209,7 +209,7 @@ describe('a permission', () => {
   it('opens all that the tool would be given', async () => {
     const { root } = await show(COMMAND);
     expect(root.textContent).not.toContain('60000');
-    await choose('All that Bash is given (2 fields)');
+    await choose('Everything passed to Bash (2 fields)');
     expect(root.textContent).toContain('"timeout": 60000');
   });
 
@@ -221,14 +221,14 @@ describe('a permission', () => {
   it('says what a choice changes for the turns that follow', async () => {
     await show(COMMAND);
     const note = byRole('button', 'Allow all edits').getAttribute('aria-describedby')!;
-    expect(document.getElementById(note)!.textContent).toBe('“Allow all edits”: from now on, Permissions is “Edits”');
+    expect(document.getElementById(note)!.textContent).toBe('“Allow all edits” also changes Permissions to “Edits”.');
     expect(byRole('button', 'Allow').hasAttribute('aria-describedby')).toBe(false);
   });
 
   it('is refused with what to do instead, which the agent is told next', async () => {
     await show(COMMAND);
     await choose('Say what to do instead…');
-    await write('What should it do instead?', ' Run only the parser’s specs ');
+    await write('What should the agent do instead?', ' Run only the parser’s specs ');
     await press('Enter');
     await settle();
     expect(answered()).toEqual({ kind: 'permission', choice: 'deny' });
@@ -245,17 +245,17 @@ describe('a permission', () => {
       name === 'answer' ? { ok: true, value: {} } : { ok: false, failure: { kind: 'no-agent', message: 'There is no such agent' } },
     );
     await choose('Say what to do instead…');
-    await write('What should it do instead?', 'Use the fake');
+    await write('What should the agent do instead?', 'Use the fake');
     await press('Enter');
     await settle();
-    expect(prompts.notices).toEqual([{ kind: 'error', title: "It wasn't told what to do instead", text: 'There is no such agent' }]);
+    expect(prompts.notices).toEqual([{ kind: 'error', title: "Couldn't send your instructions", text: 'There is no such agent' }]);
     expect(root.textContent).toContain('You wrote: Use the fake');
   });
 
   it('goes back from the words to the choices, with the focus where it was', async () => {
     await show(COMMAND);
     await choose('Say what to do instead…');
-    expect(document.activeElement).toBe(byRole('textbox', 'What should it do instead?'));
+    expect(document.activeElement).toBe(byRole('textbox', 'What should the agent do instead?'));
     await press('Escape');
     expect(document.activeElement).toBe(byRole('button', 'Say what to do instead…'));
     expect(doors.ask).not.toHaveBeenCalled();
@@ -265,7 +265,7 @@ describe('a permission', () => {
 describe('a plan', () => {
   it.each([
     ['Approve', 'approve'],
-    ['Approve with a fresh start', 'approve-afresh'],
+    ['Approve in a new thread', 'approve-afresh'],
     ['Deny', 'deny'],
   ])('is answered with %s', async (name, decision) => {
     await show(PLAN);
@@ -275,22 +275,22 @@ describe('a plan', () => {
 
   it('is sent back with what should be different', async () => {
     await show(PLAN);
-    await choose('Ask for a change…');
-    await write('What should be different?', 'Keep the old key');
-    await choose('Ask for the change');
+    await choose('Request changes…');
+    await write('What should change?', 'Keep the old key');
+    await choose('Request changes');
     expect(answered()).toEqual({ kind: 'plan', decision: 'revise', words: 'Keep the old key' });
   });
 
   it('opens beside the chat', async () => {
     await show(PLAN);
-    await choose('Open the plan');
+    await choose('Open plan');
     expect(doors.sendToSurface).toHaveBeenCalledExactlyOnceWith('threads', { type: 'SELECT_ARTIFACT', artifactId: 'Artifact-7' });
   });
 
   it('leads to the thread that carries it out afresh', async () => {
     doors.ask.mockResolvedValue({ ok: true, value: { threadId: 'Thread-2' } });
     await show(PLAN);
-    await choose('Approve with a fresh start');
+    await choose('Approve in a new thread');
     await settle();
     expect(doors.sendToSurface).toHaveBeenCalledExactlyOnceWith('threads', { type: 'OPEN_THREAD_CHAT', threadId: 'Thread-2' });
   });
@@ -298,7 +298,7 @@ describe('a plan', () => {
   it('says what approving it changes', async () => {
     await show({ ...PLAN, settings: { permissionMode: 'acceptEdits' } });
     const notes = byRole('button', 'Approve').getAttribute('aria-describedby')!;
-    expect(document.getElementById(notes)!.textContent).toBe('Once it is approved, Permissions is “Edits”');
+    expect(document.getElementById(notes)!.textContent).toBe('Approving also changes Permissions to “Edits”.');
   });
 });
 
@@ -315,30 +315,30 @@ describe('a question', () => {
 
   it('takes words alone, or with what was chosen', async () => {
     await show(ONE);
-    await write('In your own words', 'Whatever is there already');
+    await write('Your own answer', 'Whatever is there already');
     await press('Enter');
     expect(answered()).toEqual({ kind: 'question', answers: { db: { selected: [], words: 'Whatever is there already' } } });
 
     unmountAll();
     doors.ask.mockClear();
     await show(ONE);
-    await write('In your own words', 'But in memory');
+    await write('Your own answer', 'But in memory');
     await choose('SQLite', 'radio');
     expect(answered()).toBeUndefined();
-    await choose('Answer');
+    await choose('Submit');
     expect(answered()).toEqual({ kind: 'question', answers: { db: { selected: ['lite'], words: 'But in memory' } } });
   });
 
   it('goes with the others in one answer, without those left open', async () => {
     const { root } = await show(SEVERAL);
-    expect(byRole('button', 'Answer')).toHaveProperty('disabled', true);
+    expect(byRole('button', 'Submit')).toHaveProperty('disabled', true);
     await choose('Docs', 'checkbox');
     await choose('API', 'checkbox');
     await choose('Postgres', 'radio');
     await choose('SQLite', 'radio');
     expect(root.textContent).toContain('2 of 3 answered');
     expect(doors.ask).not.toHaveBeenCalled();
-    await choose('Answer');
+    await choose('Submit');
     expect(answered()).toEqual({
       kind: 'question',
       answers: { db: { selected: ['lite'] }, parts: { selected: ['docs', 'api'] } },
@@ -347,11 +347,11 @@ describe('a question', () => {
 
   it('is left for the next that has no answer by Enter, which sends them after the last', async () => {
     await show(SEVERAL);
-    await write('In your own words: Storage: Which database?', 'The one there is');
+    await write('Your own answer: Storage: Which database?', 'The one there is');
     await press('Enter');
     expect(document.activeElement).toBe(byRole('checkbox', 'API'));
     await press('Enter');
-    await write('In your own words: What is it called?', 'Atlas');
+    await write('Your own answer: What is it called?', 'Atlas');
     expect(doors.ask).not.toHaveBeenCalled();
     await press('Enter');
     expect(answered()).toEqual({
@@ -365,7 +365,7 @@ describe('a question', () => {
     await choose('SQLite', 'radio');
     await choose('SQLite', 'radio');
     expect(byRole('radio', 'SQLite').getAttribute('aria-checked')).toBe('false');
-    expect(byRole('button', 'Answer')).toHaveProperty('disabled', true);
+    expect(byRole('button', 'Submit')).toHaveProperty('disabled', true);
   });
 
   it('offers no words where the agent takes none', async () => {
@@ -376,10 +376,10 @@ describe('a question', () => {
   it('keeps what was chosen and written when the window connects again', async () => {
     const { props } = await show(SEVERAL);
     await choose('SQLite', 'radio');
-    await write('In your own words: What is it called?', 'Atlas');
+    await write('Your own answer: What is it called?', 'Atlas');
     unmountAll();
     await show(SEVERAL, { blockId: props.blockId });
-    await choose('Answer');
+    await choose('Submit');
     expect(answered()).toEqual({
       kind: 'question',
       answers: { db: { selected: ['lite'] }, name: { selected: [], words: 'Atlas' } },
@@ -392,7 +392,7 @@ describe('values to type in', () => {
 
   it('are sent once those that are needed are there', async () => {
     await show(KEYS);
-    expect(byRole('button', 'Send')).toHaveProperty('disabled', true);
+    expect(byRole('button', 'Submit')).toHaveProperty('disabled', true);
     await write('User', 'ada');
     await enter(secret(), 'hunter2');
     byRole('combobox', 'Region').focus();
@@ -401,14 +401,14 @@ describe('values to type in', () => {
     await press('ArrowDown');
     await settle();
     await press('Enter');
-    await choose('Send');
+    await choose('Submit');
     expect(answered()).toEqual({ kind: 'input', values: { user: 'ada', token: 'hunter2', region: 'eu' } });
   });
 
   it('leave out what was not given', async () => {
     await show(KEYS);
     await write('User', 'ada');
-    await choose('Send');
+    await choose('Submit');
     expect(answered()).toEqual({ kind: 'input', values: { user: 'ada' } });
   });
 
@@ -427,7 +427,7 @@ describe('a folder', () => {
   it('is one of a project, with a worktree of its own where one is wanted', async () => {
     const { root } = await show(FOLDER);
     expect(root.textContent).toContain('Site');
-    await choose('In a worktree of its own', 'switch');
+    await choose('Work in its own worktree', 'switch');
     await choose('apack/work/state');
     expect(answered()).toEqual({ kind: 'folder', path: '/work/state', worktree: true });
   });
@@ -450,7 +450,7 @@ it.each([
   ['a folder', FOLDER],
 ])('ends the turn that asks for %s, which can not go on without', async (_what, request) => {
   await show(request as AgentRequest);
-  await choose('Stop without an answer');
+  await choose('Stop without answering');
   expect(doors.ask).toHaveBeenCalledExactlyOnceWith('agents', 'stop', { threadId: 'Thread-1' });
 });
 
@@ -460,7 +460,7 @@ describe('an answer on its way', () => {
     const { root, props } = await show(COMMAND);
     await choose('Allow');
     expect(byRole('button', 'Allow').getAttribute('aria-busy')).toBe('true');
-    expect(canBePressed().map(({ textContent }) => textContent!.trim())).toEqual(['All that Bash is given (2 fields)']);
+    expect(canBePressed().map(({ textContent }) => textContent!.trim())).toEqual(['Everything passed to Bash (2 fields)']);
     await press('Enter');
 
     settled({ ok: true, value: {} });
@@ -493,15 +493,15 @@ describe('an answer on its way', () => {
   it('gives back what was written when it came too late', async () => {
     doors.ask.mockResolvedValue({ ok: false, failure: { kind: 'gone', message: 'Nothing waits for this answer any more' } });
     const { root } = await show(PLAN);
-    await choose('Ask for a change…');
-    await write('What should be different?', 'Keep the old key');
+    await choose('Request changes…');
+    await write('What should change?', 'Keep the old key');
     await press('Enter');
     await settle();
     expect(root.textContent).toContain('You wrote: Keep the old key');
     unmountAll();
 
     const { root: other } = await show(ONE);
-    await write('In your own words', 'The one there is');
+    await write('Your own answer', 'The one there is');
     await press('Enter');
     await settle();
     expect(other.textContent).toContain('You wrote: The one there is');
@@ -510,14 +510,14 @@ describe('an answer on its way', () => {
   it('can be given again from where it was when it did not arrive', async () => {
     const settled = holdAnswer();
     await show(ONE);
-    await write('In your own words', 'The one there is');
+    await write('Your own answer', 'The one there is');
     await press('Enter');
     // A browser takes the focus from a field that can't be used, which jsdom doesn't
-    byRole('textbox', 'In your own words').blur();
+    byRole('textbox', 'Your own answer').blur();
     settled({ ok: false, failure: { kind: 'unavailable', message: 'The app is starting again' } });
     await settle();
     expect(document.querySelector('[role="alert"]')!.textContent).toBe('The app is starting again');
-    expect(document.activeElement).toBe(byRole('textbox', 'In your own words'));
+    expect(document.activeElement).toBe(byRole('textbox', 'Your own answer'));
 
     doors.ask.mockClear();
     await press('Enter');
@@ -529,7 +529,7 @@ describe('an answer on its way', () => {
 describe('once it is closed', () => {
   it.each<[string, AgentRequest, RequestAnswer, string[]]>([
     ['the choice', COMMAND, { kind: 'permission', choice: 'deny' }, ['Deny']],
-    ['the decision and its words', PLAN, { kind: 'plan', decision: 'revise', words: 'Keep it' }, ['Asked for a change: Keep it']],
+    ['the decision and its words', PLAN, { kind: 'plan', decision: 'revise', words: 'Keep it' }, ['Changes requested: Keep it']],
     [
       'each question with its answer',
       SEVERAL,
@@ -540,9 +540,9 @@ describe('once it is closed', () => {
       'what was typed, but for a secret',
       KEYS,
       { kind: 'input', values: { user: 'ada', region: 'us' } },
-      ['Userada', 'TokenA secret, which is not kept', 'RegionAmerica'],
+      ['Userada', 'TokenSecret (not saved)', 'RegionAmerica'],
     ],
-    ['the folder', FOLDER, { kind: 'folder', path: '/work/site', worktree: true }, ['/work/site, in a worktree of its own']],
+    ['the folder', FOLDER, { kind: 'folder', path: '/work/site', worktree: true }, ['/work/site, in its own worktree']],
   ])('says %s', async (_what, request, answer, texts) => {
     const { root } = await show(request, { closed: true, answer });
     for (const text of texts) expect(root.textContent).toContain(text);

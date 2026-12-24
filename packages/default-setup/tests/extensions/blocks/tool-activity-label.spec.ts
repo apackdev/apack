@@ -11,7 +11,7 @@ const entriesOf = (uses: Use[]): ToolActivityEntry[] =>
 const cases: Array<[label: string, state: 'streaming' | 'done' | 'error', ...uses: Use[]]> = [
   ['No activity', 'done'],
   ['Read 1 file', 'done', ['read']],
-  ['Made 2 searches', 'done', ['search'], ['search']],
+  ['Ran 2 searches', 'done', ['search'], ['search']],
   ['Read 2 files, ran 1 command', 'done', ['read'], ['run'], ['read']],
   ['Ran 3 tools', 'done', ['read'], ['run'], ['edit']],
   ['Ran 1 tool', 'done', [undefined]],
@@ -20,7 +20,9 @@ const cases: Array<[label: string, state: 'streaming' | 'done' | 'error', ...use
   ['Fetching 2 pages', 'streaming', ['fetch'], ['fetch', 'running']],
   ['Working', 'streaming', ['read'], ['fetch', 'running']],
   ['Running a command', 'streaming', ['read'], ['run', 'running', 2000]],
-  ['Running a command (12s)', 'streaming', ['run', 'running', 12_400]],
+  ['Running a command (5 s)', 'streaming', ['run', 'running', 5000]],
+  ['Running a command (12 s)', 'streaming', ['run', 'running', 12_400]],
+  ['Running a command (1 min 5 s)', 'streaming', ['run', 'running', 65_000]],
   ['Running 2 commands', 'streaming', ['run', 'running'], ['run', 'running']],
 ];
 

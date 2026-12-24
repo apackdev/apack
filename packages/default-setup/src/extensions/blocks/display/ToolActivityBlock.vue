@@ -80,7 +80,7 @@ const props = defineProps<{
 
 const ENDS = {
   ok: { icon: Check, tone: 'text-success', name: 'Done' },
-  denied: { icon: Ban, tone: 'text-fg-subtle', name: 'Not allowed' },
+  denied: { icon: Ban, tone: 'text-fg-subtle', name: 'Denied' },
   error: { icon: CircleAlert, tone: 'text-danger', name: 'Failed' },
 };
 

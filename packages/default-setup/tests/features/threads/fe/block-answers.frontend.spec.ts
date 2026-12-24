@@ -90,7 +90,7 @@ const answered: Array<[string, Array<keyof typeof blocks>, BlockResponse, string
   ['a choice of several', ['choice'], ['red', 'blue'], 'Red, Blue'],
   ['a choice that was passed over', ['choice'], 'none', 'No colour'],
   ['a text', ['text'], 'Do less', 'Do less'],
-  ['a secret, but for the secret', ['secret'], 'hunter2', 'A secret, which is not shown'],
+  ['a secret, but for the secret', ['secret'], 'hunter2', 'Secret (hidden)'],
   ['a plan answered in words rather than approved', ['text', 'approval'], 'Do less', 'Do less'],
   ['a yes', ['approval'], { approved: true, reason: 'It is small' }, 'ApprovedIt is small'],
   ['a no', ['approval'], { approved: false }, 'Denied'],

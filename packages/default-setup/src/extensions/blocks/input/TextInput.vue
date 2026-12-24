@@ -2,7 +2,7 @@
   <GivenAnswer
     v-if="disabled && response"
     :response="response"
-    :name-of="isSecret ? () => 'A secret, which is not shown' : undefined"
+    :name-of="isSecret ? () => 'Secret (hidden)' : undefined"
     :lead="displayText"
   />
   <form v-else class="w-[480px] max-w-full space-y-2" novalidate @submit.prevent="submit">
@@ -51,7 +51,7 @@ import GivenAnswer from './parts/GivenAnswer.vue';
 const {
   blockId,
   modelValue = '',
-  placeholder = 'Enter text...',
+  placeholder = 'Enter text',
   rows = 3,
   inputType = 'text',
   minLength = 0,
@@ -88,9 +88,9 @@ watch(words, () => (wasTried.value = false));
 
 const problem = computed(() => {
   const text = words.value.trim();
-  if (text.length < minLength) return `Write at least ${minLength} characters`;
-  if (text.length > maxLength) return `Write at most ${maxLength} characters`;
-  if (pattern && !new RegExp(pattern).test(text)) return "It can't be written like this";
+  if (text.length < minLength) return `Enter at least ${minLength} characters`;
+  if (text.length > maxLength) return `Enter at most ${maxLength} characters`;
+  if (pattern && !new RegExp(pattern).test(text)) return "This text isn't in the right format";
   return undefined;
 });
 

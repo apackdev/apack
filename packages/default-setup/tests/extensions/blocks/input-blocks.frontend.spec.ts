@@ -87,13 +87,13 @@ describe('a choice', () => {
   it("may be the person's own words, which take the place of what was chosen as it takes the place of them", async () => {
     await show(ChoiceInput, { choices, multiSelect: true, allowCustom: true });
     await choose('checkbox', 'Red');
-    await write('In your own words', ' Green ');
+    await write('Your own answer', ' Green ');
     expect(chosen()).toEqual([]);
     await press('Enter');
     expect(answers).toEqual(['Green']);
 
     await choose('checkbox', 'Blue');
-    expect(valueOf('In your own words')).toBe('');
+    expect(valueOf('Your own answer')).toBe('');
     await choose('button', 'Submit');
     expect(answers.at(-1)).toEqual(['blue']);
   });
@@ -101,7 +101,7 @@ describe('a choice', () => {
   it('of one takes words too, where they are asked for', async () => {
     await show(ChoiceInput, { choices, allowCustom: true });
     expect(isClosed('Submit')).toBe(true);
-    await write('In your own words', 'Green');
+    await write('Your own answer', 'Green');
     await choose('button', 'Submit');
     expect(answers).toEqual(['Green']);
   });
@@ -145,9 +145,9 @@ describe('a text', () => {
   });
 
   it.each([
-    { given: { minLength: 5 }, text: 'Ada', problem: 'Write at least 5 characters' },
-    { given: { maxLength: 2 }, text: 'Ada', problem: 'Write at most 2 characters' },
-    { given: { pattern: '^\\d+$' }, text: 'Ada', problem: "It can't be written like this" },
+    { given: { minLength: 5 }, text: 'Ada', problem: 'Enter at least 5 characters' },
+    { given: { maxLength: 2 }, text: 'Ada', problem: 'Enter at most 2 characters' },
+    { given: { pattern: '^\\d+$' }, text: 'Ada', problem: "This text isn't in the right format" },
   ])('that will not do says why once it was tried, until it is written on: $given', async ({ given, text: words, problem }) => {
     await show(TextInput, { placeholder: 'Your name', ...given });
     await write('Your name', words);
@@ -268,7 +268,7 @@ describe('a file or a folder', () => {
   it('is not asked for where there is no dialog, and says so', async () => {
     vi.stubGlobal('electronAPI', undefined);
     const props = await show(FilePickerInput, { fileType: 'directory', disabled: false });
-    expect(text()).toContain("The app's own window is needed to choose a folder");
+    expect(text()).toContain('You can choose a folder only in the apack window.');
     expect(buttons()).toEqual([]);
     props.disabled = true;
     await nextTick();
@@ -300,6 +300,6 @@ describe('a project', () => {
 
   it('can not be chosen while there is none, and it says so', async () => {
     await show(ProjectSelectInput, { projects: [] });
-    expect(text()).toContain('There is no project yet');
+    expect(text()).toContain('No projects yet');
   });
 });

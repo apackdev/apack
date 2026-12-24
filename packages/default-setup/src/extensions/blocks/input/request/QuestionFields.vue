@@ -16,10 +16,10 @@
     <TextArea
       v-if="question.allowCustom !== false"
       v-model="words"
-      :label="isSaid ? 'In your own words' : `In your own words: ${name}`"
+      :label="isSaid ? 'Your own answer' : `Your own answer: ${name}`"
       hide-label
       :rows="1"
-      :placeholder="question.options.length > 0 ? 'Something else, or a note to what you chose…' : 'Your answer…'"
+      :placeholder="question.options.length > 0 ? 'Type your own answer, or add a note to your choice' : 'Type your answer'"
       :disabled="disabled"
       @keydown.enter.exact="onEnter"
     />

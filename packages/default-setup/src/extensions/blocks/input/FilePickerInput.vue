@@ -12,7 +12,7 @@
     <div class="flex flex-wrap gap-2">
       <Button v-if="paths.length > 0" variant="solid" tone="accent" :disabled="disabled || isSent" @click="submit">Submit</Button>
       <Button v-if="selectPath" :icon="FolderOpen" :loading="isSent" :disabled="disabled" @click="browse">Choose {{ wanted }}…</Button>
-      <p v-else-if="!disabled" class="text-sm text-fg-muted">The app's own window is needed to choose {{ wanted }}</p>
+      <p v-else-if="!disabled" class="text-sm text-fg-muted">You can choose {{ wanted }} only in the apack window.</p>
     </div>
   </div>
 </template>
