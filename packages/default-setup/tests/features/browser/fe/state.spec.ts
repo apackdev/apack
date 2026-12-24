@@ -2,7 +2,7 @@
 // told. The rows, the commands and the shell are the app's; only the pages are played.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { state, type ShapeOf } from '@apackdev/state';
-import { startShell } from '@apackdev/testing/harness';
+import { startShell } from '@apackdev/tools/testing/harness';
 import { untypedOpenSurface, type BrowserPage } from '@apackdev/sdk/fe';
 import { settles } from '@apackdev/sdk/testing';
 import { query } from '#generated/ears.ts';

@@ -5,7 +5,7 @@
 // terminal by terminal. The `failed` of the state it runs in has no firing case: all it does for a terminal is inside a
 // `try`, and what is left outside is a settings read and a query.
 import { describe, expect, it } from 'vitest';
-import { resetTestData, startApp, takeSystemErrors } from '@apackdev/testing/harness';
+import { resetTestData, startApp, takeSystemErrors } from '@apackdev/tools/testing/harness';
 import { recordingBroker } from './_support/recording-broker.ts';
 import { terminalCommands, terminalQueries } from '#features/terminal/be/repository/index.ts';
 import { newId } from '#generated/ears.ts';

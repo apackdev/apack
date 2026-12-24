@@ -2,7 +2,7 @@
 import { createApp, nextTick, type Component } from 'vue';
 import { system, type AnyEvent, type Asks, type Shape, type State } from '@apackdev/state';
 import type { SurfaceDefinition } from '@apackdev/sdk/fe';
-import type { FeatureRef } from '@apackdev/sdk/ids';
+import type { FeatureRef } from '@apackdev/sdk/define';
 
 /** The window's system, which the spec binds (`startFeTestRuntime({ stateSystem })`) before it opens a surface in it */
 export const windowSystem = () => system({ side: 'window' });

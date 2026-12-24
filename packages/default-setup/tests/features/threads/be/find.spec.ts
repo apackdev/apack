@@ -1,7 +1,7 @@
 // What the search finds in the threads: by name, by short code, and by what was said in them. Matching and ranking what was
 // said are elmdb's (its text specs) and the builder's (EARS' `tests/engine/search.spec.ts`, in elmdb).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { startApp, type TestApp } from '@apackdev/testing/harness';
+import { startApp, type TestApp } from '@apackdev/tools/testing/harness';
 import type { ThreadHit } from '#features/threads/be/find.ts';
 import { threadCommands, threadQueries, chatCommands } from '#features/threads/be/repository/index.ts';
 import { snippetOf } from '#features/threads/be/repository/search.ts';

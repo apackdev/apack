@@ -1,6 +1,6 @@
 // What was said in a thread, as an agent is told of it that was not there: what was said with another agent since it
 // last spoke, or all of it where its session is new.
-import { buildTranscript } from '@apackdev/sdk/actions';
+import { buildTranscript } from '@apackdev/sdk/utils/pure';
 import { query } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { namesOfAttached } from './references.ts';

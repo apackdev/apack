@@ -9,7 +9,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import type { Page } from '@playwright/test';
 import { createRequire } from 'node:module';
-import { test, expect } from '@apackdev/testing';
+import { test, expect } from '@apackdev/tools/testing';
 import { CODE, openTerminal, screen, type, type DrivenWindow } from '../terminal.ts';
 
 let workDir: string | undefined;

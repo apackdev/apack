@@ -10,7 +10,7 @@ them back or by writing their replacements.
 
 ## Outcome
 
-Publish the five public packages under `@apackdev`, then distribute the `apack` CLI through a public
+Publish the public packages under `@apackdev`, then distribute the `apack` CLI through a public
 GitHub repository named `homebrew-apack`. The application and executable remain named `apack`.
 
 Expected installation, assuming the tap remains under `spankyed`:
@@ -50,7 +50,7 @@ packages from the registry.
    before creating external consumers; choose and document the first supported package version.
 2. Establish a versioning and compatibility policy for published packages. Revisit the root
    `CLAUDE.md` assumption that there are no external consumers before the first npm publication.
-3. Verify control of the `@apackdev` npm organization and publishing rights for all five packages.
+3. Verify control of the `@apackdev` npm organization and publishing rights for each of the packages.
 4. Obtain an explicit decision to publish. This plan records deferred work, not authorization to publish
    later automatically.
 5. Publish `elmdb` and `@elmdb/ears` first, from elmdb's repository. `@apackdev/sdk` depends on EARS as `0.1.0`,
@@ -66,8 +66,7 @@ Publish these packages through the restored package publisher:
 |---|---|---|
 | `@apackdev/sdk` | `packages/apack-sdk/publish` | Pack API; depends on ears |
 | `@apackdev/ui` | `packages/apack-ui/publish` | Pack UI components |
-| `@apackdev/testing` | `packages/apack-testing/dist/package` | Pack test harness and fixtures |
-| `@apackdev/cli` | `packages/apack-cli/dist/package` | The `apack` executable |
+| `@apackdev/tools` | `packages/tools/dist/package` | The `apack` executable, and the harness and fixtures a pack is tested with |
 
 Review the restored package workflow, publisher and Changesets configuration against the current
 toolchain.
@@ -83,7 +82,7 @@ toolchain.
 - Verify installation outside this repository: `apack --help`, `apack --version`, scaffold a pack,
   install its dependencies, build it, and run its generated tests. Verify project-local CLI handoff.
 
-After the publication decision, publish the five packages and repeat the consumer checks using npm
+After the publication decision, publish the packages and repeat the consumer checks using npm
 registry packages rather than local tarballs. Record the published versions and corresponding source
 revision. Do not publish the private host or application workspaces.
 
@@ -125,7 +124,7 @@ Use the tap's `ACTIVATION.md` as the detailed checklist. After npm publication:
 6. Verify installation from the hosted tap and an upgrade/uninstall cycle. Add other platforms only
    after their checks pass.
 
-The activated formula must install a specific published `@apackdev/cli` version into Homebrew's private `libexec`,
+The activated formula must install a specific published `@apackdev/tools` version into Homebrew's private `libexec`,
 declares its Node runtime dependency, and exposes only `apack` on PATH. Keep CLI source and package
 building in this repository; the tap contains the formula and its validation.
 
@@ -159,7 +158,7 @@ Homebrew catalog submission outside this first delivery.
 
 ## Completion criteria
 
-- All five public packages install from npm at the intended version.
+- All the public packages install from npm at the intended version.
 - A fresh external project can scaffold, build and test using those packages.
 - `brew install spankyed/apack/apack` works on documented platforms and exposes the intended version.
 - A subsequent verified CLI version can be distributed through a formula update.

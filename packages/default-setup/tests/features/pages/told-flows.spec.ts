@@ -1,5 +1,5 @@
 // What the flows are told of pages.
-import { manualClock } from '@apackdev/testing/harness';
+import { manualClock } from '@apackdev/tools/testing/harness';
 import { expect, it } from 'vitest';
 import { pagesService } from '#features/pages/service.ts';
 import { answered } from '../../_support/asks.ts';

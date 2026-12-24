@@ -5,7 +5,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { FileText } from 'lucide-vue-next';
-import type { ArtifactItem } from '@apackdev/sdk/artifacts';
+import type { ArtifactItem } from '@apackdev/sdk';
 import DocumentCard from './document-card.vue';
 
 const props = defineProps<{

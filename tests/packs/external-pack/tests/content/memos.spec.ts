@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { importContent } from '@apackdev/testing/harness';
+import { importContent } from '@apackdev/tools/testing/harness';
 import { query, transact, write } from '#generated/ears.ts';
 import { memoQueries } from '../../src/features/memos/be/repository.ts';
 

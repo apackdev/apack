@@ -11,7 +11,7 @@ error TS7016: Could not find a declaration file for module 'ws'.
 
 ## Cause
 
-`NODE_ENV=production` is set in your shell. This makes `npm install` skip all `devDependencies` (including `@types/*`, `typescript`, `tsup`, `tsc-alias`).
+`NODE_ENV=production` is set in your shell. This makes `npm install` skip all `devDependencies` (including `@types/*`, `typescript`, `tsup`).
 
 Common triggers:
 - A previous shell command or tool set `NODE_ENV=production` and it persisted in the session
@@ -47,7 +47,7 @@ If `NODE_ENV=production` keeps appearing in your shell, check your shell profile
 
 ## Why the prod build installs devDependencies
 
-The prod build needs devDependencies (`typescript`, `@types/*`, `tsup`, `tsc-alias`, `vite`, etc.) to **compile** source code into JS. The build pipeline is:
+The prod build needs devDependencies (`typescript`, `@types/*`, `tsup`, `vite`, etc.) to **compile** source code into JS. The build pipeline is:
 
 1. `npm install` — installs everything (including devDeps needed to compile)
 2. `tsc` + `tsup` — compiles TS → JS (needs devDeps)

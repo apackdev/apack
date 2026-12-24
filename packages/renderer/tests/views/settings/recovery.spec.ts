@@ -1,7 +1,7 @@
 // What is shown while the stored settings are none the app can start from: what is wrong, and what putting it right takes
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { reactive } from 'vue';
-import type { SettingsRecovery as Recovery, SettingsWriteResult } from '@apackdev/sdk/types';
+import type { SettingsRecovery as Recovery, SettingsWriteResult } from '@apackdev/sdk';
 import { byRole, fakePrompts, mount, settle, startFeTestRuntime, unmountAll } from '@apackdev/sdk/testing/fe';
 import SettingsRecovery from '@/views/settings/SettingsRecovery.vue';
 

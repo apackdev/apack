@@ -7,7 +7,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
-import { mockService, resetTestData, startApp } from '@apackdev/testing/harness';
+import { mockService, resetTestData, startApp } from '@apackdev/tools/testing/harness';
 import { ownSecrets } from '#generated/settings.ts';
 import { signInWith } from './_support/github-sign-in.ts';
 import { pullRequestNode, startGitHubApiStandIn, type StandInRoutes } from './_support/github-api-stand-in.ts';

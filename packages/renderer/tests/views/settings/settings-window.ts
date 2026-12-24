@@ -5,7 +5,7 @@ import { system, type System } from '@apackdev/state';
 import { HOST, hostManifest, provideHostState, settingsMachine, type PackCatalogUpdate, type WindowCommand } from '@apackdev/host/fe';
 import type { PackFERegistration, SurfaceEvent } from '@apackdev/sdk/fe';
 import { _appSettingsDefinition as app, type PackManifest, type SettingsCatalog, type SettingsDefinition } from '@apackdev/sdk/framework';
-import type { SettingsSnapshot } from '@apackdev/sdk/types';
+import type { SettingsSnapshot } from '@apackdev/sdk';
 import { fakePrompts, mount, startFeTestRuntime, stopFeTestRuntime, unmountAll } from '@apackdev/sdk/testing/fe';
 import { windowCatalog } from '@/runtime/catalog';
 import { fePacks } from '@/runtime/packs';

@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { boundEars } from '@apackdev/sdk/ears';
-import { startApp, type TestView } from '@apackdev/testing/harness';
+import { startApp, type TestView } from '@apackdev/tools/testing/harness';
 import { addSession, addTurn, changeTurn } from '#features/agents/be/repository.ts';
 import { transact, write } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';

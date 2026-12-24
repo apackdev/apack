@@ -1,6 +1,6 @@
 // A terminal in the Code surface, for a spec to type into
 import type { Page } from '@playwright/test';
-import { expect } from '@apackdev/testing';
+import { expect } from '@apackdev/tools/testing';
 
 export const CODE = 'default-setup/code';
 

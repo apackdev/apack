@@ -1,6 +1,6 @@
 import type * as Monaco from 'monaco-editor';
 import type { SettingsCatalog, SettingsDefinition } from '@apackdev/sdk/framework';
-import { FEATURE_ID_PATTERN, PACK_ID_PATTERN } from '@apackdev/sdk/ids';
+import { FEATURE_ID_PATTERN, PACK_ID_PATTERN } from '@apackdev/sdk/define';
 
 export type JsonDefaults = typeof Monaco.json.jsonDefaults;
 type SchemaResource = NonNullable<JsonDefaults['diagnosticsOptions']['schemas']>[number];

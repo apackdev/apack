@@ -1,7 +1,7 @@
 // The app's own sign-in to GitHub, which its pull requests are asked with and git signs in to GitHub with. The token is
 // this pack's own secret (`ownSecrets`): another pack cannot read it, and it is in no setting, no state
 // snapshot and no log. Whose it is is kept beside it, so showing that asks GitHub nothing.
-import { createLogger } from '@apackdev/sdk/logger';
+import { createLogger } from '@apackdev/sdk/events';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { agentChildEnvironment } from '#features/code/be/services/shell-environment.ts';

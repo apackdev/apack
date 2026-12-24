@@ -4,7 +4,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { SearchHit } from '@apackdev/sdk/define';
-import { resetTestData, startApp } from '@apackdev/testing/harness';
+import { resetTestData, startApp } from '@apackdev/tools/testing/harness';
 import { create, query } from '#generated/ears.ts';
 import { REMEMBERED } from '#features/code/be/recent-files.ts';
 import { answered } from '../../../_support/asks.ts';

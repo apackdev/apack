@@ -78,7 +78,7 @@ import { notify } from '@apackdev/sdk/fe';
 import type { IdOf } from '@apackdev/sdk/define';
 import { ask } from '#generated/events.ts';
 import { FileDiff, Undo2 } from 'lucide-vue-next';
-import type { ArtifactItem } from '@apackdev/sdk/artifacts';
+import type { ArtifactItem } from '@apackdev/sdk';
 import type { DiffArtifactContent } from '#features/threads/be/types.ts';
 import Button from '@apackdev/ui/design/Button';
 import DiffEditor from '@apackdev/ui/design/DiffEditor';

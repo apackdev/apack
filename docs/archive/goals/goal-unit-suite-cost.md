@@ -22,7 +22,7 @@
 > lane machinery they assumed.
 >
 > **One lever is left unmeasured rather than unpursued**, recorded in
-> [`packages/apack-testing/CLAUDE.md`](../../../packages/apack-testing/CLAUDE.md) where the harness lives: the
+> [`packages/apack-testing/CLAUDE.md`](../../../packages/tools/src/testing/CLAUDE.md) where the harness lives: the
 > harness imports `@apackdev/sdk/build` statically (238ms as a standalone import) for content compilation most
 > files never do, but reaches it on every setup through two format-check helpers — so the saving depends on a
 > marginal cost inside a worker that was not taken, and is probably well under the standalone number.

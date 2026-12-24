@@ -9,7 +9,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { GitError } from '@apackdev/git';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
-import { resetTestData, startApp } from '@apackdev/testing/harness';
+import { resetTestData, startApp } from '@apackdev/tools/testing/harness';
 import { AppGitRepository } from '../../../../src/features/sourceControl/be/app-git-repository.ts';
 import { refused } from '../../../_support/asks.ts';
 

@@ -1,4 +1,4 @@
-import { test, expect } from '@apackdev/testing';
+import { test, expect } from '@apackdev/tools/testing';
 import { togglePack } from './_support/pack-frontend.ts';
 
 test("a flow runs an external pack's step, which writes with the pack's own code, for as long as the pack is on", async ({

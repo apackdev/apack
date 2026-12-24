@@ -2,7 +2,7 @@
 // crossings to elmdb (`testCalls`) and by what a view re-runs on. docs/archive/references/evidence/ears-query-efficiency.md has
 // the readings before and after.
 import { describe, expect, it } from 'vitest';
-import { startApp } from '@apackdev/testing/harness';
+import { startApp } from '@apackdev/tools/testing/harness';
 import { testCalls } from '@apackdev/sdk/testing';
 import { measureStorage, withQueryResults } from '../../../storage-work.ts';
 import { chatCommands, threadCommands, chatQueries, threadQueries } from '#features/threads/be/repository/index.ts';

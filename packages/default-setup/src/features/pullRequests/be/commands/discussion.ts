@@ -1,5 +1,5 @@
 // What is said of a pull request: its comments, and the threads of its reviews.
-import { createLogger } from '@apackdev/sdk/logger';
+import { createLogger } from '@apackdev/sdk/events';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { asShown, onGitHub, type PullRequestScope } from '../on-github.ts';
 import type { GhPRComment, GhReviewThread } from '../types.ts';

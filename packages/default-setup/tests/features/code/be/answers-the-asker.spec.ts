@@ -5,7 +5,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { expect, it, onTestFinished } from 'vitest';
 import { testRootEvents } from '@apackdev/sdk/testing';
-import { startApp } from '@apackdev/testing/harness';
+import { startApp } from '@apackdev/tools/testing/harness';
 
 const CODE = 'default-setup/code';
 const MAIN = 'c-main';

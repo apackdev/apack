@@ -1,0 +1,510 @@
+# @apackdev/tools/testing
+
+Reusable Playwright E2E test fixture for apack, a unit test harness for packs' data code, and vitest helpers for unit tests that use apack's on-disk stores. Extracted from the monorepo's test infrastructure so both the host app and external packs share the same test code.
+
+## Architecture
+
+This module (`packages/tools/src/testing/index.ts`) is the single source of truth for the E2E fixture. It exports:
+
+- **`test`** and **`expect`** — Playwright test objects with three custom fixtures (`electronApp`, `appPage`, `app`) pre-configured. Uses auto-detection to find the apack root.
+- **`createTest(options?)`** — Factory function returning `{ test, expect }` with explicit configuration (for when auto-detection isn't enough).
+- **`AppDriver`** — TypeScript interface for the `app` fixture's high-level API.
+
+### How the monorepo uses it
+
+The repo's own E2E imports it the same way a pack does:
+```ts
+import { test, expect } from '@apackdev/tools/testing';
+```
+
+Every spec (`tests/e2e/{smoke,app-integration,ui}/*.spec.ts`) imports `@apackdev/tools/testing` directly. It is an entry of the `packages/tools` workspace that resolves the built bundle under every condition, as those below it do — so the repo's own E2E runs the same fixture a pack does, and `npm test` runs `packages:ensure` first to build it from the checkout's current sources.
+
+### How external packs use it
+
+External packs add `@apackdev/tools` and `@playwright/test` as devDependencies (`apack pack init` does this) and import directly:
+```ts
+import { test, expect } from '@apackdev/tools/testing';
+```
+
+## Playwright configs (`@apackdev/tools/testing/playwright`)
+
+A pack's Playwright configs are calls to a helper, not copies of one — the same answer `definePackTestConfig`
+gives for vitest, for the same reason. There were six copies (the repo's own E2E config, the one
+`apack pack init` scaffolds, both fixture packs', and the drive layer's pair), and the repo's own had
+already drifted to a `use` block giving it screenshots and traces the three packs' lacked. Nobody decided
+that; it is what six copies do. `@app/internal-repo-checks`' `playwright-config.tree.spec.ts` is the gate.
+
+`definePackE2EConfig` runs one worker per three cores (`e2eWorkers`): each worker launches its own app on its
+own temporary data dir, and the app's single-instance lock is scoped by data dir, so workers do not contend.
+A run that pins one data dir (`E2E_DATA_DIR`) gets one worker. Tests in one file stay on one worker and share its
+app; tests in different files may run at once, so a file must not depend on state another file left.
+
+One helper per kind of run:
+
+| Helper | For | Overrides |
+|---|---|---|
+| `definePackE2EConfig` | a pack's suite, run by `apack pack test` | anything Playwright takes; the pack's word is last |
+| `defineDriveConfig` | driving scripts, run by `npm run dev:drive -- <script>` | the same |
+
+A question attaches to an existing app and needs no runner.
+
+- **The helpers take the caller's word last**, because nothing reads their settings back. The rule for which
+  settings a helper may lock is **the ones the tool or its own docs read back**, and neither helper has
+  any such setting.
+
+## Vitest: isolated data dirs (`@apackdev/tools/testing/vitest`)
+
+`definePackTestConfig` writes Vite's cache under `.apack/tests/vite`, with what else the tooling leaves in a pack, rather
+than into a `node_modules` the pack may not have.
+
+Unit tests that open EARS or the media store need `APACK_ENV` and `APACK_USER_DATA_DIR`. `isolatedDataDir(prefix)` creates a throwaway data dir for the run and returns the vitest settings that use it:
+
+```ts
+import { defineConfig } from 'vitest/config';
+import { isolatedDataDir } from '@apackdev/tools/testing/vitest';
+
+const dataDir = isolatedDataDir('my-pack-tests-');
+
+export default defineConfig({
+  test: {
+    env: dataDir.env,                                          // APACK_ENV=test, APACK_USER_DATA_DIR=<run dir>
+    globalSetup: dataDir.globalSetup,                          // gives workers the project root; removes the run dir when the run ends
+    setupFiles: [...dataDir.setupFiles, './tests/setup.ts'],   // first: each worker uses <run dir>/worker-<n>
+  },
+});
+```
+
+**A test is bounded by its progress, never by the clock.** `definePackTestConfig` turns vitest's clock off
+(`testTimeout: 0`, `hookTimeout: 0`), and `isolatedDataDir`'s setup files include the progress guard
+(`vitest-progress-guard.ts`, a bundle entry loaded by path like the worker), which fails a test or a file's hooks
+once their process tree has done nothing for `IDLE_MS`, and a test that spends five minutes of CPU, or what it declares
+with `{ meta: cpuBudget(ms) }` from this entry. A busy machine stretches a test's wall time and leaves its CPU alone, so a
+slow test is never failed for it, and a process that waits for a disk or a processor is not taken for one that stopped
+(`watchWork`, `@apackdev/sdk/progress`). `APACK_CEILING=loose` holds what a test may spend at ten times its size: the Linux
+test container sets it, since its virtual machine counts the host's load as the guest's CPU.
+`cpuBudget` is a function rather than a typed `meta` field because vitest declares `TaskMeta` in `@vitest/runner`,
+which this package does not depend on. `@app/internal-repo-checks`' `progress-guard.integration.spec.ts` is the guard over
+a real run.
+
+**Git in a test reads none of the machine's config** (`vitest-git-config.ts`, in `isolatedDataDir`'s setup files
+and every host config's): `GIT_CONFIG_GLOBAL` is the null device, `GIT_CONFIG_NOSYSTEM=1`, and what the environment
+says is dropped, configuration (`GIT_CONFIG_COUNT`) and who commits (`GIT_AUTHOR_NAME`) alike. A spec needing an identity, a branch name or a setting gives it
+to its own repository or command; one testing what git does with a user's config writes that file and points
+`GIT_CONFIG_GLOBAL` at it, which outranks `HOME`. `scripts/lib/host-suite.ts` is where every host config gets both.
+
+**A click in a test is heard however soon it comes** (`vitest-fresh-listeners.ts`, in the same two places). Vue passes
+over a listener made in the millisecond an event was first heard in, which a spec that draws and clicks at once hits on a
+fast machine and misses on a slow one. Every event counts as later than whatever is drawn, so `await nextTick()` between
+the two is for what a change draws, never for the clock.
+
+**A file fails when it ends with a process it started running on out of its worker's reach**
+(`leftover-processes.ts`, read by the guard from one `ps` listing as each file ends). Two shapes: a descendant
+of the worker in a process group of its own (a broker started detached), and a process in the worker's group whose
+parent exited while the file ran (the loop a git hook left in the background). The second has no ancestry left, so
+a file running beside the one that started it is failed for it too, and run alone only the one that did fails. A
+process on its way out is waited for until it has done nothing about that for five seconds. A child still attached to the
+worker is not judged: a bundler's service process
+ends when the worker's pipe closes, and nothing read from outside tells that one from a child that will run on.
+Windows has no process groups to read, so nothing is judged there, nor in a pool of threads, whose one process's
+descendants are every file's.
+
+The run's dir is named `<prefix><pid>-XXXXXX`; `isolatedDataDir` first removes dirs with its prefix whose process is gone, left by runs that crashed before their teardown. The per-worker split matters when spec files run in parallel: without it, a spec resetting the media store deletes another worker's files mid-test. The entry uses only Node built-ins (`vitest.ts`, `vitest-worker.ts`, `vitest-teardown.ts`), so it loads without the `@apackdev/source` condition; the guard inlines `@apackdev/sdk/progress`. The bundle ships them as separate entries, since vitest loads the worker, guard and teardown modules by path. The global setup also `provide`s the vitest project's root (`PROJECT_ROOT_KEY`), which the harness `inject`s to find the pack. A pack's config sets no `resolve.conditions`: a pack resolves the `@apackdev` packages' built `dist`, so there is nothing to select, and the pack rule `source-resolution` fails a config that declares the `@apackdev/source` condition. This is the config `apack pack init` scaffolds (`packages/tools/src/commands/init.ts`). default-setup's `vitest.config.ts` uses `isolatedDataDir` and is a pack config too: it also declares no condition, and `npm run typecheck:pack` and `npm run test:external-pack` run `packages:ensure` first so the `dist` it reads is current.
+
+## Keeping a checkout's packages current
+
+A pack loads the `@apackdev` packages' built `dist`, which a checkout builds on demand, so whatever compiles or runs a
+pack asks first whether those builds are of the source that is there. One command answers, `npm run packages:ensure`
+(`scripts/ensure-packages-built.ts`), from the `package:*` steps of the runner (`scripts/lib/steps.ts`): it builds those
+that are behind, and with `--check` only names them.
+
+**Before a process starts, they are built.**
+
+- A root script that needs them runs the command, or is a run of the chain, which builds what its steps read.
+- `npm test` in a workspace whose specs read them has it as `pretest`, which is also how the steps know that they do.
+- `apack pack build`, `test`, `dev` and `drive` ask the checkout a pack is linked to, from any directory
+  (`ensureCheckoutPackages`, `packages/tools/src/build/checkout-packages.ts`). The watcher builds with the first of those, so an
+  edit of a package's source reaches a pack the same way.
+
+**Once it has started, older ones are refused**, since it has loaded some of them and a build underneath it would leave
+halves of two in memory. `packagesBuiltOrRefuse` (`@apackdev/host/build/packages-built`) asks for a bare `npx vitest` (the
+global setup of `isolatedDataDir()`), a bare `npx playwright test` (the `electronApp` fixture) and a spec that reads the
+built packages. A vitest that watches goes on: while they are behind, from its start or after an edit, each spec file
+fails (`setupPackTests`).
+
+Whoever has built them says so to all it starts (`APACK_PACKAGES_PREBUILT=1`), as the chain and `npm run spec` do, and
+nothing there asks again. A pack whose packages are installed has no checkout above them, and nothing to ask.
+
+`npm run dev` runs the command although its watcher builds: its launcher resolves the packages as it loads, to name the
+checkout's profile, before any build of the pack. A full app build needs neither the pack nor its order:
+`npm run build:default-setup` and `npm run build:runtime` write different trees and read none of each other's.
+
+### What a running dev app does and doesn't pick up
+
+`npm run dev` keeps three loops running, and an edit to a package reaches them at different speeds.
+
+**Follows your source within seconds.** The renderer's Vite config declares the condition
+(`resolve.conditions` and its `ssr` twin), so editing `@apackdev/sdk` or `@apackdev/ui`
+source hot-reloads the browser with no build step. The API's tsup build declares it too
+(`esbuildOptions.conditions`) and watches every workspace package it bundles, so main restarts the API on
+the new host or SDK code. EARS is elmdb's: a local checkout (`npm run deps:local -- elmdb`) is linked as it is, so its `dist` follows `npm run build` there, and the API, which leaves EARS external, loads it at its next restart.
+
+**Follows through the pack's watcher, after a build.** The watcher watches the sources of the checkout's
+packages as it does the pack's own files. A save in one asks for a development build of the pack, which refreshes
+whichever `dist` is behind and then builds the pack again if what it is built with moved; the app is handed the
+result when the backend is another. A package that fails to build is reported, the build there was stays, and the next
+save tries again. Another process building the packages is waited for.
+
+What bites in practice is types. `packages/default-setup/tsconfig.json` declares no condition — it is a pack config — so
+**your editor type-checks default-setup against the packages' `dist`**. While `npm run dev` runs, an SDK type reaches the
+editor once that build has refreshed it. Without a watcher it stays as it was until a command that builds the packages
+runs (`npm run typecheck`, `typecheck:pack`, `build:default-setup`), or `npm run packages:ensure` on its own. A pack, the
+built-in one included, compiles against the layout a pack author has, and in a checkout that layout is only as current as
+the last build.
+
+## Unit test harness (`@apackdev/tools/testing/harness`)
+
+A pack's unit tests run its code without the app and without a build: `setupPackTests` takes what the pack's `pack.ts` exports, describes it, and registers it as the app does one that is installed, without its help. The registered packs are the test file's own: `harness.ts` creates a registry (`createPackRegistry()` from `@apackdev/host/packs`) per test file, registers the app's own features and the pack in it, binds it for the SDK's lookups and hands it to `startApp` (`setAppPacks`). `apack pack init` scaffolds the setup (`vitest.config.ts` with `isolatedDataDir`, `tests/setup.ts` passing the pack, a test of its example content and one of its feature); `apack pack add feature` scaffolds a test of the feature, adding `tests/setup.ts` (and `vitest.config.ts` when vitest has no config, devDependencies) to a pack without it. Its built declarations import only what a pack may (`Message` from `@apackdev/sdk/events`, never `@apackdev/host`).
+
+- **`setupPackTests({ pack, packDir?, clock? })`** — from a vitest setup file, once: `import pack from '../pack.ts'`. `packDir` is the folder of that file, by default the nearest one at or above the injected vitest project root (else the working directory). A pack whose definition is wrong is refused here, with everything that is. What its files have to be beyond that (its pages, its help, the text of its scripts) `apack pack validate` and a build say.
+  - Starts `@apackdev/sdk/testing`'s runtime (`startTestRuntime`), which creates and binds an EARS engine over a temporary elmdb database (`createEarsEngine`; `resetTestData` before each test binds a fresh one) that holds the app's own rows (`AppState`, `@apackdev/host/app-state`) and the pack's to what each entity, relation and role says of itself, and the in-memory app it binds (`@apackdev/sdk/src/testing/host.ts`): `testRootEvents` as the root events behind `broadcast`/`tell`/`ask`/`onConnected`, loggers and `onLog` (each log event printed to the console), the `SYSTEM_ERROR` events `reportError` sends (recorded for `takeSystemErrors`), version `0.0.0-test`, `onboarding` (`isComplete`/`complete` over the host's `AppState` row, as in the app), the app's own settings store, a run history in memory, emptied by `resetTestData`, `secrets` (metadata only, emptied by `resetTestData`), and an `inference` that fails until a test mocks it with `mockInference`.
+  - A test that needs a database of its own (tooling, a compiler) creates it with `createEarsEngine` from `@elmdb/ears`, leaving the bound engine alone.
+  - Binds it (`bindHost`) with `packs`: the test file's registry, with the current test's `mockService` mocks over its services (`@apackdev/sdk/testing`'s `testPacks` stand-in sits over it).
+  - Before each test it empties the database and media store, and fails a concurrent test that can run alongside another (vitest runs a suite's consecutive concurrent children together; a lone `it.concurrent` passes): the database, mocks and apps are per file.
+  - After each test it stops apps, clears mocks, and fails the test on system errors the test didn't take; every step runs even when an earlier one throws.
+- **`importContent({ keys?, mode? })`** — compiles what the pack ships as `content` (all of it, or these `keys`) with `compileContent` and writes it with `importCompiledContent`. Returns the counts of each key.
+- **`startApp({ systems })`** (`app.ts`) — the named registered systems under `@apackdev/host/bus`'s `createBus` (the bus the API runs), on `testRootEvents`.
+  - Members: `connect`, `endConnection`, `send`, `ask`, `emitted`, `nextEmit`, `settle`, `runFlow` (each waits while the test's processes work — `watchWork` over the test process's tree — and only an explicit `timeoutMs`, for asserting absence, waits on the clock), `system` (its `ref`, `read()` and `send(event)`), `stateSystem`, `watchView`, `viewStats`, `stop`. A bare system id names the pack under test's; any other pack's is `<packId>/<featureId>`.
+  - `watchView(feature, view, args?)` subscribes to a feature's view as a component's `useFeature(…).view` does, over the test file's view host (`createViewHost` from `@apackdev/host/views`, created by `setAppPacks` on the bound engine, which a test's reset replaces); each call is one subscriber, so two stand in for two windows, and the app's stop ends them. The harness's shell client subscribes to the same host, so a component and a spec's `watchView` share watches as two windows would.
+  - `connect` sends `CLIENT_CONNECTED` and then `SEND_STATE` to every running system, as the app's bus does: the test bus sets no `clientLoadedPacks`, so no pack waits for `PACK_CLIENT_CONNECTED`. `send` and `ask` reach the features whether or not a client connected. `send` tells a system an event and answers nothing; `ask(feature, name, args?, options?)` asks one of its asks, or a feature one of its commands, and resolves to the `Outcome`. Either takes `client`, the connection it stands in for (`currentClient()`), and `endConnection(client)` ends that one: what was asked on it is left, and its asker hears `disconnected`. `broadcast` goes through the bus (`OUTGOING`; the bus hears it through `testRootEvents.onSurfaceSend`), delivered only once connected, so `emitted` holds nothing sent before a client connected.
+  - Events for systems (client events, `tell`, schedule ticks) reach them from `startApp`, as in the app; only sends to surfaces wait for a client (`connect`, or `CLIENT_CONNECTED` from any app's `connect`, which reaches every running bus). Whether one has connected is each bus's own (`BusStatus`: `awaitingClient`, then `clientSeen`), and a wait that fails for want of one says so.
+  - The first app to start (none running) calls every registered pack's `lifecycle.onInit` (the registry's `getLifecycleHooks`, registration order) before its bus starts, as the API does at boot after loading the packs and before starting the systems. A failing `onInit` shuts the packs down again and fails `startApp`, where the app stops that pack alone and goes on: a test is about the pack.
+  - `stop` stops the bus, rejects pending waits with "The test app stopped" (marking in-flight calls handled, so a wait nobody awaits isn't an unhandled rejection), and, once no app runs, calls every registered pack's `lifecycle.onShutdown`, as the API does when it tears a pack down. So each test's apps run between one `onInit` and one `onShutdown`. All of that is done at once, and `await app.stop()` is for what a system's cleanup or an `onShutdown` returned a promise of: its last rows are written then. The harness awaits it after each test, for an app the test stopped itself too, before the next test's data is emptied. What a pack holds outside its systems' states is ended there: default-setup's `features/hooks.ts` stops the agents' child processes, while flows and their schedules belong to the system that runs them and end with it.
+  - After `stop`, `connect`, `send`, `nextEmit`, `settle` and `runFlow` reject with "The test app stopped" (already handled, so `void app.nextEmit(…)` isn't an unhandled rejection) and `system` throws it; `emitted` still reads what the app recorded.
+  - `settle` waits zero-delay timer turns until the bus reports no activity.
+  - `runFlow(flow, { trigger?, payload?, timeoutMs? })` runs one trigger of a flow as "Run now" does, by the system with the role `flows` (default-setup's, which has to be among the app's systems), whether the flow is on or not, and answers the run as the run history holds it (`RunTree`, `@apackdev/sdk/services`) once it has ended. The flow is one a registered pack ships, by its id, or a flow itself. What an event starts by itself is read from `services.runHistory` (`findRuns`, `tree`) after `emitFlowEvent`, waited for with `settles` (`@apackdev/sdk/testing`).
+- **`startShell({ surfaces, defaultSurface?, isMain?, prompts?, catalog? })`** (`shell.ts`) — the host's own shell (`createShell` from `@apackdev/host/fe`, inlined like the rest of the host) with the test pack's surfaces registered in a fresh `createFePackRegistry()`, bound through `startFeTestRuntime` so `openSurface`, `untypedOpenSurface` and `useShell()` reach it. A surface's label, icon and what it opens are those of the pack's `feature.ts`, and which feature plays a role is asked of the test file's packs, so the pack's systems keep finding each other by role while a shell runs (`default-setup/tests/harness-shell-lookups.spec.ts`). It refuses to start when a frontend host is already bound (`startFeTestRuntime`, or another shell in the test). `surfaces` has each one's state machine by feature id, since what draws it imports `.vue` files; its commands (`palette`) run by their keys in jsdom, and `useFeature(…).shortcuts` knows them. Its window is joined to the test file's apps by an `@apackdev/link` link in memory, the code that the app's port runs, so what crosses is JSON and the order is the app's: **what a window is told or answered comes after every view it follows has shown what was stored before** (`packages/tools/tests/testing/shell.spec.ts`), and nothing arrives in the turn it was sent in. What a surface is told before the shell has subscribed is kept for it. It connects at once (with a `CLIENT_CONNECTED` for the shell), loads no external pack frontends, stores nothing, and records in `notices` what the person is told, by the shell and by a surface's `notify`. `prompts` answers `confirm` and `ask` (`fakePrompts({ confirm: true, ask: 'Groceries' })`, `@apackdev/sdk/testing`); without it the person backs out of each. `isMain` makes it the app's main window, which keeps how it is left; without it, it is one that a surface was popped out into. `catalog` is the packs there are, for a component that looks up what one of them adds. The harness stops shells after each test (`stopRunningShells`), before apps. Proofs: `tests/packs/external-pack/tests/features/memos/fe/shell.spec.ts` (opening by name with events, `useShell()` reading it, a refused ref, a surface's round trip to its system).
+- **`resetTestData()`** — the SDK's (a fresh engine, the secrets emptied; what is registered stays) plus the media store, which is what a test between tests expects; the harness calls it before each test, and a test rewriting mid-run calls it itself. **`testMediaPath(entityId?)`** names that store, or one row's folder in it, for a test asserting on written media — the paths themselves are the app's (`_getMediaPath`), which is why they live here and not in a pack.
+- **`takeSystemErrors()`** — re-exported from `@apackdev/sdk/testing`: return and clear the `SYSTEM_ERROR` events systems reported (`message`, `source`, `stack`, …). A test that leaves one fails with `<source>: <message>`.
+- **Exported types:** `PackTestOptions`, `ImportContentOptions`, `StartShellOptions`, `TestShell`, `TestSurface`, `StartAppOptions`, `TestApp`, `RunFlowOptions`, `SurfaceEvent`, `Message`.
+- **`registerPack(pack, { packDir }?)`, `unregisterPack(packId)`** — another pack beside the one under test, as the app has one that is installed: `registerPack(definePack({ id: 'other', name: 'Other', features: { … } }))`. What it stores the test's database takes too. One that ships pages (`documents`) says in which folder its `pack.ts` would be. default-setup's `followed-packs` and `pack-settings-defaults` specs use it.
+- **`getTestSettings()`** — the active test's host settings administration for fixture setup and assertions.
+  Pack code uses its `#generated/settings`. Host data replacement fixtures use `whileReplacingData` so reads,
+  mutation refusal and feature notifications follow the real replacement lifecycle. Throws outside a test.
+- **`mockService(name, impl)`** — stands in, for the current test, for what code reaches through `services`: one of the app's or one that a feature gives scripts. A service object that code imports from its module isn't reached. It throws outside a test (`beforeAll`, module scope), where the mock would lapse after the first test.
+- **`addTestSecret(provider, label)`** — stores a key's metadata (no value) in the test host's in-memory `services.secrets`, by the host's selection rules; emptied with the rest of the test data.
+- **`mockInference(reply, replies?)`** — mocks `services.inference` for the current test with `fakeInference(reply, replies)` (text, agents, and `embedding`, `image`, `speech`, `transcript` and `relevance` replies; `calls` kinds `text`, `embedding`, `image`, `speech`, `transcription`, `reranking`) (`@apackdev/sdk/testing`) and returns the fake, whose `calls` a test asserts.
+- **One SDK and engine instance.** The harness imports `@apackdev/sdk` externally (the published bundle keeps the shared-instance packages external for this entry and declares them peer dependencies; `scripts/bundle-package.ts` `sharedExternalEntries`) and inlines `@apackdev/host`, so its registrations are the ones the pack's code sees. The global setup refuses a bundle that is older than its checkout's source, which would load and silently test the previous `@apackdev/host` ([above](#keeping-a-checkouts-packages-current)).
+- **Proofs:**
+  - `tests/packs/external-pack` unit-tests its memo content, its memos system, its `lifecycle.onInit`/`onShutdown` pair around a test's apps (`boot-hooks.spec.ts`), and the harness's isolation (mocks, waits and calls ended by stop, events for systems before a client connects), run by `test:external-pack`.
+  - `default-setup/tests/harness-app-stop.spec.ts`: a flow on a schedule starts runs while its app runs and stops with it.
+  - `packages/tools/tests/testing/harness-setup.integration.spec.ts`: `vitest run --root <pack>` from elsewhere, tests that run concurrently rejected (a lone concurrent test isn't), a second `setupPackTests` in one process (vitest `isolate: false`) rejected naming why, `apack pack add feature` adding the setup to a pack without one.
+  - `packages/tools/tests/commands/init.integration.spec.ts`: `apack pack init` in a pack's folder writes the part of this setup the pack lacks, keeps a vitest config it has, and says what the setup needs of that one.
+  - default-setup's own unit suite runs on the harness.
+
+**What a pack's suite pays for the harness, and where that cost is.** More than half of what the shipped pack's backend
+specs cost is their setup file, which runs once for each: `isolate: true` gives every spec file a process of its own, and
+the harness keeps one registry, database and set of mocks in it and throws when it is set up twice. CPU a file, the median
+of every eighth one on 2026-12-24:
+
+| phase | per file |
+|---|---|
+| evaluating the `@apackdev/tools/testing/harness` bundle | 360ms |
+| `pack.ts`, with every feature it lists | 265ms |
+| `setupPackTests()` running | 75ms |
+
+The suite is the longest step of the chain and has about 245 such files, so a tenth of a second in this setup is 25s of CPU
+there. So the harness loads no compiler: TypeScript alone would be 170ms of the first, and what it is for, holding a script
+to what it may name, a build does (`packages/tools/tests/testing/defined-pack.integration.spec.ts` holds the harness to that).
+Ruled out, each by measurement:
+
+- **`isolate: false`** is not available: the harness throws on a second `setupPackTests` in a process and the
+  message says why. It is a correctness boundary, not a performance knob.
+- **Letting Vite prebundle or externalise `@apackdev/tools/testing`** (`server.deps.external`, and the
+  `deps.optimizer.ssr` variant) does not help. Whole-suite A/B: `setup` 115.5s against 121.5s, wall 17.4s
+  against 18.2s — slightly worse both ways, and the optimizer form fails to build at all on the optional
+  peers.
+- **Node's compile cache** (`NODE_COMPILE_CACHE` in the workers): 77.1s of CPU without it and 76.0s with it, over 28 spec
+  files and three runs each, which vary by more than that among themselves.
+
+## A session over the app something else is holding (`engine/`)
+
+`npm run dev:drive -- --eval` asks one question of the app `apack pack dev` is holding, and `attachedSession`
+(`engine/index.ts`) is what it asks through. **It is assembled from four pieces, each a port** — the page, the app
+helper over it, the session's own connection to the API, and the log — so `createSession` cannot tell whether the app
+was attached to or launched, which is the property the whole design rests on.
+
+Three modules, and the split is what each one is allowed to know:
+
+- **`session.ts`** — the verbs, over two narrow ports: a `SessionPage` for what needs the window and a
+  `SessionApi` for what the app's features are told and asked. Neither touches Playwright's types or the connection's, so every verb is
+  exercised in process against a fake rather than by launching Electron. The two evaluation forms are
+  separate methods on purpose: Playwright reads a string as an expression and a function as something to
+  serialise, and a string *with* an argument silently drops the argument.
+- **`api-client.ts`** — the session's own connection to the app's API, and the reason those verbs do not
+  travel through the page. It dials the app's local tool socket (`connectToolClient`, found through
+  `api-runtime.json`) and is one client more, beside the windows: it asks features, follows views and tells systems
+  events as a window does. It never reconnects: a connection that ends says why, and every later verb fails with that.
+  `packages/tools/tests/testing/engine/api-client.spec.ts` runs it against a real tool socket server.
+- **`cdp-page.ts`** — the attach. `_electron` has no `connect`, but an Electron renderer is Chromium, so `chromium.connectOverCDP` attaches to one started
+  with `--remote-debugging-port` and hands back a real `Page`. `playwright-core` is a lazily imported
+  optional peer that throws with the install when absent — and `_chromium` takes its loader as a
+  **parameter**, because that is the only way the hint has a case: the package resolves in any install that
+  can attach at all, so nothing else can make the import fail. `findWindow` takes the target with
+  `window.applicationState` and **never `pages()[0]`** — a connected app has more than one, and
+  `packages/tools/tests/testing/engine/cdp-page.spec.ts` holds that against a fake presenting several, because the end-to-end
+  assertion passes with the predicate replaced by "take the first".
+
+Things worth knowing before changing it:
+
+- **Two capabilities an attached session does not have, and neither is faked.** There is **no window**, so
+  `setViewport` sets the emulated viewport rather than moving one somebody is looking at — the right answer
+  for a connection that did not open it. And there are **no historical renderer errors**: a listener wired
+  on connect sees everything from then on, where the fixture's array goes back to the launch.
+- **`query` and `transact` are asks**, of `runCode` of `host/developer`,
+  which runs against the live engine with every installed pack's entity types. So a write is visible to the
+  next read in the same session, where `apack db exec` writes from its own process and tells the app when it ends.
+- **A surface holding what its system sent it does not see a write that went round the system, and `reload` is what
+  makes it ask again.** A surface reading through its feature's views does see one, at the commit. For the rest,
+  navigating between surfaces changes nothing (the surface's state survives), while a new connection has the bus ask
+  every system to publish (`SEND_STATE`), and `reload` is that connection. It must not be `window.location.reload()`: the app
+  blocks renderer-initiated navigation (`guardAppPages`, `packages/main`), so that call returns having done
+  nothing.
+- **An ask is answered on its own channel**, so any number of questions can be open at once, and a person querying on
+  the Developer page is never mistaken for the session. What a system says by broadcasting is no answer: every window
+  hears it, and `drainEvents` shows it.
+- **An event is told, and `send` waits until it was handled.** Nothing answers a tell, so the client asks after it, on
+  the same connection, whether it was, and rejects with the reason where the app refused it (`tellAndWait`,
+  `@apackdev/host/transport/client-end`).
+- **`wait` is the fixture's own wait**, so a state is awaited rather than re-requested. Without it the only
+  way to wait is to ask `state` repeatedly, which is the polling this repo avoids.
+- **`setSetting` asks `host/settings`**, so a refusal comes back with its problems.
+- **`evaluate` is total.** `page.evaluate` returns only structured-cloneable values, so the clone is attempted
+  in the page and a result that cannot survive it — a state machine, say — comes back described, with its
+  keys and the instruction to return `JSON.stringify(...)` instead. The body is a function *body*, so one
+  without a `return` answers no value.
+- **A step that fails after the attach closes what is already open** (`_attachRollback`). A handle left
+  open does not fail, it *hangs*: Node keeps running while one is, so a failed attach would print its reason to
+  stderr and the process sit there for ever, which reads as the verb hanging rather than as a refusal that was reported.
+- **`drainDrops` and `drainErrors` read *and clear*.** The fixture throws on any dropped send left after the body,
+  which suits a test; a long session would collect every drop and fail at the end over ones already read.
+- **`drainEvents` is capped** (`MAX_SEEN_EVENTS`) and reports what it dropped. The in-page inspector sees all of
+  the app's traffic, so a buffer nobody drains grows for as long as the session is up.
+
+## Setup for external packs
+
+```bash
+cd /path/to/my-pack
+apack pack init          # playwright.config.ts + tests/e2e/smoke.spec.ts; adds @apackdev/tools + @playwright/test
+npm install
+apack pack test          # --host <path> names the app, unless the pack is linked to a checkout
+```
+
+The app is one you have: a packaged apack is enough, and no checkout, symlink or PATH change is needed.
+
+## Which app the tests run in
+
+`apack pack test` (source: `packages/tools/src/commands/test.ts`, `src/app/pack-host.ts`) resolves the app, in order:
+
+1. `--host <path>` — an apack checkout (installed and built), or a packaged app (`/Applications/apack.app`)
+2. `APACK_HOST` — the same, from the environment
+3. The checkout the pack's `@apackdev` packages are linked to. A pack with none has to be told
+
+It refuses an app that cannot be started, saying what is missing, and one whose version the pack's `hostVersion` excludes.
+
+**It reads no other machine state and never asks**, which is what makes a test run mean the same thing on a
+fresh machine as on one you have been developing on.
+
+It then runs the Playwright CLI that the pack's `@apackdev/tools` resolves (never `npx playwright`), so the runner and the fixture share one `@playwright/test`. It passes the fixture:
+
+- `APACK_HOST_ROOT` (checkout) or `APACK_HOST_EXECUTABLE` (packaged app, e.g. `apack Beta.app/Contents/MacOS/apack Beta`)
+- `PACK_DIR` — the pack directory
+- `APACK_CLI` — its own bin, which the fixture uses to build the pack
+- `NODE_OPTIONS` without `--conditions=@apackdev/source`: the runner, the fixture and the app it launches all load the `@apackdev` packages' built `dist`, as a pack does. `apack pack test` first runs the checkout's `packages:ensure` when the pack's packages are a checkout's (`packages/tools/src/build/checkout-packages.ts`), so that `dist` is the checkout's current sources; the Playwright and vitest entries check it again themselves for a run started directly.
+
+Every non-Playwright arg is forwarded (`apack pack test -g "renders"`, `apack pack test smoke`).
+
+## How the fixture finds apack
+
+Importing helpers and registering fixtures does not require a built app. The `electronApp` worker
+resolves and validates its host before creating test data or launching; `fixture-registration.spec.ts`
+checks both registration without a host and refusal before launch.
+
+The fixture honors the CLI's resolved `APACK_HOST_EXECUTABLE` or `APACK_HOST_ROOT`. Explicit `createTest({ appExecutable })` / `createTest({ appRoot })` options must identify that same host when a handoff is present. Standalone fixtures can select a host through those options, then fall back to the monorepo enclosing `@apackdev/tools` (auto-detected by walking up to `packages/entry-point.mjs`). A checkout is validated first (`packages/entry-point.mjs`, `node_modules/electron`, `packages/main/dist`, `packages/renderer/dist`) so a stale or unbuilt checkout gets a clear list of what's missing.
+
+## Fixture lifecycle
+
+### Worker setup (`electronApp` fixture, shared across tests)
+
+0. **Isolated data dir** — every worker creates a fresh temp dir (`$TMPDIR/apack-e2e-*`) and launches the app with `APACK_USER_DATA_DIR` pointing at it. Nothing leaks between runs, other installed packs never load, and the developer's `apack-test` dir is untouched. The dir is removed after the worker finishes (`E2E_KEEP_DATA=1` keeps it and logs its path). Launch phases are logged as `[e2e.launch]` records with monotonic elapsed time and wall time for log correlation; fresh-profile and returning-profile timings are different conditions.
+
+1. **Pack build/install** (if `PACK_DIR` is set):
+   - Always build the pack with `apack pack build` (a stale `dist/` would otherwise be tested silently), including while `apack pack dev` runs for that pack: its marker means a dev server is up, not that `dist/` is current (N4 in `docs/archive/issues/postmortem-external-pack-calendar-extraction.md`).
+   - Install it into the worker's data dir with `installPackFromLocal()` — the same stage → verify → place bundle path users get — passing `hostVersion`: the launched app's version (`app-version.ts`: the checkout's `package.json`, or the packaged app's, `<resources>/app/package.json`), so a pack whose manifest `hostVersion` excludes it fails to install
+   - `--prebuilt` (`APACK_PACK_PREBUILT`) builds nothing and holds the `dist` there is to its receipt instead (`prebuilt-pack.ts`): it has to be a whole build of the pack's sources and packages as they are now, unaltered, and with `APACK_PACK_RELEASE` one made with `--release`. Anything else is refused before the app starts. `packages/tools/tests/testing/prebuilt-pack.spec.ts` covers these.
+   - It passes no `packFormat`. Whether the app can read a pack's build is the app's to decide, and it decides as it starts; the fixture reports that verdict (step 6) instead of forming its own. It has no way to form one: the app's `host.json` is written at its first boot, after this install, the CLI running the fixture needn't be the app's, and inferring the app's format from a pack it ships refuses good packs whenever that build is the older one. `packs/runtime/load-messages.spec.ts` pins that a refusal reaches the fixture as a line it matches
+   - Build uses `APACK_CLI` (set by `apack pack test`), else the `@apackdev/tools` the pack resolves, else the checkout's; it runs as `node <bin> pack build`
+   - After the app connects, the fixture fails the test if the pack's installed-packs entry has a `lastError` (its data failed to write)
+
+2. **Launch Electron** — for a checkout, resolves `electron` from the checkout's `node_modules` and calls `_electron.launch({ executablePath, args: [appRoot], cwd: appRoot })`; for a packaged app, launches its executable with no args. Packs never need `electron` installed. The env (`launch-env.ts`) is the runner's without `ELECTRON_RUN_AS_NODE` (set when the app-bundled `apack` runs on the app's runtime; inherited, it would start Electron as plain Node) and without the `@apackdev/source` condition in `NODE_OPTIONS`, plus `PLAYWRIGHT_TEST=true`, which makes the app use the `test` environment (a packaged beta included), and `APACK_USER_DATA_DIR`.
+
+3. **Debug logging** (if `DEBUG_E2E=1`): pipes Electron's stdout/stderr to the test terminal with `[electron]` prefix
+4. **A log file, always**: the same output goes to `app-<workerIndex>.log` in Playwright's `outputDir` —
+   `.apack/tests/results/` under `apack pack test`, `.apack/drive/results/` under `npm run dev:drive --`. Playwright wipes that
+   directory at the start of every run, so it is always the last run and never an archive. It is what a
+   fixture failure now names, in place of asking for a re-run under `DEBUG_E2E`; the app's own
+   electron-log files live in the data dir, which an ephemeral drive session deletes on the way out.
+
+### Test setup (`appPage` fixture, per test)
+
+4. **Find main window** — polls Electron windows for `window.applicationState` (the app shell). Distinguishes the main renderer from the splash screen. 45s timeout. Sets the viewport to 1400×900.
+
+5. **Wait for connected state** — waits for `applicationState.read()?.at` to reach `'running.connected'` (`waitForAppReady`), dismissing onboarding through `window.__disableOnboardingUI()` whenever it appears on the way.
+
+6. **Pack backend check** (if `PACK_DIR` is set) — waits for the loader's verdict on the pack, read from the app's output. Those lines are a contract, `PACK_LOAD_MESSAGES` in `@apackdev/host/packs`, imported by both the loader that writes them and this fixture, so a reword is a change to both. It is the only signal a backend-only pack leaves: it registers no surface, and the loaded packs the renderer is served leave out packs with no frontend files.
+6. **Pack surface waiting** (if `PACK_DIR` is set) — for each surface in the manifest its build wrote, waits for its ref to appear in the shell's `data.surfaceIds`. A `console.error` listener detects `[pack-loader] Failed to load FE entry pack://<packId>/...` for the pack under test and fails the test immediately with the captured renderer and Electron/API errors, instead of timing out. A surface that never registers also fails with those errors attached.
+
+### Test setup (`app` fixture, per test)
+
+7. **Provide AppDriver** — wraps the page with high-level methods (`navigate`, `screenshot`, `getState`, etc.). Screenshots go to the resolved `screenshotDir`.
+
+### Teardown
+
+- Per-test: `pageerror` and `console` listeners are removed. A test that failed while the app's API restarted under
+  it (the API's pid in its `api-runtime.json` differs from the test's start) gets an `api-restarted` annotation and an
+  `[e2e]` line naming both pids: the window reconnects and the shell replaces every surface's actor, which resets
+  what their components held, so that restart is the cause to read first
+  ([reconnect without remount](../../../../docs/archive/plans/reconnect-without-remount.md)). A test that passed through one is
+  left alone
+- Per-worker: `electronApp.close()` shuts down Electron. The fixture captures the API pid before close and fails if that child is still alive afterwards; Electron quit must finish API shutdown before fixture-owned data can be cleaned up.
+  For a data dir the fixture made, it waits for Electron's `will-quit` (emitted once the API server's
+  `before-quit` handler has stopped the API, carrying live Chromium helper PIDs from `app.getAppMetrics()`
+  minus the API process) and then `SIGKILL`s Electron main followed by those Chromium helpers rather than
+  waiting for Chromium to write a profile it is about to delete — terminating `main` and its helpers together
+  so a Chromium helper (its network service, say) cannot outlive `SIGKILL` and hold inherited stdout/stderr open under
+  PID 1, while keeping the API child excluded so the post-close API liveness check still fails loudly if the
+  API leaked
+  ([the evidence](../../../../docs/archive/references/evidence/build-input-snapshot-proof.md#electron-exit-hang-in-linked-worktrees-2026-10-25)).
+  A dir the caller gave (`E2E_DATA_DIR`) is relaunched on, so its close waits for the profile.
+  **The close is waited for while the app works, never on Playwright's clock**: the fixture declares
+  `timeout: 0` and bounds the whole close, the quit sequence included, with `answerWhileWorking` over the
+  app's process tree. A kept profile took over a minute to write at a load of a hundred, which failed the
+  worker on the 60s it inherited from the test after its test had passed. An app that stops working without
+  closing is ended with its API, and the worker fails naming that and where its quit had stopped
+  (`quit-stage.ts`): still held in `before-quit` (the app's code), past `will-quit` and not exited (Chromium's
+  shutdown, the kept profile's writes among it), or exited with a process it started holding its output. The
+  failure names the app's output log too. The app's output closing is what ends the
+  wait, seen on its process: that is when Chromium's helpers have gone too, which its exit alone is not, and
+  Playwright's own `close()` is not waited for past it. That close is the exported `closeApp(app, { userDataDir,
+  keepProfile })`.
+- **A spec that needs an app of its own starts it with `launchApp({ userDataDir, environment?, args?, logFile? })`**,
+  never with Playwright's `_electron` (the lint rule `apack/reserved` refuses that). It starts the app as the
+  fixture does, captures its output and watches its quit, and hands back the app, its shell's window and a
+  `close({ keepProfile })` that is `closeApp`. `keepProfile` is whether a later launch reads what Chromium writes:
+  one that reads only what the backend stored does not, and waiting for the profile under load is a wait of minutes
+  on Chromium, which is how each spec that once launched its own came to fail. A test or hook that closes one turns
+  its clock off (`test.setTimeout(0)`), the close being bounded by the app's work. `environment: 'development'` is
+  for what only a development app has, the debug port among it (`attach-parity.spec.ts`).
+
+## API reference
+
+### Fixtures
+
+| Fixture       | Scope  | Description |
+|---------------|--------|-------------|
+| `electronApp` | worker | Launched Electron app (shared across tests in a worker) |
+| `appPage`     | test   | Main renderer Page (waits for `running.connected`, bypasses onboarding) |
+| `app`         | test   | `AppDriver` — high-level API |
+
+### AppDriver methods
+
+| Method | Description |
+|--------|-------------|
+| `screenshot(name)` | Save PNG to screenshots directory as `{name}.png` |
+| `navigate(surfaceId)` | Open a surface, named as the pack's code names one, once the window has it (it may not yet while its pack loads), and wait until its canvas is on screen |
+| `openSettings(page)` | Open a page of Settings, named as `openSettings` of `@apackdev/sdk/fe` names it (`'projects'`, `{ kind: 'feature', featureRef: 'my-pack/memos' }`), and wait until it is on screen |
+| `getState()` | The shell's state path (e.g. `'running.connected'`) |
+| `getContext()` | Returns `{ activeSurfaceId, surfaceIds }` |
+| `sendEvent(event)` | Send any event object to `applicationState` |
+| `report(name, value)` | Write `.apack/drive/results/{name}.json` and print one `[drive:report] {name} {json}` line, for a driving run whose answer is meant to be read by a program rather than watched. Returns the path |
+| `waitForState(check, ms?)` | Wait for dot-separated state path (e.g. `'running.connected'`), default 30s, the suite's assertion backstop |
+| `waitForSurface(surfaceId, ms?)` | Wait for a surface to appear in the surface list, default 30s |
+| `send(system, event)` | Tell a backend system an event as this window does, the system named as the pack's code names one. Resolves once it was handled, and rejects with the app's refusal of it |
+| `ask(feature, name, args?)` | Ask a feature one of its commands, or its system one of its asks, as a surface in this window does. Resolves to its `Outcome`. Waits while the app works, not for a fixed time |
+| `reloadPack(packId)` | Reload an installed pack's code in place, as `apack pack dev` has the app do after a build |
+
+### `createTest(options?)`
+
+Factory for when auto-detection isn't enough:
+
+```ts
+import { createTest } from '@apackdev/tools/testing';
+
+const { test, expect } = createTest({
+  appRoot: '/custom/path/to/apack',      // select a host for a standalone fixture
+  screenshotDir: './my-screenshots',            // override screenshot output directory
+  prepareDataDir(userDataDir) {},               // put files into the new data dir before the app starts on it
+});
+```
+
+## Screenshots
+
+Screenshot output location depends on context:
+
+| Context | Screenshot directory |
+|---------|---------------------|
+| `screenshotDir` option passed | The specified directory |
+| `E2E_SCREENSHOT_DIR` is set | That directory — how `npm run dev:drive --` keeps its output in `.apack/drive/screenshots/` rather than under `tests/`, since the option cannot reach the `test` a script imports |
+| `PACK_DIR` is set | `{PACK_DIR}/.apack/tests/screenshots/` |
+| Default | `{cwd}/.apack/tests/screenshots/` |
+
+## Environment variables
+
+| Variable | Description |
+|----------|-------------|
+| `APACK_HOST_ROOT` | A built apack checkout to launch. Set by `apack pack test` for checkouts; auto-detected inside the monorepo. |
+| `APACK_HOST_EXECUTABLE` | A packaged apack executable to launch. Set by `apack pack test` for a packaged app. |
+| `APACK_CLI` | The apack bin that builds the pack. Set by `apack pack test`. |
+| `APACK_HOST` | The app `apack pack test` runs in when no `--host` names one: a checkout or a packaged app. |
+| `PACK_DIR` | Path to an external pack directory. Triggers build/install and surface waiting. |
+| `E2E_KEEP_DATA` | Set to `1` to keep each worker's temp data dir for debugging. |
+| `E2E_DATA_DIR` | A data dir the caller owns and keeps, used instead of the per-worker temp one and never cleaned up. Set by `npm run dev:drive --` for a profile. **`apack pack test` strips it** (`fixtureEnv`), so a pinned run cannot be aimed at a directory by the shell it was started from. |
+| `E2E_SCREENSHOT_DIR` | Where `app.screenshot()` writes, ahead of the `PACK_DIR` and cwd fallbacks. Set by `npm run dev:drive --` to `.apack/drive/screenshots/`, and stripped by `apack pack test` for the same reason. |
+| `E2E_REPORT_DIR` | Where `app.report()` writes, ahead of the same two fallbacks (`.apack/drive/results/`). Set by this repo's `drive` scripts and stripped by `apack pack test`, for the reason the two above are: the run decides where its output lands, not the shell that started it. |
+| `PLAYWRIGHT_TEST` | Set automatically to `'true'` by the fixture. The app resolves the `test` environment (`apack-test` name, lock and data dir), crashes on uncaught errors, and runs headless (suppresses window display and splash screen). |
+| `APACK_USER_DATA_DIR` | Optional. Overrides the app's data dir (e.g. an isolated temp dir); read through `@apackdev/sdk/utils`. |
+| `DEBUG_E2E` | Set to `1` to pipe Electron stdout/stderr to the test terminal. |
+
+## Running tests
+
+```bash
+apack pack test                          # in the checkout the pack is linked to
+apack pack test --host ~/apack           # a local checkout
+apack pack test --host /Applications/apack.app   # a packaged app
+apack pack test -g "renders"             # Playwright args are forwarded
+```
+
+From the apack monorepo, run Playwright directly (the app is auto-detected):
+
+```bash
+npm run test:e2e                                     # monorepo E2E
+PACK_DIR=/path/to/my-pack npm run test:e2e -- tests/e2e/scratch
+```
+
+## Key implementation details
+
+- **Electron binary resolution**: for a checkout the fixture uses `createRequire(appRoot + '/package.json')` to resolve `electron` from its `node_modules`; a packaged app is its own executable. Packs don't need `electron` installed.
+- **App root validation**: `validateAppRoot()` checks for `packages/entry-point.mjs`, `node_modules/electron`, `packages/main/dist`, and `packages/renderer/dist` before attempting to launch. Missing files produce a clear error listing exactly what's needed, rather than an opaque Electron crash.
+- **Data dir alignment**: The fixture installs into `resolveAppEnvironment({ env: 'test', userDataDir: userDataDir }).packsDir` for the worker's temp dir and passes that dir as `APACK_USER_DATA_DIR`. The Electron app launched with `PLAYWRIGHT_TEST=true` infers the `test` environment in `packages/main/src/app-environment.ts`, which sets the app name and `userData` from the same resolver (`@apackdev/sdk/utils`) and passes `APACK_ENV` / `APACK_USER_DATA_DIR` to the API process, so both sides always agree.
+- **Pinned viewport**: the fixture sets the main window viewport to 1400×900. The window's default size depends on whether main was built in dev or production mode, so without this, layout and `toHaveScreenshot` baselines differ between `npm run dev` builds and `npm run build:runtime`/CI.
+- **What the pack is** is read once per process, from the manifest its build wrote (`dist/apack.json`): its id, and the ref of each feature with a `surface`.
+- **Dev server marker**: `apack pack dev` writes `pack-dev-servers/<packId>.json` in the dev app's data dir, containing `{ port, pid }` for the dev app's HMR. The E2E fixture ignores it: tests always run a fresh build in an isolated data dir.
+- **`pack://` protocol**: Custom Electron protocol (`packages/main/src/modules/pack-protocol.ts`) that serves the installed packs' files, each only as the accepted build has it. A pack with a dev server isn't loaded through it: the API hands the page that server's address.
+
+
+### Shutdown sampling
+
+`DEBUG_E2E=sample` enables the existing lifecycle diagnostics and, on macOS, captures a two-second
+native sample if the fixture's own Electron process still has not exited five seconds into teardown.
+The sample is written beside its `app-<worker>.log`. It changes no bound on the close and no test assertion;
+normal test runs do not invoke the sampler. This distinguishes a live native shutdown stall from an
+application that exited while its driver is waiting for another resource.

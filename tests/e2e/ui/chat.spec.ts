@@ -6,7 +6,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import type { Page } from '@playwright/test';
-import { test as base, expect, type AppDriver } from '@apackdev/testing';
+import { test as base, expect, type AppDriver } from '@apackdev/tools/testing';
 import { PAGES } from '../pages-window.ts';
 import { installFakeAgents, type FakeAgents } from '../../../packages/default-setup/tests/_support/fake-agents/install.ts';
 

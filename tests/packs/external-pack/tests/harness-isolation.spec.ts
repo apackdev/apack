@@ -1,7 +1,7 @@
 // Service mocks last one test, for what a script is handed too: the harness restores services after each, and inference fails until a test mocks it.
 // A test app's waits and calls end when it stops, and its systems get events before a client connects, while their sends to surfaces wait for one.
 import { describe, expect, it } from 'vitest';
-import { mockInference, mockService, startApp } from '@apackdev/testing/harness';
+import { mockInference, mockService, startApp } from '@apackdev/tools/testing/harness';
 import { scriptServices, services } from '@apackdev/sdk/services';
 import { tell } from '#generated/events.ts';
 import { memoStamp } from '../src/features/memos/be/stamp-service.ts';

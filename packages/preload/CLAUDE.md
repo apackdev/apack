@@ -68,7 +68,7 @@ and `tellWindows` (`packages/main/src/ipc.ts`). A channel that isn't there compi
 
 ## The type contract lives in the SDK
 
-The renderer and packs don't import this package's types. `Window.electronAPI` is declared in `packages/apack-sdk/src/fe/electron-api.ts`, a published contract re-exported by `@apackdev/sdk/fe`, so pack authors see it too (`packages/renderer/src/electron.d.ts` only points there). `SpeechEvent`, the event type that global's `speech.onEvent` hands back, is published from `@apackdev/sdk/fe` beside it, which is what this package and `@app/main` both import. When you change the surface here:
+The renderer and packs don't import this package's types. `Window.electronAPI` is declared in `packages/sdk/src/fe/electron-api.ts`, a published contract re-exported by `@apackdev/sdk/fe`, so pack authors see it too (`packages/renderer/src/electron.d.ts` only points there). `SpeechEvent`, the event type that global's `speech.onEvent` hands back, is published from `@apackdev/sdk/fe` beside it, which is what this package and `@app/main` both import. When you change the surface here:
 
 1. Declare it on `_HostBridge` in `electron-api.ts`, and leave it out of `PackFacingBridge`'s `Omit`s unless pack authors should not be pointed at it.
 2. Give it a channel in `src/ipc.ts`, and expose it in `src/index.ts`. The typecheck fails until these agree.
@@ -76,7 +76,7 @@ The renderer and packs don't import this package's types. `Window.electronAPI` i
 
 The declaration marks `electronAPI` optional, because it is missing outside Electron (vitest/jsdom). Callers use `window.electronAPI?.…`.
 
-**The surface and the declaration are one thing, and the compiler holds them to each other.** `_HostBridge` (`apack-sdk/src/fe/electron-api.ts`) is the whole bridge; `src/index.ts` writes it as one literal that `satisfies` it, so a member exposed and not declared is an excess property and one declared and not exposed is missing. It has to stay one literal: a group taken out into a const of its own is assigned rather than written there, and an excess property inside it would pass.
+**The surface and the declaration are one thing, and the compiler holds them to each other.** `_HostBridge` (`packages/sdk/src/fe/electron-api.ts`) is the whole bridge; `src/index.ts` writes it as one literal that `satisfies` it, so a member exposed and not declared is an excess property and one declared and not exposed is missing. It has to stay one literal: a group taken out into a const of its own is assigned rather than written there, and an excess property inside it would pass.
 
 `window.electronAPI` is declared as `PackFacingBridge`, which is `_HostBridge` minus the host-only members selected by its `Omit`s: the backend port, `pageKeys`, `attention` and `apiStatus.openLogFile`. The `Omit`s are the only place that list is written; a parallel array of member names beside them would be the same declaration twice.
 

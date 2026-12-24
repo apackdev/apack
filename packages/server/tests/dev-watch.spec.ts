@@ -68,12 +68,12 @@ const script = (): string =>
 describe('the API dev watch', () => {
   it('names every workspace source the API bundle inlines', async () => {
     const inputs = await bundledInputs();
-    expect(workspaceSourceTrees(inputs)).toEqual(expect.arrayContaining(['packages/server/src', 'packages/apack-host/src']));
+    expect(workspaceSourceTrees(inputs)).toEqual(expect.arrayContaining(['packages/server/src', 'packages/host/src']));
     expect(unwatchedTrees(inputs, script())).toEqual([]);
   });
 
   it('reports a bundled tree the script does not name', () => {
-    const inputs = ['src/server.ts', '../apack-host/src/index.ts', '../apack-sdk/src/index.ts', '../../node_modules/zod/index.js'];
-    expect(unwatchedTrees(inputs, 'tsup --watch src --watch ../apack-sdk/src')).toEqual(['packages/apack-host/src']);
+    const inputs = ['src/server.ts', '../host/src/index.ts', '../sdk/src/index.ts', '../../node_modules/zod/index.js'];
+    expect(unwatchedTrees(inputs, 'tsup --watch src --watch ../sdk/src')).toEqual(['packages/host/src']);
   });
 });

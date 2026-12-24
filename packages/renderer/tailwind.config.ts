@@ -2,7 +2,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import type { Config } from 'tailwindcss';
 // By its path: Tailwind loads this file with a loader of its own, which would take the package's build by its name
-import { uiTailwindPreset } from '../apack-ui/src/tailwind-preset';
+import { uiTailwindPreset } from '../ui/src/tailwind-preset';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const packagesDir = path.join(__dirname, '..');
@@ -24,7 +24,7 @@ export default {
   content: [
     path.join(__dirname, './index.html'),
     path.join(__dirname, './src/**/*.{vue,js,ts,jsx,tsx}'),
-    path.join(packagesDir, 'apack-ui/src/**/*.{vue,js,ts,jsx,tsx}'),
+    path.join(packagesDir, 'ui/src/**/*.{vue,js,ts,jsx,tsx}'),
     ...devPackDirs.map((dir) => path.join(dir, 'src/**/*.{vue,js,ts,jsx,tsx}')),
   ],
   // The app's theme: what `bg-surface`, `text-sm` or `z-dialog` mean. Every pack's own stylesheet is built with the same one

@@ -2,7 +2,7 @@
 // program opened, and a site in the in-app browser asking for the clipboard. Each crosses from Electron's own events or
 // Chromium's permission checks into a window, which no unit test holds together.
 import type { ElectronApplication } from '@playwright/test';
-import { test, expect } from '@apackdev/testing';
+import { test, expect } from '@apackdev/tools/testing';
 import { openSite } from '../site-in-browser.ts';
 
 const LINK = 'apack://install?pack=acme%2Fmemos%40v1.0.0';

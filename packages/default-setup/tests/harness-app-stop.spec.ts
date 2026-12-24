@@ -2,7 +2,7 @@
 //
 // It waits to prove that something does *not* happen: the wait is the assertion, and shortening it removes what is checked.
 import { expect, it } from 'vitest';
-import { startApp } from '@apackdev/testing/harness';
+import { startApp } from '@apackdev/tools/testing/harness';
 import { settles } from '@apackdev/sdk/testing';
 import { services } from '@apackdev/sdk/services';
 

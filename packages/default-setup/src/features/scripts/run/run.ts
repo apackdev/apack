@@ -1,7 +1,7 @@
 // Runs a script, whoever wrote it: the one place that says what a script is given and how its errors read.
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { ParamsSchema, ScriptScope, ScriptServices } from '@apackdev/sdk/define';
-import { createLogger } from '@apackdev/sdk/logger';
+import { createLogger } from '@apackdev/sdk/events';
 import { fitParams } from '../model/params.ts';
 import { compileScript, withLine } from './compile.ts';
 

@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { ElectronApplication, Page } from '@playwright/test';
-import { test, expect, waitForAppReady } from '@apackdev/testing';
+import { test, expect, waitForAppReady } from '@apackdev/tools/testing';
 
 /** What the policy refused in any window since the app started, which Chromium says on the console and the app logs */
 async function refusals(page: Page): Promise<string[]> {

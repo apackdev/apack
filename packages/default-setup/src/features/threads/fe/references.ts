@@ -1,6 +1,6 @@
 import { computed } from 'vue';
 import { useFeature } from '#generated/fe.ts';
-import type { ReferenceItem } from '@apackdev/sdk/fe/references';
+import type { ReferenceItem } from '@apackdev/sdk/fe';
 
 /** Every thread a reference can name, the newest first, kept current by the backend */
 const useItems = () => {

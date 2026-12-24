@@ -5,7 +5,7 @@
 import { appState } from '@apackdev/host/app-state';
 import { HOST } from '@apackdev/host/bus';
 import { transact, untypedQuery, untypedWrite } from '@apackdev/sdk/ears';
-import { getAppVersion } from '@apackdev/sdk/env';
+import { getAppVersion } from '@apackdev/sdk/utils';
 import type { EARS } from '@elmdb/ears';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { startApp, type App } from '../../src/runtime/index.ts';

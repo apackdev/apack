@@ -1,5 +1,5 @@
 // The line a message folds up to once the user has answered it.
-import { blockRegistry } from '@apackdev/sdk/blocks';
+import { blockRegistry } from '@apackdev/sdk';
 import type { Message } from '../../entities.ts';
 import { shortened } from '../../one-line.ts';
 import type { BlockResponse } from '../types.ts';

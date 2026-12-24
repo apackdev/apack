@@ -4,7 +4,7 @@ import { defineAction, definePack, paramsSchema, text } from '@apackdev/sdk/defi
 import { describePack } from '@apackdev/sdk/framework';
 import { settles } from '@apackdev/sdk/testing';
 import { byRole, press, settle, unmountAll } from '@apackdev/sdk/testing/fe';
-import { registerPack, unregisterPack } from '@apackdev/testing/harness';
+import { registerPack, unregisterPack } from '@apackdev/tools/testing/harness';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ask } from '#generated/events.ts';
 import { scriptFile } from '#features/scripts/model/transfer.ts';

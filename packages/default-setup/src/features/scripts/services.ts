@@ -1,6 +1,6 @@
 // What scripts call as `services.data` and `services.scripts`.
 import type { IdOf } from '@apackdev/sdk/define';
-import { WRITE_HELPER_NAMES } from '@apackdev/sdk/database-console';
+import { WRITE_HELPER_NAMES } from '@apackdev/sdk/services';
 import { transact, untypedCreate, untypedQuery, untypedUpdate, untypedWrite } from '@apackdev/sdk/ears';
 import { untypedAsk } from '@apackdev/sdk/events';
 import { findScripts, servicesFor } from './find.ts';

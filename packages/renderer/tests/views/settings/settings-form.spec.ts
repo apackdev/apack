@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { defineComponent, h, shallowRef } from 'vue';
 import type { SettingsDefinition } from '@apackdev/sdk/framework';
-import type { SettingsSnapshot, SettingsTarget } from '@apackdev/sdk/types';
+import type { SettingsSnapshot, SettingsTarget } from '@apackdev/sdk';
 import { byRole, fakePrompts, fakeSettings, mount, settle, startFeTestRuntime, unmountAll } from '@apackdev/sdk/testing/fe';
 
 vi.mock('@/runtime/settings', () => ({ useWindowSettingsSnapshot: () => snapshot, settingsPort: { reset: () => settings.reset(target) } }));

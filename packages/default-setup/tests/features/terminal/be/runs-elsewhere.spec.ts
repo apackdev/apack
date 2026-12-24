@@ -7,7 +7,7 @@
 // rather than quietly becoming a shell here.
 import * as fs from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
-import { resetTestData, startApp, takeSystemErrors } from '@apackdev/testing/harness';
+import { resetTestData, startApp, takeSystemErrors } from '@apackdev/tools/testing/harness';
 import { recordingBroker } from './_support/recording-broker.ts';
 import { settingsOf } from '#generated/settings.ts';
 import { terminalCommands, terminalQueries } from '#features/terminal/be/repository/index.ts';
