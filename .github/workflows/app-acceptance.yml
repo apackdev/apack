@@ -105,7 +105,7 @@ jobs:
         if: ${{ !cancelled() && inputs.suite == 'all' && steps.preparation.outcome == 'success' }}
         run: >-
           node scripts/with-source.mjs node node_modules/vitest/vitest.mjs run
-          --project '@apackdev/host' packages/apack-host/tests/backup/import.spec.ts --maxWorkers=2
+          --project '@apackdev/host' packages/host/tests/backup/import.spec.ts --maxWorkers=2
       - name: Retain app evidence
         if: always()
         uses: actions/upload-artifact@v6

@@ -59,7 +59,7 @@
 <script setup lang="ts">
 import { FolderOpen, Plus, Trash2, X } from 'lucide-vue-next';
 import { confirm, notify, useAppSettings, useSavedSetting } from '@apackdev/sdk/fe';
-import type { AppProject } from '@apackdev/sdk/types';
+import type { AppProject } from '@apackdev/sdk';
 import { isEqual } from '@apackdev/sdk/utils/pure';
 import { useDebouncedSave } from '@apackdev/ui/composables/useDebounce';
 import Button from '@apackdev/ui/design/Button';

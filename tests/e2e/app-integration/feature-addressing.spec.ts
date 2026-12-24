@@ -2,7 +2,7 @@
 // Each case here is a path where a name has to become an address. Where one doesn't, the app goes on running with the
 // click or the setting silently lost, and nothing below the running app catches that: these are the tests.
 import type { Page } from '@playwright/test';
-import { test, expect } from '@apackdev/testing';
+import { test, expect } from '@apackdev/tools/testing';
 
 /** Records the event types a surface receives from here on */
 async function recordEvents(page: Page, surfaceId: string): Promise<() => Promise<string[]>> {

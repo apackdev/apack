@@ -7,7 +7,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { GitWatcherService } from '@apackdev/git';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
-import { resetTestData, startApp } from '@apackdev/testing/harness';
+import { resetTestData, startApp } from '@apackdev/tools/testing/harness';
 import { AppGitRepository } from '#features/sourceControl/be/app-git-repository.ts';
 import { holdRepository, repositoryOf, withRepository } from '#features/sourceControl/be/repositories.ts';
 

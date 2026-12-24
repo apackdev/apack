@@ -1,6 +1,6 @@
 /**
  * Reading a config's *code*, for the checks that ask whether it still delegates to a helper: a scaffolded config mentions the
- * helper in a comment that explains it. `@apackdev/cli`'s `src/build/config-text.ts` is the same reading, for the scaffolder
+ * helper in a comment that explains it. `@apackdev/tools`'s `src/build/config-text.ts` is the same reading, for the scaffolder
  * that reports a config it kept; this workspace doesn't depend on the CLI.
  */
 import ts from 'typescript';

@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { describe, expect, it, onTestFinished } from 'vitest';
-import { startApp, takeSystemErrors } from '@apackdev/testing/harness';
+import { startApp, takeSystemErrors } from '@apackdev/tools/testing/harness';
 import { testRootEvents } from '@apackdev/sdk/testing';
 import { sessionsOf, turnsOf } from '#features/agents/be/repository.ts';
 import { isHeld } from '#features/agents/be/turn.ts';

@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { getAppEnvironment } from '../../app-environment.ts';
-import type { AppProcessEnv } from '@apackdev/sdk/env';
+import type { AppProcessEnv } from '@apackdev/sdk/utils';
 
 // API Server Configuration
 export const API_CONFIG = {

@@ -45,7 +45,7 @@ const MANIFESTS = [...WORKSPACES.keys()].map((dir) => `packages/${dir}/package.j
 const PACK = 'default-setup';
 
 /** What Electron's main process starts from its place on disk, and imports nothing of */
-const STARTED_FROM_DISK = ['@app/server', '@app/renderer', '@apackdev/cli'];
+export const STARTED_FROM_DISK = ['@app/server', '@app/renderer', '@apackdev/tools'];
 
 /** The packages a workspace's manifest names, but for what it only starts. As it is published, less what only its specs import */
 export function namesOf(manifest: Manifest, published = false): string[] {
@@ -74,27 +74,23 @@ const BY_PATH: Record<string, readonly string[]> = {
   ...Object.fromEntries(
     APP_WORKSPACES.map((dir) => [
       dir,
-      [
-        'build/build-metadata.ts',
-        'types',
-        ...['package.json', 'src/build/bundled-packages.ts'].map((file) => `packages/apack-host/${file}`),
-      ],
+      ['build/build-metadata.ts', 'types', ...['package.json', 'src/build/bundled-packages.ts'].map((file) => `packages/host/${file}`)],
     ]),
   ),
   // The generated doors that the SDK's type tests are written over, which it holds to what the generator writes
-  'apack-pack-build': ['packages/apack-sdk/tests/generated/mini'],
+  'tools': ['packages/sdk/tests/generated/mini'],
   'internal-repo-checks': [
     'scripts',
     'build',
     'types',
     'eslint.config.ts',
     'playwright.config.ts',
-    'packages/apack-cli/src',
-    'packages/apack-cli/tsconfig.json',
-    'packages/apack-testing/dist',
+    'packages/tools/src',
+    'packages/tools/tsconfig.json',
+    'packages/tools/dist',
     // The theme that says which classes there are, for the lint rules in `scripts/lint`
-    'packages/apack-ui/src/tailwind-preset.ts',
-    'packages/apack-ui/tsconfig.json',
+    'packages/ui/src/tailwind-preset.ts',
+    'packages/ui/tsconfig.json',
   ],
 };
 
@@ -108,8 +104,8 @@ const around = (files: readonly string[]) =>
     });
 
 /**
- * What an import of a workspace reads: what its `exports` name, and how that is compiled. Of source beside its build a
- * pack takes the build, others the source. A bundle is no build of the source that is exported beside it: it is a package
+ * What an import of a workspace reads: what its `exports` name, and how that is compiled. Of source beside a build a
+ * pack takes the build. Others take the source, and with it a bundle, which is no build of that source: it is a package
  * (`dist/package`), with a manifest of its own
  */
 function exportedBy(dir: string, toPack: boolean): string[] {
@@ -117,14 +113,15 @@ function exportedBy(dir: string, toPack: boolean): string[] {
   // A path that a colon follows is the name of an export, and not where it is
   const named = [...JSON.stringify(exports ?? main ?? '').matchAll(/"\.\/([^"]+)"(?!:)/g)].map(([, file]) => file!);
   const compiledAs = ['package.json', 'tsconfig.json'].filter((name) => fs.existsSync(path.join(REPO_ROOT, 'packages', dir, name)));
-  if (named.some((file) => file.startsWith('dist/package/'))) named.push('dist/package/package.json');
   const files = [...compiledAs, ...named.filter((file) => !file.includes('/'))];
+  if (named.some((file) => file.startsWith('dist/package/'))) files.push('dist/package/package.json');
   const folders = Map.groupBy(
     named.filter((file) => file.includes('/')),
     (file) => file.split('/')[0]!,
   );
-  const isBuildOfSource = folders.has('src') && folders.get('dist')?.some((file) => !file.startsWith('dist/package/'));
-  if (isBuildOfSource) folders.delete(toPack ? 'src' : 'dist');
+  const built = folders.get('dist') ?? [];
+  if (toPack && built.length > 0) folders.delete('src');
+  else if (folders.has('src') && built.some((file) => !file.startsWith('dist/package/'))) folders.delete('dist');
   return [...files, ...[...folders.values()].map(around)].map((name) => `packages/${dir}/${name}`);
 }
 
@@ -183,11 +180,11 @@ const cores = os.availableParallelism();
 const SUITE_SETUP = [
   'scripts/with-source.mjs',
   'scripts/lib/host-suite.ts',
-  'packages/apack-host/src/build/node-options.js',
-  'packages/apack-testing/src',
-  'packages/apack-testing/tsconfig.json',
-  'packages/apack-sdk/src/progress.ts',
-  'packages/apack-sdk/tsconfig.json',
+  'packages/host/src/build/node-options.js',
+  'packages/tools/src/testing',
+  'packages/tools/tsconfig.json',
+  'packages/sdk/src/progress.ts',
+  'packages/sdk/tsconfig.json',
 ];
 
 /** All that a workspace's files may import by path */
@@ -215,15 +212,15 @@ const HOST_CONFIGURATIONS = [
 /** What a suite's specs read from disk besides what they import */
 const ALSO_READS: Record<string, readonly string[]> = {
   // An app started from source asks each package for its source, the kit too
-  'test:unit:server': [BUILT_PACK, `${PACK_DIR}/pack.ts`, 'packages/apack-ui/package.json'],
+  'test:unit:server': [BUILT_PACK, `${PACK_DIR}/pack.ts`, 'packages/ui/package.json'],
   // Every module of the kit is one that a pack's frontend can share with the window
-  'test:unit:apack-host': ['packages/apack-ui/package.json'],
+  'test:unit:host': ['packages/ui/package.json'],
   // What finds the packages to build, and the check of what the packaged app carries, which it starts
-  'test:unit:apack-cli': [...MANIFESTS, 'build/prod'],
+  'test:unit:tools': [...MANIFESTS, 'build/prod'],
   // A build asks which workspaces are packs, and the root of a checkout is told from a pack in it
-  'test:integration:apack-cli': [...MANIFESTS, 'tests/packs/external-pack/pack.ts'],
+  'test:integration:tools': [...MANIFESTS, 'tests/packs/external-pack/pack.ts'],
   // An archive is only made of a build that is current, so what it was built of is read too
-  'test:shipped:apack-cli': [PACK_DIR, BUILT_PACK],
+  'test:shipped:tools': [PACK_DIR, BUILT_PACK],
   // The window's dev server, with the frontends of the shipped pack and of one that is no workspace
   'test:integration:renderer': [PACK_DIR, GENERATED, 'tests/packs/external-pack', 'tests/packs/external-pack/src/__generated__'],
   // `npm run spec`, asked about files of this repository: it looks for the specs here that import one
@@ -233,8 +230,8 @@ const ALSO_READS: Record<string, readonly string[]> = {
     // What the linters hold the code to, with the stylesheets that say which colours there are
     'eslint.config.ts',
     '.oxlintrc.type-aware.json',
-    'packages/apack-ui/src/tokens.css',
-    'packages/apack-ui/src/components/tiptap/tiptap-theme.css',
+    'packages/ui/src/tokens.css',
+    'packages/ui/src/components/tiptap/tiptap-theme.css',
     'packages/renderer/src/style.css',
     // What the packaged app is made with
     'electron-builder.mjs',
@@ -349,7 +346,7 @@ const PACKAGE_BUILDERS = [
   ...['build-package.ts', 'build-ui-package.ts', 'bundle-package.ts', 'lib/published-imports.ts', 'lib/external-packages.mjs'].map(
     (file) => `scripts/${file}`,
   ),
-  ...['package.json', 'src/build', 'src/replace-dir.ts'].map((file) => `packages/apack-host/${file}`),
+  ...['package.json', 'src/build', 'src/replace-dir.ts'].map((file) => `packages/host/${file}`),
 ];
 
 /** The published packages, each built from its own source and that of those it is made with, so none waits for another */
@@ -402,8 +399,8 @@ const checks: Step[] = [
       'build',
       'types',
       ...LIBRARIES,
-      'packages/apack-cli/src',
-      'packages/apack-ui/scripts',
+      'packages/tools/src',
+      'packages/ui/scripts',
       ...HOST_CONFIGURATIONS,
       // What says that each of those is a module
       ...MANIFESTS,
@@ -420,7 +417,7 @@ const checks: Step[] = [
       'drive/look',
       'playwright.config.ts',
       ...LIBRARIES,
-      'packages/apack-host/tests',
+      'packages/host/tests',
       `${PACK_DIR}/tests/_support`,
     ],
     reads: isCompiled,

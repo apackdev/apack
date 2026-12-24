@@ -6,7 +6,7 @@ import * as path from 'node:path';
 import { system, type System } from '@apackdev/state';
 import { manualClock } from '@apackdev/state/testing';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
-import { resetTestData } from '@apackdev/testing/harness';
+import { resetTestData } from '@apackdev/tools/testing/harness';
 import browserState from '#features/browser/fe/state.ts';
 import { explorerState } from '#features/code/fe/features/explorer/state.ts';
 import codeState from '#features/code/fe/state.ts';

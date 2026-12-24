@@ -10,7 +10,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { NotebookText } from 'lucide-vue-next';
-import type { ArtifactItem } from '@apackdev/sdk/artifacts';
+import type { ArtifactItem } from '@apackdev/sdk';
 import type { PageId } from '#features/pages/entities.ts';
 import { titleOf } from '#features/pages/tree.ts';
 import { useFeature } from '#generated/fe.ts';

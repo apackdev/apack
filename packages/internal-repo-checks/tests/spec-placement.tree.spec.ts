@@ -22,23 +22,18 @@ describe('a workspace with source', () => {
     const withSource = population(
       'workspaces with source',
       [...WORKSPACES.keys()].filter((dir) => fs.existsSync(inPackages(dir, 'src'))),
-      { atLeast: 10 },
+      { atLeast: 7 },
     );
     const withSuite = new Set(SUITES.map(({ cwd }) => path.basename(cwd)));
     expect(withSource.filter((dir) => !withSuite.has(dir))).toEqual([]);
   });
 });
 
-/**
- * Directories of specs that are about another workspace's source, and why they are where they are. `_support` and any
- * other directory with an underscore holds what specs share
- */
-const ABOUT_ANOTHER: Record<string, string> = {
-  'apack-cli/harness': "@apackdev/testing's harness as a pack's tests get it, which the CLI's commands start",
-};
-
 describe('a directory of specs', () => {
-  /** Every directory under a workspace's `tests/` that a spec is in, as `<workspace>/<path under tests>` */
+  /**
+   * Every directory under a workspace's `tests/` that a spec is in, as `<workspace>/<path under tests>`. `_support` and
+   * any other with an underscore holds what specs share
+   */
   const directories = () => {
     const found = new Set<string>();
     for (const spec of specs()) {
@@ -56,12 +51,7 @@ describe('a directory of specs', () => {
   };
 
   it('is named after the source its specs are about', () => {
-    expect(directories().filter((directory) => !isOfSource(directory) && !(directory in ABOUT_ANOTHER))).toEqual([]);
-  });
-
-  it('is listed as about another workspace only while it is', () => {
-    const present = new Set(directories());
-    expect(Object.keys(ABOUT_ANOTHER).filter((directory) => !present.has(directory) || isOfSource(directory))).toEqual([]);
+    expect(directories().filter((directory) => !isOfSource(directory))).toEqual([]);
   });
 });
 

@@ -6,11 +6,11 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { promisify } from 'node:util';
 import type { Page } from '@playwright/test';
-import { test, expect, type AppDriver } from '@apackdev/testing';
+import { test, expect, type AppDriver } from '@apackdev/tools/testing';
 import { PAGES, rowOf } from '../pages-window.ts';
 import { LINKED_PAGES, linksOf } from './linked-pages.ts';
 
-const CLI = path.resolve(import.meta.dirname, '../../../packages/apack-cli/bin/apack.mjs');
+const CLI = path.resolve(import.meta.dirname, '../../../packages/tools/bin/apack.mjs');
 /** The page the shipped pack brings */
 const SHIPPED = 'Welcome to apack';
 

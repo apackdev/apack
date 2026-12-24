@@ -1,6 +1,6 @@
 // The threads that are open as tabs in a window: how a person arranges them, what the window keeps of that, and what
 // becomes of a tab whose thread changes elsewhere. What the strip itself does is the kit's
-// (`packages/apack-ui/tests/design/tab-strip.spec.ts`)
+// (`packages/ui/tests/design/tab-strip.spec.ts`)
 import { choose, drag, leaveNothing, menuOf, openThreads, stored, thread, writeIn } from '../../../_support/threads-window.ts';
 import { settles, takeSystemErrors } from '@apackdev/sdk/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';

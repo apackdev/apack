@@ -66,7 +66,7 @@ import { computed } from 'vue';
 import { ArrowLeft, FileText, FileX, SearchX } from 'lucide-vue-next';
 import { useHostState } from '@apackdev/host/fe';
 import { openHelp, openLink, useShell } from '@apackdev/sdk/fe';
-import { splitRef } from '@apackdev/sdk/ids';
+import { splitRef } from '@apackdev/sdk/define';
 import TiptapEditor from '@apackdev/ui/components/tiptap/TiptapEditor';
 import Button from '@apackdev/ui/design/Button';
 import EmptyState from '@apackdev/ui/design/EmptyState';

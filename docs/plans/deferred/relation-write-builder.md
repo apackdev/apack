@@ -75,7 +75,7 @@ it then refused. They differ on whether relations share the entity pipe or sit b
    - Remove `getRelation` and `removeRelation` from the engine, the SDK and the console, and `updateRelation` from the
      engine.
    - Migrate what uses them: the console's own list (`packages/default-setup/src/defs/database.ts`) and what a model is
-     told of it (`packages/apack-host/src/features/developer/be/write-code.ts`), where a removal becomes `destroy()`.
+     told of it (`packages/host/src/features/developer/be/write-code.ts`), where a removal becomes `destroy()`.
 4. **Record it.**
    - Engine specs for the builder.
    - The vocabulary spec over both builders.
@@ -90,7 +90,7 @@ steps now, without edges.
 
 **Risks:**
 - **The typed contract.** The conditional returns sit in change-controlled files, and
-  `packages/apack-sdk/TYPED-EARS.md` records a conditional type that compiled and broke editor completions. Its
+  `packages/sdk/TYPED-EARS.md` records a conditional type that compiled and broke editor completions. Its
   checklist and the facade completion spec have to pass, and `write(id).` must still complete entity members for a
   typed entity id.
 - **A cold chain.** The change is in the bottom layer.

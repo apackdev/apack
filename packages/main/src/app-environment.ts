@@ -1,7 +1,7 @@
 import { app } from 'electron';
 import * as path from 'node:path';
 import { readFileSync } from 'node:fs';
-import { _inferElectronAppEnv, resolveAppEnvironment, type AppEnvironment } from '@apackdev/sdk/env';
+import { _inferElectronAppEnv, resolveAppEnvironment, type AppEnvironment } from '@apackdev/sdk/utils';
 
 /** The app's environment and paths, plus the log directory only this process can resolve. */
 export interface MainAppEnvironment extends AppEnvironment {

@@ -1,5 +1,5 @@
 // What was said up to a message, copied to another thread, and what was said from a message on, taken back.
-import { RepositoryError, RepositoryErrorCode } from '@apackdev/sdk/repositories';
+import { RepositoryError, RepositoryErrorCode } from '@apackdev/sdk/services';
 import type { IdOf } from '@apackdev/sdk/define';
 import { query, write } from '#generated/ears.ts';
 import { blocksForCopy, discardBlocks } from './blocks.ts';

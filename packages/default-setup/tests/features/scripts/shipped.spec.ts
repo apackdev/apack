@@ -1,5 +1,5 @@
 // The actions that this pack ships, each run from its text as the app runs it.
-import { mockInference, startApp } from '@apackdev/testing/harness';
+import { mockInference, startApp } from '@apackdev/tools/testing/harness';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { pagesService } from '#features/pages/service.ts';
 import { scripts } from '#features/scripts/services.ts';

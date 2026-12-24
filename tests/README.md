@@ -16,7 +16,7 @@ repository tooling checks belong in `packages/internal-repo-checks/tests/`. Neit
 assert state. One-off driving belongs in `drive/`, outside test discovery.
 
 Keep helpers with their suite unless there is a real second consumer; reusable testing APIs stay in
-`@apackdev/testing`.
+`@apackdev/tools/testing`.
 
 The smoke, E2E and acceptance steps run through the chain. Run one affected spec during development and the
 required chain at a stable checkpoint; see [repository validation](../CLAUDE.md#what-to-run-after-a-change).

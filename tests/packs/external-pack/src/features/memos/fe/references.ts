@@ -1,5 +1,5 @@
 import { computed } from 'vue';
-import type { ReferenceItem } from '@apackdev/sdk/fe/references';
+import type { ReferenceItem } from '@apackdev/sdk/fe';
 import { useFeature } from '#generated/fe.ts';
 
 const useItems = () => {

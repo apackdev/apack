@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { computed, effectScope, ref } from 'vue';
 import { state, system, type System } from '@apackdev/state';
 import type { Surface } from '@apackdev/sdk/fe';
-import type { FeatureRef } from '@apackdev/sdk/ids';
+import type { FeatureRef } from '@apackdev/sdk/define';
 
 const mockApp = vi.hoisted(() => ({
   system: undefined as unknown as System,

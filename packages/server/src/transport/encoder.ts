@@ -5,7 +5,7 @@
 // values and BigInts without extra allocations. Only when that throws does `withoutCycles` walk the structure
 // to cut genuine reference loops to `"[circular]"` (preserving shared non-cyclic sibling references).
 import type { Codec, Message as LinkMessage } from '@apackdev/link';
-import { createLogger } from '@apackdev/sdk/logger';
+import { createLogger } from '@apackdev/sdk/events';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 
 const logger = createLogger('app-events');

@@ -1,8 +1,8 @@
 // What the pack's backend reads of the registered packs stays there when the harness also binds a frontend host.
 import { state } from '@apackdev/state';
 import { expect, it } from 'vitest';
-import { startShell } from '@apackdev/testing/harness';
-import { getDesignated, hasDesignation } from '@apackdev/sdk/designations';
+import { startShell } from '@apackdev/tools/testing/harness';
+import { getDesignated, hasDesignation } from '@apackdev/sdk';
 import { getShippedFlows, getShippedScripts } from '@apackdev/sdk/framework';
 
 it("keeps the backend's roles, scripts and flows while a shell is running", async () => {

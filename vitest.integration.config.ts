@@ -1,5 +1,5 @@
 // The specs of every workspace that start a build, an install or another process, as one vitest. Those of the CLI that
-// read the pack the app ships are a suite apart (`packages/apack-cli/vitest.shipped.config.ts`)
+// read the pack the app ships are a suite apart (`packages/tools/vitest.shipped.config.ts`)
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({

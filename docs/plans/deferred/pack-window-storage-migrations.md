@@ -16,7 +16,7 @@ handle.
 `localStorage`/`sessionStorage` in pack source, so the prefix cannot be bypassed.
 
 What moves window storage forward today is host-only: `runWindowStorageMigrations`
-(`packages/apack-host/src/fe/window-storage/`), one versioned file per app release, run by
+(`packages/host/src/fe/window-storage/`), one versioned file per app release, run by
 `packages/renderer/src/main.ts` before the shell and recorded under `apack-window-storage-version`. A pack cannot
 contribute to it.
 

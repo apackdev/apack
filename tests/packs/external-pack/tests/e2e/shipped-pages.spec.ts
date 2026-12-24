@@ -1,6 +1,6 @@
 // The pages this pack ships (`documents` in its `pack.ts`), in the app: they stand in the tree of Pages as their folders do,
 // and one that is a slash command is offered in the chat.
-import { test, expect } from '@apackdev/testing';
+import { test, expect } from '@apackdev/tools/testing';
 
 test("this pack's pages are among the user's, and its slash command in the chat", async ({ app, appPage }) => {
   await app.navigate('default-setup/pages');

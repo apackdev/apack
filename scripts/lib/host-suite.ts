@@ -5,7 +5,7 @@ import * as path from 'node:path';
 import { defaultServerConditions } from 'vite';
 import { mergeConfig, type ViteUserConfig } from 'vitest/config';
 
-const TESTING = path.join(import.meta.dirname, '../../packages/apack-testing/src');
+const TESTING = path.join(import.meta.dirname, '../../packages/tools/src/testing');
 /** Vitest's own, which are Vite's for a server without `module`, and the source of a workspace before its build */
 const conditions = ['@apackdev/source', ...defaultServerConditions.filter((condition) => condition !== 'module')];
 

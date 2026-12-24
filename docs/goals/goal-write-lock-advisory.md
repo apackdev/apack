@@ -13,7 +13,7 @@
 # Goal: a lock the kernel releases, and liveness questions asked of the thing itself
 
 Implement docs/goals/goal-write-lock-advisory.md.
-Before Phase 2, confirm the base: `findRunningApp` (`packages/apack-host/src/database/running.ts`) asks
+Before Phase 2, confirm the base: `findRunningApp` (`packages/host/src/database/running.ts`) asks
 `readApiRuntimeFile` (`src/transport/tool-socket.ts`) whether an app's API runs, `devServerUrl`
 (`src/packs/dev-server.ts`) asks `recordIsStale` whether a dev server does, and both answer by a pid. If they
 don't, stop and say so: the question has been answered since.
@@ -47,7 +47,7 @@ Never:
   APACK_USER_DATA_DIR.
 - run bare tsc on packages/preload, `npm install` in the example pack, or edit version/release
   metadata.
-- change the typed EARS types' behaviour (packages/apack-sdk/TYPED-EARS.md) to make a call site compile.
+- change the typed EARS types' behaviour (packages/sdk/TYPED-EARS.md) to make a call site compile.
 - add backward-compat shims or loosen a failing assertion instead of investigating.
 - use `proper-lockfile` or any heartbeat-based lock. Its heartbeat lapses under the synchronous LMDB
   work the lock protects, producing the exact double-writer it prevents (Decision 5).
@@ -65,7 +65,7 @@ Background, Decisions and Spike results say what was there on 2026-09-20. Three 
   that, as was expected here: every command of `apack db` that changes rows still takes it, unless it is told
   `--allow-running-app`, and so do `apack db backup` and each command that changes the installed packs.
 - **An app's API has no port.** It publishes `api-runtime.json`, and `readApiEndpoint` is `readApiRuntimeFile`
-  (`packages/apack-host/src/transport/tool-socket.ts`). A development or test app, or one started with
+  (`packages/host/src/transport/tool-socket.ts`). A development or test app, or one started with
   `APACK_TOOL_SOCKET=1`, puts the address and the token of its private socket in it. A production app puts its pid
   in it and nothing else, so there is nothing of it to ask.
 - **A command for a running app already asks the socket.** `apack db exec` and `apack pack dev` sign in to it, and a
@@ -111,8 +111,8 @@ What is left is `SIGKILL` and power loss, and the recovery is one `rm` behind an
 file. That is the whole of what an advisory lock buys here.
 
 **Where a native module would land.** `holdDatabaseWriteLock` is called from
-`apack-cli/src/commands/db/target.ts:90` — the **published** CLI. A native dependency in this path
-becomes a dependency of every pack author's `npm i @apackdev/cli`, on every platform they use, not just the
+`packages/tools/src/commands/db/target.ts:90` — the **published** CLI. A native dependency in this path
+becomes a dependency of every pack author's `npm i @apackdev/tools`, on every platform they use, not just the
 `mac-arm64` the app ships as.
 
 **The ABI constraint.** The packaged app is Electron. `@napi-rs/keyring` works there because N-API is
@@ -123,7 +123,7 @@ ABI-stable across Node and Electron. A `node-gyp`/NAN module (`fs-ext` and its r
 dev-server marker both exist so a caller can decide whether to talk to an endpoint. Asking the endpoint is
 both exact and cheaper than inferring it from a pid and an mtime — and it catches a process that is alive
 but no longer serving, which no pid check can. The pack watcher already works this way: `findAppApi` reads the port and lets the request fail
-(`apack-cli/src/app/app-api.ts`).
+(`packages/tools/src/app/app-api.ts`).
 
 ## Decisions
 
@@ -200,7 +200,7 @@ What was measured, not assumed:
 - **No musl prebuild, and no build fallback.** `prebuilds/` has `linux-x64` and `linux-arm64`, both glibc;
   there is no `linuxmusl-*`, and the package has no install script to fall back to. On Alpine,
   `require-addon` finds no binary and throws at require time. `holdDatabaseWriteLock` is called from
-  `apack-cli/src/commands/db/target.ts`, so this is a hard failure in the **published** CLI, on a
+  `packages/tools/src/commands/db/target.ts`, so this is a hard failure in the **published** CLI, on a
   platform Docker users reach by default — not a degradation. 32-bit Linux ARM is missing for the same
   reason.
 - **Advisory on POSIX, mandatory on Windows.** `LockFileEx` is enforced by the OS, so a held range can
@@ -374,5 +374,5 @@ build — that last one would remove the only objection that isn't about size.
   takeable because the kernel says so, not because a pid is gone.
 - The lock must work between a **Node** process (`apack db`) and an **Electron** process (the app's API
   boot). Same file, two runtimes: this is the case to test first in the spike.
-- `@apackdev/testing`'s harness and the CLI bundle both inline host; a native dependency must not break
+- `@apackdev/tools/testing`'s harness and the CLI bundle both inline host; a native dependency must not break
   either build (`npm run packages:build`).

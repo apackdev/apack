@@ -4,7 +4,7 @@ import path from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
 import { hash } from 'node:crypto';
 import { readBuildManifest, resolveBuildIdentity } from '../../build/build-metadata.ts';
-import { resolveAppEnvironment } from '../../packages/apack-sdk/src/env/index.ts';
+import { resolveAppEnvironment } from '../../packages/sdk/src/env/index.ts';
 
 export const REPO_ROOT = path.resolve(import.meta.dirname, '../..');
 export type Channel = 'production' | 'beta' | 'preview';

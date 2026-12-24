@@ -1,6 +1,6 @@
 // Threads made of the sessions an agent has, which each then goes on with.
 import * as path from 'node:path';
-import { createLogger } from '@apackdev/sdk/logger';
+import { createLogger } from '@apackdev/sdk/events';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { transact } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';

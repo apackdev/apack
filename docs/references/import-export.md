@@ -2,7 +2,7 @@
 
 What a person takes out of the app as files and brings in, and how what a pack ships reaches the app. The files here are
 in `packages/default-setup/src/features/` unless a path says otherwise. A backup of everything is another thing:
-[the host's guide](../../packages/apack-host/CLAUDE.md).
+[the host's guide](../../packages/host/CLAUDE.md).
 
 ## Pages
 
@@ -58,12 +58,12 @@ keeps a hash of what it wrote last. A page that still has it is updated, and goe
 other is the person's. One they deleted stays deleted, and can be asked back.
 
 **Rows of a pack's own kinds** (`content` in `pack.ts`) are compiled into the pack and applied as it starts
-(`applyPacks`, `packages/apack-host/src/packs/runtime/apply.ts`). The shipped pack has none.
+(`applyPacks`, `packages/host/src/packs/runtime/apply.ts`). The shipped pack has none.
 
 - One hash over the files' names and bytes says whether anything changed; if nothing did, nothing is written. File times
   are not in it, since an install replaces every file.
 - What was written is recorded for each row, a hash for each field (`appliedContent`,
-  `packages/apack-host/src/app-state/applied-content.ts`). That record tells a row the person deleted, which stays
+  `packages/host/src/app-state/applied-content.ts`). That record tells a row the person deleted, which stays
   deleted, from one that never was, and a field they changed from one the pack did.
 - **A row of which they changed any field is theirs from then on, the whole of it**, whether the pack ships another
   version of it or none any more. With `onUserEdit: 'offer'` in `pack.ts` they are told so: the page Packs of Settings

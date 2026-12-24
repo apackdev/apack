@@ -1,11 +1,11 @@
 // The settings of this window, over its connection: held as the backend has them, for the SDK's composables and the
 // host's own forms, and changed by asking for it. What the held settings do with them is the host's
-// (`apack-host/tests/fe/window-settings.spec.ts`).
+// (`packages/host/tests/fe/window-settings.spec.ts`).
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { effectScope, type EffectScope } from 'vue';
 import { useAppSettings } from '@apackdev/sdk/fe';
 import { startFeTestRuntime } from '@apackdev/sdk/testing/fe';
-import type { SettingsSnapshot } from '@apackdev/sdk/types';
+import type { SettingsSnapshot } from '@apackdev/sdk';
 import { settingsPort, useHasSettings, useSettingsRecovery, useWindowSettingsSnapshot, windowSettings } from '@/runtime/settings';
 import { arrived, mainProcess } from '../transport/main-process.ts';
 

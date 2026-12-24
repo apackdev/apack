@@ -1,6 +1,6 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { test, expect } from '@apackdev/testing';
+import { test, expect } from '@apackdev/tools/testing';
 
 test('app launches without crashing', async ({ electronApp, appPage }) => {
   const window = await electronApp.browserWindow(appPage);

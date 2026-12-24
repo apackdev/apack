@@ -1,6 +1,6 @@
 // The memos system under the app's bus: its startup data on connect, and a memo added from the client
 import { describe, expect, it } from 'vitest';
-import { importContent, startApp } from '@apackdev/testing/harness';
+import { importContent, startApp } from '@apackdev/tools/testing/harness';
 import { memoQueries } from '../../../../src/features/memos/be/repository.ts';
 import { query } from '#generated/ears.ts';
 

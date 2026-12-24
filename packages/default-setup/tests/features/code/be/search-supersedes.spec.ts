@@ -1,6 +1,6 @@
 // A search runs for as long as whoever asked for it waits: stopping the ask stops the search, and what the search
 // finds on the way reaches its asker and nobody else.
-import { startApp } from '@apackdev/testing/harness';
+import { startApp } from '@apackdev/tools/testing/harness';
 import * as fileSearch from '#features/code/be/file-search.ts';
 import type { SearchResult } from '#features/code/be/types.ts';
 

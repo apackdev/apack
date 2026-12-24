@@ -1,5 +1,5 @@
 // The feature as its page uses it: asked by name, and followed as it changes. Nothing is built for it.
-import { startApp } from '@apackdev/testing/harness';
+import { startApp } from '@apackdev/tools/testing/harness';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { ask } from '#generated/events.ts';
 import { settingsOf } from '#generated/settings.ts';

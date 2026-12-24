@@ -1,7 +1,7 @@
 // What there is to build a flow from, as the editor is handed it: what the packs offer and what the user made. The words a
 // flow is shown with come from here too, since a step only holds ids.
 import type { FlowStep, FlowTrigger, PackStep, ParamSchema, ParamsSchema } from '@apackdev/sdk/define';
-import type { ModelId } from '@apackdev/sdk/models';
+import type { ModelId } from '@apackdev/sdk/utils/pure';
 import type { FlowRunNode } from '@apackdev/sdk/services';
 import { NO_PARAMS } from '#features/scripts/model/params.ts';
 import { scheduleInWords, type ScheduledEvent } from './schedule.ts';

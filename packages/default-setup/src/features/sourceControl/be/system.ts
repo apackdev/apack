@@ -5,7 +5,7 @@ import { given, type Read } from '@apackdev/state';
 import { changedAnything, type RepositoryChange } from '@apackdev/git';
 import type { IncomingOnlyEventsOf } from '@apackdev/sdk/events';
 import type { HostLifecycleEvents } from '@apackdev/sdk/framework';
-import { setDebugEnabled } from '@apackdev/sdk/logger';
+import { setDebugEnabled } from '@apackdev/sdk/events';
 import { checkOpenFiles } from '#features/code/be/open-files.ts';
 import { settingsOf } from '#generated/settings.ts';
 import { state } from '#generated/state.ts';

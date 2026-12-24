@@ -1,6 +1,6 @@
 // What the terminals write of themselves, which has to survive the window that asked for it going away.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { resetTestData } from '@apackdev/testing/harness';
+import { resetTestData } from '@apackdev/tools/testing/harness';
 import { terminalSystem } from '#features/terminal/be/system.ts';
 import { terminalCommands, terminalQueries } from '#features/terminal/be/repository/index.ts';
 import { settingsOf } from '#generated/settings.ts';

@@ -3,7 +3,7 @@ import { choose, openPage, write } from '../../_support/flows-window.ts';
 import { defineFeature, definePack, object, type FlowDocument, type FlowStep } from '@apackdev/sdk/define';
 import { settles } from '@apackdev/sdk/testing';
 import { byRole, press, settle, unmountAll } from '@apackdev/sdk/testing/fe';
-import { registerPack, unregisterPack } from '@apackdev/testing/harness';
+import { registerPack, unregisterPack } from '@apackdev/tools/testing/harness';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flowFile } from '#features/flows/model/transfer.ts';
 import { all, byId } from '#features/flows/views.ts';

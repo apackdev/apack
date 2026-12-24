@@ -4,7 +4,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { testPack } from '@apackdev/host/testing';
 import { boundEars } from '@apackdev/sdk/ears';
-import { getAppVersion } from '@apackdev/sdk/env';
+import { getAppVersion } from '@apackdev/sdk/utils';
 import { untypedTell } from '@apackdev/sdk/events';
 import { boundHost } from '@apackdev/sdk/runtime/internals';
 import { createActionEmitter } from '@apackdev/sdk/services';

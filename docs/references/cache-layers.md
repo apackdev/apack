@@ -7,7 +7,7 @@ time, and those of ours are written only once the work has succeeded.
 |---|---|---|---|
 | A check that passed | `apack-chain/passes/` in the git directory all worktrees share | the check, in every worktree | what [`steps.ts`](../../scripts/lib/steps.ts) says it reads, its command, Node, and the variables that say which app is built |
 | A build of the chain, each published package's included | `node_modules/.cache/apack-chain/last/` | the build, in this checkout, while its output is there unchanged | the same |
-| A pack's `dist` | `dist/build-receipt.json` | `apack pack build` | the pack's files, the packages it is built with, and the options ([`pack-receipt.ts`](../../packages/apack-host/src/build/pack-receipt.ts)) |
+| A pack's `dist` | `dist/build-receipt.json` | `apack pack build` | the pack's files, the packages it is built with, and the options ([`pack-receipt.ts`](../../packages/host/src/build/pack-receipt.ts)) |
 | A pack's generated modules | `<pack>/.apack/codegen.json` | generating them | the pack's code and JSON, those packages, and the bytes it wrote |
 | Types and lint | `node_modules/.cache/tsbuildinfo/`, `eslint/` | files that didn't change | what `tsc` and eslint keep themselves |
 
