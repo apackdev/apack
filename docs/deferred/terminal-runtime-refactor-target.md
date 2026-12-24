@@ -18,8 +18,8 @@ Its three halves are owned separately now:
 
   Two things it can stand on have come since. A program can [say what it is
   doing](../archive/goals/goal-terminal-program-status.md) with a sequence of its own, which Claude Code and Codex
-  send, so an agent that reports needs no rule for its screen. And [one list of what waits for the
-  person](../goals/goal-needs-you.md) is in work, which is where such an agent would be shown. What reading a hidden
+  send, so an agent that reports needs no rule for its screen. And the app has [one list of what needs the
+  person](../archive/goals/goal-needs-you.md), which is where such an agent would be shown. What reading a hidden
   screen needs is there only in the broker: it answers `screen`, `search` and `wait`, and the host's client asks for
   none of them, since nothing called them. A `wait` also needs a name for the call in the protocol first, or two of
   them on one session can take each other's answer.
