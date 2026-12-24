@@ -1,10 +1,8 @@
 #!/usr/bin/env node
 // `npm run chain`: runs the builds and checks in `lib/steps.ts`, each only when something it reads has changed. How a
 // step is known to have passed is in `lib/runner.ts`.
-import * as path from 'node:path';
 import { parseArgs } from 'node:util';
-import { holdExclusiveLockWaiting } from '@apackdev/host/exclusive-lock';
-import { allPassed, HERE, openRunner, Refusal, runCommand, runSteps } from './lib/run-steps.ts';
+import { allPassed, holdCheckout, openRunner, Refusal, runCommand, runSteps } from './lib/run-steps.ts';
 import { needsOf, withNeeds, type Runner, type Step } from './lib/runner.ts';
 import { STEPS, stepsNamed } from './lib/steps.ts';
 
@@ -70,14 +68,7 @@ await runCommand(async () => {
     console.log(plan(openRunner(STEPS), withNeeds(steps, STEPS), all));
     return 0;
   }
-  // One at a time in a checkout: two would build into the same directories
-  using _lock = await holdExclusiveLockWaiting({
-    file: path.join(HERE, 'chain.lock'),
-    what: ['npm run chain', ...process.argv.slice(2)].join(' '),
-    wait: true,
-    onWait: (holder) => console.log(`Waiting for ${holder}, which is at work in this checkout`),
-    refuse: (holder) => new Refusal(`${holder} holds this checkout and has stopped working`),
-  });
+  using _lock = await holdCheckout(['npm run chain', ...process.argv.slice(2)].join(' '));
   const results = await runSteps(openRunner(STEPS), steps, { cores, force: all, keepGoing, sealed });
   const notRun = withNeeds(steps, STEPS).filter((step) => !results.some((result) => result.step === step));
   if (notRun.length > 0) console.log(`Not run after that: ${notRun.map((step) => step.name).join(', ')}`);

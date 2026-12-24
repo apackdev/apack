@@ -49,13 +49,15 @@ export function findOpeners(): Opener[] {
     pressed.filter((element) => element.matches(OPENS) || nameOf(element).endsWith('…')),
   );
   // The second is reka-ui's own, which says nothing else of an element that has a context menu. A list with one for all its
-  // rows has it on a row: on the second, as the first is the head of a table, and what a tree keeps the others under
+  // rows has it on a row: on the second, as the first is the head of a table, and what a tree keeps the others under. In a
+  // tree the first that has no others under it may have another menu
   const HAS_MENU = '[data-context-menu], [data-state="closed"][style*="pointer-events: auto"]:not([aria-haspopup])';
   find(
     'right-click',
-    [...document.querySelectorAll(HAS_MENU)].map((element) => {
-      const [first, second = first] = element.querySelectorAll('[role="row"], [role="treeitem"]');
-      return second ?? element;
+    [...document.querySelectorAll(HAS_MENU)].flatMap((element) => {
+      const [first, second = first] = element.querySelectorAll('tr, [role="row"], [role="treeitem"]');
+      const leaf = element.querySelector('[role="treeitem"]:not([aria-expanded])');
+      return second ? [second, ...(leaf ? [leaf] : [])] : [element];
     }),
   );
   return openers;

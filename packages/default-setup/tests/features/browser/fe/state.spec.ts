@@ -38,11 +38,9 @@ afterEach(() => vi.unstubAllGlobals());
 async function openWindow(of: BrowserWindow = 'main', before?: Parameters<typeof fakePages>[0]) {
   const pages = fakePages(before);
   vi.stubGlobal('electronAPI', { browser: pages.bridge, shell: { openExternal: async (url: string) => void external.push(url) } });
-  const shell = await startShell({ surfaces: { other: { state: otherSurface }, browser: { state: browserState } } });
+  const shell = await startShell({ surfaces: { other: { state: otherSurface }, browser: { state: browserState } }, isMain: of === 'main' });
   const send = (event: Parameters<typeof shell.sendToSurface>[1]) => shell.sendToSurface('browser', event);
   const read = () => shell.readSurface<ShapeOf<typeof browserState>['data']>('browser').data;
-  // The shell of a spec says it is a window of one surface
-  send({ type: 'SURFACE_STARTED', ownsAppLayout: of === 'main' });
   await settles(() => expect(read()).toMatchObject({ window: of, tabs: expect.anything(), downloads: expect.anything() }));
 
   return {

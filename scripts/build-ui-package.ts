@@ -5,9 +5,9 @@
 //   tsx ../../scripts/build-ui-package.ts .     (from packages/apack-ui)
 //
 // Separate from build-package.ts, which is plain tsc: the two share no steps beyond the shipped-imports
-// check. It lives here rather than in the package because it reads the repo's build rule
-// (@apackdev/host/build/packages-built), and a package's own scripts import no package above their layer.
-// The exports helpers stay with the package, since `npm run exports:update -w @apackdev/ui` runs them too.
+// check. It lives here rather than in the package because it takes `replaceDir` of @apackdev/host, and a package's own
+// scripts import no package above their layer. The exports helpers stay with the package, since
+// `npm run exports:update -w @apackdev/ui` runs them too.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
@@ -15,7 +15,6 @@ import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { BareImports, assertExportTargetsBuilt, isDeclaration, rewriteDeclarationExtensions, walk } from './lib/published-imports.ts';
 import { computeExports, pkgDir, publicStylesheets } from '../packages/apack-ui/scripts/exports.ts';
-import { runPackageBuild } from '@apackdev/host/build/packages-built';
 import { replaceDir } from '@apackdev/host/replace-dir';
 
 const outDir = path.join(pkgDir, 'dist');
@@ -69,5 +68,4 @@ async function main(): Promise<void> {
   console.log(`Built ${pkg.name}@${pkg.version} into ${path.relative(process.cwd(), outDir)}`);
 }
 
-// The build's own success stamp: written only if main() returns, and cleared before it touches dist
-await runPackageBuild('@apackdev/ui', main);
+await main();

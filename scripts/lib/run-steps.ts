@@ -1,15 +1,15 @@
 // A run of the runner over this checkout, as `npm run chain` and `npm run spec` both start one: where passes are
 // recorded, how many cores it may use, where its output goes, and what a person reads of a step that ended.
 import { execFileSync } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { REPO_ROOT } from '@apackdev/host/build/packages-built';
+import { PACKAGES_PREBUILT_ENV, REPO_ROOT } from '@apackdev/host/build/packages-built';
+import { holdExclusiveLockWaiting } from '@apackdev/host/exclusive-lock';
 import { lockIsHeld } from '@apackdev/host/process-liveness';
 import { exitOnEpipe } from './exit-on-epipe.ts';
-import { installRefusals } from './installed-dependencies.ts';
+import { installRefusals, linkedFiles, writtenAt } from './installed-dependencies.ts';
 import { Runner, type Result, type Step } from './runner.ts';
 
 /** How many runs' output is kept, and for how long a pass that no run has used */
@@ -17,7 +17,7 @@ const RUNS_KEPT = 5;
 const PASSES_KEPT_MS = 30 * 24 * 3_600_000;
 
 /** What this checkout keeps for itself */
-export const HERE = path.join(REPO_ROOT, 'node_modules/.cache/apack-chain');
+const HERE = path.join(REPO_ROOT, 'node_modules/.cache/apack-chain');
 const RUNS = path.join(HERE, 'runs');
 
 /** Something that keeps a command from running anything, which is no check's failure */
@@ -42,18 +42,25 @@ function sharedDirectory(): string {
 }
 
 /** What of the environment is for this runner or the watchdog, and decides no result */
-const NO_INPUT = ['APACK_CHAIN_STORE', 'APACK_WATCHDOG', 'APACK_CEILING'];
+const NO_INPUT = ['APACK_CHAIN_STORE', 'APACK_WATCHDOG', 'APACK_CEILING', PACKAGES_PREBUILT_ENV];
 
-/**
- * What a result depends on besides files: the variables that say which app is built or run. With a package linked from
- * another checkout (`npm run deps:local`) or a terminal broker of your own no earlier pass counts, since either can be
- * built again without any file here changing.
- */
+/** The variables that say which app is built or run, and how, which every step is given */
+const deciding = () =>
+  Object.keys(process.env)
+    .filter((name) => /^(APACK_|NODE_ENV$|NODE_OPTIONS$)/.test(name) && !NO_INPUT.includes(name))
+    .sort();
+
+/** Forgets those this process was started with, for steps that come out the same whoever asks for them */
+export const forgetCaller = (): void => deciding().forEach((name) => delete process.env[name]);
+
+/** What a result depends on besides the files here: those variables, and what was built in another checkout */
 function environment(): string {
-  const { overrides } = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8')) as { overrides?: object };
-  if (JSON.stringify(overrides ?? {}).includes('"file:') || process.env.APACK_TERMINAL_BINARY) return randomUUID();
-  const named = Object.entries(process.env).filter(([name]) => /^(APACK_|NODE_ENV$|NODE_OPTIONS$)/.test(name) && !NO_INPUT.includes(name));
-  return JSON.stringify(named.sort(([one], [other]) => (one < other ? -1 : 1)));
+  const { APACK_TERMINAL_BINARY: broker } = process.env;
+  return JSON.stringify([
+    ...deciding().map((name) => `${name}=${process.env[name]}`),
+    ...linkedFiles(REPO_ROOT),
+    ...(broker ? [writtenAt(broker)] : []),
+  ]);
 }
 
 /** A runner over `steps` in this checkout. Refuses an install that is not what the lockfile pins */
@@ -65,8 +72,20 @@ export function openRunner(steps: readonly Step[]): Runner {
     passes: path.join(sharedDirectory(), 'passes'),
     here: path.join(HERE, 'last'),
     environment: environment(),
+    // Those a step reads are built before it, and that it reads others is for `--sealed` to find
+    env: { [PACKAGES_PREBUILT_ENV]: '1' },
   });
 }
+
+/** Has this checkout to itself, once whoever has it is done: two runs would build into the same directories */
+export const holdCheckout = (what: string): Promise<Disposable> =>
+  holdExclusiveLockWaiting({
+    file: path.join(HERE, 'chain.lock'),
+    what,
+    wait: true,
+    onWait: (holder) => console.log(`Waiting for ${holder}, which is at work in this checkout`),
+    refuse: (holder) => new Refusal(`${holder} holds this checkout and has stopped working`),
+  });
 
 /** The pids of those that said here that they are at work, as `run` or as `alone`, and still are */
 function atWork(as: 'run' | 'alone'): number[] {

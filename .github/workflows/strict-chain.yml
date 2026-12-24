@@ -54,13 +54,13 @@ jobs:
         # (`node_modules/.package-lock.json`)
         run: npm ci
       - name: Builds
-        run: npm run chain -- --cores 2 --only 'packages:ensure,build:*,test:external-pack:contract' | tee "$RUNNER_TEMP/strict-chain.log"
-      # Everything git ignores but what is installed, and the records of the chain and of the packages' build. A tarball
+        run: npm run chain -- --cores 2 --only 'package:*,build:*,test:external-pack:contract' | tee "$RUNNER_TEMP/strict-chain.log"
+      # Everything git ignores but what is installed, and the chain's record of what it built. A tarball
       # keeps file modes and links; times need not survive, since whether a build is current is asked of contents alone
       - name: Package what was built
         run: |
           git ls-files --others --ignored --exclude-standard --directory | grep -v node_modules > "$RUNNER_TEMP/builds.list"
-          printf '%s\n' node_modules/.cache/apack-chain/last node_modules/.cache/apack-packages-build >> "$RUNNER_TEMP/builds.list"
+          echo node_modules/.cache/apack-chain/last >> "$RUNNER_TEMP/builds.list"
           tar -czf "$RUNNER_TEMP/builds.tgz" -T "$RUNNER_TEMP/builds.list"
       - name: Hand on what was built
         uses: actions/upload-artifact@v6

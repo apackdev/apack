@@ -143,12 +143,11 @@ describe('a tab', () => {
   it.each([
     ['the main window, and has used the key', true, ['Two'], 1],
     ['a popout, which draws no chat and closes by that key', false, ['Two One'], 0],
-  ])('that is up is closed by its own key in %s', async (_window, ownsAppLayout, left, used) => {
+  ])('that is up is closed by its own key in %s', async (_window, isMain, left, used) => {
     const [one] = [thread('One'), thread('Two')];
-    const { send } = await openThreads(ThreadTabs);
+    const { send } = await openThreads(ThreadTabs, {}, {}, isMain);
     await openEach(send, one);
     await shows(['Two One']);
-    send({ type: 'SURFACE_STARTED', ownsAppLayout });
     const closeTab = { key: 'w', modifiers: ['ctrl'] };
     send({ type: 'FEATURE_SETTINGS_UPDATED', settings: { chat: { modes: [], hotkeys: { closeTab } } } });
 

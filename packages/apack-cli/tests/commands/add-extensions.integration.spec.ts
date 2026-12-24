@@ -11,7 +11,7 @@ import { validatePack } from '../../src/commands/validate.ts';
 import { callCli } from '../_support/pack-builds.ts';
 import { runCommand } from '../_support/run-command.ts';
 
-packagesBuiltOrRefuse('npm run packages:ensure');
+await packagesBuiltOrRefuse();
 
 const FEATURE = 'src/features/demoPack';
 
@@ -55,9 +55,9 @@ async function add(root: string, ...args: string[]): Promise<void> {
 async function refused(root: string, ...args: string[]): Promise<string> {
   const written = () =>
     fs
-      .readdirSync(root, { recursive: true, withFileTypes: true })
-      .filter((entry) => entry.isFile() && /(?:src|tests|demo-pack|flow-pack)$|\/src\/(?!__generated__)/.test(entry.parentPath))
-      .map((entry) => [entry.name, fs.readFileSync(path.join(entry.parentPath, entry.name), 'utf8')]);
+      .globSync(['*', '{src,tests}/**'], { cwd: root })
+      .filter((file) => !file.startsWith('src/__generated__/') && fs.statSync(path.join(root, file)).isFile())
+      .map((file) => [file, fs.readFileSync(path.join(root, file), 'utf8')]);
   const before = written();
   const { code, output } = await callCli(root, 'add', args);
   expect(code).toBe(1);
