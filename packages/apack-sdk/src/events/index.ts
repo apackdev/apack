@@ -66,6 +66,9 @@ export const senderSuffix = ({ by }: Pick<Message, 'by'>): string => (by ? ` by 
 /** A system: its ref, or the role it plays (`{ role: 'agents' }`), found when the message is sent */
 export type SystemTarget = string | { role: string };
 
+/** The app's shell, which has a machine among those of the surfaces of its window */
+const SHELL = 'host/application';
+
 /** The role of the feature that runs the user's flows */
 const FLOWS_ROLE = 'flows';
 /** What the feature with that role is told when something happened that flows can start on */
@@ -109,7 +112,7 @@ export function createSends({ resolve = (name) => name, by }: SendBinding = {}) 
       _rootEvents().emitSurfaceSend(message(resolve(surface), event), client);
     },
 
-    /** To a surface in this window, through the shell, which waits for one whose pack is still loading. From a window */
+    /** To a surface in this window, through the shell, which waits for one whose pack is still loading, or to the shell. From a window */
     sendToSurface(surface: string, event: Message['event']): void {
       if (!_isFeHostBound() && _isBackendHostBound()) {
         throw new Error(
@@ -118,10 +121,9 @@ export function createSends({ resolve = (name) => name, by }: SendBinding = {}) 
       }
       const ref = resolve(surface);
       if (!splitRef(ref)) throw new Error(`"${ref}" doesn't name a surface: a surface is named "<packId>/<featureId>"`);
-      boundFeHost().stateSystem.send(
-        { ref: 'host/application' },
-        { type: 'SEND_TO_SURFACE', surface: ref, events: [event], ...(by && { by }) },
-      );
+      const { stateSystem } = boundFeHost();
+      if (ref === SHELL) stateSystem.send({ ref }, event);
+      else stateSystem.send({ ref: SHELL }, { type: 'SEND_TO_SURFACE', surface: ref, events: [event], ...(by && { by }) });
     },
 
     /** To a feature's system, which answers nothing. From the backend or a window */
