@@ -6,9 +6,9 @@ it. Nothing here is published or part of the app. It is a workspace because a sp
 ## What belongs here
 
 - A spec about one package is in that package, where a change to the package finds it.
-- A rule about imports goes in `scripts/check-import-specifiers.ts` (`npm run check:specifiers`), one about code or a
-  template is a lint rule of our own (`scripts/lint/`, with its spec in `tests/lint/`), and one about a word goes in
-  `scripts/check-words.ts`. Each of those answers with the file and the line.
+- A rule about code, an import or a template is a lint rule of our own (`scripts/lint/`, with its spec in `tests/lint/`), and
+  one about a word goes in `scripts/check-words.ts`. Each of those answers with the file and the line. Where code has a reason
+  to break one, it says so after the directive: `-- <reason>`.
 - A spec that asks something of the whole repository is a `*.tree.spec.ts`. These run in a step of their own,
   `check:tree`, after a change to any file but a document: with `npm run check`, `npm run typecheck` and the chain, and
   not with `npm run test:unit`.

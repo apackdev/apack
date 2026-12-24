@@ -300,7 +300,7 @@ describe("the packaged app's file list", () => {
   });
 
   it('ships no package source', () => {
-    expect(repoFiles('packages').filter((file) => /^packages\/[^/]+\/src\//.test(file) && ships(file))).toEqual([]);
+    expect(repoFiles((file) => /^packages\/[^/]+\/src\//.test(file)).filter(ships)).toEqual([]);
   });
 
   describe('over the built trees', () => {

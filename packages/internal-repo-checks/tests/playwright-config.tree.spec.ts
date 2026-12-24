@@ -37,7 +37,7 @@ const read = (file: string): string => fs.readFileSync(path.join(REPO_ROOT, file
  * A listed population is the failure this check is here to prevent: one more copy is a `cp` away, and a
  * hand-written list would not see it.
  */
-const playwrightConfigs = (): string[] => [...repoFiles('*playwright.config.ts')].sort();
+const playwrightConfigs = () => repoFiles((file) => file.endsWith('playwright.config.ts')).toSorted();
 
 const delegates = (file: string): boolean => HELPERS.some((helper) => callsHelper(read(file), helper));
 

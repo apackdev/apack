@@ -14,6 +14,7 @@ import { services } from '@apackdev/sdk/services';
 const activeFlowIds = (app: TestApp) => Object.keys((app.system('brain').read().data as { flows?: Record<string, unknown> }).flows ?? {});
 
 const EVERY_SECOND = '* * * * * *';
+// oxlint-disable-next-line apack/test-waits -- that a schedule does not tick can only be waited for
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 describe('a real schedule', () => {

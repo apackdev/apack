@@ -26,7 +26,7 @@ build/prod/logs/
 .temp/
 
 # A config a bundler compiled to load it (`bundle-require`, through tsup), written beside the config for the
-# length of a build. Ignored so a repo-wide walk that honours this file cannot enumerate one and then find it
-# gone, as a lint of `.` beside a build would.
+# length of a build. Ignored so a walk over the repository that honours this file (oxlint's) cannot list one and then
+# find it gone.
 *.bundled_*.mjs
 *.bundled_*.cjs

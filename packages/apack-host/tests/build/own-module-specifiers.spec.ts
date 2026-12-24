@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { namedFileFor, ownModuleProblems } from '../../src/build/own-module-specifiers.ts';
+import { ownModuleFindings } from '../../src/build/own-module-specifiers.ts';
 
 let packDir: string;
 
@@ -22,137 +22,111 @@ const write = (rel: string, contents = 'export const x = 1') => {
 const pack = (imports: unknown = { '#generated/*': './src/__generated__/*' }) =>
   write('package.json', JSON.stringify({ name: 'p', type: 'module', imports }));
 
-/** One specifier, as a caller's reader would hand it over: from `src/f.ts`, line 1 */
-const problems = (specifier: string, file = 'src/f.ts', line = 1) => ownModuleProblems(packDir, [{ file, line, specifier }]);
+/** What a specifier of `file` should say, if it names no file */
+const named = (specifier: string, file = 'src/f.ts') => ownModuleFindings(packDir, [{ file, specifier }]).map((found) => found.named);
 
-/**
- * A pack names its own modules two ways, and the rule is the same rule, so every case runs twice. A third form
- * is either in this table or visibly missing from it.
- */
+/** The two ways a pack names its own modules, which every case is asked in */
 const FORMS = [
-  { form: 'a # subpath import', target: 'src/__generated__', named: (name: string) => `#generated/${name}` },
-  { form: 'a relative path', target: 'src/__generated__', named: (name: string) => `./__generated__/${name}` },
+  { form: 'a # subpath import', of: (name: string) => `#generated/${name}` },
+  { form: 'a relative path', of: (name: string) => `./__generated__/${name}` },
 ] as const;
 
-describe.each(FORMS)('ownModuleProblems, over $form', ({ named }) => {
+describe.each(FORMS)('$form', ({ of }) => {
   it('names the file an extensionless specifier should have named', () => {
     pack();
     write('src/__generated__/events.ts');
-    expect(problems(named('events'))).toEqual([`src/f.ts:1: '${named('events')}' names no file — write '${named('events.ts')}'`]);
+    expect(named(of('events'))).toEqual([of('events.ts')]);
   });
 
   it('names the source behind an emitted extension, which a pack never produces', () => {
     pack();
     write('src/__generated__/events.ts');
-    expect(problems(named('events.js'))).toEqual([`src/f.ts:1: '${named('events.js')}' names no file — write '${named('events.ts')}'`]);
+    expect(named(of('events.js'))).toEqual([of('events.ts')]);
   });
 
   it('says nothing about a specifier that names its file', () => {
     pack();
     write('src/__generated__/events.ts');
-    expect(problems(named('events.ts'))).toEqual([]);
+    expect(named(of('events.ts'))).toEqual([]);
   });
 
   it('names a directory by its index file', () => {
     pack();
     write('src/__generated__/repository/index.ts');
-    expect(problems(named('repository'))).toEqual([
-      `src/f.ts:1: '${named('repository')}' names no file — write '${named('repository/index.ts')}'`,
-    ]);
+    expect(named(of('repository'))).toEqual([of('repository/index.ts')]);
   });
 
-  /**
-   * Vite's default extensions leave `.vue` out, so an extensionless SFC import resolved nowhere — the one
-   * form that was broken before this rule as well as after it, and the one most worth naming.
-   */
-  it('names an SFC target', () => {
+  it('names a component, which no tool looks for by itself', () => {
     pack();
     write('src/__generated__/view.vue', '<template><div /></template>');
-    expect(problems(named('view'))).toEqual([`src/f.ts:1: '${named('view')}' names no file — write '${named('view.vue')}'`]);
+    expect(named(of('view'))).toEqual([of('view.vue')]);
   });
 
-  // One list for the file and the index attempt: the two in the resolver this replaced had drifted, the
-  // first having .mts and .mjs and neither of their CJS counterparts, the second only ever trying index.ts
   it.each(['.ts', '.tsx', '.mts', '.cts', '.js', '.mjs', '.cjs'])('names a %s file, and an index of one', (ext) => {
     pack();
     write(`src/__generated__/a${ext}`);
     write(`src/__generated__/d/index${ext}`);
-    expect([...problems(named('a')), ...problems(named('d'), 'src/f.ts', 2)]).toEqual([
-      `src/f.ts:1: '${named('a')}' names no file — write '${named(`a${ext}`)}'`,
-      `src/f.ts:2: '${named('d')}' names no file — write '${named(`d/index${ext}`)}'`,
-    ]);
+    expect([...named(of('a')), ...named(of('d'))]).toEqual([of(`a${ext}`), of(`d/index${ext}`)]);
   });
 
   it('leaves alone a .js specifier that does name a .js file', () => {
     pack();
     write('src/__generated__/flow-helpers.js');
-    expect(problems(named('flow-helpers.js'))).toEqual([]);
+    expect(named(of('flow-helpers.js'))).toEqual([]);
   });
 
   it('leaves alone a name pointing at no file, which the bundler reports with more context', () => {
     pack();
-    expect(problems(named('nothing-here'))).toEqual([]);
-  });
-
-  it('resolves a relative specifier against the file that wrote it, not the pack root', () => {
-    pack();
-    write('src/features/a/be/contract.ts');
-    write('src/features/a/be/types.ts');
-    expect(ownModuleProblems(packDir, [{ file: 'src/features/a/be/system.ts', line: 3, specifier: './contract' }])).toEqual([
-      "src/features/a/be/system.ts:3: './contract' names no file — write './contract.ts'",
-    ]);
+    expect(named(of('nothing-here'))).toEqual([]);
   });
 });
 
-describe('ownModuleProblems', () => {
-  it('reports the file and line its caller found, one problem per specifier', () => {
+describe('ownModuleFindings', () => {
+  it('answers each finding with what its caller knows of it, a relative one from the file that wrote it', () => {
     pack();
     write('src/__generated__/ears.ts');
     write('src/features/a/fe/panel.vue', '<template><div /></template>');
     expect(
-      ownModuleProblems(packDir, [
+      ownModuleFindings(packDir, [
         { file: 'src/f.ts', line: 3, specifier: '#generated/ears' },
+        { file: 'src/f.ts', line: 4, specifier: '#generated/ears.ts' },
         { file: 'src/features/a/fe/view.vue', line: 12, specifier: './panel' },
+        { file: 'src/features/a/fe/view.vue', line: 13, specifier: '../../../f' },
       ]),
     ).toEqual([
-      "src/f.ts:3: '#generated/ears' names no file — write '#generated/ears.ts'",
-      "src/features/a/fe/view.vue:12: './panel' names no file — write './panel.vue'",
+      { file: 'src/f.ts', line: 3, specifier: '#generated/ears', named: '#generated/ears.ts' },
+      { file: 'src/features/a/fe/view.vue', line: 12, specifier: './panel', named: './panel.vue' },
     ]);
   });
 
-  /** What counts as one of the pack's own modules is the rule's to know, so a reader hands over everything */
-  it.each(['@apackdev/sdk', 'vue', 'node:fs', '#3B82F6', '#generated/nothing-here'])('is silent about %s', (specifier) => {
-    pack();
-    expect(problems(specifier)).toEqual([]);
-  });
+  /** A caller hands over all that a source names: which are the pack's own is this rule's to know */
+  it.each(['@apackdev/sdk', 'vue', 'node:fs', '#3B82F6', '#generated/nothing-here', './f.ts/below-a-file'])(
+    'is silent about %s',
+    (specifier) => {
+      pack();
+      write('src/f.ts');
+      expect(named(specifier)).toEqual([]);
+    },
+  );
 
   it('checks a relative specifier in a pack that declares no subpath imports at all', () => {
     write('package.json', JSON.stringify({ name: 'p', type: 'module' }));
     write('src/sibling.ts');
-    expect(problems('#generated/events')).toEqual([]);
-    expect(problems('./sibling')).toEqual(["src/f.ts:1: './sibling' names no file — write './sibling.ts'"]);
+    expect(named('#generated/events')).toEqual([]);
+    expect(named('./sibling')).toEqual(['./sibling.ts']);
   });
 
   it('leaves alone a specifier an exact pattern maps, whose target carries the extension', () => {
     pack({ '#app': './src/app.ts', '#generated/*': './src/__generated__/*' });
     write('src/app.ts');
-    expect(problems('#app')).toEqual([]);
+    expect(named('#app')).toEqual([]);
   });
-});
 
-/**
- * Node takes the *longest* matching pattern, not the first the manifest declares. Reading them in key order
- * named `src/a/deep/thing.js` for a pack whose `#gen/deep/*` maps to `src/b`, advice that would not have
- * resolved either.
- */
-describe('namedFileFor', () => {
-  it('follows the longest matching pattern, whatever order they are declared in', () => {
-    const imports = { '#gen/*': './src/a/*', '#gen/deep/*': './src/b/*' };
+  it('follows the longest pattern that matches, as Node does, whatever order they are declared in', () => {
+    pack({ '#gen/*': './src/a/*', '#gen/deep/*': './src/b/*' });
     write('src/a/deep/thing.js');
     write('src/b/thing.ts');
-    expect(namedFileFor(packDir, imports, '#gen/deep/thing')).toBe('#gen/deep/thing.ts');
-    expect(namedFileFor(packDir, imports, '#gen/other')).toBe(undefined);
     write('src/a/other.tsx');
-    expect(namedFileFor(packDir, imports, '#gen/other')).toBe('#gen/other.tsx');
+    expect([...named('#gen/deep/thing'), ...named('#gen/other')]).toEqual(['#gen/deep/thing.ts', '#gen/other.tsx']);
   });
 });

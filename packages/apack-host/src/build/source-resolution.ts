@@ -3,25 +3,12 @@ import * as path from 'node:path';
 import { formatNodeOptions, parseNodeOptions } from './node-options.js';
 export { formatNodeOptions, parseNodeOptions } from './node-options.js';
 
-/**
- * The packages whose exports name `src/` under the condition, and so resolve two ways in a checkout.
- *
- * Exported because the pack rule asks the mirror-image question of a pack's own compiler
- * (`apack-cli/src/build/pack-resolution.ts`, which wants `dist` where this wants source), and two lists of the
- * same packages could disagree about which.
- */
+/** The packages whose exports name `src/` under the condition, and so resolve two ways in a checkout */
 export const SOURCE_PACKAGES = ['@apackdev/sdk', '@apackdev/ui'] as const;
 
 /**
- * The export condition under which the packages above resolve their TypeScript source.
- *
- * Beside `SOURCE_PACKAGES`, because the packages and the condition are one fact, and two modules holding half of it
- * each could disagree.
- *
- * What can't import this module spells the string out: what runs before any TypeScript is resolved (the CLI's
- * `bin/source-hooks.mjs`, `scripts/with-source.mjs`), and `@apackdev/ui`'s `scripts/exports.ts`, since `@apackdev/ui` does
- * not depend on `@apackdev/host` and `check:specifiers` holds a package's own `scripts/` to that package's source and
- * its declared dependencies.
+ * The export condition under which the packages above resolve their TypeScript source. `@apackdev/ui`, which is under this
+ * package, has a copy in its `scripts/exports.ts`.
  */
 export const SOURCE_CONDITION = '@apackdev/source';
 

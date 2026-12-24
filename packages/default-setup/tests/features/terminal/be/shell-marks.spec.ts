@@ -23,7 +23,7 @@ const ESCAPE = '\u001b';
 const BELL = '\u0007';
 /** A character that ends a mark, abandons it, or is taken for something else inside one */
 // Finding control characters is the purpose: a mark must hold none.
-// eslint-disable-next-line no-control-regex
+// oxlint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u001f\u007f]/;
 
 /** Every mark in `output`, each as what is between its introducer and its terminator */

@@ -32,6 +32,7 @@ export function setDebugEnabled(source: string, enabled: boolean): void {
 
 /** Whether a source's gated `debug` messages are logged */
 export function isDebugEnabled(source: string): boolean {
+  // oxlint-disable-next-line apack/environment -- how much is logged goes by how the code was built
   return debugEnabled.get(source) ?? process.env.NODE_ENV !== 'production';
 }
 

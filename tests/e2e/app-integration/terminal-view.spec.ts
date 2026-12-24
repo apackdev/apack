@@ -68,7 +68,7 @@ test('a shell is drawn, and what is typed into it runs', async ({ appPage }) => 
 
   // Arithmetic, so what is waited for is the command's output and not the echo of what was typed
   await type(appPage, terminalId, 'echo vi$((40+2))ew\n');
-  await expect.poll(() => screen(appPage, terminalId), { timeout: 20_000 }).toContain('vi42ew');
+  await expect.poll(() => screen(appPage, terminalId)).toContain('vi42ew');
 });
 
 /**
@@ -86,9 +86,7 @@ test('a program that asks the terminal a question is answered once', async ({ ap
 
   let hex: string | undefined;
   await expect
-    .poll(async () => (hex = /REPLY=\[([0-9a-f]+)\]/.exec((await screen(appPage, terminalId)).replace(/\n/g, ''))?.[1]), {
-      timeout: 20_000,
-    })
+    .poll(async () => (hex = /REPLY=\[([0-9a-f]+)\]/.exec((await screen(appPage, terminalId)).replace(/\n/g, ''))?.[1]))
     .toBeDefined();
   const read = Buffer.from(hex!, 'hex').toString('latin1');
   const reports = read.match(new RegExp(`${String.fromCharCode(27)}\\[\\d+;\\d+R`, 'g')) ?? [];
@@ -125,7 +123,7 @@ test('a paste that could run a command is shown to the person, and runs nothing 
 
   // Something after it, so there is an end to wait for
   await type(appPage, terminalId, 'echo aft$((2+1))er\n');
-  await expect.poll(() => screen(appPage, terminalId), { timeout: 20_000 }).toContain('aft3er');
+  await expect.poll(() => screen(appPage, terminalId)).toContain('aft3er');
   expect(await screen(appPage, terminalId), 'the refused paste ran').not.toContain('IN42J');
 });
 
@@ -151,7 +149,7 @@ test('what a program asks of the world outside its screen reaches the surface', 
   await type(appPage, terminalId, `printf '\\033]52;c;${Buffer.from('copied-by-a-program').toString('base64')}\\007'\n`);
 
   await expect
-    .poll(() => appPage.evaluate(() => (window as unknown as { __asked?: string[] }).__asked ?? []), { timeout: 20_000 })
+    .poll(() => appPage.evaluate(() => (window as unknown as { __asked?: string[] }).__asked ?? []))
     .toContain('copied-by-a-program');
 });
 
@@ -171,14 +169,14 @@ test('the commands a shell runs are marked, and text on its screen is found', as
   const terminalId = await openTerminal(appPage);
   const terminal = appPage.locator(`[data-apack-terminal="${terminalId}"]`);
   await type(appPage, terminalId, 'echo mar$((1+1))ked\n');
-  await expect.poll(() => screen(appPage, terminalId), { timeout: 20_000 }).toContain('mar2ked');
+  await expect.poll(() => screen(appPage, terminalId)).toContain('mar2ked');
 
   const copyOutput = appPage.locator('[data-terminal-menu="copy-output"]');
   await expect(async () => {
     await terminal.click({ button: 'right' });
     await expect(copyOutput).toBeVisible();
     await expect(copyOutput, 'no finished command reached the window').not.toHaveAttribute('data-disabled');
-  }).toPass({ timeout: 20_000 });
+  }).toPass();
 
   await appPage.locator('[data-terminal-menu="find"]').click();
   const find = appPage.locator('[data-terminal-find]');
@@ -196,19 +194,19 @@ test('a terminal keeps its screen when its shell is replaced, and can be looked 
   const terminalId = await openTerminal(appPage);
   const terminal = appPage.locator(`[data-apack-terminal="${terminalId}"]`);
   await type(appPage, terminalId, 'echo bef$((1+1))ore\n');
-  await expect.poll(() => screen(appPage, terminalId), { timeout: 20_000 }).toContain('bef2ore');
+  await expect.poll(() => screen(appPage, terminalId)).toContain('bef2ore');
 
   await terminal.click({ button: 'right' });
   await appPage.locator('[data-terminal-menu="rewind"]').click();
   const lookingBack = appPage.locator('[data-terminal-rewind]');
   await expect(lookingBack).toBeVisible();
-  await expect.poll(() => lookedBackAt(appPage), { timeout: 20_000 }).toContain('bef2ore');
+  await expect.poll(() => lookedBackAt(appPage)).toContain('bef2ore');
   // The first moment the recording holds is before anything was typed
   await lookingBack.locator('[data-terminal-rewind-moment]').evaluate((moment: HTMLInputElement) => {
     moment.value = moment.min;
     moment.dispatchEvent(new Event('input', { bubbles: true }));
   });
-  await expect.poll(() => lookedBackAt(appPage), { timeout: 20_000 }).not.toContain('bef2ore');
+  await expect.poll(() => lookedBackAt(appPage)).not.toContain('bef2ore');
   await lookingBack.locator('[data-terminal-rewind-close]').click();
   await expect(lookingBack).toHaveCount(0);
 
@@ -226,10 +224,10 @@ test('a terminal keeps its screen when its shell is replaced, and can be looked 
     appPage
       .locator(`[data-apack-terminal="${terminalId}"] ~ [data-terminal-notice="restarted"], [data-terminal-notice="restarted"]`)
       .first(),
-  ).toBeVisible({ timeout: 20_000 });
+  ).toBeVisible();
   // The new shell is typed at, under what the old one printed
   await type(appPage, terminalId, 'echo aft$((1+2))er\n');
-  await expect.poll(() => screen(appPage, terminalId), { timeout: 20_000 }).toContain('aft3er');
+  await expect.poll(() => screen(appPage, terminalId)).toContain('aft3er');
   expect(await screen(appPage, terminalId), 'the shell that replaced it started on an empty screen').toContain('bef2ore');
 });
 
@@ -241,7 +239,7 @@ test('a terminal keeps its screen when its shell is replaced, and can be looked 
 test('a double click selects the word under it, and copying puts it on the clipboard', async ({ appPage, electronApp }) => {
   const terminalId = await openTerminal(appPage);
   await type(appPage, terminalId, 'echo; echo sel$((40+2))ected-word here\n');
-  await expect.poll(() => screen(appPage, terminalId), { timeout: 20_000 }).toContain('sel42ected-word here');
+  await expect.poll(() => screen(appPage, terminalId)).toContain('sel42ected-word here');
 
   // Where the word was printed: its row among the rows on screen, and its column in that row
   const rows = (await screen(appPage, terminalId)).split('\n');
@@ -261,7 +259,7 @@ test('a double click selects the word under it, and copying puts it on the clipb
     await appPage.keyboard.press(process.platform === 'darwin' ? 'Meta+c' : 'Control+Shift+c');
     return electronApp.evaluate(({ clipboard }) => clipboard.readText());
   };
-  await expect.poll(copied, { timeout: 10_000 }).toBe('sel42ected-word');
+  await expect.poll(copied).toBe('sel42ected-word');
 });
 
 /**
@@ -288,12 +286,12 @@ test('a terminal on a target is drawn and typed at like any other', async ({ app
   await appPage.locator('button[title="Terminal actions"]').click();
   await appPage.locator('[data-terminal-target]').click();
   let terminalId: string | undefined;
-  await expect.poll(async () => (terminalId = (await ids()).find((id) => !before.includes(id))), { timeout: 20_000 }).toBeTruthy();
-  await expect(appPage.locator(`[data-apack-terminal="${terminalId!}"][data-terminal-drawn]`)).toBeVisible({ timeout: 20_000 });
+  await expect.poll(async () => (terminalId = (await ids()).find((id) => !before.includes(id)))).toBeTruthy();
+  await expect(appPage.locator(`[data-apack-terminal="${terminalId!}"][data-terminal-drawn]`)).toBeVisible();
   await expect(appPage.locator('[data-terminal-on]').last()).toHaveText('elsewhere');
 
   await type(appPage, terminalId!, 'echo fa$((1+1))r\n');
-  await expect.poll(() => screen(appPage, terminalId!), { timeout: 20_000 }).toContain('fa2r');
+  await expect.poll(() => screen(appPage, terminalId!)).toContain('fa2r');
   // The broker the command reached is one of its own, listening where the command said
   expect(fs.existsSync(far), 'no broker was started where the target said').toBe(true);
 });

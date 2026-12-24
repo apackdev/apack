@@ -6,7 +6,7 @@ The root `CLAUDE.md` covers the subpath split (`/repositories`, `/fe`, `/utils` 
 
 ## Layers
 
-Imports point down only (`check:specifiers`, `findUpwardImports`; `package.json` declares only `@elmdb/ears`):
+Imports point down only (`workspace-manifests.tree.spec.ts` says which package may name which, and the lint rule `apack/imports` holds code to its manifest, which declares only `@elmdb/ears`):
 
 - `@elmdb/ears` below: the engine, the core `EARS` types and the persistence port. The SDK adds its entities, their shapes and repositories on top, and holds no engine state.
 - The SDK: the pack contract and the pack runtime (the registries of what packs registered, the services' contracts, event sends, logging and error reports, the SDK entities' repositories) and the `HostRuntime` port.
@@ -68,7 +68,7 @@ Compiling a pack is not the SDK's: the manifest and snapshot schemas are `packag
 
   **Contracts are declared types, and codegen reads them as types.** A feature names one per actor in `apack.json` — `features.<id>.system.contract` and `features.<id>.surface.contract`, each `"path#Export"` — and codegen reads it with `declaredTypeOf` (`module-exports.ts`), never by resolving the machine or the surface. A system's contract holds `context`, `incoming`, `internal` and `outgoing`; a surface's holds `state` and `inbox`. `internal` is what a system's own children send it: it reaches the machine's event union and no dependent's facade, and narrowing it changes nothing at runtime, since a system's accepted events come from its machine's transitions.
 
-  Both contracts live in leaf modules (`be/contract.ts`, `fe/contract.ts`) that import no machine, no other feature and nothing generated but `types` and `ears`. That is not style: `#generated/events` imports both contracts and both actors import `#generated/events`, so a contract that can reach its actor closes a cycle. The `contract-leaves` pack rule (`packages/apack-cli/src/build/pack-features.ts`) walks the closure of each leaf and fails on an import that does — for every pack, through `apack pack validate` and `apack pack build`, and for this repo's packs as `findContractLeafImports` through `npm run check:specifiers` and the chain's `typecheck`.
+  Both contracts live in leaf modules (`be/contract.ts`, `fe/contract.ts`) that import no machine, no other feature and nothing generated but `types` and `ears`. That is not style: `#generated/events` imports both contracts and both actors import `#generated/events`, so a contract that can reach its actor closes a cycle. The `contract-leaves` pack rule (`packages/apack-cli/src/build/pack-features.ts`) walks the closure of each leaf and fails on an import that does — for every pack, through `apack pack validate` and `apack pack build`.
 
   **A contract is never carried on the value it describes.** Annotating a value widens it, which would drop a phantom property and publish no events without saying so, so `packages/apack-pack-build/tests/no-phantom-contract.spec.ts` fails a contract that declares a `_`-prefixed member and a reader that reads one. `SystemMatchesContract` (`src/framework/define-system.ts`), asserted per feature in the generated pack entry, is the other half: it fails the pack's typecheck when a system's definition does not match the contract the manifest names.
   - Pack entries and ids: `pack-entry.ts` (the `PackRegistration`, its features in manifest order), `pack-entry-fe.ts` (surfaces, the default surface and designations keyed by feature), `ref.ts` (`ref(name)`, the ref a name in the pack's code stands for, bound to the pack) and `fe.ts` (`openSurface` and `SurfaceName`, taking the names pack code writes).
@@ -210,7 +210,7 @@ is the preamble eleven specs shared, `mkdtemp` plus a manifest plus a `package.j
 
 **It is a source-only export, and that is why it can live here.** The entry names
 `./src/testing/pack-fixture.ts` under `@apackdev/source` and nothing else, and a pack's config may not declare that
-condition (`check:specifiers`), so no pack can resolve it. `./runtime/internals` is the same shape. It is deliberately
+condition (the pack rule `source-resolution`), so no pack can resolve it. `./runtime/internals` is the same shape. It is deliberately
 *not* in `src/testing/index.ts`, which packs import: this is repo-internal test tooling that no pack author
 materialises a pack to use. A pack author tests their own pack, which is already a directory (`PACK_DIR`), or its code
 through `setupPackTests`, which takes a registration rather than a tree.
@@ -221,13 +221,6 @@ function.
 **What "complete" means, and what it is not for.** It writes both subpath maps, a manifest declaring a
 feature's two halves, and the files those paths name, so a case that adds one offending file gets a tree where
 every rule can speak and need not work out which parts of a pack each rule reads.
-
-**It is not the thing that catches a fixture too thin for a rule to fire.** That is
-`import-specifiers.integration.spec.ts`, which asserts per rule that it found something in a tree written to
-offend it — so a rule that cannot fire fails naming itself, whoever wrote the tree. If a thin fixture is ever
-the worry, the answer is an assertion in the spec that would be wrong, not a rule mandating this helper. Which module is a contract is
-what `apack.json` says, not what a file looks like, so a fixture without a manifest is one several pack rules
-cannot speak about at all.
 
 **What it is not.** Not the in-memory harness: `setupPackTests` (`@apackdev/testing/harness`) takes a
 *registration object* and runs a pack's code; this materialises a *directory*. Different axes, and conflating
@@ -250,8 +243,7 @@ manifest beside `integrity.json`, a snapshot and `dist/runtime`) is a different 
 **What not to convert.** The test is whether a spec needs a pack's *source tree* or a built pack — this
 makes only the first — and these are the shapes that answer "built pack":
 
-- a `'{}'` **discovery marker** — three in `import-specifiers.integration`, where a directory holding *any*
-  `apack.json` is the subject and eight files of content would slow the walk it tests for nothing;
+- a `'{}'` **discovery marker**, where a directory holding *any* `apack.json` is the subject;
 - a **patch** of a pack something else scaffolded (`apack pack init`, then a manifest edited) — a read-modify-write,
   not a fixture;
 - a **manifest that is the subject** written with no tree around it (`pack-generate`, `pack-cli`'s

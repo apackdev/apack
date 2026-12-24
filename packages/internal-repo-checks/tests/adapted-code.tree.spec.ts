@@ -39,9 +39,10 @@ it('reports an entry naming a file that no longer says it was adapted, or is gon
 });
 
 it('credits every shipped source in the tree that says it was adapted, each with its texts committed', () => {
-  const sources = population('shipped source files', repoFiles('packages', 'native').filter(shippedSource), { atLeast: 500 }).map(
-    (file) => ({ file, text: fs.readFileSync(path.join(REPO_ROOT, file), 'utf8') }),
-  );
+  const sources = population('shipped source files', repoFiles(shippedSource), { atLeast: 500 }).map((file) => ({
+    file,
+    text: fs.readFileSync(path.join(REPO_ROOT, file), 'utf8'),
+  }));
   expect(uncreditedAdaptations(sources)).toEqual([]);
   expect(ADAPTED.length + Object.keys(ADAPTED_FIRST_PARTY).length).toBeGreaterThan(0);
   const named = ADAPTED.flatMap(({ files }) => files);

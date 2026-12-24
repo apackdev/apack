@@ -16,6 +16,7 @@ import {
 import { createTemporaryDatabases } from '@elmdb/ears/database';
 import { _bindEars, _EARS_CALL_SITES } from '../ears/index.ts';
 import { _guardBareWrites, _setWriteUnitEnforcement } from '../ears/write-unit-guard.ts';
+// oxlint-disable-next-line apack/reserved -- a test runtime has a database of its own, and so a cursor
 import { _installProjections, type ProjectionRunner } from '../runtime/projections.ts';
 export { nativePackDeclarationFixture } from './pack-declaration.ts';
 import { SDK_ENTITIES, SDK_REL_KINDS, SDK_RELATION_RULES, SDK_ROW_RULES, SDK_ROLES, _withSdkIndexes } from '../types/sdk-entities.ts';
