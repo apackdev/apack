@@ -2,7 +2,7 @@
 import * as http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { Page } from '@playwright/test';
-import type { AppDriver } from '@apackdev/testing';
+import type { AppDriver } from '@apackdev/tools/testing';
 
 const BROWSER = 'default-setup/browser';
 

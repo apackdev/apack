@@ -1,7 +1,7 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { resolveAppEnvironment } from '@apackdev/sdk/env';
+import { resolveAppEnvironment } from '@apackdev/sdk/utils';
 import type { Page } from '@playwright/test';
 import type * as Monaco from 'monaco-editor';
 import type { Component } from 'vue';
@@ -9,7 +9,7 @@ import type { Editor } from '@tiptap/core';
 import type { PackManifest } from '@apackdev/sdk/framework';
 import { PACK_LAYOUT } from '@apackdev/host/packs';
 import { writeBuild } from '@apackdev/host/testing/builds';
-import { test as base, expect } from '@apackdev/testing';
+import { test as base, expect } from '@apackdev/tools/testing';
 
 /** Monaco in a window, which loads it if no editor there has */
 const monacoIn = (page: Page) => page.evaluateHandle(async () => (await import('@apackdev/ui/monaco/load')).loadMonaco());

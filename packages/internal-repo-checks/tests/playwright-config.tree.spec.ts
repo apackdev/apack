@@ -11,7 +11,7 @@ import { repoFiles } from './_support/repo-files.ts';
  * The sibling of `pack-test-config.tree.spec.ts`, for the other runner and for the same reason: copies of the same
  * settings drift, as in one suite taking traces and another none, and nobody decides it.
  *
- * One helper per kind of run (`@apackdev/testing/playwright`), because a setting means something different
+ * One helper per kind of run (`@apackdev/tools/testing/playwright`), because a setting means something different
  * to each: an E2E suite has a budget to hold, and a driving run has no timeout at all because someone is
  * watching it.
  */
@@ -54,7 +54,7 @@ describe('a Playwright config calls its helper', () => {
 
     expect(
       copies,
-      'these restate what @apackdev/testing/playwright holds, so a change there will not reach '
+      'these restate what @apackdev/tools/testing/playwright holds, so a change there will not reach '
         + 'them. Call the helper for their kind of run instead: what a config needs on top is an argument',
     ).toEqual([]);
   });
@@ -113,7 +113,7 @@ describe('a Playwright config calls its helper', () => {
     ['pack/playwright.config.ts', 'definePackE2EConfig'],
     ['drive/playwright.config.ts', 'defineDriveConfig'],
   ])('is what the %s scaffold writes', (template, helper) => {
-    const source = read(path.join('packages', 'apack-cli', 'templates', template));
+    const source = read(path.join('packages', 'tools', 'templates', template));
 
     expect(callsHelper(source, helper), `the ${template} template assembles its own`).toBe(true);
     for (const key of OWNED_KEYS) {

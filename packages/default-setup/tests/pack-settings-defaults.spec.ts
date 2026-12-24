@@ -3,7 +3,7 @@ import { settingsOf } from '#generated/settings.ts';
 import { afterEach, describe, expect, it } from 'vitest';
 import { bool, defineFeature, definePack, text, type AnyFeature } from '@apackdev/sdk/define';
 import { getSettingsCatalog } from '@apackdev/sdk/framework';
-import { getTestSettings, registerPack, resetTestData, unregisterPack } from '@apackdev/testing/harness';
+import { getTestSettings, registerPack, resetTestData, unregisterPack } from '@apackdev/tools/testing/harness';
 
 const registered: string[] = [];
 /** Another pack with these features, registered as the app registers an installed one */

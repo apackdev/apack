@@ -2,7 +2,7 @@
 // external pack that reload can be the app's first sight of it — `apack pack dev` installs into a running
 // app — so it has to leave the pack running. The repo's own dev-reload spec covers the built-in path;
 // this is the external one, asked of the app as the command asks it.
-import { test, expect } from '@apackdev/testing';
+import { test, expect } from '@apackdev/tools/testing';
 
 const PACK_ID = 'e2e-fixture';
 

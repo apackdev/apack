@@ -1,7 +1,7 @@
 // The links between threads: what one is the parent of, blocks, or says the same as.
 import { wouldCreateCycle } from '@apackdev/sdk/ears';
-import { createLogger } from '@apackdev/sdk/logger';
-import { RepositoryError, RepositoryErrorCode } from '@apackdev/sdk/repositories';
+import { createLogger } from '@apackdev/sdk/events';
+import { RepositoryError, RepositoryErrorCode } from '@apackdev/sdk/services';
 import type { IdOf } from '@apackdev/sdk/define';
 import { query, write } from '#generated/ears.ts';
 import { ThreadRelations, type LinkedThread, type ThreadLink, type ThreadLinkRelation, type ThreadRelation } from '../types.ts';

@@ -307,8 +307,8 @@ $runRoot = Join-Path 'C:\apack-setup\runs' ([guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force $runRoot | Out-Null
 $report = Join-Path $runRoot 'result.json'
 node scripts/with-source.mjs node node_modules/vitest/vitest.mjs run `
-  --config vitest.integration.config.ts --project '@apackdev/cli' `
-  packages/apack-cli/tests/build/pack-build.integration.spec.ts `
+  --config vitest.integration.config.ts --project '@apackdev/tools' `
+  packages/tools/tests/build/pack-build.integration.spec.ts `
   --testNamePattern "$case" --bail=1 `
   --maxWorkers=1 --no-file-parallelism `
   --reporter=default --reporter=json --outputFile="$report"
@@ -401,7 +401,7 @@ bundles transferred by the other agent. No goal tests were launched by the setup
 recoverable development checkpoint, not evidence of a sterile CI environment or passing product checks.
 The VM was left **deallocated** at handoff; verify its current state before using it.
 
-At handoff, Windows Git reported `packages/apack-cli/bin/apack.mjs` modified while its normalized
+At handoff, Windows Git reported `packages/tools/bin/apack.mjs` modified while its normalized
 `git diff` was empty and emitted an LF/CRLF warning. It was left untouched. Inspect actual content
 before attributing a change or resetting anything. The other agent's bundles were preserved, not
 applied or deleted by setup. Current source remains something the next agent must explicitly verify.

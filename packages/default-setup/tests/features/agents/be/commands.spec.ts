@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { AttentionItem } from '@apackdev/sdk/define';
 import { untypedAsk } from '@apackdev/sdk/events';
 import { settles, testRootEvents } from '@apackdev/sdk/testing';
-import { startApp } from '@apackdev/testing/harness';
+import { startApp } from '@apackdev/tools/testing/harness';
 import { PROVIDERS } from '#features/agents/be/providers/index.ts';
 import { fork } from '#features/agents/be/fork.ts';
 import { addSession, changeSession, changeTurn, removeThreadRows, sessionsOf, turnsOf } from '#features/agents/be/repository.ts';

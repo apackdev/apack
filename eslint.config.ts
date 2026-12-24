@@ -26,7 +26,7 @@ export default defineConfigWithVueTs(
     '**/coverage/**',
     '**/.apack/**',
     '**/__generated__/**',
-    'packages/apack-cli/templates/**',
+    'packages/tools/templates/**',
     'tests/**',
   ]),
 
@@ -79,7 +79,7 @@ export default defineConfigWithVueTs(
   {
     // What names a field of the kit is among what `useField` binds to it (`v-bind="control"`), which the rule can't read
     name: 'apack/kit-fields',
-    files: ['packages/apack-ui/src/design/{Checkbox,NumberField,Slider,TextArea,TextField}.vue'],
+    files: ['packages/ui/src/design/{Checkbox,NumberField,Slider,TextArea,TextField}.vue'],
     rules: { 'vuejs-accessibility/form-control-has-label': 'off' },
   },
 

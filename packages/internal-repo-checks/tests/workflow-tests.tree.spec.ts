@@ -90,10 +90,10 @@ describe('what a workflow asks for', () => {
   it('reports a project no config has, whichever run names it', () => {
     const step = (args: string) =>
       `      - name: Checks\n        run: >-\n          node node_modules/vitest/vitest.mjs run ${args}\n          packages/gone.spec.ts\n      - name: Next\n`;
-    expect(missingProjects(step("--project '@apackdev/ui'") + step('--project @apackdev/cli --project @apackdev/gone'))).toEqual([
+    expect(missingProjects(step("--project '@apackdev/ui'") + step('--project @apackdev/tools --project @apackdev/gone'))).toEqual([
       'vitest.config.ts: @apackdev/gone',
     ]);
-    expect(missingProjects(step('--config vitest.integration.config.ts --project @apackdev/cli --project @apackdev/ui'))).toEqual([
+    expect(missingProjects(step('--config vitest.integration.config.ts --project @apackdev/tools --project @apackdev/ui'))).toEqual([
       'vitest.integration.config.ts: @apackdev/ui',
     ]);
     expect(missingFiles(step(''))).toEqual(['packages/gone.spec.ts']);

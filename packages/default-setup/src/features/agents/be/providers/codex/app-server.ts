@@ -1,7 +1,7 @@
 // The Codex app server: one process, started when something of Codex's is needed first and kept for every session from
 // then on. It answers what it is asked, says what the turns of its threads do, and asks for what the user has to answer.
-import { getAppVersion } from '@apackdev/sdk/env';
-import { createLogger } from '@apackdev/sdk/logger';
+import { getAppVersion } from '@apackdev/sdk/utils';
+import { createLogger } from '@apackdev/sdk/events';
 import { answerWhileWorking } from '@apackdev/sdk/progress';
 import { describeEnd, hearLines, startAgent } from '../../agent-process.ts';
 import { codex } from './program.ts';

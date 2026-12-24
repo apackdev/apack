@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import { app, BrowserWindow, dialog, type App, type BrowserWindowConstructorOptions } from 'electron';
 import contextMenu from 'electron-context-menu';
-import { splitRef } from '@apackdev/sdk/ids';
+import { splitRef } from '@apackdev/sdk/define';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import type { AppInitConfig } from '../AppInitConfig.ts';
 import { loadAppPage } from '../app-page.ts';

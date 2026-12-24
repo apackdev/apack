@@ -12,9 +12,10 @@ const tester = new RuleTester({ cwd: REPO_ROOT });
 const at = (filename: string, code: string) => ({ filename, code });
 const refused = (filename: string, code: string, messageId: string) => ({ filename, code, errors: [{ messageId }] });
 
-const SDK = 'packages/apack-sdk/src/case.ts';
-const HOST = 'packages/apack-host/src/case.ts';
-const FEATURE = 'packages/apack-host/src/features/settings/fe/case.ts';
+const SDK = 'packages/sdk/src/case.ts';
+const HOST = 'packages/host/src/case.ts';
+const FORMATS = 'packages/host/src/pack-format/case.ts';
+const FEATURE = 'packages/host/src/features/settings/fe/case.ts';
 
 tester.run('imports', apack.rules!.imports as never, {
   valid: [
@@ -23,22 +24,27 @@ tester.run('imports', apack.rules!.imports as never, {
     at(SDK, "import { settles } from './testing/waiting.ts';"),
     // By its own name, as a package may
     at(SDK, "import { settles } from '@apackdev/sdk/testing';"),
-    at('packages/apack-sdk/vitest.config.ts', "import { hostSuite } from '../../scripts/lib/host-suite.ts';"),
+    at('packages/sdk/vitest.config.ts', "import { hostSuite } from '../../scripts/lib/host-suite.ts';"),
     at(FEATURE, "import { settings } from './machine.ts'; import { target } from '../target.ts'; import { all } from '../../index.ts';"),
-    at('packages/apack-host/src/fe/case.ts', "export { settings } from '../features/settings/fe/machine.ts';"),
+    at('packages/host/src/fe/case.ts', "export { settings } from '../features/settings/fe/machine.ts';"),
     at('packages/renderer/src/case.ts', "import { Button } from '@apackdev/ui/design/Button'; import '@apackdev/ui/tokens.css';"),
     at('packages/main/tests/case.spec.ts', "const server = import.meta.resolve('@app/server/dist/server.js');"),
+    at(FORMATS, "import { splitRef } from '@apackdev/sdk/define'; import { manifest } from './manifest.ts';"),
+    // A folder beside it that it may
+    at('packages/tools/src/testing/case.ts', "import { packageBuild } from '../pack-build/index.ts';"),
   ],
   invalid: [
+    refused(FORMATS, "import { createBus } from '../bus/index.ts';", 'apart'),
+    refused(FORMATS, "import { createBus } from '@apackdev/host/bus';", 'apart'),
     refused(SDK, "import { createBus } from '@apackdev/host/bus';", 'name'),
     refused(SDK, "import type { Bus } from '@apackdev/host/bus';", 'name'),
     refused(SDK, "type Bus = import('@apackdev/host/bus').Bus;", 'name'),
     refused(SDK, "export { createBus } from '@apackdev/host/bus';", 'name'),
     refused(SDK, "const { createBus } = await import('@apackdev/host/bus');", 'name'),
-    refused(SDK, "import { createBus } from '../../apack-host/src/bus/index.ts';", 'path'),
+    refused(SDK, "import { createBus } from '../../host/src/bus/index.ts';", 'path'),
     refused(
       'tests/packs/external-pack/tests/case.spec.ts',
-      "import { createBus } from '../../../../packages/apack-host/src/bus/index.ts';",
+      "import { createBus } from '../../../../packages/host/src/bus/index.ts';",
       'path',
     ),
     refused(FEATURE, "import { packs } from '../../packs/fe/machine.ts';", 'feature'),
@@ -66,6 +72,6 @@ tester.run('file-names', apack.rules!['file-names'] as never, {
     renamed(SDK, './testing/waiting', './testing/waiting.ts'),
     renamed(SDK, './testing/waiting.js', './testing/waiting.ts'),
     renamed(SDK, './testing', './testing/index.ts'),
-    renamed('packages/apack-ui/src/case.ts', './design/Button', './design/Button.ts'),
+    renamed('packages/ui/src/case.ts', './design/Button', './design/Button.ts'),
   ],
 });

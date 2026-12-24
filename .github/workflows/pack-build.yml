@@ -50,34 +50,34 @@ jobs:
       - name: Inputs, receipts, watches and publishing
         run: >-
           node scripts/with-source.mjs node node_modules/vitest/vitest.mjs run
-          --project '@apackdev/cli' --project '@apackdev/host' --project '@apackdev/ui'
-          packages/apack-host/tests/build/dev-pack-frontends.spec.ts
-          packages/apack-host/tests/build/pack-inputs.spec.ts
-          packages/apack-host/tests/build/pack-receipt.spec.ts
-          packages/apack-host/tests/build/served-file-watches.spec.ts
-          packages/apack-host/tests/replace-dir.spec.ts
-          packages/apack-ui/tests/exports.spec.ts
-          packages/apack-cli/tests/build/build-lock.spec.ts
-          packages/apack-cli/tests/build/checkout-packages.spec.ts
-          packages/apack-cli/tests/build/codegen.spec.ts
-          packages/apack-cli/tests/build/fe-bundler-tailwind.spec.ts
-          packages/apack-cli/tests/build/input-subscriptions.spec.ts
-          packages/apack-cli/tests/build/pack-definition.spec.ts
-          packages/apack-cli/tests/build/pack-dev-server-inputs.spec.ts
-          packages/apack-cli/tests/build/watch-vanished-directory.spec.ts
-          packages/apack-cli/tests/build/watcher.spec.ts
-          packages/apack-cli/tests/commands/dev-cancellation.spec.ts
+          --project '@apackdev/tools' --project '@apackdev/host' --project '@apackdev/ui'
+          packages/host/tests/build/dev-pack-frontends.spec.ts
+          packages/host/tests/build/pack-inputs.spec.ts
+          packages/host/tests/build/pack-receipt.spec.ts
+          packages/host/tests/build/served-file-watches.spec.ts
+          packages/host/tests/replace-dir.spec.ts
+          packages/ui/tests/exports.spec.ts
+          packages/tools/tests/build/build-lock.spec.ts
+          packages/tools/tests/build/checkout-packages.spec.ts
+          packages/tools/tests/build/codegen.spec.ts
+          packages/tools/tests/build/fe-bundler-tailwind.spec.ts
+          packages/tools/tests/build/input-subscriptions.spec.ts
+          packages/tools/tests/build/pack-definition.spec.ts
+          packages/tools/tests/build/pack-dev-server-inputs.spec.ts
+          packages/tools/tests/build/watch-vanished-directory.spec.ts
+          packages/tools/tests/build/watcher.spec.ts
+          packages/tools/tests/commands/dev-cancellation.spec.ts
           --maxWorkers=2
       - name: Whole builds and the development loop
         # Whatever the specs above said: a run takes long enough to be told of everything at once
         if: ${{ !cancelled() }}
         run: >-
           node scripts/with-source.mjs node node_modules/vitest/vitest.mjs run
-          --config vitest.integration.config.ts --project '@apackdev/cli'
-          packages/apack-cli/tests/build/fe-bundler-dev-server.integration.spec.ts
-          packages/apack-cli/tests/build/pack-build.integration.spec.ts
-          packages/apack-cli/tests/build/fe-bundler-host-registry.integration.spec.ts
-          packages/apack-cli/tests/build/input-subscriptions-live.integration.spec.ts
-          packages/apack-cli/tests/build/watch.integration.spec.ts
-          packages/apack-cli/tests/commands/dev-checkout.integration.spec.ts
+          --config vitest.integration.config.ts --project '@apackdev/tools'
+          packages/tools/tests/build/fe-bundler-dev-server.integration.spec.ts
+          packages/tools/tests/build/pack-build.integration.spec.ts
+          packages/tools/tests/build/fe-bundler-host-registry.integration.spec.ts
+          packages/tools/tests/build/input-subscriptions-live.integration.spec.ts
+          packages/tools/tests/build/watch.integration.spec.ts
+          packages/tools/tests/commands/dev-checkout.integration.spec.ts
           --maxWorkers=2

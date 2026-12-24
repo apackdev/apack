@@ -1,6 +1,6 @@
 // What every list of threads is an answer to: which threads, in what order, and how many.
 import { describe, expect, it } from 'vitest';
-import { startApp } from '@apackdev/testing/harness';
+import { startApp } from '@apackdev/tools/testing/harness';
 import { listThreads, tagsInUse, type ThreadList, type ThreadListArgs } from '#features/threads/be/thread-list.ts';
 import { addSession, addTurn } from '#features/agents/be/repository.ts';
 import type { Turn } from '#features/agents/entities.ts';

@@ -1,5 +1,5 @@
 import { chatCommands } from '#features/threads/be/repository/index.ts';
-import { createLogger } from '@apackdev/sdk/logger';
+import { createLogger } from '@apackdev/sdk/events';
 import { PROVIDERS } from './agents/be/providers/index.ts';
 import { endAllTurns, settleTurns } from './agents/be/turn.ts';
 

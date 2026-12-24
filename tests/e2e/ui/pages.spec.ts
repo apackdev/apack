@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { createAppDriver, launchApp, waitForAppReady, type LaunchedApp } from '@apackdev/testing';
+import { createAppDriver, launchApp, waitForAppReady, type LaunchedApp } from '@apackdev/tools/testing';
 import { PAGES, panelOf, roomUnderTree, rowOf, textOf, titleOf, treeOf } from '../pages-window.ts';
 
 /** Makes a page and types into it, as a person does: its name first, which is selected, and then its text */

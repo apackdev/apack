@@ -12,7 +12,7 @@
 
 <script setup lang="ts">
 import { computed, onErrorCaptured, onScopeDispose, ref, shallowRef, watch } from 'vue';
-import { HOST_PACK_ID } from '@apackdev/sdk/ids';
+import { HOST_PACK_ID } from '@apackdev/sdk/define';
 import Button from '@apackdev/ui/design/Button';
 import EmptyState from '@apackdev/ui/design/EmptyState';
 import { isRecoverableMonacoError } from '@apackdev/ui/monaco/errors';

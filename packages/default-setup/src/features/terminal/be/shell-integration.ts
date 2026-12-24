@@ -9,7 +9,7 @@
 // end. A hook typed into the shell would echo on the user's screen and race the shell's own startup; this way
 // nothing is typed, and the shell has read it before it draws its first prompt.
 import * as path from 'path';
-import { resolveAppEnvironment } from '@apackdev/sdk/env';
+import { resolveAppEnvironment } from '@apackdev/sdk/utils';
 
 /** The environment variable a shell is started with when its marks are to be vouched for: the session's key */
 export const MARKS_KEY_VARIABLE = 'APACK_MARKS_KEY';

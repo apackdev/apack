@@ -14,7 +14,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { ClipboardList } from 'lucide-vue-next';
-import type { ArtifactItem } from '@apackdev/sdk/artifacts';
+import type { ArtifactItem } from '@apackdev/sdk';
 import Badge, { type BadgeTone } from '@apackdev/ui/design/Badge';
 import type { PlanArtifactContent, PlanStatus } from '#features/threads/be/types.ts';
 import DocumentCard from './document-card.vue';

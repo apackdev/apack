@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import { defineAction, definePack, paramsSchema, text } from '@apackdev/sdk/define';
 import { describePack } from '@apackdev/sdk/framework';
-import { mockInference, registerPack, startApp, unregisterPack } from '@apackdev/testing/harness';
+import { mockInference, registerPack, startApp, unregisterPack } from '@apackdev/tools/testing/harness';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ask } from '#generated/events.ts';
 import type { ScriptItem } from '#features/scripts/model/items.ts';

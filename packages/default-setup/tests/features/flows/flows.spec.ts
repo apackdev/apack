@@ -3,7 +3,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import { defineAction, defineFeature, definePack, object, text, type FlowDefinition, type FlowDocument } from '@apackdev/sdk/define';
-import { registerPack, startApp, unregisterPack } from '@apackdev/testing/harness';
+import { registerPack, startApp, unregisterPack } from '@apackdev/tools/testing/harness';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { FlowItem } from '#features/flows/model/items.ts';
 import { flowFile } from '#features/flows/model/transfer.ts';

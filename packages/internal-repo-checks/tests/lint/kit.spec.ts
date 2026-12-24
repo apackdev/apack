@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { kitProblems as problems } from '../_support/kit-lint.ts';
 
-const KIT = 'packages/apack-ui/src/design/Thing.vue';
+const KIT = 'packages/ui/src/design/Thing.vue';
 
 const screen = (template: string, script = '', rest = '') =>
   `<template>${template}</template>\n<script setup lang="ts">\n${script}\n</script>\n${rest}`;

@@ -6,7 +6,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { GitWatcherService } from '@apackdev/git';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
-import { getTestSettings, resetTestData, startApp } from '@apackdev/testing/harness';
+import { getTestSettings, resetTestData, startApp } from '@apackdev/tools/testing/harness';
 import { recordingBroker } from '../../terminal/be/_support/recording-broker.ts';
 
 const dirs: string[] = [];

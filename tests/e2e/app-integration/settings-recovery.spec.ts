@@ -2,13 +2,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test, expect } from '@playwright/test';
-import { launchApp, waitForAppReady, type LaunchedApp } from '@apackdev/testing';
+import { launchApp, waitForAppReady, type LaunchedApp } from '@apackdev/tools/testing';
 import { readSettingsOverrides } from '@apackdev/host/database';
 import { installPackFromLocal } from '@apackdev/host/packs';
-import { resolveAppEnvironment } from '@apackdev/sdk/env';
+import { resolveAppEnvironment } from '@apackdev/sdk/utils';
 import { type EARS } from '@elmdb/ears';
 import { untypedCreate } from '@apackdev/sdk/ears';
-import { writeData } from '../../../packages/apack-host/tests/database/fixtures.ts';
+import { writeData } from '../../../packages/host/tests/database/fixtures.ts';
 
 const root = path.resolve(import.meta.dirname, '../../..');
 

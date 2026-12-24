@@ -2,7 +2,7 @@
 // form that lets go of what was typed once its save is answered then shows what was saved, and not what was there before.
 import { state } from '@apackdev/state';
 import { settles } from '@apackdev/sdk/testing';
-import { startApp, startShell } from '@apackdev/testing/harness';
+import { startApp, startShell } from '@apackdev/tools/testing/harness';
 import { effectScope } from 'vue';
 import { expect, it } from 'vitest';
 import { answered } from './_support/asks.ts';

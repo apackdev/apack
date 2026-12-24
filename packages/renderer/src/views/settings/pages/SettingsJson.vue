@@ -15,7 +15,7 @@
 import { computed, onScopeDispose, ref, shallowRef, toRaw, useTemplateRef, watch } from 'vue';
 import { settingsProblems } from '@apackdev/host/fe';
 import type { SettingsSaveStatus } from '@apackdev/sdk/fe';
-import type { SettingsWriteCondition } from '@apackdev/sdk/types';
+import type { SettingsWriteCondition } from '@apackdev/sdk';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import Button from '@apackdev/ui/design/Button';
 import CodeEditor from '@apackdev/ui/design/CodeEditor';

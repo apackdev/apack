@@ -6,7 +6,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { FSWatcher } from 'chokidar';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
-import { resetTestData, startApp } from '@apackdev/testing/harness';
+import { resetTestData, startApp } from '@apackdev/tools/testing/harness';
 import { answered } from '../../../_support/asks.ts';
 
 let app: Awaited<ReturnType<typeof startApp>>;

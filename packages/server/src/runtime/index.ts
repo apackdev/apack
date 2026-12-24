@@ -12,11 +12,10 @@ import { forwardSecretsChanges } from '@apackdev/host/secrets';
 import { createHostRuntime } from '@apackdev/host/services';
 import { compileSettingsCatalog, tellFeaturesTheirSettings } from '@apackdev/host/settings';
 import { createViewHost, type ViewHost } from '@apackdev/host/views';
-import { PACK_SNAPSHOT_FORMAT } from '@apackdev/pack-format';
-import { resolveAppEnvironment } from '@apackdev/sdk/env';
-import { createLogger, reportError } from '@apackdev/sdk/logger';
+import { PACK_SNAPSHOT_FORMAT } from '@apackdev/host/pack-format';
+import { resolveAppEnvironment, _getLmdbPath, _getRunHistoryPath } from '@apackdev/sdk/utils';
+import { createLogger, reportError } from '@apackdev/sdk/events';
 import { bindHost, type HostRuntimeServices } from '@apackdev/sdk/runtime';
-import { _getLmdbPath, _getRunHistoryPath } from '@apackdev/sdk/utils';
 import type { EarsDatabase, EarsEngine } from '@elmdb/ears';
 import pkg from '../../../../package.json';
 import { captureConsole } from '../adapters/logging.ts';
@@ -109,7 +108,7 @@ function reportBusError(error: unknown): void {
 
 /**
  * Starts the app in the data directory this process was given, in the order the pack runtime's guide explains
- * (`packages/apack-host/src/packs/runtime/CLAUDE.md`, Boot sequence). Stored settings the packs' declarations refuse
+ * (`packages/host/src/packs/runtime/CLAUDE.md`, Boot sequence). Stored settings the packs' declarations refuse
  * start the host's own features alone, for the user to repair them. A start that fails stops what it had started, and
  * throws why.
  */

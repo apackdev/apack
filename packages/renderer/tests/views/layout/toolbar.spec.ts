@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { h, reactive } from 'vue';
 import { HOST, type SurfaceNavigationItem, type WindowAttention } from '@apackdev/host/fe';
-import { resolveName } from '@apackdev/sdk/ids';
+import { resolveName } from '@apackdev/sdk/define';
 import { byRole, mount, press, settle, unmountAll } from '@apackdev/sdk/testing/fe';
 import { useGestureKeys } from '@apackdev/ui/composables/useGestureKeys';
 import Toolbar from '@/views/layout/Toolbar.vue';

@@ -1,6 +1,6 @@
 // What the pack and a person's own scripts say in a thread, ask there and show of it. A window reads each message through the
 // threads' views, so a write is all there is to do; only text that is still growing is sent to the windows besides.
-import { createLogger } from '@apackdev/sdk/logger';
+import { createLogger } from '@apackdev/sdk/events';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import type { IdOf } from '@apackdev/sdk/define';
 import { transact } from '#generated/ears.ts';

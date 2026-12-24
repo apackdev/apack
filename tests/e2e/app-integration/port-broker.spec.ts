@@ -3,7 +3,7 @@
 // disconnect when the API UtilityProcess crashes (SIGKILL), automatically reconnects on a fresh generation
 // when main restarts it, and cleanly re-acquires a fresh port after a soft page reload.
 import type { ElectronApplication, Page } from '@playwright/test';
-import { test, expect } from '@apackdev/testing';
+import { test, expect } from '@apackdev/tools/testing';
 
 const API_SERVICE_NAME = 'apack API Server';
 

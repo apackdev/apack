@@ -1,7 +1,7 @@
 // Flows and Scripts as a person uses them in the real app: an example that is turned on and tried, a flow of their own made with
 // the keyboard alone, and a shipped action that is changed, seen beside what ships, and put back.
 import type { Locator, Page } from '@playwright/test';
-import { test, expect } from '@apackdev/testing';
+import { test, expect } from '@apackdev/tools/testing';
 
 const SCRIPTS = 'default-setup/scripts';
 

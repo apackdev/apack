@@ -17,14 +17,14 @@ the editor's TypeScript worker                  data all the way: no module of t
   ([`database-console-globals.spec.ts`](../../packages/default-setup/tests/defs/database-console-globals.spec.ts)).
 - **What the text doesn't hold, the editor doesn't know, and it says nothing.** Monaco has no `node_modules`. The build puts in
   the pack's own modules, every `@apackdev/*` package and the EARS engine
-  ([`dsl-defs.ts`](../../packages/apack-cli/src/build/dsl-defs.ts)), and the packages the entry lists in `inline`; any other
+  ([`dsl-defs.ts`](../../packages/tools/src/build/dsl-defs.ts)), and the packages the entry lists in `inline`; any other
   stays an import that leads nowhere. A type of `services.inference` reaches into the AI SDK's packages, so the entry that
   offers it inlines those. For the pack the app ships,
-  [`dsl-defs.shipped.spec.ts`](../../packages/apack-cli/tests/build/dsl-defs.shipped.spec.ts) fails on a name without a type
+  [`dsl-defs.shipped.spec.ts`](../../packages/tools/tests/build/dsl-defs.shipped.spec.ts) fails on a name without a type
   and on a package that was left out.
 - **A disabled pack's kinds count too**, since what was saved is still to be read. A kind that two packs declare gets nothing.
 - **An editor of your own** takes them with `useDslLibs(kind, params)` and hands them to the kit's `CodeEditor`
-  ([`scripts.ts`](../../packages/apack-ui/src/monaco/scripts.ts)). It follows the packs, so what it completes from is new as
+  ([`scripts.ts`](../../packages/ui/src/monaco/scripts.ts)). It follows the packs, so what it completes from is new as
   soon as a pack is built again.
 
 `npm run dev` builds them again after an edit, as `npm run build:default-setup` does.

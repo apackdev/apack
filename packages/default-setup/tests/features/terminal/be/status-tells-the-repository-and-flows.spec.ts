@@ -4,7 +4,7 @@
 // Neither answers the program. A record naming a program other than the one in front is drawn as such and
 // tells no flow, since a flow acts on what it hears.
 import { describe, expect, it } from 'vitest';
-import { takeSystemErrors } from '@apackdev/testing/harness';
+import { takeSystemErrors } from '@apackdev/tools/testing/harness';
 import { services } from '@apackdev/sdk/services';
 import { settles } from '@apackdev/sdk/testing';
 import { aTerminal, record, running, sentToSystems, stopsAfterEach } from './_support/statuses.ts';

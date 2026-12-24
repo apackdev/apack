@@ -1,6 +1,6 @@
 // What the threads do about what they hear of beside their commands
 import { expect, it } from 'vitest';
-import { startApp } from '@apackdev/testing/harness';
+import { startApp } from '@apackdev/tools/testing/harness';
 import { chatQueries, threadCommands, threadQueries } from '#features/threads/be/repository/index.ts';
 import { sendChoiceBlock } from '#features/threads/be/services/chat.ts';
 import { transact } from '#generated/ears.ts';

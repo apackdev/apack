@@ -3,7 +3,7 @@ import type { SystemOf } from '@apackdev/sdk/define';
 import { boundEars } from '@apackdev/sdk/ears';
 import type { ContractAsks, IncomingOnlyEventsOf, NormalizeAsks } from '@apackdev/sdk/events';
 import type { HostLifecycleEvents } from '@apackdev/sdk/framework';
-import { createLogger } from '@apackdev/sdk/logger';
+import { createLogger } from '@apackdev/sdk/events';
 import { answered } from '@apackdev/state';
 import { emitFlowEvent } from '#generated/events.ts';
 import { settingsOf } from '#generated/settings.ts';

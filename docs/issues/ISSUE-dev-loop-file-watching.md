@@ -138,7 +138,7 @@ dev servers got a watch on each file they serve the same day.
 
 ## Code map
 
-- **`packages/apack-cli/src/build/watch.ts`:** the pack watcher, `startPackBuildWatcher`. `apack pack build --watch`, which
+- **`packages/tools/src/build/watch.ts`:** the pack watcher, `startPackBuildWatcher`. `apack pack build --watch`, which
   `npm run dev` starts for the shipped pack, and `apack pack dev` run it.
   - `watchedFiles` is the one list of the files a build starts from: the pack's own, npm's record of what is installed, the
     sources of the checkout's packages, and what is built of any other linked package.
@@ -146,12 +146,12 @@ dev servers got a watch on each file they serve the same day.
     inputs are the truth. It lists them anew each time, so whatever asks for a pass also finds a new file.
   - `watchedDirectories` holds the folders, and `createFileWatches` each file, on macOS and Linux.
   - `coalescingRunner` debounces and coalesces requests for a pass.
-- **`packages/apack-cli/src/build/input-subscriptions.ts`:** `createInputSubscriptions` (directory watches, held open) and
+- **`packages/tools/src/build/input-subscriptions.ts`:** `createInputSubscriptions` (directory watches, held open) and
   `createFileWatches`, the watches for known files. On macOS it handles kqueue arming, inode keys and replace-on-close; on Linux
   it is a watch on each file's folder.
-- **`packages/apack-host/src/build/served-file-watches.ts`:** `servedFileWatchesPlugin`, a Vite plugin that both dev servers
+- **`packages/host/src/build/served-file-watches.ts`:** `servedFileWatchesPlugin`, a Vite plugin that both dev servers
   have: the renderer's (`packages/renderer/vite.config.ts`) and `apack pack dev`'s (`packDevServerConfig` in
-  `packages/apack-cli/src/build/fe-bundler.ts`).
+  `packages/tools/src/build/fe-bundler.ts`).
   - On macOS it opens an `fs.watch` on each file the server has read, which is kqueue, and on Linux one on each folder of
     those (`folder-watches.ts` beside it). Vite's own watcher stays as it comes, and is what notices a new file and a folder.
   - A watch's event only asks for a look. The file's inode, time and size say whether it was saved, or that it is gone, and a
@@ -212,14 +212,14 @@ dev servers got a watch on each file they serve the same day.
 - **`packages/default-setup/src/features/code/be/open-files.ts`:** watches each file that is open in an editor by
   itself, with chokidar's `useFsEvents: false`, so kqueue. An event asks for a look there too: the file's inode, time
   and size say whether it is another version.
-- **Soak:** `packages/apack-cli/scripts/soak-watch.ts`, `soak-bystander.mjs`, `soak-rounds.ts`, with `tests/build/soak-rounds.spec.ts`.
-- **Tests**, in `packages/apack-cli/tests/build/`:
+- **Soak:** `packages/tools/scripts/soak-watch.ts`, `soak-bystander.mjs`, `soak-rounds.ts`, with `tests/build/soak-rounds.spec.ts`.
+- **Tests**, in `packages/tools/tests/build/`:
   - `watcher.spec.ts`: the watcher's rules, one event at a time. `watch.integration.spec.ts`: the real process and real watches.
   - `input-subscriptions.spec.ts`: the watches, with `fs.watch` faked. `input-subscriptions-live.integration.spec.ts`: with
     real saves, on macOS, and the watches for known files on Linux too.
   - `fe-bundler-dev-server.integration.spec.ts`: what a pack's dev server watches, and that its window has each save, however
     the file was saved. On macOS no folder reports anything there. `packages/renderer/tests/dev-pack-hmr.integration.spec.ts`
-    asks the same of the window's own server, and `packages/apack-host/tests/build/served-file-watches.spec.ts` of the plugin
+    asks the same of the window's own server, and `packages/host/tests/build/served-file-watches.spec.ts` of the plugin
     alone, with `fs.watch` faked, for macOS and Linux on whichever system it runs.
 
 **Library versions in this tree:**
@@ -261,7 +261,7 @@ events. About four days.
 
 - **New files are on FSEvents in every process**, since Node has no other watch on a folder. This item still needs its own answer.
 - **End-to-end freshness, if per-route fixes are not enough.**
-  - Each producer (the pack build, the API bundle, Vite's served modules) records the identities of the inputs it last built from. The pack build does, in its receipt (`packages/apack-host/src/build/pack-receipt.ts`).
+  - Each producer (the pack build, the API bundle, Vite's served modules) records the identities of the inputs it last built from. The pack build does, in its receipt (`packages/host/src/build/pack-receipt.ts`).
   - The dev session checks them against disk on a meaningful trigger and rebuilds what is stale.
   - This is the Bazel and Buck stance ("events are hints, verify with content"), and it covers new files and every route at once. The cost is defining the identity per producer.
 - **Measure before building.**

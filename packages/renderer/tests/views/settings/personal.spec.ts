@@ -1,7 +1,7 @@
 // A person's details, each saved by itself as it is filled in, a number that is known for what it is as it is written
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { shallowRef } from 'vue';
-import type { SettingsSnapshot } from '@apackdev/sdk/types';
+import type { SettingsSnapshot } from '@apackdev/sdk';
 import { byRole, fakePrompts, fakeSettings, mount, settle, startFeTestRuntime, unmountAll } from '@apackdev/sdk/testing/fe';
 
 vi.mock('@/runtime/settings', () => ({ useWindowSettingsSnapshot: () => snapshot }));

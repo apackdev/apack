@@ -3,7 +3,7 @@
 // does; that a check answers what changed is the engine's own spec.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { GitWatcherService, type RepositoryChange } from '@apackdev/git';
-import { manualClock, resetTestData, startApp } from '@apackdev/testing/harness';
+import { manualClock, resetTestData, startApp } from '@apackdev/tools/testing/harness';
 import { AppGitRepository } from '#features/sourceControl/be/app-git-repository.ts';
 
 const NOTHING: RepositoryChange = { status: false, diffs: false, history: false, stashes: false, refs: false, worktrees: false };

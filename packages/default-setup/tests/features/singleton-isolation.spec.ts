@@ -1,7 +1,7 @@
 // What the terminals hold is their system's own: two of them share nothing, and one that is started again starts afresh.
 import { afterEach, describe, expect, it } from 'vitest';
 import { system } from '@apackdev/state';
-import { resetTestData, startApp } from '@apackdev/testing/harness';
+import { resetTestData, startApp } from '@apackdev/tools/testing/harness';
 import { settingsOf } from '#generated/settings.ts';
 import { terminalSystem } from '#features/terminal/be/system.ts';
 import type { TerminalInfo } from '#features/terminal/be/types.ts';

@@ -13,17 +13,17 @@
     }
   },
   "dependencies": {
-    "@apackdev/cli": "*",
-    "@apackdev/host": "*",
-    "@apackdev/sdk": "*",
+    "@apackdev/tools": "*",
     "@app/server": "*",
-    "@app/preload": "*",
-    "@app/renderer": "*",
     "electron-context-menu": "^4.1.2",
     "electron-log": "^5.4.4"
   },
   "devDependencies": {
+    "@apackdev/host": "*",
+    "@apackdev/sdk": "*",
     "@app/internal-electron-versions": "*",
+    "@app/preload": "*",
+    "@app/renderer": "*",
     "typescript": "^5.8.3",
     "vite": "7.3.8",
     "vite-plugin-static-copy": "^3.1.2",

@@ -46,7 +46,7 @@ utilities, is credited by name whenever a pack has CSS. On 2026-12-23 the built-
 package, vidstack, and JavaScript from it too, so it is credited.
 
 **Why not here.** There is nothing in the built pack to read. Finding the packages means recording them where the
-CSS is bundled, in the pack builder (`packages/apack-cli/src/build/fe-bundler.ts`), which changes what a pack's
+CSS is bundled, in the pack builder (`packages/tools/src/build/fe-bundler.ts`), which changes what a pack's
 `dist` holds.
 
 **What it would take.** Have the pack's frontend build record the packages of every module Rollup bundled, CSS

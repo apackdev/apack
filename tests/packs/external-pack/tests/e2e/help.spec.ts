@@ -1,4 +1,4 @@
-import { test, expect } from '@apackdev/testing';
+import { test, expect } from '@apackdev/tools/testing';
 import { frontendUnloaded, togglePack } from './_support/pack-frontend.ts';
 
 test('installed pack help remains navigable without its runtime', async ({ app, appPage, electronApp }) => {

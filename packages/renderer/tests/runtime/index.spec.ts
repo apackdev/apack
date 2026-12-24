@@ -10,10 +10,10 @@ Object.assign(window, { electronAPI: main.bridge });
 const { bindRendererHost, disposeRendererRuntime, onRendererDispose } = await import('@/runtime');
 const { windowCatalog } = await import('@/runtime/catalog');
 const { fePacks } = await import('@/runtime/packs');
-const { resolveName } = await import('@apackdev/sdk/ids');
+const { resolveName } = await import('@apackdev/sdk/define');
 const { hostClock, onHostDispose, untypedOpenSurface, frontendRegistrationOf, stepIcon, getDesignated, textEditorExtensionsRegistry } =
   await import('@apackdev/sdk/fe');
-const { getReferenceTypeBinding, getReferenceTypeDeclaration } = await import('@apackdev/sdk/fe/references');
+const { getReferenceTypeBinding, getReferenceTypeDeclaration } = await import('@apackdev/sdk/fe');
 const { untypedAsk, untypedTell } = await import('@apackdev/sdk/events');
 const { unbindFeHost } = await import('@apackdev/sdk/runtime/internals');
 

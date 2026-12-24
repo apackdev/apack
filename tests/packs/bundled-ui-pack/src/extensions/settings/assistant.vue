@@ -7,7 +7,7 @@
 
 <script setup lang="ts">
 import { useSettingsDraft } from '@apackdev/sdk/fe';
-import type { SettingUpdate } from '@apackdev/sdk/types';
+import type { SettingUpdate } from '@apackdev/sdk';
 import type { Held } from '@apackdev/sdk/define';
 import type { assistant } from '../../settings.ts';
 

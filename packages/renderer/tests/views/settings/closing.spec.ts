@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { defineComponent, h, nextTick } from 'vue';
 import { openSettings, useSettingsDraft } from '@apackdev/sdk/fe';
-import type { SettingsTarget } from '@apackdev/sdk/types';
+import type { SettingsTarget } from '@apackdev/sdk';
 import { byRole, unmountAll } from '@apackdev/sdk/testing/fe';
 import { useDebouncedSave } from '@apackdev/ui/composables/useDebounce';
 import { openSettingsWindow, settingsOf, textSettings, type SettingsWindow } from './settings-window.ts';

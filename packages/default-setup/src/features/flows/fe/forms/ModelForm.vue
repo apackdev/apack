@@ -48,7 +48,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import type { ModelStep } from '@apackdev/sdk/define';
-import { availableModels, parseModelId, providerLabels, type ModelCatalogEntry } from '@apackdev/sdk/models';
+import { availableModels, parseModelId, providerLabels, type ModelCatalogEntry } from '@apackdev/sdk/utils/pure';
 import SchemaForm from '@apackdev/ui/components/SchemaForm';
 import Disclosure from '@apackdev/ui/design/Disclosure';
 import Select, { type SelectItems, type SelectOption } from '@apackdev/ui/design/Select';

@@ -1,8 +1,8 @@
 // What the editor of the Developer page's console types and what its code actually gets are one list: the pack's
 // dsl.database.globals, the defs module behind it (src/defs/database.ts) and the runners' helper sets
-// (@apackdev/sdk/database-console) must name the same things.
+// (@apackdev/sdk/services) must name the same things.
 import { describe, expect, it } from 'vitest';
-import { READ_HELPER_NAMES, WRITE_HELPER_NAMES } from '@apackdev/sdk/database-console';
+import { READ_HELPER_NAMES, WRITE_HELPER_NAMES } from '@apackdev/sdk/services';
 import pack from '../../pack.ts';
 import * as defs from '../../src/defs/database.ts';
 

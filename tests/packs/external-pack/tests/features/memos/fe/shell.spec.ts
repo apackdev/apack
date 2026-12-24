@@ -3,7 +3,7 @@ import { untypedCreate } from '@apackdev/sdk/ears';
 // reads it, and the surface reaching its system and hearing back over the harness's bus, with no app launched.
 import { effectScope } from 'vue';
 import { expect, it } from 'vitest';
-import { startApp, startShell } from '@apackdev/testing/harness';
+import { startApp, startShell } from '@apackdev/tools/testing/harness';
 import { openEntity, untypedOpenSurface, useShell } from '@apackdev/sdk/fe';
 import { openSurface } from '#generated/fe.ts';
 import { sendToSurface } from '#generated/events.ts';

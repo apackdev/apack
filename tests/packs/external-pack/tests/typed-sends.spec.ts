@@ -1,7 +1,7 @@
 // What the sends `#generated/events` generates take: this pack's own features by feature id, the app's as `host/<feature>`,
 // and for each the events it declares.
 import { describe, expect, it } from 'vitest';
-import { startApp } from '@apackdev/testing/harness';
+import { startApp } from '@apackdev/tools/testing/harness';
 import { tell } from '#generated/events.ts';
 
 describe('typed sends to systems', () => {
