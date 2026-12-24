@@ -1,174 +1,62 @@
-# Typed EARS: type contract and change control
+# Typed data: what the types promise
 
-The typed EARS helpers are the main way pack authors touch data, so their types are a product surface, not an implementation detail. Their behavior was specified deliberately and is pinned by tests. **Don't change them to make a single call site compile.**
+A pack reaches its data through `#generated/ears.ts`, so these types are what its author has in front of them all day.
+They were specified, and specs hold them. **Don't change them to make a single call site compile.** Paths start at
+`packages/sdk`.
 
-## Files covered
+They come from two places. The engine's own (`QueryBuilder`, `WriteBuilder`, `TypedEars`, `EARS.EntityId`) are
+`@elmdb/ears`', changed in elmdb and brought here by `npm run deps:pin -- elmdb <commit>`. A pack's come from its
+definitions: its rows from `src/define/{entity,fields}.ts`, and the names it may use and the door itself from
+`src/generated/index.ts`.
 
-The engine's types are `@elmdb/ears`' (elmdb's [`packages/ears`](https://github.com/spankyed/elmdb/tree/legacy/packages/ears), changed there and reaching apack when `npm run deps:pin -- elmdb` moves its release); the SDK works a pack's names and shapes out of its field builders, and adds none of its own.
+## The promise
 
-- `@elmdb/ears`' entity types: the core `EARS` namespace (`EARS.EntityId`), `BaseEntity`, `ShapeOf`, `EntityNameArg`
-- `@elmdb/ears`' builders: `QueryBuilder`, `WriteBuilder`, `FieldValue`, `FieldValues`
-- `@elmdb/ears`' typed operations: `defineEars` and the `Typed*` helper signatures behind `#generated/ears` (the functions it returns act on the engine its getter returns, `boundEars` for a pack; the engine's own `Ears` is untyped)
-- `packages/sdk/src/types/entities.ts`: the SDK's `EARS`, aliasing the engine's types
-- `packages/sdk/src/define/{fields,entity}.ts`: the field builders, `RowOf` (what a stored row of an entity is) and `NewOf` (what a new one takes, where a field with a default may be left out)
-- `packages/sdk/src/generated/index.ts`: `SchemaOf`, `PackEars` and what a door reads off a module (`EntitiesIn`, `RelationsIn`, `RolesIn`, `RanksIn`)
-- `packages/tools/src/pack-build/pack/doors.ts`: the door itself, `#generated/ears`, which names the modules that store something and no fact of theirs
+**No `any`**, written or inferred. What nobody declared reads as `unknown`, and has to be narrowed.
 
-## The contract
+**Where a name goes, an editor lists the names, and a misspelled one is an error that says what it could have been.**
 
-**No `any`.**
-- Nothing pack-facing exposes `any`. No source here may write one (eslint's `no-explicit-any`), so check that a signature you add doesn't infer one either.
-- An entity type that a schema has no shape for reads as `BaseEntity & Record<string, unknown>`, so its values need narrowing. Every type of a pack has one: its fields.
+| Where | What is listed |
+|---|---|
+| an entity: `query('…')`, `create('…')`, `newId('…')`, `.ofType('…')`, `.out(relation, '…')` | the pack's. A name typed `string` passes, and is checked as it runs |
+| a field to read: `where`, `pick`, `pickOne`, `orderBy`, `has`, `groupBy`, `getAttr`, the fields of a search | the row's, the engine's own among them; of a union, those that each member has |
+| a field to write: `set`, `append`, `update`, `create` | the declared ones. `create` also takes what a row may bring along: `id`, `createdAt`, `updatedAt`, its `shortCode` |
+| a field to clear: `delete`, `update(id, { field: null })` | those that may be absent |
+| a relation, a role, a rank | the pack's, and nothing else passes |
+| the options of a `link` | `weight` only where the relation carries one |
 
-**Shapes.**
-- `ShapeOf` is deliberately non-distributive (see its comment).
-- A row's shape and a new row's are two, `shapes` and `created`: a field with a default is always there in the one and may be left out of the other.
+**A value is what its field says**, and `create` needs every field that has no default and may not be absent. The
+database holds every writer to the same definition as it runs, checked or not; only a field that nobody declared it
+keeps.
 
-**One schema parameter.**
-- A builder is typed by an entity type and a schema: `QueryBuilder<E, D>`, `WriteBuilder<E, D>`, and `TypedEars<D>`
-  from `defineEars<D>()`. `D extends EarsSchema` carries the four facts by name — `shapes`, `names`, `relKinds`,
-  `roles` — so a hover or an error reads `QueryBuilder<"Thread", PackSchema>` rather than spelling out four types.
-- A pack's `#generated/ears` declares its own `PackSchema` as an interface over `SchemaOf` (an interface keeps its name in
-  messages, where an alias would be expanded). `UntypedSchema` (`shapes: {}`, every name a `string`) is the default, and what
-  the untyped operations use; a one-off schema in a spec is `UntypedSchema & { shapes: …; names: … }`.
-- A field position reads the schema by indexed access (`D['shapes']`), never through a conditional or mapped type
-  (Incidents).
+**An id knows its entity.** A query, `create` and `newId` answer an `IdOf<'Note'>`, and following a relation answers
+those of the entity it was asked for. An `IdOf` without a type passes wherever one is taken, but what is written with it
+is not checked. Where the id of one entity is wanted, that of another never passes.
 
-**Field parameters.**
-- They're typed as `keyof ShapeOf<D['shapes'], E> & string`, and picked rows as `Pick<ShapeOf<D['shapes'], E>, K>`. This covers `where`, `pick`, `pickOne`, `orderBy`, `distinct`, `groupBy`, `search`'s and `hybrid`'s `fields` and `recency.field`, `hits`' `fields` and `getAttr`. `where` takes one value type (`WhereValue`): the field's, one element of a list field, which the value index answers, or a predicate.
-- This form is what gives editors field-name completions and makes a typo's error list the valid fields.
-- `pickOne()` with no fields is the first whole row, `ShapeOf<S, E> | null`, as a write builder's `row()` is its entity's. The no-field overload is declared after the fields one, so `pickOne(['|'])` keeps its completions; `query.ids(id).pickOne()` is the row with an id, typed by a branded id or by `.ofType(type)`, which checks the entity rather than asserting a shape.
-- For a union shape only the fields every member has are accepted.
-- A query whose fields vary by member, or are only known at runtime, uses `untypedQuery` from `@apackdev/sdk/ears` on purpose. (It's the same untyped `query` an engine has, `createEarsEngine(...).query`.)
+**A name and an id go to different functions**: `query('Note')` and `create('Note', …)`; `query.ids(id)`,
+`update(id, …)` and `write(id)`.
 
-**Entity names.**
-- A literal entity name must be one the pack has (`EntityName`), which the host's own, `AppState` and `Settings`, are not. A name typed `string` passes unchecked (`EntityNameArg`).
-- A generic helper constrains its name to `EntityName`, or opts out with `as string`.
-- A name and an id go to different functions: `query(type)`/`create(type)`/`upsert(type, { id })` take a name,
-  `query.ids(id)`/`write(id)` an id. An id passed where a name is meant is a compile error (it is no declared
-  name), and in the untyped twins too, whose name parameters are `TypeName<E>`: a dashed literal or an
-  `EntityId`-typed value becomes `never`. A name typed `string` passes, and the runtime refuses it when it
-  isn't a registered type.
-- Overload order in the `Typed*` signatures is part of the contract wherever a function still has more than one.
+**What is known only as it runs has a twin that says so**: `untypedQuery`, `untypedCreate`, `untypedUpsert` and
+`untypedWrite` of `@apackdev/sdk/ears`.
 
-**Relation kinds.**
-- The schema's `relKinds` is closed: the names of the pack's `relation(…)`s, with no open `string` member. `QueryBuilder`
-  and `WriteBuilder` read it, so `link`, `unlink`, `out`, `in`, `outEdges`, `inEdges`, `linkedTo`
-  and `linkedFrom` take only those kinds, complete them, and list them in a typo's error.
-- `link`'s `weight` is a weighted kind's: the schema's `weightedKinds` has the pack's `relation({ weighted: true })`s, and is
-  `never` when there is none. `WriteBuilder.link`'s options
-  are `WeightedLinkOptions` for such a kind and `LinkOptions` for any other. The test is `[K] extends
-  [D['weightedKinds']]`, not distributed over `K`: a kind typed as a union of weighted and other kinds takes no
-  weight, and one cast to `never` still takes options. `UntypedSchema`'s `weightedKinds` is `string`, so the untyped
-  twins take a weight on any kind and the engine refuses one on a kind not declared weighted (`VALUE_INVALID`).
-- `ranked` takes a rank index: the schema's `rankIndexes` has the names of the pack's `ranks`, and is `never` when there is none.
-  `UntypedSchema`'s is `string`, and the engine refuses an undeclared index (`UNKNOWN_INDEX`).
-- A kind that arrives as data goes to the untyped twins, which take any string (`UntypedSchema`'s `relKinds` is `string`), and the
-  engine refuses an undeclared one.
+## Before you change one
 
-**Roles.**
-- The same as relation kinds: the schema's `roles` is closed over the pack's `roles`, and is what `grant`, `revoke`,
-  `grantExclusive` and `withRole` take. The engine refuses an undeclared role.
+1. Agree on the new behavior first: it is a design change. A call that doesn't fit is what changes: an entity's name in
+   place of a `string`, `E extends EntityName` in a helper for several, an id with its type, or the untyped twin.
+2. Put the behavior in the spec that holds it, and break each rule you touched once, to see that spec fail:
+   - what an editor lists, place by place: `packages/tools/tests/pack-build/pack/completions.spec.ts`. A type can take
+     and refuse the right things and list nothing, which no type check sees.
+   - what compiles and what doesn't: `tests/generated/doors.spec.ts`, `tests/define/types.spec.ts`, and in the shipped
+     pack `tests/{typed-query-builder,branded-entity-id,entity-shape-registry,sdk-type-safety}.spec.ts`. The type check
+     is what fails there (`npm run typecheck:sdk`, `npm run typecheck:pack`), not the run.
 
-**Ids.**
-- Typed queries return ids tagged with their entity type (`ids()`, `first()`, `pick`'s `id`, a row's `id`).
-- A plain `EARS.EntityId` carries no tag and is accepted wherever a tagged id is, including `includes` and `Set.has`. Only an id tagged with a different entity type is rejected.
-- Link ids use `NoInferType`, so a result passed straight into a generic function keeps its shape.
-- **`query('user-note')` is a compile error**, now that no entry point takes a name *or* an id (Incidents
-  below has why the type alone could not fix it).
+## Two repairs that don't work
 
-**Writes.**
-- `create`, `upsert` and `write` from `#generated/ears` check a write when they know the entity: started from a declared name or a tagged id.
-- Such a write names only the shape's declared fields (`WritableField`), and stores each one's declared type.
-  `set`, `append`, `merge`, `delete`, `removeAt` and `removeValue` take `K extends WritableField<S, E>`, which keeps
-  field completions and makes a typo's error list the fields; `setMany` takes the declared fields as an object
-  with no index signature, so a misspelled key is an excess property.
-- `create(type, row)` takes the whole row (`CreateFields & RowIdentity & ShortCodeIdentity`): every field the shape requires
-  (`RequiredField`), any optional one, and the `id`, `createdAt` and `updatedAt` an import keeps — and its `shortCode`,
-  typed as the shape's own `ShortCode<prefix>`, so another type's code fails to compile, with no such key for a shape
-  that has none. The row argument
-  is required exactly when the shape requires a field, so an incomplete row doesn't compile; `upsert(type, { id, ...row })`
-  is held to the same row, its id always given. A field with a default may be left out of it, and the row that is written has it.
-- `shortCode` is one of the engine's own attributes, never a field of the row: `create` numbers it from the prefix that the entity
-  says (`entity(fields, { shortCode: 'THR' })`), and the row's shape has it as `` `THR-${number}` ``, so the prefix is written once.
-- **The engine holds every write to the same rules at runtime**, from the same field builders: `entity.ts` works out of the fields
-  which are required, what type each holds (`RowRules.fields`), which are indexed, searched or embedded, and the defaults, and the
-  manifest carries them (`features.<id>.entities`). `create` numbers a short code, refuses a row without a required field and
-  `delete` one of them (`REQUIRED_FIELD`), and the database refuses a value of another type (`FIELD_TYPE`) from every writer, the
-  untyped twins, a pack's content and the console included. A field that isn't declared is still taken.
-- `update(id, changes)` changes the fields it is given and no other. `null` clears one that may be absent (`Changes`), and is refused
-  for any other whose type doesn't have it.
-- `delete` takes only an optional field (`OptionalField`): removing a required one would leave a row its shape
-  misdescribes, so a required field is replaced with `set`. `removeAt` and `removeValue` edit a list and remove
-  no field, so they take any writable one.
-- The engine's own attributes (`id`, `entityType`, `shortCode`, `createdAt`, `updatedAt`, `role`, `trashedAt`) are not
-  writable fields, so the type refuses them as the runtime does.
-- A plain id leaves every write unchecked. EARS stores attributes a shape need not declare; code writing one
-  says so with `untypedWrite`/`untypedCreate`/`untypedUpsert` (`@apackdev/sdk/ears`), or declares the field.
+**A field parameter made of conditional or mapped types**, so that each member of a union brings its own fields. It
+compiled and passed every type test, but no editor listed a field any more, and a misspelled one was "not assignable to
+type 'never'". A field is read off the row by index (`keyof ShapeOf<…>`). A query whose fields depend on the member is
+an untyped one.
 
-**Which `EARS` to import.**
-- There is one, the SDK's (`@apackdev/sdk` or `@apackdev/sdk/ears`), for its types: `EARS.EntityId<'Thread'>`, `EARS.AttrKind`. An id of one
-  of a pack's own entities is `IdOf<'Thread'>` (`@apackdev/sdk/define`), the same type.
-- A pack writes the names of its entities, kinds and roles as literals, which the door checks and completes. A name typed `string` isn't
-  checked (`EARS.Entity` is one), so annotate what holds one with `EntityName` (`#generated/ears`), which is closed. Leave it open only where any
-  type is meant, as in a step that creates whatever entity a flow names.
-
-**Defaults.**
-- `QueryBuilder<E = string, D = UntypedSchema>` and `WriteBuilder<E = string, D = UntypedSchema>` keep the untyped operations (`untypedQuery`, `untypedWrite`, … from `@apackdev/sdk/ears`, and an engine's own) unchecked.
-
-## Before changing any of these types
-
-0. **Check Incidents first.** The thing most often reported as a bug here — `query('user-note')` compiling — has
-   been investigated and measured, with two failed fix attempts recorded with their blast radius. Do not
-   re-derive it.
-1. **Treat it as a design change.** Get agreement on the new behavior first. If a call site doesn't fit the contract, change the call site instead:
-   - an explicit shape
-   - an `EntityName` constraint
-   - a runtime name typed `string`
-   - the untyped twins (`untypedQuery`, `untypedCreate`, `untypedUpsert`, `untypedWrite`)
-2. **Run the type tests** that pin the contract:
-   - default-setup: `tests/typed-query-builder.spec.ts`, `branded-entity-id.spec.ts`, `entity-shape-registry.spec.ts`, `sdk-type-safety.spec.ts`, and `npm run typecheck:pack`
-   - `@apackdev/sdk`: `tests/generated/doors.spec.ts`, over the doors of a small pack, as a build writes them
-3. **Mutation-check every rule you touch.** Break it on purpose and confirm a test fails.
-4. **Check editor completions and error messages.** `packages/tools/tests/pack-build/pack/completions.spec.ts` asks the TypeScript language service what it offers at the positions below, over that same small pack's doors. Extend it when you add a field or name parameter, and still look at anything it doesn't cover.
-   - Field positions should list the entity's fields: `query('X').pick(['|'])`, `.where('|')`, `.orderBy('|')` and `getAttr(id, '|')`.
-   - Entity-name positions should list entity names: `query('|')`, `newId('|')`, `.out(kind, '|')`, `.ofType('|')`.
-   - Relation-kind positions should list the pack's kinds: `.out('|')`, `.link('|', id)`, `.linkedTo('|', id)`.
-   - A link's options should offer `weight` for a weighted kind and not for another: `.link(kind, id, { | })`.
-   - Rank-index positions should list the pack's rank indexes: `.ranked('|')`.
-   - Role positions should list the pack's roles: `.grant('|')`, `.withRole('|')`.
-   - A created row should list the shape's fields and the identity it may bring, never the engine's other fields: `create(type, { | })`.
-   - A typo (`where('titel')`) should produce an error that lists the valid fields.
-   - Compare against the previous version with the TypeScript language service (`getCompletionsAtPosition`), not just by compiling.
-
-## Incidents
-
-- **Union field typing (2026-09-14).**
-  - What happened: to make brain's trigger queries compile against the new `Node` union, the field parameters were rewritten as conditional and mapped types. That added runtime field names and union-member fields to every field-keyed API.
-  - Why tests missed it: everything compiled and every type test passed. But field completions disappeared from `pick`, `pickOne`, `getAttr` and every other field-keyed call, and typo errors became "not assignable to type 'never'".
-  - Resolution: reverted, and the two queries use the untyped `untypedQuery` (`@apackdev/sdk/ears`). `packages/tools/tests/pack-build/pack/completions.spec.ts` guards these positions.
-- **`query('user-note')` compiled: the dash heuristic (investigated 2026-09-18; resolved by the split below).**
-  - What it was: `EntityId<E>` is `` `${string}-${string}` `` with an *optional* `__entity` brand. The query and
-    write entry points each took a name *or* an id, and the dash was the only thing telling those apart. So a misspelled
-    entity name containing a dash fails the name check and lands on the id overload.
-  - **Four things depend on that one shape**, which is why it looks fixable and isn't: the dash
-    discriminates name from id; the *optional* brand is what lets `E` infer from a tagged id; the
-    looseness is what lets real literal ids be written (`id === 'TNode-Root'`, `'Settings-app' as
-    EntityId<'Settings'>`); and a plain `string` is *already* rejected, which is why `as EARS.EntityId`
-    casts are everywhere. The hole and the ergonomics are the same property.
-  - **Attempt 1 — check the literal's prefix in the overload** (an id parameter intersected with a type that
-    maps a literal prefix that isn't a declared name to `never`). Correct in isolation; **10 type errors** in the
-    repo, all legitimate calls. Cause: to check the literal you must capture it at an inference site, but
-    `E` must come from the brand, and the two cannot both infer from one argument — so `E` collapsed and
-    rows lost their shapes.
-  - **Attempt 2 — make the id marker required** (entity tag left
-    optional). Passes every documented property in isolation — `E` still infers, a plain id still goes
-    where a tagged one is expected, casts still work, `'user-note'` is rejected. **17 type errors** in the
-    repo: comparisons with a literal id (`id === 'TNode-Root'`), literal ids passed to a write, and an array cast
-    in one of the engine's specs. All correct code.
-  - **Conclusion: there is no type-level fix that leaves current behaviour unchanged.** Anything that
-    stops `'user-note'` being an id also stops `'TNode-Root'` being one.
-  - **The design that gets both properties** is to stop overloading, and that is what landed
-    ([`ears-public-api.md`](../../docs/archive/plans/ears-public-api.md)): `query(type)` beside `query.ids(id)`, and
-    `create(type)` beside `write(id)`. The `EntityId` template stays, so literal ids still compile.
-- **No entity names in `query('…')` (found 2026-09-14).** `query`'s id overloads came before its name overloads, so editors offered no names there. Fixed by putting the name overloads first, and moot since ids moved to `query.ids`; the completions test still guards the position.
+**Telling a name from an id by its type.** An id is any text with a dash, which is what lets one be written out
+(`'TNode-Root'`), and a misspelled name may have a dash too. Looking at the text before the dash lost the types of the
+rows; a mark required on every id refused those written out. Both failed on calls that were right, which is why names
+and ids go to different functions.

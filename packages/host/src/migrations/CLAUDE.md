@@ -1,84 +1,44 @@
-# Migrations (`packages/host/src/migrations`)
+# Migrations
 
-Versioned migrations represent deliberate future data changes. Normal settings writes and imports use
-the current contract: do not add aliases, fallback readers or invalid-value exemptions for older ones. Developer backup conversion, if needed, is a separately
-invoked operation on a copy; it is not part of boot or import.
+A change to stored data that comes with a version. The app has none today and the shipped pack none either: add one for
+a change people's data needs, not for an installation there might be.
 
-## Runners
+**Everything else reads and writes the shape there is now: do not add aliases, fallback readers or invalid-value
+exemptions.** Converting a developer's backup is a separate act, on a copy, and no part of a start or an import.
 
-API boot and app-data reset use `startPacks()`: pack `onInit`, `runAppMigrations(registry)`,
-`runPackMigrations(targets)`, then content apply. Backup import replaces the store's contents with the accepted backup's and runs
-the two migration runners directly; it does not reinitialize packs or reapply their content.
+## The two lines
 
-| Runner | Target version | Recorded version |
-| --- | --- | --- |
-| `runAppMigrations` | Registered packs' `migrations.app` targets at the host app version | `AppState.version` |
-| `runPackMigrations` | Each pack's declared version and `migrations.pack` targets | `AppState.packVersions[packId]` |
+A pack says which version each of its migrations goes by. Where the pack came from decides nothing.
 
-A pack says which line a migration is on, in its `pack.ts`: `migrations: { pack: { '1.1.0': raiseLimit }, app: { … } }`. The key is the
-version it brings the rows to, and the value a `{ description, up }`, imported from a module of its own. Where the pack comes from
-doesn't matter to either runner. Its manifest has the versions with their descriptions, so what a build migrates is known without
-running it, and the registry has the functions: `packMigrationTargets(line, packIds?)`, each registered pack's in the order they were
-registered.
+| | `migrations.app` | `migrations.pack` |
+|---|---|---|
+| Its key is a version of | the app | the pack |
+| It runs at | a start, a reset, a restored backup | these, and when the pack is installed, updated, reloaded or turned on |
+| It runs for | recorded < key <= the app's version | recorded < key <= the pack's version |
+| When nothing is recorded | the data is new, and none runs | every one runs, so on a first install too |
+| Recorded in `AppState` as | `version`, one for all packs | `packVersions`, one for each pack |
 
-The host and default-setup currently declare no migrations. Add one only for a concrete supported data change, not hypothetical
-old installations. The frontend runner (`src/fe/window-storage`) operates separately on window storage.
+A prerelease counts as its release, on both lines: what is for 0.4.0 runs at 0.4.0-beta.1. The version recorded is the
+prerelease's own, so it runs once there, and again for each later prerelease and for 0.4.0 itself. A development build
+runs, at every start, each of the app's line whose key is above the version it records.
 
-App migrations run when `stored < target <= app version`; development runs pending targets without a cap. No
-recorded app version means new data at the current version. Pack migrations run when `stored < target <= pack
-version`, the version stored per pack against the one the pack declares.
+## Writing one
 
-**A prerelease counts as its release, on both lines**: a pack at `1.1.0-beta.1` runs its migrations to `1.1.0`, and
-so does an app at that version. The recorded version is the prerelease's, so they run once for it, and again for
-each later prerelease and for the release itself. SemVer build metadata does not change precedence; the recorded
-value retains the full declared version.
+`apack pack add migration 0.2.0`, with `--app` for the app's line, writes the file and names it in `pack.ts`
+(`definePack({ migrations })`).
 
-A failure stops subsequent migrations and does not record success. `startPacks()` skips pack migrations
-and content after an app migration failure; the next boot retries. Idempotent guards are required because
-development/prerelease startup may run a migration again. Reset clears app data and initializes the current
-state; import restores current data before running applicable versioned migrations.
+- **It is for the next release**, and what one release changes is one file. **Never bump `package.json` version
+  manually**: the release does that, and the migration is there before it.
+- **It changes only what still needs it**, since the table has it run more than once.
+- Each is one unit. When one throws, nothing of it is kept, the ones after it don't run and no version is recorded, so
+  the next start tries again. After one of the app's, no pack's runs and no content is written.
+- **A pack doesn't run when one of its own line failed**, since its code and its content are made for rows that went
+  through it. None of its new content is written, the other packs go on, and Settings shows why under the pack:
+  `its migration to 1.1.0 failed: …`. Turning it off and on is a next start too. When it is being installed, updated,
+  reloaded or turned on, its whole start is one unit, so nothing of that is kept either.
+- **A pack that was off, or didn't start, when an updated app first ran misses what that update had for it on the app's
+  line**, because the version is recorded once for all.
 
-**A pack of which a pack-line migration fails doesn't run**: its code, and its content, are made for rows that
-went through it. `runPackMigrations` answers which packs failed and why, records their version no further, and
-goes on with the others. Whoever called it stops each before any of its content is written, with
-`its migration to <target> failed: <why>` as its load problem, which Settings shows under the pack:
-
-- at a start of the app, after a reset and after an import, `startPacks` and `importBackup` by the `stopPack`
-  the runtime was given (`teardownPack`). What its `onInit` wrote is kept then: the other packs' `onInit` and the
-  app's migrations have written since, and only what was written last can be undone;
-- when a pack is installed, updated or turned on, and on a reload, `initializePack` throws, so that nothing the
-  start wrote is kept, and the pack is unregistered.
-
-Its next start tries again: the app's, or turning it off and on.
-
-The app-line record is currently global. A pack disabled across an app upgrade, or stopped at the first start after
-one because its `onInit` threw, cannot catch up its app-line migrations independently. The replacement work must
-settle a per-pack record before enabling that lifecycle; do not assume the existing runner already handles it.
-
-## Adding a pack migration
-
-Use `apack pack add migration <target>` for a pack version change, or add `--app` when the data follows
-the host app version. The command writes the module and its line in `pack.ts`. Validate the real lifecycle that runs the change.
-
-```ts
-// src/migrations/pack-1.1.0.ts
-export const pack_1_1_0: Migration = {
-  description: 'Give every memo a colour',
-  up() {
-    // …
-  },
-};
-
-// pack.ts
-export default definePack({ …, migrations: { pack: { '1.1.0': pack_1_1_0 } } });
-```
-
-Do not bump release metadata by hand. Keep each transformation idempotent, test failure/retry and
-version recording, and update every owned consumer with the contract change.
-
-Coverage: `tests/migrations/runner.spec.ts` checks version lines, release/prerelease/development behavior
-and failures. `tests/packs/runtime/start-atomicity.spec.ts` checks what a failed one leaves at every way a pack
-starts. `tests/services/host-runtime.spec.ts` checks startup/reset ordering. API
-`tests/runtime/app-reset.spec.ts` exercises reset with built packs, and `stopped-pack.spec.ts` a pack whose `onInit`
-throws or whose migration fails, at a start and after a reset; `host-data-services.spec.ts` exercises
-real current-format export/import, app completion and unavailable-pack override preservation.
+`packages/host/tests/migrations/runner.spec.ts` holds the table, and
+`packages/host/tests/packs/runtime/start-atomicity.spec.ts` what a failed one leaves at each way a pack starts. What a
+window keeps in its own storage has a runner of its own, `packages/host/src/fe/window-storage/`.
