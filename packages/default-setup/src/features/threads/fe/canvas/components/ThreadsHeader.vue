@@ -21,7 +21,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { Archive, Columns3, Filter, List, PanelLeft, Plus } from 'lucide-vue-next';
-import { useDebounce } from '@apackdev/ui/composables/useDebounce';
+import { useDebouncedSave } from '@apackdev/ui/composables/useDebounce';
 import Badge from '@apackdev/ui/design/Badge';
 import Button from '@apackdev/ui/design/Button';
 import Menu, { type MenuItem } from '@apackdev/ui/design/Menu';
@@ -49,7 +49,8 @@ const view = computed({
 });
 
 const text = ref(filter.value.text);
-const { debounced: search } = useDebounce(() => change({ text: text.value }), 200);
+// Each of the three has a header of its own, so what was typed as another is opened is still to be looked for there
+const { debounced: search } = useDebouncedSave(() => change({ text: text.value }), 200);
 watch(text, search);
 watch(
   () => filter.value.text,
