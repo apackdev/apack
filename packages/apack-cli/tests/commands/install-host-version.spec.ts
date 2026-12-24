@@ -66,7 +66,7 @@ describe('apack pack install', () => {
   it("refuses a pack built in a format other than the data dir's apack reads", async () => {
     recordHostCompatibility(path.join(tmp, 'data'), { version: '0.3.14', packFormat: PACK_SNAPSHOT_FORMAT + 1 });
     await expect(install([builtPack('>=0.3.0')])).rejects.toThrow(
-      `Pack "demo-pack" can't be installed: its snapshot is format ${PACK_SNAPSHOT_FORMAT}, written by an older apack CLI; this apack reads format ${PACK_SNAPSHOT_FORMAT + 1}`,
+      `Pack "demo-pack" can't be installed: it was built with an older version of apack (format ${PACK_SNAPSHOT_FORMAT}), and this version reads format ${PACK_SNAPSHOT_FORMAT + 1}`,
     );
     expect(fs.existsSync(path.join(_appDirOf(path.join(tmp, 'data')), 'packs', 'demo-pack'))).toBe(false);
   });

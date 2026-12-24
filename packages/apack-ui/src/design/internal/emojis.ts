@@ -1367,7 +1367,7 @@ export const EMOJI_WORDS: Readonly<Record<string, string>> = {
   '🐴': 'horse face equine',
   '🦓': 'zebra stripes horse',
   '🦒': 'giraffe tall spots neck',
-  '🐘': 'elephant trunk big grey',
+  '🐘': 'elephant trunk big gray grey',
   '🦏': 'rhinoceros rhino horn',
   '🦛': 'hippopotamus hippo river',
   '🐊': 'crocodile alligator reptile',

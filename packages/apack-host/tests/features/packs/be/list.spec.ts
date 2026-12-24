@@ -115,7 +115,7 @@ describe('an installed pack the app could not load', () => {
     using packs = await runPacks();
     expect(packs.listed()).toMatchObject({
       enabled: true,
-      loadProblem: `its build can't be read: its snapshot is format ${PACK_SNAPSHOT_FORMAT + 1}, written by a newer apack CLI; this apack reads format ${PACK_SNAPSHOT_FORMAT}. Update apack to use it`,
+      loadProblem: `its build can't be read: it was built with a newer version of apack (format ${PACK_SNAPSHOT_FORMAT + 1}), and this version reads format ${PACK_SNAPSHOT_FORMAT}. Update apack to use it.`,
     });
 
     fs.writeFileSync(snapshotFile(), accepted);
@@ -134,7 +134,7 @@ describe('an installed pack the app could not load', () => {
     expect(activatePack(registry, PACK_ID, noBus)).toBe(false);
 
     using packs = await runPacks();
-    const why = /^its build can't be read: its snapshot is format \(none\), written by an older apack CLI/;
+    const why = /^its build can't be read: it was built with an older version of apack \(no format\)/;
     expect(packs.listed()?.loadProblem).toMatch(why);
 
     expect(await packs.ask('toggleEnabled', { packId: PACK_ID })).toEqual({ ok: true, value: { enabled: false } });

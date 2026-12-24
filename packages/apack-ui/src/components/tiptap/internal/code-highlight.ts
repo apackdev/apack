@@ -115,7 +115,7 @@ export function codeHighlight(blockType: string): Plugin {
           // last block of code: a text that was only opened would be saved as changed
           if (!view.isDestroyed) view.updateState(view.state);
         } catch (error) {
-          createLogger('code-highlight').warn('Code has no colours: its languages could not be loaded', { error });
+          createLogger('code-highlight').warn("Code has no colors: its languages couldn't be loaded", { error });
         }
       }
       void loadForCode();

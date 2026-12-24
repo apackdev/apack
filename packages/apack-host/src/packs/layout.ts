@@ -83,7 +83,7 @@ export function readManifestFile(file: string): PackManifest {
   try {
     return manifestOf(JSON.parse(fs.readFileSync(file, 'utf8')));
   } catch (error) {
-    throw new Error(`${file} is no manifest of a pack: ${errorMessage(error)}`);
+    throw new Error(`${file} isn't a pack's manifest: ${errorMessage(error)}`);
   }
 }
 
@@ -236,7 +236,7 @@ function describedBuild(
   const snapshot = parseSnapshot(raw, manifest);
   for (const file of filesOf(manifest)) {
     if (!Object.hasOwn(integrity.files, file)) {
-      throw new Error(`Pack "${manifest.id}" has no ${file}, which its manifest speaks of: build it again with "apack pack build"`);
+      throw new Error(`Pack "${manifest.id}" has no ${file}, although its manifest names it: build it again with "apack pack build"`);
     }
   }
   const kinds = Object.keys(manifest.content ?? {});
@@ -252,12 +252,12 @@ const filesOf = (manifest: PackManifest): string[] => [
 
 function contentIndexOf(packId: string, declared: readonly string[], raw: unknown): ContentIndex {
   const index = _parseContentIndex(raw);
-  if (index.packId !== packId) throw new Error(`Its content is that of the pack "${index.packId}", not of "${packId}"`);
+  if (index.packId !== packId) throw new Error(`Its content belongs to the pack "${index.packId}", not to "${packId}"`);
   const compiled = index.entries.map(({ key }) => key);
   const missing = declared.filter((key) => !compiled.includes(key));
   if (missing.length > 0) throw new Error(`Its content was compiled without ${missing.join(', ')}: build the pack again`);
   const extra = compiled.filter((key) => !declared.includes(key));
-  if (extra.length > 0) throw new Error(`It has compiled content its manifest says nothing of: ${extra.join(', ')}`);
+  if (extra.length > 0) throw new Error(`It has compiled content that isn't in its manifest: ${extra.join(', ')}`);
   return index;
 }
 
@@ -265,9 +265,7 @@ function readSnapshotFile(dir: string): unknown {
   try {
     return JSON.parse(fs.readFileSync(path.join(dir, PACK_LAYOUT.snapshot), 'utf8'));
   } catch {
-    throw new Error(
-      `${PACK_LAYOUT.snapshot} is missing or unreadable, so nothing says which apack built it: rebuild it with the apack CLI that matches this apack`,
-    );
+    throw new Error(`its ${PACK_LAYOUT.snapshot} is missing or can't be read. Install the pack again, or build it again.`);
   }
 }
 
@@ -277,10 +275,8 @@ function refuseOtherFormat(snapshot: unknown, appFormat: number): void {
 }
 
 function snapshotFormatProblem(mismatch: SnapshotFormatMismatch, appFormat: number): string {
-  return (
-    `${mismatch.problem}; this apack reads format ${appFormat}. `
-    + (mismatch.newer ? 'Update apack to use it' : 'Rebuild it with the apack CLI that matches this apack')
-  );
+  const remedy = mismatch.newer ? 'Update apack to use it.' : 'Install a newer version of the pack, or build it again.';
+  return `${mismatch.problem}, and this version reads format ${appFormat}. ${remedy}`;
 }
 
 /** Why the app that reads `appFormat` couldn't read the build in `dir`. One in a format of its own is for that app to read */

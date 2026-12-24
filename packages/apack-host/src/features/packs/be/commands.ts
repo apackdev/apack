@@ -426,7 +426,7 @@ export function createPacksCommands(registry: PackRegistry, bus: PackBusTarget, 
 
     devReload: development(
       operation(async ({ packId }) => {
-        if (!PACK_ID_PATTERN.test(packId)) throw new Error(`"${packId}" is not a pack id`);
+        if (!PACK_ID_PATTERN.test(packId)) throw new Error(`"${packId}" isn't a pack ID`);
         await holding(packId, () => reloadPackById(registry, packId, bus));
       }),
     ),

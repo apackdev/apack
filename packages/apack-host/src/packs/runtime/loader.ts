@@ -79,7 +79,7 @@ function loadRuntime({ manifest }: PackBuild, dir: string): PackRegistration {
   clearPackRequireCache(dir);
   return withHostResolution(() => {
     const { default: pack } = esmRequire(path.join(dir, PACK_LAYOUT.runtimeEntry)) as { default?: Pack };
-    if (!pack?.definition) throw new Error('it has no pack for its default export');
+    if (!pack?.definition) throw new Error("its default export isn't a pack");
     return bindPack(manifest, pack);
   });
 }
