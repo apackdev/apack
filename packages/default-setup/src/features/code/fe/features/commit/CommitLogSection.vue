@@ -1,8 +1,8 @@
 <template>
   <FoldedSection
-    v-if="commits.length > 0 || path"
     v-model:open="isOpen"
     v-model:query="query"
+    :shown="commits.length > 0 || Boolean(path)"
     label="Commits"
     search-label="Search commits"
     :count="commits.length"
@@ -31,7 +31,7 @@
         </SectionRow>
       </template>
       <template #after="{ node }"><RowActions :actions="actionsOf(node.data.commit)" /></template>
-      <template #empty><p class="px-1.5 py-1 text-xs text-fg-muted">No commit matches.</p></template>
+      <template #empty><p class="px-1.5 py-1 text-xs text-fg-muted">No commits match “{{ query.trim() }}”</p></template>
     </Tree>
     <Button v-if="history?.data.nextPage && !words" size="sm" variant="ghost" class="mt-1" @click="send({ type: 'READ_MORE' })"
       >Load more</Button
