@@ -159,7 +159,7 @@ describe('without code', () => {
     registry.unregisterPack('helpers');
     expect(await write('query', 'One')).toMatchObject({
       ok: false,
-      failure: { kind: 'no-answer', message: expect.stringContaining('no agent') },
+      failure: { kind: 'no-answer', message: expect.stringContaining('No agent is available') },
     });
     expect(takeSystemErrors()).toEqual([]);
   });

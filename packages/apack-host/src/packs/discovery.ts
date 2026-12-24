@@ -30,12 +30,12 @@ export type InstalledPackBuild = { id: string; dir: string } & ({ build: PackBui
 /** Read a managed installed directory; producer/staging directories use readPackBuild directly. */
 export function readInstalledPackBuild(dir: string): PackBuild {
   const id = path.basename(dir);
-  if (!PACK_ID_PATTERN.test(id)) throw new Error(`Invalid installed pack directory "${id}"`);
+  if (!PACK_ID_PATTERN.test(id)) throw new Error(`The folder "${id}" isn't named like a pack`);
   const interrupted = interruptedReplacementProblem(dir);
   if (interrupted) throw new Error(interrupted);
   const build = readPackBuild(dir);
   if (build.snapshot.manifest.id !== id) {
-    throw new Error(`Installed directory "${id}" contains pack "${build.snapshot.manifest.id}"`);
+    throw new Error(`The folder "${id}" contains another pack, "${build.snapshot.manifest.id}"`);
   }
   if (!hasOwn(build.integrity.files, PACK_LAYOUT.runtimeEntry)) {
     throw new Error(`Installed pack "${id}" has no ${PACK_LAYOUT.runtimeEntry} asset in its receipt`);

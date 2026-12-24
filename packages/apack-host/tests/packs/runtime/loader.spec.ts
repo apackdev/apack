@@ -151,7 +151,7 @@ describe('pack-loader', () => {
       sealPack(dir);
       const recordLoadProblem = vi.fn();
       expect(loadExternalPacks({ ...registry, recordLoadProblem })).toEqual([]);
-      expect(recordLoadProblem).toHaveBeenCalledWith('local-pack', 'Installed directory "local-pack" contains pack "other-pack"');
+      expect(recordLoadProblem).toHaveBeenCalledWith('local-pack', 'The folder "local-pack" contains another pack, "other-pack"');
       expect(fs.existsSync(marker)).toBe(false);
     });
 

@@ -153,7 +153,7 @@ describe('an ask of a system', () => {
     const unavailable = (message: string) => ({ ok: false, failure: { kind: 'unavailable', message: expect.stringContaining(message) } });
     expect(await untypedAsk(COUNTER, 'COUNT')).toEqual(unavailable('does not take COUNT'));
     expect(await untypedAsk(COUNTER, 'SUM')).toEqual(unavailable('does not declare ask "SUM"'));
-    expect(await untypedAsk('counter-pack/nobody', 'READ')).toEqual(unavailable('No "counter-pack/nobody" system is running'));
+    expect(await untypedAsk('counter-pack/nobody', 'READ')).toEqual(unavailable('"counter-pack/nobody" isn\'t running'));
     untypedTell(COUNTER, { type: 'OPEN' });
     expect(await untypedAsk(COUNTER, 'COUNT')).toEqual({ ok: true, value: 42 });
   });

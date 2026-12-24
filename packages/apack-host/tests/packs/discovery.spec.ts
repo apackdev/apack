@@ -39,7 +39,7 @@ describe('installed build admission', () => {
       {
         id: 'local-pack',
         dir: path.join(packagesDir, 'local-pack'),
-        problem: 'Installed directory "local-pack" contains pack "other-pack"',
+        problem: 'The folder "local-pack" contains another pack, "other-pack"',
       },
     ]);
     expect(discoverPacks(packagesDir)).toEqual([]);
