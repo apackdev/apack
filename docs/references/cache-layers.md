@@ -9,6 +9,7 @@ time, and those of ours are written only once the work has succeeded.
 | A build of the chain, each published package's included | `node_modules/.cache/apack-chain/last/` | the build, in this checkout, while its output is there unchanged | the same |
 | A pack's `dist` | `dist/build-receipt.json` | `apack pack build` | the pack's files, the packages it is built with, and the options ([`pack-receipt.ts`](../../packages/host/src/build/pack-receipt.ts)) |
 | A pack's generated modules | `<pack>/.apack/codegen.json` | generating them | the pack's code and JSON, those packages, and the bytes it wrote |
+| A pack's definitions for the script editors | `<pack>/.apack/definitions.json` | making them, in a development build | the files TypeScript read for them, the names of all the pack's files, its configuration, and what is installed ([`kept-definitions.ts`](../../packages/tools/src/build/kept-definitions.ts)) |
 | Types and lint | `node_modules/.cache/tsbuildinfo/`, `eslint/` | files that didn't change | what `tsc` and eslint keep themselves |
 
 - **A pass says that nothing the table names has changed since.** What a check reads and the table does not name, nobody
