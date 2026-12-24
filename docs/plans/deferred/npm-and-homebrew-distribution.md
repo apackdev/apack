@@ -62,11 +62,11 @@ packages from the registry.
 
 Publish these packages through the restored package publisher:
 
-| Package | Staging directory | Purpose |
-|---|---|---|
-| `@apackdev/sdk` | `packages/apack-sdk/publish` | Pack API; depends on ears |
-| `@apackdev/ui` | `packages/apack-ui/publish` | Pack UI components |
-| `@apackdev/tools` | `packages/tools/dist/package` | The `apack` executable, and the harness and fixtures a pack is tested with |
+| Package | Purpose |
+|---|---|
+| `@apackdev/sdk` | Pack API; depends on ears |
+| `@apackdev/ui` | Pack UI components |
+| `@apackdev/tools` | The `apack` executable, and the harness and fixtures a pack is tested with |
 
 Review the restored package workflow, publisher and Changesets configuration against the current
 toolchain.

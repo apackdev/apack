@@ -26,15 +26,16 @@ npm run chain    # when done: every check, in dependency order; a step whose inp
 
 `npm run chain -- --dry` says what would run and why.
 
-Some changes need a recorded file regenerated and committed with them: the shipped pack's content, and a module added
-to the UI package or taken out of it. [What to run after a change](CLAUDE.md#what-to-run-after-a-change) lists the
-commands.
+A module added to the UI package, or taken out of it, needs the package's list of entries written again:
+`npm run exports:update -w @apackdev/ui`, committed with the change.
+[What to run after a change](CLAUDE.md#what-to-run-after-a-change) says more.
 
 ## Read before changing code
 
 - [CLAUDE.md](CLAUDE.md): the architecture, the naming rules, and what to run. It is written for coding agents and
   holds the rules people follow too.
 - A package's own `CLAUDE.md`, beside its `package.json`, for how that package works.
+- [docs/authoring-packs.md](docs/authoring-packs.md): how a feature is written, which the shipped pack's are too.
 - [docs/README.md](docs/README.md): the map of the rest: references, goals and plans.
 
 ## Open a pull request

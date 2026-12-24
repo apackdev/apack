@@ -5,7 +5,7 @@ that need a built application or external pack projects.
 
 | Location | Owns | Run |
 | --- | --- | --- |
-| `e2e/smoke/` | Application boot and isolation; the ordinary app gate | `npm run test:e2e -- smoke` |
+| `e2e/smoke/` | Application boot and isolation | `npm run test:e2e -- smoke` |
 | `e2e/ui/` | Rendered behavior that needs Electron | `npm run test:e2e -- ui/<spec>` |
 | `e2e/app-integration/` | Real process, API, filesystem and transport boundaries | `npm run test:e2e -- app-integration/<spec>` |
 | `acceptance/external-pack/` | The fixture packs built and checked, then run in the application | `npm run test:external-pack` |
@@ -18,7 +18,7 @@ assert state. One-off driving belongs in `drive/`, outside test discovery.
 Keep helpers with their suite unless there is a real second consumer; reusable testing APIs stay in
 `@apackdev/tools/testing`.
 
-The smoke, E2E and acceptance steps run through the chain. Run one affected spec during development and the
+The chain runs the E2E suite and the acceptance checks. Run one affected spec during development and the
 required chain at a stable checkpoint; see [repository validation](../CLAUDE.md#what-to-run-after-a-change).
 
 Generated reports and producer/consumer handoffs belong under `.apack/`, never beside source.

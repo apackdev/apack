@@ -10,7 +10,7 @@ This produces an unsigned, unpacked **apack Preview** in `dist/preview`. On Appl
 `dist/preview/mac-arm64/apack Preview.app`. Nothing is published, installed, or copied from another app.
 Release versions in `package.json` and `package-lock.json` stay unchanged.
 
-The default version is `0.4.0-preview.1`. To distinguish a later build, pass `--version 0.4.0-preview.2`.
+That version is `0.4.0-preview.1`. To distinguish a later build, pass `--version 0.4.0-preview.2`.
 Preview migrations use the target release (`0.4.0`), just as beta migrations do; future migrations stay pending.
 
 Preview's identity is `dev.apack.preview`, its URL scheme is `apack-preview`, and its persistent data directory
@@ -19,8 +19,8 @@ and beta. Import a backup through Settings to test the upgrade using a separate 
 override `APACK_USER_DATA_DIR` to keep all its data temporary.
 
 Open the bundle directly or use `apack open --channel preview` after Launch Services has registered it.
-If you install its bundled CLI using Settings, the command is `apack-preview`. Its data commands default to
-preview data; explicit target flags override that default. A standalone npm CLI still defaults to production.
+If you install its command from Settings, it is called `apack-preview`. Its data commands default to preview data,
+and a flag that names another target overrides that. The command of a checkout defaults to production.
 
 Each packaging run gets a fresh staging directory under `.temp/app-builds`. The four app bundlers write
 there, leaving development's workspace `dist` directories alone. A single `build-manifest.json` records
