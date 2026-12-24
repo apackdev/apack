@@ -103,7 +103,7 @@ export const appliedContent = {
        * Every key the run's content declared (`ApplyRecord.defined`): the keys whose offer this run **answers
        * for**, so one it did not raise again is cleared.
        *
-       * Without it an offer would outlive the drift it describes — the user edits an action, takes the new
+       * Without it an offer would outlive the drift it describes — the user edits an item, takes the new
        * version, and the entry still says they have a decision to take. A key the run never reached (an entry
        * whose compiled file would not load) is in neither list and keeps whatever it held, which is the same
        * rule the removals follow.
