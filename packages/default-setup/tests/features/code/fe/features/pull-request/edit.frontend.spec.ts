@@ -1,6 +1,7 @@
 // The form that changes a pull request keeps what was typed until GitHub has taken it, for the pull request it was typed
 // of, and sends only what is another than it was.
 import { expect, it } from 'vitest';
+import { byRole, settle } from '@apackdev/sdk/testing/fe';
 import type { GhPullRequest } from '#features/pullRequests/be/types.ts';
 import { pressButton } from '../../_support/on-screen.ts';
 import { openPanel, textIn, write } from './_support/panel.ts';
@@ -72,6 +73,16 @@ it('has what was typed after a reconnect, with the branches there are by then, u
   await panel.reconnect();
   await panel.showDetails(PR);
   expect(textIn('Title')).toBeUndefined();
+});
+
+it('is merged into a branch there is, which nothing is that was fetched of a pull request', async () => {
+  const panel = await beginEdit();
+  const branches = ['develop', 'topics/pull/7', 'pull/3', 'remotes/upstream/pull/12', 'main'];
+  await panel.answer('readBranches', { branches, standing: {}, tags: [] });
+  byRole('combobox', 'Merge into').click();
+  await settle();
+  const offered = [...document.querySelectorAll('[role="option"]')].map((option) => option.textContent!.trim());
+  expect(offered).toEqual(['main', 'develop', 'topics/pull/7']);
 });
 
 it("starts from the description as it was written, not from its pictures' signed addresses", async () => {

@@ -111,5 +111,5 @@ export interface GhReviewComment {
  */
 export type PRDetails = { pr: GhPullRequest; comments: GhPRComment[]; fetchedAt: number };
 
-/** Where a file's diff is asked of: the comparison it is in, and the file */
-export type PRFileDiffWhere = { path: string; baseBranch: string; headBranch?: string; prNumber?: number };
+/** Where a file's diff is asked of: the comparison it is in, and the file, with the path it had before where it was renamed */
+export type PRFileDiffWhere = { path: string; originalPath?: string; baseBranch: string; headBranch?: string; prNumber?: number };
