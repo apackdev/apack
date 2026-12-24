@@ -3,6 +3,7 @@
 // folder, the reply's rows, what is asked of the user, how a turn ends and what comes after.
 //
 // A new agent is a folder beside the others and a line in `providers/index.ts`.
+import type { ToolKind } from '#features/threads/entities.ts';
 import type { SettingsSchema } from './settings-schema.ts';
 import type {
   ContextWindow,
@@ -181,7 +182,10 @@ export interface TurnSink {
 export type TurnEnd = { outcome: 'done' | 'stopped' } | { outcome: 'failed'; error: string };
 
 export interface ToolUse {
+  /** As the agent calls it */
   tool: string;
+  /** What it does, where that is one of these */
+  kind: ToolKind;
   /** What it was called with, in a line */
   summary: string;
   status: 'running' | 'ok' | 'denied' | 'error';

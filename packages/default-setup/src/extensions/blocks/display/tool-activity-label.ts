@@ -1,137 +1,54 @@
-/** What a tool-activity block says its tools are doing, from the entries it lists: nothing stores it. */
+// What the header of a reply's tools says they do, or did, read from what is listed below it: nothing stores it.
+import { formatCount } from '@apackdev/ui/format';
+import type { ToolActivityEntry } from '#features/threads/be/types.ts';
+import type { ToolKind } from '#features/threads/entities.ts';
 
-export interface ToolActivityEntry {
-  id: string;
-  tool: string;
-  summary: string;
-  status: 'running' | 'ok' | 'denied' | 'error';
-  durationMs?: number;
-  outputSummary?: string;
-  details?: { input?: unknown; output?: string; error?: string };
+interface Words {
+  doing: string;
+  did: string;
+  /** What is counted, and several of it where that takes more than an `s` */
+  of: [one: string, many?: string];
 }
 
-function presentVerb(tool: string): string {
-  switch (tool) {
-    case 'Read':
-      return 'Reading';
-    case 'Write':
-      return 'Writing';
-    case 'Edit':
-      return 'Editing';
-    case 'Glob':
-    case 'Grep':
-      return 'Searching';
-    case 'Bash':
-      return 'Running';
-    case 'WebFetch':
-      return 'Fetching';
-    case 'WebSearch':
-      return 'Searching';
-    case 'Task':
-      return 'Delegating';
-    case 'NotebookEdit':
-      return 'Editing';
-    default:
-      return 'Running';
+const WORDS: Readonly<Record<ToolKind, Words>> = {
+  read: { doing: 'Reading', did: 'Read', of: ['file'] },
+  write: { doing: 'Writing', did: 'Wrote', of: ['file'] },
+  edit: { doing: 'Editing', did: 'Edited', of: ['file'] },
+  search: { doing: 'Making', did: 'Made', of: ['search', 'searches'] },
+  fetch: { doing: 'Fetching', did: 'Fetched', of: ['page'] },
+  run: { doing: 'Running', did: 'Ran', of: ['command'] },
+  delegate: { doing: 'Delegating', did: 'Delegated', of: ['task'] },
+};
+const ANY: Words = { doing: 'Running', did: 'Ran', of: ['tool'] };
+
+/** From when on a command that runs says for how long, in seconds */
+const LONG = 5;
+
+type State = 'streaming' | 'done' | 'error';
+
+export function labelOf(entries: readonly ToolActivityEntry[], state: State, phase?: string): string {
+  const isRunning = state === 'streaming';
+  const atWork = phase === 'plan' ? 'Planning' : 'Working';
+  if (entries.length === 0) return isRunning ? atWork : 'No activity';
+
+  const counts = new Map<Words, number>();
+  for (const { kind } of entries) {
+    const words = kind ? WORDS[kind] : ANY;
+    counts.set(words, (counts.get(words) ?? 0) + 1);
   }
+  const each = [...counts].map(([{ doing, did, of }, count]) => `${isRunning ? doing : did} ${formatCount(count, ...of)}`);
+  if (isRunning) return ofTheOnlyCommand(entries) ?? (each.length === 1 ? each[0] : atWork);
+
+  const [first, second] = each;
+  const all = each.length > 2 ? `Ran ${formatCount(entries.length, 'tool')}` : second ? `${first}, ${second.toLowerCase()}` : first;
+  const failed = entries.filter(({ status }) => status === 'error').length;
+  return failed > 0 ? `${all} · ${formatCount(failed, 'error')}` : all;
 }
 
-function pastVerb(tool: string): string {
-  switch (tool) {
-    case 'Read':
-      return 'Read';
-    case 'Write':
-      return 'Wrote';
-    case 'Edit':
-      return 'Edited';
-    case 'Glob':
-    case 'Grep':
-      return 'Searched';
-    case 'Bash':
-      return 'Ran';
-    case 'WebFetch':
-      return 'Fetched';
-    case 'WebSearch':
-      return 'Searched';
-    case 'Task':
-      return 'Delegated';
-    case 'NotebookEdit':
-      return 'Edited';
-    default:
-      return 'Ran';
-  }
-}
-
-function noun(tool: string, n: number): string {
-  const plural = n !== 1;
-  switch (tool) {
-    case 'Read':
-    case 'Write':
-    case 'Edit':
-    case 'NotebookEdit':
-      return plural ? 'files' : 'file';
-    case 'Glob':
-    case 'Grep':
-    case 'WebSearch':
-      return plural ? 'searches' : 'search';
-    case 'Bash':
-      return plural ? 'commands' : 'command';
-    case 'WebFetch':
-      return plural ? 'pages' : 'page';
-    case 'Task':
-      return plural ? 'tasks' : 'task';
-    default:
-      return plural ? 'tools' : 'tool';
-  }
-}
-
-function groupByTool(entries: ToolActivityEntry[]): Array<{ tool: string; count: number }> {
-  const counts = new Map<string, number>();
-  for (const e of entries) counts.set(e.tool, (counts.get(e.tool) ?? 0) + 1);
-  return Array.from(counts.entries()).map(([tool, count]) => ({ tool, count }));
-}
-
-export function computeLabel(entries: ToolActivityEntry[], state: 'streaming' | 'done' | 'error', phase?: string): string {
-  const streamingLabel = phase === 'plan' ? 'Planning' : 'Working';
-  if (entries.length === 0) {
-    return state === 'streaming' ? streamingLabel : 'No activity';
-  }
-
-  const running = entries.filter((e) => e.status === 'running');
-  const errored = entries.filter((e) => e.status === 'error');
-  const groups = groupByTool(entries);
-
-  if (state === 'done' || state === 'error') {
-    if (groups.length === 1) {
-      const { tool, count } = groups[0];
-      const verb = pastVerb(tool);
-      const n = noun(tool, count);
-      const errSuffix = errored.length > 0 ? ` · ${errored.length} error${errored.length === 1 ? '' : 's'}` : '';
-      return `${verb} ${count} ${n}${errSuffix}`;
-    }
-    if (groups.length === 2) {
-      const [a, b] = groups;
-      const aPart = `${pastVerb(a.tool)} ${a.count} ${noun(a.tool, a.count)}`;
-      const bPart = `${pastVerb(b.tool).toLowerCase()} ${b.count} ${noun(b.tool, b.count)}`;
-      const errSuffix = errored.length > 0 ? ` · ${errored.length} error${errored.length === 1 ? '' : 's'}` : '';
-      return `${aPart}, ${bPart}${errSuffix}`;
-    }
-    const total = entries.length;
-    const errSuffix = errored.length > 0 ? ` · ${errored.length} error${errored.length === 1 ? '' : 's'}` : '';
-    return `Ran ${total} tools${errSuffix}`;
-  }
-
-  if (running.length === 1 && running[0].tool === 'Bash') {
-    const bash = running[0];
-    const secs = bash.durationMs ? Math.round(bash.durationMs / 1000) : 0;
-    const dur = secs >= 5 ? ` (${secs}s)` : '';
-    return `Running bash${dur}`;
-  }
-
-  if (groups.length === 1) {
-    const { tool, count } = groups[0];
-    return `${presentVerb(tool)} ${count} ${noun(tool, count)}`;
-  }
-
-  return streamingLabel;
+/** Of a command that is all that runs, with how long it has: one that takes its time is told from one that is stuck */
+function ofTheOnlyCommand(entries: readonly ToolActivityEntry[]): string | undefined {
+  const [only, another] = entries.filter(({ status }) => status === 'running');
+  if (only?.kind !== 'run' || another) return undefined;
+  const seconds = Math.round((only.durationMs ?? 0) / 1000);
+  return seconds < LONG ? 'Running a command' : `Running a command (${seconds}s)`;
 }

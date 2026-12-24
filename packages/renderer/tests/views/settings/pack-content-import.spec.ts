@@ -11,9 +11,9 @@ const PREVIEW = {
   directory: '/packs/one/content',
   packId: 'one',
   content: {
-    actions: [{ key: 'Build' }, { key: 'Test', description: 'Runs the specs' }],
-    notes: [{ key: 'Ideas', childCount: 3 }],
-    prompts: [],
+    memos: [{ key: 'Milk' }, { key: 'Paint', description: 'For the shed' }],
+    boards: [{ key: 'Ideas', childCount: 3 }],
+    labels: [],
   },
   unavailable: ['timers'],
 };
@@ -29,7 +29,7 @@ beforeEach(async () => {
     value: { fileUtils: { selectPath: async () => PREVIEW.directory }, shell: {} },
   });
   askPacks.mockImplementation(async (name) =>
-    name === 'previewContent' ? PREVIEW : { result: { actions: count(1), flows: count(0) }, errors: [] },
+    name === 'previewContent' ? PREVIEW : { result: { memos: count(1), labels: count(0) }, errors: [] },
   );
   await mount(PackContentImport);
   await click('button', 'Import pack content…');
@@ -53,41 +53,41 @@ it('brings in all there is unless the person says otherwise', async () => {
   expect(imported()).toEqual([
     {
       directory: PREVIEW.directory,
-      include: { actions: null, notes: null, prompts: [] },
+      include: { memos: null, boards: null, labels: [] },
       mode: 'replace-on-collision',
     },
   ]);
-  expect(document.body.textContent).toContain('Actions: 1 added, 0 replaced, 0 skipped');
-  expect(document.body.textContent).not.toContain('Flows:');
+  expect(document.body.textContent).toContain('Memos: 1 added, 0 replaced, 0 skipped');
+  expect(document.body.textContent).not.toContain('Labels:');
 });
 
 it('brings in the kinds and the items that are chosen, the way that is', async () => {
-  await click('checkbox', 'Notes');
-  await click('button', 'Actions, one by one');
-  await click('checkbox', 'Build');
-  expect((byRole('checkbox', 'Actions') as HTMLInputElement).indeterminate).toBe(true);
+  await click('checkbox', 'Boards');
+  await click('button', 'Memos, one by one');
+  await click('checkbox', 'Milk');
+  expect((byRole('checkbox', 'Memos') as HTMLInputElement).indeterminate).toBe(true);
   await click('radio', 'Keep');
   await click('button', 'Import 1 item');
   expect(imported()).toEqual([
     {
       directory: PREVIEW.directory,
-      include: { actions: ['Test'], notes: [], prompts: [] },
+      include: { memos: ['Paint'], boards: [], labels: [] },
       mode: 'keep-existing',
     },
   ]);
 });
 
 it('has nothing to import once nothing is chosen, and brings nothing in when it is left', async () => {
-  await click('checkbox', 'Notes');
-  await click('checkbox', 'Actions');
+  await click('checkbox', 'Boards');
+  await click('checkbox', 'Memos');
   expect((byRole('button', 'Import 0 items') as HTMLButtonElement).disabled).toBe(true);
   await click('button', 'Cancel');
   expect(imported()).toEqual([]);
-  expect(document.body.textContent).not.toContain('Notes');
+  expect(document.body.textContent).not.toContain('Boards');
 });
 
 it('says what could not be brought in', async () => {
-  askPacks.mockResolvedValueOnce({ result: {}, errors: ['Flow “Nightly” uses the action “Deploy”, which isn’t there'] });
+  askPacks.mockResolvedValueOnce({ result: {}, errors: ['The board “Ideas” is in a list that isn’t there'] });
   await click('button', 'Import 3 items');
-  expect(document.querySelector('[role="status"]')!.textContent).toContain('Flow “Nightly” uses the action “Deploy”');
+  expect(document.querySelector('[role="status"]')!.textContent).toContain('The board “Ideas” is in a list that isn’t there');
 });

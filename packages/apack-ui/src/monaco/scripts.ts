@@ -24,8 +24,8 @@ const PARAM_TYPES = new Map([
 ]);
 
 function paramsType(params: ScriptParams): string {
-  const fields = Object.entries(params).map(([name, { type }]) => `${JSON.stringify(name)}: ${PARAM_TYPES.get(type) ?? type}; `);
-  return `{ ${fields.join('')}[name: string]: any }`;
+  const fields = Object.entries(params).map(([name, { type }]) => `${JSON.stringify(name)}: ${PARAM_TYPES.get(type) ?? type}`);
+  return `{ ${fields.join('; ')} }`;
 }
 
 /**

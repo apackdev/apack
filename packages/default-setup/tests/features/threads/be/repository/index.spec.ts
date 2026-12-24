@@ -23,6 +23,19 @@ it('copies a cancelled message into a fork as cancelled, being one the agent was
   ]);
 });
 
+it('takes away what a change gives as nothing, by which a script asks the user again', () => {
+  const asked = chatCommands.addMessage({ threadId: thread(), text: 'Which one?', sender: 'assistant' }).id;
+  const answer = () => chatQueries.messageById(asked);
+  chatCommands.updateMessageBlockResponse({ messageId: asked, response: 'blue' });
+  chatCommands.updateMessageState({ messageId: asked, updates: { asideText: 'Selected: blue' } });
+  expect(answer()).toMatchObject({ blockResponse: 'blue', responseTimestamp: expect.any(Number) });
+
+  chatCommands.updateMessageState({ messageId: asked, updates: { responseTimestamp: undefined, blockResponse: undefined } });
+
+  expect(answer()).toMatchObject({ text: 'Which one?', asideText: 'Selected: blue' });
+  expect([answer()?.blockResponse, answer()?.responseTimestamp]).toEqual([undefined, undefined]);
+});
+
 describe('a marker, which hides what it sums up', () => {
   const say = (threadId: IdOf, text: string) => chatCommands.addMessage({ threadId, text, sender: 'user' }).id;
   const hiddenIn = (threadId: IdOf) => threadQueries.messages(threadId).flatMap(({ text, compacted }) => (compacted ? [text] : []));

@@ -35,6 +35,17 @@ it('is what the pack and everything it extends say, and names each of those file
   expect(files.slice(1).sort()).toEqual([at('deeper.json'), at('pack/node_modules/kit/tsconfig.json'), at('shared.json')]);
 });
 
+it('says which declaration files it includes', () => {
+  const { root, at } = packWith({
+    'pack/tsconfig.json': { include: ['src'] },
+    'pack/src/globals.d.ts': '',
+    'pack/src/nested/legacy.d.cts': '',
+    'pack/src/index.ts': '',
+    'pack/other/globals.d.ts': '',
+  });
+  expect([...readPackTsconfig(root)!.declarations].sort()).toEqual([at('pack/src/globals.d.ts'), at('pack/src/nested/legacy.d.cts')]);
+});
+
 it('is nothing for a pack that has none', () => {
   expect(readPackTsconfig(packWith({ 'tsconfig.json': {}, 'pack/package.json': {} }).root)).toBeUndefined();
 });

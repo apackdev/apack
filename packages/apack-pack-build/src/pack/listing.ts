@@ -11,8 +11,8 @@ export const isDefinedPack = (root: string): boolean => fs.existsSync(path.join(
 /** A feature's folder, and which of the modules that a door reads it has */
 export interface FeatureListing {
   readonly id: string;
-  /** `entities.ts`: what it stores. Without one that is in `feature.ts` */
-  readonly entities: boolean;
+  /** The module that has what it stores: `entities.ts`, or its `feature.ts`. None for a feature that stores nothing */
+  readonly stores?: 'entities.ts' | 'feature.ts';
   /** `settings.ts`: its settings. Without one they are in `feature.ts` */
   readonly settings: boolean;
   /** `flow-events.ts`: what happens in it that flows can start on */
@@ -48,7 +48,11 @@ export function listPack(root: string): PackListing {
     id,
     features: features.toSorted().map((feature) => ({
       id: feature,
-      entities: has('features', feature, 'entities.ts'),
+      stores: has('features', feature, 'entities.ts')
+        ? 'entities.ts'
+        : declaresRows(path.join(root, 'src', 'features', feature, 'feature.ts'))
+          ? 'feature.ts'
+          : undefined,
       settings: has('features', feature, 'settings.ts'),
       flowEvents: has('features', feature, 'flow-events.ts'),
       systemContract: has('features', feature, 'be', 'contract.ts'),
@@ -58,6 +62,18 @@ export function listPack(root: string): PackListing {
     settingsGroups: has('settings.ts'),
     workers,
   };
+}
+
+/**
+ * Whether a `feature.ts` says that the feature stores anything. The door of the pack's data names only those: the editors of
+ * the user's scripts complete from its text, which would hold each other feature's whole type.
+ */
+function declaresRows(file: string): boolean {
+  if (!fs.existsSync(file)) return false;
+  const definition = definitionIn(parsed(file), 'defineFeature');
+  // A definition that isn't written out here may have anything
+  if (!definition || definition.properties.some(ts.isSpreadAssignment)) return true;
+  return ['entities', 'relations', 'roles', 'ranks'].some((name) => part(definition, name) !== undefined);
 }
 
 /** What `pack.ts` says of the pack in so many words */
@@ -74,8 +90,8 @@ export interface PackText {
  * pack from running has to know which rules the pack allows itself.
  */
 export function readPackText(root: string): PackText {
-  const source = ts.createSourceFile(PACK_FILE, fs.readFileSync(path.join(root, PACK_FILE), 'utf8'), ts.ScriptTarget.Latest, true);
-  const definition = definitionIn(source);
+  const source = parsed(path.join(root, PACK_FILE));
+  const definition = definitionIn(source, 'definePack');
   const id = definition && textOf(part(definition, 'id'));
   if (!definition || id === undefined) {
     throw new Error(
@@ -112,13 +128,13 @@ function namesIn(named: ts.Expression | undefined, example: string): string[] {
   return named.properties.filter(isNamed).map(nameOf);
 }
 
-const definitionIn = (node: ts.Node): ts.ObjectLiteralExpression | undefined =>
-  ts.isCallExpression(node)
-  && node.expression.getText() === 'definePack'
-  && node.arguments[0]
-  && ts.isObjectLiteralExpression(node.arguments[0])
+const parsed = (file: string) => ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
+
+/** What the first call of `define` in a module is given, where that is written out */
+const definitionIn = (node: ts.Node, define: 'definePack' | 'defineFeature'): ts.ObjectLiteralExpression | undefined =>
+  ts.isCallExpression(node) && node.expression.getText() === define && node.arguments[0] && ts.isObjectLiteralExpression(node.arguments[0])
     ? node.arguments[0]
-    : ts.forEachChild(node, definitionIn);
+    : ts.forEachChild(node, (child) => definitionIn(child, define));
 
 type Named = ts.PropertyAssignment | ts.ShorthandPropertyAssignment;
 const isNamed = (property: ts.ObjectLiteralElementLike): property is Named =>

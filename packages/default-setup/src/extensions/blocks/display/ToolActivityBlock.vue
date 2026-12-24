@@ -62,7 +62,8 @@ import Button from '@apackdev/ui/design/Button';
 import Spinner from '@apackdev/ui/design/Spinner';
 import { formatDuration } from '@apackdev/ui/format';
 import ActivityCard from './ActivityCard.vue';
-import { computeLabel, type ToolActivityEntry } from './tool-activity-label.ts';
+import type { ToolActivityEntry } from '#features/threads/be/types.ts';
+import { labelOf } from './tool-activity-label.ts';
 
 const props = defineProps<{
   entries: ToolActivityEntry[];
@@ -86,7 +87,7 @@ const ENDS = {
 /** A path is cut at its start, since its end says which file it is */
 const directionOf = (summary: string) => (summary.includes(' ') ? undefined : 'rtl');
 
-const title = computed(() => props.label || computeLabel(props.entries, props.state, props.phase));
+const title = computed(() => props.label || labelOf(props.entries, props.state, props.phase));
 
 /** The tool at work, or the last one there was */
 const latest = computed(

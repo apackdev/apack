@@ -18,7 +18,7 @@ export function keepPlan(thread: IdOf, notes: string): IdOf {
   return chatCommands.createArtifact({
     artifactType: 'plan',
     title: heading ? `[Plan] ${heading}` : 'Implementation Plan',
-    content: { notes, status: 'draft', steps: [] } satisfies PlanArtifactContent,
+    content: { notes, status: 'draft' } satisfies PlanArtifactContent,
     threadId: thread,
   }).artifactId;
 }

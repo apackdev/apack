@@ -33,7 +33,7 @@ import Button from '@apackdev/ui/design/Button';
 import Picker from '@apackdev/ui/design/Picker';
 import Section from '@apackdev/ui/design/Section';
 import Select from '@apackdev/ui/design/Select';
-import type { ThreadLink } from '#features/threads/be/commands.ts';
+import type { ThreadLink } from '#features/threads/be/types.ts';
 import type { ThreadRow } from '#features/threads/be/thread-list.ts';
 import { useFeature, useState } from '#generated/fe.ts';
 import ThreadList from '../../components/ThreadList.vue';

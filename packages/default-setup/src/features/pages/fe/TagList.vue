@@ -11,8 +11,11 @@
           @update:model-value="typed = { name, text: $event }"
           @change="rename"
           @keydown.esc="typed = undefined"
-        />
-        <span class="w-16 shrink-0 text-right text-xs text-fg-subtle">{{ count > 0 ? formatCount(count, 'page') : '' }}</span>
+        >
+          <template v-if="count > 0" #after>
+            <span class="shrink-0 pr-2 text-xs text-fg-subtle">{{ formatCount(count, 'page') }}</span>
+          </template>
+        </TextField>
         <IconButton :icon="X" :label="`Remove ${name}`" @click="remove(name, count)" />
       </li>
     </ul>

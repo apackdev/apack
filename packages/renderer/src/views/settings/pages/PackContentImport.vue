@@ -2,7 +2,7 @@
   <TransferPanel
     kind="import"
     label="Import pack content"
-    help="Actions, prompts, flows and settings, from the directory a pack’s content was built into."
+    help="What a pack brings as data, from the folder runtime/content of its build."
     :look="look"
     :action="`Import ${formatCount(count, 'item')}`"
     :action-disabled="count === 0"
@@ -27,7 +27,6 @@
             <Checkbox
               class="mt-0.5 flex-1"
               :label="inWords(key)"
-              :hint="HINTS[key]"
               :model-value="items.length > 0 && chosen[key].length === items.length"
               :indeterminate="chosen[key].length > 0 && chosen[key].length < items.length"
               :disabled="items.length === 0"
@@ -71,10 +70,6 @@ const MODES = [
   { value: 'replace-on-collision', label: 'Replace', hint: 'What is there already becomes what is imported.' },
   { value: 'wipe-and-replace', label: 'Delete all first', hint: 'Everything of the chosen kinds is deleted before the import.' },
 ] as const;
-
-const HINTS: Record<string, string | undefined> = {
-  flows: 'A flow is left out when an action or a prompt it uses is neither chosen here nor in the app.',
-};
 
 /** What is chosen of each kind of content, by its key */
 const chosen = ref<Record<string, string[]>>({});

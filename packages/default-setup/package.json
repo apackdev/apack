@@ -23,7 +23,6 @@
     "@apackdev/terminal-view": "0.1.0",
     "@apackdev/ui": "*",
     "@floating-ui/vue": "^1.1.11",
-    "@leeoniya/ufuzzy": "^1.0.18",
     "@vscode/ripgrep": "^1.17.1",
     "chokidar": "^3.6.0",
     "croner": "^10.0.1",
