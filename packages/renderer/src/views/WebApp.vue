@@ -2,7 +2,8 @@
   <!-- data-active-surface is the active surface as rendered. Vue writes it in the same flush that swaps the
      canvas below, so a test can wait for a navigation to be on screen rather than sleep after it. -->
   <div class="flex flex-col h-screen" :data-active-surface="shell.data.activeSurfaceId">
-    <div class="flex flex-grow overflow-hidden">
+    <!-- `min-h-0 flex-1`: sized by its content, it would have a long list laid out twice for each letter typed beside it -->
+    <div class="flex min-h-0 flex-1 overflow-hidden">
       <!-- Left Toolbar (hidden during onboarding) -->
       <Toolbar
         v-if="!isOnboarding"
