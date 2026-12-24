@@ -25,6 +25,14 @@ export function useTrackedMenuOpen(isOpen: WatchSource<boolean>): void {
   onBeforeUnmount(() => tell(false));
 }
 
+/**
+ * Gives the focus to what a person went to, once it is drawn and can take it. What they opened over the window meanwhile
+ * keeps it: a popover closes when something else takes the focus.
+ */
+export function focusUnlessCovered(focus: () => void): void {
+  if (!isAnyMenuOpen.value) focus();
+}
+
 /** What the notices take of the window's lower right corner, in pixels */
 export interface NoticesCorner {
   readonly width: number;

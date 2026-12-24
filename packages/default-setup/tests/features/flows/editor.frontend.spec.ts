@@ -12,6 +12,7 @@ import { flows } from '#features/flows/services.ts';
 import { all, byId } from '#features/flows/views.ts';
 import { ask } from '#generated/events.ts';
 import { answered } from '../../_support/asks.ts';
+import { openPopover } from '../../_support/popover.ts';
 
 const ANSWER = 'my-pack/answer';
 const NOTE: FlowStep = { id: 'note', type: 'action', action: 'my-pack/note', params: { title: 'It rang' } };
@@ -163,6 +164,14 @@ describe('a flow', () => {
     await settle();
     await open('New flow');
     await settles(() => expect(focused()).toBe(card('Trigger not set')));
+  });
+
+  it('leaves the keys in what is open over the window, which would close', async () => {
+    await openPage('flows');
+    await add('Mine');
+    const over = await openPopover();
+    await open('Mine');
+    expect(over.hasKeys()).toBe(true);
   });
 
   it('is made while another is open, which keeps what was changed in it', async () => {
