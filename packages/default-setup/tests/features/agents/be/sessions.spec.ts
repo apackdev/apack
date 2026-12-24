@@ -8,11 +8,12 @@ import { importSessions, type ImportOptions } from '#features/agents/be/import.t
 import { findSession } from '#features/agents/be/repository.ts';
 import { findNamed, startThreadWith } from '#features/agents/be/sessions.ts';
 import { revert } from '#features/agents/be/turn-back.ts';
+import { shownMessage } from '#features/threads/be/chat-page.ts';
 import type { Message } from '#features/threads/entities.ts';
 import { transact } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 import { threadQueries } from '#features/threads/be/repository/index.ts';
-import { agentsAtWork, takeTurn } from './_support/agents-at-work.ts';
+import { agentsAtWork, takeTurn, toldTo } from './_support/agents-at-work.ts';
 import { AGENTS, chatWith, inThread, scope } from './_support/chats.ts';
 
 const work = agentsAtWork();
@@ -71,7 +72,23 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
         ['two', later],
       ]);
       expect(threadOf(thread).lastMessageTimestamp).toBe(later);
+      // Nobody knows how long the agent took, so nothing is said of that under its reply
+      expect(shownMessage(messagesIn(thread)[2].id)?.took).toMatchObject({ startedAt: undefined, endedAt: later });
     });
+  });
+
+  it('is called after what the user said first in it, in one line, also where its agent was told above that what was said', async () => {
+    const { provider: other } = AGENTS.find((agent) => agent.provider !== provider)!;
+    const chat = chatWith(work, other);
+    chat.say('say one');
+    await chat.quiet();
+    chat.say('say \\*\\*two\\*\\*\n\nand three', { agent: provider.id });
+    await chat.quiet();
+    expect(toldTo(work.fakes)).toContain('You go on with a conversation');
+
+    const ref = provider.sessions.nameOf(findSession(chat.thread, provider.id)!.ref!);
+    const listed = await provider.sessions.list({ cwd: work.folder, limit: 10 });
+    expect(listed.find((session) => session.ref === ref)?.title).toBe('say **two** and three');
   });
 
   it('is found by what the agent calls it, or by the start of its title in the folder', async () => {
