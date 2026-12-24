@@ -71,7 +71,7 @@ other is the person's. One they deleted stays deleted, and can be asked back.
 - One that failed would fail again with the same files, so it is applied again once the pack ships others.
 - **Bringing them in on purpose** is "Import pack content", on the page Application of Settings. It reads the folder a
   pack's content was built into (`runtime/content/` of an installed pack, `dist/runtime/content/` of one built from
-  source), shows what is in it, and imports what is chosen. A row that was deleted is there again, and one in the trash
-  stays in it. For a row that is there, *Keep* leaves it alone. *Replace* writes it anew if it came from another version
-  of the pack, over what the person changed in it, and leaves alone one that came from this version and one that the
-  pack never wrote. *Delete all first* deletes every row of the kinds that are imported, the person's own too.
+  source), shows what is in it, and imports what is chosen. A row that was deleted is there again. For one that is still
+  there, in the trash or not, *Keep* leaves it as it is. *Replace* writes the pack's version over it, whatever the
+  person changed in it, over a row of their own that has its name too, and takes it out of the trash. *Delete all first*
+  deletes every row of the kinds that are imported, the person's own too.
