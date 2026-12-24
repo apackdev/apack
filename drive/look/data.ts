@@ -8,7 +8,7 @@ import type { AddressInfo } from 'node:net';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import type { Page } from '@playwright/test';
-import type { AppDriver } from '@apackdev/testing';
+import type { AppDriver } from '@apackdev/tools/testing';
 import { installFakeAgents, type FakeAgents } from '../../packages/default-setup/tests/_support/fake-agents/install.ts';
 import { addFlows, type LookFlows } from './flows.ts';
 

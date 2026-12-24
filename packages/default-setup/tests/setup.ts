@@ -1,11 +1,7 @@
 /**
- * Minimal localStorage for FE code under test.
- *
- * Deliberately not jsdom: the only browser API these tests touch is
- * localStorage, and jsdom installs a TextEncoder whose Uint8Array comes from
- * another realm, which trips esbuild's `encode("") instanceof Uint8Array`
- * invariant during transform and fails collection. That happens before
- * setupFiles run, so it cannot be patched from here.
+ * What code for a window finds where there is none: a `localStorage`, and a `window` that can be listened on. The specs of
+ * the backend touch nothing else of a browser, and jsdom would make a whole page for each of their files. A spec that
+ * draws is a `*.frontend.spec.ts`, which has one.
  */
 if (typeof globalThis.localStorage === 'undefined') {
   const store = new Map<string, string>();
@@ -37,7 +33,7 @@ if (typeof globalThis.localStorage === 'undefined') {
   } as Storage;
 }
 // The pack's runtime on the harness: in-memory EARS, systems, services and steps, no app host
-import { setupPackTests } from '@apackdev/testing/harness';
+import { setupPackTests } from '@apackdev/tools/testing/harness';
 import pack from '../pack.ts';
 
 await setupPackTests({ pack });

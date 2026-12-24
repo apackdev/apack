@@ -8,7 +8,7 @@
 // A backend spec in this pack cannot stub the terminal service — `tests/setup.ts` is a setup file and imports
 // `pack.ts`, so the real service is in the module graph before any `vi.mock` in a test file registers.
 import { describe, expect, it } from 'vitest';
-import { startApp, takeSystemErrors } from '@apackdev/testing/harness';
+import { startApp, takeSystemErrors } from '@apackdev/tools/testing/harness';
 
 /** The connection the ask arrived on, which is what makes it a window's */
 const WINDOW = 'c-main';

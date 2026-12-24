@@ -1,5 +1,5 @@
 // The browser's rows as a window has them: what it asks of them, and what it then follows
-import { startApp } from '@apackdev/testing/harness';
+import { startApp } from '@apackdev/tools/testing/harness';
 import type { browserCommands } from '#features/browser/be/commands.ts';
 import type { browserViews } from '#features/browser/be/views.ts';
 import type { BrowserWindow } from '#features/browser/be/types.ts';

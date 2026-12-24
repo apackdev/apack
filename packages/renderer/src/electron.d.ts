@@ -2,4 +2,4 @@
 // A triple-slash reference, not an import: an `import` would make this file a module and the
 // `Window` augmentation it pulls in would stop being global.
 // oxlint-disable-next-line typescript-eslint/triple-slash-reference
-/// <reference path="../../apack-sdk/src/fe/electron-api.ts" />
+/// <reference path="../../sdk/src/fe/electron-api.ts" />

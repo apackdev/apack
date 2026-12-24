@@ -1,8 +1,8 @@
 import { onScopeDispose, shallowRef } from 'vue';
 import { settingsDefinition } from '@apackdev/host/fe';
 import type { SettingsCatalog } from '@apackdev/sdk/framework';
-import { HOST_PACK_ID, splitRef } from '@apackdev/sdk/ids';
-import type { SettingsTarget } from '@apackdev/sdk/types';
+import { HOST_PACK_ID, splitRef } from '@apackdev/sdk/define';
+import type { SettingsTarget } from '@apackdev/sdk';
 import { fePacks } from '@/runtime/packs';
 
 /** Whose settings they are: the pack that declares them, and what a message about them calls them */

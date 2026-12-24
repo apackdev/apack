@@ -122,7 +122,7 @@ function handleHotReload() {
        * environment from `APACK_ENV` (`_inferElectronAppEnv`, the same function `app-environment.ts` calls), so
        * `APACK_ENV=beta npm run dev` is a beta app, which must not get an unauthenticated debug port.
        */
-      const { _inferElectronAppEnv, resolveAppEnvironment } = await import('@apackdev/sdk/env');
+      const { _inferElectronAppEnv, resolveAppEnvironment } = await import('@apackdev/sdk/utils');
       const { debugPortArgsFor, publishSession, readDevToolsPort } = await import('@apackdev/host/dev-session');
       const { processWork } = await import('@apackdev/sdk/progress');
       const env = _inferElectronAppEnv({

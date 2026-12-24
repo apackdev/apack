@@ -13,7 +13,7 @@ await prepareCheckoutProfile(process.cwd());
 // ── 1. The shipped pack and the API, built side by side ──
 
 // One build of the pack, then one after every change, each handed to the app once there is one to take it
-const packWatcher = fork(path.resolve('packages/apack-cli/bin/apack.mjs'), ['pack', 'build', '--watch'], {
+const packWatcher = fork(path.resolve('packages/tools/bin/apack.mjs'), ['pack', 'build', '--watch'], {
   cwd: path.resolve('packages/default-setup'),
   stdio: ['inherit', 'inherit', 'inherit', 'ipc'],
 });

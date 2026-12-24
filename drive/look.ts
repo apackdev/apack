@@ -17,7 +17,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { ElectronApplication, Page } from '@playwright/test';
-import { drive, type AppDriver } from '@apackdev/testing';
+import { drive, type AppDriver } from '@apackdev/tools/testing';
 import { fill } from './look/data.ts';
 import {
   faintTexts,

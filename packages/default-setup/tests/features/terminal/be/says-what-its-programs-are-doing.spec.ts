@@ -5,7 +5,7 @@
 // is told, what the person has seen of it, and what a terminal starts from. What follows from a change — the
 // repository check and the flow event — is `status-tells-the-repository-and-flows.spec.ts`.
 import { describe, expect, it, vi } from 'vitest';
-import { startApp } from '@apackdev/testing/harness';
+import { startApp } from '@apackdev/tools/testing/harness';
 import { terminalQueries, terminalCommands } from '#features/terminal/be/repository/index.ts';
 import { newId } from '#generated/ears.ts';
 import type { AttentionItem, IdOf } from '@apackdev/sdk/define';

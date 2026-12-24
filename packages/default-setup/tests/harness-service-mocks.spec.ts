@@ -1,7 +1,7 @@
-// @apackdev/testing's mockService lasts for the test it's made in: made in a beforeEach it applies to each test,
+// @apackdev/tools/testing's mockService lasts for the test it's made in: made in a beforeEach it applies to each test,
 // and made where no test runs (beforeAll, module scope) it fails instead of silently lapsing after the first test
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { mockService } from '@apackdev/testing/harness';
+import { mockService } from '@apackdev/tools/testing/harness';
 import { services } from '@apackdev/sdk/services';
 
 const scripted = { complete: vi.fn() };

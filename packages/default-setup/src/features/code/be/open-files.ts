@@ -4,7 +4,7 @@
 // answered once another is there. So a change made before the wait began is found too, and an event for nothing is nothing.
 import type { Stats } from 'node:fs';
 import { stat } from 'node:fs/promises';
-import { createLogger } from '@apackdev/sdk/logger';
+import { createLogger } from '@apackdev/sdk/events';
 import { watch } from 'chokidar';
 
 const logger = createLogger('open-files');

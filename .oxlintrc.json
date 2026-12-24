@@ -4,7 +4,7 @@
   // Each linter has its own directives: eslint, which reads what this can't (`eslint.config.ts`), keeps `eslint-disable`
   "options": { "reportUnusedDisableDirectives": "error", "respectEslintDisableDirectives": false },
   // A scaffold names every parameter there is, used or not, for whoever opens their first action
-  "ignorePatterns": ["docs/**", "packages/apack-cli/templates/**"],
+  "ignorePatterns": ["docs/**", "packages/tools/templates/**"],
   // The repository's own rules. Where one doesn't hold for a line, the line says why: `-- <reason>` after the directive
   "jsPlugins": ["./scripts/lint/index.ts"],
   "rules": {
@@ -19,7 +19,9 @@
     // Run by hand, by whoever looks at what it shows: nothing fails by a wait that was too short
     { "files": ["drive/**"], "rules": { "apack/clock": "off" } },
     // Not written this way yet: `npm run lint:fix` does it for all of them at once
-    { "files": ["packages/{apack-cli,preload,renderer}/**"], "rules": { "apack/file-names": "off" } },
+    { "files": ["packages/{tools,preload,renderer}/**"], "rules": { "apack/file-names": "off" } },
+    // These of the tools' folders are
+    { "files": ["packages/tools/{src,tests}/{pack-build,testing}/**"], "rules": { "apack/file-names": "error" } },
     { "files": ["packages/*/tests/**"], "rules": { "apack/test-waits": "error" } },
     // Programs that stand in for the agents' own, and no tests
     { "files": ["packages/default-setup/tests/_support/fake-agents/**"], "rules": { "apack/test-waits": "off" } },
@@ -27,16 +29,16 @@
     { "files": ["**/tests/**"], "rules": { "apack/environment": "off" } },
     // What everyone else asks, and what tells it: the variable is how a process hands its answer to the next
     {
-      "files": ["packages/apack-sdk/src/env/**", "packages/main/src/app-environment.ts", "packages/main/vite.config.js"],
+      "files": ["packages/sdk/src/env/**", "packages/main/src/app-environment.ts", "packages/main/vite.config.js"],
       "rules": { "apack/environment": "off" }
     },
     {
-      "files": ["packages/apack-sdk/src/{services,repositories}/**", "packages/apack-host/src/{services,database}/**"],
+      "files": ["packages/sdk/src/{services,repositories}/**", "packages/host/src/{services,database}/**"],
       "rules": { "apack/injected-clock": "error" }
     },
-    { "files": ["packages/apack-cli/src/build/**"], "rules": { "apack/input-watch": "error" } },
+    { "files": ["packages/tools/src/build/**"], "rules": { "apack/input-watch": "error" } },
     {
-      "files": ["packages/apack-cli/src/build/*-bundler.ts", "packages/apack-host/src/packs/**", "scripts/bundle-package.ts"],
+      "files": ["packages/tools/src/build/*-bundler.ts", "packages/host/src/packs/**", "scripts/bundle-package.ts"],
       "rules": { "apack/shared-packages": "error" }
     },
     { "files": ["packages/internal-repo-checks/**"], "rules": { "apack/repo-files": "error" } }

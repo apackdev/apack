@@ -2,7 +2,7 @@
 // answer this, and a scheme losing its privileges fails in silence, images still loading while `fetch` is refused. Copying
 // an image reads its `media://` URL with `fetch`; a video on the disk has to seek.
 import * as path from 'node:path';
-import { test, expect } from '@apackdev/testing';
+import { test, expect } from '@apackdev/tools/testing';
 
 const CLIP = path.join(import.meta.dirname, 'fixtures/clip.mp4');
 

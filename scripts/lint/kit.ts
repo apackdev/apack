@@ -1,5 +1,5 @@
 // What eslint holds every screen to: the kit draws its controls (`@apackdev/ui/design`), its classes are the app's theme, and
-// it asks and tells through the shell. `packages/apack-ui/CLAUDE.md` says what to take for what.
+// it asks and tells through the shell. `packages/ui/CLAUDE.md` says what to take for what.
 import type { ESLint, Linter } from 'eslint';
 import pluginVue from 'eslint-plugin-vue';
 
@@ -39,7 +39,7 @@ const EVERY_ICON = { name: 'lucide-vue-next', importNames: ['icons'], message: '
 const REKA = { name: 'reka-ui', message: 'The kit is what is built on it: take its component (@apackdev/ui/design).' };
 
 /** The stylesheets of the repository that name classes a component may write */
-export const STYLESHEETS = ['packages/apack-ui/src/components/tiptap/tiptap-theme.css', 'packages/renderer/src/style.css'];
+export const STYLESHEETS = ['packages/ui/src/components/tiptap/tiptap-theme.css', 'packages/renderer/src/style.css'];
 
 /**
  * The blocks of `eslint.config.ts` that hold every screen to the kit but those `except` names. `apack` is the plugin of our
@@ -49,7 +49,7 @@ export function kitLint(apack: ESLint.Plugin, except: readonly string[]): Linter
   return [
     {
       name: 'apack/kit',
-      files: ['packages/{apack-ui,default-setup,renderer}/src/**/*.{vue,ts}'],
+      files: ['packages/{ui,default-setup,renderer}/src/**/*.{vue,ts}'],
       ignores: ['**/be/**', ...except],
       plugins: { vue: pluginVue as never, apack },
       rules: {
@@ -66,13 +66,13 @@ export function kitLint(apack: ESLint.Plugin, except: readonly string[]): Linter
     },
     {
       name: 'apack/kit-itself',
-      files: ['packages/apack-ui/src/**'],
+      files: ['packages/ui/src/**'],
       ignores: [...except],
       rules: { 'no-restricted-imports': ['error', { paths: [EVERY_ICON] }] },
     },
     {
       name: 'apack/kit-controls',
-      files: ['packages/apack-ui/src/design/**'],
+      files: ['packages/ui/src/design/**'],
       ignores: [...except],
       rules: { 'vue/no-restricted-html-elements': 'off' },
     },

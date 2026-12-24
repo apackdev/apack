@@ -1,6 +1,6 @@
 {
   "extends": "@vue/tsconfig/tsconfig.dom.json",
-  "include": ["env.d.ts", "src/**/*", "src/**/*.vue", "../apack-sdk/src/fe/**/*"],
+  "include": ["env.d.ts", "src/**/*", "src/**/*.vue", "../sdk/src/fe/**/*"],
   "exclude": [],
   "compilerOptions": {
     // The renderer targets Electron's Chromium (152+), supporting ES2024 and ES2025 APIs.

@@ -1,5 +1,5 @@
 // Codex's sessions, which it calls threads: the app server keeps them, and is asked for everything about them.
-import { createLogger } from '@apackdev/sdk/logger';
+import { createLogger } from '@apackdev/sdk/events';
 import type { SessionAt, SessionInput, SessionLeft, SessionSummary, SessionTranscript, TurnSink } from '../../provider.ts';
 import { nameFrom } from '../../session-name.ts';
 import type { SessionCut } from '../../types.ts';

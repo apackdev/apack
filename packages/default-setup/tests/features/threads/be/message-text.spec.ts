@@ -2,7 +2,7 @@
 // What these hold is the consequence that is not obvious: `Message.text` is the field the text index
 // reads, so a tail still in segments is a tail no search finds — and a turn can end without folding.
 import { describe, expect, it } from 'vitest';
-import { startApp } from '@apackdev/testing/harness';
+import { startApp } from '@apackdev/tools/testing/harness';
 import { threadCommands, chatCommands, chatQueries } from '#features/threads/be/repository/index.ts';
 import { query } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';

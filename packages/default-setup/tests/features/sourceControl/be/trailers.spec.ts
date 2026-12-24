@@ -6,7 +6,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
-import { resetTestData, startApp } from '@apackdev/testing/harness';
+import { resetTestData, startApp } from '@apackdev/tools/testing/harness';
 import { settingsOf } from '#generated/settings.ts';
 import { answered } from '../../../_support/asks.ts';
 import { hearFlowEvents } from '../../../_support/flow-events.ts';

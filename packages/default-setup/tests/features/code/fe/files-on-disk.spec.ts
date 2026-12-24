@@ -5,7 +5,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import type { AllStarts, Handle, HandleOf, Read } from '@apackdev/state';
 import { settles } from '@apackdev/sdk/testing';
-import { resetTestData, startApp, startShell } from '@apackdev/testing/harness';
+import { resetTestData, startApp, startShell } from '@apackdev/tools/testing/harness';
 import codeState, { type CodeEvent, type CodeShape } from '#features/code/fe/state.ts';
 import type { fileState } from '#features/code/fe/tabs/file.ts';
 import type { CodeTab } from '#features/code/fe/tabs/tabs.ts';

@@ -1,6 +1,6 @@
 // Actions over the rows of the app's data, of any type a pack keeps.
 import { bool, choice, defineAction, json, number, optional, text, type IdOf } from '@apackdev/sdk/define';
-import { availableModels } from '@apackdev/sdk/models';
+import { availableModels } from '@apackdev/sdk/utils/pure';
 
 const category = 'Data';
 

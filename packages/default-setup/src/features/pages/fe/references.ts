@@ -1,6 +1,6 @@
 // The pages that a text can refer to, wherever it is written: in a chat, a prompt or another page.
 import { computed } from 'vue';
-import type { ReferenceItem } from '@apackdev/sdk/fe/references';
+import type { ReferenceItem } from '@apackdev/sdk/fe';
 import { useFeature } from '#generated/fe.ts';
 import { PAGE_REFERENCE } from '../entities.ts';
 import { titleOf } from '../tree.ts';

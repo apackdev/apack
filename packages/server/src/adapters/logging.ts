@@ -1,7 +1,7 @@
-// What the API writes to the console. Every log event on the root event bus (from @apackdev/sdk/logger, error reports and
+// What the API writes to the console. Every log event on the root event bus (from @apackdev/sdk/events, error reports and
 // captured console calls) is printed there once
 import { formatWithOptions, type InspectOptions } from 'node:util';
-import type { LogLevel } from '@apackdev/sdk/logger';
+import type { LogLevel } from '@apackdev/sdk/events';
 import { errorMessage, redactSecretText } from '@apackdev/sdk/utils/pure';
 import { rootEvents } from '../transport/emitter.ts';
 

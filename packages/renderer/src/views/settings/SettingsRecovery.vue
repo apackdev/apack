@@ -43,7 +43,7 @@
 <script setup lang="ts">
 import { computed, ref, toRaw, watch } from 'vue';
 import { confirm } from '@apackdev/sdk/fe';
-import { settingsTargetPath, type SettingsRecovery, type SettingsTarget } from '@apackdev/sdk/types';
+import { settingsTargetPath, type SettingsRecovery, type SettingsTarget } from '@apackdev/sdk';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import Button from '@apackdev/ui/design/Button';
 import Checkbox from '@apackdev/ui/design/Checkbox';

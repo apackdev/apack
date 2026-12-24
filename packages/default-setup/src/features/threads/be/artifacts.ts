@@ -1,5 +1,5 @@
 // What was made in a thread: all of it as a list names it, and one whole. Only what is looked at is read whole.
-import type { ArtifactItem } from '@apackdev/sdk/artifacts';
+import type { ArtifactItem } from '@apackdev/sdk';
 import { query } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';
 

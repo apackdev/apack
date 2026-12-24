@@ -6,7 +6,7 @@
 //
 // What a turn does is written as it does it, each time in a unit of its own: a provider says it from its stream.
 import { isDeepStrictEqual } from 'node:util';
-import { createLogger, reportError } from '@apackdev/sdk/logger';
+import { createLogger, reportError } from '@apackdev/sdk/events';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { query, transact, write } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';

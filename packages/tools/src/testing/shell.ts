@@ -1,0 +1,279 @@
+// The app shell in a pack's unit tests: the host's own `@apackdev/state` shell, joined by a link in memory to the test
+// apps of the harness, with the test pack's surfaces registered, so a pack's frontend (navigation, the shell's
+// state, its settings, sends to its systems) is tested as the app runs it rather than against a stand-in.
+import { dial, join, listen, memoryPair } from '@apackdev/link';
+import type { System } from '@apackdev/state';
+import {
+  createFePackRegistry,
+  createShell,
+  createWindowSettings,
+  describeFailure,
+  HOST,
+  type AskSettings,
+  type DeclaredSurface,
+  type FePackRegistry,
+  type ShellClient,
+  type ShellConnection,
+} from '@apackdev/host/fe';
+import { clientEnd } from '@apackdev/host/transport/client-end';
+import { boundEars } from '@apackdev/sdk/ears';
+import { _askOver, type Message } from '@apackdev/sdk/events';
+import { resolveName } from '@apackdev/sdk/define';
+import type { HostShellEvent, HostShellState, ShellPrompts, SurfaceDefinition, SurfaceEvent } from '@apackdev/sdk/fe';
+import type { PackCatalogView, PackManifest, ViewUpdate } from '@apackdev/sdk/framework';
+import { fakePrompts, startFeTestRuntime, testRootEvents } from '@apackdev/sdk/testing';
+import { _isFeHostBound, type PackExtensionsView } from '@apackdev/sdk/runtime';
+import { testViews } from './app.ts';
+
+/** One of the pack's surfaces, as a test registers it: its state machine or `@apackdev/state` `State`, and whatever else of its definition it needs */
+export type TestSurface = { state: SurfaceDefinition['state'] } & Partial<Omit<SurfaceDefinition, 'state'>>;
+
+export interface StartShellOptions {
+  /**
+   * The pack's surfaces the shell runs, by feature id: each one's state machine. A surface's components import `.vue`
+   * files, which a unit test doesn't load, so the test passes the machines rather than the surface modules
+   */
+  surfaces: Record<string, TestSurface>;
+  /** The feature whose surface the shell opens first, as the pack's default; the first listed when unset */
+  defaultSurface?: string;
+  /** Whether it is the app's main window, which keeps how it is left. Without it, it is one that a surface was popped out into */
+  isMain?: boolean;
+  /** Who answers `confirm` and `ask`: `fakePrompts({ confirm: true })`. Without it the person backs out of each */
+  prompts?: ShellPrompts;
+  /** What the packs declare, for a component that draws what one of them has a viewer for. Without it, reading it throws */
+  catalog?: PackCatalogView;
+}
+
+export interface TestShell {
+  /** The per-window `@apackdev/state` `System` owned by this shell, for `vueBinding` `provide` and direct inspection */
+  readonly stateSystem: System;
+  /** Sends an event to `host/application` on the shell's `@apackdev/state` system. */
+  send(event: HostShellEvent): void;
+  /** Reads the current `host/application` snapshot from `stateSystem`. */
+  read(): { readonly at: string; readonly data: HostShellState } | undefined;
+  /** The ref of the surface open */
+  opened(): string;
+  /** Reads a running surface's `@apackdev/state` snapshot, named as the pack names it (own by feature id, any other as `<packId>/<featureId>`) */
+  readSurface<D = Record<string, unknown>>(name: string): { readonly at?: string; readonly data: D };
+  /** Sends an event to a running surface, named as the pack names it */
+  sendToSurface(name: string, event: SurfaceEvent): void;
+  /** What the person was told, in order: what the shell said went wrong, on the error page too, and what the surfaces said with `notify` */
+  notices: Array<{ title: string; detail?: string }>;
+  /** Stops the shell and forgets the frontend host it bound; the harness does it after each test */
+  stop(): void;
+}
+
+const running = new Set<TestShell>();
+
+/** Stops every shell a test started; the harness calls it after each test */
+export function stopRunningShells(): void {
+  // The copy is the point: `stop()` deletes from `running`, so this iterates a set the body is shortening.
+  // oxlint-disable-next-line unicorn/no-useless-spread
+  for (const shell of [...running]) shell.stop();
+}
+
+/**
+ * Starts the app shell with `options.surfaces` registered as those of the pack under test, and binds the frontend host to
+ * it, so `openSurface`, `untypedOpenSurface` and `useShell()` reach it. It is joined to the test file's apps by a link: what
+ * the window tells and asks reaches their features, and what those tell surfaces reaches the surfaces' actors.
+ * A role is answered by `backend`, which has every pack of the test. Resolves once the shell is connected, as a window is
+ * once the app is up.
+ */
+export async function startShell(
+  { id: packId, features }: PackManifest,
+  options: StartShellOptions,
+  backend: PackExtensionsView,
+): Promise<TestShell> {
+  if (_isFeHostBound()) {
+    throw new Error(
+      'A frontend host is already bound in this test file: startShell() binds its own, so use it in place of '
+        + 'startFeTestRuntime(), and start one shell per test (the harness stops it after each)',
+    );
+  }
+  const ids = Object.keys(options.surfaces);
+  if (ids.length === 0) throw new Error('startShell() needs at least one surface: the shell opens one when it starts');
+  const defaultSurface = options.defaultSurface ?? ids[0];
+  if (!ids.includes(defaultSurface)) throw new Error(`defaultSurface "${defaultSurface}" isn't one of the surfaces: ${ids.join(', ')}`);
+
+  const surfaces = ids.map((id): DeclaredSurface => ({
+    featureRef: resolveName(id, packId),
+    packId,
+    enabled: true,
+    description: features[id]?.description ?? id,
+    declaration: { label: id, icon: id, ...features[id]?.surface, default: id === defaultSurface ? true : undefined },
+  }));
+  // Their commands. A test's window draws no palette, so what features search and what waits for the person is left out
+  const offers = surfaces.map(({ featureRef: ref, declaration: { label, palette = [] } }) => ({
+    ref,
+    label,
+    palette,
+    isSearched: false,
+    hasAttention: false,
+  }));
+  const registry = createFePackRegistry();
+  registry.registerPackFE({
+    id: packId,
+    features: Object.fromEntries(
+      surfaces.map(({ declaration: { label } }, at) => [
+        ids[at],
+        { surface: { label, icon: {}, canvas: {}, ...options.surfaces[ids[at]] } },
+      ]),
+    ),
+  });
+  const packs: FePackRegistry = { ...registry, designation: (role) => backend.designation(role) };
+
+  using stops = new DisposableStack();
+  // The window is joined to the test file's backend as the app's are, by a link, here in memory. So what it is told and
+  // answered comes in the order it has there: after every view it follows has shown what was stored before
+  const [here, there] = memoryPair();
+  const link = dial(here);
+  stops.defer(() => link.close());
+  const served = join(listen(there), {
+    tell: (to, event, how) => testRootEvents.emitSystemSend({ to, event: event as Message['event'], ...(how?.cause && { by: how.cause }) }),
+    ask: testRootEvents.ask,
+    // The test file's views, which a test app's watchView shares: a component's view is one more subscriber
+    follow: (ref, view, args, shown) => testViews().watch({ ref, view, args }, shown),
+  });
+  stops.defer(testRootEvents.onOutgoing(({ to, event, by }) => served.tell(to, event, by ? { cause: by } : undefined)));
+  // What the systems send before the shell has subscribed is kept for it
+  let connection: ShellConnection | undefined;
+  const held: Message[] = [];
+  const port = join(
+    link,
+    clientEnd((to, event, how) => {
+      const message: Message = { to, event: event as Message['event'], ...(how?.cause && { by: how.cause }) };
+      if (connection) connection.onMessage(message);
+      else held.push(message);
+    }),
+  );
+  const watchView: ShellClient['watchView'] = ({ ref, view, args }, observer) => {
+    const following = port.follow(
+      ref,
+      view,
+      args,
+      (update) => observer(update as ViewUpdate),
+      ({ message }) => observer({ ok: false, error: message, commit: 0 }),
+    );
+    return () => following.stop();
+  };
+  const settings = createWindowSettings(
+    (next, over) =>
+      watchView({ ref: HOST.settings, view: 'snapshot', args: {} }, (update) => {
+        if (update.ok) next(update.value as Parameters<typeof next>[0]);
+        else over(update.error);
+      }),
+    ((name, args) => _askOver(port, HOST.settings, name, args)) as AskSettings,
+  );
+  stops.defer(() => settings.disconnect());
+  const client: ShellClient = {
+    tell: port.tell,
+    ask: port.ask,
+    subscribe: (next) => {
+      // Connected once the shell has started, and told the app's state as a window is on connecting
+      void settings.connect().then(() => {
+        connection = next;
+        next.onConnected();
+        next.onMessage({ to: HOST.application, event: { type: 'CLIENT_CONNECTED', hasOnboarded: true, surfaceVisibility: {} } });
+        for (const message of held.splice(0)) next.onMessage(message);
+      });
+      return () => {
+        if (connection === next) connection = undefined;
+      };
+    },
+    packClientReady: async () => {},
+    entityExists: async (id, signal) => {
+      signal.throwIfAborted();
+      return boundEars().query.ids(id).exists();
+    },
+    watchView,
+    describeConnection: async () => "A unit test's shell: its connection is in memory",
+  };
+
+  const notices: TestShell['notices'] = [];
+  const prompts = options.prompts ?? fakePrompts();
+  const runtime = createShell(
+    {
+      packs,
+      catalog: {
+        status: () => 'ready',
+        subscribe: () => () => {},
+        // The test's surfaces are registered up front: there are no pack frontends to load
+        running: () => [],
+        offers: () => offers,
+        surfaces: () => surfaces,
+      },
+      client,
+      settings,
+      // In jsdom a command is run by its keys, as a person runs it
+      target: globalThis.window,
+      packFrontends: { load: async () => null, unload: () => {} },
+      storage: { loadPanelSizes: () => undefined, savePanelSizes: () => {} },
+      notify: {
+        error: (title, detail) => {
+          notices.push({ title, detail });
+        },
+        errorPage: (title, detail) => {
+          notices.push({ title, detail: describeFailure(detail) });
+        },
+        // A page taken down is no longer something the user was told: its notice goes with it
+        clearErrorPage: (title) => {
+          for (let at = notices.length - 1; at >= 0; at--) if (notices[at]!.title === title) notices.splice(at, 1);
+        },
+      },
+    },
+    { ownsLastActiveSurface: options.isMain ?? false },
+  );
+  // Bound before the shell starts: starting it starts the surfaces' states, which may reach the frontend host
+  stops.defer(
+    startFeTestRuntime({
+      stateSystem: runtime.system,
+      client,
+      settings: settings.port,
+      packs,
+      ...(options.catalog && { catalog: options.catalog }),
+      prompts: {
+        ...prompts,
+        notify: (notice) => {
+          const told = { title: notice.title, detail: notice.text };
+          notices.push(told);
+          const takeAway = prompts.notify(notice);
+          return () => {
+            if (notices.includes(told)) notices.splice(notices.indexOf(told), 1);
+            takeAway();
+          };
+        },
+      },
+    }),
+  );
+  const started = runtime.start();
+  stops.defer(() => started.stop());
+
+  const ownedStops = stops.move();
+  const shell: TestShell = {
+    stateSystem: started.system,
+    send: (event) => started.send(event),
+    read: () => started.read() as { readonly at: string; readonly data: HostShellState } | undefined,
+    opened: () => started.read()!.data.activeSurfaceId,
+    readSurface: <D = Record<string, unknown>>(name: string) => {
+      const ref = resolveName(name, packId);
+      const snap = started.readSurface<D>(ref);
+      if (!snap) throw new Error(`No surface is running at "${ref}"`);
+      return snap;
+    },
+    sendToSurface: (name, event) => {
+      const ref = resolveName(name, packId);
+      if (!started.readSurface(ref)) throw new Error(`No surface is running at "${ref}"`);
+      started.sendToSurface(ref, event);
+    },
+    notices,
+    stop: () => {
+      if (!running.delete(shell)) return;
+      ownedStops.dispose();
+    },
+  };
+  running.add(shell);
+
+  // Connected: until it is, the shell holds a surface it's asked for that isn't there
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  return shell;
+}

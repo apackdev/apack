@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect } from '@apackdev/testing';
+import { test, expect } from '@apackdev/tools/testing';
 import { PAGES, treeOf } from '../pages-window.ts';
 
 // What stands beside what is a matter of layout, which only a real window works out

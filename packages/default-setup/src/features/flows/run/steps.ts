@@ -1,7 +1,6 @@
 // What the steps that do something do: run an action, ask a model, or run what a pack added.
 import type { ActionStep, ModelStep, PackStep, ParamSchema, PromptMessage, ScriptServices } from '@apackdev/sdk/define';
-import { isModelId } from '@apackdev/sdk/models';
-import { isPlainObject } from '@apackdev/sdk/utils/pure';
+import { isModelId, isPlainObject } from '@apackdev/sdk/utils/pure';
 import { NO_PARAMS } from '#features/scripts/model/params.ts';
 import { runScript, type RunnableScript } from '#features/scripts/run/run.ts';
 import { DEFAULT_MODEL, isPackStep } from '../model/catalog.ts';

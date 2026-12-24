@@ -1,6 +1,6 @@
 // What compiles the "quick-memos" content: one Memo per line
 import * as fs from 'node:fs';
-import type { ContentCompileContext, ContentItem } from '@apackdev/sdk/build';
+import type { ContentCompileContext, ContentItem } from '@apackdev/sdk/content';
 
 const titleOf = (text: string): string => `Quick: ${text}`;
 

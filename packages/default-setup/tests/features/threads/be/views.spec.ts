@@ -5,7 +5,7 @@
 // The page of the chat and that of the thread list messages by their ids and read no text, so the rest of what a window
 // shows (its lists of threads, what was made in the open one) hears nothing until the turn ends.
 import { describe, expect, it, vi } from 'vitest';
-import { startApp, type TestApp, type TestView } from '@apackdev/testing/harness';
+import { startApp, type TestApp, type TestView } from '@apackdev/tools/testing/harness';
 import { testCalls, testRootEvents } from '@apackdev/sdk/testing';
 import { createReply } from '#features/agents/be/reply.ts';
 import { addSession, addTurn, turnById } from '#features/agents/be/repository.ts';

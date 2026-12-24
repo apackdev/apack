@@ -1,4 +1,4 @@
-// The progress guard (`@apackdev/testing`'s `vitest-progress-guard.ts`) over a real vitest run: what it fails and
+// The progress guard (`@apackdev/tools/testing`'s `vitest-progress-guard.ts`) over a real vitest run: what it fails and
 // what it leaves alone, read from vitest's own JSON report. The configuration of every suite here (`hostSuite`) turns
 // vitest's clock off and loads it, so this is the whole of what bounds a test.
 //
@@ -38,7 +38,7 @@ const FIXTURES: Record<string, string> = {
   // A wait with no clock of its own, for something that never happens: what the test says it is waiting for is
   // the one sentence a stall would otherwise leave out
   'unmet.spec.ts': `import { expect, it } from 'vitest';
-    import { settles } from ${JSON.stringify(path.join(REPO_ROOT, 'packages/apack-sdk/src/testing/waiting.ts'))};
+    import { settles } from ${JSON.stringify(path.join(REPO_ROOT, 'packages/sdk/src/testing/waiting.ts'))};
     it('waits for what never happens', async () => { await settles(() => expect(0, 'the watcher started no rebuild').toBe(1)); });`,
   // Works without once yielding for longer than the idle window: the guard's timer cannot run until it is done
   'blocks.spec.ts': `import { it } from 'vitest';

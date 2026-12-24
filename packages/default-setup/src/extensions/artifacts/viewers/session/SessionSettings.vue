@@ -19,7 +19,7 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue';
 import type { IdOf } from '@apackdev/sdk/define';
-import type { SettingsWriteResult } from '@apackdev/sdk/types';
+import type { SettingsWriteResult } from '@apackdev/sdk';
 import SchemaForm, { startOf } from '@apackdev/ui/components/SchemaForm';
 import { ask } from '#generated/events.ts';
 import { nameOfValue } from '#extensions/blocks/input/request/setting-words.ts';

@@ -6,7 +6,7 @@
 // away takes the error with it. That is why a crash keeps the terminal and starts a new generation under
 // it rather than removing it, which is what Phase H asks for and what T6's restart-in-place needs.
 import { describe, expect, it } from 'vitest';
-import { resetTestData, startApp, takeSystemErrors } from '@apackdev/testing/harness';
+import { resetTestData, startApp, takeSystemErrors } from '@apackdev/tools/testing/harness';
 import { recordingBroker } from './_support/recording-broker.ts';
 import { answered } from '../../../_support/asks.ts';
 import { terminalQueries } from '#features/terminal/be/repository/index.ts';

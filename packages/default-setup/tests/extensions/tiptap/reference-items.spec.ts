@@ -1,8 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { effectScope, onScopeDispose, ref } from 'vue';
 import { startFeTestRuntime, stopFeTestRuntime } from '@apackdev/sdk/testing';
-import type { FrontendBinding } from '@apackdev/sdk/fe';
-import type { ReferenceBindings, ReferenceTypeConfig } from '@apackdev/sdk/fe/references';
+import type { FrontendBinding, ReferenceBindings, ReferenceTypeConfig } from '@apackdev/sdk/fe';
 import type { CatalogPack } from '@apackdev/sdk/framework';
 import { useReferenceItems } from '../../../src/extensions/tiptap/useReferenceItems.ts';
 

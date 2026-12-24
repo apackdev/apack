@@ -7,7 +7,7 @@ import { refusedTell } from '@apackdev/host/transport/client-end';
 import { behindSignIn } from '@apackdev/host/transport/sign-in';
 import type { ViewHost } from '@apackdev/host/views';
 import type { Message } from '@apackdev/sdk/events';
-import { createLogger, reportError } from '@apackdev/sdk/logger';
+import { createLogger, reportError } from '@apackdev/sdk/events';
 import type { RootEvents } from '@apackdev/sdk/runtime';
 import { isPlainObject } from '@apackdev/sdk/utils/pure';
 import { safeJsonCodec } from './encoder.ts';

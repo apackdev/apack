@@ -6,7 +6,7 @@ import { Editor } from '@tiptap/vue-3';
 import StarterKit from '@tiptap/starter-kit';
 import { ReferenceNode } from '@apackdev/ui/components/tiptap/extensions/reference-node';
 import type { CatalogPack } from '@apackdev/sdk/framework';
-import type { ReferenceItem } from '@apackdev/sdk/fe/references';
+import type { ReferenceItem } from '@apackdev/sdk/fe';
 import { byRole, mount, press, settle, startFeTestRuntime, stopFeTestRuntime, unmountAll } from '@apackdev/sdk/testing/fe';
 import { isSuggestionActive } from '../../../src/extensions/tiptap/active-suggestions.ts';
 import { ReferenceSuggestion } from '../../../src/extensions/tiptap/reference-suggestion.ts';

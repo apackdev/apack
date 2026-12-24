@@ -1,7 +1,7 @@
 // What a terminal's bell and its program's notification carry to the windows: an id of their own, so that a system
 // notification asked for by several windows for the same one is shown once, and two on the same terminal are two.
 import { describe, expect, it } from 'vitest';
-import { resetTestData, startApp } from '@apackdev/testing/harness';
+import { resetTestData, startApp } from '@apackdev/tools/testing/harness';
 import { recordingBroker } from './_support/recording-broker.ts';
 import { answered } from '../../../_support/asks.ts';
 import type { TerminalInfo } from '#features/terminal/be/types.ts';

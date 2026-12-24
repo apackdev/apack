@@ -2,7 +2,7 @@
 import type { AttentionItem } from '@apackdev/sdk/define';
 import { getFlowEvents } from '@apackdev/sdk/framework';
 import { settles } from '@apackdev/sdk/testing';
-import { startApp, type TestApp } from '@apackdev/testing/harness';
+import { startApp, type TestApp } from '@apackdev/tools/testing/harness';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { runs } from '#features/flows/run/history.ts';
 import { flows } from '#features/flows/services.ts';

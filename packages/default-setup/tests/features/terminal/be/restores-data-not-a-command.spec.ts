@@ -5,7 +5,7 @@
 // store with no row-level validation. So "import a backup someone sent you" would be enough to make a stored string the
 // executable your terminal starts at the next launch, if the row's `shell` were started as it stands.
 import { describe, expect, it } from 'vitest';
-import { resetTestData, startApp } from '@apackdev/testing/harness';
+import { resetTestData, startApp } from '@apackdev/tools/testing/harness';
 import { recordingBroker } from './_support/recording-broker.ts';
 import { answered } from '../../../_support/asks.ts';
 import { terminalCommands } from '#features/terminal/be/repository/index.ts';

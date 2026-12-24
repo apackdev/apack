@@ -2,7 +2,7 @@
 import type { Outcome } from '@apackdev/state';
 import type { FeatureAsks } from '@apackdev/sdk/define';
 import { getShippedDocuments } from '@apackdev/sdk/framework';
-import { startApp, type StartAppOptions } from '@apackdev/testing/harness';
+import { startApp, type StartAppOptions } from '@apackdev/tools/testing/harness';
 import { upsert } from '#generated/ears.ts';
 import { packId } from '#generated/ref.ts';
 import { packPagesOf, type PageId } from '#features/pages/entities.ts';

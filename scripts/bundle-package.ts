@@ -1,10 +1,10 @@
-// Builds a workspace package that runs as a bundle (@apackdev/cli, which the packaged app carries, and
-// @apackdev/testing, which a pack's tests load) into <package>/dist/package. The shared-instance packages
+// Builds the workspace package that runs as a bundle (@apackdev/tools: the command, which the packaged app carries, and
+// the harness, which a pack's tests load) into <package>/dist/package. The shared-instance packages
 // (SHARED_INSTANCE_PACKAGES), what they take from another repository's release (EARS) and @apackdev/host are inlined,
 // the host and the SDK from source and EARS from its built `dist`, so the bundle can use host-only modules; every
 // other package stays external and becomes a dependency at the version the workspace uses.
 //
-//   tsx scripts/bundle-package.ts packages/apack-cli
+//   tsx scripts/bundle-package.ts packages/tools
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { builtinModules, createRequire } from 'node:module';
@@ -40,36 +40,35 @@ interface BundleConfig {
 }
 
 const CONFIGS: Record<string, BundleConfig> = {
-  '@apackdev/cli': {
-    bundles: [{ entries: { cli: 'src/index.ts' } }],
-    copy: ['bin/apack.mjs', 'templates'],
-    manifest: { bin: { apack: 'bin/apack.mjs' } },
-  },
-  '@apackdev/testing': {
+  '@apackdev/tools': {
     bundles: [
+      { entries: { cli: 'src/index.ts' } },
       {
-        // Each vitest-* is loaded by path, from dist/vitest.js's isolatedDataDir()
+        into: 'testing',
+        // Each vitest-* is loaded by path, from dist/testing/vitest.js's isolatedDataDir()
         entries: {
-          index: 'src/index.ts',
-          playwright: 'src/playwright.ts',
-          vitest: 'src/vitest.ts',
-          'vitest-worker': 'src/vitest-worker.ts',
-          'vitest-exit-with-parent': 'src/vitest-exit-with-parent.ts',
-          'vitest-progress-guard': 'src/vitest-progress-guard.ts',
-          'vitest-git-config': 'src/vitest-git-config.ts',
-          'vitest-fresh-listeners': 'src/vitest-fresh-listeners.ts',
-          'vitest-teardown': 'src/vitest-teardown.ts',
+          index: 'src/testing/index.ts',
+          playwright: 'src/testing/playwright.ts',
+          vitest: 'src/testing/vitest.ts',
+          'vitest-worker': 'src/testing/vitest-worker.ts',
+          'vitest-exit-with-parent': 'src/testing/vitest-exit-with-parent.ts',
+          'vitest-progress-guard': 'src/testing/vitest-progress-guard.ts',
+          'vitest-git-config': 'src/testing/vitest-git-config.ts',
+          'vitest-fresh-listeners': 'src/testing/vitest-fresh-listeners.ts',
+          'vitest-teardown': 'src/testing/vitest-teardown.ts',
         },
-        sharedExternalEntries: { harness: 'src/harness.ts' },
+        sharedExternalEntries: { harness: 'src/testing/harness.ts' },
         declarations: true,
       },
     ],
+    copy: ['bin/apack.mjs', 'templates'],
     manifest: {
+      bin: { apack: 'bin/apack.mjs' },
       exports: {
-        '.': { types: './dist/index.d.ts', default: './dist/index.js' },
-        './playwright': { types: './dist/playwright.d.ts', default: './dist/playwright.js' },
-        './vitest': { types: './dist/vitest.d.ts', default: './dist/vitest.js' },
-        './harness': { types: './dist/harness.d.ts', default: './dist/harness.js' },
+        './testing': { types: './dist/testing/index.d.ts', default: './dist/testing/index.js' },
+        './testing/playwright': { types: './dist/testing/playwright.d.ts', default: './dist/testing/playwright.js' },
+        './testing/vitest': { types: './dist/testing/vitest.d.ts', default: './dist/testing/vitest.js' },
+        './testing/harness': { types: './dist/testing/harness.d.ts', default: './dist/testing/harness.js' },
       },
     },
   },
@@ -151,18 +150,11 @@ const FROM_RELEASES = [
   ]),
 ];
 const inlinedPkgs = [...SHARED_INSTANCE_PACKAGES, ...FROM_RELEASES].map((name) => ({ name, manifest: workspaceManifest(name) }));
-const PRIVATE_INLINED = [
-  ['@apackdev/host', 'apack-host'],
-  ['@apackdev/pack-format', 'apack-pack-format'],
-  ['@apackdev/pack-build', 'apack-pack-build'],
-] as const;
-const privateInlinedPkgs = PRIVATE_INLINED.map(([, dir]) =>
-  JSON.parse(fs.readFileSync(path.join(repoRoot, 'packages', dir, 'package.json'), 'utf-8')),
-);
-const PRIVATE_NAMES = PRIVATE_INLINED.map(([name]) => name);
-const PRIVATE_SET = new Set<string>(PRIVATE_NAMES);
+/** Private to the app and in no registry, so it is inlined from source */
+const HOST = '@apackdev/host';
+const hostManifest = JSON.parse(fs.readFileSync(path.join(repoRoot, 'packages/host/package.json'), 'utf-8'));
 const SHARED = new Set<string>(SHARED_INSTANCE_PACKAGES);
-const INLINED = new Set([...SHARED, ...FROM_RELEASES, ...PRIVATE_NAMES]);
+const INLINED = new Set([...SHARED, ...FROM_RELEASES, HOST]);
 
 const builtins = new Set([...builtinModules, ...builtinModules.map((m) => `node:${m}`)]);
 
@@ -177,24 +169,24 @@ const externalizeAllButInlined: Plugin = {
 };
 
 function versionOf(name: string): string {
-  // The package's own ranges win; inlined shared-instance and private workspace code brings their ranges
+  // The package's own ranges win; what is inlined of the shared-instance packages and of the host brings theirs
   const sources: Array<Record<string, string> | undefined> = [
     pkg.dependencies,
     pkg.peerDependencies,
     ...inlinedPkgs.flatMap(({ manifest }) => [manifest.dependencies, manifest.peerDependencies]),
-    ...privateInlinedPkgs.map((manifest) => manifest.dependencies),
+    hostManifest.dependencies,
   ];
   for (const source of sources) {
     if (source?.[name]) return source[name];
   }
-  throw new Error(`${pkg.name} bundle imports ${name}, which neither ${pkg.name}, the inlined packages nor private workspaces declare`);
+  throw new Error(`${pkg.name} bundle imports ${name}, which neither ${pkg.name}, the inlined packages nor the host declare`);
 }
 
 const externalizeAllButHost: Plugin = {
   name: 'externalize-all-but-host',
   setup(b) {
     b.onResolve({ filter: /^[^./]/ }, (args) => {
-      if (args.kind === 'entry-point' || PRIVATE_SET.has(packageName(args.path))) return undefined;
+      if (args.kind === 'entry-point' || packageName(args.path) === HOST) return undefined;
       return { path: args.path, external: true };
     });
   },
@@ -262,8 +254,8 @@ async function main(): Promise<void> {
       dependencies[shared.name] = shared.version;
     }
   }
-  // Private workspace packages and what the SDK takes from a release are inlined, never installed
-  for (const name of PRIVATE_NAMES) delete dependencies[name];
+  // The host and what the SDK takes from a release are inlined, never installed
+  delete dependencies[HOST];
   for (const name of FROM_RELEASES) delete dependencies[name];
 
   for (const file of config.copy ?? []) {
@@ -320,6 +312,8 @@ async function main(): Promise<void> {
     type: 'module',
     engines: pkg.engines,
     ...config.manifest,
+    // Its own manifest is how a pack's install of it is found, by the command that hands off to it and by a test run
+    exports: { './package.json': './package.json', ...config.manifest.exports },
     dependencies: Object.fromEntries(Object.entries(dependencies).sort(([a], [b]) => a.localeCompare(b))),
     peerDependencies: Object.keys(peerDependencies).length > 0 ? peerDependencies : undefined,
     peerDependenciesMeta: pkg.peerDependenciesMeta,

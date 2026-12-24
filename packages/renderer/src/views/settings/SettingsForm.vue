@@ -28,7 +28,7 @@
 import { computed } from 'vue';
 import { SlidersHorizontal } from 'lucide-vue-next';
 import { untypedUseSettings } from '@apackdev/sdk/fe';
-import { settingsTargetPath, type SettingsWriteResult } from '@apackdev/sdk/types';
+import { settingsTargetPath, type SettingsWriteResult } from '@apackdev/sdk';
 import SchemaForm from '@apackdev/ui/components/SchemaForm';
 import EmptyState from '@apackdev/ui/design/EmptyState';
 import { useWindowSettingsSnapshot } from '@/runtime/settings';

@@ -8,10 +8,10 @@ docs/
 
 # Written by a tool, which would write it back its own way
 package-lock.json
-# apack pack build, as packages/apack-pack-build/tests/pack/doors.spec.ts holds it
-packages/apack-sdk/tests/generated/mini/src/__generated__/
+# apack pack build, as packages/tools/tests/pack-build/pack/doors.spec.ts holds it
+packages/sdk/tests/generated/mini/src/__generated__/
 # npm run sdk-modules:update -w @apackdev/host
-packages/apack-host/src/packs/runtime/sdk-modules.ts
+packages/host/src/packs/runtime/sdk-modules.ts
 # Other tools' own settings
 .vscode/
 # Icon Composer's documents
@@ -21,4 +21,4 @@ resources/**/icon.json
 build/licenses/
 
 # What `apack pack init` and `apack pack add` write out, placeholders included
-packages/apack-cli/templates/
+packages/tools/templates/

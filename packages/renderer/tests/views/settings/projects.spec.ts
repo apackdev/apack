@@ -1,6 +1,6 @@
 // The projects a person keeps: each change is saved as it is made, over what is stored by then
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { AppProject } from '@apackdev/sdk/types';
+import type { AppProject } from '@apackdev/sdk';
 import { byRole, fakePrompts, fakeSettings, mount, press, settle, startFeTestRuntime, unmountAll } from '@apackdev/sdk/testing/fe';
 
 let settings: ReturnType<typeof fakeSettings>;

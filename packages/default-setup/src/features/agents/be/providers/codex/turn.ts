@@ -1,6 +1,6 @@
 // A turn of Codex, read from what the app server says of its thread. A plan is asked about once the server's turn that
 // made it is over, and what the user answers is told in another: the app's turn is as many of the server's as that takes.
-import { createLogger } from '@apackdev/sdk/logger';
+import { createLogger } from '@apackdev/sdk/events';
 import type { RunningTurn, SessionAt, SessionInput, TurnEnd, TurnImage, TurnInput, TurnSink } from '../../provider.ts';
 import { connect, type AppServer } from './app-server.ts';
 import type { CodexItem, CodexNotification, CodexRequest, TokenCounts, TurnOptions, UserInput } from './protocol.ts';

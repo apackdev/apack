@@ -1,5 +1,5 @@
 // The app's sign-in to GitHub, as a window asks for it, starts it and ends it.
-import { createLogger } from '@apackdev/sdk/logger';
+import { createLogger } from '@apackdev/sdk/events';
 import type { CommandScope } from '@apackdev/sdk/framework';
 import { broadcast } from '#generated/events.ts';
 import { GitHubSignInError, type GitHubAccount, type GitHubSignInFailure, githubService } from '../github.ts';

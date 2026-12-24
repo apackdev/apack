@@ -1,7 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { ElectronApplication, Page } from '@playwright/test';
-import { test, expect } from '@apackdev/testing';
+import { test, expect } from '@apackdev/tools/testing';
 
 async function popOut(appPage: Page, electronApp: ElectronApplication, surface: string, label: string): Promise<Page> {
   const opened = electronApp.waitForEvent('window');

@@ -8,7 +8,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
-import { onLog, setDebugEnabled } from '@apackdev/sdk/logger';
+import { onLog, setDebugEnabled } from '@apackdev/sdk/events';
 import { AppGitRepository, GIT_COMMAND_LOG } from '../../../../src/features/sourceControl/be/app-git-repository.ts';
 
 const directories: string[] = [];

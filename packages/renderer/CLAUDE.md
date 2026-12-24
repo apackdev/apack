@@ -1,6 +1,6 @@
 # @app/renderer
 
-The Vue 3 app every apack window runs. It hosts surfaces; it doesn't implement them. Every pack's surfaces, the ones the app ships included, load at runtime from `pack://`, or from source under the dev server. The renderer owns the window: its connection to the backend (one `@apackdev/link` link over a `MessagePort`), the shared-dependency globals packs import through, the views that are the app's own, and the composition that ties them to the host's state machines. What decides anything — the app shell, the Settings surface's machine, pack-frontend loading — is `@apackdev/host/fe`, as the app runtime behind the API is `@apackdev/host`. What this package renders is a feature's frontend half, which is a **surface**; `plugin` is reserved for a ProseMirror `Plugin` or a bundler plugin, and `npm run check:words` is the rule. The root `CLAUDE.md` covers the model, and `packages/apack-host/src/packs/runtime/CLAUDE.md` the backend half of pack loading.
+The Vue 3 app every apack window runs. It hosts surfaces; it doesn't implement them. Every pack's surfaces, the ones the app ships included, load at runtime from `pack://`, or from source under the dev server. The renderer owns the window: its connection to the backend (one `@apackdev/link` link over a `MessagePort`), the shared-dependency globals packs import through, the views that are the app's own, and the composition that ties them to the host's state machines. What decides anything — the app shell, the Settings surface's machine, pack-frontend loading — is `@apackdev/host/fe`, as the app runtime behind the API is `@apackdev/host`. What this package renders is a feature's frontend half, which is a **surface**; `plugin` is reserved for a ProseMirror `Plugin` or a bundler plugin, and `npm run check:words` is the rule. The root `CLAUDE.md` covers the model, and `packages/host/src/packs/runtime/CLAUDE.md` the backend half of pack loading.
 
 ## Layout
 
@@ -37,9 +37,9 @@ It runs in this order:
    - `client` is `feClient` (`src/transport/client.ts`): how `@apackdev/sdk/events`' `tell` and `ask` reach the backend here, and what the shell subscribes through (`ShellClient`, `@apackdev/host/fe`). It says that the window is connected once the packs and the settings have been shown over that connection, since the shell starts from both. Views do not touch `windowTransport` directly.
 5. Creates the app shell, `createAppShell()` (`src/runtime/shell.ts`), with `{ initialSurfaceId, ownsLastActiveSurface: !popout }` (a main window opens on the surface last open and records the one it opens; a popout does neither) and what to do with a defect in it, which is the error page. It starts with the surfaces registered in `fePacks` and the default a pack claims, is exported as `applicationState`, and is started here.
 6. Sets the globals:
-   - `window.applicationState` is the shell (`ShellRuntime`). The E2E fixture (`@apackdev/testing`) finds the main window by it and drives it.
+   - `window.applicationState` is the shell (`ShellRuntime`). The E2E fixture (`@apackdev/tools/testing`) finds the main window by it and drives it.
    - `window.__disableOnboardingUI()` sends `ONBOARDING_COMPLETE`.
-   - `window.__e2eSystems` is the E2E suite's door to the backend's systems (`src/transport/e2e-door.ts`), which `app.send` and `app.ask` (`@apackdev/testing`) call and specs never touch: `send` tells a system an event over this window's connection, resolving once it was handled and rejecting with the app's refusal, and `ask` asks a feature, resolving to the `Outcome`.
+   - `window.__e2eSystems` is the E2E suite's door to the backend's systems (`src/transport/e2e-door.ts`), which `app.send` and `app.ask` (`@apackdev/tools/testing`) call and specs never touch: `send` tells a system an event over this window's connection, resolving once it was handled and rejecting with the app's refusal, and `ask` asks a feature, resolving to the `Outcome`.
 7. Subscribes to `protocolAction`: `apack://install?pack=…&sourceKind=…&sha256=…` → `installFromLink` (`src/runtime/install-link.ts`). **A link never installs by itself**: any web page can open one, so it asks the person, naming exactly what a yes installs. It takes a GitHub `owner/repo[@tag]` or an https archive with its checksum, and says why it refuses a local path, plain http, an address without a checksum and a malformed checksum. What it asks and says waits while the welcome letter or the connecting cover is over the window (`ShellPrompts`' `covered`).
 8. Provides the shell's state system to the components (`provideHostState`), sets a Vue `errorHandler`, mounts `views/App.vue`, then calls `electronAPI.rendererReady()`, which tells main to show the window. The error page calls it too, for an app that failed before it got here.
 9. `loadMonacoWhenIdle()` (`src/boot/monaco.ts`), a few seconds later (see [Monaco](#monaco)).
@@ -91,18 +91,18 @@ It runs in this order:
   entry as it starts. One it first hears of from an open window reloads that window, so what neither names is listed in
   `include`: ProseMirror's modules, which only the import map names, and TypeScript's, which only a worker does.
   `tests/dev-pack-hmr.integration.spec.ts` holds that nothing is found late.
-- `tsconfig.app.json` includes `../apack-sdk/src/fe/**/*` (the `Window.electronAPI` declaration, see `packages/preload/CLAUDE.md`) and maps `@/*` → `src/*`.
+- `tsconfig.app.json` includes `../sdk/src/fe/**/*` (the `Window.electronAPI` declaration, see `packages/preload/CLAUDE.md`) and maps `@/*` → `src/*`.
 
 ## Window transport (`src/transport/index.ts`)
 
-- `windowTransport` is one `Port` (`tell`, `ask`, `follow`) for as long as the window lives, over one `@apackdev/link` link at a time: the main process hands the preload a `MessagePort` for each backend it starts (`window.electronAPI.backendPort`), and there is no TCP port. How the parts of the app talk over it is the comment at the top of `packages/apack-sdk/src/events/index.ts`.
+- `windowTransport` is one `Port` (`tell`, `ask`, `follow`) for as long as the window lives, over one `@apackdev/link` link at a time: the main process hands the preload a `MessagePort` for each backend it starts (`window.electronAPI.backendPort`), and there is no TCP port. How the parts of the app talk over it is the comment at the top of `packages/sdk/src/events/index.ts`.
 - **What is asked for while there is no connection waits for the next**, in the order it was made, so nothing before the shell has to know whether the backend is up. An ask ends with the connection it was made over, answered `disconnected`; a view is followed again over the next one.
 - It is what follows the backend's status (`apiStatus`): a backend that will not come back ends what waits, and the shell shows the error page.
 - `changeSecrets` (`src/transport/secrets.ts`) asks for a change to the user's keys. It is marked private, so that nothing which logs or traces the connection holds a value. `askPacks` (`src/transport/packs.ts`) asks `host/packs`, and throws its refusal for the view to show.
 
 ## App shell (`src/runtime/shell.ts`)
 
-The shell's state machine is the host's: `createShell` in `@apackdev/host/fe` (`packages/apack-host/src/features/application/fe/`, described in `packages/apack-host/CLAUDE.md`). This file only composes it with the window's I/O, as `createAppShell()`:
+The shell's state machine is the host's: `createShell` in `@apackdev/host/fe` (`packages/host/src/features/application/fe/`, described in `packages/host/CLAUDE.md`). This file only composes it with the window's I/O, as `createAppShell()`:
 
 | Option | The renderer's |
 |---|---|
@@ -121,7 +121,7 @@ It re-exports nothing: `WebApp.vue` takes `neighbourOf` from `@apackdev/host/fe`
 
 ## External pack frontends
 
-The shell owns loading (see the host doc), and the rules are the host's too (`@apackdev/host/fe`, `packages/apack-host/src/features/packs/fe/frontends.ts`):
+The shell owns loading (see the host doc), and the rules are the host's too (`@apackdev/host/fe`, `packages/host/src/features/packs/fe/frontends.ts`):
 a pack's file URLs, what its entry has to export, and what unloading undoes. This window supplies the two things only
 a browser can do, as `PackFrontendIO` (`src/adapters/pack-frontends.ts`):
 
@@ -140,7 +140,7 @@ pill, by the names that the manifest of the pack `host` has, put together by `fr
 
 One list of pages with a search, over the host's `settingsMachine` (`@apackdev/host/fe`), which holds the page
 that is open and what is searched for. The settings themselves are the app's
-(`packages/apack-host/src/features/settings/`) — this is only what draws them.
+(`packages/host/src/features/settings/`) — this is only what draws them.
 
 - `page-list.ts` has every page: the app's own (`APP_PAGES`), and one for each feature and each pack group that the
   catalog declares settings of. One more of the app's own is a component in `pages/`, its entry there, and its name in
@@ -166,7 +166,7 @@ that is open and what is searched for. The settings themselves are the app's
 
 ## Developer view (`src/views/developer/`)
 
-The app's data and its logs, over what the host reads of them (`packages/apack-host/src/features/developer/`). It is one
+The app's data and its logs, over what the host reads of them (`packages/host/src/features/developer/`). It is one
 page (`pageSurface`), hidden until a person shows it, and is loaded when it is first opened.
 
 - `places.ts` has where the page can be: the rows of a type with what was looked for and the row beside them, the two
@@ -180,7 +180,7 @@ page (`pageSurface`), hidden until a person shows it, and is loaded when it is f
 
 - `npm test -w @app/renderer` runs vitest in jsdom over `tests/` (`vitest.config.ts` merges `vite.config.ts`), and `npm run spec -- <name>` runs one of them. Root `npm run test:unit` runs the suite too, as CI does.
   - `tests/source-layout.spec.ts` keeps each folder to its job; the rest mirror `src/`.
-  - The shell's specs, the Settings machine's and the pack-frontend loader's live with them, in `packages/apack-host/tests/features/` and `packages/apack-host/tests/fe/`.
+  - The shell's specs, the Settings machine's and the pack-frontend loader's live with them, in `packages/host/tests/features/` and `packages/host/tests/fe/`.
 - `npm run typecheck:renderer` (root) runs `vue-tsc --app`. `npm run build -w @app/renderer` type-checks and runs `vite build` in parallel. The root's `npm run lint:check` lints it with the rest of the repo.
 
 ## Monaco

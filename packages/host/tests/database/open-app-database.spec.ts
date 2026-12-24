@@ -1,0 +1,232 @@
+// openAppDatabase: a data dir's database opened outside the app, from the installed packs' manifests, in the layout
+// it was written in
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import type { EARS } from '@elmdb/ears';
+import { entity, text } from '@apackdev/sdk/define';
+import { openDatabase } from '@elmdb/ears/database';
+import { _createTestEngine } from '@apackdev/sdk/testing';
+import { _bindEars, boundEars, untypedQuery } from '@apackdev/sdk/ears';
+import { _appDataPaths, _appDirOf } from '@apackdev/sdk/utils';
+import { openAppDatabase } from '../../src/database/open.ts';
+import { findAppDataPaths } from '../../src/database/layout.ts';
+import { readInstalledSchema } from '../../src/database/schema.ts';
+import { testPack } from '@apackdev/host/testing';
+import { dataDirWithPacks, installed, packStoring, removeTempDirs, schemaContext, tempDir, untypedCreate, writeData } from './fixtures.ts';
+
+/** Writes a manifest to a file of its own, as `--schema-from` may name one */
+function writeManifest(file: string, manifest: object): string {
+  fs.writeFileSync(file, JSON.stringify(manifest));
+  return file;
+}
+
+afterEach(removeTempDirs);
+
+const id = (name: string) => name as EARS.EntityId;
+const quiet = { log: () => {} };
+
+describe('readInstalledSchema', () => {
+  it("takes entity types from every enabled pack's own manifest, the app's own packs included", () => {
+    const dir = dataDirWithPacks([
+      { id: 'bookmarks', entities: ['Bookmark'] },
+      { id: 'listed', entities: ['Pin'], enabled: true },
+      { id: 'off', entities: ['Hidden'], enabled: false },
+    ]);
+    const schema = readInstalledSchema(schemaContext(dir));
+    const types = schema.getRegisteredEntityTypes();
+    for (const type of ['Note', 'Trace', 'Bookmark', 'Pin', 'AppState']) expect(types.has(type)).toBe(true);
+    expect(types.has('Hidden')).toBe(false);
+    // A relation is no entity type
+    expect(types.has('Relation')).toBe(false);
+    expect(schema.relKinds.CITES).toBe('cites');
+    expect(schema.packs).toEqual([{ id: 'bookmarks' }, { id: 'core' }, { id: 'listed' }]);
+  });
+
+  // Reported rather than thrown, for a tool whose job is looking at a data dir something is already wrong with,
+  // and the caller decides: the dir still opens and every row is still reachable by id — what is lost is naming a
+  // pack's entity type in a query
+  it("knows only the app's own types for a data dir with no packs installed", () => {
+    const dir = tempDir('host-database-');
+    const schema = readInstalledSchema(schemaContext(dir));
+    expect(schema.packs).toEqual([]);
+    expect(schema.degraded, 'reported, because a caller about to write needs to know').toMatch(/has no packs installed .*--schema-from/s);
+    expect(schema.getRegisteredEntityTypes().has('AppState'), "the app's own types are still known").toBe(true);
+    expect(schema.getRegisteredEntityTypes().has('Bookmark'), "a pack's are not").toBe(false);
+  });
+
+  // A flag that does nothing and says nothing is worse than one that errors, so a typo is refused though the dir's own packs
+  // are all there
+  it('reads what --schema-from names even when it adds nothing, and refuses a manifest that is none', () => {
+    const dir = dataDirWithPacks();
+    expect(() => readInstalledSchema(schemaContext(dir), { schemaFrom: '/nope/x.json' })).toThrow(
+      'No pack, folder of packs or manifest at /nope/x.json',
+    );
+    const file = path.join(dir, 'spare.json');
+    expect(readInstalledSchema(schemaContext(dir), { schemaFrom: writeManifest(file, packStoring('spare')) }).notes).toEqual([]);
+    writeManifest(file, { id: 'spare' });
+    expect(() => readInstalledSchema(schemaContext(dir), { schemaFrom: file })).toThrow(file);
+  });
+
+  // The manifest a caller names stands in for the packs the data dir doesn't have
+  it('reads the entity types from a manifest --schema-from names', () => {
+    const dir = tempDir('host-database-');
+    const schemaFrom = writeManifest(path.join(dir, 'named.json'), packStoring('named', 'Bookmark'));
+    const schema = readInstalledSchema(schemaContext(dir), { schemaFrom });
+    expect(schema.getRegisteredEntityTypes().has('Bookmark')).toBe(true);
+  });
+});
+
+describe('findAppDataPaths', () => {
+  it('refuses a data dir with no database', async () => {
+    const dir = dataDirWithPacks();
+    expect(() => findAppDataPaths(dir)).toThrow(`No apack database in ${dir}`);
+  });
+
+  // The stores live under `appDir`, not beside Chromium's files: a database anywhere else in the data dir is none of
+  // the app's, and a dir that holds only such a one reads as empty
+  it('does not read the layout the app wrote before it had a directory of its own', async () => {
+    const dir = dataDirWithPacks();
+    // Spelled out rather than derived: a helper that knows the layout couldn't name a place it doesn't have
+    fs.mkdirSync(path.join(dir, 'ears-db'), { recursive: true });
+    fs.mkdirSync(path.join(dir, '.data', 'ears-db'), { recursive: true });
+    expect(() => findAppDataPaths(dir)).toThrow(`No apack database in ${dir}`);
+  });
+});
+
+describe('openAppDatabase', () => {
+  /**
+   * The firing case for the refusal, and the reason it exists rather than a warning. With an incomplete schema
+   * the engine does not know `Note` is an entity type, so `create('Note')` and `query('Note')` are refused one call
+   * at a time, part way through whatever the tool was writing. A read of the same dir is fine and is the whole
+   * point of the fallback.
+   */
+  // A dir whose packs were removed still holds their rows — uninstalling deletes a directory, not rows — so
+  // "no pack installed" is a schema that cannot be written against, however true it is about the directory
+  it('writes a data dir whose packs were removed by the schema the app declared, which the report lacks', async () => {
+    const dir = dataDirWithPacks();
+    await writeData(dir, () => {});
+    fs.rmSync(path.join(_appDirOf(dir), 'packs'), { recursive: true });
+
+    const db = await openAppDatabase({ env: 'test', userDataDir: dir, ...quiet });
+    try {
+      expect(db.schema.packs).toEqual([]);
+      expect(db.schema.getRegisteredEntityTypes().has('Note')).toBe(false);
+      // The database still declares Note, as the app last did
+      expect(db.ears.create('Note').set('title', 'written').id().startsWith('Note-')).toBe(true);
+    } finally {
+      db.close();
+    }
+  });
+
+  it('refuses a writable open of a database that holds no schema, and allows a read', async () => {
+    const dir = tempDir('host-database-');
+    openDatabase({ path: _appDataPaths(dir).lmdb }).close();
+    await expect(openAppDatabase({ env: 'test', userDataDir: dir, ...quiet })).rejects.toThrow(
+      /holds no schema yet: start apack on it once/,
+    );
+    const db = await openAppDatabase({ env: 'test', userDataDir: dir, readOnly: true, ...quiet });
+    db.close();
+  });
+
+  // The escape hatch the refusal names, so the message is not a dead end
+  it('takes the schema a caller names, and then writes', async () => {
+    const dir = dataDirWithPacks();
+    await writeData(dir, () => {});
+    fs.rmSync(path.join(_appDirOf(dir), 'packs'), { recursive: true });
+    const schemaFrom = writeManifest(path.join(dir, 'core.json'), packStoring('core', 'Note'));
+
+    const db = await openAppDatabase({ env: 'test', userDataDir: dir, schemaFrom, ...quiet });
+    try {
+      expect(db.schema.degraded).toBeUndefined();
+      expect(db.ears.create('Note').set('title', 'new').id().startsWith('Note-')).toBe(true);
+    } finally {
+      db.close();
+    }
+  });
+
+  it('hydrates the primary partition with the installed types, and installs the engine until close', async () => {
+    const dir = dataDirWithPacks();
+    await writeData(dir, () => {
+      untypedCreate('Note', { id: id('Note-2') }).set('title', 'other');
+      untypedCreate('Note', { id: id('Note-1') })
+        .set('title', 'kept')
+        .grant('starred')
+        .link('cites', id('Note-2'));
+    });
+
+    const db = await openAppDatabase({ env: 'test', userDataDir: dir, ...quiet });
+    expect(boundEars()).toBe(db.ears);
+    expect(db.paths).toEqual(_appDataPaths(dir));
+    expect(untypedQuery.withTrashed('Note').ids().sort()).toEqual(['Note-1', 'Note-2']);
+    expect(untypedQuery('Note').ids()).toHaveLength(2);
+    expect(db.ears.getRoles(id('Note-1'))).toEqual(['starred']);
+    expect(db.ears.findRelations({ source: id('Note-1') })).toHaveLength(1);
+    db.close();
+
+    const db2 = await openAppDatabase({ env: 'test', userDataDir: dir, ...quiet });
+    expect(db2.ears.getRow(id('Note-1'))?.title).toBe('kept');
+    // An entity type creates an entity
+    const created = db2.ears.create('Note').set('title', 'new').id();
+    expect(created.startsWith('Note-')).toBe(true);
+    db2.close();
+    expect(() => boundEars()).toThrow();
+
+    const again = await openAppDatabase({ env: 'test', userDataDir: dir, readOnly: true, ...quiet });
+    expect(again.ears.getRow(created)?.title).toBe('new');
+    again.close();
+  });
+
+  it("starts a new row with its type's defaults, as the app does, and refuses one without a field that has none", async () => {
+    const dir = tempDir('host-database-');
+    const Card = entity({ title: text(), size: text({ default: 'small' }) });
+    installed(dir, testPack({ id: 'cards', features: { cards: { entities: { Card } } } }).manifest);
+    await writeData(dir, () => {});
+
+    using db = await openAppDatabase({ env: 'test', userDataDir: dir, ...quiet });
+    expect(db.ears.getRow(db.ears.create('Card', { title: 'One' }).id())).toMatchObject({ title: 'One', size: 'small' });
+    expect(() => db.ears.create('Card')).toThrow('the row lacks "title"');
+  });
+
+  it('refuses writes when read-only, and leaves the files as they were', async () => {
+    const dir = dataDirWithPacks();
+    await writeData(dir, () => {
+      untypedCreate('Note', { id: id('Note-1') }).set('title', 'kept');
+    });
+    const db = await openAppDatabase({ env: 'test', userDataDir: dir, readOnly: true, ...quiet });
+    expect(() => db.ears.write(id('Note-1')).set('title', 'changed')).toThrow(/open read-only/);
+    db.close();
+    const again = await openAppDatabase({ env: 'test', userDataDir: dir, readOnly: true, ...quiet });
+    expect(again.ears.getRow(id('Note-1'))?.title).toBe('kept');
+    again.close();
+  });
+
+  it('puts back the engine that was installed before, however it ends', async () => {
+    const dir = dataDirWithPacks();
+    await writeData(dir, () => {
+      untypedCreate('Note', { id: id('Note-1') }).set('title', 'kept');
+    });
+    // A process that already has an engine: the app, or a test file that started a runtime
+    const outer = _createTestEngine({ entityTypes: ['Note'] });
+    _bindEars(outer);
+    try {
+      const db = await openAppDatabase({ env: 'test', userDataDir: dir, ...quiet });
+      expect(boundEars()).toBe(db.ears);
+      db.close();
+      expect(boundEars()).toBe(outer);
+
+      // And an open that fails installs nothing at all, rather than leaving this process without an engine
+      const broken = dataDirWithPacks();
+      await expect(openAppDatabase({ env: 'test', userDataDir: broken, ...quiet })).rejects.toThrow();
+      expect(boundEars()).toBe(outer);
+    } finally {
+      _bindEars(undefined);
+    }
+  });
+
+  it('opens nothing where the data dir has no database', async () => {
+    const dir = dataDirWithPacks();
+    await expect(openAppDatabase({ env: 'test', userDataDir: dir, readOnly: true, ...quiet })).rejects.toThrow('No apack database');
+    expect(fs.existsSync(path.join(dir, '.data'))).toBe(false);
+  });
+});

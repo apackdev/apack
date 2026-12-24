@@ -2,7 +2,7 @@
 // that in.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import type { AppSettings } from '@apackdev/sdk/types';
+import type { AppSettings } from '@apackdev/sdk';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { transact } from '#generated/ears.ts';
 import { broadcast } from '#generated/events.ts';

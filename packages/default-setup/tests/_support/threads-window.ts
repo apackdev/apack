@@ -1,12 +1,11 @@
 // Threads in a window, over the backend they have in the app: what a list shows is what its view answers, and what a person
 // does to a thread is its command. For a spec in jsdom, which imports this before anything of the backend's.
-import './backend-in-jsdom.ts';
 import '../setup.ts';
 import { vi } from 'vitest';
 import type { Component } from 'vue';
 import { settles } from '@apackdev/sdk/testing';
 import { byRole, fakePrompts, settle } from '@apackdev/sdk/testing/fe';
-import { startApp, startShell, type TestShell } from '@apackdev/testing/harness';
+import { startApp, startShell, type TestShell } from '@apackdev/tools/testing/harness';
 import threadsState from '#features/threads/fe/state.ts';
 import { query, transact, write } from '#generated/ears.ts';
 import type { IdOf } from '@apackdev/sdk/define';

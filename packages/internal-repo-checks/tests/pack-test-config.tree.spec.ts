@@ -2,7 +2,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { REPO_ROOT } from '@apackdev/host/build/packages-built';
-import { PACK_FILE, PACK_LAYOUT } from '@apackdev/pack-format';
+import { PACK_FILE, PACK_LAYOUT } from '@apackdev/host/pack-format';
 import { callsHelper, declaresKey } from './_support/config-code.ts';
 import { repoFiles } from './_support/repo-files.ts';
 
@@ -53,7 +53,7 @@ describe("a pack's vitest config calls definePackTestConfig", () => {
     const copies = packConfigs().filter((config) => !calls(read(config)));
     expect(
       copies,
-      `these restate what ${HELPER} (@apackdev/testing/vitest) holds. Call it instead: what a pack ` + 'needs on top is an option',
+      `these restate what ${HELPER} (@apackdev/tools/testing/vitest) holds. Call it instead: what a pack ` + 'needs on top is an option',
     ).toEqual([]);
   });
 
@@ -80,7 +80,7 @@ describe("a pack's vitest config calls definePackTestConfig", () => {
    * starts as a copy of it, so a template that assembled its own would put the drift back at the source.
    */
   it('is what apack pack init scaffolds', () => {
-    const template = read(path.join('packages', 'apack-cli', 'templates', 'pack', 'vitest.config.ts'));
+    const template = read(path.join('packages', 'tools', 'templates', 'pack', 'vitest.config.ts'));
     expect(
       calls(template),
       "the scaffolded config is where a pack author's copy comes from — and the "

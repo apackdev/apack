@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { startApp, takeSystemErrors } from '@apackdev/testing/harness';
+import { startApp, takeSystemErrors } from '@apackdev/tools/testing/harness';
 import { setTestWriteUnitEnforcement } from '@apackdev/sdk/testing';
 import { create, query } from '#generated/ears.ts';
 import { threadCommands, chatCommands } from '#features/threads/be/repository/index.ts';

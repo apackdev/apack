@@ -194,7 +194,7 @@ a compact one. Every connection's first message is `hello` with a protocol numbe
 with `HANDSHAKE`, and nothing can be asked before it.
 
 **The number is 1, and a change to what a message means is no reason to move it.** The two halves, the broker and
-[`client.ts`](../../packages/apack-host/src/broker/client.ts), are pinned to each other by the release the overrides name
+[`client.ts`](../../packages/host/src/broker/client.ts), are pinned to each other by the release the overrides name
 and change together, so no app is left reading an older shape. What the greeting is for is a broker of another build, which
 a local checkout (`deps:local`) or `APACK_TERMINAL_BINARY` can name: it is refused with both numbers. The number moves when
 there is a consumer that cannot move with it.
