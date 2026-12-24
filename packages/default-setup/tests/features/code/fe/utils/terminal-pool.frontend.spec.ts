@@ -74,8 +74,15 @@ describe('a terminal in the pool', () => {
 
     terminalPool.focus(info.id);
     expect(lastView().focused).toBe(2);
-    terminalPool.attach(info.id, host());
+    const shown = terminalPool.attach(info.id, host())!;
     expect(lastView().focused, 'the host that shows it next took the keyboard').toBe(2);
+
+    // Off the screen it keeps its view, which can't have the keyboard there
+    shown.release();
+    terminalPool.focus(info.id);
+    expect(lastView().focused, 'a terminal that nobody sees was given the keyboard').toBe(2);
+    terminalPool.attach(info.id, host());
+    expect(lastView().focused).toBe(3);
   });
 
   /**
