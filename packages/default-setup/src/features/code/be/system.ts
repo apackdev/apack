@@ -19,6 +19,11 @@ function firstFolder({ defaultBaseDirectory, baseDirectory }: CodeSettings): str
   return defaultBaseDirectory || baseDirectory || projects[0]?.directories?.[0] || null;
 }
 
+/** Keeps which folder is open: the one it starts over next time, and where new threads work (`workingFolder`) */
+function remember(folder: string): void {
+  if (settingsOfCode().get().baseDirectory !== folder) settingsOfCode().set({ path: ['baseDirectory'], value: folder });
+}
+
 type CodeShape = {
   data: {
     baseDirectory: string | null;
@@ -54,6 +59,8 @@ export const codeSystem: SystemOf<Contract, CodeShape> = state<CodeShape, CodeEv
         const settings = settingsOfCode().get();
         const baseDirectory = firstFolder(settings);
         const { defaultBaseDirectory = null } = settings;
+        // Nobody chose to work in the first project's: a new thread still asks for a folder there
+        if (defaultBaseDirectory) remember(defaultBaseDirectory);
         return { at: 'ready', data: { baseDirectory, defaultBaseDirectory, openedDirectory: baseDirectory } };
       },
     },
@@ -75,13 +82,13 @@ export const codeSystem: SystemOf<Contract, CodeShape> = state<CodeShape, CodeEv
           const { defaultBaseDirectory = null } = event.settings as CodeSettings;
           // A new default moves the explorer there at once; the same one arriving again leaves the user where they are
           if (defaultBaseDirectory && defaultBaseDirectory !== data.defaultBaseDirectory) {
-            raise({ type: 'SET_BASE_DIRECTORY', path: defaultBaseDirectory, fromUserNavigation: false });
+            raise({ type: 'SET_BASE_DIRECTORY', path: defaultBaseDirectory });
           }
           return { data: { defaultBaseDirectory } };
         },
 
-        SET_BASE_DIRECTORY: ({ path, fromUserNavigation = true, fromPicker }, { data, tell, broadcast }) => {
-          if (fromUserNavigation) settingsOfCode().set({ path: ['baseDirectory'], value: path });
+        SET_BASE_DIRECTORY: ({ path, fromPicker }, { data, tell, broadcast }) => {
+          remember(path);
           if (path === data.baseDirectory) return;
 
           tell('sourceControl', { type: 'FOLDER_SHOWN', directory: path });

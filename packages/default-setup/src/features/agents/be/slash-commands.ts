@@ -332,17 +332,18 @@ const everyAgents: Readonly<Record<string, SlashCommand>> = {
   },
 
   'set-dir': {
-    description: 'Work in another folder, in a new thread if this one has started',
+    description: 'Open a folder in Code and work there, in a new thread if needed',
     usage: '<folder>',
     run(typed, { thread, session: id, show }) {
       if (!typed) throw new NotItsUsage();
       const session = sessionById(id)!;
       const folder = folderTyped(typed, folderOf(session));
+      const whatElse = 'The folder is open in Code too, so new threads work there as well.';
       return transact(() => {
         workFrom(folder);
         if (session.ref === undefined && isUnused(thread)) {
           changeSession(id, { cwd: folder });
-          return `This thread now works in \`${folder}\`.`;
+          return `This thread now works in \`${folder}\`. ${whatElse}`;
         }
         // A session stays where it was started
         const { provider, addDirs, settings } = session;
@@ -350,7 +351,7 @@ const everyAgents: Readonly<Record<string, SlashCommand>> = {
         write(other).setMany({ agent: provider, plan: threadQueries.byId(thread)!.plan });
         addSession({ thread: other, provider, cwd: folder, addDirs, settings });
         show(other);
-        return `Started **${topicOf(other)}**.`;
+        return `Started **${topicOf(other)}**. ${whatElse}`;
       });
     },
   },

@@ -361,8 +361,9 @@ describe.each(AGENTS.map((agent) => ({ name: agent.provider.name, ...agent })))(
     const other = path.join(work.folder, 'other');
     fs.mkdirSync(other);
     const one = chat();
-    expect((await one.types('/set-dir other')).text).toBe(`This thread now works in \`${other}\`.`);
-    expect(settingsOf('code').get().defaultBaseDirectory).toBe(other);
+    expect((await one.types('/set-dir other')).text).toBe(
+      `This thread now works in \`${other}\`. The folder is open in Code too, so new threads work there as well.`,
+    );
     await one.hears('say hello');
     expect(one.session().cwd).toBe(other);
 
