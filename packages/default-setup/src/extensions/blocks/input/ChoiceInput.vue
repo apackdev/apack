@@ -1,6 +1,6 @@
 <template>
   <GivenAnswer v-if="disabled && response" :response="response" :name-of="nameOf" :lead="displayText" />
-  <div v-else class="space-y-2">
+  <div v-else class="w-[480px] max-w-full space-y-2">
     <OptionList
       label="Choices"
       :options="choices"

@@ -2,6 +2,9 @@
   <section :aria-labelledby="id">
     <h4 :id="id" class="text-sm font-semibold text-fg">Settings</h4>
     <p class="mt-0.5 text-xs text-fg-subtle">What you change holds from its next turn on.</p>
+    <p v-if="plan" class="mt-0.5 text-xs text-fg-subtle"
+      >It plans first: it changes nothing until you approve its plan, whatever it may do by these.</p
+    >
     <dl v-if="held.length > 0" class="mt-4 space-y-4">
       <div v-for="{ name, setting } in held" :key="name">
         <dt class="text-sm font-medium text-fg">{{ setting.title }}</dt>
@@ -27,12 +30,15 @@ const {
   threadId,
   agent,
   settings,
+  plan,
   fixed = [],
 } = defineProps<{
   threadId: IdOf;
   agent: AgentInfo;
   /** Absent where the thread has no session with it yet: each is what it is by itself */
   settings?: Record<string, unknown>;
+  /** Whether its next turn is to plan */
+  plan?: boolean;
   /** Those that are what its goal needs them to be, for as long as it works towards it */
   fixed?: string[];
 }>();

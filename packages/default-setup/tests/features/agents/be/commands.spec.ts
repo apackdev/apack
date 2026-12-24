@@ -247,6 +247,7 @@ describe('what a window reads', () => {
           agent: claude.provider.id,
           cwd: work.folder,
           settings: claude.free,
+          plan: false,
           fixed: [],
           turns: 2,
           usage: { input: 200, output: 2, cacheRead: 40, cacheWrite: 10 },
@@ -267,9 +268,12 @@ describe('what a window reads', () => {
     expect(read()[0]).not.toHaveProperty('error');
     await one.quiet();
 
+    await app.asked('choose', { threadId: one.thread, plan: true });
+    await settles(() => expect(read()).toMatchObject([{ plan: true }, { plan: true }]));
+
     transact(() => changeSession(one.session().id, { settings: claude.strict, goal: { text: 'All of it', state: 'active', turns: 1 } }));
     const held = claude.provider.towardsGoal!;
-    await settles(() => expect(read()[0]).toMatchObject({ settings: held, fixed: Object.keys(held) }));
+    await settles(() => expect(read()).toMatchObject([{ settings: held, plan: false, fixed: Object.keys(held) }, { plan: true }]));
   });
 
   it('is what every agent took over the last days, once where a thread goes on from another', async () => {
