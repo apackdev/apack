@@ -42,6 +42,15 @@ it('keeps the name a person gave it', async () => {
   expect(stored()).toMatchObject({ customTitle: 'Deploys', title: 'one' });
 });
 
+it('is called in every window what its row says a person called it, with nothing in it that is no text', async () => {
+  const { terminalId, stored } = await follow();
+  await running.app!.ask('terminal', 'RENAME', { terminalId, customTitle: 'Dep\u0007loys' }, { client: WINDOW });
+  expect(stored()?.customTitle).toBe('Deploys');
+  expect(running.app!.emitted('code').filter((event) => event.type === 'terminal.RENAMED')).toEqual([
+    { type: 'terminal.RENAMED', data: { terminalId, customTitle: 'Deploys' } },
+  ]);
+});
+
 // A mark is a URL, whose path has a slash before the drive, and nothing on Windows opens that
 it('has the folder as its own system spells it', async () => {
   const { stored, says } = await follow();

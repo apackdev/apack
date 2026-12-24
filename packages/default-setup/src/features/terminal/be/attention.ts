@@ -1,19 +1,17 @@
 // What the terminals' programs want of the person, by what they say they are doing (OSC 7501)
-import type { Read } from '@apackdev/state';
 import type { AttentionItem } from '@apackdev/sdk/define';
 import { terminalSpokenOf } from '../terminal-name.ts';
-import { publishedTerminal, type TerminalRecord } from './sessions.ts';
-import type { TerminalStatus } from './types.ts';
+import type { TerminalInfo, TerminalStatus } from './types.ts';
 
 /**
  * Everything that is waiting for the person, and what finished or failed without their having looked. Never what a program
  * says in the name of another: a file that is printed to a terminal can say that an agent asks for permission.
  */
-export const attentionOf = (terminals: Readonly<Record<string, Read<TerminalRecord>>>): AttentionItem[] =>
+export const attentionOf = (terminals: Readonly<Record<string, TerminalInfo | null>>): AttentionItem[] =>
   Object.values(terminals).flatMap((terminal) => {
-    const shown = publishedTerminal(terminal);
-    const { id, statuses = [] } = shown;
-    const name = terminalSpokenOf(shown);
+    if (!terminal) return [];
+    const { id, statuses = [] } = terminal;
+    const name = terminalSpokenOf(terminal);
     return statuses.flatMap((status): AttentionItem[] => {
       const reason = reasonOf(status);
       if (!reason) return [];

@@ -27,11 +27,12 @@ export type TerminalAsks = {
   CREATE: {
     args: { title?: string; cwd?: string; shell?: string; target?: string };
     answer: TerminalInfo;
-    refuses: { 'not-ready': {}; 'limit-reached': {}; invalid: {} };
+    refuses: { 'limit-reached': {}; invalid: {} };
   };
-  CLOSE: { args: { terminalId: string }; refuses: { 'not-ready': {}; 'not-found': {}; 'broker-refused': {} } };
+  /** Refused as `broker-refused` where its shell may still be running: it is closed all the same */
+  CLOSE: { args: { terminalId: string }; refuses: { 'not-found': {}; 'broker-refused': {} } };
   /** Start a new shell under a terminal that already exists, keeping its id and everything attached to it */
-  RESTART: { args: { terminalId: string }; refuses: { 'not-ready': {}; 'not-found': {} } };
+  RESTART: { args: { terminalId: string }; refuses: { 'not-found': {} } };
   RENAME: { args: { terminalId: string; customTitle: string }; refuses: { 'not-found': {} } };
   /** The terminals there are */
   LIST: { answer: TerminalInfo[] };
@@ -55,8 +56,16 @@ export type TerminalAsks = {
   REWIND_SEEK: { args: { session: string; at: number }; answer: { session: string; at: number } | null };
 };
 
+/** What the state of a terminal says to the one that began it: `from` is the terminal's id */
+export type TerminalReports =
+  /** It is shown differently now */
+  | { type: 'CHANGED'; from: string }
+  /** It is closed, and nothing is left of it */
+  | { type: 'CLOSED'; from: string };
+
 export type Contract = {
   incoming: IncomingTerminalEvents;
+  internal: TerminalReports;
   outgoing: never;
   asks: TerminalAsks;
 };

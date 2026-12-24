@@ -58,6 +58,10 @@ export interface RecordingBroker {
   readonly adopted: readonly string[];
   /** Refuses the nth open (1-based), as a broker that would not start */
   refuseOpen(nth: number, why?: string): void;
+  /** The connection to the session goes, so nobody here hears of its end: it goes on running, for whoever takes it up */
+  losesConnection(id: string): void;
+  /** The nth shell opened (1-based) ends as soon as its holder can hear of it */
+  endAtOnce(nth: number, code: number): void;
   /** Makes every target unreachable, or reachable again: each ask of one is refused with `why` and counted */
   targetsUnreachable(why: string | undefined): void;
   /** How many times a target was asked for anything while it could not be reached */
@@ -75,6 +79,8 @@ export interface RecordingBroker {
    * second chance — there is no later `onExit` to finish the job.
    */
   refuseTerminate(id: string, why?: string): void;
+  /** Refuses to keep any session from now on, as a broker that has gone does */
+  refuseKeep(why?: string): void;
   /** The sessions asked to outlive the app, as `keep()` last left each */
   readonly kept: readonly string[];
   /** The recordings opened to be looked back through, with every moment each was asked to show */
@@ -104,10 +110,14 @@ const FINISHED: TerminalCommand = { ...STARTED, cwd: '/tmp', finishedMs: 1_700_0
 export function recordingBroker({
   pidBase = 1000,
   beforeOpen,
+  beforeAdopt,
+  beforeKeep,
   saidFirst = [],
 }: {
   pidBase?: number;
   beforeOpen?: () => Promise<void> | void;
+  beforeAdopt?: () => Promise<void> | void;
+  beforeKeep?: () => Promise<void> | void;
   /** What each program does before anybody can hear it: its holder is told in the turn after it was given the session */
   saidFirst?: readonly TerminalEvent[];
 } = {}): RecordingBroker {
@@ -117,6 +127,7 @@ export function recordingBroker({
   const cursors: Array<{ id: string; style: TerminalCursorStyle; blink: TerminalCursorBlink }> = [];
   const listening = new Map<string, TerminalListeners>();
   const refusals = new Map<number, string>();
+  const endingAtOnce = new Map<number, number>();
   const refusedAdoptions = new Map<number, string>();
   const refusedTerminations = new Map<string, string>();
   const statuses = new Map<string, readonly ProgramStatusRecord[]>();
@@ -124,6 +135,7 @@ export function recordingBroker({
   const kept = new Set<string>();
   const rewound: Array<{ id: string; recording: string; sought: number[]; closed: boolean }> = [];
   let rewindRefusal: string | undefined;
+  let keepRefusal: string | undefined;
   let unreachable: string | undefined;
   let refusedByTarget = 0;
   /** Refuses as a target that cannot be reached does, where one cannot be and this is an ask of one */
@@ -156,6 +168,8 @@ export function recordingBroker({
       cursors.push({ id, style, blink });
     },
     keep: async (keeping: boolean) => {
+      if (beforeKeep) await beforeKeep();
+      if (keepRefusal !== undefined) throw new Error(keepRefusal);
       if (keeping) kept.add(id);
       else kept.delete(id);
       await answer();
@@ -185,7 +199,11 @@ export function recordingBroker({
       listening.set(id, listeners);
       live.add(id);
       opened.push({ id, target, pid: pidBase + next, options });
-      setImmediate(() => saidFirst.forEach((event) => happens(id, event)));
+      const code = endingAtOnce.get(next);
+      setImmediate(() => {
+        saidFirst.forEach((event) => happens(id, event));
+        if (code !== undefined) endShell(id, code);
+      });
       return handle(id, target, options);
     },
 
@@ -197,6 +215,7 @@ export function recordingBroker({
      * let the fall-back to a fresh shell go untested.
      */
     adopt: async (id, listeners) => {
+      if (beforeAdopt) await beforeAdopt();
       reach(target);
       adopted.push(id);
       const refusal = refusedAdoptions.get(adopted.length);
@@ -258,6 +277,11 @@ export function recordingBroker({
     }
     listenersFor(id).onEvent?.(event);
   };
+  const endShell = (id: string, code: number | null, signal: string | null = null): void => {
+    // The broker forgets a session as it exits, which is what makes its id refuse an adoption afterwards
+    live.delete(id);
+    listenersFor(id).onExit(code, signal);
+  };
   return {
     opened,
     written,
@@ -274,11 +298,7 @@ export function recordingBroker({
     get live() {
       return [...live];
     },
-    endShell: (id, code, signal = null) => {
-      // The broker forgets a session as it exits, which is what makes its id refuse an adoption afterwards
-      live.delete(id);
-      listenersFor(id).onExit(code, signal);
-    },
+    endShell,
     happens,
     programsSay: (id, records) => {
       const gone = (statuses.get(id) ?? []).filter((before) => !records.some((record) => record.id === before.id));
@@ -287,6 +307,13 @@ export function recordingBroker({
     },
     refuseOpen: (nth, why = 'the broker would not start') => {
       refusals.set(nth, why);
+    },
+    losesConnection: (id) => listenersFor(id).onExit(null, null),
+    endAtOnce: (nth, code) => {
+      endingAtOnce.set(nth, code);
+    },
+    refuseKeep: (why = 'the broker did not answer') => {
+      keepRefusal = why;
     },
     targetsUnreachable: (why) => {
       unreachable = why;
