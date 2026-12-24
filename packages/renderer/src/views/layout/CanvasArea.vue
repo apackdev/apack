@@ -1,6 +1,5 @@
 <template>
-  <!-- `min-h-0`: sized by its content, it would have a long list laid out twice for each letter typed beside it -->
-  <section :aria-label="label" class="relative flex min-h-0 flex-col border-b border-line bg-surface">
+  <section :aria-label="label" class="relative flex flex-col border-b border-line bg-surface">
     <SurfaceHeader
       :breadcrumbs="breadcrumbs"
       :menu-items="menuItems"
