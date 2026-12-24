@@ -13,8 +13,9 @@
         <PanelSection v-if="recent.length > 0" name="recent" label="Recent">
           <PageLinks :shown="recent" :current="current" />
         </PanelSection>
-        <PanelSection name="tree" label="Pages" class="shrink-0 grow">
-          <PageTree class="grow" />
+        <!-- It takes what is left of the panel, where something can be put down under its last row, and no more than that -->
+        <PanelSection name="tree" label="Pages" class="flex shrink-0 grow flex-col">
+          <PageTree class="!min-h-0 grow" />
         </PanelSection>
         <PanelSection v-if="tags.length > 0" name="tags" label="Tags" :opens="false">
           <template #beside>

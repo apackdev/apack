@@ -33,7 +33,7 @@
       <FindInText v-if="editor?.editor" :editor="editor.editor" />
       <div ref="scroller" class="h-full overflow-y-auto">
         <div class="mx-auto flex min-h-full w-full max-w-3xl flex-col px-6 pb-16">
-          <div class="flex items-center gap-2">
+          <div class="flex items-start gap-2">
             <EmojiPicker
               :model-value="page.icon"
               :label="`Icon of ${titleOf(page)}`"
@@ -49,7 +49,7 @@
               hide-label
               bare
               :rows="1"
-              class="page-title min-w-0 flex-1 font-bold"
+              class="page-title min-w-0 flex-1 pt-1 font-bold"
               placeholder="Untitled"
               :model-value="title.text"
               :disabled="isTrashed"
