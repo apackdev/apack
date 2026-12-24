@@ -120,6 +120,40 @@ describe('from the keyboard', () => {
     ]);
   });
 
+  it('goes on to the one beside it from a tab that was closed from its menu', async () => {
+    await openStrip({ active: 'b' });
+    focusActive();
+    await menuOf(tabOf('b'));
+    await choose('Close');
+    expect(drawn()).toEqual(['a', 'c']);
+    expect(focused()).toBe('c');
+  });
+
+  it('goes on to the nearest that stays, as its owner takes tabs away', async () => {
+    const { props } = await openStrip({ tabs: ['a', 'b', 'c', 'd', 'e'].map((id) => tab(id)), active: 'c' });
+    focusActive();
+    props.tabs = [tab('a'), tab('b'), tab('e')];
+    await settle();
+    expect(focused()).toBe('e');
+    props.tabs = [tab('a')];
+    await settle();
+    expect(focused()).toBe('a');
+    props.tabs = [];
+    await settle();
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('leaves the focus with what took it as the tab went', async () => {
+    const field = document.body.appendChild(document.createElement('input'));
+    const { props } = await openStrip();
+    focusActive();
+    props.tabs = [tab('b'), tab('c')];
+    // As what the next tab holds does once it is drawn
+    void nextTick(() => field.focus());
+    await settle();
+    expect(document.activeElement).toBe(field);
+  });
+
   it('stays on a tab that is not closed after all', async () => {
     const asked = vi.fn();
     const { props } = await openStrip({ onClose: asked });
