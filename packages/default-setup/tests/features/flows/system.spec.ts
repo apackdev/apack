@@ -1,5 +1,5 @@
 // The flows as the app runs them: what starts one, what it does, and what a window sees of that.
-import type { AttentionItem, FlowDocument, FlowStep, FlowTrigger } from '@apackdev/sdk/define';
+import { definePack, type AttentionItem, type FlowDocument, type FlowStep, type FlowTrigger } from '@apackdev/sdk/define';
 import { onLog } from '@apackdev/sdk/logger';
 import { settles } from '@apackdev/sdk/testing';
 import { registerPack, startApp, unregisterPack, type TestApp } from '@apackdev/testing/harness';
@@ -141,7 +141,7 @@ describe('a flow that is going on', () => {
   });
 
   it('ends with its pack, which starts nothing more', async () => {
-    registerPack({ id: 'my-pack', flows: [{ id: 'wait', ...document('Wait', [endless]) }] });
+    registerPack(definePack({ id: 'my-pack', name: 'Mine', features: {}, flows: [{ id: 'wait', ...document('Wait', [endless]) }] }));
     await answered(ask('flows', 'setEnabled', { id: 'my-pack/wait', enabled: true }));
     await seen();
     flows.emit('rang');

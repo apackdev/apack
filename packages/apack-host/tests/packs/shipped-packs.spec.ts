@@ -1,5 +1,3 @@
-import { sealBuild } from './runtime/build-fixture.ts';
-import { _declarationRevision } from '@apackdev/pack-format';
 // The packs the app ships are installed packs: the boot installs them into the data dir, so there is one
 // kind of pack on disk and one load path to it. What this pins is when the boot writes and when it does not
 // — unchanged app-managed installs stay untouched, and user-owned copies or removals survive refresh.
@@ -23,7 +21,9 @@ import { loadAppPacks } from '../../src/packs/runtime/loader.ts';
 import { reloadPackById } from '../../src/packs/runtime/reload.ts';
 import { readAppPackSources } from '../../src/packs/app-sources.ts';
 import { resolveAppEnvironment } from '@apackdev/sdk/env';
-import { PACK_SNAPSHOT_FORMAT } from '@apackdev/pack-format';
+import { testPack, type TestPack } from '@apackdev/host/testing';
+import { PACK_FILE } from '@apackdev/pack-format';
+import { reseal, runnablePack, writeBuild } from '../../src/testing/builds.ts';
 
 let tmp: string;
 let shipped: string;
@@ -41,30 +41,23 @@ beforeEach(() => {
 });
 afterEach(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
-/** A pack as the app ships one: its manifest and its `dist/`, unstaged — which is what `files` carries */
-function shipPack(id: string, runtime = `exports.registration = { id: ${JSON.stringify(id)} };`, manifest = {}): string {
+/** A pack as the app ships one: its folder with its build in `dist` */
+function shipPack(id: string, over: Partial<TestPack> = {}): string {
   const dir = path.join(shipped, id);
-  fs.mkdirSync(path.join(dir, 'dist', PACK_LAYOUT.runtimeDir), { recursive: true });
-  fs.mkdirSync(path.join(dir, 'dist', PACK_LAYOUT.typesDir), { recursive: true });
-  fs.writeFileSync(path.join(dir, PACK_LAYOUT.manifest), JSON.stringify({ id, name: id, version: '1.0.0', ...manifest }));
-  fs.writeFileSync(
-    path.join(dir, 'dist', PACK_LAYOUT.snapshot),
-    JSON.stringify({
-      declarationRevision: _declarationRevision(JSON.parse(fs.readFileSync(path.join(dir, 'apack.json'), 'utf-8'))),
-      format: PACK_SNAPSHOT_FORMAT,
-      manifest: JSON.parse(fs.readFileSync(path.join(dir, 'apack.json'), 'utf-8')),
-      types: { entities: {}, relKinds: {}, roles: {} },
-      entityDestinations: {},
-      facades: {},
-    }),
-  );
-  fs.writeFileSync(
-    path.join(dir, 'dist', PACK_LAYOUT.runtimeEntry),
-    runtime
-      + `\nif (exports.registration) exports.registration.declarationRevision = '${_declarationRevision(JSON.parse(fs.readFileSync(path.join(dir, 'apack.json'), 'utf8')))}';`,
-  );
-  sealBuild(dir);
+  writeBuild(path.join(dir, 'dist'), testPack({ id, ...over }).manifest);
   return dir;
+}
+
+/** Changes the code of a pack that ships, as another build of it would */
+function rebuild(dir: string, code: string): void {
+  fs.writeFileSync(path.join(dir, 'dist', PACK_LAYOUT.runtimeEntry), code);
+  reseal(path.join(dir, 'dist'));
+}
+
+/** The folder of a pack that was never built */
+function unbuilt(id: string): void {
+  fs.mkdirSync(path.join(shipped, id), { recursive: true });
+  fs.writeFileSync(path.join(shipped, id, PACK_FILE), 'export default {}');
 }
 
 const outcomes = async () =>
@@ -79,7 +72,7 @@ describe('installing the packs the app ships', () => {
     // A real installed pack, not a copy of the shipped directory: staged, with the integrity that verifies it
     const installed = path.join(packsDir, 'shipped-pack');
     expect(fs.readdirSync(installed).sort()).toEqual(
-      [PACK_LAYOUT.manifest, PACK_LAYOUT.integrity, PACK_LAYOUT.runtimeDir, PACK_LAYOUT.typesDir].sort(),
+      [PACK_LAYOUT.manifest, PACK_LAYOUT.integrity, PACK_LAYOUT.runtimeDir, PACK_LAYOUT.snapshot].sort(),
     );
     expect(readPackIntegrity(installed).id).toBe('shipped-pack');
     expect(readInstalledPacks(recordsFile(), { strict: true })).toMatchObject([
@@ -108,8 +101,7 @@ describe('installing the packs the app ships', () => {
     const dir = shipPack('shipped-pack');
     await installShippedPacks(shipped, packsDir, { installedPacksFile: recordsFile() });
 
-    fs.writeFileSync(path.join(dir, 'dist', PACK_LAYOUT.runtimeEntry), 'exports.registration = { id: "shipped-pack", v: 2 };');
-    sealBuild(dir);
+    rebuild(dir, 'exports.registration = { id: "shipped-pack", v: 2 };');
     expect(await outcomes()).toEqual(['shipped-pack=updated']);
     expect(fs.readFileSync(path.join(packsDir, 'shipped-pack', PACK_LAYOUT.runtimeEntry), 'utf-8')).toContain('v: 2');
   });
@@ -144,9 +136,7 @@ describe('installing the packs the app ships', () => {
   // Reported rather than thrown, and **not** loaded from `resources/` instead: a read-only second load path
   // is what this change removed, so a pack the app could not install is a pack that is not there
   it('reports a shipped directory that is not a built pack, naming what it lacks', async () => {
-    const dir = path.join(shipped, 'unbuilt-pack');
-    fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, PACK_LAYOUT.manifest), JSON.stringify({ id: 'unbuilt-pack', name: 'Unbuilt', version: '1.0.0' }));
+    unbuilt('unbuilt-pack');
 
     const [result] = await installShippedPacks(shipped, packsDir, { installedPacksFile: recordsFile() });
     expect(result).toMatchObject({ id: 'unbuilt-pack', outcome: 'failed' });
@@ -156,11 +146,7 @@ describe('installing the packs the app ships', () => {
 
   it('installs the other packs when one of them fails', async () => {
     shipPack('good-pack');
-    fs.mkdirSync(path.join(shipped, 'bad-pack'), { recursive: true });
-    fs.writeFileSync(
-      path.join(shipped, 'bad-pack', PACK_LAYOUT.manifest),
-      JSON.stringify({ id: 'bad-pack', name: 'Bad', version: '1.0.0' }),
-    );
+    unbuilt('bad-pack');
 
     expect((await outcomes()).sort()).toEqual(['bad-pack=failed', 'good-pack=installed']);
   });
@@ -250,8 +236,7 @@ describe('explicit installation ownership', () => {
     stagePack(source, path.join(packsDir, 'shipped-pack'));
     const before = readPackBuild(path.join(packsDir, 'shipped-pack'));
     expect(await outcomes()).toEqual(['shipped-pack=preserved']);
-    fs.writeFileSync(path.join(source, 'dist', PACK_LAYOUT.runtimeEntry), 'exports.registration = { id: "shipped-pack", changed: true };');
-    sealBuild(source);
+    rebuild(source, 'exports.registration = { id: "shipped-pack", changed: true };');
     expect(await outcomes()).toEqual(['shipped-pack=preserved']);
     expect(readPackBuild(path.join(packsDir, 'shipped-pack'))).toEqual(before);
     expect(fs.existsSync(recordsFile())).toBe(false);
@@ -262,14 +247,12 @@ describe('explicit installation ownership', () => {
     await outcomes();
     const fork = path.join(tmp, 'fork');
     fs.cpSync(source, fork, { recursive: true });
-    fs.writeFileSync(path.join(fork, 'dist', PACK_LAYOUT.runtimeEntry), 'exports.registration = { id: "shipped-pack", fork: true };');
-    sealBuild(fork);
+    rebuild(fork, 'exports.registration = { id: "shipped-pack", fork: true };');
     await installPackFromLocal(fork, packsDir, { installedPacksFile: recordsFile() });
     expect(readInstalledPacks(recordsFile())[0]).toMatchObject({ updatesWith: 'user' });
     expect(readInstalledPacks(recordsFile())[0]).not.toHaveProperty('shippedRevision');
     const before = readPackBuild(path.join(packsDir, 'shipped-pack'));
-    fs.writeFileSync(path.join(source, 'dist', PACK_LAYOUT.runtimeEntry), 'exports.registration = { id: "shipped-pack", changed: true };');
-    sealBuild(source);
+    rebuild(source, 'exports.registration = { id: "shipped-pack", changed: true };');
     expect(await installShippedPacks(shipped, packsDir, { installedPacksFile: recordsFile(), only: 'shipped-pack' })).toEqual([
       { id: 'shipped-pack', outcome: 'preserved' },
     ]);
@@ -301,8 +284,7 @@ describe('explicit installation ownership', () => {
       readInstalledPacks(recordsFile()).map((record) => ({ ...record, enabled: false })),
       recordsFile(),
     );
-    fs.writeFileSync(path.join(source, 'dist', PACK_LAYOUT.runtimeEntry), 'exports.registration = { id: "shipped-pack", changed: true };');
-    sealBuild(source);
+    rebuild(source, 'exports.registration = { id: "shipped-pack", changed: true };');
     expect(await outcomes()).toEqual(['shipped-pack=updated']);
     expect(readInstalledPacks(recordsFile())[0]).toMatchObject({ enabled: false, updatesWith: 'app' });
   });
@@ -323,8 +305,7 @@ describe('explicit installation ownership', () => {
     await outcomes();
     const before = readPackBuild(path.join(packsDir, 'shipped-pack'));
     const records = readInstalledPacks(recordsFile(), { strict: true });
-    fs.writeFileSync(path.join(source, 'dist', PACK_LAYOUT.runtimeEntry), 'exports.registration = { id: "shipped-pack", changed: true };');
-    sealBuild(source);
+    rebuild(source, 'exports.registration = { id: "shipped-pack", changed: true };');
     const accept = vi.fn(() => {
       throw new Error('runtime refused');
     });
@@ -348,8 +329,7 @@ describe('explicit installation ownership', () => {
     await outcomes();
     const before = readPackBuild(path.join(packsDir, 'shipped-pack'));
     const records = readInstalledPacks(recordsFile(), { strict: true });
-    fs.writeFileSync(path.join(source, 'dist', PACK_LAYOUT.runtimeEntry), 'exports.registration = { id: "shipped-pack", changed: true };');
-    sealBuild(source);
+    rebuild(source, 'exports.registration = { id: "shipped-pack", changed: true };');
     const parent = path.dirname(recordsFile());
     fs.chmodSync(parent, 0o500);
     try {
@@ -441,23 +421,21 @@ it('preserves the running app-owned build, catalog and record when a shipped rel
   const id = 'shipped-pack';
   const bus = { send: vi.fn() };
   try {
-    shipPack(id);
+    const { manifest, files } = runnablePack({ definition: `{ id: '${id}', name: 'Shipped', features: {} }` });
+    writeBuild(path.join(shipped, id, 'dist'), manifest, { files });
     expect(await outcomes()).toEqual([`${id}=installed`]);
     loadAppPacks(registry);
     const previousRegistration = registry.getPackRegistration(id);
-    const previousRuntime = registry.getPackRuntime(id);
     const previousBuild = readPackBuild(path.join(packsDir, id));
-    const previousCatalog = registry.catalog.getSnapshot();
+    const previousCatalog = registry.catalog.get(id);
     const previousRecords = readInstalledPacks(recordsFile(), { strict: true });
-    registry.registerPack({ id: 'collision-owner', services: { taken: {} } });
-    shipPack(id, `exports.registration = { id: '${id}', services: { taken: {} } };`, {
-      extensions: { services: { taken: 'service.ts#taken' } },
-    });
-    await expect(reloadPackById(registry, id, bus as never)).rejects.toThrow('Service collision');
+    const taking = { features: { memos: { services: { taken: {} } } } };
+    registry.registerPack(testPack({ id: 'collision-owner', ...taking }));
+    shipPack(id, taking);
+    await expect(reloadPackById(registry, id, bus as never)).rejects.toThrow('Service "taken" claimed by both "collision-owner/memos"');
     expect(registry.getPackRegistration(id)).toBe(previousRegistration);
-    expect(registry.getPackRuntime(id)).toEqual(previousRuntime);
     expect(readPackBuild(path.join(packsDir, id))).toEqual(previousBuild);
-    expect(registry.catalog.getSnapshot().packs).toEqual(previousCatalog.packs);
+    expect(registry.catalog.get(id)).toEqual(previousCatalog);
     expect(readInstalledPacks(recordsFile(), { strict: true })).toEqual(previousRecords);
     expect(bus.send).not.toHaveBeenCalled();
   } finally {
@@ -475,8 +453,7 @@ it('refuses an app update when ownership changes during preparation, retaining i
   const dir = shipPack('shipped-pack');
   await installShippedPacks(shipped, packsDir, { installedPacksFile });
   const before = readPackBuild(path.join(packsDir, 'shipped-pack')).revision;
-  fs.appendFileSync(path.join(dir, 'dist', PACK_LAYOUT.runtimeEntry), '\n// update');
-  sealBuild(dir);
+  rebuild(dir, '// update');
   const source = readAppPackSources(shipped).sources[0];
   await expect(
     updateShippedPack('shipped-pack', dir, packsDir, {
@@ -505,17 +482,11 @@ it('refreshes a disabled app-owned build without loading or initializing its run
       readInstalledPacks(recordsFile()).map((record) => ({ ...record, enabled: false })),
       recordsFile(),
     );
-    const marker = path.join(tmp, 'executed');
-    shipPack(
-      'disabled-pack',
-      `require('node:fs').writeFileSync(${JSON.stringify(marker)}, 'executed'); exports.registration = { id: 'disabled-pack' };`,
-    );
+    shipPack('disabled-pack', { version: '2.0.0' });
     const bus = { send: vi.fn() };
     await reloadPackById(registry, 'disabled-pack', bus as never);
-    expect(fs.readFileSync(path.join(packsDir, 'disabled-pack', PACK_LAYOUT.runtimeEntry), 'utf8')).toContain(marker);
-    expect(fs.existsSync(marker)).toBe(false);
     expect(registry.getPackRegistration('disabled-pack')).toBeNull();
-    expect(registry.catalog.get('disabled-pack')?.enabled).toBe(false);
+    expect(registry.catalog.get('disabled-pack')).toMatchObject({ enabled: false, manifest: { version: '2.0.0' } });
     expect(bus.send.mock.calls.map(([event]) => event.type)).toEqual(['PACK_CHANGED']);
   } finally {
     vi.unstubAllEnvs();

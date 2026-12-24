@@ -2,18 +2,15 @@
   "name": "@apackdev/pack-format",
   "version": "0.1.0",
   "private": true,
-  "description": "Workers-safe pack manifest, snapshot, content index, layout and host compatibility contracts",
+  "description": "What a built pack is: its manifest, its snapshot and its layout, read and checked with no Node module",
   "type": "module",
   "sideEffects": false,
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
-    "schema:check": "node --conditions=@apackdev/source scripts/generate-schema.ts --check",
-    "schema:update": "node --conditions=@apackdev/source scripts/generate-schema.ts"
+    "test": "vitest run"
   },
   "exports": {
-    ".": "./src/index.ts",
-    "./apack.schema.json": "./apack.schema.json"
+    ".": "./src/index.ts"
   },
   "dependencies": {
     "@apackdev/sdk": "*",
@@ -23,7 +20,6 @@
   },
   "devDependencies": {
     "@types/semver": "^7.8.0",
-    "esbuild": "^0.25.0",
-    "vscode-json-languageservice": "^5.7.2"
+    "esbuild": "^0.25.0"
   }
 }

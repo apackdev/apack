@@ -1,16 +1,17 @@
 // A cleanup that has more to do than it can at once returns a promise of its end, and stopping the bus answers with when
 // all of them have ended.
 import { state } from '@apackdev/state';
-import { createNativePackTestRegistry } from '@apackdev/host/testing';
+import { testPack } from '@apackdev/host/testing';
 import { startTestRuntime, takeSystemErrors } from '@apackdev/sdk/testing';
 import { afterEach, expect, it } from 'vitest';
 import { HOST_ENTITY_TYPES } from '../../src/app-state/index.ts';
 import { createAppBus } from '../../src/bus/index.ts';
+import { createPackRegistry } from '../../src/packs/registry.ts';
 
 type Leave = { type: 'LEAVE' };
 const WORKER = 'memo/worker';
 
-const registry = createNativePackTestRegistry();
+const registry = createPackRegistry();
 startTestRuntime({ entityTypes: HOST_ENTITY_TYPES, packs: registry });
 afterEach(() => {
   registry.unregisterPack('memo');
@@ -27,7 +28,7 @@ function startWorker(machineOf: (setup: (what: string) => () => () => Promise<vo
     await end.promise;
     said.push(`${what} ended`);
   });
-  registry.registerPack({ id: 'memo', features: { worker: { system: { machine: machine as never, receives: ['LEAVE'] } } } });
+  registry.registerPack(testPack({ id: 'memo', features: { worker: { system: machine as never } } }));
   const bus = createAppBus(registry).start();
   return {
     bus,

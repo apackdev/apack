@@ -35,8 +35,6 @@ interface BundleConfig {
   bundles: Bundle[];
   /** Extra files copied verbatim into the bundled package */
   copy?: string[];
-  /** Extra repo-relative files copied into the bundled package (dest → repo-relative source) */
-  copyFromRepo?: Record<string, string>;
   /** Fields replacing the workspace ones in the bundled package.json */
   manifest: { bin?: Record<string, string>; exports?: Record<string, { types: string; default: string }> };
 }
@@ -45,7 +43,6 @@ const CONFIGS: Record<string, BundleConfig> = {
   '@apackdev/cli': {
     bundles: [{ entries: { cli: 'src/index.ts' } }],
     copy: ['bin/apack.mjs', 'templates'],
-    copyFromRepo: { 'apack.schema.json': 'packages/apack-pack-format/apack.schema.json' },
     manifest: { bin: { apack: 'bin/apack.mjs' } },
   },
   '@apackdev/testing': {
@@ -95,9 +92,6 @@ function bundledPaths(config: BundleConfig, pkgDir: string): [string, string][] 
     if (fs.existsSync(from) && fs.statSync(from).isDirectory()) {
       for (const inside of filesUnder(from)) paths.push(['a copied file', path.join(file, inside)]);
     } else paths.push(['a copied file', file]);
-  }
-  for (const dest of Object.keys(config.copyFromRepo ?? {})) {
-    paths.push(['a copied file', dest]);
   }
   return paths;
 }
@@ -280,11 +274,6 @@ async function main(): Promise<void> {
     // throws on one
     if (fs.statSync(from).isDirectory()) fs.cpSync(from, dest, { recursive: true });
     else fs.copyFileSync(from, dest);
-  }
-  for (const [destRel, repoRel] of Object.entries(config.copyFromRepo ?? {})) {
-    const dest = path.join(stagedDir, destRel);
-    fs.mkdirSync(path.dirname(dest), { recursive: true });
-    fs.copyFileSync(path.join(repoRoot, repoRel), dest);
   }
 
   const declared = config.bundles.filter(({ declarations }) => declarations);

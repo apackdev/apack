@@ -1,4 +1,4 @@
-import { APP_ONLY_EXPORTS, HOST_RESOLVED_BINARIES, SHARED_DEPS, SHARED_INSTANCE_PACKAGES } from '../../build/shared-deps.ts';
+import { APP_ONLY_EXPORTS, HOST_RESOLVED_BINARIES, SHARED_BACKEND_DEPS, SHARED_INSTANCE_PACKAGES } from '../../build/shared-deps.ts';
 import { keepHostModulesResolvable, withModuleBridge } from '../module-bridge.ts';
 import { SHARED_INSTANCE_MODULES } from './sdk-modules.ts';
 
@@ -47,10 +47,8 @@ export function getHostProvidedPackages(): readonly string[] {
  * backend require this", and for anything the host provides the answer is yes. An installed pack has no
  * `node_modules`: the host resolves external imports from its own dependencies. The CLI's
  * `tests/build/pack-externals.spec.ts` checks these against the pack bundler's external dependencies.
- *
- * Frontend packages are here too: a step's `fe.ts` facet is part of the backend registration, which so requires `vue`.
  */
-const HOST_PROVIDED_PACKAGES = [...Object.keys(SHARED_DEPS), ...HOST_RESOLVED_BINARIES];
+const HOST_PROVIDED_PACKAGES = [...SHARED_BACKEND_DEPS, ...HOST_RESOLVED_BINARIES];
 
 /**
  * Runs `fn` (a require of pack runtime code) with the shared-instance packages bridged to the loader's

@@ -2,35 +2,22 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { AppPackSourceSummary, InstalledPackSummary, PackListView } from '@apackdev/host/fe';
 import { openSettings } from '@apackdev/sdk/fe';
+import type { PackManifest } from '@apackdev/sdk/framework';
 import { byRole, fakePrompts, settle } from '@apackdev/sdk/testing/fe';
 import { packChanges } from '@/runtime/pack-changes';
 import { arrived } from '../../transport/main-process.ts';
 import { openSettingsWindow, settingsOf, type SettingsWindow } from './settings-window.ts';
 
-/** An installed pack that declares nothing, and what is given of it */
-const pack = (given: Partial<InstalledPackSummary> = {}): InstalledPackSummary => ({
-  id: 'memo-pack',
-  name: 'Memos',
-  version: '1.0.0',
+/** An installed pack that has nothing in it, and what is given of it */
+const pack = ({ id = 'memo-pack', name = 'Memos', ...given }: Partial<InstalledPackSummary> = {}): InstalledPackSummary => ({
+  id,
+  name,
+  manifest: { id, name, version: '1.0.0', features: {} },
+  dir: `/packs/${id}`,
   updatesWith: 'user',
   enabled: true,
-  entities: {},
-  relKinds: {},
-  roles: {},
-  features: [],
-  services: [],
-  steps: [],
-  artifacts: [],
-  blocks: [],
-  systems: [],
-  entityCount: 0,
-  hasFrontend: false,
-  permissions: [],
-  lifecycleHooks: [],
-  migrationCount: 0,
   contentOffers: [],
   contentKept: [],
-  dependencyProblems: [],
   ...given,
 });
 const timer = pack({ id: 'timer-pack', name: 'Timer' });
@@ -103,25 +90,51 @@ const answer = async (outcome: Answer = DONE, at = -1) => {
 };
 
 describe('what is said of a pack', () => {
-  it('has what it declares, whether or not any of it runs', async () => {
-    const features = [{ id: 'memos', description: 'Write memos.', hasSystem: true, services: ['memos'], designation: 'notes' }];
-    await show([pack({ enabled: false, features, services: ['memos', 'reminders'], permissions: ['network'], hostVersion: '^0.4.0' })]);
+  it('has what its manifest says of it, whether or not any of it runs', async () => {
+    const manifest: PackManifest = {
+      id: 'memo-pack',
+      name: 'Memos',
+      version: '1.0.0',
+      description: 'What is not to be forgotten',
+      hostVersion: '^0.4.0',
+      features: {
+        memos: {
+          description: 'Write memos.',
+          designation: 'notes',
+          system: true,
+          services: ['memos'],
+          entities: { Memo: { required: [] }, Pile: { required: [] } },
+          relations: { memo_of: {} },
+        },
+      },
+      migrations: { pack: { '1.0.0': 'Piles' } },
+    };
+    await show([pack({ enabled: false, manifest })]);
     await click('button', 'Memos');
     await click('button', 'What it brings');
     expect(isOn()).toBe(false);
-    for (const fact of ['1.0.0', 'memo-pack', 'apack ^0.4.0', 'network', 'Write memos.', 'services: memos', '1 feature, 1 service']) {
+    for (const fact of [
+      '1.0.0',
+      'What is not to be forgotten',
+      'memo-pack',
+      'apack ^0.4.0',
+      '1 feature, 2 entity types, 1 relation kind, 1 migration',
+      'Write memos.',
+      'system · services: memos',
+      'Memo, Pile',
+      'memo_of',
+    ]) {
       expect(said()).toContain(fact);
     }
   });
 
-  it('has why it doesn’t run, and what it needs that isn’t there, without opening it', async () => {
-    await show([pack({ loadProblem: 'its snapshot is format 2', dependencyProblems: ['Requires starter-a. Install the named pack.'] })]);
+  it('has why it doesn’t run, without opening it', async () => {
+    await show([pack({ loadProblem: 'its snapshot is format 2' })]);
     expect(said()).toContain('It doesn’t run: its snapshot is format 2');
-    expect(said()).toContain('Requires starter-a. Install the named pack.');
   });
 
-  it('names one whose declarations can’t be read by what there is', async () => {
-    await show([pack({ name: 'memo-pack', version: undefined, loadProblem: 'its declarations were refused' })]);
+  it('names one whose build can’t be read by what there is', async () => {
+    await show([pack({ name: 'memo-pack', manifest: undefined, loadProblem: 'its build can’t be read' })]);
     await click('button', 'memo-pack');
     expect(said('memo-pack')).toContain('They can’t be read');
     expect(said('memo-pack')).not.toContain('undefined');

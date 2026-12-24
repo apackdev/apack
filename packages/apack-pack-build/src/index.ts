@@ -1,66 +1,14 @@
-export { findSourceModule, SCRIPT_MODULE_EXTENSIONS, TYPE_MODULE_EXTENSIONS } from './source-module.ts';
-export { compileHelp } from './help.ts';
-export { contentPath } from './content-path.ts';
+// Reads a pack's source, and compiles what no bundler does: its content, its help and the modules generated for it.
 
-// Types
-export type { PackConfig, CompilePackOptions, CompilePackResult, PackModuleLoader } from './types.ts';
-
-// Content compiler framework
-export { compilePack, CONTENT_INDEX_FILE } from './content-compiler.ts';
-export {
-  compileMarkdownTree,
-  parseMarkdownFile,
-  toDisplayName,
-  type MarkdownItem,
-  type MarkdownTreeOptions,
-} from './content/markdown-tree.ts';
-export {
-  compileBuiltinFormat,
-  checkRecordEntities,
-  itemLabel,
-  formatEntities,
-  withContentHashes,
-  defaultSourceHash,
-  RECORD_KEYS,
-  type ContentItem,
-  type CompiledContentFile,
-  type ContentFieldSource,
-  type ContentFieldSpec,
-  type ContentTreeSpec,
-  type ContentCompileContext,
-  type ContentCompilerModule,
-} from './content/items.ts';
-export {
-  resolveContentSources,
-  type ResolvedContentSource,
-  type ContentDependency,
-  type ContentCompilerModuleRef,
-} from './content/resolve.ts';
-export type { SpecialtyCompiler, SpecialtyCompileContext, ContentIndex, ContentIndexEntry } from './content-compiler.ts';
-
-// Manifest bridge
-export { buildPackConfigFromManifest } from './manifest-bridge.ts';
-
-// Entry codegen
-export {
-  generatePackFiles,
-  GENERATED_ENTITY_DESTINATIONS_FILE,
-  GENERATED_EVENT_CONTRACTS_FILE,
-  emitEARS,
-  mergeRegistries,
-  entitiesWithoutShapes,
-  PACK_TYPES_FACADE,
-  _depTypesFile,
-  _depTypesVersion,
-} from './generate-entries.ts';
-export type { GenerateEntriesOptions } from './generate-entries.ts';
-
-// A pack that is defined by a `pack.ts`
-export { isDefinedPack, listPack, readPackText, type PackListing } from './pack/listing.ts';
+// The pack
+export { listPack, readPackText, type PackListing } from './pack/listing.ts';
 export { typedDoors } from './pack/doors.ts';
-export { describeImportedPack, describePackSource, type DescribedPack } from './pack/read.ts';
+export { describeImportedPack, describePackSource, type DescribedPack, type LanguageSource, type PackDescription } from './pack/read.ts';
 
-// Pack validation & settings codegen
-export { validateManifest, validatePackSources } from './validate.ts';
-export { hasDeclaredStateEntries, validatePackGraphs } from './validate-graphs.ts';
-export { generateSettingsTypes } from './settings-types.ts';
+// Its machines, held to what one may do and to each other
+export { validatePackGraphs, type MachineSource } from './validate-graphs.ts';
+export { packValidation, type PackDiagnostic, type PackValidation, type SkippedPackCheck } from './diagnostics.ts';
+
+// What it ships as content
+export { compileContent, type CompileContentOptions, type ContentToCompile, type PackContent } from './content-compiler.ts';
+export { compileBuiltinFormat } from './content/format.ts';

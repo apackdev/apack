@@ -8,14 +8,15 @@ import { describePack, frontendModulesOf } from '@apackdev/sdk/framework';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import mini from '../../../apack-sdk/tests/generated/mini/pack.ts';
 import { typedDoors } from '../../src/pack/doors.ts';
-import { FRONTEND_ENTRY, frontendModules } from '../../src/pack/frontend.ts';
-import { listPack } from '../../src/pack/listing.ts';
+import { FRONTEND_ENTRY } from '@apackdev/pack-format';
+import { frontendModules } from '../../src/pack/frontend.ts';
+import { listPack, readPackText } from '../../src/pack/listing.ts';
 
 const miniRoot = path.join(import.meta.dirname, '../../../apack-sdk/tests/generated/mini');
 
 it('writes the doors whose types and behavior the SDK proves', async () => {
   const modules = frontendModulesOf(mini).map((module) => ({ ...module, file: `${miniRoot}/src/features/${module.at[1]}/feature.ts` }));
-  const doors = {
+  const doors: Record<string, string | undefined> = {
     ...typedDoors(listPack(miniRoot)),
     ...frontendModules(miniRoot, describePack(mini, { version: '1.0.0' }), modules),
     [FRONTEND_ENTRY]: undefined,
@@ -82,6 +83,23 @@ describe('the listing a door is written from', () => {
     expect(typedDoors(listPack(root))['src/__generated__/workers.ts']).toContain("WorkerName = 'count' | 'sort'");
     write('pack.ts', "export default definePack({ id: 'my-pack', features: {} });");
     expect(typedDoors(listPack(root))).not.toHaveProperty('src/__generated__/workers.ts');
+  });
+
+  it('comes from a text that also says what a tool has to know of a pack that may not run', () => {
+    write(
+      'pack.ts',
+      `export default definePack({
+        id: 'my-pack',
+        hostVersion: '>=0.4.0',
+        features: {},
+        build: { bundleUi: true },
+        checks: { allow: ['backend-console'] },
+      });`,
+    );
+    const said = { hostVersion: '>=0.4.0', bundleUi: true, allowedChecks: ['backend-console'] };
+    expect(readPackText(root)).toEqual({ id: 'my-pack', features: [], workers: [], ...said });
+    write('pack.ts', "export default definePack({ id: 'my-pack', features: {} });");
+    expect(readPackText(root)).toEqual({ id: 'my-pack', features: [], workers: [], bundleUi: false, allowedChecks: [] });
   });
 
   it('is of a pack with no feature yet', () => {

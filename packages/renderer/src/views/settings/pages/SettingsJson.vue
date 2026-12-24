@@ -23,7 +23,7 @@ import { loadMonaco } from '@apackdev/ui/monaco/load';
 import { useWindowSettingsSnapshot, windowSettings } from '@/runtime/settings';
 import SaveStatus from '@/views/settings/SaveStatus.vue';
 import SettingsPage, { type PageHeading } from '@/views/settings/SettingsPage.vue';
-import { registerSettingsEditorSchemas, type JsonDefaults } from '@/views/settings/schema';
+import { registerSettingsEditorSchema, type JsonDefaults } from '@/views/settings/schema';
 
 defineProps<PageHeading>();
 
@@ -111,7 +111,7 @@ watch(model, async () => {
 const catalogVersion = computed(() => snapshot.value && `${snapshot.value.runId}/${snapshot.value.catalog.revision}`);
 watch([model, jsonDefaults, catalogVersion], (_now, _before, onCleanup) => {
   if (!model.value || !jsonDefaults.value || !catalog.value) return;
-  onCleanup(registerSettingsEditorSchemas(jsonDefaults.value, catalog.value, model.value.uri.toString()));
+  onCleanup(registerSettingsEditorSchema(jsonDefaults.value, catalog.value, model.value.uri.toString()));
 });
 watch(catalogVersion, () => {
   if (isDirty.value) problems.value = problemsIn(text.value);

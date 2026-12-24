@@ -1,7 +1,7 @@
 /*───────────────────────────────────────────────────────────────────────────
  * The SDK's EARS namespace: the engine's (@elmdb/ears) types and attribute
- * names. Entity types and relation kinds are the packs', in their generated
- * EARS.
+ * names. Which entity types, relation kinds and roles there are is each
+ * pack's, in its data door (`#generated/ears`).
  *
  * CHANGE CONTROL: these types are a specified contract, and editor completions and error messages
  * depend on their exact form. Don't change them to make one call site compile; fix the call site.

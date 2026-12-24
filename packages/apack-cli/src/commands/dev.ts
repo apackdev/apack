@@ -1,10 +1,9 @@
 import { readSettingsOverrides } from '@apackdev/host/database';
-import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { createRequire } from 'node:module';
 import type { ViteDevServer } from 'vite';
-import type { PackManifest } from '@apackdev/pack-format';
+import { readPackText } from '@apackdev/pack-build';
 import { packHostVersion } from '../app/host-version';
 import { findPackRoot } from '../utils';
 import {
@@ -17,7 +16,7 @@ import {
   type DevSession,
 } from '@apackdev/host/dev-session';
 import { installPackInApp, type AppDelivery, type AppPlace } from '../app/app-api.ts';
-import { findFEEntry, packDevServerConfig, packDevServerInputs } from '../build/fe-bundler.ts';
+import { createPackDevServer, findFEEntry, packDevServerConfig, packDevServerInputs } from '../build/fe-bundler.ts';
 import {
   backendRevision,
   packRevision,
@@ -47,7 +46,7 @@ import { pollWhileWorking, processWork } from '@apackdev/sdk/progress';
 import type { AppEnv } from '@apackdev/sdk/env';
 import { readApiRuntimeFile, runtimeFilePath } from '@apackdev/host/transport/tool-socket';
 import { withoutSourceCondition } from '@apackdev/host/build/source-resolution';
-import { installPackFromLocal, PACK_LAYOUT, readHostCompatibility } from '@apackdev/host/packs';
+import { installPackFromLocal, readHostCompatibility } from '@apackdev/host/packs';
 import { removeDevServerMarker, writeDevServerMarker, DEV_SERVER_HOST } from '@apackdev/host/packs/dev-server';
 
 const HELP = `
@@ -73,10 +72,11 @@ remembered and nothing is asked.
 Named profiles must be custom. A checkout also accepts --profile development for its shared data.
 For a checkout with no profile named, the shared development data dir is used.
 
-A checkout's app gets the frontend from a dev server, so a change to it shows as you save. A build
-that changed anything else is installed while the app runs. A packaged app takes neither: a build
-that changed anything, the frontend included, is copied in while it is stopped, so the app this
-command started is restarted with each.
+A checkout's app gets the frontend from a dev server, so a change to it shows as you save. The
+window of a built app loads its page again for one that changed more than a style. A build that
+changed anything else is installed while the app runs. A packaged app takes neither: a build that
+changed anything, the frontend included, is copied in while it is stopped, so the app this command
+started is restarted with each.
 `.trim();
 
 /**
@@ -480,6 +480,47 @@ async function session(args: string[], hooks: SessionHooks, target: 'app' | 'pac
     console.log('  it has gone; starting yours\n');
   }
 
+  /** What the dev server running was configured from (`packDevServerInputs`), and the port of the last there was */
+  let served: string | undefined;
+  let port: number | undefined;
+  /**
+   * Serves a checkout's app the frontend of the pack `dist` was built from out of its source, starting again when what the
+   * server was configured from has moved. On the port it had, so a window that is showing the pack finds it there and
+   * loads again. A packaged app has no use for one: its page may load from the app alone.
+   */
+  async function serveFrontend(root: string): Promise<void> {
+    const { id: packId, bundleUi } = readPackText(root);
+    const build = { bundleUi };
+    const configuredFrom = await packDevServerInputs(root, build);
+    if (configuredFrom === served) return;
+    const entry = findFEEntry(root);
+    // Before the server that runs is closed, which goes on serving when the pack's part of this is broken
+    const config = entry && (await packDevServerConfig(root, entry, build, port));
+    served = undefined;
+    await devServer?.close();
+    devServer = undefined;
+    if (config) {
+      devServer = await createPackDevServer(config);
+      await devServer.listen();
+      // A session that ended meanwhile has taken its marker back, and closes this server
+      buildLifetime.signal.throwIfAborted();
+      const address = devServer.httpServer?.address();
+      if (!address || typeof address === 'string')
+        throw new Error('The dev server has no port, so the app has nowhere to load the frontend from');
+      ({ port } = address);
+      writeDevServerMarker(userDataDir, packId, { port, pid: process.pid });
+      hold.holdsMarker(packId);
+      console.log(`Dev server running at http://${DEV_SERVER_HOST}:${port}\n`);
+    } else removeDevServerMarker(userDataDir, packId);
+    served = configuredFrom;
+  }
+
+  if (pack && !isPackaged) {
+    // Before an app starts with the pack or takes it, which is when its windows are told where the frontend is
+    starting = serveFrontend(pack.root);
+    await starting;
+  }
+
   // An app already on this data dir is the one to use: a second Electron over the same database is not a
   // choice anyone wants. Only an app this command started is one it may close.
   if (readApiRuntimeFile(appDir) !== undefined) {
@@ -496,6 +537,8 @@ async function session(args: string[], hooks: SessionHooks, target: 'app' | 'pac
     // Before the launch, so the runtime file this waits for is the one this app writes rather than whatever a
     // previous app on this data dir left behind
     const launchedAt = Date.now();
+    // A session that ended meanwhile has let go of all it held, so nothing would close an app it starts now
+    buildLifetime.signal.throwIfAborted();
     const spawned = launchApp(app, place);
     hold.holdsApp(spawned);
     held = spawned;
@@ -567,45 +610,7 @@ async function session(args: string[], hooks: SessionHooks, target: 'app' | 'pac
     return { status: 'delivered' };
   }
 
-  /** What the dev server running was configured from (`packDevServerInputs`) */
-  let served: string | undefined;
-  /**
-   * Serves a checkout's app the frontend of the pack `dist` was built from out of its source, starting again when what the
-   * server was configured from has moved. On the port it had, so a window that is showing the pack finds it there and
-   * reloads. A packaged app has no use for one: its page may load from the app alone.
-   */
-  async function serveFrontend(root: string): Promise<void> {
-    const { id: packId, build }: PackManifest = JSON.parse(fs.readFileSync(path.join(root, 'dist', PACK_LAYOUT.manifest), 'utf-8'));
-    const configuredFrom = packDevServerInputs(root, build);
-    if (configuredFrom === served) return;
-    const portOf = (server: ViteDevServer | undefined) => {
-      const address = server?.httpServer?.address();
-      return address && typeof address === 'object' ? address.port : undefined;
-    };
-    const previous = portOf(devServer);
-    await devServer?.close();
-    devServer = undefined;
-    const entry = findFEEntry(root);
-    if (entry) {
-      const { createServer } = await import('vite');
-      devServer = await createServer(await packDevServerConfig(root, entry, build, previous));
-      await devServer.listen();
-      // A session that ended meanwhile has taken its marker back, and closes this server
-      buildLifetime.signal.throwIfAborted();
-      const port = portOf(devServer);
-      if (port === undefined) throw new Error('The dev server has no port, so the app has nowhere to load the frontend from');
-      writeDevServerMarker(userDataDir, packId, { port, pid: process.pid });
-      hold.holdsMarker(packId);
-      console.log(`\nDev server running at http://${DEV_SERVER_HOST}:${port}`);
-    } else removeDevServerMarker(userDataDir, packId);
-    served = configuredFrom;
-  }
-
   try {
-    if (!isPackaged) {
-      starting = serveFrontend(pack.root);
-      await starting;
-    }
     watcher = startPackBuildWatcher(pack.root, {
       built,
       delivered,

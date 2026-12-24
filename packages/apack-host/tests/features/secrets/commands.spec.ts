@@ -8,8 +8,9 @@ import type { SecretsSnapshot } from '@apackdev/sdk/services';
 import { state } from '@apackdev/state';
 import { startTestRuntime, testRootEvents } from '@apackdev/sdk/testing';
 import { _getSecretsFilePath } from '@apackdev/sdk/utils';
-import { createNativePackTestRegistry } from '@apackdev/host/testing';
+import { testPack } from '@apackdev/host/testing';
 import { HOST_ENTITY_TYPES } from '../../../src/app-state/index.ts';
+import { createPackRegistry } from '../../../src/packs/registry.ts';
 import { forwardSecretsChanges, secretsStore } from '../../../src/secrets/index.ts';
 import { runHostFeatures } from '../host-features.ts';
 
@@ -30,7 +31,7 @@ process.env.APACK_ENV = 'test';
 process.env.APACK_USER_DATA_DIR = dataDir;
 
 const KEY = 'sk-proj-SPECKEY1234567890abcdefghij';
-const registry = createNativePackTestRegistry();
+const registry = createPackRegistry();
 startTestRuntime({ packs: registry, entityTypes: HOST_ENTITY_TYPES });
 const host = runHostFeatures(registry);
 
@@ -111,7 +112,8 @@ it('tells every system that takes it that keys changed, whoever changed them, an
     await host.ask('secrets', 'add', { provider: 'openai', label: 'Work', value: KEY });
     expect(told).toEqual([]);
 
-    registry.registerPack({ id: 'test', features: { keys: { system: { machine: state()({}), receives: ['SECRETS_CHANGED'] } } } });
+    const keys = state<{}, { type: 'SECRETS_CHANGED' }>()({ on: { SECRETS_CHANGED: () => {} } });
+    registry.registerPack(testPack({ id: 'test', features: { keys: { system: keys } } }));
     const [work] = stored().secrets;
     await host.ask('secrets', 'rename', { id: work.id, label: 'Old work' });
     secretsStore.delete(work.id);

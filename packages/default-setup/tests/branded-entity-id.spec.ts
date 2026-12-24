@@ -63,7 +63,7 @@ describe('Branded EntityId — newId overloads', () => {
   });
 
   it('newId rejects a literal entity name the pack does not declare', () => {
-    // @ts-expect-error not an entity this pack or its dependencies declare
+    // @ts-expect-error not an entity this pack declares
     newId('SomeUnregistered');
   });
 });

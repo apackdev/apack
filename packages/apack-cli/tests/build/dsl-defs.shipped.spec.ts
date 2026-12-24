@@ -6,8 +6,8 @@ import ts from 'typescript';
 import { expect, it } from 'vitest';
 import { readPackBuild } from '@apackdev/host/packs';
 
-const { snapshot } = readPackBuild(fileURLToPath(new URL('../../../default-setup/dist', import.meta.url)));
-const scripts = Object.entries(snapshot.manifest.extensions?.dsl ?? {});
+const { manifest, snapshot } = readPackBuild(fileURLToPath(new URL('../../../default-setup/dist', import.meta.url)));
+const scripts = Object.entries(manifest.dsl ?? {});
 
 it.each(scripts)('every name a script of the DSL `%s` may use has a type', (type, { globals = {} }) => {
   const files = new Map([

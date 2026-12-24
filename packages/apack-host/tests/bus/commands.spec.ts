@@ -5,13 +5,14 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { state, type PortOutcome } from '@apackdev/state';
 import { transact, untypedCreate, untypedQuery } from '@apackdev/sdk/ears';
 import { currentClient, untypedAsk, untypedTell } from '@apackdev/sdk/events';
-import type { CommandScope, FeatureCommands } from '@apackdev/sdk/framework';
+import type { CommandScope } from '@apackdev/sdk/framework';
 import { resetTestData, startTestRuntime, takeSystemErrors, testCalls, testRootEvents } from '@apackdev/sdk/testing';
-import { createNativePackTestRegistry } from '@apackdev/host/testing';
+import { testPack } from '@apackdev/host/testing';
 import { HOST_ENTITY_TYPES } from '../../src/app-state/index.ts';
 import { createAppBus, type BackendBus } from '../../src/bus/index.ts';
+import { createPackRegistry } from '../../src/packs/registry.ts';
 
-const registry = createNativePackTestRegistry();
+const registry = createPackRegistry();
 startTestRuntime({ entityTypes: [...HOST_ENTITY_TYPES, 'Memo'], packs: registry });
 
 const PACK = 'memo-pack';
@@ -37,86 +38,62 @@ const waiting = () =>
   });
 
 const memoCommands = {
-  add: { run: ({ text }: { text: string }) => ({ added: text }) },
+  add: ({ text }: { text: string }) => ({ added: text }),
   /** Answers with what it is released with, or breaks with what it is failed with */
-  wait: {
-    run: (_args: object, given: CommandScope) => {
-      scope = given;
-      return waiting();
-    },
+  wait: (_args: object, given: CommandScope) => {
+    scope = given;
+    return waiting();
   },
   /** Stops as `fetch` and a child process do: with the error its signal carries */
-  stoppable: {
-    run: async (_args: object, given: CommandScope) => {
-      scope = given;
-      await new Promise((_resolve, reject) => {
-        given.signal.addEventListener('abort', () => reject(new DOMException('This operation was aborted', 'AbortError')));
-      });
-    },
+  stoppable: async (_args: object, given: CommandScope) => {
+    scope = given;
+    await new Promise((_resolve, reject) => {
+      given.signal.addEventListener('abort', () => reject(new DOMException('This operation was aborted', 'AbortError')));
+    });
   },
-  rename: {
-    refuses: ['name-taken'],
-    run: async ({ to }: { to: string }, { refuse }: CommandScope) => {
-      await Promise.resolve();
-      throw refuse('name-taken', `"${to}" is taken`, { heldBy: 'memo-1' });
-    },
+  rename: async ({ to }: { to: string }, { refuse }: CommandScope) => {
+    await Promise.resolve();
+    throw refuse('name-taken', `"${to}" is taken`, { heldBy: 'memo-1' });
   },
-  crash: {
-    run: () => {
-      throw new Error('the disk gave out');
-    },
+  crash: () => {
+    throw new Error('the disk gave out');
   },
-  count: {
-    run: async (_args: object, { progress }: CommandScope) => {
-      progress(1);
-      await Promise.resolve();
-      progress(2);
-      return 3;
-    },
+  count: async (_args: object, { progress }: CommandScope) => {
+    progress(1);
+    await Promise.resolve();
+    progress(2);
+    return 3;
   },
-  list: {
-    run: () =>
-      untypedQuery('Memo')
-        .pickAll()
-        .map(({ text }) => text),
-  },
-  jot: { run: ({ text }: { text: string }) => untypedCreate('Memo', { text }).id() },
-  jotTwo: {
-    refuses: ['full'],
-    run: ({ texts, room }: { texts: readonly [string, string]; room: boolean }, { refuse }: CommandScope) => {
-      for (const text of texts) untypedCreate('Memo', { text });
-      if (!room) throw refuse('full', 'There is no room for two');
-    },
+  list: () =>
+    untypedQuery('Memo')
+      .pickAll()
+      .map(({ text }) => text),
+  jot: ({ text }: { text: string }) => untypedCreate('Memo', { text }).id(),
+  jotTwo: ({ texts, room }: { texts: readonly [string, string]; room: boolean }, { refuse }: CommandScope) => {
+    for (const text of texts) untypedCreate('Memo', { text });
+    if (!room) throw refuse('full', 'There is no room for two');
   },
   /** Not an `async` function, though it answers later: what it writes before it returns is its unit */
-  jotAndWait: {
-    run: ({ text }: { text: string }) => {
-      untypedCreate('Memo', { text });
-      return waiting();
-    },
+  jotAndWait: ({ text }: { text: string }) => {
+    untypedCreate('Memo', { text });
+    return waiting();
   },
   /** Writes in a unit of its own after waiting, and answers with the row */
-  save: {
-    run: async ({ text }: { text: string }) => {
-      await Promise.resolve();
-      return transact(() => untypedCreate('Memo', { text }).id());
-    },
+  save: async ({ text }: { text: string }) => {
+    await Promise.resolve();
+    return transact(() => untypedCreate('Memo', { text }).id());
   },
-  saveOutsideAUnit: {
-    run: async ({ text }: { text: string }) => {
-      await Promise.resolve();
-      return untypedCreate('Memo', { text }).id();
-    },
+  saveOutsideAUnit: async ({ text }: { text: string }) => {
+    await Promise.resolve();
+    return untypedCreate('Memo', { text }).id();
   },
-  saveBeforeWaiting: { run: async ({ text }: { text: string }) => untypedCreate('Memo', { text }).id() },
-  whoAsked: { run: (_args: object, { client }: CommandScope) => ({ given: client ?? null, handling: currentClient() ?? null }) },
-  given: { run: (args: object) => args },
-  note: {
-    run: () => {
-      order.push('command');
-    },
+  saveBeforeWaiting: async ({ text }: { text: string }) => untypedCreate('Memo', { text }).id(),
+  whoAsked: (_args: object, { client }: CommandScope) => ({ given: client ?? null, handling: currentClient() ?? null }),
+  given: (args: object) => args,
+  note: () => {
+    order.push('command');
   },
-} satisfies FeatureCommands;
+};
 
 type DeskAsks = { OPEN: { args: {}; answer: string } };
 const desk = state<{ internal: { type: 'WOKEN' } }, { type: 'KNOCK' }, DeskAsks>()({
@@ -141,26 +118,25 @@ const desk = state<{ internal: { type: 'WOKEN' } }, { type: 'KNOCK' }, DeskAsks>
 });
 
 function registerMemos(): void {
-  registry.registerPack({
-    id: PACK,
-    features: {
-      memos: { commands: memoCommands },
-      desk: {
-        system: { machine: desk, receives: ['KNOCK'], asks: { OPEN: [] } },
-        commands: {
-          tidy: { run: () => 'tidied by the command' },
-          knock: {
-            run: () => {
+  registry.registerPack(
+    testPack({
+      id: PACK,
+      features: {
+        memos: { commands: memoCommands },
+        desk: {
+          system: desk,
+          commands: {
+            tidy: () => 'tidied by the command',
+            knock: () => {
               // Handled once this command has returned: a command is not inside the system's step, nor ahead of it
               untypedTell(DESK, { type: 'KNOCK' });
               order.push('command');
             },
           },
         },
-        surface: { receives: [] },
       },
-    },
-  });
+    }),
+  );
 }
 
 let bus: BackendBus;
@@ -357,7 +333,7 @@ describe('a pack’s commands', () => {
     const before = untypedAsk(MEMOS, 'wait');
     const [stopped, answerStopped] = [scope, release];
     registry.unregisterPack(PACK);
-    registry.registerPack({ id: PACK, features: { memos: { commands: { wait: { run: () => 'the new code' } } } } });
+    registry.registerPack(testPack({ id: PACK, features: { memos: { commands: { wait: () => 'the new code' } } } }));
     expect(await before).toEqual({ ok: false, failure: { kind: 'abandoned', message: expect.any(String) } });
     expect(stopped.signal.aborted).toBe(true);
     answerStopped('too late');
@@ -368,7 +344,7 @@ describe('a pack’s commands', () => {
 
   it('go on when another pack changes', async () => {
     const answer = untypedAsk(MEMOS, 'wait');
-    registry.registerPack({ id: 'other-pack', features: {} });
+    registry.registerPack(testPack({ id: 'other-pack' }));
     registry.unregisterPack('other-pack');
     expect(scope.signal.aborted).toBe(false);
     release('still here');

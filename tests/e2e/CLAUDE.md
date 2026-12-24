@@ -24,7 +24,7 @@ When a test worker starts, the fixture runs this sequence:
 1. **Resolve the app** — `resolveTestHost()` (when `createTest()` runs, at import) honors the CLI's resolved `APACK_HOST_EXECUTABLE` / `APACK_HOST_ROOT`; explicit fixture options must agree. Standalone fixtures may select `appExecutable` or `appRoot`, then fall back to the checkout enclosing `@apackdev/testing`. Executables must exist; source checkouts must have `packages/entry-point.mjs`, `node_modules/electron`, and main/renderer `dist` outputs.
 
 2. **Pack setup** (only when `PACK_DIR` is set):
-   - Read the manifest of the pack in `PACK_DIR` (`apack.json`, or the `dist/apack.json` a build wrote of its `pack.ts`) to get the pack ID and surface IDs
+   - Read the manifest the build of the pack in `PACK_DIR` wrote (`dist/apack.json`) to get the pack ID and surface IDs
    - Always rebuild the pack with `node <apack bin> build` (the bin is `APACK_CLI`, else the `@apackdev/cli` the pack resolves, else the checkout's)
    - Install it into the worker's temp data dir with the pack installer (stage → verify → place), passing the launched app's version (the checkout's `package.json`, or the packaged app's, `<resources>/app/package.json`) so a pack whose `hostVersion` excludes it fails to install
 
@@ -222,7 +222,7 @@ PACK_DIR=/path/to/my-pack npm run test:e2e -- tests/e2e/smoke
 
 #### What happens when `PACK_DIR` is set
 
-1. **Read manifest** — parses `apack.json` from `PACK_DIR` to get the pack ID and surface IDs
+1. **Read manifest** — the one its build wrote, `dist/apack.json`, for the pack ID and surface IDs
 2. **Isolated data dir** — creates `$TMPDIR/apack-e2e-*` for the worker
 3. **Build**: always runs `apack pack build` in the pack directory (fails the run if the build fails)
 4. **Install** — installs the built pack into that data dir through the pack installer; no other packs are present
@@ -234,7 +234,7 @@ The in-repo fixture pack at `tests/packs/external-pack` exercises this whole pat
 
 ### Finding surface IDs
 
-Surface IDs are the keys of the pack's `apack.json` `features` entries that declare a `surface` (the manifest's `surface` object has no `id` of its own).
+A surface's ID is its feature's: `<packId>/<featureId>` for each feature that has a `surface`.
 
 ## Renderer globals
 

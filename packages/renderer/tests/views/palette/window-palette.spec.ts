@@ -4,22 +4,22 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { defineComponent, getCurrentInstance, h, nextTick, shallowRef, type VNodeChild } from 'vue';
 import { state } from '@apackdev/state';
 import type { AttentionItem, PaletteEntry, SearchArgs, SearchHit } from '@apackdev/sdk/define';
-import type { FeatureRef } from '@apackdev/sdk/ids';
-import { fakeSettings, nativeFrontendDeclarationFixture } from '@apackdev/sdk/testing';
+import { fakeSettings } from '@apackdev/sdk/testing';
 import { byRole, mount, press, settle, unmountAll } from '@apackdev/sdk/testing/fe';
 import {
   createFePackRegistry,
   createShell,
-  createWindowPackCatalog,
   provideHostState,
   type AskSource,
   type ShellConnection,
   type ShellRuntime,
 } from '@apackdev/host/fe';
+import { testPack } from '@apackdev/host/testing';
 import Dialog from '@apackdev/ui/design/Dialog';
 import ImageLightbox from '@apackdev/ui/design/ImageLightbox';
 import { closeOnItsKey } from '@/boot/close-key';
 import WindowPalette from '@/views/palette/WindowPalette.vue';
+import { catalogOf } from '../../_support/known-packs.ts';
 
 const ask = vi.hoisted(() => vi.fn<AskSource>());
 vi.mock('@/runtime/search', () => ({ askFeature: ask }));
@@ -67,11 +67,15 @@ const BOARD: PaletteEntry[] = [
 ];
 const CHAT: PaletteEntry[] = [FIND, { id: 'stop', title: 'Stop the reply', shortcut: 'cmd+j', everywhere: true, event: { type: 'STOP' } }];
 
-const registration = {
+const drawn = { state: './state.ts', canvas: './canvas.vue' } as const;
+const mine = testPack({
   id: 'mine',
-  features: { board: { ...surface('mine/board', 'Board'), default: true as const }, chat: surface('mine/chat', 'Chat') },
-};
-
+  features: {
+    board: { search: () => [], surface: { ...drawn, label: 'Board', icon: 'Kanban', default: true, palette: BOARD } },
+    chat: { attention: () => [], surface: { ...drawn, label: 'Chat', icon: 'MessagesSquare', palette: CHAT } },
+  },
+}).manifest;
+const registration = { id: 'mine', features: { board: surface('mine/board', 'Board'), chat: surface('mine/chat', 'Chat') } };
 const host = { id: 'host', features: { settings: surface('host/settings', 'Settings') } };
 
 /** The parts of two surfaces, the board being open, with the palette beside them */
@@ -89,8 +93,6 @@ const Frame = defineComponent({
   },
 });
 
-const unfollowed = () => () => {};
-
 beforeEach(async () => {
   vi.stubGlobal('navigator', { platform: 'MacIntel' });
   [heard, act, over.value] = [[], () => {}, () => null];
@@ -99,25 +101,11 @@ beforeEach(async () => {
   giveBack.mockReset();
 
   const packs = createFePackRegistry();
-  const declarations = [registration, host].map((pack) => {
-    const declaration = nativeFrontendDeclarationFixture(pack);
-    packs.registerPackFE({ kind: 'native', declaration }, pack);
-    return declaration;
-  });
-  const offer = (feature: string, label: string, palette: PaletteEntry[]) => ({
-    ref: `mine/${feature}` as FeatureRef,
-    label,
-    palette,
-    isSearched: feature === 'board',
-    hasAttention: feature === 'chat',
-  });
+  packs.registerPackFE(host);
   let connection!: ShellConnection;
   shell = createShell({
     packs,
-    catalog: {
-      ...createWindowPackCatalog({ catalog: unfollowed, dslDefinitions: unfollowed }, declarations),
-      offers: () => [offer('board', 'Board', BOARD), offer('chat', 'Chat', CHAT)],
-    },
+    catalog: catalogOf(mine),
     client: {
       tell() {},
       ask: () => () => {},
@@ -134,7 +122,7 @@ beforeEach(async () => {
       describeConnection: () => Promise.resolve(''),
     },
     settings: { port: fakeSettings(), onFeatureChanged: () => () => {} },
-    packFrontends: { load: () => Promise.resolve(null), unload() {} },
+    packFrontends: { load: () => Promise.resolve(packs.registerPackFE(registration)), unload() {} },
     storage: { loadPanelSizes: () => undefined, savePanelSizes() {} },
     notify: { error() {}, errorPage() {}, clearErrorPage() {} },
     target: window,
@@ -150,6 +138,7 @@ beforeEach(async () => {
   connection.onConnected();
   const event = { type: 'CLIENT_CONNECTED', hasOnboarded: true, surfaceVisibility: {} };
   connection.onMessage({ to: 'host/application', event });
+  await vi.waitUntil(() => shell.read()!.data.activeSurfaceId === 'mine/board');
   await mount(Frame);
 });
 afterEach(() => {

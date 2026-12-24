@@ -1,15 +1,30 @@
 // A feature's system is told its settings when they change, whatever changed them
 import { afterEach, beforeEach, expect, it } from 'vitest';
+import { testPack } from '@apackdev/host/testing';
+import { list, object, text } from '@apackdev/sdk/define';
 import { boundEars } from '@apackdev/sdk/ears';
 import { resetTestData, startTestRuntime, testRootEvents } from '@apackdev/sdk/testing';
 import { HOST_ENTITY_TYPES } from '../../../../src/app-state/index.ts';
-import { appSettingsDefinition } from '../../../../src/features/settings/be/app-definition.ts';
 import { createSettingsStore } from '../../../../src/features/settings/be/store.ts';
 import { tellFeaturesTheirSettings } from '../../../../src/features/settings/be/tell-features.ts';
-import { createContributionCatalog } from '../../../../src/packs/catalog.ts';
+import { settingsCatalogOf } from '../../../../src/packs/catalog.ts';
+import type { LoadedPack } from '../../../../src/packs/registry.ts';
 
-const catalog = createContributionCatalog(appSettingsDefinition);
-const store = createSettingsStore({ ears: boundEars, catalog: catalog.settings, onCatalogChanged: catalog.onChanged });
+let catalog = settingsCatalogOf([]);
+let changed = () => {};
+/** Has the app know these packs and no other */
+function install(...packs: LoadedPack[]): void {
+  catalog = settingsCatalogOf(packs, catalog.revision + 1);
+  changed();
+}
+const store = createSettingsStore({
+  ears: boundEars,
+  catalog: () => catalog,
+  onCatalogChanged(listener) {
+    changed = listener;
+    return () => {};
+  },
+});
 startTestRuntime({ settings: store, entityTypes: HOST_ENTITY_TYPES });
 
 const read = { name: 'Read', color: 'blue' };
@@ -17,28 +32,20 @@ const write = { name: 'Write', color: 'red' };
 const panel = { kind: 'feature', featureRef: 'demo/panel' } as const;
 
 /** A pack whose features each have a list of modes, `modes` unless the user chose others */
-const pack = (id: string, features: string[], modes = [read]) => ({
-  id,
-  features: Object.fromEntries(
-    features.map((feature) => [
-      feature,
-      {
-        description: 'Feature declaration fixture.',
-        settings: {
-          defaults: { modes },
-          schema: { type: 'object', properties: { modes: { type: 'array', items: { type: 'object' } } }, required: ['modes'] },
-        },
-      },
-    ]),
-  ),
-});
+const pack = (id: string, features: string[], modes = [read]) =>
+  testPack({
+    id,
+    features: Object.fromEntries(
+      features.map((feature) => [feature, { settings: { modes: list(object({ name: text(), color: text() }), { default: modes }) } }]),
+    ),
+  });
 
 let told: Array<{ to: string; settings: unknown; changes: unknown }>;
 let stops: Array<() => void>;
 
 beforeEach(() => {
   resetTestData();
-  catalog.setNative([pack('demo', ['panel', 'summary'])]);
+  install(pack('demo', ['panel', 'summary']));
   told = [];
   stops = [
     tellFeaturesTheirSettings(),
@@ -68,18 +75,18 @@ it('tells the feature whose settings changed, with what changed in them, and no 
 });
 
 it('tells the features of a pack that arrives, and those whose defaults its pack changed', () => {
-  catalog.setNative([pack('demo', ['panel', 'summary']), pack('late', ['panel'])]);
+  install(pack('demo', ['panel', 'summary']), pack('late', ['panel']));
   expect(told).toEqual([{ to: 'late/panel', settings: { modes: [read] }, changes: null }]);
 
   told.length = 0;
-  catalog.setNative([pack('demo', ['panel', 'summary']), pack('late', ['panel'], [read, write])]);
+  install(pack('demo', ['panel', 'summary']), pack('late', ['panel'], [read, write]));
   expect(told).toMatchObject([{ to: 'late/panel', settings: { modes: [read, write] }, changes: { modes: { added: [write] } } }]);
 });
 
 it('tells the features of a pack that leaves nothing, nor the ones that stay', () => {
-  catalog.setNative([pack('demo', ['panel', 'summary']), pack('late', ['panel'])]);
+  install(pack('demo', ['panel', 'summary']), pack('late', ['panel']));
   told.length = 0;
-  catalog.setNative([pack('demo', ['panel', 'summary'])]);
+  install(pack('demo', ['panel', 'summary']));
   expect(told).toEqual([]);
 });
 

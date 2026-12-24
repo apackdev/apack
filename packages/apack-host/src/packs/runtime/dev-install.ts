@@ -1,5 +1,4 @@
 import { resolveAppEnvironment } from '@apackdev/sdk/env';
-import { HOST_PACK_ID } from '@apackdev/sdk/ids';
 import type { PackRegistry } from '../registry.ts';
 import { installPackFromLocal } from '../installer.ts';
 import { PackBusyError } from '../operation-claims.ts';
@@ -20,8 +19,7 @@ export async function installDevPack(registry: PackRegistry, packRoot: string, b
   const { id, dir } = await installPackFromLocal(packRoot, resolveAppEnvironment().packsDir, {
     ...placement.options,
     beforePlace(manifest) {
-      if (manifest.id === HOST_PACK_ID) throw new Error('The host is not an installable pack');
-      registry.catalog.assertPackSettings(manifest);
+      placement.options.beforePlace(manifest);
       const claim = registry.claimPackOperation(manifest.id);
       if (!claim) throw new PackBusyError(manifest.id);
       claims.use(claim);

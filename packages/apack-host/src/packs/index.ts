@@ -1,94 +1,46 @@
-// Registration: the registered packs, an instance per app (the composition root), test file or build
+// The packs as files and records: what tools, tests and the app's own start take of them. `/packs/runtime` is what runs
+// their code, which this never imports, since the CLI imports this.
+
+// The registered packs, an instance for each app (its composition root), test file or build
 export { createPackRegistry } from './registry.ts';
-export type {
-  PackRegistry,
-  PackRegistryOptions,
-  PackRegistration,
-  PackLifecycleHooks,
-  PackMigration,
-  PackExtensions,
-  InstalledPackSummary,
-  PackOrigin,
-} from './registry.ts';
+export type { LoadedPack, PackRegistry, RunningPack } from './registry.ts';
 
 // A pack's code, bound to what its manifest says of it
 export { bindPack } from './bind.ts';
 
-// Discovery
-export { discoverPacks, installedPacks } from './discovery.ts';
-export type { DiscoveredPack, InstalledPack, PackManifest } from './discovery.ts';
-export { createContributionCatalog, readInstalledContributionCatalog } from './catalog.ts';
-export type { PackCatalogEntry, PackCatalogSource, PackCatalogSnapshot, SourcePackDeclaration, SurfaceCatalogEntry } from './catalog.ts';
-
+// What is installed
+export { installedPackCatalog, type CatalogProblem, type CatalogSnapshot } from './catalog.ts';
 export { readAppPackSources } from './app-sources.ts';
-export type { AppPackSource, AppPackSourceProblem, AppPackSources } from './app-sources.ts';
-
-// Installed packs (JSON file CRUD)
-export {
-  readInstalledPacks,
-  packRecord,
-  packRecords,
-  disabledPackIds,
-  recordInstalled,
-  recordUserInstall,
-  setPackEnabled,
-  recordUpdateCheck,
-  recordUpdateInstalled,
-  recordApplyOutcomes,
-} from './installed.ts';
-export type { PackRecord } from './installed.ts';
+export { packRecords, readInstalledPacks, recordUserInstall, type PackRecord } from './installed.ts';
 
 /**
  * The log lines a test harness reads to tell what became of a pack.
  *
- * A pack's backend leaves no other trace a test can see: an external pack with no frontend registers no
- * surface, and the loaded-packs the renderer is served leave out packs with no frontend files. So the log
- * is the signal, and these are the sentences it is made of — imported by both the code that writes them
- * and `@apackdev/testing`, so that rewording one is a change to the other and not a suite that fails
- * somewhere else saying something untrue.
+ * A pack's backend leaves no other trace a test can see: one with no frontend shows no surface. So the log is the
+ * signal, and these are the sentences it is made of, for the code that writes them and `@apackdev/testing` both, so that
+ * rewording one is a change to the other and not a suite that fails somewhere else saying something untrue.
  */
-export { PACK_LOAD_MESSAGES, packRegistered, packLoadFailed } from './load-messages.ts';
+export { PACK_LOAD_MESSAGES } from './load-messages.ts';
 
-// Installer
-export {
-  installPack,
-  installPackFromLocal,
-  installShippedPacks,
-  updateShippedPack,
-  type ShippedPackInstall,
-  uninstallPack,
-  isHostCompatible,
-} from './installer.ts';
-export { recordHostCompatibility, readHostCompatibility, type HostCompatibility } from './host-info.ts';
+export { installPack, installPackFromLocal, installShippedPacks, uninstallPack } from './installer.ts';
+export { recordHostCompatibility, readHostCompatibility } from './host-info.ts';
 export { prepareHostDataDirs } from './staging.ts';
-
-// Updater
-export { checkForUpdates } from './updater.ts';
 
 // Pack layout (build output, release archive and installed layout)
 export {
-  PACK_LAYOUT_VERSION,
   PACK_LAYOUT,
   packManifestFile,
+  readManifestFile,
   sealPackBuild,
   stagePack,
   verifyPack,
   readPackIntegrity,
   readPackBuild,
-  isPackLayout,
-  packFrontendFiles,
   packBuildRevision,
-  readPackAsset,
   createPackArchive,
   extractPackArchive,
   getLoadedPackEntries,
-  getPacksWithClientLoadedFrontends,
 } from './layout.ts';
-export type { PackArchive, PackIntegrity, LoadedPackEntry } from './layout.ts';
+export type { LoadedPackEntry, PackArchive, PackBuild, PackIntegrity } from './layout.ts';
 
-export { assertPackSettings } from './settings-admission.ts';
-export {
-  compileSettingsDefinition,
-  nativeDeclarationSettingsProblem,
-  settingsDeclarationDiagnostics,
-} from '../features/settings/compile.ts';
+export { compileSettingsDefinition, settingsDefinitionProblems } from '../features/settings/compile.ts';

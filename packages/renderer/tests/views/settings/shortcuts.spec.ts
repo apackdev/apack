@@ -2,12 +2,12 @@
 // commands with the same keys, and how one is found.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { PaletteEntry } from '@apackdev/sdk/define';
-import type { FeatureRef } from '@apackdev/sdk/ids';
-import { fakeSettings, nativeFrontendDeclarationFixture, type FakeSettings } from '@apackdev/sdk/testing';
+import { fakeSettings, type FakeSettings } from '@apackdev/sdk/testing';
 import { byRole, fakePrompts, mount, press, settle, startFeTestRuntime, unmountAll } from '@apackdev/sdk/testing/fe';
-import { createFePackRegistry, createShell, createWindowPackCatalog, type ShellRuntime } from '@apackdev/host/fe';
-import { state } from '@apackdev/state';
+import { createFePackRegistry, createShell, type ShellRuntime } from '@apackdev/host/fe';
+import { testPack } from '@apackdev/host/testing';
 import Shortcuts from '@/views/settings/pages/shortcuts/Shortcuts.vue';
+import { catalogOf } from '../../_support/known-packs.ts';
 
 const BOARD: PaletteEntry[] = [
   { id: 'new', title: 'New card', shortcut: 'cmd+n', event: { type: 'NEW' } },
@@ -15,6 +15,14 @@ const BOARD: PaletteEntry[] = [
   { id: 'sort', title: 'Sort the cards', event: { type: 'SORT' } },
 ];
 const CHAT: PaletteEntry[] = [{ id: 'stop', title: 'Stop the reply', shortcut: 'cmd+j', everywhere: true, event: { type: 'STOP' } }];
+const drawn = { icon: 'Zap', state: './state.ts', canvas: './canvas.vue' } as const;
+const mine = testPack({
+  id: 'mine',
+  features: {
+    board: { surface: { ...drawn, label: 'Board', palette: BOARD } },
+    chat: { surface: { ...drawn, label: 'Chat', palette: CHAT } },
+  },
+}).manifest;
 
 let settings: FakeSettings;
 let shell: ShellRuntime;
@@ -27,27 +35,10 @@ beforeEach(async () => {
   settings = fakeSettings({ app: { shortcuts: {} } });
   agrees = true;
   prompts = fakePrompts({ confirm: () => agrees });
-  const packs = createFePackRegistry();
-  const mine = {
-    id: 'mine',
-    features: { board: { surface: { label: 'Board', icon: {}, state: state()({}), canvas: {} }, default: true as const } },
-  };
-  const declaration = nativeFrontendDeclarationFixture(mine);
-  packs.registerPackFE({ kind: 'native', declaration }, mine);
   const unfollowed = () => () => {};
-  const offer = (feature: string, label: string, palette: PaletteEntry[]) => ({
-    ref: `mine/${feature}` as FeatureRef,
-    label,
-    palette,
-    isSearched: false,
-    hasAttention: false,
-  });
   shell = createShell({
-    packs,
-    catalog: {
-      ...createWindowPackCatalog({ catalog: unfollowed, dslDefinitions: unfollowed }, [declaration]),
-      offers: () => [offer('board', 'Board', BOARD), offer('chat', 'Chat', CHAT)],
-    },
+    packs: createFePackRegistry(),
+    catalog: catalogOf(mine),
     client: {
       tell() {},
       ask: () => () => {},

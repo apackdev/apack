@@ -1,7 +1,6 @@
-import type { SettingsAdmin } from '../services/settings.ts';
 // The runtime a pack's unit tests run against: the EARS engine on a database in a temporary directory, without the app.
-// @apackdev/testing's harness drives it; it lives in the SDK so tests share the pack's SDK instance
-// (its query, repository and content-writer registries) instead of a copy.
+// @apackdev/testing's harness drives it; it lives in the SDK so tests share the pack's SDK instance, whose engine and
+// lookups the pack's code reads, instead of a copy.
 import {
   createEarsEngine,
   type CallCounting,
@@ -18,13 +17,13 @@ import { _bindEars, _EARS_CALL_SITES } from '../ears/index.ts';
 import { _guardBareWrites, _setWriteUnitEnforcement } from '../ears/write-unit-guard.ts';
 // oxlint-disable-next-line apack/reserved -- a test runtime has a database of its own, and so a cursor
 import { _installProjections, type ProjectionRunner } from '../runtime/projections.ts';
-export { nativePackDeclarationFixture } from './pack-declaration.ts';
 import { _withSdkIndexes } from '../types/sdk-entities.ts';
 import type { EARS } from '../types/entities.ts';
 import type { PackRegistryView } from '../runtime/packs-view.ts';
 import { _isHostBound } from '../runtime/host-runtime.ts';
 import { bindTestRuntime, resetTestHostState } from './host.ts';
 import type { OnboardingService } from '../services/onboarding.ts';
+import type { SettingsAdmin } from '../services/settings.ts';
 
 export { testRootEvents, testRunHistory, takeSystemErrors, addTestSecret } from './host.ts';
 export { _openTestRunHistory } from './run-history.ts';
@@ -45,17 +44,17 @@ export { fakePrompts, type FakePrompts } from './prompts.ts';
 
 /** What `startTestRuntime` starts the test app with */
 export interface TestRuntimeStartOptions {
-  /** Entity types beyond the SDK's; later calls add theirs */
+  /** Entity types; later calls add theirs */
   entityTypes?: readonly string[];
-  /** Relation kinds beyond the SDK's; later calls add theirs */
+  /** Relation kinds; later calls add theirs */
   relationKinds?: readonly string[];
   /** Roles; later calls add theirs */
   roles?: readonly string[];
-  /** What each entity type's created row is held to, beyond the SDK's; later calls add theirs */
+  /** What each entity type's created row is held to; later calls add theirs */
   rowRules?: Readonly<Record<string, RowRules>>;
   /** What a new row of an entity type starts with where it doesn't say; later calls add theirs */
   rowDefaults?: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
-  /** What each relation kind's edges are held to, beyond the SDK's; later calls add theirs */
+  /** What each relation kind's edges are held to; later calls add theirs */
   relationRules?: Readonly<Record<string, RelationRules>>;
   /** The rank indexes, by name, beyond those of earlier calls */
   ranks?: Readonly<Record<string, RankDeclaration>>;
@@ -168,12 +167,12 @@ function testEngine(): EarsEngine {
 
 /**
  * Starts the test runtime: an EARS engine (created and installed) on a database in a temporary directory, removed as the
- * process exits, with the SDK's entity types plus `entityTypes`, relation kinds plus `relationKinds` and roles plus
- * `roles`, and binds a test app (`bindHost`): `testRootEvents` as its bus (so `broadcast`, `tell`, `ask` and
- * log events go there; its log events are printed and its SYSTEM_ERROR events recorded for `takeSystemErrors`),
- * `testPacks` over `packs`, `appVersion`, an `appData` that resets the database and keeps onboarding in `onboarding`, a run history in memory
- * over it, `secrets` in memory, and an `inference` that fails until a test mocks it. Safe to call again; entity types
- * accumulate, and `packs`, `appVersion` and `onboarding` must be given on the first call.
+ * process exits, that takes the names in `entityTypes`, `relationKinds` and `roles`. Binds a test app (`bindHost`):
+ * `testRootEvents` as its bus (so `broadcast`, `tell`, `ask` and log events go there; its log events are printed and its
+ * SYSTEM_ERROR events recorded for `takeSystemErrors`), `testPacks` over `packs`, `appVersion`, an `appData` that resets the
+ * database and keeps onboarding in `onboarding`, a run history in memory over it, `secrets` in memory, and an `inference`
+ * that fails until a test mocks it. Safe to call again; entity types accumulate, and `packs`, `appVersion` and `onboarding`
+ * must be given on the first call.
  */
 export function startTestRuntime(options: TestRuntimeStartOptions = {}): void {
   for (const type of options.entityTypes ?? []) entityTypes.add(type);
@@ -216,8 +215,8 @@ export function waitForIndexBuilds(): void {
 }
 
 /**
- * Replaces the database with a fresh one and its engine, and empties the stored keys and the onboarding state
- * (registrations, repositories among them, stay)
+ * Replaces the database with a fresh one and its engine, and empties the stored keys and the onboarding state. What is
+ * registered stays
  */
 export function resetTestData(): void {
   installFreshEngine();
@@ -248,5 +247,3 @@ export { population } from './population.ts';
 // A condition awaited rather than slept on, bounded by the progress guard instead of a clock. The one waiter
 // a pack's tests can reach: the rest of `./waiting.ts` is the app's own and stays unpublished.
 export { settles } from './waiting.ts';
-
-export { nativeFrontendDeclarationFixture } from './frontend-declaration.ts';

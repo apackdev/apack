@@ -65,11 +65,6 @@ describe('Tier 2 — EARS types', () => {
 });
 
 describe('Tier 3 — System Framework delegates', () => {
-  it('packSystem is callable', async () => {
-    const { packSystem } = await import('@apackdev/sdk/framework');
-    expect(typeof packSystem).toBe('function');
-  });
-
   it('safeEvents is exported', async () => {
     const { safeEvents } = await import('@apackdev/sdk/helpers');
     expect(typeof safeEvents).toBe('function');

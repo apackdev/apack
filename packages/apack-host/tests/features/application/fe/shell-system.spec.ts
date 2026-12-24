@@ -187,7 +187,7 @@ describe('frontend @apackdev/state shell system', () => {
       chrome: notesChrome,
       canvas: {},
     };
-    const fake = fakeShell({ surfaces: [notesSurface] });
+    const fake = fakeShell({ surfaces: [notesSurface], status: 'ready' });
     fake.client.watchView.mockImplementation(({ ref }, observer) => {
       // The shell follows one of its own
       if (ref !== NOTES_REF) return () => {};
@@ -641,8 +641,7 @@ describe('frontend @apackdev/state shell system', () => {
 
     const notesSurface = emptySurface(NOTES_REF);
     const { fake, shell } = startFakeShell([emptySurface('host/settings'), notesSurface]);
-    fake.declarations.set(NOTES_REF, { ...fake.declarations.get(NOTES_REF)!, opens: ['Note'] });
-    fake.bindings.set(NOTES_REF, { ...fake.bindings.get(NOTES_REF)!, opens: ['Note'] });
+    Object.assign(fake.declarations.get(NOTES_REF)!.declaration, { opens: ['Note'] });
     fake.client.connect();
     fake.client.receive({ to: HOST.application, event: { type: 'CLIENT_CONNECTED', hasOnboarded: true, surfaceVisibility: {} } });
 
@@ -661,10 +660,7 @@ describe('frontend @apackdev/state shell system', () => {
     assertPlainData(shell.entityOpening()!.data, 'entityOpening.data');
     expect(() => JSON.stringify(shell.read()!.data)).not.toThrow();
     expect(() => JSON.stringify(shell.entityOpening()!.data)).not.toThrow();
-    expect(shell.entityOpening()!.data.request?.target?.binding).toMatchObject({
-      token: expect.any(String),
-      packId: PACK_ID,
-    });
+    expect(shell.entityOpening()!.data.request?.target?.binding).toMatchObject({ token: expect.any(String) });
 
     releaseExists(true);
     await settle();

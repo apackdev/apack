@@ -1,10 +1,8 @@
 // What a pack's backend registers with the app: the facts its manifest states, and the code its definition holds for them.
 import type { AnyFeature } from '../define/feature.ts';
 import type { Migration, Pack } from '../define/pack.ts';
-import type { FeatureManifest, PackManifest, SettingsManifest } from './pack-manifest.ts';
-import type { SettingsDefinition } from './settings-definition.ts';
+import type { FeatureManifest, PackManifest } from './pack-manifest.ts';
 import type { PackEARS, PackFeature, PackMigration, PackRegistration } from './pack-registration.ts';
-import { systemAnswers, systemTakes } from './system-takes.ts';
 
 /**
  * Throws, naming the place, when the two don't hold the same names: a manifest is what the app was told of the pack before
@@ -44,16 +42,13 @@ export function registrationOf({ definition }: Pack, manifest: PackManifest): Pa
     services: Object.fromEntries(
       features.flatMap(({ feature, declared, inBoth }) => inBoth('services', declared.services, feature.services)),
     ),
-    ears: earsOf(Object.values(manifest.features)),
+    ears: _packEARS(manifest),
     lifecycle: {
       ...(definition.onInit && { onInit: definition.onInit }),
       ...(definition.onShutdown && { onShutdown: definition.onShutdown }),
     },
     migrations: { pack: migrations('pack'), app: migrations('app') },
     steps: Object.fromEntries(features.flatMap(({ feature, declared, inBoth }) => inBoth('steps', declared.steps, feature.steps))),
-    artifacts: features.flatMap(({ feature, declared, inBoth }) =>
-      inBoth('artifacts', declared.artifacts, feature.artifacts).map(([type]) => ({ type })),
-    ),
     blocks: features.flatMap(({ feature, declared, inBoth }) =>
       inBoth('blocks', declared.blocks, feature.blocks).map(([type, { kind = 'display', generateAsideText }]) => ({
         type,
@@ -64,9 +59,6 @@ export function registrationOf({ definition }: Pack, manifest: PackManifest): Pa
     scripts: manifest.scripts,
     flows: inBoth('flows', idsOf(manifest.flows), byId(definition.flows)).map(([, flow]) => flow),
     contentWriters: Object.fromEntries(inBoth('contentWriters', manifest.contentWriters, definition.contentWriters)),
-    ...(manifest.settings && {
-      settings: Object.fromEntries(Object.entries(manifest.settings).map(([group, settings]) => [group, settingsOf(settings)])),
-    }),
   };
 }
 
@@ -92,43 +84,31 @@ function featureRegistration(feature: AnyFeature['definition'], declared: Featur
   if (attention) views.push(['attention', attention]);
   return {
     ...(declared.designation && { designation: declared.designation }),
-    ...(system && {
-      system: {
-        machine: system,
-        receives: systemTakes(system),
-        asks: Object.fromEntries(systemAnswers(system).map((name) => [name, []])),
-      },
-    }),
+    ...(system && { system }),
     // Each command as its author wrote it: whether it is `async` says how it writes
     ...(commands.length > 0 && { commands: Object.fromEntries(commands.map(([name, run]) => [name, { run }])) }),
-    ...(declared.surface && { surface: { receives: [] } }),
+    ...(declared.surface && { surface: true }),
     services: declared.services ?? [],
-    ...(declared.settings && { settings: settingsOf(declared.settings) }),
     ...(views.length > 0 && { views: Object.fromEntries(views) }),
     ...(projections.length > 0 && { projections: Object.fromEntries(projections) }),
     ...(declared.flowEvents && { flowEvents: declared.flowEvents }),
   };
 }
 
-/** What a backend needs of settings: what they hold and start as. How the page looks is the window's to read */
-const settingsOf = ({ title, schema, defaults }: SettingsManifest): SettingsDefinition => ({
-  ...(title !== undefined && { title }),
-  schema,
-  defaults,
-});
-
 const migrationsOf = (migrations: Array<[string, Migration]>): PackMigration[] =>
   migrations.map(([target, { description, up }]) => ({ target, description, up }));
 
-/** Everything a pack's features store, as one */
-function earsOf(features: readonly FeatureManifest[]): PackEARS {
+/** The data a pack keeps, from its manifest alone: what a tool that opens the database without the pack's code has to know of it too */
+export function _packEARS(manifest: Pick<PackManifest, 'features'>): PackEARS {
+  const features: readonly FeatureManifest[] = Object.values(manifest.features);
   const entities = features.flatMap((feature) => Object.entries(feature.entities ?? {}));
   const relations = features.flatMap((feature) => Object.entries(feature.relations ?? {}));
-  const named = (names: readonly string[]) => Object.fromEntries(names.map((name) => [name, name]));
+  /** As `EARS.RelKind.CITES` and `EARS.RoleKind.DAILY` name them */
+  const constants = (names: readonly string[]) => Object.fromEntries(names.map((name) => [name.toUpperCase(), name]));
   return {
-    entities: named(entities.map(([type]) => type)),
-    relKinds: named(relations.map(([kind]) => kind)),
-    roles: named(features.flatMap((feature) => feature.roles ?? [])),
+    entities: Object.fromEntries(entities.map(([type]) => [type, type])),
+    relKinds: constants(relations.map(([kind]) => kind)),
+    roles: constants(features.flatMap((feature) => feature.roles ?? [])),
     rowRules: Object.fromEntries(entities.map(([type, { defaults: _defaults, ...rules }]) => [type, rules])),
     relationRules: Object.fromEntries(relations),
     ranks: Object.assign({}, ...features.map((feature) => feature.ranks ?? {})),

@@ -10,7 +10,7 @@ import { outputSchema, paramsSchema, type ParamSchema, type ScriptDefinition } f
 import type { StepDefinition } from '../define/step.ts';
 import type { FilePath } from '../define/source.ts';
 import { inWords } from '../utils/shared.ts';
-import { manifestProblems } from './manifest-problems.ts';
+import { _manifestProblems } from './manifest-problems.ts';
 import { systemAnswers } from './system-takes.ts';
 import type {
   AsData,
@@ -20,10 +20,10 @@ import type {
   PackManifest,
   ReferencesManifest,
   ScriptManifest,
-  SettingsManifest,
   StepManifest,
   SurfaceManifest,
 } from './pack-manifest.ts';
+import type { SettingsDefinition } from './settings-definition.ts';
 
 /** A frontend module a definition names */
 export interface FrontendModule {
@@ -58,7 +58,7 @@ export class PackDefinitionError extends Error {
  */
 export function describePack(pack: Pack, from: PackPackage, known: readonly string[] = []): PackManifest {
   const manifest = describe(pack, from, () => {});
-  const problems = [...known, ...textlessScripts(pack), ...manifestProblems(manifest), ...asksOfTwo(pack), ...orderlessProjections(pack)];
+  const problems = [...known, ...textlessScripts(pack), ..._manifestProblems(manifest), ...asksOfTwo(pack), ...projectionsOutOfStep(pack)];
   if (problems.length > 0) throw new PackDefinitionError(manifest.id, problems);
   return manifest;
 }
@@ -82,8 +82,8 @@ const asksOfTwo = ({ definition }: Pack): string[] =>
     });
   });
 
-/** The projections made from an entity whose changes the database doesn't keep in order, which is what they are kept in step by */
-function orderlessProjections({ definition }: Pack): string[] {
+/** The projections made from what the pack doesn't store, or whose changes the database doesn't keep in order: they are kept in step by those */
+function projectionsOutOfStep({ definition }: Pack): string[] {
   const features = Object.entries(definition.features);
   const own = features.flatMap(([, { definition: feature }]) => Object.entries(feature.entities ?? {}));
   const rules = new Map<string, RowRules>(own.map(([type, entity]) => [type, entity.rules] as const));
@@ -91,10 +91,12 @@ function orderlessProjections({ definition }: Pack): string[] {
     Object.entries(feature.projections ?? {}).flatMap(([name, { from }]) =>
       from
         .filter((type) => !rules.get(type)?.changeOrder)
-        .map(
-          (type) =>
-            `features.${id}.projections.${name} is made from ${type}, whose changes aren't kept in order: give it \`changeOrder: true\``,
-        ),
+        .map((type) => {
+          const why = rules.has(type)
+            ? "whose changes aren't kept in order: give it `changeOrder: true`"
+            : "an entity the pack doesn't store";
+          return `features.${id}.projections.${name} is made from ${type}, ${why}`;
+        }),
     ),
   );
 }
@@ -117,6 +119,19 @@ export function iconsOf({ features }: PackManifest): string[] {
   ]);
   return [...new Set(icons.map(({ icon }) => icon))].sort();
 }
+
+/** Whether a window has something to load of a pack: an icon, or a module that its manifest speaks of */
+export const hasFrontend = (manifest: PackManifest): boolean =>
+  iconsOf(manifest).length > 0
+  || Object.values(manifest.features).some(
+    ({ blocks = {}, settings }) => Object.values(blocks).some(({ fe }) => fe) || hasComponents(settings),
+  )
+  || Object.values(manifest.settings ?? {}).some(hasComponents)
+  || Object.keys(manifest.textEditor ?? {}).length > 0
+  || !!manifest.appExtensions?.length;
+
+const hasComponents = (settings: SettingsDefinition | undefined): boolean =>
+  !!settings?.form || !!settings?.layout?.some((part) => 'component' in part);
 
 type Found = (module: FrontendModule) => void;
 
@@ -214,7 +229,7 @@ function describeEntity({ fields, rules }: Entity): EntityManifest {
   return { ...rules, ...(Object.keys(defaults).length > 0 && { defaults }) };
 }
 
-function describeSettings({ title, fields, layout, form }: SettingsGroup, at: string[], take: Take): SettingsManifest {
+function describeSettings({ title, fields, layout, form }: SettingsGroup, at: string[], take: Take): SettingsDefinition {
   for (const part of layout ?? []) takePart(part, at, take);
   return { schema: objectSchema(fields), defaults: defaultsOf(fields), title, layout, form: form && take(form, [...at, 'form']) };
 }
@@ -278,18 +293,17 @@ const describeScript = ({ id, kind, label, description, category = 'General', pa
   code: scriptText(run) ?? '',
 });
 
-function describeContent(source: FilePath | ContentSource): ContentManifest {
-  if (typeof source === 'string') return {};
-  const { onUserEdit, format } = source;
-  if (!format) return { onUserEdit };
+function describeContent({ onUserEdit, format }: ContentSource): ContentManifest {
   const { entity, identity } = format;
-  const read = 'compile' in format ? undefined : format;
+  const files = 'format' in format && format.format === 'markdown-tree' ? format : undefined;
+  const entities = typeof entity === 'string' ? [entity] : entity;
+  const folders = files?.tree?.branchEntity;
   return {
     onUserEdit,
-    entities: typeof entity === 'string' ? [entity] : entity,
+    entities: folders === undefined ? entities : [...new Set([...entities, folders])],
     identity,
-    relKind: read?.tree?.relKind,
-    media: read?.media === undefined ? undefined : true,
+    relKind: files?.tree?.relKind,
+    media: files?.media === undefined ? undefined : true,
   };
 }
 

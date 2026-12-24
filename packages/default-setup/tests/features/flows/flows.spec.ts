@@ -2,7 +2,7 @@
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
-import { object, paramsSchema, text, type FlowDefinition, type FlowDocument } from '@apackdev/sdk/define';
+import { defineAction, defineFeature, definePack, object, text, type FlowDefinition, type FlowDocument } from '@apackdev/sdk/define';
 import { registerPack, startApp, unregisterPack } from '@apackdev/testing/harness';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { FlowItem } from '#features/flows/model/items.ts';
@@ -16,15 +16,20 @@ const document = (label: string, more: Partial<FlowDocument> = {}): FlowDocument
   triggers: [{ id: 'start', on: { event: 'door.rang' }, steps: [{ id: 'say', type: 'action', action: 'my-pack/say' }] }],
   ...more,
 });
+const door = defineFeature({
+  description: 'The door',
+  flowEvents: { 'door.rang': object({ by: text() }, { label: 'Someone rang' }) },
+});
 const ship = (...flows: FlowDefinition[]) =>
-  registerPack({
-    id: 'my-pack',
-    flows,
-    scripts: [{ id: 'say', kind: 'action', label: 'Say it', category: 'Reach me', params: paramsSchema({}), code: '' }],
-    features: {
-      door: { flowEvents: { 'door.rang': { ...object({ by: text() }).schema, title: 'Someone rang' } } },
-    },
-  });
+  registerPack(
+    definePack({
+      id: 'my-pack',
+      name: 'My pack',
+      features: { door },
+      flows,
+      scripts: [defineAction({ id: 'say', label: 'Say it', category: 'Reach me', run: () => undefined })],
+    }),
+  );
 const ANSWER = 'my-pack/answer';
 /** The pack as an update leaves it */
 const update = (...flows: FlowDefinition[]) => {
@@ -180,7 +185,7 @@ describe('importing files', () => {
     const theirs = { id: 'their-pack/greet', ...document('Greet') };
     await answered(ask('flows', 'importFiles', { files: [file('a.json', theirs)] }));
     expect(mine()).toMatchObject([{ id: 'their-pack/greet', origin: 'own', label: 'Greet' }]);
-    registerPack({ id: 'their-pack', flows: [{ id: 'greet', ...document('Welcome') }] });
+    registerPack(definePack({ id: 'their-pack', name: 'Theirs', features: {}, flows: [{ id: 'greet', ...document('Welcome') }] }));
     expect(at('their-pack/greet')).toMatchObject({ origin: 'edited', label: 'Greet', shipped: { label: 'Welcome' } });
     unregisterPack('their-pack');
   });

@@ -8,21 +8,27 @@ import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createEarsEngine, type EARS } from '@elmdb/ears';
-import { _bindEars, boundEars, untypedCreate, untypedWrite } from '@apackdev/sdk/ears';
-import { findDatabaseWriter, holdDatabaseWriteLock, openDatabaseStore, readInstalledSchema } from '@apackdev/host/database';
+import { boundEars, untypedCreate, untypedWrite } from '@apackdev/sdk/ears';
+import {
+  findDatabaseWriter,
+  holdDatabaseWriteLock,
+  openAppDatabase,
+  openDatabaseStore,
+  readInstalledSchema,
+} from '@apackdev/host/database';
 import { runHistoryAt } from '../_support/run-history.ts';
 import { databaseBackupStore, exportDatabase } from '@apackdev/host/backup';
 import { DATABASE_FORMAT, openDatabase } from '@elmdb/ears/database';
 import { createSecretsStore, memoryKeyVault } from '@apackdev/host/secrets';
 import { _appDataPaths } from '@apackdev/sdk/utils';
 import { _appDirOf, appDataDirFor, resolveAppEnvironment } from '@apackdev/sdk/env';
+import type { FeatureManifest } from '@apackdev/sdk/framework';
 import { db } from '../../src/commands/db';
 import { parseDbArgs } from '../../src/commands/db/target';
 import { dbRepl } from '../../src/commands/db/repl';
 import { mintProfile, openProfile } from '../../src/app/profiles';
 import type { CliDirs } from '../../src/app/pack-host';
-import { _declarationRevision, PACK_SNAPSHOT_FORMAT, type PackManifest } from '@apackdev/pack-format';
-import { sealPackBuild, PACK_LAYOUT } from '@apackdev/host/packs';
+import { writeBuild } from '@apackdev/host/testing/builds';
 import { serveToolApp } from '@apackdev/host/testing/tool-app';
 import { execFileWhileWorking } from '@apackdev/sdk/progress';
 import { settles } from '@apackdev/sdk/testing/waiting';
@@ -61,40 +67,20 @@ function schemaContext(userDataDir: string) {
   };
 }
 
-/** Writes to the data dir's database as the app does, by the schema its installed packs declare */
+/** Has the data dir's database hold what its installed packs declare, as the app does when it starts, and writes to it */
 async function write(userDataDir: string, change: () => void): Promise<void> {
-  const paths = _appDataPaths(userDataDir);
-  const { database: store, engine } = openDatabaseStore({
-    path: paths.lmdb,
+  openDatabaseStore({
+    path: _appDataPaths(userDataDir).lmdb,
     schema: readInstalledSchema(schemaContext(userDataDir)),
-  });
-  _bindEars(engine);
-  try {
-    change();
-  } finally {
-    _bindEars(undefined);
-    store.close();
-  }
+  }).database.close();
+  using _opened = await openAppDatabase({ env: 'test', userDataDir });
+  change();
 }
 
-/** Installs a pack beside the shipped one. What it declares is read here, and its code never runs */
-function installBeside(userDataDir: string, manifest: PackManifest): void {
-  const packDir = path.join(_appDirOf(userDataDir), 'packs', manifest.id);
-  fs.mkdirSync(path.join(packDir, PACK_LAYOUT.typesDir), { recursive: true });
-  fs.mkdirSync(path.join(packDir, PACK_LAYOUT.runtimeDir), { recursive: true });
-  fs.writeFileSync(
-    path.join(packDir, PACK_LAYOUT.snapshot),
-    JSON.stringify({
-      format: PACK_SNAPSHOT_FORMAT,
-      declarationRevision: _declarationRevision(manifest),
-      manifest,
-      types: { entities: {}, relKinds: {}, roles: {} },
-      entityDestinations: {},
-      facades: {},
-    }),
-  );
-  fs.writeFileSync(path.join(packDir, PACK_LAYOUT.runtimeEntry), 'throw new Error("Offline discovery must not activate");');
-  sealPackBuild(packDir, manifest);
+/** Installs a pack of one feature beside the shipped one. What it declares is read here, and its code never runs */
+function installBeside(userDataDir: string, id: string, stores: Pick<FeatureManifest, 'entities' | 'roles'>): void {
+  const features = { [id]: { description: 'What it stores', ...stores } };
+  writeBuild(path.join(_appDirOf(userDataDir), 'packs', id), { id, name: id, version: '1.0.0', features });
 }
 
 /** A data dir the app ran on: default-setup installed, its state, settings, and pages with a relation and a role of another pack */
@@ -104,7 +90,7 @@ async function appDataDir(): Promise<string> {
   const packDir = path.join(_appDirOf(dir), 'packs', 'default-setup');
   fs.mkdirSync(path.dirname(packDir), { recursive: true });
   fs.cpSync(DEFAULT_SETUP_DIST, packDir, { recursive: true });
-  installBeside(dir, { id: 'journal', name: 'Journal', version: '1.0.0', data: { roles: ['daily'] } });
+  installBeside(dir, 'journal', { roles: ['daily'] });
   await write(dir, () => {
     untypedCreate('AppState', { id: id('AppState-app') }).set('hasOnboarded', true);
     untypedCreate('Settings', { id: id('Settings-app') })
@@ -1573,7 +1559,7 @@ describe('apack db import', () => {
     const dir = await appDataDir();
     const source = await appDataDir();
     // A pack was installed when the backup was made and declared Bookmark, which the target dir's packs don't
-    installBeside(source, { id: 'bookmarks', name: 'Bookmarks', version: '1.0.0', data: { entities: { Bookmark: {} } } });
+    installBeside(source, 'bookmarks', { entities: { Bookmark: { required: [] } } });
     await write(source, () => {
       untypedCreate('Bookmark', { id: id('Bookmark-1') }).set('url', 'https://example.com');
       untypedCreate('Bookmark', { id: id('Bookmark-2') }).set('url', 'https://example.org');
@@ -1582,7 +1568,7 @@ describe('apack db import', () => {
     await ok(['backup', '--data-dir', source, '--out', backup]);
 
     const dry = await ok(['import', backup, '--data-dir', dir]);
-    expect(dry.out).toContain('holds 2 Bookmark (of "Bookmarks") that no installed pack declares');
+    expect(dry.out).toContain('holds 2 Bookmark (of "bookmarks") that no installed pack declares');
 
     await ok(['import', backup, '--force', '--data-dir', dir]);
     // Kept, not dropped: installing that pack again brings them back into use

@@ -1,12 +1,9 @@
-// External packs' frontends: which URL a pack's files are at, what counts as a registration one exports, and what
-// unloading takes back. The two things only a window can do — import a module and add a stylesheet — arrive as
-// `PackFrontendIO`, so the rules hold wherever this runs and the browser's part stays the renderer's.
-import { frontendRegistrationOf, type PackFERegistration, type PackFrontend, type Surface } from '@apackdev/sdk/fe';
-import { captureFrontendBindings } from '../../../fe/binding-snapshot.ts';
-import { frontendBindingProblem } from '../../../fe/declaration-binding.ts';
-import { _packDeclarationProblem, _settingsJsonProblems } from '@apackdev/sdk/framework';
-import type { LoadedPackEntry } from '../../../packs/layout.ts';
-import type { FePackRegistry, PreparedFrontend } from '../../../fe/pack-store.ts';
+// Loading a pack's frontend: which URL its files are at, what is made of what they export, and what unloading takes back.
+// The two things only a window can do, importing a module and adding a stylesheet, arrive as `PackFrontendIO`, so the rules
+// hold wherever this runs and the browser's part stays the renderer's.
+import { frontendRegistrationOf, type PackFrontend, type Surface } from '@apackdev/sdk/fe';
+import type { LoadedPackEntry } from '../../../packs/layout-types.ts';
+import type { FePackRegistry } from '../../../fe/pack-store.ts';
 import type { ShellPackFrontends } from '../../../fe/pack-frontends.ts';
 
 /** One attempt owns its prepared stylesheet; another attempt cannot dispose it. */
@@ -24,6 +21,8 @@ export interface PackFrontendStyles {
   remove(packId: string): void;
 }
 
+type FrontendModule = Promise<{ default?: unknown }>;
+
 /**
  * A pack's frontend served from its source on this disk, by pack id. A dev server fills it (the renderer's
  * `virtual:dev-pack-frontends`); a built app's is empty.
@@ -32,187 +31,87 @@ export interface PackFrontendStyles {
  * graph: that is what lets a `.vue` edit patch the component rather than reload the whole page. It is keyed
  * by pack id and asks nothing else about the pack — a pack is in it because its source is here.
  */
-export type DevPackFrontends = Record<string, () => Promise<{ default?: unknown }>>;
+export type DevPackFrontends = Record<string, () => FrontendModule>;
 
 /** What loading a pack's frontend needs from the window it loads into */
 export interface PackFrontendIO {
   /** Imports a module by URL, as the window's dynamic `import()` does */
-  importModule(url: string): Promise<{ default?: unknown }>;
+  importModule(url: string): FrontendModule;
   styles: PackFrontendStyles;
   /** The packs this window serves from source, preferred over `pack://`; none in a built app */
   devFrontends?: DevPackFrontends;
 }
 
-/**
- * What a default export has to declare one of to count as a registration. Tied to the type, so a renamed field is
- * a build failure rather than a warning that stops firing.
- */
-const REGISTRATION_KEYS = [
-  'features',
-  'settingsForms',
-  'settingsParts',
-  'steps',
-  'artifacts',
-  'blocks',
-  'textEditor',
-  'appExtensions',
-] as const satisfies readonly (keyof PackFERegistration)[];
-
-/** A revision belongs in the base URL so relative imports retain it too. */
-function packFileUrl(packBaseUrl: string, file: string): string {
-  return `${packBaseUrl}/${file}`;
-}
-
-/**
- * Imports a pack's FE entry: what it exports by default, or null when that is nothing. Throws when the import fails.
- *
- * `source` is a loader for the pack's own sources when this window serves them, in which case `url` names
- * nothing that is fetched and only labels the failure.
- */
-export async function loadPackFEEntry(
-  io: PackFrontendIO,
-  entry: string,
-  packBaseUrl: string,
-  source?: () => Promise<{ default?: unknown }>,
-): Promise<PackFERegistration | PackFrontend | null> {
-  const url = source ? `${packBaseUrl} (from source)` : packFileUrl(packBaseUrl, entry);
-  let mod: { default?: unknown };
-  try {
-    mod = source ? await source() : await io.importModule(url);
-  } catch (err) {
-    // The pack:// URL names the pack; the E2E fixture matches on it
-    console.error(`[pack-loader] Failed to load FE entry ${url}:`, err);
-    throw err;
-  }
-  const registration = mod.default;
-  if (!registration || typeof registration !== 'object') {
-    console.warn(
-      `[pack-loader] FE entry ${url} registers nothing: ${
-        registration === undefined
-          ? 'it has no default export — export the registration as default'
-          : 'its default export is not a registration'
-      }.`,
-    );
-    return null;
-  }
-  // A default export declaring registration fields, even empty ones, is deliberate: the generated entry of a pack
-  // without FE extensions is { features: {} }
-  if (!REGISTRATION_KEYS.some((key) => key in registration)) {
-    console.warn(
-      `[pack-loader] FE entry ${url} registers nothing (no ${REGISTRATION_KEYS.join('/')}): its default export declares none of them.`,
-    );
-  }
-  return registration as PackFERegistration | PackFrontend;
-}
-
-/**
- * The shell's pack frontends over one window: `load` adds a pack's styles and imports its entry, registering what it
- * contributes and answering with the surfaces it added (null for a pack with no frontend code, whose systems the bus
- * has told already); `unload` undoes both, for a pack deactivated and for a load that finished after it was.
- */
+/** The shell's pack frontends over one window (`ShellPackFrontends`) */
 export function createPackFrontends(io: PackFrontendIO, packs: FePackRegistry): ShellPackFrontends {
   const attempts = new Map<string, object>();
-  const acceptedStyles = new Map<string, PackFrontendStyle>();
+  const appliedStyles = new Map<string, PackFrontendStyle>();
+
+  /** Has the pack's styles be `style`, or none */
+  function applyStyle(packId: string, style: PackFrontendStyle | undefined): void {
+    style?.commit();
+    appliedStyles.get(packId)?.dispose();
+    if (style) appliedStyles.set(packId, style);
+    else appliedStyles.delete(packId);
+  }
+
+  async function importFrontend(url: string, load: () => FrontendModule): Promise<PackFrontend> {
+    const module = await load().catch((error: unknown) => {
+      // The URL names the pack, and the harness fails a pack that is under test on this line (`@apackdev/testing`)
+      console.error(`[pack-loader] Failed to load FE entry ${url}:`, error);
+      throw error;
+    });
+    if (!module.default) throw new Error(`${url} has no pack's frontend for its default export. Build the pack again`);
+    return module.default as PackFrontend;
+  }
+
   return {
-    async load(input: LoadedPackEntry, signal?: AbortSignal): Promise<Surface[] | null> {
-      const pack = { ...input };
+    async load(pack: LoadedPackEntry, signal?: AbortSignal): Promise<Surface[] | null> {
+      const { id, manifest, buildRevision, registrationId, developmentBaseUrl, feEntry, feStyles } = pack;
       const attempt = {};
-      let style: PackFrontendStyle | undefined;
-      let prepared: PreparedFrontend | undefined;
-      attempts.set(pack.id, attempt);
+      attempts.set(id, attempt);
       const checkCurrent = () => {
-        if (signal?.aborted || attempts.get(pack.id) !== attempt) {
-          throw new Error(`Pack "${pack.id}" frontend load was cancelled`);
-        }
+        if (signal?.aborted || attempts.get(id) !== attempt) throw new Error(`Pack "${id}" frontend load was cancelled`);
       };
-      const cancel = () => {
-        if (attempts.get(pack.id) === attempt) {
-          attempts.delete(pack.id);
-        }
-        prepared?.dispose();
-        style?.dispose();
-      };
-      using listener = new DisposableStack();
-      signal?.addEventListener('abort', cancel, { once: true });
-      listener.defer(() => signal?.removeEventListener('abort', cancel));
-      using unwind = new DisposableStack();
-      unwind.defer(cancel);
-      checkCurrent();
-      if (pack.manifest) {
-        if (_settingsJsonProblems(pack.manifest).length)
-          throw new Error(`Pack "${pack.id}" declarations must contain JSON data properties`);
-        pack.manifest = structuredClone(pack.manifest);
-      }
-      // Served from source, the pack's styles come through its own module graph with the rest of it
-      const source = io.devFrontends?.[pack.id];
-      const fromSource = !!source || !!pack.developmentBaseUrl;
-      if (!fromSource && (pack.feEntry || pack.feStyles) && !/^[a-f0-9]{64}$/.test(pack.buildRevision ?? '')) {
-        throw new Error(`Pack "${pack.id}" frontend has no accepted build identity`);
-      }
-      const packBaseUrl = pack.developmentBaseUrl ?? `pack://${pack.id}/builds/${pack.buildRevision}`;
-      const loadStyles = async () => {
-        if (pack.feStyles && !fromSource) {
-          style = io.styles.prepare(pack.id, packFileUrl(packBaseUrl, pack.feStyles));
-          await style.ready;
-        }
-      };
-      const commitStyles = () => {
-        style?.commit();
-        const previous = acceptedStyles.get(pack.id);
-        if (style) acceptedStyles.set(pack.id, style);
-        else acceptedStyles.delete(pack.id);
-        previous?.dispose();
-      };
-      // A pack served from source has a frontend whatever its built manifest says, since the map holds only
-      // packs whose codegen wrote one
-      if (!pack.feEntry && !source) {
-        await loadStyles();
+
+      // The build is in the URL's folder, so that what the entry imports by a relative path is of the same one
+      const baseUrl = developmentBaseUrl ?? `pack://${id}/builds/${buildRevision}`;
+      const fromSource = io.devFrontends?.[id];
+      if (!fromSource && !feEntry) {
         checkCurrent();
-        if (packs.hasPackFE(pack.id)) {
-          prepared = packs.prepareUnregisterPackFE(pack.id);
-          prepared.commit(() => {
-            checkCurrent();
-            commitStyles();
-          });
-        } else commitStyles();
-        unwind.move();
+        applyStyle(id, undefined);
+        packs.unregisterPackFE(id);
         return null;
       }
+      const url = `${baseUrl}/${feEntry}`;
+      const frontend = fromSource
+        ? await importFrontend(`${baseUrl} (from source)`, fromSource)
+        : await importFrontend(url, () => io.importModule(url));
+      checkCurrent();
+      const registration = frontendRegistrationOf(manifest, frontend);
 
-      if (!pack.manifest || pack.manifest.id !== pack.id)
-        throw new Error(`Pack "${pack.id}" frontend has no matching accepted declarations`);
-      const entry = await loadPackFEEntry(io, pack.feEntry ?? '', packBaseUrl, source);
-      checkCurrent();
-      if (!entry) throw new Error(`Pack "${pack.id}" has no frontend registration`);
-      const { definition } = pack.manifest;
-      // The frontend of a pack defined by a `pack.ts` holds modules alone, and its manifest says what each of them is
-      const declared = definition
-        ? { ...frontendRegistrationOf(definition, entry as PackFrontend), declarationRevision: pack.declarationRevision }
-        : (entry as PackFERegistration);
-      const registration = captureFrontendBindings(declared, pack.manifest);
-      const problem = definition
-        ? undefined
-        : (_packDeclarationProblem(pack, registration) ?? frontendBindingProblem(pack.manifest, registration));
-      if (problem) throw new Error(problem);
-      await loadStyles();
-      checkCurrent();
-      prepared = packs.preparePackFE({ kind: 'loaded', pack }, registration, packs.hasPackFE(pack.id));
-      const surfaces = prepared.commit(() => {
+      // Modules that a dev server serves bring their styles themselves
+      const style = feStyles && !fromSource && !developmentBaseUrl ? io.styles.prepare(id, `${baseUrl}/${feStyles}`) : undefined;
+      const drop = () => style?.dispose();
+      signal?.addEventListener('abort', drop, { once: true });
+      try {
+        await style?.ready;
         checkCurrent();
-        commitStyles();
-      });
-      unwind.move();
-      return surfaces;
+      } catch (error) {
+        drop();
+        throw error;
+      } finally {
+        signal?.removeEventListener('abort', drop);
+      }
+      applyStyle(id, style);
+      return packs.registerPackFE(registration, { build: buildRevision, registrationId });
     },
 
     unload(packId: string): void {
       attempts.delete(packId);
-      try {
-        packs.unregisterPackFE(packId);
-      } finally {
-        acceptedStyles.delete(packId);
-        io.styles.remove(packId);
-      }
+      appliedStyles.delete(packId);
+      io.styles.remove(packId);
+      packs.unregisterPackFE(packId);
     },
   };
 }

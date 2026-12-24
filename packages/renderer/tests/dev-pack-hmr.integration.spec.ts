@@ -27,7 +27,7 @@ let served: string[];
 beforeAll(async () => {
   const external = path.join(REPO_ROOT, 'tests', 'packs', 'external-pack');
   expect(
-    fs.existsSync(path.join(external, 'src', '__generated__', 'pack-entry-fe.ts')),
+    fs.existsSync(path.join(external, 'src', '__generated__', 'frontend.ts')),
     'External fixture frontend is missing; run npm run test:external-pack:contract first',
   ).toBe(true);
   // How a pack outside `packages/` joins the loop, by its absolute path: a relative one would be read from wherever

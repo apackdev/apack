@@ -4,6 +4,8 @@ import * as path from 'node:path';
 import { afterEach, expect, it } from 'vitest';
 import { BackupExistsError } from '@apackdev/sdk/services';
 import { exportDatabase, readBackupSummary, type BackupStore } from '../../src/backup/index.ts';
+import { testPack } from '@apackdev/host/testing';
+import { entity, text } from '@apackdev/sdk/define';
 import { removeTempDirs, tempDir } from '../database/fixtures.ts';
 
 afterEach(removeTempDirs);
@@ -50,13 +52,14 @@ it('copies the stores it is given and the media, and says what it holds and how 
 });
 
 it('says whose each entity type is, of the packs that are installed', async () => {
+  const titled = entity({ title: text() });
   const folder = tempDir('backups-');
   const backup = await exportDatabase({ lmdb: store('data') }, folder, {
     mediaPath: path.join(folder, 'no media'),
     log,
     packs: [
-      { name: 'Recipes', data: { entities: { Recipe: {} } }, features: { pantry: { entities: { Ingredient: {} } } } },
-      { name: 'Clock' },
+      testPack({ id: 'recipes', name: 'Recipes', features: { pantry: { entities: { Recipe: titled, Ingredient: titled } } } }).manifest,
+      testPack({ id: 'clock' }).manifest,
     ],
   });
   expect(JSON.parse(fs.readFileSync(path.join(backup, 'metadata.json'), 'utf8')).entityTypes).toEqual({

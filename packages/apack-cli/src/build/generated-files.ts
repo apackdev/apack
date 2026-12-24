@@ -2,12 +2,10 @@
 // aren't. What each says is `@apackdev/pack-build`'s.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { createHash, hash } from 'node:crypto';
-import type { PackManifest } from '@apackdev/pack-format';
+import { hash } from 'node:crypto';
+import { GENERATED_DIR } from '@apackdev/pack-format';
 import { changedPackBuildInputs, readPackBuildInputs, type PackBuildInputs } from '@apackdev/host/build/pack-receipt';
 import { PACK_WORK_DIR } from '@apackdev/host/build/pack-workdir';
-
-export const GENERATED_DIR = 'src/__generated__';
 
 /** Each file's text, by its path from the pack's root */
 export type GeneratedFiles = Readonly<Record<string, string>>;
@@ -32,23 +30,18 @@ function readRecord(root: string): GeneratedRecord | undefined {
 /** Generating reads modules and JSON, so an edit to a prompt or a stylesheet doesn't run it */
 const READ_FOR_GENERATED = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|vue|json)$/;
 
-function keyOf({ files, packages }: PackBuildInputs, manifest?: PackManifest): string {
+function keyOf({ files, packages }: PackBuildInputs): string {
   const read = Object.entries(files).filter(([file]) => READ_FOR_GENERATED.test(file));
-  return createHash('sha256')
-    .update(JSON.stringify([manifest, read, packages]))
-    .digest('hex');
+  return hash('sha256', JSON.stringify([read, packages]), 'hex');
 }
 
 const hasContent = (file: string, expected: string): boolean =>
   fs.existsSync(file) && hash('sha256', fs.readFileSync(file), 'hex') === expected;
 
 /** Whether the files there are what was generated from these inputs, all of them and unedited */
-export function isGenerated(root: string, inputs: PackBuildInputs, manifest?: PackManifest): boolean {
+export function isGenerated(root: string, inputs: PackBuildInputs): boolean {
   const last = readRecord(root);
-  return (
-    last?.key === keyOf(inputs, manifest)
-    && Object.entries(last.files).every(([file, expected]) => hasContent(path.join(root, file), expected))
-  );
+  return last?.key === keyOf(inputs) && Object.entries(last.files).every(([file, expected]) => hasContent(path.join(root, file), expected));
 }
 
 /** Writes the files that say something else than `files` does, and answers how many there are in all */
@@ -64,13 +57,13 @@ export function writeGenerated(root: string, files: GeneratedFiles): number {
 }
 
 /** Makes `files` all that is generated for the pack: what these inputs, read before they were generated, ask for */
-export function replaceGenerated(root: string, files: GeneratedFiles, inputs: PackBuildInputs, manifest?: PackManifest): number {
+export function replaceGenerated(root: string, files: GeneratedFiles, inputs: PackBuildInputs): number {
   removeLeftovers(root, files);
   const written = writeGenerated(root, files);
   // An edit made meanwhile may be in them or not, so of those it isn't known what they were generated from
   const unchanged = changedPackBuildInputs(inputs, readPackBuildInputs(root)).length === 0;
   const record: GeneratedRecord = {
-    ...(unchanged && { key: keyOf(inputs, manifest) }),
+    ...(unchanged && { key: keyOf(inputs) }),
     files: Object.fromEntries(Object.entries(files).map(([file, content]) => [file, hash('sha256', content, 'hex')])),
   };
   fs.mkdirSync(path.dirname(recordFile(root)), { recursive: true });

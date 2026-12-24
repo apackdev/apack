@@ -61,8 +61,8 @@ authority audit. Re-audit the implementation before choosing a mechanism.
 
 | Existing contract | Evidence / security limit |
 |---|---|
-| Common declaration catalog and checked bindings | [Catalog](../../packages/apack-host/src/packs/catalog.ts) and [event admission](../../packages/apack-host/src/packs/event-binding.ts) expose contributions without activation and check runtime membership. Event names and accepted exports do not authenticate a sender or grant resource access. |
-| Caller-bound settings and runtime retirement | [`_createPackServices`](../../packages/apack-sdk/src/services/index.ts) binds/revokes settings access. Other service members still delegate to the ambient services proxy; do not claim all APIs have the same lifetime or consumption enforcement. **`access: owner` shapes the generated types and nothing else**: `services.settings` and the command `update` of [`host/settings`](../../packages/apack-host/src/features/settings/be/commands.ts) store a change of any target for whoever asks, so while it runs, one pack can change another's settings. |
+| Common declaration catalog and checked bindings | [Catalog](../../packages/apack-host/src/packs/catalog.ts) and [the binding of a pack's code to its manifest](../../packages/apack-host/src/packs/bind.ts) expose contributions without activation and refuse code that differs from what the manifest names. The names do not authenticate a sender or grant resource access. |
+| Settings and secrets by owner | [`_packSettings`](../../packages/apack-sdk/src/services/app-services.ts) gives a pack's generated module its own settings and secrets. **That is a convenience and not a limit**: `services.settings` and the command `update` of [`host/settings`](../../packages/apack-host/src/features/settings/be/commands.ts) store a change of any target for whoever asks, so while it runs, one pack can change another's settings. A pack rule keeps an author's code from asking for another pack's secrets, and nothing does as it runs. |
 | Frontend fault containment | [Fault-isolation plan](../archive/plans/pack-fault-isolation.md) records implemented pane/form boundaries and retired-instance checks. These contain failures, not hostile JavaScript or renderer access. |
 | Pack replacement and provenance | [Installer](../../packages/apack-host/src/packs/installer.ts) supports a user replacement at an app-default pack ID. Install ownership, verified bytes and build/runtime identity are inputs to policy, not security grants or proof of a trusted publisher. |
 | Shared execution and preload | [Backend bridge](../../packages/apack-host/src/packs/runtime/bridge.ts) shares host modules, and backend pack code has the whole of Node. Frontend pack code shares the renderer realm, and with it everything [preload](../../packages/preload/src/index.ts) puts on the window: reading a file by its path, opening one, the clipboard, the in-app browser, the window's end of the port to the backend. Omitting a member from [pack-facing types](../../packages/apack-sdk/src/fe/electron-api.ts) does not hide it. |
@@ -126,8 +126,7 @@ errors and retirement behavior that the broker will enforce. API filtering alone
 3. Every sensitive operation crosses a checked boundary. Closing only generated service access leaves
    direct Node, EARS, renderer globals, API tokens and preload paths to audit.
 4. Preserve the shared-by-default settings collaboration policy. Resource grants govern whether a pack
-   can reach a settings target; the definition's `access: owner` governs mutation there. Both checks
-   apply. This goal does not silently make all cross-pack settings owner-only.
+   can reach a settings target. This goal does not silently make all cross-pack settings owner-only.
 5. Keep crash containment, authoring checks and security confinement distinct in docs and tests. No
    permission guarantee ships for a surface that still has an ambient bypass.
 6. No trusted-code exemption follows from a pack name, path, manifest flag, update-ownership record or

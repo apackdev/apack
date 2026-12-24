@@ -1,14 +1,33 @@
+// The packs that come with the app: what a pack is installed from at first, restored from and updated from.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { PACK_FILE } from '@apackdev/pack-format';
+import type { PackManifest } from '@apackdev/sdk/framework';
 import { PACK_ID_PATTERN } from '@apackdev/sdk/ids';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
 import { packManifestFile, readBuiltPackSource } from './layout.ts';
-import type { AppPackSource, AppPackSourceProblem, AppPackSources } from './catalog-types.ts';
 
-export type { AppPackSource, AppPackSourceProblem, AppPackSources } from './catalog-types.ts';
+export interface AppPackSource {
+  readonly id: string;
+  readonly dir: string;
+  readonly manifest: PackManifest;
+  /** What would be installed of it */
+  readonly files: Readonly<Record<string, string>>;
+  readonly sourceRevision: string;
+}
 
-/** Read all app-shipped advertisements without activation or writes; ambiguous ids have no winner. */
+export interface AppPackSourceProblem {
+  readonly id: string;
+  readonly dir: string;
+  readonly message: string;
+}
+
+export interface AppPackSources {
+  readonly sources: readonly AppPackSource[];
+  readonly problems: readonly AppPackSourceProblem[];
+}
+
+/** The packs in `root`, each folder of it with a build or a source. Where two are the same pack, neither is taken */
 export function readAppPackSources(root: string): AppPackSources {
   if (!fs.existsSync(root)) return { sources: [], problems: [] };
   const sources: AppPackSource[] = [];
@@ -23,9 +42,9 @@ export function readAppPackSources(root: string): AppPackSources {
     try {
       const hint: unknown = manifest && JSON.parse(fs.readFileSync(manifest, 'utf8'));
       if (hint && typeof hint === 'object' && 'id' in hint && typeof hint.id === 'string' && PACK_ID_PATTERN.test(hint.id)) id = hint.id;
-      const captured = readBuiltPackSource(dir);
-      id = captured.snapshot.manifest.id;
-      sources.push({ id, dir, ...captured });
+      const source = readBuiltPackSource(dir);
+      id = source.manifest.id;
+      sources.push({ id, dir, ...source });
     } catch (error) {
       problems.push({ id, dir, message: errorMessage(error) });
     }

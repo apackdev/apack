@@ -13,11 +13,10 @@ import { describePackSource, listPack, typedDoors, type DescribedPack } from '@a
 import { PACK_FILE } from '@apackdev/pack-format';
 import { PACK_WORK_DIR } from '@apackdev/host/build/pack-workdir';
 import { SOURCE_CONDITION } from '@apackdev/host/build/source-resolution';
-import { PACK_LAYOUT } from '@apackdev/host/packs';
+import { PACK_LAYOUT, settingsDefinitionProblems } from '@apackdev/host/packs';
 import type { Pack } from '@apackdev/sdk/define';
 import { _withDefinitionFiles, PackDefinitionError } from '@apackdev/sdk/framework';
 import { errorMessage } from '@apackdev/sdk/utils/pure';
-import { whyRefused } from '../utils';
 import { bundlePackRuntime, type BundleOptions } from './be-bundler.ts';
 import { writeGenerated } from './generated-files.ts';
 
@@ -45,7 +44,7 @@ export async function bundleDefinedPack(root: string, outputDir: string, { relea
   }
   const read = await bundlePackRuntime(root, outputDir);
   const described = describePackSource(root, runBundle(root, path.join(outputDir, PACK_LAYOUT.runtimeEntry)));
-  const problems = whyRefused(described.manifest);
+  const problems = settingsDefinitionProblems(described.manifest);
   if (problems.length > 0) throw new PackDefinitionError(described.manifest.id, problems);
   return { ...described, read };
 }

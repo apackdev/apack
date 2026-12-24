@@ -43,7 +43,10 @@ export interface OwnSecrets {
   delete(name: string): void;
 }
 
-/** The user's API keys as metadata, beside nothing of any pack's: what the host holds before it binds a caller */
+/**
+ * The user's API keys, as metadata: list, select, rename and delete them. Adding a key or replacing its value happens only
+ * in Settings → Providers (the host's `secrets` procedures), so no key's value passes through packs or events.
+ */
 export interface UserSecrets {
   status(): SecretsStatus;
   /** Every stored key, without values */
@@ -55,19 +58,9 @@ export interface UserSecrets {
   delete(id: string): void;
 }
 
-/**
- * The user's API keys, as metadata: list, select, rename and delete them, and the calling pack's own secrets.
- * A key is added, or its value replaced, only in Settings → Providers, which asks `host/secrets` for it: no pack and no
- * event ever holds a key's value. The host implements it, bound to the pack calling it.
- */
-export interface SecretsService extends UserSecrets {
-  /** The calling pack's own secrets */
-  own: OwnSecrets;
-}
-
-/** Trusted host operations: the user's keys, and a pack's service bound to that pack */
+/** What the app implements: the user's keys, and what each pack keeps for itself, which only that pack's doors ask for */
 export interface SecretsAdmin extends UserSecrets {
-  forPack(packId: string): SecretsService;
+  forPack(packId: string): OwnSecrets;
 }
 
 /** The user's stored keys (without values) and how they're protected */

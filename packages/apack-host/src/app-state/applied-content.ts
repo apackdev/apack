@@ -21,15 +21,16 @@ const idOf = (packId: string) => `${APPLIED_CONTENT_ENTITY}-${packId}` as EARS.E
 export interface AppliedContent {
   /**
    * The compiled content this was applied from (`contentRevision`'s output). It is the apply's skip gate:
-   * equal to what the pack's directory holds now, and with nothing outstanding from a failed run, there is
-   * nothing an apply could do differently.
+   * equal to what the pack's directory holds now, there is nothing an apply could do differently.
    */
   revision: string;
+  /** Whether that apply failed, which it would again with the same content */
+  failed: boolean;
   /** One entry per item we have written, by content key */
   items: Record<string, AppliedItem>;
 }
 
-const FIELDS = ['revision', 'items'] as const satisfies readonly (keyof AppliedContent)[];
+const FIELDS = ['revision', 'failed', 'items'] as const satisfies readonly (keyof AppliedContent)[];
 
 /**
  * As in `AppState`: a field the interface has and this list lacks is written and then always reads as its
@@ -60,10 +61,10 @@ export type OfferResolution =
   | { choice: 'deleted' };
 
 export const appliedContent = {
-  /** A pack's applied content; nothing recorded reads as no revision and no items */
+  /** A pack's applied content; nothing recorded reads as no revision and no items, and nothing that failed */
   get: (packId: string): AppliedContent => {
     const row = stored(packId) ?? {};
-    return { revision: row.revision ?? '', items: row.items ?? {} };
+    return { revision: row.revision ?? '', failed: row.failed ?? false, items: row.items ?? {} };
   },
 
   /** Every pack's items, by pack id: what the user has been offered of each and what they kept */
@@ -92,6 +93,8 @@ export const appliedContent = {
     next: {
       /** Absent leaves the revision where it is, which an import does: it is not what the pack now declares */
       revision?: string;
+      /** Whether the apply of that revision failed. Absent leaves it as it is, as the revision */
+      failed?: boolean;
       wrote: ReadonlyMap<string, AppliedItem>;
       dropped?: Iterable<string>;
       /** The decisions this run left the user (`ApplyRecord.offers`), by content key */
@@ -118,7 +121,12 @@ export const appliedContent = {
       if (item) items[key] = { ...item, offer };
     }
     for (const key of next.dropped ?? []) delete items[key];
-    untypedUpsert(APPLIED_CONTENT_ENTITY, { id: idOf(packId), items, ...(next.revision !== undefined && { revision: next.revision }) });
+    untypedUpsert(APPLIED_CONTENT_ENTITY, {
+      id: idOf(packId),
+      items,
+      ...(next.revision !== undefined && { revision: next.revision }),
+      ...(next.failed !== undefined && { failed: next.failed }),
+    });
   },
 
   /**

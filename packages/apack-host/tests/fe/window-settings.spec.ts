@@ -3,8 +3,8 @@ import { afterEach, expect, it, vi } from 'vitest';
 import type { FeatureRef } from '@apackdev/sdk/ids';
 import type { SettingsRecovery, SettingsSnapshot } from '@apackdev/sdk/types';
 import { createWindowSettings, type AskSettings } from '../../src/fe/window-settings.ts';
-import { createContributionCatalog } from '../../src/packs/catalog.ts';
-import { appSettingsDefinition } from '../../src/features/settings/be/app-definition.ts';
+import { _appSettingsDefinition } from '@apackdev/sdk/framework';
+import { settingsCatalogOf } from '../../src/packs/catalog.ts';
 import type { SettingsView } from '../../src/features/settings/asks.ts';
 
 const app = { kind: 'app' } as const;
@@ -14,9 +14,9 @@ const snapshot = ({ runId = 'run-one', features = {} }: { runId?: string; featur
   runId,
   revision: 0,
   status: 'ready',
-  catalog: createContributionCatalog(appSettingsDefinition).settings(),
+  catalog: settingsCatalogOf([]),
   values: {
-    app: structuredClone(appSettingsDefinition.defaults) as unknown as SettingsSnapshot['values']['app'],
+    app: structuredClone(_appSettingsDefinition.defaults) as unknown as SettingsSnapshot['values']['app'],
     packs: {},
     features,
   },

@@ -5,11 +5,10 @@ import { defineComponent, h, shallowRef } from 'vue';
 import type { SettingsDefinition } from '@apackdev/sdk/framework';
 import type { SettingsSnapshot, SettingsTarget } from '@apackdev/sdk/types';
 import { byRole, fakePrompts, fakeSettings, mount, settle, startFeTestRuntime, unmountAll } from '@apackdev/sdk/testing/fe';
-import { createNativeFrontendTestRegistry } from '@apackdev/host/fe/testing';
 
 vi.mock('@/runtime/settings', () => ({ useWindowSettingsSnapshot: () => snapshot, settingsPort: { reset: () => settings.reset(target) } }));
 vi.mock('@/runtime/catalog', () => ({
-  windowCatalog: { declared: () => ({ native: [{ id: 'notes' }], packs: [] }), status: () => 'ready', subscribe: () => () => {} },
+  windowCatalog: { packs: () => [{ manifest: { id: 'notes' }, enabled: true }], status: () => 'ready', subscribe: () => () => {} },
 }));
 
 import { fePacks } from '@/runtime/packs';
@@ -17,6 +16,7 @@ import SettingsForm from '@/views/settings/SettingsForm.vue';
 
 const target: SettingsTarget = { kind: 'feature', featureRef: 'notes/notes' };
 const notes: SettingsDefinition = {
+  title: 'Notes',
   schema: {
     type: 'object',
     required: ['side', 'limit'],
@@ -29,6 +29,7 @@ const notes: SettingsDefinition = {
   defaults: { side: 'left', limit: 5 },
 };
 const app: SettingsDefinition = {
+  title: 'App',
   schema: {
     type: 'object',
     properties: { appearance: { type: 'string', enum: ['dark', 'light'] }, projects: { type: 'array', items: { type: 'string' } } },
@@ -36,10 +37,9 @@ const app: SettingsDefinition = {
   defaults: { appearance: 'dark', projects: [] },
 };
 const snapshot = shallowRef({
-  catalog: { revision: 0, app, packs: {}, features: { 'notes/notes': notes }, dependencies: {} },
+  catalog: { revision: 0, app, packs: {}, features: { 'notes/notes': notes } },
 } as unknown as SettingsSnapshot);
 
-const packs = createNativeFrontendTestRegistry([], fePacks);
 const ImportPart = defineComponent({ setup: () => () => h('button', 'Import notes…') });
 
 let settings: ReturnType<typeof fakeSettings>;
@@ -99,7 +99,7 @@ it('draws only the fields it is asked for', async () => {
 it('has the part a pack draws for as long as the pack is there', async () => {
   await mount(SettingsForm, { target });
   expect(words()).not.toContain('Import notes…');
-  packs.registerFixture({ id: 'notes', features: { notes: { settingsParts: { './import.vue': ImportPart } } } });
+  fePacks.registerPackFE({ id: 'notes', features: { notes: { settingsParts: { './import.vue': ImportPart } } } });
   await settle();
   expect(byRole('button', 'Import notes…')).toBeDefined();
   fePacks.unregisterPackFE('notes');

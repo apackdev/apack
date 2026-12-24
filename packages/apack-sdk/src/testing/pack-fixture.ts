@@ -2,120 +2,24 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
-/**
- * One feature, both halves, each naming an entry and a contract — which is what makes a rule about contracts
- * able to fire. Which module is a contract is what `apack.json` says, not what a file looks like, so a fixture
- * without a manifest is one several pack rules cannot speak about at all.
- *
- * **The feature id is deliberately not one `@app/default-setup` has**, so that `src/features/memos/` names a fixture's
- * invention alone, in a search and in a failure's message.
- */
-const DEFAULT_MANIFEST = {
-  id: 'demo-pack',
-  name: 'Demo',
-  version: '1.0.0',
-  features: {
-    memos: {
-      description: 'Manage fixture memos.',
-      surface: { label: 'Memos', state: 'src/features/memos/fe/state.ts', contract: 'src/features/memos/fe/contract.ts#Contract' },
-      system: { entry: 'src/features/memos/be/system.ts', contract: 'src/features/memos/be/contract.ts#Contract' },
-    },
-  },
-};
-
-/**
- * The entity type a fixture's content format writes, which the fixture declares itself (`data: FIXTURE_DATA`):
- * a spec about building content names its own type rather than borrowing one the SDK declares, so a change to the
- * SDK's entities never reaches it
- */
-export const FIXTURE_ENTITY = 'Row';
-
-/** The `data` a fixture writing content declares: its one entity type, with no shape */
-export const FIXTURE_DATA = { entities: { [FIXTURE_ENTITY]: {} } };
-
 export interface PackFixtureOptions {
   /** Where to write it. A fresh temp directory by default, which the caller owns and removes. */
   readonly at?: string;
-  /** Written over the base, keyed by path relative to the pack: the offending module a case is about. */
+  /** Written over the base, by path in the pack: what a case is about. */
   readonly files?: Record<string, string>;
-  /**
-   * Merged over the default manifest, one key deep — `{ id: 'other' }` keeps the feature the default
-   * declares, and `{ dependencies: {…} }` adds one without restating the rest.
-   *
-   * **Merge rather than replace, because that is what the call sites want.** Most manifests a case writes are the
-   * minimum plus one key, and one that restated the whole would differ from the others in ways no case is about.
-   */
-  readonly manifest?: Record<string, unknown>;
-  /**
-   * Symlinked as the pack's `node_modules`, which is what makes `@apackdev/*` resolve from inside the fixture —
-   * every spec that builds or bundles one needs it.
-   *
-   * A spec that only reads the tree passes nothing and gets no symlink.
-   */
+  /** Symlinked as the pack's `node_modules`, for a case that builds or bundles it. One that only reads its files has no need of any */
   readonly nodeModules?: string;
-  /**
-   * Written verbatim, for a case whose subject *is* the manifest: one the installer must reject, one missing
-   * a required key, one that is not an object.
-   *
-   * Separate from `manifest` rather than a mode on it, because a merge cannot express a *missing* key and a
-   * reader should not have to work out which of two meanings applies. Passing both is refused.
-   */
-  readonly rawManifest?: unknown;
 }
 
 /**
- * A pack on disk, complete by default: both subpath maps, a manifest declaring a feature's two halves, and the
- * files those paths name.
+ * The source of a pack on disk, complete: one feature with a page. The feature's id is one that no pack in this repo has, so
+ * that a path or a message naming it can only be about a fixture.
  *
- * **It is a helper, and the preamble is what it saves**: `mkdtemp`, a manifest, a `package.json` and a symlinked
- * `node_modules`. Complete *by default* is a convenience on top: a case that adds one offending file gets a tree
- * where every rule can speak, so it does not have to think about which parts of a pack a rule needs.
- *
- * **No pack can reach it.** It is `@apackdev/sdk/testing/pack-fixture`, an entry whose only branch is
- * `@apackdev/source`, a condition a pack's config may not declare (the pack rule `source-resolution`), and `testing/index.ts`,
- * which packs do import, doesn't re-export it. `./runtime/internals` is the same shape. What reads a pack
- * directory is private — the pack rules and the source parser are `@apackdev/cli`'s, the layout and specifier
- * readers `@apackdev/host`'s — and the default manifest is chosen to make this repo's pack rules fire. A pack
- * author tests their own pack, which is already a directory (`PACK_DIR`), or its code through
- * `setupPackTests`, which takes a registration rather than a tree.
- *
- * **It makes a pack's *source* tree and stops there.** Building one is `buildPack(dir)` and installing one is
- * the installer's own helper: composition, not options, because both already take a directory.
- * The *installed* shape (a manifest beside `integrity.json`, a snapshot and `dist/runtime`) is a different
- * build whose layout `@apackdev/host` owns (`PACK_LAYOUT`), and host's own tests build it in host, where the
- * layer rule keeps it.
+ * No pack can reach this: `@apackdev/sdk/testing/pack-fixture` is an entry whose only branch is `@apackdev/source`, a
+ * condition a pack's config may not declare (the pack rule `source-resolution`), and `testing/index.ts`, which packs do import,
+ * doesn't re-export it. A pack's author tests the pack they have.
  */
-export function packFixture({ at, files = {}, manifest, rawManifest, nodeModules }: PackFixtureOptions = {}): string {
-  if (manifest !== undefined && rawManifest !== undefined) {
-    throw new Error('packFixture: pass `manifest` to vary the default or `rawManifest` to write one verbatim, not both');
-  }
-  const written = rawManifest !== undefined ? rawManifest : { ...DEFAULT_MANIFEST, ...manifest };
-  const dir = at ?? fs.mkdtempSync(path.join(os.tmpdir(), 'apack-pack-fixture-'));
-  const base: Record<string, string> = {
-    'package.json': JSON.stringify({
-      name: 'demo-pack',
-      type: 'module',
-      imports: { '#generated/*': './src/__generated__/*', '#features/*': './src/features/*' },
-    }),
-    'apack.json': JSON.stringify(written),
-    'src/__generated__/events.ts': 'export const tell = 1;\n',
-    'src/sibling.ts': 'export const sibling = 1;\n',
-    'src/features/memos/fe/state.ts': 'export default {}; export type P = { id: string };\n',
-    'src/features/memos/be/system.ts': 'export const system = 1;\n',
-    'src/features/memos/fe/contract.ts': 'export type Contract = { state: {} };\n',
-    'src/features/memos/be/contract.ts': "export type Contract = { outgoing: { type: 'A' } };\n",
-  };
-  for (const [rel, body] of Object.entries({ ...base, ...files })) {
-    const file = path.join(dir, rel);
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, body);
-  }
-  if (nodeModules !== undefined) fs.symlinkSync(nodeModules, path.join(dir, 'node_modules'), 'dir');
-  return dir;
-}
-
-/** A pack written as `pack.ts` on disk, complete: one feature with a page. `files` are written over it */
-export function definedPackFixture({ at, files = {}, nodeModules }: Pick<PackFixtureOptions, 'at' | 'files' | 'nodeModules'> = {}): string {
+export function packFixture({ at, files = {}, nodeModules }: PackFixtureOptions = {}): string {
   const dir = at ?? fs.mkdtempSync(path.join(os.tmpdir(), 'apack-pack-fixture-'));
   const base: Record<string, string> = {
     'package.json': JSON.stringify({

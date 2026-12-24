@@ -7,7 +7,6 @@ import type { ContractAsks, IncomingOnlyEventsOf, NormalizeAsks } from '../event
 import type { CommandAsk, CommandScope } from '../framework/commands.ts';
 import type { HostLifecycleEvents } from '../framework/define-system.ts';
 import type { ProjectionDefinitions } from '../framework/projections.ts';
-import type { ReferenceSvgElement } from '../framework/reference-declaration.ts';
 import type { Entity, Relation } from './entity.ts';
 import type { Field, Held, Simplify } from './fields.ts';
 import type { IconName } from './icon.ts';
@@ -87,6 +86,11 @@ export interface MachineSurface<Opens extends string = string, Entry extends str
 type AnySurface<Opens extends string, Entry extends string> =
   | (PageSurface<Opens, Entry> & { [Part in Exclude<keyof MachineSurface, keyof PageSurface>]?: never })
   | (MachineSurface<Opens, Entry> & { page?: never });
+
+/** One shape of an icon, as the text editor draws it into a document: the tag of an SVG element and its attributes */
+export type ReferenceSvgElement =
+  | readonly ['path', { readonly d: string }]
+  | readonly ['rect' | 'circle', Readonly<Record<string, string>>];
 
 /** What the text editor's `@` menu offers of this feature, and how a link to one is drawn */
 export interface References {

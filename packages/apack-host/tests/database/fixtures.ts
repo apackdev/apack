@@ -1,6 +1,7 @@
-// Data dirs for the database specs: a built-in pack published as the app publishes it, external packs installed,
-// and a database written through the composition the app uses
-import { writeInstalledPackFixture } from '../packs/runtime/build-fixture.ts';
+// Data dirs for the database specs: packs installed in them, and a database written through the composition the app uses
+import { testPack } from '@apackdev/host/testing';
+import { entity, optional, relation, text } from '@apackdev/sdk/define';
+import { writeBuild } from '../../src/testing/builds.ts';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -9,6 +10,7 @@ import { _appDataPaths } from '@apackdev/sdk/utils';
 import { openDatabaseStore } from '../../src/database/open.ts';
 import { readInstalledSchema, type DatabaseSchema } from '../../src/database/schema.ts';
 import { _appDirOf } from '@apackdev/sdk/env';
+import type { PackManifest } from '@apackdev/sdk/framework';
 
 export const tempDirs: string[] = [];
 
@@ -28,38 +30,43 @@ function writeJSON(file: string, value: unknown): void {
   fs.writeFileSync(file, JSON.stringify(value));
 }
 
+/** Rows with a title and nothing else that they have to have */
+const titled = entity({ title: optional(text()) });
+
+/** What a pack says of itself that stores these entities */
+export const packStoring = (id: string, ...entities: string[]) =>
+  testPack({ id, features: { stored: { entities: Object.fromEntries(entities.map((name) => [name, titled])) } } }).manifest;
+
+/** Installs a pack in `userDataDir`: its folder there */
+export function installed(userDataDir: string, manifest: PackManifest): string {
+  const dir = path.join(context(userDataDir).packsDir, manifest.id);
+  writeBuild(dir, manifest);
+  return dir;
+}
+
 /**
- * A data dir with packs installed: `core`, which the app ships (Note, Trace, `mentions`, `pinned`), and any others
- * given. Every pack is installed, so they are all written the same way: one manifest per pack under
- * `packs/<id>/`, which is the data dir's one account of itself.
+ * A data dir with packs installed: `core` (Note, Trace, `cites`, `starred`), and any others given. One that says whether it is
+ * `enabled` has a record that says so.
  */
-export function dataDirWithPacks({
-  external = [] as Array<{ id: string; entities: Record<string, string>; enabled?: boolean }>,
-} = {}): string {
+export function dataDirWithPacks(others: ReadonlyArray<{ id: string; entities: string[]; enabled?: boolean }> = []): string {
   const dir = tempDir('host-database-');
-  writeInstalledPackFixture(path.join(_appDirOf(dir), 'packs', 'core'), {
-    id: 'core',
-    name: 'Core',
-    version: '1.0.0',
-    data: { entities: { Note: {}, Trace: {} }, relations: { mentions: {} }, roles: ['pinned'] },
-  });
-  for (const pack of external) {
-    writeInstalledPackFixture(path.join(_appDirOf(dir), 'packs', pack.id), {
-      id: pack.id,
-      name: pack.id,
-      version: '1.0.0',
-      data: { entities: Object.fromEntries(Object.keys(pack.entities).map((name) => [name, {}])) },
-    });
-  }
-  const listed = external.filter((pack) => pack.enabled !== undefined);
-  if (listed.length > 0) {
-    writeJSON(path.join(_appDirOf(dir), 'installed-packs.json'), {
-      packs: listed.map((pack) => ({
-        id: pack.id,
-        name: pack.id,
+  const core = {
+    entities: { Note: titled, Trace: titled },
+    relations: { cites: relation() },
+    roles: ['starred'],
+  };
+  installed(dir, testPack({ id: 'core', features: { notes: core } }).manifest);
+  for (const { id, entities } of others) installed(dir, packStoring(id, ...entities));
+  const recorded = others.filter((pack) => pack.enabled !== undefined);
+  if (recorded.length > 0) {
+    const { packsDir, installedPacksFile } = context(dir);
+    writeJSON(installedPacksFile, {
+      packs: recorded.map(({ id, enabled }) => ({
+        id,
+        name: id,
         version: '1.0.0',
-        dir: path.join(_appDirOf(dir), 'packs', pack.id),
-        enabled: pack.enabled,
+        dir: path.join(packsDir, id),
+        enabled,
         installedAt: '',
       })),
     });

@@ -120,7 +120,7 @@ export const packSurfaceHandlers = ({
         // Outside onboarding nothing takes it
         if (!mayWelcome({ ...data, ...patch })) raise({ type: 'ONBOARDING_COMPLETE' });
         // Where no pack brought a surface the window opened with Settings, whose page of the packs says why none runs
-        const isBare = packs.getRegisteredSurfaces().every(({ id }) => isHostSurface(id));
+        const isBare = packs.surfaces().every(({ id }) => isHostSurface(id));
         if (!data.packFrontendsLoaded && isBare && data.activeSurfaceId === HOST.settings) {
           tell(
             { peer: 'shellDeliver' },

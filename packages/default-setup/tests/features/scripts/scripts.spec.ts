@@ -2,8 +2,8 @@
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
-import { paramsSchema, text } from '@apackdev/sdk/define';
-import type { ScriptManifest } from '@apackdev/sdk/framework';
+import { defineAction, definePack, paramsSchema, text } from '@apackdev/sdk/define';
+import { describePack } from '@apackdev/sdk/framework';
 import { mockInference, registerPack, startApp, unregisterPack } from '@apackdev/testing/harness';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ask } from '#generated/events.ts';
@@ -13,14 +13,22 @@ import * as services from '#features/scripts/services.ts';
 import { all, byId } from '#features/scripts/views.ts';
 import { answered } from '../../_support/asks.ts';
 
-const say: ScriptManifest = {
-  id: 'say',
-  kind: 'action',
-  label: 'Say it',
-  category: 'Reach me',
-  params: paramsSchema({ words: text() }),
-  code: "return 'Said ' + params.words;",
-};
+const pack = definePack({
+  id: 'my-pack',
+  name: 'My pack',
+  features: {},
+  scripts: [
+    defineAction({
+      id: 'say',
+      label: 'Say it',
+      category: 'Reach me',
+      params: { words: text() },
+      run: ({ params }) => `Said ${params.words}`,
+    }),
+  ],
+});
+/** What the app has of the script, its code as text */
+const say = describePack(pack, { version: '1.0.0' }).scripts![0]!;
 const SAY = 'my-pack/say';
 
 /** All but what a pack ships as it is */
@@ -28,7 +36,7 @@ const mine = () => all().filter(({ id, origin }) => id !== SAY && origin !== 'sh
 const at = (id: string): ScriptItem => byId({ id })!;
 
 beforeEach(async () => {
-  registerPack({ id: 'my-pack', scripts: [say] });
+  registerPack(pack);
   await startApp({ systems: [] });
 });
 afterEach(() => unregisterPack('my-pack'));

@@ -26,11 +26,11 @@ It runs in this order:
 
 1. `installGlobalErrorHandling()` (`src/boot/errors.ts`): the Monaco error filter, then this window's `window.error` / `unhandledrejection` reporters (`electronAPI.rendererLog.write`, `fatal: true`). One call, because the filter only works when it is registered first. Reads `?popout=surface&surfaceId=…` (set by main's `surface:popout`): a popout closes on Cmd/Ctrl+W, once everything in it has had the key and left it (`closeOnItsKey()`, `src/boot/close-key.ts`), so a surface with something of its own to close calls `preventDefault()` on it.
 2. Sets `window.appVersion` (`__APP_VERSION__`, the root `package.json` version) and runs `runWindowStorageMigrations(localStorage, __APP_VERSION__)` (`@apackdev/host/fe`), which moves what this window keeps in its storage forward before the shell reads those keys. The migrations are the host's (`src/fe/window-storage/`); the window only says where its storage is and which version it is.
-3. The host's own frontend: `fePacks.registerPackFE({ kind: 'native', declaration: hostDeclaration }, hostFrontend)`, native rather than an installed pack's, so it can't be unregistered. **No pack's frontend is registered here** — every one, the app's own included, is loaded by the shell once the bus says which packs are running. `fePacks` (`src/runtime/packs.ts`) is this window's registered pack frontends, `createFePackRegistry()` from `@apackdev/host/fe`: the pack loader registers each pack's in it, `App.vue` reads the `welcome` app extension from it, and the SDK's frontend registries (steps, designations, text editor extensions, DSL types) read it once bound.
+3. The app's own frontend: `fePacks.registerPackFE(hostFrontend)`. **No pack's frontend is registered here** — every one, the app's own included, is loaded by the shell once the bus says which packs are running. `fePacks` (`src/runtime/packs.ts`) is this window's registered pack frontends, `createFePackRegistry()` from `@apackdev/host/fe`: the pack loader registers each pack's in it, `App.vue` reads the `welcome` app extension from it, and the SDK's lookups of what the packs add to an editor read it once bound.
 4. Binds the SDK's frontend port, `bindRendererHost(() => …system)` (`src/runtime/index.ts`, over `bindFeHost`), before the shell exists, since creating the shell builds its surfaces' state. The shell's `@apackdev/state` system is handed over as a function, which throws until step 5 has run:
    - `stateSystem` is that system, which `@apackdev/sdk/fe`'s lookups and navigation (`untypedOpenSurface` and its neighbours) read;
    - `settings` is `settingsPort` (`src/runtime/settings.ts`), behind `@apackdev/sdk/fe`'s settings composables: this window's one copy of the settings (`createWindowSettings`, `@apackdev/host/fe`), which follows `host/settings` from before the shell exists, and which the Settings view reads and edits as any other subscriber does;
-   - `catalog` is `src/runtime/catalog.ts`, which follows `host/packs`: what the installed packs declare and which of them run. `packs` is `fePacks`;
+   - `catalog` is `src/runtime/catalog.ts`, which follows `host/packs`: what the installed packs say of themselves and which of them run. `packs` is `fePacks`;
    - `clock` and `onDispose` are the window's one clock (`src/runtime/clock.ts`), closed when the page goes;
    - `terminalViews` opens a connection to the terminal broker through the preload;
    - `prompts` is `windowPrompts` (`src/runtime/prompts.ts`), what surfaces and the window tell the person and ask them (`notify`, `confirm`, `ask` of `@apackdev/sdk/fe`): the notices shown and the questions waiting, one at a time, which `views/prompts/ShellPrompts.vue` draws. A question still open when the page goes is answered as if the person had backed out;
@@ -49,7 +49,7 @@ It runs in this order:
 ## Vite (`vite.config.ts`)
 
 - **`devPackFrontendsPlugin(command === 'serve')`**, over `discoverDevPackFrontends` (`@apackdev/host/build/discover`):
-  - `virtual:dev-pack-frontends` exports `{ [packId]: () => import('<abs path to pack-entry-fe.ts>') }` for each local pack whose codegen wrote that file — the packs under `packages/`, plus any directory `APACK_DEV_PACK_DIRS` names. **Serving a pack's frontend from source is the whole of what the dev server adds, and the only reason a `.vue` edit patches the component**: the pack's modules are in this graph, so Vite has an accepting importer to stop the update at. The map is empty for `vite build`, where each pack's frontend is fetched over `pack://` from the bundle its own `apack pack build` wrote. It grants no manifest shipping privilege — a pack is in it because its source is on this disk.
+  - `virtual:dev-pack-frontends` exports `{ [packId]: () => import('<abs path to its src/__generated__/frontend.ts>') }` for each local pack that a build wrote that file for — the packs under `packages/`, plus any directory `APACK_DEV_PACK_DIRS` names. **Serving a pack's frontend from source is the whole of what the dev server adds, and the only reason a `.vue` edit patches the component**: the pack's modules are in this graph, so Vite has an accepting importer to stop the update at. The map is empty for `vite build`, where each pack's frontend is fetched over `pack://` from the bundle its own `apack pack build` wrote.
   - `@/…` resolves into `renderer/src/`, whoever imports it — the renderer's own alias and nothing else's (`tsconfig.app.json` maps it the same way). A pack names its own modules with `#` subpath imports, which Node, Vite and esbuild resolve from the pack's own `package.json` without this hook, so the alias is not per-importer and no other bundler config implements it; the pack rule `pack-own-aliases` refuses a `@/` in pack code, which would resolve for `tsc` and for nothing else.
 - **`hostSharedModulesPlugin`** is how a pack gets *this app's* Vue, `@apackdev/state` and SDK instance (with the
   frontend host it binds): **by resolution**, not through a global. `sharedFeModules()`
@@ -107,7 +107,7 @@ The shell's state machine is the host's: `createShell` in `@apackdev/host/fe` (`
 | Option | The renderer's |
 |---|---|
 | `packs` | `fePacks` (`src/runtime/packs.ts`): the surfaces the shell starts with, and its default |
-| `catalog` | `windowCatalog` (`src/runtime/catalog.ts`): what the installed packs declare, and which run |
+| `catalog` | `windowCatalog` (`src/runtime/catalog.ts`): what the installed packs say of themselves, and which run |
 | `settings` | `windowSettings` (`src/runtime/settings.ts`): the settings as they apply |
 | `client` | `feClient` (`src/transport/client.ts`): what is told, asked and followed, `packClientReady`, and the connection's description for the error page (Electron's `apiStatus`) |
 | `packFrontends` | `createPackFrontends(packFrontendIO, fePacks)` (`@apackdev/host/fe`), over this window's `import()` and stylesheets (`src/adapters/pack-frontends.ts`) |
@@ -122,10 +122,10 @@ It re-exports nothing: `WebApp.vue` takes `neighbourOf` from `@apackdev/host/fe`
 ## External pack frontends
 
 The shell owns loading (see the host doc), and the rules are the host's too (`@apackdev/host/fe`, `packages/apack-host/src/features/packs/fe/frontends.ts`):
-a pack's file URLs, what counts as a registration, and what unloading undoes. This window supplies the two things only
+a pack's file URLs, what its entry has to export, and what unloading undoes. This window supplies the two things only
 a browser can do, as `PackFrontendIO` (`src/adapters/pack-frontends.ts`):
 
-- `importModule(url)` is the dynamic `import()` of `pack://<id>/<feEntry>`.
+- `importModule(url)` is the dynamic `import()` of a file of the build the window was told of.
 - `styles.prepare(packId, href)` fetches a pack's stylesheet without applying it and answers a lease: `ready` says it
   has loaded, `commit()` applies it, `dispose()` takes it out. `styles.remove(packId)` disposes all of a pack's.
 - `devFrontends` is `virtual:dev-pack-frontends`, the packs this window serves from source.
@@ -133,8 +133,8 @@ a browser can do, as `PackFrontendIO` (`src/adapters/pack-frontends.ts`):
 A pack that no longer runs is gone from what `windowCatalog` follows, and the shell unloads its frontend and drops its
 surfaces: it loads them, so it takes them out.
 
-`src/views/host-frontend.ts` is the app's own frontend, `hostFrontend`: the surfaces and the editor's reference pill that
-the pack `host` registers.
+`src/views/host-frontend.ts` is the app's own frontend, `hostFrontend`: the modules of the surfaces and of the editor's reference
+pill, by the names that the manifest of the pack `host` has, put together by `frontendRegistrationOf` as any pack's are.
 
 ## Settings view (`src/views/settings/`)
 

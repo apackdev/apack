@@ -12,7 +12,6 @@ const FORBIDDEN_SDK_DEPS = [
   'mdast-util-from-markdown',
   'mdast-util-to-markdown',
   '@types/mdast',
-  'json-schema-to-typescript',
   'esbuild',
   'typescript',
 ] as const;

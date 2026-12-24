@@ -4,7 +4,7 @@ The typed EARS helpers are the main way pack authors touch data, so their types 
 
 ## Files covered
 
-The engine's types are `@elmdb/ears`' (elmdb's [`packages/ears`](https://github.com/spankyed/elmdb/tree/legacy/packages/ears), changed there and reaching apack when `npm run deps:pin -- elmdb` moves its release); the SDK keeps the names and shapes it adds, and codegen the pack's.
+The engine's types are `@elmdb/ears`' (elmdb's [`packages/ears`](https://github.com/spankyed/elmdb/tree/legacy/packages/ears), changed there and reaching apack when `npm run deps:pin -- elmdb` moves its release); the SDK works a pack's names and shapes out of its field builders, and adds none of its own.
 
 - `@elmdb/ears`' entity types: the core `EARS` namespace (`EARS.EntityId`), `BaseEntity`, `ShapeOf`, `EntityNameArg`
 - `@elmdb/ears`' builders: `QueryBuilder`, `WriteBuilder`, `FieldValue`, `FieldValues`
@@ -18,20 +18,19 @@ The engine's types are `@elmdb/ears`' (elmdb's [`packages/ears`](https://github.
 
 **No `any`.**
 - Nothing pack-facing exposes `any`. No source here may write one (eslint's `no-explicit-any`), so check that a signature you add doesn't infer one either.
-- An entity type without a declared shape reads as `BaseEntity & Record<string, unknown>`, so its values need narrowing.
+- An entity type that a schema has no shape for reads as `BaseEntity & Record<string, unknown>`, so its values need narrowing. Every type of a pack has one: its fields.
 
 **Shapes.**
 - `ShapeOf` is deliberately non-distributive (see its comment).
-- `PackShapes['Node']` is the pack's step node union: its own and its dependencies' `XNode extends NodeBase` types. It's `NodeBase` when no step defines one.
+- A row's shape and a new row's are two, `shapes` and `created`: a field with a default is always there in the one and may be left out of the other.
 
 **One schema parameter.**
 - A builder is typed by an entity type and a schema: `QueryBuilder<E, D>`, `WriteBuilder<E, D>`, and `TypedEars<D>`
   from `defineEars<D>()`. `D extends EarsSchema` carries the four facts by name — `shapes`, `names`, `relKinds`,
   `roles` — so a hover or an error reads `QueryBuilder<"Thread", PackSchema>` rather than spelling out four types.
-- A pack's `#generated/ears` declares its own `PackSchema` as an interface (an interface keeps its name in
-  messages, where an alias would be expanded), and the SDK's `SdkSchema` types its own entities. `UntypedSchema`
-  (`shapes: {}`, every name a `string`) is the default, and what the untyped operations use; a one-off schema in a
-  spec is `UntypedSchema & { shapes: …; names: … }`.
+- A pack's `#generated/ears` declares its own `PackSchema` as an interface over `SchemaOf` (an interface keeps its name in
+  messages, where an alias would be expanded). `UntypedSchema` (`shapes: {}`, every name a `string`) is the default, and what
+  the untyped operations use; a one-off schema in a spec is `UntypedSchema & { shapes: …; names: … }`.
 - A field position reads the schema by indexed access (`D['shapes']`), never through a conditional or mapped type
   (Incidents).
 
@@ -43,7 +42,7 @@ The engine's types are `@elmdb/ears`' (elmdb's [`packages/ears`](https://github.
 - A query whose fields vary by member, or are only known at runtime, uses `untypedQuery` from `@apackdev/sdk/ears` on purpose. (It's the same untyped `query` an engine has, `createEarsEngine(...).query`.)
 
 **Entity names.**
-- A literal entity name must be one the pack, its dependencies or the SDK declares (`EntityName`). A name typed `string` passes unchecked (`EntityNameArg`).
+- A literal entity name must be one the pack has (`EntityName`), which the host's own, `AppState` and `Settings`, are not. A name typed `string` passes unchecked (`EntityNameArg`).
 - A generic helper constrains its name to `EntityName`, or opts out with `as string`.
 - A name and an id go to different functions: `query(type)`/`create(type)`/`upsert(type, { id })` take a name,
   `query.ids(id)`/`write(id)` an id. An id passed where a name is meant is a compile error (it is no declared
@@ -53,29 +52,23 @@ The engine's types are `@elmdb/ears`' (elmdb's [`packages/ears`](https://github.
 - Overload order in the `Typed*` signatures is part of the contract wherever a function still has more than one.
 
 **Relation kinds.**
-- The generated `EARS.RelKind` is closed: `(typeof RELATION_KINDS)[number]`, the pack's kinds, its dependencies'
-  and the SDK's, with no open `string` member and no `Custom`. The schema's `relKinds` (`PackSchema`, below) carries it to
-  `QueryBuilder` and `WriteBuilder`, so `link`, `unlink`, `out`, `in`, `outEdges`, `inEdges`, `linkedTo`
+- The schema's `relKinds` is closed: the names of the pack's `relation(…)`s, with no open `string` member. `QueryBuilder`
+  and `WriteBuilder` read it, so `link`, `unlink`, `out`, `in`, `outEdges`, `inEdges`, `linkedTo`
   and `linkedFrom` take only those kinds, complete them, and list them in a typo's error.
-- `link`'s `weight` is a weighted kind's: the generated `EARS.WeightedKind` is `(typeof WEIGHTED_KINDS)[number]`, the
-  kinds the pack and its dependencies declare `weighted` (a dependency's from its snapshot's `weightedKinds`
-  provenance), `never` when none is, and the schema's `weightedKinds` carries it to `WriteBuilder.link`, whose options
+- `link`'s `weight` is a weighted kind's: the schema's `weightedKinds` has the pack's `relation({ weighted: true })`s, and is
+  `never` when there is none. `WriteBuilder.link`'s options
   are `WeightedLinkOptions` for such a kind and `LinkOptions` for any other. The test is `[K] extends
   [D['weightedKinds']]`, not distributed over `K`: a kind typed as a union of weighted and other kinds takes no
   weight, and one cast to `never` still takes options. `UntypedSchema`'s `weightedKinds` is `string`, so the untyped
   twins take a weight on any kind and the engine refuses one on a kind not declared weighted (`VALUE_INVALID`).
-- `ranked` takes a rank index: the generated `EARS.RankIndex` is `(typeof RANK_INDEXES)[number]`, those the pack and its
-  dependencies declare in `data.ranks` (a dependency's from its snapshot's `rankIndexes` provenance), `never` when none
-  is, and the schema's `rankIndexes` carries it to `QueryBuilder.ranked`. `UntypedSchema`'s `rankIndexes` is `string`,
-  and the engine refuses an undeclared index (`UNKNOWN_INDEX`).
-- A kind that arrives as data is narrowed with the generated `EARS.isRelKind`; the untyped twins and an engine's
-  own operations take any string (`UntypedSchema`'s `relKinds` is `string`), and the engine refuses an undeclared one at runtime.
+- `ranked` takes a rank index: the schema's `rankIndexes` has the names of the pack's `ranks`, and is `never` when there is none.
+  `UntypedSchema`'s is `string`, and the engine refuses an undeclared index (`UNKNOWN_INDEX`).
+- A kind that arrives as data goes to the untyped twins, which take any string (`UntypedSchema`'s `relKinds` is `string`), and the
+  engine refuses an undeclared one.
 
 **Roles.**
-- The same as relation kinds: the generated `EARS.RoleKind` is `(typeof ROLES)[number]`, closed over the pack's
-  roles (`data.roles`), its dependencies' and the SDK's, with no `Custom`. The schema's `roles`
-  carries it to `grant`, `revoke`, `grantExclusive` and `withRole`; `EARS.isRole` narrows a role that arrives as data,
-  and the engine refuses an undeclared role at runtime.
+- The same as relation kinds: the schema's `roles` is closed over the pack's `roles`, and is what `grant`, `revoke`,
+  `grantExclusive` and `withRole` take. The engine refuses an undeclared role.
 
 **Ids.**
 - Typed queries return ids tagged with their entity type (`ids()`, `first()`, `pick`'s `id`, a row's `id`).
@@ -95,21 +88,16 @@ The engine's types are `@elmdb/ears`' (elmdb's [`packages/ears`](https://github.
   typed as the shape's own `ShortCode<prefix>`, so another type's code fails to compile, with no such key for a shape
   that has none. The row argument
   is required exactly when the shape requires a field, so an incomplete row doesn't compile; `upsert(type, { id, ...row })`
-  is held to the same row, its id always given. `shortCode` is one of the engine's own attributes, never a field of
-  the row: `create` numbers it from the prefix the type's manifest entry declares (`shortCode`). A pack's shape
-  declares no `shortCode` — codegen refuses one — and the generated `PackShapes` intersects a numbered entity's shape
-  with `{ shortCode: ShortCode<prefix> }`, so the prefix is written once. `ShortCodeOf<E>` (`#generated/ears`) reads
-  the field back for a pack's own types, covering its entities, its dependencies' and the SDK's (whose hand-written
-  shapes take their prefixes from `SDK_SHORT_CODES`); it is `never` for an entity that isn't numbered or has no shape.
-  The engine holds every write to the same rules at runtime: codegen reads each pack shape's required fields with the
-  TypeScript checker (`rowRulesOf`) and each type's prefix from the manifest into its registration
-  (`PackEARS.rowRules`), the SDK lists its own (`SDK_ROW_RULES`, its prefixes from `SDK_SHORT_CODES`, compiler-checked
-  against its shapes), and `create` numbers a short code, refuses a row without a required field and `delete` one of
-  them (`REQUIRED_FIELD`) — the untyped twins, content writers and the console included. Codegen reads each field's
-  type off the shape too (`RowRules.fields`: `string`, `number`, `boolean`, a union of string literals as `enum`, a tagged
-  id as `ref`, a list of one of these, `| null` as `nullable`, anything else `any`), and the database refuses a value
-  of another type from every writer (`FIELD_TYPE`); a field the shape doesn't declare is still taken. A pack that
-  doesn't check nulls holds every field nullable, its `| null` being erased.
+  is held to the same row, its id always given. A field with a default may be left out of it, and the row that is written has it.
+- `shortCode` is one of the engine's own attributes, never a field of the row: `create` numbers it from the prefix that the entity
+  says (`entity(fields, { shortCode: 'THR' })`), and the row's shape has it as `` `THR-${number}` ``, so the prefix is written once.
+- **The engine holds every write to the same rules at runtime**, from the same field builders: `entity.ts` works out of the fields
+  which are required, what type each holds (`RowRules.fields`), which are indexed, searched or embedded, and the defaults, and the
+  manifest carries them (`features.<id>.entities`). `create` numbers a short code, refuses a row without a required field and
+  `delete` one of them (`REQUIRED_FIELD`), and the database refuses a value of another type (`FIELD_TYPE`) from every writer, the
+  untyped twins, content writers and the console included. A field that isn't declared is still taken.
+- `update(id, changes)` changes the fields it is given and no other. `null` clears one that may be absent (`Changes`), and is refused
+  for any other whose type doesn't have it.
 - `delete` takes only an optional field (`OptionalField`): removing a required one would leave a row its shape
   misdescribes, so a required field is replaced with `set`. `removeAt` and `removeValue` edit a list and remove
   no field, so they take any writable one.
@@ -119,9 +107,11 @@ The engine's types are `@elmdb/ears`' (elmdb's [`packages/ears`](https://github.
   says so with `untypedWrite`/`untypedCreate`/`untypedUpsert` (`@apackdev/sdk/ears`), or declares the field.
 
 **Which `EARS` to import.**
-- Pack code imports `EARS` from its `#generated/ears` by default.
-- The SDK's `EARS` (`@apackdev/sdk`) is fine for `EntityId`, the SDK-owned constants and the shared EARS types (`AttrKind`, `RoleKind`…). That covers build facets and SDK-level code. Its `EntityId` is the same type the generated one aliases, and a pack's name (`EARS.Entity.Note`) doesn't exist on it, so a wrong import fails to compile.
-- The one hazard is the SDK's `EARS.Entity` as a type. It's open (any string), so a value annotated with it passes the entity-name check unchecked, reads with the generic shape, and compiles with a typo. Use it only when an open name is intended, as in default-setup's create step (`entityTypeTarget`, any entity type a flow names); otherwise annotate with the generated `EARS.Entity` or `EntityName`, which are closed.
+- There is one, the SDK's (`@apackdev/sdk` or `@apackdev/sdk/ears`), for its types: `EARS.EntityId<'Thread'>`, `EARS.AttrKind`. An id of one
+  of a pack's own entities is `IdOf<'Thread'>` (`@apackdev/sdk/define`), the same type.
+- A pack writes the names of its entities, kinds and roles as literals, which the door checks and completes. A name typed `string` isn't
+  checked (`EARS.Entity` is one), so annotate what holds one with `EntityName` (`#generated/ears`), which is closed. Leave it open only where any
+  type is meant, as in a step that creates whatever entity a flow names.
 
 **Defaults.**
 - `QueryBuilder<E = string, D = UntypedSchema>` and `WriteBuilder<E = string, D = UntypedSchema>` keep the untyped operations (`untypedQuery`, `untypedWrite`, … from `@apackdev/sdk/ears`, and an engine's own) unchecked.
@@ -141,7 +131,7 @@ The engine's types are `@elmdb/ears`' (elmdb's [`packages/ears`](https://github.
    - `@apackdev/sdk`: `tests/generated/doors.spec.ts`, over the doors of a small pack, as a build writes them
 3. **Mutation-check every rule you touch.** Break it on purpose and confirm a test fails.
 4. **Check editor completions and error messages.** `packages/apack-pack-build/tests/pack/completions.spec.ts` asks the TypeScript language service what it offers at the positions below, over that same small pack's doors. Extend it when you add a field or name parameter, and still look at anything it doesn't cover.
-   - Field positions should list the entity's fields: `query(EARS.Entity.X).pick(['|'])`, `.where('|')`, `.orderBy('|')` and `getAttr(id, '|')`.
+   - Field positions should list the entity's fields: `query('X').pick(['|'])`, `.where('|')`, `.orderBy('|')` and `getAttr(id, '|')`.
    - Entity-name positions should list entity names: `query('|')`, `newId('|')`, `.out(kind, '|')`, `.ofType('|')`.
    - Relation-kind positions should list the pack's kinds: `.out('|')`, `.link('|', id)`, `.linkedTo('|', id)`.
    - A link's options should offer `weight` for a weighted kind and not for another: `.link(kind, id, { | })`.
