@@ -11,18 +11,6 @@ import type { TerminalStatus } from '#features/terminal/be/types.ts';
 import { mount, unmountAll } from '../../../../../_support/page.ts';
 import { startCode, type CodeSurface } from '../../_support/code-surface.ts';
 
-vi.mock('#features/code/fe/utils/terminal-pool.ts', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('#features/code/fe/utils/terminal-pool.ts')>()),
-  terminalPool: {
-    dispose: vi.fn(),
-    describe: vi.fn(),
-    syncProcesses: vi.fn(),
-    disposeAll: vi.fn(),
-    setCopyOnSelect: vi.fn(),
-    setViewSettings: vi.fn(),
-  },
-}));
-
 /** A record as the backend tells one, working as `codex` and confirmed, but for what a case says of it */
 const record = (over: Partial<TerminalStatus> = {}): TerminalStatus => ({
   id: '',

@@ -11,10 +11,6 @@ import { openPopover } from '../../../../_support/popover.ts';
 import { startCode, type CodeSurface } from '../_support/code-surface.ts';
 
 vi.mock('monaco-editor', async () => (await import('../../../../_support/monaco.ts')).monaco);
-vi.mock('#features/code/fe/utils/terminal-pool.ts', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('#features/code/fe/utils/terminal-pool.ts')>()),
-  terminalPool: { dispose: vi.fn(), syncProcesses: vi.fn(), disposeAll: vi.fn(), setCopyOnSelect: vi.fn(), setViewSettings: vi.fn() },
-}));
 
 const FOLDER = '/work';
 const NOTES = '/work/notes.md';

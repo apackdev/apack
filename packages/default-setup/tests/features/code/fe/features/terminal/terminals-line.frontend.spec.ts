@@ -1,5 +1,5 @@
 // The line over the terminals, under every panel of Code: what it makes, runs and closes, over the real states of Code.
-import { expect, it, vi } from 'vitest';
+import { expect, it, onTestFinished, vi } from 'vitest';
 import { settle } from '@apackdev/sdk/testing/fe';
 import TerminalsLine from '#features/code/fe/features/terminal/TerminalsLine.vue';
 import type { PanelType } from '#features/code/fe/inbox.ts';
@@ -10,20 +10,6 @@ import { aTerminal, type CodeSurface } from '../../_support/code-surface.ts';
 import { offered, pressButton, writeIn } from '../../_support/on-screen.ts';
 import { showPanel, type PanelGiven } from '../../_support/panel.ts';
 
-vi.mock('#features/code/fe/utils/terminal-pool.ts', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('#features/code/fe/utils/terminal-pool.ts')>()),
-  terminalPool: {
-    focus: vi.fn(),
-    noteExit: vi.fn(),
-    describe: vi.fn(),
-    dispose: vi.fn(),
-    disposeAll: vi.fn(),
-    syncProcesses: vi.fn(),
-    setCopyOnSelect: vi.fn(),
-    setViewSettings: vi.fn(),
-  },
-}));
-
 const DEV = { id: 'dev', label: 'Dev', command: 'npm run dev' };
 
 type Terminals = Parameters<CodeSurface['listTerminals']>;
@@ -33,7 +19,8 @@ async function show(terminals: Terminals = [], given: PanelGiven = {}, panel: Pa
   const h = await showPanel(panel, TerminalsLine, { confirm: true, ...given, code: { terminalScripts: [DEV], ...given.code } });
   await h.listTerminals(...terminals);
   await settle();
-  vi.mocked(terminalPool.focus).mockClear();
+  const focus = vi.spyOn(terminalPool, 'focus');
+  onTestFinished(() => focus.mockRestore());
   return {
     ...h,
     /** What was typed, with the terminal it was typed into */

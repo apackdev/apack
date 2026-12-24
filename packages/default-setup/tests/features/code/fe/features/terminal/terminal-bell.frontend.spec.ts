@@ -2,12 +2,8 @@
 // flash setting can turn the flash off, and a system notification is asked for only while the window is not focused, as
 // it is for what a program says in words. The state decides all of it; the component only paints the flash it reports.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { terminalState, BELL_FLASH_MS, BELL_WINDOW_MS, NOTIFY_WINDOW_MS } from '#features/code/fe/features/terminal/state.ts';
 import { startMachine } from '../../_support/asks.ts';
-
-const pool = vi.hoisted(() => ({ dispose: vi.fn(), syncProcesses: vi.fn(), describe: vi.fn() }));
-vi.mock('#features/code/fe/utils/terminal-pool.ts', () => ({ terminalPool: pool }));
-
-const { terminalState, BELL_FLASH_MS, BELL_WINDOW_MS, NOTIFY_WINDOW_MS } = await import('#features/code/fe/features/terminal/state.ts');
 
 const TERMINAL_REPORTS = [
   'TERMINAL_LIST_LOADED',
@@ -59,7 +55,6 @@ let hasFocus: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {
   vi.useFakeTimers();
-  pool.dispose.mockReset();
   notify = vi.fn().mockResolvedValue(true);
   vi.stubGlobal('electronAPI', { notify: { show: notify } });
   hasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(true);

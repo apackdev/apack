@@ -307,6 +307,9 @@ export interface TerminalAttachmentHandlers {
 /** The session a terminal is drawn from while its shell runs. One that ended is not drawn again: its last screen stays */
 const running = ({ session, exited }: TerminalInfo): string | undefined => (exited ? undefined : session);
 
+/** Whether what is typed goes to the terminal. Its find bar and its menu are its host's, and not in its view */
+const hasKeys = ({ view }: PoolEntry): boolean => view?.element.contains(document.activeElement) ?? false;
+
 /** One connection to a broker: the bytes, what speaks the broker's protocol over them, and whether it ever answered */
 interface BrokerConnection {
   stream: TerminalViewStream;
@@ -349,8 +352,10 @@ class TerminalPool {
   private latest = new Map<string, TerminalInfo>();
   /** The brokers a connection has been made again to since anything last said to try: `lost` tries once */
   private retried = new Set<string>();
-  /** The terminal that has the keyboard as soon as it is on the screen and drawn: the last one asked for */
+  /** The terminal that has the keys as soon as it is on the screen and drawn, whichever host shows it then */
   private toFocus: string | null = null;
+  /** Counts what a person asks the keys for, and each press after that somewhere else: what was asked before it is over */
+  private asked = 0;
   /** By broker: `''` for the app's own, and a target's key for one somewhere else */
   private connections = new Map<string, BrokerConnection>();
   /** Unregisters this pool's renderer teardown hook once all views are gone. */
@@ -489,6 +494,8 @@ class TerminalPool {
 
   /** Puts a view of `source` in the place of the one the entry has */
   private show(entry: PoolEntry, source: BrokerSessionSource, drawnBy: Drawing): void {
+    // Whoever types in the one that goes types on in the one that comes
+    const isTypedIn = hasKeys(entry);
     this.undraw(entry);
     settleSizes(source);
     this.images ??= new drawnBy.ImageCache();
@@ -545,10 +552,9 @@ class TerminalPool {
       commands: view.commands,
       found: undefined,
     } satisfies Partial<ShownTerminal>);
-    if (entry.attachedContainer) {
-      view.mount(entry.attachedContainer);
-      if (this.toFocus === entry.terminalId) this.focus(entry.terminalId);
-    }
+    if (entry.attachedContainer) view.mount(entry.attachedContainer);
+    if (isTypedIn) view.focus();
+    this.giveKeys(entry);
     if (entry.shown.finding) void this.look(entry);
   }
 
@@ -560,15 +566,40 @@ class TerminalPool {
   }
 
   /**
-   * Gives a terminal the keyboard, for a person who asked for it: at once where it is on the screen, else as it comes there.
-   * One with no shell may never be drawn, so it is not waited for
+   * Notes that a person wants to type in a terminal that is still to be made. `focus` is told what this answers once there is
+   * one, and gives it no keys where they have pressed somewhere else since, or gone to another
    */
-  focus(terminalId: string): void {
-    const entry = this.entries.get(terminalId);
-    const isThere = entry?.attachedContainer && (entry.view || entry.session === undefined);
-    this.toFocus = isThere ? null : terminalId;
-    if (isThere) entry.view?.focus();
+  askForKeys(): number {
+    // Before what is pressed hears of it, which may ask anew
+    globalThis.window?.addEventListener('pointerdown', this.pressed, { capture: true });
+    return (this.asked += 1);
   }
+
+  /**
+   * Gives a terminal the keys, for a person who goes to it: at once where it is on the screen, else as it comes there. One whose
+   * shell has gone may never be drawn, and is waited for only while another one starts in it
+   */
+  focus(terminalId: string, { asked = this.askForKeys(), isStarting = false }: { asked?: number; isStarting?: boolean } = {}): void {
+    if (asked !== this.asked) return;
+    const entry = this.entries.get(terminalId);
+    const isGone = entry !== undefined && entry.session === undefined && !isStarting;
+    this.toFocus = isGone ? null : terminalId;
+    if (entry) this.giveKeys(entry);
+  }
+
+  private giveKeys(entry: PoolEntry): void {
+    if (this.toFocus !== entry.terminalId || !entry.attachedContainer || !entry.view) return;
+    this.toFocus = null;
+    entry.view.focus();
+  }
+
+  /** Somebody who presses elsewhere means to go on there. A press where the terminal is to be drawn asks for it once more */
+  private readonly pressed = ({ target }: Event): void => {
+    const place = this.toFocus === null ? null : this.entries.get(this.toFocus)?.attachedContainer;
+    if (target instanceof Node && place?.contains(target)) return;
+    this.asked += 1;
+    this.toFocus = null;
+  };
 
   /**
    * Folds the output of each command the entry has folded, where the view has its position. A command whose output has no
@@ -725,7 +756,7 @@ class TerminalPool {
       entry.view?.setVisible(true);
       entry.view?.mount(host);
     }
-    if (this.toFocus === terminalId) this.focus(terminalId);
+    this.giveKeys(entry);
 
     return {
       terminalId,
@@ -772,11 +803,12 @@ class TerminalPool {
   private detach(terminalId: string, host: HTMLElement): void {
     const entry = this.entries.get(terminalId);
     if (entry?.attachedContainer !== host) return;
+    // It has them again where it is shown next, unless they were asked for elsewhere: its host may only have been drawn anew
+    if (hasKeys(entry)) this.toFocus ??= terminalId;
     // Told first: a view that is unmounted says nothing, and the broker would go on fitting the terminal to it
     entry.view?.setVisible(false);
     entry.view?.unmount();
     entry.attachedContainer = null;
-    if (this.toFocus === terminalId) this.toFocus = null;
     entry.handlers = {};
   }
 
@@ -791,6 +823,7 @@ class TerminalPool {
     if (!entry) return;
     entry.opening = null;
     this.undraw(entry);
+    if (this.toFocus === terminalId) this.toFocus = null;
     this.entries.delete(terminalId);
     this.latest.delete(terminalId);
     if (this.entries.size === 0) this.unfollowWindow();
@@ -814,6 +847,8 @@ class TerminalPool {
     this.connections.clear();
     this.latest.clear();
     this.retried.clear();
+    this.toFocus = null;
+    globalThis.window?.removeEventListener('pointerdown', this.pressed, { capture: true });
     for (const { stream } of open) stream.close();
     this.images?.dispose();
     this.images = null;

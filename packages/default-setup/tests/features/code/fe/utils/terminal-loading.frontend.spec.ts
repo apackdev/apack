@@ -75,18 +75,37 @@ it('gives it to the one a person went to before it was on the screen', async () 
   await vi.waitFor(() => expect(views.map((view) => view.focused)).toEqual([0, 1]));
 });
 
-it('gives it to none whose host has let go, and draws none that is gone', async () => {
-  const [left, closed] = [show('load-1'), show('load-2')];
-  left.attachment.focus();
-  left.attachment.release();
-  // The host that shows it next doesn't ask for the keyboard
+// Its host is drawn anew for much that happens as a terminal opens: a panel that comes in, a surface that connects again
+it('keeps it for one whose host has let go, and gives it where that is shown next', async () => {
+  const { attachment } = show('load-1');
+  attachment.focus();
+  attachment.release();
   const next = host();
   pool.attach('load-1', next);
-  pool.dispose('load-2');
   (await request()).arrive();
   await vi.waitFor(() => expect(views).toHaveLength(1));
   expect(next.contains(views[0]!.element)).toBe(true);
-  expect(views[0]!.focused).toBe(0);
+  expect(views[0]!.focused).toBe(1);
+});
+
+it.each([
+  ['nor waits for it once the person has pressed somewhere else', () => document.body, 0],
+  ['and goes on waiting for it after a press in its own place', (shownIn: HTMLElement) => shownIn, 1],
+] as const)('takes a press for what the person means: %s', async (_name, where, focused) => {
+  const { shownIn, attachment } = show('load-1');
+  attachment.focus();
+  where(shownIn).dispatchEvent(new Event('pointerdown', { bubbles: true }));
+  (await request()).arrive();
+  await vi.waitFor(() => expect(views).toHaveLength(1));
+  expect(views[0]!.focused).toBe(focused);
+});
+
+it('draws none that is gone', async () => {
+  const closed = show('load-2');
+  show('load-1');
+  pool.dispose('load-2');
+  (await request()).arrive();
+  await vi.waitFor(() => expect(views).toHaveLength(1));
   expect(closed.shownIn.childElementCount).toBe(0);
 });
 

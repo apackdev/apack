@@ -17,6 +17,7 @@ vi.mock('#features/code/fe/utils/terminal-pool.ts', async (importOriginal) => ({
     setCopyOnSelect: vi.fn(),
     setViewSettings: vi.fn(),
     isShown: vi.fn(() => false),
+    askForKeys: vi.fn(() => 1),
     focus: vi.fn(),
   },
 }));
@@ -44,6 +45,8 @@ function shellOf({ sys }: CodeSurface) {
   sys.start('host/application', state<{}, Asked>()({ on: { SHOW_SIDE_PANEL: hear, OPEN_PALETTE: hear } }));
   return asked;
 }
+/** The terminals that were given the keys */
+const typedInto = () => vi.mocked(terminalPool.focus).mock.calls.map(([id]) => id);
 /** The window is gone, with nothing of it left but what it stored */
 const close = (h: CodeSurface) => {
   running.splice(running.indexOf(h), 1);
@@ -139,14 +142,12 @@ describe('the tabs of the last time', () => {
 });
 
 describe('showing a terminal that needs the person', () => {
-  /** Which were given the keyboard, for what the person answers */
-  const typedInto = () => vi.mocked(terminalPool.focus).mock.calls.flat();
-
   it('goes to its tab, where it has one', async () => {
     const h = await start();
     const asked = shellOf(h);
     await h.openTerminal('Terminal-1');
     await h.open('/work/b.ts');
+    vi.mocked(terminalPool.focus).mockClear();
 
     h.send({ type: 'SHOW_TERMINAL', terminalId: 'Terminal-1' });
 
@@ -356,11 +357,14 @@ describe('its commands', () => {
     expect(asked).toEqual([{ type: 'SHOW_SIDE_PANEL' }]);
     expect(h.latestAsk('CREATE').event).toMatchObject({ cwd: '/work' });
     await h.latestAsk('CREATE').answer(aTerminal('Terminal-1'));
+    vi.mocked(terminalPool.focus).mockClear();
 
     expect(press(), 'open as it is, the side panel around it was hidden').toEqual({ id: 'Terminal-1', isExpanded: true });
     expect(asked).toEqual([{ type: 'SHOW_SIDE_PANEL' }]);
+    expect(typedInto(), 'who opens it types elsewhere').toEqual(['Terminal-1']);
     expect(press('Terminal-1')).toEqual({ id: 'Terminal-1', isExpanded: false });
     expect(asked).toEqual([]);
+    expect(typedInto(), 'it was hidden').toHaveLength(1);
     expect(press()).toEqual({ id: 'Terminal-1', isExpanded: true });
     expect(asked).toEqual([{ type: 'SHOW_SIDE_PANEL' }]);
     expect(h.asksOf('CREATE')).toHaveLength(1);
