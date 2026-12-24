@@ -1,6 +1,6 @@
 // What an editor offers where a pack names its data and its features. A type can take and refuse all the right things
-// and offer nothing (`packages/sdk/TYPED-EARS.md`, Incidents), which no type check sees, so each position is asked
-// of the language service. The doors are those of the SDK's `mini`, which are as a build writes them.
+// and offer nothing (`packages/sdk/TYPED-EARS.md`, "Two repairs that don't work"), which no type check sees, so each
+// position is asked of the language service. The doors are those of the SDK's `mini`, which are as a build writes them.
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { definePack, type PaletteEntry } from '@apackdev/sdk/define';

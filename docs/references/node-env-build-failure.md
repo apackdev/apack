@@ -1,57 +1,26 @@
-# NODE_ENV=production Breaks Dev Builds
+# `NODE_ENV=production` in the shell breaks a build
 
-## Symptom
+While `NODE_ENV=production` is set, `npm install` and `npm ci` leave out every development dependency, and the compilers
+are among them: `typescript`, `tsdown`, `tsup`, `vite`, Electron itself. The next `npm run dev`, or any build, then stops
+at a program or a module that isn't there. The install says so in one line (`preinstall` in the root's `package.json`),
+which is easy to miss.
 
-`npm run dev` / `npm run build:server` fails with missing type declaration errors:
-
-```
-error TS7016: Could not find a declaration file for module 'fs-extra'.
-error TS7016: Could not find a declaration file for module 'ws'.
-```
-
-## Cause
-
-`NODE_ENV=production` is set in your shell. This makes `npm install` skip all `devDependencies` (including `@types/*`, `typescript`, `tsup`).
-
-Common triggers:
-- A previous shell command or tool set `NODE_ENV=production` and it persisted in the session
-
-## Fix
+## Repair
 
 ```bash
-# Check current value
-echo $NODE_ENV
-
-# Option 1: Override for the current command
-NODE_ENV=development npm install
-
-# Option 2: Unset for the session
+echo $NODE_ENV    # production
 unset NODE_ENV
 npm install
-
-# Option 3: Open a fresh terminal
 ```
 
-Then rebuild:
-```bash
-npm run build:server
-```
+If it comes back in a new shell, look for `export NODE_ENV=production` in its profile (`~/.zshrc`, `~/.bashrc`).
 
-## Mitigations
+## What keeps it out
 
-- **Production build** (`build/build.sh`): Forces `NODE_ENV=development` for `npm install`, so prod builds always get devDependencies needed to compile
-- **Terminal service**: Unsets `NODE_ENV` in spawned terminals so the Electron host's production mode doesn't leak into user shells
-- **Preinstall warning**: Root `package.json` prints a warning if `NODE_ENV=production` is detected during `npm install`
-
-If `NODE_ENV=production` keeps appearing in your shell, check your shell profile (`~/.zshrc`, `~/.bashrc`) for any `export NODE_ENV=production` lines.
-
-## Why the prod build installs devDependencies
-
-The prod build needs devDependencies (`typescript`, `@types/*`, `tsup`, `vite`, etc.) to **compile** source code into JS. The build pipeline is:
-
-1. `npm install` — installs everything (including devDeps needed to compile)
-2. `tsc` + `tsup` — compiles TS → JS (needs devDeps)
-3. `vite build` — bundles main/preload/renderer (needs devDeps)
-4. `electron-builder` — packages only the compiled output + production `node_modules`
-
-DevDependencies are needed during steps 1-3 but are **not shipped** in the final app. `electron-builder`'s `files` config controls what gets packaged, and it already excludes `@types`, `.bin`, and other dev files. So devDeps exist on disk during the build but never end up in the DMG.
+- `build/build.sh` installs with `NODE_ENV=development`, since a production build compiles too. What only a build needs
+  stays out of the app: electron-builder takes along what the manifests name as `dependencies`, and
+  `electron-builder.mjs` leaves out more by name.
+- `npm run session:new` asks for the development dependencies whatever the shell has.
+- `npm run dev` sets the variable to `development` itself.
+- A terminal in the app, and an agent it starts, get none of the variables the app sets for its own processes, and this
+  is one of them (`APP_PROCESS_ENV_VARS`, `@apackdev/sdk/utils`).

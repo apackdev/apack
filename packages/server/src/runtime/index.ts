@@ -107,10 +107,8 @@ function reportBusError(error: unknown): void {
 }
 
 /**
- * Starts the app in the data directory this process was given, in the order the pack runtime's guide explains
- * (`packages/host/src/packs/runtime/CLAUDE.md`, Boot sequence). Stored settings the packs' declarations refuse
- * start the host's own features alone, for the user to repair them. A start that fails stops what it had started, and
- * throws why.
+ * Starts the app in the data directory this process was given. Stored settings the packs' declarations refuse start the
+ * host's own features alone, for the user to repair them. A start that fails stops what it had started, and throws why.
  */
 export async function startApp(): Promise<App> {
   // How everything started so far stops, the last first: what runs the packs, and after it what they run on

@@ -1,7 +1,7 @@
 // The claim the attach design rests on: a page that arrived over CDP answers a verb the same as a page a
 // launch handed back, so one `SessionPage` serves both and `drive` stops needing to own the app it drives.
 //
-// It earns a place here on the two counts this directory asks for (root `CLAUDE.md`, "E2E visual testing"):
+// It earns a place here on the two counts this directory asks for (`tests/e2e/CLAUDE.md`):
 // it needs the real process boundary — two Playwright connections to one Electron over a real debug port,
 // which no harness has — and a future change could break it, since the whole of `drive` moves onto the
 // attached path.
