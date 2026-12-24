@@ -430,6 +430,7 @@ function problemWith(field: ControlField, shown: unknown): string | undefined {
     case 'text':
     case 'long-text':
       if (shown === '' && (field.none || (!field.isNeeded && takesBlank(field)))) return undefined;
+      if (shown === '' && field.kind === 'text' && field.offered) return 'Choose a value';
       return problemWithText(field, shown as string);
     case 'number':
       if (shown === undefined) return field.none ? undefined : 'Enter a number';
