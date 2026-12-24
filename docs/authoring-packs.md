@@ -389,10 +389,16 @@ export const flowsSystem: SystemOf<Contract, FlowsShape> = state<
     };
   },
   on: {
-    FLOW_EVENT: ({ name, payload, flow }) => engine?.emit({ name, payload }, flow),
+    FLOW_EVENT: ({ name, payload, flow }) => {
+      engine?.emit({ name, payload }, flow);
+    },
 // …
-    DATA_REPLACED: () => engine?.stopAll(),
-    FEATURE_SETTINGS_UPDATED: () => engine?.setPaused(settingsOf('flows').get().isPaused),
+    DATA_REPLACED: () => {
+      engine?.stopAll();
+    },
+    FEATURE_SETTINGS_UPDATED: () => {
+      engine?.setPaused(settingsOf('flows').get().isPaused);
+    },
   },
 // …
   answers: {
@@ -407,6 +413,8 @@ export const flowsSystem: SystemOf<Contract, FlowsShape> = state<
   of the app's own events that it handles, and what it answers.
 - **What `setup` starts, the function it returns ends.** When something still has to be written then, that function
   returns a promise, and an app that closes waits for it. `onShutdown` may do the same.
+- **A handler that only does something is a block**, as these are. What a handler answers is where the machine goes, and
+  the answer of a call says nothing of that, so `apack pack validate` warns of one written `=> tell(…)`.
 - **An ask is answered under `answers`**, which returns the answer or throws a refusal, like a command. To whoever asks
   they are the same: `run.stop({ run })`.
 - `boundEars().watch(…)` (`@apackdev/sdk/ears`) is how a machine in the backend follows rows. A view is for windows.
